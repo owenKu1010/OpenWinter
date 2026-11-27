@@ -28,7 +28,7 @@ Code: `src/OpenWinter.Aurora/Models` (reading), `client/Rendering/Emitters` (sim
 | Normal | 7,965 | Done: camera-facing; drawn half its size nearer the camera (flames over brazier rims). |
 | Billboard_to_World_Z | 470 | Done: flat on the ground (rings, webs, spots). |
 | Linked | 419 | Partial: ordinary Fountain particles are joined into a camera-facing CPU ribbon; P2P motion is missing. With Lightning, the bolt. See [SPELL_PRESENTATION.md](SPELL_PRESENTATION.md). |
-| Motion_Blur | 332 | Done: a streak along the velocity, size_y plus speed x blurlength x 0.02 long. |
+| Motion_Blur | 332 | Done: a streak along the velocity, size_y plus the speed the particle was thrown at (its current speed when it has none) x blurlength x 0.02 long. |
 | Aligned_to_World_Z | 164 | Done: upright, turning about the vertical to face the camera. |
 | Billboard_to_Local_Z | 138 | Done: in the emitter node's XY plane (glyph domes, ground glows). |
 | Aligned_to_Particle_Dir | 30 | Partial, *measured*: born in the emitter's X/Z plane, keeping their orientation as they age, honouring twosidedtex; direction and culling match fixed-axis and camera-reversal controls. Trail spacing, acceleration and whole-spell coverage are incomplete. |
