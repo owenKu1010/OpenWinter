@@ -53,6 +53,10 @@ powershell -File build\zh\make-release.ps1 -Upstream OpenWinter-0.2.0-windows-x6
 
 存档和新角色写在程序旁的 `userdata\`，不会改动 `文档\Neverwinter Nights`。
 
+## 游泳（分叉新增，原版没有）
+
+种族在 `racialtypes.2da` 的 `ForkSwim` 栏填游泳速度（尺）后，可以走进过深、原本走不过去的水面（`surfacemat.2da` 里 IsWater 且不可走的面），在水里按该速度对 30 尺的比例移动，模型画在水面下。没有这一栏的角色行为与原来相同。经典与现代界面都可以点水面移动。
+
 ## 已知问题
 
 - 部分界面文字还是英文（多为拼接出来的句子）。实机只确认过现代界面的主菜单、模块列表、选项、按键页、DM 工具列与对生物打开的轮盘菜单。

@@ -80,7 +80,7 @@ public static class Driving
         {
             var offset = new Vector2(input.Direction.X - c.Position.X, input.Direction.Y - c.Position.Y);
             float distance = offset.Length();
-            if (distance < 0.1f || c.Area!.Walkmesh.GroundHeight(input.Direction.X, input.Direction.Y, input.Direction.Z, 0.9f) == null)
+            if (distance < 0.1f || Rules.CreatureRules.GroundFor(world, c).GroundHeight(input.Direction.X, input.Direction.Y, input.Direction.Z, 0.9f) == null)
                 direction = Vector2.Zero;
             else
             {

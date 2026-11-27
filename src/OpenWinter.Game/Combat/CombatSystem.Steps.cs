@@ -91,7 +91,7 @@ public sealed partial class CombatSystem
         if (dist < 0.05f) away = new Vector2(-MathF.Cos(c.Facing), -MathF.Sin(c.Facing));
         else away /= dist;
         float x = c.Position.X + away.X * step, y = c.Position.Y + away.Y * step;
-        if (area.Walkmesh.GroundHeight(x, y, c.Position.Z, 2f) is not { } z || !PersonalSpace.Free(_world, area, c, x, y, z, ignore: target as Objects.Creature)) return;
+        if (OpenWinter.Game.Rules.CreatureRules.GroundFor(_world, c).GroundHeight(x, y, c.Position.Z, 2f) is not { } z || !PersonalSpace.Free(_world, area, c, x, y, z, ignore: target as Objects.Creature)) return;
         // The step itself provokes nothing: the archer's shots inside the target's reach do (ProvokeShot; nwserver
         // archer_aoo: an archer stepping from 3.1 to 3.8 m past a bandit in combat that saw it drew nothing).
         var from = c.Position;
@@ -135,7 +135,7 @@ public sealed partial class CombatSystem
         {
             float a = angle + sign * turn;
             float x = target.Position.X + dist * MathF.Cos(a), y = target.Position.Y + dist * MathF.Sin(a);
-            if (area.Walkmesh.GroundHeight(x, y, c.Position.Z, 2f) is not { } z || !PersonalSpace.Free(_world, area, c, x, y, z, ignore: target as Objects.Creature)) continue;
+            if (OpenWinter.Game.Rules.CreatureRules.GroundFor(_world, c).GroundHeight(x, y, c.Position.Z, 2f) is not { } z || !PersonalSpace.Free(_world, area, c, x, y, z, ignore: target as Objects.Creature)) continue;
             var from = c.Position;
             float before = c.Facing;
             c.Position = new Vector3(x, y, z);

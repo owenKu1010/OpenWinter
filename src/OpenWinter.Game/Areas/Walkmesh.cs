@@ -15,10 +15,12 @@ public sealed class Walkmesh
         public readonly int Surface;
         public readonly bool Walkable;
         public readonly int Owner;
+        /// <summary>Water too deep to walk in (surfacemat IsWater, not Walk): ground only for swimmers.</summary>
+        public readonly bool Swimmable;
 
-        public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner)
+        public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner, bool swimmable = false)
         {
-            A = a; B = b; C = c; Surface = surface; Walkable = walkable; Owner = owner;
+            A = a; B = b; C = c; Surface = surface; Walkable = walkable; Owner = owner; Swimmable = swimmable;
         }
 
         /// <summary>Height of the triangle's plane at (x, y) if the point lies inside it in XY.</summary>
@@ -38,32 +40,56 @@ public sealed class Walkmesh
     }
 
     const float CellSize = 2.5f;
-    readonly List<Triangle> _triangles = new();
-    readonly Dictionary<long, List<int>> _cells = new();
-    readonly HashSet<int> _disabledOwners = new();
+    readonly List<Triangle> _triangles;
+    readonly Dictionary<long, List<int>> _cells;
+    readonly HashSet<int> _disabledOwners;
     /// <summary>Owners whose footprints are placeables: flat, blocking at ground level, never switched off.</summary>
-    readonly HashSet<int> _placeableOwners = new();
-    readonly HashSet<int> _closedDoorOwners = new();
+    readonly HashSet<int> _placeableOwners;
+    readonly HashSet<int> _closedDoorOwners;
     public void SetClosedDoorOwner(int owner) => _closedDoorOwners.Add(owner);
     /// <summary>The ground each owner covers (XY bounds), so switching one only invalidates that much.</summary>
-    readonly Dictionary<int, (float MinX, float MinY, float MaxX, float MaxY)> _ownerBounds = new();
+    readonly Dictionary<int, (float MinX, float MinY, float MaxX, float MaxY)> _ownerBounds;
     /// <summary>Recent changes: the version they made and the XY box they touched (null: anywhere).</summary>
-    readonly List<(int Version, (float MinX, float MinY, float MaxX, float MaxY)? Box)> _changes = new();
+    readonly List<(int Version, (float MinX, float MinY, float MaxX, float MaxY)? Box)> _changes;
+
+    /// <summary>The walking view this one is the swimmers' view of (null on the walking view itself).</summary>
+    readonly Walkmesh? _land;
+    Walkmesh? _swimming;
+    /// <summary>The same ground as a swimmer sees it: deep water counts as ground. Shares all geometry and door state.</summary>
+    public Walkmesh Swimming => _land != null ? this : _swimming ??= new Walkmesh(this);
+
+    public Walkmesh()
+    {
+        _triangles = new(); _cells = new(); _disabledOwners = new(); _placeableOwners = new(); _closedDoorOwners = new();
+        _ownerBounds = new(); _changes = new();
+    }
+
+    Walkmesh(Walkmesh land)
+    {
+        _land = land;
+        _triangles = land._triangles; _cells = land._cells; _disabledOwners = land._disabledOwners;
+        _placeableOwners = land._placeableOwners; _closedDoorOwners = land._closedDoorOwners;
+        _ownerBounds = land._ownerBounds; _changes = land._changes;
+    }
+
+    /// <summary>Ground in this view.</summary>
+    bool Open(in Triangle t) => t.Walkable || (_land != null && t.Swimmable);
 
     public int TriangleCount => _triangles.Count;
     /// <summary>Changes whenever walkability changes (doors opening, footprints added), so caches can rebuild.</summary>
-    public int Version { get; private set; }
+    public int Version { get => _land?.Version ?? _version; private set => _version = value; }
+    int _version;
     /// <summary>Changes only when triangle geometry changes, not when a door footprint is enabled.</summary>
     public int GeometryVersion { get; private set; }
     public IReadOnlyList<Triangle> Triangles => _triangles;
 
     /// <summary>Adds a triangle. <paramref name="owner"/> lets door footprints be switched off when opened (0 = permanent).</summary>
-    public void Add(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner = 0)
+    public void Add(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner = 0, bool swimmable = false)
     {
         int index = _triangles.Count;
         GeometryVersion++;
         Changed(null);
-        _triangles.Add(new Triangle(a, b, c, surface, walkable, owner));
+        _triangles.Add(new Triangle(a, b, c, surface, walkable, owner, swimmable));
         float minX = MathF.Min(a.X, MathF.Min(b.X, c.X)), maxX = MathF.Max(a.X, MathF.Max(b.X, c.X));
         float minY = MathF.Min(a.Y, MathF.Min(b.Y, c.Y)), maxY = MathF.Max(a.Y, MathF.Max(b.Y, c.Y));
         if (owner != 0)
@@ -150,7 +176,7 @@ public sealed class Walkmesh
         foreach (int i in list)
         {
             var t = _triangles[i];
-            if (tilesOnly && t.Owner != 0 || !t.Walkable || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
+            if (tilesOnly && t.Owner != 0 || !Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             if (!t.TryHeightAt(x, y, out float z)) continue;
             float dist = MathF.Abs(z - nearZ);
             if (dist <= maxStep + HeightTolerance && dist < bestDist) { best = z; bestDist = dist; }
@@ -159,7 +185,7 @@ public sealed class Walkmesh
         foreach (int i in list)
         {
             var t = _triangles[i];
-            if (tilesOnly && t.Owner != 0 || t.Walkable || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
+            if (tilesOnly && t.Owner != 0 || Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
             if (placeable && noPlaceables || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
             // Flat footprints (placeables) block at ground level; door footprints are boxes,
@@ -261,7 +287,7 @@ public sealed class Walkmesh
                 {
                     if (!seen.Add(i)) continue;
                     var t = _triangles[i];
-                    if (!t.Walkable || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
+                    if (!Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
                     var q = ClosestInXY(t, new Vector2(p.X, p.Y));
                     if (!t.TryHeightAt(q.X, q.Y, out float z)) z = (t.A.Z + t.B.Z + t.C.Z) / 3;
                     float d = Vector2.Distance(q, new Vector2(p.X, p.Y)), dz = MathF.Abs(z - p.Z);
@@ -301,7 +327,7 @@ public sealed class Walkmesh
         foreach (int i in list)
         {
             var t = _triangles[i];
-            if (t.Walkable && t.TryHeightAt(x, y, out float z) && (best == null || z > best)) best = z;
+            if (Open(t) && t.TryHeightAt(x, y, out float z) && (best == null || z > best)) best = z;
         }
         return best;
     }
@@ -315,7 +341,7 @@ public sealed class Walkmesh
         foreach (int i in list)
         {
             var t = _triangles[i];
-            if (t.Walkable && t.TryHeightAt(p.X, p.Y, out float z) && MathF.Abs(z - p.Z) < bestDist)
+            if (Open(t) && t.TryHeightAt(p.X, p.Y, out float z) && MathF.Abs(z - p.Z) < bestDist)
             {
                 bestDist = MathF.Abs(z - p.Z);
                 surface = t.Surface;

@@ -73,7 +73,7 @@ public sealed class HudFeed : IWorldSystem
                 dead = pc.IsDead, level, xp = pc.Experience,
                 xpLevel = CreatureRules.XPForLevel(_world, level),
                 xpNext = level < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(_world, level + 1) : pc.Experience,
-                canLevelUp = CreatureRules.CanLevelUp(_world, pc), gold = pc.Gold,
+                canLevelUp = CreatureRules.CanLevelUp(_world, pc), gold = pc.Gold, swim = CreatureRules.SwimSpeed(_world, pc),
                 queue = Queue(pc),
                 effects = _world.System<EffectSystem>().PortraitIcons(pc),
             },

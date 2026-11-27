@@ -179,6 +179,20 @@ public partial class CreatureView : ObjectView
         return mi;
     }
 
+    /// <summary>On water too deep to walk in (only a swimmer can be): the server's surface material says so.</summary>
+    public bool InDeepWater
+    {
+        get
+        {
+            if (_footstepContent is not { } content) return false;
+            var surfaces = content.Resources.TwoDA("surfacemat");
+            return surfaces.Get(_surface, "IsWater") == "1" && surfaces.Get(_surface, "Walk") != "1";
+        }
+    }
+
+    /// <summary>Shows a swimmer at the given height (see AreaView.SwimHeight); the server's position is unchanged.</summary>
+    public void SwimAt(float z) => TargetPosition = new Vector3(TargetPosition.X, TargetPosition.Y, z);
+
     public override void ApplyUpdate(UpdateMessage u)
     {
         ReconcileBump(u);

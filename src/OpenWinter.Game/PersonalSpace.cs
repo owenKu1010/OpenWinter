@@ -130,10 +130,11 @@ namespace OpenWinter.Game
         public static Vector3 FindSpot(World world, Area area, Creature c, Vector3 p)
         {
             float step = Math.Max(0.01f, Radius(world, c));
-            float z = Ground(area, p.X, p.Y, p.Z) ?? p.Z;
+            var wm = View(world, area, c);
+            float z = Ground(wm, p.X, p.Y, p.Z) ?? p.Z;
             if (Free(world, area, c, p.X, p.Y, z, requested: true)) return new Vector3(p.X, p.Y, z);
             // From a point on walkable ground, only spots it can walk to in a straight line count.
-            bool onGround = area.Walkmesh.GroundHeight(p.X, p.Y, z, 1f) != null;
+            bool onGround = wm.GroundHeight(p.X, p.Y, z, 1f) != null;
             var start = new Vector3(p.X, p.Y, z);
             for (int k = 1; k <= MaxRings; k++)
                 for (int m = 0; m <= k; m++)
@@ -148,8 +149,8 @@ namespace OpenWinter.Game
                             // The offset in single precision, the point in double: this matches the original on
                             // points exactly personal space away from another creature.
                             double x = p.X + (double)(float)(i * step), y = p.Y + (double)(float)(j * step);
-                            if (Ground(area, (float)x, (float)y, p.Z) is { } gz && Free(world, area, c, x, y, gz)
-                                && (!onGround || area.Walkmesh.Trace(start, new Vector3((float)x, (float)y, gz), 1f) >= 0.999f))
+                            if (Ground(wm, (float)x, (float)y, p.Z) is { } gz && Free(world, area, c, x, y, gz)
+                                && (!onGround || wm.Trace(start, new Vector3((float)x, (float)y, gz), 1f) >= 0.999f))
                                 return new Vector3((float)x, (float)y, gz);
                             (i, j) = (j, -i);
                         }
@@ -158,8 +159,12 @@ namespace OpenWinter.Game
             return new Vector3(p.X, p.Y, z);
         }
 
-        static float? Ground(Area area, float x, float y, float nearZ) =>
-            area.Walkmesh.GroundHeight(x, y, nearZ, 2f) ?? area.Walkmesh.HighestGround(x, y);
+        /// <summary>The ground of <paramref name="area"/> (which may not be the creature's own yet) as it can use it.</summary>
+        static Walkmesh View(World world, Area area, Creature c) =>
+            Rules.CreatureRules.SwimSpeed(world, c) > 0 ? area.Walkmesh.Swimming : area.Walkmesh;
+
+        static float? Ground(Walkmesh wm, float x, float y, float nearZ) =>
+            wm.GroundHeight(x, y, nearZ, 2f) ?? wm.HighestGround(x, y);
 
         /// <summary>
         /// A creature fits at (x, y): inside the area, on walkable ground clear of walls, apart from other creatures.
@@ -171,7 +176,7 @@ namespace OpenWinter.Game
             float width = area.Width * Area.TileSize, height = area.Height * Area.TileSize;
             if ((requested ? x - r <= 1e-5 : x - r < -1e-5) || x + r > width + 1e-5 || y < 0 || y >= height) return false;
             if (Crowded(world, area, c, x, y, ignore)) return false;
-            return Fits(area, (float)x, (float)y, z, r);
+            return Fits(area, (float)x, (float)y, z, r, View(world, area, c));
         }
 
         /// <summary>Another creature (not <paramref name="ignore"/>) is within personal space of (x, y).</summary>
@@ -197,9 +202,9 @@ namespace OpenWinter.Game
         /// in the tile to the north or south doesn't count, one to the east or west does), and a placeable only counts
         /// under the point itself (doors, open or shut, count all round).
         /// </summary>
-        public static bool Fits(Area area, float x, float y, float z, float r)
+        public static bool Fits(Area area, float x, float y, float z, float r, Walkmesh? ground = null)
         {
-            var wm = area.Walkmesh;
+            var wm = ground ?? area.Walkmesh;
             float ty = MathF.Floor(y / Area.TileSize) * Area.TileSize;
             float x0 = x - r - WestMargin, x1 = x + 2 * r, y0 = y - r, y1 = y + r;
             float width = area.Width * Area.TileSize;
@@ -296,7 +301,7 @@ namespace OpenWinter.Game
             for (int i = 0; i < n; i++)
             {
                 var t = tries[i];
-                if (Ground(area, t.X, t.Y, o.Position.Z) is not { } z) continue;
+                if (Ground(View(world, area, o), t.X, t.Y, o.Position.Z) is not { } z) continue;
                 // The mover counts at the point it is stepping to.
                 float space = CreatureSpace(world, mover) + CreatureSpace(world, o);
                 if (Vector2.DistanceSquared(t, new Vector2(moverNext.X, moverNext.Y)) < space * space) continue;

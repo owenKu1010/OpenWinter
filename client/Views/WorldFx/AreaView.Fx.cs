@@ -21,7 +21,7 @@ public partial class AreaView
     Node3D?[] _tileNodes = Array.Empty<Node3D?>();
     TileExploration?[] _tileDiscovery = Array.Empty<TileExploration?>();
     List<(string Name, OmniLight3D Light)>[] _tileLights = Array.Empty<List<(string, OmniLight3D)>>();
-    List<Vector3>[] _tileWalk = Array.Empty<List<Vector3>>();
+    List<Vector3>[] _tileWalk = Array.Empty<List<Vector3>>(), _tileSwim = Array.Empty<List<Vector3>>();
     /// <summary>Per tile: its source-light nodes (1 or 2, where) and the flames placed on them.</summary>
     List<(int Which, Transform3D At)>[] _tileSourceNodes = Array.Empty<List<(int, Transform3D)>>();
     Node3D?[] _tileSourceRoots = Array.Empty<Node3D?>();
@@ -46,6 +46,7 @@ public partial class AreaView
         _tileDiscovery = new TileExploration?[n];
         _tileLights = new List<(string, OmniLight3D)>[n];
         _tileWalk = new List<Vector3>[n];
+        _tileSwim = new List<Vector3>[n];
         _tileSourceNodes = new List<(int, Transform3D)>[n];
         _tileSourceRoots = new Node3D?[n];
         _tileSources = new List<Node3D>[n];
@@ -73,6 +74,7 @@ public partial class AreaView
         _tileDiscovery[i] = null;
         _tileLights[i] = new();
         _tileWalk[i] = new();
+        _tileSwim[i] = new();
         _tileSourceNodes[i] = new();
         _tileSources[i] ??= new();
         _tileSourceRoots[i] = null;
@@ -91,8 +93,10 @@ public partial class AreaView
             var surfaces = _tileContent.Resources.TwoDA("surfacemat");
             for (int f = 0; f + 2 < wm.Indices.Length; f += 3)
             {
-                if (surfaces.Get(f / 3 < wm.FaceSurfaces.Length ? wm.FaceSurfaces[f / 3] : 0, "Walk") != "1") continue;
-                for (int v = 0; v < 3; v++) _tileWalk[i].Add(xf * Rendering.Convert.V(wm.Vertices[wm.Indices[f + v]]));
+                int surface = f / 3 < wm.FaceSurfaces.Length ? wm.FaceSurfaces[f / 3] : 0;
+                var into = surfaces.Get(surface, "Walk") == "1" ? _tileWalk[i] : surfaces.Get(surface, "IsWater") == "1" ? _tileSwim[i] : null;
+                if (into == null) continue;
+                for (int v = 0; v < 3; v++) into.Add(xf * Rendering.Convert.V(wm.Vertices[wm.Indices[f + v]]));
             }
         }
         _tileLights[i] = built.Lights;
@@ -122,6 +126,8 @@ public partial class AreaView
     {
         WalkTriangles.Clear();
         foreach (var list in _tileWalk) if (list != null) WalkTriangles.AddRange(list);
+        SwimTriangles.Clear();
+        foreach (var list in _tileSwim) if (list != null) SwimTriangles.AddRange(list);
     }
 
     /// <summary>Colours a tile's main and source lights from lightcolor.2da (row 0 and black rows are off).</summary>

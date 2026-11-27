@@ -839,7 +839,7 @@ public sealed partial class GameServer : IWorldOutput
         s.PortalWaypoint = "";
         if (area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z) { if (MathF.Abs(z - pos.Z) > 1.5f) pos.Z = z; }
         // An entry point off the walkable ground (inside a building's footprint) moves to the nearest ground, as in the original.
-        else if (area.Walkmesh.NearestWalkable(pos) is { } ground) pos = ground;
+        else if ((Rules.CreatureRules.SwimSpeed(World, creature) > 0 ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
         World.Register(creature);
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
@@ -1267,7 +1267,7 @@ public sealed partial class GameServer : IWorldOutput
                 ? new UpdateMessage
                 {
                     ObjectId = c.Id, Position = c.Position, Facing = spawn.Facing, Speed = c.Speed, Mode = c.Mode, InCombat = c.InCombat, Flags = spawn.Flags,
-                    Surface = c.Area?.Walkmesh.SurfaceAt(c.Position) ?? 0,
+                    Surface = c.Area == null ? 0 : Rules.CreatureRules.GroundFor(World, c).SurfaceAt(c.Position),
                     FootstepType = c.FootstepOverride >= 0 ? c.FootstepOverride : World.Resources.TwoDA("appearance").GetInt(c.AppearanceType, "FOOTSTEPTYPE", -1)
                 }
                 : new UpdateMessage { ObjectId = o.Id, Position = o.Position, Facing = spawn.Facing, Flags = spawn.Flags };

@@ -23,5 +23,6 @@ public sealed partial class Area
     {
         _pathfinder = null;
         _movementPathfinder = null;
+        _swimPathfinder = _swimMovementPathfinder = null;
     }
 }

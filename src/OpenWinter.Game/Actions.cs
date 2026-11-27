@@ -322,6 +322,7 @@ public sealed class MoveAction : GameAction
             return ActionStatus.Done;
         }
         c.WalkRequested = !Run;
+        _ground = Rules.CreatureRules.GroundFor(world, c);
         // Follow a path; replan when the goal moved, a player stepped into the way or we got stuck.
         if (c.MoveReplan) { c.MoveReplan = false; _path = null; }
         if (_path == null || Flat(_pathGoal - goal) > 1.5f)
@@ -336,11 +337,12 @@ public sealed class MoveAction : GameAction
             }
             // A destination inside a busy or non-friendly creature's personal space: the original goes round it and
             // stops straight out from it at the personal space distance, without OnBlocked (parity suite coll_goal).
-            if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(c, goal, obstacles) is { } clear)
+            if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
-            _path = Away ? null : (PassClosedDoors ? c.Area.MovementPathfinder : c.Area.Pathfinder).FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
+            _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.CreatureRules.SwimSpeed(world, c) > 0)
+                .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
             _noPath = _path == null;
-            _path ??= new List<Vector3> { Reachable(c, goal) };
+            _path ??= new List<Vector3> { Reachable(_ground, c, goal) };
             _pathGoal = goal;
         }
         _path[^1] = goal;
@@ -387,15 +389,15 @@ public sealed class MoveAction : GameAction
     /// With no path: as far toward the goal as a straight walk gets (the whole way off the walkmesh's end, where the
     /// step check stops the creature anyway), so that movement is never handed a leg it refuses part way.
     /// </summary>
-    static Vector3 Reachable(Creature c, Vector3 goal)
+    static Vector3 Reachable(Areas.Walkmesh wm, Creature c, Vector3 goal)
     {
-        var wm = c.Area!.Walkmesh;
         float f = wm.Trace(c.Position, goal, 0.9f);
         if (f >= 0.999f) return goal;
         var p = Vector3.Lerp(c.Position, goal, MathF.Max(0, f - 0.01f));
         return p with { Z = wm.GroundHeight(p.X, p.Y, c.Position.Z, 0.9f) ?? c.Position.Z };
     }
     bool _started;
+    Areas.Walkmesh? _ground; // the mover's view of the ground this update
     Vector2? _approach;
     Vector3 _aim;
 
@@ -452,7 +454,7 @@ public sealed class MoveAction : GameAction
     /// mover, from right on it) at that distance, on the ground and clear of the others. Null when the destination is
     /// clear or there is no such point.
     /// </summary>
-    static Vector3? ClearOf(Creature c, Vector3 goal, List<(Vector2 Centre, float Radius)> obstacles)
+    static Vector3? ClearOf(Areas.Walkmesh ground, Creature c, Vector3 goal, List<(Vector2 Centre, float Radius)> obstacles)
     {
         var at = new Vector2(goal.X, goal.Y);
         foreach (var (centre, radius) in obstacles)
@@ -463,7 +465,7 @@ public sealed class MoveAction : GameAction
             if (away.LengthSquared() < 1e-8f) away = new Vector2(c.Position.X, c.Position.Y) - centre;
             if (away.LengthSquared() < 1e-8f) return null;
             var p = centre + Vector2.Normalize(away) * (bump + ClearMargin);
-            if (c.Area!.Walkmesh.GroundHeight(p.X, p.Y, goal.Z, 1f) is not { } z) return null;
+            if (ground.GroundHeight(p.X, p.Y, goal.Z, 1f) is not { } z) return null;
             var moved = new Vector3(p.X, p.Y, z);
             return Taken(moved, obstacles) ? null : moved;
         }
@@ -514,8 +516,8 @@ public sealed class MoveAction : GameAction
     bool Stoppable(Creature c, Vector2 dir, List<(Vector2 Centre, float Radius)> obstacles)
     {
         var p = _aim + new Vector3(dir * _stop, 0);
-        return !Taken(p, obstacles) && c.Area!.Walkmesh.GroundHeight(p.X, p.Y, _aim.Z, 1f) is { } z
-            && c.Area.Walkmesh.Trace(p with { Z = z }, _aim, 0.9f) >= 0.999f;
+        return !Taken(p, obstacles) && _ground!.GroundHeight(p.X, p.Y, _aim.Z, 1f) is { } z
+            && _ground.Trace(p with { Z = z }, _aim, 0.9f) >= 0.999f;
     }
 
     /// <summary>How far outside a creature's personal space a moved destination goes (float slack against a bump).</summary>

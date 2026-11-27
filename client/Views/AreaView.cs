@@ -13,6 +13,23 @@ public partial class AreaView : Node3D
     public LoadAreaMessage Info = null!;
     /// <summary>Walkable tile faces in area (Z-up) space; walls must not intercept ground picks.</summary>
     public readonly List<Vector3> WalkTriangles = new();
+    /// <summary>Faces of water too deep to walk in: ground only for swimmers.</summary>
+    public readonly List<Vector3> SwimTriangles = new();
+    /// <summary>How far under its tile's ground level a swimmer's feet are drawn (metres).</summary>
+    const float SwimDepth = 1.0f;
+    float _heightStep = 5f;
+
+    /// <summary>
+    /// The height to draw a swimmer at. Tilesets put the deep-water faces anywhere from the water's surface down to its
+    /// bed (metres below), so the height follows the tile's ground level instead of the face under the swimmer.
+    /// </summary>
+    public float SwimHeight(float x, float y)
+    {
+        int column = Math.Clamp((int)(x / 10f), 0, Math.Max(0, Info.Width - 1));
+        int index = Math.Max(0, (int)(y / 10f)) * Info.Width + column;
+        float ground = index >= 0 && index < Info.Tiles.Length ? Info.Tiles[index].Height * _heightStep : 0f;
+        return ground - SwimDepth;
+    }
 
     public static AreaView Build(LoadAreaMessage msg, ClientContent content, out Godot.Environment env, out DirectionalLight3D sun)
     {
@@ -20,6 +37,7 @@ public partial class AreaView : Node3D
         var view = new AreaView { Name = "Area_" + msg.ResRef, Info = msg };
         var set = Ini.Parse(content.Resources.Read(msg.Tileset, ResType.Set) ?? Array.Empty<byte>());
         float step = set.GetFloat("GENERAL", "Transition", 5f);
+        view._heightStep = step;
         var tiles = new Node3D { Name = "Tiles" };
         view.AddChild(tiles);
         view.BuildTiles(content, set, step, tiles);

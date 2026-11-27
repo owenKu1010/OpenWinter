@@ -17,6 +17,8 @@ public partial class ClientSession : Node3D
     public ClientContent? Content { get; private set; }
     public Node3D Space { get; private set; } = null!;
     public AreaView? Area { get; private set; }
+    /// <summary>The controlled creature's swim speed (the "hud" notify); 0 when it can't swim.</summary>
+    public int SwimSpeed;
     public uint ControlledId { get; private set; }
     public string ModuleName { get; private set; } = "";
     public readonly Dictionary<uint, ObjectView> Objects = new();
@@ -190,7 +192,11 @@ public partial class ClientSession : Node3D
             case MessageType.Update:
             {
                 var u = UpdateMessage.Read(r);
-                if (Objects.TryGetValue(u.ObjectId, out var v)) v.ApplyUpdate(u);
+                if (Objects.TryGetValue(u.ObjectId, out var v))
+                {
+                    v.ApplyUpdate(u);
+                    if (v is CreatureView { InDeepWater: true } swimmer && Area != null) swimmer.SwimAt(Area.SwimHeight(u.Position.X, u.Position.Y));
+                }
                 break;
             }
             case MessageType.Despawn:

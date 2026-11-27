@@ -32,7 +32,7 @@ public sealed class CommandReticles(World world)
             bool attack = order.Action is Combat.AttackAction;
             var target = attack ? world.Get(order.Target) : null;
             bool invalidGround = order.Action is MoveAction { TargetObject: GameObject.InvalidId }
-                && order.Area.Walkmesh.GroundHeight(order.Position.X, order.Position.Y, order.Position.Z, 0.1f) == null;
+                && Rules.CreatureRules.GroundFor(world, pc).GroundHeight(order.Position.X, order.Position.Y, order.Position.Z, 0.1f) == null;
             if (pc.Player?.Connection.IsConnected != true || pc.IsDestroyed || pc.IsDead || pc.Area != order.Area
                 || invalidGround
                 || !pc.Actions.Contains(order.Action)

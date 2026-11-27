@@ -455,7 +455,7 @@ public partial class Interaction : Node
     {
         bool needed = !Suspended && Targeting == null && (_pressed || Hovered == null || Hovered.ObjectId == Session.ControlledId);
         if (!needed) { GroundWalkable = true; GroundPosition = null; _groundKey = default; return; }
-        var key = (mouse, Camera.GlobalTransform, Session.Area, Session.Area?.WalkTriangles.Count ?? 0);
+        var key = (mouse, Camera.GlobalTransform, Session.Area, (Session.Area?.WalkTriangles.Count ?? 0) + (Session.SwimSpeed > 0 ? 1 : 0));
         if (key == _groundKey) return;
         _groundKey = key;
         GroundPosition = GroundPoint(mouse, out bool walkable);
@@ -481,6 +481,12 @@ public partial class Interaction : Node
         // AreaView excludes wall and cap faces: pick walkable ground behind rendered walls.
         for (int i = 0; i + 2 < tris.Count; i += 3)
             if (RayTriangle(from, dir, tris[i], tris[i + 1], tris[i + 2]) is { } t && t < bestT) { bestT = t; walkable = true; }
+        if (Session.SwimSpeed > 0)
+        {
+            var water = Session.Area.SwimTriangles;
+            for (int i = 0; i + 2 < water.Count; i += 3)
+                if (RayTriangle(from, dir, water[i], water[i + 1], water[i + 2]) is { } t && t < bestT) { bestT = t; walkable = true; }
+        }
         if (bestT < float.MaxValue) return from + dir * bestT;
         // Outside the tile mesh, still let the server attempt a closest-reachable move.
         float z = Session.Controlled?.Position.Z ?? 0;

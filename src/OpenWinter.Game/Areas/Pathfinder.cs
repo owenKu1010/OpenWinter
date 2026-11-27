@@ -14,13 +14,16 @@ public sealed class Pathfinder
     const float MaxStep = 0.9f;
 
     readonly Area _area;
-    readonly bool _passClosedDoors;
+    readonly bool _passClosedDoors, _swim;
+    /// <summary>The ground this finder plans over: swimmers' includes deep water.</summary>
+    Walkmesh Ground => _swim ? _area.Walkmesh.Swimming : _area.Walkmesh;
     readonly int _w, _h;
     readonly float[] _height; // NaN = not walkable
     int _version = -1;
 
-    public Pathfinder(Area area, bool passClosedDoors = false)
+    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false)
     {
+        _swim = swim;
         _area = area;
         _passClosedDoors = passClosedDoors;
         _w = (int)MathF.Ceiling(area.Width * Area.TileSize / Cell);
@@ -32,7 +35,7 @@ public sealed class Pathfinder
 
     void EnsureBuilt()
     {
-        var wm = _area.Walkmesh;
+        var wm = Ground;
         if (_version == wm.Version) return;
         // A door opening or closing only re-samples the cells under it; anything else, the whole area.
         if (_version >= 0 && wm.ChangedSince(_version, _changed))
@@ -54,7 +57,7 @@ public sealed class Pathfinder
         if ((bits & (1u << bit)) != 0) return (bits & (2u << bit)) != 0;
         var a = new Vector3((from % _w + 0.5f) * Cell, (from / _w + 0.5f) * Cell, _height[from]);
         var b = new Vector3((to % _w + 0.5f) * Cell, (to / _w + 0.5f) * Cell, _height[to]);
-        bool ok = _area.Walkmesh.Trace(a, b, MaxStep, ignoreClosedDoors: _passClosedDoors) >= 0.999f;
+        bool ok = Ground.Trace(a, b, MaxStep, ignoreClosedDoors: _passClosedDoors) >= 0.999f;
         _edges[from] = bits | (1u << bit) | (ok ? 2u << bit : 0);
         return ok;
     }
@@ -71,7 +74,7 @@ public sealed class Pathfinder
         for (int i = 0; i < 8 && ok; i++)
         {
             float a = i * MathF.PI / 4;
-            ok = _area.Walkmesh.GroundHeight(cx + MathF.Cos(a) * rr, cy + MathF.Sin(a) * rr, z, MaxStep, ignoreClosedDoors: _passClosedDoors) != null;
+            ok = Ground.GroundHeight(cx + MathF.Cos(a) * rr, cy + MathF.Sin(a) * rr, z, MaxStep, ignoreClosedDoors: _passClosedDoors) != null;
         }
         _fits[idx] = (ushort)(bits | (1 << (cls * 2)) | (ok ? 2 << (cls * 2) : 0));
         return ok;
@@ -87,8 +90,8 @@ public sealed class Pathfinder
             for (int x = x0; x <= x1; x++)
             {
                 float wx = (x + 0.5f) * Cell, wy = (y + 0.5f) * Cell;
-                var top = _area.Walkmesh.HighestGround(wx, wy);
-                float? z = top is { } t ? _area.Walkmesh.GroundHeight(wx, wy, t, MaxStep, ignoreClosedDoors: _passClosedDoors) : null;
+                var top = Ground.HighestGround(wx, wy);
+                float? z = top is { } t ? Ground.GroundHeight(wx, wy, t, MaxStep, ignoreClosedDoors: _passClosedDoors) : null;
                 _height[y * _w + x] = z ?? float.NaN;
                 if (_fits.Length == _height.Length) _fits[y * _w + x] = 0;
             }
@@ -285,7 +288,7 @@ public sealed class Pathfinder
         var from = start;
         for (int i = 0; i < path.Count; i++)
         {
-            float? z = _area.Walkmesh.GroundHeight(path[i].X, path[i].Y, from.Z, MaxStep, ignoreClosedDoors: _passClosedDoors);
+            float? z = Ground.GroundHeight(path[i].X, path[i].Y, from.Z, MaxStep, ignoreClosedDoors: _passClosedDoors);
             if (z == null) return null;
             if (i < path.Count - 1) path[i] = path[i] with { Z = z.Value };
             if (!ClearOfOthers(from, path[i])) return null;
@@ -358,7 +361,7 @@ public sealed class Pathfinder
     /// </summary>
     bool Walkable(Vector3 from, Vector3 to)
     {
-        if (_area.Walkmesh.Trace(from, to, MaxStep, ignoreClosedDoors: _passClosedDoors) < 0.999f) return false;
+        if (Ground.Trace(from, to, MaxStep, ignoreClosedDoors: _passClosedDoors) < 0.999f) return false;
         var d = new Vector2(to.X - from.X, to.Y - from.Y);
         float len = d.Length();
         if (_radius <= 0.05f || len <= 2 * _radius) return true;
@@ -366,16 +369,16 @@ public sealed class Pathfinder
         var side = new Vector3(-d.Y * _radius, d.X * _radius, 0);
         var a = from + new Vector3(d.X, d.Y, 0) * _radius;
         var b = to - new Vector3(d.X, d.Y, 0) * _radius;
-        a.Z = _area.Walkmesh.GroundHeight(a.X, a.Y, from.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) ?? from.Z;
-        b.Z = _area.Walkmesh.GroundHeight(b.X, b.Y, to.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) ?? to.Z;
+        a.Z = Ground.GroundHeight(a.X, a.Y, from.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) ?? from.Z;
+        b.Z = Ground.GroundHeight(b.X, b.Y, to.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) ?? to.Z;
         // Half way out too: a door's leaf is thinner than a creature.
         return Side(a + side, b + side) && Side(a - side, b - side) && Side(a + side / 2, b + side / 2) && Side(a - side / 2, b - side / 2);
     }
 
     bool Side(Vector3 a, Vector3 b)
     {
-        if (_area.Walkmesh.GroundHeight(a.X, a.Y, a.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) is not { } z) return false;
-        return _area.Walkmesh.Trace(new Vector3(a.X, a.Y, z), b, MaxStep, ignoreClosedDoors: _passClosedDoors) >= 0.999f;
+        if (Ground.GroundHeight(a.X, a.Y, a.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) is not { } z) return false;
+        return Ground.Trace(new Vector3(a.X, a.Y, z), b, MaxStep, ignoreClosedDoors: _passClosedDoors) >= 0.999f;
     }
 
     /// <summary>A straight walk: the walkmesh allows it and it passes no obstacle.</summary>
@@ -428,7 +431,7 @@ public sealed class Pathfinder
                 foreach (float f in new[] { 0.9f, 0.75f, 0.6f, 0.45f, 0.3f, 0.15f })
                 {
                     var p = Vector2.Lerp(new Vector2(v.X, v.Y), target, f);
-                    if (_area.Walkmesh.GroundHeight(p.X, p.Y, v.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) is not { } z) continue;
+                    if (Ground.GroundHeight(p.X, p.Y, v.Z, MaxStep, ignoreClosedDoors: _passClosedDoors) is not { } z) continue;
                     var moved = new Vector3(p.X, p.Y, z);
                     if (Clear(prev, moved) && Clear(moved, next)) { path[i] = moved; break; }
                 }
@@ -456,7 +459,7 @@ public sealed class Pathfinder
             // Too tight for the creature's sides: at least the centre line must be walkable.
             if (furthest < 0)
             {
-                if (_area.Walkmesh.Trace(anchor, cells[i], MaxStep, ignoreClosedDoors: _passClosedDoors) < 0.999f) return null;
+                if (Ground.Trace(anchor, cells[i], MaxStep, ignoreClosedDoors: _passClosedDoors) < 0.999f) return null;
                 furthest = i;
             }
             result.Add(cells[furthest]);
@@ -493,7 +496,13 @@ public sealed class Pathfinder
 
 public sealed partial class Area
 {
-    Pathfinder? _pathfinder, _movementPathfinder;
+    Pathfinder? _pathfinder, _movementPathfinder, _swimPathfinder, _swimMovementPathfinder;
+
+    /// <summary>The finder for a mover: through closed doors or not, over deep water too for swimmers.</summary>
+    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim) =>
+        !swim ? (passClosedDoors ? MovementPathfinder : Pathfinder)
+        : passClosedDoors ? _swimMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, swim: true)
+        : _swimPathfinder ??= new Pathfinder(this, swim: true);
     public Pathfinder Pathfinder => _pathfinder ??= new Pathfinder(this);
     /// <summary>Scripted movement plans through closed doors; collision raises OnBlocked so scripts may open them.</summary>
     public Pathfinder MovementPathfinder => _movementPathfinder ??= new Pathfinder(this, passClosedDoors: true);

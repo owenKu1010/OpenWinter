@@ -25,6 +25,7 @@ public sealed class AreaLoader
     }
 
     bool Walkable(int surface) => _surfaces.Get(surface, "Walk") == "1";
+    bool Swimmable(int surface) => !Walkable(surface) && _surfaces.Get(surface, "IsWater") == "1";
 
     public Area Load(string resref)
     {
@@ -123,7 +124,7 @@ public sealed class AreaLoader
             {
                 int surface = f / 3 < mesh.FaceSurfaces.Length ? mesh.FaceSurfaces[f / 3] : 0;
                 wm.Add(Vector3.Transform(mesh.Vertices[mesh.Indices[f]], m), Vector3.Transform(mesh.Vertices[mesh.Indices[f + 1]], m),
-                    Vector3.Transform(mesh.Vertices[mesh.Indices[f + 2]], m), surface, Walkable(surface), owner);
+                    Vector3.Transform(mesh.Vertices[mesh.Indices[f + 2]], m), surface, Walkable(surface), owner, Swimmable(surface));
             }
         }
     }

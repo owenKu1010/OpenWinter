@@ -30,7 +30,7 @@ public static class Movement
     /// </summary>
     public static float MaxSpeed(World world, Creature c, out bool walking)
     {
-        float factor = Rules.CreatureRules.MovementSpeedFactor(world, c);
+        float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * Rules.CreatureRules.SwimSpeedFactor(world, c);
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;
@@ -73,7 +73,7 @@ public static class Movement
                     c.MoveBlockedBy = door.Id;
                     Stop(c);
                 }
-                else if (TryMove(c, step) is { } p)
+                else if (TryMove(world, c, step) is { } p)
                 {
                     var to = length >= dist ? new Vector3(goal.X, goal.Y, p.Z) : p;
                     var blocking = PersonalSpace.Step(world, c, to);
@@ -112,8 +112,8 @@ public static class Movement
                 c.Facing = LerpAngle(c.Facing, wanted, Math.Clamp(TurnRate * dt, 0, 1));
                 var forward = new Vector2(MathF.Cos(c.Facing), MathF.Sin(c.Facing));
                 var step = forward * speed * dt;
-                var next = Unblocked(world, c, TryMove(c, step)) ?? Unblocked(world, c, TryMove(c, new Vector2(step.X, 0)))
-                    ?? Unblocked(world, c, TryMove(c, new Vector2(0, step.Y)));
+                var next = Unblocked(world, c, TryMove(world, c, step)) ?? Unblocked(world, c, TryMove(world, c, new Vector2(step.X, 0)))
+                    ?? Unblocked(world, c, TryMove(world, c, new Vector2(0, step.Y)));
                 // Blocked (a wall, the walkmesh edge, a busy creature): stand still rather than walk on the spot.
                 if (next is { } p)
                 {
@@ -188,18 +188,21 @@ public static class Movement
     static Vector3? Unblocked(World world, Creature c, Vector3? next) =>
         next is { } p && PersonalSpace.Step(world, c, p) == null ? p : null;
 
-    static Vector3? TryMove(Creature c, Vector2 step) => Step(c.Area!, c.Position, step);
+    static Vector3? TryMove(World world, Creature c, Vector2 step) => Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step);
 
     /// <summary>
     /// Where a step from <paramref name="from"/> lands on the ground, or null where the walkmesh doesn't let a creature
     /// go (a wall, a footprint, a drop). Paths are planned with <see cref="Areas.Walkmesh.Trace"/>, which agrees with
     /// this for every step size.
     /// </summary>
-    public static Vector3? Step(Area area, Vector3 from, Vector2 step)
+    public static Vector3? Step(Area area, Vector3 from, Vector2 step) => Step(area.Walkmesh, from, step);
+
+    /// <summary>As above on a given view of the ground (<see cref="Areas.Walkmesh.Swimming"/> for swimmers).</summary>
+    public static Vector3? Step(Walkmesh ground, Vector3 from, Vector2 step)
     {
         if (step.LengthSquared() < 1e-12f) return null;
         var target = from + new Vector3(step.X, step.Y, 0);
-        var z = area.Walkmesh.GroundHeight(target.X, target.Y, from.Z, MaxStep);
+        var z = ground.GroundHeight(target.X, target.Y, from.Z, MaxStep);
         if (z == null) return null;
         target.Z = z.Value;
         return target;
