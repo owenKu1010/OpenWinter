@@ -1240,18 +1240,18 @@ Quickbar slot 10	快捷栏第 10 格
 Quickbar slot 11	快捷栏第 11 格
 Quickbar slot 12	快捷栏第 12 格
 
-# ---- 点法导入／导出 ----
-Import build	导入点法
-Export build	导出点法
-Fill in the picks from a build file	从点法文件填入各项选择
+# ---- 套组导入／导出 ----
+Import build	导入套组
+Export build	导出套组
+Fill in the picks from a build file	从套组文件填入各项选择
 Save these picks to a file, to keep or share	把目前的选择存成文件，可保留或分享
 Saved to {0}	已保存到 {0}
-The file is too large to be a build.	文件太大，不是点法文件。
+The file is too large to be a build.	文件太大，不是套组文件。
 The file is not valid JSON.	文件内容无法读取（不是有效的 JSON）。
-This is not an OpenWinter build file.	这不是 OpenWinter 的点法文件。
-This build file is from another version of OpenWinter.	这个点法文件来自其他版本的 OpenWinter。
-The build names no class.	点法文件里没有职业。
-The build is filled in. Check each step: choices the rules refuse are marked there.	点法已填入。请逐步检查：不符合规则的选择会在该步骤标出。
+This is not an OpenWinter build file.	这不是 OpenWinter 的套组文件。
+This build file is from another version of OpenWinter.	这个套组文件来自其他版本的 OpenWinter。
+The build names no class.	套组文件里没有职业。
+The build is filled in. Check each step: choices the rules refuse are marked there.	套组已填入。请逐步检查：不符合规则的选择会在该步骤标出。
 Left out, not in this module:	本模组没有、已略过的项目：
 {0} can't be taken at first level.	{0}不能在 1 级选择。
 {0} can't be taken now.	目前不能选择{0}。

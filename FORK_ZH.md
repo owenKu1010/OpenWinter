@@ -21,7 +21,7 @@
 | Spells: PRC caster level for classes past 255 | PRC8 脚本按写死的职业名单算施法者等级，认不得第 256 列以后的职业；法术脚本执行期间把这些职业的加级加进 `PRC_CASTERLEVEL_ADJUSTMENT`，跑完扣回（物品、天生能力、作弊施放不加；延迟指令与范围效果心跳看不到） |
 | UI: translatable interface text | OpenWinter 写死的英文改由 `localization/cn.tsv` 提供译文（Godot 内建翻译；改译文不用编译）。目前涵盖主菜单、选项、按键、读档、建角、升级、角色卡、物品栏、商店、法术书、轮盘菜单、能力面板、DM 工具等；其他界面拼出来的句子和直接绘制的文字还没接上。参与方法见 `docs/TRANSLATING.md` |
 | Modern UI: class search and source tags | 现代界面建角与升级的职业步骤加搜寻框（中文名、拼音首字母、classes.2da Label、来源标签），升级另有「只看可选」；卡片左上角标来源：PRC8（模组带 PRC8 且非原版职业、列号 ≤255）、ZH（列号 ≥256，本分叉新增，暂定代号）、怪物等级（生物类型职业 11–19、21–26 与 PRC8 的植物） |
-| Modern UI: build files | 现代界面建角与升级可「导出点法／导入点法」（JSON）：职业、套组、属性、技能、专长、法术、领域、学派、魔宠与伙伴；建角另含起始属性与阵营。按 2DA Label 比对，职业表列号改动仍可用，对不到的项目略过并列出；规则照常检查。经典界面未做 |
+| Modern UI: build files | 现代界面建角与升级可「导出套组／导入套组」（JSON）：职业、套组、属性、技能、专长、法术、领域、学派、魔宠与伙伴；建角另含起始属性与阵营。按 2DA Label 比对，职业表列号改动仍可用，对不到的项目略过并列出；规则照常检查。经典界面未做 |
 | Modern UI: OpenDragonUI skin | 整合 OpenDragonUI 套件：主菜单居中与 Logo、新游戏三级模组浏览器（右键收藏）、加载画面、选项页「确定」钮与双线框；`ui/icons`、`ui/loading`、`ui/fonts/ui.ttf` 放在程序旁即可换皮（素材不入库）。套件自带的「展开快捷栏」未采用，沿用本分叉的第二、三排 |
 | Modern UI: movable interface | 现代界面的视窗拖标题列时吸附到萤幕边缘、中线与其他视窗／HUD（按住 Shift 不吸附）并记住位置；游戏选单「调整界面位置」可拖动 HUD 六块（头像与队伍、目标与提示、右上区域、快捷列、功能按钮、聊天），「全部还原」回预设。存在 user://ui-layout.json。经典界面与模组的 NUI 视窗不在内 |
 | Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
