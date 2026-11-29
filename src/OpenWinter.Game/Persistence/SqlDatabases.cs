@@ -1,4 +1,5 @@
 using SQLitePCL;
+using System.Runtime.InteropServices;
 
 namespace OpenWinter.Game.Persistence;
 
@@ -12,6 +13,11 @@ public sealed class SqlDb : IDisposable
     static bool _initialised;
 
     public sqlite3 Handle { get; private set; }
+    /// <summary>
+    /// Scratch directory for temporary SQLite images. Set to the user-data folder so a locked-down or
+    /// antivirus-protected %TEMP% cannot make save loading fail with Access denied.
+    /// </summary>
+    public static string? ScratchDir;
     /// <summary>File on disk, or null for an in-memory database.</summary>
     public string? FilePath { get; }
     /// <summary>Tables scripts may read but not write (the campaign database's builtin tables).</summary>
@@ -176,29 +182,53 @@ public sealed class SqlDb : IDisposable
         Exec("VACUUM");
     }
 
-    /// <summary>The whole database as a SQLite file image.</summary>
+    /// <summary>
+    /// The whole database as a SQLite file image.
+    /// Uses SQLite's own serializer instead of a temp file + sqlite3_backup: the backup path crashed
+    /// (0xC0000005) whenever the destination temp file could not be opened, because the open result
+    /// and a null backup handle were not checked. The serializer keeps the image in memory and does
+    /// not depend on %TEMP% being writable.
+    /// </summary>
     public byte[] Serialize()
     {
-        string temp = Path.Combine(Path.GetTempPath(), $"openwinter-sql-{Guid.NewGuid():N}.sqlite3");
+        if (!IsOpen) throw new ObjectDisposedException(nameof(SqlDb));
+        IntPtr image = raw.sqlite3_serialize(Handle, "main", out long size, 0);
+        if (image == IntPtr.Zero)
+            throw new InvalidOperationException($"sqlite: cannot serialize database ({ErrorMessage})");
         try
         {
-            raw.sqlite3_open_v2(temp, out var dest, raw.SQLITE_OPEN_READWRITE | raw.SQLITE_OPEN_CREATE, null);
-            using (dest)
-            {
-                var b = raw.sqlite3_backup_init(dest, "main", Handle, "main");
-                raw.sqlite3_backup_step(b, -1);
-                raw.sqlite3_backup_finish(b);
-                raw.sqlite3_close_v2(dest);
-            }
-            return File.ReadAllBytes(temp);
+            if (size <= 0) return [];
+            if (size > int.MaxValue) throw new InvalidOperationException("sqlite: database image is too large");
+            var bytes = new byte[(int)size];
+            Marshal.Copy(image, bytes, 0, bytes.Length);
+            return bytes;
         }
-        finally { TryDelete(temp); }
+        finally { raw.sqlite3_free(image); }
     }
 
     /// <summary>Replaces this database's contents with a SQLite file image.</summary>
     public void Load(byte[] image)
     {
-        string temp = Path.Combine(Path.GetTempPath(), $"openwinter-sql-{Guid.NewGuid():N}.sqlite3");
+        string? temp = null;
+        Exception? writeError = null;
+        foreach (string dir in new[] { ScratchDir, Path.GetTempPath(), AppContext.BaseDirectory })
+        {
+            if (string.IsNullOrEmpty(dir)) continue;
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string candidate = Path.Combine(dir, $"openwinter-sql-{Guid.NewGuid():N}.sqlite3");
+                File.WriteAllBytes(candidate, image);
+                temp = candidate;
+                break;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                writeError = e;
+            }
+        }
+        if (temp == null)
+            throw new IOException("sqlite: cannot write a temporary database image", writeError);
         try
         {
             File.WriteAllBytes(temp, image);
