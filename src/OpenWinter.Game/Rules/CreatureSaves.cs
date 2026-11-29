@@ -107,6 +107,16 @@ public static partial class CreatureRules
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell);
 
     /// <summary>
+    /// Spellcraft's save bonus: NWN gives +1 to saves against spells per 5 base ranks (it helps against the spell's
+    /// DC); the PnP ruleset option turns it off. Only spell saves get it (see <see cref="RollSpellSave"/>).
+    /// </summary>
+    public static int SpellcraftSaveBonus(World w, Creature c)
+    {
+        if (Combat.RulesToggles.PnpSkillBonuses) return 0;
+        return SkillRankBase(c, Skills.SkillIds.Spellcraft) / SkillBonusStep(w, "SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS");
+    }
+
+    /// <summary>
     /// Saves against spells that a party member's feat gives the whole party (fork_party_save.2da: Feat, Bonus; the Arcane Scholar of
     /// Candlekeep's Spell Knowledge). Only the best one in the party counts; a creature outside a party has only its own.
     /// </summary>
@@ -133,7 +143,7 @@ public static partial class CreatureRules
             Feedback(w, target, versus, $"{Name(w, target)} : 刻文共鸣 : *immune*");
             return SaveImmune;
         }
-        return RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + (resonance?.Penalty ?? 0));
+        return RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0));
     }
 
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };

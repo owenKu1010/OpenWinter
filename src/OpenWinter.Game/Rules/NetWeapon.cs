@@ -27,7 +27,7 @@ public static class NetWeapon
         var k = EffectConstants.Of(w);
         w.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectEntangle, SubType = k.Extraordinary, Tag = Tag, Creator = thrower.Id, Ints = new[] { EscapeDc } },
             k.Temporary, target, HoldSeconds);
-        w.Output?.SendMessage(target, "你被网缠住了！");
+        w.Output?.SendMessage(target, "You are caught in the net!");
         return true;
     }
 }

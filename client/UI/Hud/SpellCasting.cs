@@ -92,13 +92,13 @@ public sealed class SpellCasting
         };
     }
 
-    public void Cast(int spell, int cls = -1, int meta = 255)
+    public void Cast(int spell, int cls = -1, int meta = 255, bool spontaneous = false)
     {
         Info.TryGetValue(spell, out var info);
         // TargetType bits: 1 self, 2 creature, 4 ground, 8 item, 16 door, 32 placeable, 64 trigger.
         if (info == null || info.TargetType is 0 or 1)
         {
-            Session.Request("cast-spell", new { spell, @class = cls, meta, pnp = Settings.Current.Interface.TurnRules == 1 });
+            Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1 });
             return;
         }
         // 范围法术：在地上画作用范围（形状/尺寸见 AoeShape）
@@ -106,11 +106,11 @@ public sealed class SpellCasting
         Interaction.Targeting = (target, ground) =>
         {
             Interaction.Targeting = null;
-            if (target != null) Session.Request("cast-spell", new { spell, @class = cls, meta, pnp = Settings.Current.Interface.TurnRules == 1, target = target.ObjectId });
-            else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("cast-spell", new { spell, @class = cls, meta, pnp = Settings.Current.Interface.TurnRules == 1, pos = new[] { g.X, g.Y, g.Z } });
+            if (target != null) Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1, target = target.ObjectId });
+            else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1, pos = new[] { g.X, g.Y, g.Z } });
         };
         if ((info.TargetType & 8) != 0)
-            Interaction.ItemTargeting = item => Session.Request("cast-spell", new { spell, @class = cls, meta, target = item });
+            Interaction.ItemTargeting = item => Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, target = item });
     }
 
     /// <summary>最近一次施法的施法者等级（快捷施法用它判断这一环还能不能放）。</summary>

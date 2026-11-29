@@ -253,17 +253,17 @@ public static class PrcManeuvers
             if (m.Feat != feat) continue;
             int cls = cc.Class;
             if (m.Type == TypeStance) return true;                     // 架势随时可用，不消耗
-            if (cls == 236 && Recovering(c)) { why = "本轮正在恢复招式，不能出招。"; return false; }
+            if (cls == 236 && Recovering(c)) { why = "You are recovering maneuvers this round and cannot use one."; return false; }
             if (cls == 234)
             {
-                if (!Granted(w, c, cls).Contains(m.Spell)) { why = "这个招式还没被授予（十字军靠每回合授予）。"; return false; }
+                if (!Granted(w, c, cls).Contains(m.Spell)) { why = "This maneuver has not been granted yet (a crusader is granted maneuvers each round)."; return false; }
             }
             else if (!Readied(w, c, cls).Contains(m.Spell))
             {
-                why = "这个招式不在准备名单里：先在招式书的「准备」里勾上。";
+                why = "This maneuver is not on the readied list: tick it on the Prepare page of the maneuver book first.";
                 return false;
             }
-            if (Expended(w, c, cls).Contains(m.Spell)) { why = "这个招式本场遭遇已经用过，需要恢复。"; return false; }
+            if (Expended(w, c, cls).Contains(m.Spell)) { why = "This maneuver has already been used this encounter and needs recovering."; return false; }
             return true;
         }
         return true;
@@ -549,7 +549,7 @@ public static class PrcManeuvers
 
     public static string TypeName(int type) => type switch
     {
-        TypeStance => "架势", TypeStrike => "打击", TypeCounter => "应对", TypeBoost => "增幅", _ => "其它",
+        TypeStance => "Stance", TypeStrike => "Strike", TypeCounter => "Counter", TypeBoost => "Boost", _ => "Other",
     };
 
     /// <summary>招式名：优先 spells.2da 里真实效果行的 Name（PRC 就是这么取名的），退回 feat 名。

@@ -18,7 +18,7 @@ public partial class TurnBar : Control
 
     static readonly (string Key, string Label)[] Pips =
     {
-        ("standard", "标准"), ("swift", "迅捷"), ("immediate", "反应"), ("aoo", "借机"),
+        ("standard", UiLanguage.T("Std")), ("swift", UiLanguage.T("Swft")), ("immediate", UiLanguage.T("Imm")), ("aoo", UiLanguage.T("AoO")),
     };
 
     bool _haveData;
@@ -88,7 +88,7 @@ public partial class TurnBar : Control
         t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     /// <summary>把「回合动作规则」同步给服务端（服务端按 PnP 模式决定轮边界重置借机攻击）。</summary>
-    bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar;
+    bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar, _sentSkills;
 
     void SyncRules()
     {
@@ -101,7 +101,8 @@ public partial class TurnBar : Control
         bool ea = game.PnpExpertise;
         bool crit = game.PnpCritNoStack;
         bool familiar = game.PnpFamiliars;
-        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar) return;
+        bool skills = game.PnpSkillBonuses;
+        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar && skills == _sentSkills) return;
         _sentRules = true;
         _sentPnp = pnp;
         _sentArmor = armor;
@@ -109,7 +110,8 @@ public partial class TurnBar : Control
         _sentEa = ea;
         _sentCrit = crit;
         _sentFamiliar = familiar;
-        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
+        _sentSkills = skills;
+        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, skillBonuses = skills, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
     }
 
     public override void _Process(double delta)
@@ -168,10 +170,10 @@ public partial class TurnBar : Control
 
     static string ActionName(string key) => key switch
     {
-        "standard" => "准",
-        "move" => "移",
-        "swift" => "捷",
-        "immediate" => "应",
-        _ => "由",
+        "standard" => UiLanguage.T("Std"),
+        "move" => UiLanguage.T("Move"),
+        "swift" => UiLanguage.T("Swft"),
+        "immediate" => UiLanguage.T("Imm"),
+        _ => UiLanguage.T("Oth"),
     };
 }

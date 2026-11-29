@@ -206,6 +206,8 @@ public partial class Main : Node3D
             world.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.EpicAttacks;
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
+            world.PnpSpontaneousCasting = Settings.Current.Gameplay.PnpSpontaneousCasting;
+            world.PnpNeutralClericInflict = Settings.Current.Gameplay.PnpNeutralClericInflict;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -214,6 +216,8 @@ public partial class Main : Node3D
                     _server.World.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && s.Convenience.EpicAttacks;
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
+                    _server.World.PnpSpontaneousCasting = s.Gameplay.PnpSpontaneousCasting;
+                    _server.World.PnpNeutralClericInflict = s.Gameplay.PnpNeutralClericInflict;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -325,8 +329,14 @@ public partial class Main : Node3D
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
         Spellbook = SpellbookPanel.Create(_session, Casting);
+        // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
+        Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
         hud.AddChild(Spellbook);
         QuickCast = QuickCastPanel.Create(_session, Casting);
+        // 快速增益的「队友」标签要列队伍成员；✎ 打开法术书编对应方案
+        QuickCast.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
+        QuickCast.SelfNameSource = () => _hudState?.Self?.Name;
+        QuickCast.EditBuffPlan = target => Spellbook.ShowBuffPlan(target);
         hud.AddChild(QuickCast);
         // Action bar, radial (right-click) menu and abilities window (K).
         ActionBar = new ActionBar { Session = _session, Casting = Casting };

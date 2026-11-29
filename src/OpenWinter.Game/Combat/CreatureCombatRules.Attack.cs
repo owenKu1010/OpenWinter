@@ -120,6 +120,11 @@ public sealed partial class CreatureCombatRules
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }
         if (!s.Unarmed && !s.Creature && s.ProficiencyFeats.Length > 0 && !s.ProficiencyFeats.Any(f => Has(c, f))) b -= 4;
+        // 猴爪（PnP）：用它单手使「太大才双手」的武器时，攻击 -2（PRC 脚本里的 SetCompositeAttackBonus
+        // 在 OpenWinter 没有实现，所以由规则层出这一条）。
+        if (!a.Ranged && TwoHandedWeapons.HasMonkeyGrip(_w, c)
+            && TwoHandedWeapons.MonkeyGripMakesItOneHanded(BaseItems, s.BaseItem, c.Size))
+            b += RI("MONKEY_GRIP_ATTACK_PENALTY", -2);
         return b;
     }
 

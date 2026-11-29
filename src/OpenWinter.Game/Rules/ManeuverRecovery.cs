@@ -135,6 +135,6 @@ public static class ManeuverRecovery
         if (cls == 234) return;                       // 十字军没有恢复（靠每回合的授予）
         // 贤者之剑：一个全回合动作的快速冥想，**只恢复一个**已消耗的招式
         if (spell > 0) { RecoverOne(w, c, cls, spell); w.Output?.FloatingText(c, "已恢复 1 个招式。", false); }
-        else w.Output?.SendMessage(c, "贤者之剑一次只能恢复一个招式：在招式书上对那个招式点恢复。");
+        else w.Output?.SendMessage(c, "A warblade recovers one maneuver at a time: click Recover on that maneuver in the maneuver book.");
     }
 }

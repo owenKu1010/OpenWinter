@@ -120,14 +120,14 @@ public static class ManeuverPlanner
         {
             var forgetInfo = ManeuverLearning.Entry(w, cls, ch.ManeuverSwapForget);
             if (forgetInfo == null || !known.Contains(ch.ManeuverSwapForget))
-                plan.Errors.Add(new("spells", "要换掉的招式不在你的已知招式里。"));
+                plan.Errors.Add(new("spells", "The maneuver to swap out is not one you know."));
             else if (forgetInfo.Value.Type == PrcManeuvers.TypeStance)
-                plan.Errors.Add(new("spells", "架势不能更换：只能替换普通招式。"));
+                plan.Errors.Add(new("spells", "Stances cannot be swapped; only ordinary maneuvers can."));
             else
             {
                 var learnInfo = ManeuverLearning.Entry(w, cls, ch.ManeuverSwapLearn);
                 if (learnInfo == null || learnInfo.Value.Type == PrcManeuvers.TypeStance)
-                    plan.Errors.Add(new("spells", "换招式只能换成普通招式，不能换成架势。"));
+                    plan.Errors.Add(new("spells", "A swap must be for an ordinary maneuver, not a stance."));
                 else
                 {
                     var without = new HashSet<int>(known);
@@ -151,12 +151,12 @@ public static class ManeuverPlanner
             bool stance = m.Type == PrcManeuvers.TypeStance;
             if (pickedNow.Contains(m.Spell)) { plan.ManeuverEntries.Add((m.Spell, m.Level, stance, true, "")); continue; }
             string? why =
-                (m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0 ? "不是本职业流派"
+                (m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0 ? "not a discipline of this class"
                 : m.Level > cap ? $"武术家等级不够（上限 {cap} 级）"
-                : known.Contains(m.Spell) ? "已经会了"
+                : known.Contains(m.Spell) ? "already known"
                 : ManeuverLearning.WhySpell(w, cls, il, m.Spell, stance, running);
             if (why == null && (stance ? pickedStancesNow >= stanceSlots : pickedManeuversNow >= maneuverSlots))
-                why = stance ? "架势名额已用完" : "招式名额已用完";
+                why = stance ? "no stance slots left" : "no maneuver slots left";
             plan.ManeuverEntries.Add((m.Spell, m.Level, stance, why == null, why ?? ""));
         }
     }
@@ -175,6 +175,6 @@ public static class ManeuverPlanner
         foreach (var (_, spells) in ch.Spells)
             foreach (var spell in spells)
                 if (ManeuverLearning.IsManeuverSpell(w, cls, spell))
-                    plan.Errors.Add(new("spells", "这一级没有新的招式名额。"));
+                    plan.Errors.Add(new("spells", "This level has no new maneuver slots."));
     }
 }

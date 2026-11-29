@@ -467,14 +467,14 @@ public sealed partial class GameServer : IWorldOutput
     {
         if (!Combat.RulesToggles.PnpExpertise)
         {
-            World.Output?.SendMessage(pc, "寓守于攻挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。");
+            World.Output?.SendMessage(pc, "Combat expertise is not switched on (Options → Gameplay → D&D 3.5 ruleset).");
             return true;
         }
         int step = Combat.RulesToggles.ExpertiseStep(pc);
         if (parts.Length == 1)
         {
             World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：当前 -{step} 命中 / +{step} AC。/ea + 加一档，/ea off 关闭（上限 5）。"
-                : "寓守于攻：关闭（上限 5）。/ea 数字 或 /ea + 开启。");
+                : "Combat expertise: off (up to 5). /ea <number> or /ea + to switch it on.");
             return true;
         }
         string arg = parts[1].ToLowerInvariant();
@@ -483,7 +483,7 @@ public sealed partial class GameServer : IWorldOutput
         else if (arg == "-") step = Math.Max(0, step - 1);
         else if (arg == "max") step = 5;
         else if (int.TryParse(arg, out int want)) step = Math.Clamp(want, 0, 5);
-        else { World.Output?.SendMessage(pc, "用法：/ea [数字|+|-|off|max]"); return true; }
+        else { World.Output?.SendMessage(pc, "Usage: /ea [number|+|-|off|max]"); return true; }
         Combat.RulesToggles.SetExpertiseStep(pc, step);
         Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeExpertise, step > 0);
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedExpertise, false);
@@ -501,7 +501,7 @@ public sealed partial class GameServer : IWorldOutput
         if (isEa) return ExpertiseCommand(pc, parts);
         if (!Combat.RulesToggles.PnpPowerAttack)
         {
-            World.Output?.SendMessage(pc, "猛力攻击挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。");
+            World.Output?.SendMessage(pc, "Power attack is not switched on (Options → Gameplay → D&D 3.5 ruleset).");
             return true;
         }
         int bab = Math.Max(1, Rules.CreatureRules.BaseAttackBonus(World, pc));
@@ -521,7 +521,7 @@ public sealed partial class GameServer : IWorldOutput
         else if (int.TryParse(arg, out int want)) step = Math.Clamp(want, 0, bab);
         else
         {
-            World.Output?.SendMessage(pc, "用法：/pa [数字|+|-|off|max]");
+            World.Output?.SendMessage(pc, "Usage: /pa [number|+|-|off|max]");
             return true;
         }
         Combat.RulesToggles.SetPowerAttackStep(pc, step);
@@ -529,7 +529,7 @@ public sealed partial class GameServer : IWorldOutput
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
         World.Output?.SendMessage(pc, step > 0
             ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-            : "猛力攻击：关闭");
+            : "Power attack: off");
         return true;
     }
 
@@ -633,6 +633,21 @@ public sealed partial class GameServer : IWorldOutput
                 if (World.Scripts?.Definitions.Constants.TryGetValue("EFFECT_TYPE_" + parts[1].ToUpperInvariant(), out var c) != true || !int.TryParse(c.Value, out int type)) return true;
                 float seconds = parts.Length > 2 && float.TryParse(parts[2], out var sec) ? sec : 60;
                 World.System<Rules.EffectSystem>().Apply(new Scripting.Effect { Type = type, Ints = [2, 2, 0, 0, 0, 0, 0, 0] }, 1, pc, seconds);
+                return true;
+            }
+            case "buff":
+            {
+                // 快速增益（游戏自带）：把身上已准备 / 已知的自身增益法术逐个放出去。
+                // 每个都走真实法术位（SpellSlots.Find 挑位并定 CL），超魔按该位结算——不是凭空加效果。
+                var quick = Spells.QuickBuff.Candidates(World, pc);
+                if (quick.Count == 0)
+                {
+                    SendMessage(pc, "One-click buff: no self-buffs can be cast (nothing prepared, or the slots are spent).");
+                    return true;
+                }
+                ActionQueues.Clear(World, pc);
+                int queued = Spells.QuickBuff.Cast(World, pc);
+                SendMessage(pc, $"快速增益：排入 {queued} 个法术，逐个消耗法术位。");
                 return true;
             }
             case "explore" when pc.Area is { } exploreArea:
@@ -1230,6 +1245,8 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
+                    // 猴爪：客户端据此把巨剑等按单手握持画（规则层的双手判定不受影响）
+                    MonkeyGrip = Combat.TwoHandedWeapons.HasMonkeyGrip(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;

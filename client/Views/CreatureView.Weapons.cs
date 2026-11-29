@@ -18,7 +18,7 @@ public partial class CreatureView
         int Base(int slot) => a.Equipment.FirstOrDefault(e => e.Slot == slot)?.BaseItem ?? -1;
         int right = Base(PartBasedBuilder.SlotRight);
         return WeaponStances.For(items, size, right, Base(PartBasedBuilder.SlotLeft),
-            row => row == right && PartBasedBuilder.HoldsAnimatedItem(model, PartBasedBuilder.SlotRight));
+            row => row == right && PartBasedBuilder.HoldsAnimatedItem(model, PartBasedBuilder.SlotRight), a.MonkeyGrip);
     }
 
     /// <summary>

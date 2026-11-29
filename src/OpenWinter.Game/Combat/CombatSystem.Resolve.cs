@@ -716,6 +716,7 @@ public sealed partial class CombatSystem
     public WeaponStances.Stance StanceOf(Creature c)
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
-        return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.Size, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand));
+        return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.Size, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
+            monkeyGrip: TwoHandedWeapons.HasMonkeyGrip(_world, c));
     }
 }

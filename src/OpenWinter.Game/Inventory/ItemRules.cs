@@ -72,14 +72,11 @@ public sealed class ItemRules
     public bool FitsWielder(int baseItem, int creatureSize) =>
         !IsWeapon(baseItem) || (WeaponSize(baseItem) <= creatureSize + 1 && WeaponSize(baseItem) >= creatureSize - 2);
 
-    /// <summary>Needs both hands for a creature of this size (bows, crossbows, polearms, double weapons, or too big).</summary>
-    public bool IsTwoHanded(int baseItem, int creatureSize)
-    {
-        if (!IsWeapon(baseItem)) return false;
-        int wield = WeaponWield(baseItem);
-        if (wield is 4 or 5 or 6 or 8) return true;
-        return WeaponSize(baseItem) > Math.Max(1, creatureSize);
-    }
+    /// <summary>Needs both hands for this creature (bows, crossbows, polearms, double weapons, or too big).
+    /// 猴爪（PnP）让它能单手使用这类「太大才双手」的武器：力量 1 倍、猛力 +N、攻击 -2。</summary>
+    public bool IsTwoHanded(int baseItem, Creature c) =>
+        IsWeapon(baseItem) && Combat.TwoHandedWeapons.NeedsBothHands(BaseItems, baseItem, c.Size,
+            Combat.TwoHandedWeapons.HasMonkeyGrip(_world, c));
 
     /// <summary>Average damage of one hit with the base weapon, plus enhancement and damage bonus properties (for ActionEquipMostDamaging*).</summary>
     public float AverageDamage(Item item)

@@ -29,6 +29,8 @@ public sealed partial class World
     /// </summary>
     public bool EpicAttackProgression;
 
+
+
     /// <summary>
     /// 选装 mod「卷宗全表选法术」（选项 → 便利性调整，默认关）：卷宗升级时从 cls_spell_archv 的
     /// 全部条目选（含 Advanced Learning 与纯奥术），不再只列 AL=0 的牧师/普通表。
@@ -41,6 +43,15 @@ public sealed partial class World
     /// 同环不重复；施放任意已准备的法术时按环位扣一次法术位，而不是消耗某个具体准备的次数。
     /// </summary>
     public bool FiveESpellPrep;
+
+    /// <summary>
+    /// 3.5 自发转换（默认关）：牧师/德鲁伊等能把已准备的法术换成同环或更低环的
+    /// 治疗/造成伤害（牧师）或召唤自然盟友（德鲁伊）法术；牧师按阵营限制治疗或造伤。
+    /// </summary>
+    public bool PnpSpontaneousCasting;
+
+    /// <summary>中立牧师在 3.5 自发转换中选「造成伤害」而不是「治疗」（默认治疗）。</summary>
+    public bool PnpNeutralClericInflict;
 
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);

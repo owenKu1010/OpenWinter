@@ -16,7 +16,7 @@ public sealed partial class InventorySystem
         c.Equipment.Clear();
         foreach (var (originalSlot, item) in starting)
         {
-            int slot = originalSlot == EquipSlot.LeftHand && Rules.IsTwoHanded(item.BaseItem, c.Size)
+            int slot = originalSlot == EquipSlot.LeftHand && Rules.IsTwoHanded(item.BaseItem, c)
                 ? EquipSlot.RightHand : originalSlot;
             bool legal = (Rules.EquipableSlots(item.BaseItem) & slot) != 0 && HasProficiency(c, item)
                 && Rules.FitsWielder(item.BaseItem, c.Size);

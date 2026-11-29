@@ -386,6 +386,8 @@ public static class SaveGameService
             EpicAttackProgression = current.EpicAttackProgression,
             ArchvAllSpells = current.ArchvAllSpells,
             FiveESpellPrep = current.FiveESpellPrep,
+            PnpSpontaneousCasting = current.PnpSpontaneousCasting,
+            PnpNeutralClericInflict = current.PnpNeutralClericInflict,
         };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();

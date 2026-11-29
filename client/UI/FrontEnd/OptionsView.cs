@@ -133,6 +133,9 @@ public partial class OptionsView : VBoxContainer
     {
         _page = page;
         _capture = null;
+        // 切换一级菜单（如界面/控制/游戏玩法）时必须回到一级页；
+        // 旧实现保留 _sub，导致上一个二级页的内容跟着新一级页继续显示。
+        _sub = null;
         _tabs[page].ButtonPressed = true;
         Rebuild();
     }
@@ -444,7 +447,7 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
-        Toggle("右键轮盘：用原版样式", "打开 = 右键菜单用原版 NWN:EE 的样子（gui_ra_* 图、8 个方位、56 px 圆盘）；关闭 = 用 OpenWinter 自己的现代轮盘（扇形 + 文字标签）。其余界面两边都不变，改完立刻生效。",
+        Toggle("Context radial: original style", "On: the context menu uses the original NWN:EE look (gui_ra_* art, eight directions, a 56 px disc). Off: OpenWinter's own modern radial (a fan with text labels). Nothing else changes either way; it takes effect immediately.",
             i.ClassicRadial, v => i.ClassicRadial = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
@@ -492,26 +495,32 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;
         var g = _work.Gameplay;
         if (Mods.Enabled(Mods.CharGenRoll))
-            Choice("开卡属性规则", "NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次；掷骰是 3.5 的 4d6 去最低，掷 6 组自行分配，种族加值另算。",
-                new List<(int, string)> { (0, "NWN 经典（30 购点）"), (1, "掷骰（4d6 去最低）"), (2, "28 购点"), (3, "32 购点") },
+            Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling is 3.5's 4d6 drop lowest, six sets assigned freely, with racial adjustments on top.",
+                new List<(int, string)> { (0, "NWN classic (30-point buy)"), (1, "Roll (4d6 drop lowest)"), (2, "28-point buy"), (3, "32-point buy") },
                 g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         else
-            Choice("开卡属性规则", "NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。掷骰规则是选装 mod（mods/chargen-roll.txt），默认不提供。",
-                new List<(int, string)> { (0, "NWN 经典（30 购点）"), (2, "28 购点"), (3, "32 购点") },
+            Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling is an optional mod (mods/chargen-roll.txt) and is not offered by default.",
+                new List<(int, string)> { (0, "NWN classic (30-point buy)"), (2, "28-point buy"), (3, "32-point buy") },
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
-        Choice("回合动作规则", "NWN 经典：一轮里可以随意打断攻击去施法，进度条只做提示。PnP（试验）：按 D&D 3.5 拦——一轮只有一次标准/迅捷/立即动作，开始全力攻击后本轮不能再做标准动作（会被排到下一轮）。战斗外不做任何限制。",
-            new List<(int, string)> { (0, "NWN 经典（只提示）"), (1, "PnP（试验）") }, i.TurnRules, v => i.TurnRules = v);
-        Toggle("放宽的军道恢复", "开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。", i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
-        Toggle("护甲 / 盾牌加值修正", "装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。",
+        Choice("Turn actions", "NWN classic: a round's attack can be interrupted to cast at any time; the progress bar is only a hint. PnP (experimental): D&D 3.5 rules — one standard, swift or immediate action per round, and once a full attack begins no further standard action that round (it queues to the next). No restriction outside combat.",
+            new List<(int, string)> { (0, "NWN classic (hint only)"), (1, "PnP (experimental)") }, i.TurnRules, v => i.TurnRules = v);
+        Toggle("Loose maneuver recovery", "On: a maneuver can be recovered with a swift action whenever a swift action is left, without a melee attack this round. Off follows PnP: only after attacking this round, otherwise recovering costs a standard action.", i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
+        Toggle("Armour and shield bonus correction", "A piece's base AC and its enhancement count as one armour (or shield) bonus, and only the highest of a kind applies. Example: +1 full plate is armour bonus 9, so mage armour (+4) no longer stacks on top.",
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);
-        Toggle("PnP 魔宠（3.5）", "开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。",
+        Toggle("PnP familiars (3.5)", "On: familiars come from PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel) and are treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire and ice mephit, and so on).",
             g.PnpFamiliars, v => g.PnpFamiliars = v);
-        Toggle("重击范围扩大不叠加", "3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。",
+        Toggle("3.5 spontaneous conversion", "On: prepared divine casters (cleric, druid and the like) can burn a prepared spell for a cure or inflict of the same or a lower level (cleric), or for summon nature's ally (druid); a cleric's alignment decides between cure and inflict. Off: the original NWN rule, same level only and no alignment split.",
+            g.PnpSpontaneousCasting, v => g.PnpSpontaneousCasting = v);
+        Toggle("Neutral cleric: inflict", "Only with 3.5 spontaneous conversion: a neutral cleric converts to inflict rather than cure. Off (the default) a neutral cleric cures; good clerics always cure and evil ones always inflict.",
+            g.PnpNeutralClericInflict, v => g.PnpNeutralClericInflict = v);
+        Toggle("Critical range increases do not stack", "3.5: keen, impact (keen for bludgeoning) and Improved Critical all double the range and count once; the weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original, where everything stacks (20/x2 becomes 14-20).",
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
-        Toggle("寓守于攻（可选挡位）", "按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。",
+        Toggle("Combat expertise (adjustable)", "D&D 3.5: each -1 to hit buys +1 AC, up to 5. Off uses the original fixed -5/+5 (improved: -10/+10).",
             g.PnpExpertise, v => g.PnpExpertise = v);
-        Toggle("猛力攻击（可选挡位）", "按 3.5 规则：每 -1 命中换 +1 伤害，上限 BAB；双手持用（含两用武器两手握）+2，轻型武器不加伤害。关闭时用原版固定 -5/+5（精通 -10/+10）。",
+        Toggle("Power attack (adjustable)", "D&D 3.5: each -1 to hit buys +1 damage, up to your base attack bonus; a two-handed grip (including both hands on a versatile weapon) gains +2, and light weapons gain nothing. Off uses the original fixed -5/+5 (improved: -10/+10).",
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
+        Toggle("Tumble and Spellcraft (PnP)", "D&D 3.5: Tumble gives no AC, and Spellcraft gives no bonus on saves against spells (it no longer helps against their DC). Off follows the original, where every 5 ranks give +1 AC and +1 on spell saves.",
+            g.PnpSkillBonuses, v => g.PnpSkillBonuses = v);
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
@@ -519,40 +528,44 @@ public partial class OptionsView : VBoxContainer
     void BuildLegacyCleanup()
     {
         var i = _work.Interface;
-        Toggle("卷宗：清理已迁移的法术专长",
-            "开：旧存档里那些已经迁移到原生法术书的卷宗法术专长（Archivist_*）会从专长表删掉，法术本身不受影响；关：不动。",
+        Toggle("Archivist: clear migrated spell feats",
+            "On: archivist spell feats (Archivist_*) already migrated to the native spellbook are removed from a saved character's feat list; the spells themselves are untouched. Off: leave them.",
             i.ArchvFeatCleanup, v => i.ArchvFeatCleanup = v);
-        Toggle("武术：清理旧招式专长",
-            "开：招式专长去重，并删掉已经不在你原生法术书里的残留招式专长（降级、换招式后的废数据）；关：不动。",
+        Toggle("Maneuvers: clear stale maneuver feats",
+            "On: maneuver feats are de-duplicated and any no longer in your native spellbook (left over after level drain or swapping a maneuver) are removed. Off: leave them.",
             i.ManeuverFeatCleanup, v => i.ManeuverFeatCleanup = v);
-        _content.AddChild(Ui.Text("下次进游戏生效；已清理过的角色不会重复扫。", Ui.TextStyle.Small));
+        _content.AddChild(Ui.Text(UiLanguage.T("Takes effect on the next game load; a character already cleaned is not scanned again."), Ui.TextStyle.Small));
     }
 
 
     void BuildConvenience()
     {
         var c = _work.Convenience;
-        Toggle("戏法（0 环）无限次",
-            "0 环法术位只限制「能准备/学会几种」，不限制施放次数。只作用于玩家角色，用的是本作的施法系统。"
-            + "超魔戏法仍按原规则吃更高环位并消耗；准备型仍要先记忆；0 环栏位不能放两个相同的戏法；"
-            + "自发型的 0 环池不再递减，数量显示为 ∞。",
+        Toggle("Unlimited cantrips (level 0)",
+            "Level-0 slots limit only how many cantrips can be prepared or learned, not how often they are cast. Player characters only, through this engine's own casting. "
+            + "Metamagic cantrips still use and spend a higher slot; prepared casters still memorise first; a level-0 slot still cannot hold two of the same cantrip; "
+            + "a spontaneous caster's level-0 pool no longer runs down and the count shows ∞.",
             c.UnlimitedCantrips, v => c.UnlimitedCantrips = v);
-        Toggle("传奇攻击次数（无冬之夜 2）",
-            "传奇等级给的 BAB 也计入攻击次数：总 BAB 每 +5 多一次攻击，不再卡在 4 次。"
-            + "例：40 级纯战士 BAB 30 → 6 次（+30/+25/+20/+15/+10/+5）。"
-            + "武僧取消 1 代的 3 点快速进程，与所有人一样按 5 点步长迭代。"
-            + "不含专长、法术、急速等给出的额外攻击；弩的攻击次数上限照旧。",
+        Toggle("Epic attack progression (Neverwinter Nights 2)",
+            "Base attack bonus from epic levels counts towards the number of attacks: every +5 of total BAB adds one attack, no longer capped at four. "
+            + "Example: a 40th-level fighter with BAB 30 gets six (+30/+25/+20/+15/+10/+5). "
+            + "The monk loses the first game's three-point progression and steps by five like everyone else. "
+            + "Attacks from feats, spells, haste and the like are not included; crossbows keep their own cap.",
             c.EpicAttacks, v => c.EpicAttacks = v);
-        Toggle("卷宗：全表选法术",
-            "卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning 与纯奥术），"
-            + "不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。"
-            + "默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。",
+        Toggle("Archivist: pick from the whole table",
+            "An archivist choosing spells on level-up picks from every row of cls_spell_archv (Advanced Learning and pure arcane included), "
+            + "not just the AL=0 cleric table. This affects level-up choices only; scribing still follows the rule that only divine spells can be learned. "
+            + "Off by default; turning it on does not clear off-list spells a saved character already knows.",
             c.ArchvAllSpells, v => c.ArchvAllSpells = v);
-        Toggle("5 版风格准备",
-            "准备型职业（法师/牧师/德鲁伊/圣武士/游侠/卷宗等）只准备法术「种类」，同一环不能重复准备；"
-            + "施放任意已准备的法术时，按该法术实际占用的环位扣一次法术位，"
-            + "而不是消耗某个具体准备的次数。超魔按施放时占用的环位扣位；准备时仍可用超魔筛选可用法术。",
+        Toggle("5e-style preparation",
+            "Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and others) prepare kinds of spell, and the same spell cannot be prepared twice in one level. "
+            + "Casting any prepared spell spends one slot of the level it actually occupies, "
+            + "not a specific prepared count. Metamagic spends the level it occupies when cast, and can still filter what is available while preparing.",
             c.FiveESpellPrep, v => c.FiveESpellPrep = v);
+        Toggle("快速增益：瞬间施放",
+            "打开后「快速增益」方案里的法术一口气立刻加在身上，不再逐个吟唱（省掉施法时间与动画）。"
+            + "仍然照常消耗真实法术位，施法者等级与超魔按该法术位结算。默认关。",
+            c.BuffInstant, v => c.BuffInstant = v);
     }
 
     /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>
@@ -758,14 +771,14 @@ public partial class OptionsView : VBoxContainer
         Section("Difficulty");
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
-        Row("DND3R 规则集", "回合动作、护甲/盾牌加值、猛力攻击——按 D&D 3.5 规则重做的那批行为，各自可开关",
-            Ui.Ghost("打开设置…", () => SubPage("DND3R 规则集", BuildDnd3r)));
+        Row("D&D 3.5 ruleset", "Turn actions, armour and shield bonuses, power attack — the behaviours redone for D&D 3.5, each with its own switch",
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage("D&D 3.5 ruleset", BuildDnd3r)));
         // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
         if (OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience))
-            Row("便利性调整", "本项目自带的一组便利性规则（mod），开关都在二级页里，默认全关",
-                Ui.Ghost("打开设置…", () => SubPage("便利性调整", BuildConvenience)));
-        Row("清理旧引擎数据", "旧存档（PRC 引擎）把每个法术 / 招式都做成了专长，专长表会很大。这里把已经迁移到原生系统的那些清掉。",
-            Ui.Ghost("打开设置…", () => SubPage("清理旧引擎数据", BuildLegacyCleanup)));
+            Row("Convenience options", "This fork's own convenience rules (a mod). The switches are on a second page and all start off", 
+                Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage("Convenience options", BuildConvenience)));
+        Row("Clean up old engine data", "Saved characters from the old PRC engine turned every spell and maneuver into a feat, which makes a very long feat list. This clears the ones already migrated to the native systems.",
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage("Clean up old engine data", BuildLegacyCleanup)));
         Section("Camera");
         var modeKey = InputBindings.KeyText(ActionCatalog.CameraMode);
         Choice("Camera mode", "Top down stays where you turn it; chase swings round behind you as you move; driving stays right behind you."

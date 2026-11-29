@@ -75,24 +75,24 @@ public static class TurnEconomy
         var s = w.System<CombatSystem>().TryState(c);
         // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
         if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
-            return "你本轮正在进行全力攻击（整轮动作），不能再做标准动作。";
+            return "You are making a full attack this round (a full-round action) and cannot take a standard action.";
         // 整轮动作：本轮的标准 + 移动都要空着；已经在全力攻击中也不能再插一个整轮动作。
         if (cost == FullRound)
         {
-            if (Used(c, FullRound)) return "本轮的整轮动作已经用过了。";
+            if (Used(c, FullRound)) return "The full-round action has already been used this round.";
             if (s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
-                return "你本轮正在进行全力攻击（整轮动作），不能再做整轮动作。";
+                return "You are making a full attack this round (a full-round action) and cannot take another full-round action.";
             if (Used(c, Standard) || Used(c, Move))
-                return "整轮动作需要本轮的标准动作和移动动作都还没用。";
+                return "A full-round action needs both your standard and move actions unused this round.";
             return null;
         }
         if (Used(c, cost)) return cost switch
         {
-            Standard => "本轮的标准动作已经用过了。",
-            Move => "本轮的移动动作已经用过了。",
-            Swift => "本轮的迅捷动作已经用过了。",
-            Immediate => "本轮的立即动作已经用过了。",
-            _ => "本轮的这类动作已经用过了。",
+            Standard => "The standard action has already been used this round.",
+            Move => "The move action has already been used this round.",
+            Swift => "The swift action has already been used this round.",
+            Immediate => "The immediate action has already been used this round.",
+            _ => "That kind of action has already been used this round.",
         };
         return null;
     }

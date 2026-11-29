@@ -50,13 +50,13 @@ public sealed class GrappleSystem : IWorldSystem
         if (!Tabletop(_world) || _byHeld.ContainsKey(target.Id) || IsHolding(holder) || HolderOf(holder) != null) return false;
         int mine = (holderRoll > 0 ? holderRoll : Random.Shared.Next(1, 21)) + Bonus(_world, holder);
         int theirs = (heldRoll > 0 ? heldRoll : Random.Shared.Next(1, 21)) + Bonus(_world, target);
-        if (mine <= theirs) { Say(holder, "你没能抓住对方。"); return false; }
+        if (mine <= theirs) { Say(holder, "You fail to grab your opponent."); return false; }
         var fx = _world.System<EffectSystem>();
         foreach (var c in new[] { holder, target })
             fx.Apply(new Effect { Type = NwRules.EffectEntangle, Tag = HoldTag, Creator = holder.Id }, EffectConstants.Of(_world).Permanent, c, 0);
         _byHeld[target.Id] = new Hold { Holder = holder, Held = target, NextRound = _world.Time + RoundSeconds };
-        Say(holder, "你抓住了对方！");
-        Say(target, "你被抓住了！");
+        Say(holder, "You grab your opponent!");
+        Say(target, "You are grabbed!");
         return true;
     }
 
@@ -68,8 +68,8 @@ public sealed class GrappleSystem : IWorldSystem
         _byHeld.Remove(hold.Held.Id);
         var fx = _world.System<EffectSystem>();
         foreach (var x in new[] { hold.Holder, hold.Held }) fx.RemoveWhere(x, e => e.Type == NwRules.EffectEntangle && e.Tag == HoldTag && e.Creator == hold.Holder.Id);
-        Say(hold.Held, brokeFree ? "你挣脱了擒抱。" : "对方放开了你。");
-        Say(hold.Holder, brokeFree ? "对方挣脱了你的擒抱。" : "你放开了对方。");
+        Say(hold.Held, brokeFree ? "You break free of the grapple." : "Your opponent lets you go.");
+        Say(hold.Holder, brokeFree ? "Your opponent breaks free of your grapple." : "You let your opponent go.");
     }
 
     /// <summary>The held creature's own try to get free (Escape Artist's modifier if it has the skill and it is better than the grapple check).</summary>

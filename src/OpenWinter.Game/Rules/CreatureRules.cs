@@ -683,6 +683,28 @@ public static partial class CreatureRules
     };
 
     /// <summary>
+    /// Tumble's AC bonus: NWN gives +1 dodge AC per 5 base ranks; the PnP ruleset option turns it off
+    /// (3.5's Tumble gives no passive AC).
+    /// </summary>
+    public static int TumbleAcBonus(World w, Creature c)
+    {
+        if (Combat.RulesToggles.PnpSkillBonuses) return 0;
+        return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
+    }
+
+    /// <summary>
+    /// Ranks per +1 for a skill bonus. PRC8's ruleset.2da writes 99 into these keys as its way of turning the bonus
+    /// off (prc8_2das.hak: TUMBLE_NUM_RANKS_PER_AC_BONUS / SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS = 99). That switch now
+    /// belongs to the PnP ruleset option, so PRC's "pretend it's off" value is intercepted and read as the NWN 5; a
+    /// module's other deliberate values (e.g. 10) still count.
+    /// </summary>
+    public static int SkillBonusStep(World w, string key)
+    {
+        int step = Ruleset.Int(w, key, 5);
+        return step is <= 0 or >= 50 ? 5 : step;
+    }
+
+    /// <summary>
     /// Armour class parts. Without <paramref name="versus"/> only unconditional bonuses count (GetAC);
     /// combat passes the attacker and its weapon's DAMAGE_TYPE_* bits so versus-alignment/race effects and
     /// item properties and AC-versus-damage-type bonuses apply.
@@ -764,8 +786,7 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);
         // The Dodge feat only counts against the creature's current opponent; combat rounds apply it.
-        int tumbleStep = Ruleset.Int(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS", 5);
-        if (tumbleStep > 0) dodge += SkillRankBase(c, NwRules.SkillTumble) / tumbleStep;
+        dodge += TumbleAcBonus(w, c);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
