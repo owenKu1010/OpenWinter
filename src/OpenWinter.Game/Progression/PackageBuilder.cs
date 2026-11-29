@@ -80,6 +80,10 @@ public static class PackageBuilder
         if (fillFeats && ch.Feats.Count == 0)
         {
             var prefs = PrefList(w, packages.Get(pkg, "FeatPref2DA"), "FeatIndex").ToList();
+            // A level that asks for one of a group (a school to give up) gets that first; the rest fills around it.
+            plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
+            var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
+            if (group.Count > 0 && group.FirstOrDefault(plan.BonusFeatChoices.Contains, -1) is >= 0 and var required) ch.Feats.Add(required);
             for (int guard = 0; guard < 16; guard++)
             {
                 plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);

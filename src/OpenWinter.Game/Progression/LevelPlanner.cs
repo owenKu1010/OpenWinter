@@ -259,7 +259,7 @@ public static partial class ProgressionRules
         // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
         var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
-            plan.Errors.Add(new("feats-unspent", "Choose one school to give up."));
+            plan.Errors.Add(new("feats", "Choose one school to give up."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
         if (onlyGeneral > general) plan.Errors.Add(new("feats", $"Only {general} general feat(s) can be chosen at this level."));
         if (onlyBonus > bonusSlots) plan.Errors.Add(new("feats", $"Only {bonusSlots} {ClassName(w, cls)} bonus feat(s) can be chosen at this level."));
