@@ -222,11 +222,7 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
-        if (feat == Combat.FiveFootStep.Feat) // at once, so whatever the character is doing goes on
-        {
-            Combat.FiveFootStep.Take(w, pc, w.Get(target) is { } at ? at.Position : location.Position);
-            return;
-        }
+        if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
         if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction

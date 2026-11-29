@@ -73,7 +73,7 @@ public sealed class ItemFactory
                 // Without a saved count a per-day property has all its uses.
                 UsesPerDay = (int)p.GetInt("UsesPerDay", Inventory.InventorySystem.MaxUsesPerDay((int)p.GetInt("CostTable"), (int)p.GetInt("CostValue")) is var max and > 0 ? max : 255),
                 Useable = p.GetInt("Useable", 1) != 0,
-                Tag = p.GetString("Tag"),
+                Tag = p.Has("Tag") ? p.GetString("Tag") : p.GetString("CustomTag"),
                 DurationType = 2, // permanent
                 OnItem = true,
             });

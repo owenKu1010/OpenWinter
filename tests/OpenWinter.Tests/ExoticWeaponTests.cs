@@ -210,57 +210,74 @@ public class ExoticWeaponTests
     }
 
     [DataFact]
-    public void ADoubleWeaponsOtherEndHasItsOwnEnhancement()
-    {
-        var (f, pc, w, _) = Setup(); using var _ = f;
-        var staff = Weapon(w, TwoBladed);
-        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));          // no OW_END2: both ends alike, as in the original
-        staff.Locals.Ints[ForkClassRules.SecondEndLocal] = 3;                                  // the other end is +2
-        Assert.Equal(2, ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));      // the off-hand attack strikes with it
-        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, false, false));         // the main attack uses the first end
-        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, false, true));          // an extra attack too, until the choice is made
-        pc.Locals.Ints[ForkClassRules.EndLocal] = 1;
-        Assert.Equal(2, ForkClassRules.OtherEndEnhancement(w, pc, staff, false, true));      // chosen: the extra attack uses the other end
-        var sword = Weapon(w, Longsword);
-        sword.Locals.Ints[ForkClassRules.SecondEndLocal] = 3;
-        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, sword, true, false));          // not a double weapon
-        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
-        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));          // classic: one enhancement for the item
-    }
-
-    [DataFact]
-    public void ADoubleWeaponsOtherEndHasItsOwnAttackAndDamageBonuses()
+    public void ADoubleWeaponsEndsAreEnchantedSeparately()
     {
         var (fx, pc, w, rules) = Setup(); using var _ = fx;
         const int Fire = 10, Acid = 6, OneD6 = 7, Two = 2;                                  // IP_CONST_DAMAGETYPE_* / DAMAGEBONUS_*
         var staff = Weapon(w, TwoBladed);
         staff.Properties.Clear();
-        staff.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = CombatK.IpEnhancement, CostTableValue = 4 });
-        staff.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = CombatK.IpDamageBonus, SubType = Acid, CostTable = 4, CostTableValue = Two });
+        OpenWinter.Game.Scripting.ItemProperty Add(int type, int value, int sub = 0, int table = 0, string tag = "")
+        {
+            var p = new OpenWinter.Game.Scripting.ItemProperty { Type = type, SubType = sub, CostTable = table, CostTableValue = value, Tag = tag, DurationType = 2 };
+            staff.Properties.Add(p);
+            return p;
+        }
+        Add(CombatK.IpEnhancement, 4);
+        Add(CombatK.IpDamageBonus, Two, Acid, 4, "mine");
         pc.Equipment[EquipSlot.RightHand] = staff;
         var main = Ctx(w, pc, staff, false);
         var off = Ctx(w, pc, staff, true);
-        int acid = Assert.Single(rules.ItemDamageBonuses(staff, main, 1)).Key;
-        Assert.Equal(4, rules.WeaponAttackBonus(off));                                      // no OW_END2: both ends alike
-        Assert.Equal(acid, Assert.Single(rules.ItemDamageBonuses(staff, off, 1)).Key);
+        int threat = rules.Critical(main).Threat;
+        Assert.Equal(4, rules.WeaponAttackBonus(off));                                      // nothing on the other end: both ends alike
+        Assert.Single(rules.ItemDamageBonuses(staff, off, 1));
 
-        staff.Locals.Ints[ForkClassRules.SecondEndLocal] = 2;                               // the other end is +1, nothing else
+        Add(CombatK.IpEnhancement, 1, tag: ForkClassRules.OtherEndTag);
+        Add(CombatK.IpDamageBonus, OneD6, Fire, 4, ForkClassRules.OtherEndTag);
+        Add(CombatK.IpKeen, 0, tag: ForkClassRules.OtherEndTag);
         Assert.Equal(4, rules.WeaponAttackBonus(main));
-        Assert.Equal(1, rules.WeaponAttackBonus(off));                                      // the attack roll uses that end too
+        Assert.Equal(1, rules.WeaponAttackBonus(off));
+        Assert.Equal(4, rules.Enhancement(main));
         Assert.Equal(1, rules.Enhancement(off));
-        Assert.Empty(rules.ItemDamageBonuses(staff, off, 1));                               // the first end's acid stays there
-        Assert.Equal(2, Assert.Single(rules.ItemDamageBonuses(staff, main, 1)).Value);
+        Assert.Equal(2, Assert.Single(rules.ItemDamageBonuses(staff, main, 1)).Value);      // acid +2 on the first end
+        Assert.Equal(3, Assert.Single(rules.ItemDamageBonuses(staff, off, 1)).Value);       // fire 1d6 on the other (middle die)
+        Assert.Equal(threat, rules.Critical(main).Threat);
+        Assert.True(rules.Critical(off).Threat < threat);                                   // keen is on that end only
 
-        staff.Locals.Strings[ForkClassRules.SecondEndBonusLocal] = $"{Fire}:{OneD6}, junk, 5:";
-        staff.Locals.Ints[ForkClassRules.SecondEndAttackLocal] = 3;
-        var fire = Assert.Single(rules.ItemDamageBonuses(staff, off, 1));
-        Assert.NotEqual(acid, fire.Key);
-        Assert.Equal(3, fire.Value);                                                        // 1d6 on the middle die
-        Assert.Equal(3, rules.WeaponAttackBonus(off));                                      // the better of +1 and attack +3
-        Assert.Equal(1, rules.Enhancement(off));                                            // an attack bonus is not enhancement
+        var extra = Ctx(w, pc, staff, false); extra.ExtraAttack = true;
+        Assert.Equal(4, rules.Enhancement(extra));                                          // an extra attack, until the choice is made
+        pc.Locals.Ints[ForkClassRules.EndLocal] = 1;
+        Assert.Equal(1, rules.Enhancement(extra));
+        pc.Locals.Ints.Remove(ForkClassRules.EndLocal);
+
+        var temporary = new OpenWinter.Game.Scripting.ItemProperty { Type = CombatK.IpAttackBonus, CostTableValue = 5, DurationType = 1 };
+        staff.Properties.Add(temporary);
+        Assert.True(ForkClassRules.TurnDoubleWeapon(w, pc));
+        Assert.Equal(1, rules.Enhancement(main));                                           // the ends changed places
+        Assert.Equal(4, rules.Enhancement(off));
+        Assert.Equal("", temporary.Tag);                                                    // a spell's property stays put
+        Assert.Contains(staff.Properties, p => p.Tag == ForkClassRules.OtherEndTag + ":mine");
+        staff.Properties.Remove(temporary);
+        ForkClassRules.SwapEnds(w, staff);
+        Assert.Equal(4, rules.Enhancement(main));
+        Assert.Contains(staff.Properties, p => p.Tag == "mine");                            // another tag comes back as it was
 
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
-        Assert.Equal(4, rules.WeaponAttackBonus(off));
-        Assert.Equal(acid, Assert.Single(rules.ItemDamageBonuses(staff, off, 1)).Key);
+        Assert.Equal(4, rules.Enhancement(off));                                            // classic: one set for the item
+        Assert.Equal(2, rules.ItemDamageBonuses(staff, off, 1).Count);
+        Assert.False(ForkClassRules.TurnDoubleWeapon(w, pc));
+    }
+
+    [DataFact]
+    public void OnlyADoubleWeaponHasTwoEndsAndTheirTagsSurviveASave()
+    {
+        var (fx, pc, w, _) = Setup(); using var _ = fx;
+        var sword = Weapon(w, Longsword);
+        sword.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = CombatK.IpEnhancement, CostTableValue = 1, Tag = ForkClassRules.OtherEndTag, DurationType = 2 });
+        Assert.False(ForkClassRules.EndsDiffer(w, sword));
+        pc.Equipment[EquipSlot.RightHand] = sword;
+        Assert.False(ForkClassRules.TurnDoubleWeapon(w, pc));
+        var saved = Gff.Read(Gff.Write(OpenWinter.Game.Persistence.ObjectSerializer.ItemGff(w, sword, 0), "UTI "));
+        var loaded = w.Items.FromTemplate(saved);
+        Assert.Contains(loaded.Properties, p => p.Tag == ForkClassRules.OtherEndTag);
     }
 }

@@ -341,40 +341,106 @@ public static class ForkClassRules
         return theirs >= mine;
     }
 
-    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken", EndLocal = "OW_END", SecondEndLocal = "OW_END2";
+    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken", EndLocal = "OW_END", OtherEndTag = "ZH_END2";
 
     /// <summary>
-    /// A double weapon's two ends (tabletop rules; classic keeps one enhancement for the whole item). The item local OW_END2 is
-    /// the other end's enhancement plus one (unset or 0: the same as the first end, as in the original). The other end is the
-    /// one an off-hand attack strikes with, and the one an extra attack (Flurry of Strikes) or a throw uses while the
-    /// creature's local OW_END is 1. An end with its own enhancement is enchanted on its own: its attack bonus is that
-    /// enhancement or OW_END2_ATK, its damage bonuses are <see cref="OtherEndDamageBonuses"/>, and the first end's attack,
-    /// damage and massive critical properties don't carry over. Returns the enhancement to use instead of the item's own, or null.
+    /// An item property belongs to a double weapon's other end when its tag starts with <see cref="OtherEndTag"/>
+    /// (TagItemProperty(ip, "ZH_END2") from a script).
     /// </summary>
-    public static int? OtherEndEnhancement(World w, Creature attacker, Item? weapon, bool offHand, bool extra)
+    public static bool OnOtherEnd(ItemProperty p) => p.Tag.StartsWith(OtherEndTag, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A double weapon's two ends are enchanted separately (tabletop rules; classic uses every property for both ends).
+    /// It only matters once some property is on the other end; until then both ends are alike, as in the original.
+    /// </summary>
+    public static bool EndsDiffer(World w, Item? weapon) =>
+        weapon != null && Pnp(w) && Flag(w, weapon, "Double") && weapon.Properties.Any(p => p.Valid && OnOtherEnd(p));
+
+    /// <summary>
+    /// The weapon properties an attack uses: all of them, or, once the ends differ, those of the end that strikes. The
+    /// other end is the one an off-hand attack strikes with, and the one an extra attack (Flurry of Strikes) or a throw
+    /// uses while the creature's local OW_END is 1.
+    /// </summary>
+    public static IEnumerable<ItemProperty> EndProperties(World w, Creature attacker, Item weapon, bool offHand, bool extra)
     {
-        if (!Pnp(w) || weapon == null || !Flag(w, weapon, "Double")) return null;
-        int second = weapon.Locals.Ints.GetValueOrDefault(SecondEndLocal);
-        if (second <= 0) return null;
-        return offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1) ? second - 1 : null;
+        bool differ = EndsDiffer(w, weapon);
+        bool other = differ && (offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1));
+        foreach (var p in weapon.Properties)
+            if (p.Valid && (!differ || OnOtherEnd(p) == other)) yield return p;
     }
 
-    public const string SecondEndBonusLocal = "OW_END2_BONUS", SecondEndAttackLocal = "OW_END2_ATK";
-
     /// <summary>
-    /// The other end's own damage bonuses, from the item string local OW_END2_BONUS: "type:bonus" pairs separated by
-    /// commas, the two numbers ItemPropertyDamageBonus takes (IP_CONST_DAMAGETYPE_* and IP_CONST_DAMAGEBONUS_*).
-    /// Pairs that don't read as two numbers are skipped.
+    /// Turns a double weapon round: each permanent property moves to the other end, keeping whatever else its tag says.
+    /// Enchanting works on any property, so turning, enchanting and turning back enchants the other end. Temporary
+    /// properties stay where their spells put them. Returns how many properties each end then has.
     /// </summary>
-    public static IEnumerable<(int TypeRow, int CostRow)> OtherEndDamageBonuses(Item weapon)
+    public static (int First, int Other) SwapEnds(World w, Item weapon)
     {
-        foreach (var pair in weapon.Locals.Strings.GetValueOrDefault(SecondEndBonusLocal, "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        const int Permanent = 2;
+        int first = 0, other = 0;
+        foreach (var p in weapon.Properties)
         {
-            var parts = pair.Split(':', StringSplitOptions.TrimEntries);
-            if (parts.Length == 2 && int.TryParse(parts[0], out int type) && int.TryParse(parts[1], out int cost) && type >= 0 && cost >= 0)
-                yield return (type, cost);
+            if (!p.Valid) continue;
+            if (p.DurationType == Permanent) p.Tag = OnOtherEnd(p) ? p.Tag[OtherEndTag.Length..].TrimStart(':') : p.Tag.Length == 0 ? OtherEndTag : OtherEndTag + ":" + p.Tag;
+            if (OnOtherEnd(p)) other++; else first++;
         }
+        w.MarkChanged(weapon);
+        return (first, other);
     }
+
+    /// <summary>The turn-the-weapon-round action, on the double weapon in the right hand.</summary>
+    public static bool TurnDoubleWeapon(World w, Creature c)
+    {
+        var weapon = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
+        string message;
+        bool turned = false;
+        if (!Pnp(w)) message = "The classic rules don't tell a weapon's two ends apart.";
+        else if (weapon == null || !Flag(w, weapon, "Double")) message = "You aren't holding a double weapon.";
+        else
+        {
+            var (first, other) = SwapEnds(w, weapon);
+            message = $"Weapon turned round: this end has {first} properties, the other {other}.";
+            turned = true;
+        }
+        if (c.IsPC) w.Output?.SendMessage(c, message);
+        return turned;
+    }
+
+    public const int FeatTurnDoubleWeapon = 27077;
+
+    /// <summary>
+    /// The fork's actions that happen at once, outside the action queue, when their feat is used: the 5-foot step and
+    /// turning a double weapon round. False for any other feat.
+    /// </summary>
+    public static bool UseInstantFeat(World w, Creature c, int feat, uint target, Location location)
+    {
+        if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
+        else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
+        else return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The creature local that says a character is psionically focused. The module's psionics own it (PRC8's Psionic
+    /// Focus feat sets it after a Concentration check, and its psionic feats and resting clear it); the rules here only
+    /// read it, so a character has one focus.
+    /// </summary>
+    public const string PsionicFocusLocal = "PRC_PsionicFocus";
+
+    public const int FeatCerebralBlind = 27078, FeatBreachPowerResistance = 27079, FeatCerebralImmunity = 27080;
+
+    /// <summary>Focused, and awake and alive to hold it.</summary>
+    public static bool PsionicallyFocused(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(PsionicFocusLocal) != 0 && !c.IsDead && !c.Effects.Any(e => e.Type == CombatK.EffectSleep);
+
+    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does.</summary>
+    public static bool CerebralImmunity(World w, Creature c, int immunity) =>
+        immunity == NwRules.ImmunityMind && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
+
+    /// <summary>Breach Power Resistance: while focused, a melee hit, or a ranged one within 30 feet, wears the target's resistance down.</summary>
+    public static bool BreachesResistance(World w, Creature attacker, bool ranged, float distance) =>
+        PsionicallyFocused(attacker) && (!ranged || distance <= 30 * MetresPerFoot)
+        && CreatureRules.HasFeat(w, attacker, FeatBreachPowerResistance, ignoreUses: true);
 
     /// <summary>
     /// fork_commonfeat.2da (Feat): feats every creature with a class level has (the tabletop's actions that need no feat, such as

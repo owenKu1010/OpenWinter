@@ -95,7 +95,7 @@ public sealed partial class CreatureCombatRules
         var s = Stats(a.Weapon);
         var c = a.Attacker;
         int range = s.CritThreat;
-        bool keen = a.Weapon != null && a.Weapon.Properties.Any(p => p.Valid && p.Type == CombatK.IpKeen);
+        bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
         bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical);
         if (RulesToggles.PnpCritNoStack)
         {

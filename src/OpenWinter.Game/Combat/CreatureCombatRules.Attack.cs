@@ -79,7 +79,7 @@ public sealed partial class CreatureCombatRules
     public int WeaponAttackBonus(AttackContext a)
     {
         int best = 0, penalty = 0;
-        foreach (var p in Props(WeaponItem(a)))
+        foreach (var p in Props(a, WeaponItem(a)))
         {
             switch (p.Type)
             {
@@ -91,7 +91,6 @@ public sealed partial class CreatureCombatRules
                 case CombatK.IpDecreasedEnhancement or CombatK.IpDecreasedAttack: penalty += Math.Abs(Value(p)); break;
             }
         }
-        if (OtherEnd(a) is var (weapon, other)) best = Math.Max(other, weapon.Locals.Ints.GetValueOrDefault(ForkClassRules.SecondEndAttackLocal));
         return Math.Max(best, EnchantArrow(a)) - penalty;
     }
 

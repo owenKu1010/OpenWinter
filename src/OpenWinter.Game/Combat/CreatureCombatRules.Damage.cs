@@ -41,7 +41,7 @@ public sealed partial class CreatureCombatRules
         // Not multiplied.
         if (critical)
         {
-            foreach (var p in Props(OtherEnd(a) == null ? WeaponItem(a) : null))
+            foreach (var p in Props(a, WeaponItem(a)))
                 if (p.Type == CombatK.IpMassiveCriticals) d.Add(baseType, RollDamageCost(a.Dice, p.CostTableValue));
             if (HasWeaponFeat(c, s, WeaponFeat.OverwhelmingCritical)) d.Add(baseType, a.Dice.Roll(Math.Max(1, mult - 1), 6));
         }
@@ -53,7 +53,7 @@ public sealed partial class CreatureCombatRules
 
         // Penalties.
         int penalty = 0;
-        foreach (var p in Props(source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
+        foreach (var p in Props(a, source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)
             if (e.Type == CombatK.EffectDamageDecrease && EffectQueries.AppliesVersus(e, a.Target))
@@ -87,7 +87,7 @@ public sealed partial class CreatureCombatRules
     public int PhysicalType(AttackContext a, WeaponStats s)
     {
         int bits = WeaponDamageBits(s);
-        foreach (var p in Props(a.Weapon))
+        foreach (var p in Props(a, a.Weapon))
             if ((p.Type == CombatK.IpExtraMeleeDamageType && !a.Ranged) || (p.Type == CombatK.IpExtraRangedDamageType && a.Ranged))
                 bits |= p.SubType switch { 0 => CombatK.DamageBludgeoning, 1 => CombatK.DamagePiercing, 2 => CombatK.DamageSlashing, _ => 0 };
         int best = 0, bestScore = int.MaxValue;
@@ -209,7 +209,7 @@ public sealed partial class CreatureCombatRules
             if (a.Thrown) return str;
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
-            foreach (var p in Props(a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
+            foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
             return Math.Min(str, mighty);
         }
         if (str <= 0) return str;
@@ -307,12 +307,7 @@ public sealed partial class CreatureCombatRules
             int amount = RollDamageCost(a.Dice, costRow);
             result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
         }
-        if (item != null && OtherEnd(a)?.Weapon == item)
-        {
-            foreach (var (type, cost) in ForkClassRules.OtherEndDamageBonuses(item)) Take(type, cost);
-            return result;
-        }
-        foreach (var p in Props(item))
+        foreach (var p in Props(a, item))
         {
             int typeRow;
             switch (p.Type)
