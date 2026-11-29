@@ -124,6 +124,9 @@ public static partial class CreatureRules
                     if (mem[k].GetInt("SpellDomain") != 0) c.DomainSlots.Add((ci, lvl, k));
             }
         }
+        // 牧师每环的领域法术位在存档里可能没有标记（本引擎建的角从来不写）：补出来，
+        // 否则 GetHasSpell 之类直接读 DomainSlots 的地方会把领域位当成普通位重算。
+        EnsureDomainSlots(w, c);
 
         // Hit points: the rolled hit dice (HitPoints) plus the Constitution and feat bonus; the stored MaxHitPoints is
         // not consulted (parity suite hp_blueprints, 831 blueprints: nw_beggmale stores 4 and reads 3, its 2 rolled

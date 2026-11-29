@@ -436,6 +436,37 @@ public partial class QuickCastPanel : UiTheme.Window
         foreach (var l in cls.GetProperty("levels").EnumerateArray()) yield return l;
     }
 
+    /// <summary>当前选中的职业在 payload 里的数组字段（没有就是空表）。自发转换与领域都走这里。</summary>
+    List<JsonElement> ClassField(string name)
+    {
+        if (_doc == null) return new();
+        var classes = _doc.RootElement.GetProperty("classes").EnumerateArray().ToList();
+        if (classes.Count == 0) return new();
+        var cls = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)];
+        return cls.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().ToList() : new();
+    }
+
+    /// <summary>一行：左边一个环位 / 分类小标签，右边横排格子。环标题与「转换」那一排共用。</summary>
+    static Control RowWithChip(string chipText, Color border, Color text, IEnumerable<Control> tiles)
+    {
+        var row = Ui.HBox(8);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // 标签：深色小药丸 + 亮色文字，透明背景下也能看清
+        var chip = new PanelContainer { CustomMinimumSize = new Vector2(44, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        chip.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0f, 0f, 0f, 0.65f), 4, border, 1, 7, 2));
+        var label = Ui.Text(chipText, Ui.TextStyle.Caption, text, 12);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        chip.AddChild(label);
+        row.AddChild(chip);
+        var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 6);
+        row.AddChild(flow);
+        foreach (var t in tiles) flow.AddChild(t);
+        return row;
+    }
+
     void Refresh()
     {
         UpdateBuffLabel();
@@ -449,7 +480,7 @@ public partial class QuickCastPanel : UiTheme.Window
         foreach (var c in classes) _classCasterLevel[I(c, "class")] = I(c, "casterLevel");
         Casting.SetCasterLevel(_classCasterLevel.GetValueOrDefault(classId));
 
-        var items = new List<(int Level, int Spell, int Meta, int Ready, int Total, int Feat, bool Active)>();
+        var items = new List<(int Level, int Spell, int Meta, int Ready, int Total, int Feat, bool Active, bool Domain)>();
         foreach (var l in Levels())
         {
             int level = I(l, "level");
@@ -466,13 +497,16 @@ public partial class QuickCastPanel : UiTheme.Window
                 }
                 int feat = s.TryGetProperty("feat", out var fe) && fe.TryGetInt32(out int fv) ? fv : 0;
                 bool active = s.TryGetProperty("activeStance", out var av) && av.ValueKind == JsonValueKind.True;
-                items.Add((stance ? 0 : level, I(s, "spell"), I(s, "meta"), I(s, "ready"), I(s, "total"), feat, active));
+                // 领域法术：从牧师每环那一格领域位来的（payload 的 domain 计数）
+                bool domain = I(s, "domain") > 0;
+                items.Add((stance ? 0 : level, I(s, "spell"), I(s, "meta"), I(s, "ready"), I(s, "total"), feat, active, domain));
             }
         }
         items = items.OrderBy(x => x.Level).ThenBy(x => _info.TryGetValue(x.Spell, out var mm) ? mm.Name : "").ToList();
         // 只在没法术时给一句提示；正常情况下不占这一行
-        _hint.Visible = items.Count == 0;
-        if (items.Count == 0)
+        bool hasItems = items.Count > 0 || ClassField("spontaneous").Count > 0;
+        _hint.Visible = !hasItems;
+        if (!hasItems)
             _hint.Text = martialClass
                 ? UiLanguage.T("No maneuvers prepared yet: pick some on the Prepare page of the spellbook (B); they appear here once written back.")
                 : UiLanguage.T("No spells available to cast today.");
@@ -483,24 +517,21 @@ public partial class QuickCastPanel : UiTheme.Window
         // 每环一段：小标题 + 该环的图标（选了具体环时只有一段）
         foreach (var group in items.GroupBy(x => x.Level))
         {
-            // 每环一行：左侧是环位标签，右侧横排该环的法术
-            var row = Ui.HBox(8);
-            row.MouseFilter = MouseFilterEnum.Ignore;
-            row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            // 环位标识：深色小药丸 + 亮金文字，透明背景下也能看清
-            var chip = new PanelContainer { CustomMinimumSize = new Vector2(44, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            chip.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0f, 0f, 0f, 0.65f), 4, Palette.Accent with { A = 0.45f }, 1, 7, 2));
-            var label = Ui.Text(group.Key == 0 ? UiLanguage.T(martialClass ? "Stance" : "Cantrip") : UiLanguage.F("Spell level {0}", group.Key), Ui.TextStyle.Caption, Palette.AccentBright, 12);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            chip.AddChild(label);
-            row.AddChild(chip);
-            var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-            flow.AddThemeConstantOverride("h_separation", 6);
-            flow.AddThemeConstantOverride("v_separation", 6);
-            row.AddChild(flow);
-            foreach (var (level, spell, meta, ready, total, feat, active) in group)
-                flow.AddChild(Tile(classId, level, spell, meta, ready, total, feat, active));
-            _rows.AddChild(row);
+            _rows.AddChild(RowWithChip(
+                group.Key == 0 ? UiLanguage.T(martialClass ? "Stance" : "Cantrip") : UiLanguage.F("Spell level {0}", group.Key),
+                Palette.Accent with { A = 0.45f }, Palette.AccentBright,
+                group.Select(x => Tile(classId, x.Level, x.Spell, x.Meta, x.Ready, x.Total, x.Feat, x.Active, x.Domain))));
+        }
+
+        // 自发转换（3.5 规则开着时才有）：牧师烧已准备法术换治疗 / 造伤，德鲁伊换召唤自然盟友。
+        // 和法术同一级摆在最后：点一下直接按「转换」施放，要烧哪一格由服务端挑。
+        var spontaneous = ClassField("spontaneous");
+        if (spontaneous.Count > 0)
+        {
+            _rows.AddChild(RowWithChip(
+                UiLanguage.T("Convert"), Palette.Plot with { A = 0.55f }, Palette.Plot.Lightened(0.25f),
+                // level 传 -1：自发转换的格子不参与「0 环戏法无限」的 ∞ 显示，环只看 ready
+                spontaneous.Select(s => Tile(classId, -1, I(s, "spell"), 0, I(s, "ready"), I(s, "ready"), 0, false, domain: false, spontaneous: true))));
         }
 
         // 武术职业：「恢复招式」摆在最后一环下面那一行（那一行只是功能位，不是真的 N+1 环）
@@ -613,7 +644,7 @@ public partial class QuickCastPanel : UiTheme.Window
         return Tip.Card(m.Name, sub, body, GameIcon(m.Icon), rows, width: 320);
     }
 
-    Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false)
+    Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false, bool domain = false, bool spontaneous = false)
     {
         var meta0 = _info.GetValueOrDefault(spell) ?? new SpellMeta(UiLanguage.F("Spell {0}", spell), "", "", "", "", 0, 0, 0);
         string name = meta0.Name, icon = meta0.Icon;
@@ -623,7 +654,8 @@ public partial class QuickCastPanel : UiTheme.Window
             CustomMinimumSize = new Vector2(40, 40), ClipContents = false,   // 不裁切，超魔标识才能完整显示
             MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None,
         };
-        // 招式（九剑）走 use-feat：引擎施放 feat.SPELLID；普通法术才是 cast-spell
+        // 招式（九剑）走 use-feat：引擎施放 feat.SPELLID；普通法术才是 cast-spell。
+        // 领域法术 / 自发转换也走 cast-spell：服务端自己按「领域位」「烧哪一格」去挑，客户端不用告诉它。
         b.Drag = usable
             ? feat > 0
                 ? new Godot.Collections.Dictionary { ["kind"] = "feat", ["id"] = feat, ["feat"] = feat }
@@ -638,10 +670,12 @@ public partial class QuickCastPanel : UiTheme.Window
         };
 
         var bg = new Panel { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
-        // 当前激活的架势：亮金边框 + 淡金底，和普通格子区分开
+        // 当前激活的架势：亮金边框 + 淡金底，和普通格子区分开；领域法术用领域色
         var normal = active
             ? Styles.Box(new Color(0.98f, 0.82f, 0.42f, 0.22f), 5, Palette.AccentBright, 2, 0)
-            : Styles.Box(new Color(0, 0, 0, 0f), 5, usable ? Palette.LineStrong : Palette.Line, 1, 0);
+            : domain
+                ? Styles.Box(Palette.Plot with { A = 0.10f }, 5, Palette.Plot, 1, 0)
+                : Styles.Box(new Color(0, 0, 0, 0f), 5, usable ? Palette.LineStrong : Palette.Line, 1, 0);
         var hover = Styles.Box(new Color(0.10f, 0.10f, 0.13f, 0.45f), 5, Palette.Accent, 1, 0);
         bg.AddThemeStyleboxOverride("panel", normal);
         b.MouseEntered += () => bg.AddThemeStyleboxOverride("panel", hover);
@@ -676,6 +710,16 @@ public partial class QuickCastPanel : UiTheme.Window
             badge.OffsetLeft = -4; badge.OffsetTop = -4;
             b.AddChild(badge);
         }
+        // 领域法术：右上角一块「领域」，和普通法术一眼分清（招式的「架势」标记只在武术职业出现，不会撞）
+        if (domain)
+        {
+            var tag = Chip.Create(UiLanguage.T("Domain"), Palette.Plot, solid: true, fontSize: 9);
+            tag.MouseFilter = MouseFilterEnum.Ignore;
+            tag.AnchorLeft = tag.AnchorRight = 1; tag.AnchorTop = 0; tag.AnchorBottom = 0;
+            tag.GrowHorizontal = GrowDirection.Begin;
+            tag.OffsetRight = 1; tag.OffsetTop = 1;
+            b.AddChild(tag);
+        }
 
         bool cantripInf = _cantripsUnlimited && level == 0 && meta == 0;
         var count = Ui.Text(cantripInf ? "∞" : total > 1 ? ready.ToString() : "", Ui.TextStyle.Caption, usable ? Palette.AccentBright : Palette.TextMuted, 10);
@@ -700,8 +744,13 @@ public partial class QuickCastPanel : UiTheme.Window
         // 点击：能用就施放；已消耗的招式（贤者之剑/战刃）点一下开始恢复这一招
         b.Clicked = () =>
         {
-            if (usable) { if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta); return; }
-            if (feat > 0 && total > 0) Session.Request("recover-maneuver", new { @class = classId, spell });
+            if (!usable)
+            {
+                if (feat > 0 && total > 0) Session.Request("recover-maneuver", new { @class = classId, spell });
+                return;
+            }
+            if (feat > 0) Casting.UseFeat(feat);
+            else Casting.Cast(spell, classId, meta, spontaneous);
         };
 
         var cell = Ui.VBox(2);

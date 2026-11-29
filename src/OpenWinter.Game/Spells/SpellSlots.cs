@@ -176,6 +176,31 @@ public static class SpellSlots
     static bool PnpClassCanConvert(World w, int cls) =>
         w.PnpSpontaneousCasting && cls != NwRules.ClassPaladin && CanSpontaneouslyConvert(w, cls);
 
+    /// <summary>
+    /// 5 版风格准备下的领域位施法。领域位在 5 版模型里同样是「一个种类」：法术必须真的准备在
+    /// 这一环的领域位里（睡觉之后才算准备好），但**次数**从这一环的池子扣，不是「这一格放一次就没了」。
+    /// 领域法术本来就不在职业表上，所以它靠这一格拿到「可准备」，靠池子拿到次数。
+    /// </summary>
+    static SpellSlot? FindFiveEDomain(World w, Creature c, int ci, int spell, int meta, int domainLevel)
+    {
+        var cc = c.Classes[ci];
+        int m = meta == MetaAny ? NwRules.MetaNone : meta;
+        if (!AllowsMeta(w, spell, m)) return null;
+        if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
+        int slotLevel = domainLevel + CreatureRules.MetaMagicCost(w, c, m);
+        if (slotLevel > 9) return null;
+        // 领域位里必须备着这一条（Ready = 休息过；5 版里它不代表次数）
+        int index = CreatureRules.DomainSlotOf(w, c, ci, domainLevel);
+        var list = cc.Memorized[domainLevel];
+        if (index < 0 || index >= list.Count || list[index].Spell != spell || !list[index].Ready) return null;
+        if (!FreeCantrip(w, c, domainLevel, m) && CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
+        return new SpellSlot
+        {
+            Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
+            SpellLevel = domainLevel, Meta = m, FiveE = true, Domain = true,
+        };
+    }
+
     /// <summary>把已准备的法术换成 3.5 同环或更低环的自发法术；返回被烧掉的准备格。</summary>
     static SpellSlot? FindPnpSpontaneous(World w, Creature c, int ci, int spell, int meta)
     {
@@ -256,6 +281,9 @@ public static class SpellSlots
             level = domainLevel;
         }
         if (level < 0) return null;
+        // 5 版风格准备下的领域位：领域位也只是「一个种类」，次数走这一环的池子。
+        // 不这样处理的话，领域法术放一次就整天没了（逐格准备的模型），和同环普通准备的法术不一致。
+        if (w.FiveESpellPrep && domain) return FindFiveEDomain(w, c, ci, spell, meta, level);
         // 玩家直接点「自发转换」时 spontaneous=true 已在上面的分支处理；脚本/快捷栏
         // 用普通施法时也允许自动转换（只有目标确实是合法自发法术才会返回槽）。
         if (!spontaneous && PnpClassCanConvert(w, cc.Class))

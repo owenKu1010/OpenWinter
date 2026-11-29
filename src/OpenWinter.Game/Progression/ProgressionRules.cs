@@ -389,12 +389,15 @@ public static partial class ProgressionRules
 
     public static bool HasKnownTable(World w, int cls) => Classes(w).Get(cls, "SpellKnownTable").Length > 0;
 
-    /// <summary>A spellbook class (wizard): memorises spells and is limited to the spells it has learnt.</summary>
+    /// <summary>A spellbook class (wizard, Archivist): memorises spells and is limited to the spells it has learnt.</summary>
     public static bool HasSpellbook(World w, int cls) =>
         !HasKnownTable(w, cls) && CreatureRules.IsSpellCaster(w, cls)
         && ((Classes(w).GetInt(cls, "MemorizesSpells") == 1 && Classes(w).GetInt(cls, "SpellbookRestricted") == 1)
-            // PRC 的准备型职业（卷宗）：法术逐个学会，书页同样只列已学的
-            || (Rules.PrcSpellLists.Exists(w, cls) && CreatureRules.MemorizesSpells(w, cls)));
+            // PRC 的卷宗学者没有 SpellbookRestricted=1，靠 PRC 法术表逐个学；只认卷宗（190），
+            // 不能推广到所有有 PRC 法术表的准备型职业——牧师/治疗师/黑卫等要拿整张职业表，
+            // 否则 Preparable 会去读空的 KnownSpells，建角/升级还会要求逐个选法术。
+            || (cls == Rules.ArchvSpellbook.ClassArchivist
+                && Rules.PrcSpellLists.Exists(w, cls) && CreatureRules.MemorizesSpells(w, cls)));
 
     /// <summary>The highest spell level a class's gain table gives at a class level (NumSpellLevels - 1, or the last non-empty column).</summary>
     public static int MaxSpellLevel(World w, int cls, int classLevel)

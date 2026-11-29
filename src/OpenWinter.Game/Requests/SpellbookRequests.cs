@@ -131,13 +131,24 @@ public static class SpellbookRequests
         return spells.Where(s => SpellTable.Exists(w, s)).Distinct().ToList();
     }
 
-    static IEnumerable<int> DomainSpells(World w, CreatureClass cc, int level)
+    /// <summary>两个领域在这一环给的法术（只留 spells.2da 里真的存在的）。领域位的口径与 <see cref="CreatureRules.DomainSpellsAt"/> 一致。</summary>
+    static IEnumerable<int> DomainSpells(World w, CreatureClass cc, int level) =>
+        CreatureRules.DomainSpellsAt(w, cc, level).Where(s => SpellTable.Exists(w, s));
+
+    /// <summary>
+    /// 3.5 自发转换还能用几次：任何「已准备且可用」的法术格都能烧，只要它的环不低于目标法术的环
+    /// （<see cref="OpenWinter.Game.Spells.SpellSlots.FindPnpSpontaneous"/> 就是按这个顺序找的）。
+    /// 只给界面显示用，真正的判定仍在施法入口。
+    /// </summary>
+    static int SpontaneousUsesLeft(World w, Creature c, int classIndex, int spell)
     {
-        if (level < 1) yield break;
-        var domains = w.Resources.TwoDA("domains");
-        foreach (var d in new[] { cc.Domain1, cc.Domain2 })
-            if (d >= 0 && domains.Get(d, $"Level_{level}") is { Length: > 0 } v && int.TryParse(v, out int spell) && SpellTable.Exists(w, spell))
-                yield return spell;
+        int level = CreatureRules.SpellLevelForClass(w, c.Classes[classIndex].Class, spell);
+        if (level < 0 || level > 9) return 0;
+        int uses = 0;
+        for (int slotLevel = level; slotLevel < 10; slotLevel++)
+            foreach (var m in c.Classes[classIndex].Memorized[slotLevel])
+                if (m.Spell >= 0 && m.Ready) uses++;
+        return uses;
     }
 
     static int MetaMagicAllowed(World w, int spell)
@@ -417,6 +428,9 @@ public static class SpellbookRequests
                 foreach (var m in cc.Memorized[l])
                     sb.Append(m.Spell).Append('/').Append(m.Meta).Append('/').Append(m.Ready ? '1' : '0').Append(',');
                 sb.Append(cc.KnownSpells[l].Count).Append(',');
+                // 领域位的下标也算进签名：标记一变（升级、换装备、读档）书要重发，
+                // 否则客户端手里那份 domainSlot 是旧的，领域位点不进去。
+                sb.Append(CreatureRules.DomainSlotIndex(c, ci, l)).Append(',');
             }
         }
         foreach (int mc in new[] { 234, 235, 236 })
@@ -433,10 +447,14 @@ public static class SpellbookRequests
     public static object Describe(World w, Creature c)
     {
         CreatureRules.EnsureInit(w, c);
+        // 牧师每环的领域法术位是「普通位之后多一格」，存档里可能还没标；打开法术书时先补齐，
+        // 否则下面按格子数遍历时会少一格、slots 里也不会出现 domain。
+        CreatureRules.EnsureDomainSlots(w, c);
         PrcSpellLists.RefreshKnown(w, c);
         var res = w.Resources;
         var spells = SpellTable.Table(w);
         var classTable = res.TwoDA("classes");
+        var domainTable = res.TwoDA("domains");
         string Name(int spell) => spells.GetInt(spell, "Name", -1) is var s and >= 0 ? res.TlkString(unchecked((uint)s)) : spells.Get(spell, "Label");
         var used = new HashSet<int>();
         // 招式（真实效果 spell）→ 招式等级 / 流派，给 info 里的「N 环 · XX流」用
@@ -463,6 +481,8 @@ public static class SpellbookRequests
                 var entries = new List<object>();
                 var slots = new List<object>();
                 var available = new List<int>();
+                // 这一环职业表自己能准备的法术（不含领域），界面靠它把「普通位」与「领域位」分开列
+                var classSpells = new List<int>();
                 int max, left;
                 // 便利性调整：0 环无限次 —— 客户端把这一环的计数显示成 ∞、格子始终可点
                 bool unlimited = level == 0 && w.UnlimitedCantrips;
@@ -475,15 +495,20 @@ public static class SpellbookRequests
                     left = fiveE ? CreatureRules.SlotsLeft(w, c, ci, level) : 0;
                     // Memorised slots, grouped by spell and metamagic.
                     // Empty slots hold no spell (65535 in character files) and aren't listed.
-                    foreach (var g in mem.Where(m => SpellTable.Exists(w, m.Spell)).GroupBy(m => (m.Spell, m.Meta)))
+                    // 每条记录带上它在 Memorized 里的下标，才能认出哪些是从领域位来的。
+                    foreach (var g in mem.Select((m, index) => (m.Spell, m.Meta, m.Ready, Index: index))
+                                 .Where(x => SpellTable.Exists(w, x.Spell))
+                                 .GroupBy(x => (x.Spell, x.Meta)))
                     {
                         used.Add(g.Key.Spell);
                         entries.Add(new
                         {
                             spell = g.Key.Spell, meta = g.Key.Meta, metaName = g.Key.Meta != 0 ? MetaName(w, g.Key.Meta) : "",
                             // 无限戏法：0 环普通戏法永远显示「可用」，超魔戏法照常按已准备的算
-                            ready = fiveE ? (left > 0 && g.Any(m => m.Ready) ? left : 0) : g.Key.Meta == 0 && unlimited ? g.Count() : g.Count(m => m.Ready),
+                            ready = fiveE ? (left > 0 && g.Any(x => x.Ready) ? left : 0) : g.Key.Meta == 0 && unlimited ? g.Count() : g.Count(x => x.Ready),
                             total = fiveE ? max : g.Count(),
+                            // 这一组里有几份放在领域位上（界面据此打「领域」角标）
+                            domain = g.Count(x => c.DomainSlots.Contains((ci, level, x.Index))),
                         });
                     }
                     // Every slot in order, empty ones included, for preparing spells.
@@ -496,11 +521,9 @@ public static class SpellbookRequests
                         slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && (fiveE || m.Ready), domain = c.DomainSlots.Contains((ci, level, i)) });
                     }
                     // 没有法术位也列出已学法术（PRC 的书就是这样），方便查看整本书
-                    if (true)
-                    {
-                        available.AddRange(Preparable(w, c, ci, level));
-                        foreach (var s in DomainSpells(w, cl, level)) if (!available.Contains(s)) available.Add(s);
-                    }
+                    classSpells.AddRange(Preparable(w, c, ci, level));
+                    available.AddRange(classSpells);
+                    foreach (var s in DomainSpells(w, cl, level)) if (!available.Contains(s)) available.Add(s);
                     foreach (var s in available) used.Add(s);
                 }
                 else
@@ -513,11 +536,25 @@ public static class SpellbookRequests
                         entries.Add(new { spell, meta = 0, ready = left, total = max });
                     }
                 }
+                // 领域法术位：下标（没有就是 -1）与这一环两个领域给的法术。界面靠这两个字段
+                // 把领域位单列出来、只在领域法术里挑，不再把它和普通位混在一起。
+                int domainSlot = memorizes ? CreatureRules.DomainSlotOf(w, c, ci, level) : -1;
+                List<int> domainSpells = memorizes ? DomainSpells(w, cl, level).ToList() : [];
+                foreach (int s in domainSpells) used.Add(s);
                 if (entries.Count > 0 || slots.Count > 0)
-                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE });
+                    levels.Add(new { level, spells = entries, slots, available, classSpells, max, left, unlimited, fiveE, domainSlot, domainSpells });
             }
             var spontaneous = SpellSlots.PnpSpontaneousCandidates(w, c, ci);
             foreach (var s in spontaneous) used.Add(s.Spell);
+            // 领域：名字 / 图标 / 每环给的法术，界面用来显示「Good 领域」「领域法术」候选。
+            var domains = CreatureRules.DomainsOf(cl).Select(d => new
+            {
+                id = d,
+                name = domainTable.GetInt(d, "Name", -1) is var domainStrref and >= 0 ? res.TlkString(unchecked((uint)domainStrref)) : domainTable.Get(d, "Label"),
+                icon = domainTable.Get(d, "Icon").ToLowerInvariant(),
+                // 下标 = 环（0 环永远没有领域法术，留 -1）
+                spells = Enumerable.Range(0, 10).Select(lv => CreatureRules.DomainSpellAt(w, d, lv)).ToArray(),
+            }).ToArray();
             classes.Add(new
             {
                 @class = cl.Class,
@@ -528,7 +565,10 @@ public static class SpellbookRequests
                 ability = classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
                 memorizes,
                 fiveE = w.FiveESpellPrep && memorizes,
-                spontaneous = spontaneous.Select(x => new { spell = x.Spell, level = x.Level }).ToArray(),
+                // 自发转换：还能烧掉几格（ready = 任何已准备且可用的格子，只算不低于目标环的）
+                spontaneous = spontaneous.Select(x => new { spell = x.Spell, level = x.Level, ready = SpontaneousUsesLeft(w, c, ci, x.Spell) }).ToArray(),
+                // 这个职业选的领域（牧师），没有就是空数组
+                domains,
                 spellbook = ProgressionRules.HasSpellbook(w, cl.Class),
                 // 临时诊断：PRC 表是否读到、列了多少、专长命中多少
                 prcTable = PrcSpellLists.TableName(w, cl.Class),

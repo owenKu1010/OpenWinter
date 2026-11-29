@@ -208,8 +208,10 @@ public partial class ClassicSpellbookWindow : ClassicWindow
         if (_expanded && current.ValueKind == JsonValueKind.Object)
         {
             // Prepared casters list what they can prepare; spontaneous casters what they know.
+            // 领域法术单独列在下面（它只能进领域位），这里只列职业表能放进普通位的。
+            int domainSlot = SpellbookModel.I(current, "domainSlot", -1);
             var spells = memorizes
-                ? current.GetProperty("available").EnumerateArray().Select(s => s.GetInt32()).ToList()
+                ? (current.TryGetProperty("classSpells", out var cs) && cs.ValueKind == JsonValueKind.Array ? cs : current.GetProperty("available")).EnumerateArray().Select(s => s.GetInt32()).ToList()
                 : current.GetProperty("spells").EnumerateArray().Select(s => SpellbookModel.I(s, "spell")).ToList();
             int left = SpellbookModel.I(current, "left");
             var slots = current.GetProperty("slots").EnumerateArray().ToList();
@@ -227,7 +229,8 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 {
                     if (memorizes)
                     {
-                        int free = slots.Where(s => SpellbookModel.I(s, "spell", -1) < 0).Select(s => SpellbookModel.I(s, "index")).DefaultIfEmpty(-1).First();
+                        // 领域位只吃领域法术，挑普通位时把它排除掉
+                        int free = slots.Where(s => SpellbookModel.I(s, "index") != domainSlot && SpellbookModel.I(s, "spell", -1) < 0).Select(s => SpellbookModel.I(s, "index")).DefaultIfEmpty(-1).First();
                         if (free >= 0) Model.Memorize(classId, level, free, sp);
                     }
                     else Model.Cast(sp, classId);
@@ -235,6 +238,25 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 row.RightClicked = () => Ctx.Spellbook.AddToQuickbar?.Invoke(sp, classId);
                 _list.Content.AddChild(row);
                 y += Row;
+            }
+            // 领域位：牧师每环多一格，只能放两个领域在这一环给的法术
+            if (memorizes && domainSlot >= 0 && current.TryGetProperty("domainSpells", out var domainSpells) && domainSpells.ValueKind == JsonValueKind.Array)
+            {
+                bool domainFree = slots.Any(s => SpellbookModel.I(s, "index") == domainSlot && SpellbookModel.I(s, "spell", -1) < 0);
+                foreach (var e in domainSpells.EnumerateArray())
+                {
+                    int sp = e.GetInt32(), level = Model.Level, slot = domainSlot;
+                    var info = Model.Info.GetValueOrDefault(sp);
+                    var row = new TreeRow
+                    {
+                        Assets = a, Arrow = 0, Icon = a.Texture(info.Icon),
+                        Text = UiLanguage.T("Domain · ") + (info.Name ?? UiLanguage.F("Spell {0}", sp)),
+                        Position = new Vector2(0, y), Size = new Vector2(331, Row + 1), Dim = !domainFree,
+                    };
+                    row.Clicked = () => { if (domainFree) Model.Memorize(classId, level, slot, sp); };
+                    _list.Content.AddChild(row);
+                    y += Row;
+                }
             }
             // 3.5 自发转换：牧师/德鲁伊等把已准备法术换成治疗/造伤/召唤
             if (cls.TryGetProperty("spontaneous", out var spontaneous) && spontaneous.ValueKind == JsonValueKind.Array)

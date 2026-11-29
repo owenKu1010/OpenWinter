@@ -272,6 +272,24 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static string LevelName(int level) => level == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", level);
 
+    /// <summary>payload 里这一职业选的领域（牧师的两个；没有就是空表）。</summary>
+    static List<JsonElement> Domains(JsonElement cls) =>
+        cls.TryGetProperty("domains", out var d) && d.ValueKind == JsonValueKind.Array ? d.EnumerateArray().ToList() : new();
+
+    /// <summary>领域名：payload 给的是本地化串，取不到就退回「领域 N」。</summary>
+    static string DomainName(JsonElement domain) =>
+        NwnText.Strip(S(domain, "name")) is { Length: > 0 } n ? n : UiLanguage.F("Domain {0}", I(domain, "id"));
+
+    /// <summary>两个领域的名字拼起来，用在领域位的提示与标题上（「War · Healing」）。</summary>
+    static string DomainNames(JsonElement cls)
+    {
+        var names = Domains(cls).Select(DomainName).Where(n => n.Length > 0).ToList();
+        return names.Count > 0 ? string.Join(" · ", names) : "";
+    }
+
+    /// <summary>这一环有没有领域法术位，有就返回下标，否则 -1。</summary>
+    static int DomainSlotOf(JsonElement level) => I(level, "domainSlot", -1);
+
     // ------------------------------------------------------------------ rendering
 
     void Render()
@@ -334,6 +352,10 @@ public partial class SpellbookPanel : UiTheme.Window
             if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("This class casts with {0}", ab)));
             _classInfo.AddChild(Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"), Palette.TextSecondary,
                 tooltip: memorizes ? UiLanguage.T("Prepare spells ahead of time; each slot can be cast once after resting.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
+            // 领域（牧师）：两个领域各给每环一个候选法术，其中一格是「领域位」
+            foreach (var domain in Domains(cls))
+                _classInfo.AddChild(Chip.Create(DomainName(domain), Palette.Plot,
+                    tooltip: UiLanguage.T("Domain: one extra slot per spell level, filled from one of your two domains' spells of that level.")));
         }
 
         var levels = cls.GetProperty("levels").EnumerateArray().ToList();
@@ -691,6 +713,7 @@ public partial class SpellbookPanel : UiTheme.Window
     void RenderCast(JsonElement cls, int classId, bool memorizes, List<JsonElement> levels)
     {
         _hint.Text = UiLanguage.T("Click a spell to cast  ·  drag it to the action bar  ·  right-click to add it to the quickbar");
+        string domainNames = DomainNames(cls);
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
         {
@@ -698,10 +721,14 @@ public partial class SpellbookPanel : UiTheme.Window
             // 便利性调整：0 环无限次（payload 的 unlimited 标记）
             bool unlimited = level == 0 && l.TryGetProperty("unlimited", out var ul) && ul.ValueKind == JsonValueKind.True;
             bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
+            int domainSlot = DomainSlotOf(l);
             var spells = l.GetProperty("spells").EnumerateArray().ToList();
-            if (spells.Count == 0) continue;
+            // 领域位空着也要出现：否则玩家根本不知道这一环还有一格可以放领域法术
+            if (spells.Count == 0 && domainSlot < 0) continue;
             any = true;
-            _list.AddChild(LevelHeader(level, left, max, fiveE ? UiLanguage.T("Slots left") : memorizes ? UiLanguage.T("Prepared and ready") : UiLanguage.T("Slots left"), unlimited));
+            bool domainPrepared = spells.Any(s => I(s, "domain") > 0);
+            _list.AddChild(LevelHeader(level, left, max, fiveE ? UiLanguage.T("Slots left") : memorizes ? UiLanguage.T("Prepared and ready") : UiLanguage.T("Slots left"), unlimited,
+                domainSlot >= 0 ? domainNames : ""));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
@@ -711,10 +738,16 @@ public partial class SpellbookPanel : UiTheme.Window
                 int spell = I(s, "spell"), ready = I(s, "ready"), total = I(s, "total"), meta = I(s, "meta");
                 if (meta != 0 && s.TryGetProperty("metaName", out var entryName) && entryName.GetString() is { Length: > 0 } en) _metaNames[meta] = en;
                 bool freeCantrip = unlimited && meta == 0;
-                string badge = freeCantrip ? "∞" : memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
-                var tile = SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true);
+                bool fromDomain = I(s, "domain") > 0;
+                string count = freeCantrip ? "∞" : memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
+                // 领域法术：角标打「◆」+ 次数（「Domain」这个词太长，58 像素的格子放不下；
+                // 这一环的标题上已经写了「Domain · 领域名」，说明文字里也带 Domain）
+                string badge = fromDomain ? (count.Length > 0 ? $"◆ {count}" : "◆") : count;
+                var tile = SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true, domainSlot: fromDomain);
                 flow.AddChild(tile);
             }
+            if (domainSlot >= 0 && memorizes && !domainPrepared)
+                _list.AddChild(DomainSlotEmpty(domainNames));
         }
         var spontaneous = cls.TryGetProperty("spontaneous", out var sp) && sp.ValueKind == JsonValueKind.Array
             ? sp.EnumerateArray().ToList() : [];
@@ -728,10 +761,13 @@ public partial class SpellbookPanel : UiTheme.Window
             _list.AddChild(flow);
             foreach (var s in spontaneous)
             {
-                int spell = I(s, "spell");
-                flow.AddChild(SpellTile(spell, classId, 0, ready: true, badge: UiLanguage.T("Convert"), castable: true, spontaneous: true,
+                int spell = I(s, "spell"), uses = I(s, "ready");
+                // ready = 还能烧几格（任何不低于这一环的已准备法术都能烧）；0 就是灰的，点了也不会放
+                flow.AddChild(SpellTile(spell, classId, 0, ready: uses > 0, badge: $"{UiLanguage.T("Convert")} · {uses}", castable: true, spontaneous: true,
                     onClick: () => Cast(spell, classId, 0, spontaneous: true),
-                    tooltip: UiLanguage.T("Burn a prepared spell to cast this one instead (3.5 spontaneous conversion).")));
+                    tooltip: uses > 0
+                        ? UiLanguage.F("Burn a prepared spell to cast this one instead ({0} left).", uses)
+                        : UiLanguage.T("Nothing prepared is left to burn: rest first.")));
             }
         }
         if (!any)
@@ -743,13 +779,31 @@ public partial class SpellbookPanel : UiTheme.Window
         }
     }
 
-    Control LevelHeader(int level, int left, int max, string what, bool unlimited = false)
+    /// <summary>
+    /// 领域位空着时的一行提示。点一下直接切到准备页——不然玩家得自己发现
+    /// 「这一格只能放领域法术，而领域法术在准备页」。
+    /// </summary>
+    Control DomainSlotEmpty(string domainNames)
+    {
+        string text = domainNames.Length > 0
+            ? UiLanguage.F("Domain slot empty — prepare a {0} spell", domainNames)
+            : UiLanguage.T("Domain slot empty — prepare a domain spell");
+        var b = Ui.Button(text, () => { _prepare = true; _buffPage = false; _modeChosen = true; Render(); }, "GhostButton");
+        b.TooltipText = UiLanguage.T("Each spell level has one extra slot that only takes a spell from your domains; pick it on the Prepare page.");
+        return b;
+    }
+
+    Control LevelHeader(int level, int left, int max, string what, bool unlimited = false, string domain = "")
     {
         var row = Ui.HBox(10);
         var title = Ui.Text(LevelName(level).ToUpperInvariant(), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
         title.AddThemeFontOverride("font", Fonts.UiBold);
         row.AddChild(title);
         row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        // 这一环有领域位：标出领域名，提示这一格只能放领域法术
+        if (domain.Length > 0)
+            row.AddChild(Chip.Create(UiLanguage.F("Domain · {0}", domain), Palette.Plot,
+                tooltip: UiLanguage.T("This level has one extra slot that only takes a spell from your domains (Prepare page).")));
         if (unlimited)
         {
             // 戏法无限：不画法术位，直接写 ∞
@@ -791,7 +845,7 @@ public partial class SpellbookPanel : UiTheme.Window
         return !personal && (i.TargetType & 2) != 0;
     }
 
-    Control SpellTile(int spell, int classId, int meta, bool ready, string badge, bool castable, Action? onClick = null, string? tooltip = null, bool spontaneous = false)
+    Control SpellTile(int spell, int classId, int meta, bool ready, string badge, bool castable, Action? onClick = null, string? tooltip = null, bool spontaneous = false, bool domainSlot = false)
     {
         var info = _info.GetValueOrDefault(spell);
         // 「快速增益」页里，不能当 buff 用的法术灰掉，也不可拖进清单
@@ -812,7 +866,8 @@ public partial class SpellbookPanel : UiTheme.Window
         tile.AddChild(v);
         var iconBox = new Control { CustomMinimumSize = new Vector2(40, 40), SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
         var frame = new Panel { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
-        frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.5f), 6, meta != 0 ? Palette.Magic : ready ? Palette.LineStrong : Palette.Line, meta != 0 ? 2 : 1, 0));
+        // 领域法术用领域色描边（准备页的领域位也是这个颜色）
+        frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.5f), 6, domainSlot ? Palette.Plot : meta != 0 ? Palette.Magic : ready ? Palette.LineStrong : Palette.Line, meta != 0 || domainSlot ? 2 : 1, 0));
         iconBox.AddChild(frame);
         var icon = new TextureRect
         {
@@ -845,7 +900,8 @@ public partial class SpellbookPanel : UiTheme.Window
         v.AddChild(name);
         var metaText = meta != 0 ? $" ({MetaList(meta)})" : "";
         string footer = tooltip ?? (castable ? (ready ? UiLanguage.T("Click to cast  ·  drag to the action bar  ·  right-click: description") : UiLanguage.T("No uses left before resting.")) : "");
-        string sub = info == null ? "" : (info.Innate == 0 ? UiLanguage.T("Cantrip") : info.Innate > 0 ? UiLanguage.F("Level {0}", info.Innate) : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
+        string sub = info == null ? "" : (info.Innate == 0 ? UiLanguage.T("Cantrip") : info.Innate > 0 ? UiLanguage.F("Level {0}", info.Innate) : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText
+            + (domainSlot ? " · " + UiLanguage.T("Domain") : "");
         tile.Tooltip = () => Tip.Card(info?.Name ?? $"Spell {spell}", sub, footer: footer, icon: GameIcon(info?.Icon ?? ""), width: 280);
         tile.Clicked = onClick ?? (() => { if (castable && ready) Cast(spell, classId, meta, spontaneous); });
         if (castable && !spontaneous) tile.RightClicked = () => ShowDescription(tile, spell);
@@ -994,25 +1050,42 @@ public partial class SpellbookPanel : UiTheme.Window
             int level = I(l, "level");
             var slots = l.GetProperty("slots").EnumerateArray().ToList();
             if (slots.Count == 0) continue;
+            int domainSlot = DomainSlotOf(l);
+            // 领域位单独列，不混在普通位里：它的候选法术只有两个领域给的那么几个
+            var normalSlots = slots.Where(s => I(s, "index") != domainSlot).ToList();
+            var domainEntry = slots.FirstOrDefault(s => I(s, "index") == domainSlot, default);
+            bool hasDomainSlot = domainSlot >= 0 && domainEntry.ValueKind == JsonValueKind.Object;
             int filled = slots.Count(s => I(s, "spell") >= 0);
             bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
-            _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? UiLanguage.T("Prepared kinds") : UiLanguage.T("Filled slots")));
+            _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? UiLanguage.T("Prepared kinds") : UiLanguage.T("Filled slots"), false, hasDomainSlot ? DomainNames(cls) : ""));
+
+            // 普通法术位
             var slotRow = new HFlowContainer();
             slotRow.AddThemeConstantOverride("h_separation", 6);
             slotRow.AddThemeConstantOverride("v_separation", 6);
             _list.AddChild(slotRow);
-            foreach (var s in slots)
+            foreach (var s in normalSlots)
+                slotRow.AddChild(PrepareSlotTile(cls, classId, level, s));
+
+            // 领域法术位：一眼能看出「这一格是领域位」，并能看到它属于哪两个领域
+            if (hasDomainSlot)
             {
-                int index = I(s, "index"), spell = I(s, "spell"), meta = I(s, "meta");
-                if (meta != 0 && s.TryGetProperty("metaName", out var slotName) && slotName.GetString() is { Length: > 0 } sn) _metaNames[meta] = sn;
-                bool ready = s.TryGetProperty("ready", out var r) && r.ValueKind == JsonValueKind.True;
-                bool domain = s.TryGetProperty("domain", out var dm) && dm.ValueKind == JsonValueKind.True;
-                slotRow.AddChild(SlotTile(classId, level, index, spell, meta, ready, domain));
+                var domainRow = new HFlowContainer();
+                domainRow.AddThemeConstantOverride("h_separation", 6);
+                domainRow.AddThemeConstantOverride("v_separation", 6);
+                _list.AddChild(domainRow);
+                domainRow.AddChild(Chip.Create(UiLanguage.T("Domain slot"), Palette.Plot));
+                domainRow.AddChild(PrepareSlotTile(cls, classId, level, domainEntry));
             }
+
             // What can go in this level's slots (with the chosen metamagic, spells from lower levels).
             int baseLevel = level - cost;
             var source = levels.FirstOrDefault(x => I(x, "level") == baseLevel);
-            var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
+            bool sourceKnown = source.ValueKind == JsonValueKind.Object;
+            // 普通位只列职业表里的法术；领域法术走下面那一行，免得点进普通位再被服务端拒绝。
+            var available = sourceKnown && source.TryGetProperty("classSpells", out var cs) && cs.ValueKind == JsonValueKind.Array
+                ? cs.EnumerateArray().Select(x => x.GetInt32()).ToList()
+                : sourceKnown ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
             if (_meta != 0) available = available.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
                 : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, UiLanguage.T(MetaNames.First(x => x.Bit == _meta).Name).ToLowerInvariant()) : "")}", Ui.TextStyle.Caption);
@@ -1021,7 +1094,7 @@ public partial class SpellbookPanel : UiTheme.Window
             flow.AddThemeConstantOverride("h_separation", 8);
             flow.AddThemeConstantOverride("v_separation", 8);
             _list.AddChild(flow);
-            int free = slots.Where(s => I(s, "spell") < 0 && !(s.TryGetProperty("domain", out var dd) && dd.ValueKind == JsonValueKind.True)).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
+            int free = normalSlots.Where(s => I(s, "spell") < 0).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
             foreach (var sp in available.OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
             {
                 int spell = sp, lvl = level, slot = free;
@@ -1029,7 +1102,40 @@ public partial class SpellbookPanel : UiTheme.Window
                     onClick: () => { if (slot >= 0) Memorize(classId, lvl, slot, spell, _meta); },
                     tooltip: free >= 0 ? UiLanguage.T("Click to prepare into the next empty slot.") : UiLanguage.T("Every slot of this level is full: click a prepared slot to clear it.")));
             }
+            if (!hasDomainSlot) continue;
+
+            // 领域法术：只往领域位里放。候选来自「两个领域在这一环给的法术」（带超魔时看被占用的那一环）。
+            var domainCandidates = sourceKnown && source.TryGetProperty("domainSpells", out var ds) && ds.ValueKind == JsonValueKind.Array
+                ? ds.EnumerateArray().Select(x => x.GetInt32()).Distinct().ToList() : new List<int>();
+            if (_meta != 0) domainCandidates = domainCandidates.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
+            int domainFree = I(domainEntry, "spell") < 0 ? domainSlot : -1;
+            _list.AddChild(Ui.Text(domainCandidates.Count == 0
+                ? UiLanguage.T("Your domains give no spell of this level.")
+                : UiLanguage.F("Domain spells ({0})", DomainNames(cls)), Ui.TextStyle.Caption, Palette.Plot));
+            var domainFlow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            domainFlow.AddThemeConstantOverride("h_separation", 8);
+            domainFlow.AddThemeConstantOverride("v_separation", 8);
+            _list.AddChild(domainFlow);
+            foreach (var sp in domainCandidates.OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
+            {
+                int spell = sp, lvl = level, slot = domainFree;
+                domainFlow.AddChild(SpellTile(sp, classId, _meta, ready: domainFree >= 0, badge: "", castable: false, domainSlot: true,
+                    onClick: () => { if (slot >= 0) Memorize(classId, lvl, slot, spell, _meta); },
+                    tooltip: domainFree >= 0
+                        ? UiLanguage.T("Click to prepare into the domain slot of this level.")
+                        : UiLanguage.T("The domain slot of this level already holds a spell: click it to clear.")));
+            }
         }
+    }
+
+    /// <summary>准备页里的一个法术位（普通位或领域位）。</summary>
+    Control PrepareSlotTile(JsonElement cls, int classId, int level, JsonElement slot)
+    {
+        int index = I(slot, "index"), spell = I(slot, "spell"), meta = I(slot, "meta");
+        if (meta != 0 && slot.TryGetProperty("metaName", out var slotName) && slotName.GetString() is { Length: > 0 } sn) _metaNames[meta] = sn;
+        bool ready = slot.TryGetProperty("ready", out var r) && r.ValueKind == JsonValueKind.True;
+        bool domain = slot.TryGetProperty("domain", out var dm) && dm.ValueKind == JsonValueKind.True;
+        return SlotTile(classId, level, index, spell, meta, ready, domain, domain ? DomainNames(cls) : "");
     }
 
     Control MetaToggle(string name, int meta, string group, string tooltip, Texture2D? icon = null, int flags = 0, int levels = 0)
@@ -1054,7 +1160,7 @@ public partial class SpellbookPanel : UiTheme.Window
         return b;
     }
 
-    Control SlotTile(int classId, int level, int index, int spell, int meta, bool ready, bool domain)
+    Control SlotTile(int classId, int level, int index, int spell, int meta, bool ready, bool domain, string domainName = "")
     {
         var info = spell >= 0 ? _info.GetValueOrDefault(spell) : null;
         var b = new TipButton { CustomMinimumSize = new Vector2(52, 52), FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
@@ -1081,7 +1187,9 @@ public partial class SpellbookPanel : UiTheme.Window
             b.Pressed += () => Memorize(classId, level, index, -1, 0);
             b.MouseEntered += () => Hover(spell, classId, meta);
             var metaText = meta != 0 ? " · " + MetaList(meta) : "";
-            b.Tooltip = () => Tip.Card(info.Name, (domain ? UiLanguage.T("Domain slots") : UiLanguage.F("{0} slots", LevelName(level))) + metaText,
+            b.Tooltip = () => Tip.Card(info.Name, (domain
+                    ? domainName.Length > 0 ? UiLanguage.F("Domain slot · {0}", domainName) : UiLanguage.T("Domain slots")
+                    : UiLanguage.F("{0} slots", LevelName(level))) + metaText,
                 footer: (ready ? UiLanguage.T("Ready to cast.") : UiLanguage.T("Prepared: usable after resting.")) + "  " + UiLanguage.T("Click to clear this slot."), icon: GameIcon(info.Icon), width: 260);
         }
         else
@@ -1091,7 +1199,11 @@ public partial class SpellbookPanel : UiTheme.Window
             plus.VerticalAlignment = VerticalAlignment.Center;
             plus.AnchorRight = plus.AnchorBottom = 1;
             b.AddChild(plus);
-            b.TooltipText = domain ? UiLanguage.T("Empty domain slot: prepare a domain spell") : UiLanguage.F("Empty level-{0} slot: click a spell below to prepare it", LevelName(level));
+            b.TooltipText = domain
+                ? (domainName.Length > 0
+                    ? UiLanguage.F("Empty domain slot ({0}): pick one of this level's domain spells below", domainName)
+                    : UiLanguage.T("Empty domain slot: prepare a domain spell"))
+                : UiLanguage.F("Empty level-{0} slot: click a spell below to prepare it", LevelName(level));
         }
         return b;
     }
