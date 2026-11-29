@@ -15,18 +15,18 @@ public partial class OptionsView
 {
     void GameFolderSection()
     {
-        Section("游戏目录 / Game folder");
+        Section(UiLanguage.T("Game folder"));
         var cfg = LocalConfig.Find(ProjectSettings.GlobalizePath("res://"));
         string current = cfg?.GameRoot ?? "";
 
         var row = Ui.HBox(12);
-        var label = Ui.Text(current.Length > 0 ? current : UiLanguage.T("未找到 Neverwinter Nights: Enhanced Edition，请点右侧按钮指定安装目录。"),
+        var label = Ui.Text(current.Length > 0 ? current : UiLanguage.T("Neverwinter Nights: Enhanced Edition was not found; use the button on the right to pick its install folder."),
             Ui.TextStyle.Secondary);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(label);
-        row.AddChild(Ui.Button(UiLanguage.T("选择目录…"), () => PickGameFolder(label)));
+        row.AddChild(Ui.Button(UiLanguage.T("Choose folder…"), () => PickGameFolder(label)));
         _content.AddChild(row);   // 加进页面内容里（和 Section 同一个容器），别直接加到这个 VBox 上
     }
 
@@ -37,7 +37,7 @@ public partial class OptionsView
             FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = true,
-            Title = UiLanguage.T("选择 Neverwinter Nights: Enhanced Edition 安装目录（含 data\\nwn_base.key）"),
+            Title = UiLanguage.T("Choose the Neverwinter Nights: Enhanced Edition install folder (it contains data\\nwn_base.key)"),
         };
         var cfg = LocalConfig.Find(ProjectSettings.GlobalizePath("res://"));
         if (cfg is { GameRoot.Length: > 0 } && Directory.Exists(cfg.GameRoot)) dialog.CurrentDir = cfg.GameRoot;
@@ -48,8 +48,8 @@ public partial class OptionsView
             string root = GameRootOf(path);
             if (root.Length == 0)
             {
-                Dialogs.Confirm(GetTree().Root, UiLanguage.T("目录不对"),
-                    UiLanguage.F("这个目录里没有 data/nwn_base.key，不是 Neverwinter Nights: Enhanced Edition 的安装目录：\n{0}", path),
+                Dialogs.Confirm(GetTree().Root, UiLanguage.T("Wrong folder"),
+                    UiLanguage.F("This folder has no data/nwn_base.key, so it is not a Neverwinter Nights: Enhanced Edition install folder:\n{0}", path),
                     "OK", () => { });
                 return;
             }
@@ -57,7 +57,7 @@ public partial class OptionsView
             target.GameRoot = root;
             string file = cfg?.SourcePath ?? Path.Combine(ProgramFolder(), "config", "local.json");
             target.SaveTo(file);
-            label.Text = UiLanguage.F("{0}\n（已保存到 {1}，重启 OpenWinter 后生效）", root, file);
+            label.Text = UiLanguage.F("{0}\n(saved to {1}; it takes effect after OpenWinter restarts)", root, file);
         };
         dialog.Canceled += dialog.QueueFree;
         GetTree().Root.AddChild(dialog);

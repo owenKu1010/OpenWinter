@@ -77,13 +77,13 @@ public sealed class ManeuverMeditationAction : GameAction
         {
             _startedInCombat = c.InCombat;
             _until = world.GameTime + Duration;
-            world.Output?.FloatingText(c, _startedInCombat ? "冥想恢复中…" : "静养恢复中…", false);
+            world.Output?.FloatingText(c, _startedInCombat ? "Meditating to recover…" : "Resting to recover…", false);
             return ActionStatus.InProgress;
         }
         // 中断：死亡；战斗中打断的恢复（脱战开的冥想一旦进战斗就作废）；战斗冥想期间脱离战斗也算结束
         if (c.IsDead) return ActionStatus.Done;
         if (_startedInCombat && !c.InCombat) return ActionStatus.Done;
-        if (!_startedInCombat && c.InCombat) { world.Output?.FloatingText(c, "恢复被打断。", false); return ActionStatus.Done; }
+        if (!_startedInCombat && c.InCombat) { world.Output?.FloatingText(c, "The recovery was interrupted.", false); return ActionStatus.Done; }
         if (world.GameTime < _until - 1e-4) return ActionStatus.InProgress;
         if (_recovered) return ActionStatus.Done;
         _recovered = true;

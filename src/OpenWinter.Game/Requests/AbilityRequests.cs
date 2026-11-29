@@ -143,7 +143,7 @@ public static class AbilityRequests
         Combat.RulesToggles.SetExpertiseStep(pc, step);
         SetMode(w, pc, Combat.CombatK.ModeExpertise, step > 0);
         if (step == 0) SetMode(w, pc, Combat.CombatK.ModeImprovedExpertise, false);
-        w.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：-{step} 命中 / +{step} AC" : "寓守于攻：关闭");
+        w.Output?.SendMessage(pc, step > 0 ? $"Expertise: -{step} to hit / +{step} AC" : "Expertise: off");
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
@@ -160,8 +160,8 @@ public static class AbilityRequests
         SetMode(w, pc, Combat.CombatK.ModePowerAttack, step > 0);
         if (step == 0) SetMode(w, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
         w.Output?.SendMessage(pc, step > 0
-            ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-            : "猛力攻击：关闭");
+            ? $"Power Attack: -{step} to hit / +{step} damage (two-handed or two-handed grip +{step * 2})"
+            : "Power Attack: off");
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
@@ -183,8 +183,8 @@ public static class AbilityRequests
             SetMode(w, pc, ModePowerAttack, step > 0);
             if (step == 0) SetMode(w, pc, ModeImprovedPowerAttack, false);
             w.Output?.SendMessage(pc, step > 0
-                ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-                : "猛力攻击：关闭");
+                ? $"Power Attack: -{step} to hit / +{step} damage (two-handed or two-handed grip +{step * 2})"
+                : "Power Attack: off");
             w.System<AbilitiesFeed>().Soon(pc);
             return;
         }
@@ -234,7 +234,7 @@ public static class AbilityRequests
         if (queueFeat)
         {
             ActionQueues.EnqueuePlayerTask(w, pc, new WaitForNextRoundAction { Inner = featAction });
-            w.Output?.SendMessage(pc, (featWhy ?? "") + " 已排入队列，下一轮开始时使用。");
+            w.Output?.SendMessage(pc, (featWhy ?? "") + " queued; it is used when the next round starts.");
         }
         else ActionQueues.EnqueuePlayerTask(w, pc, featAction);
         w.System<AbilitiesFeed>().Soon(pc);

@@ -33,4 +33,18 @@ public class ChatPhrasesTests
     [InlineData("A killed B")]
     [InlineData("Game saved: Auto Save")]
     public void StaysAsItWasWithoutATable(string line) => Assert.Equal(line, ChatPhrases.Line(line, s => s));
+
+    [Fact]
+    public void FallsBackToAnyTableTemplate()
+    {
+        const string key = "Preparation cooldown: {0} min {1} s left.";
+        ChatPhrases.Templates = new[] { key };
+        try
+        {
+            string Tr(string k) => k == key ? "准备冷却：还剩 {0} 分 {1} 秒。" : k;
+            Assert.Equal("准备冷却：还剩 3 分 20 秒。", ChatPhrases.Line("Preparation cooldown: 3 min 20 s left.", Tr));
+            Assert.Equal("Something else entirely.", ChatPhrases.Line("Something else entirely.", Tr));
+        }
+        finally { ChatPhrases.Templates = Array.Empty<string>(); }
+    }
 }

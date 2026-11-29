@@ -18,7 +18,7 @@ public partial class TurnBar : Control
 
     static readonly (string Key, string Label)[] Pips =
     {
-        ("standard", "标准"), ("swift", "迅捷"), ("immediate", "反应"), ("aoo", "借机"),
+        ("standard", UiLanguage.T("Standard")), ("swift", UiLanguage.T("Swift")), ("immediate", UiLanguage.T("Reaction")), ("aoo", UiLanguage.T("Opportunity")),
     };
 
     bool _haveData;
@@ -168,10 +168,10 @@ public partial class TurnBar : Control
 
     static string ActionName(string key) => key switch
     {
-        "standard" => "准",
-        "move" => "移",
-        "swift" => "捷",
-        "immediate" => "应",
-        _ => "由",
+        "standard" => UiLanguage.T("Std"),
+        "move" => UiLanguage.T("Mov"),
+        "swift" => UiLanguage.T("Swf"),
+        "immediate" => UiLanguage.T("Imm"),
+        _ => UiLanguage.T("Free"),
     };
 }

@@ -60,7 +60,7 @@ public static class ManeuverFeatCleanup
             removed++;
         }
         if (removed >= 0 && keep.Count >= 0)
-            Diagnostics.PerfLog.Append($"[maneuver] 清理 {removed} 个旧招式专长条目 ({c.Name})；剩余招式专长 {CountManeuverFeats(w, c)}");
+            Diagnostics.PerfLog.Append($"[maneuver] cleaned up {removed} old maneuver feat entries ({c.Name}); maneuver feats left {CountManeuverFeats(w, c)}");
         return removed;
     }
 }

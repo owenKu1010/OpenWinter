@@ -114,9 +114,9 @@ public partial class ClassicCharGen
         var modes = new HBoxContainer();
         modes.AddThemeConstantOverride("separation", 6);
         col.AddChild(modes);
-        var pointBuy = new Button { Text = "属性规则：点购（NWN）", Flat = true };
+        var pointBuy = new Button { Text = UiLanguage.T("Ability rule: point buy (NWN)"), Flat = true };
         pointBuy.Pressed += () => SetRollMode(false);
-        var rolled = new Button { Text = "属性规则：掷骰（3.5）", Flat = true };
+        var rolled = new Button { Text = UiLanguage.T("Ability rule: rolled (3.5)"), Flat = true };
         rolled.Pressed += () => SetRollMode(true);
         modes.AddChild(pointBuy);
         modes.AddChild(rolled);
@@ -130,14 +130,14 @@ public partial class ClassicCharGen
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 6);
         col.AddChild(bottom);
-        var reroll = new Button { Text = "重掷" };
+        var reroll = new Button { Text = UiLanguage.T("Reroll") };
         reroll.Pressed += () =>
         {
             if (!_rollMode) SetRollMode(true);
             else { RollNow(); RefreshScreen?.Invoke(); }
         };
         bottom.AddChild(reroll);
-        _rollHint = new Label { Text = "先点属性名，再点数值放上去；点已放的数值退回。", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _rollHint = new Label { Text = UiLanguage.T("Click an ability name, then a value to place it there; click a placed value to take it back."), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _rollHint.AddThemeFontSizeOverride("font_size", 12);
         bottom.AddChild(_rollHint);
     }
@@ -154,18 +154,18 @@ public partial class ClassicCharGen
         if (!_rollMode)
         {
             _rollRow.Visible = false;
-            if (_rollHint != null) _rollHint.Text = "点购：按原版规则花点数（上方 +/- 调整）。";
+            if (_rollHint != null) _rollHint.Text = UiLanguage.T("Point buy: spend points by the original rules (adjust with +/- above).");
             return;
         }
         _rollRow.Visible = true;
         if (_rollHint != null)
-            _rollHint.Text = _rollPool.Count == 0 ? "6 个值都放好了，可以下一步。" : "先点属性名，再点数值放上去；点已放的数值退回。";
+            _rollHint.Text = _rollPool.Count == 0 ? UiLanguage.T("All 6 values placed; you can go on.") : UiLanguage.T("Click an ability name, then a value to place it there; click a placed value to take it back.");
         // 已分配的也能点回来
         for (int i = 0; i < 6; i++)
             if (_rollAssigned[i] > 0)
             {
                 int ability = i;
-                var b = new Button { Text = $"收回 {_rollAssigned[i]}" };
+                var b = new Button { Text = UiLanguage.F("Take back {0}", _rollAssigned[i]) };
                 b.Pressed += () => AssignRoll(ability);
                 _rollRow.AddChild(b);
                 break;

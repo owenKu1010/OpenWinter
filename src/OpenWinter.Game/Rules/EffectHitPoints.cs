@@ -195,7 +195,7 @@ public static class HitPoints
         if (total <= 0) return 0;
         // 九剑：冥想恢复被打断（规则上「一旦被打断，这次恢复就作废」）
         if (target is Creature { IsPC: true } meditating && PrcManeuvers.InterruptMeditation(meditating))
-            world.Output?.FloatingText(meditating, "冥想被打断，恢复失败", false);
+            world.Output?.FloatingText(meditating, "The meditation was interrupted; the recovery failed", false);
         if (target is Creature { IsPC: true } trader) world.System<Requests.BarterService>().Interrupt(trader);
         // A master hurt while its player controls the familiar takes control back first, so the player
         // character rules (dying, OnPlayerDying/Death, no corpse decay) apply to it.

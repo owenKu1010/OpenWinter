@@ -205,13 +205,13 @@ public partial class ContainerPanel : UiTheme.Window
 
     /// <summary>槽位索引（EquipSlot 位序）→ 中文名。</summary>
     static readonly (int Slot, string Icon, string Label)[] WearLeft =
-        [(0, "helm", "头部"), (9, "amulet", "项链"), (6, "cloak", "斗篷"), (1, "armor", "身体"), (10, "belt", "腰带")];
+        [(0, "helm", UiLanguage.T("Head")), (9, "amulet", UiLanguage.T("Amulet")), (6, "cloak", UiLanguage.T("Cloak")), (1, "armor", UiLanguage.T("Body")), (10, "belt", UiLanguage.T("Belt"))];
     static readonly (int Slot, string Icon, string Label)[] WearRight =
-        [(3, "gloves", "护臂"), (8, "ring", "右戒"), (7, "ring", "左戒"), (2, "boots", "靴子")];
+        [(3, "gloves", UiLanguage.T("Gloves")), (8, "ring", UiLanguage.T("Right ring")), (7, "ring", UiLanguage.T("Left ring")), (2, "boots", UiLanguage.T("Boots"))];
     static readonly (int Slot, string Icon, string Label)[] WearWeapons =
-        [(4, "weapon", "右手"), (5, "offhand", "左手")];
+        [(4, "weapon", UiLanguage.T("Right hand")), (5, "offhand", UiLanguage.T("Left hand"))];
     static readonly (int Slot, string Icon, string Label)[] WearAmmo =
-        [(11, "arrows", "箭袋"), (13, "bolts", "弩矢"), (12, "bullets", "子弹")];
+        [(11, "arrows", UiLanguage.T("Arrows")), (13, "bolts", UiLanguage.T("Bolts")), (12, "bullets", UiLanguage.T("Bullets"))];
 
     /// <summary>
     /// 队友的纸娃娃：和自己背包面板同一套排布（中列 3D 模型，左右两列装备槽，下面武器/弹药两行）。
@@ -281,14 +281,14 @@ public partial class ContainerPanel : UiTheme.Window
                 s.SetItem(item, Session.Content);
                 s.Clicked = worn => Session.Request("container-unequip", new { item = worn.Id });
                 s.DoubleClicked = worn => Session.Request("container-unequip", new { item = worn.Id });
-                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + "：点击卸下" };
+                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + UiLanguage.T(": click to take off") };
             }
             else
             {
                 s.SetItem(null, Session.Content);
                 s.CanAccept = d => d.Source is "container";
                 s.Accept = d => Session.Request("container-equip", new { item = d.Item.Id, slot });
-                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + "：空（从背包拖一件上来）" };
+                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + UiLanguage.T(": empty (drag one up from the backpack)") };
             }
             return s;
         }

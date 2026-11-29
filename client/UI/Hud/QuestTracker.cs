@@ -51,7 +51,7 @@ public partial class QuestTracker : PanelContainer
     {
         Ui.Glass(this, Styles.Hud(10, Palette.Radius), 0.75f);
         MouseFilter = MouseFilterEnum.Stop;
-        TooltipText = "任务追踪（点任务打开日志，J）";
+        TooltipText = UiLanguage.T("Quest tracker (click a quest to open the journal, J)");
         _tracked.AddRange(TrackerSettings.Tracked.Take(MaxTracked));
 
         var col = Ui.VBox(4);
@@ -62,10 +62,10 @@ public partial class QuestTracker : PanelContainer
         head.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(head);
 
-        _chevron = Small("▾", "折叠 / 展开", ToggleCollapsed);
+        _chevron = Small("▾", UiLanguage.T("Collapse / expand"), ToggleCollapsed);
         head.AddChild(_chevron);
         head.AddChild(Icons.Rect("journal", 14, Palette.Accent));
-        var caption = Ui.Text("任务追踪", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.25f), 10);
+        var caption = Ui.Text("CURRENT QUEST", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.25f), 10);
         caption.AddThemeFontOverride("font", Fonts.UiBold);
         caption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         caption.MouseFilter = MouseFilterEnum.Ignore;
@@ -73,7 +73,7 @@ public partial class QuestTracker : PanelContainer
         _count = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted, 10);
         _count.MouseFilter = MouseFilterEnum.Ignore;
         head.AddChild(_count);
-        _manage = Small("管理", "选择要追踪的任务（最多 10 个）", ToggleManage);
+        _manage = Small(UiLanguage.T("Manage"), UiLanguage.T("Choose the quests to track (up to 10)"), ToggleManage);
         head.AddChild(_manage);
 
         _body = Ui.VBox(3);
@@ -195,7 +195,7 @@ public partial class QuestTracker : PanelContainer
         bool collapsed = TrackerSettings.Collapsed;
         _chevron.Text = collapsed ? "▸" : "▾";
         _count.Text = $"{_tracked.Count}/{MaxTracked}";
-        _manage.Text = _manageMode ? "完成" : "管理";
+        _manage.Text = _manageMode ? UiLanguage.T("Done") : UiLanguage.T("Manage");
         _manage.Disabled = !_manageMode && _quests.Values.All(q => q.End);
 
         foreach (var c in _body.GetChildren()) { _body.RemoveChild(c); c.QueueFree(); }
@@ -213,7 +213,7 @@ public partial class QuestTracker : PanelContainer
             var active = _quests.Values.Where(q => !q.End)
                 .OrderByDescending(q => q.Priority).ThenByDescending(q => q.Order).ToList();
             if (active.Count == 0)
-                _manageList.AddChild(Ui.Text("没有进行中的任务。", Ui.TextStyle.Caption, Palette.TextMuted));
+                _manageList.AddChild(Ui.Text(UiLanguage.T("No quests in progress."), Ui.TextStyle.Caption, Palette.TextMuted));
             foreach (var q in active)
                 _manageList.AddChild(QuestRow(q, _tracked.Contains(q.Tag), showToggle: true));
         }
@@ -243,10 +243,10 @@ public partial class QuestTracker : PanelContainer
             Icons.Get("journal", 40),
             rows: new (string, string, Color?)[]
             {
-                ("优先级", q.Priority.ToString(), null),
-                ("经验", q.Xp > 0 ? q.Xp.ToString() : "—", null),
+                (UiLanguage.T("Priority"), q.Priority.ToString(), null),
+                (UiLanguage.T("Experience"), q.Xp > 0 ? q.Xp.ToString() : "—", null),
             },
-            footer: "点击打开日志（J）",
+            footer: UiLanguage.T("Click to open the journal (J)"),
             width: 420);
 
         var h = Ui.HBox(6);
@@ -276,7 +276,7 @@ public partial class QuestTracker : PanelContainer
         if (showToggle)
         {
             var toggle = Small(tracked ? "×" : "＋",
-                tracked ? "取消追踪这个任务" : (_tracked.Count >= MaxTracked ? $"最多追踪 {MaxTracked} 个" : "追踪这个任务"),
+                tracked ? UiLanguage.T("Stop tracking this quest") : (_tracked.Count >= MaxTracked ? UiLanguage.F("Track at most {0}", MaxTracked) : UiLanguage.T("Track this quest")),
                 () => { if (tracked) { Untrack(q.Tag); Refresh(); } else Track(q.Tag); });
             toggle.Disabled = !tracked && _tracked.Count >= MaxTracked;
             h.AddChild(toggle);

@@ -53,6 +53,7 @@ public partial class MainMenu : Control
         _atmosphere = new Atmosphere();
         AddChild(_atmosphere);
         StartStage();
+        FrontEnd.UpdateInstaller.PromptOnce(this);
 
         // Left column: title, menu, footer.
         var column = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 92, OffsetRight = 92 + 470, OffsetTop = 0, OffsetBottom = 0 };

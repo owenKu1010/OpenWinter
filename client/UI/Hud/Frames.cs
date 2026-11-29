@@ -232,7 +232,7 @@ public partial class PartyFrames : VBoxContainer
                 time.HorizontalAlignment = HorizontalAlignment.Center;
                 time.MouseFilter = MouseFilterEnum.Ignore;
                 cell.AddChild(time);
-                cell.TooltipText = name + (m.Remaining < 0 ? "（永久）" : "");
+                cell.TooltipText = name + (m.Remaining < 0 ? UiLanguage.T(" (permanent)") : "");
                 row.Icons.AddChild(cell);
                 if (m.Remaining >= 0) timers.Add((time, m.Remaining));
             }

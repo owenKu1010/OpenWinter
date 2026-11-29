@@ -62,7 +62,7 @@ public static class ArchvFeatCleanup
         foreach (int feat in CreatureRules.BonusFeats(w, c))
             if (feats.Get(feat, "LABEL").StartsWith("Archivist_", StringComparison.OrdinalIgnoreCase)) leftInItems++;
         if (removed > 0 || leftInFeats > 0 || leftInItems > 0)
-            Diagnostics.PerfLog.Append($"[archv] 清理 {removed} 个已迁移卷宗法术专长 ({c.Name})；剩下：角色专长表 {leftInFeats}，物品奖励 {leftInItems}");
+            Diagnostics.PerfLog.Append($"[archv] cleaned up {removed} migrated Archivist spell feats ({c.Name}); left: character feat list {leftInFeats}, item bonuses {leftInItems}");
         return removed;
     }
 }

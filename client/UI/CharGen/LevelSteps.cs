@@ -289,7 +289,7 @@ public sealed class LevelSteps
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = plan.ManeuverSlots + plan.StanceSlots > 0
-            ? UiLanguage.F("招式 {0} 个 + 架势 {1} 个：上限 {2} 级（由武术家等级决定，同流派前置要够）。", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
+            ? UiLanguage.F("{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
             : pick.AnyLevel > 0
             ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
@@ -298,15 +298,15 @@ public sealed class LevelSteps
         if (plan.CanSwapManeuvers)
         {
             var swapRow = Ui.HBox(8);
-            swapRow.AddChild(Ui.Text(UiLanguage.T("换招式："), Ui.TextStyle.Small));
+            swapRow.AddChild(Ui.Text(UiLanguage.T("Swap a maneuver:"), Ui.TextStyle.Small));
             var forgetables = plan.KnownManeuvers.Where(k => !k.Stance).ToList();
             var forget = new OptionButton { CustomMinimumSize = new Vector2(200, 0) };
-            forget.AddItem(UiLanguage.T("（不换）"));
+            forget.AddItem(UiLanguage.T("(no swap)"));
             foreach (var k in forgetables) forget.AddItem(Model.SpellName(k.Spell));
             int forgetIndex = forgetables.FindIndex(k => k.Spell == ch.ManeuverSwapForget);
             forget.Selected = forgetIndex + 1;
             var learn = new OptionButton { CustomMinimumSize = new Vector2(200, 0) };
-            learn.AddItem(UiLanguage.T("（不换）"));
+            learn.AddItem(UiLanguage.T("(no swap)"));
             var learnables = plan.ManeuverEntries
                 .Where(e => !e.Stance && (e.Enabled || e.Spell == ch.ManeuverSwapLearn)).ToList();
             foreach (var e in learnables) learn.AddItem(Model.SpellName(e.Spell));
@@ -372,7 +372,7 @@ public sealed class LevelSteps
                 var entryInfo = plan.ManeuverEntries.FirstOrDefault(x => x.Spell == sp);
                 bool entryOk = entryInfo is null || entryInfo.Enabled;
                 var card = SelectCard.Create(Model.SpellName(sp),
-                    maneuverMode ? (isStance ? "架势" : "招式") : null,
+                    maneuverMode ? (isStance ? UiLanguage.T("Stance") : UiLanguage.T("maneuver")) : null,
                     ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
                 card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 card.Selected = on;
@@ -464,12 +464,12 @@ public sealed class LevelSteps
         bool has = Model.PnpFamiliars.Count > 0;
         var cb = new CheckButton
         {
-            Text = "PnP 魔宠（3.5）",
+            Text = UiLanguage.T("PnP familiars (3.5)"),
             ButtonPressed = has && ch.PnpFamiliars,
             Disabled = !has,
             TooltipText = has
-                ? "打开：蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼（PRC 的 prc_familiar）。\n关闭：皮克精、小恶魔、火/冰魔蝠等 NWN 经典魔宠。"
-                : "当前模块没有 prc_familiar 表，只能使用 NWN 经典魔宠。",
+                ? UiLanguage.T("On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: the classic NWN familiars such as pixie, imp, fire or ice bat.")
+                : UiLanguage.T("This module has no prc_familiar table; only the classic NWN familiars are available."),
         };
         cb.Toggled += on =>
         {

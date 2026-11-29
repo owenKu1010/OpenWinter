@@ -53,7 +53,7 @@ static class SpellRequests
             if (queued)
             {
                 ActionQueues.EnqueuePlayerTask(r.World, r.Player, new WaitForNextRoundAction { Inner = action });
-                r.World.Output?.SendMessage(r.Player, (why ?? "") + " 法术已排入队列，下一轮开始时施放。");
+                r.World.Output?.SendMessage(r.Player, (why ?? "") + " spell queued; it is cast when the next round starts.");
             }
             else ActionQueues.EnqueuePlayerTask(r.World, r.Player, action);
         }

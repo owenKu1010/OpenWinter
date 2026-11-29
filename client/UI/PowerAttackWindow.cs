@@ -32,13 +32,13 @@ public partial class PowerAttackWindow : Control
         var g = Settings.Current.Gameplay;
         if ((feat == FeatPowerAttack || feat == FeatImprovedPowerAttack) && g.PnpPowerAttack)
         {
-            Open(session, "猛力攻击", "0 = 关闭；每 -1 命中换 +1 伤害，双手或两用双手 +2，轻型武器不加伤害。",
+            Open(session, UiLanguage.T("Power Attack"), UiLanguage.T("0 = off; each -1 to hit buys +1 damage, +2 with two hands or a two-handed grip, no damage bonus for light weapons."),
                 CurrentStep, MaxStep > 0 ? MaxStep : 20, "power-attack");
             return true;
         }
         if ((feat == FeatExpertise || feat == FeatImprovedExpertise) && g.PnpExpertise)
         {
-            Open(session, "寓守于攻", "0 = 关闭；每 -1 命中换 +1 AC，上限 5。",
+            Open(session, UiLanguage.T("Expertise"), UiLanguage.T("0 = off; each -1 to hit buys +1 AC, up to 5."),
                 ExpertiseStep, 5, "expertise");
             return true;
         }
@@ -64,10 +64,10 @@ public partial class PowerAttackWindow : Control
         (Layer ?? session.Space)?.AddChild(w);
     }
 
-    string _title = "猛力攻击";
+    string _title = UiLanguage.T("Power Attack");
     string _hint = "";
     string _request = "power-attack";
-    string _pendingTitle = "猛力攻击";
+    string _pendingTitle = UiLanguage.T("Power Attack");
     string _pendingHint = "";
     string _pendingRequest = "power-attack";
 
@@ -101,14 +101,14 @@ public partial class PowerAttackWindow : Control
         col.AddChild(_hintLabel);
 
         var buttons = Ui.HBox(8);
-        var ok = Ui.Primary("确定", () =>
+        var ok = Ui.Primary(UiLanguage.T("OK"), () =>
         {
             Session.Request(_request, new { step = (int)_spin.Value });
             Close();
         });
         ok.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         buttons.AddChild(ok);
-        buttons.AddChild(Ui.Button("取消", Close));
+        buttons.AddChild(Ui.Button(UiLanguage.T("Cancel"), Close));
         col.AddChild(buttons);
 
         if (_titleLabel != null) _titleLabel.Text = _pendingTitle;

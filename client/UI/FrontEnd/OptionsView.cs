@@ -1,4 +1,4 @@
-using OpenWinter.Client.Preferences;
+﻿using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.Kit;
 using Godot;
 
@@ -444,7 +444,7 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
-        Toggle("右键轮盘：用原版样式", "打开 = 右键菜单用原版 NWN:EE 的样子（gui_ra_* 图、8 个方位、56 px 圆盘）；关闭 = 用 OpenWinter 自己的现代轮盘（扇形 + 文字标签）。其余界面两边都不变，改完立刻生效。",
+        Toggle(UiLanguage.T("Right-click wheel: original style"), UiLanguage.T("On = the right-click menu looks like NWN:EE's own (gui_ra_* art, 8 directions, 56 px disc); off = OpenWinter's own modern wheel (sectors and text labels). The rest of the interface is the same either way."),
             i.ClassicRadial, v => i.ClassicRadial = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
@@ -492,25 +492,25 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;
         var g = _work.Gameplay;
         if (Mods.Enabled(Mods.CharGenRoll))
-            Choice("开卡属性规则", "NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次；掷骰是 3.5 的 4d6 去最低，掷 6 组自行分配，种族加值另算。",
-                new List<(int, string)> { (0, "NWN 经典（30 购点）"), (1, "掷骰（4d6 去最低）"), (2, "28 购点"), (3, "32 购点") },
+            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top."),
+                new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (1, UiLanguage.T("Roll (4d6, drop the lowest)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         else
-            Choice("开卡属性规则", "NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。掷骰规则是选装 mod（mods/chargen-roll.txt），默认不提供。",
-                new List<(int, string)> { (0, "NWN 经典（30 购点）"), (2, "28 购点"), (3, "32 购点") },
+            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling is an optional mod (mods/chargen-roll.txt), not offered by default."),
+                new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
-        Choice("回合动作规则", "NWN 经典：一轮里可以随意打断攻击去施法，进度条只做提示。PnP（试验）：按 D&D 3.5 拦——一轮只有一次标准/迅捷/立即动作，开始全力攻击后本轮不能再做标准动作（会被排到下一轮）。战斗外不做任何限制。",
-            new List<(int, string)> { (0, "NWN 经典（只提示）"), (1, "PnP（试验）") }, i.TurnRules, v => i.TurnRules = v);
-        Toggle("放宽的军道恢复", "开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。", i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
-        Toggle("护甲 / 盾牌加值修正", "装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。",
+        Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
+            new List<(int, string)> { (0, UiLanguage.T("NWN classic (advise only)")), (1, UiLanguage.T("PnP (experimental)")) }, i.TurnRules, v => i.TurnRules = v);
+        Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T("On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action."), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
+        Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top."),
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);
-        Toggle("PnP 魔宠（3.5）", "开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。",
+        Toggle(UiLanguage.T("PnP familiars (3.5)"), UiLanguage.T("On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on)."),
             g.PnpFamiliars, v => g.PnpFamiliars = v);
-        Toggle("重击范围扩大不叠加", "3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。",
+        Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T("3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original."),
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
-        Toggle("寓守于攻（可选挡位）", "按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。",
+        Toggle(UiLanguage.T("Expertise (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpExpertise, v => g.PnpExpertise = v);
-        Toggle("猛力攻击（可选挡位）", "按 3.5 规则：每 -1 命中换 +1 伤害，上限 BAB；双手持用（含两用武器两手握）+2，轻型武器不加伤害。关闭时用原版固定 -5/+5（精通 -10/+10）。",
+        Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
     }
 
@@ -519,39 +519,39 @@ public partial class OptionsView : VBoxContainer
     void BuildLegacyCleanup()
     {
         var i = _work.Interface;
-        Toggle("卷宗：清理已迁移的法术专长",
-            "开：旧存档里那些已经迁移到原生法术书的卷宗法术专长（Archivist_*）会从专长表删掉，法术本身不受影响；关：不动。",
+        Toggle(UiLanguage.T("Archivist: clean up migrated spell feats"),
+            UiLanguage.T("On: the Archivist spell feats (Archivist_*) already moved to the native spellbook are removed from old saves' feat lists; the spells themselves are not touched. Off: nothing is changed."),
             i.ArchvFeatCleanup, v => i.ArchvFeatCleanup = v);
-        Toggle("武术：清理旧招式专长",
-            "开：招式专长去重，并删掉已经不在你原生法术书里的残留招式专长（降级、换招式后的废数据）；关：不动。",
+        Toggle(UiLanguage.T("Martial: clean up old maneuver feats"),
+            UiLanguage.T("On: duplicate maneuver feats are merged and leftover maneuver feats that are no longer in your native spellbook (stale data from losing a level or swapping maneuvers) are removed. Off: nothing is changed."),
             i.ManeuverFeatCleanup, v => i.ManeuverFeatCleanup = v);
-        _content.AddChild(Ui.Text("下次进游戏生效；已清理过的角色不会重复扫。", Ui.TextStyle.Small));
+        _content.AddChild(Ui.Text(UiLanguage.T("Takes effect next time you enter a game; characters already cleaned are not scanned again."), Ui.TextStyle.Small));
     }
 
 
     void BuildConvenience()
     {
         var c = _work.Convenience;
-        Toggle("戏法（0 环）无限次",
-            "0 环法术位只限制「能准备/学会几种」，不限制施放次数。只作用于玩家角色，用的是本作的施法系统。"
-            + "超魔戏法仍按原规则吃更高环位并消耗；准备型仍要先记忆；0 环栏位不能放两个相同的戏法；"
-            + "自发型的 0 环池不再递减，数量显示为 ∞。",
+        Toggle(UiLanguage.T("Cantrips (level 0) unlimited"),
+            UiLanguage.T("Level 0 slots only limit how many kinds can be prepared or learned, not how often they are cast. Only for player characters, using this fork's casting system.")
+            + UiLanguage.T("Metamagic cantrips still take a higher slot and are spent as usual; prepared casters must still memorize them; a level 0 row cannot hold two of the same cantrip;")
+            + UiLanguage.T("a spontaneous caster's level 0 pool no longer drops, and the count shows ∞."),
             c.UnlimitedCantrips, v => c.UnlimitedCantrips = v);
-        Toggle("传奇攻击次数（无冬之夜 2）",
-            "传奇等级给的 BAB 也计入攻击次数：总 BAB 每 +5 多一次攻击，不再卡在 4 次。"
-            + "例：40 级纯战士 BAB 30 → 6 次（+30/+25/+20/+15/+10/+5）。"
-            + "武僧取消 1 代的 3 点快速进程，与所有人一样按 5 点步长迭代。"
-            + "不含专长、法术、急速等给出的额外攻击；弩的攻击次数上限照旧。",
+        Toggle(UiLanguage.T("Epic attack count (NWN2)"),
+            UiLanguage.T("BAB from epic levels counts towards the number of attacks: every +5 total BAB adds an attack, no longer stopping at 4.")
+            + UiLanguage.T("For example a level 40 pure fighter with BAB 30 gets 6 attacks (+30/+25/+20/+15/+10/+5).")
+            + UiLanguage.T("Monks lose the NWN1 3-point fast progression and iterate in 5-point steps like everyone else.")
+            + UiLanguage.T("Extra attacks from feats, spells, haste and so on are not included; the crossbow cap stays as it was."),
             c.EpicAttacks, v => c.EpicAttacks = v);
-        Toggle("卷宗：全表选法术",
-            "卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning 与纯奥术），"
-            + "不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。"
-            + "默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。",
+        Toggle(UiLanguage.T("Archivist: choose from the whole table"),
+            UiLanguage.T("An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),")
+            + UiLanguage.T("not just the AL=0 cleric/normal table. Only level-up choices change; scribing scrolls still follows the divine-only rule.")
+            + UiLanguage.T("Off by default; turning it on does not clear non-catalog spells an old save already learned."),
             c.ArchvAllSpells, v => c.ArchvAllSpells = v);
-        Toggle("5 版风格准备",
-            "准备型职业（法师/牧师/德鲁伊/圣武士/游侠/卷宗等）只准备法术「种类」，同一环不能重复准备；"
-            + "施放任意已准备的法术时，按该法术实际占用的环位扣一次法术位，"
-            + "而不是消耗某个具体准备的次数。超魔按施放时占用的环位扣位；准备时仍可用超魔筛选可用法术。",
+        Toggle(UiLanguage.T("5th edition style preparation"),
+            UiLanguage.T("Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and so on) prepare spell kinds only; a level cannot hold the same spell twice;")
+            + UiLanguage.T("casting any prepared spell spends one slot of the level that spell actually takes,")
+            + UiLanguage.T("not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic."),
             c.FiveESpellPrep, v => c.FiveESpellPrep = v);
     }
 
@@ -607,19 +607,7 @@ public partial class OptionsView : VBoxContainer
             check.Disabled = true;
             open.Visible = install.Visible = false;
             status.Text = "Checking…";
-            string? reply = null;
-            try
-            {
-                using var http = UpdateClient(TimeSpan.FromSeconds(10));
-                // The dev channel reads the whole release list (pre-releases included) and takes the newest of it.
-                reply = dev
-                    ? OpenWinter.Content.ForkRelease.PickLatest(await http.GetStringAsync(OpenWinter.Content.ForkRelease.ReleasesApi), includeDev: true)
-                    : await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi);
-            }
-            catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
-            {
-                GD.Print("[update] check failed: " + e.Message);
-            }
+            string? reply = await UpdateInstaller.FetchLatest(dev);
             if (!IsInstanceValid(status)) return; // the page was rebuilt while we waited
             check.Disabled = false;
             string? latest = reply == null ? null : OpenWinter.Content.ForkRelease.TagOf(reply, allowDev: dev);
@@ -627,14 +615,15 @@ public partial class OptionsView : VBoxContainer
             found = newer ? OpenWinter.Content.ForkUpdate.AssetOf(reply!, allowDev: dev) : null;
             open.Visible = newer;
             // Installing needs the packaged Windows program; anywhere else the download page is the way.
-            install.Visible = found != null && OperatingSystem.IsWindows()
-                && System.IO.Path.GetFileName(OS.GetExecutablePath()).Equals("OpenWinter.exe", StringComparison.OrdinalIgnoreCase);
+            install.Visible = found != null && UpdateInstaller.CanInstall;
             status.Text = latest == null ? "Could not check for updates. Try again later."
                 : newer ? UiLanguage.F("New version available: {0}.", latest)
                 : UiLanguage.F("You have the latest version ({0}).", OpenWinter.Content.ForkRelease.Current);
         });
         row.AddChild(check);
         _content.AddChild(row);
+        Toggle("Check for updates at start-up", "Looks for a newer release when the main menu opens (one request to GitHub) and asks whether to install it. Nothing is downloaded without your answer.",
+            _work.Interface.AutoCheckUpdates, v => _work.Interface.AutoCheckUpdates = v);
         AddChannelRow(dev);
         GameFolderSection();
     }
@@ -683,68 +672,15 @@ public partial class OptionsView : VBoxContainer
         return GetTree().Root;
     }
 
-    static string ProgramFolder() => System.IO.Path.GetFullPath(System.IO.Path.GetDirectoryName(OS.GetExecutablePath())!);
-
-    static System.Net.Http.HttpClient UpdateClient(TimeSpan timeout)
-    {
-        var http = new System.Net.Http.HttpClient { Timeout = timeout, MaxResponseContentBufferSize = 1 << 20 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenWinter-ZH");
-        return http;
-    }
+    static string ProgramFolder() => UpdateInstaller.ProgramFolder();
 
     async void DownloadAndInstall(OpenWinter.Content.ForkUpdate.Asset asset, Label status, Button check, Button install, Button open)
     {
         check.Disabled = install.Disabled = true;
-        string zip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "openwinter-update-" + Guid.NewGuid().ToString("N") + ".zip");
-        string? exe = null;
-        try
-        {
-            using (var http = UpdateClient(TimeSpan.FromMinutes(30)))
-            using (var response = await http.GetAsync(asset.Url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
-            {
-                response.EnsureSuccessStatusCode();
-                await using var source = await response.Content.ReadAsStreamAsync();
-                await using var file = System.IO.File.Create(zip);
-                var buffer = new byte[1 << 17];
-                long done = 0;
-                int shown = -1, read;
-                // A stalled connection gives up after a minute without data.
-                using var idle = new System.Threading.CancellationTokenSource();
-                while (true)
-                {
-                    idle.CancelAfter(TimeSpan.FromMinutes(1));
-                    if ((read = await source.ReadAsync(buffer, idle.Token)) == 0) break;
-                    if (!IsInstanceValid(status)) return; // options closed: give up and clean up
-                    if ((done += read) > asset.Size) throw new System.IO.InvalidDataException(UiLanguage.T("The download is larger than announced."));
-                    await file.WriteAsync(buffer.AsMemory(0, read));
-                    int percent = (int)(done * 100 / asset.Size);
-                    if (percent != shown) status.Text = UiLanguage.F("Downloading… {0}%", shown = percent);
-                }
-            }
-            if (!IsInstanceValid(status)) return;
-            status.Text = "Verifying and installing…";
-            string folder = ProgramFolder();
-            exe = await System.Threading.Tasks.Task.Run(() => OpenWinter.Content.ForkUpdate.Install(zip, asset, folder));
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
-                { WorkingDirectory = System.IO.Path.GetDirectoryName(exe)!, UseShellExecute = true });
-            GetTree().Quit();
-        }
-        catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.OperationCanceledException or System.IO.IOException
-            or System.IO.InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-        {
-            GD.PrintErr("[update] install failed: " + e);
-            if (!IsInstanceValid(status)) return;
-            status.Text = exe != null
-                ? UiLanguage.F("Installed, but it could not be started. Run it from: {0}", exe)
-                : UiLanguage.F("Update failed; this version is unchanged. {0}", e.Message);
-            check.Disabled = install.Disabled = false;
-            open.Visible = true;
-        }
-        finally
-        {
-            try { System.IO.File.Delete(zip); }
-            catch (System.IO.IOException) { }
-        }
+        bool ok = await UpdateInstaller.DownloadAndInstall(asset, t => { if (IsInstanceValid(status)) status.Text = t; }, () => IsInstanceValid(status), GetTree());
+        if (ok || !IsInstanceValid(status)) return;
+        check.Disabled = install.Disabled = false;
+        open.Visible = true;
     }
 
     /// <summary>What each difficulty changes (measured on the original: docs/DIFFICULTY.md).</summary>
@@ -758,14 +694,14 @@ public partial class OptionsView : VBoxContainer
         Section("Difficulty");
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
-        Row("DND3R 规则集", "回合动作、护甲/盾牌加值、猛力攻击——按 D&D 3.5 规则重做的那批行为，各自可开关",
-            Ui.Ghost("打开设置…", () => SubPage("DND3R 规则集", BuildDnd3r)));
+        Row(UiLanguage.T("D&D 3.5 rule set"), UiLanguage.T("Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch"),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("D&D 3.5 rule set"), BuildDnd3r)));
         // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
         if (OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience))
-            Row("便利性调整", "本项目自带的一组便利性规则（mod），开关都在二级页里，默认全关",
-                Ui.Ghost("打开设置…", () => SubPage("便利性调整", BuildConvenience)));
-        Row("清理旧引擎数据", "旧存档（PRC 引擎）把每个法术 / 招式都做成了专长，专长表会很大。这里把已经迁移到原生系统的那些清掉。",
-            Ui.Ghost("打开设置…", () => SubPage("清理旧引擎数据", BuildLegacyCleanup)));
+            Row(UiLanguage.T("Convenience"), UiLanguage.T("A group of convenience rules (mods) bundled with this fork; the switches are on the sub page, all off by default"),
+                Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Convenience"), BuildConvenience)));
+        Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every spell and maneuver a feat, so the feat list is huge. This removes the ones already moved to the native system."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Clean up old engine data"), BuildLegacyCleanup)));
         Section("Camera");
         var modeKey = InputBindings.KeyText(ActionCatalog.CameraMode);
         Choice("Camera mode", "Top down stays where you turn it; chase swings round behind you as you move; driving stays right behind you."

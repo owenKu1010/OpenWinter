@@ -27,7 +27,7 @@ public partial class PowerAttackChip : Control
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         Visible = false;
-        TooltipText = "点击关闭猛力攻击（挡位归零）；也可以用聊天指令 /pa 调整";
+        TooltipText = UiLanguage.T("Click to turn Power Attack off (step back to zero); you can also adjust it with the /pa chat command");
     }
 
     public override void _Ready() => Session.NotifyReceived += OnNotify;
@@ -74,8 +74,8 @@ public partial class PowerAttackChip : Control
     {
         if (_step <= 0) return;
         var font = GetThemeDefaultFont();
-        string text = Kind == "ea" ? $"寓守于攻 -{_step} / +{_damage} AC"
-            : $"猛力攻击 -{_step} / +{_damage}" + (_twoHanded ? "（双手）" : "");
+        string text = Kind == "ea" ? UiLanguage.F("Expertise -{0} / +{1} AC", _step, _damage)
+            : UiLanguage.F("Power Attack -{0} / +{1}", _step, _damage) + (_twoHanded ? UiLanguage.T(" (two-handed)") : "");
         var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, 13);
         float w = size.X + 18, h = 20;
         var box = new Rect2(new Vector2((Size.X - w) / 2, (Size.Y - h) / 2), new Vector2(w, h));

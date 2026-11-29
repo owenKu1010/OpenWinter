@@ -1554,3 +1554,272 @@ Lowest priority	最低优先级
 {0} XP	{0} 经验
 Export Character	导出角色
 Character exported: {0}	角色已导出：{0}
+{0} · damage {1}	{0} · 伤害 {1}
+{0} attacks per round; extra attacks (haste, flurry and the like) count at the highest bonus.	每轮 {0} 次攻击；额外攻击（加速、疾风连击之类）按最高加值计算。
+Base attack bonus	基础攻击加值
+A hostile spell must roll d20 + caster level to reach this number before it can affect you.	敌对法术必须掷 d20 + 施法者等级 达到这个数值才能影响你。
+Search feats…	搜索专长…
+feat	专长
+No matching feats.	没有匹配的专长。
+Amulet	项链
+Gloves	护臂
+Right hand	右手
+Left hand	左手
+: click to take off	：点击卸下
+: empty (drag one up from the backpack)	：空（从背包拖一件上来）
+Turn actions	回合动作
+0 = off; each -1 to hit buys +1 damage, +2 with two hands or a two-handed grip, no damage bonus for light weapons.	0 = 关闭；每 -1 命中换 +1 伤害，双手或两用双手 +2，轻型武器不加伤害。
+0 = off; each -1 to hit buys +1 AC, up to 5.	0 = 关闭；每 -1 命中换 +1 AC，上限 5。
+Initiator level: class levels + sword prestige levels + half the other levels	Initiator Level：本职等级 + 剑术进阶等级 + 其余等级的一半
+Maneuvers known {0}/{1}	已知招式 {0}/{1}
+Maneuvers learned / most this class level allows (maneuvers are learned on PRC's level-up screen)	已学招式 / 当前职业等级可学上限（学招式在 PRC 的升级界面）
+Granted this turn {0}/{1}	本回合已授予 {0}/{1}
+A crusader is granted maneuvers from the readied list at random every turn; only the granted ones can be used	十字军每回合从已准备名单里随机授予，只有被授予的招式能施放
+Readied pool {0}/{1}	准备池 {0}/{1}
+Granted maneuvers are drawn from this list; change it on the Prepare page	被授予的招式从这个名单里抽；在「准备」页调整
+Readied {0}/{1}	已准备 {0}/{1}
+Only readied maneuvers can be used; a used one becomes expended	准备好的招式才能施放；施放后进入「已消耗」
+Stances {0}/{1}	架势 {0}/{1}
+A stance is ready as soon as it is learned; it needs no preparation	架势学会即可用，不需要准备
+This class's spells depend on {0}	该职业法术依赖 {0}
+Prepared casting	准备施法
+Spontaneous casting	自发施法
+Prepare spells in advance; each spell slot casts once after rest.	提前准备法术；每个法术位休息后可施放一次。
+Spend a slot of the same level to cast any known spell.	消耗同环法术位施放任意已知法术。
+Desert Wind	漠风
+Devoted Spirit	虔心
+Diamond Mind	钻魂
+Iron Heart	铁心
+Setting Sun	暮日
+Shadow Hand	影手
+Stone Dragon	石龙
+Tiger Claw	虎爪
+White Raven	白鸦
+Strike	打击
+Counter	应对
+Boost	增幅
+Long	远距
+Click a maneuver to use it  ·  a crusader's maneuvers are granted by the class every turn; only the granted ones can be used	点击招式施放  ·  十字军的招式由职业每回合自动授予，只有「已授予」的能放
+Click a maneuver to use it  ·  only readied maneuvers that are not expended can be used	点击招式施放  ·  只有已准备且未消耗的招式能放
+Granted	已授予
+Readied	已准备 
+Active	激活中
+Not granted	未授予
+Ready	可施放
+Expended	已消耗
+Not readied	未准备
+This stance is in use (click again to switch or keep it)	当前正在使用这个架势（再点一次可切换/保持）
+Stance: usable as soon as it is learned, never used up	架势：学会即可用，不消耗
+Click to use	点击施放
+Not granted this turn: a crusader is granted some of the readied maneuvers at random each turn	本回合没被授予：十字军每回合随机授予一部分准备好的招式
+Expended: click to meditate for 6 seconds and recover it (a full-round action; you can do nothing else)	已消耗：点击冥想 6 秒恢复这一招（全回合动作，期间不能做别的）
+Expended: use Recover maneuvers first	已消耗：先「恢复招式」
+Not readied: add it to the prepared list on the Prepare page first	未准备：先到「准备」页把它加入准备名单
+No maneuvers learned yet. Maneuvers are learned on PRC's level-up screen.	还没有已学招式。招式在 PRC 的升级界面里学。
+Click a maneuver to add or remove it  ·  click a readied cell to clear it  ·  write the list back with Confirm at the bottom	点击招式加入/移出准备名单  ·  点已准备的格子取消  ·  底部「确定准备」写回
+Readied maneuvers	已准备招式
+Click to unready	点击取消准备
+Chosen	已选
+Click to remove from the prepared list	点击移出准备名单
+Click to add to the prepared list	点击加入准备名单
+A crusader's prepared list is the "grant pool": some of its maneuvers are granted at random every turn,	十字军的准备名单是「授予池」：每回合从里面随机授予一部分招式，
+and only the granted ones can be used on the Cast page; granting is automatic, there is nothing to click.	只有被授予的能在「施放」页使用；授予是自动的，不用手动点。
+Only maneuvers written to the prepared list can be used; writing it back starts a 5 minute cooldown, and it can only be changed out of combat.	只有写进准备名单的招式才能施放；写回后进入 5 分钟冷却，且只能在脱战状态调整。
+Confirm preparation	确定准备
+Prepared list submitted, waiting for the server	已提交准备名单，等服务器确认
+Preparation cooldown: {0} min {1} s left	准备冷却中：还需 {0} 分 {1} 秒
+Slots left	剩余法术位
+Prepared and ready	已准备可用
+Cantrips (level 0) are unlimited: slots only decide how many kinds can be prepared or learned	戏法（0 环）不限次数：法术位只决定能准备/学会几种
+Kinds prepared	已准备种类
+Slots filled	已填法术位
+Can be cast.	可以施放。
+Prepared: usable after rest.	已准备：休息后可用。
+  Click to clear this slot.	  点击清空此位。
+Close (8 m)	近距（8 米）
+Ability rule: rolled (3.5)	属性规则：掷骰（3.5）
+Ability rule: point buy {0} points	属性规则：点购 {0} 点
+Reroll	重掷
+Put it on the first free ability (in Strength to Charisma order)	放到第一个空着的属性（按 力量→魅力 顺序）
+Sum of the six rolls (the same before and after assigning)	六项掷骰值之和（分配前后不变）
+All 6 values placed	6 个值都放好了
+/ 6 to place	/ 6 待分配
+Return this roll to the pool	把这个掷骰值退回池子
+Put the highest value in the pool on this ability	把池子里最高的值放到这个属性
+{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).	招式 {0} 个 + 架势 {1} 个：上限 {2} 级（由武术家等级决定，同流派前置要够）。
+Swap a maneuver:	换招式：
+(no swap)	（不换）
+maneuver	招式
+PnP familiars (3.5)	PnP 魔宠（3.5）
+On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: the classic NWN familiars such as pixie, imp, fire or ice bat.	打开：蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼（PRC 的 prc_familiar）。\n关闭：皮克精、小恶魔、火/冰魔蝠等 NWN 经典魔宠。
+This module has no prc_familiar table; only the classic NWN familiars are available.	当前模块没有 prc_familiar 表，只能使用 NWN 经典魔宠。
+Ability rule: point buy (NWN)	属性规则：点购（NWN）
+Click an ability name, then a value to place it there; click a placed value to take it back.	先点属性名，再点数值放上去；点已放的数值退回。
+Point buy: spend points by the original rules (adjust with +/- above).	点购：按原版规则花点数（上方 +/- 调整）。
+All 6 values placed; you can go on.	6 个值都放好了，可以下一步。
+Take back {0}	收回 {0}
+Roll	掷骰
+[Not available]	【目前不能选择】
+Right-click wheel: original style	右键轮盘：用原版样式
+On = the right-click menu looks like NWN:EE's own (gui_ra_* art, 8 directions, 56 px disc); off = OpenWinter's own modern wheel (sectors and text labels). The rest of the interface is the same either way.	打开 = 右键菜单用原版 NWN:EE 的样子（gui_ra_* 图、8 个方位、56 px 圆盘）；关闭 = 用 OpenWinter 自己的现代轮盘（扇形 + 文字标签）。其余界面两边都不变，改完立刻生效。
+Ability score rule	开卡属性规则
+Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top.	NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次；掷骰是 3.5 的 4d6 去最低，掷 6 组自行分配，种族加值另算。
+NWN classic (30-point buy)	NWN 经典（30 购点）
+Roll (4d6, drop the lowest)	掷骰（4d6 去最低）
+28-point buy	28 购点
+32-point buy	32 购点
+Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling is an optional mod (mods/chargen-roll.txt), not offered by default.	NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。掷骰规则是选装 mod（mods/chargen-roll.txt），默认不提供。
+Turn action rules	回合动作规则
+NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack.	NWN 经典：一轮里可以随意打断攻击去施法，进度条只做提示。PnP（试验）：按 D&D 3.5 拦——一轮只有一次标准/迅捷/立即动作，开始全力攻击后本轮不能再做标准动作（会被排到下一轮）。战斗外不做任何限制。
+NWN classic (advise only)	NWN 经典（只提示）
+PnP (experimental)	PnP（试验）
+Loose warblade recovery	放宽的军道恢复
+On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action.	开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。
+Armour and shield bonus fix	护甲 / 盾牌加值修正
+Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。
+On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on).	开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。
+Critical threat ranges do not stack	重击范围扩大不叠加
+3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all "double the range" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
+Expertise (chosen steps)	寓守于攻（可选挡位）
+3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10).	按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。
+Power Attack (chosen steps)	猛力攻击（可选挡位）
+3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10).	按 3.5 规则：每 -1 命中换 +1 伤害，上限 BAB；双手持用（含两用武器两手握）+2，轻型武器不加伤害。关闭时用原版固定 -5/+5（精通 -10/+10）。
+Archivist: clean up migrated spell feats	卷宗：清理已迁移的法术专长
+On: the Archivist spell feats (Archivist_*) already moved to the native spellbook are removed from old saves' feat lists; the spells themselves are not touched. Off: nothing is changed.	开：旧存档里那些已经迁移到原生法术书的卷宗法术专长（Archivist_*）会从专长表删掉，法术本身不受影响；关：不动。
+Martial: clean up old maneuver feats	武术：清理旧招式专长
+On: duplicate maneuver feats are merged and leftover maneuver feats that are no longer in your native spellbook (stale data from losing a level or swapping maneuvers) are removed. Off: nothing is changed.	开：招式专长去重，并删掉已经不在你原生法术书里的残留招式专长（降级、换招式后的废数据）；关：不动。
+Takes effect next time you enter a game; characters already cleaned are not scanned again.	下次进游戏生效；已清理过的角色不会重复扫。
+Cantrips (level 0) unlimited	戏法（0 环）无限次
+Level 0 slots only limit how many kinds can be prepared or learned, not how often they are cast. Only for player characters, using this fork's casting system.	0 环法术位只限制「能准备/学会几种」，不限制施放次数。只作用于玩家角色，用的是本作的施法系统。
+Metamagic cantrips still take a higher slot and are spent as usual; prepared casters must still memorize them; a level 0 row cannot hold two of the same cantrip;	超魔戏法仍按原规则吃更高环位并消耗；准备型仍要先记忆；0 环栏位不能放两个相同的戏法；
+a spontaneous caster's level 0 pool no longer drops, and the count shows ∞.	自发型的 0 环池不再递减，数量显示为 ∞。
+Epic attack count (NWN2)	传奇攻击次数（无冬之夜 2）
+BAB from epic levels counts towards the number of attacks: every +5 total BAB adds an attack, no longer stopping at 4.	传奇等级给的 BAB 也计入攻击次数：总 BAB 每 +5 多一次攻击，不再卡在 4 次。
+For example a level 40 pure fighter with BAB 30 gets 6 attacks (+30/+25/+20/+15/+10/+5).	例：40 级纯战士 BAB 30 → 6 次（+30/+25/+20/+15/+10/+5）。
+Monks lose the NWN1 3-point fast progression and iterate in 5-point steps like everyone else.	武僧取消 1 代的 3 点快速进程，与所有人一样按 5 点步长迭代。
+Extra attacks from feats, spells, haste and so on are not included; the crossbow cap stays as it was.	不含专长、法术、急速等给出的额外攻击；弩的攻击次数上限照旧。
+Archivist: choose from the whole table	卷宗：全表选法术
+An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),	卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning 与纯奥术），
+not just the AL=0 cleric/normal table. Only level-up choices change; scribing scrolls still follows the divine-only rule.	不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。
+Off by default; turning it on does not clear non-catalog spells an old save already learned.	默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。
+5th edition style preparation	5 版风格准备
+Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and so on) prepare spell kinds only; a level cannot hold the same spell twice;	准备型职业（法师/牧师/德鲁伊/圣武士/游侠/卷宗等）只准备法术「种类」，同一环不能重复准备；
+casting any prepared spell spends one slot of the level that spell actually takes,	施放任意已准备的法术时，按该法术实际占用的环位扣一次法术位，
+not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic.	而不是消耗某个具体准备的次数。超魔按施放时占用的环位扣位；准备时仍可用超魔筛选可用法术。
+D&D 3.5 rule set	DND3R 规则集
+Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch	回合动作、护甲/盾牌加值、猛力攻击——按 D&D 3.5 规则重做的那批行为，各自可开关
+Convenience	便利性调整
+A group of convenience rules (mods) bundled with this fork; the switches are on the sub page, all off by default	本项目自带的一组便利性规则（mod），开关都在二级页里，默认全关
+Clean up old engine data	清理旧引擎数据
+Old saves (from the PRC engine) made every spell and maneuver a feat, so the feat list is huge. This removes the ones already moved to the native system.	旧存档（PRC 引擎）把每个法术 / 招式都做成了专长，专长表会很大。这里把已经迁移到原生系统的那些清掉。
+Game folder	游戏目录 / Game folder
+Neverwinter Nights: Enhanced Edition was not found; use the button on the right to pick its install folder.	未找到 Neverwinter Nights: Enhanced Edition，请点右侧按钮指定安装目录。
+Choose folder…	选择目录…
+Choose the Neverwinter Nights: Enhanced Edition install folder (it contains data\\nwn_base.key)	选择 Neverwinter Nights: Enhanced Edition 安装目录（含 data\\nwn_base.key）
+Wrong folder	目录不对
+This folder has no data/nwn_base.key, so it is not a Neverwinter Nights: Enhanced Edition install folder:\n{0}	这个目录里没有 data/nwn_base.key，不是 Neverwinter Nights: Enhanced Edition 的安装目录：\n{0}
+{0}\n(saved to {1}; it takes effect after OpenWinter restarts)	{0}\n（已保存到 {1}，重启 OpenWinter 后生效）
+ (permanent)	（永久）
+Click to turn Power Attack off (step back to zero); you can also adjust it with the /pa chat command	点击关闭猛力攻击（挡位归零）；也可以用聊天指令 /pa 调整
+Expertise -{0} / +{1} AC	寓守于攻 -{0} / +{1} AC
+Power Attack -{0} / +{1}	猛力攻击 -{0} / +{1}
+ (two-handed)	（双手）
+Quest tracker (click a quest to open the journal, J)	任务追踪（点任务打开日志，J）
+Collapse / expand	折叠 / 展开
+Manage	管理
+Choose the quests to track (up to 10)	选择要追踪的任务（最多 10 个）
+No quests in progress.	没有进行中的任务。
+Priority	优先级
+Click to open the journal (J)	点击打开日志（J）
+Stop tracking this quest	取消追踪这个任务
+Track at most {0}	最多追踪 {0} 个
+Track this quest	追踪这个任务
+Standard	标准
+Swift	迅捷
+Opportunity	借机
+Std	准
+Mov	移
+Swf	捷
+Imm	应
+Free	由
+Meditating to recover…	冥想恢复中…
+Resting to recover…	静养恢复中…
+The recovery was interrupted.	恢复被打断。
+The Expertise step is not enabled (Options > Gameplay > D&D 3.5 rule set).	寓守于攻挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。
+Expertise: currently -{0} to hit / +{0} AC. /ea + adds a step, /ea off turns it off (up to 5).	寓守于攻：当前 -{0} 命中 / +{0} AC。/ea + 加一档，/ea off 关闭（上限 5）。
+Expertise: off (up to 5). /ea number or /ea + turns it on.	寓守于攻：关闭（上限 5）。/ea 数字 或 /ea + 开启。
+Usage: /ea [number|+|-|off|max]	用法：/ea [数字|+|-|off|max]
+Expertise: -{0} to hit / +{0} AC	寓守于攻：-{0} 命中 / +{0} AC
+Expertise: off	寓守于攻：关闭
+The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).	猛力攻击挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。
+Power Attack: currently -{0} to hit / +{0} damage (two-handed +{1}), up to {2}. /pa + adds a step, /pa off turns it off.	猛力攻击：当前 -{0} 命中 / +{0} 伤害（双手 +{1}），上限 {2}。/pa + 加一档，/pa off 关闭。
+Power Attack: off (up to {0}). /pa number or /pa + turns it on.	猛力攻击：关闭（上限 {0}）。/pa 数字 或 /pa + 开启。
+Usage: /pa [number|+|-|off|max]	用法：/pa [数字|+|-|off|max]
+Power Attack: -{0} to hit / +{0} damage (two-handed or two-handed grip +{1})	猛力攻击：-{0} 命中 / +{0} 伤害（双手或两用双手 +{1}）
+Power Attack: off	猛力攻击：关闭
+You are making a full attack this round (a full-round action) and cannot take another standard action.	你本轮正在进行全力攻击（整轮动作），不能再做标准动作。
+The full-round action of this round is already used.	本轮的整轮动作已经用过了。
+You are making a full attack this round (a full-round action) and cannot take another full-round action.	你本轮正在进行全力攻击（整轮动作），不能再做整轮动作。
+A full-round action needs both the standard and the move action of the round to be unused.	整轮动作需要本轮的标准动作和移动动作都还没用。
+This round's standard action is already used.	本轮的标准动作已经用过了。
+This round's move action is already used.	本轮的移动动作已经用过了。
+This round's swift action is already used.	本轮的迅捷动作已经用过了。
+This round's immediate action is already used.	本轮的立即动作已经用过了。
+This round's action of this kind is already used.	本轮的这类动作已经用过了。
+Changing equipment: Power Attack is turned off.	换装：猛力攻击已关闭。
+This level only allows {0} more stances.	这一级只能多学 {0} 个架势。
+This level only allows {0} more maneuvers.	这一级只能多学 {0} 个招式。
+You still have to choose {0} more stances.	还要再选 {0} 个架势。
+You still have to choose {0} more maneuvers.	还要再选 {0} 个招式。
+The maneuver to swap out is not among your known maneuvers.	要换掉的招式不在你的已知招式里。
+A stance cannot be swapped: only ordinary maneuvers can be replaced.	架势不能更换：只能替换普通招式。
+A maneuver can only be swapped for an ordinary maneuver, not a stance.	换招式只能换成普通招式，不能换成架势。
+Not a discipline of this class	不是本职业流派
+Initiator level too low (up to level {0})	武术家等级不够（上限 {0} 级）
+Already known	已经会了
+No stance slots left	架势名额已用完
+No maneuver slots left	招式名额已用完
+There are no new maneuver slots at this level.	这一级没有新的招式名额。
+ queued; it is used when the next round starts.	 已排入队列，下一轮开始时使用。
+5th edition preparation: the same spell can only be prepared once (kinds are prepared, not copies).	5 版准备：同一种法术只能准备一次（准备的是种类，不是次数）。
+A level 0 row cannot hold the same cantrip twice.	0 环栏位不能重复放同一个戏法。
+Maneuvers cannot be prepared in combat.	战斗中不能准备招式。
+Preparation cooldown: {0} min {1} s left.	准备冷却中：还需 {0} 分 {1} 秒。
+This class cannot recover maneuvers.	这个职业没有恢复招式的能力。
+Recovering maneuvers; wait for this round to end.	正在恢复招式，等这一轮结束。
+Meditating to recover: you can do nothing else until this full-round action is done.	正在冥想恢复：这个全回合动作完成前不能做别的。
+Already counting down to recovery: {0} s left.	已经在恢复倒计时中：还需 {0} 秒。
+A crusader has no recovery: it is granted maneuvers at the start of every turn.	十字军没有恢复机制：它在每回合开始时获得授予的招式。
+This maneuver has not been expended, so there is nothing to recover.	这个招式还没被消耗，不用恢复。
+This maneuver is not on the prepared list.	这个招式不在准备名单里。
+ spell queued; it is cast when the next round starts.	 法术已排入队列，下一轮开始时施放。
+[archv] cleaned up {0} migrated Archivist spell feats ({1}); left: character feat list {2}, item bonuses {3}	[archv] 清理 {0} 个已迁移卷宗法术专长 ({1})；剩下：角色专长表 {2}，物品奖励 {3}
+The meditation was interrupted; the recovery failed	冥想被打断，恢复失败
+[maneuver] cleaned up {0} old maneuver feat entries ({1}); maneuver feats left {2}	[maneuver] 清理 {0} 个旧招式专长条目 ({1})；剩余招式专长 {2}
+That is not a maneuver of your class.	那不是你这个职业的招式。
+That is not a stance.	那不是架势。
+A stance cannot be learned as an ordinary maneuver.	架势不能当普通招式学。
+Your initiator level is too low to learn level {0} maneuvers.	武术家等级还不够，学不会 {0} 级招式。
+Your class cannot learn this discipline.	你的职业不能学这个流派。
+You already know this maneuver.	这个招式已经会了。
+Prerequisite not met: you must first know {0} maneuvers of the same discipline.	前置不够：这个招式要先会 {0} 个同流派招式。
+Initiator level {0} cannot yet learn level {1} maneuvers.	武术家等级 {0} 还学不会 {1} 级招式。
+Recovery begins: no maneuvers this round (swift action).	开始恢复：本轮招式不可用（迅捷动作）。
+Recovery begins: you stop this round and cannot use maneuvers (standard action).	开始恢复：本轮停下来，招式不可用（标准动作）。
+Maneuvers recovered.	招式恢复完成。
+Maneuvers recovered (swift action).	招式恢复完成（迅捷动作）。
+1 maneuver recovered.	已恢复 1 个招式。
+A swordsage recovers one maneuver at a time: click recover on that maneuver in the spellbook.	贤者之剑一次只能恢复一个招式：在招式书上对那个招式点恢复。
+You are recovering maneuvers this round and cannot use one.	本轮正在恢复招式，不能出招。
+This maneuver has not been granted yet (a crusader is granted maneuvers every turn).	这个招式还没被授予（十字军靠每回合授予）。
+This maneuver is not on the prepared list: tick it on the Prepare page of the spellbook first.	这个招式不在准备名单里：先在招式书的「准备」里勾上。
+This maneuver was already used in this encounter and needs to be recovered.	这个招式本场遭遇已经用过，需要恢复。
+ discipline	流
+ missed	 未命中
+ hit	 命中
+{0} · {1} · level {2}	{0} · {1} · {2} 环
+{0} learned · {1} readied	已学 {0} 个 · 已准备 {1}
+Readied in the game now: {0}	当前游戏内已准备：{0}
+Initiator level {0}	武术家等级 {0}
+Check for updates at start-up	启动时检查更新
+Looks for a newer release when the main menu opens (one request to GitHub) and asks whether to install it. Nothing is downloaded without your answer.	打开主菜单时检查有没有新版本（向 GitHub 发一次请求），并询问是否安装；没有你的确认不会下载任何东西。

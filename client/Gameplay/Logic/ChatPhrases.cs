@@ -126,7 +126,36 @@ public static class ChatPhrases
                 t("{0} : {1} : *" + ok + "* : ({2} + {3} = {4} vs. DC: {5})"),
                 who, label, chk.Groups[5].Value, chk.Groups[6].Value, chk.Groups[7].Value, chk.Groups[8].Value);
         }
+        // A server line built from a template of the table ("Preparation cooldown: {0} min {1} s left."): the table keys with
+        // placeholders are tried as patterns, so a message with numbers or names in it needs no rule of its own.
+        foreach (var key in Templates)
+            if (TemplateRegex(key).Match(line) is { Success: true } hit)
+            {
+                var args = new object[PlaceholderCount(key)];
+                for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+                return string.Format(t(key), args);
+            }
         return text;
+    }
+
+    /// <summary>The table keys that carry {0}-style placeholders (set when the table is loaded); Line falls back to them.</summary>
+    public static IReadOnlyList<string> Templates { get; set; } = Array.Empty<string>();
+
+    static readonly Dictionary<string, Regex> TemplatePatterns = new();
+
+    static int PlaceholderCount(string key) => Regex.Matches(key, @"\{(\d+)\}").Select(m => int.Parse(m.Groups[1].Value) + 1).DefaultIfEmpty(0).Max();
+
+    /// <summary>The pattern of a template: its text exact, each placeholder any text (a repeated one must repeat the same text).</summary>
+    static Regex TemplateRegex(string key)
+    {
+        lock (TemplatePatterns)
+        {
+            if (TemplatePatterns.TryGetValue(key, out var cached)) return cached;
+            var seen = new HashSet<string>();
+            string pattern = Regex.Replace(Regex.Escape(key), @"\\{(\d+)\}", m =>
+                seen.Add(m.Groups[1].Value) ? "(?<g" + m.Groups[1].Value + ">.+?)" : @"\k<g" + m.Groups[1].Value + ">");
+            return TemplatePatterns[key] = new Regex("^" + pattern + "$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        }
     }
 
     /// <summary>检定标签逐词翻译（"Fortitude Save vs. Death" → "强韧 豁免 vs 死亡"）。</summary>

@@ -241,6 +241,10 @@ public sealed class InterfaceSettings
     public int TurnRules { get; set; }
     /// <summary>Which releases the update check follows: "" the finished ones, "dev" the maintainers' pre-releases (switched on by a code on the Updates page).</summary>
     public string UpdateChannel { get; set; } = "";
+    /// <summary>Look for a newer release when the main menu opens and ask whether to install it (one request to GitHub per start).</summary>
+    public bool AutoCheckUpdates { get; set; } = true;
+    /// <summary>The release the start-up prompt last asked about, so it asks once per version.</summary>
+    public string LastPromptedUpdate { get; set; } = "";
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>

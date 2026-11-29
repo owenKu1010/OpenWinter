@@ -16,7 +16,7 @@ public static class SpellbookRequests
     /// <summary>Feats that let a caster prepare a spell with a metamagic (METAMAGIC_* bit → FEAT_*).</summary>
     public static readonly (int Meta, int Feat, string Name)[] MetaFeats =
     {
-        (NwRules.MetaEmpower, 11, "强效"), (NwRules.MetaExtend, 12, "延时"), (NwRules.MetaMaximize, 25, "极效"),
+        (NwRules.MetaEmpower, 11, "Empower"), (NwRules.MetaExtend, 12, "Extend"), (NwRules.MetaMaximize, 25, "Maximize"),
         (NwRules.MetaQuicken, 29, "Quicken"), (NwRules.MetaSilent, 33, "Silent"), (NwRules.MetaStill, 37, "Still"),
     };
 
@@ -106,12 +106,12 @@ public static class SpellbookRequests
                 var prepared = c.Classes[ci].Memorized[lvl];
                 for (int i = 0; i < prepared.Count; i++)
                     if (prepared[i].Spell == spell && !c.DomainSlots.Contains((ci, lvl, i)))
-                        return "5 版准备：同一种法术只能准备一次（准备的是种类，不是次数）。";
+                        return "5th edition preparation: the same spell can only be prepared once (kinds are prepared, not copies).";
             }
         // 便利性调整：戏法位只限制「能准备几种」，所以 0 环栏位不允许放两个相同的戏法（去重）。
         if (w.UnlimitedCantrips && level == 0 && meta == 0)
             for (int i = 0; i < list.Count; i++)
-                if (i != slot && list[i].Spell == spell) return "0 环栏位不能重复放同一个戏法。";
+                if (i != slot && list[i].Spell == spell) return "A level 0 row cannot hold the same cantrip twice.";
         if (meta != 0 && !MetaFeats.Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
             return "You don't have that metamagic feat.";
         if (meta != 0 && (MetaMagicAllowed(w, spell) & meta) == 0) return "That metamagic can't be applied to this spell.";
@@ -276,13 +276,13 @@ public static class SpellbookRequests
         // PRC 的准备只能在脱战状态做（它的 NUI 也是这么拦的）
         if (c.InCombat)
         {
-            w.Output?.Notify("spellbook-error", c, new { message = "战斗中不能准备招式。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = "Maneuvers cannot be prepared in combat." }, c);
             return;
         }
         int left = PrcManeuvers.CooldownLeft(w, c, cls);
         if (left > 0)
         {
-            w.Output?.Notify("spellbook-error", c, new { message = $"准备冷却中：还需 {left / 60} 分 {left % 60} 秒。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = $"Preparation cooldown: {left / 60} min {left % 60} s left." }, c);
             return;
         }
         PrcManeuvers.SetReadied(w, c, cls, spells);
@@ -314,17 +314,17 @@ public static class SpellbookRequests
         var (_, recoverFeat) = PrcManeuvers.Controls(w, cls);
         if (recoverFeat <= 0)
         {
-            w.Output?.Notify("spellbook-error", c, new { message = "这个职业没有恢复招式的能力。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = "This class cannot recover maneuvers." }, c);
             return;
         }
         if (PrcManeuvers.Recovering(c))
         {
-            w.Output?.Notify("spellbook-error", c, new { message = "正在恢复招式，等这一轮结束。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = "Recovering maneuvers; wait for this round to end." }, c);
             return;
         }
         if (PrcManeuvers.IsMeditating(c))
         {
-            w.Output?.Notify("spellbook-error", c, new { message = "正在冥想恢复：这个全回合动作完成前不能做别的。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = "Meditating to recover: you can do nothing else until this full-round action is done." }, c);
             return;
         }
         // 脱战的 60 秒倒计时只允许存在一条（PRC 的 tob_gen_recover 没有自己的去重）
@@ -332,12 +332,12 @@ public static class SpellbookRequests
         int until = c.Locals.Ints.GetValueOrDefault("PRC_ManeuverRecover_Until");
         if (!c.InCombat && until > now)
         {
-            w.Output?.Notify("spellbook-error", c, new { message = $"已经在恢复倒计时中：还需 {until - now} 秒。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = $"Already counting down to recovery: {until - now} s left." }, c);
             return;
         }
         if (cls == 234)
         {
-            w.Output?.Notify("spellbook-error", c, new { message = "十字军没有恢复机制：它在每回合开始时获得授予的招式。" }, c);
+            w.Output?.Notify("spellbook-error", c, new { message = "A crusader has no recovery: it is granted maneuvers at the start of every turn." }, c);
             return;
         }
         // 贤者之剑的快速冥想是 PnP 的全回合动作：标准 + 移动都要空着。经典规则下仍只当 6 秒等待。
@@ -362,7 +362,7 @@ public static class SpellbookRequests
             bool expended = PrcManeuvers.Expended(w, c, cls).Contains(spell);
             if (!readied || !expended)
             {
-                w.Output?.Notify("spellbook-error", c, new { message = readied ? "这个招式还没被消耗，不用恢复。" : "这个招式不在准备名单里。" }, c);
+                w.Output?.Notify("spellbook-error", c, new { message = readied ? "This maneuver has not been expended, so there is nothing to recover." : "This maneuver is not on the prepared list." }, c);
                 return;
             }
             // 贤者之剑：告诉脚本要恢复哪一招；其它职业（战刃）走同一个专长，恢复全部

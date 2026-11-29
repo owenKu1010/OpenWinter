@@ -467,14 +467,14 @@ public sealed partial class GameServer : IWorldOutput
     {
         if (!Combat.RulesToggles.PnpExpertise)
         {
-            World.Output?.SendMessage(pc, "寓守于攻挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。");
+            World.Output?.SendMessage(pc, "The Expertise step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }
         int step = Combat.RulesToggles.ExpertiseStep(pc);
         if (parts.Length == 1)
         {
-            World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：当前 -{step} 命中 / +{step} AC。/ea + 加一档，/ea off 关闭（上限 5）。"
-                : "寓守于攻：关闭（上限 5）。/ea 数字 或 /ea + 开启。");
+            World.Output?.SendMessage(pc, step > 0 ? $"Expertise: currently -{step} to hit / +{step} AC. /ea + adds a step, /ea off turns it off (up to 5)."
+                : "Expertise: off (up to 5). /ea number or /ea + turns it on.");
             return true;
         }
         string arg = parts[1].ToLowerInvariant();
@@ -483,11 +483,11 @@ public sealed partial class GameServer : IWorldOutput
         else if (arg == "-") step = Math.Max(0, step - 1);
         else if (arg == "max") step = 5;
         else if (int.TryParse(arg, out int want)) step = Math.Clamp(want, 0, 5);
-        else { World.Output?.SendMessage(pc, "用法：/ea [数字|+|-|off|max]"); return true; }
+        else { World.Output?.SendMessage(pc, "Usage: /ea [number|+|-|off|max]"); return true; }
         Combat.RulesToggles.SetExpertiseStep(pc, step);
         Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeExpertise, step > 0);
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedExpertise, false);
-        World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：-{step} 命中 / +{step} AC" : "寓守于攻：关闭");
+        World.Output?.SendMessage(pc, step > 0 ? $"Expertise: -{step} to hit / +{step} AC" : "Expertise: off");
         return true;
     }
 
@@ -501,7 +501,7 @@ public sealed partial class GameServer : IWorldOutput
         if (isEa) return ExpertiseCommand(pc, parts);
         if (!Combat.RulesToggles.PnpPowerAttack)
         {
-            World.Output?.SendMessage(pc, "猛力攻击挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。");
+            World.Output?.SendMessage(pc, "The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }
         int bab = Math.Max(1, Rules.CreatureRules.BaseAttackBonus(World, pc));
@@ -509,8 +509,8 @@ public sealed partial class GameServer : IWorldOutput
         if (parts.Length == 1)
         {
             World.Output?.SendMessage(pc, step > 0
-                ? $"猛力攻击：当前 -{step} 命中 / +{step} 伤害（双手 +{step * 2}），上限 {bab}。/pa + 加一档，/pa off 关闭。"
-                : $"猛力攻击：关闭（上限 {bab}）。/pa 数字 或 /pa + 开启。");
+                ? $"Power Attack: currently -{step} to hit / +{step} damage (two-handed +{step * 2}), up to {bab}. /pa + adds a step, /pa off turns it off."
+                : $"Power Attack: off (up to {bab}). /pa number or /pa + turns it on.");
             return true;
         }
         string arg = parts[1].ToLowerInvariant();
@@ -521,15 +521,15 @@ public sealed partial class GameServer : IWorldOutput
         else if (int.TryParse(arg, out int want)) step = Math.Clamp(want, 0, bab);
         else
         {
-            World.Output?.SendMessage(pc, "用法：/pa [数字|+|-|off|max]");
+            World.Output?.SendMessage(pc, "Usage: /pa [number|+|-|off|max]");
             return true;
         }
         Combat.RulesToggles.SetPowerAttackStep(pc, step);
         Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModePowerAttack, step > 0);
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
         World.Output?.SendMessage(pc, step > 0
-            ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-            : "猛力攻击：关闭");
+            ? $"Power Attack: -{step} to hit / +{step} damage (two-handed or two-handed grip +{step * 2})"
+            : "Power Attack: off");
         return true;
     }
 

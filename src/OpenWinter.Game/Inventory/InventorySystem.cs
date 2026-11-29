@@ -680,7 +680,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (Combat.RulesToggles.PowerAttackStep(c) == 0) return;
         Combat.RulesToggles.SetPowerAttackStep(c, 0);
         Requests.AbilityRequests.SetMode(_world, c, Combat.CombatK.ModePowerAttack, false);
-        _world.Output?.SendMessage(c, "换装：猛力攻击已关闭。");
+        _world.Output?.SendMessage(c, "Changing equipment: Power Attack is turned off.");
     }
 
     public bool Equip(Creature c, Item item, int slot)

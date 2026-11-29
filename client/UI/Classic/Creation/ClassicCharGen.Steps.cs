@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Game.Progression;
 using Godot;
@@ -329,7 +330,7 @@ public partial class ClassicCharGen
                 int score = _n.Abilities[i] + racial[i];
                 edit.Text = $"{score} ({Signed(Mod(score))})";
             }
-            if (p.Get<GuiButton>("PointsEdit") is { } pts) pts.Caption = _rollMode ? "掷骰" : Left().ToString();
+            if (p.Get<GuiButton>("PointsEdit") is { } pts) pts.Caption = _rollMode ? UiLanguage.T("Roll") : Left().ToString();
             // The cost of raising the ability last pressed (c20: 1); empty before (c19). Not refreshed by Recommended (c21).
             if (p.Get<GuiButton>("CostEdit") is { } cost) cost.Caption = _abilitySelected >= 0 ? NextCost(_abilitySelected).ToString() : "";
             Enable("OkButton", AbilitiesReady(Left()));

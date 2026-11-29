@@ -60,7 +60,7 @@ public static class ManeuverRecovery
         var readied = PrcManeuvers.Readied(w, c, cls);
         PrcManeuvers.MarkExpended(c, cls, readied);
         c.Locals.Ints[PendingKey] = 1;
-        w.Output?.FloatingText(c, swift ? "开始恢复：本轮招式不可用（迅捷动作）。" : "开始恢复：本轮停下来，招式不可用（标准动作）。", false);
+        w.Output?.FloatingText(c, swift ? "Recovery begins: no maneuvers this round (swift action)." : "Recovery begins: you stop this round and cannot use maneuvers (standard action).", false);
     }
 
     /// <summary>本轮是否已经进行过一次攻击（军道迅捷恢复的前置）。</summary>
@@ -80,7 +80,7 @@ public static class ManeuverRecovery
         if (c.Locals.Ints.GetValueOrDefault(PendingKey) <= 0) return;
         c.Locals.Ints.Remove(PendingKey);
         PrcManeuvers.ClearExpendedOf(c, 236);
-        w.Output?.FloatingText(c, "招式恢复完成。", false);
+        w.Output?.FloatingText(c, "Maneuvers recovered.", false);
     }
 
     /// <summary>本轮正在恢复（招式不可用、不能换架势）。</summary>
@@ -95,7 +95,7 @@ public static class ManeuverRecovery
         if (Combat.TurnEconomy.Check(w, c, Combat.TurnEconomy.Swift, Combat.TurnEconomy.PnpMode) is not null) return false;
         Combat.TurnEconomy.Note(w, c, Combat.TurnEconomy.Swift);
         RecoverAll(w, c, cls);
-        w.Output?.FloatingText(c, "招式恢复完成（迅捷动作）。", false);
+        w.Output?.FloatingText(c, "Maneuvers recovered (swift action).", false);
         return true;
     }
 
@@ -129,12 +129,12 @@ public static class ManeuverRecovery
             // 军道：迅捷动作（跟随一次近战攻击）或一整轮不动 → 恢复**全部**已消耗；这一轮不能再出招/换架势
             BeginRoundRecovery(c);
             RecoverAll(w, c, cls);
-            w.Output?.FloatingText(c, "招式恢复完成。", false);
+            w.Output?.FloatingText(c, "Maneuvers recovered.", false);
             return;
         }
         if (cls == 234) return;                       // 十字军没有恢复（靠每回合的授予）
         // 贤者之剑：一个全回合动作的快速冥想，**只恢复一个**已消耗的招式
-        if (spell > 0) { RecoverOne(w, c, cls, spell); w.Output?.FloatingText(c, "已恢复 1 个招式。", false); }
-        else w.Output?.SendMessage(c, "贤者之剑一次只能恢复一个招式：在招式书上对那个招式点恢复。");
+        if (spell > 0) { RecoverOne(w, c, cls, spell); w.Output?.FloatingText(c, "1 maneuver recovered.", false); }
+        else w.Output?.SendMessage(c, "A swordsage recovers one maneuver at a time: click recover on that maneuver in the spellbook.");
     }
 }

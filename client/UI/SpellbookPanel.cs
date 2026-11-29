@@ -49,7 +49,7 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static readonly (int Bit, string Name, string Short)[] MetaNames =
     {
-        (1, "强效", "强"), (2, "延时", "延"), (4, "极效", "极"), (8, "瞬发", "瞬"), (16, "默发", "默"), (32, "定发", "定"),
+        (1, "Empower", "E"), (2, "Extend", "X"), (4, "Maximize", "M"), (8, "Quickened", "Q"), (16, "Silent", "Si"), (32, "Stilled", "St"),
     };
 
     public static SpellbookPanel Create(ClientSession session, SpellCasting casting)
@@ -84,8 +84,8 @@ public partial class SpellbookPanel : UiTheme.Window
         _classInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         classRow.AddChild(_classInfo);
         _modeTabs = new PillTabs();
-        _modeTabs.Add("施放", "今天可用的法术 / 招式：点击施放，法术可拖到动作条");
-        _modeTabs.Add("准备", "选择要准备的法术 / 招式");
+        _modeTabs.Add("Cast", "Your spells for today: click to cast, drag to the action bar");
+        _modeTabs.Add("Prepare", "Choose the spells to prepare; they are ready after you rest");
         _modeTabs.Changed += i => { _prepare = i == 1; _modeChosen = true; Render(); };
         classRow.AddChild(_modeTabs);
         _levelTabs = new PillTabs();
@@ -251,7 +251,7 @@ public partial class SpellbookPanel : UiTheme.Window
             _levelTabs.Visible = _modeTabs.Visible = false;
             var empty = Ui.VBox(10);
             empty.AddChild(Icons.Rect("spellbook", 56, Palette.TextMuted with { A = 0.5f }));
-            var t = Ui.Text(_doc == null ? "正在打开法术书…" : "这个角色不会施法。", Ui.TextStyle.Secondary);
+            var t = Ui.Text(_doc == null ? "Opening your spellbook…" : "This character casts no spells.", Ui.TextStyle.Secondary);
             t.HorizontalAlignment = HorizontalAlignment.Center;
             empty.AddChild(t);
             _list.AddChild(Ui.Pad(empty, 0, 60, 0, 0));
@@ -279,25 +279,25 @@ public partial class SpellbookPanel : UiTheme.Window
             bool crus = man.TryGetProperty("crusader", out var crv) && crv.ValueKind == JsonValueKind.True;
             int gm = crus && man.TryGetProperty("granted", out var gv) && gv.ValueKind == JsonValueKind.Array ? gv.GetArrayLength() : 0;
             int gmax = I(man, "grantedMax");
-            _classInfo.AddChild(Chip.Create($"武术家等级 {I(man, "initiatorLevel")}", Palette.Magic, tooltip: "Initiator Level：本职等级 + 剑术进阶等级 + 其余等级的一半"));
-            _classInfo.AddChild(Chip.Create($"已知招式 {km}/{kmax}", km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: "已学招式 / 当前职业等级可学上限（学招式在 PRC 的升级界面）"));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: UiLanguage.T("Initiator level: class levels + sword prestige levels + half the other levels")));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Maneuvers known {0}/{1}", km, kmax), km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("Maneuvers learned / most this class level allows (maneuvers are learned on PRC's level-up screen)")));
             if (crus)
             {
-                _classInfo.AddChild(Chip.Create($"本回合已授予 {gm}/{gmax}", gm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: "十字军每回合从已准备名单里随机授予，只有被授予的招式能施放"));
-                _classInfo.AddChild(Chip.Create($"准备池 {rm}/{rmax}", Palette.TextSecondary, tooltip: "被授予的招式从这个名单里抽；在「准备」页调整"));
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Granted this turn {0}/{1}", gm, gmax), gm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("A crusader is granted maneuvers from the readied list at random every turn; only the granted ones can be used")));
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Readied pool {0}/{1}", rm, rmax), Palette.TextSecondary, tooltip: UiLanguage.T("Granted maneuvers are drawn from this list; change it on the Prepare page")));
             }
             else
             {
-                _classInfo.AddChild(Chip.Create($"已准备 {rm}/{rmax}", rm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: "准备好的招式才能施放；施放后进入「已消耗」"));
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Readied {0}/{1}", rm, rmax), rm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("Only readied maneuvers can be used; a used one becomes expended")));
             }
-            _classInfo.AddChild(Chip.Create($"架势 {sm}/{smax}", Palette.TextSecondary, tooltip: "架势学会即可用，不需要准备"));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Stances {0}/{1}", sm, smax), Palette.TextSecondary, tooltip: UiLanguage.T("A stance is ready as soon as it is learned; it needs no preparation")));
         }
         else
         {
-            _classInfo.AddChild(Chip.Create($"施法者等级 {I(cls, "casterLevel")}", Palette.Magic));
-            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: $"该职业法术依赖 {ab}"));
-            _classInfo.AddChild(Chip.Create(memorizes ? "准备施法" : "自发施法", Palette.TextSecondary,
-                tooltip: memorizes ? "提前准备法术；每个法术位休息后可施放一次。" : "消耗同环法术位施放任意已知法术。"));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
+            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("This class's spells depend on {0}", ab)));
+            _classInfo.AddChild(Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"), Palette.TextSecondary,
+                tooltip: memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
         }
 
         var levels = cls.GetProperty("levels").EnumerateArray().ToList();
@@ -306,8 +306,8 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             // 招式的「环」= 招式等级 1–9；level 0 那一组是准备槽位，不做页签
             var ringLevels = levels.Where(l => I(l, "level") > 0).ToList();
-            _levelTabs.Add("全部");
-            foreach (var l in ringLevels) _levelTabs.Add($"{I(l, "level")} 环");
+            _levelTabs.Add(UiLanguage.T("All"));
+            foreach (var l in ringLevels) _levelTabs.Add(UiLanguage.F("Level {0}", I(l, "level")));
             _levelTabs.Visible = ringLevels.Count > 1;
             int ti = _levelFilter < 0 ? 0 : ringLevels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
             if (ti <= 0) { _levelFilter = -1; ti = 0; }
@@ -317,7 +317,7 @@ public partial class SpellbookPanel : UiTheme.Window
         else
         {
             _levelTabs.Add("All");
-            foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? "戏法" : Ordinal(I(l, "level")));
+            foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? UiLanguage.T("Cantrips") : Ordinal(I(l, "level")));
             _levelTabs.Visible = levels.Count > 1;
             int tabIndex = _levelFilter < 0 ? 0 : levels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
             if (tabIndex <= 0) { _levelFilter = -1; tabIndex = 0; }
@@ -350,7 +350,7 @@ public partial class SpellbookPanel : UiTheme.Window
     }
 
     static readonly string[] DisciplineNames =
-        ["", "漠风", "虔心", "钻魂", "铁心", "暮日", "影手", "石龙", "虎爪", "白鸦"];
+        ["", UiLanguage.T("Desert Wind"), UiLanguage.T("Devoted Spirit"), UiLanguage.T("Diamond Mind"), UiLanguage.T("Iron Heart"), UiLanguage.T("Setting Sun"), UiLanguage.T("Shadow Hand"), UiLanguage.T("Stone Dragon"), UiLanguage.T("Tiger Claw"), UiLanguage.T("White Raven")];
 
     static string DisciplineName(int mask)
     {
@@ -361,13 +361,13 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static string ManeuverTypeName(int type) => type switch
     {
-        1 => "架势", 2 => "打击", 3 => "应对", 4 => "增幅", _ => "其它",
+        1 => UiLanguage.T("Stance"), 2 => UiLanguage.T("Strike"), 3 => UiLanguage.T("Counter"), 4 => UiLanguage.T("Boost"), _ => UiLanguage.T("Other"),
     };
 
     /// <summary>招式射程：spells.2da 的 Range 字母（PRC 的 <c>_ManeuverRangeCheck</c> 用它）。</summary>
     static string ManeuverRangeText(string r) => r.ToUpperInvariant() switch
     {
-        "P" => "自身", "T" => "接触", "S" => "近距", "M" => "中距", "L" => "远距", "I" => "无限", _ => r,
+        "P" => "Yourself", "T" => UiLanguage.T("Touch"), "S" => UiLanguage.T("Close"), "M" => UiLanguage.T("Medium"), "L" => UiLanguage.T("Long"), "I" => UiLanguage.T("Unlimited"), _ => r,
     };
 
     // 准备草稿：按准备顺序排的真实效果 spell id。服务端 payload 变化（含自己提交后）时同步回来。
@@ -442,7 +442,7 @@ public partial class SpellbookPanel : UiTheme.Window
         label.CustomMinimumSize = new Vector2(54, 0);
         label.MaxLinesVisible = 1;
         v.AddChild(label);
-        string sub = $"{DisciplineName(I(row, "discipline"))} · {ManeuverTypeName(I(row, "type"))} · {level} 环"
+        string sub = UiLanguage.F("{0} · {1} · level {2}", DisciplineName(I(row, "discipline")), ManeuverTypeName(I(row, "type")), level)
             + (_info.GetValueOrDefault(rowSpell) is { Range.Length: > 0 } mi ? " · " + ManeuverRangeText(mi.Range) : "");
         tile.Tooltip = () => Tip.Card(name, sub, footer: footer, icon: GameIcon(icon), width: 280);
         tile.Clicked = onClick;
@@ -464,8 +464,8 @@ public partial class SpellbookPanel : UiTheme.Window
     {
         bool crusader = man.TryGetProperty("crusader", out var cr) && cr.ValueKind == JsonValueKind.True;
         _hint.Text = crusader
-            ? "点击招式施放  ·  十字军的招式由职业每回合自动授予，只有「已授予」的能放"
-            : "点击招式施放  ·  只有已准备且未消耗的招式能放";
+            ? UiLanguage.T("Click a maneuver to use it  ·  a crusader's maneuvers are granted by the class every turn; only the granted ones can be used")
+            : UiLanguage.T("Click a maneuver to use it  ·  only readied maneuvers that are not expended can be used");
         bool any = false;
         foreach (var l in levels.Where(x => I(x, "level") > 0 && LevelShown(x)))
         {
@@ -473,8 +473,8 @@ public partial class SpellbookPanel : UiTheme.Window
             if (rows.Count == 0) continue;
             any = true;
             int ready = rows.Count(r => I(r, "ready") == 1);
-            _list.AddChild(ManeuverSectionHeader($"{I(l, "level")} 环",
-                (crusader ? "已授予 " : "已准备 ") + $"{ready}/{rows.Count}"));
+            _list.AddChild(ManeuverSectionHeader(UiLanguage.F("Level {0}", I(l, "level")),
+                (crusader ? UiLanguage.T("Granted") : UiLanguage.T("Readied")) + $"{ready}/{rows.Count}"));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
@@ -490,15 +490,15 @@ public partial class SpellbookPanel : UiTheme.Window
                 int rowSpell = I(row, "spell");
                 bool canRecover = !stance && !crusader && isReadied && !canUse && I(man, "recoverFeat") > 0;
                 string state = canUse ? "on" : "off";
-                string badge = stance ? (active ? "激活中" : "架势")
-                    : crusader ? (isGranted ? "已授予" : "未授予")
-                    : isReadied ? (canUse ? "可施放" : "已消耗") : "未准备";
+                string badge = stance ? (active ? UiLanguage.T("Active") : UiLanguage.T("Stance"))
+                    : crusader ? (isGranted ? UiLanguage.T("Granted") : UiLanguage.T("Not granted"))
+                    : isReadied ? (canUse ? UiLanguage.T("Ready") : UiLanguage.T("Expended")) : UiLanguage.T("Not readied");
                 string footer = stance
-                        ? (active ? "当前正在使用这个架势（再点一次可切换/保持）" : "架势：学会即可用，不消耗")
-                    : canUse ? "点击施放"
-                    : crusader ? "本回合没被授予：十字军每回合随机授予一部分准备好的招式"
-                    : canRecover ? "已消耗：点击冥想 6 秒恢复这一招（全回合动作，期间不能做别的）"
-                    : isReadied ? "已消耗：先「恢复招式」" : "未准备：先到「准备」页把它加入准备名单";
+                        ? (active ? UiLanguage.T("This stance is in use (click again to switch or keep it)") : UiLanguage.T("Stance: usable as soon as it is learned, never used up"))
+                    : canUse ? UiLanguage.T("Click to use")
+                    : crusader ? UiLanguage.T("Not granted this turn: a crusader is granted some of the readied maneuvers at random each turn")
+                    : canRecover ? UiLanguage.T("Expended: click to meditate for 6 seconds and recover it (a full-round action; you can do nothing else)")
+                    : isReadied ? UiLanguage.T("Expended: use Recover maneuvers first") : UiLanguage.T("Not readied: add it to the prepared list on the Prepare page first");
                 flow.AddChild(ManeuverTile(row, state, badge,
                     canUse ? () => Casting.UseFeat(feat)
                     : canRecover ? () => Session.Request("recover-maneuver", new { @class = classId, spell = rowSpell })
@@ -508,7 +508,7 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         if (!any)
         {
-            var t = Ui.Text("还没有已学招式。招式在 PRC 的升级界面里学。", Ui.TextStyle.Secondary);
+            var t = Ui.Text(UiLanguage.T("No maneuvers learned yet. Maneuvers are learned on PRC's level-up screen."), Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);
@@ -521,7 +521,7 @@ public partial class SpellbookPanel : UiTheme.Window
             bool recovering = man.TryGetProperty("recovering", out var rcv) && rcv.ValueKind == JsonValueKind.True;
             var row = Ui.HBox(8);
             // 走服务端的恢复请求（带脱战倒计时去重），不要直接 use-feat
-            var btn = Ui.Button(recovering ? "恢复中…" : "恢复招式",
+            var btn = Ui.Button(recovering ? UiLanguage.T("Recovering…") : UiLanguage.T("Recover maneuvers"),
                 () => Session.Request("recover-maneuver", new { @class = classId, spell = 0 }));
             btn.Disabled = recovering;
             row.AddChild(btn);
@@ -537,11 +537,11 @@ public partial class SpellbookPanel : UiTheme.Window
     {
         SyncManeuverPlan(man, classId);
         int max = Math.Max(1, I(man, "readiedMax"));
-        _hint.Text = "点击招式加入/移出准备名单  ·  点已准备的格子取消  ·  底部「确定准备」写回";
+        _hint.Text = UiLanguage.T("Click a maneuver to add or remove it  ·  click a readied cell to clear it  ·  write the list back with Confirm at the bottom");
 
         // 已准备（全局池）：max 个槽位，按草稿顺序填
         var slotHead = Ui.HBox(10);
-        var st = Ui.Text("已准备招式", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
+        var st = Ui.Text(UiLanguage.T("Readied maneuvers"), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
         st.AddThemeFontOverride("font", Fonts.UiBold);
         slotHead.AddChild(st);
         slotHead.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
@@ -566,13 +566,13 @@ public partial class SpellbookPanel : UiTheme.Window
         var byId = new Dictionary<int, JsonElement>();
         foreach (var l in levels.Where(x => I(x, "level") > 0))
             foreach (var row in l.GetProperty("spells").EnumerateArray()) byId[I(row, "spell")] = row;
-        string byIdTryName(int id) => byId.TryGetValue(id, out var r) ? NwnText.Strip(S(r, "name")) : $"法术 {id}";
+        string byIdTryName(int id) => byId.TryGetValue(id, out var r) ? NwnText.Strip(S(r, "name")) : UiLanguage.F("Spell {0}", id);
         for (int i = 0; i < Math.Max(max, _maneuverPlan.Count); i++)
         {
             if (i < _maneuverPlan.Count && byId.TryGetValue(_maneuverPlan[i], out var row))
             {
                 int spell = _maneuverPlan[i];
-                slotFlow.AddChild(ManeuverTile(row, "on", "", () => { _maneuverPlan.Remove(spell); Render(); }, "点击取消准备", classId));
+                slotFlow.AddChild(ManeuverTile(row, "on", "", () => { _maneuverPlan.Remove(spell); Render(); }, UiLanguage.T("Click to unready"), classId));
             }
             else
             {
@@ -593,8 +593,8 @@ public partial class SpellbookPanel : UiTheme.Window
             var rows = l.GetProperty("spells").EnumerateArray()
                 .Where(r => !(r.TryGetProperty("stance", out var sv) && sv.ValueKind == JsonValueKind.True)).ToList();
             if (rows.Count == 0) continue;
-            _list.AddChild(ManeuverSectionHeader($"{I(l, "level")} 环",
-                $"已学 {rows.Count} 个 · 已准备 {rows.Count(r => _maneuverPlan.Contains(I(r, "spell")))}"));
+            _list.AddChild(ManeuverSectionHeader(UiLanguage.F("Level {0}", I(l, "level")),
+                UiLanguage.F("{0} learned · {1} readied", rows.Count, rows.Count(r => _maneuverPlan.Contains(I(r, "spell"))))));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
@@ -603,7 +603,7 @@ public partial class SpellbookPanel : UiTheme.Window
             {
                 int spell = I(row, "spell");
                 bool inPlan = _maneuverPlan.Contains(spell);
-                flow.AddChild(ManeuverTile(row, inPlan ? "on" : "off", inPlan ? "已选" : "",
+                flow.AddChild(ManeuverTile(row, inPlan ? "on" : "off", inPlan ? UiLanguage.T("Chosen") : "",
                     () =>
                     {
                         if (_maneuverPlan.Remove(spell)) { Render(); return; }
@@ -611,7 +611,7 @@ public partial class SpellbookPanel : UiTheme.Window
                         _maneuverPlan.Add(spell);
                         Render();
                     },
-                    inPlan ? "点击移出准备名单" : "点击加入准备名单", classId));
+                    inPlan ? UiLanguage.T("Click to remove from the prepared list") : UiLanguage.T("Click to add to the prepared list"), classId));
             }
         }
 
@@ -619,10 +619,10 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             // 十字军的准备名单是「授予池」：每回合从里面随机抽几招授予
             if (man.TryGetProperty("crusader", out var cr) && cr.ValueKind == JsonValueKind.True)
-                _list.AddChild(Ui.Text("十字军的准备名单是「授予池」：每回合从里面随机授予一部分招式，"
-                    + "只有被授予的能在「施放」页使用；授予是自动的，不用手动点。", Ui.TextStyle.Secondary));
+                _list.AddChild(Ui.Text(UiLanguage.T("A crusader's prepared list is the \"grant pool\": some of its maneuvers are granted at random every turn,")
+                    + UiLanguage.T("and only the granted ones can be used on the Cast page; granting is automatic, there is nothing to click."), Ui.TextStyle.Secondary));
             else
-                _list.AddChild(Ui.Text("只有写进准备名单的招式才能施放；写回后进入 5 分钟冷却，且只能在脱战状态调整。", Ui.TextStyle.Secondary));
+                _list.AddChild(Ui.Text(UiLanguage.T("Only maneuvers written to the prepared list can be used; writing it back starts a 5 minute cooldown, and it can only be changed out of combat."), Ui.TextStyle.Secondary));
         }
         // 底部：清空 / 确定。草稿和服务器上「已准备」一致时按钮灰掉 —— 没改动就没什么可确认的
         var current = new List<int>();
@@ -631,19 +631,19 @@ public partial class SpellbookPanel : UiTheme.Window
         bool dirty = !current.SequenceEqual(_maneuverPlan);
         int cooldown = I(man, "readyCooldown");          // 剩余准备冷却（秒），PRC 是 300 秒
         var buttons = Ui.HBox(8);
-        buttons.AddChild(Ui.Button("清空", () => { _maneuverPlan.Clear(); Render(); }));
-        var confirm = Ui.Primary("确定准备", () =>
+        buttons.AddChild(Ui.Button(UiLanguage.T("Clear"), () => { _maneuverPlan.Clear(); Render(); }));
+        var confirm = Ui.Primary(UiLanguage.T("Confirm preparation"), () =>
         {
             Session.Request("ready-maneuvers", new { @class = classId, spells = _maneuverPlan.ToArray() });
-            _hint.Text = "已提交准备名单，等服务器确认";
+            _hint.Text = UiLanguage.T("Prepared list submitted, waiting for the server");
         });
         confirm.Disabled = !dirty || cooldown > 0;
         buttons.AddChild(confirm);
         _list.AddChild(Ui.Pad(buttons, 0, 6, 0, 0));
         if (cooldown > 0)
-            _list.AddChild(Ui.Text($"准备冷却中：还需 {cooldown / 60} 分 {cooldown % 60} 秒", Ui.TextStyle.Caption, Palette.Danger));
+            _list.AddChild(Ui.Text(UiLanguage.F("Preparation cooldown: {0} min {1} s left", cooldown / 60, cooldown % 60), Ui.TextStyle.Caption, Palette.Danger));
         else if (dirty)
-            _list.AddChild(Ui.Text($"当前游戏内已准备：{(current.Count == 0 ? "无" : string.Join("、", current.Select(id => byIdTryName(id))))}", Ui.TextStyle.Caption, Palette.TextMuted));
+            _list.AddChild(Ui.Text(UiLanguage.F("Readied in the game now: {0}", current.Count == 0 ? UiLanguage.T("None") : string.Join(UiLanguage.T(", "), current.Select(id => byIdTryName(id)))), Ui.TextStyle.Caption, Palette.TextMuted));
     }
 
     static string Ordinal(int n) => UiLanguage.F("{0} (spell level tab)", n) is var s && !s.EndsWith("(spell level tab)") ? s : n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
@@ -652,7 +652,7 @@ public partial class SpellbookPanel : UiTheme.Window
 
     void RenderCast(int classId, bool memorizes, List<JsonElement> levels)
     {
-        _hint.Text = "点击法术施放  ·  拖到动作条  ·  右键加入快捷栏";
+        _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click to add it to the quickbar";
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
         {
@@ -663,7 +663,7 @@ public partial class SpellbookPanel : UiTheme.Window
             var spells = l.GetProperty("spells").EnumerateArray().ToList();
             if (spells.Count == 0) continue;
             any = true;
-            _list.AddChild(LevelHeader(level, left, max, fiveE ? "剩余法术位" : memorizes ? "已准备可用" : "剩余法术位", unlimited));
+            _list.AddChild(LevelHeader(level, left, max, fiveE ? UiLanguage.T("Slots left") : memorizes ? UiLanguage.T("Prepared and ready") : UiLanguage.T("Slots left"), unlimited));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
@@ -680,7 +680,7 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         if (!any)
         {
-            var t = Ui.Text(memorizes ? "还没有准备法术。切到「准备」选择法术，然后休息。" : "这一环没有已知法术。", Ui.TextStyle.Secondary);
+            var t = Ui.Text(memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);
@@ -698,7 +698,7 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             // 戏法无限：不画法术位，直接写 ∞
             var inf = Ui.Text("∞", Ui.TextStyle.Caption, Palette.Magic, 14);
-            inf.TooltipText = "戏法（0 环）不限次数：法术位只决定能准备/学会几种";
+            inf.TooltipText = UiLanguage.T("Cantrips (level 0) are unlimited: slots only decide how many kinds can be prepared or learned");
             inf.MouseFilter = MouseFilterEnum.Stop;
             row.AddChild(inf);
         }
@@ -770,8 +770,8 @@ public partial class SpellbookPanel : UiTheme.Window
         name.MaxLinesVisible = 1;
         v.AddChild(name);
         var metaText = meta != 0 ? $" ({string.Join(", ", MetaNames.Where(x => (meta & x.Bit) != 0).Select(x => x.Name))})" : "";
-        string footer = tooltip ?? (castable ? (ready ? "点击施放  ·  拖到动作条  ·  右键：快捷栏" : "休息前没有剩余次数。") : "");
-        string sub = info == null ? "" : (info.Innate == 0 ? "戏法" : info.Innate > 0 ? $"{info.Innate} 环" : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
+        string footer = tooltip ?? (castable ? (ready ? "Click to cast  ·  drag to the action bar  ·  right-click: quickbar" : "No uses left until you rest.") : "");
+        string sub = info == null ? "" : (info.Innate == 0 ? UiLanguage.T("Cantrips") : info.Innate > 0 ? UiLanguage.F("Level {0}", info.Innate) : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
         tile.Tooltip = () => Tip.Card(info?.Name ?? $"Spell {spell}", sub, footer: footer, icon: GameIcon(info?.Icon ?? ""), width: 280);
         tile.Clicked = onClick ?? (() => { if (castable && ready) Cast(spell, classId, meta); });
         if (castable) tile.RightClicked = () => AddToQuickbar?.Invoke(spell, classId);
@@ -829,7 +829,7 @@ public partial class SpellbookPanel : UiTheme.Window
             if (slots.Count == 0) continue;
             int filled = slots.Count(s => I(s, "spell") >= 0);
             bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
-            _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? "已准备种类" : "已填法术位"));
+            _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? UiLanguage.T("Kinds prepared") : UiLanguage.T("Slots filled")));
             var slotRow = new HFlowContainer();
             slotRow.AddThemeConstantOverride("h_separation", 6);
             slotRow.AddThemeConstantOverride("v_separation", 6);
@@ -860,7 +860,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 int spell = sp, lvl = level, slot = free;
                 flow.AddChild(SpellTile(sp, classId, _meta, ready: free >= 0, badge: "", castable: false,
                     onClick: () => { if (slot >= 0) Memorize(classId, lvl, slot, spell, _meta); },
-                    tooltip: free >= 0 ? "点击准备到下一个空法术位。" : "这一环的格子都满了：点已准备的格子清空。"));
+                    tooltip: free >= 0 ? "Click to prepare it in the next free slot." : "Every slot of this level is full: click a prepared slot to empty it."));
             }
         }
     }
@@ -914,8 +914,8 @@ public partial class SpellbookPanel : UiTheme.Window
             b.Pressed += () => Memorize(classId, level, index, -1, 0);
             b.MouseEntered += () => Select(spell, classId, meta);
             var metaText = meta != 0 ? " · " + string.Join(", ", MetaNames.Where(x => (meta & x.Bit) != 0).Select(x => x.Name)) : "";
-            b.Tooltip = () => Tip.Card(info.Name, (domain ? "领域法术位" : $"{LevelName(level)}法术位") + metaText,
-                footer: (ready ? "可以施放。" : "已准备：休息后可用。") + "  点击清空此位。", icon: GameIcon(info.Icon), width: 260);
+            b.Tooltip = () => Tip.Card(info.Name, (domain ? "Domain slot" : $"{0} slot") + metaText,
+                footer: (ready ? UiLanguage.T("Can be cast.") : UiLanguage.T("Prepared: usable after rest.")) + UiLanguage.T("  Click to clear this slot."), icon: GameIcon(info.Icon), width: 260);
         }
         else
         {
@@ -924,7 +924,7 @@ public partial class SpellbookPanel : UiTheme.Window
             plus.VerticalAlignment = VerticalAlignment.Center;
             plus.AnchorRight = plus.AnchorBottom = 1;
             b.AddChild(plus);
-            b.TooltipText = domain ? "空领域法术位：准备一个领域法术" : $"空 {LevelName(level)}法术位：点击下方法术来准备";
+            b.TooltipText = domain ? "Empty domain slot: prepare one of your domains' spells" : $"Empty {0} slot: click a spell below to prepare it";
         }
         return b;
     }
@@ -969,8 +969,8 @@ public partial class SpellbookPanel : UiTheme.Window
         names.AddChild(title);
         var chips = Ui.HBox(6);
         if (info.School.Length > 0) chips.AddChild(Chip.Create(info.School, Palette.Magic));
-        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? "戏法" : $"{info.Innate} 环", Palette.TextSecondary));
-        if (info.Hostile) chips.AddChild(Chip.Create("敌对", Palette.Hostile));
+        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", info.Innate), Palette.TextSecondary));
+        if (info.Hostile) chips.AddChild(Chip.Create("Hostile", Palette.Hostile));
         names.AddChild(chips);
         head.AddChild(names);
         _detail.AddChild(new Divider { Color = Palette.AccentDim, CustomMinimumSize = new Vector2(0, 1) });
@@ -983,24 +983,24 @@ public partial class SpellbookPanel : UiTheme.Window
         // 招式不显示射程：spells.2da 里那一列是 PRC 内部法术行的值（比如影跃会写成「远距 40 米」），
         // 跟招式真正的射程无关（影跃是 50 英尺，写在招式说明里）。
         if (!maneuver)
-            facts.AddChild(Ui.Stat("射程", info.Range.ToUpperInvariant() switch
+            facts.AddChild(Ui.Stat(UiLanguage.T("Range"), info.Range.ToUpperInvariant() switch
             {
-                "P" => "自身",
-                "T" => "接触",
-                "S" => "近距（8 米）",
-                "M" => "中距（20 米）",
-                "L" => "远距（40 米）",
-                "I" => "无限",
+                "P" => "Yourself",
+                "T" => UiLanguage.T("Touch"),
+                "S" => UiLanguage.T("Close (8 m)"),
+                "M" => UiLanguage.T("Medium (20 m)"),
+                "L" => UiLanguage.T("Long (40 m)"),
+                "I" => UiLanguage.T("Unlimited"),
                 _ => info.Range,
             }));
         if (!maneuver)
         {
-            facts.AddChild(Ui.Stat("成分", info.Components.Length == 0 ? "无" : string.Join("、", info.Components.Select(ch => ch == 'V' ? "言语" : ch == 'S' ? "姿势" : ch.ToString()))));
-            facts.AddChild(Ui.Stat("目标", Targets(info.TargetType)));
+            facts.AddChild(Ui.Stat(UiLanguage.T("Components"), info.Components.Length == 0 ? UiLanguage.T("None") : string.Join("、", info.Components.Select(ch => ch == 'V' ? UiLanguage.T("Verbal") : ch == 'S' ? UiLanguage.T("Somatic") : ch.ToString()))));
+            facts.AddChild(Ui.Stat(UiLanguage.T("Target"), Targets(info.TargetType)));
             var metas = MetaNames.Where(x => (info.Metamagic & x.Bit) != 0).Select(x => x.Name).ToList();
-            if (metas.Count > 0) facts.AddChild(Ui.Stat("超魔", string.Join(", ", metas)));
+            if (metas.Count > 0) facts.AddChild(Ui.Stat(UiLanguage.T("Metamagic"), string.Join(", ", metas)));
         }
-        if (_selected.Meta != 0) facts.AddChild(Ui.Stat("准备为", string.Join(", ", MetaNames.Where(x => (_selected.Meta & x.Bit) != 0).Select(x => x.Name)), Palette.Magic));
+        if (_selected.Meta != 0) facts.AddChild(Ui.Stat(UiLanguage.T("Prepared as"), string.Join(", ", MetaNames.Where(x => (_selected.Meta & x.Bit) != 0).Select(x => x.Name)), Palette.Magic));
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _detail.AddChild(scroll);
@@ -1027,15 +1027,15 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static string Targets(int t)
     {
-        if (t is 0 or 1) return "自身";
+        if (t is 0 or 1) return "Yourself";
         var parts = new List<string>();
-        if ((t & 1) != 0) parts.Add("自身");
-        if ((t & 2) != 0) parts.Add("生物");
-        if ((t & 4) != 0) parts.Add("区域");
-        if ((t & 8) != 0) parts.Add("物品");
-        if ((t & 16) != 0) parts.Add("门");
-        if ((t & 32) != 0) parts.Add("可放置物");
-        if ((t & 64) != 0) parts.Add("触发区");
+        if ((t & 1) != 0) parts.Add("Yourself");
+        if ((t & 2) != 0) parts.Add("creature");
+        if ((t & 4) != 0) parts.Add("area");
+        if ((t & 8) != 0) parts.Add("item");
+        if ((t & 16) != 0) parts.Add("door");
+        if ((t & 32) != 0) parts.Add("placeable");
+        if ((t & 64) != 0) parts.Add("trigger");
         var s = string.Join(", ", parts);
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : "—";
     }

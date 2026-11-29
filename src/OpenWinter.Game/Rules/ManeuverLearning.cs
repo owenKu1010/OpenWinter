@@ -182,13 +182,13 @@ public static class ManeuverLearning
     public static string? WhySpell(World w, int cls, int initiatorLevelAfter, int spell, bool stance,
         IReadOnlyCollection<int> knownSpells)
     {
-        if (Entry(w, cls, spell) is not { } m) return "那不是你这个职业的招式。";
-        if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "那不是架势。" : "架势不能当普通招式学。";
-        if (m.Level > MaxManeuverLevel(initiatorLevelAfter)) return $"武术家等级还不够，学不会 {m.Level} 级招式。";
-        if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "你的职业不能学这个流派。";
-        if (knownSpells.Contains(spell)) return "这个招式已经会了。";
+        if (Entry(w, cls, spell) is not { } m) return "That is not a maneuver of your class.";
+        if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "That is not a stance." : "A stance cannot be learned as an ordinary maneuver.";
+        if (m.Level > MaxManeuverLevel(initiatorLevelAfter)) return $"Your initiator level is too low to learn level {m.Level} maneuvers.";
+        if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "Your class cannot learn this discipline.";
+        if (knownSpells.Contains(spell)) return "You already know this maneuver.";
         int count = PrcManeuvers.Catalog(w, cls).Count(x => x.Discipline == m.Discipline && knownSpells.Contains(x.Spell));
-        if (count < m.Prereq) return $"前置不够：这个招式要先会 {m.Prereq} 个同流派招式。";
+        if (count < m.Prereq) return $"Prerequisite not met: you must first know {m.Prereq} maneuvers of the same discipline.";
         return null;
     }
 
@@ -244,15 +244,15 @@ public static class ManeuverLearning
         IReadOnlyCollection<int>? picked = null)
     {
         var m = PrcManeuvers.Catalog(w, cls).FirstOrDefault(x => x.Feat == feat);
-        if (m.Feat != feat) return "那不是你这个职业的招式。";
-        if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "那不是架势。" : "架势不能当普通招式学。";
+        if (m.Feat != feat) return "That is not a maneuver of your class.";
+        if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "That is not a stance." : "A stance cannot be learned as an ordinary maneuver.";
         if (m.Level > MaxManeuverLevel(InitiatorLevelAfter(w, c, cls)))
-            return $"武术家等级 {PrcManeuvers.InitiatorLevel(w, c, cls) + 1} 还学不会 {m.Level} 级招式。";
-        if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "你的职业不能学这个流派。";
+            return $"Initiator level {PrcManeuvers.InitiatorLevel(w, c, cls) + 1} cannot yet learn level {m.Level} maneuvers.";
+        if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "Your class cannot learn this discipline.";
         var known = KnownWithPicks(w, c, cls, picked);
-        if (known.Contains(feat)) return "这个招式已经会了。";
+        if (known.Contains(feat)) return "You already know this maneuver.";
         if (DisciplineCount(w, cls, known).GetValueOrDefault(m.Discipline) < m.Prereq)
-            return $"前置不够：这个招式要先会 {m.Prereq} 个同流派招式。";
+            return $"Prerequisite not met: you must first know {m.Prereq} maneuvers of the same discipline.";
         return null;
     }
 

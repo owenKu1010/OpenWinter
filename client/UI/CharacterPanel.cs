@@ -27,24 +27,24 @@ public partial class CharacterPanel : UiTheme.Window
     JsonDocument? _last;
     readonly Dictionary<string, Texture2D?> _icons = new();
 
-    static readonly string[] AbilityFull = { "力量", "敏捷", "体质", "智力", "感知", "魅力" };
+    static readonly string[] AbilityFull = { "Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma" };
     static readonly string[] AbilityAffects =
     {
-        "近战攻击与伤害检定、负重上限，以及「专注」这类力量技能。",
-        "防护等级（受护甲上限限制）、远程攻击检定、反射豁免，以及躲藏、潜行、格挡、翻滚等技能。",
-        "每级获得的生命值、强韧豁免，以及「专注」。",
-        "每级的技能点、法师法术（额外法术位与豁免 DC），以及知识、搜索、法术辨识等技能。",
-        "意志豁免，牧师/德鲁伊/圣武士/游侠的法术，以及医疗、聆听、侦察等技能。",
-        "术士与吟游诗人的法术、驱散不死，以及交涉、唬骗、威吓等社交技能。",
+        "Melee attack and damage rolls, how much you can carry, and Strength skills such as Discipline.",
+        "Armour Class (up to your armour's limit), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.",
+        "Hit points gained every level, Fortitude saves, and Concentration.",
+        "Skill points every level, a wizard's spells (bonus spells and save DCs), and skills such as Lore, Search and Spellcraft.",
+        "Will saves, the spells of clerics, druids, paladins and rangers, and skills such as Heal, Listen and Spot.",
+        "The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
     };
     static readonly Dictionary<int, string> FeatCategories = new()
     {
-        [5] = "职业与种族", [1] = "战斗", [2] = "主动战斗", [3] = "防御", [4] = "法术", [6] = "其他",
+        [5] = "Class and racial", [1] = "Combat", [2] = "Active combat", [3] = "Defensive", [4] = "Magical", [6] = "Other",
     };
 
     public static CharacterPanel Create(ClientSession session)
     {
-        var p = Create<CharacterPanel>("角色卡", new Vector2(1010, 690));
+        var p = Create<CharacterPanel>("Character", new Vector2(1010, 690));
         p.Session = session;
         p.OffsetLeft = 40; p.OffsetTop = 70;
         return p;
@@ -57,7 +57,7 @@ public partial class CharacterPanel : UiTheme.Window
         _content = Ui.VBox(14);
         _content.SizeFlagsVertical = SizeFlags.ExpandFill;
         Body.AddChild(_content);
-        _content.AddChild(Ui.Text("载入中…", Ui.TextStyle.Secondary));
+        _content.AddChild(Ui.Text("Loading…", Ui.TextStyle.Secondary));
         CharacterSheetRefresh.Attach(this, Session);
         Session.NotifyReceived += OnNotify;
         TreeExiting += () => Session.NotifyReceived -= OnNotify;
@@ -202,7 +202,7 @@ public partial class CharacterPanel : UiTheme.Window
         lvl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(lvl);
         var top = Ui.HBox(8);
-        var xpLabel = Ui.Text("经验值", Ui.TextStyle.Caption, Palette.TextSecondary, 11);
+        var xpLabel = Ui.Text("EXPERIENCE", Ui.TextStyle.Caption, Palette.TextSecondary, 11);
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
@@ -236,7 +236,7 @@ public partial class CharacterPanel : UiTheme.Window
     {
         var col = Ui.VBox(10);
         col.CustomMinimumSize = new Vector2(252, 0);
-        col.AddChild(Ui.Section("属性"));
+        col.AddChild(Ui.Section("Abilities"));
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 8);
@@ -270,7 +270,7 @@ public partial class CharacterPanel : UiTheme.Window
             grid.AddChild(card);
         }
 
-        col.AddChild(Ui.Section("豁免检定"));
+        col.AddChild(Ui.Section("Saving throws"));
         var saves = Ui.HBox(8);
         col.AddChild(saves);
         var total = d.GetProperty("saves");
@@ -287,10 +287,10 @@ public partial class CharacterPanel : UiTheme.Window
             int b = bases.ValueKind == JsonValueKind.Object ? I(bases, key) : value;
             int abilityMod = ability < abil.Length ? abil[ability] : 0;
             var tile = StatTile(title.ToUpperInvariant(), Signed(value), null, new Vector2(78, 64));
-            tile.Tooltip = () => Tip.Card(title + "豁免", Signed(value), what, rows: new (string, string, Color?)[]
+            tile.Tooltip = () => Tip.Card(title + " save", Signed(value), what, rows: new (string, string, Color?)[]
             {
-                ("职业基础", Signed(b), null), ($"{AbilityFull[ability]}调整值", Signed(abilityMod), null),
-                ("专长、物品与效果", Signed(value - b - abilityMod), null),
+                ("Class base", Signed(b), null), ($"{AbilityFull[ability]} modifier", Signed(abilityMod), null),
+                ("Feats, items and effects", Signed(value - b - abilityMod), null),
             });
             saves.AddChild(tile);
         }
@@ -303,32 +303,32 @@ public partial class CharacterPanel : UiTheme.Window
     {
         var col = Ui.VBox(10);
         col.CustomMinimumSize = new Vector2(232, 0);
-        col.AddChild(Ui.Section("战斗"));
+        col.AddChild(Ui.Section("Combat"));
         var vitals = Ui.HBox(8);
         col.AddChild(vitals);
 
         int hp = I(d, "hp"), max = I(d, "maxHp"), temp = I(d, "tempHp");
-        var hpTile = StatTile("生命值", hp.ToString(), "heart", new Vector2(112, 84), Palette.HealthBright, $"/ {max}");
+        var hpTile = StatTile("Hit points", hp.ToString(), "heart", new Vector2(112, 84), Palette.HealthBright, $"/ {max}");
         var hpBar = new Bar { CustomMinimumSize = new Vector2(0, 5), ShowText = false, Radius = 2, ShowTrail = false };
         hpBar.Set(hp, max, temp);
         ((VBoxContainer)hpTile.GetChild(0)).AddChild(hpBar);
-        hpTile.Tooltip = () => Tip.Card("生命值", $"{hp} / {max}", "生命值降到 0 就会昏迷并死亡，休息可以恢复。",
-            rows: temp > 0 ? new (string, string, Color?)[] { ("临时生命值", $"+{temp}", Palette.TempHealth) } : null);
+        hpTile.Tooltip = () => Tip.Card("Hit points", $"{hp} / {max}", "When your hit points fall to zero you fall unconscious and die. Resting restores them.",
+            rows: temp > 0 ? new (string, string, Color?)[] { ("Temporary", $"+{temp}", Palette.TempHealth) } : null);
         vitals.AddChild(hpTile);
 
         int ac = I(d, "ac");
-        var acTile = StatTile("防护等级", ac.ToString(), "shield", new Vector2(112, 84), Palette.Info);
+        var acTile = StatTile("Armor Class", ac.ToString(), "shield", new Vector2(112, 84), Palette.Info);
         var parts = d.TryGetProperty("acParts", out var p) ? p : default;
         acTile.Tooltip = () =>
         {
-            var rows = new List<(string, string, Color?)> { ("基础", "10", null) };
+            var rows = new List<(string, string, Color?)> { ("Base", "10", null) };
             if (parts.ValueKind == JsonValueKind.Object)
             {
-                foreach (var (k, label) in new[] { ("armour", "护甲"), ("shield", "盾牌"), ("dex", "敏捷"), ("size", "体型"), ("natural", "天生"), ("deflection", "偏斜"), ("dodge", "闪避") })
+                foreach (var (k, label) in new[] { ("armour", "Armour"), ("shield", "Shield"), ("dex", "Dexterity"), ("size", "Size"), ("natural", "Natural"), ("deflection", "Deflection"), ("dodge", "Dodge") })
                     if (I(parts, k) != 0) rows.Add((label, Signed(I(parts, k)), null));
-                if (I(parts, "penalty") != 0) rows.Add(("罚值", $"-{I(parts, "penalty")}", Palette.Danger));
+                if (I(parts, "penalty") != 0) rows.Add(("Penalties", $"-{I(parts, "penalty")}", Palette.Danger));
             }
-            return Tip.Card("防护等级", $"AC {ac}", "衡量你有多难被打中：攻击检定（d20 + 攻击加值）达到你的 AC 就算命中。", rows: rows);
+            return Tip.Card("Armor Class", $"AC {ac}", "How hard you are to hit: an attack hits when its roll plus attack bonus reaches your AC.", rows: rows);
         };
         vitals.AddChild(acTile);
 
@@ -361,8 +361,8 @@ public partial class CharacterPanel : UiTheme.Window
                 // 伤害做成可折叠的二级行：点攻击加值展开/收起，状态记在设置里
                 bool main = hand == "main";
                 bool open = main ? Settings.Current.Interface.SheetMainDamage : Settings.Current.Interface.SheetOffDamage;
-                var row = StatRow("combat", main ? "攻击加值" : "副手攻击", attack,
-                    UiLanguage.F("{0} · 伤害 {1}", weaponName, damage), "武器攻击加值");
+                var row = StatRow("combat", main ? UiLanguage.T("Attack bonus") : UiLanguage.T("Off-hand attack"), attack,
+                    UiLanguage.F("{0} · damage {1}", weaponName, damage), UiLanguage.T("Weapon attack bonus"));
                 var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, Palette.FontSmall);
                 chevron.MouseFilter = MouseFilterEnum.Ignore;
                 ((HBoxContainer)row.GetChild(0)).AddChild(chevron);
@@ -386,16 +386,16 @@ public partial class CharacterPanel : UiTheme.Window
         int bab = I(d, "bab"), attacks = Math.Max(1, I(d, "attacks"));
         // 基本攻击加值只显示 BAB 本身（固定值：10 级战士 +10、10 级法师 +5）；
         // 多次攻击的完整命中链在上面主手/副手的攻击加值里。
-        list.AddChild(StatRow("combat", "基础攻击", Signed(bab), UiLanguage.F("每轮 {0} 次攻击；额外攻击（加速、疾风连击之类）按最高加值计算。", attacks), "基础攻击加值"));
-        list.AddChild(StatRow("magic", "法术抗力", I(d, "spellResistance").ToString(), "敌对法术必须掷 d20 + 施法者等级 达到这个数值才能影响你。", "法术抗力"));
+        list.AddChild(StatRow("combat", UiLanguage.T("Base attack"), Signed(bab), UiLanguage.F("{0} attacks per round; extra attacks (haste, flurry and the like) count at the highest bonus.", attacks), UiLanguage.T("Base attack bonus")));
+        list.AddChild(StatRow("magic", UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), UiLanguage.T("Spell resistance")));
         int asf = I(d, "arcaneFailure");
-        list.AddChild(StatRow("book", "奥术失败率", asf + "%", "因为身上穿的护甲和盾牌，带姿势成分的奥术有这一概率施法失败。", "奥术失败率",
+        list.AddChild(StatRow("book", "Arcane failure", asf + "%", "The chance that an arcane spell with a somatic component fails because of the armour and shield you wear.", "Arcane failure",
             asf > 0 ? Palette.Warning : null));
         int acp = I(d, "armourCheckPenalty");
-        list.AddChild(StatRow("armor", "护甲检定", acp > 0 ? $"-{acp}" : "0", "护甲和盾牌对带护甲图标的技能（躲藏、潜行、翻滚……）造成的检定罚值。", "护甲检定罚值",
+        list.AddChild(StatRow("armor", "Armour check", acp > 0 ? $"-{acp}" : "0", "Penalty from armour and shield to skills marked with the armour icon (Hide, Move Silently, Tumble...).", "Armour check penalty",
             acp > 0 ? Palette.Warning : null));
         float run = d.TryGetProperty("runSpeed", out var rs) ? rs.GetSingle() : 0;
-        list.AddChild(StatRow("boots", "速度", $"{run:0.0} m/s", "奔跑的速度。走路、潜行、侦察模式都要更慢。", "移动速度"));
+        list.AddChild(StatRow("boots", "Speed", $"{run:0.0} m/s", "How fast you run. Walking, stealth and detect mode are slower.", "Movement speed"));
 
         // Carried weight against capacity.
         int weight = I(d, "weight"), normal = I(d, "carryNormal"), heavy = I(d, "carryHeavy");
@@ -404,7 +404,7 @@ public partial class CharacterPanel : UiTheme.Window
         var loadRow = Ui.HBox(8);
         loadRow.MouseFilter = MouseFilterEnum.Ignore;
         loadRow.AddChild(Icons.Rect("inventory", 16, Palette.TextMuted));
-        var ll = Ui.Text("负重", Ui.TextStyle.Small);
+        var ll = Ui.Text("Carried weight", Ui.TextStyle.Small);
         ll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         loadRow.AddChild(ll);
         bool burdened = normal > 0 && weight > normal;
@@ -421,8 +421,8 @@ public partial class CharacterPanel : UiTheme.Window
         loadTip.AddThemeStyleboxOverride("panel", loadNormal);
         Hover(loadTip, loadNormal, Styles.Box(new Color(1, 1, 1, 0.05f), Palette.RadiusSmall, null, 0, 6, 5));
         loadTip.AddChild(load);
-        loadTip.Tooltip = () => Tip.Card("负重", UiLanguage.F("已负重 {0:0.#} lb", weight / 10.0), "背的东西超过力量允许的负重量就会变慢，超得太多几乎走不动。",
-            rows: normal > 0 ? new (string, string, Color?)[] { ("不减速上限", $"{normal / 10.0:0} lb", null), ("超载上限", $"{heavy / 10.0:0} lb", null) } : null);
+        loadTip.Tooltip = () => Tip.Card("Carried weight", UiLanguage.F("{0:0.#} lb carried", weight / 10.0), "Carrying more than your Strength allows slows you down; far more and you can barely move.",
+            rows: normal > 0 ? new (string, string, Color?)[] { ("Unencumbered up to", $"{normal / 10.0:0} lb", null), ("Overloaded beyond", $"{heavy / 10.0:0} lb", null) } : null);
         list.AddChild(loadTip);
         return col;
     }
@@ -535,18 +535,18 @@ public partial class CharacterPanel : UiTheme.Window
         var box = Ui.VBox(8);
         box.Name = "Skills";
         var tools = Ui.HBox(10);
-        var trained = new CheckBox { Text = "仅已受训", ButtonPressed = _trainedOnly, FocusMode = FocusModeEnum.None };
+        var trained = new CheckBox { Text = UiLanguage.T("Trained only"), ButtonPressed = _trainedOnly, FocusMode = FocusModeEnum.None };
         trained.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
         tools.AddChild(trained);
         box.AddChild(tools);
 
         var head = Ui.HBox(8);
         head.AddChild(new Control { CustomMinimumSize = new Vector2(26, 0) });
-        var hn = Ui.Text("技能", Ui.TextStyle.Caption);
+        var hn = Ui.Text("SKILL", Ui.TextStyle.Caption);
         hn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(hn);
-        head.AddChild(Fixed(Ui.Text("级数", Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
-        head.AddChild(Fixed(Ui.Text("合计", Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
+        head.AddChild(Fixed(Ui.Text("Ranks", Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
+        head.AddChild(Fixed(Ui.Text("Total", Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
         box.AddChild(Ui.Pad(head, 8, 0, 14, 0));
 
         var scroll = new ScrollContainer { Name = "SkillsList", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -583,16 +583,16 @@ public partial class CharacterPanel : UiTheme.Window
             int abilityMod = abil.GetValueOrDefault(key);
             row.Tooltip = () =>
             {
-                var r = new List<(string, string, Color?)> { ("级数", ranks.ToString(), null) };
-                if (key.Length > 0) r.Add(($"{key}调整值", Signed(abilityMod), null));
-                if (armour && acp > 0) r.Add(("护甲检定罚值", $"-{acp}", Palette.Warning));
+                var r = new List<(string, string, Color?)> { ("Ranks", ranks.ToString(), null) };
+                if (key.Length > 0) r.Add(($"{key} modifier", Signed(abilityMod), null));
+                if (armour && acp > 0) r.Add(("Armour check penalty", $"-{acp}", Palette.Warning));
                 if (total >= 0)
                 {
                     int other = total - ranks - abilityMod + (armour ? acp : 0);
-                    if (other != 0) r.Add(("专长、物品与效果", Signed(other), null));
-                    r.Add(("合计", total.ToString(), Palette.AccentBright));
+                    if (other != 0) r.Add(("Feats, items and effects", Signed(other), null));
+                    r.Add(("Total", total.ToString(), Palette.AccentBright));
                 }
-                var sub = (key.Length > 0 ? $"关键属性：{key}" : "") + (armour ? "   ·   受护甲检定罚值" : "") + (total < 0 ? "   ·   需要受训" : "");
+                var sub = (key.Length > 0 ? $"Key ability: {key}" : "") + (armour ? "   ·   Armour check penalty applies" : "") + (total < 0 ? "   ·   Needs training" : "");
                 return Tip.Card(name, sub, S(s, "description"), icon, r);
             };
             list.AddChild(row);
@@ -622,7 +622,7 @@ public partial class CharacterPanel : UiTheme.Window
         box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         box.SizeFlagsVertical = SizeFlags.ExpandFill;
         // 搜索框：按名字、分类或描述过滤（和升级界面的专长搜索是一个用法）；内容重绘后仍保留关键字
-        var search = new LineEdit { PlaceholderText = "搜索专长…", ClearButtonEnabled = true, Text = _featFilter };
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search feats…"), ClearButtonEnabled = true, Text = _featFilter };
         box.AddChild(search);
 
         var scroll = new ScrollContainer
@@ -652,7 +652,7 @@ public partial class CharacterPanel : UiTheme.Window
                 if (_featFilter.Length == 0) return true;
                 if (S(f, "name").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 int cat = I(f, "category");
-                if (FeatCategories.GetValueOrDefault(cat, "其他").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
+                if (FeatCategories.GetValueOrDefault(cat, "Other").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 return S(f, "description").Contains(_featFilter, StringComparison.OrdinalIgnoreCase);
             }
 
@@ -686,12 +686,12 @@ public partial class CharacterPanel : UiTheme.Window
                     n.CustomMinimumSize = new Vector2(110, 0);
                     h.AddChild(n);
                     int category = I(f, "category");
-                    tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "其他") + "专长", S(f, "description"), icon, width: 380);
+                    tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "Other") + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
                     grid.AddChild(tile);
                 }
             }
             if (shown.Count == 0)
-                list.AddChild(Ui.Text(feats.Count == 0 ? "没有专长。" : "没有匹配的专长。", Ui.TextStyle.Secondary));
+                list.AddChild(Ui.Text(feats.Count == 0 ? UiLanguage.T("No feats.") : UiLanguage.T("No matching feats."), Ui.TextStyle.Secondary));
         }
 
         search.TextChanged += _ => Fill();
@@ -712,7 +712,7 @@ public partial class CharacterPanel : UiTheme.Window
         var facts = Ui.VBox(4);
         facts.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(facts);
-        facts.AddChild(Ui.Section("身份"));
+        facts.AddChild(Ui.Section("Identity"));
         void Fact(string label, string value)
         {
             if (value.Length == 0) return;
@@ -737,10 +737,10 @@ public partial class CharacterPanel : UiTheme.Window
         // Alignment grid with the character's place in it.
         var align = Ui.VBox(4);
         top.AddChild(align);
-        align.AddChild(Ui.Section("阵营"));
+        align.AddChild(Ui.Section("Alignment"));
         align.AddChild(new AlignmentGrid { LawChaos = I(d, "lawChaos", 50), GoodEvil = I(d, "goodEvil", 50), CustomMinimumSize = new Vector2(150, 150), TooltipText = $"Law–chaos {I(d, "lawChaos", 50)}, good–evil {I(d, "goodEvil", 50)}" });
 
-        box.AddChild(Ui.Section("描述"));
+        box.AddChild(Ui.Section("Description"));
         var text = S(d, "description");
         var desc = Ui.Text(text.Length > 0 ? text : "No description.", text.Length > 0 ? Ui.TextStyle.Reading : Ui.TextStyle.ReadingItalic, null, 18);
         desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;

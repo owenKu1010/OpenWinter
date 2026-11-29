@@ -253,7 +253,7 @@ public partial class ClassicLevelUp : CgFlow
             if (c.GetProperty("id").GetInt32() != cls || !c.TryGetProperty("reasons", out var reasons) || reasons.GetArrayLength() == 0) continue;
             var lines = reasons.EnumerateArray().Select(r => r.GetString() ?? "")
                 .Select(r => "· " + (chinese ? OpenWinter.Client.Gameplay.ClassReasonText.Chinese(r) : r));
-            return (chinese ? "【目前不能选择】" : "Not available:") + "\n" + string.Join("\n", lines) + "\n\n";
+            return (chinese ? UiLanguage.T("[Not available]") : "Not available:") + "\n" + string.Join("\n", lines) + "\n\n";
         }
         return "";
     }

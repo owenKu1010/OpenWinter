@@ -85,7 +85,7 @@ public static class CrusaderGrant
         int slot = 1;
         while (slot <= 16 && c.Locals.Ints.GetValueOrDefault(GrantedKey(slot)) > 0) slot++;
         if (slot <= 16) c.Locals.Ints[GrantedKey(slot)] = spell;
-        w.Output?.FloatingText(c, $"{CrusaderManeuverName(w, c, spell)} 已授予", false);
+        w.Output?.FloatingText(c, $"{CrusaderManeuverName(w, c, spell)} is granted", false);
     }
 
     static void ClearGrants(Creature c)

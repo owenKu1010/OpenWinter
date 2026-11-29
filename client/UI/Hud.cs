@@ -119,16 +119,16 @@ public partial class Hud : CanvasLayer
         TurnSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -112, OffsetBottom = -86 };
         TurnSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(TurnSlot);
-        UiLayout.Register("turn", "回合动作", TurnSlot);
+        UiLayout.Register("turn", UiLanguage.T("Turn actions"), TurnSlot);
         // 猛力攻击挡位：回合条下方再上一格
         PowerAttackSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -140, OffsetBottom = -114 };
         PowerAttackSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(PowerAttackSlot);
-        UiLayout.Register("powerattack", "猛力攻击", PowerAttackSlot);
+        UiLayout.Register("powerattack", UiLanguage.T("Power Attack"), PowerAttackSlot);
         ExpertiseSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -166, OffsetBottom = -140 };
         ExpertiseSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(ExpertiseSlot);
-        UiLayout.Register("expertise", "寓守于攻", ExpertiseSlot);
+        UiLayout.Register("expertise", UiLanguage.T("Expertise"), ExpertiseSlot);
         QuickbarSlot2 = ExtraBarSlot(1);
         QuickbarSlot3 = ExtraBarSlot(2);
 

@@ -70,6 +70,10 @@ public static class ForkRelease
     /// Compares the numbers in two tags in order, so zh.10 is newer than zh.9. A dev or test build ("-dev.3",
     /// "-test2") comes before the finished release of the same version: zh.5-dev.9 is older than zh.5, newer than zh.4.
     /// </summary>
+    /// <summary>Whether the start-up prompt should offer <paramref name="latest"/>: newer than this build and not already asked about.</summary>
+    public static bool ShouldPrompt(string latest, string current, string? lastPrompted) =>
+        IsNewer(latest, current) && !string.Equals(latest, lastPrompted, StringComparison.Ordinal);
+
     public static bool IsNewer(string tag, string than)
     {
         static int[] Numbers(string s)
