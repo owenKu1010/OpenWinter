@@ -112,7 +112,9 @@ public partial class ChatLog : PanelContainer
         string who = m.SpeakerName.Length > 0 ? $"[b][color={Palette.Hex(Palette.AccentBright)}]{Escape(NwnText.Strip(m.SpeakerName))}[/color][/b]: " : "";
         if (m.Channel == ChatChannel.Server && m.SpeakerName.Length == 0 && CombatLine.IsMatch(NwnText.Strip(m.Text))) { Append(Category.Combat, Combat(ChatPhrases.Line(m.Text, UiLanguage.T))); return; }
         var cat = m.Channel == ChatChannel.Server && m.SpeakerName.Length == 0 ? Category.System : Category.Chat;
-        string text = cat == Category.System ? ChatPhrases.Line(m.Text, UiLanguage.T) : m.Text; // what a person said stays as said
+        string text = cat == Category.System || m.SpeakerName.Length > 0
+            ? ChatPhrases.Line(m.Text, UiLanguage.T)
+            : m.Text; // 玩家自己说的话保持原样
         Append(cat, $"{tag}{who}{NwnText.ToBbcode(text, Palette.Hex(color))}");
     }
 

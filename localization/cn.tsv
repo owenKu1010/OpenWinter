@@ -1895,3 +1895,15 @@ One-click buff: no self-buffs can be cast (nothing prepared, or the slots are sp
 
 # ---- 法术书：超魔筛选标题 ----
 level {0} spells, {1}	{0} 环法术，{1}
+
+# ---- 偏好武器测试对话 ----
+Select your Deity's favoured weapon.	选择你的神祇偏好的武器。
+This will grant you proficiency and weapon focus in that weapon.	这会让你在该武器上获得擅长与武器专攻。
+This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon.	这会让你在该武器上获得 1 级武器擅长、3 级武器专攻、12 级武器专精。
+You have selected {0} as your deity's chosen weapon.	你已选择 {0} 作为你神祇的偏好武器。
+Is this correct?	这样对吗？
+Yes	是
+No	否
+# ---- 法术书：领域位提示 ----
+This level has one extra slot that only takes a spell from your domains (Prepare page).	这一环有一个额外法术位，只能准备你的领域法术（准备页）。
+Each spell level has one extra slot that only takes a spell from your domains; pick it on the Prepare page.	每一环都有一个额外法术位，只能准备你的领域法术；在准备页选择。

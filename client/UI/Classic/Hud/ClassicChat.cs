@@ -1,3 +1,4 @@
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Net;
 using Godot;
@@ -189,6 +190,8 @@ public partial class ClassicChat : Control
             _ => Kind.Talk,
         };
         var color = ClassicChatStyle.Of(m.Channel);
+        if (m.SpeakerName.Length > 0 || kind == Kind.Server)
+            text = ChatPhrases.Line(text, UiLanguage.T);
         // "Bandit: line", but "Bandit : [Shout] line" (chatsplit).
         string who = m.SpeakerName.Length > 0
             ? $"[color={Hex(ClassicChatStyle.Name)}]{Escape(NwnText.Strip(m.SpeakerName))}{(m.Channel == ChatChannel.Shout ? " : " : ": ")}[/color]"
