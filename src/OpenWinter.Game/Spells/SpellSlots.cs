@@ -177,6 +177,35 @@ public static class SpellSlots
         w.PnpSpontaneousCasting && cls != NwRules.ClassPaladin && CanSpontaneouslyConvert(w, cls);
 
     /// <summary>
+    /// 5 版风格准备（<see cref="World.FiveESpellPrep"/>）下的自发转换：准备的是「种类」，次数在按环的
+    /// 池子里（<see cref="CreatureRules.SlotsLeft"/>）。烧掉的必须是池子里的一格，**不能**去翻某个已准备
+    /// 条目的 Ready —— 那样一次转换就把那个法术从今天的准备里整个抹掉，可用次数也不跟着池子走，
+    /// 等于把 5 版准备又变回逐格准备。
+    /// </summary>
+    /// <param name="spellLevel">GetLastSpellLevel 用的法术自身环数（含升阶）。</param>
+    /// <param name="sameLevelOnly">原版口径只烧同环；3.5 是「同环或更高环」，优先烧最低的可用环。</param>
+    static SpellSlot? FindFiveESpontaneous(World w, Creature c, int ci, int spell, int meta, int spellLevel, bool sameLevelOnly)
+    {
+        var cc = c.Classes[ci];
+        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        if (level < 0 || level > 9) return null;
+        int m = meta == MetaAny ? NwRules.MetaNone : meta;
+        if (!AllowsMeta(w, spell, m)) return null;
+        if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
+        int needed = level + CreatureRules.MetaMagicCost(w, c, m);
+        if (needed > 9) return null;
+        int last = sameLevelOnly ? needed : 9;
+        for (int slotLevel = needed; slotLevel <= last; slotLevel++)
+            if (CreatureRules.SlotsLeft(w, c, ci, slotLevel) > 0)
+                return new SpellSlot
+                {
+                    Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
+                    SpellLevel = spellLevel, Meta = m, Spontaneous = true, FiveE = true,
+                };
+        return null;
+    }
+
+    /// <summary>
     /// 5 版风格准备下的领域位施法。领域位在 5 版模型里同样是「一个种类」：法术必须真的准备在
     /// 这一环的领域位里（睡觉之后才算准备好），但**次数**从这一环的池子扣，不是「这一格放一次就没了」。
     /// 领域法术本来就不在职业表上，所以它靠这一格拿到「可准备」，靠池子拿到次数。
@@ -208,6 +237,8 @@ public static class SpellSlots
         if (!PnpSpontaneousTarget(w, c, cc.Class, spell)) return null;
         int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
         if (level < 0 || level > 9) return null;
+        // 5 版风格准备：种类留着，扣池子里的一格。
+        if (w.FiveESpellPrep) return FindFiveESpontaneous(w, c, ci, spell, meta, level, sameLevelOnly: false);
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
         if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
@@ -259,6 +290,9 @@ public static class SpellSlots
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
+            // 5 版风格准备：同样扣池子，不再把某个已准备条目置灰；原版口径仍然只烧同环。
+            if (w.FiveESpellPrep)
+                return FindFiveESpontaneous(w, c, ci, spell, meta, level + ForkMetaMagic.HeightenBy(m), sameLevelOnly: true);
             var list = cc.Memorized[slotLevel];
             for (int i = 0; i < list.Count; i++)
                 if (list[i].Spell >= 0 && list[i].Ready && !c.DomainSlots.Contains((ci, slotLevel, i)))

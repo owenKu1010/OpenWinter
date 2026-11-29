@@ -245,6 +245,100 @@ public class ClericDomainSpellbookTests
         Assert.Empty(ClassOf(Book(w, c), Cleric).GetProperty("spontaneous").EnumerateArray());
     }
 
+    // ------------------------------------------------------------------ 5 版风格准备 + 自发转换
+
+    [Fact]
+    public void FiveEStylePrepConvertsFromTheSlotPoolNotFromAPreparedKind()
+    {
+        var w = Make();
+        w.FiveESpellPrep = true;
+        w.PnpSpontaneousCasting = true;
+        var c = Caster(w);
+        // 5 版准备：准备的是「种类」，同一种只占一条
+        Assert.Null(SpellbookRequests.Memorize(w, c, Cleric, 1, 0, Bless, 0));
+        Assert.Null(SpellbookRequests.Memorize(w, c, Cleric, 1, 1, DivineFavor, 0));
+        CreatureRules.RestoreSpells(w, c);
+        int before = CreatureRules.SlotsLeft(w, c, 0, 1);
+        Assert.True(before > 0);
+
+        var slot = SpellSlots.Find(w, c, CureLight, 0, Cleric, 0, spontaneous: true);
+        Assert.NotNull(slot);
+        Assert.True(slot.FiveE);            // 走的是 5 版的按环池子
+        Assert.Equal(-1, slot.SlotIndex);    // 不是某一格已准备条目
+        Assert.Equal(1, slot.SlotLevel);
+        SpellSlots.Spend(w, c, slot);
+
+        // 扣的是池子里的一格
+        Assert.Equal(before - 1, CreatureRules.SlotsLeft(w, c, 0, 1));
+        // 准备好的种类一个都没有被烧掉（以前会把其中一条 Ready 置 false，等于白准备一天）
+        Assert.All(c.Classes[0].Memorized[1].Where(m => m.Spell >= 0), m => Assert.True(m.Ready));
+
+        // 书里这一环的剩余次数和每种法术的可用次数都跟着池子走
+        var level1 = LevelOf(ClassOf(Book(w, c), Cleric), 1);
+        Assert.Equal(before - 1, level1.GetProperty("left").GetInt32());
+        Assert.Equal(before - 1, level1.GetProperty("spells").EnumerateArray()
+            .First(s => s.GetProperty("spell").GetInt32() == Bless).GetProperty("ready").GetInt32());
+        // 总数是这一环的法术位池，不含领域位那一格
+        Assert.Equal(CreatureRules.SpellSlots(w, c, Cleric, 1), level1.GetProperty("spells").EnumerateArray()
+            .First(s => s.GetProperty("spell").GetInt32() == Bless).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public void FiveEStylePrepConversionFallsBackToHigherSlots()
+    {
+        var w = Make();
+        w.FiveESpellPrep = true;
+        w.PnpSpontaneousCasting = true;
+        var c = Caster(w);
+        CreatureRules.RestoreSpells(w, c);
+        c.SpellSlotsLeft[(0, 1)] = 0;      // 1 环的池子用光
+        var slot = SpellSlots.Find(w, c, CureLight, 0, Cleric, 0, spontaneous: true);
+        Assert.NotNull(slot);
+        Assert.Equal(2, slot.SlotLevel);   // 3.5：拿 2 环的格子换 1 环的治疗
+        Assert.True(CreatureRules.SlotsLeft(w, c, 0, 2) > 0);
+    }
+
+    [Fact]
+    public void FiveEStylePrepKeepsTheNativeSameLevelRuleWhenThePnpRuleIsOff()
+    {
+        var w = Make();
+        w.FiveESpellPrep = true;
+        var c = Caster(w);
+        CreatureRules.RestoreSpells(w, c);
+        c.SpellSlotsLeft[(0, 1)] = 0;
+        // 原版口径只烧同环：1 环池子空了就不能拿 2 环换
+        Assert.Null(SpellSlots.Find(w, c, CureLight, 0, Cleric, 0, spontaneous: true));
+        c.SpellSlotsLeft[(0, 1)] = 2;
+        var slot = SpellSlots.Find(w, c, CureLight, 0, Cleric, 0, spontaneous: true);
+        Assert.NotNull(slot);
+        Assert.True(slot.FiveE);
+        Assert.Equal(1, slot.SlotLevel);
+    }
+
+    [Fact]
+    public void FiveEStylePrepReportsTheSlotPoolAsTheConversionsLeft()
+    {
+        var w = Make();
+        w.FiveESpellPrep = true;
+        w.PnpSpontaneousCasting = true;
+        var c = Caster(w);
+        CreatureRules.RestoreSpells(w, c);
+        int Pool()
+        {
+            int sum = 0;
+            for (int lv = 1; lv <= 9; lv++) sum += CreatureRules.SlotsLeft(w, c, 0, lv);
+            return sum;
+        }
+        int CureReady() => ClassOf(Book(w, c), Cleric).GetProperty("spontaneous").EnumerateArray()
+            .Single(s => s.GetProperty("spell").GetInt32() == CureLight).GetProperty("ready").GetInt32();
+        Assert.Equal(Pool(), CureReady());
+        c.SpellSlotsLeft[(0, 1)] = 0;
+        Assert.Equal(Pool(), CureReady());
+        // 池子空了就一次都换不了（界面把「Convert」那一排置灰）
+        for (int lv = 1; lv <= 9; lv++) c.SpellSlotsLeft[(0, lv)] = 0;
+        Assert.Equal(0, CureReady());
+    }
+
     [Fact]
     public void FiveEStylePrepCastsDomainSpellsFromThePool()
     {
@@ -310,6 +404,7 @@ public class ClericDomainSpellbookTests
         c.SpellSlotsLeft[(0, 1)] = 0;
         Assert.Equal(0, CreatureRules.SpellUsesLeft(w, c, Cleric, CatsGrace, 0, domainLevel: 1));
     }
+
     // ------------------------------------------------------------------ 存档传递
 
     [Fact]

@@ -138,6 +138,7 @@ public static class SpellbookRequests
     /// <summary>
     /// 3.5 自发转换还能用几次：任何「已准备且可用」的法术格都能烧，只要它的环不低于目标法术的环
     /// （<see cref="OpenWinter.Game.Spells.SpellSlots.FindPnpSpontaneous"/> 就是按这个顺序找的）。
+    /// 5 版风格准备下准备的是种类、次数在池子里，所以改成数「不低于目标环」的可用法术位。
     /// 只给界面显示用，真正的判定仍在施法入口。
     /// </summary>
     static int SpontaneousUsesLeft(World w, Creature c, int classIndex, int spell)
@@ -145,6 +146,12 @@ public static class SpellbookRequests
         int level = CreatureRules.SpellLevelForClass(w, c.Classes[classIndex].Class, spell);
         if (level < 0 || level > 9) return 0;
         int uses = 0;
+        if (w.FiveESpellPrep)
+        {
+            for (int slotLevel = level; slotLevel < 10; slotLevel++)
+                uses += CreatureRules.SlotsLeft(w, c, classIndex, slotLevel);
+            return uses;
+        }
         for (int slotLevel = level; slotLevel < 10; slotLevel++)
             foreach (var m in c.Classes[classIndex].Memorized[slotLevel])
                 if (m.Spell >= 0 && m.Ready) uses++;
@@ -493,6 +500,8 @@ public static class SpellbookRequests
                     var mem = cl.Memorized[level];
                     // 5 版风格准备：剩余的是这一环的法术位，不是某个具体准备格
                     left = fiveE ? CreatureRules.SlotsLeft(w, c, ci, level) : 0;
+                    // 5 版的「总数」是这一环的法术位池，不含多出来的那一格领域位
+                    int poolMax = fiveE ? CreatureRules.SpellSlots(w, c, cl.Class, level) : max;
                     // Memorised slots, grouped by spell and metamagic.
                     // Empty slots hold no spell (65535 in character files) and aren't listed.
                     // 每条记录带上它在 Memorized 里的下标，才能认出哪些是从领域位来的。
@@ -506,7 +515,7 @@ public static class SpellbookRequests
                             spell = g.Key.Spell, meta = g.Key.Meta, metaName = g.Key.Meta != 0 ? MetaName(w, g.Key.Meta) : "",
                             // 无限戏法：0 环普通戏法永远显示「可用」，超魔戏法照常按已准备的算
                             ready = fiveE ? (left > 0 && g.Any(x => x.Ready) ? left : 0) : g.Key.Meta == 0 && unlimited ? g.Count() : g.Count(x => x.Ready),
-                            total = fiveE ? max : g.Count(),
+                            total = fiveE ? poolMax : g.Count(),
                             // 这一组里有几份放在领域位上（界面据此打「领域」角标）
                             domain = g.Count(x => c.DomainSlots.Contains((ci, level, x.Index))),
                         });
