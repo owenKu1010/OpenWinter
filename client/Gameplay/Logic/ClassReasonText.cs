@@ -29,6 +29,9 @@ public static class ClassReasonText
         R(@"^Requires one of the feats: (.+)\.$", "需要以下任一专长：{0}"),
         R(@"^Requires the race: (.+)\.$", "需要种族：{0}"),
         R(@"^Requires a level in: (.+)\.$", "需要以下任一职业等级：{0}"),
+        R(@"^Requires the language (.+)\.$", "需要语言：{0}"),
+        R(@"^Requires (\d+) of these languages: (.+)\.$", "需要会以下语言中的 {0} 种：{1}"),
+        R(@"^Cannot have given up that school of magic\.$", "不能放弃该学派"),
     ];
 
     static (Regex, string) R(string pattern, string chinese) => (new Regex(pattern, RegexOptions.CultureInvariant), chinese);

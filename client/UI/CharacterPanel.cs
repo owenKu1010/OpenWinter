@@ -659,7 +659,7 @@ public partial class CharacterPanel : UiTheme.Window
             var shown = feats.Where(Match).ToList();
             foreach (var group in shown.GroupBy(f => FeatCategories.ContainsKey(I(f, "category")) ? I(f, "category") : 6).OrderBy(g => order.IndexOf(g.Key)))
             {
-                list.AddChild(Ui.Section($"{FeatCategories[group.Key]}  ·  {group.Count()}"));
+                list.AddChild(Ui.Section($"{UiLanguage.T(FeatCategories[group.Key])}  ·  {group.Count()}"));
                 var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", 6);
                 grid.AddThemeConstantOverride("v_separation", 6);

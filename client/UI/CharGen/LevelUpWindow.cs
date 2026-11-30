@@ -315,7 +315,8 @@ public partial class LevelUpWindow : UiTheme.Window
         var m = _model!;
         var rows = _summary!.Value.GetProperty("classes").EnumerateArray()
             .Select(c => (Id: c.GetProperty("id").GetInt32(), Level: c.GetProperty("level").GetInt32(), Available: c.GetProperty("available").GetBoolean(),
-                Reasons: c.GetProperty("reasons").EnumerateArray().Select(x => x.GetString() ?? "").ToList()))
+                Reasons: c.GetProperty("reasons").EnumerateArray().Select(x => x.GetString() ?? "")
+                    .Select(r => ClassReasonText.HasChinese(m.ClassName(c.GetProperty("id").GetInt32())) ? ClassReasonText.Chinese(r) : r).ToList()))
             .OrderByDescending(c => c.Level).ThenByDescending(c => c.Available).ThenBy(c => m.ClassName(c.Id)).ToList();
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
@@ -341,7 +342,7 @@ public partial class LevelUpWindow : UiTheme.Window
             card.Pressed += () =>
             {
                 if (cls.Available) SetClass(cls.Id);
-                else _f.SetDescription(m.ClassName(cls.Id), "Not available yet:\n" + string.Join("\n", cls.Reasons.Select(r => "•  " + r)) + "\n\n" + (e?.Description ?? ""), ChargenModel.Icon(Session.Content, e?.Icon ?? ""));
+                else _f.SetDescription(m.ClassName(cls.Id), UiLanguage.T("Not available yet:") + "\n" + string.Join("\n", cls.Reasons.Select(r => "•  " + r)) + "\n\n" + (e?.Description ?? ""), ChargenModel.Icon(Session.Content, e?.Icon ?? ""));
             };
             card.DoubleClicked += () => { if (cls.Available) { SetClass(cls.Id); Go(+1); } };
             if (c.Level == 0 && !newHeader) newHeader = true;

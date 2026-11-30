@@ -52,7 +52,7 @@ public static class Ui
     {
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 10);
-        var l = Text(title.ToUpperInvariant(), TextStyle.Caption, Palette.AccentDim.Lightened(0.25f));
+        var l = Text(UiLanguage.T(title).ToUpperInvariant(), TextStyle.Caption, Palette.AccentDim.Lightened(0.25f));
         l.AddThemeFontOverride("font", Fonts.UiBold);
         row.AddChild(l);
         var line = new Divider { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong };
