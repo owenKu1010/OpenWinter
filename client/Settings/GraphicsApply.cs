@@ -59,6 +59,8 @@ public static class GraphicsApply
         RenderingServer.PositionalSoftShadowFilterSetQuality(soft);
         root.PositionalShadowAtlasSize = positional;
 
+        Rendering.Water.SetQuality(g.EffectiveWater);
+
         for (int i = Environments.Count - 1; i >= 0; i--)
         {
             if (!Environments[i].Env.TryGetTarget(out var env)) { Environments.RemoveAt(i); continue; }
@@ -123,15 +125,20 @@ public static class GraphicsApply
 
     static void ApplyEnvironment(Godot.Environment env, DirectionalLight3D? sun, GraphicsSettings g)
     {
+        bool enhanced = g.Style == VisualStyle.Enhanced;
         env.SsaoEnabled = g.Ssao;
+        // Enhanced: wider and deeper contact shading, a little of it in direct light too (the original style uses Godot's defaults).
+        env.SsaoRadius = enhanced ? 1.4f : 1f;
+        env.SsaoIntensity = enhanced ? 2.6f : 2f;
+        env.SsaoLightAffect = enhanced ? 0.15f : 0f;
         env.GlowEnabled = g.Glow;
         if (g.Glow)
         {
-            env.GlowIntensity = 0.55f;
-            env.GlowStrength = 0.9f;
-            env.GlowBloom = 0.02f;
-            env.GlowHdrThreshold = 0.95f;
-            env.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight;
+            env.GlowIntensity = enhanced ? 0.8f : 0.55f;
+            env.GlowStrength = enhanced ? 1f : 0.9f;
+            env.GlowBloom = enhanced ? 0.04f : 0.02f;
+            env.GlowHdrThreshold = enhanced ? 0.85f : 0.95f;
+            env.GlowBlendMode = enhanced ? Godot.Environment.GlowBlendModeEnum.Screen : Godot.Environment.GlowBlendModeEnum.Softlight;
         }
         env.TonemapExposure = g.Brightness;
         // Always: the original writes its picture with a plain power curve (its gamma option, 2.2 by default)
@@ -140,11 +147,25 @@ public static class GraphicsApply
         env.AdjustmentEnabled = true;
         env.AdjustmentColorCorrection = GammaCurve(g.Gamma);
         // The area decides whether its sun or moon casts shadows (SunShadows / MoonShadows); the setting can only turn them off.
+        if (sun != null && GodotObject.IsInstanceValid(sun))
+        {
+            // Enhanced: the shadow map covers only what the fog leaves visible (finer shadows), its splits blend into
+            // each other, and shadows soften away from what casts them (from Medium up; it costs more samples).
+            sun.DirectionalShadowMaxDistance = enhanced && sun.HasMeta(AreaShadowDistanceMeta) ? sun.GetMeta(AreaShadowDistanceMeta).AsSingle() : 80f;
+            sun.DirectionalShadowBlendSplits = enhanced;
+            sun.LightAngularDistance = enhanced && g.Shadows >= ShadowQuality.Medium ? 0.6f : 0f;
+        }
         if (sun != null && GodotObject.IsInstanceValid(sun)) sun.ShadowEnabled = g.Shadows != ShadowQuality.Off && (!sun.HasMeta(AreaShadowsMeta) || sun.GetMeta(AreaShadowsMeta).AsBool());
     }
 
     /// <summary>Metadata on an area's sun light: whether the area wants its shadows.</summary>
     public const string AreaShadowsMeta = "area_shadows";
+
+    /// <summary>Metadata on an area's sun light: how far its shadows matter (metres from the camera).</summary>
+    public const string AreaShadowDistanceMeta = "area_shadow_distance";
+
+    /// <summary>The graphics options in effect.</summary>
+    public static GraphicsSettings Current => _current;
 
     /// <summary>Whether shadows are on in the graphics options.</summary>
     public static bool ShadowsOn => _current.Shadows != ShadowQuality.Off;

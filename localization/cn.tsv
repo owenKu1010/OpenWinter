@@ -2131,3 +2131,13 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+Enhanced look	增强画面
+Visual style	画面风格
+Original keeps the original game's look. Enhanced adds softer shadows, stronger contact shading and bloom, and the options below.	“原版画面”保持原版观感；“增强画面”加上更柔和的阴影、更明显的接触阴影与泛光，以及下列选项。
+Original look	原版画面
+Water surface	水面
+Simple: moving ripples and glints. Full: also depth and foam at the shore.	简单：会动的波纹与反光。完整：再加上深浅与岸边泡沫。
+Simple water	简单
+Full water	完整
+Torch and lamp shadows	火把与灯光阴影
+How many lights near you cast shadows of creatures and objects (2, 4 or 8). Needs Shadows on.	身边有多少盏灯会投下生物与物体的影子（2、4 或 8 盏）。需要开启“阴影”。

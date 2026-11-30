@@ -164,4 +164,23 @@ public sealed class SettingsTests
         Assert.Equal("Page Up", new KeyBind("Pageup").Display());
         Assert.Equal("Mouse 4", new KeyBind("Mouse8").Display());
     }
+
+    [Fact]
+    public void The_enhanced_look_is_off_until_chosen()
+    {
+        var g = GameSettings.FromJson("{}").Graphics;
+        Assert.Equal(VisualStyle.Original, g.Style);
+        Assert.Equal(WaterQuality.Original, g.EffectiveWater);
+        Assert.Equal(0, g.ShadowedLights);
+        g.Style = VisualStyle.Enhanced;
+        Assert.Equal(WaterQuality.Full, g.EffectiveWater);
+        Assert.Equal(4, g.ShadowedLights);
+        g.Shadows = ShadowQuality.Off;
+        Assert.Equal(0, g.ShadowedLights);
+        g.ApplyPreset(0);
+        Assert.Equal(VisualStyle.Enhanced, g.Style);
+        Assert.Equal(WaterQuality.Original, g.EffectiveWater);
+        Assert.Equal(0, g.ShadowedLights);
+        Assert.DoesNotContain("EffectiveWater", new GameSettings().ToJson());
+    }
 }

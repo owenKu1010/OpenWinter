@@ -72,6 +72,7 @@ public sealed class MaterialFactory
                 m.Uv1Offset = new Vector3(0, 1, 0);
             }
             ApplyAlpha(m, tex, mesh, kind);
+            if (kind == MaterialKind.World && Water.IsWater(texName, tex)) m.SetMeta(Water.Meta, true);
         }
         else if (texName.Length > 0 && texName.Contains("black", StringComparison.OrdinalIgnoreCase))
         {

@@ -967,6 +967,7 @@ public partial class Main : Node3D
     /// <summary>Frame-time benchmark: settles, then slowly orbits the camera and prints fps and render statistics.</summary>
     async Task Bench(double seconds)
     {
+        GraphicsOverrides();
         await Wait(3.0);
         var frames = new List<double>();
         double start = Time.GetTicksMsec() / 1000.0, last = start;
@@ -1019,6 +1020,7 @@ public partial class Main : Node3D
     /// <summary>Screenshots from fixed viewpoints: "x,y,z,yaw,pitch,dist[;...]" in area coordinates, saved to --out.</summary>
     async Task Look(string spec)
     {
+        GraphicsOverrides();
         string dir = _args.GetValueOrDefault("out", "out/look");
         System.IO.Directory.CreateDirectory(dir);
         await Wait(1.0);
@@ -1044,6 +1046,7 @@ public partial class Main : Node3D
     /// <summary>Scripted demo: idle, walk, gesture while walking, run, combat stance, attack, overview.</summary>
     async Task Capture(string dir)
     {
+        GraphicsOverrides();
         System.IO.Directory.CreateDirectory(dir);
         _camera.Distance = 5.5f;
         _camera.Pitch = Mathf.DegToRad(-12);
