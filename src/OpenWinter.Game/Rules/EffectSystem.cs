@@ -903,6 +903,12 @@ public sealed partial class EffectSystem : IWorldSystem
         {
             if (o.IsDestroyed || o == aoe || (o.Type & aoe.Tracks) == 0) continue;
             present.Add(o.Id);
+            // Total cover: what is under the ground is out of it (but its own), and is tested again when it comes up.
+            if (o is Creature under && under.Id != aoe.AttachedTo && CreatureRules.IsBurrowing(under))
+            {
+                aoe.LastSeen[o.Id] = new Vector3(float.NaN);
+                continue;
+            }
             bool moved = aoe.LastSeen.TryGetValue(o.Id, out var last) && last != o.Position;
             aoe.LastSeen[o.Id] = o.Position;
             if (fresh || moved ? aoe.Contains(o.Position) : aoe.Inside.Contains(o.Id)) inside.Add(o.Id);

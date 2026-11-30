@@ -135,7 +135,7 @@ public static partial class ForkMetaMagic
     public static bool EngineExtends(int meta) => (meta & 2) != 0 && (ScriptMeta(meta) & 2) == 0;
     public static bool EngineEmpowers(int meta) => (meta & 1) != 0 && (ScriptMeta(meta) & 1) == 0;
     public static bool IsHeighten(int meta) => Base(meta) == Heighten;
-    public static int HeightenBy(int meta) => IsHeighten(meta) ? (meta >> HeightenShift) & 15 : 0;
+    public static int HeightenBy(int meta) => (Base(meta) & Heighten) != 0 ? (meta >> HeightenShift) & 15 : 0;
     public static int HeightenMeta(int levels) => Heighten | (levels << HeightenShift);
 
     /// <summary>The size of a visual effect put on the ground while a Widen Spell's impact script runs: twice as big (0 stands for the default size).</summary>

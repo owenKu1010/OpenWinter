@@ -99,6 +99,11 @@ Quit to the desktop? You will leave the server.	要退出到桌面吗？你将�
 Resolution and UI Scaling	分辨率与界面缩放
 Change Key Settings	更改按键设置
 Module not found	找不到模块
+Missing files	缺少文件
+{0} and {1} more	{0} 等，另外还有 {1} 个
+This module needs {0} hak or tlk files that aren't installed:\n{1}\n\nWithout them, creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.	这个模块需要的 hak 或 tlk 文件有 {0} 个没有安装：\n{1}\n\n缺少这些文件，生物、物品和区域可能显示错误，数值也会出错。请不要保留这样产生的存档。
+Play anyway	仍然开始
+Missing hak files: {0}. Their content will be absent.	缺少 hak 文件：{0}。这些文件的内容不会出现。
 Neverwinter by night	无冬城之夜
 Neverwinter, City Core	无冬城中心区
 Hilltop foothills	山丘地带
@@ -2107,6 +2112,8 @@ Your target is neither held by you nor helpless, so it cannot be bound.	对方�
 Your target is already bound.	对方已经被绑住了。
 You searched this area just now; try again later.	这一带你刚刚找过了，过一阵子再试。
 No tracks are found nearby.	附近没有找到任何踪迹。
+You can't do that while burrowing.	掘地时不能这样做。
+You can't reach it under the ground.	它在地下，你碰不到它。
 You fail to make out the tracks.	你没能辨认出踪迹。
 The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.	地面太硬了：没有「追踪」专长（游侠）只能跟随很明显的踪迹。
 That one has no news for you.	对方没法跟你打听消息。
@@ -2193,3 +2200,42 @@ The repair costs {0} gold.	修理需要 {0} 金币。
 Repaired ({0} vs. DC {1}) for {2} gold.	修好了（{0} 对 DC {1}），花费 {2} 金币。
 The repair makes no progress ({0} vs. DC {1}).	修理没有进展（{0} 对 DC {1}）。
 The repair fails and ruins {0} gold of materials ({1} vs. DC {2}).	修理失败，损失 {0} 金币的材料（{1} 对 DC {2}）。
+Illumian words do nothing under the classic rules.	经典规则下符文之语不起作用。
+Spell slot level for Illumian words: {0}.	符文之语使用的环位：{0} 环。
+A level {0} spell slot will be left empty at your next rest (you need a slot with nothing prepared in it).	下次休息时留空一个 {0} 环法术位（要有没准备法术的空位）。
+A level {0} spell slot will no longer be left empty.	不再留空 {0} 环法术位。
+Your power sigils do not form this Illumian word.	你的能量符文没有组成这个符文之语。
+You have already used your swift or immediate action this round.	这一轮的迅捷或直觉动作已经用掉了。
+You have no level {0} spell slot to sacrifice (slots with a prepared spell do not count).	没有可以牺牲的 {0} 环法术位（已准备法术的不算）。
+You have no Wisdom bonus.	你的感知没有调整加值。
+You have no uses of turn (or rebuke) undead left.	没有驱散（或斥喝）不死生物的次数了。
+Choose a metamagic you know first.	先选一种你会的超魔。
+You do not have enough uses of turn (or rebuke) undead left.	驱散（或斥喝）不死生物的次数不够。
+This Illumian word works by itself.	这个符文之语会自动生效。
+The Illumian word takes effect.	符文之语生效。
+You have no metamagic feats.	你没有任何超魔专长。
+Metamagic for Naenhoon: {0} (costs {1} turning uses).	意志之质使用的超魔：{0}（消耗 {1} 次驱散）。
+Devil's Favor: +2 on this roll.	魔鬼恩宠：这次掷骰 +2。
+You have already meditated today; rest before meditating again.	今天已经冥想过了，休息之后才能再冥想。
+Devil-touched feats do nothing under the classic rules.	经典规则下魔染专长不起作用。
+Not enough uses: the swift action costs two.	次数不够：迅捷动作要消耗两次。
+The target must be within 60 feet and able to hear and understand you.	对方要在 60 尺内，并且听得见、听得懂你说话。
+You choose one devil-touched feat at 4 and one at 14 Hit Dice; there is none to choose now.	生命骰 4 与 14 时各能选一个魔染专长，现在没有可选的。
+You already have this feat.	你已经有这个专长了。
+Luck of chaos is ready: your next failed save or skill check is rerolled once.	混沌之力待命：你下一次失败的豁免或技能检定会重掷一次。
+The target is more than 100 feet (about 30 meters) away.	对方在 100 尺（约 30 米）之外。
+The target has no mind you can speak with.	对方没有能交谈的心智。
+Telepathy needs 15 Hit Dice.	要到 15 生命骰才能心灵感应。
+That is not an animal.	这不是动物。
+Prerequisite not met: Charisma 13, Intimidate 9 ranks.	不符合先决条件：魅力 13、威吓 9 级。
+Prerequisite not met: base Fortitude save +3.	不符合先决条件：基本强韧豁免 +3。
+Prerequisite not met: Constitution 15.	不符合先决条件：体质 15。
+Prerequisite not met: Wisdom 15.	不符合先决条件：感知 15。
+Prerequisite not met: Charisma 15.	不符合先决条件：魅力 15。
+Devil's Favor is ready: +2 on your next attack.	魔鬼恩宠待命：你的下一次攻击 +2。
+Devil's Favor is ready: +2 on your next save.	魔鬼恩宠待命：你的下一次豁免 +2。
+Devil's Favor is ready: +2 on your next check.	魔鬼恩宠待命：你的下一次检定 +2。
+Animal speech, {0}: I see {1}. Keep away from me!	{0}说：「我看见了：{1}。 别靠近我！」
+Animal speech, {0}: I see {1}.	{0}说：「我看见了：{1}。」
+Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近没什么动静。 别靠近我！」
+Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」

@@ -52,7 +52,7 @@ public static partial class CreatureRules
             ? NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(info.ClassType, "SpellcastingAbil"))
             : NwRules.AbilityCha;
         int mod = ability >= 0 ? AbilityModifier(w, c, ability) : 0;
-        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId)
+        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? 0 : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
             + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId);
     }
 

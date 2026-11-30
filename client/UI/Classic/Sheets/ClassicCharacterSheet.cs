@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Net;
@@ -196,17 +197,12 @@ public partial class ClassicCharacterSheet : ClassicWindow
         else FillList(d, _tab == 1 ? "skills" : "feats");
     }
 
-    /// <summary>One class a line up to two; more (MULTICLASS_LIMIT) share lines two by two: a third own line crowds the abilities.</summary>
-    internal static IEnumerable<string> ClassLines(IReadOnlyList<string> classes) =>
-        classes.Count <= 2 ? classes : classes.Chunk(2).Select(pair => string.Join(" / ", pair));
-
     void FillCharacter(JsonElement d)
     {
         var a = Assets;
         _charView.Portrait = ChargenModel.Portrait(Ctx.Session.Content, S(d, "portrait"), "l");
-        var lines = new List<string> { $"{S(d, "race")}, {S(d, "alignment")}" };
-        lines.AddRange(ClassLines(d.GetProperty("classes").EnumerateArray().Select(c => $"{S(c, "name")} ({I(c, "level")})").ToList()));
-        _labels["Identity"].Text = string.Join("\n", lines);
+        var classes = d.GetProperty("classes").EnumerateArray().Select(c => $"{S(c, "name")} ({I(c, "level")})").ToList();
+        _labels["Identity"].Text = string.Join("\n", IdentityText.Lines(S(d, "race"), S(d, "alignment"), classes, UiLanguage.T));
         int i = 0;
         foreach (var ab in d.GetProperty("abilities").EnumerateArray())
         {
