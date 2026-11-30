@@ -31,9 +31,16 @@ public sealed class MaterialFactory
         string mtrName = PltTinter.Resref(texName) ?? texName;
         // A part whose own bitmap names no texture keeps that name's material (scene handbitmapmtr).
         if (textureOverride == null && mesh.Bitmap.Length > 0 && Shaders?.Material(mesh.Bitmap) != null) mtrName = mesh.Bitmap;
+        // A mesh that names its material is drawn with it whatever its bitmap.
+        if (textureOverride == null && mesh.MaterialName.Length is > 0 and <= 16 && Shaders?.Material(mesh.MaterialName) != null) mtrName = mesh.MaterialName;
+        string normalName = "";
         if (Shaders != null && mtrName.Length is > 0 and <= 16 && !mtrName.Contains(':') && Shaders.Material(mtrName) is { } mtr)
         {
             if (moduleShaders && Shaders.For(mesh, mtr, texName, kind) is { } custom) return custom;
+            // Texture 1 is the normal map, on meshes made for it. Creatures and what they hold: the keyholed copies
+            // of world materials (Keyhole) have no normal mapping yet.
+            if (kind == MaterialKind.Creature && (mesh.NormalMapped || mtr.RenderHint.StartsWith("Normal", StringComparison.OrdinalIgnoreCase)))
+                normalName = mtr.Textures[1];
             // A palette part keeps its tinted texture (an MTR's texture0 is not measured for one).
             if (mtr.Textures[0].Length > 0 && PltTinter.Resref(texName) == null) texName = mtr.Textures[0];
         }
@@ -44,7 +51,7 @@ public sealed class MaterialFactory
         // renderer's default dielectric specular brightened sunlit ground by about a seventh (parity/visual, scene
         // lightcal) and made black wall caps glint in the tile lights.
         float specular = Math.Clamp(Math.Max(mesh.Specular.X, Math.Max(mesh.Specular.Y, mesh.Specular.Z)), 0f, 1f) * 0.5f;
-        string key = $"{texName}|{kind}|{mesh.Diffuse}|{mesh.TransparencyHint}|{(translucent ? mesh.Alpha : 1f)}|{mesh.Beaming}|{specular}|{mesh.SelfIllumination}";
+        string key = $"{texName}|{kind}|{mesh.Diffuse}|{mesh.TransparencyHint}|{(translucent ? mesh.Alpha : 1f)}|{mesh.Beaming}|{specular}|{mesh.SelfIllumination}|{normalName}";
         if (_cache.TryGetValue(key, out var cached)) return cached;
         var m = new StandardMaterial3D
         {
@@ -72,6 +79,11 @@ public sealed class MaterialFactory
                 m.Uv1Offset = new Vector3(0, 1, 0);
             }
             ApplyAlpha(m, tex, mesh, kind);
+            if (normalName.Length > 0 && _textures.Normal(normalName, tex.FlipV) is { } normal)
+            {
+                m.NormalEnabled = true;
+                m.NormalTexture = normal;
+            }
         }
         else if (texName.Length > 0 && texName.Contains("black", StringComparison.OrdinalIgnoreCase))
         {

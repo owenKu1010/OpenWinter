@@ -223,7 +223,7 @@ public static partial class PartBasedBuilder
                     if (mesh.Texture.Length > 0) mesh.Bitmap = mesh.Texture;
                     mesh.Texture = texture;
                 }
-                else if (texture != null && tinter.IsPalette(mesh.Texture)) mesh.Texture = texture;
+                else if (texture != null && tinter.IsPalette(mesh.Texture) && !WorldFx.Logic.PartTextureNames.KeepsBitmap(fallbackTexture, mesh.Texture, texture)) mesh.Texture = texture;
                 Texture(mesh, tinter, layers, fallbackTexture);
             }
             var emitter = equipped ? Equipped(part, src) : src.Emitter;
