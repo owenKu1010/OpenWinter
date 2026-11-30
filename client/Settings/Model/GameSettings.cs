@@ -353,9 +353,9 @@ public sealed class GameplaySettings
     public bool PnpCritNoStack { get; set; }
 
     // ---- 本地分支的 PnP 细项（上游 v0.2.0-zh.6 之后作为「经典/桌面」总开关下的二级开关）----
-    public bool PnpSpontaneousCasting { get; set; } = true;
-    public bool PnpNeutralClericInflict { get; set; } = true;
-    public bool PnpDivinePower { get; set; } = true;
+    public bool PnpSpontaneousCasting { get; set; }
+    public bool PnpNeutralClericInflict { get; set; }
+    public bool PnpDivinePower { get; set; }
     public int PnpRaceSpeedMode { get; set; } = 1;
     public bool PnpArmorSpeed { get; set; }
     public bool PnpMonkSpeed { get; set; }

@@ -105,8 +105,6 @@ public static class SpellbookRequests
             return null;
         }
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
-        if (meta != 0 && !ForkMetaMagic.HasFeats(w, c, meta)) return "You don't have that metamagic feat.";
-        if (!SpellSlots.AllowsMeta(w, spell, meta)) return "That metamagic can't be applied to this spell.";
         // 5 版风格准备：准备的是法术种类，同一种法术只占一条，不按次数重复准备。
         if (w.FiveESpellPrep)
             for (int lvl = 0; lvl < 10; lvl++)
@@ -120,9 +118,6 @@ public static class SpellbookRequests
         if (w.UnlimitedCantrips && level == 0 && meta == 0)
             for (int i = 0; i < list.Count; i++)
                 if (i != slot && list[i].Spell == spell) return "A level 0 row cannot hold the same cantrip twice.";
-        if (meta != 0 && !MetaFeats.Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
-            return "You don't have that metamagic feat.";
-        if (meta != 0 && (SpellTable.MetaMagicMask(w, spell) & meta) == 0) return "That metamagic can't be applied to this spell.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
         if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";

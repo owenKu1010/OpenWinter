@@ -12,7 +12,7 @@ namespace OpenWinter.Game;
 /// </summary>
 public sealed partial class World
 {
-    bool _pnpSpontaneousCasting = true, _pnpNeutralClericInflict = true, _pnpDivinePower = true;
+    bool _pnpSpontaneousCasting, _pnpNeutralClericInflict, _pnpDivinePower;
 
     /// <summary>桌面规则下的自发转换（牧师把准备法术换成治疗/伤害法术）。总开关为经典时恒为 false。</summary>
     public bool PnpSpontaneousCasting
