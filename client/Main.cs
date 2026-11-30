@@ -307,7 +307,6 @@ public partial class Main : Node3D
         hud.AttachMinimap(_minimap);
         Examine = ExaminePanel.Create(_session);
         hud.AddChild(Examine);
-        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting });
         Inventory.Examine = Examine.Examine;
         Store.Examine = Examine.Examine;
         var loot = ContainerPanel.Create(_session, Inventory);
@@ -336,6 +335,8 @@ public partial class Main : Node3D
         AddChild(effects);
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
+        // 变形形态能力条：必须在 Casting 赋值之后再建（它的 AbilityUser 依赖 Casting）
+        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting });
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
