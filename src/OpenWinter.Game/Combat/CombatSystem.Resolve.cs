@@ -201,6 +201,7 @@ public sealed partial class CombatSystem
                 if (o.Critical && o.Devastating) DevastatingCritical(o);
                 StudiedDeathAttack(o);
                 BreachPowerResistance(o);
+                KensaiHit(o);
             }
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
         }
