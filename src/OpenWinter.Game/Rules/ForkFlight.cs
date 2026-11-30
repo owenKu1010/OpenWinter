@@ -27,8 +27,6 @@ public sealed class ForkFlight : IWorldSystem
         DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY";
     /// <summary>Kept by this system: 1 flying, 2 gliding, 3 coming down; and what the creature has flown today.</summary>
     public const string StateLocal = "OW_FLY_STATE", DayLocal = "OW_FLY_DAY", SecondsLocal = "OW_FLY_SECS";
-    /// <summary>The fatigue that too much flying brings (an extraordinary effect: resting ends it).</summary>
-    public const string FatigueTag = "OW_FATIGUE";
     const string DiveTag = "OW_DIVE_AC";
     public const int Clumsy = 1, Poor = 2, Average = 3, Good = 4, Perfect = 5;
     public const int Flying = 1, Gliding = 2, Sinking = 3;
@@ -68,10 +66,11 @@ public sealed class ForkFlight : IWorldSystem
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
     public static int Maneuver(Creature c) => Math.Clamp(Int(c, ManeuverLocal, Average), Clumsy, Perfect);
     public static bool CanHover(Creature c) => Maneuver(c) >= Good;
-    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free;
+    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c);
     /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
     public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
-    public static bool IsFatigued(Creature c) => c.Effects.Any(e => e.Tag == FatigueTag);
+    /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
+    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Level(w, c) > 0;
 
     /// <summary>A speed in medium or heavy armour: two thirds, to the next 5 feet (30 becomes 20, 20 becomes 15, 70 becomes 50).</summary>
     public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;
@@ -97,7 +96,7 @@ public sealed class ForkFlight : IWorldSystem
         if (!ForkRaceGaps.Tabletop(w) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
         if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
         if (c.LoadStage > 0) return "You carry too much to fly.";
-        if (IsFatigued(c)) return "You are too tired to fly.";
+        if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
         return null;
     }
@@ -165,7 +164,7 @@ public sealed class ForkFlight : IWorldSystem
         if (Int(c, StateLocal) == Sinking) { if (c.FlightAltitude <= 0) Settle(c); return; }
         if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
         if (c.LoadStage > 0) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
-        if (IsFatigued(c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
+        if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
 
         // What it has moved this round, along the ground and up or down.
         float flat = Vector2.Distance(new(c.Position.X, c.Position.Y), new(f.At.X, f.At.Y));
@@ -228,7 +227,7 @@ public sealed class ForkFlight : IWorldSystem
         if (slow) { Say(c, "You are too slow to stay in the air."); ComeDown(c); return; }
         if (gliding)
         {
-            if (IsFatigued(c)) return;      // glides on down
+            if (IsFatigued(_world, c)) return;      // glides on down
             f.Rounds = 0;
             c.Locals.Ints[StateLocal] = Flying;
             return;
@@ -236,12 +235,12 @@ public sealed class ForkFlight : IWorldSystem
         if (!Tires(c)) return;
         f.Rounds++;
         int safe = SafeRounds(c);
-        if (Int(c, SecondsLocal) > SafeSecondsADay) Tire(c);
+        if (Int(c, SecondsLocal) > SafeSecondsADay) ForkFatigue.Tire(_world, c);
         else if (f.Rounds < safe) return;
         else if (Int(c, ExertLocal) != 0)
         {
             if (f.Rounds < safe * 2) return;
-            Tire(c);
+            ForkFatigue.Tire(_world, c);
         }
         RestWings(c, f);
     }
@@ -269,21 +268,6 @@ public sealed class ForkFlight : IWorldSystem
         if (whole == 0) return;
         f.Second -= whole;
         ints[SecondsLocal] = ints.GetValueOrDefault(SecondsLocal) + whole;
-    }
-
-    /// <summary>Fatigued: -2 to Strength and Dexterity, and no flying until a rest.</summary>
-    public void Tire(Creature c)
-    {
-        if (IsFatigued(c)) return;
-        var k = EffectConstants.Of(_world);
-        foreach (int ability in new[] { NwRules.AbilityStr, NwRules.AbilityDex })
-        {
-            var e = new Effect { Type = NwRules.EffectAbilityDecrease, SubType = k.Extraordinary, Tag = FatigueTag, Creator = c.Id };
-            e.Ints[0] = ability;
-            e.Ints[1] = 2;
-            _world.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
-        }
-        Say(c, "You are fatigued from flying.");
     }
 
     // ------------------------------------------------------------------ coming down
