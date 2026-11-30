@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
@@ -705,11 +706,10 @@ public abstract partial class CgFlow
     static string[] AssociateIdentity(JsonElement sheet)
     {
         string S(string n) => sheet.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? NwnText.Strip(v.GetString() ?? "") : "";
-        var lines = new List<string> { $"{S("race")}, {S("alignment")}" };
-        if (sheet.TryGetProperty("classes", out var cls))
-            lines.AddRange(Sheets.ClassicCharacterSheet.ClassLines(cls.EnumerateArray()
-                .Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()));
-        return lines.ToArray();
+        var classes = sheet.TryGetProperty("classes", out var cls)
+            ? cls.EnumerateArray().Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()
+            : new List<string>();
+        return IdentityText.Lines(S("race"), S("alignment"), classes, UiLanguage.T).ToArray();
     }
 
     /// <summary>The associate a screen opens with: the one the character has, else the package's.</summary>
