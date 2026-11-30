@@ -16,7 +16,7 @@ public sealed partial class CreatureCombatRules
     public DamageRoll Damage(AttackContext a, bool critical)
     {
         var c = a.Attacker;
-        var s = Stats(a.Weapon);
+        var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         int mult = critical ? Math.Max(1, Critical(a).Multiplier) : 1;
