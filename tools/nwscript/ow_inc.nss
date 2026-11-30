@@ -26,6 +26,25 @@ int OW_CreatureInfo(object oCreature, string sName, int nDefault = 0);
 // Whether a rule is on (1) or off (0), or nDefault when the engine can't say: "Classic", "TurnActions", "PowerAttack" ...
 int OW_Rule(string sName, int nDefault = 0);
 
+// How long a bonus lasts (OW_Grant).
+const string OW_LASTS_SESSION = "Session";  // until the character leaves; a saved game keeps it. Give it again on entering
+const string OW_LASTS_REST = "Rest";        // until it rests, too
+const string OW_LASTS_KEEP = "Keep";        // stored with the character
+
+// Gives oCreature a standing bonus (a penalty when negative). The same source giving to the same thing again replaces
+// what it gave, so a script may run any number of times; 0 takes it back. Stacks as in D&D 3.5 by type.
+//   sTo:   "Str" ... "Cha", "Fortitude", "Reflex", "Will", "AllSaves", "Skill:<skills.2da row>", "AllSkills"
+//   sType: "enhancement", "competence", "luck", "dodge", "untyped" ... (docs/FORK_API.md)
+// OW_YES, OW_NO (classic rules, or not a creature), OW_OLD_ENGINE, or below 0 for a bad argument. On anything but
+// OW_YES the creature has no such bonus: give it the old way, and take the old way's away on OW_YES.
+int OW_Grant(object oCreature, string sSource, string sTo, string sType, int nValue, string sLasts = OW_LASTS_SESSION);
+
+// Takes back everything a source gave, or with "name/" every source that begins so. OW_YES, OW_NO (nothing there).
+int OW_Revoke(object oCreature, string sSource);
+
+// What the granted bonuses to one thing come to, or nDefault when the engine can't say.
+int OW_Granted(object oCreature, string sTo, int nDefault = 0);
+
 // Whether oListener hears oSource's voice: OW_YES, OW_NO or OW_OLD_ENGINE.
 int OW_HearsVoice(object oListener, object oSource);
 
@@ -65,6 +84,36 @@ int OW_Rule(string sName, int nDefault = 0)
 {
     NWNXPushString(sName);
     NWNXCall("NWNX_OpenWinter", "Rule");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_Grant(object oCreature, string sSource, string sTo, string sType, int nValue, string sLasts = OW_LASTS_SESSION)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sSource);
+    NWNXPushString(sTo);
+    NWNXPushString(sType);
+    NWNXPushInt(nValue);
+    NWNXPushString(sLasts);
+    NWNXCall("NWNX_OpenWinter", "Grant");
+    return NWNXPopInt();
+}
+
+int OW_Revoke(object oCreature, string sSource)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sSource);
+    NWNXCall("NWNX_OpenWinter", "Revoke");
+    return NWNXPopInt();
+}
+
+int OW_Granted(object oCreature, string sTo, int nDefault = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTo);
+    NWNXCall("NWNX_OpenWinter", "Granted");
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : nDefault;
