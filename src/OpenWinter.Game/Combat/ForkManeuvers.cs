@@ -8,22 +8,29 @@ namespace OpenWinter.Game.Combat;
 /// <summary>
 /// Actions in combat that everyone has under the tabletop rules and the game lacks (SRD "Sunder", "Total Defense", "Aid
 /// Another"), and repairing what was sundered. Trip, disarm, bull rush, overrun, charge, grapple, shield bash and
-/// fighting defensively are PRC8's. fork_maneuver.2da (Feat, Kind) says which feats are which; without it, or under the
-/// classic rules, nothing here happens.
+/// the rest are PRC8's. fork_maneuver.2da (Feat, Spell, Kind) says which feats, and which choices of a radial feat (Spell),
+/// are which; whatever it doesn't list, and everything under the classic rules, is left to its script.
 /// </summary>
 public static class ForkManeuvers
 {
-    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder }
+    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively }
+
+    /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
+    public const string PrcVariable = "OW_PRC_MANEUVERS";
+
+    /// <summary>The engine's own versions of the maneuvers PRC8 has are in use.</summary>
+    public static bool Replaces(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
 
     public const string TotalDefenseTag = "OW_TOTAL_DEFENSE";
     /// <summary>spells.2da: PRC8's fighting defensively, an effect that lasts until it is turned off.</summary>
     public const int SpellFightingDefensively = 3495;
 
-    public static Kind KindOf(World w, int feat)
+    /// <summary>What a feat is, or the choice of a radial feat (<paramref name="sub"/>, its spells.2da row).</summary>
+    public static Kind KindOf(World w, int feat, int sub = 0)
     {
         var t = w.Resources.TwoDA("fork_maneuver");
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "Feat", -1) == feat && Enum.TryParse<Kind>(t.Get(i, "Kind"), out var kind)) return kind;
+            if ((sub > 0 ? t.GetInt(i, "Spell", -1) == sub : t.GetInt(i, "Feat", -1) == feat) && Enum.TryParse<Kind>(t.Get(i, "Kind"), out var kind)) return kind;
         return Kind.None;
     }
 
@@ -39,16 +46,18 @@ public static class ForkManeuvers
     /// A feat of fork_maneuver.2da was used. False leaves it to its script: any other feat, and sundering a weapon under
     /// the classic rules, whose script says there is none.
     /// </summary>
-    public static bool Use(World w, Creature c, int feat, uint target)
+    public static bool Use(World w, Creature c, int feat, uint target, int sub = 0)
     {
-        var kind = KindOf(w, feat);
+        var kind = KindOf(w, feat, sub);
         if (kind is Kind.None or Kind.ImprovedSunder) return false;
+        if (sub > 0 && !Replaces(w)) return false;   // PRC8's choices keep their scripts
         if (!ForkClassRules.Pnp(w))
         {
             if (kind == Kind.SunderWeapon) return false;
             Tell(w, c, "The classic rules have no such action.");
             return true;
         }
+        if (kind == Kind.FightDefensively) { ForkStances.ToggleDefensive(w, c); return true; }
         if (kind == Kind.RepairItem)
         {
             var item = w.Get(target) as Item ?? ForkSunder.FirstDamaged(w, c);
@@ -75,10 +84,12 @@ public static class ForkManeuvers
 
     public static bool InTotalDefense(Creature c) => c.Effects.Any(e => e.Tag == TotalDefenseTag);
 
-    public static bool FightingDefensively(Creature c) => c.Effects.Any(e => e.SpellId == SpellFightingDefensively);
+    /// <summary>By the stance, or by PRC8's own effect where that is still used.</summary>
+    public static bool FightingDefensively(World w, Creature c) =>
+        ForkStances.DefensiveActive(w, c) || c.Effects.Any(e => e.SpellId == SpellFightingDefensively);
 
     /// <summary>Fighting defensively or in total defence, for class features that ask (tabletop rules).</summary>
-    public static bool Defending(World w, Creature c) => ForkClassRules.Pnp(w) && (InTotalDefense(c) || FightingDefensively(c));
+    public static bool Defending(World w, Creature c) => ForkClassRules.Pnp(w) && (InTotalDefense(c) || FightingDefensively(w, c));
 
     /// <summary>
     /// A round of total defence: a dodge bonus for six seconds. It can't be combined with fighting defensively or with
@@ -91,7 +102,7 @@ public static class ForkManeuvers
         foreach (int mode in new[] { CombatK.ModeExpertise, CombatK.ModeImprovedExpertise })
             if (c.ActionModes.Contains(mode)) Requests.AbilityRequests.SetMode(w, c, mode, false);
         RulesToggles.SetExpertiseStep(c, 0);
-        int bonus = TotalDefenseBonus(CreatureRules.SkillRank(w, c, SkillIds.Tumble, baseOnly: true));
+        int bonus = TotalDefenseBonus(CreatureRules.SkillRank(w, c, SkillIds.Tumble, baseOnly: true)) + ForkStances.ClassBonus(w, c);
         var k = EffectConstants.Of(w);
         var e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary, Creator = c.Id, Tag = TotalDefenseTag };
         e.Ints[0] = bonus;
@@ -103,11 +114,12 @@ public static class ForkManeuvers
 
     // ------------------------------------------------------------------ aid another
 
-    /// <summary>What helpers gave this attack's attacker: +2 each, against that opponent.</summary>
-    public static int AidAttack(World w, AttackContext a) => w.System<CombatSystem>().AidBonus(a.Attacker, a.Target, attack: true);
+    /// <summary>What helpers gave this attack's attacker (+2 each, against that opponent), and fighting defensively.</summary>
+    public static int AttackModifier(World w, AttackContext a) => ForkStances.AttackModifier(w, a.Attacker) + w.System<CombatSystem>().AidBonus(a.Attacker, a.Target, attack: true);
 
-    /// <summary>What helpers gave this attack's target: +2 AC each, against that opponent.</summary>
-    public static int AidArmor(World w, AttackContext a) => a.Target is Creature t ? w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) : 0;
+    /// <summary>What helpers gave this attack's target (+2 AC each, against that opponent), and fighting defensively.</summary>
+    public static int ArmorModifier(World w, AttackContext a) => a.Target is Creature t
+        ? ForkStances.ArmorModifier(w, a) + w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) : 0;
 }
 
 /// <summary>

@@ -62,7 +62,7 @@ public sealed partial class CreatureCombatRules
         else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
         else if (InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise)) ac += RI("EXPERTISE_AC_BONUS", 5);
         if (a.Attacker.IsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
-        return ac + ForkManeuvers.AidArmor(_w, a);
+        return ac + ForkManeuvers.ArmorModifier(_w, a);
     }
 
     /// <summary>

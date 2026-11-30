@@ -10,6 +10,10 @@ public sealed partial class CombatSystem
     public bool ManeuverBusy(Creature c) => TryState(c) is { } s && (_world.Time < s.SpellRoundEnd
         || s.RoundStart >= 0 && s.NextAttack > 0 && _world.Time < s.RoundStart + s.RoundLength);
 
+    /// <summary>Has swung within its round: its running round of attacks, or the last six seconds.</summary>
+    public bool AttackedThisRound(Creature c) => TryState(c) is { } s && (_world.Time - s.LastSwingAt < RoundSeconds
+        || s.RoundStart >= 0 && s.NextAttack > 0 && _world.Time < s.RoundStart + s.RoundLength);
+
     /// <summary>The round is spent: no attacks left in the one running, and no new one for six seconds.</summary>
     void SpendRound(Creature c)
     {

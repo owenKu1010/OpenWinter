@@ -34,7 +34,7 @@ public class ForkManeuversTests
             if (!table) return;
             var source = new MemorySource("fork maneuver");
             source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-                "2DA V2.0\r\n\r\n   Feat Kind\r\n0  27074 SunderWeapon\r\n1  27560 SunderShield\r\n2  27561 TotalDefense\r\n3  27562 AidAnother\r\n4  27563 RepairItem\r\n5  27564 ImprovedSunder\r\n"));
+                "2DA V2.0\r\n\r\n   Feat Spell Kind\r\n0  27074 **** SunderWeapon\r\n1  27560 **** SunderShield\r\n2  27561 **** TotalDefense\r\n3  27562 **** AidAnother\r\n4  27563 **** RepairItem\r\n5  27564 **** ImprovedSunder\r\n6  **** 3495 FightDefensively\r\n"));
             W.Resources.AddFirst(source);
         }
 
@@ -261,7 +261,7 @@ public class ForkManeuversTests
         Assert.Equal(ac + bonus, s.Armor(foe, s.Pc));
         Assert.Equal(0, s.Combat.MaxAttacksOfOpportunity(s.Pc));
         Assert.True(s.Combat.ManeuverBusy(s.Pc));
-        Assert.False(ForkManeuvers.FightingDefensively(s.Pc));                            // can't be combined
+        Assert.False(ForkManeuvers.FightingDefensively(s.W, s.Pc));                            // can't be combined
         Assert.DoesNotContain(CombatK.ModeExpertise, s.Pc.ActionModes);
         Assert.True(ForkManeuvers.Defending(s.W, s.Pc));
         s.Combat.TotalDefense(s.Pc);
@@ -282,6 +282,91 @@ public class ForkManeuversTests
         Assert.Empty(s.Pc.Actions);
         for (int i = 0; i < 70; i++) s.F.Server.Tick(.1f);
         Assert.False(ForkManeuvers.InTotalDefense(s.Pc));
+    }
+
+    // ------------------------------------------------------------------ fighting defensively
+
+    const int RadialFeat = 3415, DefensiveSpell = ForkManeuvers.SpellFightingDefensively, Duelist = 80;
+
+    static bool Toggle(Scene s) => ForkManeuvers.Use(s.W, s.Pc, RadialFeat, GameObject.InvalidId, DefensiveSpell);
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(4, 2)]
+    [InlineData(5, 3)]
+    [InlineData(24, 3)]
+    [InlineData(25, 5)]
+    [InlineData(35, 6)]
+    public void TumbleRanksRaiseFightingDefensively(int ranks, int bonus) => Assert.Equal(bonus, ForkStances.DefensiveBonus(ranks));
+
+    [DataFact]
+    public void FightingDefensivelyCostsFourToHitAndGuardsInTheRoundsOneAttacks()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Fight(s.Pc, foe);
+        int attack = s.Attack(s.Pc, foe), armor = s.Armor(foe, s.Pc);
+        Assert.True(Toggle(s));
+        Assert.Equal(attack - 4, s.Attack(s.Pc, foe));
+        Assert.Equal(armor, s.Armor(foe, s.Pc));                                          // hasn't attacked
+        s.Combat.State(s.Pc).LastSwingAt = s.W.Time;
+        Assert.Equal(armor + 2, s.Armor(foe, s.Pc));
+        Assert.True(ForkManeuvers.Defending(s.W, s.Pc));
+        s.Pc.Effects.Add(new Effect { Tag = ForkManeuvers.TotalDefenseTag });
+        Assert.Equal(armor, s.Armor(foe, s.Pc));                                          // not with total defence
+        s.Pc.Effects.Clear();
+        s.Combat.State(s.Pc).LastSwingAt = s.W.Time - 7;
+        Assert.Equal(armor, s.Armor(foe, s.Pc));
+        s.Combat.State(s.Pc).LastSwingAt = s.W.Time;
+        s.Combat.State(s.Pc).Target = GameObject.InvalidId;                               // flat-footed: no dodge bonus
+        int flat = s.Armor(foe, s.Pc);
+        Assert.True(Toggle(s));
+        Assert.Equal(flat, s.Armor(foe, s.Pc));
+        Assert.Equal(attack, s.Attack(s.Pc, foe));
+    }
+
+    [DataFact]
+    public void AClassThatParriesElaboratelyAddsItsLevelToBoth()
+    {
+        using var s = new Scene();
+        var source = new MemorySource("fork defend");
+        source.Set(ResKey.Of("fork_defend", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   Class MinLevel\r\n0  80 7\r\n"));
+        s.W.Resources.AddFirst(source);
+        var foe = s.Foe(1.2f, 0);
+        s.Fight(s.Pc, foe);
+        int armor = s.Armor(foe, s.Pc);
+        s.Pc.Classes.Add(new CreatureClass { Class = Duelist, Level = 6 });
+        Assert.Equal(0, ForkStances.ClassBonus(s.W, s.Pc));
+        s.Pc.Classes[^1].Level = 7;
+        Assert.Equal(7, ForkStances.ClassBonus(s.W, s.Pc));
+        Toggle(s);
+        s.Combat.State(s.Pc).LastSwingAt = s.W.Time;
+        Assert.Equal(armor + 2 + 7, s.Armor(foe, s.Pc));
+        Assert.Equal(4 + 7, s.Combat.TotalDefense(s.Pc));
+    }
+
+    [DataFact]
+    public void ALeftoverPrc8EffectIsTakenOffAndClassicLeavesItToTheScript()
+    {
+        using var s = new Scene();
+        s.Pc.Effects.Add(new Effect { Type = NwRules.EffectAttackDecrease, SpellId = DefensiveSpell, UniqueId = 991 });
+        Assert.True(Toggle(s));                                                           // it was on: now off
+        Assert.Empty(s.Pc.Effects);
+        Assert.False(ForkStances.DefensiveOn(s.W, s.Pc));
+        Assert.True(Toggle(s));
+        Assert.True(ForkStances.DefensiveOn(s.W, s.Pc));
+        s.W.Module.Locals.Ints["OW_PRC_MANEUVERS"] = 1;                                   // the module keeps PRC8's
+        Assert.False(Toggle(s));
+        Assert.False(ForkStances.DefensiveOn(s.W, s.Pc));
+        s.W.Module.Locals.Ints.Remove("OW_PRC_MANEUVERS");
+        Assert.True(ForkStances.DefensiveOn(s.W, s.Pc));
+        s.Classic();
+        Assert.False(Toggle(s));
+        Assert.False(ForkStances.DefensiveOn(s.W, s.Pc));                                 // and the stance does nothing
+        Assert.Equal(0, ForkStances.AttackModifier(s.W, s.Pc));
+        s.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.False(ForkManeuvers.Use(s.W, s.Pc, RadialFeat, GameObject.InvalidId, 3478)); // a choice the table doesn't list
+        Assert.False(ForkManeuvers.Use(s.W, s.Pc, RadialFeat, GameObject.InvalidId));
     }
 
     // ------------------------------------------------------------------ aid another
