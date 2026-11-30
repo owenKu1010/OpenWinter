@@ -497,7 +497,7 @@ public partial class ModuleBrowser : VBoxContainer
             if (m.AreaCount > 0) _chips.AddChild(FrontEndUi.Chip($"{m.AreaCount} areas"));
             if (m.Haks.Count > 0) _chips.AddChild(FrontEndUi.Chip(m.Haks.Count == 1 ? "1 hak" : $"{m.Haks.Count} haks", m.MissingHaks.Count > 0 ? Palette.Danger : null));
             var text = m.DisplayDesc ?? (m.Description.Length > 0 ? m.Description : UiLanguage.T("No description."));
-            if (m.MissingHaks.Count > 0) text = $"Missing hak files: {string.Join(", ", m.MissingHaks)}. Their content will be absent.\n\n" + text;
+            if (m.MissingHaks.Count > 0) text = UiLanguage.F("Missing hak files: {0}. Their content will be absent.", string.Join(", ", m.MissingHaks)) + "\n\n" + text;
             _description.Text = text;
         }
         else _description.Text = "Reading module…";
