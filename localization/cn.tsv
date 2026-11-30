@@ -2146,6 +2146,60 @@ Server vault: read only	服务器角色库：只读
 NWN user folder: read only	文档角色库：只读
 Characters in the NWN user folder (Documents\Neverwinter Nights\localvault) belong to the original game; OpenWinter only deletes from its own character library (userdata\localvault).	文档里的 NWN 用户目录（Documents\Neverwinter Nights\localvault）属于原版游戏，OpenWinter 只删自己角色库（userdata\localvault）里的角色。
 Choose a character first.	先选一个角色。
+
+# ---- 建角：收藏职业与前置要求 ----
+Favourite requirements	收藏职业的前置要求
+Favourite requirements ({0}/{1})	收藏职业的前置要求（{0}/{1}）
+What every class you starred needs before it can be taken, all in one list.	你收藏的每个职业各自要求什么，一次列全。
+Starred class: click its star again to remove it.	已收藏的职业；再点一次卡片上的星标可以取消。
+8 of 8: clear one before starring another.	已收藏 8 个；先取消一个再收藏新的。
+Star a class card (☆) to keep its prerequisites here.	点职业卡上的 ☆ 收藏它，前置要求就会列在这里。
+Remove this class from your favourites.	把这个职业移出收藏。
+Star this class (up to 8), then open Favourite requirements.	收藏这个职业（最多 8 个），然后在「收藏前置」里一起看要求。
+No prerequisites.	没有前置要求。
+Everything you starred is a base class: base classes have no prerequisites.	你收藏的都是基础职业；基础职业没有前置要求。
+Whether this class can be taken depends on this module's settings.	能不能选这个职业由本模块的设置决定。
+Requires the ability to cast level 2 arcane spells, and 2 martial maneuvers plus 1 stance already known.	需要能施放 2 环奥术，并且已经掌握 2 个招式与 1 个架势。
+Requires a maneuver in at least 6 different disciplines, and 4 of these skills at 10 ranks: Tumble, Intimidate, Concentration, Balance, Sense Motive, Hide, Jump, Persuade.	需要在至少 6 个不同流派各掌握 1 个招式，并且下面这些技能中有 4 项达到 10 级：翻滚、威吓、专注、平衡、察言观色、躲藏、跳跃、说服。
+Requires a maneuver from both Devoted Spirit and Diamond Mind, and at least one Weapon Focus feat.	需要在虔诚精神与钻石心灵两个流派各掌握 1 个招式，并且至少拥有 1 个武器专攻。
+Everything in one list ({0} classes)	合并清单（{0} 个职业）
+Font size	字体大小
+Only scales the text, not the layout: handy when the interface fits but the words are too small. Windows already on screen pick it up when they redraw.	只放大文字，不动布局：界面大小刚好、但字太小的时候用。已经开着的窗口会在重绘（重开或刷新）后生效。
+Requires the feat {0}.	需要专长：{0}。
+Requires {0} ranks in {1}.	需要 {1} 达到 {0} 级。
+Requires a base attack bonus of +{0}.	需要基本攻击加值 +{0}。
+Requires the ability to cast level {0} arcane spells.	需要能施放 {0} 环奥术。
+Requires the ability to cast level {0} spells.	需要能施放 {0} 环法术。
+Requires a base {0} save of {1}.	需要基础{0}豁免达到 {1}。
+Cannot be taken by a {0}.	{0} 不能选这个职业。
+Cannot have given up that school of magic.	不能已经放弃过该法术学派。
+Requires the language {0}.	需要掌握语言：{0}。
+Requires {0} of the listed languages.	需要在列出的语言中掌握 {0} 种。
+Module condition: {0} = {1}	模块条件：{0} = {1}
+Requires one of these feats: {0}.	需要以下专长之一：{0}。
+Requires the race: {0}.	需要种族：{0}。
+Requires a level in: {0}.	需要以下职业等级之一：{0}。
+
+# ---- 法术书：等级来源明细（悬浮提示）----
+Half caster (levels ÷ 2) {0}	半施法者（等级减半）{0}
+Class multiplier ×{0} ({1})	职业倍率 ×{0}（{1}）
+Script adjustment {0}	脚本调整 {0}
+Overridden by a script	由脚本直接指定
+Advanced by prestige classes {0}	进阶职业推进 {0}
+Half of the other class levels {0}	其它职业等级的一半 {0}
+
+# ---- 法术书：施法属性上的「法术豁免 DC 公式」悬浮提示 ----
+Spell save DC = 10 + spell level + casting ability modifier + school focus + other bonuses	法术豁免 DC = 10 + 法术环数 + 施法属性调整值 + 学派专攻 + 其它修正
+{0} base	基础 {0}
++ spell level (by the spell)	+ 法术环数（按所选法术）
++ {0} modifier {1}	+ {0}调整 {1}
++ Spell Focus ({0}) {1}	+ 法术专攻（{0}）{1}
++ other bonuses {0}	+ 其它修正 {0}
+
+# ---- 法术书：准备/自发施法标签上的额外法术位 ----
+spell level {0}: +{1}	{0} 环 +{1}
+{0} {1} ({2}) gives extra slots: {3}	{0} {1}（{2}）带来的额外法术位：{3}
+Another {0} slots from a specialised school, items or scripts.	另有 {0} 个来自专精学派、物品或脚本。
 Weapon critical	武器重击
 Threat range	威胁范围
 Multiplier	倍率
@@ -2168,3 +2222,47 @@ Each spell level has one extra slot that only takes a spell from your domains; p
 Roll for ability scores	掷骰开卡
 On: the DND3R ruleset's ability generation list gains 「Roll (4d6 drop lowest)」 — six sets, assigned freely, racial adjustments on top. Off: that entry stays hidden and only the point-buy tiers are offered. Default off.	开：DND3R 规则集的属性生成里多出「掷骰（4d6 去最低）」——六组数自由分配，种族加值另算。关：那一项不显示，只提供购点档次。默认关。
 NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling (4d6 drop lowest) appears in this list once 「Roll for ability scores」 is turned on in the convenience options.	NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。在便利性调整里打开「掷骰开卡」后，这里才会多出「掷骰（4d6 去最低）」。
+
+
+
+Tumble AC (PnP)	翻滚 AC（PnP）
+D&D 3.5: Tumble gives no AC. Off: the classic rule, +1 AC per 5 base ranks.	D&D 3.5：翻滚不给 AC。关：按经典规则，每 5 基础级 +1 AC。
+Spellcraft saves (PnP)	法术辨识豁免（PnP）
+D&D 3.5: Spellcraft gives no bonus on saves against spells. Off: the classic rule, +1 per 5 base ranks.	D&D 3.5：法术辨识不给对法术的豁免加值。关：按经典规则，每 5 基础级 +1。
+Darkvision distances (PnP)	黑暗视觉距离（PnP）
+3.5: darkvision and blindsight reach only as far as the race says; beyond that the night penalty applies. Off: unlimited, as in the classic rules.	3.5：黑暗视觉与盲感只到种族标注的距离，超出按夜间无光惩罚算。关：不限距离，按经典规则。
+5-foot step (PnP)	5 尺快步（PnP）
+3.5: a 5-foot step in a round without other movement, without provoking attacks. Off: no general step (only Capricious Step).	3.5：一轮内没有其他移动时可以走 5 尺且不引发借机攻击。关：没有通用 5 尺快步（只有 Capricious Step）。
+Water dependency (PnP)	水分依赖（PnP）
+3.5: sea-kin must enter deep water within seven game days or lose Constitution daily. Off: no dependency.	3.5：海亲族每七个游戏日内必须进入深水，否则每天损失体质。关：没有水分依赖。
+Languages (PnP)	语言（PnP）
+3.5: language learning and prestige-class language requirements. Off: none.	3.5：可以学习语言，进阶职业有语言前置。关：没有语言系统。
+Grapple and rope use (PnP)	擒抱与绳技（PnP）
+3.5: grapple checks, crushing each round and Escape Artist; ropes can bind a held creature. Off: the tail constricts for one round only.	3.5：擒抱检定、每轮压制伤害、脱逃；绳技可以绑住被抓住的人。关：尾缠只缠一轮。
+Quickened and spontaneous metamagic (PnP)	瞬发与自发超魔（PnP）
+3.5: one quickened spell a round, spontaneous metamagic is a full-round cast, and quickened spells do not provoke. Off: the original casting.	3.5：一轮只能放一个瞬发法术；自发施法套超魔是整轮动作；瞬发法术不引发借机。关：按原版施法。
+These sub-switches apply only while the character-selection screen's rules are PnP; choosing classic turns them all off.	这些细项只在选角画面选择 PnP 规则时生效；选经典会全部关闭。
+Export preset	导出方案
+Import preset	导入方案
+Ruleset preset copied to the clipboard.	规则方案已复制到剪贴板。
+Ruleset preset applied.	规则方案已应用。
+That is not an OpenWinter ruleset preset.	这不是 OpenWinter 的规则方案。
+
+Spontaneous conversion (PnP)	自发转换（PnP）
+On: a prepared cleric or druid spell can be traded for a cure, an inflict or a summon. Off: no conversion.	开：准备型牧师/德鲁伊可以把已准备的法术换成治疗、造伤或召唤。关：不能转换。
+Neutral cleric may inflict (PnP)	中立牧师可造伤（PnP）
+On: a neutral cleric's spontaneous conversion may pick harm instead of a cure. Off: cure only.	开：中立牧师的自发转换可以选造伤而不是治疗。关：只能治疗。
+Divine Power by the book (PnP)	神能按原书（PnP）
+On: Divine Power sets the base attack bonus to the character level, so extra attacks follow it. Off: the game's own behaviour.	开：神能把基本攻击加值设为人物等级，因此可能多出攻击。关：按游戏原版行为。
+Race speed	种族速度
+Tabletop rules give each race its own land speed. The extras below are off by default, as upstream has them.	桌面规则让每个种族有自己的陆行速度。下面几项默认关，与上游一致。
+Everyone at 30 ft	所有人 30 尺
+Armour slows you down	护甲拖慢速度
+Medium armour moves at three quarters, heavy at two thirds, as PRC's speed does. Dwarves ignore it.	中甲速度 ×3/4，重甲 ×2/3（与 PRC 的速度规则一致）。矮人不受影响。
+Class fast movement	职业快速移动（武僧/野蛮人）
+A monk's or a barbarian's own speed bonus (NWN's own pace, or the tabletop one when this is on).	武僧或野蛮人自己的速度加值（关：按 NWN 原版；开：按桌面规则）。
+Swordsage weapon focus counts as the feat	贤者之剑的武器专攻视作真实专攻
+On: the weapon focus feats a Swordsage is given (SwordsageWeaponFocus*) also satisfy prerequisites that ask for a real weapon focus — e.g. Shou Disciple's 「Weapon Focus (unarmed)」 or Epic Weapon Focus. It only affects what you may pick; combat numbers are unchanged. Off by default.	开：贤者之剑送的那组武器专攻（SwordsageWeaponFocus*）在前置判定里等同于真实的武器专攻——寿门传人要的「武器专攻（徒手）」、传奇武器专攻要的「武器专攻」都算满足。只影响能不能选，不改战斗数值。默认关。
+Use the race's own speed	按种族速度
+NWN classic (characters a little faster than monsters)	无冬经典规则（人物比敌人略快）
+How fast characters move. Everyone at 30 ft: no race difference. The race's own speed: tabletop. NWN classic: everyone 30 ft, characters a little faster than monsters. The extras below are off by default.	移动速度口径。所有人 30 尺：不分种族；按种族速度：桌面规则；无冬经典：所有人 30 尺，人物比敌人略快。下面几项默认关。

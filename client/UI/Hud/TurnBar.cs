@@ -42,8 +42,8 @@ public partial class TurnBar : Control
     {
         Session.NotifyReceived += OnNotify;
         SyncRules();
-        // 一开始就显示（非战斗是暗淡状态）
-        Visible = true;
+        // 只有 PnP 回合动作规则才显示这条；NWN 经典模式不显示动作资源条（主人 2026-12-01 要求）
+        Visible = Settings.Current.Interface.TurnRules == 1;
     }
 
     void OnNotify(NotifyMessage m)
@@ -91,13 +91,15 @@ public partial class TurnBar : Control
     bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar;
     // 本地分支：种族速度细项
     int _sentSpeedMode = -1;
-    bool _sentArmorSpeed, _sentMonkSpeed, _sentBarbarianSpeed;
+    bool _sentArmorSpeed, _sentClassSpeed;
 
     void SyncRules()
     {
         if (Session.ControlledId == 0) return;
         var iface = Settings.Current.Interface;
         var game = Settings.Current.Gameplay;
+        // 经典模式不出现动作资源条；设置是即时生效的，所以每帧对一次
+        Visible = iface.TurnRules == 1;
         bool pnp = iface.TurnRules == 1;
         bool armor = game.PnpArmorBonus;
         bool pa = game.PnpPowerAttack;
@@ -106,9 +108,9 @@ public partial class TurnBar : Control
         bool familiar = game.PnpFamiliars;
         int speedMode = game.PnpRaceSpeedMode;
         bool armorSpeed = game.PnpArmorSpeed;
-        bool monkSpeed = game.PnpMonkSpeed;
-        bool barbarianSpeed = game.PnpBarbarianSpeed;        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar
-            && speedMode == _sentSpeedMode && armorSpeed == _sentArmorSpeed && monkSpeed == _sentMonkSpeed && barbarianSpeed == _sentBarbarianSpeed) return;
+        bool classSpeed = game.PnpClassSpeed;
+        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar
+            && speedMode == _sentSpeedMode && armorSpeed == _sentArmorSpeed && classSpeed == _sentClassSpeed) return;
         _sentRules = true;
         _sentPnp = pnp;
         _sentArmor = armor;
@@ -118,14 +120,14 @@ public partial class TurnBar : Control
         _sentFamiliar = familiar;
         _sentSpeedMode = speedMode;
         _sentArmorSpeed = armorSpeed;
-        _sentMonkSpeed = monkSpeed;
-        _sentBarbarianSpeed = barbarianSpeed;
-        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, speedMode, armorSpeed, monkSpeed, barbarianSpeed, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
+        _sentClassSpeed = classSpeed;
+        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, speedMode, armorSpeed, classSpeed, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
     }
 
     public override void _Process(double delta)
     {
         SyncRules();
+        if (!Visible) return;
         // 暂停（ESC 菜单/切后台/服务器暂停）时世界不走，轮次条也必须停住；
         // 另外只有「这一轮真的在跑」（roundStart >= 0）时才推进，否则一直停在 0
         bool paused = Session.GamePaused || Session.LocalPause || Session.PresentationLoading;

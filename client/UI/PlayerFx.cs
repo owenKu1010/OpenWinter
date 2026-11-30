@@ -172,6 +172,11 @@ public partial class PlayerFx : CanvasLayer
             case "active-effects":
                 SyncActiveSpells(d.GetProperty("effects"));
                 break;
+            case "rules-bound" when mine:
+                // 存档里定下的规则（目前是魔宠口径）覆盖主界面的设置：进游戏时把选项拉回存档值。
+                if (d.TryGetProperty("pnpFamiliars", out var boundFam) && boundFam.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    Settings.Update(s => s.Gameplay.PnpFamiliars = boundFam.GetBoolean());
+                break;
             case "effect-icon-flash" when mine:
                 int iconId = d.GetProperty("icon").GetInt32();
                 if (d.GetProperty("flashing").GetBoolean()) _flashingIcons.Add(iconId);

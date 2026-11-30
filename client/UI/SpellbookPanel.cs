@@ -273,6 +273,109 @@ public partial class SpellbookPanel : UiTheme.Window
         ? string.Join(", ", named.Split('、').Select(UiLanguage.T))
         : string.Join(", ", MetaNames.Where(x => (bits & x.Bit) != 0).Select(x => UiLanguage.T(x.Name)));
 
+    /// <summary>
+    /// 等级标签的悬浮提示：第一行是总数，然后逐行「来源 +N」。
+    /// 数据来自 payload 的 <c>casterLevelSources</c>（服务端拆的，口径与 ClassCasterLevel / ManifesterLevel /
+    /// InitiatorLevel 一致）；kind 决定这行怎么念（职业名直接用，规则调整由这里翻译）。
+    /// </summary>
+    static string LevelBreakdown(JsonElement cls, string header)
+    {
+        var lines = new List<string> { header };
+        if (cls.TryGetProperty("casterLevelSources", out var src) && src.ValueKind == JsonValueKind.Array)
+            foreach (var s in src.EnumerateArray())
+            {
+                int amount = I(s, "amount");
+                string name = S(s, "name");
+                lines.Add(S(s, "kind") switch
+                {
+                    "class" => $"{name} {Signed(amount)}",
+                    "half" => UiLanguage.F("Half caster (levels ÷ 2) {0}", Signed(amount)),
+                    "mult" => UiLanguage.F("Class multiplier ×{0} ({1})", name, Signed(amount)),
+                    "mod" => UiLanguage.F("Script adjustment {0}", Signed(amount)),
+                    "override" => UiLanguage.T("Overridden by a script"),
+                    "psionic" => UiLanguage.F("Advanced by prestige classes {0}", Signed(amount)),
+                    "initiator" => UiLanguage.F("Half of the other class levels {0}", Signed(amount)),
+                    _ => $"{name} {Signed(amount)}".Trim(),
+                });
+            }
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// 施法属性标签：显示属性名（智力/感知…），悬浮提示列出**法术豁免 DC 的公式**——
+    /// 10 + 法术环数 + 施法属性调整值 + 学派专攻 + 其它修正。各构成项来自 payload 的 <c>spellDc</c>。
+    /// </summary>
+    Control AbilityChip(JsonElement cls, bool psionic)
+    {
+        string key = S(cls, "ability");
+        string name = AbilityName(key);
+        string tip = DcFormula(cls, name, psionic);
+        return Chip.Create(name, Palette.TextSecondary, tooltip: tip);
+    }
+
+    /// <summary>
+    /// 「准备施法 / 自发施法」标签：悬浮提示除了原本那两句说明，还列出**高施法属性多给的额外法术位**——
+    /// 例如「智力 18（+4）带来的额外法术位：1 环 +1、2 环 +1、3 环 +2」，以及专精/物品/脚本那部分的总数。
+    /// </summary>
+    Control CastingChip(JsonElement cls, bool memorizes)
+    {
+        var lines = new List<string>
+        {
+            memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.")
+                : UiLanguage.T("Spend a slot of the same level to cast any known spell."),
+        };
+        if (cls.TryGetProperty("slotBonus", out var sb) && sb.ValueKind == JsonValueKind.Object
+            && sb.TryGetProperty("levels", out var levels) && levels.ValueKind == JsonValueKind.Array)
+        {
+            var extra = new List<string>();
+            int other = 0;
+            foreach (var l in levels.EnumerateArray())
+            {
+                int ability = I(l, "ability");
+                if (ability > 0) extra.Add(UiLanguage.F("spell level {0}: +{1}", I(l, "level"), ability));
+                other += I(l, "specialist") + I(l, "items") + I(l, "script");
+            }
+            if (extra.Count > 0)
+            {
+                string abil = AbilityName(S(sb, "ability"));
+                lines.Add(UiLanguage.F("{0} {1} ({2}) gives extra slots: {3}", abil, I(sb, "score"), Signed(I(sb, "mod")), string.Join(", ", extra)));
+            }
+            if (other > 0) lines.Add(UiLanguage.F("Another {0} slots from a specialised school, items or scripts.", other));
+        }
+        return Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"),
+            Palette.TextSecondary, tooltip: string.Join("\n", lines));
+    }
+
+    static string AbilityName(string key) => key switch
+    {
+        "STR" => UiLanguage.T("Strength"),
+        "DEX" => UiLanguage.T("Dexterity"),
+        "CON" => UiLanguage.T("Constitution"),
+        "INT" => UiLanguage.T("Intelligence"),
+        "WIS" => UiLanguage.T("Wisdom"),
+        "CHA" => UiLanguage.T("Charisma"),
+        _ => key,
+    };
+
+    /// <summary>DC 公式的悬浮提示：标题一行，下面逐项列出（数值都来自服务端 payload）。</summary>
+    static string DcFormula(JsonElement cls, string abilityName, bool psionic)
+    {
+        var lines = new List<string> { UiLanguage.T("Spell save DC = 10 + spell level + casting ability modifier + school focus + other bonuses") };
+        if (!cls.TryGetProperty("spellDc", out var dc) || dc.ValueKind != JsonValueKind.Object) return string.Join("\n", lines);
+        lines.Add(UiLanguage.F("{0} base", I(dc, "baseDc")));
+        lines.Add(UiLanguage.T("+ spell level (by the spell)"));
+        int mod = I(dc, "abilityMod");
+        lines.Add(UiLanguage.F("+ {0} modifier {1}", abilityName, Signed(mod)));
+        if (dc.TryGetProperty("focus", out var focus) && focus.ValueKind == JsonValueKind.Array)
+            foreach (var f in focus.EnumerateArray())
+                lines.Add(UiLanguage.F("+ Spell Focus ({0}) {1}", S(f, "school"), Signed(I(f, "amount"))));
+        int other = I(dc, "other");
+        if (other != 0) lines.Add(UiLanguage.F("+ other bonuses {0}", Signed(other)));
+        return string.Join("\n", lines);
+    }
+
+    static string Signed(int v) => v >= 0 ? $"+{v}" : v.ToString();
+
     static string LevelName(int level) => level == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", level);
 
     /// <summary>payload 里这一职业选的领域（牧师的两个；没有就是空表）。</summary>
@@ -336,7 +439,7 @@ public partial class SpellbookPanel : UiTheme.Window
             bool crus = man.TryGetProperty("crusader", out var crv) && crv.ValueKind == JsonValueKind.True;
             int gm = crus && man.TryGetProperty("granted", out var gv) && gv.ValueKind == JsonValueKind.Array ? gv.GetArrayLength() : 0;
             int gmax = I(man, "grantedMax");
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: UiLanguage.T("Initiator level: class levels + sword prestige levels + half the other levels")));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: LevelBreakdown(cls, UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")))));
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Maneuvers known {0}/{1}", km, kmax), km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("Maneuvers learned / most this class level allows (maneuvers are learned on PRC's level-up screen)")));
             if (crus)
             {
@@ -352,8 +455,8 @@ public partial class SpellbookPanel : UiTheme.Window
         else if (cls.TryGetProperty("psionic", out var psi) && psi.ValueKind == JsonValueKind.Object)
         {
             int augment = I(psi, "augment");
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")), Palette.Magic));
-            if (S(cls, "ability") is { Length: > 0 } key) _classInfo.AddChild(Chip.Create(key, Palette.TextSecondary, tooltip: UiLanguage.F("This class's powers depend on {0}", key)));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")), Palette.Magic, tooltip: LevelBreakdown(cls, UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")))));
+            if (S(cls, "ability") is { Length: > 0 }) _classInfo.AddChild(AbilityChip(cls, psionic: true));
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Power points {0}/{1}", I(psi, "points"), I(psi, "maxPoints")), Palette.Magic));
             AugmentButton("−", augment - 1, augment > 0);
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Augment +{0}", augment), Palette.TextSecondary,
@@ -362,10 +465,9 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         else
         {
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
-            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("This class's spells depend on {0}", ab)));
-            _classInfo.AddChild(Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"), Palette.TextSecondary,
-                tooltip: memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic, tooltip: LevelBreakdown(cls, UiLanguage.F("Caster level {0}", I(cls, "casterLevel")))));
+            if (S(cls, "ability") is { Length: > 0 }) _classInfo.AddChild(AbilityChip(cls, psionic: false));
+            _classInfo.AddChild(CastingChip(cls, memorizes));
             // 领域（牧师）：两个领域各给每环一个候选法术，其中一格是「领域位」
             foreach (var domain in Domains(cls))
                 _classInfo.AddChild(Chip.Create(DomainName(domain), Palette.Plot,

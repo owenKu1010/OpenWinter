@@ -26,6 +26,19 @@ public sealed partial class EffectSystem : IWorldSystem
 
     EffectConstants K => EffectConstants.Of(_world);
 
+    HashSet<int>? _compositeSpells;
+
+    /// <summary>PRC 的 SetComposite* 内部标记（spell 2732 等）：数值为 0，只用于让引擎重算总值。</summary>
+    HashSet<int> CompositeSpells()
+    {
+        if (_compositeSpells != null) return _compositeSpells;
+        var set = new HashSet<int>();
+        var spells = _world.Resources.TwoDA("spells");
+        for (int s = 0; s < spells.RowCount; s++)
+            if (spells.Get(s, "Label").StartsWith("SetComposite", StringComparison.OrdinalIgnoreCase)) set.Add(s);
+        return _compositeSpells = set;
+    }
+
     public long NextId() => ++_nextId;
     public string NewLinkId() => NextId().ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -67,6 +80,15 @@ public sealed partial class EffectSystem : IWorldSystem
     public void Apply(Effect effect, int durationType, GameObject target, float duration)
     {
         if (!effect.IsValid || target.IsDestroyed) return;
+
+        // PRC 的 prc_speed 用 WP_SpeedEffect 代理给角色挂速度效果（种族速度+护甲速度）。
+        // 引擎自己算这两项（CreatureSpeed），这里直接丢掉，避免重复/残留成可见的 debuff。
+        if (effect.Type is NwRules.EffectMovementSpeedIncrease or NwRules.EffectMovementSpeedDecrease
+            && _world.Get(effect.Creator) is { Tag: "WP_SpeedEffect" }) return;
+        // PRC 的 SetComposite*（如 SetCompositeAttackBonus，spell 2732）只是让引擎重算总值的内部标记，
+        // 本身带着 0 值的 AttackDecrease/Increase，会显示成假 debuff；引擎自己算总值，直接丢掉。
+        if (effect.SpellId >= 0
+            && _world.Resources.TwoDA("spells").Get(effect.SpellId, "Label").StartsWith("SetComposite", StringComparison.OrdinalIgnoreCase)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
@@ -122,6 +144,7 @@ public sealed partial class EffectSystem : IWorldSystem
     public void ApplyInnate(Effect effect, GameObject target)
     {
         if (!effect.IsValid || target.IsDestroyed) return;
+
         var leaf = effect.Copy(false);
         leaf.Innate = true;
         Land([leaf], target, K.Permanent, 0, hidden: true);
@@ -753,9 +776,13 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         double now = _world.Time;
         var k = K;
+        var composites = CompositeSpells();
         foreach (var o in _tracked.ToList())
         {
             if (o.IsDestroyed || o.Effects.Count == 0) { _tracked.Remove(o); continue; }
+            if (composites.Count > 0 && o is Creature markerOwner && markerOwner.IsPC)
+                foreach (var e in markerOwner.Effects.ToList())
+                    if (e.SpellId >= 0 && composites.Contains(e.SpellId)) Remove(markerOwner, e);
             var expired = o.Effects.Where(e => e.DurationType == k.Temporary && now >= e.ExpiresAt && e.Type != k.HitPointChangeWhenDying).ToList();
             // An expired polymorph stays listed (with its link) until the creature changes back.
             foreach (var p in expired.Where(e => e.Type == k["EFFECT_TYPE_POLYMORPH"] && e.Ints[5] == 0 && !e.Hidden).ToList())

@@ -28,7 +28,8 @@ public static partial class CreatureRules
     /// When that effect is already on the creature, don't apply the same race/armour factor again in C#.
     /// </summary>
     public static bool PrcSpeedEffectActive(World world, Creature c) =>
-        c.Effects.Any(e => e.Type is NwRules.EffectMovementSpeedIncrease or NwRules.EffectMovementSpeedDecrease
+        !world.ClassicRules && RulesToggles.PnpArmorSpeed
+        && c.Effects.Any(e => e.Type is NwRules.EffectMovementSpeedIncrease or NwRules.EffectMovementSpeedDecrease
             && world.Get(e.Creator) is { Tag: "WP_SpeedEffect" });
 
     /// <summary>
@@ -79,23 +80,25 @@ public static partial class CreatureRules
     public static float RaceSpeedFactor(World world, Creature c)
     {
         if (!Tabletop(world)) return 1f;
-        // NWN classic ignores racial speeds; its PCs run at 4.0 against the monsters' 3.5. Class fast movement is
-        // the original percentage bonus (+10% monk per 3 levels, +10% barbarian), not the PnP feet table.
-        if (RulesToggles.PnpRaceSpeedMode == 0)
+        // Mode 2 = NWN classic (主人 2026-12-01 定的口径): every race runs at 30 ft, PCs at 4.0 against the
+        // monsters' 3.5, and class fast movement is the original percentage (+10% monk per 3 levels, +10% barbarian).
+        // Mode 0 = everyone at 30 ft (no racial speed, no PC bonus); class speed follows the class-speed switch.
+        // Mode 1 = the race's own tabletop speed; class speed follows the class-speed switch.
+        if (RulesToggles.PnpRaceSpeedMode == 2)
             return (c.IsPC ? 4f / 3.5f : 1f) * NwnClassSpeedFactor(world, c);
 
         int classFeet = 0;
-        if (RulesToggles.PnpMonkSpeed) classFeet = Math.Max(classFeet, MonkFastMovementFeet(world, c));
-        if (RulesToggles.PnpBarbarianSpeed) classFeet = Math.Max(classFeet, BarbarianFastMovementFeet(world, c));
+        if (RulesToggles.PnpClassSpeed) classFeet = Math.Max(classFeet, Math.Max(MonkFastMovementFeet(world, c), BarbarianFastMovementFeet(world, c)));
+
 
         // A switched-off PnP class feature falls back to the original NWN percentage, never both at once.
         int nwnPercent = 0;
-        if (!RulesToggles.PnpMonkSpeed) nwnPercent = Math.Max(nwnPercent, NwnMonkSpeedPercent(c));
-        if (!RulesToggles.PnpBarbarianSpeed) nwnPercent = Math.Max(nwnPercent, NwnBarbarianSpeedPercent(c));
+        if (!RulesToggles.PnpClassSpeed) nwnPercent = Math.Max(nwnPercent, Math.Max(NwnMonkSpeedPercent(c), NwnBarbarianSpeedPercent(c)));
+
 
         bool prcSpeed = PrcSpeedEffectActive(world, c);
         int raceFeet = prcSpeed ? (int)HumanSpeedFeet
-            : RulesToggles.PnpRaceSpeedMode == 2 ? (int)HumanSpeedFeet : RaceSpeedFeet(world, c);
+            : RulesToggles.PnpRaceSpeedMode == 0 ? (int)HumanSpeedFeet : RaceSpeedFeet(world, c);
         float armour = !prcSpeed && RulesToggles.PnpArmorSpeed ? ArmorSpeedFactor(world, c) : 1f;
         return (raceFeet + classFeet) / HumanSpeedFeet * armour * (1f + nwnPercent / 100f);
     }

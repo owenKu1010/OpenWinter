@@ -33,7 +33,7 @@ public sealed partial class CastSpellAction
     bool IsPower => _slot?.Kind == SlotKind.Power;
 
     static bool QuickSpent(World w, GameObject owner) =>
-        ForkClassRules.Pnp(w) && owner is Creature c && w.Time - c.LastQuickCastAt < QuickRound;
+        w.PnpQuickened && owner is Creature c && w.Time - c.LastQuickCastAt < QuickRound;
 
     /// <summary>A prepared quickened spell can't go off yet: the caster's quickened spell this round is used.</summary>
     bool QuickMustWait(World w, GameObject owner) =>
@@ -41,11 +41,11 @@ public sealed partial class CastSpellAction
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
     bool FullRoundSpontaneous(World w) =>
-        _slot != null && FeatId < 0 && !IsItem && ForkClassRules.Pnp(w)
+        _slot != null && FeatId < 0 && !IsItem && w.PnpQuickened
         && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone;
 
     /// <summary>Whether casting a quickened spell draws attacks of opportunity (only the original's hasted casters do).</summary>
-    public static bool QuickenedProvokes(World w, bool hasted) => hasted && !ForkClassRules.Pnp(w);
+    public static bool QuickenedProvokes(World w, bool hasted) => hasted && !w.PnpQuickened;
 
     /// <summary>
     /// Whether this cast would be quickened, by its slot or for free: the turn-rules option counts it as a swift action.

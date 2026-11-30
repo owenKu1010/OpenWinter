@@ -33,6 +33,18 @@ public class PrestigeCastingTests
     }
 
     [DataFact]
+    public void MysticTheurgeRaisesBothWizardAndArchivistCasterLevels()
+    {
+        var w = new World(TestData.Module);
+        var c = new Creature();
+        c.Classes.Add(new CreatureClass { Class = 10, Level = 3 });  // Wizard
+        c.Classes.Add(new CreatureClass { Class = 190, Level = 3 }); // Archivist
+        c.Classes.Add(new CreatureClass { Class = 53, Level = 3 });  // Mystic Theurge
+        Assert.Equal(6, CreatureRules.CasterLevel(w, c, 10));
+        Assert.Equal(6, CreatureRules.CasterLevel(w, c, 190));
+    }
+
+    [DataFact]
     public void PaleMasterLevelsRaiseASorcerersSlotsButNotItsSpellsKnown()
     {
         var (w, c) = Sorcerer6();

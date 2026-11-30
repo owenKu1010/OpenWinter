@@ -377,8 +377,13 @@ public static partial class CreatureRules
             o.MovementFactorRemovedAt = null;
         }
         float up = 1f, down = 1f;
+        // 护甲速度开关关掉（或经典规则）时，PRC 的 prc_speed 效果（创建者 WP_SpeedEffect）整条不算：
+        // 它把种族速度和护甲速度算在一起，关掉后由 RaceSpeedFactor 自己算种族速度、护甲不减速。
+        bool prcSpeedCounts = !w.ClassicRules && Combat.RulesToggles.PnpArmorSpeed;
         foreach (var e in c.Effects)
         {
+            bool prcSpeed = w.Get(e.Creator) is { Tag: "WP_SpeedEffect" };
+            if (!prcSpeedCounts && prcSpeed) continue;
             if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
             else if (e.Type == NwRules.EffectMovementSpeedDecrease) down *= 1f - Math.Clamp(e.Ints[0], 0, 100) / 100f;
         }
@@ -742,7 +747,7 @@ public static partial class CreatureRules
     /// </summary>
     public static int TumbleAcBonus(World w, Creature c)
     {
-        if (!w.ClassicRules) return 0;
+        if (w.PnpTumbleAc) return 0;
         return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
     }
 

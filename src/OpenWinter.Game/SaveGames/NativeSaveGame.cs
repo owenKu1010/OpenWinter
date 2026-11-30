@@ -104,7 +104,17 @@ public static class NativeSaveGame
             PnpSpontaneousCasting = current.PnpSpontaneousCasting,
             PnpNeutralClericInflict = current.PnpNeutralClericInflict,
             PnpDivinePower = current.PnpDivinePower,
+            PnpTumbleAc = current.PnpTumbleAc,
+            PnpSpellcraftSave = current.PnpSpellcraftSave,
+            PnpVision = current.PnpVision,
+            PnpFiveFootStep = current.PnpFiveFootStep,
+            PnpWaterDependency = current.PnpWaterDependency,
+            PnpLanguages = current.PnpLanguages,
+            PnpGrapple = current.PnpGrapple,
+            PnpQuickened = current.PnpQuickened,
             BuffInstant = current.BuffInstant,
+            SwordsageWeaponFocus = current.SwordsageWeaponFocus,
+            CharGenRoll = current.CharGenRoll,   // FORK(zh-convenience)
         };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();

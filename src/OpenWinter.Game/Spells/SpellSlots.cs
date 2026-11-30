@@ -284,10 +284,10 @@ public static class SpellSlots
         return result.Distinct().OrderBy(x => x.Item2).ThenBy(x => x.Item1).ToList();
     }
     /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
-    static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !Combat.ForkClassRules.Pnp(w);
+    static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !w.PnpQuickened;
 
     /// <summary>Tabletop rules: bard spells can't be enhanced by Silent Spell.</summary>
-    public static bool BardMayNotSilence(World w, int cls) => cls == NwRules.ClassBard && Combat.ForkClassRules.Pnp(w);
+    public static bool BardMayNotSilence(World w, int cls) => cls == NwRules.ClassBard && w.PnpQuickened;
 
     static SpellSlot? FindMemorized(World w, Creature c, int ci, int spell, int meta, int domainLevel, bool spontaneous)
     {

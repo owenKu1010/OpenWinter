@@ -30,6 +30,31 @@ public sealed partial class ResMan
         return null;
     }
 
+    /// <summary>
+    /// Steam Workshop subscriptions as loose content: every item's <c>override\</c> folder is added as a source.
+    /// Added right after the user's own override, so the player's own files still win, but workshop content beats
+    /// the base game. Items without an override folder (hak- or module-only subscriptions) add nothing here.
+    /// </summary>
+    // FORK(zh-content): 分叉新增，见 FORK_ZH.md。
+    public void AddWorkshopOverride()
+    {
+        foreach (var item in WorkshopItems())
+        {
+            var ov = Path.Combine(item, "override");
+            if (Directory.Exists(ov)) Add(new DirectorySource(ov));
+        }
+    }
+
+    /// <summary>steamapps\workshop\content\704450 item folders, sorted for a stable source order.</summary>
+    IEnumerable<string> WorkshopItems()
+    {
+        var workshop = Path.GetFullPath(Path.Combine(Paths.GameRoot, "..", "..", "workshop", "content", SteamApp));
+        if (!Directory.Exists(workshop)) return Array.Empty<string>();
+        var items = Directory.GetDirectories(workshop);
+        Array.Sort(items, StringComparer.Ordinal);
+        return items;
+    }
+
     /// <summary>Applies fork_optional.2da; does nothing for a module without one.</summary>
     public void AddOptionalContent()
     {

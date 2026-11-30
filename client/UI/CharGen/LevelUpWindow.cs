@@ -90,6 +90,7 @@ public partial class LevelUpWindow : UiTheme.Window
             case "chargen-data":
                 if (_model != null) return;
                 _model = ChargenModel.Parse(m.Json);
+                if (_model.PnpFamiliarsLocked) _choice.PnpFamiliars = _model.PnpFamiliarsDefault;
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _choice, Plan = () => _plan,

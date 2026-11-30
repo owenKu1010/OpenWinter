@@ -21,7 +21,7 @@ public sealed class SwimmingSystem : IWorldSystem
     {
         if ((_wait += dt) < Interval) return;
         _wait = 0;
-        bool tabletop = _world.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
+        bool tabletop = !_world.ClassicRules;
         foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.IsPC && !x.IsDead).ToList())
         {
             if (c.Area == null) continue;

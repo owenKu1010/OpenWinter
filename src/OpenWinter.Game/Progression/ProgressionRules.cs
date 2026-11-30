@@ -92,6 +92,34 @@ public static partial class ProgressionRules
     /// (parity suite prog_prereq); ALIGN rows block nothing there (ReqParam1 1, ReqParam2 0 under any
     /// alignment), so they are met here too.
     /// </summary>
+    /// <summary>
+    /// 贤者之剑（Swordsage）送的是 SwordsageWeaponFocus* 这一组独立 feat，不是真实「武器专攻」，所以按原版
+    /// 前置判定不认。便利性开关打开后，身上只要有其中任意一个，所有真实武器专攻都算已拥有。
+    /// </summary>
+    static bool HasSwordsageWeaponFocus(World w, ICollection<int> feats)
+    {
+        var t = FeatTable(w);
+        foreach (var f in feats)
+            if (f >= 0 && f < t.RowCount && t.Get(f, "LABEL").StartsWith("SwordsageWeaponFocus", StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    /// <summary>这个 feat 是不是某件底材的「武器专攻」（baseitems.2da 的 WeaponFocusFeat 列）。</summary>
+    static bool IsWeaponFocusFeat(World w, int feat)
+    {
+        if (feat < 0) return false;
+        var bi = w.Resources.TwoDA("baseitems");
+        for (int i = 0; i < bi.RowCount; i++)
+            if (bi.GetInt(i, "WeaponFocusFeat", -1) == feat) return true;
+        return false;
+    }
+
+    /// <summary>前置判定用：本身的 feat 在，或者（开关打开时）贤者之剑专攻顶替了武器专攻。</summary>
+    public static bool SatisfiesFeatPrereq(World w, ICollection<int> feats, int feat) =>
+        feats.Contains(feat)
+        || (w.SwordsageWeaponFocus && IsWeaponFocusFeat(w, feat) && HasSwordsageWeaponFocus(w, feats));
+
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true)
     {
         var errors = new List<RuleError>();
@@ -106,7 +134,7 @@ public static partial class ProgressionRules
             switch (type)
             {
                 case "FEAT":
-                    if (!c.Feats.Contains(i1)) errors.Add(new("prereq", $"Requires the feat {FeatName(w, i1)}."));
+                    if (!SatisfiesFeatPrereq(w, c.Feats, i1)) errors.Add(new("prereq", $"Requires the feat {FeatName(w, i1)}."));
                     break;
                 case "SKILL":
                     if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", $"Requires {i2} ranks in {SkillName(w, i1)}."));
@@ -175,6 +203,72 @@ public static partial class ProgressionRules
     }
 
     static string SaveName(int save) => save switch { 1 => "Fortitude", 2 => "Reflex", _ => "Will" };
+
+    /// <summary>一条前置要求（与当前角色无关），给建角界面的「收藏职业前置」用。</summary>
+    public readonly record struct ClassRequirement(string Kind, string Name, int Value);
+
+    /// <summary>
+    /// PRC 的 <c>prc_prereq.nss</c> 里那些 <c>PRC_Prereq*</c> 变量 → 短键。
+    /// 条件都是从那份脚本里逐条读出来的（例：JPM 要 2 环奥术 + 2 招式 + 1 架势；九剑宗师要 6 个流派 + 4 项技能 10 级）。
+    /// 键在客户端翻成整句（`cn.tsv`）。表里没有的变量不显示——玩家宁可少看一条，也不要看到看不懂的变量名。
+    /// 新增条目只要：读脚本 → 在这里加一行 → 客户端 `RequirementText` 加一句 → `cn.tsv` 加一行译文。
+    /// </summary>
+    static readonly Dictionary<string, string> PrcVariableKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["PRC_PrereqJPM"] = "jpm",
+        ["PRC_PrereqMoNine"] = "monine",
+        ["PRC_PrereqETBL"] = "etbl",
+    };
+
+    /// <summary>
+    /// 一个职业 <c>cls_pres_*</c> 表里的全部要求，**不看角色**——建角界面用来告诉玩家「要练这个职业得先满足什么」。
+    /// Kind 与 <see cref="PrerequisiteErrors"/> 的行类型对应，文案在客户端按 <c>UiLanguage</c> 拼（中文走 cn.tsv）。
+    /// </summary>
+    public static List<ClassRequirement> PrerequisiteRequirements(World w, int cls)
+    {
+        var list = new List<ClassRequirement>();
+        var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
+        if (t.RowCount == 0) return list;
+        // FEATOR / RACE / CLASSOR 是「任选其一」，同类型的行要合起来写一句。
+        var groups = new Dictionary<string, List<string>>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string type = t.Get(r, "ReqType").ToUpperInvariant();
+            string p1 = t.Get(r, "ReqParam1");
+            int i1 = t.GetInt(r, "ReqParam1", -1), i2 = t.GetInt(r, "ReqParam2", 0);
+            switch (type)
+            {
+                case "FEAT": list.Add(new("feat", FeatName(w, i1), 0)); break;
+                case "SKILL": list.Add(new("skill", SkillName(w, i1), i2)); break;
+                case "BAB": list.Add(new("bab", "", i1)); break;
+                case "ARCSPELL": list.Add(new("arcspell", "", i1)); break;
+                case "SPELL": list.Add(new("spell", "", i1)); break;
+                case "SAVE": list.Add(new("save", SaveName(i1), i2)); break;
+                case "CLASSNOT": list.Add(new("classnot", ClassName(w, i1), 0)); break;
+                case "NOBARRED": list.Add(new("nobarred", "", i1)); break;
+                case "LANG": list.Add(new("lang", ForkLanguages.Name(w, i1), 0)); break;
+                case "LANGPICK": list.Add(new("langpick", "", i2)); break;
+                // VAR 行是 PRC 脚本判定的额外前置：变量名本身（PRC_PrereqJPM 之类）对玩家没意义。
+                // 已经读过 prc_prereq.nss 的那些翻成短键交给客户端写成人话；没读过的先不显示，别糊一句看不懂的。
+                case "VAR":
+                    if (PrcVariableKeys.TryGetValue(p1, out string? key)) list.Add(new("prc", key, 0));
+                    break;
+                case "FEATOR":
+                case "RACE":
+                case "CLASSOR":
+                {
+                    string what = type switch { "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
+                    if (!groups.TryGetValue(type, out var names)) groups[type] = names = new List<string>();
+                    if (!names.Contains(what)) names.Add(what);
+                    break;
+                }
+                // ALIGN 行在原版里不拦任何阵营（PrerequisiteErrors 也当它恒满足），这里不出提示。
+            }
+        }
+        foreach (var (type, names) in groups)
+            list.Add(new(type.ToLowerInvariant(), string.Join(" / ", names), 0));
+        return list;
+    }
 
     /// <summary>The highest spell level the creature can cast (has a slot for), or -1.</summary>
     public static int HighestSpellLevel(World w, Creature c, bool arcaneOnly)
@@ -373,12 +467,12 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
-            if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p)) Fail($"requires {FeatName(w, p)}.");
+            if (t.GetInt(feat, col, -1) is int p and >= 0 && !SatisfiesFeatPrereq(w, have, p)) Fail($"requires {FeatName(w, p)}.");
         // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.
         foreach (var part in t.Get(feat, "ForkAllFeats").Split(';', StringSplitOptions.RemoveEmptyEntries))
-            if (int.TryParse(part, out int need) && !have.Contains(need)) Fail($"requires {FeatName(w, need)}.");
+            if (int.TryParse(part, out int need) && !SatisfiesFeatPrereq(w, have, need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
-        if (or.Count > 0 && !or.Any(have.Contains)) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
+        if (or.Count > 0 && !or.Any(f => SatisfiesFeatPrereq(w, have, f))) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })
         {
             int skill = t.GetInt(feat, skillCol, -1);

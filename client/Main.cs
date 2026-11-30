@@ -136,6 +136,8 @@ public partial class Main : Node3D
             var v = sl.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             (Views.StaticObjectView.StaticLightRange, Views.StaticObjectView.StaticLightAttenuation, Views.StaticObjectView.StaticLightEnergy) = (v[0], v[1], v[2]);
         }
+        // 字号倍率要在装主题之前设好：主题和所有控件的字号都从 Palette.Font* 取（这个值只放大文字，不动布局）。
+        UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;
         UI.Kit.GameTheme.Install(GetTree());
         UI.HudParts.Cursors.InstallPointer();
         // A player's install has no config/local.json: find the game, and keep OpenWinter's writes in its own user folder.
@@ -207,10 +209,20 @@ public partial class Main : Node3D
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
+            world.SwordsageWeaponFocus = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.SwordsageWeaponFocus;
+            world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;   // FORK(zh-convenience)
             // 本地分支：PnP 细项（二级开关，总开关为经典时由 World 侧强制关闭）
             world.PnpSpontaneousCasting = Settings.Current.Gameplay.PnpSpontaneousCasting;
             world.PnpNeutralClericInflict = Settings.Current.Gameplay.PnpNeutralClericInflict;
             world.PnpDivinePower = Settings.Current.Gameplay.PnpDivinePower;
+            world.PnpTumbleAc = Settings.Current.Gameplay.PnpTumbleAc;
+            world.PnpSpellcraftSave = Settings.Current.Gameplay.PnpSpellcraftSave;
+            world.PnpVision = Settings.Current.Gameplay.PnpVision;
+            world.PnpFiveFootStep = Settings.Current.Gameplay.PnpFiveFootStep;
+            world.PnpWaterDependency = Settings.Current.Gameplay.PnpWaterDependency;
+            world.PnpLanguages = Settings.Current.Gameplay.PnpLanguages;
+            world.PnpGrapple = Settings.Current.Gameplay.PnpGrapple;
+            world.PnpQuickened = Settings.Current.Gameplay.PnpQuickened;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -220,9 +232,19 @@ public partial class Main : Node3D
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
+                    _server.World.SwordsageWeaponFocus = Mods.Enabled(Mods.Convenience) && s.Convenience.SwordsageWeaponFocus;
+                    _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;   // FORK(zh-convenience)
                     _server.World.PnpSpontaneousCasting = s.Gameplay.PnpSpontaneousCasting;
                     _server.World.PnpNeutralClericInflict = s.Gameplay.PnpNeutralClericInflict;
                     _server.World.PnpDivinePower = s.Gameplay.PnpDivinePower;
+                    _server.World.PnpTumbleAc = s.Gameplay.PnpTumbleAc;
+                    _server.World.PnpSpellcraftSave = s.Gameplay.PnpSpellcraftSave;
+                    _server.World.PnpVision = s.Gameplay.PnpVision;
+                    _server.World.PnpFiveFootStep = s.Gameplay.PnpFiveFootStep;
+                    _server.World.PnpWaterDependency = s.Gameplay.PnpWaterDependency;
+                    _server.World.PnpLanguages = s.Gameplay.PnpLanguages;
+                    _server.World.PnpGrapple = s.Gameplay.PnpGrapple;
+                    _server.World.PnpQuickened = s.Gameplay.PnpQuickened;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;

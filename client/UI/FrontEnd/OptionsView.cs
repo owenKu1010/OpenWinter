@@ -1,6 +1,7 @@
 using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.Kit;
 using Godot;
+using System.Text.Json;
 
 namespace OpenWinter.Client.UI.FrontEnd;
 
@@ -24,6 +25,8 @@ public partial class OptionsView : VBoxContainer
     readonly Dictionary<Page, Button> _tabs = new();
     VBoxContainer _content = null!;
     ScrollContainer _scroll = null!;
+    /// <summary>「字体大小」滑块的防抖令牌：停手之后才重铺页面，拖动中途只换主题。</summary>
+    ulong _fontToken;
     Label _status = null!;
     Button _apply = null!, _reset = null!;
     Control _footer = null!;
@@ -457,6 +460,24 @@ public partial class OptionsView : VBoxContainer
             new[] { 0f, 0.75f, 0.85f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f }.Select(s => (s, s == 0 ? UiLanguage.F("Automatic ({0}%)", auto) : $"{s * 100:0}%")).ToList(),
             i.UiScale, v => i.UiScale = v);
         Toggle("Frosted glass", "Panels blur what is behind them. Turn off on slower graphics cards.", i.Glass, v => i.Glass = v);
+        // 只放大文字，不动布局（整体缩放是上面那个 Interface scale）。
+        Slider("Font size", "Only scales the text, not the layout: handy when the interface fits but the words are too small. Windows already on screen pick it up when they redraw.",
+            i.FontScale, 0.8f, 1.5f, 0.05f, v => $"{v * 100:0}%", v =>
+            {
+                i.FontScale = v;
+                Palette.FontScale = v;
+                // 拖滑块的时候只换主题（不销毁控件），停手 0.45 秒后再把选项页重铺一遍看效果。
+                ulong token = ++_fontToken;
+                Callable.From(() =>
+                {
+                    if (token == _fontToken && IsInsideTree()) GameTheme.Rebuild(GetTree());
+                }).CallDeferred();
+                var timer = GetTree().CreateTimer(0.45);
+                timer.Timeout += () =>
+                {
+                    if (token == _fontToken && IsInsideTree()) Rebuild(keepScroll: true);
+                };
+            });
         var scenes = new List<(string, string)> { ("", "Default") };
         scenes.AddRange(MainMenu.Scenes.Select(s => (s.Id, s.Name)));
         scenes.Add(("module", "Your configured module"));
@@ -497,12 +518,13 @@ public partial class OptionsView : VBoxContainer
     {
         var i = _work.Interface;
         var g = _work.Gameplay;
-        if (Mods.Enabled(Mods.CharGenRoll))
+        // FORK(zh-convenience): 掷骰是游戏自带功能，但只有便利性调整里打开开关才出现在这里（不再看 mods/chargen-roll.txt）
+        if (_work.Convenience.CharGenRoll)
             Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top."),
                 new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (1, UiLanguage.T("Roll (4d6, drop the lowest)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         else
-            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling is an optional mod (mods/chargen-roll.txt), not offered by default."),
+            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling (4d6, drop the lowest) appears in this list once 「Roll for ability scores」 is turned on in the convenience options."),
                 new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
@@ -525,15 +547,109 @@ public partial class OptionsView : VBoxContainer
         Toggle("Divine Power by the book (PnP)", "On: Divine Power sets the base attack bonus to the character level, so extra attacks follow it. Off: the game's own behaviour.", g.PnpDivinePower, v => g.PnpDivinePower = v);
 
         // ---- 本地分支：种族速度的细项（默认关，跟上游简化口径）----
-        Choice("Race speed", "Tabletop rules give each race its own land speed. The extras below are off by default, as upstream has them.",
-            new List<(int, string)> { (0, "Everyone at 30 ft"), (1, "Use the race's own speed"), (2, "Everyone at the human's 30 ft") },
+        Choice("Race speed", "How fast characters move. Everyone at 30 ft: no race difference. The race's own speed: tabletop. NWN classic: everyone 30 ft, characters a little faster than monsters. The extras below are off by default.",
+            new List<(int, string)> { (0, "Everyone at 30 ft"), (1, "Use the race's own speed"), (2, "NWN classic (characters a little faster than monsters)") },
             g.PnpRaceSpeedMode, v => g.PnpRaceSpeedMode = v);
         Toggle("Armour slows you down", "Medium armour moves at three quarters, heavy at two thirds, as PRC's speed does. Dwarves ignore it.", g.PnpArmorSpeed, v => g.PnpArmorSpeed = v);
-        Toggle("Monk fast movement", "A monk's own speed bonus (NWN's own pace, or the tabletop one when this is on).", g.PnpMonkSpeed, v => g.PnpMonkSpeed = v);
-        Toggle("Barbarian fast movement", "A barbarian's own speed bonus, the same choice as the monk's.", g.PnpBarbarianSpeed, v => g.PnpBarbarianSpeed = v);
-        var skills = Ui.Text(UiLanguage.T("Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too."), Ui.TextStyle.Small);
-        skills.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _content.AddChild(skills);
+        Toggle("Class fast movement", "A monk's or a barbarian's own speed bonus (NWN's own pace, or the tabletop one when this is on).", g.PnpClassSpeed, v => g.PnpClassSpeed = v);
+
+        // ---- 2026-11-30 主人拍板的 PnP 细项（总开关选「经典」时由服务端强制关闭）----
+        Toggle("Tumble AC (PnP)", "D&D 3.5: Tumble gives no AC. Off: the classic rule, +1 AC per 5 base ranks.", g.PnpTumbleAc, v => g.PnpTumbleAc = v);
+        Toggle("Spellcraft saves (PnP)", "D&D 3.5: Spellcraft gives no bonus on saves against spells. Off: the classic rule, +1 per 5 base ranks.", g.PnpSpellcraftSave, v => g.PnpSpellcraftSave = v);
+        Toggle("Darkvision distances (PnP)", "3.5: darkvision and blindsight reach only as far as the race says; beyond that the night penalty applies. Off: unlimited, as in the classic rules.", g.PnpVision, v => g.PnpVision = v);
+        Toggle("5-foot step (PnP)", "3.5: a 5-foot step in a round without other movement, without provoking attacks. Off: no general step (only Capricious Step).", g.PnpFiveFootStep, v => g.PnpFiveFootStep = v);
+        Toggle("Water dependency (PnP)", "3.5: sea-kin must enter deep water within seven game days or lose Constitution daily. Off: no dependency.", g.PnpWaterDependency, v => g.PnpWaterDependency = v);
+        Toggle("Languages (PnP)", "3.5: language learning and prestige-class language requirements. Off: none.", g.PnpLanguages, v => g.PnpLanguages = v);
+        Toggle("Grapple and rope use (PnP)", "3.5: grapple checks, crushing each round and Escape Artist; ropes can bind a held creature. Off: the tail constricts for one round only.", g.PnpGrapple, v => g.PnpGrapple = v);
+        Toggle("Quickened and spontaneous metamagic (PnP)", "3.5: one quickened spell a round, spontaneous metamagic is a full-round cast, and quickened spells do not provoke. Off: the original casting.", g.PnpQuickened, v => g.PnpQuickened = v);
+
+        var note = Ui.Text(UiLanguage.T("These sub-switches apply only while the character-selection screen's rules are PnP; choosing classic turns them all off."), Ui.TextStyle.Small);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(note);
+
+        // ---- 规则方案：导出到剪贴板 / 从剪贴板导入 ----
+        var presetRow = Ui.HBox(Palette.Space3);
+        presetRow.AddChild(Ui.Button("Export preset", ExportRuleset));
+        presetRow.AddChild(Ui.Button("Import preset", ImportRuleset));
+        _content.AddChild(presetRow);
+    }
+
+    /// <summary>规则方案导出：把本页所有规则开关打包成 JSON 放进剪贴板。</summary>
+    void ExportRuleset()
+    {
+        var g = _work.Gameplay;
+        var preset = new Dictionary<string, object>
+        {
+            ["format"] = "openwinter-ruleset",
+            ["version"] = 1,
+            ["chargen"] = g.PnpCharGenRule,
+            ["turnRules"] = _work.Interface.TurnRules,
+            ["armorBonus"] = g.PnpArmorBonus,
+            ["familiars"] = g.PnpFamiliars,
+            ["powerAttack"] = g.PnpPowerAttack,
+            ["expertise"] = g.PnpExpertise,
+            ["critNoStack"] = g.PnpCritNoStack,
+            ["spontaneous"] = g.PnpSpontaneousCasting,
+            ["neutralCleric"] = g.PnpNeutralClericInflict,
+            ["divinePower"] = g.PnpDivinePower,
+            ["raceSpeed"] = g.PnpRaceSpeedMode,
+            ["armorSpeed"] = g.PnpArmorSpeed,
+            ["classSpeed"] = g.PnpClassSpeed,
+            ["tumbleAc"] = g.PnpTumbleAc,
+            ["spellcraftSave"] = g.PnpSpellcraftSave,
+            ["vision"] = g.PnpVision,
+            ["fiveFootStep"] = g.PnpFiveFootStep,
+            ["waterDependency"] = g.PnpWaterDependency,
+            ["languages"] = g.PnpLanguages,
+            ["grapple"] = g.PnpGrapple,
+            ["quickened"] = g.PnpQuickened,
+        };
+        DisplayServer.ClipboardSet(JsonSerializer.Serialize(preset));
+        _status.Text = "Ruleset preset copied to the clipboard.";
+    }
+
+    /// <summary>规则方案导入：从剪贴板读 JSON，套用到本页所有规则开关。</summary>
+    void ImportRuleset()
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(DisplayServer.ClipboardGet());
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object
+                || !r.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String
+                || format.GetString() != "openwinter-ruleset") throw new FormatException();
+            var g = _work.Gameplay;
+            bool B(string key, bool fallback) =>
+                r.TryGetProperty(key, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : fallback;
+            int I(string key, int fallback) => r.TryGetProperty(key, out var v) && v.TryGetInt32(out int n) ? n : fallback;
+            g.PnpCharGenRule = I("chargen", g.PnpCharGenRule);
+            _work.Interface.TurnRules = I("turnRules", _work.Interface.TurnRules);
+            g.PnpArmorBonus = B("armorBonus", g.PnpArmorBonus);
+            g.PnpFamiliars = B("familiars", g.PnpFamiliars);
+            g.PnpPowerAttack = B("powerAttack", g.PnpPowerAttack);
+            g.PnpExpertise = B("expertise", g.PnpExpertise);
+            g.PnpCritNoStack = B("critNoStack", g.PnpCritNoStack);
+            g.PnpSpontaneousCasting = B("spontaneous", g.PnpSpontaneousCasting);
+            g.PnpNeutralClericInflict = B("neutralCleric", g.PnpNeutralClericInflict);
+            g.PnpDivinePower = B("divinePower", g.PnpDivinePower);
+            g.PnpRaceSpeedMode = Math.Clamp(I("raceSpeed", g.PnpRaceSpeedMode), 0, 2);
+            g.PnpArmorSpeed = B("armorSpeed", g.PnpArmorSpeed);
+            g.PnpClassSpeed = B("classSpeed", g.PnpClassSpeed);
+            g.PnpTumbleAc = B("tumbleAc", g.PnpTumbleAc);
+            g.PnpSpellcraftSave = B("spellcraftSave", g.PnpSpellcraftSave);
+            g.PnpVision = B("vision", g.PnpVision);
+            g.PnpFiveFootStep = B("fiveFootStep", g.PnpFiveFootStep);
+            g.PnpWaterDependency = B("waterDependency", g.PnpWaterDependency);
+            g.PnpLanguages = B("languages", g.PnpLanguages);
+            g.PnpGrapple = B("grapple", g.PnpGrapple);
+            g.PnpQuickened = B("quickened", g.PnpQuickened);
+            _status.Text = "Ruleset preset applied.";
+            Changed(rebuild: true);
+        }
+        catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException)
+        {
+            _status.Text = "That is not an OpenWinter ruleset preset.";
+        }
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
@@ -578,6 +694,16 @@ public partial class OptionsView : VBoxContainer
         Toggle(UiLanguage.T("Quick buff: instant casting"),
             UiLanguage.T("On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default."),
             c.BuffInstant, v => c.BuffInstant = v);
+        Toggle(UiLanguage.T("Swordsage weapon focus counts as the feat"),
+            UiLanguage.T("On: the weapon focus feats a Swordsage is given (SwordsageWeaponFocus*) also satisfy prerequisites that "
+            + "ask for a real weapon focus — e.g. Shou Disciple's 「Weapon Focus (unarmed)」 or Epic Weapon Focus. "
+            + "It only affects what you may pick; combat numbers are unchanged. Off by default."),
+            c.SwordsageWeaponFocus, v => c.SwordsageWeaponFocus = v);
+        // FORK(zh-convenience): 掷骰开卡。游戏自带，这里只决定它出不出现。
+        Toggle(UiLanguage.T("Roll for ability scores"),
+            UiLanguage.T("On: the DND3R ruleset's ability score rule gains 「Roll (4d6, drop the lowest)」 — six rolls placed as you like, racial bonuses on top. "
+            + "Off: that entry stays hidden and only the point-buy tiers are offered. Default off."),
+            c.CharGenRoll, v => c.CharGenRoll = v);
     }
 
     /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>

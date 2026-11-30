@@ -46,7 +46,7 @@ public sealed class GrappleSystem : IWorldSystem
 
     public GrappleSystem(World world) { _world = world; }
 
-    static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
+    static bool Tabletop(World w) => w.PnpGrapple;
 
     public Creature? HolderOf(Creature held) => _byHeld.TryGetValue(held.Id, out var h) ? h.Holder : null;
     public Creature? HeldBy(Creature holder) => _byHeld.Values.FirstOrDefault(h => h.Holder == holder)?.Held;

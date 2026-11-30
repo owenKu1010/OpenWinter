@@ -59,7 +59,8 @@ public partial class CharGenWindow : UiTheme.Window
         {
             int rule = Settings.Current.Gameplay.PnpCharGenRule;
             // 掷骰是选装 mod：没装就按 NWN 30 buy 处理（选项里也不会出现这一档）
-            return rule == 1 && !Client.Mods.Enabled(Client.Mods.CharGenRoll) ? 0 : rule;
+            // FORK(zh-convenience): 掷骰是否可用看便利性设置，不再看 mods/chargen-roll.txt
+            return rule == 1 && !Settings.Current.Convenience.CharGenRoll ? 0 : rule;
         }
     }
     bool _rollMode;
@@ -154,6 +155,9 @@ public partial class CharGenWindow : UiTheme.Window
                 RenderSummary();
                 break;
             }
+            case "chargen-class-prereqs":
+                ShowPrereqPopup(m.Json);
+                break;
             case "chargen-plan":
             {
                 using var doc = JsonDocument.Parse(m.Json);
@@ -629,6 +633,8 @@ public partial class CharGenWindow : UiTheme.Window
             tabs.AddChild(tab);
         }
         column.AddChild(tabs);
+        // 收藏职业 + 「收藏前置」二级面板：星标最多 8 个，这里把它们的名字列出来。
+        column.AddChild(FavoriteBar());
         if (_prestigeTab) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
         column.AddChild(scroll);
@@ -639,6 +645,7 @@ public partial class CharGenWindow : UiTheme.Window
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
+            card.Trailing.AddChild(FavoriteStar(c.Id));
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
@@ -668,6 +675,179 @@ public partial class CharGenWindow : UiTheme.Window
         var allowed = c.Bools("alignments");
         string align = allowed.All(x => x) ? UiLanguage.T("any") : string.Join(", ", m.Alignments.Where((a, i) => i < allowed.Length && allowed[i]).Select(a => UiLanguage.T(a.Name)));
         SetDescription(c.Name, UiLanguage.F("Hit die: d{0}\nSkill points: {1} + INT per level\nAlignment: {2}", c.Int("hitDie"), c.Int("skillPoints"), align) + "\n\n" + c.Description, c.Icon);
+    }
+
+    // ------------------------------------------------------------------ 收藏职业 / 前置要求
+
+    /// <summary>最多收藏几个职业。</summary>
+    const int MaxFavorites = 8;
+
+    PopupPanel? _favPopup;
+
+    /// <summary>收藏栏：「收藏前置」按钮 + 已收藏职业的名字（职业卡右上角的星标负责增删）。</summary>
+    Control FavoriteBar()
+    {
+        var favorites = Settings.Current.Interface.FavoriteClasses;
+        var row = new HFlowContainer();
+        row.AddThemeConstantOverride("h_separation", 6);
+        row.AddThemeConstantOverride("v_separation", 4);
+        var open = Ui.Button(UiLanguage.F("Favourite requirements ({0}/{1})", favorites.Count, MaxFavorites), ShowFavoriteRequirements,
+            favorites.Count > 0 ? "PrimaryButton" : "GhostButton");
+        open.Name = "FavouritePrereqs";
+        open.FocusMode = FocusModeEnum.None;
+        open.Disabled = favorites.Count == 0;
+        open.TooltipText = UiLanguage.T("What every class you starred needs before it can be taken, all in one list.");
+        row.AddChild(open);
+        foreach (int id in favorites)
+            if (_model!.Classes.TryGetValue(id, out var c))
+                row.AddChild(Chip.Create(c.Name, Palette.Accent, tooltip: UiLanguage.T("Starred class: click its star again to remove it.")));
+        if (favorites.Count >= MaxFavorites)
+            row.AddChild(Ui.Text(UiLanguage.T("8 of 8: clear one before starring another."), Ui.TextStyle.Caption, Palette.TextMuted));
+        else row.AddChild(Ui.Text(UiLanguage.T("Star a class card (☆) to keep its prerequisites here."), Ui.TextStyle.Caption, Palette.TextMuted));
+        return row;
+    }
+
+    /// <summary>职业卡上的星标：收藏 / 取消收藏；满了 8 个之后只能取消，不能加。</summary>
+    Button FavoriteStar(int id)
+    {
+        var favorites = Settings.Current.Interface.FavoriteClasses;
+        bool on = favorites.Contains(id);
+        var b = Ui.Button(on ? "★" : "☆", () => ToggleFavorite(id), on ? "PrimaryButton" : "GhostButton");
+        b.CustomMinimumSize = new Vector2(28, 0);
+        b.FocusMode = FocusModeEnum.None;
+        b.Disabled = !on && favorites.Count >= MaxFavorites;
+        b.TooltipText = b.Disabled
+            ? UiLanguage.T("8 of 8 starred: clear one before starring another.")
+            : on ? UiLanguage.T("Remove this class from your favourites.") : UiLanguage.T("Star this class (up to 8), then open Favourite requirements.");
+        return b;
+    }
+
+    void ToggleFavorite(int id)
+    {
+        if (_model == null) return;
+        Settings.Update(s =>
+        {
+            var list = s.Interface.FavoriteClasses;
+            if (list.Contains(id)) list.Remove(id);
+            else if (list.Count < MaxFavorites) list.Add(id);
+        });
+        if (_step == Step.Class) Render();
+    }
+
+    void ShowFavoriteRequirements()
+    {
+        var favorites = Settings.Current.Interface.FavoriteClasses;
+        if (favorites.Count == 0) return;
+        Session.Request("chargen-class-prereqs", new { classes = favorites.ToArray() });
+    }
+
+    /// <summary>前置要求弹窗：每个收藏职业一段，最后给一份合并去重的清单。</summary>
+    void ShowPrereqPopup(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        _favPopup?.QueueFree();
+        var popup = new PopupPanel();
+        AddChild(popup);
+        _favPopup = popup;
+        var pad = new MarginContainer();
+        foreach (var side in new[] { "margin_left", "margin_right" }) pad.AddThemeConstantOverride(side, 16);
+        foreach (var side in new[] { "margin_top", "margin_bottom" }) pad.AddThemeConstantOverride(side, 14);
+        popup.AddChild(pad);
+        var column = Ui.VBox(8);
+        column.CustomMinimumSize = new Vector2(430, 0);
+        pad.AddChild(column);
+        column.AddChild(Ui.Text(UiLanguage.T("Favourite requirements"), Ui.TextStyle.Title));
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(430, 360),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        column.AddChild(scroll);
+        var list = Ui.VBox(10);
+        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(list);
+        var merged = new List<string>();
+        int classes = 0;
+        foreach (var c in doc.RootElement.EnumerateArray())
+        {
+            // 基础职业直接不列（它们本来就没有前置要求）。判据用 chargen-data 里的 prestige 标志，
+            // 不看「有没有要求行」——PRC 的一些基础职业带着 PRC_Allow* 的 VAR 表。
+            int id = c.TryGetProperty("class", out var cid) && cid.TryGetInt32(out int ci) ? ci : -1;
+            if (_model == null || !_model.Classes.TryGetValue(id, out var entry) || !entry.Bool("prestige")) continue;
+            var lines = new List<string>();
+            if (c.TryGetProperty("reqs", out var reqs) && reqs.ValueKind == JsonValueKind.Array)
+                foreach (var r in reqs.EnumerateArray())
+                {
+                    string line = RequirementText(r);
+                    if (line.Length == 0 || lines.Contains(line)) continue;
+                    lines.Add(line);
+                }
+            if (lines.Count == 0) continue;
+            classes++;
+            var sub = Ui.VBox(3);
+            sub.AddChild(Ui.Text(NwnText.Strip(c.GetProperty("name").GetString() ?? ""), Ui.TextStyle.Strong, Palette.AccentBright));
+            foreach (var line in lines)
+            {
+                if (!merged.Contains(line)) merged.Add(line);
+                var t = Ui.Text("· " + line, Ui.TextStyle.Small);
+                t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                t.CustomMinimumSize = new Vector2(380, 0);
+                sub.AddChild(t);
+            }
+            list.AddChild(sub);
+        }
+        if (classes == 0)
+            list.AddChild(Ui.Text(UiLanguage.T("Everything you starred is a base class: base classes have no prerequisites."), Ui.TextStyle.Small, Palette.TextMuted));
+        if (merged.Count > 0)
+        {
+            list.AddChild(new Divider { Color = Palette.AccentDim, CustomMinimumSize = new Vector2(0, 1) });
+            list.AddChild(Ui.Text(UiLanguage.F("Everything in one list ({0} classes)", classes), Ui.TextStyle.Strong, Palette.AccentBright));
+            foreach (var line in merged)
+            {
+                var t = Ui.Text("· " + line, Ui.TextStyle.Small, Palette.Text);
+                t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                t.CustomMinimumSize = new Vector2(380, 0);
+                list.AddChild(t);
+            }
+        }
+        column.AddChild(Ui.Button(UiLanguage.T("Close"), () => popup.Hide(), "GhostButton"));
+        popup.ResetSize();
+        var screen = GetViewportRect().Size;
+        popup.Position = new Vector2I((int)Math.Max(8, (screen.X - popup.Size.X) / 2), (int)Math.Max(8, (screen.Y - popup.Size.Y) / 2));
+        popup.Popup();
+    }
+
+    /// <summary>一条前置要求 → 一句人话（文案模板在 cn.tsv）。</summary>
+    static string RequirementText(JsonElement r)
+    {
+        string kind = r.TryGetProperty("kind", out var k) ? k.GetString() ?? "" : "";
+        string name = r.TryGetProperty("name", out var n) ? NwnText.Strip(n.GetString() ?? "") : "";
+        int value = r.TryGetProperty("value", out var v) && v.TryGetInt32(out int i) ? i : 0;
+        return kind switch
+        {
+            "feat" => UiLanguage.F("Requires the feat {0}.", name),
+            "skill" => UiLanguage.F("Requires {0} ranks in {1}.", value, name),
+            "bab" => UiLanguage.F("Requires a base attack bonus of +{0}.", value),
+            "arcspell" => UiLanguage.F("Requires the ability to cast level {0} arcane spells.", value),
+            "spell" => UiLanguage.F("Requires the ability to cast level {0} spells.", value),
+            "save" => UiLanguage.F("Requires a base {0} save of {1}.", name, value),
+            "classnot" => UiLanguage.F("Cannot be taken by a {0}.", name),
+            "nobarred" => UiLanguage.T("Cannot have given up that school of magic."),
+            "lang" => UiLanguage.F("Requires the language {0}.", name),
+            "langpick" => UiLanguage.F("Requires {0} of the listed languages.", value),
+            // PRC 脚本判定的额外前置：服务端把变量翻成短键，这里写成人话（条件和 prc_prereq.nss 一一对应）。
+            "prc" => name switch
+            {
+                "jpm" => UiLanguage.T("Requires the ability to cast level 2 arcane spells, and 2 martial maneuvers plus 1 stance already known."),
+                "monine" => UiLanguage.T("Requires a maneuver in at least 6 different disciplines, and 4 of these skills at 10 ranks: Tumble, Intimidate, Concentration, Balance, Sense Motive, Hide, Jump, Persuade."),
+                "etbl" => UiLanguage.T("Requires a maneuver from both Devoted Spirit and Diamond Mind, and at least one Weapon Focus feat."),
+                _ => "",
+            },
+            "feator" => UiLanguage.F("Requires one of these feats: {0}.", name),
+            "race" => UiLanguage.F("Requires the race: {0}.", name),
+            "classor" => UiLanguage.F("Requires a level in: {0}.", name),
+            _ => "",
+        };
     }
 
     /// <summary>Fills creation in from a build file; the server judges it like picks made by hand.</summary>

@@ -938,6 +938,12 @@ public sealed partial class GameServer : IWorldOutput
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature);
+        // 魔宠规则随存档：进入游戏时把服务器开关调回角色身上记录的值，并让客户端选项同步（主界面改过也会被拉回）。
+        if (creature.Locals.Ints.TryGetValue(OpenWinter.Game.Rules.FamiliarTables.PnpLocal, out int pnpFamiliar))
+        {
+            Combat.RulesToggles.PnpFamiliars = pnpFamiliar != 0;
+            World.Output?.Notify("rules-bound", creature, new { pnpFamiliars = pnpFamiliar != 0 }, creature);
+        }
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);

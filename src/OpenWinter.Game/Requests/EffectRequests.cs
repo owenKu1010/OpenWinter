@@ -1,3 +1,4 @@
+using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using System.Text.Json.Nodes;
@@ -22,6 +23,7 @@ public static class EffectRequests
         foreach (var e in pc.Effects)
         {
             if (e.Hidden) continue;
+
             double remaining = e.DurationType == k.Permanent ? -1 : Math.Max(0, e.ExpiresAt - now);
             list.Add(new JsonObject
             {
@@ -56,4 +58,6 @@ public static class EffectRequests
         if (party.Count > 0) payload["party"] = party;
         output.Notify("active-effects", pc, payload, pc);
     }
+
+
 }

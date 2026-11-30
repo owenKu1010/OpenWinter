@@ -87,8 +87,8 @@ public static class LevelApplier
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
-        // 招式：法术书里记了法术，同时把招式专长补上（施放走 use-feat）
-        if (Rules.ManeuverLearning.Applies(w, cls)) Rules.ManeuverLearning.SyncFeats(w, c, cls);
+        // 招式：法术书里记了法术；招式专长只用于旧存档迁移，不再补回角色专长表
+        if (Rules.ManeuverLearning.Applies(w, cls)) Rules.ManeuverFeatCleanup.Run(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
@@ -106,6 +106,8 @@ public static class LevelApplier
         bool hadCompanion = c.Feats.Contains(NwRules.FeatAnimalCompanion) && !gained.Contains(NwRules.FeatAnimalCompanion);
         if (plan.PickFamiliar)
         {
+            // 魔宠规则跟着存档走：角色第一次选魔宠时定下 PnpFamiliar 本地值，之后升级不再看客户端开关。
+            if (c.Locals.Ints.TryGetValue(FamiliarTables.PnpLocal, out int savedPnp)) ch.PnpFamiliars = savedPnp != 0;
             c.Locals.Ints[FamiliarTables.PnpLocal] = ch.PnpFamiliars ? 1 : 0;
             c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls, ch.PnpFamiliars);
             if (c.FamiliarType < 0 || c.FamiliarType == 255 || !FamiliarTables.Valid(w, ch.PnpFamiliars, c.FamiliarType))

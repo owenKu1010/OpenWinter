@@ -28,10 +28,74 @@ public sealed partial class World
         set => _pnpNeutralClericInflict = value;
     }
 
-    /// <summary>桌面规则下的神力术（Divine Power 按 3.5 结算）。总开关为经典时恒为 false。</summary>
+/// <summary>
+/// 桌面规则下的神力术（Divine Power 按 3.5 结算）。总开关为经典时恒为 false。</summary>
     public bool PnpDivinePower
     {
         get => !ClassicRules && _pnpDivinePower;
         set => _pnpDivinePower = value;
+    }
+
+    // ---- 2026-11-30 主人拍板的细项（默认开 = PnP 行为；总开关选经典时一律关闭）----
+    // 关掉某一项 = 这一项退回经典/原版行为，其余细项不受影响。
+
+    bool _pnpTumbleAc = true, _pnpSpellcraftSave = true, _pnpVision = true, _pnpFiveFootStep = true,
+        _pnpWaterDependency = true, _pnpLanguages = true,
+        _pnpGrapple = true, _pnpQuickened = true;
+
+    /// <summary>翻滚按 3.5：不再给 AC（关 = 每 5 基础级 +1，即经典规则）。</summary>
+    public bool PnpTumbleAc
+    {
+        get => !ClassicRules && _pnpTumbleAc;
+        set => _pnpTumbleAc = value;
+    }
+
+    /// <summary>法术辨识按 3.5：不再给对法术的豁免（关 = 每 5 基础级 +1，即经典规则）。</summary>
+    public bool PnpSpellcraftSave
+    {
+        get => !ClassicRules && _pnpSpellcraftSave;
+        set => _pnpSpellcraftSave = value;
+    }
+
+    /// <summary>黑暗视觉/盲感按种族距离（关 = 不限距离，即经典规则）。</summary>
+    public bool PnpVision
+    {
+        get => !ClassicRules && _pnpVision;
+        set => _pnpVision = value;
+    }
+
+    /// <summary>5 尺快步（关 = 没有通用 5 尺快步，即经典规则）。</summary>
+    public bool PnpFiveFootStep
+    {
+        get => !ClassicRules && _pnpFiveFootStep;
+        set => _pnpFiveFootStep = value;
+    }
+
+    /// <summary>水分依赖（关 = 没有，即经典规则）。</summary>
+    public bool PnpWaterDependency
+    {
+        get => !ClassicRules && _pnpWaterDependency;
+        set => _pnpWaterDependency = value;
+    }
+
+    /// <summary>语言系统（关 = 没有，即经典规则）。</summary>
+    public bool PnpLanguages
+    {
+        get => !ClassicRules && _pnpLanguages;
+        set => _pnpLanguages = value;
+    }
+
+    /// <summary>擒抱/绳技按 3.5（关 = 尾缠一轮、不能绑人，即经典规则）。</summary>
+    public bool PnpGrapple
+    {
+        get => !ClassicRules && _pnpGrapple;
+        set => _pnpGrapple = value;
+    }
+
+    /// <summary>瞬发与自发超魔按原书（关 = 原版施法，即经典规则）。</summary>
+    public bool PnpQuickened
+    {
+        get => !ClassicRules && _pnpQuickened;
+        set => _pnpQuickened = value;
     }
 }

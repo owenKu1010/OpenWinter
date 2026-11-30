@@ -29,7 +29,7 @@ public static partial class CreatureRules
     public const double SwimRoundSeconds = 6.0;
 
     /// <summary>May the creature go into deep water: a race with a swim speed, and under tabletop rules any player.</summary>
-    public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && Tabletop(world));
+    public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && !world.ClassicRules);
 
     /// <summary>The Swim check against <see cref="SwimDc"/>.</summary>
     public static bool SwimPasses(int roll, int bonus) => roll + bonus >= SwimDc;
@@ -75,7 +75,7 @@ public static partial class CreatureRules
     /// its Constitution; 0 for creatures that breathe air.
     /// </summary>
     public static int DryRounds(World world, Creature c) =>
-        Tabletop(world) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
+        world.PnpWaterDependency ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
 
     /// <summary>A creature that doesn't need to hold its breath under water.</summary>
     public static bool BreathesWater(World world, Creature c) =>

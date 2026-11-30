@@ -130,8 +130,7 @@ public static class AbilityRequests
         // 本地分支：种族速度的细项（二级开关，默认关闭；见 CreatureSpeed）
         Combat.RulesToggles.PnpRaceSpeedMode = Math.Clamp(r.Int("speedMode", 1), 0, 2);
         Combat.RulesToggles.PnpArmorSpeed = r.Bool("armorSpeed");
-        Combat.RulesToggles.PnpMonkSpeed = r.Bool("monkSpeed");
-        Combat.RulesToggles.PnpBarbarianSpeed = r.Bool("barbarianSpeed");
+        Combat.RulesToggles.PnpClassSpeed = r.Bool("classSpeed");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
         Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
@@ -201,14 +200,21 @@ public static class AbilityRequests
             SetMode(w, pc, mode, !pc.ActionModes.Contains(mode));
             return;
         }
-        if (!IsActiveFeat(w, feat) || !CreatureRules.OwnsFeat(w, pc, feat)) return;
+        Rules.ManeuverFeatCleanup.Run(w, pc);
+        bool maneuver = Rules.PrcManeuvers.IsManeuverFeat(w, pc, feat);
+        if (!IsActiveFeat(w, feat) || (!maneuver && !CreatureRules.OwnsFeat(w, pc, feat))) return;
+        if (maneuver && !Rules.PrcManeuvers.IsKnownManeuver(w, pc, feat))
+        {
+            w.Output?.SendMessage(pc, "You have not learned this maneuver in your spellbook.");
+            return;
+        }
         // 招式：必须在准配备里（十字军看本回合授予）、且本场遭遇没消耗过
         if (!Rules.PrcManeuvers.CanUse(w, pc, feat, out string maneuverWhy))
         {
             if (maneuverWhy.Length > 0) w.Output?.SendMessage(pc, maneuverWhy);
             return;
         }
-        if (!CreatureRules.HasFeat(w, pc, feat))
+        if (!maneuver && !CreatureRules.HasFeat(w, pc, feat))
         {
             w.Output?.SendMessage(pc, $"You have no uses of {FeatName(w, feat)} left.");
             return;

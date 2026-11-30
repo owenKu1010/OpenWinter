@@ -34,10 +34,16 @@
 | Effects: no white squares; animated chunk models | 没有贴图也没有模型的发射器原本画成白色方块（一百多个特效模型有这种发射器），现在不画；以带动画的小模型当粒子的特效（冰风暴的冰锥、流星雨的流星等）原本不显示，现在逐个生成并播放（不套用发射器的速度与重力；原版画面未对照） |
 | Spells: area indicator | 现代界面瞄准范围法术时在地面画出作用范围（圆、环、锥、直线、墙），颜色按 `spells.2da` 的 `TargetFlags`；`spells.2da` 与脚本实际范围不一致的法术用 `AoeScriptShapes.g.cs` 的数值（按行号对应原版与 PRC8，改过法术表行号的模组可能对错）。来自 OpenDragonUI（拳白）补丁 |
 | Spells: prestige casting follows the chosen class | 进阶职业让玩家选过 `…_SPELLCASTING_<职业>` 专长时，施法等级加给所选职业；没有这种专长时照旧加给第一个同类施法职业。来自 OpenDragonUI（拳白）补丁 |
+| Spells: caster level sources | 法术书「施法者等级」的悬浮提示拆成来源明细：本职等级、进阶职业按 `ArcCastProg`／`DivCastProg` 加进来的级数、半施法者／`CLMultiplier` 合并成一条、脚本的 `CasterLevelModifier`／`CasterLevelOverride`；每行求和必须等于显示的等级。同一处还显示法术豁免 DC 的组成（10 + 环数 + 施法属性 + 学派专攻 + 全局修正）和每环法术位的来源（表值／高属性／专精／物品／脚本）。服务端只提供明细，规则数值不变；客户端只是把它显示在悬浮提示里。相关代码 `SpellbookRequests.CasterLevelSources`／`SpellDc`／`SlotBonuses`，测试 `CasterLevelSourcesTests`、`SpellDcFormulaTests`、`SpellSlotBonusTests` |
+| Convenience: marker kept in the release | 发行包保留 `mods/convenience.txt`，它只负责让「选项 → 游戏玩法 → 便利性调整」这一页出现；页内每个开关仍默认全关。删掉标记就整页消失，和上游默认行为一致。 |
 | Riding: the rider has a body again | 骑乘／冲锋体型只有骨架，要借 `phenotype.2da` `DefaultPhenoType` 指定体型的身体部件；原本没有借，骑手整个看不见（只剩马、武器、头盔），也就点不到自己叫出下马选单 |
 | Wings and tails move with their own animations | 翅膀的蒙皮网格没有换算骨头编号，绑到角色身上同编号的骨头，待机时一片翻立、做动作时撕裂；现在跟着角色播放同名动画（没有同名的播 `pause1`），马（尾巴栏位）因此也会跑步 |
 | Seats: stand up where you sat down from | 起身原本固定往北 0.6 公尺（上游依原版量测），长凳北侧是桌子或墙时会卡住；现在回到坐下前的位置，没有纪录（读档后）才照旧 |
 | Skins and tints leave particles alone | 石肤、树肤、石化等换贴图（与发光上色）的效果原本连生物身上的粒子系统一起换材质，土元素的火焰与烟变成巨大的石头色／黑色平板；现在只作用在模型表面 |
+| Convenience: roll for ability scores | 掷骰开卡原本挂在选装 mod（`mods/chargen-roll.txt`）上，标记文件在就出现、不在就消失；现在改成**游戏自带 + 便利性调整开关**：关着时规则集 → 属性生成里看不到「掷骰（4d6 去最低）」，打开才出现。服务端照旧复核（`World.CharGenRoll`），关着时把 `abilityRule=1` 回落成 30 购点。代码标记 `FORK(zh-convenience)` |
+| Convenience: Swordsage weapon focus | 贤者之剑（Swordsage）送的 `SwordsageWeaponFocus*` 是一组独立 feat，原版前置判定不认，寿门传人要的「武器专攻（徒手）」、传奇武器专攻要的「武器专攻」都选不了。便利性调整开关打开后，前置判定里把它们视同真实武器专攻（按 `baseitems.2da` 的 `WeaponFocusFeat` 列反查，不硬编码 feat 号）；只影响能不能选，不改战斗数值。代码标记 `FORK(zh-convenience)` |
+| Content: `userpatch.ini` patch haks | 原版 NWN:EE 的 `用户目录\userpatch.ini` 在 OpenWinter 里完全没被读过（HD 模型包、服务器规则补丁都装不进去）。现在 `ResMan.AddPatchHaks()` 解析 `[Patch]` 段，hak 先找 `用户目录\patch\`，再找 `hak\` 与工坊；加载在 development 之后、模块 hak 之前，覆盖模块 hak。服务端与客户端都读。代码标记 `FORK(zh-content)` |
+| Content: Steam Workshop | 工坊订阅原本只在 `fork_optional.2da` 里按名字查 hak。现在：① 每个订阅的 `override\` 目录加为资源源（低于玩家自己的 override、高于本体）；② 模块 hak 列表解析时也会在工坊各订阅的 `hak\` 里找。工坊里的 `.mod` 暂不进「本地模块」列表 |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 
@@ -89,3 +95,14 @@ powershell -File build\zh\make-release.ps1 -Upstream OpenWinter-0.2.0-windows-x6
 - 部分界面文字还是英文（多为拼接出来的句子）。实机只确认过现代界面的主菜单、模块列表、选项、按键页、DM 工具列与对生物打开的轮盘菜单。
 - 升级选新职业、对话、任务日志、头顶气泡尚未完整实测。
 - 修改了界面资源（场景、图片）时，需要用 Godot 4.7 .NET 版重新导出 `.pck`，上面的打包方式不够用。
+
+## 代码里的 fork 标记
+
+本分叉改动的地方都留了可搜索的行内注释，方便下次合并上游时定位：
+
+```
+FORK(zh-convenience)   便利性调整相关（掷骰开卡、贤者之剑专攻…）
+FORK(zh-content)       内容加载相关（userpatch.ini、Steam 创意工坊）
+```
+
+搜索方式：`grep -rn "FORK(zh" src client`。合并上游时如果这些行被冲突或覆盖，说明对应的分叉功能被冲掉了。

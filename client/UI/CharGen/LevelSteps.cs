@@ -449,6 +449,8 @@ public sealed class LevelSteps
         }
         if (plan.PickFamiliar)
         {
+            // 魔宠规则已经写进这个存档（角色本地值）时，升级时不再让玩家切规则，直接用存档里的。
+            if (Model.PnpFamiliarsLocked) ch.PnpFamiliars = Model.PnpFamiliarsDefault;
             box.AddChild(PnpFamiliarToggle(ch));
             var familiarTable = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? Model.PnpFamiliars : Model.Familiars;
             AssociateRow(box, "Familiar", familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
@@ -466,8 +468,10 @@ public sealed class LevelSteps
         {
             Text = UiLanguage.T("PnP familiars (3.5)"),
             ButtonPressed = has && ch.PnpFamiliars,
-            Disabled = !has,
-            TooltipText = has
+            Disabled = !has || Model.PnpFamiliarsLocked,
+            TooltipText = Model.PnpFamiliarsLocked
+                ? UiLanguage.T("This save already fixed its familiar rule; it can't be switched here.")
+                : has
                 ? UiLanguage.T("On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: the classic NWN familiars such as pixie, imp, fire or ice bat.")
                 : UiLanguage.T("This module has no prc_familiar table; only the classic NWN familiars are available."),
         };

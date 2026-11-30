@@ -30,6 +30,24 @@ public static partial class CreatureRules
     }
 
     /// <summary>
+    /// 这个施法者**每个学派**的专攻 DC 加成（Focus / Greater / Epic 取最高一档；0 的不返回）。
+    /// 界面拿它把 DC 公式写全：法术专攻只影响对应学派，没法在「职业」这一层写成一个数。
+    /// </summary>
+    public static List<(int School, int Bonus)> SpellFocusBySchool(World w, Creature c)
+    {
+        var list = new List<(int, int)>();
+        foreach (var (letter, f) in SchoolFocus)
+        {
+            int bonus = 0;
+            if (HasFeat(w, c, f.Epic, ignoreUses: true)) bonus = Ruleset.Int(w, "FEAT_EPIC_SPELL_FOCUS_BONUS", 6);
+            else if (HasFeat(w, c, f.Greater, ignoreUses: true)) bonus = Ruleset.Int(w, "FEAT_GREATER_SPELL_FOCUS_BONUS", 4);
+            else if (HasFeat(w, c, f.Focus, ignoreUses: true)) bonus = Ruleset.Int(w, "FEAT_SPELL_FOCUS_BONUS", 2);
+            if (bonus != 0) list.Add((Spells.SpellTable.SchoolOfLetter(letter), bonus));
+        }
+        return list;
+    }
+
+    /// <summary>
     /// GetSpellSaveDC: 10 + spell level (for the casting class, else innate) + casting ability modifier
     /// + spell focus, for the spell the object is casting (<see cref="GameObject.LastSpell"/>).
     /// Items and areas of effect carry an explicit DC.

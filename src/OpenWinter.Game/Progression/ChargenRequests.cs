@@ -40,12 +40,38 @@ public static class ChargenRequests
                 case "chargen-validate": Reply("chargen-plan", Validate(w, data)); break;
                 case "chargen-create": Create(server, s, data, Reply); break;
                 case "chargen-associate": Reply("chargen-associate", AssociateSheet(w, data)); break;
+                case "chargen-class-prereqs": Reply("chargen-class-prereqs", ClassPrereqs(w, data)); break;
             }
         }
         catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or FormatException or IndexOutOfRangeException or ArgumentException)
         {
             w.Scripts?.Log($"[chargen] {kind} from {s.PlayerName}: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// 收藏职业的前置要求：请求 <c>{classes:[id,...]}</c>，答复 <c>[{class,name,icon,reqs:[{kind,name,value}]}]</c>。
+    /// 只读 <c>cls_pres_*</c> 表，不看角色，所以建角第一步就能看（预stige 职业也能看）。
+    /// </summary>
+    static object ClassPrereqs(World w, JsonElement data)
+    {
+        var list = new List<object>();
+        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("classes", out var ids) || ids.ValueKind != JsonValueKind.Array)
+            return list;
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var e in ids.EnumerateArray())
+        {
+            if (!e.TryGetInt32(out int cls) || !ProgressionRules.ClassExists(w, cls)) continue;
+            list.Add(new
+            {
+                @class = cls,
+                name = ProgressionRules.ClassName(w, cls),
+                icon = classes.Get(cls, "Icon").ToLowerInvariant(),
+                reqs = ProgressionRules.PrerequisiteRequirements(w, cls)
+                    .Select(x => new { kind = x.Kind, name = x.Name, value = x.Value }).ToArray(),
+            });
+        }
+        return list;
     }
 
     /// <summary>The chargen-plan payload: plan for the first level plus identity errors (name, abilities, portrait, ...).</summary>
@@ -214,7 +240,7 @@ public static class ChargenRequests
 
     // The same data in game (level-up window).
     [ClientRequest("chargen-data")]
-    static void DataInGame(Request r) => r.World.Output?.Notify("chargen-data", r.Player, ChargenData.Static(r.World), r.Player);
+    static void DataInGame(Request r) => r.World.Output?.Notify("chargen-data", r.Player, ChargenData.Static(r.World, r.Player), r.Player);
 
     [ClientRequest("chargen-associate")]
     static void AssociateInGame(Request r) => r.World.Output?.Notify("chargen-associate", r.Player, AssociateSheet(r.World, r.Data), r.Player);

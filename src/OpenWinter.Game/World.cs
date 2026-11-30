@@ -48,6 +48,16 @@ public sealed partial class World
     /// </summary>
     public bool BuffInstant;
 
+    /// <summary>
+    /// 便利性调整「贤者之剑专攻视作武器专攻」：打开后 SwordsageWeaponFocus* 这一组 feat 在**前置判定**里等同于
+    /// 真实的武器专攻（寿门传人要的徒手专攻、传奇武器专攻要的武器专攻都会被满足）。只影响能不能选，不改战斗数值。
+    /// </summary>
+    public bool SwordsageWeaponFocus;
+
+    // FORK(zh-convenience): 掷骰开卡。打开后 DND3R 规则集的「属性生成」里才多出「掷骰（4d6 去最低）」。
+    // 上游合并时请保留：对应 ConvenienceSettings.CharGenRoll，与 mods/chargen-roll.txt 无关。
+    public bool CharGenRoll;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;

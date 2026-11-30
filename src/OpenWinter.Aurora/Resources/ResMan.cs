@@ -115,6 +115,8 @@ public sealed partial class ResMan : IDisposable
     public void AddBaseGame(bool includeUserOverride = true)
     {
         if (includeUserOverride) Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+        // Steam 创意工坊订阅：每个订阅的 override\ 目录，优先级低于你自己的 override、高于游戏本体。
+        AddWorkshopOverride();   // FORK(zh-content): Steam 创意工坊订阅的 override
         // nwn_retail.key (data/ovr.bif) patches the base data: newer classes/spells/skills/ruleset 2DAs, damagetypes.2da, ...
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
@@ -151,11 +153,14 @@ public sealed partial class ResMan : IDisposable
         {
             var dev = Path.Combine(paths.UserRoot, "development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
+            // userpatch.ini 的 patch hak：比模块 hak 优先（development 之后、模块 hak 之前）
+            rm.AddPatchHaks();   // FORK(zh-content): userpatch.ini   // FORK(zh-content): userpatch.ini 的 patch hak，比模块 hak 优先
             module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
             var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
             foreach (var hak in ModuleHaks(ifo))
             {
-                var path = paths.Hak(hak);
+                // hak 也可能来自 Steam 创意工坊订阅，不只是用户目录和游戏目录
+                var path = rm.ResolveHak(hak) ?? paths.Hak(hak);   // FORK(zh-content): 模块 hak 也去工坊里找
                 if (File.Exists(path)) rm.Add(new ErfSource(path));
                 else rm.MissingHaks.Add(hak);
             }
@@ -181,9 +186,11 @@ public sealed partial class ResMan : IDisposable
     public static ResMan ForClient(GamePaths paths, IEnumerable<string> haks, string customTlk, IReadOnlyDictionary<string, string>? downloaded = null, IEnumerable<string>? modulePackages = null)
     {
         var rm = new ResMan(paths);
+        // 客户端也读 userpatch.ini：patch hak 要在模块 hak 之前，才能盖住它们
+        rm.AddPatchHaks();   // FORK(zh-content): userpatch.ini
         foreach (var hak in haks)
         {
-            var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);
+            var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : rm.ResolveHak(hak) ?? paths.Hak(hak);   // FORK(zh-content)
             if (File.Exists(path)) rm.Add(new ErfSource(path));
             else rm.MissingHaks.Add(hak);
         }

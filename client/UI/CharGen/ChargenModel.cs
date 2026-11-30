@@ -25,7 +25,7 @@ public sealed class ChargenModel
     public readonly List<(int LawChaos, int GoodEvil, string Name)> Alignments = new();
     public int AbilityMin = 8, AbilityMax = 18, PrimaryMin = 8;
     public int[] Cost = Array.Empty<int>();
-    public bool CustomPortraits, Recommended, PnpFamiliarsDefault;
+    public bool CustomPortraits, Recommended, PnpFamiliarsDefault, PnpFamiliarsLocked;
     public int Wings, Tails;
     readonly JsonDocument _doc;
 
@@ -50,6 +50,7 @@ public sealed class ChargenModel
         Fill("pnpFamiliars", m.PnpFamiliars);
         Fill("companions", m.Companions); Fill("phenotypes", m.Phenotypes); Fill("soundsets", m.SoundSets); Fill("masterfeats", m.MasterFeats);
         m.PnpFamiliarsDefault = root.TryGetProperty("pnpFamiliarsDefault", out var pfd) && pfd.ValueKind == JsonValueKind.True;
+        m.PnpFamiliarsLocked = root.TryGetProperty("pnpFamiliarsLocked", out var pfl) && pfl.ValueKind == JsonValueKind.True;
         foreach (var a in root.GetProperty("alignments").EnumerateArray())
             m.Alignments.Add((a.GetProperty("lawChaos").GetInt32(), a.GetProperty("goodEvil").GetInt32(), S(a, "name")));
         var pb = root.GetProperty("pointBuy");

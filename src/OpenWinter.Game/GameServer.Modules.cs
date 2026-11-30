@@ -58,9 +58,19 @@ public sealed partial class GameServer
                 PnpSpontaneousCasting = old.PnpSpontaneousCasting,
                 PnpNeutralClericInflict = old.PnpNeutralClericInflict,
                 PnpDivinePower = old.PnpDivinePower,
+                PnpTumbleAc = old.PnpTumbleAc,
+                PnpSpellcraftSave = old.PnpSpellcraftSave,
+                PnpVision = old.PnpVision,
+                PnpFiveFootStep = old.PnpFiveFootStep,
+                PnpWaterDependency = old.PnpWaterDependency,
+                PnpLanguages = old.PnpLanguages,
+                PnpGrapple = old.PnpGrapple,
+                PnpQuickened = old.PnpQuickened,
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
                 BuffInstant = old.BuffInstant,
+            SwordsageWeaponFocus = old.SwordsageWeaponFocus,
+            CharGenRoll = old.CharGenRoll,   // FORK(zh-convenience)
             };
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)

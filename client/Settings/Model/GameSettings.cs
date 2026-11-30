@@ -205,8 +205,17 @@ public sealed class InterfaceSettings
 {
     /// <summary>删除角色时不再弹确认框（本地分支：选人界面的删除按钮）。</summary>
     public bool SkipDeleteConfirm { get; set; }
+    /// <summary>
+    /// 建角界面收藏的职业（最多 8 个，存 class id，按收藏顺序），用来在「收藏前置」里一起看这些职业的前置要求。
+    /// </summary>
+    public List<int> FavoriteClasses { get; set; } = new();
     /// <summary>Interface scale (0 = automatic from the window height).</summary>
     public float UiScale { get; set; }
+    /// <summary>
+    /// 界面字号倍率（只放大/缩小文字，不动布局；整体缩放是 <see cref="UiScale"/>）。
+    /// 0.80–1.50，默认 1.00。已经画出来的旧控件要等窗口重建才变。
+    /// </summary>
+    public float FontScale { get; set; } = 1f;
     public bool Glass { get; set; } = true;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
@@ -284,6 +293,7 @@ public sealed class InterfaceSettings
         ChatSecondaryLines = Math.Clamp(ChatSecondaryLines, 0, 60);
         ChatExcluded ??= new();
         UiScale = UiScale <= 0 || float.IsNaN(UiScale) ? 0 : Math.Clamp(UiScale, 0.75f, 2f);
+        FontScale = float.IsNaN(FontScale) || FontScale <= 0 ? 1f : Math.Clamp(FontScale, 0.8f, 1.5f);
         ChatFontSize = Math.Clamp(ChatFontSize, 11, 24);
         OverheadTextSize = OverheadTextSize <= 0 ? 16 : Math.Clamp(OverheadTextSize, 11, 30);
         TextBubbleMode = Math.Clamp(TextBubbleMode, 0, 2);
@@ -358,8 +368,18 @@ public sealed class GameplaySettings
     public bool PnpDivinePower { get; set; }
     public int PnpRaceSpeedMode { get; set; } = 1;
     public bool PnpArmorSpeed { get; set; }
-    public bool PnpMonkSpeed { get; set; }
-    public bool PnpBarbarianSpeed { get; set; }
+    /// <summary>武僧/野蛮人的职业快速移动（合并成一个开关）。</summary>
+    public bool PnpClassSpeed { get; set; }
+
+    // ---- 2026-11-30 主人拍板的细项：默认开 = PnP 行为；总开关选经典时由 World 侧强制关闭 ----
+    public bool PnpTumbleAc { get; set; } = true;
+    public bool PnpSpellcraftSave { get; set; } = true;
+    public bool PnpVision { get; set; } = true;
+    public bool PnpFiveFootStep { get; set; } = true;
+    public bool PnpWaterDependency { get; set; } = true;
+    public bool PnpLanguages { get; set; } = true;
+    public bool PnpGrapple { get; set; } = true;
+    public bool PnpQuickened { get; set; } = true;
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
@@ -415,6 +435,15 @@ public sealed class ConvenienceSettings
     /// 不消耗某个具体准备的次数。默认关。
     /// </summary>
     public bool FiveESpellPrep { get; set; }
+
+    /// <summary>
+    /// 贤者之剑（Swordsage）送的是 SwordsageWeaponFocus* 一组独立 feat，原版前置判定不认。打开后它们在前置判定里
+    /// 等同于真实的武器专攻：寿门传人要的「武器专攻（徒手）」、传奇武器专攻要的「武器专攻」都会满足。默认关。
+    /// </summary>
+    public bool SwordsageWeaponFocus { get; set; }
+
+    // FORK(zh-convenience): 掷骰开卡开关。默认关；关着时规则集里看不到那一项。
+    public bool CharGenRoll { get; set; }
 }
 
 /// <summary>

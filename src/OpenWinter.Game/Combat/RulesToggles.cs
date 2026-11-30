@@ -37,8 +37,8 @@ public static class RulesToggles
     public static int PnpRaceSpeedMode = 1;
     /// <summary>盔甲速度：中甲 ×0.75、重甲 ×0.666（PRC prc_speed 口径）。默认关，跟上游简化口径。</summary>
     public static bool PnpArmorSpeed;
-    public static bool PnpMonkSpeed;
-    public static bool PnpBarbarianSpeed;
+    /// <summary>职业快速移动（武僧/野蛮人）按桌面规则（英尺表）；关 = NWN 原版百分比。两项合并为一个开关。</summary>
+    public static bool PnpClassSpeed;
 
     /// <summary>PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）而不是 NWN 的 hen_familiar（皮克精等）。</summary>
     public static bool PnpFamiliars;

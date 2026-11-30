@@ -305,7 +305,9 @@ public sealed class UseFeatAction : GameAction
     {
         if (_cast != null) return _cast.Step(world, owner, dt);
         if (_attack != null) return _attack.Step(world, owner, dt);
-        if (owner is not Creature c || !Spells.CastSpellAction.CanAct(world, c) || !CreatureRules.HasFeat(world, c, Feat)) return ActionStatus.Failed;
+        if (owner is not Creature c || !Spells.CastSpellAction.CanAct(world, c)) return ActionStatus.Failed;
+        bool maneuver = PrcManeuvers.IsManeuverFeat(world, c, Feat);
+        if (!maneuver && !CreatureRules.HasFeat(world, c, Feat)) return ActionStatus.Failed;
         if (!UseFeatEvent(world, c, Feat, SubFeat, Target, TargetLocation)) return ActionStatus.Failed;
         var feats = world.Resources.TwoDA("feat");
         if (Feat == Combat.ForkCompanion.FeatKnack && SubFeat <= 0 && Combat.ForkClassRules.Pnp(world)) SubFeat = Math.Max(0, Combat.ForkCompanion.KnackSpell(c));
@@ -325,7 +327,7 @@ public sealed class UseFeatAction : GameAction
         }
         // Native turn_queue: Turn Undead spends its use at the end of preparation,
         // not when it enters the queue. Other feat families remain unmeasured.
-        if (Feat != NwRules.FeatTurnUndead || spell < 0)
+        if (!maneuver && (Feat != NwRules.FeatTurnUndead || spell < 0))
             CreatureRules.AdjustFeatUses(world, c, Feat, -1);
         // Attack feats (knockdown, disarm, called shot, smite, stunning fist, ...) become the next attack, and the action
         // goes on as an attack (nwserver ai_feat_use: GetCurrentAction is ACTION_ATTACKOBJECT and the fight continues).
