@@ -49,7 +49,7 @@ public static partial class CreatureRules
     {
         bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true);
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
-        if (!feat && !effect) return 0;
+        if (!feat && !effect) return ForkRaceFeats.Darkvision(world, c);
         if (!Tabletop(world)) return int.MaxValue;
         int feet = 0;
         if (feat)
@@ -57,14 +57,14 @@ public static partial class CreatureRules
             var spec = world.Resources.TwoDA("racialtypes").Get(c.Race, "ForkDarkvision");
             feet = spec.Length > 0 ? DarkvisionFeet(spec, c.TotalLevel) : StandardDarkvisionFeet;
         }
-        return effect ? Math.Max(feet, StandardDarkvisionFeet) : feet;
+        return (effect ? Math.Max(feet, StandardDarkvisionFeet) : feet) + ForkRaceFeats.Darkvision(world, c);
     }
 
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
     public static int BlindsightFeet(World world, Creature c)
     {
         int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
-        return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
+        return feet > 0 && !Tabletop(world) ? int.MaxValue : Math.Max(feet, ForkRaceFeats.Blindsight(world, c));
     }
 
     /// <summary>How many times as far a light the creature carries reaches: the race's ForkTorchLight (2 for a fire hobgoblin), 1 otherwise and under classic rules.</summary>

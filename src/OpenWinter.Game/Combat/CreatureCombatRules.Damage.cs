@@ -26,7 +26,7 @@ public sealed partial class CreatureCombatRules
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c);
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c) + ForkRaceWords.DamageBonus(_w, this, a, s);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -50,6 +50,7 @@ public sealed partial class CreatureCombatRules
         if (DirtyFightingActive(c)) d.Add(baseType, a.Dice.Roll(1, RI("DIRTY_FIGHTING_BONUS_DICE", 4)));
         SneakAttack(a, d, baseType);
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
+        if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
 
         // Penalties.
         int penalty = 0;

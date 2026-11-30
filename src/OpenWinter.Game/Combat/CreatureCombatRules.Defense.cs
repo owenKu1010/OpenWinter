@@ -36,7 +36,8 @@ public sealed partial class CreatureCombatRules
         // Weapon combat retains Dexterity under paralysis/stun/sleep; scripted touch attacks use the
         // helpless score of 3 (native touch_states), while only entanglement does so for weapons.
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(Stats(a.Weapon)), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
-        if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex);
+        int insight = ForkRaceWords.ArmorClass(_w, t);
+        if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight;
         int dodge = parts.Dodge;
         if (a.TargetDeniedDex)
         {
@@ -50,10 +51,11 @@ public sealed partial class CreatureCombatRules
             if (Has(t, CombatK.FeatDodge) && (opponent == a.Attacker.Id || opponent == GameObject.InvalidId))
                 dodge += RI("DODGE_AC_BONUS", 1);
             if (a.Kind == AttackKind.Opportunity && Has(t, CombatK.FeatMobility)) dodge += RI("MOBILITY_DODGE_BONUS", 4);
+            dodge += ForkRaceWords.DodgeAgainst(_w, t, a.Attacker);
             dodge = Math.Min(dodge, RI("MAX_AC_DODGE_MOD", 20));
         }
         parts.Dodge = dodge;
-        int ac = parts.Total;
+        int ac = parts.Total + insight;
         int eaStep = RulesToggles.PnpExpertise ? RulesToggles.ExpertiseStep(t) : 0;
         if (eaStep > 0) ac += eaStep;
         else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);

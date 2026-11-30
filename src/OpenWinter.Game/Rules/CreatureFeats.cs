@@ -89,6 +89,7 @@ public static partial class CreatureRules
         var feats = w.Resources.TwoDA("feat");
         int f = HighestOwnedFeat(w, c, feat);
         if (f < 0) return 0;
+        if (ForkRaceFeats.DevilUses(w, c, f) is >= 0 and var devil) return devil;
         // A rank supplied only by EffectBonusFeat/item bonus feats has unlimited uses.
         if (!c.Feats.Contains(f)) return -1;
         var raw = feats.Get(f, "USESPERDAY");

@@ -207,6 +207,7 @@ public static partial class CreatureRules
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        ForkRaceWords.OnRest(w, c);
         w.MarkChanged(c);
     }
 

@@ -54,6 +54,7 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: false) is > 0 and var harm) { e = e.Clone(); e.Ints[0] += harm; }
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx == null) return e;
         bool swap = ctx.Energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != ctx.Energy;
@@ -155,6 +156,7 @@ public sealed partial class SpellSystem
     /// <summary>Called for each heal effect a script applies: the engine's share of Empower.</summary>
     public Effect AdjustHeal(Effect e, GameObject target)
     {
+        if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: true) is > 0 and var more) { e = e.Clone(); e.Ints[0] += more; }
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx is not { Empower: true }) return e;
         var copy = e.Clone();

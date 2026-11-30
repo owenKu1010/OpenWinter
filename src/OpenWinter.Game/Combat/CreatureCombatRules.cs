@@ -303,7 +303,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         a.AttackerUnseen = !CombatHooks.CanSee(_w, t, att) && !(HasEffect(att, CombatK.EffectDarkness) && CombatVision.CanSee(_w, t, att, darkness: false));
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
-        a.FlatFooted = theirTarget == GameObject.InvalidId;
+        a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
         a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t);
         a.Flanked = theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
     }
