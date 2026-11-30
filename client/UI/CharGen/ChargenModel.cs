@@ -165,6 +165,11 @@ public sealed class LevelPlanView
     public int BarredSchools;
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
+
+    /// <summary>Skill points left with these picks, which the server may not have judged yet.</summary>
+    public int SkillLeftWith(IReadOnlyDictionary<int, int> picks) =>
+        SkillAvailable - picks.Sum(k => k.Value * (Skills.Any(s => s.Id == k.Key) ? Skills.First(s => s.Id == k.Key).Cost : 2));
+
     public int GeneralSlots, BonusSlots;
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
     public List<SpellPickView> Spells = new();

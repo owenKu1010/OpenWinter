@@ -289,6 +289,7 @@ Class skills cost one point per rank, cross-class skills two. Unspent points are
 Class skills cost one point per rank, cross-class skills two. Ranks are capped at level + 3 (half that for skills none of your classes has). Unspent points are saved for later levels.	本职技能每级花 1 点，跨职技能花 2 点。技能上限为等级 + 3（所有职业都没有的技能减半）。没用完的点数留到之后。
 Skill points	技能点
 Remove a rank	减少一级
+Hold Shift while clicking to go straight to the highest or lowest rank.	按住 Shift 点击，直接升到最高或降到最低。
 Search skills	搜索技能
 Search feats	搜索专长
 Feats to choose	可选专长

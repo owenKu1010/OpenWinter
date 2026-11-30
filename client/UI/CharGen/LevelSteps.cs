@@ -1,3 +1,4 @@
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using OpenWinter.Game.Progression;
@@ -127,7 +128,15 @@ public sealed class LevelSteps
             name.ClipText = true;
             h.AddChild(name);
             if (info?.Str("ability") is { Length: > 0 } ab) h.AddChild(Chip.Create(ab.ToUpperInvariant(), Palette.TextSecondary, fontSize: 10));
-            var minus = Round("−", added <= 0, () => { ch.Skills[id] = Math.Max(0, ch.SkillRanks(id) - 1); if (ch.Skills[id] == 0) ch.Skills.Remove(id); Changed?.Invoke(); }, "Remove a rank");
+            void Click(bool up)
+            {
+                int now = ch.SkillRanks(id);
+                ch.Skills[id] = SkillRankStep.After(now, up, Input.IsKeyPressed(Key.Shift), s.Current, s.Max, s.Cost, plan.SkillLeftWith(ch.Skills));
+                if (ch.Skills[id] == 0) ch.Skills.Remove(id);
+                Changed?.Invoke();
+            }
+            string shift = "\n" + UiLanguage.T("Hold Shift while clicking to go straight to the highest or lowest rank.");
+            var minus = Round("−", added <= 0, () => Click(false), UiLanguage.T("Remove a rank") + shift);
             h.AddChild(minus);
             var ranks = Ui.Text(added > 0 ? $"{s.Current}+{added}" : s.Current.ToString(), Ui.TextStyle.Number, added > 0 ? Palette.AccentBright : Palette.Text, Palette.FontLarge);
             ranks.CustomMinimumSize = new Vector2(48, 0);
@@ -135,8 +144,8 @@ public sealed class LevelSteps
             ranks.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             h.AddChild(ranks);
             bool atMax = s.Current + added >= s.Max;
-            var plus = Round("+", atMax || plan.SkillLeft < s.Cost, () => { ch.Skills[id] = ch.SkillRanks(id) + 1; Changed?.Invoke(); },
-                atMax ? UiLanguage.F("At the maximum of {0} ranks", s.Max) : UiLanguage.F("Add a rank ({0} points)", s.Cost));
+            var plus = Round("+", atMax || plan.SkillLeft < s.Cost, () => Click(true),
+                atMax ? UiLanguage.F("At the maximum of {0} ranks", s.Max) : UiLanguage.F("Add a rank ({0} points)", s.Cost) + shift);
             h.AddChild(plus);
             var max = Ui.Text(UiLanguage.F("max {0}", s.Max), Ui.TextStyle.Caption);
             max.CustomMinimumSize = new Vector2(46, 0);
