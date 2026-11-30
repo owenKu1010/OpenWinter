@@ -54,6 +54,8 @@ public static partial class ProgressionRules
         int lc = CreatureRules.LawChaos(lawChaos), ge = CreatureRules.GoodEvil(goodEvil);
         int lcFlag = lc == NwRules.AlignLawful ? 0x02 : lc == NwRules.AlignChaotic ? 0x04 : 0x01;
         int geFlag = ge == NwRules.AlignGood ? 0x08 : ge == NwRules.AlignEvil ? 0x10 : 0x01;
+        // PRC refuses an incarnate of two neutral axes (IncarnateAlignment), which the columns can't say.
+        if (cls == PrcRecommend.Incarnate && lcFlag == 0x01 && geFlag == 0x01 && PrcRecommend.Applies(w)) return false;
         bool match = ((type & 1) != 0 && (restrict & lcFlag) != 0) || ((type & 2) != 0 && (restrict & geFlag) != 0);
         return invert ? match : !match;
     }
