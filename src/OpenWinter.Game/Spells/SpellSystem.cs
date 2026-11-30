@@ -76,10 +76,11 @@ public sealed partial class SpellSystem : IWorldSystem
         int outer = ImpactMeta;
         ImpactMeta = full;
         var locals = caster is Creature lc && info.CastItem == GameObject.InvalidId
-            ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
+            ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local != DcLocal).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
+        var shownDc = caster is Creature dc ? ShowDc(dc, AreaDc(dc, info)) : null;
         PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full));
         try { _world.Scripts.Run(script, caster.Id, ctx); }
-        finally { ImpactMeta = outer; locals?.ForEach(l => l.Dispose()); }
+        finally { ImpactMeta = outer; shownDc?.Dispose(); locals?.ForEach(l => l.Dispose()); }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
@@ -159,6 +160,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if (copy.SaveDC < 0) copy.SaveDC = CreatureRules.SpellSaveDC(_world, creator);
         if (aoe.CasterLevel > 0) copy.CasterLevel = aoe.CasterLevel;
         else aoe.CasterLevel = copy.CasterLevel;
+        copy.AreaDc = AreaDc(creator, info);
         aoe.LastSpell = copy;
     }
 
