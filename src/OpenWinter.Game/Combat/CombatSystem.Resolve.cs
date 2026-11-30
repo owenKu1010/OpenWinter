@@ -52,11 +52,16 @@ public sealed partial class CombatSystem
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
-        o.Roll = Dice.Roll(20);
-        bool hit = o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
-        // A script's modifier for this natural roll (NWNX_Creature_SetAttackRollOverride) also takes away its
-        // automatic hit or miss.
-        if (AttackRollOverride(att, o.Roll) is int rollMod) hit = o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
+        bool RollToHit()
+        {
+            o.Roll = Dice.Roll(20);
+            // A script's modifier for this natural roll (NWNX_Creature_SetAttackRollOverride) also takes away its
+            // automatic hit or miss.
+            if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
+            return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
+        }
+        bool hit = RollToHit();
+        if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
 
         if (hit && tc != null && !a.TargetDeniedDex && !tState.EpicDodgeUsed && HasFeat(tc, CombatK.FeatEpicDodge))
         {
