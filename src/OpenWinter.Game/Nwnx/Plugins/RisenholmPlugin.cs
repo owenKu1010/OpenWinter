@@ -246,15 +246,18 @@ public static class RisenholmPlugin
         var psi = new ProcessStartInfo(cmd) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args.TakeWhile(a => a.Length > 0)) psi.ArgumentList.Add(a);
         var reg = n.Registry;
-        var run = Task.Run(() =>
+        // Threads of its own, not the pool's: the time the script waits is the program's, not a busy pool's, and a program
+        // that hangs holds no pool thread.
+        var run = Task.Factory.StartNew(() =>
         {
             using var p = Process.Start(psi) ?? throw new InvalidOperationException("the program did not start");
-            p.ErrorDataReceived += (_, _) => { };
-            p.BeginErrorReadLine();
+            var errors = p.StandardError.BaseStream;
+            var drain = Task.Factory.StartNew(() => errors.CopyTo(Stream.Null), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             var output = p.StandardOutput.ReadToEnd();
+            drain.Wait();
             p.WaitForExit();
             return output;
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         int timeout = Math.Clamp(reg.EnvInt("NWNX_RISENHOLM_EXECUTE_COMMAND_TIMEOUT", 2000), 0, 30000);
         try
         {
