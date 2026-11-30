@@ -3,41 +3,44 @@ using OpenWinter.Game.Objects;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// The dangers of heat, cold and dust storms (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off).
-/// Only where they are marked, so a module that marks nothing plays as before: the local ints of a trigger, or else of the
-/// area, OW_COLD and OW_HEAT (1 cold or very hot, 2 severe, 3 extreme) and OW_DUST (1); -1 on a trigger is shelter from it.
-/// They touch players and their followers, and neither undead nor constructs.
+/// The dangers of heat, cold, dust storms, thin air, thirst and hunger (a fork addition, tabletop rules; the module local
+/// OW_RULES_CLASSIC turns it off). Only where they are marked, so a module that marks nothing plays as before: the local ints of
+/// a trigger, or else of the area, OW_COLD and OW_HEAT (1 cold or very hot, 2 severe, 3 extreme), OW_DUST (1), OW_ALTITUDE (1, 2),
+/// OW_DRY (1) and OW_BARREN (1); -1 on a trigger is shelter from it. They touch players and their followers, and neither undead nor constructs.
 ///
-/// Fortitude saves, DC 15 and 1 more for each one before, or nonlethal damage: cold every hour (severe every 10 minutes),
-/// 1d6; heat every hour (severe every 10 minutes, extreme every 5), 1d4. Extreme cold takes 1d6 hit points a minute and a save
-/// against 1d4 more; extreme heat 1d6 a minute. Who has been hurt that way is fatigued until that damage is gone, and it
-/// doesn't go while the creature is exposed. Knocked out by nonlethal damage it loses hit points instead. A greater dust storm deals
-/// 1d3 nonlethal damage a round.
+/// Heat and cold: Fortitude saves, DC 15 and 1 more for each one before, or nonlethal damage: cold every hour (severe every 10
+/// minutes), 1d6; heat every hour (severe every 10 minutes, extreme every 5), 1d4. Extreme cold takes 1d6 hit points a minute and
+/// a save against 1d4 more; extreme heat 1d6 a minute; both do to metal armour what Chill Metal and Heat Metal do, over and over.
+/// Who has been hurt that way is fatigued until that damage is gone, and it doesn't go while the creature is exposed. Knocked out by
+/// nonlethal damage it loses hit points instead. Resistance and immunity to cold or fire count against all of it, and who can't be
+/// hurt at all makes no saves.
 ///
 /// Time is the game's, but an interval is never shorter than a minute of real time (an hour of the game is two, as a rule).
 /// Winter clothing (a worn item with the local int OW_WARM): +5 against cold, no saves in mere cold, hourly ones in severe cold;
-/// it or armour: -4 against heat. Survival (taking 10 against DC 15): +4 standing still, +2 unless running. Endure Elements
-/// keeps its owner from everything but extreme heat. The creature locals OW_COLD_SAVE and OW_HEAT_SAVE and the racialtypes.2da
-/// columns ForkPnpColdSave and ForkPnpHeatSave add to the saves.
+/// it or armour: -4 against heat. Survival (taking 10 against DC 15): +4 standing still, +2 unless running, and an ally beside
+/// for each point over the DC has it too. Endure Elements keeps its owner from everything but extreme heat. The creature locals
+/// OW_COLD_SAVE and OW_HEAT_SAVE and the racialtypes.2da columns ForkPnpColdSave and ForkPnpHeatSave add to the saves.
+/// Metal armour is a body armour of 4 or more; the item's local int OW_METAL (1, or -1 for none) decides first.
 /// </summary>
-public sealed class ForkWeatherSystem : IWorldSystem
+public sealed partial class ForkWeatherSystem : IWorldSystem
 {
-    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM",
+    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", MetalLocal = "OW_METAL",
         ColdSaveLocal = "OW_COLD_SAVE", HeatSaveLocal = "OW_HEAT_SAVE", DamageLocal = "OW_WEATHER_NL";
     public const int EndureElements = 50, BaseDc = 15;
-    const int Severe = 2, Extreme = 3, WarmBonus = 5, HeatPenalty = -4;
-    const float Interval = 0.5f, Round = 6f, RealMinute = 60f;
+    const int Severe = 2, Extreme = 3, WarmBonus = 5, HeatPenalty = -4, MetalArmour = 4;
+    const float Interval = 0.5f, Round = 6f, RealMinute = 60f, HelperRange = 10f;
+    /// <summary>The d4 of Chill Metal and Heat Metal in each of their seven rounds.</summary>
+    static readonly int[] MetalDice = [0, 1, 2, 2, 2, 1, 0];
 
     sealed class Exposure
     {
         public bool Cold;
-        public int Checks;
-        public double SinceCheck, SinceHarm;
+        public int Checks, MetalRound;
+        public double SinceCheck, SinceHarm, SinceMetal;
     }
 
     readonly World _world;
     readonly Dictionary<uint, Exposure> _exposed = new();
-    readonly Dictionary<uint, double> _dust = new();
     float _wait;
 
     /// <summary>Rolls a die: returns 1..sides. Tests replace this.</summary>
@@ -46,7 +49,7 @@ public sealed class ForkWeatherSystem : IWorldSystem
     public ForkWeatherSystem(World world)
     {
         _world = world;
-        world.ObjectRemoved += o => { _exposed.Remove(o.Id); _dust.Remove(o.Id); };
+        world.ObjectRemoved += o => Drop(o.Id);
     }
 
     public void Step(float dt)
@@ -63,27 +66,25 @@ public sealed class ForkWeatherSystem : IWorldSystem
     public void Pass(Creature c, double seconds)
     {
         ForkFatigue.Step(_world, c);
-        bool rules = ForkRaceGaps.Tabletop(_world) && !ForkFatigue.Immune(c);
-        if (!rules || c.IsDead)
+        if (!ForkRaceGaps.Tabletop(_world) || ForkFatigue.Immune(c) || c.IsDead)
         {
             Forget(c);
             return;
         }
         if (c.Area == null) return;
         int cold = Mark(c, ColdLocal), heat = Mark(c, HeatLocal);
-        if (heat < Extreme && EffectQueries.HasSpell(c, EndureElements)) cold = heat = 0;
-        else if (cold > 0 && EffectQueries.HasSpell(c, EndureElements)) cold = 0;
-        if (cold > 0 || heat > 0) Expose(c, cold >= heat, Math.Max(cold, heat), seconds);
-        else if (c.Locals.Ints.GetValueOrDefault(DamageLocal) is > 0 and var hurt)
+        if ((cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements))
         {
-            // Out of it the damage goes as any does, and the fatigue with it.
-            hurt = Math.Min(hurt, Nonlethal.Of(c));
-            Hurt(c, hurt);
-            if (hurt == 0) Forget(c);
+            cold = 0;
+            if (heat < Extreme) heat = 0;
         }
-        else _exposed.Remove(c.Id);
-        if (Mark(c, DustLocal) > 0) Dust(c, seconds);
-        else _dust.Remove(c.Id);
+        bool exposed = cold > 0 || heat > 0;
+        var (parched, starved) = Needs(c, seconds, Mark(c, HeatLocal) > 0);
+        Settle(c, exposed, parched, starved);
+        if (exposed) Expose(c, cold >= heat, Math.Max(cold, heat), seconds);
+        else if (Hurt(c, DamageLocal) == 0) _exposed.Remove(c.Id);
+        if (!c.IsDead) Dust(c, seconds);
+        if (!c.IsDead) Altitude(c, seconds);
     }
 
     int Mark(Creature c, string local) => Math.Clamp(ForkTerrain.Marked(c.Area!, c.Position, local, lowest: true), 0, Extreme);
@@ -91,82 +92,176 @@ public sealed class ForkWeatherSystem : IWorldSystem
     /// <summary>Real seconds for some minutes of the game's time.</summary>
     public double Seconds(int minutes) => Math.Max(RealMinute, minutes * _world.Clock.HourMs / 60_000.0);
 
+    /// <summary>
+    /// The nonlethal damage of heat and cold, of thirst and of hunger doesn't heal while its cause goes on; afterwards it goes as any
+    /// does, and the fatigue with it.
+    /// </summary>
+    void Settle(Creature c, bool exposed, bool parched, bool starved)
+    {
+        (string Local, bool On)[] causes = [(DamageLocal, exposed), (ThirstDamageLocal, parched), (HungerDamageLocal, starved)];
+        if (causes.All(x => Hurt(c, x.Local) == 0)) return;
+        int held = causes.Where(x => x.On).Sum(x => Hurt(c, x.Local));
+        if (Nonlethal.Of(c) < held) Nonlethal.Add(_world, c, held - Nonlethal.Of(c));
+        int free = Nonlethal.Of(c) - held;
+        foreach (var (local, on) in causes)
+        {
+            if (on) continue;
+            int left = Math.Min(Hurt(c, local), free);
+            SetHurt(c, local, left);
+            free -= left;
+        }
+        ForkFatigue.SetCause(_world, c, ForkFatigue.Weather, Hurt(c, DamageLocal) > 0);
+        ForkFatigue.SetCause(_world, c, ForkFatigue.Thirst, Hurt(c, ThirstDamageLocal) + Hurt(c, HungerDamageLocal) > 0);
+    }
+
     void Expose(Creature c, bool cold, int severity, double seconds)
     {
         if (!_exposed.TryGetValue(c.Id, out var x) || x.Cold != cold) _exposed[c.Id] = x = new Exposure { Cold = cold };
-        // What the weather did doesn't heal in it.
-        if (c.Locals.Ints.GetValueOrDefault(DamageLocal) is > 0 and var hurt)
-        {
-            if (Nonlethal.Of(c) < hurt) Nonlethal.Add(_world, c, hurt - Nonlethal.Of(c));
-            ForkFatigue.SetWeather(_world, c, true);
-        }
         if (severity >= Extreme && (x.SinceHarm += seconds) >= Seconds(1))
         {
             x.SinceHarm = 0;
             Harm(c, cold, Dice(6));
             if (c.IsDead) return;
         }
-        bool warm = c.Equipment.Values.Any(i => i.Locals.Ints.GetValueOrDefault(WarmLocal) != 0);
+        if (severity >= Extreme && WearsMetal(c))
+        {
+            if ((x.SinceMetal += seconds) >= Round)
+            {
+                x.SinceMetal = 0;
+                int burn = 0;
+                for (int i = MetalDice[x.MetalRound++ % MetalDice.Length]; i > 0; i--) burn += Dice(4);
+                if (burn > 0)
+                {
+                    Harm(c, cold, burn);
+                    if (c.IsDead) return;
+                    Tell(c, cold ? "Your metal armour is freezing cold." : "Your metal armour is searing hot.");
+                }
+            }
+        }
+        else (x.SinceMetal, x.MetalRound) = (0, 0);
+
+        bool warm = Warm(c);
         if (cold && severity == 1 && warm) return;
         int minutes = (cold, severity) switch { (_, 1) => 60, (true, Severe) when warm => 60, (_, Severe) => 10, (true, _) => 1, _ => 5 };
         if ((x.SinceCheck += seconds) < Seconds(minutes)) return;
         x.SinceCheck = 0;
+        int sides = cold && severity < Extreme ? 6 : 4;
+        if (Through(c, cold, sides) == 0) return;
         int dc = BaseDc + x.Checks++;
         if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold)) != CreatureRules.SaveFailed) return;
-        int amount = Dice(cold && severity < Extreme ? 6 : 4);
+        int amount = Dice(sides);
         if (Nonlethal.Of(c) > HitPoints.Current(c))
         {
             Harm(c, cold, amount);
             return;
         }
-        Hurt(c, c.Locals.Ints.GetValueOrDefault(DamageLocal) + amount);
+        amount = Through(c, cold, amount);
+        if (amount <= 0) return;
+        SetHurt(c, DamageLocal, Hurt(c, DamageLocal) + amount);
         Nonlethal.Add(_world, c, amount);
-        ForkFatigue.SetWeather(_world, c, true);
-        if (c.IsPC) _world.Output?.SendMessage(c, cold ? "The cold wears you down." : "The heat wears you down.");
+        ForkFatigue.SetCause(_world, c, ForkFatigue.Weather, true);
+        Tell(c, cold ? "The cold wears you down." : "The heat wears you down.");
     }
 
-    void Dust(Creature c, double seconds)
-    {
-        double since = _dust.GetValueOrDefault(c.Id) + seconds;
-        if (since >= Round)
-        {
-            since = 0;
-            Nonlethal.Add(_world, c, Dice(3));
-        }
-        _dust[c.Id] = since;
-    }
+    static int Type(bool cold) => cold ? Combat.CombatK.DamageCold : Combat.CombatK.DamageFire;
 
-    void Harm(Creature c, bool cold, int amount) =>
-        HitPoints.Damage(_world, c, GameObject.InvalidId, amount, cold ? Combat.CombatK.DamageCold : Combat.CombatK.DamageFire);
+    void Harm(Creature c, bool cold, int amount) => HitPoints.Damage(_world, c, GameObject.InvalidId, amount, Type(cold));
+
+    /// <summary>What of some cold or fire damage gets past the creature's immunities and resistances (using none of them up).</summary>
+    int Through(Creature c, bool cold, int amount) =>
+        Math.Max(0, HitPoints.Defend(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [Type(cold)] = amount }, 0, false, false, null, null, consume: false).Values.Sum());
+
+    static bool Warm(Creature c) => c.Equipment.Values.Any(i => i.Locals.Ints.GetValueOrDefault(WarmLocal) != 0);
+
+    /// <summary>Whether the creature wears metal armour.</summary>
+    public bool WearsMetal(Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var worn)
+        && (worn.Locals.Ints.GetValueOrDefault(MetalLocal) is not 0 and var said ? said > 0 : CreatureRules.ArmourItemAC(_world, worn) >= MetalArmour);
 
     /// <summary>What the creature adds to its saves against the weather.</summary>
     public int SaveBonus(Creature c, bool cold)
     {
         int bonus = c.Locals.Ints.GetValueOrDefault(cold ? ColdSaveLocal : HeatSaveLocal)
             + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, cold ? "ForkPnpColdSave" : "ForkPnpHeatSave", 0);
-        bool warm = c.Equipment.Values.Any(i => i.Locals.Ints.GetValueOrDefault(WarmLocal) != 0);
+        bool warm = Warm(c);
         bool armoured = c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && CreatureRules.ArmourItemAC(_world, worn) > 0;
         if (cold && warm) bonus += WarmBonus;
         if (!cold && (warm || armoured)) bonus += HeatPenalty;
-        var skills = _world.System<Skills.SkillSystem>();
-        int survival = skills.Added(Skills.SkillSystem.SkillSurvival);
-        if (survival >= 0 && 10 + skills.Bonus(c, survival) >= BaseDc && c.Mode != Net.MovementMode.Run)
-            bonus += c.Mode == Net.MovementMode.Stand ? 4 : 2;
-        return bonus;
+        return bonus + Math.Max(OutdoorsBonus(c, c), Survives(c, BaseDc, 1) is { } helper ? OutdoorsBonus(c, helper) : 0);
     }
 
-    static void Hurt(Creature c, int amount)
+    /// <summary>Survival's bonus on the saves of <paramref name="c"/> by the skill of somebody: both must go slowly.</summary>
+    int OutdoorsBonus(Creature c, Creature skilled)
     {
-        if (amount > 0) c.Locals.Ints[DamageLocal] = amount;
-        else c.Locals.Ints.Remove(DamageLocal);
-        c.Locals.Touch(DamageLocal);
+        if (Survival(skilled) is not { } total || total < BaseDc || c.Mode == Net.MovementMode.Run || skilled.Mode == Net.MovementMode.Run) return 0;
+        return c.Mode == Net.MovementMode.Stand && skilled.Mode == Net.MovementMode.Stand ? 4 : 2;
+    }
+
+    /// <summary>The creature's Survival check taking 10; null when the module lacks the skill.</summary>
+    int? Survival(Creature c)
+    {
+        var skills = _world.System<Skills.SkillSystem>();
+        int survival = skills.Added(Skills.SkillSystem.SkillSurvival);
+        return survival < 0 ? null : 10 + skills.Bonus(c, survival);
+    }
+
+    /// <summary>
+    /// The ally beside the creature whose Survival check, taking 10 against a DC, looks after it too: one other for every
+    /// <paramref name="per"/> points over the DC, those who can't look after themselves in turn.
+    /// </summary>
+    Creature? Survives(Creature c, int dc, int per)
+    {
+        if (Survival(c) is not { } own || own >= dc) return null;
+        var band = Band(c);
+        foreach (var helper in band)
+        {
+            if (helper == c || Survival(helper) is not { } total || total < dc + per) continue;
+            var others = band.Where(o => o != helper && Near(o, helper) && Survival(o) is { } theirs && theirs < dc).OrderBy(o => o.Id).ToList();
+            int place = others.IndexOf(c);
+            if (place >= 0 && place < (total - dc) / per) return helper;
+        }
+        return null;
+    }
+
+    static bool Near(Creature a, Creature b) => a.Area == b.Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= HelperRange;
+
+    /// <summary>The players of the creature's party and their followers, in its area.</summary>
+    List<Creature> Band(Creature c)
+    {
+        if ((c.IsPC ? c : _world.Get<Creature>(c.Master)) is not { IsPC: true } lead || c.Area == null) return [c];
+        var players = Society.PartyService.Of(_world).PartyOf(lead).Select(p => p.Id).Append(lead.Id).ToHashSet();
+        return c.Area.Objects.OfType<Creature>().Where(o => !o.IsDead && (players.Contains(o.Id) || players.Contains(o.Master))).ToList();
+    }
+
+    void Tell(Creature c, string text)
+    {
+        if (c.IsPC) _world.Output?.SendMessage(c, text);
+    }
+
+    static int Hurt(Creature c, string local) => c.Locals.Ints.GetValueOrDefault(local);
+
+    static void SetHurt(Creature c, string local, int amount)
+    {
+        if (amount > 0) c.Locals.Ints[local] = amount;
+        else c.Locals.Ints.Remove(local);
+        c.Locals.Touch(local);
+    }
+
+    void Drop(uint id)
+    {
+        _exposed.Remove(id);
+        _dust.Remove(id);
+        _air.Remove(id);
+        _thirst.Wants.Remove(id);
+        _hunger.Wants.Remove(id);
     }
 
     void Forget(Creature c)
     {
-        _exposed.Remove(c.Id);
-        _dust.Remove(c.Id);
-        if (c.Locals.Ints.ContainsKey(DamageLocal)) Hurt(c, 0);
-        ForkFatigue.SetWeather(_world, c, false);
+        Drop(c.Id);
+        foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal })
+            if (c.Locals.Ints.ContainsKey(local)) SetHurt(c, local, 0);
+        foreach (var local in new[] { DryLocal, HungerLocal })
+            if (c.Locals.Floats.Remove(local)) c.Locals.Touch(local);
+        foreach (int cause in new[] { ForkFatigue.Weather, ForkFatigue.Thirst, ForkFatigue.Altitude }) ForkFatigue.SetCause(_world, c, cause, false);
     }
 }

@@ -8,8 +8,8 @@ namespace OpenWinter.Game.Rules;
 /// Strength and Dexterity, and no running or charging (<see cref="BlocksCharge"/>). Whatever would fatigue a fatigued
 /// creature exhausts it: -6 and half speed. A rest takes exhaustion down to fatigue and fatigue away.
 ///
-/// Fatigue from heat or cold (<see cref="ForkWeatherSystem"/>) is kept apart: it lasts as long as its nonlethal damage, not
-/// until a rest, and counts as one step on top of the other kind.
+/// Fatigue from heat or cold, thirst and thin air (<see cref="ForkWeatherSystem"/>) is kept apart: it lasts as long as its
+/// cause, not until a rest, and each of the three counts as one step on top of the other kind.
 ///
 /// PRC8's own fatigue effects (tagged PRCFatigue and PRCExhausted; PRC8's fatigue also slows by a quarter) count: they are left
 /// as they are, and only what they lack is added to them.
@@ -17,18 +17,19 @@ namespace OpenWinter.Game.Rules;
 public static class ForkFatigue
 {
     public const string Tag = "OW_FATIGUE", PrcFatigue = "PRCFatigue", PrcExhausted = "PRCExhausted";
-    /// <summary>Creature locals: the steps a rest takes off (0-2), whether heat or cold fatigues it, what is applied now.</summary>
+    /// <summary>Creature locals: the steps a rest takes off (0-2), which of the surroundings' causes fatigue it (bits), what is applied now.</summary>
     const string LevelLocal = "OW_FATIGUE", WeatherLocal = "OW_FATIGUE_WEATHER", AppliedLocal = "OW_FATIGUE_APPLIED";
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
     const string RestLocal = "OW_UNTIL_REST_FATIGUE";
     public const int Fatigued = 1, Exhausted = 2;
+    internal const int Weather = 1, Thirst = 2, Altitude = 4;
     const int IconFatigue = 8;      // EFFECT_ICON_FATIGUE
 
     /// <summary>0, <see cref="Fatigued"/> or <see cref="Exhausted"/>, whatever it is from; 0 under classic rules.</summary>
     public static int Level(World w, Creature c)
     {
         if (!ForkRaceGaps.Tabletop(w)) return 0;
-        int prc = Prc(c), weather = c.Locals.Ints.GetValueOrDefault(WeatherLocal) != 0 ? 1 : 0;
+        int prc = Prc(c), weather = System.Numerics.BitOperations.PopCount((uint)c.Locals.Ints.GetValueOrDefault(WeatherLocal));
         return Math.Min(Exhausted, Math.Max(prc, c.Locals.Ints.GetValueOrDefault(LevelLocal)) + weather);
     }
 
@@ -51,15 +52,16 @@ public static class ForkFatigue
         if (ForkRaceGaps.Tabletop(w) && !c.IsDead && !Immune(c)) Set(w, c, Exhausted);
     }
 
-    /// <summary>Takes away the fatigue a rest would (not that of heat and cold).</summary>
+    /// <summary>Takes away the fatigue a rest would (not that of the surroundings).</summary>
     public static void Cure(World w, Creature c) => Set(w, c, 0);
 
-    /// <summary>Fatigue from heat or cold, on or off.</summary>
-    internal static void SetWeather(World w, Creature c, bool on)
+    /// <summary>Fatigue from one of the surroundings' causes (<see cref="Weather"/>, <see cref="Thirst"/>, <see cref="Altitude"/>), on or off.</summary>
+    internal static void SetCause(World w, Creature c, int cause, bool on)
     {
-        if (on == (c.Locals.Ints.GetValueOrDefault(WeatherLocal) != 0) || on && Immune(c)) return;
+        int now = c.Locals.Ints.GetValueOrDefault(WeatherLocal);
+        if (on == ((now & cause) != 0) || on && Immune(c)) return;
         int before = Level(w, c);
-        Put(c, WeatherLocal, on ? 1 : 0);
+        Put(c, WeatherLocal, on ? now | cause : now & ~cause);
         Refresh(w, c, before);
     }
 
