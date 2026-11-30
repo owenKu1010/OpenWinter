@@ -99,6 +99,11 @@ Quit to the desktop? You will leave the server.	要退出到桌面吗？你将�
 Resolution and UI Scaling	分辨率与界面缩放
 Change Key Settings	更改按键设置
 Module not found	找不到模块
+Missing files	缺少文件
+{0} and {1} more	{0} 等，另外还有 {1} 个
+This module needs {0} hak or tlk files that aren't installed:\n{1}\n\nWithout them, creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.	这个模块需要的 hak 或 tlk 文件有 {0} 个没有安装：\n{1}\n\n缺少这些文件，生物、物品和区域可能显示错误，数值也会出错。请不要保留这样产生的存档。
+Play anyway	仍然开始
+Missing hak files: {0}. Their content will be absent.	缺少 hak 文件：{0}。这些文件的内容不会出现。
 Neverwinter by night	无冬城之夜
 Neverwinter, City Core	无冬城中心区
 Hilltop foothills	山丘地带
