@@ -2177,3 +2177,5 @@ Animal speech, {0}: I see {1}. Keep away from me!	{0}说：「我看见了：{1}
 Animal speech, {0}: I see {1}.	{0}说：「我看见了：{1}。」
 Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近没什么动静。 别靠近我！」
 Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
+The water stills your longing for the sea.	海水平息了你对大海的憧憬。
+You long for the sea: -1 to Wisdom skills.	你憧憬着大海：感知类技能 -1。

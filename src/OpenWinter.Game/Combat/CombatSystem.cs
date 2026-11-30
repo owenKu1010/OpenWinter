@@ -288,7 +288,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
-            s.Plan.Insert(0, new PlannedAttack { Weapon = Creature?.Weapons(c).Main, OpportunityTarget = owed.Id });
+            s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? NaturalWeapons.Single(_world, rules, c) : null, OpportunityTarget = owed.Id });
         s.OpportunityNextRound = GameObject.InvalidId;
         s.NextAttack = 0;
         s.OpportunitySwings = 0;
@@ -674,7 +674,7 @@ public sealed partial class CombatSystem : IWorldSystem
     {
         var s = State(c);
         var weapon = planned.Weapon;
-        if (weapon != null && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)
+        if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)
         {
             // The weapon was thrown away, used up or disarmed since the round was planned.
             var (main, off, creature) = r.Weapons(c);

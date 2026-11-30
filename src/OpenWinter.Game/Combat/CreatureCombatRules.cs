@@ -225,6 +225,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
 
+        if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } natural) return natural;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
@@ -237,6 +238,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
             if (Has(c, CombatK.FeatImprovedTwoWeaponFighting))
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = Math.Max(step, 5) });
         }
+        if (!slowed && !dirty && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
         return list;
     }
 

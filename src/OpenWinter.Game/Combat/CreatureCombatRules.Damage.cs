@@ -214,6 +214,7 @@ public sealed partial class CreatureCombatRules
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
             return Math.Min(str, mighty);
         }
+        if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;

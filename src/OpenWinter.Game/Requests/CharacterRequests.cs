@@ -193,7 +193,8 @@ public static class CharacterRequests
         try
         {
             if (w.System<CombatSystem>().Rules is not CreatureCombatRules rules) return new { };
-            var (main, off, _) = rules.Weapons(c);
+            var (_, off, _) = rules.Weapons(c);
+            var main = NaturalWeapons.Single(w, rules, c);
             object Summary(Item? weapon, bool offHand)
             {
                 // A context against nobody in particular (no situation: flanking, unseen ...), as the sheet shows it.
