@@ -53,6 +53,7 @@ public sealed partial class SpellSystem : IWorldSystem
         info.MetaMagic = Rules.ForkMetaMagic.ScriptMeta(full);
         try { RunImpactScript(caster, info, item, impactScript, full); }
         finally { info.MetaMagic = full; }
+        Rules.ForkBurrow.SpellLanded(_world, caster, info);
     }
 
     void RunImpactScript(GameObject caster, SpellCastInfo info, Item? item, string? impactScript, int full)
