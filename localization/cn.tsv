@@ -1385,6 +1385,22 @@ You have already used your swift action this round.	你这轮已经用过迅捷�
 You have already used your move action this round.	你这轮已经用掉移动动作了。
 You have already used your standard action this round.	你这轮已经用掉标准动作了。
 You have already used your free action this round.	你这轮已经用掉自由动作了。
+You can't take a 5-foot step into difficult terrain.	不能用 5 尺快步进入困难地形。
+You can't step there.	不能快步到那里。
+You are fatigued.	你感到疲乏。
+You are exhausted.	你精疲力竭。
+You are no longer fatigued.	你不再疲乏。
+The cold wears you down.	寒冷令你体力不支。
+The heat wears you down.	炎热令你体力不支。
+Your metal armour is freezing cold.	你的金属护甲冷得刺骨。
+Your metal armour is searing hot.	你的金属护甲烫得灼人。
+You choke on the dust!	你被沙尘呛得喘不过气！
+The thin air leaves you breathless.	稀薄的空气让你喘不过气。
+The height makes you ill.	高山症令你全身不适。
+You drink some of your water.	你喝了些带着的水。
+You are parched with thirst.	你渴得难受。
+You eat some of your provisions.	你吃了些带着的干粮。
+You are weak with hunger.	你饿得没有力气。
 Loaded: Quick Save	已读取：快速存档
 Loaded: Auto Save	已读取：自动存档
 Game Saved	游戏已保存
@@ -1844,6 +1860,8 @@ The tabletop uses of skills and grappling are in.	有桌上版的技能用途与
 Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).	部分职业能力照原书（例如龙之邻与龙结契，龙有自己的巢穴）。
 Only the game's six metamagic feats, and casting as the game plays it.	超魔只有游戏原本的六种，施法照游戏原来的玩法。
 The tabletop-only race, skill and grappling rules above are off.	上面那些只照原书的种族、技能与擒抱规则停用。
+Difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous, and tire you out.	模组标了困难地形的地方，走路变慢，也不能用 5 尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险，会让人疲乏。
+No difficult ground, fatigue or dangers from the surroundings of that kind.	没有上面的困难地形、疲乏与环境危害。
 Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).	部分职业能力改用游戏里好操作的做法（例如龙之邻改为召唤幼龙跟随）。
 Psionics are still in development: for now they are the same under both rules.	灵能仍在开发中：目前两种规则相同。
 See the player's manual for the full list. Don't switch for a character already in play.	详细内容请看玩家手册。已经在玩的角色请不要换规则。

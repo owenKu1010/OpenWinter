@@ -46,7 +46,9 @@ public static class FiveFootStep
         {
             var delta = new Vector2(to.X - c.Position.X, to.Y - c.Position.Y);
             float length = delta.Length();
-            if (length < TooShort || !Movement.StepTo(w, c, delta / length * MathF.Min(length, Reach))) why = "You can't step there.";
+            var step = length < TooShort ? Vector2.Zero : delta / length * MathF.Min(length, Reach);
+            if (ForkTerrain.Crosses(w, c, c.Position + new Vector3(step, 0))) why = "You can't take a 5-foot step into difficult terrain.";
+            else if (length < TooShort || !Movement.StepTo(w, c, step)) why = "You can't step there.";
         }
         if (why != null)
         {
