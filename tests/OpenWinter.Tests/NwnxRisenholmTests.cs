@@ -15,7 +15,12 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
+// One test holds every thread of the pool, and the RPC listener's two-second limit on reading a request needs a free one.
+[CollectionDefinition("Thread pool", DisableParallelization = true)]
+public class ThreadPoolCollection { }
+
 /// <summary>NWNX_Risenholm functions that need a player or the network, and NWNX_Tweaks' arithmetic.</summary>
+[Collection("Thread pool")]
 public class NwnxRisenholmTests
 {
     sealed class NullConnection : IConnection
@@ -170,6 +175,33 @@ public class NwnxRisenholmTests
     }
 
     [DataFact]
+    public void ExecuteCommandDoesNotNeedAFreePoolThread()
+    {
+        var s = Make();
+        s.Registry.AllowOutside = true;
+        s.Env["NWNX_RISENHOLM_ALLOW_EXECUTE_COMMAND"] = "y";
+        s.Env["NWNX_RISENHOLM_EXECUTE_COMMAND_TIMEOUT"] = "10000";
+        using var release = new ManualResetEventSlim();
+        using var idle = new ManualResetEventSlim();
+        // More work than the pool takes threads for while this test runs, all of it blocked.
+        int left = 64 + ThreadPool.ThreadCount + 2 * Environment.ProcessorCount;
+        for (int i = left; i > 0; i--)
+            ThreadPool.UnsafeQueueUserWorkItem(_ =>
+            {
+                release.Wait();
+                if (Interlocked.Decrement(ref left) == 0) idle.Set();
+            }, null);
+        string? output = null;
+        // As in the game, the thread that waits for the program is not one of the pool's.
+        var game = new Thread(() => output = Call(s.Registry, "ExecuteCommand", Echo)?.Value as string);
+        game.Start();
+        game.Join();
+        release.Set();
+        Assert.True(idle.Wait(TimeSpan.FromSeconds(60)));
+        Assert.Equal("hi", output?.Trim());
+    }
+
+    [DataFact]
     public void RpcListenerRunsTheNamedScriptAndAnswersWithItsResponse()
     {
         var s = Make(scripts: true);
@@ -181,12 +213,17 @@ public class NwnxRisenholmTests
         var silent = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile("void main() { }", "pw_rpc_mute", s.World.Scripts.Definitions, _ => null, out _);
         s.World.System<PersistenceSystem>().SetTemplate("pw_rpc_mute", ResType.Ncs, silent);
 
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
+        static int FreePort()
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            int free = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            return free;
+        }
+        static string Text(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
         const string Secret = "0123456789abcdef0123";
-        s.Env["NWNX_RISENHOLM_RPC_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        s.Env["NWNX_RISENHOLM_RPC_PORT"] = Text(FreePort());
         s.Env["NWNX_RISENHOLM_RPC_SECRET"] = Secret;
         var rpc = s.World.System<RisenholmRpc>();
         rpc.Step(0);
@@ -197,6 +234,9 @@ public class NwnxRisenholmTests
         server.World.System<PersistenceSystem>().SetTemplate("pw_rpc_mute", ResType.Ncs, silent);
         foreach (var kv in s.Env) server.Env[kv.Key] = kv.Value;
         server.Registry.AllowOutside = true;
+        // Found just before it is taken: building a world leaves time for another program to take it.
+        int port = FreePort();
+        server.Env["NWNX_RISENHOLM_RPC_PORT"] = Text(port);
         s = server;
         rpc = s.World.System<RisenholmRpc>();
         rpc.Step(0);
@@ -214,7 +254,14 @@ public class NwnxRisenholmTests
                 if (secret != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
                 var task = http.SendAsync(request);
                 // The script runs on the game thread, at a server step.
-                for (int i = 0; i < 500 && !task.IsCompleted; i++) { s.Registry.Step(0.01f); Thread.Sleep(10); }
+                // It keeps stepping until the answer is there: a request that arrives after the last step gets 504.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (!task.IsCompleted)
+                {
+                    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), $"no answer to {path}");
+                    s.Registry.Step(0.01f);
+                    Thread.Sleep(10);
+                }
                 var response = task.Result;
                 return ((int)response.StatusCode, response.Content.ReadAsStringAsync().Result);
             }

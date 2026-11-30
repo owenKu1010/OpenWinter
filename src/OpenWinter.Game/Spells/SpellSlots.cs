@@ -224,7 +224,7 @@ public static class SpellSlots
                 var m = list[i];
                 if (m.Spell != spell || !MetaMatches(meta, m.Meta) || !AllowsMeta(w, spell, m.Meta)) continue;
                 if (!m.Ready && !(freeCantrip && m.Meta == NwRules.MetaNone)) continue;
-                if (lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta)) continue;
+                if (lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta) || ForkRaceFeats.MeditationSpent(w, c, m.Meta)) continue;
                 return new SpellSlot
                 {
                     Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = lvl, SlotIndex = i,
@@ -242,7 +242,7 @@ public static class SpellSlots
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return null;
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
-        if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+        if (m != NwRules.MetaNone && (!ForkMetaMagic.HasFeats(w, c, m) || ForkRaceFeats.MeditationSpent(w, c, m))) return null;
         if (!MayQuickenSpontaneously(w, m)) return null;
         if ((m & NwRules.MetaSilent) != 0 && BardMayNotSilence(w, cc.Class)) return null;
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
@@ -257,6 +257,8 @@ public static class SpellSlots
     {
         // 无限戏法：0 环普通戏法不消耗（超魔戏法、法术能力照常消耗）
         if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
+        if (slot.Kind != SlotKind.Ability) ForkRaceFeats.SpendMeditation(w, c, slot.Meta);
+        if (ForkRaceWords.CastFromGivenUp(w, c, slot)) return;
         switch (slot.Kind)
         {
             case SlotKind.Power:

@@ -1,0 +1,183 @@
+using System.Text.RegularExpressions;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Nwnx;
+using OpenWinter.Game.Nwnx.Plugins;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Scripting.Compiler;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>OpenWinter's own script interface: asking for it, its script include and its register (docs/FORK_API.md).</summary>
+public class ForkApiTests
+{
+    static string Root()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "OpenWinter.slnx"))) dir = dir.Parent;
+        return dir!.FullName;
+    }
+
+    static string Doc => File.ReadAllText(Path.Combine(Root(), "docs", "FORK_API.md"));
+
+    /// <summary>The names in backticks under each heading of the register.</summary>
+    static Dictionary<string, HashSet<string>> Register()
+    {
+        var map = new Dictionary<string, HashSet<string>>();
+        foreach (var section in Regex.Split(Doc, "^## ", RegexOptions.Multiline).Skip(1))
+        {
+            var lines = section.Split('\n');
+            string title = lines[0].Trim();
+            if (title is not ("函数" or "变量：公开" or "变量：内部" or "资料表" or "保留")) continue;
+            var names = map[title] = new();
+            foreach (var line in lines.Skip(1))
+            {
+                // a row's notes may name something of another section: only the cell that registers counts
+                string own = !line.StartsWith('|') ? line : line.Split('|')[title == "保留" ? 2 : 1];
+                foreach (Match m in Regex.Matches(own, @"`(OpenWinter\.\w+|OW_\w+|fork_\w+)`")) names.Add(m.Groups[1].Value);
+            }
+        }
+        Assert.Equal(5, map.Count);
+        return map;
+    }
+
+    /// <summary>Every OW_* and fork_* name in the sources' string literals (a name built at run time counts up to its first hole).</summary>
+    static Dictionary<string, string> NamesInSources()
+    {
+        var names = new Dictionary<string, string>();
+        string src = Path.Combine(Root(), "src");
+        foreach (var file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        {
+            string path = Path.GetRelativePath(src, file).Replace('\\', '/');
+            if (path.Contains("/obj/") || path.Contains("/bin/") || path.StartsWith("OpenWinter.Aurora/Shaders/")) continue;
+            foreach (Match m in Regex.Matches(File.ReadAllText(file), @"""(OW_\w+|fork_\w+)")) names.TryAdd(m.Groups[1].Value, path);
+        }
+        return names;
+    }
+
+    [Fact]
+    public void EveryVariableAndTableOfTheSourcesIsRegistered()
+    {
+        var known = Register().Values.SelectMany(s => s).ToHashSet();
+        var sources = NamesInSources();
+        Assert.Contains("OW_RULES_CLASSIC", sources.Keys);
+        Assert.Contains("fork_metamagic", sources.Keys);
+        var missing = sources.Where(n => !known.Contains(n.Key)).Select(n => $"{n.Key} ({n.Value})").Order().ToList();
+        Assert.True(missing.Count == 0, "Add to docs/FORK_API.md: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void EveryFunctionIsRegisteredAndNamedSafely()
+    {
+        var register = Register();
+        var known = register["函数"].Concat(register["保留"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var functions = NwnxRegistry.Functions("OpenWinter").ToList();
+        Assert.Contains("supports", functions);
+        foreach (var f in functions)
+        {
+            Assert.True(known.Contains("OpenWinter." + f), "Add to docs/FORK_API.md: OpenWinter." + f);
+            // an older engine would store SetX's value and answer GetX with it
+            Assert.False(f.StartsWith("set") || f.StartsWith("get"), f);
+        }
+        foreach (var f in register["函数"])
+            Assert.Contains(f["OpenWinter.".Length..].ToLowerInvariant(), functions);
+    }
+
+    [Fact]
+    public void NoNameIsRegisteredTwice()
+    {
+        var twice = Register().SelectMany(s => s.Value).GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key);
+        Assert.Empty(twice);
+    }
+
+    [Fact]
+    public void TheRegisterListsTheCurrentLevel() => Assert.Contains($"| {OpenWinterPlugin.ApiLevel} |", Doc);
+
+    static World Scripted()
+    {
+        var world = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
+        world.Register(world.Module);
+        world.EnableScripts();
+        return world;
+    }
+
+    static void Run(World w, string body)
+    {
+        string include = File.ReadAllText(Path.Combine(Root(), "tools", "nwscript", "ow_inc.nss"));
+        var code = NssCompiler.Compile("#include \"ow_inc\"\nvoid main(){" + body + "}", "ow_test", w.Scripts!.Definitions,
+            n => n == "ow_inc" ? include : null, out var error);
+        Assert.True(code != null, error);
+        w.Scripts.Register("ow_test", new NcsProgram("ow_test", code!));
+        w.Scripts.Run("ow_test", w.Module.Id);
+    }
+
+    [DataFact]
+    public void TheIncludeAsksForTheLevelAndFunctions()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        Run(w, """
+            object o = GetModule();
+            SetLocalInt(o, "level", OW_ApiLevel());
+            SetLocalInt(o, "own", OW_Supports("hearsvoice"));
+            SetLocalInt(o, "none", OW_Supports("NoSuchThing"));
+            SetLocalInt(o, "empty", OW_Supports(""));
+            SetLocalInt(o, "other", OW_Supports("NWNX_Creature.SetBaseAC"));
+            SetLocalInt(o, "bare", OW_Supports("Creature.SetBaseAC"));
+            SetLocalInt(o, "nofunc", OW_Supports("NWNX_Creature.NoSuchThing"));
+            SetLocalInt(o, "placeholder", OW_Supports("NWNX_Player.GetTURD"));
+            SetLocalInt(o, "service", OW_Supports("NWNX_Profiler.PushPerfScope"));
+            SetLocalInt(o, "classic", OW_IsClassic() + 10);
+            """);
+        var ints = w.Module.Locals.Ints;
+        Assert.Equal(OpenWinterPlugin.ApiLevel, ints["level"]);
+        Assert.Equal(1, ints["own"]);
+        Assert.Equal(2, ints["none"]);
+        Assert.Equal(2, ints["empty"]);
+        Assert.Equal(1, ints["other"]);
+        Assert.Equal(1, ints["bare"]);
+        Assert.Equal(2, ints["nofunc"]);
+        Assert.Equal(2, ints["placeholder"]);
+        Assert.Equal(2, ints["service"]);
+        Assert.Equal(10, ints["classic"]);
+        ints["OW_RULES_CLASSIC"] = 1;
+        Run(w, "SetLocalInt(GetModule(), \"classic\", OW_IsClassic());");
+        Assert.Equal(1, ints["classic"]);
+    }
+
+    [DataFact]
+    public void TheIncludeCallsTheOldFunctionsWithTheirArgumentsInOrder()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var area = new OpenWinter.Game.Areas.AreaLoader(w).Load("m0q1b");
+        w.Areas.Add(area);
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        w.AddToArea(c, area, new(45, 15, 0), 0, exact: true, enterEvent: false);
+        w.Module.Locals.Objects["c"] = c.Id;
+        Run(w, """
+            object o = GetModule(); object c = GetLocalObject(o, "c");
+            SetLocalInt(o, "hears", OW_HearsVoice(c, c));
+            SetLocalInt(o, "deaf", OW_HearsVoice(c, o));
+            SetLocalFloat(o, "jump", OW_JumpArc(c, Location(GetArea(c), GetPosition(c) + Vector(0.0, 4.0, 0.0), 0.0)));
+            SetLocalFloat(o, "refused", OW_JumpArc(o, GetLocation(c)) + 5.0);
+            """);
+        Assert.Equal(1, w.Module.Locals.Ints["hears"]);
+        Assert.Equal(2, w.Module.Locals.Ints["deaf"]);
+        Assert.InRange(w.Module.Locals.Floats["jump"], 0.5f, 1.2f);
+        Assert.Equal(5f, w.Module.Locals.Floats["refused"]);
+    }
+
+    [DataFact]
+    public void AnEngineWithoutAFunctionAnswersZero()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        // what the include's functions do, under a name no engine has: the argument must not come back as the answer
+        Run(w, """
+            NWNXPushInt(7); NWNXPushInt(8);
+            NWNXCall("NWNX_OpenWinter", "NotThere");
+            SetLocalInt(GetModule(), "old", NWNXPopInt() + 10);
+            """);
+        Assert.Equal(10, w.Module.Locals.Ints["old"]);
+    }
+}
