@@ -6,7 +6,7 @@
 
 ## 约定
 
-- **0 永远表示“引擎没有这个函数”**（`JumpArc` 的 0 也表示拒绝）。回答“否”用 2，错误原因用负数。
+- **0 永远表示“引擎没有这个函数”**（`JumpArc` 的 0 也表示拒绝）。回答“否”用 2，错误原因用负数。任何数都可能是答案的查询，先取回状态（1 有答案、2 没有、0 旧引擎），再取回数值。
 - 函数名**不以 Set、Get 开头**：旧引擎遇到不认识的 `SetX` 会存起来，再由 `GetX` 原样交回，脚本会误以为成功。
 - 已发布的名字不改、不删、不换意思；要变就加新名字。新名字先搜这份文件，避免撞名。
 - 没有表、没有变量就等于没有这项功能；引擎不因缺表报错，**但栏名打错也会静静当成没填**。
@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 2 | `CreatureInfo`、`Rule` |
 | 1 | `ApiLevel`、`Supports`；在此之前就有的 `JumpArc`、`HearsVoice` |
 
 变量和表没有单独的查询：要求某个变量或表的脚本比较 `OW_ApiLevel()`，或查同一批加入的函数。ApiLevel 1 之前的版本（zh.6 及更早）回 0，但可能已经有 `JumpArc`、`HearsVoice`，直接调用看结果。
@@ -33,6 +34,22 @@
 | `OpenWinter.Supports` | 字符串：`HearsVoice` 或 `NWNX_Creature.SetBaseAC` | 1 有，2 没有（含只占位、没有实际效果的），0 旧引擎 |
 | `OpenWinter.JumpArc` | 目的地、生物 | 飞行秒数；0＝拒绝（不在同一区域）或旧引擎 |
 | `OpenWinter.HearsVoice` | 声源、听者 | 1 听得到，2 听不到，0 旧引擎 |
+| `OpenWinter.CreatureInfo` | 生物、名称 | 状态，再取数值（见下） |
+| `OpenWinter.Rule` | 名称 | 状态，再取 1 开／0 关（见下） |
+
+`CreatureInfo` 的名称（不分大小写）：
+
+| 名称 | 数值 |
+|---|---|
+| BaseFortitude、BaseReflex、BaseWill | 职业等级给的基本豁免，不含属性、专长、效果 |
+| LandSpeed | 种族或自身的陆地速度（尺）；经典规则一律 30 |
+| SwimSpeed、BurrowSpeed | 游泳、掘地速度（尺），0＝没有 |
+| Darkvision、Blindsight | 尺；0＝没有，−1＝不限距离（经典规则） |
+| FlyHeight | 现在离地的高度（分米） |
+| Swimming、Burrowing、SpiderClimb、BreathesWater | 1 是，0 否 |
+| Nonlethal | 累计的非致命伤害 |
+
+`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、Familiars、LooseManeuverRecovery。
 
 ## 变量：公开
 
@@ -41,6 +58,7 @@
 | 名字 | 意思 |
 |---|---|
 | `OW_RULES_CLASSIC` | 模块：1＝经典规则，没设＝PnP |
+| `OW_RULES_30` | 模块：1＝已做好 3.0 版的规则用 3.0，没设＝3.5（默认）；`OW_RULES_CLASSIC` 为 1 时不看。占位：还没有规则读它 |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
 | `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
@@ -133,10 +151,10 @@
 | 分支 | 名字 |
 |---|---|
 | zh-rel | `OW_BLINDSIGHT_30` `OW_DEVIL_FAVOR` `OW_FLATFOOTED` `OW_MED_COUNTERS` `OW_MED_COUNTERS_LEFT` `OW_MED_DONE` `OW_MED_LEFT` `OW_MED_META` `OW_MED_USES` `OW_TURN_BONUS` `OW_WORDS` `OW_WORD_ARMED` `OW_WORD_EMPTY` `OW_WORD_KEPT` `OW_WORD_LEVEL` `OW_WORD_META` `OW_WORD_REQ` `OW_WORD_SPENT_` `fork_devil` |
-| zh-classes-systems2 | `OW_BURROW_HUNTS` `OW_ODOUR` `OW_TREMOR` |
+| zh-classes-systems2 | `OW_BURROW_HUNTS` `OW_ODOUR` `OW_TREMOR` `OW_CEILING` `OW_CLINGING` `OW_DRAGON_KIN` |
 | zh-classes-kensai | `OpenWinter.KensaiQuote` `OpenWinter.KensaiImbue` `OpenWinter.KensaiBaseSave` `OpenWinter.KensaiLawful` `fork_kensai` |
 | zh-classes-loremaster | `fork_extrafeat` `fork_featbonus` `fork_skillfeat` `fork_slotfeat` |
 | zh-newsys-terrain（zh-newsys-flight 的 `OW_FATIGUE` 同名，之后改用这边的） | `OW_ACCLIMATED` `OW_ALTITUDE` `OW_BARREN` `OW_COLD` `OW_COLD_SAVE` `OW_CREATE_FOOD` `OW_CREATE_WATER` `OW_DIFFICULT` `OW_DRINK` `OW_DRY` `OW_DRY_DAYS` `OW_DRY_HOURS` `OW_DUST` `OW_EAT` `OW_FATIGUE` `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_FOOD` `OW_HEAT` `OW_HEAT_SAVE` `OW_HUNGER_HOURS` `OW_HUNGER_NL` `OW_METAL` `OW_SCARF` `OW_TERRAIN` `OW_THIRST_NL` `OW_UNTIL_REST_DRY` `OW_UNTIL_REST_FATIGUE` `OW_WARM` `OW_WATER` `OW_WATER_MAX` `OW_WEATHER_NL` `fork_terrain` |
-| zh-newsys-combat | `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `fork_itemhp` `fork_maneuver` |
+| zh-newsys-combat | `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `fork_itemhp` `fork_maneuver` `OpenWinter.CombatManeuver` `OpenWinter.GrappleState` `OpenWinter.GrapplePartner` `OW_PRC_MANEUVERS` `OW_ON_GRAPPLE_BEGIN` `OW_ON_GRAPPLE_END` `OW_ON_GRAPPLE_PIN` `OW_ON_GRAPPLE_ESCAPE` |
 | zh-newsys-flight | `OW_DIVE` `OW_DIVE_AC` `OW_DIVE_ANY` `OW_FLY_DAY` `OW_FLY_EXERT` `OW_FLY_FREE_HD` `OW_FLY_HD` `OW_FLY_HEIGHT` `OW_FLY_MAN` `OW_FLY_SECS` `OW_FLY_SPEED` `OW_FLY_STATE` `OW_FLY_WANT` `OW_GLIDE` |
 | zh-pr-1b | `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP` |
