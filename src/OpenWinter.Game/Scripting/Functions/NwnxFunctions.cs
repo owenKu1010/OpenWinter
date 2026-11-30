@@ -15,7 +15,7 @@ static class NwnxFunctions
 
     static object Pop(Call c, NwnxType type, NssType nss) => Nwnx(c).PopAs(type) ?? c.Host.DefaultEngineValue(nss);
 
-    [NwFunc("NWNXGetIsAvailable")] static object? Available(Call c) => Nwnx(c).Available ? 1 : 0;
+    [NwFunc("NWNXGetIsAvailable")] static object? Available(Call c) => Nwnx(c).Available && !PrcNwnx.HiddenFrom(c.Host, c.Thread.Program.Name) ? 1 : 0;
     [NwFunc("NWNXCall")]
     static object? NwnxCall(Call c)
     {
