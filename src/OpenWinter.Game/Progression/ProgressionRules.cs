@@ -84,7 +84,7 @@ public static partial class ProgressionRules
     }
 
     /// <summary>
-    /// cls_pres_* prerequisites: FEAT, FEATOR (any one), SKILL (ranks), RACE (any one), BAB, VAR
+    /// cls_pres_* prerequisites: FEAT, FEATOR (any one; <see cref="HasPrerequisiteFeat"/>), SKILL (ranks), RACE (any one), BAB, VAR
     /// (local int on the character equals the value; modules set e.g. X1_AllowShadow to bar a class),
     /// ARCSPELL / SPELL (highest castable arcane / any spell level), CLASSOR (any one), CLASSNOT, and
     /// EE's SAVE (ReqParam1 1 Fortitude, 2 Reflex, 3 Will; ReqParam2 the least class save plus feat save
@@ -106,7 +106,7 @@ public static partial class ProgressionRules
             switch (type)
             {
                 case "FEAT":
-                    if (!c.Feats.Contains(i1)) errors.Add(new("prereq", $"Requires the feat {FeatName(w, i1)}."));
+                    if (!HasPrerequisiteFeat(w, c, i1)) errors.Add(new("prereq", $"Requires the feat {FeatName(w, i1)}."));
                     break;
                 case "SKILL":
                     if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", $"Requires {i2} ranks in {SkillName(w, i1)}."));
@@ -146,7 +146,7 @@ public static partial class ProgressionRules
                 {
                     bool met = type switch
                     {
-                        "FEATOR" => c.Feats.Contains(i1),
+                        "FEATOR" => HasPrerequisiteFeat(w, c, i1),
                         "RACE" => c.IsRace(i1), // an elf subrace counts as an elf
                         _ => CreatureRules.ClassLevel(c, i1) > 0,
                     };
@@ -172,6 +172,20 @@ public static partial class ProgressionRules
                     _ => $"Requires a level in: {string.Join(" or ", g.Names)}.",
                 }));
         return errors;
+    }
+
+    /// <summary>
+    /// A feat a class requires: the creature's own, or for a player one on its creature skin, where PRC8 puts the feats its
+    /// classes give (a swordsage's Discipline Focus). Worn items and effects don't count, nor does the skin on a server
+    /// that enforces legal characters: its check replays the levels without it and would refuse the character later.
+    /// </summary>
+    static bool HasPrerequisiteFeat(World w, Creature c, int feat)
+    {
+        if (c.Feats.Contains(feat)) return true;
+        if (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters) return false;
+        var table = w.Resources.TwoDA("iprp_feats");
+        return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour
+            && e.Prop.Type == NwRules.IpBonusFeat && table.GetInt(e.Prop.SubType, "FeatIndex", -1) == feat);
     }
 
     static string SaveName(int save) => save switch { 1 => "Fortitude", 2 => "Reflex", _ => "Will" };

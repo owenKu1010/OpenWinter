@@ -105,6 +105,8 @@ single player is paused ("PAUSED" / "UNPAUSED" in red in the chat; the server ke
 - **cls_pres SAVE rows** (EE): ReqParam1 1 / 2 / 3 is Fortitude / Reflex / Will, compared with the class save plus
   the feats' save bonuses (Great Fortitude counts; Constitution and EffectSavingThrowIncrease don't); other save
   types are met; **ALIGN rows block nothing** (parity suite `prog_prereq`). VAR rows bar NPCs' LevelUpHenchman too.
+  Fork: a player's FEAT / FEATOR rows also count the feats on the creature skin (PRC8 puts class feats there), unless
+  the server enforces legal characters; not measured on nwserver.
 - **cls_feat GrantedOnLevel**: grants the feat by itself only on List 3; on Lists 0-2 it is the class level from
   which the feat can be picked (Brew Potion from wizard 3, Craft Wand from wizard 5). **MINSPELLLVL** is checked
   against the character before a later level (a fighter's first wizard level can't take Combat Casting) but against
