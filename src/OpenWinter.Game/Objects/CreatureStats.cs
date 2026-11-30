@@ -12,6 +12,8 @@ public sealed class CreatureClass
     /// <summary>Memorised spells by spell level: (spell id, metamagic, ready).</summary>
     public readonly List<(int Spell, int Meta, bool Ready)>[] Memorized = Enumerable.Range(0, 10).Select(_ => new List<(int, int, bool)>()).ToArray();
     public int Domain1 = -1, Domain2 = -1, School = -1;
+    /// <summary>The schools of magic this class gave up (a specialist, tabletop rules).</summary>
+    public readonly List<int> Barred = new();
 }
 
 /// <summary>Rules data for creatures (from UTC/BIC fields). Derived values (AC, saves, attack) are computed by the rules layer.</summary>
@@ -88,6 +90,8 @@ public sealed partial class Creature
                 cc.Domain2 = (int)c.GetInt("Domain2", 1);
             }
             cc.School = (int)c.GetInt("School", -1);
+            foreach (var field in new[] { "OW_Barred1", "OW_Barred2" })
+                if ((int)c.GetInt(field, -1) is >= 1 and <= 8 and var barred) cc.Barred.Add(barred);
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 foreach (var k in c.GetList($"KnownList{lvl}")) cc.KnownSpells[lvl].Add((int)k.GetInt("Spell"));

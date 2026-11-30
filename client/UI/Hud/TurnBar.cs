@@ -18,7 +18,7 @@ public partial class TurnBar : Control
 
     static readonly (string Key, string Label)[] Pips =
     {
-        ("standard", UiLanguage.T("Std")), ("swift", UiLanguage.T("Swft")), ("immediate", UiLanguage.T("Imm")), ("aoo", UiLanguage.T("AoO")),
+        ("standard", UiLanguage.T("Standard")), ("swift", UiLanguage.T("Swift")), ("immediate", UiLanguage.T("Reaction")), ("aoo", UiLanguage.T("Opportunity")),
     };
 
     bool _haveData;
@@ -88,7 +88,8 @@ public partial class TurnBar : Control
         t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     /// <summary>把「回合动作规则」同步给服务端（服务端按 PnP 模式决定轮边界重置借机攻击）。</summary>
-    bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar, _sentSkills;
+    bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar;
+    // 本地分支：种族速度细项
     int _sentSpeedMode = -1;
     bool _sentArmorSpeed, _sentMonkSpeed, _sentBarbarianSpeed;
 
@@ -103,12 +104,10 @@ public partial class TurnBar : Control
         bool ea = game.PnpExpertise;
         bool crit = game.PnpCritNoStack;
         bool familiar = game.PnpFamiliars;
-        bool skills = game.PnpSkillBonuses;
         int speedMode = game.PnpRaceSpeedMode;
         bool armorSpeed = game.PnpArmorSpeed;
         bool monkSpeed = game.PnpMonkSpeed;
-        bool barbarianSpeed = game.PnpBarbarianSpeed;
-        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar && skills == _sentSkills
+        bool barbarianSpeed = game.PnpBarbarianSpeed;        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar
             && speedMode == _sentSpeedMode && armorSpeed == _sentArmorSpeed && monkSpeed == _sentMonkSpeed && barbarianSpeed == _sentBarbarianSpeed) return;
         _sentRules = true;
         _sentPnp = pnp;
@@ -117,12 +116,11 @@ public partial class TurnBar : Control
         _sentEa = ea;
         _sentCrit = crit;
         _sentFamiliar = familiar;
-        _sentSkills = skills;
         _sentSpeedMode = speedMode;
         _sentArmorSpeed = armorSpeed;
         _sentMonkSpeed = monkSpeed;
         _sentBarbarianSpeed = barbarianSpeed;
-        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, skillBonuses = skills, speedMode, armorSpeed, monkSpeed, barbarianSpeed, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
+        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, speedMode, armorSpeed, monkSpeed, barbarianSpeed, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
     }
 
     public override void _Process(double delta)
@@ -182,9 +180,9 @@ public partial class TurnBar : Control
     static string ActionName(string key) => key switch
     {
         "standard" => UiLanguage.T("Std"),
-        "move" => UiLanguage.T("Move"),
-        "swift" => UiLanguage.T("Swft"),
+        "move" => UiLanguage.T("Mov"),
+        "swift" => UiLanguage.T("Swf"),
         "immediate" => UiLanguage.T("Imm"),
-        _ => UiLanguage.T("Oth"),
+        _ => UiLanguage.T("Free"),
     };
 }

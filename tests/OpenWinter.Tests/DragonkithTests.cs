@@ -11,7 +11,7 @@ namespace OpenWinter.Tests;
 /// <summary>Dragonkith: scales (natural armour), energy resistance by class level, and Mighty Attack's dice.</summary>
 public class DragonkithTests
 {
-    const int Class = 300, Fire = 128;
+    const int Class = 300, Fire = 256;
 
     static byte[] Table(string text) => Encoding.ASCII.GetBytes(text.Replace("|", "\r\n"));
 
@@ -23,7 +23,7 @@ public class DragonkithTests
         var w = f.Server.World; var pc = session.Creature!;
         var source = new MemorySource("fork dragonkith");
         source.Set(ResKey.Of("fork_natac", ResType.TwoDA), Table("2DA V2.0||   Feat Bonus|0  27055 1|1  27056 2|"));
-        source.Set(ResKey.Of("fork_resist", ResType.TwoDA), Table("2DA V2.0||   Feat Class Type MinLevel Amount|0 27059 300 128 3 5|1 27059 300 128 7 10|2 27059 300 128 9 15|"));
+        source.Set(ResKey.Of("fork_resist", ResType.TwoDA), Table("2DA V2.0||   Feat Class Type MinLevel Amount|0 27059 300 256 3 5|1 27059 300 256 7 10|2 27059 300 256 9 15|"));
         w.Resources.AddFirst(source);
         Assert.Equal(0, ForkClassRules.ScaleArmor(w, pc));
         pc.Feats.Add(27055); pc.Feats.Add(27056);

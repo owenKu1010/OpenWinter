@@ -176,7 +176,7 @@ public sealed partial class EffectSystem
         }
         TellArmour(c);
         _world.MarkChanged(c);
-        if (c.IsPC) _world.System<OpenWinter.Game.Requests.AbilitiesFeed>().ForceBook(c);
+        if (c.IsPC) _world.System<OpenWinter.Game.Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>
@@ -367,7 +367,7 @@ public sealed partial class EffectSystem
         MoveHitPoints(c);
         TellArmour(c);
         _world.MarkChanged(c);
-        if (c.IsPC) _world.System<OpenWinter.Game.Requests.AbilitiesFeed>().ForceBook(c);
+        if (c.IsPC) _world.System<OpenWinter.Game.Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>

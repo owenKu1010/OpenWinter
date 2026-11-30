@@ -219,6 +219,8 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
+        if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheckPenalty(c);   // initiative is a Dexterity check
+        bonus += DervishRules.InitiativeBonus(_world, c);
         int roll = Dice.Roll(20);
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
     }
@@ -304,7 +306,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
         if (c.IsPC) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
-        s.Plan = Rules.PlanRound(c).ToList();
+        s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
             s.Plan.Insert(0, new PlannedAttack { Weapon = Creature?.Weapons(c).Main, OpportunityTarget = owed.Id });
@@ -586,7 +588,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
     public static bool CanAttack(Creature c)
     {
-        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c)) return false;
+        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
         return true;
@@ -631,7 +633,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// 3.3 m from a goblin, 4.1 m from a red dragon).
     /// </summary>
     public float MaxAttackRange(Creature c, GameObject target) =>
-        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? RangedReach : MeleeDistance(c, target) + 1.5f;
+        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : RangedReach) : MeleeDistance(c, target) + 1.5f;
 
     /// <summary>Measured ranged closing distance: authored PrefAttackDist plus target HITDIST, kept inside the ranged reach.</summary>
     public float RangedDistance(Creature c, GameObject target)
@@ -647,6 +649,7 @@ public sealed partial class CombatSystem : IWorldSystem
 
     /// <summary>How far a ranged weapon reaches: 40 m, or what a module set for its base item (NWNX_Weapon, parity suite nwnx_weapon).</summary>
     float RangedReachOf(Item? weapon) =>
+        NetWeapon.IsPnpNet(_world, weapon) ? NetWeapon.RangeMetres :
         weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : RangedReach;
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
@@ -706,6 +709,7 @@ public sealed partial class CombatSystem : IWorldSystem
                 || Distance2(c, caster) > MeleeReach(c, caster)) return;
             target = caster;
         }
+        if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
         // A feint (Invisible Blade) lasts for one attack: the context above already took its effect.

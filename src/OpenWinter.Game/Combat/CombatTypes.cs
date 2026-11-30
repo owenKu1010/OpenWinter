@@ -51,6 +51,8 @@ public sealed class PlannedAttack
     public int Penalty;
     /// <summary>An extra attack (haste, rapid shot, flurry, EffectModifyAttacks).</summary>
     public bool Extra;
+    /// <summary>A Dervish's second cut: it needs no step of its own (<see cref="DervishRules.StepToStrike"/>).</summary>
+    public bool NoStep;
     /// <summary>An attack of opportunity at this creature, made as the round's first swing (<see cref="CombatSystem"/>).</summary>
     public uint OpportunityTarget = GameObject.InvalidId;
     public override string ToString() => $"{(OffHand ? "off" : "main")} {(Weapon == null ? "unarmed" : Weapon.BaseItem.ToString())} -{Penalty}{(Extra ? " extra" : "")}";

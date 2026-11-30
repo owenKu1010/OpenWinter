@@ -12,20 +12,37 @@ namespace OpenWinter.Game.Rules;
 /// Every round (6 seconds) the holder crushes for 1d3 + Strength modifier, and the held creature tries to break free:
 /// its own grapple check, or Escape Artist if that is better, against the holder's. A hold also ends when either side
 /// dies or is helpless, leaves the area or gets more than 4 m apart. A player held may use Escape Artist at once
-/// (<see cref="Skills.SkillSystem"/>); the holder releases by trying to Escape. The fork keeps the choice of what the
-/// holder does each round to the system (always damage; pinning and the like are not modelled).
+/// (<see cref="Skills.SkillSystem"/>); the holder releases by trying to Escape. The holder always crushes here: the
+/// choices of a round (pin, drag, ...) belong to PRC8's own grapple, which every character has on its radial menu and
+/// which paralyses both sides. The two systems never hold the same creature (<see cref="PrcLocal"/>), and this one
+/// carries out what PRC8's scripts can't: the radial choices of a paralysed grappler (<see cref="Choose"/>) and moving
+/// both of them (<see cref="Drag"/>). It also gives netted creatures their tries (<see cref="NetWeapon"/>).
 /// </summary>
 public sealed class GrappleSystem : IWorldSystem
 {
     public const string HoldTag = "OW_GRAPPLE", RequestLocal = "OW_GRAPPLE_REQ";
     public const double RoundSeconds = 6.0;
-    const float Reach = 4f, Interval = 0.5f;
+    /// <summary>
+    /// PRC8's own grapple (prc_inc_combmove) marks both sides with this local; a hold of this system sets it too (and
+    /// the mark, so that it only takes back what it set).
+    /// </summary>
+    public const string PrcLocal = "IsGrappled", PrcTargetLocal = "GrappleTarget", PrcMarkLocal = "OW_GRAPPLE_MARK";
+    /// <summary>Set by prc_grapple on a grappler who won the check to drag (the object dragged), and the spot chosen.</summary>
+    public const string DragLocal = "OW_GRAPPLE_DRAG", DragToLocal = "OW_GRAPPLE_TO";
+    /// <summary>
+    /// Set by a script on a creature that lets go of a weapon in hand (a tripper with a spiked chain): dropped at once. PRC8's
+    /// ForcePutDown starts its put-down action over every second, which a player's takes longer than.
+    /// </summary>
+    public const string DropLocal = "OW_DROP_WEAPON";
+    const int FeatImprovedGrapple = 2804;
+    const float Reach = 4f, Interval = 0.5f, MetresPerFoot = 0.3048f;
 
     sealed class Hold { public required Creature Holder, Held; public double NextRound; }
 
     readonly World _world;
     readonly Dictionary<uint, Hold> _byHeld = new();
     float _wait;
+    double _nextNets;
 
     public GrappleSystem(World world) { _world = world; }
 
@@ -41,19 +58,26 @@ public sealed class GrappleSystem : IWorldSystem
     /// <summary>The grapple check's modifier: base attack bonus, Strength modifier and size.</summary>
     public static int Bonus(World w, Creature c) =>
         CreatureRules.BaseAttackBonus(w, c) + CreatureRules.Modifier(c.Abilities[NwRules.AbilityStr]) + SizeModifier(CreatureRules.CreatureSize(w, c))
-        + Combat.ForkClassRules.AbilityCheckPenalty(c);
+        + (OwnsImprovedGrapple(w, c) ? 4 : 0) + Combat.ForkClassRules.AbilityCheckPenalty(c);
+
+    /// <summary>PRC8's Improved Grapple, if the module has it at its row: +4 to grapple checks.</summary>
+    static bool OwnsImprovedGrapple(World w, Creature c) =>
+        w.Resources.TwoDA("feat").Get(FeatImprovedGrapple, "LABEL") == "ImprovedGrapple" && CreatureRules.OwnsFeat(w, c, FeatImprovedGrapple);
 
     /// <summary>A holder who wins the opposed check holds the target; ties go to the creature that was attacked. Rolls of 0 are rolled here.</summary>
     public bool Begin(Creature holder, Creature target, int holderRoll = 0, int heldRoll = 0)
     {
         if (holder == target || holder.IsDead || target.IsDead || holder.Area == null || holder.Area != target.Area) return false;
         if (!Tabletop(_world) || _byHeld.ContainsKey(target.Id) || IsHolding(holder) || HolderOf(holder) != null) return false;
+        Unmark(holder); Unmark(target);   // a mark without a hold is left over from a save
+        if (holder.Locals.Ints.GetValueOrDefault(PrcLocal) != 0 || target.Locals.Ints.GetValueOrDefault(PrcLocal) != 0) return false;
         int mine = (holderRoll > 0 ? holderRoll : Random.Shared.Next(1, 21)) + Bonus(_world, holder);
         int theirs = (heldRoll > 0 ? heldRoll : Random.Shared.Next(1, 21)) + Bonus(_world, target);
         if (mine <= theirs) { Say(holder, "You fail to grab your opponent."); return false; }
         var fx = _world.System<EffectSystem>();
         foreach (var c in new[] { holder, target })
             fx.Apply(new Effect { Type = NwRules.EffectEntangle, Tag = HoldTag, Creator = holder.Id }, EffectConstants.Of(_world).Permanent, c, 0);
+        foreach (var c in new[] { holder, target }) { c.Locals.Ints[PrcLocal] = 1; c.Locals.Ints[PrcMarkLocal] = 1; }
         _byHeld[target.Id] = new Hold { Holder = holder, Held = target, NextRound = _world.Time + RoundSeconds };
         Say(holder, "You grab your opponent!");
         Say(target, "You are grabbed!");
@@ -67,9 +91,85 @@ public sealed class GrappleSystem : IWorldSystem
         if (hold == null) return;
         _byHeld.Remove(hold.Held.Id);
         var fx = _world.System<EffectSystem>();
-        foreach (var x in new[] { hold.Holder, hold.Held }) fx.RemoveWhere(x, e => e.Type == NwRules.EffectEntangle && e.Tag == HoldTag && e.Creator == hold.Holder.Id);
+        foreach (var x in new[] { hold.Holder, hold.Held })
+        {
+            fx.RemoveWhere(x, e => e.Type == NwRules.EffectEntangle && e.Tag == HoldTag && e.Creator == hold.Holder.Id);
+            Unmark(x);
+        }
         Say(hold.Held, brokeFree ? "You break free of the grapple." : "Your opponent lets you go.");
         Say(hold.Holder, brokeFree ? "Your opponent breaks free of your grapple." : "You let your opponent go.");
+    }
+
+    static void Unmark(Creature c)
+    {
+        if (c.Locals.Ints.Remove(PrcMarkLocal)) c.Locals.Ints.Remove(PrcLocal);
+    }
+
+    static readonly string[] ChoiceScripts = { "prc_grappleend", "zh_grap_pin", "zh_grap_drag", "zh_grap_auto" };
+
+    /// <summary>
+    /// A grappler's radial choice (stop, pin, drag, automatic), carried out at once: PRC8's grapple paralyses the grappler,
+    /// who could never get to a queued action. False when the spell isn't such a choice or the character isn't grappling.
+    /// </summary>
+    public bool Choose(Creature c, int spell, Location location)
+    {
+        string script = _world.Resources.TwoDA("spells").Get(spell, "ImpactScript").ToLowerInvariant();
+        if (!ChoiceScripts.Contains(script)) return false;
+        if (IsHolding(c))
+        {
+            if (script != ChoiceScripts[0]) return false;
+            Release(c);
+            return true;
+        }
+        if (c.Locals.Ints.GetValueOrDefault(PrcLocal) == 0) return false;
+        if (script != ChoiceScripts[0] && !Tabletop(_world)) return false;
+        if (script == "zh_grap_drag")
+        {
+            if (c.Area == null || location.Area != c.Area.Id) return false;
+            c.Locals.Locations[DragToLocal] = location;
+        }
+        _world.Scripts?.Run(script, c.Id);
+        return true;
+    }
+
+    /// <summary>
+    /// Moves a grappler and the creature it holds straight toward a spot, at most half the grappler's speed (one move in a
+    /// round). False when the ground doesn't let both through.
+    /// </summary>
+    public bool Drag(Creature holder, Creature held, Vector3 to)
+    {
+        if (holder.Area == null || holder.Area != held.Area || Vector3.Distance(holder.Position, held.Position) > Reach) return false;
+        var way = new Vector2(to.X - holder.Position.X, to.Y - holder.Position.Y);
+        float length = way.Length();
+        if (length < 0.05f) return false;
+        var step = way / length * MathF.Min(length, CreatureRules.RaceSpeedFeet(_world, holder) / 2f * MetresPerFoot);
+        if (Landing(holder, step) is not { } a || Landing(held, step) is not { } b) return false;
+        foreach (var (c, at) in new[] { (holder, a), (held, b) })
+        {
+            c.Position = at;
+            c.Area!.CreatureGrid.Update(c);
+            _world.MarkChanged(c);
+        }
+        return true;
+    }
+
+    Vector3? Landing(Creature c, Vector2 step)
+    {
+        var ground = CreatureRules.GroundFor(_world, c);
+        var end = c.Position + new Vector3(step, 0);
+        if (ground.ClosedDoorBetween(c.Position, end, Movement.MaxStep) != 0 || ground.Trace(c.Position, end, Movement.MaxStep) < 0.999f) return null;
+        // The whole way is open, so its end is ground at whatever height the slope leads to.
+        return ground.GroundHeight(end.X, end.Y, c.Position.Z, 2f) is { } z ? end with { Z = z } : null;
+    }
+
+    void Dragged(Creature holder)
+    {
+        uint id = holder.Locals.Objects[DragLocal];
+        holder.Locals.Objects.Remove(DragLocal);
+        if (!Tabletop(_world) || holder.IsDead || _world.Get(id) is not Creature held || held.IsDead
+            || holder.Locals.Ints.GetValueOrDefault(PrcLocal) == 0 || holder.Locals.Objects.GetValueOrDefault(PrcTargetLocal) != id
+            || !holder.Locals.Locations.TryGetValue(DragToLocal, out var to) || to.Area != holder.Area?.Id) return;
+        Say(holder, Drag(holder, held, to.Position) ? "You drag your opponent along." : "You can't drag your opponent there.");
     }
 
     /// <summary>The held creature's own try to get free (Escape Artist's modifier if it has the skill and it is better than the grapple check).</summary>
@@ -104,6 +204,27 @@ public sealed class GrappleSystem : IWorldSystem
             uint id = c.Locals.Objects[RequestLocal];
             c.Locals.Objects.Remove(RequestLocal);
             if (_world.Get(id) is Creature target) Begin(c, target);
+        }
+        foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.Locals.Objects.ContainsKey(DragLocal)).ToList()) Dragged(c);
+        foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.Locals.Objects.ContainsKey(DropLocal)).ToList())
+        {
+            uint id = c.Locals.Objects[DropLocal];
+            c.Locals.Objects.Remove(DropLocal);
+            if (_world.Get<Item>(id) is { } weapon && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == weapon)
+            {
+                _world.System<Combat.CombatSystem>().Disarm(c, weapon);
+                Say(c, "You drop your weapon rather than fall.");
+            }
+        }
+        // ponytail: one shared beat for every netted creature; give each its own clock if the timing ever matters.
+        if (_world.Time >= _nextNets)
+        {
+            _nextNets = _world.Time + RoundSeconds;
+            var skills = _world.System<Skills.SkillSystem>();
+            int row = skills.Added("EscapeArtist");
+            if (Tabletop(_world))
+                foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => !x.IsPC && !x.IsDead && NetWeapon.IsNetted(x)).ToList())
+                    NetWeapon.TryFree(_world, c, row >= 0 && skills.Rank(c, row) is var rank and >= 0 ? rank : int.MinValue);
         }
         foreach (var hold in _byHeld.Values.ToList())
         {

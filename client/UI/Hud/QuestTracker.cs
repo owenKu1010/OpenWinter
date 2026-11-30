@@ -65,7 +65,7 @@ public partial class QuestTracker : PanelContainer
         _chevron = Small("▾", UiLanguage.T("Collapse / expand"), ToggleCollapsed);
         head.AddChild(_chevron);
         head.AddChild(Icons.Rect("journal", 14, Palette.Accent));
-        var caption = Ui.Text(UiLanguage.T("Quest tracker"), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.25f), 10);
+        var caption = Ui.Text("CURRENT QUEST", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.25f), 10);
         caption.AddThemeFontOverride("font", Fonts.UiBold);
         caption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         caption.MouseFilter = MouseFilterEnum.Ignore;
@@ -213,7 +213,7 @@ public partial class QuestTracker : PanelContainer
             var active = _quests.Values.Where(q => !q.End)
                 .OrderByDescending(q => q.Priority).ThenByDescending(q => q.Order).ToList();
             if (active.Count == 0)
-                _manageList.AddChild(Ui.Text(UiLanguage.T("No active quests."), Ui.TextStyle.Caption, Palette.TextMuted));
+                _manageList.AddChild(Ui.Text(UiLanguage.T("No quests in progress."), Ui.TextStyle.Caption, Palette.TextMuted));
             foreach (var q in active)
                 _manageList.AddChild(QuestRow(q, _tracked.Contains(q.Tag), showToggle: true));
         }
@@ -276,7 +276,7 @@ public partial class QuestTracker : PanelContainer
         if (showToggle)
         {
             var toggle = Small(tracked ? "×" : "＋",
-                tracked ? UiLanguage.T("Stop tracking this quest") : (_tracked.Count >= MaxTracked ? UiLanguage.F("At most {0} quests can be tracked", MaxTracked) : UiLanguage.T("Track this quest")),
+                tracked ? UiLanguage.T("Stop tracking this quest") : (_tracked.Count >= MaxTracked ? UiLanguage.F("Track at most {0}", MaxTracked) : UiLanguage.T("Track this quest")),
                 () => { if (tracked) { Untrack(q.Tag); Refresh(); } else Track(q.Tag); });
             toggle.Disabled = !tracked && _tracked.Count >= MaxTracked;
             h.AddChild(toggle);

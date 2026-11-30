@@ -184,11 +184,11 @@ public static class ManeuverLearning
     {
         if (Entry(w, cls, spell) is not { } m) return "That is not a maneuver of your class.";
         if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "That is not a stance." : "A stance cannot be learned as an ordinary maneuver.";
-        if (m.Level > MaxManeuverLevel(initiatorLevelAfter)) return $"武术家等级还不够，学不会 {m.Level} 级招式。";
+        if (m.Level > MaxManeuverLevel(initiatorLevelAfter)) return $"Your initiator level is too low to learn level {m.Level} maneuvers.";
         if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "Your class cannot learn this discipline.";
         if (knownSpells.Contains(spell)) return "You already know this maneuver.";
         int count = PrcManeuvers.Catalog(w, cls).Count(x => x.Discipline == m.Discipline && knownSpells.Contains(x.Spell));
-        if (count < m.Prereq) return $"前置不够：这个招式要先会 {m.Prereq} 个同流派招式。";
+        if (count < m.Prereq) return $"Prerequisite not met: you must first know {m.Prereq} maneuvers of the same discipline.";
         return null;
     }
 
@@ -247,12 +247,12 @@ public static class ManeuverLearning
         if (m.Feat != feat) return "That is not a maneuver of your class.";
         if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "That is not a stance." : "A stance cannot be learned as an ordinary maneuver.";
         if (m.Level > MaxManeuverLevel(InitiatorLevelAfter(w, c, cls)))
-            return $"武术家等级 {PrcManeuvers.InitiatorLevel(w, c, cls) + 1} 还学不会 {m.Level} 级招式。";
+            return $"Initiator level {PrcManeuvers.InitiatorLevel(w, c, cls) + 1} cannot yet learn level {m.Level} maneuvers.";
         if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "Your class cannot learn this discipline.";
         var known = KnownWithPicks(w, c, cls, picked);
         if (known.Contains(feat)) return "You already know this maneuver.";
         if (DisciplineCount(w, cls, known).GetValueOrDefault(m.Discipline) < m.Prereq)
-            return $"前置不够：这个招式要先会 {m.Prereq} 个同流派招式。";
+            return $"Prerequisite not met: you must first know {m.Prereq} maneuvers of the same discipline.";
         return null;
     }
 

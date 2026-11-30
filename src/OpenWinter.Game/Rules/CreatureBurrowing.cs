@@ -1,0 +1,70 @@
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Burrowing and spider climbing (fork additions; the original engine has neither). Both are creature locals a script
+/// sets. <c>OW_CLIMB</c> above zero makes a spider climber: it crosses steep rock faces and ledges up to
+/// <see cref="ClimbStep"/>. <c>OW_BURROW</c> is a burrow speed in feet; the script asks for it with <c>OW_BURROW_WANT</c>
+/// and the engine decides: it digs in only in natural or underground areas on earth or stone, and comes up only where
+/// one can stand. While under the ground it passes under walls, doors and placeables, foes neither notice nor see it,
+/// and it can't attack or cast. <c>OW_BURROWING</c> says whether it is under now.
+/// </summary>
+public static partial class CreatureRules
+{
+    public const string ClimbLocal = "OW_CLIMB", BurrowSpeedLocal = "OW_BURROW", BurrowWantLocal = "OW_BURROW_WANT",
+        BurrowingLocal = "OW_BURROWING";
+    /// <summary>Ledge height a spider climber crosses in one step (m).</summary>
+    public const float ClimbStep = 8f;
+
+    public static bool IsClimber(Creature c) => !c.IsDead && c.Locals.Ints.GetValueOrDefault(ClimbLocal) > 0;
+    public static bool IsBurrowing(Creature c) => !c.IsDead && c.Locals.Ints.GetValueOrDefault(BurrowingLocal) != 0;
+
+    /// <summary>The ledge one step of this creature's movement crosses.</summary>
+    public static float LedgeStep(Creature c, float walker) =>
+        IsBurrowing(c) ? walker : IsClimber(c) ? ClimbStep : IsFlying(c) ? FlyStep : walker;
+
+    /// <summary>Burrowing speed against a human's walk; half speed under classic rules, which keep no speeds of their own.</summary>
+    public static float BurrowSpeedFactor(World world, Creature c) =>
+        Tabletop(world) ? Math.Max(1, c.Locals.Ints.GetValueOrDefault(BurrowSpeedLocal)) / HumanSpeedFeet : 0.5f;
+
+    /// <summary>Earth or rock to dig into: a natural or underground area, not on a floor of wood, metal or carpet.</summary>
+    public static bool CanDigHere(World world, Creature c)
+    {
+        if (c.Area is not { } area || !(area.IsNatural || area.IsUnderground)) return false;
+        if (area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null) return false;
+        return area.Walkmesh.SurfaceAt(c.Position) is not (5 or 9 or 10 or 22);      // wood, carpet, metal, a stone bridge
+    }
+
+    /// <summary>Digs in or comes up as the creature has asked, when the ground allows.</summary>
+    public static void StepBurrow(World world, Creature c)
+    {
+        bool under = c.Locals.Ints.GetValueOrDefault(BurrowingLocal) != 0;
+        bool want = !c.IsDead && c.Locals.Ints.GetValueOrDefault(BurrowWantLocal) != 0 && c.Locals.Ints.GetValueOrDefault(BurrowSpeedLocal) > 0;
+        if (!under && !want) return;
+        if (!under)
+        {
+            if (!CanDigHere(world, c)) { c.Locals.Ints.Remove(BurrowWantLocal); return; }
+            c.Locals.Ints[BurrowingLocal] = 1;
+        }
+        else
+        {
+            bool mayStay = c.Area is { } a && (a.IsNatural || a.IsUnderground);
+            if (want && mayStay) return;
+            var walk = c.Area?.Walkmesh;
+            if (walk == null) return;
+            if (walk.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null)
+            {
+                // Taken somewhere it can't stay under: come up at the nearest open ground; else wait until it is on some.
+                if (mayStay && !c.IsDead) return;
+                if (walk.NearestWalkable(c.Position) is not { } open) return;
+                c.Position = open;
+                c.Area!.CreatureGrid.Update(c);
+            }
+            c.Locals.Ints.Remove(BurrowingLocal);
+        }
+        c.Society.MustRecheck.Clear();
+        c.Actions.Clear();
+        world.MarkChanged(c);
+    }
+}

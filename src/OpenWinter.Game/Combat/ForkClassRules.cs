@@ -208,9 +208,13 @@ public static class ForkClassRules
         var table = w.Resources.TwoDA("fork_resist");
         int best = 0;
         for (int i = 0; i < table.RowCount; i++)
-            if ((table.GetInt(i, "Type", 0) & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
+        {
+            // Tabletop rules: a companion's row resists what the bonded dragon breathes, whatever element was picked.
+            int type = table.GetInt(i, "Companion", 0) == 1 && Pnp(w) ? ForkCompanion.BreathType(c) : table.GetInt(i, "Type", 0);
+            if ((type & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
                 && CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
                 && CreatureRules.HasFeat(w, c, table.GetInt(i, "Feat", -1), ignoreUses: true)) best = table.GetInt(i, "Amount", 0);
+        }
         return best;
     }
 
@@ -235,15 +239,15 @@ public static class ForkClassRules
 
     // ------------------------------------------------------------------ Uses per class level
     /// <summary>
-    /// fork_levelUses.2da (Feat, Class, Mult): a feat whose uses a day are a class level times Mult (the Rainbow Servant's wings:
-    /// one minute of flight a day per level). Returns the feat.2da uses unchanged for any other feat.
+    /// fork_levelUses.2da (Feat, Class, Mult, Add, Div): a feat whose uses a day are (class level + Add) / Div, times Mult (the
+    /// Rainbow Servant's wings: one minute of flight a day per level; without Add and Div the level itself). Returns the feat.2da uses unchanged for any other feat.
     /// </summary>
     public static int LevelUses(World w, Creature c, int feat, int uses)
     {
         var table = w.Resources.TwoDA("fork_levelUses");
         for (int i = 0; i < table.RowCount; i++)
             if (table.GetInt(i, "Feat", -1) == feat)
-                return CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
+                return (CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) + table.GetInt(i, "Add", 0)) / Math.Max(1, table.GetInt(i, "Div", 1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
         return uses;
     }
 
@@ -313,14 +317,13 @@ public static class ForkClassRules
 
     // ------------------------------------------------------------------ Bear Warrior
     public const int FeatRagePlus = 27028, FeatScent = 4795, FeatBarbarianRage = 293;
-    const float ScentFeet = 30f;
 
     /// <summary>Rage +1/Day: one more use of the barbarian rage (the rage feat and its ranks 326-331).</summary>
     public static int RageUsesBonus(World w, Creature c) => Owns(w, c, FeatRagePlus) ? 1 : 0;
 
-    /// <summary>Scent: a creature with the ability notices any creature within 30 feet, hidden or not (PnP rules).</summary>
-    public static bool ScentDetects(World w, Creature observer, float distanceMetres) =>
-        distanceMetres <= ScentFeet * MetresPerFoot && Pnp(w) && Owns(w, observer, FeatScent);
+    /// <summary>Scent: a creature with the ability notices any creature in range (30 feet, changed by the wind), hidden or not (PnP rules).</summary>
+    public static bool ScentDetects(World w, Creature observer, Creature scented, float distanceMetres) =>
+        Pnp(w) && Owns(w, observer, FeatScent) && distanceMetres <= ForkScent.RangeFeet(w, observer, scented) * MetresPerFoot;
 
     /// <summary>
     /// Stunning Fist is for bare hands in the tabletop rules; Stunning Blow lets a melee exotic weapon use it too. (The original
@@ -341,21 +344,107 @@ public static class ForkClassRules
         return theirs >= mine;
     }
 
-    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken", EndLocal = "OW_END", SecondEndLocal = "OW_END2";
+    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken", EndLocal = "OW_END", OtherEndTag = "ZH_END2";
 
     /// <summary>
-    /// A double weapon's two ends (tabletop rules; classic keeps one enhancement for the whole item). The item local OW_END2 is
-    /// the other end's enhancement plus one (unset or 0: the same as the first end, as in the original). The other end is the
-    /// one an off-hand attack strikes with, and the one an extra attack (Flurry of Strikes) or a throw uses while the
-    /// creature's local OW_END is 1. Returns the enhancement to use instead of the item's own, or null.
+    /// An item property belongs to a double weapon's other end when its tag starts with <see cref="OtherEndTag"/>
+    /// (TagItemProperty(ip, "ZH_END2") from a script).
     /// </summary>
-    public static int? OtherEndEnhancement(World w, Creature attacker, Item? weapon, bool offHand, bool extra)
+    public static bool OnOtherEnd(ItemProperty p) => p.Tag.StartsWith(OtherEndTag, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A double weapon's two ends are enchanted separately (tabletop rules; classic uses every property for both ends).
+    /// It only matters once some property is on the other end; until then both ends are alike, as in the original.
+    /// </summary>
+    public static bool EndsDiffer(World w, Item? weapon) =>
+        weapon != null && Pnp(w) && Flag(w, weapon, "Double") && weapon.Properties.Any(p => p.Valid && OnOtherEnd(p));
+
+    /// <summary>
+    /// The weapon properties an attack uses: all of them, or, once the ends differ, those of the end that strikes. The
+    /// other end is the one an off-hand attack strikes with, and the one an extra attack (Flurry of Strikes) or a throw
+    /// uses while the creature's local OW_END is 1.
+    /// </summary>
+    public static IEnumerable<ItemProperty> EndProperties(World w, Creature attacker, Item weapon, bool offHand, bool extra)
     {
-        if (!Pnp(w) || weapon == null || !Flag(w, weapon, "Double")) return null;
-        int second = weapon.Locals.Ints.GetValueOrDefault(SecondEndLocal);
-        if (second <= 0) return null;
-        return offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1) ? second - 1 : null;
+        bool differ = EndsDiffer(w, weapon);
+        bool other = differ && (offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1));
+        foreach (var p in weapon.Properties)
+            if (p.Valid && (!differ || OnOtherEnd(p) == other)) yield return p;
     }
+
+    /// <summary>
+    /// Turns a double weapon round: each permanent property moves to the other end, keeping whatever else its tag says.
+    /// Enchanting works on any property, so turning, enchanting and turning back enchants the other end. Temporary
+    /// properties stay where their spells put them. Returns how many properties each end then has.
+    /// </summary>
+    public static (int First, int Other) SwapEnds(World w, Item weapon)
+    {
+        const int Permanent = 2;
+        int first = 0, other = 0;
+        foreach (var p in weapon.Properties)
+        {
+            if (!p.Valid) continue;
+            if (p.DurationType == Permanent) p.Tag = OnOtherEnd(p) ? p.Tag[OtherEndTag.Length..].TrimStart(':') : p.Tag.Length == 0 ? OtherEndTag : OtherEndTag + ":" + p.Tag;
+            if (OnOtherEnd(p)) other++; else first++;
+        }
+        w.MarkChanged(weapon);
+        return (first, other);
+    }
+
+    /// <summary>The turn-the-weapon-round action, on the double weapon in the right hand.</summary>
+    public static bool TurnDoubleWeapon(World w, Creature c)
+    {
+        var weapon = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
+        string message;
+        bool turned = false;
+        if (!Pnp(w)) message = "The classic rules don't tell a weapon's two ends apart.";
+        else if (weapon == null || !Flag(w, weapon, "Double")) message = "You aren't holding a double weapon.";
+        else
+        {
+            var (first, other) = SwapEnds(w, weapon);
+            message = $"Weapon turned round: this end has {first} properties, the other {other}.";
+            turned = true;
+        }
+        if (c.IsPC) w.Output?.SendMessage(c, message);
+        return turned;
+    }
+
+    public const int FeatTurnDoubleWeapon = 27077;
+
+    /// <summary>
+    /// The fork's actions that happen at once, outside the action queue, when their feat is used: the 5-foot step and
+    /// turning a double weapon round. False for any other feat.
+    /// </summary>
+    public static bool UseInstantFeat(World w, Creature c, int feat, uint target, Location location)
+    {
+        if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
+        else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
+        else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
+        else return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The creature local that says a character is psionically focused. The module's psionics own it (PRC8's Psionic
+    /// Focus feat sets it after a Concentration check, and its psionic feats and resting clear it); the rules here only
+    /// read it, so a character has one focus.
+    /// </summary>
+    public const string PsionicFocusLocal = "PRC_PsionicFocus";
+
+    public const int FeatCerebralBlind = 27078, FeatBreachPowerResistance = 27079, FeatCerebralImmunity = 27080;
+
+    /// <summary>Focused, and awake and alive to hold it.</summary>
+    public static bool PsionicallyFocused(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(PsionicFocusLocal) != 0 && !c.IsDead && !c.Effects.Any(e => e.Type == CombatK.EffectSleep);
+
+    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does.</summary>
+    public static bool CerebralImmunity(World w, Creature c, int immunity) =>
+        immunity == NwRules.ImmunityMind && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
+
+    /// <summary>Breach Power Resistance: while focused, a melee hit, or a ranged one within 30 feet, wears the target's resistance down.</summary>
+    public static bool BreachesResistance(World w, Creature attacker, bool ranged, float distance) =>
+        PsionicallyFocused(attacker) && (!ranged || distance <= 30 * MetresPerFoot)
+        && CreatureRules.HasFeat(w, attacker, FeatBreachPowerResistance, ignoreUses: true);
 
     /// <summary>
     /// fork_commonfeat.2da (Feat): feats every creature with a class level has (the tabletop's actions that need no feat, such as
@@ -369,7 +458,7 @@ public static class ForkClassRules
             if (table.GetInt(i, "Feat", -1) is >= 0 and var feat && !c.Feats.Contains(feat)) c.Feats.Add(feat);
     }
 
-    /// <summary>Shaken (Show Off): -2 on ability checks, which here are the opposed Strength and grapple checks.</summary>
+    /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
     public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>

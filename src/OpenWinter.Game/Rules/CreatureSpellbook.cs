@@ -267,6 +267,7 @@ public static partial class CreatureRules
             int mod = Modifier(score);
             if (level > 0 && mod >= level) slots += (mod - level) / 4 + 1;
         }
+        slots += ForkSchools.SpecialistSlots(w, c, cls);
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) slots++;
         if (c.Overrides is { } o) slots += o.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level));
@@ -329,7 +330,7 @@ public static partial class CreatureRules
         var cc = c.Classes[ci];
         if (MemorizesSpells(w, cls))
         {
-            int baseLevel = SpellLevelForClass(w, cls, spell);
+            int baseLevel = SpellLevelFor(w, c, cls, spell);
             if (domainLevel > 0)
             {
                 if (domainLevel > 9) return 0;
@@ -372,7 +373,7 @@ public static partial class CreatureRules
             }
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);
         }
-        int level = SpellLevelForClass(w, cls, spell);
+        int level = SpellLevelFor(w, c, cls, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return 0;
         int slotLevel = level + MetaMagicCost(w, c, meta);
         return slotLevel > 9 ? 0 : SlotsLeft(w, c, ci, slotLevel);
@@ -396,7 +397,7 @@ public static partial class CreatureRules
             }
             else
             {
-                int level = SpellLevelForClass(w, cc.Class, spell);
+                int level = SpellLevelFor(w, c, cc.Class, spell);
                 if (level >= 0 && level <= 9 && cc.KnownSpells[level].Contains(spell)) n += SlotsLeft(w, c, ci, level);
             }
         }
@@ -418,7 +419,7 @@ public static partial class CreatureRules
             {
                 if (w.FiveESpellPrep)
                 {
-                    int prepared = SpellLevelForClass(w, cc.Class, spell);
+                    int prepared = SpellLevelFor(w, c, cc.Class, spell);
                     if (prepared is >= 0 and <= 9)
                     {
                         bool known = false;
@@ -448,7 +449,7 @@ public static partial class CreatureRules
             }
             else
             {
-                int level = SpellLevelForClass(w, cc.Class, spell);
+                int level = SpellLevelFor(w, c, cc.Class, spell);
                 if (level >= 0 && level <= 9 && cc.KnownSpells[level].Contains(spell) && SlotsLeft(w, c, ci, level) > 0)
                 {
                     SetSlotsLeft(w, c, ci, level, SlotsLeft(w, c, ci, level) - 1);
@@ -457,7 +458,7 @@ public static partial class CreatureRules
             }
         }
         var ability = c.SpellAbilities.FirstOrDefault(a => a.Spell == spell && a.Ready);
-        if (ability != null) ability.Ready = false;
+        if (ability != null) { ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
     }
 
     /// <summary>ReadySpellLevel: 255 readies everything, 0 clears, positive readies that many more, negative un-readies.</summary>
@@ -502,6 +503,7 @@ public static partial class CreatureRules
         EnsureDomainSlots(w, c);
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         c.SpellSlotsLeft.Clear();
+        ForkPsionics.Rest(c);
         foreach (var a in c.SpellAbilities) a.Ready = true;
     }
 }

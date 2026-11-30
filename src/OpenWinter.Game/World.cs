@@ -29,8 +29,6 @@ public sealed partial class World
     /// </summary>
     public bool EpicAttackProgression;
 
-
-
     /// <summary>
     /// 选装 mod「卷宗全表选法术」（选项 → 便利性调整，默认关）：卷宗升级时从 cls_spell_archv 的
     /// 全部条目选（含 Advanced Learning 与纯奥术），不再只列 AL=0 的牧师/普通表。
@@ -45,27 +43,10 @@ public sealed partial class World
     public bool FiveESpellPrep;
 
     /// <summary>
-    /// 便利性调整「掷骰开卡」：打开后 DND3R 的属性规则里多出「掷骰（4d6 去最低）」这一项。
-    /// 默认关，关着的时候规则集里看不到这一项。
+    /// 便利性调整「快速增益：瞬间施放」（默认关）。由主机的设置决定：多人时客户端请求里的 instant
+    /// 只能在主机开了这项时生效，客户端自己不能打开。
     /// </summary>
-    public bool CharGenRoll;
-
-    /// <summary>
-    /// 3.5 自发转换（默认关）：牧师/德鲁伊等能把已准备的法术换成同环或更低环的
-    /// 治疗/造成伤害（牧师）或召唤自然盟友（德鲁伊）法术；牧师按阵营限制治疗或造伤。
-    /// </summary>
-    public bool PnpSpontaneousCasting;
-
-    /// <summary>中立牧师在 3.5 自发转换中选「造成伤害」而不是「治疗」（默认治疗）。</summary>
-    public bool PnpNeutralClericInflict;
-
-    /// <summary>
-    /// 3.5 神能（默认关 = 原版无冬的口径）：原版 <c>NW_S0_DivPower</c> 只给命中加值、临时 HP 和「力量到 18」，
-    /// **不增加攻击次数**；3.5 的《神能》把基本攻击加值改成等于人物等级，因而可能多出攻击。
-    /// 打开后由引擎按人物等级算攻击次数（见 <see cref="Rules.CreatureRules.AttacksPerRound"/>），
-    /// 并拦掉 PRC8 脚本自己塞进来的攻击次数（PRC 的 <c>prc_bab_caller</c> / <c>EffectModifyAttacks</c>）。
-    /// </summary>
-    public bool PnpDivinePower;
+    public bool BuffInstant;
 
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
@@ -76,7 +57,11 @@ public sealed partial class World
     public CreatureFactory Creatures { get; }
     public ItemFactory Items { get; }
     public Module Module { get; } = new();
-    public readonly List<Area> Areas = new();
+    /// <summary>
+    /// The areas. Never changed in place once the module runs: a script can add or destroy a scene (CreateArea) while
+    /// the step is going through them, so the list is replaced and whoever is going through the old one finishes it.
+    /// </summary>
+    public List<Area> Areas = new();
     /// <summary>Seconds since the module started.</summary>
     public double Time { get; private set; }
     /// <summary>The world timer delayed commands run on: Time plus the jumps SetTime and SetCalendar made.</summary>
@@ -166,6 +151,7 @@ public sealed partial class World
         foreach (var f in ifo.Fields)
             if (f.Label.StartsWith("Mod_On", StringComparison.Ordinal) && f.Value is string s) Module.Scripts[f.Label] = s;
         Module.Locals.LoadFrom(ifo);
+        LoadRulesChoice();
         Register(Module);
         Clock.Load(ifo);
         Factions.Load(Resources);
@@ -407,11 +393,6 @@ public sealed partial class World
             if (c.PolymorphForm != null) System<Rules.EffectSystem>().ForgetPolymorph(c);
             foreach (var item in c.Equipment.Values.Concat(c.Inventory).ToList()) Destroy(item);
         }
-        // A smashed chest/barrel leaves its contents on the ground, as the original's breakable placeables do.
-        // Without this the inventory items stayed registered to an object that no longer exists (invisible loot).
-        if (o is Placeable && o.Area != null)
-            foreach (var item in Inventory.Items(o).ToList())
-                Inventory.Drop(item, o.Location);
         // The area's OnExit runs after the object is gone (GetExitingObject is invalid then).
         if (o is Creature && o.Area is { } area)
         {
@@ -496,6 +477,9 @@ public sealed partial class World
                 {
                     var before = c.Position;
                     Movement.Step(this, c, dt);
+                    Combat.ForkCompanion.CheckShared(this, c);
+                    Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.CreatureRules.StepBurrow(this, c);
                     if (c.Position != before)
                     {
                         Triggers(area, c);

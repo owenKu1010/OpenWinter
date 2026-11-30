@@ -59,7 +59,7 @@ public static class CharacterFactory
         int min = ProgressionRules.AbilityMin(w), max = ProgressionRules.AbilityMax(w);
         if (n.Abilities.Any(a => a < min || a > max)) errors.Add(new("abilities", $"Ability scores must be between {min} and {max} before racial adjustments."));
         // DND3R：开卡属性规则 0 = 30 buy、1 = 掷骰、2 = 28 buy、3 = 32 buy；掷骰要开便利性里的开关
-        int rule = n.AbilityRule == 1 && !w.CharGenRoll ? 0 : n.AbilityRule;
+        int rule = n.AbilityRule == 1 && !Mods.Enabled(Mods.CharGenRoll) ? 0 : n.AbilityRule;
         int budget = rule switch
         {
             2 => 28,

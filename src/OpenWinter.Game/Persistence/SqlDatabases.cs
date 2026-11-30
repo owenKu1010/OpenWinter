@@ -1,5 +1,5 @@
-using SQLitePCL;
 using System.Runtime.InteropServices;
+using SQLitePCL;
 
 namespace OpenWinter.Game.Persistence;
 
@@ -13,11 +13,6 @@ public sealed class SqlDb : IDisposable
     static bool _initialised;
 
     public sqlite3 Handle { get; private set; }
-    /// <summary>
-    /// Scratch directory for temporary SQLite images. Set to the user-data folder so a locked-down or
-    /// antivirus-protected %TEMP% cannot make save loading fail with Access denied.
-    /// </summary>
-    public static string? ScratchDir;
     /// <summary>File on disk, or null for an in-memory database.</summary>
     public string? FilePath { get; }
     /// <summary>Tables scripts may read but not write (the campaign database's builtin tables).</summary>
@@ -182,73 +177,42 @@ public sealed class SqlDb : IDisposable
         Exec("VACUUM");
     }
 
-    /// <summary>
-    /// The whole database as a SQLite file image.
-    /// Uses SQLite's own serializer instead of a temp file + sqlite3_backup: the backup path crashed
-    /// (0xC0000005) whenever the destination temp file could not be opened, because the open result
-    /// and a null backup handle were not checked. The serializer keeps the image in memory and does
-    /// not depend on %TEMP% being writable.
-    /// </summary>
+    /// <summary>The whole database as a SQLite file image. Made in memory: a temp file that cannot be opened used to crash the process.</summary>
     public byte[] Serialize()
     {
         if (!IsOpen) throw new ObjectDisposedException(nameof(SqlDb));
         IntPtr image = raw.sqlite3_serialize(Handle, "main", out long size, 0);
-        if (image == IntPtr.Zero)
-            throw new InvalidOperationException($"sqlite: cannot serialize database ({ErrorMessage})");
+        if (image == IntPtr.Zero) throw new InvalidDataException($"sqlite: cannot serialize database ({ErrorMessage})");
         try
         {
-            if (size <= 0) return [];
-            if (size > int.MaxValue) throw new InvalidOperationException("sqlite: database image is too large");
-            var bytes = new byte[(int)size];
+            var bytes = new byte[size];
             Marshal.Copy(image, bytes, 0, bytes.Length);
             return bytes;
         }
         finally { raw.sqlite3_free(image); }
     }
 
-    /// <summary>Replaces this database's contents with a SQLite file image.</summary>
+    /// <summary>Replaces this database's contents with a SQLite file image (read in memory, without a temp file).</summary>
     public void Load(byte[] image)
     {
-        string? temp = null;
-        Exception? writeError = null;
-        foreach (string dir in new[] { ScratchDir, Path.GetTempPath(), AppContext.BaseDirectory })
-        {
-            if (string.IsNullOrEmpty(dir)) continue;
-            try
-            {
-                Directory.CreateDirectory(dir);
-                string candidate = Path.Combine(dir, $"openwinter-sql-{Guid.NewGuid():N}.sqlite3");
-                File.WriteAllBytes(candidate, image);
-                temp = candidate;
-                break;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                writeError = e;
-            }
-        }
-        if (temp == null)
-            throw new IOException("sqlite: cannot write a temporary database image", writeError);
+        var pinned = GCHandle.Alloc(image, GCHandleType.Pinned);
         try
         {
-            File.WriteAllBytes(temp, image);
-            int rc = raw.sqlite3_open_v2(temp, out var src, raw.SQLITE_OPEN_READONLY, null);
+            int rc = raw.sqlite3_open_v2(":memory:", out var src, raw.SQLITE_OPEN_READWRITE | raw.SQLITE_OPEN_CREATE, null);
             using (src)
             {
+                if (rc == raw.SQLITE_OK)
+                    rc = raw.sqlite3_deserialize(src, "main", pinned.AddrOfPinnedObject(), image.Length, image.Length, raw.SQLITE_DESERIALIZE_READONLY);
                 if (rc != raw.SQLITE_OK) throw new InvalidDataException("sqlite: unreadable database image");
                 var b = raw.sqlite3_backup_init(Handle, "main", src, "main");
+                // No backup when this database is in use (an open transaction or query); stepping a null one crashes.
+                if (b == null || b.IsInvalid) throw new InvalidDataException($"sqlite: restoring database failed ({ErrorMessage})");
                 rc = raw.sqlite3_backup_step(b, -1);
                 raw.sqlite3_backup_finish(b);
-                raw.sqlite3_close_v2(src);
                 if (rc != raw.SQLITE_DONE) throw new InvalidDataException($"sqlite: restoring database failed ({rc})");
             }
         }
-        finally { TryDelete(temp); }
-    }
-
-    static void TryDelete(string path)
-    {
-        try { if (File.Exists(path)) File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        finally { pinned.Free(); }
     }
 
     /// <summary>Finalizes every statement (they fail from now on) and closes the connection.</summary>

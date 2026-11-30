@@ -115,7 +115,7 @@ public static class AbilityRequests
         return effect == null || effect.Ints[1] != 0 ? null : effect;
     }
 
-    /// <summary>同步客户端的 DND3R 规则集开关：{pnp = 回合动作, armor = 护甲/盾牌加值, powerAttack = 猛力攻击挡位, skillBonuses = 翻滚/法术辨识不加成}。</summary>
+    /// <summary>同步客户端的 DND3R 规则集开关：{pnp = 回合动作, armor = 护甲/盾牌加值, powerAttack = 猛力攻击挡位}。</summary>
     [ClientRequest("turn-rules")]
     static void TurnRules(Request r)
     {
@@ -125,13 +125,13 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpArmorBonus = r.Bool("armor");
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
-        Combat.RulesToggles.PnpSkillBonuses = r.Bool("skillBonuses");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
         Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
+        // 本地分支：种族速度的细项（二级开关，默认关闭；见 CreatureSpeed）
         Combat.RulesToggles.PnpRaceSpeedMode = Math.Clamp(r.Int("speedMode", 1), 0, 2);
-        Combat.RulesToggles.PnpArmorSpeed = r.Element("armorSpeed") is not { ValueKind: System.Text.Json.JsonValueKind.False };
-        Combat.RulesToggles.PnpMonkSpeed = r.Element("monkSpeed") is not { ValueKind: System.Text.Json.JsonValueKind.False };
-        Combat.RulesToggles.PnpBarbarianSpeed = r.Element("barbarianSpeed") is not { ValueKind: System.Text.Json.JsonValueKind.False };
+        Combat.RulesToggles.PnpArmorSpeed = r.Bool("armorSpeed");
+        Combat.RulesToggles.PnpMonkSpeed = r.Bool("monkSpeed");
+        Combat.RulesToggles.PnpBarbarianSpeed = r.Bool("barbarianSpeed");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
         Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
@@ -148,7 +148,7 @@ public static class AbilityRequests
         Combat.RulesToggles.SetExpertiseStep(pc, step);
         SetMode(w, pc, Combat.CombatK.ModeExpertise, step > 0);
         if (step == 0) SetMode(w, pc, Combat.CombatK.ModeImprovedExpertise, false);
-        w.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：-{step} 命中 / +{step} AC" : "Combat expertise: off");
+        w.Output?.SendMessage(pc, step > 0 ? $"Expertise: -{step} to hit / +{step} AC" : "Expertise: off");
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
@@ -165,8 +165,8 @@ public static class AbilityRequests
         SetMode(w, pc, Combat.CombatK.ModePowerAttack, step > 0);
         if (step == 0) SetMode(w, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
         w.Output?.SendMessage(pc, step > 0
-            ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-            : "Power attack: off");
+            ? $"Power Attack: -{step} to hit / +{step} damage (two-handed or two-handed grip +{step * 2})"
+            : "Power Attack: off");
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
@@ -177,6 +177,9 @@ public static class AbilityRequests
         var w = r.World;
         var pc = r.Player;
         int feat = r.Int("feat", -1);
+        // What a grappler does each round is chosen at once: the grapple has it paralysed.
+        if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
+            && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
@@ -188,8 +191,8 @@ public static class AbilityRequests
             SetMode(w, pc, ModePowerAttack, step > 0);
             if (step == 0) SetMode(w, pc, ModeImprovedPowerAttack, false);
             w.Output?.SendMessage(pc, step > 0
-                ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-                : "Power attack: off");
+                ? $"Power Attack: -{step} to hit / +{step} damage (two-handed or two-handed grip +{step * 2})"
+                : "Power Attack: off");
             w.System<AbilitiesFeed>().Soon(pc);
             return;
         }
@@ -211,7 +214,7 @@ public static class AbilityRequests
             return;
         }
         int sub = r.Int("sub", 0);
-        if (sub != 0 && !SubOptions(w, feat).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        if (sub != 0 && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
@@ -227,6 +230,9 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
+        // Abilities that choose a metamagic happen at once.
+        if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction
         {
             Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
@@ -236,7 +242,7 @@ public static class AbilityRequests
         if (queueFeat)
         {
             ActionQueues.EnqueuePlayerTask(w, pc, new WaitForNextRoundAction { Inner = featAction });
-            w.Output?.SendMessage(pc, (featWhy ?? "") + " 已排入队列，下一轮开始时使用。");
+            w.Output?.SendMessage(pc, (featWhy ?? "") + " queued; it is used when the next round starts.");
         }
         else ActionQueues.EnqueuePlayerTask(w, pc, featAction);
         w.System<AbilitiesFeed>().Soon(pc);
@@ -548,7 +554,7 @@ public static class AbilityRequests
                 master,
                 masterName = master >= 0 ? Tlk(w, masters.GetInt(master, "STRREF", -1)) : "",
                 masterIcon = master >= 0 ? Lower(masters.Get(master, "ICON")) : "",
-                subs = SubOptions(w, feat).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
+                subs = SubOptions(w, feat, c).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
             });
         }
         return list;
@@ -751,9 +757,17 @@ public static class AbilityRequests
     }
 
     /// <summary>The choices a feat offers on its sub-ring: its spell's SubRadSpell1..5 (wild shapes), or called shot's leg and arm.</summary>
-    public static List<(int Id, string Name, string Icon, int TargetType)> SubOptions(World w, int feat)
+    public static List<(int Id, string Name, string Icon, int TargetType)> SubOptions(World w, int feat, Creature? user = null)
     {
         var list = new List<(int, string, string, int)>();
+        if (ForkIncantatrix.NeedsMetamagic(feat))
+        {
+            // The sub-radial is the character's own metamagic; each is aimed as the ability is.
+            if (user != null)
+                foreach (var m in ForkIncantatrix.Choices(w, user, feat))
+                    list.Add((ForkIncantatrix.SubMeta | m.Meta, FeatName(w, m.Feat) + m.Suffix, Lower(w.Resources.TwoDA("feat").Get(m.Feat, "ICON")), FeatTargetType(w, feat)));
+            return list;
+        }
         if (feat == CombatK.FeatCalledShot)
         {
             list.Add((CombatK.SpecialCalledShotLeg, "Leg", "", TargetCreature));
@@ -763,12 +777,14 @@ public static class AbilityRequests
         var spells = SpellTable.Table(w);
         int spell = w.Resources.TwoDA("feat").GetInt(feat, "SPELLID", -1);
         if (spell < 0) return list;
-        for (int i = 1; i <= 5; i++)
+        void Add(int sub)
         {
-            int sub = spells.GetInt(spell, "SubRadSpell" + i, -1);
-            if (sub <= 0 || !SpellTable.Exists(w, sub)) continue;
+            if (sub <= 0 || !SpellTable.Exists(w, sub)) return;
             list.Add((sub, Tlk(w, spells.GetInt(sub, "Name", -1), spells.Get(sub, "Label")), Lower(spells.Get(sub, "IconResRef")), SpellTargetType(w, sub)));
         }
+        // Tabletop rules: Sorcerous Knack offers the spell chosen from the dragon's own (none yet: using it opens the choice).
+        if (feat == ForkCompanion.FeatKnack && user != null && ForkClassRules.Pnp(w)) Add(ForkCompanion.KnackSpell(user));
+        else for (int i = 1; i <= 5; i++) Add(spells.GetInt(spell, "SubRadSpell" + i, -1));
         return list;
     }
 
@@ -879,15 +895,6 @@ public sealed class AbilitiesFeed : IWorldSystem
 
     /// <summary>Check again shortly (after a use or a mode change).</summary>
     public void Soon(Creature pc) { if (_sent.ContainsKey(pc.Id)) _timer = Math.Min(_timer, 0.3f); }
-
-    /// <summary>Send a fresh spellbook/form-ability list now (a polymorph changed the form's SPELL1-3).</summary>
-    public void ForceBook(Creature pc)
-    {
-        if (_world.Output == null) return;
-        var book = SpellbookRequests.Describe(_world, pc);
-        _bookVer[pc.Id] = SpellbookRequests.Signature(_world, pc);
-        _world.Output.Notify("spellbook", pc, book, pc);
-    }
 
     public void Step(float dt)
     {

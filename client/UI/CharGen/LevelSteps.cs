@@ -289,7 +289,7 @@ public sealed class LevelSteps
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = plan.ManeuverSlots + plan.StanceSlots > 0
-            ? UiLanguage.F("{0} maneuvers + {1} stances, up to level {2} (set by initiator level, with the discipline prerequisites met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
+            ? UiLanguage.F("{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
             : pick.AnyLevel > 0
             ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
@@ -298,7 +298,7 @@ public sealed class LevelSteps
         if (plan.CanSwapManeuvers)
         {
             var swapRow = Ui.HBox(8);
-            swapRow.AddChild(Ui.Text(UiLanguage.T("Swap maneuver:"), Ui.TextStyle.Small));
+            swapRow.AddChild(Ui.Text(UiLanguage.T("Swap a maneuver:"), Ui.TextStyle.Small));
             var forgetables = plan.KnownManeuvers.Where(k => !k.Stance).ToList();
             var forget = new OptionButton { CustomMinimumSize = new Vector2(200, 0) };
             forget.AddItem(UiLanguage.T("(no swap)"));
@@ -372,7 +372,7 @@ public sealed class LevelSteps
                 var entryInfo = plan.ManeuverEntries.FirstOrDefault(x => x.Spell == sp);
                 bool entryOk = entryInfo is null || entryInfo.Enabled;
                 var card = SelectCard.Create(Model.SpellName(sp),
-                    maneuverMode ? (isStance ? UiLanguage.T("Stance") : UiLanguage.T("Maneuver")) : null,
+                    maneuverMode ? (isStance ? UiLanguage.T("Stance") : UiLanguage.T("maneuver")) : null,
                     ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
                 card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 card.Selected = on;
@@ -427,7 +427,25 @@ public sealed class LevelSteps
         if (plan.PickSchool)
         {
             box.AddChild(Ui.Section("School of magic"));
-            box.AddChild(Picker(Model.Schools, ch.School, v => { ch.School = v; Changed?.Invoke(); }, "school"));
+            box.AddChild(Picker(Model.Schools, ch.School, v => { if (v != ch.School) ch.Barred.Clear(); ch.School = v; Changed?.Invoke(); }, "school"));
+            if (plan.BarredSchools > 0)
+            {
+                box.AddChild(Ui.Section(plan.BarredSchools == 1 ? "School to give up" : "Schools to give up  ·  choose two"));
+                // Neither the specialty, divination, nor "General" (rows 0, 3 and the chosen one) can be given up.
+                var rest = Model.Schools.Where(e => e.Key is >= 1 and <= 8 && e.Key != 3 && e.Key != ch.School).ToDictionary(e => e.Key, e => e.Value);
+                var line = Ui.HBox(12);
+                for (int n = 0; n < plan.BarredSchools; n++)
+                {
+                    int at = n;
+                    line.AddChild(Picker(rest, at < ch.Barred.Count ? ch.Barred[at] : -1, v =>
+                    {
+                        while (ch.Barred.Count <= at) ch.Barred.Add(-1);
+                        ch.Barred[at] = v;
+                        Changed?.Invoke();
+                    }, "school"));
+                }
+                box.AddChild(line);
+            }
         }
         if (plan.PickFamiliar)
         {
@@ -450,8 +468,8 @@ public sealed class LevelSteps
             ButtonPressed = has && ch.PnpFamiliars,
             Disabled = !has,
             TooltipText = has
-                ? UiLanguage.T("On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: NWN's classic familiars such as the pixie, imp and fire or ice mephit.")
-                : UiLanguage.T("This module has no prc_familiar table, so only NWN's classic familiars are available."),
+                ? UiLanguage.T("On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: the classic NWN familiars such as pixie, imp, fire or ice bat.")
+                : UiLanguage.T("This module has no prc_familiar table; only the classic NWN familiars are available."),
         };
         cb.Toggled += on =>
         {

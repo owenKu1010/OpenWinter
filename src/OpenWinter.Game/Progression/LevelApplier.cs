@@ -51,7 +51,12 @@ public static class LevelApplier
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
         if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = ch.Domain2; }
-        if (cc.Level == 1 && plan.PickSchool) cc.School = ch.School;
+        if (cc.Level == 1 && plan.PickSchool)
+        {
+            cc.School = ch.School;
+            cc.Barred.Clear();
+            if (plan.BarredSchools > 0) cc.Barred.AddRange(ch.Barred);
+        }
         int level = c.TotalLevel;
 
         bool raised = plan.AbilityIncrease && ch.Ability is >= 0 and <= 5;
@@ -74,8 +79,9 @@ public static class LevelApplier
         var learnt = new Dictionary<int, List<int>>();
         foreach (var pick in plan.Spells.Where(p => p.Class == cls))
         {
-            foreach (var (lvl, list) in pick.Granted) Learn(lvl, list);
-            foreach (var (lvl, list) in ch.Spells) Learn(lvl, list.Where(sp => pick.Choices.GetValueOrDefault(lvl)?.Contains(sp) == true));
+            var into = pick.LearnInto >= 0 ? c.Classes.First(k => k.Class == pick.LearnInto) : cc;
+            foreach (var (lvl, list) in pick.Granted) Learn(into, lvl, list);
+            foreach (var (lvl, list) in ch.Spells) Learn(into, lvl, list.Where(sp => pick.Choices.GetValueOrDefault(lvl)?.Contains(sp) == true));
         }
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
@@ -84,7 +90,7 @@ public static class LevelApplier
         // 招式：法术书里记了法术，同时把招式专长补上（施放走 use-feat）
         if (Rules.ManeuverLearning.Applies(w, cls)) Rules.ManeuverLearning.SyncFeats(w, c, cls);
 
-        void Learn(int lvl, IEnumerable<int> spells)
+        void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
             foreach (var sp in spells)
             {

@@ -186,7 +186,7 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>A disarmed weapon falls to the ground (undroppable or cursed ones go to the inventory).</summary>
-    void Disarm(Creature t, Item weapon)
+    internal void Disarm(Creature t, Item weapon)
     {
         var inv = _world.Inventory;
         if (weapon.Droppable && !weapon.Cursed && t.Area != null) inv.Drop(weapon, t.Location, t);

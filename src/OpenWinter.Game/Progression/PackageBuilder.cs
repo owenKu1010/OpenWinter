@@ -57,6 +57,7 @@ public static class PackageBuilder
             ch.Domain2 = d2;
         }
         if (plan.PickSchool && ch.School < 0) ch.School = Math.Max(0, packages.GetInt(pkg, "School", 0));
+        if (plan.PickSchool && ch.Barred.Count == 0) ch.Barred = Rules.ForkSchools.DefaultBarred(w, ch.School);
 
         if (fillSkills && ch.Skills.Count == 0)
         {
@@ -79,6 +80,10 @@ public static class PackageBuilder
         if (fillFeats && ch.Feats.Count == 0)
         {
             var prefs = PrefList(w, packages.Get(pkg, "FeatPref2DA"), "FeatIndex").ToList();
+            // A level that asks for one of a group (a school to give up) gets that first; the rest fills around it.
+            plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
+            var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
+            if (group.Count > 0 && group.FirstOrDefault(plan.BonusFeatChoices.Contains, -1) is >= 0 and var required) ch.Feats.Add(required);
             for (int guard = 0; guard < 16; guard++)
             {
                 plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
@@ -148,7 +153,8 @@ public static class PackageBuilder
     {
         Class = p.Class, Ability = p.Ability, Skills = new(p.Skills), Feats = new(p.Feats),
         Spells = p.Spells.ToDictionary(k => k.Key, k => new List<int>(k.Value)),
-        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Familiar = p.Familiar, Companion = p.Companion,
+        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Barred = new(p.Barred), NoBarred = p.NoBarred,
+        Familiar = p.Familiar, Companion = p.Companion,
         FamiliarName = p.FamiliarName, CompanionName = p.CompanionName, Package = p.Package,
     };
 

@@ -1,0 +1,247 @@
+using System.Numerics;
+using System.Reflection;
+using System.Text;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Spells;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>The incantatrix: metamagic used on the fly, and the school she gives up.</summary>
+public class ForkIncantatrixTests
+{
+    const int EmpowerFeat = 11, ExtendFeat = 12, MaximizeFeat = 25, QuickenFeat = 29, StillFeat = 37, CraftWand = 946;
+    const int Empower = 1, Extend = 2, Maximize = 4, Quicken = 8, Still = 32;
+    const int Fireball = 58, MageArmor = 102, Wizard = 10, Abjuration = 1, Conjuration = 2, FocusFeat = 27620;
+
+    static (ModuleTransitionTests.Fixture F, Creature Pc, World W) Setup(params int[] feats)
+    {
+        var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Incant");
+        var w = f.Server.World;
+        var source = new MemorySource("incantatrix");
+        void Table(string name, string text) => source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n" + text));
+        Table("fork_abiluses", "   Feat Base Ability\n0  27610 3 3\n");
+        Table("fork_pickone", "   Class Level Feat School\n0  200 1 27620 2\n1  200 1 27621 4\n");
+        Table("fork_banschool", "   Feat School NoCast\n0  27620 2 0\n");
+        w.Resources.AddFirst(source);
+        var pc = session.Creature!;
+        pc.Feats.AddRange(feats);
+        return (f, pc, w);
+    }
+
+    [DataFact]
+    public void EachAbilityOffersTheMetamagicTheBookAllows()
+    {
+        var (fx, pc, w) = Setup(EmpowerFeat, ExtendFeat, QuickenFeat, StillFeat); using var _ = fx;
+        int[] Of(int ability) => ForkIncantatrix.Choices(w, pc, ability).Select(m => m.Meta).ToArray();
+        Assert.Equal([Empower, Extend, Quicken, Still], Of(ForkIncantatrix.FeatInstant1));
+        Assert.Equal([Empower, Extend], Of(ForkIncantatrix.FeatCooperative));                // no Quicken or Still
+        Assert.Equal([Empower, Extend, Quicken], Of(ForkIncantatrix.FeatSpellTrigger));      // no Still
+        Assert.Equal([Extend], Of(ForkIncantatrix.FeatMetamagicEffect));                     // only what a spell in effect can take
+        Assert.Equal(33, ForkIncantatrix.Dc(5));                                             // 18 + 3 x level, the page's wall of fire
+        Assert.Equal(45, ForkIncantatrix.Dc(9));
+    }
+
+    [DataFact]
+    public void ImprovedMetamagicTakesALevelOffEachButNeverTheLast()
+    {
+        var (fx, pc, w) = Setup(ForkIncantatrix.FeatImprovedMetamagic); using var _ = fx;
+        Assert.Equal(2, ForkMetaMagic.TotalCost(w, pc, Maximize));
+        Assert.Equal(1, ForkMetaMagic.TotalCost(w, pc, Extend));
+        Assert.Equal(3, ForkMetaMagic.TotalCost(w, pc, Maximize | Empower));                 // each of them: 2 + 1
+        Assert.Equal(3, ForkMetaMagic.TotalCost(w, null, Maximize));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(3, ForkMetaMagic.TotalCost(w, pc, Maximize));
+    }
+
+    [DataFact]
+    public void UsesPerDayFollowIntelligence()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        pc.Abilities[NwRules.AbilityInt] = 16;
+        int mod = CreatureRules.AbilityModifier(w, pc, NwRules.AbilityInt);
+        Assert.Equal(3 + mod, ForkIncantatrix.AbilityUses(w, pc, 27610, 3));
+        Assert.Equal(7, ForkIncantatrix.AbilityUses(w, pc, 1234, 7));                         // a feat not in the table
+    }
+
+    [DataFact]
+    public void InstantMetamagicWaitsUntilASpellCanTakeItWithinTheHighestSlot()
+    {
+        var (fx, pc, w) = Setup(MaximizeFeat); using var _ = fx;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = Wizard, Level = 7 });                     // slots up to level 4
+        pc.Abilities[NwRules.AbilityInt] = 18;
+        Assert.Equal(4, ForkIncantatrix.HighestSlotLevel(w, pc, Wizard));
+        pc.Locals.Ints[ForkIncantatrix.InstantLocal] = Maximize;
+        Assert.Equal(0, ForkIncantatrix.TakeInstant(w, pc, Fireball, Wizard, 3, 0));          // 3 + 3 is above 4: it waits
+        Assert.Equal(Maximize, pc.Locals.Ints[ForkIncantatrix.InstantLocal]);
+        Assert.Equal(0, ForkIncantatrix.TakeInstant(w, pc, Fireball, Wizard, 1, Maximize));   // already on the slot
+        Assert.Equal(Maximize, ForkIncantatrix.TakeInstant(w, pc, Fireball, Wizard, 1, 0));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkIncantatrix.InstantLocal));
+    }
+
+    [DataFact]
+    public void SuddenMetamagicIsKeptWhenItCannotApplyAndAddsToTheSlotsOwn()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        pc.Locals.Ints[ForkMetaMagic.SuddenLocal] = Maximize;
+        Assert.Equal(0, ForkMetaMagic.TakeSudden(w, pc, MageArmor, 0));                       // nothing to maximize
+        Assert.Equal(Maximize, pc.Locals.Ints[ForkMetaMagic.SuddenLocal]);
+        Assert.Equal(Maximize, ForkMetaMagic.TakeSudden(w, pc, Fireball, Empower));           // on top of the slot's Empower
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkMetaMagic.SuddenLocal));
+    }
+
+    [DataFact]
+    public void AWandTakesTheArmedMetamagicForExtraCharges()
+    {
+        var (fx, pc, w) = Setup(MaximizeFeat); using var _ = fx;
+        var wand = new Item { BaseItem = 46, StackSize = 1, ResRef = "t", Tag = "t", Charges = 10 };
+        pc.Locals.Ints[ForkIncantatrix.TriggerLocal] = Maximize;
+        Assert.Equal((0, 0), ForkIncantatrix.TakeTrigger(w, pc, wand, Fireball, 1));          // can't make wands
+        pc.Feats.Add(CraftWand);
+        wand.Charges = 3;
+        Assert.Equal((0, 0), ForkIncantatrix.TakeTrigger(w, pc, wand, Fireball, 1));          // 1 + 3 charges needed
+        wand.Charges = 10;
+        Assert.Equal((Maximize, 3), ForkIncantatrix.TakeTrigger(w, pc, wand, Fireball, 1));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkIncantatrix.TriggerLocal));
+    }
+
+    [DataFact]
+    public void TheSchoolToGiveUpIsOneOfTheGroupAndNotOneAlreadyGone()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        pc.Classes.Clear();
+        var wizard = new CreatureClass { Class = Wizard, Level = 5, School = 5 };
+        pc.Classes.Add(wizard);
+        Assert.Equal([27620, 27621], ForkIncantatrix.PickOne(w, 200, 1));
+        Assert.Empty(ForkIncantatrix.PickOne(w, 200, 4));
+        Assert.True(ForkIncantatrix.PickAllowed(w, pc, 200, 1, 27620));
+        Assert.False(ForkIncantatrix.PickAllowed(w, pc, 200, 4, 27620));                      // only at its level
+        Assert.True(ForkIncantatrix.PickAllowed(w, pc, 200, 4, EmpowerFeat));                 // other feats aren't touched
+        wizard.Barred.Add(Conjuration);
+        Assert.False(ForkIncantatrix.PickAllowed(w, pc, 200, 1, 27620));                      // already given up
+        Assert.True(ForkIncantatrix.GaveUp(w, pc, Conjuration));
+        Assert.False(ForkIncantatrix.GaveUp(w, pc, Abjuration));
+        wizard.Barred.Clear(); wizard.School = 2;                                             // conjuration's fixed opposite is transmutation
+        Assert.True(ForkIncantatrix.GaveUp(w, pc, 8));
+        pc.Feats.Add(FocusFeat);
+        Assert.True(ForkIncantatrix.GaveUp(w, pc, Conjuration));                              // by a class feat
+    }
+
+    [DataFact]
+    public void MetamagicEffectExtendsASpellAlreadyRunning()
+    {
+        var (fx, pc, w) = Setup(ExtendFeat, ForkIncantatrix.FeatMetamagicEffect); using var _ = fx;
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        pc.Skills = new int[64];
+        pc.Skills[OpenWinter.Game.Skills.SkillIds.Spellcraft] = 90;
+        var effect = new OpenWinter.Game.Scripting.Effect { Type = k["EFFECT_TYPE_AC_INCREASE"], SpellId = MageArmor, Creator = pc.Id };
+        effect.Ints[0] = 0; effect.Ints[1] = 1;
+        w.System<EffectSystem>().Apply(effect, k.Temporary, pc, 100f);
+        var running = pc.Effects.Last(e => e.SpellId == MageArmor);
+        float before = (float)(running.ExpiresAt - w.Time);
+        Assert.True(ForkIncantatrix.Use(w, pc, ForkIncantatrix.FeatMetamagicEffect, ForkIncantatrix.SubMeta | Extend, pc.Id, pc.Location));
+        var after = pc.Effects.Last(e => e.SpellId == MageArmor);
+        Assert.True(after.ExpiresAt - w.Time > before * 1.9f, $"{before} -> {after.ExpiresAt - w.Time}");
+    }
+
+    [DataFact]
+    public void SnatchSpellTakesOverAnothersSummonedCreature()
+    {
+        var (fx, pc, w) = Setup(ForkIncantatrix.FeatSnatchSpell); using var _ = fx;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = Wizard, Level = 40 });
+        var enemy = w.Creatures.FromBlueprint("nw_goblina")!;
+        var summon = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(enemy, pc.Area!, pc.Position + new Vector3(3, 0, 0), 0);
+        w.AddToArea(summon, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0);
+        Assert.True(ForkIncantatrix.Use(w, pc, ForkIncantatrix.FeatSnatchSpell, 0, summon.Id, summon.Location));
+        Assert.NotEqual(pc.Id, summon.Master);                                                 // it isn't a summoned creature yet
+        summon.Master = enemy.Id;
+        summon.AssociateType = OpenWinter.Game.Scripting.EffectConstants.Of(w)["ASSOCIATE_TYPE_SUMMONED"];
+        ForkIncantatrix.Use(w, pc, ForkIncantatrix.FeatSnatchSpell, 0, summon.Id, summon.Location);
+        Assert.Equal(pc.Id, summon.Master);                                                    // 40 caster levels against a goblin's one
+    }
+
+    // ------------------------------------------------------------------ the tabletop side of the added metamagic
+
+    [DataFact]
+    public void PersistentSpellTakesPersonalRangeOnly()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var plain = new ResMan(TestData.Paths);
+        plain.AddBaseGame(includeUserOverride: false);
+        var stock = new World(plain);
+        var lines = Encoding.Latin1.GetString(plain.Read("spells", ResType.TwoDA)!).Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        int head = lines.FindIndex(l => l.Contains("MetaMagic"));
+        var columns = lines[head].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
+        int Row(string range) => Enumerable.Range(0, 400).First(r => SpellTable.Get(stock, r, "Range") == range && SpellTable.Exists(stock, r));
+        int personal = Row("P"), touch = Row("T");
+        foreach (int spell in new[] { personal, touch })
+        {
+            int line = lines.FindIndex(head + 1, l => l.TrimStart().Split((char[]?)null, 2)[0] == spell.ToString());
+            var cells = System.Text.RegularExpressions.Regex.Matches(lines[line], "\"[^\"]*\"|\\S+").Select(m => m.Value).ToArray();
+            cells[columns.IndexOf("MetaMagic") + 1] = "0x42";
+            lines[line] = string.Join(' ', cells);
+        }
+        var source = new MemorySource("persist");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines) + "\n"));
+        rm.AddFirst(source);
+        var w = new World(rm);
+        Assert.Equal(0x42, SpellTable.MetaMagicMask(w, personal));
+        Assert.Equal(0x02, SpellTable.MetaMagicMask(w, touch));                               // Extend stays, Persistent goes
+    }
+
+    [Fact]
+    public void EnergySubstitutionChangesTheDescriptorWithTheDamage()
+    {
+        const int Fire = 0x400, Cold = 0x8, Sonic = 0x20000, Evil = 0x100;
+        Assert.Equal([16, 32, 128, 256, 2048], Enumerable.Range(1, 5).Select(ForkMetaMagic.EnergyDamageType));   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
+        Assert.Equal(Cold, ForkMetaMagic.SubstituteDescriptor(Fire, ForkMetaMagic.EnergyDamageType(2)));
+        Assert.Equal(Sonic | Evil, ForkMetaMagic.SubstituteDescriptor(Fire | Evil, ForkMetaMagic.EnergyDamageType(5)));
+        Assert.Equal(Evil, ForkMetaMagic.SubstituteDescriptor(Evil, ForkMetaMagic.EnergyDamageType(2)));   // no energy to change
+        Assert.Equal(Fire, ForkMetaMagic.SubstituteDescriptor(Fire, 0));
+    }
+
+    [DataFact]
+    public void ADelayedSpellGoesOffLaterUnlessDispelledOrOutOfRange()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        void Run(float seconds) { for (int i = 0; i < (int)(seconds * GameServer.TickRate); i++) fx.Server.Tick(1f / GameServer.TickRate); }
+        bool Armoured() => pc.Effects.Any(e => e.SpellId == MageArmor && !e.Tag.StartsWith("ZH_DELAY"));
+        SpellCastInfo Info(int spell, Creature target) => new()
+        {
+            SpellId = spell, CasterLevel = 5, MetaMagic = ForkMetaMagic.DelayMeta(1), Target = target.Id, TargetLocation = target.Location,
+            ClassType = NwRules.ClassInvalid, SpellLevel = 1,
+        };
+        var spells = w.System<SpellSystem>();
+        spells.RunImpact(pc, Info(MageArmor, pc));
+        Assert.Contains(pc.Effects, e => e.Tag.StartsWith("ZH_DELAY"));                       // it shows, and can be dispelled
+        Run(2);
+        Assert.False(Armoured());
+        Run(6);
+        Assert.True(Armoured());
+        Assert.DoesNotContain(pc.Effects, e => e.Tag.StartsWith("ZH_DELAY"));
+
+        w.System<EffectSystem>().RemoveWhere(pc, e => e.SpellId == MageArmor);
+        spells.RunImpact(pc, Info(MageArmor, pc));
+        w.System<EffectSystem>().RemoveWhere(pc, e => e.Tag.StartsWith("ZH_DELAY"));          // what Dispel Magic does
+        Run(8);
+        Assert.False(Armoured());
+
+        int ray = Enumerable.Range(0, 400).First(r => SpellTable.Exists(w, r) && SpellTable.Get(w, r, "Range") == "S" && SpellTable.Hostile(w, r));
+        var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0);
+        goblin.Plot = true;
+        spells.RunImpact(pc, Info(ray, goblin));
+        goblin.Position = pc.Position + new Vector3(30, 0, 0);                                 // out of a short spell's range
+        Run(8);
+        Assert.DoesNotContain(goblin.Effects, e => e.SpellId == ray);
+    }
+}

@@ -307,7 +307,7 @@ public static partial class CreatureRules
     {
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
-        int score = c.Abilities[ability];
+        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability);
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
@@ -315,7 +315,7 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        return score + w.Resources.TwoDA("racialtypes").GetInt(c.Race, RacialAdjustColumns[ability]);
+        return score + Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability);
     }
 
     /// <summary>The polymorph a creature is under (EffectPolymorph), or null.</summary>
@@ -742,7 +742,7 @@ public static partial class CreatureRules
     /// </summary>
     public static int TumbleAcBonus(World w, Creature c)
     {
-        if (Combat.RulesToggles.PnpSkillBonuses) return 0;
+        if (!w.ClassicRules) return 0;
         return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
     }
 

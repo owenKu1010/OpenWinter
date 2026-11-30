@@ -13,11 +13,21 @@ public static class BuffSet
     /// <summary>「自己」那份方案的键。</summary>
     public const string Self = "";
 
-    public static List<BuffPlan> Plans => Settings.Current.Convenience.BuffPlans;
+    /// <summary>当前操控角色的名字，由 Main 接上 HUD 状态。方案按它分开存，每个角色一套。</summary>
+    public static Func<string?>? OwnerSource;
+
+    static string Owner => OwnerSource?.Invoke() ?? "";
+
+    // ponytail: 按角色名区分，同名的两个角色会共用方案；要分开就得换成存档里稳定的角色 id。
+    static BuffPlan? Find(List<BuffPlan> plans, string target)
+    {
+        string owner = Owner;
+        return plans.Find(p => p.Owner == owner && p.Target == target);
+    }
 
     /// <summary>某个目标的方案（没有就是个空表）。</summary>
     public static List<BuffEntry> Plan(string target) =>
-        Plans.Find(p => p.Target == target)?.Spells ?? new List<BuffEntry>();
+        Find(Settings.Current.Convenience.BuffPlans, target)?.Spells ?? new List<BuffEntry>();
 
     public static bool Contains(string target, int spell, int cls) =>
         Plan(target).Exists(e => e.Spell == spell && e.Class == cls);
@@ -25,10 +35,10 @@ public static class BuffSet
     /// <summary>把法术加进 / 移出某个目标的方案。</summary>
     public static void Toggle(string target, int spell, int cls, int meta) => Settings.Update(s =>
     {
-        var plan = s.Convenience.BuffPlans.Find(p => p.Target == target);
+        var plan = Find(s.Convenience.BuffPlans, target);
         if (plan == null)
         {
-            plan = new BuffPlan { Target = target };
+            plan = new BuffPlan { Owner = Owner, Target = target };
             s.Convenience.BuffPlans.Add(plan);
         }
         int at = plan.Spells.FindIndex(e => e.Spell == spell && e.Class == cls);

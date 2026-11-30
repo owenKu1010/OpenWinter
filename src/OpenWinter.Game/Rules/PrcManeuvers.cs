@@ -256,14 +256,14 @@ public static class PrcManeuvers
             if (cls == 236 && Recovering(c)) { why = "You are recovering maneuvers this round and cannot use one."; return false; }
             if (cls == 234)
             {
-                if (!Granted(w, c, cls).Contains(m.Spell)) { why = "This maneuver has not been granted yet (a crusader is granted maneuvers each round)."; return false; }
+                if (!Granted(w, c, cls).Contains(m.Spell)) { why = "This maneuver has not been granted yet (a crusader is granted maneuvers every turn)."; return false; }
             }
             else if (!Readied(w, c, cls).Contains(m.Spell))
             {
-                why = "This maneuver is not on the readied list: tick it on the Prepare page of the maneuver book first.";
+                why = "This maneuver is not on the prepared list: tick it on the Prepare page of the spellbook first.";
                 return false;
             }
-            if (Expended(w, c, cls).Contains(m.Spell)) { why = "This maneuver has already been used this encounter and needs recovering."; return false; }
+            if (Expended(w, c, cls).Contains(m.Spell)) { why = "This maneuver was already used in this encounter and needs to be recovered."; return false; }
             return true;
         }
         return true;
@@ -480,9 +480,9 @@ public static class PrcManeuvers
     /// <summary>九剑流派的中文名（位掩码 → 名）。</summary>
     public static string DisciplineName(int mask)
     {
-        string[] names = ["", "漠风", "虔心", "钻魂", "铁心", "暮日", "影手", "石龙", "虎爪", "白鸦"];
+        string[] names = ["", "Desert Wind", "Devoted Spirit", "Diamond Mind", "Iron Heart", "Setting Sun", "Shadow Hand", "Stone Dragon", "Tiger Claw", "White Raven"];
         for (int i = 1; i <= 9; i++)
-            if ((mask & (1 << (i - 1))) != 0) return names[i] + "流";
+            if ((mask & (1 << (i - 1))) != 0) return names[i] + " discipline";
         return "";
     }
 
@@ -633,8 +633,8 @@ public static class PrcManeuvers
         if (string.IsNullOrEmpty(text) || text.Length < 6) return text;
         string suffix = "";
         string head = text;
-        if (text.EndsWith(" Miss", StringComparison.Ordinal)) { suffix = " 未命中"; head = text[..^5]; }
-        else if (text.EndsWith(" Hit", StringComparison.Ordinal)) { suffix = " 命中"; head = text[..^4]; }
+        if (text.EndsWith(" Miss", StringComparison.Ordinal)) { suffix = " missed"; head = text[..^5]; }
+        else if (text.EndsWith(" Hit", StringComparison.Ordinal)) { suffix = " hit"; head = text[..^4]; }
         if (suffix.Length == 0) return text;
         var map = LabelMap(w);
         return map.TryGetValue(head.Trim(), out var cn) ? cn + suffix : text;

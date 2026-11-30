@@ -114,9 +114,9 @@ public partial class ClassicCharGen
         var modes = new HBoxContainer();
         modes.AddThemeConstantOverride("separation", 6);
         col.AddChild(modes);
-        var pointBuy = new Button { Text = UiLanguage.T("Ability rules: point buy (NWN)"), Flat = true };
+        var pointBuy = new Button { Text = UiLanguage.T("Ability rule: point buy (NWN)"), Flat = true };
         pointBuy.Pressed += () => SetRollMode(false);
-        var rolled = new Button { Text = UiLanguage.T("Ability rules: roll (3.5)"), Flat = true };
+        var rolled = new Button { Text = UiLanguage.T("Ability rule: rolled (3.5)"), Flat = true };
         rolled.Pressed += () => SetRollMode(true);
         modes.AddChild(pointBuy);
         modes.AddChild(rolled);
@@ -137,7 +137,7 @@ public partial class ClassicCharGen
             else { RollNow(); RefreshScreen?.Invoke(); }
         };
         bottom.AddChild(reroll);
-        _rollHint = new Label { Text = UiLanguage.T("Click an ability name, then a value to place it; click a placed value to take it back."), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _rollHint = new Label { Text = UiLanguage.T("Click an ability name, then a value to place it there; click a placed value to take it back."), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _rollHint.AddThemeFontSizeOverride("font_size", 12);
         bottom.AddChild(_rollHint);
     }
@@ -159,7 +159,7 @@ public partial class ClassicCharGen
         }
         _rollRow.Visible = true;
         if (_rollHint != null)
-            _rollHint.Text = _rollPool.Count == 0 ? UiLanguage.T("All six values are placed; you can continue.") : UiLanguage.T("Click an ability name, then a value to place it; click a placed value to take it back.");
+            _rollHint.Text = _rollPool.Count == 0 ? UiLanguage.T("All 6 values placed; you can go on.") : UiLanguage.T("Click an ability name, then a value to place it there; click a placed value to take it back.");
         // 已分配的也能点回来
         for (int i = 0; i < 6; i++)
             if (_rollAssigned[i] > 0)

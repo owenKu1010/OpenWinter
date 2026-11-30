@@ -304,7 +304,7 @@ public partial class JournalPanel : UiTheme.Window
         if (day <= 0 && time <= 0) return "";
         int year = day / (12 * 28), month = day / 28 % 12 + 1, d = day % 28 + 1;
         int minutes = time / 60000;
-        return $"{year} 年 {month} 月 {d} 日  ·  {minutes / 60:00}:{minutes % 60:00}";
+        return $"Day {d}, month {month}, {year}  ·  {minutes / 60:00}:{minutes % 60:00}";
     }
 
     static Control Chip(string text, Color color, bool filled = false)

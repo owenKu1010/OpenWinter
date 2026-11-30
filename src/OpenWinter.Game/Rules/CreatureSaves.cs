@@ -74,6 +74,7 @@ public static partial class CreatureRules
     internal static bool IsImmuneByRules(World w, Creature c, int immunity, GameObject? versus)
     {
         if (immunity <= NwRules.ImmunityNone) return false;
+        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)) return true;
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;
@@ -104,15 +105,16 @@ public static partial class CreatureRules
 
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
-        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell);
+        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell)
+        + Combat.ForkCompanion.ForceSaveBonus(w, c, spell);
 
     /// <summary>
-    /// Spellcraft's save bonus: NWN gives +1 to saves against spells per 5 base ranks (it helps against the spell's
-    /// DC); the PnP ruleset option turns it off. Only spell saves get it (see <see cref="RollSpellSave"/>).
+    /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
+    /// by the book (the default rules) there is none. Only spell saves get it (see <see cref="RollSpellSave"/>).
     /// </summary>
     public static int SpellcraftSaveBonus(World w, Creature c)
     {
-        if (Combat.RulesToggles.PnpSkillBonuses) return 0;
+        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
         return SkillRankBase(c, Skills.SkillIds.Spellcraft) / SkillBonusStep(w, "SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS");
     }
 
@@ -143,6 +145,7 @@ public static partial class CreatureRules
             Feedback(w, target, versus, $"{Name(w, target)} : 刻文共鸣 : *immune*");
             return SaveImmune;
         }
+        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
         return RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0));
     }
 
@@ -190,10 +193,11 @@ public static partial class CreatureRules
     }
 
     /// <summary>GetIsSkillSuccessful: d20 + skill rank &gt;= DC (always fails if the creature can't use the skill).</summary>
-    public static bool SkillCheck(World w, Creature c, int skill, int dc, Func<int, int>? random = null)
+    public static bool SkillCheck(World w, Creature c, int skill, int dc, Func<int, int>? random = null, GameObject? versus = null)
     {
         int rank = SkillRank(w, c, skill);
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
+        rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         var skills = w.Resources.TwoDA("skills");

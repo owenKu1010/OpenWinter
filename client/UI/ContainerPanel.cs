@@ -205,9 +205,9 @@ public partial class ContainerPanel : UiTheme.Window
 
     /// <summary>槽位索引（EquipSlot 位序）→ 中文名。</summary>
     static readonly (int Slot, string Icon, string Label)[] WearLeft =
-        [(0, "helm", UiLanguage.T("Head")), (9, "amulet", UiLanguage.T("Neck")), (6, "cloak", UiLanguage.T("Cloak")), (1, "armor", UiLanguage.T("Body")), (10, "belt", UiLanguage.T("Belt"))];
+        [(0, "helm", UiLanguage.T("Head")), (9, "amulet", UiLanguage.T("Amulet")), (6, "cloak", UiLanguage.T("Cloak")), (1, "armor", UiLanguage.T("Body")), (10, "belt", UiLanguage.T("Belt"))];
     static readonly (int Slot, string Icon, string Label)[] WearRight =
-        [(3, "gloves", UiLanguage.T("Arms")), (8, "ring", UiLanguage.T("Right ring")), (7, "ring", UiLanguage.T("Left ring")), (2, "boots", UiLanguage.T("Boots"))];
+        [(3, "gloves", UiLanguage.T("Gloves")), (8, "ring", UiLanguage.T("Right ring")), (7, "ring", UiLanguage.T("Left ring")), (2, "boots", UiLanguage.T("Boots"))];
     static readonly (int Slot, string Icon, string Label)[] WearWeapons =
         [(4, "weapon", UiLanguage.T("Right hand")), (5, "offhand", UiLanguage.T("Left hand"))];
     static readonly (int Slot, string Icon, string Label)[] WearAmmo =
@@ -281,14 +281,14 @@ public partial class ContainerPanel : UiTheme.Window
                 s.SetItem(item, Session.Content);
                 s.Clicked = worn => Session.Request("container-unequip", new { item = worn.Id });
                 s.DoubleClicked = worn => Session.Request("container-unequip", new { item = worn.Id });
-                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = UiLanguage.F("{0}: click to remove", label) };
+                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + UiLanguage.T(": click to take off") };
             }
             else
             {
                 s.SetItem(null, Session.Content);
                 s.CanAccept = d => d.Source is "container";
                 s.Accept = d => Session.Request("container-equip", new { item = d.Item.Id, slot });
-                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = UiLanguage.F("{0}: empty (drag an item up from the pack)", label) };
+                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + UiLanguage.T(": empty (drag one up from the backpack)") };
             }
             return s;
         }

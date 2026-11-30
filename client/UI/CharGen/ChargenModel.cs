@@ -161,6 +161,8 @@ public sealed class LevelPlanView
     public List<(string Code, string Message)> Errors = new();
     public int Class = -1, NewLevel, NewClassLevel, HitDie;
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    /// <summary>How many schools the chosen specialist must give up.</summary>
+    public int BarredSchools;
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
     public int GeneralSlots, BonusSlots;
@@ -204,6 +206,7 @@ public sealed class LevelPlanView
             AbilityIncrease = p.GetProperty("abilityIncrease").GetBoolean(),
             PickDomains = p.GetProperty("pickDomains").GetBoolean(),
             PickSchool = p.GetProperty("pickSchool").GetBoolean(),
+            BarredSchools = p.TryGetProperty("barredSchools", out var barred) ? barred.GetInt32() : 0,
             PickFamiliar = p.GetProperty("pickFamiliar").GetBoolean(),
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };

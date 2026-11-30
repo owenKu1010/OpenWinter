@@ -27,7 +27,12 @@ public static class UiLanguage
         // "cn" is the game's folder name for Simplified Chinese; Godot wants a locale.
         string locale = language == "cn" ? "zh_CN" : language;
         var translation = new Translation { Locale = locale };
-        foreach (var (source, text) in UiStrings.Parse(System.IO.File.ReadLines(file))) translation.AddMessage(source, text);
+        var table = UiStrings.Parse(System.IO.File.ReadLines(file));
+        foreach (var (source, text) in table) translation.AddMessage(source, text);
+        // Server lines with numbers or names in them are matched against the table's templates (see ChatPhrases.Line); longest first.
+        OpenWinter.Client.Gameplay.ChatPhrases.Templates = table.Keys
+            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && k.Length >= 12 && !k.StartsWith("{"))
+            .OrderByDescending(k => k.Length).ToList();
         TranslationServer.AddTranslation(translation);
         TranslationServer.SetLocale(locale);
     }

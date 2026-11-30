@@ -65,7 +65,7 @@ static class CreatureAbilityFunctions
 
     [NwFunc("GetIsSkillSuccessful")]
     static object? SkillCheck(Call c) =>
-        Cr(c, 0) is { } cr && CreatureRules.SkillCheck(c.World, cr, c.I(1), c.I(2)) ? 1 : 0;
+        Cr(c, 0) is { } cr && CreatureRules.SkillCheck(c.World, cr, c.I(1), c.I(2), versus: c.Self) ? 1 : 0;
 
     // ---------------------------------------------------------------- spells
 
@@ -271,6 +271,7 @@ public sealed class UseFeatAction : GameAction
     /// </summary>
     public static void Order(World world, Creature self, int feat, int subFeat, uint target, Location location)
     {
+        if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
         if (world.Get(target) != null && IsMeleeFeat(world, feat) && CreatureRules.HasFeat(world, self, feat)
             && Combat.AttackAction.Retarget(world, self, target))
         {
@@ -307,7 +308,21 @@ public sealed class UseFeatAction : GameAction
         if (owner is not Creature c || !Spells.CastSpellAction.CanAct(world, c) || !CreatureRules.HasFeat(world, c, Feat)) return ActionStatus.Failed;
         if (!UseFeatEvent(world, c, Feat, SubFeat, Target, TargetLocation)) return ActionStatus.Failed;
         var feats = world.Resources.TwoDA("feat");
+        if (Feat == Combat.ForkCompanion.FeatKnack && SubFeat <= 0 && Combat.ForkClassRules.Pnp(world)) SubFeat = Math.Max(0, Combat.ForkCompanion.KnackSpell(c));
         int spell = SubFeat > 0 ? SubFeat : feats.GetInt(Feat, "SPELLID", -1);
+        int casterLevel = c.TotalLevel;
+        if (Feat == Combat.ForkCompanion.FeatKnack)
+        {
+            // Only a spell picked from the knack's own list; the first one is the choice, and it costs no use to be refused.
+            var why = SubFeat <= 0 ? "Pick the spell from the feat's list." : Combat.ForkCompanion.KnackRefusal(world, c, spell);
+            if (why != null)
+            {
+                if (c.IsPC) world.Output?.SendMessage(c, why);
+                return ActionStatus.Failed;
+            }
+            Combat.ForkCompanion.KnackChosen(c, spell);
+            casterLevel = Combat.ForkCompanion.KnackCasterLevel(world, c);
+        }
         // Native turn_queue: Turn Undead spends its use at the end of preparation,
         // not when it enters the queue. Other feat families remain unmeasured.
         if (Feat != NwRules.FeatTurnUndead || spell < 0)
@@ -327,7 +342,7 @@ public sealed class UseFeatAction : GameAction
         // Feat spells are cast like spell-like abilities (no slot) at the feat's target.
         _cast = new Spells.CastSpellAction
         {
-            Spell = spell, Target = Target, TargetLocation = TargetLocation, FeatId = Feat, CasterLevel = c.TotalLevel,
+            Spell = spell, Target = Target, TargetLocation = TargetLocation, FeatId = Feat, CasterLevel = casterLevel,
             Class = -1, Cheat = true,
         };
         return _cast.Step(world, owner, dt);

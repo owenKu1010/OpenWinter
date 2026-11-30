@@ -75,24 +75,24 @@ public static class TurnEconomy
         var s = w.System<CombatSystem>().TryState(c);
         // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
         if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
-            return "You are making a full attack this round (a full-round action) and cannot take a standard action.";
+            return "You are making a full attack this round (a full-round action) and cannot take another standard action.";
         // 整轮动作：本轮的标准 + 移动都要空着；已经在全力攻击中也不能再插一个整轮动作。
         if (cost == FullRound)
         {
-            if (Used(c, FullRound)) return "The full-round action has already been used this round.";
+            if (Used(c, FullRound)) return "The full-round action of this round is already used.";
             if (s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
                 return "You are making a full attack this round (a full-round action) and cannot take another full-round action.";
             if (Used(c, Standard) || Used(c, Move))
-                return "A full-round action needs both your standard and move actions unused this round.";
+                return "A full-round action needs both the standard and the move action of the round to be unused.";
             return null;
         }
         if (Used(c, cost)) return cost switch
         {
-            Standard => "The standard action has already been used this round.",
-            Move => "The move action has already been used this round.",
-            Swift => "The swift action has already been used this round.",
-            Immediate => "The immediate action has already been used this round.",
-            _ => "That kind of action has already been used this round.",
+            Standard => "This round's standard action is already used.",
+            Move => "This round's move action is already used.",
+            Swift => "This round's swift action is already used.",
+            Immediate => "This round's immediate action is already used.",
+            _ => "This round's action of this kind is already used.",
         };
         return null;
     }

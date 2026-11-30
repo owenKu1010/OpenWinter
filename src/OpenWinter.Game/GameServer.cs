@@ -467,14 +467,14 @@ public sealed partial class GameServer : IWorldOutput
     {
         if (!Combat.RulesToggles.PnpExpertise)
         {
-            World.Output?.SendMessage(pc, "Combat expertise is not switched on (Options → Gameplay → D&D 3.5 ruleset).");
+            World.Output?.SendMessage(pc, "The Expertise step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }
         int step = Combat.RulesToggles.ExpertiseStep(pc);
         if (parts.Length == 1)
         {
-            World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：当前 -{step} 命中 / +{step} AC。/ea + 加一档，/ea off 关闭（上限 5）。"
-                : "Combat expertise: off (up to 5). /ea <number> or /ea + to switch it on.");
+            World.Output?.SendMessage(pc, step > 0 ? $"Expertise: currently -{step} to hit / +{step} AC. /ea + adds a step, /ea off turns it off (up to 5)."
+                : "Expertise: off (up to 5). /ea number or /ea + turns it on.");
             return true;
         }
         string arg = parts[1].ToLowerInvariant();
@@ -487,7 +487,7 @@ public sealed partial class GameServer : IWorldOutput
         Combat.RulesToggles.SetExpertiseStep(pc, step);
         Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeExpertise, step > 0);
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedExpertise, false);
-        World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：-{step} 命中 / +{step} AC" : "寓守于攻：关闭");
+        World.Output?.SendMessage(pc, step > 0 ? $"Expertise: -{step} to hit / +{step} AC" : "Expertise: off");
         return true;
     }
 
@@ -501,7 +501,7 @@ public sealed partial class GameServer : IWorldOutput
         if (isEa) return ExpertiseCommand(pc, parts);
         if (!Combat.RulesToggles.PnpPowerAttack)
         {
-            World.Output?.SendMessage(pc, "Power attack is not switched on (Options → Gameplay → D&D 3.5 ruleset).");
+            World.Output?.SendMessage(pc, "The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }
         int bab = Math.Max(1, Rules.CreatureRules.BaseAttackBonus(World, pc));
@@ -509,8 +509,8 @@ public sealed partial class GameServer : IWorldOutput
         if (parts.Length == 1)
         {
             World.Output?.SendMessage(pc, step > 0
-                ? $"猛力攻击：当前 -{step} 命中 / +{step} 伤害（双手 +{step * 2}），上限 {bab}。/pa + 加一档，/pa off 关闭。"
-                : $"猛力攻击：关闭（上限 {bab}）。/pa 数字 或 /pa + 开启。");
+                ? $"Power Attack: currently -{step} to hit / +{step} damage (two-handed +{step * 2}), up to {bab}. /pa + adds a step, /pa off turns it off."
+                : $"Power Attack: off (up to {bab}). /pa number or /pa + turns it on.");
             return true;
         }
         string arg = parts[1].ToLowerInvariant();
@@ -528,8 +528,8 @@ public sealed partial class GameServer : IWorldOutput
         Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModePowerAttack, step > 0);
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
         World.Output?.SendMessage(pc, step > 0
-            ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
-            : "Power attack: off");
+            ? $"Power Attack: -{step} to hit / +{step} damage (two-handed or two-handed grip +{step * 2})"
+            : "Power Attack: off");
         return true;
     }
 
@@ -647,7 +647,7 @@ public sealed partial class GameServer : IWorldOutput
                 }
                 ActionQueues.Clear(World, pc);
                 int queued = Spells.QuickBuff.Cast(World, pc);
-                SendMessage(pc, $"快速增益：排入 {queued} 个法术，逐个消耗法术位。");
+                SendMessage(pc, $"One-click buff: {queued} spells queued, each spending its slot.");
                 return true;
             }
             case "explore" when pc.Area is { } exploreArea:
@@ -937,6 +937,7 @@ public sealed partial class GameServer : IWorldOutput
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
+        Progression.ForkLanguages.Offer(World, creature);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);
@@ -1245,8 +1246,8 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
-                    // 猴爪：客户端据此把巨剑等按单手握持画（规则层的双手判定不受影响）
-                    MonkeyGrip = Combat.TwoHandedWeapons.HasMonkeyGrip(World, c),
+                    // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
+                    MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;

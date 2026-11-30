@@ -69,7 +69,7 @@ public static class AreaInstancing
     {
         if (newTag.Length > 0) world.SetTag(area, newTag);
         if (newName.Length > 0) area.Name = new LocString(newName);
-        world.Areas.Add(area);
+        world.Areas = [.. world.Areas, area];
         DoorService.SyncWalkmesh(area);
     }
 
@@ -138,7 +138,7 @@ public static class AreaInstancing
         int result = CanDestroy(world, o);
         if (result != 1 || o is not Area area) return result;
         foreach (var obj in area.Objects.ToList()) world.Destroy(obj);
-        world.Areas.Remove(area);
+        world.Areas = world.Areas.Where(a => a != area).ToList();
         world.Destroy(area);
         return 1;
     }

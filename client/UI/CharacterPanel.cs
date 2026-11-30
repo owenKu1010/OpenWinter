@@ -30,21 +30,21 @@ public partial class CharacterPanel : UiTheme.Window
     static readonly string[] AbilityFull = { "Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma" };
     static readonly string[] AbilityAffects =
     {
-        "Melee attack and damage rolls, carry weight, and Strength-based skills such as Concentration.",
-        "Armour class (capped by your armour), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.",
-        "Hit points per level, Fortitude saves, and Concentration.",
-        "Skill points per level, wizard spells (bonus slots and save DCs), and skills such as Lore, Search and Spellcraft.",
-        "Will saves, cleric, druid, paladin and ranger spells, and skills such as Heal, Listen and Spot.",
-        "Sorcerer and bard spells, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
+        "Melee attack and damage rolls, how much you can carry, and Strength skills such as Discipline.",
+        "Armour Class (up to your armour's limit), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.",
+        "Hit points gained every level, Fortitude saves, and Concentration.",
+        "Skill points every level, a wizard's spells (bonus spells and save DCs), and skills such as Lore, Search and Spellcraft.",
+        "Will saves, the spells of clerics, druids, paladins and rangers, and skills such as Heal, Listen and Spot.",
+        "The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
     };
     static readonly Dictionary<int, string> FeatCategories = new()
     {
-        [5] = "Class and race", [1] = "Combat", [2] = "Active combat", [3] = "Defence", [4] = "Spells", [6] = "Other",
+        [5] = "Class and racial", [1] = "Combat", [2] = "Active combat", [3] = "Defensive", [4] = "Magical", [6] = "Other",
     };
 
     public static CharacterPanel Create(ClientSession session)
     {
-        var p = Create<CharacterPanel>(UiLanguage.T("Character sheet"), new Vector2(1010, 690));
+        var p = Create<CharacterPanel>("Character", new Vector2(1010, 690));
         p.Session = session;
         p.OffsetLeft = 40; p.OffsetTop = 70;
         return p;
@@ -57,7 +57,7 @@ public partial class CharacterPanel : UiTheme.Window
         _content = Ui.VBox(14);
         _content.SizeFlagsVertical = SizeFlags.ExpandFill;
         Body.AddChild(_content);
-        _content.AddChild(Ui.Text(UiLanguage.T("Loading…"), Ui.TextStyle.Secondary));
+        _content.AddChild(Ui.Text("Loading…", Ui.TextStyle.Secondary));
         CharacterSheetRefresh.Attach(this, Session);
         Session.NotifyReceived += OnNotify;
         TreeExiting += () => Session.NotifyReceived -= OnNotify;
@@ -202,7 +202,7 @@ public partial class CharacterPanel : UiTheme.Window
         lvl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(lvl);
         var top = Ui.HBox(8);
-        var xpLabel = Ui.Text(UiLanguage.T("Experience"), Ui.TextStyle.Caption, Palette.TextSecondary, 11);
+        var xpLabel = Ui.Text("EXPERIENCE", Ui.TextStyle.Caption, Palette.TextSecondary, 11);
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
@@ -236,7 +236,7 @@ public partial class CharacterPanel : UiTheme.Window
     {
         var col = Ui.VBox(10);
         col.CustomMinimumSize = new Vector2(252, 0);
-        col.AddChild(Ui.Section(UiLanguage.T("Abilities")));
+        col.AddChild(Ui.Section("Abilities"));
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 8);
@@ -270,7 +270,7 @@ public partial class CharacterPanel : UiTheme.Window
             grid.AddChild(card);
         }
 
-        col.AddChild(Ui.Section(UiLanguage.T("Saving throws")));
+        col.AddChild(Ui.Section("Saving throws"));
         var saves = Ui.HBox(8);
         col.AddChild(saves);
         var total = d.GetProperty("saves");
@@ -287,10 +287,10 @@ public partial class CharacterPanel : UiTheme.Window
             int b = bases.ValueKind == JsonValueKind.Object ? I(bases, key) : value;
             int abilityMod = ability < abil.Length ? abil[ability] : 0;
             var tile = StatTile(title.ToUpperInvariant(), Signed(value), null, new Vector2(78, 64));
-            tile.Tooltip = () => Tip.Card(UiLanguage.F("{0} save", title), Signed(value), what, rows: new (string, string, Color?)[]
+            tile.Tooltip = () => Tip.Card(title + " save", Signed(value), what, rows: new (string, string, Color?)[]
             {
-                (UiLanguage.T("Class base"), Signed(b), null), (UiLanguage.F("{0} modifier", AbilityFull[ability]), Signed(abilityMod), null),
-                (UiLanguage.T("Feats, items and effects"), Signed(value - b - abilityMod), null),
+                ("Class base", Signed(b), null), ($"{AbilityFull[ability]} modifier", Signed(abilityMod), null),
+                ("Feats, items and effects", Signed(value - b - abilityMod), null),
             });
             saves.AddChild(tile);
         }
@@ -303,32 +303,32 @@ public partial class CharacterPanel : UiTheme.Window
     {
         var col = Ui.VBox(10);
         col.CustomMinimumSize = new Vector2(232, 0);
-        col.AddChild(Ui.Section(UiLanguage.T("Combat")));
+        col.AddChild(Ui.Section("Combat"));
         var vitals = Ui.HBox(8);
         col.AddChild(vitals);
 
         int hp = I(d, "hp"), max = I(d, "maxHp"), temp = I(d, "tempHp");
-        var hpTile = StatTile(UiLanguage.T("Hit points"), hp.ToString(), "heart", new Vector2(112, 84), Palette.HealthBright, $"/ {max}");
+        var hpTile = StatTile("Hit points", hp.ToString(), "heart", new Vector2(112, 84), Palette.HealthBright, $"/ {max}");
         var hpBar = new Bar { CustomMinimumSize = new Vector2(0, 5), ShowText = false, Radius = 2, ShowTrail = false };
         hpBar.Set(hp, max, temp);
         ((VBoxContainer)hpTile.GetChild(0)).AddChild(hpBar);
-        hpTile.Tooltip = () => Tip.Card(UiLanguage.T("Hit points"), $"{hp} / {max}", UiLanguage.T("Hit points at 0 leave you unconscious and dying; resting restores them."),
-            rows: temp > 0 ? new (string, string, Color?)[] { (UiLanguage.T("Temporary hit points"), $"+{temp}", Palette.TempHealth) } : null);
+        hpTile.Tooltip = () => Tip.Card("Hit points", $"{hp} / {max}", "When your hit points fall to zero you fall unconscious and die. Resting restores them.",
+            rows: temp > 0 ? new (string, string, Color?)[] { ("Temporary", $"+{temp}", Palette.TempHealth) } : null);
         vitals.AddChild(hpTile);
 
         int ac = I(d, "ac");
-        var acTile = StatTile(UiLanguage.T("Armour class"), ac.ToString(), "shield", new Vector2(112, 84), Palette.Info);
+        var acTile = StatTile("Armor Class", ac.ToString(), "shield", new Vector2(112, 84), Palette.Info);
         var parts = d.TryGetProperty("acParts", out var p) ? p : default;
         acTile.Tooltip = () =>
         {
-            var rows = new List<(string, string, Color?)> { (UiLanguage.T("Base"), "10", null) };
+            var rows = new List<(string, string, Color?)> { ("Base", "10", null) };
             if (parts.ValueKind == JsonValueKind.Object)
             {
-                foreach (var (k, label) in new[] { ("armour", UiLanguage.T("Armour")), ("shield", UiLanguage.T("Shield")), ("dex", UiLanguage.T("Dexterity")), ("size", UiLanguage.T("Size")), ("natural", UiLanguage.T("Natural")), ("deflection", UiLanguage.T("Deflection")), ("dodge", UiLanguage.T("Dodge")) })
+                foreach (var (k, label) in new[] { ("armour", "Armour"), ("shield", "Shield"), ("dex", "Dexterity"), ("size", "Size"), ("natural", "Natural"), ("deflection", "Deflection"), ("dodge", "Dodge") })
                     if (I(parts, k) != 0) rows.Add((label, Signed(I(parts, k)), null));
-                if (I(parts, "penalty") != 0) rows.Add((UiLanguage.T("Penalty"), $"-{I(parts, "penalty")}", Palette.Danger));
+                if (I(parts, "penalty") != 0) rows.Add(("Penalties", $"-{I(parts, "penalty")}", Palette.Danger));
             }
-            return Tip.Card(UiLanguage.T("Armour class"), $"AC {ac}", UiLanguage.T("How hard you are to hit: an attack roll (d20 + attack bonus) that reaches your AC hits."), rows: rows);
+            return Tip.Card("Armor Class", $"AC {ac}", "How hard you are to hit: an attack hits when its roll plus attack bonus reaches your AC.", rows: rows);
         };
         vitals.AddChild(acTile);
 
@@ -395,16 +395,16 @@ public partial class CharacterPanel : UiTheme.Window
         int bab = I(d, "bab"), attacks = Math.Max(1, I(d, "attacks"));
         // 基本攻击加值只显示 BAB 本身（固定值：10 级战士 +10、10 级法师 +5）；
         // 多次攻击的完整命中链在上面主手/副手的攻击加值里。
-        list.AddChild(StatRow("combat", UiLanguage.T("Base attack"), Signed(bab), UiLanguage.F("{0} attacks per round; extra attacks (haste, flurry of blows and the like) use your highest bonus.", attacks), UiLanguage.T("Base attack bonus")));
+        list.AddChild(StatRow("combat", UiLanguage.T("Base attack"), Signed(bab), UiLanguage.F("{0} attacks per round; extra attacks (haste, flurry and the like) count at the highest bonus.", attacks), UiLanguage.T("Base attack bonus")));
         list.AddChild(StatRow("magic", UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), UiLanguage.T("Spell resistance")));
         int asf = I(d, "arcaneFailure");
-        list.AddChild(StatRow("book", UiLanguage.T("Arcane spell failure"), asf + "%", UiLanguage.T("The chance that an arcane spell with a somatic component fails because of the armour and shield you wear."), UiLanguage.T("Arcane spell failure"),
+        list.AddChild(StatRow("book", "Arcane failure", asf + "%", "The chance that an arcane spell with a somatic component fails because of the armour and shield you wear.", "Arcane failure",
             asf > 0 ? Palette.Warning : null));
         int acp = I(d, "armourCheckPenalty");
-        list.AddChild(StatRow("armor", UiLanguage.T("Armour check"), acp > 0 ? $"-{acp}" : "0", UiLanguage.T("The check penalty your armour and shield put on skills that carry the armour icon (Hide, Move Silently, Tumble and so on)."), UiLanguage.T("Armour check penalty"),
+        list.AddChild(StatRow("armor", "Armour check", acp > 0 ? $"-{acp}" : "0", "Penalty from armour and shield to skills marked with the armour icon (Hide, Move Silently, Tumble...).", "Armour check penalty",
             acp > 0 ? Palette.Warning : null));
         float run = d.TryGetProperty("runSpeed", out var rs) ? rs.GetSingle() : 0;
-        list.AddChild(StatRow("boots", UiLanguage.T("Speed"), $"{run:0.0} m/s", UiLanguage.T("Your running speed. Walking, sneaking and searching all move more slowly."), UiLanguage.T("Movement speed")));
+        list.AddChild(StatRow("boots", "Speed", $"{run:0.0} m/s", "How fast you run. Walking, stealth and detect mode are slower.", "Movement speed"));
 
         // Carried weight against capacity.
         int weight = I(d, "weight"), normal = I(d, "carryNormal"), heavy = I(d, "carryHeavy");
@@ -413,7 +413,7 @@ public partial class CharacterPanel : UiTheme.Window
         var loadRow = Ui.HBox(8);
         loadRow.MouseFilter = MouseFilterEnum.Ignore;
         loadRow.AddChild(Icons.Rect("inventory", 16, Palette.TextMuted));
-        var ll = Ui.Text(UiLanguage.T("Carry weight"), Ui.TextStyle.Small);
+        var ll = Ui.Text("Carried weight", Ui.TextStyle.Small);
         ll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         loadRow.AddChild(ll);
         bool burdened = normal > 0 && weight > normal;
@@ -430,8 +430,8 @@ public partial class CharacterPanel : UiTheme.Window
         loadTip.AddThemeStyleboxOverride("panel", loadNormal);
         Hover(loadTip, loadNormal, Styles.Box(new Color(1, 1, 1, 0.05f), Palette.RadiusSmall, null, 0, 6, 5));
         loadTip.AddChild(load);
-        loadTip.Tooltip = () => Tip.Card(UiLanguage.T("Carry weight"), UiLanguage.F("Carrying {0:0.#} lb", weight / 10.0), UiLanguage.T("Carrying more than your Strength allows slows you down, and far too much leaves you barely able to move."),
-            rows: normal > 0 ? new (string, string, Color?)[] { (UiLanguage.T("No penalty up to"), $"{normal / 10.0:0} lb", null), (UiLanguage.T("Heavy load up to"), $"{heavy / 10.0:0} lb", null) } : null);
+        loadTip.Tooltip = () => Tip.Card("Carried weight", UiLanguage.F("{0:0.#} lb carried", weight / 10.0), "Carrying more than your Strength allows slows you down; far more and you can barely move.",
+            rows: normal > 0 ? new (string, string, Color?)[] { ("Unencumbered up to", $"{normal / 10.0:0} lb", null), ("Overloaded beyond", $"{heavy / 10.0:0} lb", null) } : null);
         list.AddChild(loadTip);
         return col;
     }
@@ -593,11 +593,11 @@ public partial class CharacterPanel : UiTheme.Window
 
         var head = Ui.HBox(8);
         head.AddChild(new Control { CustomMinimumSize = new Vector2(26, 0) });
-        var hn = Ui.Text(UiLanguage.T("Skills"), Ui.TextStyle.Caption);
+        var hn = Ui.Text("SKILL", Ui.TextStyle.Caption);
         hn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(hn);
-        head.AddChild(Fixed(Ui.Text(UiLanguage.T("Ranks"), Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
-        head.AddChild(Fixed(Ui.Text(UiLanguage.T("Total"), Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
+        head.AddChild(Fixed(Ui.Text("Ranks", Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
+        head.AddChild(Fixed(Ui.Text("Total", Ui.TextStyle.Caption), 52, HorizontalAlignment.Right));
         box.AddChild(Ui.Pad(head, 8, 0, 14, 0));
 
         var scroll = new ScrollContainer { Name = "SkillsList", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -634,16 +634,16 @@ public partial class CharacterPanel : UiTheme.Window
             int abilityMod = abil.GetValueOrDefault(key);
             row.Tooltip = () =>
             {
-                var r = new List<(string, string, Color?)> { (UiLanguage.T("Ranks"), ranks.ToString(), null) };
-                if (key.Length > 0) r.Add((UiLanguage.F("{0} modifier", key), Signed(abilityMod), null));
-                if (armour && acp > 0) r.Add((UiLanguage.T("Armour check penalty"), $"-{acp}", Palette.Warning));
+                var r = new List<(string, string, Color?)> { ("Ranks", ranks.ToString(), null) };
+                if (key.Length > 0) r.Add(($"{key} modifier", Signed(abilityMod), null));
+                if (armour && acp > 0) r.Add(("Armour check penalty", $"-{acp}", Palette.Warning));
                 if (total >= 0)
                 {
                     int other = total - ranks - abilityMod + (armour ? acp : 0);
-                    if (other != 0) r.Add((UiLanguage.T("Feats, items and effects"), Signed(other), null));
-                    r.Add((UiLanguage.T("Total"), total.ToString(), Palette.AccentBright));
+                    if (other != 0) r.Add(("Feats, items and effects", Signed(other), null));
+                    r.Add(("Total", total.ToString(), Palette.AccentBright));
                 }
-                var sub = (key.Length > 0 ? UiLanguage.F("Key ability: {0}", key) : "") + (armour ? UiLanguage.T("   ·   armour check penalty applies") : "") + (total < 0 ? UiLanguage.T("   ·   requires training") : "");
+                var sub = (key.Length > 0 ? $"Key ability: {key}" : "") + (armour ? "   ·   Armour check penalty applies" : "") + (total < 0 ? "   ·   Needs training" : "");
                 return Tip.Card(name, sub, S(s, "description"), icon, r);
             };
             list.AddChild(row);
@@ -703,7 +703,7 @@ public partial class CharacterPanel : UiTheme.Window
                 if (_featFilter.Length == 0) return true;
                 if (S(f, "name").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 int cat = I(f, "category");
-                if (FeatCategories.GetValueOrDefault(cat, UiLanguage.T("Other")).Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
+                if (FeatCategories.GetValueOrDefault(cat, "Other").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 return S(f, "description").Contains(_featFilter, StringComparison.OrdinalIgnoreCase);
             }
 
@@ -737,7 +737,7 @@ public partial class CharacterPanel : UiTheme.Window
                     n.CustomMinimumSize = new Vector2(110, 0);
                     h.AddChild(n);
                     int category = I(f, "category");
-                    tile.Tooltip = () => Tip.Card(name, UiLanguage.F("{0} feat", FeatCategories.GetValueOrDefault(category, UiLanguage.T("Other"))), S(f, "description"), icon, width: 380);
+                    tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "Other") + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
                     grid.AddChild(tile);
                 }
             }
@@ -763,7 +763,7 @@ public partial class CharacterPanel : UiTheme.Window
         var facts = Ui.VBox(4);
         facts.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(facts);
-        facts.AddChild(Ui.Section(UiLanguage.T("Identity")));
+        facts.AddChild(Ui.Section("Identity"));
         void Fact(string label, string value)
         {
             if (value.Length == 0) return;
@@ -788,10 +788,10 @@ public partial class CharacterPanel : UiTheme.Window
         // Alignment grid with the character's place in it.
         var align = Ui.VBox(4);
         top.AddChild(align);
-        align.AddChild(Ui.Section(UiLanguage.T("Alignment")));
+        align.AddChild(Ui.Section("Alignment"));
         align.AddChild(new AlignmentGrid { LawChaos = I(d, "lawChaos", 50), GoodEvil = I(d, "goodEvil", 50), CustomMinimumSize = new Vector2(150, 150), TooltipText = $"Law–chaos {I(d, "lawChaos", 50)}, good–evil {I(d, "goodEvil", 50)}" });
 
-        box.AddChild(Ui.Section(UiLanguage.T("Description")));
+        box.AddChild(Ui.Section("Description"));
         var text = S(d, "description");
         var desc = Ui.Text(text.Length > 0 ? text : "No description.", text.Length > 0 ? Ui.TextStyle.Reading : Ui.TextStyle.ReadingItalic, null, 18);
         desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;

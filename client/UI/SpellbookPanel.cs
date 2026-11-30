@@ -11,8 +11,8 @@ namespace OpenWinter.Client.UI;
 /// <summary>
 /// The spellbook (B). Class tabs; spells as icon tiles grouped by level with uses left and metamagic
 /// marks; a detail pane (school, range, components, description). Click a spell to cast it, drag it
-/// to the action bar (drag data {"kind":"spell","spell":id,"class":cls}) or right-click to add it to
-/// the quickbar. Classes that prepare spells have a Prepare view: their slots per level and the
+/// to the action bar (drag data {"kind":"spell","spell":id,"class":cls}); right-click shows its description and the
+/// details pane has an add-to-quickbar button. Classes that prepare spells have a Prepare view: their slots per level and the
 /// spells they can put in them ("spell-memorize"); prepared spells are ready after resting.
 /// </summary>
 public partial class SpellbookPanel : UiTheme.Window
@@ -67,7 +67,7 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static readonly (int Bit, string Name, string Short)[] MetaNames =
     {
-        (1, "Empower", "Emp"), (2, "Extend", "Ext"), (4, "Maximize", "Max"), (8, "Quicken", "Qck"), (16, "Silent", "Sil"), (32, "Still", "Stl"),
+        (1, "Empower", "E"), (2, "Extend", "X"), (4, "Maximize", "M"), (8, "Quickened", "Q"), (16, "Silent", "Si"), (32, "Stilled", "St"),
     };
 
     public static SpellbookPanel Create(ClientSession session, SpellCasting casting)
@@ -78,6 +78,9 @@ public partial class SpellbookPanel : UiTheme.Window
         p.OffsetLeft = 40; p.OffsetTop = 70;
         return p;
     }
+
+    /// <summary>The class shown manifests powers for power points (the fork's psionics).</summary>
+    bool _psionic;
 
     public override void _Ready()
     {
@@ -102,9 +105,9 @@ public partial class SpellbookPanel : UiTheme.Window
         _classInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         classRow.AddChild(_classInfo);
         _modeTabs = new PillTabs();
-        _modeTabs.Add("Cast", "Spells and maneuvers available today: click to cast, spells can be dragged to the action bar");
-        _modeTabs.Add("Prepare", "Choose the spells and maneuvers to prepare");
-        _modeTabs.Add("增益", "编辑快速增益方案：把左边的法术拖进来；施放在快捷施法栏的「自己 / 队友」标签上");
+        _modeTabs.Add("Cast", "Your spells for today: click to cast, drag to the action bar");
+        _modeTabs.Add("Prepare", "Choose the spells to prepare; they are ready after you rest");
+        _modeTabs.Add("Buffs", "Edit the quick-buff plans: drag spells in from the left; cast them from the Self / party buttons on the quick-cast bar");
         _modeTabs.Changed += i => { _prepare = i == 1; _buffPage = i == 2; _modeChosen = true; Render(); };
         classRow.AddChild(_modeTabs);
         _levelTabs = new PillTabs();
@@ -305,7 +308,7 @@ public partial class SpellbookPanel : UiTheme.Window
             _levelTabs.Visible = _modeTabs.Visible = false;
             var empty = Ui.VBox(10);
             empty.AddChild(Icons.Rect("spellbook", 56, Palette.TextMuted with { A = 0.5f }));
-            var t = Ui.Text(_doc == null ? UiLanguage.T("Opening the spellbook…") : UiLanguage.T("This character cannot cast spells."), Ui.TextStyle.Secondary);
+            var t = Ui.Text(_doc == null ? "Opening your spellbook…" : "This character casts no spells.", Ui.TextStyle.Secondary);
             t.HorizontalAlignment = HorizontalAlignment.Center;
             empty.AddChild(t);
             _list.AddChild(Ui.Pad(empty, 0, 60, 0, 0));
@@ -333,31 +336,43 @@ public partial class SpellbookPanel : UiTheme.Window
             bool crus = man.TryGetProperty("crusader", out var crv) && crv.ValueKind == JsonValueKind.True;
             int gm = crus && man.TryGetProperty("granted", out var gv) && gv.ValueKind == JsonValueKind.Array ? gv.GetArrayLength() : 0;
             int gmax = I(man, "grantedMax");
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: "Initiator level: class levels + martial prestige levels + half of everything else"));
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Maneuvers known {0}/{1}", km, kmax), km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: "Maneuvers learned / the cap for your current class level (maneuvers are learned on PRC's level-up screens)"));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: UiLanguage.T("Initiator level: class levels + sword prestige levels + half the other levels")));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Maneuvers known {0}/{1}", km, kmax), km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("Maneuvers learned / most this class level allows (maneuvers are learned on PRC's level-up screen)")));
             if (crus)
             {
-                _classInfo.AddChild(Chip.Create(UiLanguage.F("Granted this round {0}/{1}", gm, gmax), gm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: "A crusader is granted a random part of its readied list each round; only granted maneuvers can be used"));
-                _classInfo.AddChild(Chip.Create(UiLanguage.F("Readied pool {0}/{1}", rm, rmax), Palette.TextSecondary, tooltip: "Granted maneuvers are drawn from this list; adjust it on the Prepare page"));
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Granted this turn {0}/{1}", gm, gmax), gm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("A crusader is granted maneuvers from the readied list at random every turn; only the granted ones can be used")));
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Readied pool {0}/{1}", rm, rmax), Palette.TextSecondary, tooltip: UiLanguage.T("Granted maneuvers are drawn from this list; change it on the Prepare page")));
             }
             else
             {
-                _classInfo.AddChild(Chip.Create(UiLanguage.F("Readied {0}/{1}", rm, rmax), rm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: "Only readied maneuvers can be used; using one marks it expended"));
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Readied {0}/{1}", rm, rmax), rm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("Only readied maneuvers can be used; a used one becomes expended")));
             }
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Stances {0}/{1}", sm, smax), Palette.TextSecondary, tooltip: "Stances work as soon as they are learned; no preparation needed"));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Stances {0}/{1}", sm, smax), Palette.TextSecondary, tooltip: UiLanguage.T("A stance is ready as soon as it is learned; it needs no preparation")));
+        }
+        else if (cls.TryGetProperty("psionic", out var psi) && psi.ValueKind == JsonValueKind.Object)
+        {
+            int augment = I(psi, "augment");
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")), Palette.Magic));
+            if (S(cls, "ability") is { Length: > 0 } key) _classInfo.AddChild(Chip.Create(key, Palette.TextSecondary, tooltip: UiLanguage.F("This class's powers depend on {0}", key)));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Power points {0}/{1}", I(psi, "points"), I(psi, "maxPoints")), Palette.Magic));
+            AugmentButton("−", augment - 1, augment > 0);
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Augment +{0}", augment), Palette.TextSecondary,
+                tooltip: UiLanguage.T("Extra power points put into each power: only whole steps the power allows, and never more than your manifester level.")));
+            AugmentButton("+", augment + 1, true);
         }
         else
         {
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
-            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("This class casts with {0}", ab)));
+            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("This class's spells depend on {0}", ab)));
             _classInfo.AddChild(Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"), Palette.TextSecondary,
-                tooltip: memorizes ? UiLanguage.T("Prepare spells ahead of time; each slot can be cast once after resting.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
+                tooltip: memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
             // 领域（牧师）：两个领域各给每环一个候选法术，其中一格是「领域位」
             foreach (var domain in Domains(cls))
                 _classInfo.AddChild(Chip.Create(DomainName(domain), Palette.Plot,
                     tooltip: UiLanguage.T("Domain: one extra slot per spell level, filled from one of your two domains' spells of that level.")));
         }
 
+        _psionic = cls.TryGetProperty("psionic", out var pt) && pt.ValueKind == JsonValueKind.Object;
         var levels = cls.GetProperty("levels").EnumerateArray().ToList();
         _levelTabs.Clear();
         if (hasManeuvers)
@@ -375,7 +390,7 @@ public partial class SpellbookPanel : UiTheme.Window
         else
         {
             _levelTabs.Add("All");
-            foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? UiLanguage.T("Cantrip") : Ordinal(I(l, "level")));
+            foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? UiLanguage.T("Cantrips") : Ordinal(I(l, "level")));
             _levelTabs.Visible = levels.Count > 1;
             int tabIndex = _levelFilter < 0 ? 0 : levels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
             if (tabIndex <= 0) { _levelFilter = -1; tabIndex = 0; }
@@ -410,7 +425,7 @@ public partial class SpellbookPanel : UiTheme.Window
     }
 
     static readonly string[] DisciplineNames =
-        ["", "Desert Wind", "Devoted Spirit", "Diamond Mind", "Iron Heart", "Setting Sun", "Shadow Hand", "Stone Dragon", "Tiger Claw", "White Raven"];
+        ["", UiLanguage.T("Desert Wind"), UiLanguage.T("Devoted Spirit"), UiLanguage.T("Diamond Mind"), UiLanguage.T("Iron Heart"), UiLanguage.T("Setting Sun"), UiLanguage.T("Shadow Hand"), UiLanguage.T("Stone Dragon"), UiLanguage.T("Tiger Claw"), UiLanguage.T("White Raven")];
 
     static string DisciplineName(int mask)
     {
@@ -421,13 +436,13 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static string ManeuverTypeName(int type) => type switch
     {
-        1 => "Stance", 2 => "Strike", 3 => "Counter", 4 => "Boost", _ => "Other",
+        1 => UiLanguage.T("Stance"), 2 => UiLanguage.T("Strike"), 3 => UiLanguage.T("Counter"), 4 => UiLanguage.T("Boost"), _ => UiLanguage.T("Other"),
     };
 
     /// <summary>招式射程：spells.2da 的 Range 字母（PRC 的 <c>_ManeuverRangeCheck</c> 用它）。</summary>
     static string ManeuverRangeText(string r) => r.ToUpperInvariant() switch
     {
-        "P" => "Personal", "T" => "Touch", "S" => "Close", "M" => "Medium", "L" => "Long", "I" => "Unlimited", _ => r,
+        "P" => "Yourself", "T" => UiLanguage.T("Touch"), "S" => UiLanguage.T("Close"), "M" => UiLanguage.T("Medium"), "L" => UiLanguage.T("Long"), "I" => UiLanguage.T("Unlimited"), _ => r,
     };
 
     // 准备草稿：按准备顺序排的真实效果 spell id。服务端 payload 变化（含自己提交后）时同步回来。
@@ -524,8 +539,8 @@ public partial class SpellbookPanel : UiTheme.Window
     {
         bool crusader = man.TryGetProperty("crusader", out var cr) && cr.ValueKind == JsonValueKind.True;
         _hint.Text = crusader
-            ? "Click a maneuver to use it  ·  a crusader is granted maneuvers automatically each round; only granted ones can be used"
-            : "Click a maneuver to use it  ·  only readied, unexpended maneuvers can be used";
+            ? UiLanguage.T("Click a maneuver to use it  ·  a crusader's maneuvers are granted by the class every turn; only the granted ones can be used")
+            : UiLanguage.T("Click a maneuver to use it  ·  only readied maneuvers that are not expended can be used");
         bool any = false;
         foreach (var l in levels.Where(x => I(x, "level") > 0 && LevelShown(x)))
         {
@@ -552,13 +567,13 @@ public partial class SpellbookPanel : UiTheme.Window
                 string state = canUse ? "on" : "off";
                 string badge = stance ? (active ? UiLanguage.T("Active") : UiLanguage.T("Stance"))
                     : crusader ? (isGranted ? UiLanguage.T("Granted") : UiLanguage.T("Not granted"))
-                    : isReadied ? (canUse ? UiLanguage.T("Usable") : UiLanguage.T("Expended")) : UiLanguage.T("Not readied");
+                    : isReadied ? (canUse ? UiLanguage.T("Ready") : UiLanguage.T("Expended")) : UiLanguage.T("Not readied");
                 string footer = stance
-                        ? (active ? UiLanguage.T("This stance is in use (click again to drop or keep it)") : UiLanguage.T("Stance: usable as soon as it is learned, and never expended"))
+                        ? (active ? UiLanguage.T("This stance is in use (click again to switch or keep it)") : UiLanguage.T("Stance: usable as soon as it is learned, never used up"))
                     : canUse ? UiLanguage.T("Click to use")
-                    : crusader ? UiLanguage.T("Not granted this round: a crusader is granted a random part of its readied list each round")
-                    : canRecover ? UiLanguage.T("Expended: click to meditate for 6 seconds and recover this maneuver (a full-round action; nothing else can be done meanwhile)")
-                    : isReadied ? UiLanguage.T("Expended: use Recover maneuvers first") : UiLanguage.T("Not readied: add it to the readied list on the Prepare page first");
+                    : crusader ? UiLanguage.T("Not granted this turn: a crusader is granted some of the readied maneuvers at random each turn")
+                    : canRecover ? UiLanguage.T("Expended: click to meditate for 6 seconds and recover it (a full-round action; you can do nothing else)")
+                    : isReadied ? UiLanguage.T("Expended: use Recover maneuvers first") : UiLanguage.T("Not readied: add it to the prepared list on the Prepare page first");
                 flow.AddChild(ManeuverTile(row, state, badge,
                     canUse ? () => Casting.UseFeat(feat)
                     : canRecover ? () => Session.Request("recover-maneuver", new { @class = classId, spell = rowSpell })
@@ -568,7 +583,7 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         if (!any)
         {
-            var t = Ui.Text(UiLanguage.T("No maneuvers learned yet. Maneuvers are learned on PRC's level-up screens."), Ui.TextStyle.Secondary);
+            var t = Ui.Text(UiLanguage.T("No maneuvers learned yet. Maneuvers are learned on PRC's level-up screen."), Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);
@@ -597,7 +612,7 @@ public partial class SpellbookPanel : UiTheme.Window
     {
         SyncManeuverPlan(man, classId);
         int max = Math.Max(1, I(man, "readiedMax"));
-        _hint.Text = UiLanguage.T("Click a maneuver to add or remove it from the readied list  ·  click a readied slot to clear it  ·  Confirm at the bottom writes it back");
+        _hint.Text = UiLanguage.T("Click a maneuver to add or remove it  ·  click a readied cell to clear it  ·  write the list back with Confirm at the bottom");
 
         // 已准备（全局池）：max 个槽位，按草稿顺序填
         var slotHead = Ui.HBox(10);
@@ -654,7 +669,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 .Where(r => !(r.TryGetProperty("stance", out var sv) && sv.ValueKind == JsonValueKind.True)).ToList();
             if (rows.Count == 0) continue;
             _list.AddChild(ManeuverSectionHeader(UiLanguage.F("Level {0}", I(l, "level")),
-                UiLanguage.F("Learned {0} · readied {1}", rows.Count, rows.Count(r => _maneuverPlan.Contains(I(r, "spell"))))));
+                UiLanguage.F("{0} learned · {1} readied", rows.Count, rows.Count(r => _maneuverPlan.Contains(I(r, "spell"))))));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
@@ -663,7 +678,7 @@ public partial class SpellbookPanel : UiTheme.Window
             {
                 int spell = I(row, "spell");
                 bool inPlan = _maneuverPlan.Contains(spell);
-                flow.AddChild(ManeuverTile(row, inPlan ? "on" : "off", inPlan ? UiLanguage.T("Selected") : "",
+                flow.AddChild(ManeuverTile(row, inPlan ? "on" : "off", inPlan ? UiLanguage.T("Chosen") : "",
                     () =>
                     {
                         if (_maneuverPlan.Remove(spell)) { Render(); return; }
@@ -671,7 +686,7 @@ public partial class SpellbookPanel : UiTheme.Window
                         _maneuverPlan.Add(spell);
                         Render();
                     },
-                    inPlan ? UiLanguage.T("Click to remove from the readied list") : UiLanguage.T("Click to add to the readied list"), classId));
+                    inPlan ? UiLanguage.T("Click to remove from the prepared list") : UiLanguage.T("Click to add to the prepared list"), classId));
             }
         }
 
@@ -679,10 +694,10 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             // 十字军的准备名单是「授予池」：每回合从里面随机抽几招授予
             if (man.TryGetProperty("crusader", out var cr) && cr.ValueKind == JsonValueKind.True)
-                _list.AddChild(Ui.Text(UiLanguage.T("A crusader's readied list is a grant pool: each round a random part of it is granted. "
-                    + "Only granted maneuvers can be used on the Cast page, and granting is automatic."), Ui.TextStyle.Secondary));
+                _list.AddChild(Ui.Text(UiLanguage.T("A crusader's prepared list is the \"grant pool\": some of its maneuvers are granted at random every turn,")
+                    + UiLanguage.T("and only the granted ones can be used on the Cast page; granting is automatic, there is nothing to click."), Ui.TextStyle.Secondary));
             else
-                _list.AddChild(Ui.Text(UiLanguage.T("Only maneuvers written into the readied list can be used. Writing it back starts a 5-minute cooldown, and it can only be changed out of combat."), Ui.TextStyle.Secondary));
+                _list.AddChild(Ui.Text(UiLanguage.T("Only maneuvers written to the prepared list can be used; writing it back starts a 5 minute cooldown, and it can only be changed out of combat."), Ui.TextStyle.Secondary));
         }
         // 底部：清空 / 确定。草稿和服务器上「已准备」一致时按钮灰掉 —— 没改动就没什么可确认的
         var current = new List<int>();
@@ -692,27 +707,34 @@ public partial class SpellbookPanel : UiTheme.Window
         int cooldown = I(man, "readyCooldown");          // 剩余准备冷却（秒），PRC 是 300 秒
         var buttons = Ui.HBox(8);
         buttons.AddChild(Ui.Button(UiLanguage.T("Clear"), () => { _maneuverPlan.Clear(); Render(); }));
-        var confirm = Ui.Primary(UiLanguage.T("Confirm"), () =>
+        var confirm = Ui.Primary(UiLanguage.T("Confirm preparation"), () =>
         {
             Session.Request("ready-maneuvers", new { @class = classId, spells = _maneuverPlan.ToArray() });
-            _hint.Text = UiLanguage.T("Readied list submitted; waiting for the server to confirm");
+            _hint.Text = UiLanguage.T("Prepared list submitted, waiting for the server");
         });
         confirm.Disabled = !dirty || cooldown > 0;
         buttons.AddChild(confirm);
         _list.AddChild(Ui.Pad(buttons, 0, 6, 0, 0));
         if (cooldown > 0)
-            _list.AddChild(Ui.Text(UiLanguage.F("Preparation on cooldown: {0} min {1} s left", cooldown / 60, cooldown % 60), Ui.TextStyle.Caption, Palette.Danger));
+            _list.AddChild(Ui.Text(UiLanguage.F("Preparation cooldown: {0} min {1} s left", cooldown / 60, cooldown % 60), Ui.TextStyle.Caption, Palette.Danger));
         else if (dirty)
-            _list.AddChild(Ui.Text(UiLanguage.F("Prepared in game: {0}", (current.Count == 0 ? UiLanguage.T("None") : string.Join(", ", current.Select(id => byIdTryName(id))))), Ui.TextStyle.Caption, Palette.TextMuted));
+            _list.AddChild(Ui.Text(UiLanguage.F("Readied in the game now: {0}", current.Count == 0 ? UiLanguage.T("None") : string.Join(UiLanguage.T(", "), current.Select(id => byIdTryName(id)))), Ui.TextStyle.Caption, Palette.TextMuted));
     }
 
     static string Ordinal(int n) => UiLanguage.F("{0} (spell level tab)", n) is var s && !s.EndsWith("(spell level tab)") ? s : n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
 
     bool LevelShown(JsonElement l) => _levelFilter < 0 || I(l, "level") == _levelFilter;
 
+    void AugmentButton(string text, int points, bool enabled)
+    {
+        var button = new Button { Text = text, Disabled = !enabled, CustomMinimumSize = new Vector2(28, 0) };
+        button.Pressed += () => Session.Request("psi-augment", new { points });
+        _classInfo.AddChild(button);
+    }
+
     void RenderCast(JsonElement cls, int classId, bool memorizes, List<JsonElement> levels)
     {
-        _hint.Text = UiLanguage.T("Click a spell to cast  ·  drag it to the action bar  ·  right-click to add it to the quickbar");
+        _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click for its description";
         string domainNames = DomainNames(cls);
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
@@ -772,7 +794,7 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         if (!any)
         {
-            var t = Ui.Text(memorizes ? UiLanguage.T("No spells prepared yet. Switch to Prepare, choose spells, then rest.") : UiLanguage.T("No known spells of this level."), Ui.TextStyle.Secondary);
+            var t = Ui.Text(memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);
@@ -908,7 +930,7 @@ public partial class SpellbookPanel : UiTheme.Window
         return tile;
     }
 
-    void Cast(int spell, int classId, int meta, bool spontaneous = false)
+    void Cast(int spell, int classId, int meta, bool spontaneous = false, bool domainSlot = false)
     {
         Casting.Cast(spell, classId, meta, spontaneous);
         // Uses left change once the spell goes off.
@@ -1002,7 +1024,7 @@ public partial class SpellbookPanel : UiTheme.Window
         };
         pad.AddChild(scroll);
 
-        string text = _descriptions.TryGetValue(_descSpell, out var d) && d.Length > 0 ? d : "（正在取说明…）";
+        string text = _descriptions.TryGetValue(_descSpell, out var d) && d.Length > 0 ? d : UiLanguage.T("(Fetching the description…)");
         var label = Ui.Text(text, Ui.TextStyle.Reading, null, 15);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.CustomMinimumSize = new Vector2(300, 0);
@@ -1100,7 +1122,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 int spell = sp, lvl = level, slot = free;
                 flow.AddChild(SpellTile(sp, classId, _meta, ready: free >= 0, badge: "", castable: false,
                     onClick: () => { if (slot >= 0) Memorize(classId, lvl, slot, spell, _meta); },
-                    tooltip: free >= 0 ? UiLanguage.T("Click to prepare into the next empty slot.") : UiLanguage.T("Every slot of this level is full: click a prepared slot to clear it.")));
+                    tooltip: free >= 0 ? "Click to prepare it in the next free slot." : "Every slot of this level is full: click a prepared slot to empty it."));
             }
             if (!hasDomainSlot) continue;
 
@@ -1230,7 +1252,7 @@ public partial class SpellbookPanel : UiTheme.Window
         var tabs = new HFlowContainer();
         tabs.AddThemeConstantOverride("h_separation", 6);
         tabs.AddThemeConstantOverride("v_separation", 4);
-        tabs.AddChild(Ui.Button("自己", () => { BuffEditTarget = BuffSet.Self; Render(); },
+        tabs.AddChild(Ui.Button(UiLanguage.T("Myself"), () => { BuffEditTarget = BuffSet.Self; Render(); },
             BuffEditTarget == BuffSet.Self ? "PrimaryButton" : "GhostButton"));
         bool shortNames = others.Count > 1;   // 队友多于一个时标签只留前两个字，省横向空间
         foreach (var v in others)
@@ -1252,7 +1274,7 @@ public partial class SpellbookPanel : UiTheme.Window
         var zone = new BuffZone { CustomMinimumSize = new Vector2(0, 46), MouseFilter = MouseFilterEnum.Stop };
         zone.AddThemeStyleboxOverride("panel",
             Styles.Box(Palette.AccentDim with { A = 0.10f }, 6, Palette.AccentDim with { A = 0.55f }, 1, 0));
-        var hint = Ui.Text(entries.Count == 0 ? "把左边的法术拖到这里" : $"已有 {entries.Count} 个，可以继续拖", Ui.TextStyle.Caption, Palette.TextMuted);
+        var hint = Ui.Text(entries.Count == 0 ? UiLanguage.T("Drag spells from the left here") : UiLanguage.F("{0} in the plan; drag more in", entries.Count), Ui.TextStyle.Caption, Palette.TextMuted);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         hint.VerticalAlignment = VerticalAlignment.Center;
         hint.MouseFilter = MouseFilterEnum.Ignore;
@@ -1277,7 +1299,7 @@ public partial class SpellbookPanel : UiTheme.Window
 
         if (entries.Count == 0)
         {
-            list.AddChild(Ui.Text("清单还是空的。", Ui.TextStyle.Caption, Palette.TextMuted));
+            list.AddChild(Ui.Text(UiLanguage.T("The plan is still empty."), Ui.TextStyle.Caption, Palette.TextMuted));
             return;
         }
 
@@ -1309,8 +1331,8 @@ public partial class SpellbookPanel : UiTheme.Window
             name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             name.CustomMinimumSize = new Vector2(120, 0);
             h.AddChild(name);
-            var del = Ui.Button("移出", () => { BuffSet.Toggle(BuffEditTarget, e.Spell, e.Class, e.Meta); RenderBuffs(); }, "GhostButton");
-            del.TooltipText = "从清单里移出（法术本身不受影响）";
+            var del = Ui.Button(UiLanguage.T("Remove"), () => { BuffSet.Toggle(BuffEditTarget, e.Spell, e.Class, e.Meta); RenderBuffs(); }, "GhostButton");
+            del.TooltipText = UiLanguage.T("Remove it from the plan (the spell itself is not affected)");
             h.AddChild(del);
             list.AddChild(row);
         }
@@ -1350,8 +1372,8 @@ public partial class SpellbookPanel : UiTheme.Window
         names.AddChild(title);
         var chips = Ui.HBox(6);
         if (info.School.Length > 0) chips.AddChild(Chip.Create(info.School, Palette.Magic));
-        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", info.Innate), Palette.TextSecondary));
-        if (info.Hostile) chips.AddChild(Chip.Create(UiLanguage.T("Hostile"), Palette.Hostile));
+        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", info.Innate), Palette.TextSecondary));
+        if (info.Hostile) chips.AddChild(Chip.Create("Hostile", Palette.Hostile));
         names.AddChild(chips);
         head.AddChild(names);
         _detail.AddChild(new Divider { Color = Palette.AccentDim, CustomMinimumSize = new Vector2(0, 1) });
@@ -1366,7 +1388,7 @@ public partial class SpellbookPanel : UiTheme.Window
         if (!maneuver)
             facts.AddChild(Ui.Stat(UiLanguage.T("Range"), info.Range.ToUpperInvariant() switch
             {
-                "P" => UiLanguage.T("Personal"),
+                "P" => "Yourself",
                 "T" => UiLanguage.T("Touch"),
                 "S" => UiLanguage.T("Close (8 m)"),
                 "M" => UiLanguage.T("Medium (20 m)"),
@@ -1376,7 +1398,7 @@ public partial class SpellbookPanel : UiTheme.Window
             }));
         if (!maneuver)
         {
-            facts.AddChild(Ui.Stat(UiLanguage.T("Components"), info.Components.Length == 0 ? UiLanguage.T("None") : string.Join(", ", info.Components.Select(ch => ch == 'V' ? UiLanguage.T("Verbal") : ch == 'S' ? UiLanguage.T("Somatic") : ch.ToString()))));
+            facts.AddChild(Ui.Stat(UiLanguage.T("Components"), info.Components.Length == 0 ? UiLanguage.T("None") : string.Join("、", info.Components.Select(ch => ch == 'V' ? UiLanguage.T("Verbal") : ch == 'S' ? UiLanguage.T("Somatic") : ch.ToString()))));
             facts.AddChild(Ui.Stat(UiLanguage.T("Target"), Targets(info.TargetType)));
             var metas = MetaNames.Where(x => (info.Metamagic & x.Bit) != 0).Select(x => x.Name).ToList();
             if (metas.Count > 0) facts.AddChild(Ui.Stat(UiLanguage.T("Metamagic"), MetaList(info.Metamagic)));

@@ -1,0 +1,91 @@
+using System.Runtime.CompilerServices;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// True dragons as player races (a fork addition). fork_dragon.2da (Race, HD, Age, Str..Cha, Natural, DR, SR, ...) says
+/// from how many dragon Hit Dice (levels of the Dragon racial class) a dragon of that race is in an age category and
+/// what it then has; the ability columns are what it has gained since it was a wyrmling. Without the table nothing here
+/// does anything, and nothing here applies while polymorphed into something else.
+/// </summary>
+public static class ForkDragons
+{
+    public const int DragonClass = 18;
+    /// <summary>A +1 weapon overcomes the "magic" of a dragon's damage reduction.</summary>
+    const int MagicPower = 1;
+    static readonly string[] AbilityColumns = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
+
+    /// <summary>Each race's rows, youngest first. Abilities are asked for constantly, so the table is read once.</summary>
+    static readonly ConditionalWeakTable<TwoDA, Dictionary<int, (int Hd, int Row)[]>> Cache = new();
+
+    static (int Hd, int Row)[] Rows(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA("fork_dragon");
+        if (t.RowCount == 0) return [];
+        var byRace = Cache.GetValue(t, static t => Enumerable.Range(0, t.RowCount)
+            .GroupBy(i => t.GetInt(i, "Race", -1))
+            .ToDictionary(g => g.Key, g => g.Select(i => (t.GetInt(i, "HD", int.MaxValue), i)).Order().ToArray()));
+        return byRace.GetValueOrDefault(c.Race, []);
+    }
+
+    /// <summary>Whether a creature is one of the true dragons the table knows.</summary>
+    public static bool IsTrueDragon(World w, Creature c) => Rows(w, c).Length > 0;
+
+    /// <summary>The table row of the dragon's present age, or -1. Fewer Hit Dice than a wyrmling's count as a wyrmling.</summary>
+    static int Row(World w, Creature c)
+    {
+        var rows = Rows(w, c);
+        if (rows.Length == 0 || c.PolymorphForm != null) return -1;
+        int dice = CreatureRules.ClassLevel(c, DragonClass), at = rows[0].Row;
+        foreach (var (hd, row) in rows)
+            if (hd <= dice) at = row;
+        return at;
+    }
+
+    static int Value(World w, Creature c, string column) =>
+        Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, column, 0) : 0;
+
+    /// <summary>The age category, 0 wyrmling to 11 great wyrm, or -1 for anything but a true dragon.</summary>
+    public static int Age(World w, Creature c) => Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, "Age", 0) : -1;
+
+    /// <summary>
+    /// The base attack bonus a true dragon's Hit Dice give a prerequisite under tabletop rules: one each, however many
+    /// (the game gives every second level after the 20th, which would put a +30 out of reach).
+    /// </summary>
+    public static int HitDiceAttack(World w, Creature c) =>
+        w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0 && IsTrueDragon(w, c)
+            ? CreatureRules.ClassLevel(c, DragonClass) : 0;
+
+    public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
+
+    public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
+
+    // Dragon Ascendant (Draconomicon p.91-92)
+    public const int FeatLifewarding = 27362, FeatEpicReduction = 27363, FeatMoreReduction = 27364, FeatDeflection = 27365,
+        FeatIronMind = 27366, FeatAscendantResistance = 27367;
+    const int AscendantResistance = 33, MoreReduction = 5, EpicPower = 6;
+
+    static bool Has(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+
+    public static int SpellResistance(World w, Creature c) =>
+        Math.Max(Value(w, c, "SR"), Has(w, c, FeatAscendantResistance) ? AscendantResistance : 0);
+
+    /// <summary>The damage reduction a dragon's age (and an ascendant's power) gives, against any weapon (0: none).</summary>
+    public static int DamageReduction(World w, Creature c) =>
+        Value(w, c, "DR") is int dr and > 0 ? dr + (Has(w, c, FeatMoreReduction) ? MoreReduction : 0) : 0;
+
+    /// <summary>The same, against a hit of this power; only an epic weapon (+6) overcomes an ascendant's.</summary>
+    public static int DamageReduction(World w, GameObject o, int power) =>
+        o is Creature c && DamageReduction(w, c) is int dr and > 0 && power < (Has(w, c, FeatEpicReduction) ? EpicPower : MagicPower) ? dr : 0;
+
+    /// <summary>A Dragon Ascendant's deflection bonus: its Charisma bonus.</summary>
+    public static int Deflection(World w, Creature c) =>
+        Has(w, c, FeatDeflection) ? Math.Max(0, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha)) : 0;
+
+    /// <summary>Lifewarding (no energy drain or ability loss) and Iron Mind (nothing that affects the mind).</summary>
+    public static bool Immune(World w, Creature c, int immunity) =>
+        immunity == NwRules.ImmunityMind ? Has(w, c, FeatIronMind)
+        : (immunity is NwRules.ImmunityAbilityDecrease or NwRules.ImmunityNegativeLevel) && Has(w, c, FeatLifewarding);
+}

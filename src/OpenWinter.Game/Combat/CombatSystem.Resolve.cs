@@ -200,6 +200,7 @@ public sealed partial class CombatSystem
                 SpecialAttackHit(o);
                 if (o.Critical && o.Devastating) DevastatingCritical(o);
                 StudiedDeathAttack(o);
+                BreachPowerResistance(o);
             }
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
         }
@@ -481,6 +482,19 @@ public sealed partial class CombatSystem
         o.Killed = HitPoints.IsDead(tc);
     }
 
+    /// <summary>
+    /// Each such hit takes 1 from the target's spell (power) resistance. The hits add up, and each point comes back
+    /// twelve game hours after the hit that took it.
+    /// </summary>
+    void BreachPowerResistance(AttackOutcome o)
+    {
+        var a = o.Context;
+        if (o.Killed || a.Target is not Creature tc || !ForkClassRules.BreachesResistance(_world, a.Attacker, a.Ranged, a.Distance)) return;
+        var e = MakeEffect("SPELL_RESISTANCE_DECREASE", a.Attacker, 1);
+        e.Tag = "ZH_BreachPR";
+        ApplyEffect(e, tc, 12 * _world.Clock.HourMs / 1000f);
+    }
+
     bool DevastatingCriticalApplies(AttackOutcome o)
     {
         var a = o.Context;
@@ -717,6 +731,6 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.Size, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.HasMonkeyGrip(_world, c));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c));
     }
 }

@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// <see cref="Persistent"/> spells last a day (see SpellSystem.PersistEffects); the others are read by spell scripts through
 /// GetMetaMagicFeat.
 /// </summary>
-public static class ForkMetaMagic
+public static partial class ForkMetaMagic
 {
     /// <summary>METAMAGIC_PERSISTENT: the spell lasts 24 hours. The slot is six levels higher.</summary>
     public const int Persistent = 64;
@@ -38,8 +38,10 @@ public static class ForkMetaMagic
     /// </summary>
     public const int Chain = 1 << 14, Twin = 1 << 15, Repeat = 1 << 16, SplitRay = 1 << 17, Delay = 1 << 18, EnergySub = 1 << 22;
     public const int DelayShift = 19, EnergyShift = 23;
+    /// <summary>Sculpt Spell: bit 26, the shape (1–5) above it (see <see cref="SculptMeta"/>).</summary>
+    public const int Sculpt = 1 << 26, SculptShift = 27;
     /// <summary>The bits that carry a number or a choice instead of saying which metamagic it is.</summary>
-    const int ArgMask = (0xF << HeightenShift) | (7 << DelayShift) | (7 << EnergyShift);
+    const int ArgMask = (0xF << HeightenShift) | (7 << DelayShift) | (7 << EnergyShift) | (7 << SculptShift);
 
     public static int Base(int meta) => meta & ~ArgMask;
     public static int DelayMeta(int rounds) => Delay | (rounds << DelayShift);
@@ -47,8 +49,17 @@ public static class ForkMetaMagic
     public static int EnergyMeta(int type) => EnergySub | (type << EnergyShift);
     /// <summary>1 acid, 2 cold, 3 electricity, 4 fire, 5 sonic (0 when it isn't Energy Substitution).</summary>
     public static int EnergyOf(int meta) => Base(meta) == EnergySub ? (meta >> EnergyShift) & 7 : 0;
-    static readonly int[] EnergyDamage = { 0, 32, 64, 128, 256, 512 };   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
+    static readonly int[] EnergyDamage = { 0, Combat.CombatK.DamageAcid, Combat.CombatK.DamageCold, Combat.CombatK.DamageElectrical, Combat.CombatK.DamageFire, Combat.CombatK.DamageSonic };
     public static int EnergyDamageType(int energy) => EnergyDamage[energy];
+    // PRC8's DESCRIPTOR_ACID, COLD, ELECTRICITY, FIRE and SONIC, in the same order.
+    static readonly int[] EnergyDescriptor = { 0, 0x1, 0x8, 0x80, 0x400, 0x20000 };
+    /// <summary>A spell's descriptors while Energy Substitution makes its damage <paramref name="damageType"/> (0: unchanged).</summary>
+    public static int SubstituteDescriptor(int descriptors, int damageType)
+    {
+        int to = Array.IndexOf(EnergyDamage, damageType);
+        int energies = EnergyDescriptor.Aggregate(0, (all, bit) => all | bit);
+        return to >= 1 && (descriptors & energies) != 0 ? (descriptors & ~energies) | EnergyDescriptor[to] : descriptors;
+    }
     public static bool IsEnergyDamage(int damageType) => Array.IndexOf(EnergyDamage, damageType, 1) >= 1;
     /// <summary>The metamagic that changes what a cast does beyond a slot level (the engine runs the impact in its own way).</summary>
     public static bool IsStaged(int meta) => (Base(meta) & (Chain | Twin | Repeat | SplitRay | Delay | EnergySub)) != 0;
@@ -71,6 +82,7 @@ public static class ForkMetaMagic
                 Heighten => Heighten | (meta & (0xF << HeightenShift)),
                 Delay => Delay | (meta & (7 << DelayShift)),
                 EnergySub => EnergySub | (meta & (7 << EnergyShift)),
+                Sculpt => Sculpt | (meta & (7 << SculptShift)),
                 _ => bit,
             };
         }
@@ -85,7 +97,7 @@ public static class ForkMetaMagic
             int i = Array.IndexOf(Original, comp);
             int cost = i >= 0 ? Ruleset.Int(w, i switch { 0 => "SPELL_METAMAGIC_EMPOWER_COST", 1 => "SPELL_METAMAGIC_EXTEND_COST", 2 => "SPELL_METAMAGIC_MAXIMIZE_COST", 3 => "SPELL_METAMAGIC_QUICKEN_COST", 4 => "SPELL_METAMAGIC_SILENT_COST", _ => "SPELL_METAMAGIC_STILL_COST" }, OriginalCost[i])
                 : Cost(w, comp);
-            if (cost > 0 && c != null) cost = Math.Max(1, cost - Cut(w, c, Base(comp)));
+            if (cost > 0 && c != null) cost = ForkIncantatrix.Improve(w, c, Math.Max(1, cost - Cut(w, c, Base(comp))));
             total += cost;
         }
         return total;
@@ -154,6 +166,8 @@ public static class ForkMetaMagic
         foreach (var m in Extra(w))
             if (m.Meta == Heighten)
                 for (int n = 1; n <= 9; n++) yield return (HeightenMeta(n), m.Feat, $" +{n}");
+            else if (m.Meta == Sculpt)
+                for (int n = 1; n <= 5; n++) yield return (SculptMeta(n), m.Feat, SculptNames[n]);
             else if (m.Meta == Delay)
                 for (int n = 1; n <= 5; n++) yield return (DelayMeta(n), m.Feat, $" {n}轮");
             else yield return (m.Meta, m.Feat, "");
@@ -175,19 +189,30 @@ public static class ForkMetaMagic
         return bits;
     }
 
-    /// <summary>The creature local the Sudden Empower and Sudden Maximize abilities set: the metamagic the next spell cast from a slot gets for free.</summary>
+    /// <summary>
+    /// The creature local the Sudden ... abilities (Complete Arcane) set: METAMAGIC bits, each one bit, that the next spell cast from a slot
+    /// gets for free.
+    /// </summary>
     public const string SuddenLocal = "OW_SUDDEN_META";
 
     /// <summary>
-    /// Takes the pending Sudden metamagic (Empower or Maximize) for this cast: only when the slot's spell has no metamagic of its own and the spell
-    /// can take it. The pending choice is used up either way.
+    /// The pending Sudden metamagic a cast of this spell would get: the bits the spell can take and its slot doesn't have already
+    /// (a Sudden feat works on any spell, so it adds to the slot's own metamagic).
     /// </summary>
+    public static int PendingSudden(World w, Creature c, int spell, int slotMeta) =>
+        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 || Classic(w) ? 0
+            : pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
+
+    /// <summary><see cref="PendingSudden"/>, using up what it gives; the rest waits for a spell that can take it.</summary>
     public static int TakeSudden(World w, Creature c, int spell, int slotMeta)
     {
-        if (!c.Locals.Ints.TryGetValue(SuddenLocal, out int meta) || meta == 0) return 0;
-        c.Locals.Ints.Remove(SuddenLocal);
-        if (Classic(w) || slotMeta != 0 || (Spells.SpellTable.MetaMagicMask(w, spell) & meta) != meta) return 0;
-        return meta;
+        int taken = PendingSudden(w, c, spell, slotMeta);
+        if (taken == 0) return 0;
+        int left = c.Locals.Ints.GetValueOrDefault(SuddenLocal) & ~taken;
+        if (left != 0) c.Locals.Ints[SuddenLocal] = left;
+        else c.Locals.Ints.Remove(SuddenLocal);
+        c.Locals.Touch(SuddenLocal);
+        return taken;
     }
 
     /// <summary>Spell levels the creature's feats take off a metamagic's cost.</summary>

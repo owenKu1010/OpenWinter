@@ -20,6 +20,12 @@ public partial class CharacterSelectPanel : Control
     public string LocalVault = "";
     /// <summary>More local vault folders listed after it (development: the sandbox new characters are saved to).</summary>
     public readonly List<string> ExtraVaults = new();
+    /// <summary>The tabletop/classic rules switch, offered when this player hosts the game (else null).</summary>
+    public sealed record RulesChooser(Func<bool> Classic, Func<bool> FixedByModule, Action<bool> Choose, Func<bool> Remind, Action StopReminding);
+    RulesNotice? _notice;
+    public RulesChooser? Rules;
+    OptionButton _rules = null!;
+    Label _rulesLabel = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -141,12 +147,21 @@ public partial class CharacterSelectPanel : Control
         var options = Ui.Ghost("Options", () => OpenOptions?.Invoke());
         options.Icon = Icons.Get("options", 32);
         Bottom(options);
+        Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
+        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
+        _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Bottom(_rulesLabel);
+        _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
+        _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
+        _rules.ItemSelected += index => Rules?.Choose(index == 1);
+        Bottom(_rules);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
         // 删除角色：和「新建角色」同一个框体尺寸与样式，只有字色是红的（红字表示危险动作）。
-        // 按钮**上面**留一行说明：删不了的时候（角色在文档里的 NWN 角色库 / 服务器角色库）就在这里写原因，
-        // 按钮同时变灰；能删的时候这一行留空（占位不变，布局不跳）。
+        // 按钮**上面**留一行说明：删不了的时候就在这里写原因，按钮同时变灰。
         var deleteBox = Ui.VBox(2);
         deleteBox.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, Palette.FontSmall);
@@ -187,6 +202,15 @@ public partial class CharacterSelectPanel : Control
     {
         _mode = m.Mode;
         _new.Visible = m.AllowNew;
+        _rules.Visible = _rulesLabel.Visible = Rules != null;
+        if (Rules != null)
+        {
+            _rules.Select(Rules.Classic() ? 1 : 0);
+            _rules.Disabled = Rules.FixedByModule();
+            _rules.TooltipText = UiLanguage.T(Rules.FixedByModule()
+                ? "This module sets the rules itself."
+                : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.");
+        }
         _heroes.Clear();
         if (m.Mode == VaultMode.Server) _heroes.AddRange(m.Characters.Select(c => new Hero { Entry = c }));
         else _heroes.AddRange(ReadLocalVault());
@@ -196,6 +220,12 @@ public partial class CharacterSelectPanel : Control
         Visible = true;
         Gameplay.PlayerInput.Blocked = true;
         FrontEndUi.Reveal(_detail, 16, 0, 0.3);
+        if (Rules != null && !Rules.FixedByModule() && Rules.Remind() && !IsInstanceValid(_notice))
+        {
+            _notice = RulesNotice.Create();
+            _notice.Closed = never => { if (never) Rules.StopReminding(); _notice = null; };
+            AddChild(_notice);
+        }
         Callable.From(() => { if (_cards.Count > 0) _cards[Math.Max(0, _selected)].GrabFocus(); else if (_new.Visible) _new.GrabFocus(); }).CallDeferred();
     }
 
@@ -558,6 +588,8 @@ public partial class CharacterSelectPanel : Control
     /// <summary>Plays the highlighted character (also used by scripted captures).</summary>
     public void Play()
     {
+        _notice?.QueueFree();   // scripted captures play without answering it
+        _notice = null;
         if (_selected < 0 || _selected >= _heroes.Count) return;
         var e = _heroes[_selected].Entry;
         Session.Send(_mode == VaultMode.Server
@@ -569,9 +601,7 @@ public partial class CharacterSelectPanel : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } k) return;
-        // 删除确认框开着的时候，回车是「确认删除」，不能顺手把角色开了
-        if (GetChildren().OfType<ConfirmOverlay>().Any()) return;
+        if (!Visible || _notice != null || GetChildren().OfType<ConfirmOverlay>().Any() || e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode is Key.Enter or Key.KpEnter) { Play(); GetViewport().SetInputAsHandled(); }
     }
 }

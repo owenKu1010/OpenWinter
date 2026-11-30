@@ -36,6 +36,9 @@ public sealed partial class CreatureCombatRules
         // Weapon combat retains Dexterity under paralysis/stun/sleep; scripted touch attacks use the
         // helpless score of 3 (native touch_states), while only entanglement does so for weapons.
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(Stats(a.Weapon)), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
+        // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.
+        if (a.Thrown && NetWeapon.IsPnpNet(_w, a.Weapon))
+            parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
         if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex);
         int dodge = parts.Dodge;
         if (a.TargetDeniedDex)
@@ -95,7 +98,7 @@ public sealed partial class CreatureCombatRules
         var s = Stats(a.Weapon);
         var c = a.Attacker;
         int range = s.CritThreat;
-        bool keen = a.Weapon != null && a.Weapon.Properties.Any(p => p.Valid && p.Type == CombatK.IpKeen);
+        bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
         bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical);
         if (RulesToggles.PnpCritNoStack)
         {

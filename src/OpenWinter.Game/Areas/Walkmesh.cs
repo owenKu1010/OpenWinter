@@ -20,9 +20,23 @@ public sealed class Walkmesh
         /// <summary>Ground a flier may cross though nobody can walk on it (lava, a bottomless pit; water too, see Swimmable).</summary>
         public readonly bool Flyable;
 
+        /// <summary>A steep rock face nobody can walk up, that a spider climber can (a fork addition).</summary>
+        public readonly bool Climbable;
+        /// <summary>Solid ground nobody can walk on (a wall's footing, rock) that a burrower can pass through (a fork addition).</summary>
+        public readonly bool Diggable;
+
+        // surfacemat rows: NotDefined, Obscuring, Nonwalk are the solid ones; water, lava and pits are neither.
+        static bool Solid(int surface) => surface is 0 or 2 or 7;
+
         public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner, bool swimmable = false, bool flyable = false)
         {
             A = a; B = b; C = c; Surface = surface; Walkable = walkable; Owner = owner; Swimmable = swimmable; Flyable = flyable;
+            bool solid = !walkable && !swimmable && !flyable && owner == 0 && Solid(surface);
+            Diggable = solid;
+            // Steep: between about 40 and 80 degrees from flat (a flat wall top and a sheer face stay shut).
+            var n = Vector3.Cross(b - a, c - a);
+            float flat = n.LengthSquared() > 1e-12f ? MathF.Abs(n.Z) / n.Length() : 1f;
+            Climbable = solid && flat is < 0.77f and > 0.17f;
         }
 
         /// <summary>Height of the triangle's plane at (x, y) if the point lies inside it in XY.</summary>
@@ -56,9 +70,16 @@ public sealed class Walkmesh
 
     /// <summary>The walking view this one is the swimmers' or fliers' view of (null on the walking view itself).</summary>
     readonly Walkmesh? _land;
-    /// <summary>0 walking, 1 swimming, 2 flying.</summary>
+    /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing.</summary>
     readonly int _view;
-    Walkmesh? _swimming, _flying;
+    Walkmesh? _swimming, _flying, _climbing, _burrowing;
+    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, and steep rock faces.</summary>
+    public Walkmesh Climbing => _view == 3 ? this : (_land ?? this)._climbing ??= new Walkmesh(_land ?? this, 3);
+    /// <summary>
+    /// The ground as a burrower passes under it (a fork addition): solid rock and walls count, and nothing standing on the
+    /// ground (placeables, closed doors) is in the way. Water, lava and pits still are.
+    /// </summary>
+    public Walkmesh Burrowing => _view == 4 ? this : (_land ?? this)._burrowing ??= new Walkmesh(_land ?? this, 4);
     /// <summary>The same ground as a swimmer sees it: deep water counts as ground. Shares all geometry and door state.</summary>
     public Walkmesh Swimming => _view == 1 ? this : (_land ?? this)._swimming ??= new Walkmesh(_land ?? this, 1);
     /// <summary>
@@ -82,7 +103,8 @@ public sealed class Walkmesh
     }
 
     /// <summary>Ground in this view.</summary>
-    bool Open(in Triangle t) => t.Walkable || (_view >= 1 && t.Swimmable) || (_view == 2 && t.Flyable);
+    bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 && t.Swimmable) || (_view is 2 or 3 && t.Flyable)
+        || (_view == 3 && t.Climbable) || (_view == 4 && t.Diggable);
 
     public int TriangleCount => _triangles.Count;
     /// <summary>Changes whenever walkability changes (doors opening, footprints added), so caches can rebuild.</summary>
@@ -191,12 +213,15 @@ public sealed class Walkmesh
             if (dist <= maxStep + HeightTolerance && dist < bestDist) { best = z; bestDist = dist; }
         }
         if (best == null) return null;
+        // A climber reaches far up or down, but only what is beside its feet stands in its way.
+        if (_view == 3) maxStep = MathF.Min(maxStep, 1.0f);
         foreach (int i in list)
         {
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
+            if (_view == 4 && t.Owner != 0) continue;      // under whatever stands on the ground
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
-            if (placeable && (noPlaceables || _view == 2) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
+            if (placeable && (noPlaceables || _view is 2 or 3) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
             // Flat footprints (placeables) block at ground level; door footprints are boxes,
             // so any face of theirs up to head height blocks.
             if (t.TryHeightAt(x, y, out float z) && z > best.Value - maxStep + HeightTolerance
@@ -253,7 +278,7 @@ public sealed class Walkmesh
     /// <summary>First closed slab crossed by a step, including steps longer than the authored slab thickness.</summary>
     public int ClosedDoorBetween(Vector3 from, Vector3 to, float maxStep)
     {
-        if (_closedDoorOwners.Count == 0) return 0;
+        if (_closedDoorOwners.Count == 0 || _view == 4) return 0;
         var ts = _doorTraceTs;
         ts.Clear(); ts.Add(0); ts.Add(1);
         var a = new Vector2(from.X, from.Y);

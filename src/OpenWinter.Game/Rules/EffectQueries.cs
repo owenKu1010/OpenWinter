@@ -70,7 +70,7 @@ public static class EffectQueries
         bool race = e.VersusRace >= 0, align = e.VersusLawChaos != 0 || e.VersusGoodEvil != 0;
         if (!race && !align) return true;
         if (versus is not Creature c) return false;
-        if (race && !c.IsRace(e.VersusRace)) return false;
+        if (race && !(c.FitsSubtype?.Invoke(c, e.Tag) ?? c.IsRace(e.VersusRace))) return false;
         return Axis(e.VersusLawChaos, c.LawfulChaotic) && Axis(e.VersusGoodEvil, c.GoodEvil);
     }
 

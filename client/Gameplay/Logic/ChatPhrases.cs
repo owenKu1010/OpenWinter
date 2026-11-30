@@ -8,6 +8,20 @@ namespace OpenWinter.Client.Gameplay;
 /// </summary>
 public static class ChatPhrases
 {
+    // 本地分支：偏好武器测试对话（PRC / 训练模块）：武器名保留，句子模板查表
+    static readonly Regex DeityWeapon = new(@"You have selected (.+?) as your deity's chosen weapon\.");
+
+    // 训练模块/PRC 脚本的整句提示：即使翻译表因前缀、颜色标记或撇号差异没命中，也保证这几句中文。
+    static readonly Dictionary<string, string> KnownZh = new(StringComparer.Ordinal)
+    {
+        ["Select your Deity's favoured weapon."] = "选择你的神祇偏好的武器。",
+        ["This will grant you proficiency and weapon focus in that weapon."] = "这会让你在该武器上获得擅长与武器专攻。",
+        ["This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon."] = "这会让你在该武器上获得 1 级武器擅长、3 级武器专攻、12 级武器专精。",
+        ["You have selected {0} as your deity's chosen weapon."] = "你已选择 {0} 作为你神祇的偏好武器。",
+        ["Is this correct?"] = "这样对吗？",
+        ["Yes"] = "是",
+        ["No"] = "否",
+    };
     static readonly Regex Damage = new(@"^(.+?) damages (.+): (-?\d+) \(((?:-?\d+ [A-Za-z]+ ?)+)\)$");
     static readonly Regex Part = new(@"(-?\d+) ([A-Za-z]+)");
     static readonly Regex Kill = new(@"^(.+?) killed (.+)$");
@@ -37,19 +51,6 @@ public static class ChatPhrases
     // 模组脚本拼的「This <物件名> is locked and I cannot open it!」：物件名是中文（例如「门」），整句查表查不到，
     // 只能按模板翻。
     static readonly Regex LockedLine = new(@"^This (.+?) is locked(?: and I cannot open it)?[.!]?$", RegexOptions.IgnoreCase);
-    // 偏好武器测试对话（PRC / 训练模块）：武器名保留，句子模板查表
-    static readonly Regex DeityWeapon = new(@"You have selected (.+?) as your deity's chosen weapon\.");
-    // 训练模块/PRC 脚本的整句提示：即使翻译表因前缀、颜色标记或撇号差异没命中，也保证这几句中文。
-    static readonly Dictionary<string, string> KnownZh = new(StringComparer.Ordinal)
-    {
-        ["Select your Deity's favoured weapon."] = "选择你的神祇偏好的武器。",
-        ["This will grant you proficiency and weapon focus in that weapon."] = "这会让你在该武器上获得擅长与武器专攻。",
-        ["This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon."] = "这会让你在该武器上获得 1 级武器擅长、3 级武器专攻、12 级武器专精。",
-        ["You have selected {0} as your deity's chosen weapon."] = "你已选择 {0} 作为你神祇的偏好武器。",
-        ["Is this correct?"] = "这样对吗？",
-        ["Yes"] = "是",
-        ["No"] = "否",
-    };
     /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
     static readonly string[] CheckLabelWords =
     {
@@ -60,10 +61,9 @@ public static class ChatPhrases
     /// <param name="t">The table's translation of a text, or the text itself.</param>
     public static string Line(string text, Func<string, string> t)
     {
-        var line = text.Trim().Replace('\u2019', '\'').Replace('\u2018', '\'');
+        var line = text.Trim();
         if (line.Length == 0) return text;
         if (t(line) is var whole && whole != line) return whole;
-        if (KnownZh.TryGetValue(line, out string? known)) return known;
         if (Damage.Match(line) is { Success: true } d)
         {
             var parts = Part.Replace(d.Groups[4].Value.Trim(), p => p.Groups[1].Value + " " + t(p.Groups[2].Value));
@@ -140,32 +140,36 @@ public static class ChatPhrases
                 t("{0} : {1} : *" + ok + "* : ({2} + {3} = {4} vs. DC: {5})"),
                 who, label, chk.Groups[5].Value, chk.Groups[6].Value, chk.Groups[7].Value, chk.Groups[8].Value);
         }
-        if (DeityWeapon.IsMatch(line))
-        {
-            string deityTemplate = Tr(t, "You have selected {0} as your deity's chosen weapon.");
-            if (deityTemplate != "You have selected {0} as your deity's chosen weapon.")
-                line = DeityWeapon.Replace(line, m => string.Format(deityTemplate, m.Groups[1].Value));
-        }
-        // PRC 的战争/金属领域脚本会把提示和 NPC 名字或颜色标记拼在同一行；整句查不到时按子串替换。
-        foreach (string source in new[]
-                 {
-                     "Select your Deity's favoured weapon.",
-                     "This will grant you proficiency and weapon focus in that weapon.",
-                     "This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon.",
-                     "Is this correct?",
-                 })
-        {
-            string translated = Tr(t, source);
-            if (translated != source && line.Contains(source, StringComparison.Ordinal))
-                line = line.Replace(source, translated, StringComparison.Ordinal);
-        }
-        return line == text.Trim() ? text : line;
+        // A server line built from a template of the table ("Preparation cooldown: {0} min {1} s left."): the table keys with
+        // placeholders are tried as patterns, so a message with numbers or names in it needs no rule of its own.
+        foreach (var key in Templates)
+            if (TemplateRegex(key).Match(line) is { Success: true } hit)
+            {
+                var args = new object[PlaceholderCount(key)];
+                for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+                return string.Format(t(key), args);
+            }
+        return text;
     }
 
-    static string Tr(Func<string, string> t, string source)
+    /// <summary>The table keys that carry {0}-style placeholders (set when the table is loaded); Line falls back to them.</summary>
+    public static IReadOnlyList<string> Templates { get; set; } = Array.Empty<string>();
+
+    static readonly Dictionary<string, Regex> TemplatePatterns = new();
+
+    static int PlaceholderCount(string key) => Regex.Matches(key, @"\{(\d+)\}").Select(m => int.Parse(m.Groups[1].Value) + 1).DefaultIfEmpty(0).Max();
+
+    /// <summary>The pattern of a template: its text exact, each placeholder any text (a repeated one must repeat the same text).</summary>
+    static Regex TemplateRegex(string key)
     {
-        string translated = t(source);
-        return translated != source ? translated : KnownZh.GetValueOrDefault(source, source);
+        lock (TemplatePatterns)
+        {
+            if (TemplatePatterns.TryGetValue(key, out var cached)) return cached;
+            var seen = new HashSet<string>();
+            string pattern = Regex.Replace(Regex.Escape(key), @"\\{(\d+)\}", m =>
+                seen.Add(m.Groups[1].Value) ? "(?<g" + m.Groups[1].Value + ">.+?)" : @"\k<g" + m.Groups[1].Value + ">");
+            return TemplatePatterns[key] = new Regex("^" + pattern + "$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        }
     }
 
     /// <summary>检定标签逐词翻译（"Fortitude Save vs. Death" → "强韧 豁免 vs 死亡"）。</summary>

@@ -30,7 +30,7 @@ public static class CharacterSheetVersion
         h.Add(c.ActionModes.Count); foreach (int v in c.ActionModes) h.Add(v);
         h.Add(c.Classes.Count);
         foreach (var cl in c.Classes)
-        { h.Add(cl.Class); h.Add(cl.Level); h.Add(cl.Domain1); h.Add(cl.Domain2); h.Add(cl.School); }
+        { h.Add(cl.Class); h.Add(cl.Level); h.Add(cl.Domain1); h.Add(cl.Domain2); h.Add(cl.School); foreach (var b in cl.Barred) h.Add(b); }
         var history = c.Template.GetList("LvlStatList");
         h.Add(history.Count); foreach (var level in history) h.Add(level.GetInt("LvlStatClass"));
         h.Add(w.Limits.AbilityBonus); h.Add(w.Limits.AbilityPenalty); h.Add(w.Limits.AttackBonus);

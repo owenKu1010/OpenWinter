@@ -112,9 +112,11 @@ public static partial class ProgressionRules
                     if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", $"Requires {i2} ranks in {SkillName(w, i1)}."));
                     break;
                 case "BAB":
-                    if (CreatureRules.BaseAttackBonus(w, c) < i1) errors.Add(new("prereq", $"Requires a base attack bonus of +{i1}."));
+                    if (Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)) < i1) errors.Add(new("prereq", $"Requires a base attack bonus of +{i1}."));
                     break;
                 case "VAR":
+                    // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
+                    if (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c)) break;
                     if (checkVariables && c.Locals.Ints.GetValueOrDefault(p1) != i2) errors.Add(new("prereq", $"This class is not allowed here ({p1})."));
                     break;
                 case "ARCSPELL":
@@ -122,6 +124,18 @@ public static partial class ProgressionRules
                     break;
                 case "SPELL":
                     if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", $"Requires the ability to cast level {i1} spells."));
+                    break;
+                case "NOBARRED":
+                    if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", "Cannot have given up that school of magic."));
+                    break;
+                case "LANG":
+                    // tabletop rules: the language (fork_language.2da row ReqParam1) must have been learnt; NPCs aren't asked
+                    if (c.IsPC && ForkLanguages.Missing(w, c, i1))
+                        errors.Add(new("prereq", $"Requires the language {ForkLanguages.Name(w, i1)}."));
+                    break;
+                case "LANGPICK":
+                    if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
+                        errors.Add(new("prereq", $"Requires {i2} of these languages: {string.Join(", ", Enumerable.Range(0, 31).Where(b => (i1 & (1 << b)) != 0).Select(b => ForkLanguages.Name(w, b)))}."));
                     break;
                 case "CLASSNOT":
                     if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", $"Cannot be taken by a {ClassName(w, i1)}."));
@@ -205,7 +219,8 @@ public static partial class ProgressionRules
 
     public static int PointBuyTotal(World w, int[] scores) => scores.Sum(s => PointBuyCost(w, s));
 
-    public static int RacialAdjustment(World w, int race, int ability) => Races(w).GetInt(race, AbilityColumns[ability] + "Adjust");
+    public static int RacialAdjustment(World w, int race, int ability) =>
+        Rules.ForkRacePnp.RaceInt(w, race, AbilityColumns[ability] + "Adjust", "ForkPnp" + AbilityColumns[ability] + "Adjust");
 
     // ------------------------------------------------------------------ skills
 
@@ -232,8 +247,12 @@ public static partial class ProgressionRules
 
     public static bool IsClassSkill(World w, int cls, int skill) => ClassSkills(w, cls).GetValueOrDefault(skill);
 
+    /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
+    public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
+        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, c.Race, skill);
+
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
-    public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, cc.Class, skill));
+    public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
 
     public static int MaxRanks(World w, Creature after, int skill)
     {
@@ -308,8 +327,11 @@ public static partial class ProgressionRules
         if (firstCharacterLevel)
         {
             var rt = Sub(w, Races(w).Get(race, "FeatsTable"));
+            var own = new List<int>();
             for (int r = 0; r < rt.RowCount; r++)
-                if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0 && FeatExists(w, f)) list.Add(f);
+                if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0) own.Add(f);
+            Rules.ForkRacePnp.AdjustRaceFeats(w, race, own);
+            list.AddRange(own.Where(f => FeatExists(w, f)));
         }
         var domains = w.Resources.TwoDA("domains");
         foreach (var d in new[] { domain1, domain2 })
@@ -352,6 +374,9 @@ public static partial class ProgressionRules
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
             if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p)) Fail($"requires {FeatName(w, p)}.");
+        // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.
+        foreach (var part in t.Get(feat, "ForkAllFeats").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (int.TryParse(part, out int need) && !have.Contains(need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
         if (or.Count > 0 && !or.Any(have.Contains)) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })

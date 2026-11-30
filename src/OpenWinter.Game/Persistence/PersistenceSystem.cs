@@ -171,7 +171,7 @@ public sealed class PersistenceSystem : IWorldSystem, IDisposable
         if (c.Database is { IsOpen: true } open) return open;
         // Save loading restores the SQLite image through a scratch file. Keep it beside the user data
         // (not %TEMP%): a policy/AV-protected temp folder would otherwise fail the whole load.
-        SqlDb.ScratchDir = Path.Combine(UserRoot, "temp");
+        // 上游 zh.6 改用 sqlite3_serialize，不再需要临时文件目录
         var db = Opened(SqlDb.OpenMemory());
         if (c.Template.GetStruct("SQLite") is { } s && s.GetBytes("Data") is { Length: > 0 } data)
         {

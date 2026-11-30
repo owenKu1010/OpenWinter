@@ -206,7 +206,8 @@ public partial class Main : Node3D
             world.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.EpicAttacks;
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
-            world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
+            world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
+            // 本地分支：PnP 细项（二级开关，总开关为经典时由 World 侧强制关闭）
             world.PnpSpontaneousCasting = Settings.Current.Gameplay.PnpSpontaneousCasting;
             world.PnpNeutralClericInflict = Settings.Current.Gameplay.PnpNeutralClericInflict;
             world.PnpDivinePower = Settings.Current.Gameplay.PnpDivinePower;
@@ -218,7 +219,7 @@ public partial class Main : Node3D
                     _server.World.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && s.Convenience.EpicAttacks;
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
-                    _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
+                    _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
                     _server.World.PnpSpontaneousCasting = s.Gameplay.PnpSpontaneousCasting;
                     _server.World.PnpNeutralClericInflict = s.Gameplay.PnpNeutralClericInflict;
                     _server.World.PnpDivinePower = s.Gameplay.PnpDivinePower;
@@ -234,6 +235,8 @@ public partial class Main : Node3D
             }
             world.EnableScripts();
             world.Scripts!.Log = line => { GD.Print(line); VisualLog(line); };
+            // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
+            if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -304,6 +307,7 @@ public partial class Main : Node3D
         hud.AttachMinimap(_minimap);
         Examine = ExaminePanel.Create(_session);
         hud.AddChild(Examine);
+        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting });
         Inventory.Examine = Examine.Examine;
         Store.Examine = Examine.Examine;
         var loot = ContainerPanel.Create(_session, Inventory);
@@ -341,12 +345,12 @@ public partial class Main : Node3D
         QuickCast.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
         QuickCast.SelfNameSource = () => _hudState?.Self?.Name;
         QuickCast.EditBuffPlan = target => Spellbook.ShowBuffPlan(target);
+        Gameplay.BuffSet.OwnerSource = () => _hudState?.Self?.Name;
         hud.AddChild(QuickCast);
         // Action bar, radial (right-click) menu and abilities window (K).
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
         hud.TurnSlot.AddChild(new TurnBar { Session = _session });
-        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting });
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
@@ -398,6 +402,17 @@ public partial class Main : Node3D
         var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));
+        if (_server != null)
+            select.Rules = new CharacterSelectPanel.RulesChooser(
+                () => _server.World.ClassicRules,
+                () => _server.World.RulesFixedByModule,
+                classic =>
+                {
+                    _server.World.ChooseRules(classic);
+                    Settings.Update(s => s.Gameplay.ClassicRules = classic);
+                },
+                () => !Settings.Current.Gameplay.HideRulesNotice,
+                () => Settings.Update(s => s.Gameplay.HideRulesNotice = true));
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);

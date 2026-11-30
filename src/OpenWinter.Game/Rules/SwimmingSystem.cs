@@ -26,6 +26,7 @@ public sealed class SwimmingSystem : IWorldSystem
         {
             if (c.Area == null) continue;
             var ints = c.Locals.Ints;
+            StepDry(c);
             bool swimming = tabletop && CreatureRules.SwimSpeed(_world, c) == 0 && CreatureRules.IsSwimming(_world, c);
             if (!swimming)
             {
@@ -62,10 +63,36 @@ public sealed class SwimmingSystem : IWorldSystem
         if (ints.GetValueOrDefault(CreatureRules.LocalUnderwater) == 0 || breathes) return;
         int breath = ints.GetValueOrDefault(CreatureRules.LocalBreath) + 1;
         ints[CreatureRules.LocalBreath] = breath;
-        int over = breath - 2 * Math.Max(1, c.Abilities[NwRules.AbilityCon]);
+        int over = breath - CreatureRules.BreathRounds(_world, c);
         if (over <= 0) return;
         // The check's DC is 10, and 1 more each round: the first round past the breath is 10.
-        if (breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) >= 9 + over) return;
+        if (breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= 9 + over) return;
+        Drown(c);
+    }
+
+    /// <summary>A race that can't breathe air (ForkPnpDry): the rounds out of deep water, the same drowning checks when they run out.</summary>
+    void StepDry(Creature c)
+    {
+        var ints = c.Locals.Ints;
+        if (CreatureRules.DryRounds(_world, c) == 0 || CreatureRules.IsSwimming(_world, c))
+        {
+            if (ints.ContainsKey(CreatureRules.LocalDryRound))
+                foreach (var name in new[] { CreatureRules.LocalDryRound, CreatureRules.LocalDryCount, CreatureRules.LocalDrowning }) ints.Remove(name);
+            return;
+        }
+        int round = (int)(_world.Time / CreatureRules.SwimRoundSeconds);
+        if (ints.GetValueOrDefault(CreatureRules.LocalDryRound, -1) == round) return;
+        ints[CreatureRules.LocalDryRound] = round;
+        DryRound(c, Random.Shared.Next(1, 21));
+    }
+
+    /// <summary>One round out of the water for a creature that can't breathe air.</summary>
+    public void DryRound(Creature c, int breathRoll)
+    {
+        int count = c.Locals.Ints[CreatureRules.LocalDryCount] = c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDryCount) + 1;
+        int limit = CreatureRules.DryRounds(_world, c), over = count - limit;
+        if (count == 1 || count == limit / 2) _world.Output?.SendMessage(c, "You can't breathe air: get back into deep water.");
+        if (over <= 0 || breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) >= 9 + over) return;
         Drown(c);
     }
 

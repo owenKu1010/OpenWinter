@@ -59,7 +59,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             int rule = Settings.Current.Gameplay.PnpCharGenRule;
             // 掷骰是选装 mod：没装就按 NWN 30 buy 处理（选项里也不会出现这一档）
-            return rule == 1 && !Settings.Current.Convenience.CharGenRoll ? 0 : rule;
+            return rule == 1 && !Client.Mods.Enabled(Client.Mods.CharGenRoll) ? 0 : rule;
         }
     }
     bool _rollMode;
@@ -833,7 +833,7 @@ public partial class CharGenWindow : UiTheme.Window
 
         // 当前规则 + 掷骰池（规则本身在「选项 → 游戏玩法 → DND3R 规则集」里切换）
         var ruleRow = Ui.HBox(8);
-        ruleRow.AddChild(Ui.Text(_rollMode ? UiLanguage.T("Ability rules: roll (3.5)") : UiLanguage.F("Ability rules: {0}-point buy", BudgetFor(_model!, _n.Race)), Ui.TextStyle.Caption, Palette.TextSecondary));
+        ruleRow.AddChild(Ui.Text(_rollMode ? UiLanguage.T("Ability rule: rolled (3.5)") : UiLanguage.F("Ability rule: point buy {0} points", BudgetFor(_model!, _n.Race)), Ui.TextStyle.Caption, Palette.TextSecondary));
         if (_rollMode)
         {
             ruleRow.AddChild(Ui.Ghost(UiLanguage.T("Reroll"), () => { RollAbilities(); Render(); }));
@@ -849,16 +849,16 @@ public partial class CharGenWindow : UiTheme.Window
                     SyncRoll();
                     Render();
                 });
-                chip.TooltipText = UiLanguage.T("Place on the first empty ability (in Strength to Charisma order)");
+                chip.TooltipText = UiLanguage.T("Put it on the first free ability (in Strength to Charisma order)");
                 ruleRow.AddChild(chip);
             }
             // 末端：这 6 个掷骰值的合计（分配前后不变）
             ruleRow.AddChild(new VSeparator());
             int rolledTotal = _rollAssigned.Sum() + _rollPool.Sum();
             var totalLabel = Ui.Text(UiLanguage.F("Total {0}", rolledTotal), Ui.TextStyle.Caption, Palette.AccentBright);
-            totalLabel.TooltipText = UiLanguage.T("The sum of the six rolled values (unchanged by assigning them)");
+            totalLabel.TooltipText = UiLanguage.T("Sum of the six rolls (the same before and after assigning)");
             ruleRow.AddChild(totalLabel);
-            if (_rollPool.Count == 0) ruleRow.AddChild(Ui.Text(UiLanguage.T("All six values are placed"), Ui.TextStyle.Caption, Palette.Success));
+            if (_rollPool.Count == 0) ruleRow.AddChild(Ui.Text(UiLanguage.T("All 6 values placed"), Ui.TextStyle.Caption, Palette.Success));
         }
         _f.Content.AddChild(ruleRow);
 
@@ -877,7 +877,7 @@ public partial class CharGenWindow : UiTheme.Window
         int shown = _rollMode ? _rollAssigned.Count(v => v == 0) : left;
         tr.AddChild(Ui.Text(shown.ToString(), Ui.TextStyle.Display,
             (_rollMode ? shown == 0 : left == 0) ? Palette.Success : left < 0 ? Palette.Danger : Palette.AccentBright, 34));
-        var of = Ui.Text(_rollMode ? UiLanguage.T("/ 6 left to assign") : $"/ {budget}", Ui.TextStyle.Secondary);
+        var of = Ui.Text(_rollMode ? UiLanguage.T("/ 6 to place") : $"/ {budget}", Ui.TextStyle.Secondary);
         of.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         tr.AddChild(of);
         _f.Content.AddChild(top);
@@ -906,7 +906,7 @@ public partial class CharGenWindow : UiTheme.Window
             bool unassigned = _rollMode && _rollAssigned[i] == 0;
             var minus = RoundButton("−", _rollMode ? unassigned : _n.Abilities[i] <= m.AbilityMin,
                 () => { if (_rollMode) AssignRoll(a); else SetAbility(a, _n.Abilities[a] - 1); },
-                _rollMode ? UiLanguage.T("Return this rolled value to the pool") : UiLanguage.T("Lower"));
+                _rollMode ? UiLanguage.T("Return this roll to the pool") : "Lower");
             row.AddChild(minus);
             var bas = Ui.Text(unassigned ? "—" : _n.Abilities[i].ToString(), Ui.TextStyle.Display,
                 unassigned ? Palette.TextMuted : Palette.Text, 26);
@@ -916,7 +916,7 @@ public partial class CharGenWindow : UiTheme.Window
             var plus = RoundButton("+", _rollMode ? _rollAssigned[i] > 0 || _rollPool.Count == 0
                     : _n.Abilities[i] >= m.AbilityMax || spent + nextCost > budget,
                 () => { if (_rollMode) AssignRoll(a); else SetAbility(a, _n.Abilities[a] + 1); },
-                _rollMode ? UiLanguage.T("Place the highest value from the pool on this ability") : _n.Abilities[i] >= m.AbilityMax ? "At the maximum" : UiLanguage.F("Raise (costs {0} points)", nextCost));
+                _rollMode ? UiLanguage.T("Put the highest value in the pool on this ability") : _n.Abilities[i] >= m.AbilityMax ? "At the maximum" : UiLanguage.F("Raise (costs {0} points)", nextCost));
             row.AddChild(plus);
             var racial = Ui.HBox(0);
             racial.CustomMinimumSize = new Vector2(64, 0);

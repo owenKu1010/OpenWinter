@@ -21,6 +21,8 @@ public static class CombatVision
     {
         if (target is not Creature t) return !Has(observer, CombatK.EffectBlindness);
         if (Has(observer, CombatK.EffectBlindness)) return false;
+        // Nothing sees through the ground, either way.
+        if (CreatureRules.IsBurrowing(t) || observer is Creature under && CreatureRules.IsBurrowing(under)) return false;
         bool trueSeeing = Has(observer, CombatK.EffectTrueSeeing);
         bool seeInvisible = trueSeeing || Has(observer, CombatK.EffectSeeInvisible);
         bool ultravision = trueSeeing || Has(observer, CombatK.EffectUltravision);

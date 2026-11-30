@@ -178,7 +178,7 @@ public sealed class Appearance
     public byte[] Colors = Array.Empty<byte>();
     public int Tail, Wings;
     public float Scale = 1f;
-    /// <summary>Monkey Grip: oversized two-handed melee weapons are held in one hand (grip animation only).</summary>
+    /// <summary>Monkey Grip with something in the off hand: oversized two-handed melee weapons are held in one hand (grip animation only).</summary>
     public bool MonkeyGrip;
     /// <summary>Equipped visuals as (slot, base item, model parts, colours).</summary>
     public List<ItemVisual> Equipment = new();

@@ -55,6 +55,7 @@ public static class LegalCharacterCheck
                 Class = cls,
                 Ability = e.Has("LvlStatAbility") ? (int)e.GetInt("LvlStatAbility") : -1,
                 Domain1 = final?.Domain1 ?? -1, Domain2 = final?.Domain2 ?? -1, School = final?.School ?? -1,
+                Barred = new(final?.Barred ?? []), NoBarred = final == null || final.Barred.Count == 0,
             };
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;
@@ -97,7 +98,7 @@ public static class LegalCharacterCheck
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var sp in cc.KnownSpells[lvl])
                     if (replayed?.KnownSpells[lvl].Contains(sp) != true
-                        && !(spellbook && CreatureRules.SpellLevelForClass(w, cc.Class, sp) == lvl)
+                        && !(spellbook && CreatureRules.SpellLevelFor(w, c, cc.Class, sp) == lvl)
                         // 武术职业的招式也是「已知法术」（存 spell id），没有 spells.2da 职业列，按招式目录认。
                         && !(Rules.PrcManeuvers.Exists(w, cc.Class) && Rules.ManeuverLearning.Entry(w, cc.Class, sp) is { } me && me.Level == lvl))
                         errors.Add(new("spells", $"{ProgressionRules.SpellName(w, sp)} wasn't learnt by levelling.", Spell: sp));

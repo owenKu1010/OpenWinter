@@ -86,7 +86,7 @@ public sealed record GamePaths(string GameRoot, string UserRoot, string Language
 /// Resolves resources across sources searched in priority order (first added
 /// wins), with typed caches for frequently used tables.
 /// </summary>
-public sealed class ResMan : IDisposable
+public sealed partial class ResMan : IDisposable
 {
     readonly List<IResourceSource> _sources = new();
     readonly ConcurrentDictionary<string, TwoDA?> _twoDAs = new(StringComparer.OrdinalIgnoreCase);
@@ -165,6 +165,7 @@ public sealed class ResMan : IDisposable
             var customTlk = ifo.GetString("Mod_CustomTlk");
             if (!string.IsNullOrEmpty(customTlk) && paths.Tlk(customTlk) is { } tlk)
                 rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, File.ReadAllBytes(tlk));
+            rm.AddOptionalContent();
             return rm;
         }
         catch
@@ -194,6 +195,7 @@ public sealed class ResMan : IDisposable
             : downloaded != null && downloaded.TryGetValue("tlk:" + customTlk, out var gotTlk) ? gotTlk : paths.Tlk(customTlk);
         if (customPath != null)
             rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, File.ReadAllBytes(customPath));
+        rm.AddOptionalContent();
         return rm;
     }
 

@@ -94,7 +94,7 @@ public sealed partial class SkillSystem : IWorldSystem
     public SkillRoll Check(Creature c, int skill, int dc, int bonus = 0, bool take20 = false, GameObject? versus = null, bool feedback = true)
     {
         int rank = Bonus(c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill);
-        int roll = take20 ? 20 : Dice(20);
+        int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && DervishRules.TakesTen(_world, c, skill) ? 10 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);
         // Only checks against a number: an opposed roll has none yet.

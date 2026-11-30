@@ -57,6 +57,19 @@ public class TwoHandedWeaponsTests
     }
 
     [Fact]
+    public void FlattenedTwoHandersAreOneHandedForALargeCreature()
+    {
+        // 3.5：巨剑是中型的双手武器，大型生物拿是单手；小型照样双手（原版 WeaponSize 4 的结果）。
+        var items = Items(Make());
+        foreach (int id in new[] { Greatsword, Greataxe, HeavyFlail, Trident })
+        {
+            Assert.False(TwoHandedWeapons.NeedsBothHands(items, id, 4));
+            Assert.True(TwoHandedWeapons.NeedsBothHands(items, id, 2));
+        }
+        Assert.True(TwoHandedWeapons.NeedsBothHands(items, Halberd, 4));
+    }
+
+    [Fact]
     public void ExplicitWeaponWieldWinsOverTheStockFallback()
     {
         var items = Items(Make(greatswordOneHanded: true));
@@ -102,7 +115,7 @@ public class TwoHandedWeaponsTests
     }
 
     [Fact]
-    public void MonkeyGripFollowsTheTabletopRules()
+    public void MonkeyGripIsOneHandedOnlyWithSomethingInTheOffHand()
     {
         var rm = Make();
         var feats = new MemorySource("feats");
@@ -133,11 +146,19 @@ public class TwoHandedWeaponsTests
 
         c.Feats.Add(5197);
         Assert.True(TwoHandedWeapons.HasMonkeyGrip(w, c));
-        // PnP：一只手使双手武器 → 不再双手：力量 1 倍、猛力 +N、不算双手装备
+        // 副手空着：照常双手（猛力 +2N），没有 -2；装备规则上不占副手
+        Assert.False(TwoHandedWeapons.UsesMonkeyGrip(w, c));
+        Assert.Equal((5, 10, true), RulesToggles.Info(w, c));
+        Assert.Equal(withoutFeat, rules.FeatAttackBonus(ctx, rules.Stats(ctx.Weapon)));
+        Assert.False(new ItemRules(w).IsTwoHanded(Greatsword, c));
+
+        // 副手拿着东西：单手，猛力 +N
+        c.Equipment[EquipSlot.LeftHand] = new Item { BaseItem = Longsword };
+        Assert.True(TwoHandedWeapons.UsesMonkeyGrip(w, c));
         Assert.False(TwoHandedWeapons.NeedsBothHands(items, Greatsword, 3, monkeyGrip: true));
         Assert.Equal((5, 5, false), RulesToggles.Info(w, c));
         Assert.False(new ItemRules(w).IsTwoHanded(Greatsword, c));
-        // PnP：攻击 -2
+        // 攻击 -2
         Assert.Equal(withoutFeat - 2, rules.FeatAttackBonus(ctx, rules.Stats(ctx.Weapon)));
         // 长杆仍双手，不受猴爪影响
         c.Equipment[EquipSlot.RightHand] = new Item { BaseItem = Halberd };

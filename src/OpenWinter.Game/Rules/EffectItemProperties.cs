@@ -140,7 +140,7 @@ public static class ItemPropertyRules
     /// </param>
     public static int ItemDamageReduction(World w, GameObject o, int power, bool adamantine = false)
     {
-        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = 0;
+        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = ForkDragons.DamageReduction(w, o, power);
         foreach (var ip in Equipped(o))
             if (ip.Type == prop && power < ProtectionPower(ip.SubType) && !(adamantine && ip.SubType is 4 or 6))
                 best = Math.Max(best, Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue));

@@ -285,6 +285,8 @@ public static partial class ObjectSerializer
             Sync(e, "Domain1", GffType.Byte, cc.Domain1, -1);
             Sync(e, "Domain2", GffType.Byte, cc.Domain2, -1);
             Sync(e, "School", GffType.Byte, cc.School, -1);
+            Sync(e, "OW_Barred1", GffType.Byte, cc.Barred.Count > 0 ? cc.Barred[0] : -1, -1);
+            Sync(e, "OW_Barred2", GffType.Byte, cc.Barred.Count > 1 ? cc.Barred[1] : -1, -1);
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 var knownLabel = $"KnownList{lvl}";

@@ -40,7 +40,7 @@ public static class CharacterExportRequests
         File.WriteAllBytes(temp, Gff.Write(root, "BIC "));
         File.Move(temp, path, overwrite: true);
 
-        w.Output?.SendMessage(pc, $"角色已导出：{path}");
+        w.Output?.SendMessage(pc, $"Character exported: {path}");
     }
 
     /// <summary>

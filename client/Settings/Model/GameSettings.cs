@@ -203,6 +203,8 @@ public sealed class ControlSettings
 
 public sealed class InterfaceSettings
 {
+    /// <summary>删除角色时不再弹确认框（本地分支：选人界面的删除按钮）。</summary>
+    public bool SkipDeleteConfirm { get; set; }
     /// <summary>Interface scale (0 = automatic from the window height).</summary>
     public float UiScale { get; set; }
     public bool Glass { get; set; } = true;
@@ -228,11 +230,6 @@ public sealed class InterfaceSettings
     public bool SheetMainDamage { get; set; }
     /// <summary>角色面板：副手伤害行是否展开。</summary>
     public bool SheetOffDamage { get; set; }
-    /// <summary>
-    /// 角色选择界面的「删除角色」不再二次确认（确认弹窗里勾了「不再提醒」后置 true）。
-    /// 默认 false：每次删角色都先弹确认。
-    /// </summary>
-    public bool SkipDeleteConfirm { get; set; }
     /// <summary>The modern interface shows the second (Shift) and third (Ctrl) quickbar above the first.</summary>
     public bool QuickbarRow2 { get; set; }
     public bool QuickbarRow3 { get; set; }
@@ -246,6 +243,10 @@ public sealed class InterfaceSettings
     public int TurnRules { get; set; }
     /// <summary>Which releases the update check follows: "" the finished ones, "dev" the maintainers' pre-releases (switched on by a code on the Updates page).</summary>
     public string UpdateChannel { get; set; } = "";
+    /// <summary>Look for a newer release when the main menu opens and ask whether to install it (one request to GitHub per start).</summary>
+    public bool AutoCheckUpdates { get; set; } = true;
+    /// <summary>The release the start-up prompt last asked about, so it asks once per version.</summary>
+    public string LastPromptedUpdate { get; set; } = "";
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
@@ -335,40 +336,35 @@ public sealed class GameplaySettings
     /// <summary>Single player's game difficulty (GAME_DIFFICULTY_*): 1 Easy (the original's default), 2 Normal,
     /// 3 D&amp;D Hardcore Rules, 4 Very Difficult. A server uses its own setting.</summary>
     public int Difficulty { get; set; } = 1;
+    /// <summary>The rules a new single-player or hosted game starts with, chosen on the character selection screen:
+    /// false = the tabletop (PnP) rules, true = the classic rules.</summary>
+    public bool ClassicRules { get; set; }
+    /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
+    public bool HideRulesNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
     public bool PnpArmorBonus { get; set; }
     /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
     public bool PnpFamiliars { get; set; }
-    /// <summary>3.5 自发转换：牧师/德鲁伊等可烧已准备法术放同环或更低环的治疗/造伤/召唤。</summary>
-    public bool PnpSpontaneousCasting { get; set; }
-    /// <summary>中立牧师的自发转换选造成伤害（默认治疗）。</summary>
-    public bool PnpNeutralClericInflict { get; set; }
-    /// <summary>
-    /// 3.5 神能：基本攻击加值变成等于人物等级，因而可能多出攻击次数。
-    /// 默认关 = 原版无冬的口径（只加命中、临时 HP、力量到 18，不加攻击次数）。
-    /// </summary>
-    public bool PnpDivinePower { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
     public bool PnpExpertise { get; set; }
-    /// <summary>DND3R 技能加值：翻滚不再每 5 级给 +1 AC，法术辨识不再每 5 级给 +1 对法术的豁免（NWN 规则两项都给）。</summary>
-    public bool PnpSkillBonuses { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+
+    // ---- 本地分支的 PnP 细项（上游 v0.2.0-zh.6 之后作为「经典/桌面」总开关下的二级开关）----
+    public bool PnpSpontaneousCasting { get; set; } = true;
+    public bool PnpNeutralClericInflict { get; set; } = true;
+    public bool PnpDivinePower { get; set; } = true;
+    public int PnpRaceSpeedMode { get; set; } = 1;
+    public bool PnpArmorSpeed { get; set; }
+    public bool PnpMonkSpeed { get; set; }
+    public bool PnpBarbarianSpeed { get; set; }
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
-    /// <summary>DND3R 种族速度档位：0 = NWN 经典（忽略种族速度），1 = PnP（racialtypes.Endurance），2 = 统一 30 尺。</summary>
-    public int PnpRaceSpeedMode { get; set; } = 1;
-    /// <summary>DND3R 盔甲速度：中甲 ×0.75、重甲 ×0.666（PRC prc_speed 口径）。</summary>
-    public bool PnpArmorSpeed { get; set; } = true;
-    /// <summary>DND3R 武僧快速移动。</summary>
-    public bool PnpMonkSpeed { get; set; } = true;
-    /// <summary>DND3R 野蛮人快速移动。</summary>
-    public bool PnpBarbarianSpeed { get; set; } = true;
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -401,20 +397,9 @@ public sealed class ConvenienceSettings
     public bool EpicAttacks { get; set; }
 
     /// <summary>
-    /// 快速增益：法术书里编辑每个目标的方案、快捷施法栏施放。
-    /// 这是游戏自带功能，不再受便利性调整 marker 控制；只有下面的「瞬间施放」才是选装。
-    /// </summary>
-
-    /// <summary>
-    /// 快速增益的施放方案：每个目标一份。法术书里编辑，快捷施法栏按它施放。
+    /// 快速增益的施放方案：每个角色、每个目标一份。法术书里编辑，快捷施法栏按它施放。
     /// </summary>
     public List<BuffPlan> BuffPlans { get; set; } = new();
-
-    /// <summary>
-    /// 掷骰开卡：打开后 DND3R 规则集的「属性规则」里多出「掷骰（4d6 去最低）」这一项。
-    /// 默认关；关着时规则集里看不到这一项。游戏自带，不再依赖 mods/chargen-roll.txt。
-    /// </summary>
-    public bool CharGenRoll { get; set; }
 
     /// <summary>快速增益是否瞬间施放（一口气加在身上，省掉吟唱时间与动画）。仍然照常消耗法术位。默认关。</summary>
     public bool BuffInstant { get; set; }
@@ -454,6 +439,8 @@ public sealed class BuffEntry
 /// </summary>
 public sealed class BuffPlan
 {
+    /// <summary>方案属于哪个玩家角色（角色名）：每个角色各有一套方案。</summary>
+    public string Owner { get; set; } = "";
     /// <summary>"" = 自己；否则是队友名字。</summary>
     public string Target { get; set; } = "";
     public List<BuffEntry> Spells { get; set; } = new();

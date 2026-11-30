@@ -54,13 +54,19 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        // Nonlethal Substitution: a spell's energy damage counts as nonlethal (marked here, counted when it lands).
+        if (e.SpellId >= 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && ForkMetaMagic.CastsNonlethal(_world, _world.Get(e.Creator)))
+        {
+            e = e.Clone();
+            e.Tag = Rules.Nonlethal.DamageTag;
+        }
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx == null) return e;
         bool swap = ctx.Energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != ctx.Energy;
         if (!swap && !ctx.Chain && !ctx.Empower) return e;
         var copy = e.Clone();
         if (swap) copy.Ints[1] = ctx.Energy;
-        if (ctx.Empower) copy.Ints[0] += copy.Ints[0] / 2;
+        if (ctx.Empower) copy.Ints[0] += EmpowerShare(copy.Ints[0]);
         if (ctx.Chain)
         {
             copy.Ints[0] /= 2;
@@ -119,8 +125,45 @@ public sealed partial class SpellSystem
                 Cast();
             });
         }
-        if ((flags & ForkMetaMagic.Delay) != 0) _world.After(ForkMetaMagic.DelayBy(meta) * RoundSeconds, CastAndRepeat);
-        else CastAndRepeat();
+        if ((flags & ForkMetaMagic.Delay) == 0)
+        {
+            CastAndRepeat();
+            return;
+        }
+        float wait = ForkMetaMagic.DelayBy(meta) * RoundSeconds;
+        var from = caster.Position;
+        var (holder, mark) = MarkDelayed(caster, info, wait);
+        _world.After(wait, () =>
+        {
+            // Dispelled while it waited, or its holder is gone.
+            if (holder.IsDestroyed || !holder.Effects.Any(e => e.Tag == mark)) return;
+            _world.System<EffectSystem>().RemoveWhere(holder, e => e.Tag == mark);
+            // The spell fails if what was true when it was cast no longer can be: a ranged spell's target out of range.
+            float range = SpellTable.Range(_world, info.SpellId);
+            if (info.Target != GameObject.InvalidId && info.Target != caster.Id && range > SpellTable.TouchRange
+                && (_world.Get(info.Target) is not { IsDestroyed: false } aimed || Vector3.Distance(aimed.Position, from) > range + 1f)) return;
+            CastAndRepeat();
+        });
+    }
+
+    long _delays;
+
+    /// <summary>
+    /// A delayed spell shows as a magical effect on its target (on the caster when it is aimed at a place), so Dispel
+    /// Magic can end it before it goes off.
+    /// </summary>
+    (GameObject Holder, string Mark) MarkDelayed(GameObject caster, SpellCastInfo info, float wait)
+    {
+        var holder = _world.Get(info.Target) is Creature t ? t : caster;
+        var k = EffectConstants.Of(_world);
+        string mark = $"ZH_DELAY_{++_delays}";
+        var effect = new Effect
+        {
+            Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Magical, Creator = caster.Id, SpellId = info.SpellId,
+            CasterLevel = info.CasterLevel, Tag = mark,
+        };
+        _world.System<EffectSystem>().Apply(effect, k.Temporary, holder, wait + RoundSeconds);
+        return (holder, mark);
     }
 
     /// <summary>The creatures a chained spell arcs to: within 30 feet of the first target, up to the caster's level (20 at most), enemies for a harmful spell and the rest for a helpful one. The arcs follow a moment later, once the first target's damage has landed (a missile takes time), so it is known whether the spell does damage.</summary>
@@ -158,8 +201,21 @@ public sealed partial class SpellSystem
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx is not { Empower: true }) return e;
         var copy = e.Clone();
-        copy.Ints[0] += copy.Ints[0] / 2;
+        copy.Ints[0] += EmpowerShare(copy.Ints[0]);
         return copy;
+    }
+
+    /// <summary>
+    /// The engine only empowers a spell whose script was shown Maximize (<see cref="ForkMetaMagic.EngineEmpowers"/>).
+    /// By the book that adds half of a normally rolled result, not half of the maximum.
+    /// </summary>
+    // ponytail: the script never rolls the normal result, so it is rolled here as one die from a sixth of the maximum to
+    // the maximum (the d6 average; fixed bonuses are scaled with it). Exact needs the scripts to report their dice.
+    int EmpowerShare(int maximum)
+    {
+        if (maximum <= 0 || !Combat.ForkClassRules.Pnp(_world)) return maximum / 2;
+        int low = (maximum + 5) / 6;
+        return (low - 1 + _world.System<Combat.CombatSystem>().Dice.Roll(maximum - low + 1)) / 2;
     }
 
     SpellCastInfo Retarget(GameObject caster, SpellCastInfo info, GameObject? target)

@@ -13,6 +13,8 @@ public sealed partial class SpellCastInfo
     /// <summary>Explicit save DC (items, spell-like abilities), or -1 to compute it.</summary>
     public int SaveDC = -1;
     public uint CastItem = GameObject.InvalidId;
+    /// <summary>Game time the spell went off (Cooperative Spell looks for partners who cast it this round).</summary>
+    public double CastAt = double.NegativeInfinity;
 }
 
 /// <summary>Damage bookkeeping (GetLastDamager, GetDamageDealtByType) and spell context shared by all objects.</summary>

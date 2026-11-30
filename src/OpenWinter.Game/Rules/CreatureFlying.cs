@@ -22,7 +22,7 @@ public static partial class CreatureRules
 
     /// <summary>The height (m) the creature is meant to be flying at; 0 when it is not, or is dead.</summary>
     public static float FlyHeight(Creature c) =>
-        c.IsDead ? 0 : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
+        c.IsDead || IsBurrowing(c) ? 0 : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
 
     public static bool IsFlying(Creature c) => FlyHeight(c) > 0;
 

@@ -84,7 +84,7 @@ public static partial class CreatureRules
                     {
                         if (!m.Ready || m.Spell < 0) continue;
                         if (m.Meta != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m.Meta)) continue;
-                        foreach (var t in SpellInstances(m.Spell, m.Meta, SpellLevelForClass(w, cc.Class, m.Spell), true)) yield return t;
+                        foreach (var t in SpellInstances(m.Spell, m.Meta, SpellLevelFor(w, c, cc.Class, m.Spell), true)) yield return t;
                     }
             }
             else
@@ -92,7 +92,7 @@ public static partial class CreatureRules
                 for (int lvl = 0; lvl < 10; lvl++)
                     if (cc.KnownSpells[lvl].Count > 0 && SlotsLeft(w, c, ci, lvl) > 0)
                         foreach (var s in cc.KnownSpells[lvl])
-                            foreach (var t in SpellInstances(s, NwRules.MetaNone, SpellLevelForClass(w, cc.Class, s), true)) yield return t;
+                            foreach (var t in SpellInstances(s, NwRules.MetaNone, SpellLevelFor(w, c, cc.Class, s), true)) yield return t;
             }
         }
         foreach (var a in c.SpellAbilities)

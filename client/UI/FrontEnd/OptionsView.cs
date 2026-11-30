@@ -12,6 +12,8 @@ namespace OpenWinter.Client.UI.FrontEnd;
 /// </summary>
 public partial class OptionsView : VBoxContainer
 {
+    /// <summary>当前二级页返回时要恢复的上级动作（本地分支：二级页不随一级菜单关闭）。</summary>
+    Action? _subParent;
     public enum Page { Graphics, Audio, Controls, Interface, Gameplay, Updates, Credits }
 
     /// <summary>Called when the view wants to be closed (after keep / discard was settled).</summary>
@@ -152,12 +154,7 @@ public partial class OptionsView : VBoxContainer
         // 二级页：返回按钮 + 子页内容（进子页时不重建整个页面）
         if (_sub != null)
         {
-            var back = Ui.Ghost(UiLanguage.T("← Back"), () =>
-            {
-                _sub = _subParent;
-                _subParent = null;
-                Rebuild();
-            });
+            var back = Ui.Ghost(UiLanguage.T("← Back"), () => { _sub = null; Rebuild(); });
             back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             _content.AddChild(back);
             _sub();
@@ -453,7 +450,7 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
-        Toggle("Context radial: original style", "On: the context menu uses the original NWN:EE look (gui_ra_* art, eight directions, a 56 px disc). Off: OpenWinter's own modern radial (a fan with text labels). Nothing else changes either way; it takes effect immediately.",
+        Toggle(UiLanguage.T("Right-click wheel: original style"), UiLanguage.T("On = the right-click menu looks like NWN:EE's own (gui_ra_* art, 8 directions, 56 px disc); off = OpenWinter's own modern wheel (sectors and text labels). The rest of the interface is the same either way."),
             i.ClassicRadial, v => i.ClassicRadial = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
@@ -487,13 +484,10 @@ public partial class OptionsView : VBoxContainer
 
     /// <summary>current sub-page builder while inside one (null on the normal pages).</summary>
     Action? _sub;
-    /// <summary>The sub-page that opened the current one, so a nested menu's Back returns to it.</summary>
-    Action? _subParent;
 
     /// <summary>Shows a sub-page of the current options page, with a back button.</summary>
     void SubPage(string title, Action build)
     {
-        _subParent = _sub;
         _sub = () => { Section(title); build(); };
         Rebuild();
     }
@@ -503,60 +497,43 @@ public partial class OptionsView : VBoxContainer
     {
         var i = _work.Interface;
         var g = _work.Gameplay;
-        // 掷骰是游戏自带功能，但只有便利性调整里打开开关才会出现在这里
-        if (_work.Convenience.CharGenRoll)
-            Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling is 3.5's 4d6 drop lowest, six sets assigned freely, with racial adjustments on top.",
-                new List<(int, string)> { (0, "NWN classic (30-point buy)"), (1, "Roll (4d6 drop lowest)"), (2, "28-point buy"), (3, "32-point buy") },
+        if (Mods.Enabled(Mods.CharGenRoll))
+            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top."),
+                new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (1, UiLanguage.T("Roll (4d6, drop the lowest)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         else
-            Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling (4d6 drop lowest) appears in this list once 「Roll for ability scores」 is turned on in the convenience options.",
-                new List<(int, string)> { (0, "NWN classic (30-point buy)"), (2, "28-point buy"), (3, "32-point buy") },
+            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling is an optional mod (mods/chargen-roll.txt), not offered by default."),
+                new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
-        Choice("Turn actions", "NWN classic: a round's attack can be interrupted to cast at any time; the progress bar is only a hint. PnP (experimental): D&D 3.5 rules — one standard, swift or immediate action per round, and once a full attack begins no further standard action that round (it queues to the next). No restriction outside combat.",
-            new List<(int, string)> { (0, "NWN classic (hint only)"), (1, "PnP (experimental)") }, i.TurnRules, v => i.TurnRules = v);
-        Toggle("Loose maneuver recovery", "On: a maneuver can be recovered with a swift action whenever a swift action is left, without a melee attack this round. Off follows PnP: only after attacking this round, otherwise recovering costs a standard action.", i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
-        Toggle("Armour and shield bonus correction", "A piece's base AC and its enhancement count as one armour (or shield) bonus, and only the highest of a kind applies. Example: +1 full plate is armour bonus 9, so mage armour (+4) no longer stacks on top.",
+        Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
+            new List<(int, string)> { (0, UiLanguage.T("NWN classic (advise only)")), (1, UiLanguage.T("PnP (experimental)")) }, i.TurnRules, v => i.TurnRules = v);
+        Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T("On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action."), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
+        Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top."),
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);
-        Toggle("PnP familiars (3.5)", "On: familiars come from PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel) and are treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire and ice mephit, and so on).",
+        Toggle(UiLanguage.T("PnP familiars (3.5)"), UiLanguage.T("On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on)."),
             g.PnpFamiliars, v => g.PnpFamiliars = v);
-        Toggle("3.5 spontaneous conversion", "On: prepared divine casters (cleric, druid and the like) can burn a prepared spell for a cure or inflict of the same or a lower level (cleric), or for summon nature's ally (druid); a cleric's alignment decides between cure and inflict. Off: the original NWN rule, same level only and no alignment split.",
-            g.PnpSpontaneousCasting, v => g.PnpSpontaneousCasting = v);
-        Toggle("Neutral cleric: inflict", "Only with 3.5 spontaneous conversion: a neutral cleric converts to inflict rather than cure. Off (the default) a neutral cleric cures; good clerics always cure and evil ones always inflict.",
-            g.PnpNeutralClericInflict, v => g.PnpNeutralClericInflict = v);
-        Toggle("3.5 Divine Power (extra attacks)", "On: D&D 3.5 Divine Power sets the caster's base attack bonus to its character level, so a mid-level cleric can gain extra attacks per round. Off follows the original game, where Divine Power only adds to hit, gives 1 temporary hit point per caster level and raises Strength to 18, and never adds attacks. The engine works the attacks out itself and ignores what a PRC script tries to set.",
-            g.PnpDivinePower, v => g.PnpDivinePower = v);
-        Toggle("Critical range increases do not stack", "3.5: keen, impact (keen for bludgeoning) and Improved Critical all double the range and count once; the weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original, where everything stacks (20/x2 becomes 14-20).",
+        Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T("3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original."),
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
-        Toggle("Combat expertise (adjustable)", "D&D 3.5: each -1 to hit buys +1 AC, up to 5. Off uses the original fixed -5/+5 (improved: -10/+10).",
+        Toggle(UiLanguage.T("Expertise (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpExpertise, v => g.PnpExpertise = v);
-        Toggle("Power attack (adjustable)", "D&D 3.5: each -1 to hit buys +1 damage, up to your base attack bonus; a two-handed grip (including both hands on a versatile weapon) gains +2, and light weapons gain nothing. Off uses the original fixed -5/+5 (improved: -10/+10).",
+        Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
-        Toggle("Tumble and Spellcraft (PnP)", "D&D 3.5: Tumble gives no AC, and Spellcraft gives no bonus on saves against spells (it no longer helps against their DC). Off follows the original, where every 5 ranks give +1 AC and +1 on spell saves.",
-            g.PnpSkillBonuses, v => g.PnpSkillBonuses = v);
-        Row("PnP 速度规则", "种族速度（NWN 经典 / PnP / 统一 30 尺）、盔甲、武僧与野蛮人快速移动，逐项开关",
-            Ui.Ghost("打开设置…", () => SubPage("PnP 速度规则", BuildPnpSpeed)));
-    }
 
-    /// <summary>DND3R 速度规则：种族速度三档 + 盔甲/武僧/野蛮人各自开关。</summary>
-    void BuildPnpSpeed()
-    {
-        var g = _work.Gameplay;
-        Choice("种族速度",
-            "NWN 经典：不考虑种族速度。原版玩家跑速 4.0，普通怪 3.5；PRC 的 creaturespeed.2da 把玩家行改成了 3.5，所以这里给玩家补回 4.0。"
-            + "PnP：使用 racialtypes.2da 的 Endurance（矮人/侏儒/半身人 20 尺，人类 30 尺等）。"
-            + "统一 30 尺：所有种族基础速度都是 30 尺。",
-            new List<(int, string)>
-            {
-                (0, "NWN 经典（忽略种族速度）"),
-                (1, "PnP（种族 Endurance）"),
-                (2, "统一 30 尺（不分种族）"),
-            }, g.PnpRaceSpeedMode, v => g.PnpRaceSpeedMode = v);
-        Toggle("盔甲速度（PnP）", "中甲 ×0.75、重甲 ×0.666（PRC prc_speed 表）。矮人与 Wildren 忽略；PRC 骑士 4 级起忽略中甲、9 级起忽略重甲。",
-            g.PnpArmorSpeed, v => g.PnpArmorSpeed = v);
-        Toggle("武僧快速移动", "D&D 3.5：武僧 3/6/9/12/15/18 级分别 +10…+60 尺；穿身体盔甲或中/重载时丢失。关闭时用 NWN 原版的每 3 级 +10%（30 级 +100%）。",
-            g.PnpMonkSpeed, v => g.PnpMonkSpeed = v);
-        Toggle("野蛮人快速移动", "D&D 3.5：野蛮人 1 级起 +10 尺；穿重甲或重载时丢失。关闭时用 NWN 原版的 +10%。",
-            g.PnpBarbarianSpeed, v => g.PnpBarbarianSpeed = v);
+        // ---- 本地分支：PnP 二级开关（总开关选「经典」时不生效）----
+        Toggle("Spontaneous conversion (PnP)", "On: a prepared cleric or druid spell can be traded for a cure, an inflict or a summon. Off: no conversion.", g.PnpSpontaneousCasting, v => g.PnpSpontaneousCasting = v);
+        Toggle("Neutral cleric may inflict (PnP)", "On: a neutral cleric's spontaneous conversion may pick harm instead of a cure. Off: cure only.", g.PnpNeutralClericInflict, v => g.PnpNeutralClericInflict = v);
+        Toggle("Divine Power by the book (PnP)", "On: Divine Power sets the base attack bonus to the character level, so extra attacks follow it. Off: the game's own behaviour.", g.PnpDivinePower, v => g.PnpDivinePower = v);
+
+        // ---- 本地分支：种族速度的细项（默认关，跟上游简化口径）----
+        Choice("Race speed", "Tabletop rules give each race its own land speed. The extras below are off by default, as upstream has them.",
+            new List<(int, string)> { (0, "Everyone at 30 ft"), (1, "Use the race's own speed"), (2, "Everyone at the human's 30 ft") },
+            g.PnpRaceSpeedMode, v => g.PnpRaceSpeedMode = v);
+        Toggle("Armour slows you down", "Medium armour moves at three quarters, heavy at two thirds, as PRC's speed does. Dwarves ignore it.", g.PnpArmorSpeed, v => g.PnpArmorSpeed = v);
+        Toggle("Monk fast movement", "A monk's own speed bonus (NWN's own pace, or the tabletop one when this is on).", g.PnpMonkSpeed, v => g.PnpMonkSpeed = v);
+        Toggle("Barbarian fast movement", "A barbarian's own speed bonus, the same choice as the monk's.", g.PnpBarbarianSpeed, v => g.PnpBarbarianSpeed = v);
+        var skills = Ui.Text(UiLanguage.T("Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too."), Ui.TextStyle.Small);
+        skills.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(skills);
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
@@ -564,48 +541,42 @@ public partial class OptionsView : VBoxContainer
     void BuildLegacyCleanup()
     {
         var i = _work.Interface;
-        Toggle("Archivist: clear migrated spell feats",
-            "On: archivist spell feats (Archivist_*) already migrated to the native spellbook are removed from a saved character's feat list; the spells themselves are untouched. Off: leave them.",
+        Toggle(UiLanguage.T("Archivist: clean up migrated spell feats"),
+            UiLanguage.T("On: the Archivist spell feats (Archivist_*) already moved to the native spellbook are removed from old saves' feat lists; the spells themselves are not touched. Off: nothing is changed."),
             i.ArchvFeatCleanup, v => i.ArchvFeatCleanup = v);
-        Toggle("Maneuvers: clear stale maneuver feats",
-            "On: maneuver feats are de-duplicated and any no longer in your native spellbook (left over after level drain or swapping a maneuver) are removed. Off: leave them.",
+        Toggle(UiLanguage.T("Martial: clean up old maneuver feats"),
+            UiLanguage.T("On: duplicate maneuver feats are merged and leftover maneuver feats that are no longer in your native spellbook (stale data from losing a level or swapping maneuvers) are removed. Off: nothing is changed."),
             i.ManeuverFeatCleanup, v => i.ManeuverFeatCleanup = v);
-        _content.AddChild(Ui.Text(UiLanguage.T("Takes effect on the next game load; a character already cleaned is not scanned again."), Ui.TextStyle.Small));
+        _content.AddChild(Ui.Text(UiLanguage.T("Takes effect next time you enter a game; characters already cleaned are not scanned again."), Ui.TextStyle.Small));
     }
 
 
     void BuildConvenience()
     {
         var c = _work.Convenience;
-        // 掷骰本身已编进游戏；这里只决定它在「规则集 → 属性生成」里出不出现
-        Toggle("Roll for ability scores",
-            "On: the DND3R ruleset's ability generation list gains 「Roll (4d6 drop lowest)」 — six sets, assigned freely, racial adjustments on top. "
-            + "Off: that entry stays hidden and only the point-buy tiers are offered. Default off.",
-            c.CharGenRoll, v => c.CharGenRoll = v);
-        Toggle("Unlimited cantrips (level 0)",
-            "Level-0 slots limit only how many cantrips can be prepared or learned, not how often they are cast. Player characters only, through this engine's own casting. "
-            + "Metamagic cantrips still use and spend a higher slot; prepared casters still memorise first; a level-0 slot still cannot hold two of the same cantrip; "
-            + "a spontaneous caster's level-0 pool no longer runs down and the count shows ∞.",
+        Toggle(UiLanguage.T("Cantrips (level 0) unlimited"),
+            UiLanguage.T("Level 0 slots only limit how many kinds can be prepared or learned, not how often they are cast. Only for player characters, using this fork's casting system.")
+            + UiLanguage.T("Metamagic cantrips still take a higher slot and are spent as usual; prepared casters must still memorize them; a level 0 row cannot hold two of the same cantrip;")
+            + UiLanguage.T("a spontaneous caster's level 0 pool no longer drops, and the count shows ∞."),
             c.UnlimitedCantrips, v => c.UnlimitedCantrips = v);
-        Toggle("Epic attack progression (Neverwinter Nights 2)",
-            "Base attack bonus from epic levels counts towards the number of attacks: every +5 of total BAB adds one attack, no longer capped at four. "
-            + "Example: a 40th-level fighter with BAB 30 gets six (+30/+25/+20/+15/+10/+5). "
-            + "The monk loses the first game's three-point progression and steps by five like everyone else. "
-            + "Attacks from feats, spells, haste and the like are not included; crossbows keep their own cap.",
+        Toggle(UiLanguage.T("Epic attack count (NWN2)"),
+            UiLanguage.T("BAB from epic levels counts towards the number of attacks: every +5 total BAB adds an attack, no longer stopping at 4.")
+            + UiLanguage.T("For example a level 40 pure fighter with BAB 30 gets 6 attacks (+30/+25/+20/+15/+10/+5).")
+            + UiLanguage.T("Monks lose the NWN1 3-point fast progression and iterate in 5-point steps like everyone else.")
+            + UiLanguage.T("Extra attacks from feats, spells, haste and so on are not included; the crossbow cap stays as it was."),
             c.EpicAttacks, v => c.EpicAttacks = v);
-        Toggle("Archivist: pick from the whole table",
-            "An archivist choosing spells on level-up picks from every row of cls_spell_archv (Advanced Learning and pure arcane included), "
-            + "not just the AL=0 cleric table. This affects level-up choices only; scribing still follows the rule that only divine spells can be learned. "
-            + "Off by default; turning it on does not clear off-list spells a saved character already knows.",
+        Toggle(UiLanguage.T("Archivist: choose from the whole table"),
+            UiLanguage.T("An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),")
+            + UiLanguage.T("not just the AL=0 cleric/normal table. Only level-up choices change; scribing scrolls still follows the divine-only rule.")
+            + UiLanguage.T("Off by default; turning it on does not clear non-catalog spells an old save already learned."),
             c.ArchvAllSpells, v => c.ArchvAllSpells = v);
-        Toggle("5e-style preparation",
-            "Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and others) prepare kinds of spell, and the same spell cannot be prepared twice in one level. "
-            + "Casting any prepared spell spends one slot of the level it actually occupies, "
-            + "not a specific prepared count. Metamagic spends the level it occupies when cast, and can still filter what is available while preparing.",
+        Toggle(UiLanguage.T("5th edition style preparation"),
+            UiLanguage.T("Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and so on) prepare spell kinds only; a level cannot hold the same spell twice;")
+            + UiLanguage.T("casting any prepared spell spends one slot of the level that spell actually takes,")
+            + UiLanguage.T("not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic."),
             c.FiveESpellPrep, v => c.FiveESpellPrep = v);
-        Toggle("快速增益：瞬间施放",
-            "打开后「快速增益」方案里的法术一口气立刻加在身上，不再逐个吟唱（省掉施法时间与动画）。"
-            + "仍然照常消耗真实法术位，施法者等级与超魔按该法术位结算。默认关。",
+        Toggle(UiLanguage.T("Quick buff: instant casting"),
+            UiLanguage.T("On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default."),
             c.BuffInstant, v => c.BuffInstant = v);
     }
 
@@ -661,19 +632,7 @@ public partial class OptionsView : VBoxContainer
             check.Disabled = true;
             open.Visible = install.Visible = false;
             status.Text = "Checking…";
-            string? reply = null;
-            try
-            {
-                using var http = UpdateClient(TimeSpan.FromSeconds(10));
-                // The dev channel reads the whole release list (pre-releases included) and takes the newest of it.
-                reply = dev
-                    ? OpenWinter.Content.ForkRelease.PickLatest(await http.GetStringAsync(OpenWinter.Content.ForkRelease.ReleasesApi), includeDev: true)
-                    : await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi);
-            }
-            catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
-            {
-                GD.Print("[update] check failed: " + e.Message);
-            }
+            string? reply = await UpdateInstaller.FetchLatest(dev);
             if (!IsInstanceValid(status)) return; // the page was rebuilt while we waited
             check.Disabled = false;
             string? latest = reply == null ? null : OpenWinter.Content.ForkRelease.TagOf(reply, allowDev: dev);
@@ -681,14 +640,15 @@ public partial class OptionsView : VBoxContainer
             found = newer ? OpenWinter.Content.ForkUpdate.AssetOf(reply!, allowDev: dev) : null;
             open.Visible = newer;
             // Installing needs the packaged Windows program; anywhere else the download page is the way.
-            install.Visible = found != null && OperatingSystem.IsWindows()
-                && System.IO.Path.GetFileName(OS.GetExecutablePath()).Equals("OpenWinter.exe", StringComparison.OrdinalIgnoreCase);
+            install.Visible = found != null && UpdateInstaller.CanInstall;
             status.Text = latest == null ? "Could not check for updates. Try again later."
                 : newer ? UiLanguage.F("New version available: {0}.", latest)
                 : UiLanguage.F("You have the latest version ({0}).", OpenWinter.Content.ForkRelease.Current);
         });
         row.AddChild(check);
         _content.AddChild(row);
+        Toggle("Check for updates at start-up", "Looks for a newer release when the main menu opens (one request to GitHub) and asks whether to install it. Nothing is downloaded without your answer.",
+            _work.Interface.AutoCheckUpdates, v => _work.Interface.AutoCheckUpdates = v);
         AddChannelRow(dev);
         GameFolderSection();
     }
@@ -737,68 +697,15 @@ public partial class OptionsView : VBoxContainer
         return GetTree().Root;
     }
 
-    static string ProgramFolder() => System.IO.Path.GetFullPath(System.IO.Path.GetDirectoryName(OS.GetExecutablePath())!);
-
-    static System.Net.Http.HttpClient UpdateClient(TimeSpan timeout)
-    {
-        var http = new System.Net.Http.HttpClient { Timeout = timeout, MaxResponseContentBufferSize = 1 << 20 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenWinter-ZH");
-        return http;
-    }
+    static string ProgramFolder() => UpdateInstaller.ProgramFolder();
 
     async void DownloadAndInstall(OpenWinter.Content.ForkUpdate.Asset asset, Label status, Button check, Button install, Button open)
     {
         check.Disabled = install.Disabled = true;
-        string zip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "openwinter-update-" + Guid.NewGuid().ToString("N") + ".zip");
-        string? exe = null;
-        try
-        {
-            using (var http = UpdateClient(TimeSpan.FromMinutes(30)))
-            using (var response = await http.GetAsync(asset.Url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
-            {
-                response.EnsureSuccessStatusCode();
-                await using var source = await response.Content.ReadAsStreamAsync();
-                await using var file = System.IO.File.Create(zip);
-                var buffer = new byte[1 << 17];
-                long done = 0;
-                int shown = -1, read;
-                // A stalled connection gives up after a minute without data.
-                using var idle = new System.Threading.CancellationTokenSource();
-                while (true)
-                {
-                    idle.CancelAfter(TimeSpan.FromMinutes(1));
-                    if ((read = await source.ReadAsync(buffer, idle.Token)) == 0) break;
-                    if (!IsInstanceValid(status)) return; // options closed: give up and clean up
-                    if ((done += read) > asset.Size) throw new System.IO.InvalidDataException(UiLanguage.T("The download is larger than announced."));
-                    await file.WriteAsync(buffer.AsMemory(0, read));
-                    int percent = (int)(done * 100 / asset.Size);
-                    if (percent != shown) status.Text = UiLanguage.F("Downloading… {0}%", shown = percent);
-                }
-            }
-            if (!IsInstanceValid(status)) return;
-            status.Text = "Verifying and installing…";
-            string folder = ProgramFolder();
-            exe = await System.Threading.Tasks.Task.Run(() => OpenWinter.Content.ForkUpdate.Install(zip, asset, folder));
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
-                { WorkingDirectory = System.IO.Path.GetDirectoryName(exe)!, UseShellExecute = true });
-            GetTree().Quit();
-        }
-        catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.OperationCanceledException or System.IO.IOException
-            or System.IO.InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-        {
-            GD.PrintErr("[update] install failed: " + e);
-            if (!IsInstanceValid(status)) return;
-            status.Text = exe != null
-                ? UiLanguage.F("Installed, but it could not be started. Run it from: {0}", exe)
-                : UiLanguage.F("Update failed; this version is unchanged. {0}", e.Message);
-            check.Disabled = install.Disabled = false;
-            open.Visible = true;
-        }
-        finally
-        {
-            try { System.IO.File.Delete(zip); }
-            catch (System.IO.IOException) { }
-        }
+        bool ok = await UpdateInstaller.DownloadAndInstall(asset, t => { if (IsInstanceValid(status)) status.Text = t; }, () => IsInstanceValid(status), GetTree());
+        if (ok || !IsInstanceValid(status)) return;
+        check.Disabled = install.Disabled = false;
+        open.Visible = true;
     }
 
     /// <summary>What each difficulty changes (measured on the original: docs/DIFFICULTY.md).</summary>
@@ -812,14 +719,14 @@ public partial class OptionsView : VBoxContainer
         Section("Difficulty");
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
-        Row("D&D 3.5 ruleset", "Turn actions, armour and shield bonuses, power attack — the behaviours redone for D&D 3.5, each with its own switch",
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage("D&D 3.5 ruleset", BuildDnd3r)));
+        Row(UiLanguage.T("D&D 3.5 rule set"), UiLanguage.T("Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch"),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("D&D 3.5 rule set"), BuildDnd3r)));
         // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
         if (OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience))
-            Row("Convenience options", "This fork's own convenience rules (a mod). The switches are on a second page and all start off", 
-                Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage("Convenience options", BuildConvenience)));
-        Row("Clean up old engine data", "Saved characters from the old PRC engine turned every spell and maneuver into a feat, which makes a very long feat list. This clears the ones already migrated to the native systems.",
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage("Clean up old engine data", BuildLegacyCleanup)));
+            Row(UiLanguage.T("Convenience"), UiLanguage.T("A group of convenience rules (mods) bundled with this fork; the switches are on the sub page, all off by default"),
+                Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Convenience"), BuildConvenience)));
+        Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every spell and maneuver a feat, so the feat list is huge. This removes the ones already moved to the native system."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Clean up old engine data"), BuildLegacyCleanup)));
         Section("Camera");
         var modeKey = InputBindings.KeyText(ActionCatalog.CameraMode);
         Choice("Camera mode", "Top down stays where you turn it; chase swings round behind you as you move; driving stays right behind you."

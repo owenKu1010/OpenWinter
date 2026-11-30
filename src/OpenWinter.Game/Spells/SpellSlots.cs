@@ -5,7 +5,7 @@ using OpenWinter.Game.Rules;
 namespace OpenWinter.Game.Spells;
 
 /// <summary>Where a cast spell comes from.</summary>
-public enum SlotKind { Memorized, Known, Ability }
+public enum SlotKind { Memorized, Known, Ability, Power }
 
 /// <summary>A spell slot (memorised, spontaneous or spell-like ability) chosen for a cast.</summary>
 public sealed class SpellSlot
@@ -27,6 +27,9 @@ public sealed class SpellSlot
     public bool FiveE;
     public SpellAbility? Ability;
     public int CasterLevel;
+    /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
+    public int Points, Augment;
+    public string? Script;
 }
 
 /// <summary>
@@ -94,6 +97,12 @@ public static class SpellSlots
         {
             var cc = c.Classes[ci];
             if (cls >= 0 && cc.Class != cls) continue;
+            if (Rules.ForkPsionics.IsManifester(w, cc.Class))
+            {
+                if (meta is not (MetaAny or NwRules.MetaNone)) continue;       // metapsionics aren't metamagic
+                if (Rules.ForkPsionics.FindPower(w, c, ci, spell) is { } power) return power;
+                continue;
+            }
             if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
             var slot = CreatureRules.MemorizesSpells(w, cc.Class)
                 ? FindMemorized(w, c, ci, spell, meta, domainLevel, spontaneous)
@@ -136,7 +145,7 @@ public static class SpellSlots
         w.UnlimitedCantrips && c.IsPC && spellLevel == 0 && meta == NwRules.MetaNone;
 
     // SetMemorizedSpell can store unsupported combinations. The original rejects them when casting.
-    static bool AllowsMeta(World w, int spell, int meta) =>
+    public static bool AllowsMeta(World w, int spell, int meta) =>
         meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
             : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
 
@@ -274,11 +283,16 @@ public static class SpellSlots
                     result.Add((spell, level));
         return result.Distinct().OrderBy(x => x.Item2).ThenBy(x => x.Item1).ToList();
     }
+    /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
+    static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !Combat.ForkClassRules.Pnp(w);
+
+    /// <summary>Tabletop rules: bard spells can't be enhanced by Silent Spell.</summary>
+    public static bool BardMayNotSilence(World w, int cls) => cls == NwRules.ClassBard && Combat.ForkClassRules.Pnp(w);
 
     static SpellSlot? FindMemorized(World w, Creature c, int ci, int spell, int meta, int domainLevel, bool spontaneous)
     {
         var cc = c.Classes[ci];
-        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (spontaneous)
         {
             // 3.5 圣武士没有自发转换；即使某个 2DA 把它标成能转，也不放行。
@@ -288,6 +302,7 @@ public static class SpellSlots
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+            if (!MayQuickenSpontaneously(w, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
             // 5 版风格准备：同样扣池子，不再把某个已准备条目置灰；原版口径仍然只烧同环。
@@ -331,8 +346,8 @@ public static class SpellSlots
         {
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
-            if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
-            int slotLevel = level + CreatureRules.MetaMagicCost(w, m);
+            if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+            int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
             bool free = FreeCantrip(w, c, level, m);
             if (!free && CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
@@ -351,7 +366,7 @@ public static class SpellSlots
             return new SpellSlot
             {
                 Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
-                SpellLevel = level, Meta = m, FiveE = true,
+                SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, FiveE = true,
             };
         }
         // 无限戏法：0 环普通戏法即使这个位已经用过也能再放（准备型仍要先记忆过这一条）
@@ -378,11 +393,13 @@ public static class SpellSlots
     static SpellSlot? FindKnown(World w, Creature c, int ci, int spell, int meta)
     {
         var cc = c.Classes[ci];
-        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return null;
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
         if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+        if (!MayQuickenSpontaneously(w, m)) return null;
+        if ((m & NwRules.MetaSilent) != 0 && BardMayNotSilence(w, cc.Class)) return null;
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
         if (slotLevel > 9) return null;
         // 无限戏法：自发型的 0 环池用完也能继续放
@@ -397,6 +414,9 @@ public static class SpellSlots
         if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
         switch (slot.Kind)
         {
+            case SlotKind.Power:
+                Rules.ForkPsionics.Spend(w, c, slot.Points);
+                break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
                 if (slot.FiveE)
@@ -415,7 +435,7 @@ public static class SpellSlots
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
             case SlotKind.Ability:
-                if (slot.Ability != null) slot.Ability.Ready = false;
+                if (slot.Ability != null) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
                 break;
         }
     }
@@ -425,6 +445,9 @@ public static class SpellSlots
     {
         switch (slot.Kind)
         {
+            case SlotKind.Power:
+                Rules.ForkPsionics.GiveBack(c, slot.Points);
+                break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
                 if (slot.FiveE)
@@ -463,7 +486,7 @@ public static class SpellSlots
                 if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
                 int cl = ClassCasterLevel(w, c, cc.Class);
                 any = Math.Max(any, cl);
-                if (CreatureRules.SpellLevelForClass(w, cc.Class, spell) >= 0) best = Math.Max(best, cl);
+                if (CreatureRules.SpellLevelFor(w, c, cc.Class, spell) >= 0) best = Math.Max(best, cl);
             }
             if (best > 0) return best;
             if (any > 0) return any;

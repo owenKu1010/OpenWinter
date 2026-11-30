@@ -73,7 +73,7 @@ public sealed class ItemRules
         !IsWeapon(baseItem) || (WeaponSize(baseItem) <= creatureSize + 1 && WeaponSize(baseItem) >= creatureSize - 2);
 
     /// <summary>Needs both hands for this creature (bows, crossbows, polearms, double weapons, or too big).
-    /// 猴爪（PnP）让它能单手使用这类「太大才双手」的武器：力量 1 倍、猛力 +N、攻击 -2。</summary>
+    /// 猴爪让这类「太大才双手」的武器不占副手；副手真的拿了东西才按单手结算（UsesMonkeyGrip）。</summary>
     public bool IsTwoHanded(int baseItem, Creature c) =>
         IsWeapon(baseItem) && Combat.TwoHandedWeapons.NeedsBothHands(BaseItems, baseItem, c.Size,
             Combat.TwoHandedWeapons.HasMonkeyGrip(_world, c));

@@ -1,7 +1,6 @@
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
-using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -10,8 +9,8 @@ using Xunit;
 namespace OpenWinter.Tests;
 
 /// <summary>
-/// DND3R 规则集开关「翻滚 / 法术辨识（PnP）」：打开时翻滚不再给 AC、法术辨识不再给对法术的豁免加值；
-/// 关闭时是 NWN 规则——每 5 级各 +1（base rank 算，不含属性/装备）。
+/// 翻滚与法术辨识跟随 PnP／经典规则（OW_RULES_CLASSIC）：PnP（默认）翻滚不给 AC、法术辨识不给对法术的豁免加值；
+/// 经典是 NWN 规则——每 5 级各 +1（base rank 算，不含属性/装备）。
 /// </summary>
 public class PnpSkillBonusesTests
 {
@@ -35,6 +34,8 @@ public class PnpSkillBonusesTests
         return new World(rm);
     }
 
+    static void Classic(World w, bool on) => w.Module.Locals.Ints[Game.Skills.SkillSystem.ClassicRulesVariable] = on ? 1 : 0;
+
     static Creature Skilled()
     {
         var c = new Creature();
@@ -44,23 +45,20 @@ public class PnpSkillBonusesTests
     }
 
     [Fact]
-    public void ThePnpToggleRemovesBothSkillBonuses()
+    public void OnlyTheClassicRulesGiveTheSkillBonuses()
     {
         var w = Make();
         var c = Skilled();
-        try
-        {
-            // 关闭 = NWN 规则：翻滚 +3 AC、法术辨识 +3 对法术的豁免
-            RulesToggles.PnpSkillBonuses = false;
-            Assert.Equal(3, CreatureRules.TumbleAcBonus(w, c));
-            Assert.Equal(3, CreatureRules.SpellcraftSaveBonus(w, c));
+        Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c)); // nothing set: the tabletop rules
+        // 经典 = NWN 规则：翻滚 +3 AC、法术辨识 +3 对法术的豁免
+        Classic(w, true);
+        Assert.Equal(3, CreatureRules.TumbleAcBonus(w, c));
+        Assert.Equal(3, CreatureRules.SpellcraftSaveBonus(w, c));
 
-            // 打开 = PnP：两项都不再提供
-            RulesToggles.PnpSkillBonuses = true;
-            Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c));
-            Assert.Equal(0, CreatureRules.SpellcraftSaveBonus(w, c));
-        }
-        finally { RulesToggles.PnpSkillBonuses = false; }
+        // PnP（默认）：两项都不再提供
+        Classic(w, false);
+        Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c));
+        Assert.Equal(0, CreatureRules.SpellcraftSaveBonus(w, c));
     }
 
     [Fact]
@@ -68,16 +66,12 @@ public class PnpSkillBonusesTests
     {
         var w = Make();
         var c = new Creature();
-        try
+        foreach (bool pnp in new[] { false, true })
         {
-            foreach (bool pnp in new[] { false, true })
-            {
-                RulesToggles.PnpSkillBonuses = pnp;
-                Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c));
-                Assert.Equal(0, CreatureRules.SpellcraftSaveBonus(w, c));
-            }
+            Classic(w, !pnp);
+            Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c));
+            Assert.Equal(0, CreatureRules.SpellcraftSaveBonus(w, c));
         }
-        finally { RulesToggles.PnpSkillBonuses = false; }
     }
 
     [Fact]
@@ -85,18 +79,14 @@ public class PnpSkillBonusesTests
     {
         var w = MakeWithRuleset();
         var c = Skilled();
-        try
-        {
-            // 关闭 = NWN：PRC 的 99 被拦截，按 5 算 → +3
-            RulesToggles.PnpSkillBonuses = false;
-            Assert.Equal(3, CreatureRules.TumbleAcBonus(w, c));
-            Assert.Equal(3, CreatureRules.SpellcraftSaveBonus(w, c));
-            // 打开 = PnP：开关自己关掉
-            RulesToggles.PnpSkillBonuses = true;
-            Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c));
-            Assert.Equal(0, CreatureRules.SpellcraftSaveBonus(w, c));
-        }
-        finally { RulesToggles.PnpSkillBonuses = false; }
+        // 经典 = NWN：PRC 的 99 被拦截，按 5 算 → +3
+        Classic(w, true);
+        Assert.Equal(3, CreatureRules.TumbleAcBonus(w, c));
+        Assert.Equal(3, CreatureRules.SpellcraftSaveBonus(w, c));
+        // PnP（默认）：两项都没有
+        Classic(w, false);
+        Assert.Equal(0, CreatureRules.TumbleAcBonus(w, c));
+        Assert.Equal(0, CreatureRules.SpellcraftSaveBonus(w, c));
     }
 
     [Fact]
@@ -104,12 +94,8 @@ public class PnpSkillBonusesTests
     {
         var w = MakeWithRuleset(tumble: "10", spellcraft: "10");
         var c = Skilled();
-        try
-        {
-            RulesToggles.PnpSkillBonuses = false;
-            Assert.Equal(1, CreatureRules.TumbleAcBonus(w, c));       // 17 / 10
-            Assert.Equal(1, CreatureRules.SpellcraftSaveBonus(w, c));
-        }
-        finally { RulesToggles.PnpSkillBonuses = false; }
+        Classic(w, true);
+        Assert.Equal(1, CreatureRules.TumbleAcBonus(w, c));       // 17 / 10
+        Assert.Equal(1, CreatureRules.SpellcraftSaveBonus(w, c));
     }
 }

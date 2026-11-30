@@ -20,7 +20,7 @@ public partial class OptionsView
         string current = cfg?.GameRoot ?? "";
 
         var row = Ui.HBox(12);
-        var label = Ui.Text(current.Length > 0 ? current : UiLanguage.T("Neverwinter Nights: Enhanced Edition was not found; use the button on the right to point at its install folder."),
+        var label = Ui.Text(current.Length > 0 ? current : UiLanguage.T("Neverwinter Nights: Enhanced Edition was not found; use the button on the right to pick its install folder."),
             Ui.TextStyle.Secondary);
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -37,7 +37,7 @@ public partial class OptionsView
             FileMode = FileDialog.FileModeEnum.OpenDir,
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = true,
-            Title = UiLanguage.T("Choose the Neverwinter Nights: Enhanced Edition install folder (the one holding data\\nwn_base.key)"),
+            Title = UiLanguage.T("Choose the Neverwinter Nights: Enhanced Edition install folder (it contains data\\nwn_base.key)"),
         };
         var cfg = LocalConfig.Find(ProjectSettings.GlobalizePath("res://"));
         if (cfg is { GameRoot.Length: > 0 } && Directory.Exists(cfg.GameRoot)) dialog.CurrentDir = cfg.GameRoot;
@@ -49,7 +49,7 @@ public partial class OptionsView
             if (root.Length == 0)
             {
                 Dialogs.Confirm(GetTree().Root, UiLanguage.T("Wrong folder"),
-                    UiLanguage.F("There is no data/nwn_base.key in this folder, so it is not a Neverwinter Nights: Enhanced Edition install: \n{0}", path),
+                    UiLanguage.F("This folder has no data/nwn_base.key, so it is not a Neverwinter Nights: Enhanced Edition install folder:\n{0}", path),
                     "OK", () => { });
                 return;
             }
@@ -57,7 +57,7 @@ public partial class OptionsView
             target.GameRoot = root;
             string file = cfg?.SourcePath ?? Path.Combine(ProgramFolder(), "config", "local.json");
             target.SaveTo(file);
-            label.Text = UiLanguage.F("{0}\n(saved to {1}; it takes effect after restarting OpenWinter)", root, file);
+            label.Text = UiLanguage.F("{0}\n(saved to {1}; it takes effect after OpenWinter restarts)", root, file);
         };
         dialog.Canceled += dialog.QueueFree;
         GetTree().Root.AddChild(dialog);

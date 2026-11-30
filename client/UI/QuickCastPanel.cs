@@ -128,15 +128,14 @@ public partial class QuickCastPanel : UiTheme.Window
         // 方案在法术书里编；这里只管施放。
         {
             var buffRow = Ui.HBox(6);
-            _buffButton = Ui.Button("快速增益", () =>
+            _buffButton = Ui.Button(UiLanguage.T("Quick buff"), () =>
             {
                 _buffTargetsOpen = !_buffTargetsOpen;
                 UpdateBuffLabel();
             });
             _buffButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             _buffButton.MouseDefaultCursorShape = CursorShape.PointingHand;
-            _buffButton.TooltipText = "按方案施放：点开后选「自己」或某个队友。每个法术都走正常施法，"
-                + "挑真实法术位、按该位结算施法者等级与超魔、施法结束时扣位。";
+            _buffButton.TooltipText = UiLanguage.T("Cast a plan: open it and pick yourself or a party member. Every spell is cast normally: it takes a real slot, uses that slot's caster level and metamagic, and spends the slot when the cast ends.");
             // 这个按钮和下面的目标行不能被当成"穿透界面"，否则点它会把角色走位
             OpenWinter.Client.UI.UiPointer.MarkBlocks(_buffButton);
             buffRow.AddChild(_buffButton);
@@ -263,7 +262,7 @@ public partial class QuickCastPanel : UiTheme.Window
     /// <summary>按钮只写「快速增益」，不带数字。</summary>
     void UpdateBuffLabel()
     {
-        if (_buffButton != null) _buffButton.Text = "快速增益";
+        if (_buffButton != null) _buffButton.Text = UiLanguage.T("Quick buff");
         RefreshBuffTargets();
     }
 
@@ -280,7 +279,7 @@ public partial class QuickCastPanel : UiTheme.Window
 
         var party = (PartySource?.Invoke() ?? Array.Empty<Vitals>()).Where(p => !p.Dead).ToList();
         string selfName = SelfNameSource?.Invoke() ?? "";
-        string selfFull = selfName.Length > 0 ? $"{selfName}（自己）" : "自己";
+        string selfFull = selfName.Length > 0 ? UiLanguage.F("{0} (self)", selfName) : UiLanguage.T("Myself");
 
         var items = new List<(string Label, string Tooltip, int Count, Action Act)>
         {
@@ -296,7 +295,7 @@ public partial class QuickCastPanel : UiTheme.Window
         // 量一下放不放得下：放不下就统一缩写
         if (items.Count > 1 && NeedsShortLabels(items.ConvertAll(i => i.Label)))
         {
-            items[0] = ("自己", selfFull, items[0].Count, items[0].Act);
+            items[0] = (UiLanguage.T("Myself"), selfFull, items[0].Count, items[0].Act);
             for (int i = 1; i < items.Count; i++)
                 items[i] = (items[i].Label.Length > 2 ? items[i].Label[..2] : items[i].Label, items[i].Tooltip, items[i].Count, items[i].Act);
         }
@@ -307,7 +306,7 @@ public partial class QuickCastPanel : UiTheme.Window
             b.Disabled = it.Count == 0;
             b.CustomMinimumSize = new Vector2(64, 0);     // 按钮稍长一点，别挤成一团
             b.MouseDefaultCursorShape = CursorShape.PointingHand;
-            b.TooltipText = it.Count > 0 ? $"{it.Tooltip}（{it.Count} 个法术）" : $"{it.Tooltip} 还没有方案";
+            b.TooltipText = it.Count > 0 ? UiLanguage.F("{0} ({1} spells)", it.Tooltip, it.Count) : UiLanguage.F("{0}: no plan yet", it.Tooltip);
             OpenWinter.Client.UI.UiPointer.MarkBlocks(b);
             StyleOneBuffButton(b);
             _buffTargetsRow!.AddChild(b);

@@ -161,6 +161,7 @@ public sealed partial class SkillSystem
         if (grapple.IsHolding(c)) { grapple.Release(c); return true; }
         if (grapple.HolderOf(c) != null) return grapple.TryEscape(c, Bonus(c, skill));
         var held = c.Effects.Where(e => e.Type == NwRules.EffectEntangle).ToList();
+        if (held.Count == 0 && NetWeapon.IsNetted(c)) return NetWeapon.TryFree(_world, c, Bonus(c, skill));
         if (held.Count == 0) { Tell(c, "You are not held by anything."); return false; }
         var spells = _world.Resources.TwoDA("spells");
         bool web = held.Any(e => e.SpellId >= 0 && e.SpellId < spells.RowCount && spells.Get(e.SpellId, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase));

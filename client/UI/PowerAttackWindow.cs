@@ -32,13 +32,13 @@ public partial class PowerAttackWindow : Control
         var g = Settings.Current.Gameplay;
         if ((feat == FeatPowerAttack || feat == FeatImprovedPowerAttack) && g.PnpPowerAttack)
         {
-            Open(session, UiLanguage.T("Power attack"), UiLanguage.T("0 = off; each -1 to hit buys +1 damage, a two-handed grip gains +2, and light weapons gain nothing."),
+            Open(session, UiLanguage.T("Power Attack"), UiLanguage.T("0 = off; each -1 to hit buys +1 damage, +2 with two hands or a two-handed grip, no damage bonus for light weapons."),
                 CurrentStep, MaxStep > 0 ? MaxStep : 20, "power-attack");
             return true;
         }
         if ((feat == FeatExpertise || feat == FeatImprovedExpertise) && g.PnpExpertise)
         {
-            Open(session, UiLanguage.T("Combat expertise"), UiLanguage.T("0 = off; each -1 to hit buys +1 AC, up to 5."),
+            Open(session, UiLanguage.T("Expertise"), UiLanguage.T("0 = off; each -1 to hit buys +1 AC, up to 5."),
                 ExpertiseStep, 5, "expertise");
             return true;
         }
@@ -64,10 +64,10 @@ public partial class PowerAttackWindow : Control
         (Layer ?? session.Space)?.AddChild(w);
     }
 
-    string _title = UiLanguage.T("Power attack");
+    string _title = UiLanguage.T("Power Attack");
     string _hint = "";
     string _request = "power-attack";
-    string _pendingTitle = UiLanguage.T("Power attack");
+    string _pendingTitle = UiLanguage.T("Power Attack");
     string _pendingHint = "";
     string _pendingRequest = "power-attack";
 

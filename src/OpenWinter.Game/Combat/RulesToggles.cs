@@ -32,6 +32,14 @@ public static class RulesToggles
     /// <summary>PNP 护甲/盾牌加值：装备的基础 AC 与附魔合并成「一个」护甲（盾牌）加值，同类型只取最高。</summary>
     public static bool PnpArmorBonus;
 
+    // ---- 本地分支：种族速度（二级开关；总开关为经典时这些都不生效，见 CreatureSpeed）----
+    /// <summary>0 = 一律 30 尺；1 = 用 racialtypes 的 ForkSpeed（默认）；2 = 一律人类 30 尺。</summary>
+    public static int PnpRaceSpeedMode = 1;
+    /// <summary>盔甲速度：中甲 ×0.75、重甲 ×0.666（PRC prc_speed 口径）。默认关，跟上游简化口径。</summary>
+    public static bool PnpArmorSpeed;
+    public static bool PnpMonkSpeed;
+    public static bool PnpBarbarianSpeed;
+
     /// <summary>PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）而不是 NWN 的 hen_familiar（皮克精等）。</summary>
     public static bool PnpFamiliars;
 
@@ -43,21 +51,6 @@ public static class RulesToggles
 
     /// <summary>PNP 猛力攻击：可选挡位（-N 命中 / +N 伤害，双手或两用手持 +2N，轻型武器无加成）。</summary>
     public static bool PnpPowerAttack;
-
-    /// <summary>
-    /// PNP 技能加值：翻滚不再每 5 级给 +1 AC，法术辨识不再每 5 级给 +1 对法术的豁免
-    /// （也就是不再帮你顶法术 DC）。关闭时是 NWN 规则，两项都给。
-    /// </summary>
-    public static bool PnpSkillBonuses;
-
-    /// <summary>DND3R 种族速度档位：0 = NWN 经典（忽略种族速度），1 = PnP（racialtypes.Endurance），2 = 统一 30 尺。</summary>
-    public static int PnpRaceSpeedMode = 1;
-    /// <summary>DND3R 盔甲速度：中甲 ×0.75、重甲 ×0.666（PRC prc_speed 口径）。</summary>
-    public static bool PnpArmorSpeed = true;
-    /// <summary>DND3R 武僧快速移动。</summary>
-    public static bool PnpMonkSpeed = true;
-    /// <summary>DND3R 野蛮人快速移动。</summary>
-    public static bool PnpBarbarianSpeed = true;
 
     /// <summary>baseitems.2da 的 WeaponWield「单手」值（和 CreatureCombatRules 里的同名常量一致）。</summary>
     const int WieldOneHandedItem = 1;
@@ -77,7 +70,7 @@ public static class RulesToggles
         // 与 CreatureCombatRules.UsesTwoHands 同一口径：双手 / 双头 / 比体型大的武器（含 PRC 表拍平的原版兜底），
         // 以及单手武器而另一手空着（两用武器两手握）。弓弩不算（猛力攻击本来就只对近战）。
         bool two = main != null && bi.Get(main.BaseItem, "RangedWeapon").Length == 0
-            && TwoHandedWeapons.NeedsBothHands(bi, main.BaseItem, c.Size, TwoHandedWeapons.HasMonkeyGrip(w, c));
+            && TwoHandedWeapons.NeedsBothHands(bi, main.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(w, c));
         if (!two && wield == WieldOneHandedItem && OffHandFree(c, bi)) two = true;
         int dmg = light ? 0 : step * (two ? 2 : 1);
         return (step, dmg, two);
