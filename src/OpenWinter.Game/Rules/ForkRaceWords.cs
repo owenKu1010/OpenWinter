@@ -116,7 +116,7 @@ public static class ForkRaceWords
     {
         if (!c.Locals.Ints.TryGetValue(RequestLocal, out int req)) return false;
         Set(c, RequestLocal, 0);
-        var why = Tabletop(w) ? Do(w, c, req) : "经典规则下符文之语不起作用。";
+        var why = Tabletop(w) ? Do(w, c, req) : "Illumian words do nothing under the classic rules.";
         if (why == null) return true;
         Say(w, c, why);
         if (feat >= 0) CreatureRules.AdjustFeatUses(w, c, feat, 1);
@@ -132,54 +132,54 @@ public static class ForkRaceWords
         {
             case NextLevel:
                 Set(c, LevelLocal, Level(c) % 9 + 1);
-                Say(w, c, $"符文之语使用的环位：{Level(c)} 环。");
+                Say(w, c, $"Spell slot level for Illumian words: {Level(c)}.");
                 return null;
             case LeaveEmpty:
             {
                 int bit = 1 << Level(c), wanted = c.Locals.Ints.GetValueOrDefault(EmptyWanted) ^ bit;
                 Set(c, EmptyWanted, wanted);
-                Say(w, c, (wanted & bit) != 0 ? $"下次休息时留空一个 {Level(c)} 环法术位（要有没准备法术的空位）。" : $"不再留空 {Level(c)} 环法术位。");
+                Say(w, c, (wanted & bit) != 0 ? $"A level {Level(c)} spell slot will be left empty at your next rest (you need a slot with nothing prepared in it)." : $"A level {Level(c)} spell slot will no longer be left empty.");
                 return null;
             }
             case NextMeta: return PickMeta(w, c);
         }
-        if (!Has(w, c, req)) return "你的能量符文没有组成这个符文之语。";
+        if (!Has(w, c, req)) return "Your power sigils do not form this Illumian word.";
         bool free = req == Vaulnaen;
         int cost = req == Vaulkrau ? TurnEconomy.Immediate : TurnEconomy.Swift;
-        if (!free && TurnEconomy.Check(w, c, cost, TurnEconomy.PnpMode) != null) return "这一轮的迅捷或直觉动作已经用掉了。";
+        if (!free && TurnEconomy.Check(w, c, cost, TurnEconomy.PnpMode) != null) return "You have already used your swift or immediate action this round.";
         int level = Level(c);
         switch (req)
         {
             case Hoonvaul or Uurhoon or Vaulaesh or Vaulkrau or Vaulnaen or Vauluur:
-                if (!SpendSlot(w, c, level)) return $"没有可以牺牲的 {level} 环法术位（已准备法术的不算）。";
+                if (!SpendSlot(w, c, level)) return $"You have no level {level} spell slot to sacrifice (slots with a prepared spell do not count).";
                 if (free) States.GetOrCreateValue(c).FreeLevel = level;
                 else Start(w, c, req, level, req == Uurhoon ? 60.0 * level : Round);
                 break;
             case Aeshoon:
             {
                 int wis = CreatureRules.AbilityModifier(w, c, NwRules.AbilityWis);
-                if (wis <= 0) return "你的感知没有调整加值。";
-                if (!SpendTurning(w, c, 1)) return "没有驱散（或斥喝）不死生物的次数了。";
+                if (wis <= 0) return "You have no Wisdom bonus.";
+                if (!SpendTurning(w, c, 1)) return "You have no uses of turn (or rebuke) undead left.";
                 Start(w, c, req, wis, Round);
                 break;
             }
             case Hoonkrau:
-                if (!SpendTurning(w, c, 1)) return "没有驱散（或斥喝）不死生物的次数了。";
+                if (!SpendTurning(w, c, 1)) return "You have no uses of turn (or rebuke) undead left.";
                 // To the end of the next turn. Turning helps healing, rebuking helps harming.
                 Start(w, c, req, CreatureRules.GoodEvil(c.GoodEvil) == NwRules.AlignEvil ? 2 : 1, Round * 2);
                 break;
             case Naenhoon:
             {
                 int meta = c.Locals.Ints.GetValueOrDefault(MetaLocal);
-                if (meta == 0 || !ForkMetaMagic.HasFeats(w, c, meta)) return "先选一种你会的超魔。";
-                if (!SpendTurning(w, c, Math.Max(1, ForkMetaMagic.TotalCost(w, null, meta)))) return "驱散（或斥喝）不死生物的次数不够。";
+                if (meta == 0 || !ForkMetaMagic.HasFeats(w, c, meta)) return "Choose a metamagic you know first.";
+                if (!SpendTurning(w, c, Math.Max(1, ForkMetaMagic.TotalCost(w, null, meta)))) return "You do not have enough uses of turn (or rebuke) undead left.";
                 Set(c, ArmedMeta, meta);
                 break;
             }
-            default: return "这个符文之语会自动生效。";
+            default: return "This Illumian word works by itself.";
         }
         if (!free) TurnEconomy.Note(w, c, cost);
-        Say(w, c, "符文之语生效。");
+        Say(w, c, "The Illumian word takes effect.");
         return null;
     }
 
@@ -193,12 +193,12 @@ public static class ForkRaceWords
     static string? PickMeta(World w, Creature c)
     {
         var known = new[] { 1, 2, 4, 8, 16, 32 }.Concat(ForkMetaMagic.Listed(w).Select(m => m.Meta)).Distinct().Where(m => ForkMetaMagic.HasFeats(w, c, m)).ToList();
-        if (known.Count == 0) return "你没有任何超魔专长。";
+        if (known.Count == 0) return "You have no metamagic feats.";
         int next = known[(known.IndexOf(c.Locals.Ints.GetValueOrDefault(MetaLocal)) + 1) % known.Count];
         Set(c, MetaLocal, next);
         int feat = ForkMetaMagic.FeatsOf(w, next).First();
         string by = ForkMetaMagic.HeightenBy(next) is > 0 and var n ? $" +{n}" : "";
-        Say(w, c, $"意志之质使用的超魔：{Progression.ProgressionRules.FeatName(w, feat)}{by}（消耗 {Math.Max(1, ForkMetaMagic.TotalCost(w, null, next))} 次驱散）。");
+        Say(w, c, $"Metamagic for Naenhoon: {Progression.ProgressionRules.FeatName(w, feat)}{by} (costs {Math.Max(1, ForkMetaMagic.TotalCost(w, null, next))} turning uses).");
         return null;
     }
 
@@ -383,7 +383,7 @@ public static class ForkRaceFeats
         int now = c.Locals.Ints.GetValueOrDefault(FavorLocal);
         if ((now & kind) == 0 || !ForkRaceWords.Tabletop(w)) return 0;
         ForkRaceWords.Set(c, FavorLocal, now & ~kind);
-        if (c.IsPC) w.Output?.SendMessage(c, "魔鬼恩宠：这次掷骰 +2。");
+        if (c.IsPC) w.Output?.SendMessage(c, "Devil's Favor: +2 on this roll.");
         return 2;
     }
 

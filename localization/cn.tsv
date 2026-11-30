@@ -2131,3 +2131,19 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+Illumian words do nothing under the classic rules.	经典规则下符文之语不起作用。
+Spell slot level for Illumian words: {0}.	符文之语使用的环位：{0} 环。
+A level {0} spell slot will be left empty at your next rest (you need a slot with nothing prepared in it).	下次休息时留空一个 {0} 环法术位（要有没准备法术的空位）。
+A level {0} spell slot will no longer be left empty.	不再留空 {0} 环法术位。
+Your power sigils do not form this Illumian word.	你的能量符文没有组成这个符文之语。
+You have already used your swift or immediate action this round.	这一轮的迅捷或直觉动作已经用掉了。
+You have no level {0} spell slot to sacrifice (slots with a prepared spell do not count).	没有可以牺牲的 {0} 环法术位（已准备法术的不算）。
+You have no Wisdom bonus.	你的感知没有调整加值。
+You have no uses of turn (or rebuke) undead left.	没有驱散（或斥喝）不死生物的次数了。
+Choose a metamagic you know first.	先选一种你会的超魔。
+You do not have enough uses of turn (or rebuke) undead left.	驱散（或斥喝）不死生物的次数不够。
+This Illumian word works by itself.	这个符文之语会自动生效。
+The Illumian word takes effect.	符文之语生效。
+You have no metamagic feats.	你没有任何超魔专长。
+Metamagic for Naenhoon: {0} (costs {1} turning uses).	意志之质使用的超魔：{0}（消耗 {1} 次驱散）。
+Devil's Favor: +2 on this roll.	魔鬼恩宠：这次掷骰 +2。
