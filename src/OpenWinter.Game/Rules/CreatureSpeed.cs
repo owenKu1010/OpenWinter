@@ -19,6 +19,6 @@ public static partial class CreatureRules
         return feet > 0 ? feet : (int)HumanSpeedFeet;
     }
 
-    /// <summary>The factor the race's speed puts on movement (1 for a human, under classic rules, and without ForkSpeed).</summary>
-    public static float RaceSpeedFactor(World world, Creature c) => Tabletop(world) ? RaceSpeedFeet(world, c) / HumanSpeedFeet : 1f;
+    /// <summary>The factor the race's speed and difficult ground (<see cref="ForkTerrain"/>) put on movement: 1 for a human on open ground, and under classic rules.</summary>
+    public static float RaceSpeedFactor(World world, Creature c) => Tabletop(world) ? RaceSpeedFeet(world, c) / HumanSpeedFeet * ForkTerrain.SpeedFactor(world, c) : 1f;
 }
