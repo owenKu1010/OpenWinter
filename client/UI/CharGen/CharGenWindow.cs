@@ -608,7 +608,9 @@ public partial class CharGenWindow : UiTheme.Window
 
     readonly ClassCards _classCards = new(), _raceCards = new();
 
-    bool _prestigeTab;
+    enum ClassTab { All, Base, Prestige }
+
+    ClassTab _classTab = ClassTab.Base;
 
     /// <summary>Where the portrait and package lists were scrolled to, for the redraw after a pick.</summary>
     readonly Dictionary<string, int> _scrolls = new();
@@ -619,22 +621,22 @@ public partial class CharGenWindow : UiTheme.Window
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        // Two tabs: the classes to start with, and the prestige classes (not takeable at level 1, listed so a new player can see what the game offers).
+        // Tabs: every class, the classes to start with, and the prestige classes (not takeable at level 1, listed so a new player can see what the game offers).
         var tabs = Ui.HBox(6);
         var group = new ButtonGroup();
-        foreach (var (text, prestige) in new[] { ("Base classes", false), ("Prestige classes", true) })
+        foreach (var (text, which) in new[] { ("All classes", ClassTab.All), ("Base classes", ClassTab.Base), ("Prestige classes", ClassTab.Prestige) })
         {
-            var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _prestigeTab == prestige, FocusMode = FocusModeEnum.None, Name = prestige ? "PrestigeTab" : "BaseTab" };
-            tab.Pressed += () => { if (_prestigeTab != prestige) { _prestigeTab = prestige; _classCards.ScrollToTop(); Render(); } };
+            var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _classTab == which, FocusMode = FocusModeEnum.None, Name = $"{which}Tab" };
+            tab.Pressed += () => { if (_classTab != which) { _classTab = which; _classCards.ScrollToTop(); Render(); } };
             tabs.AddChild(tab);
         }
         column.AddChild(tabs);
-        if (_prestigeTab) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
+        if (_classTab != ClassTab.Base) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
         column.AddChild(scroll);
         _classCards.KeepScroll(scroll);
         _f.Content.AddChild(column);
-        foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && c.Bool("prestige") == _prestigeTab).OrderBy(c => c.Name))
+        foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && (_classTab == ClassTab.All || c.Bool("prestige") == (_classTab == ClassTab.Prestige))).OrderBy(c => c.Name))
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -642,7 +644,7 @@ public partial class CharGenWindow : UiTheme.Window
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
-            if (_prestigeTab)
+            if (c.Bool("prestige"))
             {
                 // Browsing only: shows the class's description without choosing it.
                 card.Disabled = true;
@@ -659,7 +661,7 @@ public partial class CharGenWindow : UiTheme.Window
             grid.AddChild(card);
         }
         _classCards.Apply();
-        if (!_prestigeTab && m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
+        if (_classTab != ClassTab.Prestige && m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
     }
 
     void ShowClass(ChargenEntry c)

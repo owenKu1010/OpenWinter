@@ -16,7 +16,7 @@
 | Scripts: keep translated text in json | 脚本字串放进 JSON 时原本逐位元组当 Windows-1252 处理，NUI 视窗里脚本组出来的中文全是乱码（PRC8 升级选法术视窗的「戏法」「等级」等）；现在 Windows-1252 放不下的文字保持原样，纯英文／欧洲字元行为不变 |
 | UI: load icons from the exported pack | 发行包里只有导入后的图示、没有 SVG 原档，现代界面的字形图示（人物、背包、法术书、存档等四十多个）全部空白；改为先经资源系统载入（修正来自其他维护者提供的补丁） |
 | Class screens: pinyin, available-only, reasons | 搜索框支持拼音首字母（`zsls` → 真死灵师）；旁边的「可选」按钮只显示现在能选的职业；升级时点灰色职业会在说明上方用中文列出不能选的原因（建角画面不列原因；尚未进游戏实测） |
-| Rules: EpicLevel -1 is a base class | 原本只要有先决条件表就当进阶职业，PRC8 的基础职业（战士、法师等）因此 1 级不能选；现在 `classes.2da` 的 `EpicLevel` 为 -1 的算基础职业，表里的脚本开关照常检查（依栏位语义与资料推断，未与原版对照） |
+| Rules: EpicLevel -1 is a base class | 原本只要有先决条件表就当进阶职业，PRC8 的基础职业（战士、法师等）因此 1 级不能选；现在 `classes.2da` 的 `EpicLevel` 为 -1 的算基础职业，表里的脚本开关照常检查；本分叉新增的列（256 起）只看 `EpicLevel`，没有先决条件表的进阶职业也算进阶职业（依栏位语义与资料推断，未与原版对照） |
 | Rules: a class may use the default package it borrows | PRC 有 23 个基础职业（武士、灵能者等）没有自己的套组，`classes.2da` 指向别的职业的套组，原本会被建角检查拒绝；现在接受职业表指定的默认套组，套组画面也会列出它（建角画面尚未进游戏实测） |
 | Spells: PRC caster level for classes past 255 | PRC8 脚本按写死的职业名单算施法者等级，认不得第 256 列以后的职业；法术脚本执行期间把这些职业的加级加进 `PRC_CASTERLEVEL_ADJUSTMENT`，跑完扣回（物品、天生能力、作弊施放不加；延迟指令与范围效果心跳看不到） |
 | UI: translatable interface text | OpenWinter 写死的英文改由 `localization/cn.tsv` 提供译文（Godot 内建翻译；改译文不用编译）。目前涵盖主菜单、选项、按键、读档、建角、升级、角色卡、物品栏、商店、法术书、轮盘菜单、能力面板、DM 工具等；其他界面拼出来的句子和直接绘制的文字还没接上。参与方法见 `docs/TRANSLATING.md` |
