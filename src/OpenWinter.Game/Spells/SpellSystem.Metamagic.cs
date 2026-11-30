@@ -41,8 +41,9 @@ public sealed partial class SpellSystem
 
     public void PushContext(uint creator, int spell, bool empower)
     {
+        // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.
+        _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && (!ChainSecondary || c.Target == ChainTarget)));
         if (!empower && EnergyOverride == 0 && !ChainSecondary) return;
-        _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && c.Target == (ChainSecondary ? ChainTarget : 0)));
         _ctx.Add(new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Energy = EnergyOverride, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds });
     }
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
@@ -148,10 +149,18 @@ public class NwnxMiscPluginTests
 
     sealed class Recorder : HttpMessageHandler
     {
-        public readonly List<(HttpRequestMessage Request, string Body)> Seen = new();
+        public readonly BlockingCollection<(HttpRequestMessage Request, string Body)> Seen = new();
+
+        /// <summary>The next request sent. It is sent from the thread pool, which the other tests may keep full for seconds.</summary>
+        public (HttpRequestMessage Request, string Body) Next()
+        {
+            Assert.True(Seen.TryTake(out var one, TimeSpan.FromSeconds(60)), "no request was sent");
+            return one;
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Seen.Add((request, request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)));
+            Seen.Add((request, request.Content == null ? "" : await request.Content.ReadAsStringAsync(CancellationToken.None)));
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("pong") };
             response.Headers.Add("X-RateLimit-Remaining", "4");
             return response;
@@ -172,6 +181,9 @@ public class NwnxMiscPluginTests
             NwnxHttp.SetClient(r, new HttpMessageInvoker(recorder));
             Assert.Equal(1, Int(Call(r, "HTTPClient", "SendRequest", Issue)));
             Call(r, "WebHook", "SendWebHookHTTPS", I(1), S("bot"), S("hello"), S("/hook"), S("hooks.example.org"));
+            // Whatever those two calls had sent would be on its way before this request.
+            NwnxHttp.Send(r, new HttpRequestMessage(HttpMethod.Get, "https://last.example.org/"), 0, _ => { }, NwnxHttp.ClientFor(r));
+            Assert.Equal("last.example.org", recorder.Next().Request.RequestUri!.Host);
             Thread.Sleep(100);
             r.Step(0.05f);
             Assert.Empty(recorder.Seen);
@@ -186,10 +198,10 @@ public class NwnxMiscPluginTests
         var recorder = new Recorder();
         NwnxHttp.SetClient(r, new HttpMessageInvoker(recorder));
         Call(r, "WebHook", "SendWebHookHTTPS", I(1), S("bot"), S("hello"), S("/hook"), S("hooks.example.org"));
-        for (int i = 0; i < 200 && recorder.Seen.Count == 0; i++) Thread.Sleep(10);
-        var (req, body) = Assert.Single(recorder.Seen);
+        var (req, body) = recorder.Next();
         Assert.Equal("https://hooks.example.org/hook", req.RequestUri!.ToString());
         Assert.Equal("{\"text\":\"hello\",\"username\":\"bot\"}", body);
+        Assert.Empty(recorder.Seen);
     }
 
     [DataFact]
@@ -203,8 +215,7 @@ public class NwnxMiscPluginTests
             // Pushed as nwnx_httpclient.nss pushes the struct: custom3 first, the tag last.
             var id = Int(Call(r, "HTTPClient", "SendRequest", Issue));
             Assert.Equal(1, id);
-            for (int i = 0; i < 200 && recorder.Seen.Count == 0; i++) Thread.Sleep(10);
-            var (req, body) = Assert.Single(recorder.Seen);
+            var (req, body) = recorder.Next();
             Assert.Equal(HttpMethod.Post, req.Method);
             Assert.Equal("https://api.example.org/issues", req.RequestUri!.ToString());
             Assert.Equal("Basic", req.Headers.Authorization!.Scheme);
@@ -212,6 +223,7 @@ public class NwnxMiscPluginTests
             Assert.Equal("1", req.Headers.GetValues("X-Test").Single());
             Assert.Equal("application/json", req.Content!.Headers.ContentType!.MediaType);
             Assert.Equal("{\"a\":1}", body);
+            Assert.Empty(recorder.Seen);
             r.Step(0.05f);
 
             var popped = new List<object?> { Call(r, "HTTPClient", "GetRequest", I(id))?.Value };
