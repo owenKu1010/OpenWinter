@@ -170,6 +170,20 @@ public class PolymorphFormTests
     }
 
     [DataFact]
+    public void TheSpellbookSignatureChangesWhenTheFormChanges()
+    {
+        var s = Make();
+        var pc = s.Spawn(player: true);
+        string before = SpellbookRequests.Signature(s.World, pc);
+        s.Polymorph(pc, 68);
+        string first = SpellbookRequests.Signature(s.World, pc);
+        s.Polymorph(pc, 91); // stone golem
+        string second = SpellbookRequests.Signature(s.World, pc);
+        Assert.NotEqual(before, first);
+        Assert.NotEqual(first, second);
+    }
+
+    [DataFact]
     public void APolymorphedPlayerCastsTheFormsAbilitiesFromTheRadial()
     {
         var s = Make();

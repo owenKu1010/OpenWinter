@@ -40,6 +40,8 @@ public partial class CharacterSelectPanel : Control
         public string Race = "", Gender = "", Alignment = "", Deity = "", Description = "";
         public int[]? Abilities;
         public int Experience;
+        /// <summary>来自 OW 自己的角色库（userdata\localvault）——只有这种角色能被删除。</summary>
+        public bool Own;
     }
 
     readonly List<Hero> _heroes = new();
@@ -52,7 +54,8 @@ public partial class CharacterSelectPanel : Control
     Control _noPortrait = null!;
     TextureRect _portrait = null!;
     HBoxContainer _stats = null!;
-    Button _play = null!, _new = null!;
+    Button _play = null!, _new = null!, _delete = null!;
+    Label _deleteHint = null!;
     Control _detail = null!;
 
     public static CharacterSelectPanel Create(ClientSession session, string localVault) =>
@@ -130,39 +133,60 @@ public partial class CharacterSelectPanel : Control
         _description.AddThemeConstantOverride("line_separation", 4);
         info.AddChild(_description);
 
-        // Bottom bar.
+        // Bottom bar. 74 高：上面 16 给删除按钮那行提示，下面 48 是按钮本身；
+        // 所有子项都靠底对齐（ShrinkEnd），否则 HBox 会把按钮拉成 74 高。
         var bar = Ui.HBox(Palette.Space3);
         bar.AnchorTop = bar.AnchorBottom = 1;
         bar.AnchorRight = 1;
-        bar.OffsetLeft = 88; bar.OffsetRight = -88; bar.OffsetTop = -84; bar.OffsetBottom = -36;
+        bar.OffsetLeft = 88; bar.OffsetRight = -88; bar.OffsetTop = -110; bar.OffsetBottom = -36;
         AddChild(bar);
+        void Bottom(Control c) { c.SizeFlagsVertical = SizeFlags.ShrinkEnd; bar.AddChild(c); }
         var back = Ui.Ghost("Main Menu", () => ExitToMenu?.Invoke());
         back.Icon = Icons.Get("exit", 32);
-        bar.AddChild(back);
+        Bottom(back);
         var options = Ui.Ghost("Options", () => OpenOptions?.Invoke());
         options.Icon = Icons.Get("options", 32);
-        bar.AddChild(options);
-        bar.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0) });
-        _rulesLabel = Ui.Text("Rules", Ui.TextStyle.Secondary);
+        Bottom(options);
+        Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
+        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
         _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        bar.AddChild(_rulesLabel);
+        Bottom(_rulesLabel);
         _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
         _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
         _rules.ItemSelected += index => Rules?.Choose(index == 1);
-        bar.AddChild(_rules);
-        bar.AddChild(Ui.Spacer());
-        bar.AddChild(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
-        bar.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        Bottom(_rules);
+        Bottom(Ui.Spacer());
+        Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
+        Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        // 删除角色：和「新建角色」同一个框体尺寸与样式，只有字色是红的（红字表示危险动作）。
+        // 按钮**上面**留一行说明：删不了的时候就在这里写原因，按钮同时变灰。
+        var deleteBox = Ui.VBox(2);
+        deleteBox.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, Palette.FontSmall);
+        _deleteHint.HorizontalAlignment = HorizontalAlignment.Center;
+        _deleteHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _deleteHint.CustomMinimumSize = new Vector2(180, 18);
+        _deleteHint.MaxLinesVisible = 1;
+        _deleteHint.MouseFilter = MouseFilterEnum.Stop;
+        deleteBox.AddChild(_deleteHint);
+        _delete = Ui.Button(UiLanguage.T("Delete character"), DeleteSelected);
+        _delete.CustomMinimumSize = new Vector2(180, 48);
+        _delete.AddThemeColorOverride("font_color", Palette.Danger);
+        _delete.AddThemeColorOverride("font_hover_color", Palette.Danger.Lightened(0.3f));
+        _delete.Disabled = true;
+        deleteBox.AddChild(_delete);
+        Bottom(deleteBox);
         _new = Ui.Button("New Character", () => { Visible = false; NewCharacterRequested?.Invoke(); });
         _new.CustomMinimumSize = new Vector2(180, 48);
         _new.Visible = false;
-        bar.AddChild(_new);
+        Bottom(_new);
         _play = Ui.Primary("Play", Play);
         _play.CustomMinimumSize = new Vector2(200, 48);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);
         _play.Disabled = true;
-        bar.AddChild(_play);
+        Bottom(_play);
 
         Session.CharacterListReceived += Show;
     }
@@ -191,12 +215,7 @@ public partial class CharacterSelectPanel : Control
         if (m.Mode == VaultMode.Server) _heroes.AddRange(m.Characters.Select(c => new Hero { Entry = c }));
         else _heroes.AddRange(ReadLocalVault());
         _kicker.Text = NwnText.Strip(Session.ModuleName).ToUpperInvariant();
-        _count.Text = UiLanguage.T(m.Mode == VaultMode.Server ? "Server vault" : "Local vault") + "  ·  " + UiLanguage.F("{0} characters", _heroes.Count);
-        BuildCards();
-        _empty.Visible = _heroes.Count == 0;
-        _detail.Visible = _heroes.Count > 0;
-        _play.Disabled = _heroes.Count == 0;
-        if (_heroes.Count > 0) Select(0);
+        Present();
         if (Suppressed) { Suppressed = false; return; }
         Visible = true;
         Gameplay.PlayerInput.Blocked = true;
@@ -208,6 +227,19 @@ public partial class CharacterSelectPanel : Control
             AddChild(_notice);
         }
         Callable.From(() => { if (_cards.Count > 0) _cards[Math.Max(0, _selected)].GrabFocus(); else if (_new.Visible) _new.GrabFocus(); }).CallDeferred();
+    }
+
+    /// <summary>把当前的 <see cref="_heroes"/> 铺到界面上：首次收到列表、以及删掉一个角色之后都走这里。</summary>
+    void Present()
+    {
+        _count.Text = UiLanguage.T(_mode == VaultMode.Server ? "Server vault" : "Local vault") + "  ·  " + UiLanguage.F("{0} characters", _heroes.Count);
+        BuildCards();
+        _empty.Visible = _heroes.Count == 0;
+        _detail.Visible = _heroes.Count > 0;
+        _play.Disabled = _heroes.Count == 0;
+        if (_heroes.Count > 0) Select(0);
+        else UpdateDeleteButton();
+        Log($"Present mode={_mode} heroes={_heroes.Count} selected={_selected} deleteDisabled={_delete.Disabled}");
     }
 
     void BuildCards()
@@ -280,9 +312,14 @@ public partial class CharacterSelectPanel : Control
         var classes = rm.TwoDA("classes");
         var races = rm.TwoDA("racialtypes");
         var genders = rm.TwoDA("gender");
+        // OW 自己管的角色库（userdata\localvault）里的角色才允许删除；文档里的那个（原版 NWN 的用户目录）只读。
+        // 没有单独的 OW 角色库时（live user data 模式），LocalVault 就是 OW 在写的那个，按可删处理。
+        var ownVaults = ExtraVaults.Count > 0 ? ExtraVaults : new List<string> { LocalVault };
         var files = new[] { LocalVault }.Concat(ExtraVaults).Where(System.IO.Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase)
-            .SelectMany(dir => System.IO.Directory.EnumerateFiles(dir, "*.bic").OrderBy(p => p, StringComparer.OrdinalIgnoreCase));
-        foreach (var path in files)
+            .SelectMany(dir => System.IO.Directory.EnumerateFiles(dir, "*.bic")
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .Select(p => (Path: p, Own: ownVaults.Contains(dir, StringComparer.OrdinalIgnoreCase))));
+        foreach (var (path, own) in files)
         {
             try
             {
@@ -293,6 +330,7 @@ public partial class CharacterSelectPanel : Control
                 int gender = (int)bic.GetInt("Gender");
                 list.Add(new Hero
                 {
+                    Own = own,
                     Entry = new CharacterEntry
                     {
                         File = path,
@@ -371,7 +409,161 @@ public partial class CharacterSelectPanel : Control
         _portrait.Texture = Portrait(h.Entry.Portrait, "h", "l", "m");
         _noPortrait.Visible = _portrait.Texture == null;
         _play.Disabled = false;
+        if (_delete != null) UpdateDeleteButton();
         if (changed) FrontEndUi.FadeIn(_portrait, 0.25);
+    }
+
+    // ------------------------------------------------------------------ 删除角色
+
+    /// <summary>
+    /// 删除选中的角色：只对**本地 vault** 的角色开放（服务器 vault 的列表在服务器上，客户端没有删除接口）。
+    /// 默认先弹二次确认；确认框里勾了「不再提醒」之后，以后直接删（设置项 Interface.SkipDeleteConfirm）。
+    /// </summary>
+    void DeleteSelected()
+    {
+        Log($"DeleteSelected mode={_mode} selected={_selected} heroes={_heroes.Count} can={CanDelete()} skip={Settings.Current.Interface.SkipDeleteConfirm} file={(_selected >= 0 && _selected < _heroes.Count ? _heroes[_selected].Entry.File : "-")}");
+        if (!CanDelete())
+        {
+            // 以前这里是静默 return，看起来就像「按钮没反应」：说清楚为什么删不了。
+            ConfirmOverlay.Show(this, UiLanguage.T("Delete character"),
+                _mode == VaultMode.Server
+                    ? UiLanguage.T("Server vault characters live on the server and cannot be deleted from here.")
+                    : UiLanguage.T("This character is not a file in your local vault, so it cannot be deleted here."),
+                UiLanguage.T("Close"), () => { });
+            return;
+        }
+        var entry = _heroes[_selected].Entry;
+        if (Settings.Current.Interface.SkipDeleteConfirm) { Delete(entry); return; }
+        string name = entry.Name.Length > 0 ? entry.Name : UiLanguage.T("this character");
+        var check = new CheckBox { Text = UiLanguage.T("Don't ask again"), FocusMode = FocusModeEnum.All };
+        check.AddThemeColorOverride("font_color", Palette.TextSecondary);
+        check.AddThemeColorOverride("font_hover_color", Palette.AccentBright);
+        ConfirmOverlay.Show(this,
+            UiLanguage.T("Delete character"),
+            UiLanguage.F("{0} will be deleted from your local vault for good. This cannot be undone.", name),
+            UiLanguage.T("Delete"),
+            () =>
+            {
+                if (check.ButtonPressed) Settings.Update(s => s.Interface.SkipDeleteConfirm = true);
+                Delete(entry);
+            },
+            extra: check, danger: true);
+    }
+
+    /// <summary>
+    /// 删除按钮的可用状态与按钮上方那行原因：
+    /// 只有 **OW 自己的角色库**（`userdata\localvault`，`ExtraVaults`）里的 .bic 才亮、才删得掉；
+    /// 文档里的那个（原版 NWN 的 `Documents\Neverwinter Nights\localvault`）是只读的，按钮变暗并在上方写原因。
+    /// </summary>
+    void UpdateDeleteButton()
+    {
+        bool can = CanDelete();
+        _delete.Disabled = !can;
+        if (can)
+        {
+            _deleteHint.Text = "";
+            _deleteHint.TooltipText = "";
+            _delete.TooltipText = UiLanguage.T("Delete the chosen character from your local vault. This cannot be undone.");
+            return;
+        }
+        var (brief, reason) = DeleteBlockedReason();
+        _deleteHint.Text = brief;
+        _deleteHint.TooltipText = reason;
+        _delete.TooltipText = reason;
+    }
+
+    /// <summary>选中的角色能不能删：必须是 OW 自己角色库里的文件，而且文件还在。</summary>
+    bool CanDelete()
+    {
+        if (_mode != VaultMode.Local || _selected < 0 || _selected >= _heroes.Count) return false;
+        var hero = _heroes[_selected];
+        return hero.Own && hero.Entry.File.Length > 0 && System.IO.File.Exists(hero.Entry.File);
+    }
+
+    /// <summary>删不了的原因：<c>Brief</c> 是按钮上方那一行的短句，<c>Reason</c> 给悬浮提示用。</summary>
+    (string Brief, string Reason) DeleteBlockedReason()
+    {
+        if (_mode == VaultMode.Server)
+            return (UiLanguage.T("Server vault: read only"),
+                UiLanguage.T("Server vault characters live on the server and cannot be deleted from here."));
+        if (_selected >= 0 && _selected < _heroes.Count && !_heroes[_selected].Own)
+            return (UiLanguage.T("NWN user folder: read only"),
+                UiLanguage.T("Characters in the NWN user folder (Documents\\Neverwinter Nights\\localvault) belong to the original game; OpenWinter only deletes from its own character library (userdata\\localvault)."));
+        return ("", UiLanguage.T("Choose a character first."));
+    }
+
+    void Delete(CharacterEntry entry)
+    {
+        Log($"Delete file={entry.File}");
+        if (TryDelete(entry.File))
+        {
+            Log($"Delete ok, exists now={System.IO.File.Exists(entry.File)}");
+            _heroes.Clear();
+            _heroes.AddRange(ReadLocalVault());
+            _selected = -1;
+            Present();
+            return;
+        }
+        string why = DeleteFailure(entry.File);
+        Log($"Delete failed: {why}");
+        ConfirmOverlay.Show(this, UiLanguage.T("Delete character"),
+            UiLanguage.F("Could not delete {0}: {1}", entry.File, why), UiLanguage.T("Close"), () => { }, cancel: false);
+    }
+
+    /// <summary>
+    /// 删一个文件，尽量把它删掉：
+    /// 1. 只读属性会让 <c>File.Delete</c> 报「Access to the path is denied」，先清掉；
+    /// 2. 刚拖进角色库的文件常被杀毒 / 资源管理器 / 索引器短暂占用，重试三次、每次等 120 ms。
+    /// </summary>
+    static bool TryDelete(string file)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                var info = new System.IO.FileInfo(file);
+                if (info.Exists && info.IsReadOnly) info.IsReadOnly = false;
+                System.IO.File.Delete(file);
+                if (!System.IO.File.Exists(file)) return true;
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                Log($"  attempt {attempt}: {e.GetType().Name}: {e.Message}");
+            }
+            System.Threading.Thread.Sleep(120);
+        }
+        return !System.IO.File.Exists(file);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    static extern bool DeleteFileW(string path);
+
+    /// <summary>删不掉时再试一次 Win32 的 DeleteFileW，把真正的 Win32 错误码带出来（5 = 权限/只读，32 = 被占用）。</summary>
+    static string DeleteFailure(string file)
+    {
+        if (DeleteFileW(file) || !System.IO.File.Exists(file)) return UiLanguage.T("OK");
+        int code = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+        return code switch
+        {
+            2 => "Win32 2: file not found",
+            5 => "Win32 5 (access denied): the file is read-only, or another program holds it without sharing, or the folder denies deleting files",
+            19 => "Win32 19 (write protected)",
+            32 => "Win32 32 (sharing violation): another program (Explorer, an antivirus, the search indexer) still has it open",
+            _ => $"Win32 {code}",
+        };
+    }
+
+    /// <summary>删除相关的诊断：写 user://charselect-delete.log（只在出问题时看它）。</summary>
+    static void Log(string text)
+    {
+        try
+        {
+            using var f = Godot.FileAccess.Open("user://charselect-delete.log", Godot.FileAccess.ModeFlags.ReadWrite);
+            if (f == null) return;
+            f.SeekEnd();
+            f.StoreLine($"{Time.GetDatetimeStringFromSystem()} {text}");
+        }
+        catch { }
     }
 
     static Control StatTile(string name, int value)
@@ -409,7 +601,7 @@ public partial class CharacterSelectPanel : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Visible || _notice != null || e is not InputEventKey { Pressed: true, Echo: false } k) return;   // the note is answered first
+        if (!Visible || _notice != null || GetChildren().OfType<ConfirmOverlay>().Any() || e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode is Key.Enter or Key.KpEnter) { Play(); GetViewport().SetInputAsHandled(); }
     }
 }

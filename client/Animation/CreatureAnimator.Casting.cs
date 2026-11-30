@@ -12,7 +12,7 @@ public partial class CreatureAnimator
     // rather than recovering immediately after the half-second reach.
     bool TryCastSequence(string clip, float duration)
     {
-        if (duration <= 0 || clip is not ("castout" or "ccastout" or "castpoint" or "castup" or "castself" or "castarea" or "getlow" or "sitcross")) return false;
+        if (duration <= 0 || clip is not ("castout" or "ccastout" or "castpoint" or "casttouch" or "castup" or "castself" or "castarea" or "getlow" or "sitcross")) return false;
         string loop = clip == "sitcross" ? "sitcrossps" : clip + "lp";
         if (!HasClip(loop)) return false;
         var intro = _library.GetAnimation(clip);

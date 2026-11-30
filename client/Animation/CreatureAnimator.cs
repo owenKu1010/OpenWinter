@@ -377,6 +377,8 @@ public partial class CreatureAnimator : AnimationTree
         _customEnd = "";
         if (TryCustomSequence(clip, duration)) return;
         clip = Resolve(CustomFallback(clip));
+        // Older models may only have the point clip; touch falls back to it rather than playing nothing.
+        if (clip == "casttouch" && !HasClip(clip) && HasClip("castpoint")) clip = "castpoint";
         if (!HasClip(clip)) return;
         ResetCastSequence();
         if (clip == Pick(_profile.Idle) || clip == _profile.CombatIdle)

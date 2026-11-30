@@ -38,6 +38,9 @@ public partial class Hud : CanvasLayer
     /// <summary>回合进度条（一轮 6 秒 + 本回合已用的动作）。</summary>
     public CenterContainer TurnSlot = null!;
     /// <summary>猛力攻击挡位（点一下关闭）。</summary>
+    /// <summary>变形形态的 SPELL1-3 临时能力条（本地分支功能）。</summary>
+    public CenterContainer FormSlot = null!;
+
     public CenterContainer PowerAttackSlot = null!;
     /// <summary>寓守于攻挡位（点一下关闭）。</summary>
     public CenterContainer ExpertiseSlot = null!;
@@ -121,6 +124,11 @@ public partial class Hud : CanvasLayer
         AddChild(TurnSlot);
         UiLayout.Register("turn", UiLanguage.T("Turn actions"), TurnSlot);
         // 猛力攻击挡位：回合条下方再上一格
+        // 形态能力条：回合条上方，只有变形时由 FormAbilityBar 自己显示。
+        FormSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -90, OffsetRight = 90, OffsetTop = -170, OffsetBottom = -112 };
+        FormSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(FormSlot);
+        UiLayout.Register("formbar", UiLanguage.T("Form abilities"), FormSlot);
         PowerAttackSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -140, OffsetBottom = -114 };
         PowerAttackSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(PowerAttackSlot);

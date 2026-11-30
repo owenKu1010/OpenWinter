@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Requests;
+using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Scripting.Compiler;
 using OpenWinter.Game.WorldObjects;
@@ -118,6 +119,21 @@ public sealed class ContainerInteractionTests
             using var data = JsonDocument.Parse(sound.Json);
             Assert.Equal(expected, data.RootElement.GetProperty("resref").GetString());
         }
+    }
+
+    [DataFact]
+    public void SmashedContainerLeavesItsContentsOnTheGround()
+    {
+        var g = new Game();
+        var item = g.World.Inventory.CreateOn("nw_it_mpotion001", g.Chest, 1, "")!;
+        var area = g.Chest.Area!;
+        var at = g.Chest.Position;
+        HitPoints.Kill(g.World, g.Chest, GameObject.InvalidId);
+        g.Tick(3);
+        Assert.True(g.Chest.IsDestroyed);
+        Assert.False(item.IsDestroyed);
+        Assert.Equal(area.Id, item.Area?.Id);
+        Assert.InRange(Vector3.Distance(item.Position, at), 0, 1.5f);
     }
 
     sealed class Game

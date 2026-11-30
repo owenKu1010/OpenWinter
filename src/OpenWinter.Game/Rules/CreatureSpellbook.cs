@@ -288,17 +288,25 @@ public static partial class CreatureRules
         c.SpellSlotsLeft[(classIndex, level)] = Math.Clamp(value, 0, max);
     }
 
-    /// <summary>Number of memorisation slots at a level (at least the slots already in the list).</summary>
+    /// <summary>
+    /// Number of memorisation slots at a level (at least the slots already in the list).
+    /// 有领域法术位的职业（牧师）在普通法术位之后还多一格领域位（<see cref="EnsureDomainSlots"/>）；
+    /// 存档里已经有领域位标记时以标记的下标为准，别把它挤出去。
+    /// </summary>
     public static int MemorizedSlotCount(World w, Creature c, int cls, int level)
     {
         int ci = ClassIndex(c, cls);
         if (ci < 0 || level < 0 || level > 9 || !MemorizesSpells(w, cls)) return 0;
-        return Math.Max(SpellSlots(w, c, cls, level), c.Classes[ci].Memorized[level].Count);
+        int slots = SpellSlots(w, c, cls, level);
+        int count = Math.Max(slots, c.Classes[ci].Memorized[level].Count);
+        if (DomainSlotIndex(c, ci, level) is var marked and >= 0) return Math.Max(count, marked + 1);
+        return HasDomainSlot(w, c, ci, level) ? Math.Max(count, slots + 1) : count;
     }
 
     /// <summary>Grows a memorised list so a slot index exists.</summary>
     public static bool EnsureSlot(World w, Creature c, int cls, int level, int index)
     {
+        EnsureDomainSlots(w, c);
         int ci = ClassIndex(c, cls);
         if (ci < 0 || level < 0 || level > 9 || index < 0 || index >= MemorizedSlotCount(w, c, cls, level)) return false;
         var list = c.Classes[ci].Memorized[level];
@@ -354,6 +362,14 @@ public static partial class CreatureRules
                         }
                 }
                 return prepared ? SlotsLeft(w, c, ci, preparedLevel) : 0;
+            }
+            // 5 版下的领域位：同样只认「这一环的池子」，不是那一格还能放一次
+            if (w.FiveESpellPrep && domainLevel > 0)
+            {
+                int index = DomainSlotIndex(c, ci, domainLevel);
+                var domainList = cc.Memorized[domainLevel];
+                bool domainPrepared = index >= 0 && index < domainList.Count && domainList[index].Spell == spell && domainList[index].Ready;
+                return domainPrepared ? SlotsLeft(w, c, ci, preparedLevel) : 0;
             }
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);
         }
@@ -483,6 +499,8 @@ public static partial class CreatureRules
     public static void RestoreSpells(World w, Creature c)
     {
         EnsureInit(w, c);
+        // 休息前把领域位对齐：法术位数量可能因为升级 / +感知装备变了，领域位要跟着走
+        EnsureDomainSlots(w, c);
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         c.SpellSlotsLeft.Clear();
         ForkPsionics.Rest(c);

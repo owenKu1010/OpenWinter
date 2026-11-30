@@ -315,8 +315,11 @@ public static class HitPoints
             int physical = dealt.Where(kv => (kv.Key & PhysicalTypes) != 0).Sum(kv => kv.Value);
             if (physical > 0)
             {
+                // Ki Strike (adamantine) at monk 16 treats the hit as an adamantine weapon; the golem hides are
+                // item-property +5/+7, so their DR must not stop an unarmed monk.
+                bool adamantine = source is Creature kiMonk && CreatureRules.HasFeat(world, kiMonk, CombatK.FeatKiStrike3, ignoreUses: true);
                 Effect? bestEffect = null;
-                int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
+                int soak = ItemPropertyRules.ItemDamageReduction(world, target, power, adamantine);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
                     if (power < e.Ints[1] && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
                 int absorbed = Math.Min(physical, soak);
@@ -397,6 +400,9 @@ public static class HitPoints
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
             c.Actions.Clear();
+            // A dead player is nobody's attack target: the monster that killed her stops there instead of following
+            // her to the temple or respawn area when the death panel's Respawn is pressed (Swordflight Ch 1).
+            if (c.IsPC) world.System<CombatSystem>().StopAttacksOn(c);
             // Death strips effects except unyielding ones (state-changing effects go regardless).
             var k = EffectConstants.Of(world);
             // Native retains standalone beams on corpses. A linked removable buff

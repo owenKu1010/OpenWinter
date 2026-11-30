@@ -805,13 +805,17 @@ public partial class RadialMenu : Control
             if (e.Open != null) DrawChevron(o, _centre + dir * (Outer - 9), a, hovered ? Palette.AccentBright : Palette.AccentDim);
             if (e.Active) o.DrawCircle(rect.Position + new Vector2(rect.Size.X - 1, 1), 3.5f, Palette.Success);
 
-            // Short label under the icon.
+            // Short label under the icon. 压在 3D 场景上：只靠描边在彩色地形上仍会和背景糊成一片，
+            // 所以先垫一块半透明暗底再写字（原版给物品/动作名加底板也是这个道理）。
             const int fs = 11;
-            string label = Fit(font, UiLanguage.T(e.Label), arc - 10, fs);
+            string label = Fit(font, UiLanguage.T(e.Label), Math.Max(28f, arc - 16f), fs);
             var ts = font.GetStringSize(label, HorizontalAlignment.Left, -1, fs);
             var lp = new Vector2(c.X - ts.X / 2, rect.End.Y + 12);
-            o.DrawStringOutline(font, lp, label, HorizontalAlignment.Left, -1, fs, 3, new Color(0, 0, 0, 0.7f));
-            o.DrawString(font, lp, label, HorizontalAlignment.Left, -1, fs, e.Disabled ? Palette.TextMuted : hovered ? Palette.AccentBright : Palette.TextSecondary);
+            float ascent = font.GetAscent(fs), descent = font.GetDescent(fs);
+            o.DrawStyleBox(Styles.Box(Palette.Bg0 with { A = 0.66f }, 8, Palette.Line with { A = 0.30f }, 1, 0),
+                new Rect2(new Vector2(lp.X - 4, lp.Y - ascent - 2), new Vector2(ts.X + 8, ascent + descent + 4)));
+            o.DrawStringOutline(font, lp, label, HorizontalAlignment.Left, -1, fs, 3, new Color(0, 0, 0, 0.9f));
+            o.DrawString(font, lp, label, HorizontalAlignment.Left, -1, fs, e.Disabled ? Palette.TextMuted : hovered ? Palette.AccentBright : Palette.Text);
         }
 
         // Centre: what's hovered, else where we are.
@@ -888,7 +892,10 @@ public partial class RadialMenu : Control
         {
             var s = Fit(font, row, width, size);
             var ts = font.GetStringSize(s, HorizontalAlignment.Left, -1, size);
-            o.DrawString(font, new Vector2(at.X - ts.X / 2, y + size * 0.35f), s, HorizontalAlignment.Left, -1, size, color);
+            var p = new Vector2(at.X - ts.X / 2, y + size * 0.35f);
+            // 圆盘中心没有底图，文字直接压在 3D 场景上：不描边就会糊在地形里
+            o.DrawStringOutline(font, p, s, HorizontalAlignment.Left, -1, size, Math.Max(3, size / 3), new Color(0f, 0f, 0f, 0.82f));
+            o.DrawString(font, p, s, HorizontalAlignment.Left, -1, size, color);
             y += lh;
         }
     }

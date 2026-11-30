@@ -13,6 +13,7 @@ public partial class CreatureView : ObjectView
     public string SizeLetter { get; private set; } = "M";
 
     SpawnMessage? _spawn;
+    AreaView? _area;
 
     /// <summary>How the creature looks now (replaced on every appearance change; the inventory's paper doll follows it).</summary>
     public Appearance? CurrentAppearance => _spawn?.Appearance;
@@ -53,9 +54,9 @@ public partial class CreatureView : ObjectView
         if (HasLook) ApplyEffectAlpha();
     }
 
-    public static CreatureView Create(SpawnMessage spawn, ClientContent content)
+    public static CreatureView Create(SpawnMessage spawn, ClientContent content, AreaView? area = null)
     {
-        var view = new CreatureView { _spawn = spawn };
+        var view = new CreatureView { _spawn = spawn, _area = area };
         view.Init(spawn);
         view.Build(spawn, content);
         return view;
@@ -83,6 +84,30 @@ public partial class CreatureView : ObjectView
         var animations = content.Models.AllAnimations(animSource).ToList();
         Skeleton = ModelBuilder.BuildSkinned(model, content.Materials, null, animations.Select(a => a.Item2).ToList(), warm: true);
         AddChild(Skeleton);
+        // 狗头人形态诊断：打印模型根/脚底高度，先只对 Kobold 系列做安全贴地修正。
+        string appearanceLabel = appearance.Get(row, "LABEL");
+        string modelName = appearance.Get(row, "RACE");
+        if (appearanceLabel.Contains("Kobold", StringComparison.OrdinalIgnoreCase)
+            || modelName.Contains("kob", StringComparison.OrdinalIgnoreCase) || row is 302 or 83 or 103)
+        {
+            var globals = model.RestGlobals();
+            float minZ = float.MaxValue;
+            for (int i = 0; i < model.Parts.Count; i++)
+            {
+                if (model.Parts[i].Mesh is not { } mesh) continue;
+                foreach (var v in mesh.Vertices)
+                    minZ = MathF.Min(minZ, System.Numerics.Vector3.Transform(v, globals[i]).Z);
+            }
+            string line = $"[kobold-diag] app={row} label={appearanceLabel} model={modelName} " +
+                          $"worldPos={Position} skeletonPos={Skeleton.Position} skeletonGlobal={Skeleton.GlobalPosition} " +
+                          $"meshMinZ={(float.IsFinite(minZ) ? minZ : -1):F3} scale={Scale}";
+            GD.Print(line);
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(OS.GetUserDataDir(), "kobold-diag.log"), line + System.Environment.NewLine); }
+            catch { /* diagnostics must never break the scene */ }
+            try { System.IO.File.AppendAllText(@"C:\ai\OW工作区\临时\kobold-diag.log", line + System.Environment.NewLine); }
+            catch { /* optional development path */ }
+            SnapKoboldToGround();
+        }
         // Creature lights (a torch's) cast only creatures' shadows.
         foreach (var mi in Skeleton.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             if (mi.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off) mi.Layers |= CreatureLight.CasterLayer;
@@ -144,6 +169,65 @@ public partial class CreatureView : ObjectView
     /// In a conversation the original lets the arm down (the talk animations then move the torch with the arm) and
     /// raises it again when the conversation ends (parity/visual scene talktorch).
     /// </summary>
+    /// <summary>
+    /// Kobold-only visual correction: find the walkable floor under the model and lower the skeleton when the
+    /// animated model sits above it. Other forms are deliberately untouched (flying models need their height).
+    /// </summary>
+    void SnapKoboldToGround()
+    {
+        if (Skeleton == null) return;
+        void CenterDrop()
+        {
+            const float centerDrop = 0.50f;
+            var p = Skeleton.GetParent<Node3D>();
+            Skeleton.Position += p.GlobalTransform.Basis.Inverse() * new Vector3(0, -centerDrop, 0);
+            string center = $"[kobold-center] drop={centerDrop:F2} skeletonPos={Skeleton.Position}";
+            GD.Print(center);
+            try { System.IO.File.AppendAllText(@"C:\ai\OW工作区\临时\kobold-diag.log", center + System.Environment.NewLine); } catch { }
+        }
+        if (_area == null) { CenterDrop(); return; }
+        var world = Skeleton.GlobalPosition;
+        var from = new Vector3(world.X, world.Y + 4f, world.Z);
+        var dir = Vector3.Down;
+        float best = float.MaxValue;
+        var tris = _area.WalkTriangles;
+        for (int i = 0; i + 2 < tris.Count; i += 3)
+            if (RayTriangle(from, dir, tris[i], tris[i + 1], tris[i + 2]) is { } t && t < best) best = t;
+        if (best == float.MaxValue) { CenterDrop(); return; }
+        float floorY = from.Y - best;
+        float delta = floorY - world.Y;
+        string line = $"[kobold-snap] worldY={world.Y:F3} floorY={floorY:F3} delta={delta:F3}";
+        GD.Print(line);
+        try { System.IO.File.AppendAllText(@"C:\ai\OW工作区\临时\kobold-diag.log", line + System.Environment.NewLine); } catch { }
+        if (delta is < -0.02f and > -2f)
+        {
+            var parent = Skeleton.GetParent<Node3D>();
+            var local = parent.GlobalTransform.Basis.Inverse() * new Vector3(0, delta, 0);
+            Skeleton.Position += local;
+            return;
+        }
+        // Kobold models share the humanoid pivot/centre; the short model therefore sits above the floor.
+        CenterDrop();
+    }
+
+    static float? RayTriangle(Vector3 from, Vector3 dir, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var e1 = b - a;
+        var e2 = c - a;
+        var p = dir.Cross(e2);
+        float det = e1.Dot(p);
+        if (Math.Abs(det) < 1e-8f) return null;
+        float inv = 1f / det;
+        var s = from - a;
+        float u = s.Dot(p) * inv;
+        if (u < 0 || u > 1) return null;
+        var q = s.Cross(e1);
+        float v = dir.Dot(q) * inv;
+        if (v < 0 || u + v > 1) return null;
+        float t = e2.Dot(q) * inv;
+        return t >= 0 ? t : null;
+    }
+
     void HoldPose(Appearance a, ClientContent content, List<(string Name, OpenWinter.Content.ModelAnimation Animation, bool Inherited)> animations)
     {
         _heldPose = null;
@@ -225,3 +309,4 @@ public partial class CreatureView : ObjectView
             finishTurn: (Flags & (ObjectFlags.Dead | ObjectFlags.Dying | ObjectFlags.Talking)) == 0);
     }
 }
+

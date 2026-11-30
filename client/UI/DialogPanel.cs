@@ -182,7 +182,7 @@ public partial class DialogPanel : Control
         Visible = true;
         _speaker.Text = m.SpeakerName.Length > 0 ? m.SpeakerName : "—";
         SetPortrait(m);
-        _text.Text = Markup(m.Text);
+        _text.Text = Markup(ChatPhrases.Line(m.Text, UiLanguage.T));
         BuildReplies(m);
 
         // Reveal the line quickly; the replies fade in once it is shown (at once on a click or Space).
@@ -373,6 +373,7 @@ public partial class DialogPanel : Control
             MouseFilter = MouseFilterEnum.Stop;
             MouseDefaultCursorShape = CursorShape.PointingHand;
             var (kind, tag, text) = ParseReply(_raw);
+            text = ChatPhrases.Line(text, UiLanguage.T);
             _kind = kind;
             AddThemeStyleboxOverride("panel", Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 12, kind == ReplyKind.Normal ? 5 : 7));
             var row = Ui.HBox(Palette.Space3);
@@ -414,7 +415,7 @@ public partial class DialogPanel : Control
                 // Continue / End: quiet spaced capitals, distinct from spoken replies.
                 _label.AddThemeFontOverride("normal_font", Fonts.UiBold);
                 _label.AddThemeFontSizeOverride("normal_font_size", 12);
-                _label.Text = kind == ReplyKind.Continue ? "C O N T I N U E    ›" : "E N D   C O N V E R S A T I O N";
+                _label.Text = kind == ReplyKind.Continue ? $"{UiLanguage.T("Continue")}    ›" : UiLanguage.T("End conversation");
             }
             Recolor();
             MouseEntered += () => { _hover = true; Recolor(); };

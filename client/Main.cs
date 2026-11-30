@@ -207,6 +207,10 @@ public partial class Main : Node3D
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
+            // 本地分支：PnP 细项（二级开关，总开关为经典时由 World 侧强制关闭）
+            world.PnpSpontaneousCasting = Settings.Current.Gameplay.PnpSpontaneousCasting;
+            world.PnpNeutralClericInflict = Settings.Current.Gameplay.PnpNeutralClericInflict;
+            world.PnpDivinePower = Settings.Current.Gameplay.PnpDivinePower;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -216,6 +220,9 @@ public partial class Main : Node3D
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
+                    _server.World.PnpSpontaneousCasting = s.Gameplay.PnpSpontaneousCasting;
+                    _server.World.PnpNeutralClericInflict = s.Gameplay.PnpNeutralClericInflict;
+                    _server.World.PnpDivinePower = s.Gameplay.PnpDivinePower;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -328,6 +335,8 @@ public partial class Main : Node3D
         AddChild(effects);
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
+        // 变形形态能力条：必须在 Casting 赋值之后再建（它的 AbilityUser 依赖 Casting）
+        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting });
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();

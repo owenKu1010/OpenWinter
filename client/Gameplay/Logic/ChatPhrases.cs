@@ -8,6 +8,20 @@ namespace OpenWinter.Client.Gameplay;
 /// </summary>
 public static class ChatPhrases
 {
+    // 本地分支：偏好武器测试对话（PRC / 训练模块）：武器名保留，句子模板查表
+    static readonly Regex DeityWeapon = new(@"^You have selected (.+?) as your deity's chosen weapon\.");
+
+    // 训练模块/PRC 脚本的整句提示：即使翻译表因前缀、颜色标记或撇号差异没命中，也保证这几句中文。
+    static readonly Dictionary<string, string> KnownZh = new(StringComparer.Ordinal)
+    {
+        ["Select your Deity's favoured weapon."] = "选择你的神祇偏好的武器。",
+        ["This will grant you proficiency and weapon focus in that weapon."] = "这会让你在该武器上获得擅长与武器专攻。",
+        ["This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon."] = "这会让你在该武器上获得 1 级武器擅长、3 级武器专攻、12 级武器专精。",
+        ["You have selected {0} as your deity's chosen weapon."] = "你已选择 {0} 作为你神祇的偏好武器。",
+        ["Is this correct?"] = "这样对吗？",
+        ["Yes"] = "是",
+        ["No"] = "否",
+    };
     static readonly Regex Damage = new(@"^(.+?) damages (.+): (-?\d+) \(((?:-?\d+ [A-Za-z]+ ?)+)\)$");
     static readonly Regex Part = new(@"(-?\d+) ([A-Za-z]+)");
     static readonly Regex Kill = new(@"^(.+?) killed (.+)$");
@@ -45,11 +59,31 @@ public static class ChatPhrases
     };
 
     /// <param name="t">The table's translation of a text, or the text itself.</param>
+    /// <summary>本地分支兜底：少数整句提示（偏好武器选单等）即使翻译表没命中也要翻出来。</summary>
+    static string? KnownOne(string line, Func<string, string> t)
+    {
+        if (KnownZh.TryGetValue(line, out var zh)) return zh;
+        if (DeityWeapon.Match(line) is { Success: true } dw)
+            return string.Format(KnownZh["You have selected {0} as your deity's chosen weapon."], dw.Groups[1].Value);
+        return null;
+    }
+
+    /// <summary>同上，并支持「说话人: 句子」前缀（前缀原样保留）。</summary>
+    static string? Known(string line, Func<string, string> t)
+    {
+        if (KnownOne(line, t) is { } direct) return direct;
+        int cut = line.IndexOf(": ", StringComparison.Ordinal);
+        if (cut > 0 && KnownOne(line[(cut + 2)..], t) is { } tail) return line[..(cut + 2)] + tail;
+        return null;
+    }
+
     public static string Line(string text, Func<string, string> t)
     {
         var line = text.Trim();
         if (line.Length == 0) return text;
         if (t(line) is var whole && whole != line) return whole;
+        // 本地分支的兜底：整句提示（含「说话人: 」前缀）走本地表
+        if (Known(line, t) is { } known) return known;
         if (Damage.Match(line) is { Success: true } d)
         {
             var parts = Part.Replace(d.Groups[4].Value.Trim(), p => p.Groups[1].Value + " " + t(p.Groups[2].Value));

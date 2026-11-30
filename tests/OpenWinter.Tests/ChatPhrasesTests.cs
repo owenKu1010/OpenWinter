@@ -13,6 +13,10 @@ public class ChatPhrasesTests
         ["You resisted the spell."] = "你抵抗了该法术。",
         ["{0} has been scribed into the {1} spellbook."] = "{0} 已抄录进{1}的法术书。",
         ["Lore check failed (DC {0}); you cannot learn this spell yet."] = "知识检定失败（DC {0}），这个法术暂时学不会。",
+        ["Select your Deity's favoured weapon."] = "选择你的神祇偏好的武器。",
+        ["This will grant you proficiency and weapon focus in that weapon."] = "这会让你在该武器上获得擅长与武器专攻。",
+        ["You have selected {0} as your deity's chosen weapon."] = "你已选择 {0} 作为你神祇的偏好武器。",
+        ["Is this correct?"] = "这样对吗？",
     };
 
     static string Zh(string s) => Table.GetValueOrDefault(s, s);
@@ -25,6 +29,12 @@ public class ChatPhrasesTests
     [InlineData("You resisted the spell.", "你抵抗了该法术。")]
     [InlineData("Fireball has been scribed into the Archivist spellbook.", "Fireball 已抄录进Archivist的法术书。")]
     [InlineData("Lore check failed (DC 17); you cannot learn this spell yet.", "知识检定失败（DC 17），这个法术暂时学不会。")]
+    [InlineData("Select your Deity's favoured weapon.", "选择你的神祇偏好的武器。")]
+    [InlineData("牧師測試: Select your Deity's favoured weapon.", "牧師測試: 选择你的神祇偏好的武器。")]
+    [InlineData("This will grant you proficiency and weapon focus in that weapon.", "这会让你在该武器上获得擅长与武器专攻。")]
+    [InlineData("You have selected 长剑 as your deity's chosen weapon.", "你已选择 长剑 作为你神祇的偏好武器。")]
+    [InlineData("牧師測試: You have selected 长剑 as your deity's chosen weapon.", "牧師測試: 你已选择 长剑 作为你神祇的偏好武器。")]
+    [InlineData("Is this correct?", "这样对吗？")]
     [InlineData("The Fire Temple is closed.", "The Fire Temple is closed.")]
     public void TranslatesTheLineAndKeepsNames(string line, string shown) => Assert.Equal(shown, ChatPhrases.Line(line, Zh));
 

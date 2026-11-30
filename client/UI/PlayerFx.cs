@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Linq;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.HudParts;
 using OpenWinter.Client.UI.Kit;
@@ -45,7 +46,7 @@ public partial class PlayerFx : CanvasLayer
     Control _death = null!;
     bool _sawDead;
     Label _deathText = null!;
-    Button _respawn = null!, _wait = null!;
+    Button _respawn = null!, _wait = null!, _load = null!, _exit = null!;
     Control _strings = null!;
     readonly Dictionary<int, (Label Label, double Until)> _posted = new();
     HBoxContainer _effects = null!;
@@ -317,8 +318,10 @@ public partial class PlayerFx : CanvasLayer
     void ShowDeath(bool respawn, bool wait, string help)
     {
         if (DeathPanel != null) { DeathPanel(respawn, wait, help); return; }
+        _load.Visible = true;
         _respawn.Visible = respawn;
         _wait.Visible = wait;
+        _exit.Visible = true;
         _deathText.Text = help.Length > 0 ? help : "Your journey is not over. Return to the living, or wait for an ally to raise you.";
         if (_death.Visible) return;
         _sawDead = false;
@@ -371,12 +374,26 @@ public partial class PlayerFx : CanvasLayer
         var buttons = Ui.HBox(16);
         buttons.Alignment = BoxContainer.AlignmentMode.Center;
         col.AddChild(Ui.Pad(buttons, 0, 10, 0, 0));
+        _load = Ui.Button("Load Game", () =>
+        {
+            _death.Visible = false;
+            // The HUD is hidden in cutscene mode (where a module may show this panel); the save list lives in it.
+            Hud.Visible = true;
+            if (LoadGame != null) { LoadGame(); return; }
+            GetTree().Root.FindChildren("*", "", true, false).OfType<SaveLoadPanel>().FirstOrDefault()
+                ?.Open(SaveLoadPanel.Mode.Load);
+        });
+        _load.CustomMinimumSize = new Vector2(170, 44);
+        buttons.AddChild(_load);
         _respawn = Ui.Primary("Respawn", () => { Session.Request("respawn"); _death.Visible = false; });
         _respawn.CustomMinimumSize = new Vector2(170, 44);
         buttons.AddChild(_respawn);
         _wait = Ui.Button("Wait for help", () => _death.Visible = false);
         _wait.CustomMinimumSize = new Vector2(170, 44);
         buttons.AddChild(_wait);
+        _exit = Ui.Button("Exit Game", () => { if (ExitGame != null) ExitGame(); else GetTree().Quit(); });
+        _exit.CustomMinimumSize = new Vector2(170, 44);
+        buttons.AddChild(_exit);
     }
 
     // ----- cutscenes and camera -----
@@ -503,6 +520,11 @@ public partial class PlayerFx : CanvasLayer
 
     /// <summary>Set by the HUD: opens the buff list window.</summary>
     public Action? OpenBuffs;
+
+    /// <summary>Set by the HUD: the death panel's Load Game button opens the save/load window.</summary>
+    public Action? LoadGame;
+    /// <summary>Set by the HUD: the death panel's Exit Game button leaves to the main menu.</summary>
+    public Action? ExitGame;
 
     /// <summary>服务端下发的当前法术效果（名字、图标 resref、剩余秒数、是否自己施放）。</summary>
     public readonly List<(int Spell, string Name, string Icon, double Remaining, bool Self, bool HasSpell)> Buffs = new();

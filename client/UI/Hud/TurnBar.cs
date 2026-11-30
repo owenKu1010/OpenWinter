@@ -89,6 +89,9 @@ public partial class TurnBar : Control
 
     /// <summary>把「回合动作规则」同步给服务端（服务端按 PnP 模式决定轮边界重置借机攻击）。</summary>
     bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar;
+    // 本地分支：种族速度细项
+    int _sentSpeedMode = -1;
+    bool _sentArmorSpeed, _sentMonkSpeed, _sentBarbarianSpeed;
 
     void SyncRules()
     {
@@ -101,7 +104,11 @@ public partial class TurnBar : Control
         bool ea = game.PnpExpertise;
         bool crit = game.PnpCritNoStack;
         bool familiar = game.PnpFamiliars;
-        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar) return;
+        int speedMode = game.PnpRaceSpeedMode;
+        bool armorSpeed = game.PnpArmorSpeed;
+        bool monkSpeed = game.PnpMonkSpeed;
+        bool barbarianSpeed = game.PnpBarbarianSpeed;        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar
+            && speedMode == _sentSpeedMode && armorSpeed == _sentArmorSpeed && monkSpeed == _sentMonkSpeed && barbarianSpeed == _sentBarbarianSpeed) return;
         _sentRules = true;
         _sentPnp = pnp;
         _sentArmor = armor;
@@ -109,7 +116,11 @@ public partial class TurnBar : Control
         _sentEa = ea;
         _sentCrit = crit;
         _sentFamiliar = familiar;
-        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
+        _sentSpeedMode = speedMode;
+        _sentArmorSpeed = armorSpeed;
+        _sentMonkSpeed = monkSpeed;
+        _sentBarbarianSpeed = barbarianSpeed;
+        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, speedMode, armorSpeed, monkSpeed, barbarianSpeed, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
     }
 
     public override void _Process(double delta)

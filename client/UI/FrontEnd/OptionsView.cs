@@ -1,4 +1,4 @@
-﻿using OpenWinter.Client.Preferences;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.Kit;
 using Godot;
 
@@ -12,6 +12,8 @@ namespace OpenWinter.Client.UI.FrontEnd;
 /// </summary>
 public partial class OptionsView : VBoxContainer
 {
+    /// <summary>当前二级页返回时要恢复的上级动作（本地分支：二级页不随一级菜单关闭）。</summary>
+    Action? _subParent;
     public enum Page { Graphics, Audio, Controls, Interface, Gameplay, Updates, Credits }
 
     /// <summary>Called when the view wants to be closed (after keep / discard was settled).</summary>
@@ -136,6 +138,7 @@ public partial class OptionsView : VBoxContainer
         // 切换一级菜单（如界面/控制/游戏玩法）时必须回到一级页；
         // 旧实现保留 _sub，导致上一个二级页的内容跟着新一级页继续显示。
         _sub = null;
+        _subParent = null;
         _tabs[page].ButtonPressed = true;
         Rebuild();
     }
@@ -515,6 +518,19 @@ public partial class OptionsView : VBoxContainer
             g.PnpExpertise, v => g.PnpExpertise = v);
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
+
+        // ---- 本地分支：PnP 二级开关（总开关选「经典」时不生效）----
+        Toggle("Spontaneous conversion (PnP)", "On: a prepared cleric or druid spell can be traded for a cure, an inflict or a summon. Off: no conversion.", g.PnpSpontaneousCasting, v => g.PnpSpontaneousCasting = v);
+        Toggle("Neutral cleric may inflict (PnP)", "On: a neutral cleric's spontaneous conversion may pick harm instead of a cure. Off: cure only.", g.PnpNeutralClericInflict, v => g.PnpNeutralClericInflict = v);
+        Toggle("Divine Power by the book (PnP)", "On: Divine Power sets the base attack bonus to the character level, so extra attacks follow it. Off: the game's own behaviour.", g.PnpDivinePower, v => g.PnpDivinePower = v);
+
+        // ---- 本地分支：种族速度的细项（默认关，跟上游简化口径）----
+        Choice("Race speed", "Tabletop rules give each race its own land speed. The extras below are off by default, as upstream has them.",
+            new List<(int, string)> { (0, "Everyone at 30 ft"), (1, "Use the race's own speed"), (2, "Everyone at the human's 30 ft") },
+            g.PnpRaceSpeedMode, v => g.PnpRaceSpeedMode = v);
+        Toggle("Armour slows you down", "Medium armour moves at three quarters, heavy at two thirds, as PRC's speed does. Dwarves ignore it.", g.PnpArmorSpeed, v => g.PnpArmorSpeed = v);
+        Toggle("Monk fast movement", "A monk's own speed bonus (NWN's own pace, or the tabletop one when this is on).", g.PnpMonkSpeed, v => g.PnpMonkSpeed = v);
+        Toggle("Barbarian fast movement", "A barbarian's own speed bonus, the same choice as the monk's.", g.PnpBarbarianSpeed, v => g.PnpBarbarianSpeed = v);
         var skills = Ui.Text(UiLanguage.T("Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too."), Ui.TextStyle.Small);
         skills.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _content.AddChild(skills);

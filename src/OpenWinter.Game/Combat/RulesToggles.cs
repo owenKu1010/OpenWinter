@@ -32,6 +32,14 @@ public static class RulesToggles
     /// <summary>PNP 护甲/盾牌加值：装备的基础 AC 与附魔合并成「一个」护甲（盾牌）加值，同类型只取最高。</summary>
     public static bool PnpArmorBonus;
 
+    // ---- 本地分支：种族速度（二级开关；总开关为经典时这些都不生效，见 CreatureSpeed）----
+    /// <summary>0 = 一律 30 尺；1 = 用 racialtypes 的 ForkSpeed（默认）；2 = 一律人类 30 尺。</summary>
+    public static int PnpRaceSpeedMode = 1;
+    /// <summary>盔甲速度：中甲 ×0.75、重甲 ×0.666（PRC prc_speed 口径）。默认关，跟上游简化口径。</summary>
+    public static bool PnpArmorSpeed;
+    public static bool PnpMonkSpeed;
+    public static bool PnpBarbarianSpeed;
+
     /// <summary>PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）而不是 NWN 的 hen_familiar（皮克精等）。</summary>
     public static bool PnpFamiliars;
 

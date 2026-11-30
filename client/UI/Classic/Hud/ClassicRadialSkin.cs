@@ -186,9 +186,18 @@ public sealed class ClassicRadialSkin : RadialMenu.ISkin
         }
     }
 
+    /// <summary>
+    /// 悬停标签：原版只有 1 px 黑投影，压在 3D 场景上（亮地形、浅色天空）会和背景糊成一片。
+    /// 这里垫一块半透明暗底 + 保留投影，字才立得起来。原版字体是像素字，没有描边 API，
+    /// 底板是唯一可靠的加亮方式。
+    /// </summary>
     static void Shadowed(CanvasItem ci, GuiFont font, Vector2 at, string text, Color color)
     {
         at = at.Round();
+        float w = font.Measure(text), h = font.Height;
+        // 竖向多留一点：中文标签走 wide 字（另一套 TTF），它的 Height 可能比 font.Height 高
+        ci.DrawStyleBox(Styles.Box(Palette.Bg0 with { A = 0.72f }, 6, Palette.Line with { A = 0.30f }, 1, 0),
+            new Rect2(new Vector2(at.X - 5, at.Y - 4), new Vector2(w + 10, h + 8)));
         font.Draw(ci, at + new Vector2(1, 1), text, Colors.Black);
         font.Draw(ci, at, text, color);
     }

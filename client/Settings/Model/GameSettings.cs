@@ -203,6 +203,8 @@ public sealed class ControlSettings
 
 public sealed class InterfaceSettings
 {
+    /// <summary>删除角色时不再弹确认框（本地分支：选人界面的删除按钮）。</summary>
+    public bool SkipDeleteConfirm { get; set; }
     /// <summary>Interface scale (0 = automatic from the window height).</summary>
     public float UiScale { get; set; }
     public bool Glass { get; set; } = true;
@@ -349,6 +351,15 @@ public sealed class GameplaySettings
     public bool PnpExpertise { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+
+    // ---- 本地分支的 PnP 细项（上游 v0.2.0-zh.6 之后作为「经典/桌面」总开关下的二级开关）----
+    public bool PnpSpontaneousCasting { get; set; }
+    public bool PnpNeutralClericInflict { get; set; }
+    public bool PnpDivinePower { get; set; }
+    public int PnpRaceSpeedMode { get; set; } = 1;
+    public bool PnpArmorSpeed { get; set; }
+    public bool PnpMonkSpeed { get; set; }
+    public bool PnpBarbarianSpeed { get; set; }
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。

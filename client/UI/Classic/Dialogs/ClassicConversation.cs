@@ -1,3 +1,5 @@
+using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.UI.Kit;
 using OpenWinter.Net;
 using Godot;
 
@@ -132,14 +134,14 @@ public partial class ClassicConversation : Control
         if (_m is not { } m) return;
         (_name, _) = _nameFont.Layout(ClassicText.Runs(Kit.NwnText.Strip(m.SpeakerName), NameColor), float.MaxValue);
         int lines;
-        (_entry, lines) = _font.Layout(ClassicText.Runs(m.Text.Trim(), TextColor), _entryWidth);
+        (_entry, lines) = _font.Layout(ClassicText.Runs(ChatPhrases.Line(m.Text.Trim(), UiLanguage.T), TextColor), _entryWidth);
         _entryLines = lines;
         float entryBottom = _entryAt.Y + lines * LinePitch;
         float y = Math.Max(_repliesAt.Y, entryBottom + 4);
         _replies.Clear();
         foreach (var (index, text) in m.Replies)
         {
-            var (pieces, n) = _replyFont.Layout(ClassicText.Runs(text.Trim(), ReplyColor), _repliesWidth);
+            var (pieces, n) = _replyFont.Layout(ClassicText.Runs(ChatPhrases.Line(text.Trim(), UiLanguage.T), ReplyColor), _repliesWidth);
             float h = Math.Max(1, n) * LinePitch;
             _replies.Add((index, y, y + h, pieces));
             y += h;

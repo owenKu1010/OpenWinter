@@ -108,8 +108,8 @@ public partial class WorldFxPlayer : Node
             case "sound-object": (Session.Objects.GetValueOrDefault(subject) as SoundView)?.ApplyScript(d); break;
             case "weather": Weather.Set(J.I(d, "weather"), J.I(d, "lightning", -1)); break;
             case "area-fog" when area != null:
-                area.Info.SunFogAmount = (byte)Math.Clamp(J.I(d, "sun", area.Info.SunFogAmount), 0, 100);
-                area.Info.MoonFogAmount = (byte)Math.Clamp(J.I(d, "moon", area.Info.MoonFogAmount), 0, 100);
+                area.Info.SunFogAmount = (byte)Math.Clamp(J.I(d, "sun", area.Info.SunFogAmount), 0, 200);
+                area.Info.MoonFogAmount = (byte)Math.Clamp(J.I(d, "moon", area.Info.MoonFogAmount), 0, 200);
                 break;
             case "fog-color" when area != null:
             {

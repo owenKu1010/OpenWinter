@@ -413,7 +413,7 @@ public partial class ClientSession : Node3D
         long started = AreaLoadTiming.Running ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         ObjectView? view = s.Kind switch
         {
-            ObjectKind.Creature => CreatureView.Create(s, Content),
+            ObjectKind.Creature => CreatureView.Create(s, Content, Area),
             ObjectKind.Placeable or ObjectKind.Door or ObjectKind.Item => StaticObjectView.Create(s, Content),
             ObjectKind.Sound => SoundView.Create(s, Content.Audio),
             ObjectKind.Trigger => TriggerView.Create(s, Area?.WalkTriangles),

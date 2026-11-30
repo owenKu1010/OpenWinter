@@ -55,6 +55,9 @@ public sealed partial class GameServer
                 EpicAttackProgression = old.EpicAttackProgression,
                 ArchvAllSpells = old.ArchvAllSpells,
                 FiveESpellPrep = old.FiveESpellPrep,
+                PnpSpontaneousCasting = old.PnpSpontaneousCasting,
+                PnpNeutralClericInflict = old.PnpNeutralClericInflict,
+                PnpDivinePower = old.PnpDivinePower,
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
                 BuffInstant = old.BuffInstant,

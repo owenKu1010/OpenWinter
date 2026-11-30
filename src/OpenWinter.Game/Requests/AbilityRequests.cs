@@ -127,6 +127,11 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
         Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
+        // 本地分支：种族速度的细项（二级开关，默认关闭；见 CreatureSpeed）
+        Combat.RulesToggles.PnpRaceSpeedMode = Math.Clamp(r.Int("speedMode", 1), 0, 2);
+        Combat.RulesToggles.PnpArmorSpeed = r.Bool("armorSpeed");
+        Combat.RulesToggles.PnpMonkSpeed = r.Bool("monkSpeed");
+        Combat.RulesToggles.PnpBarbarianSpeed = r.Bool("barbarianSpeed");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
         Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;

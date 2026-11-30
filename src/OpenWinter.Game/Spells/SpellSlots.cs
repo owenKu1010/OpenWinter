@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Spells;
@@ -67,6 +68,10 @@ public static class SpellSlots
     {
         int cl = CreatureRules.CasterLevel(w, c, cls);
         float mult = w.Resources.TwoDA("classes").GetFloat(cls, "CLMultiplier", 1f);
+        // 3.5/NWN 的圣武士、巡林客是半施法者：效果 CL = 职业等级 / 2。
+        // 如果数据已经把 CLMultiplier 设成 0.5，就不要重复减半。
+        if (cls is NwRules.ClassPaladin or NwRules.ClassRanger && mult >= 0.999f)
+            cl = Math.Max(1, cl / 2);
         if (mult > 0 && Math.Abs(mult - 1f) > 1e-4f) cl = Math.Max(1, (int)(cl * mult));
         // Script adjustments (NWNX_Creature caster level): an override replaces it, a modifier adds to it.
         if (c.Overrides is { } o)
@@ -144,6 +149,140 @@ public static class SpellSlots
         meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
             : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
 
+    static string SpellLabel(World w, int spell) => SpellTable.Get(w, spell, "Label");
+
+    static bool LabelContains(World w, int spell, string text) =>
+        SpellLabel(w, spell).Contains(text, StringComparison.OrdinalIgnoreCase);
+
+    static bool LabelStarts(World w, int spell, string text) =>
+        SpellLabel(w, spell).StartsWith(text, StringComparison.OrdinalIgnoreCase);
+
+    static bool IsCure(World w, int spell) => LabelStarts(w, spell, "Cure");
+    static bool IsInflict(World w, int spell) => LabelStarts(w, spell, "Cause");
+
+    /// <summary>
+    /// 3.5 自发转换的合法目标。牧师按阵营只能选治疗或造伤；德鲁伊只能选召唤自然盟友；
+    /// 圣武士只有开了房规才允许治疗；其它 PRC 自发职业按 spells.2da 的 SpontaneouslyCast。
+    /// </summary>
+    static bool PnpSpontaneousTarget(World w, Creature c, int cls, int spell)
+    {
+        // 3.5 圣武士没有自发转换；即使某个 2DA 把它标成 CanCastSpontaneously 也不认。
+        if (cls == NwRules.ClassPaladin) return false;
+        if (cls == NwRules.ClassCleric)
+        {
+            bool cure = IsCure(w, spell), inflict = IsInflict(w, spell);
+            if (!cure && !inflict) return false;
+            int ge = c.GoodEvil;
+            if (ge >= 70) return cure;
+            if (ge <= 30) return inflict;
+            return w.PnpNeutralClericInflict ? inflict : cure;
+        }
+        if (cls == NwRules.ClassDruid)
+            return LabelContains(w, spell, "Summon_Nature") || LabelContains(w, spell, "SummonNature");
+        return w.PnpSpontaneousCasting && CanSpontaneouslyConvert(w, cls) && SpellTable.SpontaneouslyCast(w, spell);
+    }
+
+    static bool PnpClassCanConvert(World w, int cls) =>
+        w.PnpSpontaneousCasting && cls != NwRules.ClassPaladin && CanSpontaneouslyConvert(w, cls);
+
+    /// <summary>
+    /// 5 版风格准备（<see cref="World.FiveESpellPrep"/>）下的自发转换：准备的是「种类」，次数在按环的
+    /// 池子里（<see cref="CreatureRules.SlotsLeft"/>）。烧掉的必须是池子里的一格，**不能**去翻某个已准备
+    /// 条目的 Ready —— 那样一次转换就把那个法术从今天的准备里整个抹掉，可用次数也不跟着池子走，
+    /// 等于把 5 版准备又变回逐格准备。
+    /// </summary>
+    /// <param name="spellLevel">GetLastSpellLevel 用的法术自身环数（含升阶）。</param>
+    /// <param name="sameLevelOnly">原版口径只烧同环；3.5 是「同环或更高环」，优先烧最低的可用环。</param>
+    static SpellSlot? FindFiveESpontaneous(World w, Creature c, int ci, int spell, int meta, int spellLevel, bool sameLevelOnly)
+    {
+        var cc = c.Classes[ci];
+        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        if (level < 0 || level > 9) return null;
+        int m = meta == MetaAny ? NwRules.MetaNone : meta;
+        if (!AllowsMeta(w, spell, m)) return null;
+        if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
+        int needed = level + CreatureRules.MetaMagicCost(w, c, m);
+        if (needed > 9) return null;
+        int last = sameLevelOnly ? needed : 9;
+        for (int slotLevel = needed; slotLevel <= last; slotLevel++)
+            if (CreatureRules.SlotsLeft(w, c, ci, slotLevel) > 0)
+                return new SpellSlot
+                {
+                    Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
+                    SpellLevel = spellLevel, Meta = m, Spontaneous = true, FiveE = true,
+                };
+        return null;
+    }
+
+    /// <summary>
+    /// 5 版风格准备下的领域位施法。领域位在 5 版模型里同样是「一个种类」：法术必须真的准备在
+    /// 这一环的领域位里（睡觉之后才算准备好），但**次数**从这一环的池子扣，不是「这一格放一次就没了」。
+    /// 领域法术本来就不在职业表上，所以它靠这一格拿到「可准备」，靠池子拿到次数。
+    /// </summary>
+    static SpellSlot? FindFiveEDomain(World w, Creature c, int ci, int spell, int meta, int domainLevel)
+    {
+        var cc = c.Classes[ci];
+        int m = meta == MetaAny ? NwRules.MetaNone : meta;
+        if (!AllowsMeta(w, spell, m)) return null;
+        if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
+        int slotLevel = domainLevel + CreatureRules.MetaMagicCost(w, c, m);
+        if (slotLevel > 9) return null;
+        // 领域位里必须备着这一条（Ready = 休息过；5 版里它不代表次数）
+        int index = CreatureRules.DomainSlotOf(w, c, ci, domainLevel);
+        var list = cc.Memorized[domainLevel];
+        if (index < 0 || index >= list.Count || list[index].Spell != spell || !list[index].Ready) return null;
+        if (!FreeCantrip(w, c, domainLevel, m) && CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
+        return new SpellSlot
+        {
+            Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
+            SpellLevel = domainLevel, Meta = m, FiveE = true, Domain = true,
+        };
+    }
+
+    /// <summary>把已准备的法术换成 3.5 同环或更低环的自发法术；返回被烧掉的准备格。</summary>
+    static SpellSlot? FindPnpSpontaneous(World w, Creature c, int ci, int spell, int meta)
+    {
+        var cc = c.Classes[ci];
+        if (!PnpSpontaneousTarget(w, c, cc.Class, spell)) return null;
+        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        if (level < 0 || level > 9) return null;
+        // 5 版风格准备：种类留着，扣池子里的一格。
+        if (w.FiveESpellPrep) return FindFiveESpontaneous(w, c, ci, spell, meta, level, sameLevelOnly: false);
+        int m = meta == MetaAny ? NwRules.MetaNone : meta;
+        if (!AllowsMeta(w, spell, m)) return null;
+        if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
+        int needed = level + CreatureRules.MetaMagicCost(w, m);
+        if (needed > 9) return null;
+        // 同环或更高环的任意已准备法术都可以烧；优先烧最低的可用环，省高级位。
+        for (int slotLevel = needed; slotLevel < 10; slotLevel++)
+        {
+            var list = cc.Memorized[slotLevel];
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Spell < 0 || !list[i].Ready) continue;
+                return new SpellSlot
+                {
+                    Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = i,
+                    SpellLevel = level, Meta = m, Spontaneous = true,
+                    Domain = c.DomainSlots.Contains((ci, slotLevel, i)),
+                };
+            }
+        }
+        return null;
+    }
+
+    /// <summary>书页「自发转换」区：这个职业在当前设置下能转换出的目标法术。</summary>
+    public static List<(int Spell, int Level)> PnpSpontaneousCandidates(World w, Creature c, int ci)
+    {
+        var result = new List<(int, int)>();
+        var cc = c.Classes[ci];
+        if (!PnpClassCanConvert(w, cc.Class)) return result;
+        for (int level = 0; level < 10; level++)
+            foreach (int spell in ProgressionRules.ClassSpells(w, cc.Class, level, cc.School))
+                if (PnpSpontaneousTarget(w, c, cc.Class, spell))
+                    result.Add((spell, level));
+        return result.Distinct().OrderBy(x => x.Item2).ThenBy(x => x.Item1).ToList();
+    }
     /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
     static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !Combat.ForkClassRules.Pnp(w);
 
@@ -156,6 +295,9 @@ public static class SpellSlots
         int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (spontaneous)
         {
+            // 3.5 圣武士没有自发转换；即使某个 2DA 把它标成能转，也不放行。
+            if (cc.Class == NwRules.ClassPaladin) return null;
+            if (PnpClassCanConvert(w, cc.Class)) return FindPnpSpontaneous(w, c, ci, spell, meta);
             if (!SpellTable.SpontaneouslyCast(w, spell) || !CanSpontaneouslyConvert(w, cc.Class) || level < 0) return null;
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
@@ -163,6 +305,9 @@ public static class SpellSlots
             if (!MayQuickenSpontaneously(w, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
+            // 5 版风格准备：同样扣池子，不再把某个已准备条目置灰；原版口径仍然只烧同环。
+            if (w.FiveESpellPrep)
+                return FindFiveESpontaneous(w, c, ci, spell, meta, level + ForkMetaMagic.HeightenBy(m), sameLevelOnly: true);
             var list = cc.Memorized[slotLevel];
             for (int i = 0; i < list.Count; i++)
                 if (list[i].Spell >= 0 && list[i].Ready && !c.DomainSlots.Contains((ci, slotLevel, i)))
@@ -185,6 +330,16 @@ public static class SpellSlots
             level = domainLevel;
         }
         if (level < 0) return null;
+        // 5 版风格准备下的领域位：领域位也只是「一个种类」，次数走这一环的池子。
+        // 不这样处理的话，领域法术放一次就整天没了（逐格准备的模型），和同环普通准备的法术不一致。
+        if (w.FiveESpellPrep && domain) return FindFiveEDomain(w, c, ci, spell, meta, level);
+        // 玩家直接点「自发转换」时 spontaneous=true 已在上面的分支处理；脚本/快捷栏
+        // 用普通施法时也允许自动转换（只有目标确实是合法自发法术才会返回槽）。
+        if (!spontaneous && PnpClassCanConvert(w, cc.Class))
+        {
+            var pnpSlot = FindPnpSpontaneous(w, c, ci, spell, meta);
+            if (pnpSlot != null) return pnpSlot;
+        }
         // 5 版风格准备：已准备的是「种类」；施放时按法术实际占用的环位扣一个法术位，
         // 不再寻找某个具体已准备/未用的格子。
         if (w.FiveESpellPrep && !domain)

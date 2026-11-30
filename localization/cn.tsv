@@ -2130,3 +2130,41 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+
+# ---- 本地分支独有的词条（合并自 2026-11-30 本地工作，上游 zh.6 尚未包含）----
+Critical: {0} / x{1}	重击：{0} / x{1}
+Delete	删除
+Delete character	删除角色
+{0} will be deleted from your local vault for good. This cannot be undone.	{0} 将从你的本地角色库里永久删除，无法恢复。
+Delete the chosen character from your local vault. This cannot be undone.	从本地角色库里删除选中的角色，无法恢复。
+Server vault characters live on the server and cannot be deleted from here.	服务器角色库里的角色保存在服务器上，不能在这里删除。
+Don't ask again	不再提醒
+this character	这个角色
+This character is not a file in your local vault, so it cannot be deleted here.	这个角色不是本地角色库里的文件，不能在这里删除。
+Could not delete {0}: {1}	无法删除 {0}：{1}
+Server vault: read only	服务器角色库：只读
+NWN user folder: read only	文档角色库：只读
+Characters in the NWN user folder (Documents\Neverwinter Nights\localvault) belong to the original game; OpenWinter only deletes from its own character library (userdata\localvault).	文档里的 NWN 用户目录（Documents\Neverwinter Nights\localvault）属于原版游戏，OpenWinter 只删自己角色库（userdata\localvault）里的角色。
+Choose a character first.	先选一个角色。
+Weapon critical	武器重击
+Threat range	威胁范围
+Multiplier	倍率
+Weapon	武器
+The lowest d20 attack roll that threatens a critical hit, and how many times the damage is multiplied when that critical is confirmed. Keen, Improved Critical, Ki Critical and Increased Multiplier are already counted.	从哪一点 d20 起算重击（最低的攻击骰），以及确认重击后伤害翻几倍。锐锋、精通重击、武器大师的 Ki Critical 与 Increased Multiplier 都已经算在里面。
+3.5 Divine Power (extra attacks)	3.5 神能（多出攻击次数）
+On: D&D 3.5 Divine Power sets the caster's base attack bonus to its character level, so a mid-level cleric can gain extra attacks per round. Off follows the original game, where Divine Power only adds to hit, gives 1 temporary hit point per caster level and raises Strength to 18, and never adds attacks. The engine works the attacks out itself and ignores what a PRC script tries to set.	开：D&D 3.5 的《神能》把施法者的基本攻击加值改成等于其人物等级，中等级别的牧师因此每轮可能多出攻击次数。关（默认）沿用原版：神能只加命中、每施法者等级 1 点临时 HP、把力量抬到 18，从不增加攻击次数。攻击次数由引擎自己算，不认 PRC 脚本写进去的那一份。
+Tumble and Spellcraft (PnP)	翻滚 / 法术辨识（PnP）
+D&D 3.5: Tumble gives no AC, and Spellcraft gives no bonus on saves against spells (it no longer helps against their DC). Off follows the original, where every 5 ranks give +1 AC and +1 on spell saves.	按 3.5 规则：翻滚不再给 AC，法术辨识不再给对法术的豁免加值（不再帮你顶法术 DC）；关闭时按原版，每 5 级 +1 AC、+1 法术豁免。
+Click a spell to cast  ·  drag it to the action bar  ·  right-click to add it to the quickbar	点击法术施放  ·  拖到动作条  ·  右键加入快捷栏
+Select your Deity's favoured weapon.	选择你的神祇偏好的武器。
+This will grant you proficiency and weapon focus in that weapon.	这会让你在该武器上获得擅长与武器专攻。
+This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon.	这会让你在该武器上获得 1 级武器擅长、3 级武器专攻、12 级武器专精。
+You have selected {0} as your deity's chosen weapon.	你已选择 {0} 作为你神祇的偏好武器。
+Is this correct?	这样对吗？
+Yes	是
+No	否
+This level has one extra slot that only takes a spell from your domains (Prepare page).	这一环有一个额外法术位，只能准备你的领域法术（准备页）。
+Each spell level has one extra slot that only takes a spell from your domains; pick it on the Prepare page.	每一环都有一个额外法术位，只能准备你的领域法术；在准备页选择。
+Roll for ability scores	掷骰开卡
+On: the DND3R ruleset's ability generation list gains 「Roll (4d6 drop lowest)」 — six sets, assigned freely, racial adjustments on top. Off: that entry stays hidden and only the point-buy tiers are offered. Default off.	开：DND3R 规则集的属性生成里多出「掷骰（4d6 去最低）」——六组数自由分配，种族加值另算。关：那一项不显示，只提供购点档次。默认关。
+NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling (4d6 drop lowest) appears in this list once 「Roll for ability scores」 is turned on in the convenience options.	NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。在便利性调整里打开「掷骰开卡」后，这里才会多出「掷骰（4d6 去最低）」。
