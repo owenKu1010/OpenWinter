@@ -45,6 +45,29 @@ public sealed class TwoDA
         return t;
     }
 
+    /// <summary>
+    /// <paramref name="ours"/> as text, with rows <paramref name="from"/>–<paramref name="to"/> of
+    /// <paramref name="theirs"/> written into the rows that are blank here (matched column by name). A row we use is
+    /// never replaced. The first column is the row's label: blank means unused.
+    /// </summary>
+    public static byte[] Graft(TwoDA ours, TwoDA theirs, int from, int to)
+    {
+        var text = new System.Text.StringBuilder("2DA V2.0\n\n").AppendJoin(' ', ours.Columns).Append('\n');
+        int rows = Math.Max(ours.RowCount, Math.Min(to + 1, theirs.RowCount));
+        for (int r = 0; r < rows; r++)
+        {
+            bool take = r >= from && r <= to && ours.Get(r, 0).Length == 0 && theirs.Get(r, ours.Columns[0]).Length > 0;
+            text.Append(r);
+            for (int c = 0; c < ours.Columns.Length; c++)
+            {
+                var v = take ? theirs.Get(r, ours.Columns[c]) : ours.Get(r, c);
+                text.Append(' ').Append(v.Length == 0 ? "****" : v.Any(char.IsWhiteSpace) ? "\"" + v + "\"" : v);
+            }
+            text.Append('\n');
+        }
+        return Bin.Text.GetBytes(text.ToString());
+    }
+
     public int ColumnIndex(string column) => _colIndex.TryGetValue(column, out int c) ? c : -1;
 
     public string Get(int row, string column)

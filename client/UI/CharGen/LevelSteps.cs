@@ -427,7 +427,25 @@ public sealed class LevelSteps
         if (plan.PickSchool)
         {
             box.AddChild(Ui.Section("School of magic"));
-            box.AddChild(Picker(Model.Schools, ch.School, v => { ch.School = v; Changed?.Invoke(); }, "school"));
+            box.AddChild(Picker(Model.Schools, ch.School, v => { if (v != ch.School) ch.Barred.Clear(); ch.School = v; Changed?.Invoke(); }, "school"));
+            if (plan.BarredSchools > 0)
+            {
+                box.AddChild(Ui.Section(plan.BarredSchools == 1 ? "School to give up" : "Schools to give up  ·  choose two"));
+                // Neither the specialty, divination, nor "General" (rows 0, 3 and the chosen one) can be given up.
+                var rest = Model.Schools.Where(e => e.Key is >= 1 and <= 8 && e.Key != 3 && e.Key != ch.School).ToDictionary(e => e.Key, e => e.Value);
+                var line = Ui.HBox(12);
+                for (int n = 0; n < plan.BarredSchools; n++)
+                {
+                    int at = n;
+                    line.AddChild(Picker(rest, at < ch.Barred.Count ? ch.Barred[at] : -1, v =>
+                    {
+                        while (ch.Barred.Count <= at) ch.Barred.Add(-1);
+                        ch.Barred[at] = v;
+                        Changed?.Invoke();
+                    }, "school"));
+                }
+                box.AddChild(line);
+            }
         }
         if (plan.PickFamiliar)
         {

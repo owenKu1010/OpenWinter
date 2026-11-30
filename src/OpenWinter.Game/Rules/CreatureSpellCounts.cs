@@ -10,7 +10,7 @@ public static partial class CreatureRules
     {
         var cc = c.Classes[classIndex];
         var spells = w.Resources.TwoDA("spells");
-        int level = SpellLevelForClass(w, cc.Class, spell);
+        int level = SpellLevelFor(w, c, cc.Class, spell);
         if (level < 0) level = spells.GetInt(spell, "Innate", -1);
         if (level is < 0 or > 9) return 0;
 

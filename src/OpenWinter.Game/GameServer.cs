@@ -635,6 +635,21 @@ public sealed partial class GameServer : IWorldOutput
                 World.System<Rules.EffectSystem>().Apply(new Scripting.Effect { Type = type, Ints = [2, 2, 0, 0, 0, 0, 0, 0] }, 1, pc, seconds);
                 return true;
             }
+            case "buff":
+            {
+                // 快速增益（游戏自带）：把身上已准备 / 已知的自身增益法术逐个放出去。
+                // 每个都走真实法术位（SpellSlots.Find 挑位并定 CL），超魔按该位结算——不是凭空加效果。
+                var quick = Spells.QuickBuff.Candidates(World, pc);
+                if (quick.Count == 0)
+                {
+                    SendMessage(pc, "One-click buff: no self-buffs can be cast (nothing prepared, or the slots are spent).");
+                    return true;
+                }
+                ActionQueues.Clear(World, pc);
+                int queued = Spells.QuickBuff.Cast(World, pc);
+                SendMessage(pc, $"One-click buff: {queued} spells queued, each spending its slot.");
+                return true;
+            }
             case "explore" when pc.Area is { } exploreArea:
             {
                 // Development: reveals the whole area map (ExploreAreaForPlayer).
@@ -922,6 +937,7 @@ public sealed partial class GameServer : IWorldOutput
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
+        Progression.ForkLanguages.Offer(World, creature);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);
@@ -1230,6 +1246,8 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
+                    // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
+                    MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;

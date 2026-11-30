@@ -26,7 +26,8 @@ public sealed partial class CreatureCombatRules
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c) + ForkRaceWords.DamageBonus(_w, this, a, s);
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c)
+            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -41,7 +42,7 @@ public sealed partial class CreatureCombatRules
         // Not multiplied.
         if (critical)
         {
-            foreach (var p in Props(WeaponItem(a)))
+            foreach (var p in Props(a, WeaponItem(a)))
                 if (p.Type == CombatK.IpMassiveCriticals) d.Add(baseType, RollDamageCost(a.Dice, p.CostTableValue));
             if (HasWeaponFeat(c, s, WeaponFeat.OverwhelmingCritical)) d.Add(baseType, a.Dice.Roll(Math.Max(1, mult - 1), 6));
         }
@@ -54,7 +55,7 @@ public sealed partial class CreatureCombatRules
 
         // Penalties.
         int penalty = 0;
-        foreach (var p in Props(source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
+        foreach (var p in Props(a, source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)
             if (e.Type == CombatK.EffectDamageDecrease && EffectQueries.AppliesVersus(e, a.Target))
@@ -88,7 +89,7 @@ public sealed partial class CreatureCombatRules
     public int PhysicalType(AttackContext a, WeaponStats s)
     {
         int bits = WeaponDamageBits(s);
-        foreach (var p in Props(a.Weapon))
+        foreach (var p in Props(a, a.Weapon))
             if ((p.Type == CombatK.IpExtraMeleeDamageType && !a.Ranged) || (p.Type == CombatK.IpExtraRangedDamageType && a.Ranged))
                 bits |= p.SubType switch { 0 => CombatK.DamageBludgeoning, 1 => CombatK.DamagePiercing, 2 => CombatK.DamageSlashing, _ => 0 };
         int best = 0, bestScore = int.MaxValue;
@@ -210,13 +211,13 @@ public sealed partial class CreatureCombatRules
             if (a.Thrown) return str;
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
-            foreach (var p in Props(a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
+            foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
             return Math.Min(str, mighty);
         }
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
-        if (!s.Unarmed && !s.Creature && !s.IsDouble && (s.Wield == CombatK.WieldTwoHanded || s.Size > c.Size)) return str * 3 / 2;
+        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
         return str;
     }
 
@@ -243,7 +244,7 @@ public sealed partial class CreatureCombatRules
     bool UsesTwoHands(Creature c, WeaponStats s)
     {
         if (s.Unarmed || s.Creature) return false;
-        if (s.Wield == CombatK.WieldTwoHanded || s.IsDouble || s.Size > c.Size) return true;
+        if (TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
         if (s.Wield != WieldOneHandedItem) return false;
         var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         if (off == null) return true;
@@ -262,7 +263,7 @@ public sealed partial class CreatureCombatRules
         if (paStep > 0)
         {
             var st = Stats(a.Weapon);
-            if (IsLightWeapon(st)) return 0;
+            if (IsLightWeapon(st) || DervishRules.LightScimitar(_w, c, st)) return 0;
             return paStep * (UsesTwoHands(c, st) ? 2 : 1);
         }
         if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return RI("IMPROVED_POWER_ATTACK_DAMAGE_MODIFIER", 10);
@@ -300,7 +301,15 @@ public sealed partial class CreatureCombatRules
     public Dictionary<int, int> ItemDamageBonuses(Item? item, AttackContext a, int baseType)
     {
         var result = new Dictionary<int, int>();
-        foreach (var p in Props(item))
+        void Take(int typeRow, int costRow)
+        {
+            int bits = ItemPropertyRules.DamageTypeBits(typeRow);
+            if (bits == 0) return;
+            if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
+            int amount = RollDamageCost(a.Dice, costRow);
+            result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
+        }
+        foreach (var p in Props(a, item))
         {
             int typeRow;
             switch (p.Type)
@@ -312,11 +321,7 @@ public sealed partial class CreatureCombatRules
                     break;
                 default: continue;
             }
-            int bits = ItemPropertyRules.DamageTypeBits(typeRow);
-            if (bits == 0) continue;
-            if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
-            int amount = RollDamageCost(a.Dice, p.CostTableValue);
-            result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
+            Take(typeRow, p.CostTableValue);
         }
         return result;
     }

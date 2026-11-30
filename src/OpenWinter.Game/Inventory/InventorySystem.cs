@@ -692,7 +692,7 @@ public sealed partial class InventorySystem : IWorldSystem
         // Nothing can be equipped while polymorphed.
         if (c.PolymorphForm != null) return false;
         // A weapon that needs both hands goes to the main hand whichever hand it was meant for.
-        if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c.Size)) slot = 4;
+        if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
         int bit = EquipSlot.Bit(slot);
         if (Owner(item) != c) return false;
         if (c.Equipment.TryGetValue(bit, out var current) && current == item) return true;
@@ -712,10 +712,10 @@ public sealed partial class InventorySystem : IWorldSystem
         (int X, int Y)? freed = Holder(item) == c && c.Inventory.Contains(item) && item.InvX >= 0 ? (item.InvX, item.InvY) : null;
         Detach(item); // out of its bag, inventory or other slot (unequipping fires its event)
         if (c.Equipment.TryGetValue(bit, out var occupant)) Unequip(c, occupant, freed, force: true);
-        if (bit == EquipSlot.RightHand && Rules.IsTwoHanded(item.BaseItem, c.Size)
+        if (bit == EquipSlot.RightHand && Rules.IsTwoHanded(item.BaseItem, c)
             && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var left)) Unequip(c, left, freed, force: true);
         if (bit == EquipSlot.LeftHand && c.Equipment.TryGetValue(EquipSlot.RightHand, out var right)
-            && Rules.IsTwoHanded(right.BaseItem, c.Size)) Unequip(c, right, freed, force: true);
+            && Rules.IsTwoHanded(right.BaseItem, c)) Unequip(c, right, freed, force: true);
 
         c.Equipment[bit] = item;
         item.Possessor = c.Id;

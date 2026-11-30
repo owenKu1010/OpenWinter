@@ -71,7 +71,12 @@ public static class SpellTable
     /// <summary>UserType: 1 spell, 2 special ability, 3 feat, 4 item power.</summary>
     public static int UserType(World w, int spell) => Table(w).GetInt(spell, "UserType", 1);
     /// <summary>Bit mask of METAMAGIC_* the spell accepts.</summary>
-    public static int MetaMagicMask(World w, int spell) => Table(w).GetInt(spell, "MetaMagic", 0);
+    public static int MetaMagicMask(World w, int spell)
+    {
+        int mask = Table(w).GetInt(spell, "MetaMagic", 0);
+        // Persistent Spell is for spells with a personal range; a module's table lists every lasting spell.
+        return (mask & Rules.ForkMetaMagic.Persistent) != 0 && !IsPersonal(w, spell) ? mask & ~Rules.ForkMetaMagic.Persistent : mask;
+    }
     public static bool SpontaneouslyCast(World w, int spell) => Table(w).GetInt(spell, "SpontaneouslyCast", 0) != 0;
     public static int Counter1(World w, int spell) => Table(w).GetInt(spell, "Counter1", -1);
     public static int Counter2(World w, int spell) => Table(w).GetInt(spell, "Counter2", -1);

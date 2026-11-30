@@ -122,8 +122,9 @@ public static class UpdateInstaller
             Settings.Commit(next);
         }
         var note = Ui.Text("", Ui.TextStyle.Secondary);
-        note.AnchorLeft = note.AnchorRight = 0.5f; note.AnchorTop = note.AnchorBottom = 1;
-        note.OffsetLeft = -300; note.OffsetRight = 300; note.OffsetTop = -64; note.OffsetBottom = -32;
+        // Top centre, above the logo: the bottom of the screen is the menu list and the footer.
+        note.AnchorLeft = note.AnchorRight = 0.5f; note.AnchorTop = note.AnchorBottom = 0;
+        note.OffsetLeft = -300; note.OffsetRight = 300; note.OffsetTop = 24; note.OffsetBottom = 56;
         note.HorizontalAlignment = HorizontalAlignment.Center;
         string target = ForkUpdate.TargetFolder(ProgramFolder(), asset.Tag);
         Dialogs.Confirm(host, UiLanguage.F("New version available: {0}.", latest),

@@ -147,6 +147,7 @@ public static class LevelUpRequests
         int? die = Pending.TryGetValue(c, out var roll) && roll.Class == ch.Class && roll.Level == plan.NewCharacterLevel ? roll.Die : null;
         Pending.Remove(c);
         LevelApplier.Apply(w, c, ch, plan, die);
+        ForkLanguages.Offer(w, c);
         // The original writes nothing in the chat for a level taken (levelup scene).
         if (c.IsPC)
         {

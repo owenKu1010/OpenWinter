@@ -27,6 +27,8 @@ namespace OpenWinter.Game.Society;
 /// </summary>
 public sealed class PerceptionSystem : IWorldSystem
 {
+    const string BlindsenseLocal = "OW_BLINDSENSE";
+
     public const float Interval = 4f;
     // Native creaturevispc callbacks change within 0.061-0.212s of door commands.
     // 0.1s is our responsive budget, not a measured native scheduler period.
@@ -263,6 +265,7 @@ public sealed class PerceptionSystem : IWorldSystem
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
+        hearing = MathF.Max(hearing, c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) * Rules.CreatureRules.FeetToMeters);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -277,6 +280,8 @@ public sealed class PerceptionSystem : IWorldSystem
             // Ethereal creatures are hidden from foes only: the original's player sees an ethereal merchant
             // (parity/visual scene conditions, row f).
             if (Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
+            // under the ground: a foe has no way to notice it (friends still know where it is)
+            if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
             float dist = Vector3.Distance(c.Position, t.Position);
             if (dist > sight && dist > hearing) continue;
             // In an interior area a creature in a room sealed off from the observer's is neither seen nor heard;
@@ -321,6 +326,10 @@ public sealed class PerceptionSystem : IWorldSystem
             // A player's character doesn't hear an invisible creature, whatever its Move Silently (visual scenes
             // stealthview and stealthself).
             if (hears && c.IsPC && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
+            // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
+            // by other senses. It doesn't see it, so concealment still applies.
+            if (!hears && roomsAllow && c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) is > 0 and var sense
+                && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);
         }

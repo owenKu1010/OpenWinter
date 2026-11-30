@@ -206,6 +206,7 @@ public partial class Main : Node3D
             world.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.EpicAttacks;
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
+            world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -214,6 +215,7 @@ public partial class Main : Node3D
                     _server.World.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && s.Convenience.EpicAttacks;
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
+                    _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -226,6 +228,8 @@ public partial class Main : Node3D
             }
             world.EnableScripts();
             world.Scripts!.Log = line => { GD.Print(line); VisualLog(line); };
+            // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
+            if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -325,8 +329,15 @@ public partial class Main : Node3D
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
         Spellbook = SpellbookPanel.Create(_session, Casting);
+        // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
+        Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
         hud.AddChild(Spellbook);
         QuickCast = QuickCastPanel.Create(_session, Casting);
+        // 快速增益的「队友」标签要列队伍成员；✎ 打开法术书编对应方案
+        QuickCast.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
+        QuickCast.SelfNameSource = () => _hudState?.Self?.Name;
+        QuickCast.EditBuffPlan = target => Spellbook.ShowBuffPlan(target);
+        Gameplay.BuffSet.OwnerSource = () => _hudState?.Self?.Name;
         hud.AddChild(QuickCast);
         // Action bar, radial (right-click) menu and abilities window (K).
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
@@ -383,6 +394,17 @@ public partial class Main : Node3D
         var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));
+        if (_server != null)
+            select.Rules = new CharacterSelectPanel.RulesChooser(
+                () => _server.World.ClassicRules,
+                () => _server.World.RulesFixedByModule,
+                classic =>
+                {
+                    _server.World.ChooseRules(classic);
+                    Settings.Update(s => s.Gameplay.ClassicRules = classic);
+                },
+                () => !Settings.Current.Gameplay.HideRulesNotice,
+                () => Settings.Update(s => s.Gameplay.HideRulesNotice = true));
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);

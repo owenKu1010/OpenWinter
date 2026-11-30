@@ -57,9 +57,13 @@ public sealed partial class InventorySystem
         bool spentStack = decrement && singleUse && item.StackSize > 1;
         if (spentStack) { item.StackSize--; Changed(item); }
         bool spentCharges = decrement && perUse > 0;
+        // Metamagic Spell Trigger: a wand or staff takes the armed metamagic for extra charges.
+        var (triggerMeta, extraCharges) = spentCharges && user is Creature trigger
+            ? OpenWinter.Game.Rules.ForkIncantatrix.TakeTrigger(_world, trigger, item, _world.Resources.TwoDA("iprp_spells").GetInt(prop.SubType, "SpellIndex", -1), perUse)
+            : (0, 0);
         if (spentCharges)
         {
-            item.Charges = Math.Max(0, item.Charges - perUse); // a value already read stays (ItemRules.UnitValue)
+            item.Charges = Math.Max(0, item.Charges - perUse - extraCharges); // a value already read stays (ItemRules.UnitValue)
             Changed(item);
         }
 
@@ -81,7 +85,7 @@ public sealed partial class InventorySystem
         else if (impact.Length > 0)
         {
             // The spell system runs the impact script with the item's caster level and spell context.
-            _world.System<Spells.SpellSystem>().CastFromItem(user, item, prop.SubType, targetObj, targetLoc);
+            _world.System<Spells.SpellSystem>().CastFromItem(user, item, prop.SubType, targetObj, targetLoc, triggerMeta);
         }
 
         if (!decrement || item.IsDestroyed) return true;

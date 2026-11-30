@@ -42,6 +42,12 @@ public sealed partial class World
     /// </summary>
     public bool FiveESpellPrep;
 
+    /// <summary>
+    /// 便利性调整「快速增益：瞬间施放」（默认关）。由主机的设置决定：多人时客户端请求里的 instant
+    /// 只能在主机开了这项时生效，客户端自己不能打开。
+    /// </summary>
+    public bool BuffInstant;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;
@@ -51,7 +57,11 @@ public sealed partial class World
     public CreatureFactory Creatures { get; }
     public ItemFactory Items { get; }
     public Module Module { get; } = new();
-    public readonly List<Area> Areas = new();
+    /// <summary>
+    /// The areas. Never changed in place once the module runs: a script can add or destroy a scene (CreateArea) while
+    /// the step is going through them, so the list is replaced and whoever is going through the old one finishes it.
+    /// </summary>
+    public List<Area> Areas = new();
     /// <summary>Seconds since the module started.</summary>
     public double Time { get; private set; }
     /// <summary>The world timer delayed commands run on: Time plus the jumps SetTime and SetCalendar made.</summary>
@@ -141,6 +151,7 @@ public sealed partial class World
         foreach (var f in ifo.Fields)
             if (f.Label.StartsWith("Mod_On", StringComparison.Ordinal) && f.Value is string s) Module.Scripts[f.Label] = s;
         Module.Locals.LoadFrom(ifo);
+        LoadRulesChoice();
         Register(Module);
         Clock.Load(ifo);
         Factions.Load(Resources);
@@ -466,6 +477,9 @@ public sealed partial class World
                 {
                     var before = c.Position;
                     Movement.Step(this, c, dt);
+                    Combat.ForkCompanion.CheckShared(this, c);
+                    Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.CreatureRules.StepBurrow(this, c);
                     if (c.Position != before)
                     {
                         Triggers(area, c);

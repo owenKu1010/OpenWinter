@@ -73,7 +73,7 @@ public static class ScrollScribing
         int spell = ArchvSpellbook.ScrollSpell(w, item);
         if (spell < 0) return new(false, "You cannot learn anything from this item.", -1, -1);
 
-        int level = CreatureRules.SpellLevelForClass(w, classId, spell);
+        int level = CreatureRules.SpellLevelFor(w, c, classId, spell);
         if (level < 0 || level > 9) return new(false, "This spell is not on your class spell list.", spell, -1);
 
         if (level > ProgressionRules.MaxSpellLevel(w, classId, c.Classes[ci].Level))

@@ -226,7 +226,7 @@ public class SkillTests
         int animal = Enumerable.Range(0, appearances.RowCount).First(i => !appearances.Get(i, "MODELTYPE").Equals("P", StringComparison.OrdinalIgnoreCase) && appearances.Get(i, "MODELTYPE").Length > 0);
         model.AppearanceType = animal; model.Race = 8;   // an animal
         Assert.False(Disguise.CanImitate(f.World, me, model, out var why));
-        Assert.Contains("人形", why);
+        Assert.Contains("humanoid", why);
         Assert.False(Disguise.CanImitate(f.World, me, me, out _));
         model.AppearanceType = 1;
         Assert.True(Disguise.CanImitate(f.World, me, model, out _));
@@ -285,6 +285,68 @@ public class SkillTests
             grapple.Step(1f);
             Assert.Null(grapple.HolderOf(held));
         }
+    }
+
+    [DataFact]
+    public void AHoldAndPrc8sGrappleNeverTakeTheSameCreature()
+    {
+        var f = FlatArea();
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner);
+        var grapple = f.World.System<GrappleSystem>();
+        held.Locals.Ints[GrappleSystem.PrcLocal] = 1;                                  // PRC8 has it
+        Assert.False(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+        held.Locals.Ints.Remove(GrappleSystem.PrcLocal);
+        Assert.True(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+        Assert.Equal(1, held.Locals.Ints[GrappleSystem.PrcLocal]);                     // PRC8 leaves it alone
+        grapple.Release(holder);
+        Assert.False(held.Locals.Ints.ContainsKey(GrappleSystem.PrcLocal) || holder.Locals.Ints.ContainsKey(GrappleSystem.PrcLocal));
+        held.Locals.Ints[GrappleSystem.PrcLocal] = held.Locals.Ints[GrappleSystem.PrcMarkLocal] = 1;   // left over from a save
+        Assert.True(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+    }
+
+    [DataFact]
+    public void DraggingMovesBothAtMostHalfTheGrapplersSpeed()
+    {
+        var f = FlatArea();
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner);
+        var grapple = f.World.System<GrappleSystem>();
+        Assert.True(grapple.Drag(holder, held, new Vector3(10, 11, 0)));               // nearer than half speed: all the way
+        Assert.Equal(11, holder.Position.Y, 0.01f);
+        Assert.Equal(new Vector2(11, 11), new Vector2(held.Position.X, held.Position.Y));
+        var from = holder.Position;
+        Assert.True(grapple.Drag(holder, held, new Vector3(10, 18, 0)));
+        Assert.Equal(15 * 0.3048f, Vector3.Distance(from, holder.Position), 0.01f);     // 15 ft
+        Assert.Equal(1f, Vector3.Distance(holder.Position, held.Position), 0.01f);
+        held.Position = new Vector3(1, 1, 0);
+        Assert.False(grapple.Drag(holder, held, new Vector3(10, 10, 0)));              // not in hand
+    }
+
+    [DataFact]
+    public void ANetSlowsAndHampersUntilItsWearerGetsOutAndRootsUnderClassicRules()
+    {
+        var f = FlatArea();
+        var thrower = f.Spawn("thrower", 10, 10, Hostile);
+        var target = f.Spawn("target", 12, 10, Commoner);
+        int dex = CreatureRules.AbilityScore(f.World, target, NwRules.AbilityDex);
+        Assert.True(NetWeapon.Entangle(f.World, thrower, target));
+        Assert.False(NetWeapon.Entangle(f.World, thrower, target));                    // already netted
+        Assert.Equal(0.5f, CreatureRules.MovementSpeedFactor(f.World, target), 0.01f);
+        Assert.Equal(Math.Max(3, dex - 4), CreatureRules.AbilityScore(f.World, target, NwRules.AbilityDex));
+        Assert.Contains(target.Effects, e => e.Tag == NetWeapon.Tag && e.Type == NwRules.EffectAttackDecrease && e.Ints[0] == 2);
+        target.Abilities[NwRules.AbilityStr] = 18;
+        Assert.False(NetWeapon.TryFree(f.World, target, int.MinValue, roll: 20));       // Strength +4: 24 of 25
+        target.Abilities[NwRules.AbilityStr] = 20;
+        Assert.False(NetWeapon.TryFree(f.World, target, int.MinValue, roll: 19));
+        Assert.False(NetWeapon.TryFree(f.World, target, 1, roll: 18));                  // Escape Artist is the better way: 19 of 20
+        Assert.True(NetWeapon.TryFree(f.World, target, 1, roll: 19));
+        Assert.False(NetWeapon.IsNetted(target));
+        Assert.Equal(1f, CreatureRules.MovementSpeedFactor(f.World, target), 0.01f);
+
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.True(NetWeapon.Entangle(f.World, thrower, target));
+        Assert.Equal(0f, CreatureRules.MovementSpeedFactor(f.World, target));
     }
 
     [Theory]

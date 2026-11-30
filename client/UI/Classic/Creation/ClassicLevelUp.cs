@@ -146,7 +146,7 @@ public partial class ClassicLevelUp : CgFlow
                     if (part is "skills" or "all") _choice.Skills = c.Skills;
                     if (part is "feats" or "all") _choice.Feats = c.Feats;
                     if (part is "spells" or "all") _choice.Spells = c.Spells;
-                    if (part is "school" or "all") _choice.School = c.School;
+                    if (part is "school" or "all") { _choice.School = c.School; _choice.Barred = c.Barred; }
                     if (part is "domains" or "all") { _choice.Domain1 = c.Domain1; _choice.Domain2 = c.Domain2; }
                     if (part is "ability" or "all") _choice.Ability = c.Ability;
                     Validate();

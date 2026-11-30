@@ -25,7 +25,7 @@ public sealed class EquipPairAction : EquipmentAction
             return a && b ? ActionStatus.Done : ActionStatus.Failed;
         }
         bool Eligible(Item item, int bit) => (inventory.Rules.EquipableSlots(item.BaseItem) & bit) != 0
-            && !inventory.Rules.IsTwoHanded(item.BaseItem, pc.Size)
+            && !inventory.Rules.IsTwoHanded(item.BaseItem, pc)
             && world.CanEquipByLevel(pc, item) && inventory.HasProficiency(pc, item)
             && world.System<SkillSystem>().CanUseItem(pc, item, out _)
             && inventory.Rules.FitsWielder(item.BaseItem, pc.Size);

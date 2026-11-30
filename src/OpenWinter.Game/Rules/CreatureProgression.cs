@@ -120,7 +120,7 @@ public static partial class CreatureRules
     {
         var classes = w.Resources.TwoDA("classes");
         var races = w.Resources.TwoDA("racialtypes");
-        int favored = c.Race < races.RowCount ? races.GetInt(c.Race, "Favored", -1) : -1;
+        int favored = c.Race < races.RowCount ? ForkRacePnp.RaceInt(w, c.Race, "Favored", "ForkPnpFavored", -1) : -1;
         var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
@@ -203,10 +203,16 @@ public static partial class CreatureRules
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         SyncHitPoints(w, c);
+        Nonlethal.Clear(w, c);
         // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
+        foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
+            c.Locals.Ints.Remove(name);
+        // A bonded companion's own affairs move on with each rest (Dragonkith's lair troubles).
+        if (c.Locals.Objects.ContainsKey(Combat.ForkCompanion.DragonLocal)) w.Scripts?.Run(Combat.ForkCompanion.RestScript, c.Id);
         ForkRaceWords.OnRest(w, c);
         w.MarkChanged(c);
     }

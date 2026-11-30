@@ -17,7 +17,7 @@ public sealed partial class CombatSystem
         if (a.Weapon != null && a.Thrown && a.Target is Creature nt && NetWeapon.IsNet(_world, a.Weapon.BaseItem)) NetWeapon.Entangle(_world, a.Attacker, nt);
         var source = r.DamageSource(a);
         if (source != null)
-            foreach (var p in source.Properties.ToList())
+            foreach (var p in r.Props(a, source).ToList())
             {
                 if (HitPoints.IsDead(a.Target)) break;
                 if (p.Type == CombatK.IpOnHit) OnHitEffect(a, p);

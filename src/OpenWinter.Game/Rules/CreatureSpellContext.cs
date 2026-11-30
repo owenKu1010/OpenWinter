@@ -42,14 +42,17 @@ public static partial class CreatureRules
         var spells = w.Resources.TwoDA("spells");
         int innate = spells.GetInt(info.SpellId, "Innate");
         if (caster is not Creature c) return 10 + innate;
+        var manifest = info.ClassType != NwRules.ClassInvalid ? ForkPsionics.BookOf(w, info.ClassType) : null;
         int level = info.DomainLevel > 0 ? info.DomainLevel
-            : info.ClassType != NwRules.ClassInvalid ? SpellLevelForClass(w, info.ClassType, info.SpellId) : -1;
+            : manifest != null ? info.SpellLevel
+            : info.ClassType != NwRules.ClassInvalid ? SpellLevelFor(w, c, info.ClassType, info.SpellId) : -1;
         if (level < 0) level = innate;
-        int ability = info.ClassType != NwRules.ClassInvalid
+        int ability = manifest is { } book ? book.Ability
+            : info.ClassType != NwRules.ClassInvalid
             ? NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(info.ClassType, "SpellcastingAbil"))
             : NwRules.AbilityCha;
         int mod = ability >= 0 ? AbilityModifier(w, c, ability) : 0;
-        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast)
+        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? 0 : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
             + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId);
     }
 

@@ -133,6 +133,9 @@ public partial class OptionsView : VBoxContainer
     {
         _page = page;
         _capture = null;
+        // 切换一级菜单（如界面/控制/游戏玩法）时必须回到一级页；
+        // 旧实现保留 _sub，导致上一个二级页的内容跟着新一级页继续显示。
+        _sub = null;
         _tabs[page].ButtonPressed = true;
         Rebuild();
     }
@@ -512,6 +515,9 @@ public partial class OptionsView : VBoxContainer
             g.PnpExpertise, v => g.PnpExpertise = v);
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
+        var skills = Ui.Text(UiLanguage.T("Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too."), Ui.TextStyle.Small);
+        skills.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(skills);
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
@@ -553,6 +559,9 @@ public partial class OptionsView : VBoxContainer
             + UiLanguage.T("casting any prepared spell spends one slot of the level that spell actually takes,")
             + UiLanguage.T("not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic."),
             c.FiveESpellPrep, v => c.FiveESpellPrep = v);
+        Toggle(UiLanguage.T("Quick buff: instant casting"),
+            UiLanguage.T("On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default."),
+            c.BuffInstant, v => c.BuffInstant = v);
     }
 
     /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>

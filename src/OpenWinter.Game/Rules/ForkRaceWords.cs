@@ -258,7 +258,7 @@ public static class ForkRaceWords
     public static IEnumerable<(string Local, int Amount)> ImpactLocals(World w, Creature c, SpellCastInfo info, int meta)
     {
         if (!Tabletop(w)) yield break;
-        int level = info.DomainLevel > 0 ? info.DomainLevel : info.ClassType != NwRules.ClassInvalid ? CreatureRules.SpellLevelForClass(w, info.ClassType, info.SpellId) : -1;
+        int level = info.DomainLevel > 0 ? info.DomainLevel : info.ClassType != NwRules.ClassInvalid ? CreatureRules.SpellLevelFor(w, c, info.ClassType, info.SpellId) : -1;
         if (info.FeatId < 0 && SaveDC(w, c, info, level, meta) is > 0 and var dc) yield return ("PRC_DC_ADJUSTMENT", dc);
         if (info.FeatId < 0 && Penetration(w, c) is > 0 and var sp) yield return ("MagicPowerAura", sp);
         if (Active(w, c, Hoonvaul) is > 0 and var turn) yield return ("OW_TURN_BONUS", turn);
@@ -430,7 +430,7 @@ public static class ForkRaceFeats
             for (int l = level + 1; l <= 9; l++)
                 foreach (int s in cc.Memorized[l].Where(m => m.Spell >= 0 && m.Ready).Select(m => m.Spell).Concat(cc.KnownSpells[l]).Distinct().ToList())
                 {
-                    if (SpellTable.School(w, s) != school || CreatureRules.SpellLevelForClass(w, cc.Class, s) <= level) continue;
+                    if (SpellTable.School(w, s) != school || CreatureRules.SpellLevelFor(w, c, cc.Class, s) <= level) continue;
                     if (SpellSlots.Find(w, c, s, SpellSlots.MetaAny, cc.Class, 0, false, anyMetaInClass: true) is { } slot
                         && (best == null || slot.SlotLevel < best.SlotLevel)) best = slot;
                 }

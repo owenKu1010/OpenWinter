@@ -12,6 +12,8 @@ public sealed partial class Creature : GameObject
     public byte Gender, Phenotype;
     /// <summary>The parent of a race row (racialtypes ForkRaceKin or NWNX_Race), set when the creature is made.</summary>
     public Func<int, int>? KinOf;
+    /// <summary>Whether the tag of an effect versus a race fits this creature's subtype; null when the tag says nothing (ForkRaceGaps).</summary>
+    public Func<Creature, string, bool?>? FitsSubtype;
     /// <summary>Whether rules about race <paramref name="wanted"/> apply: its own row, or the one it descends from.</summary>
     public bool IsRace(int wanted) => Race == wanted || KinOf?.Invoke(Race) == wanted;
     /// <summary>racialtypes.2da row. A byte in the original's files; the fork's added races go past 255.</summary>

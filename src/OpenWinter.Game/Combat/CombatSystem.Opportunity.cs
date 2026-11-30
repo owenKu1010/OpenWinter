@@ -224,6 +224,8 @@ public sealed partial class CombatSystem
             {
                 if (now.Contains(prev) || _world.Get(prev) is not Creature mover) continue;
                 if (mover.Area != c.Area || mover.IsDead || mover.MoveDirection == System.Numerics.Vector3.Zero) continue;
+                // A 5-foot step draws nothing, even if the creature is still trying to walk on.
+                if (_world.Time < mover.StepRootUntil) continue;
                 // Only a creature walking away provokes, not one following a fighter that stepped back (measured on
                 // nwserver: a pursuer chasing its fleeing target is never attacked by it, parity suite interarea_pursuit).
                 if (mover.MoveDirection.X * (mover.Position.X - c.Position.X) + mover.MoveDirection.Y * (mover.Position.Y - c.Position.Y) <= 0) continue;

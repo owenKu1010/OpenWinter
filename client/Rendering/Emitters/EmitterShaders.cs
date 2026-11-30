@@ -150,6 +150,8 @@ void start() {
 			vec3 dir = vec3(sn * cos(phi), sn * sin(phi), c);
 			float speed = velocity + (rnd(s) * 2.0 - 1.0) * randvel;
 			VELOCITY = normalize(mat3(birth_transform) * dir) * speed;
+			// Motion_Blur streaks stretch by the speed the particle was thrown at (see process).
+			USERDATA2 = vec4(abs(speed), 0.0, 0.0, 0.0);
 		}
 		if (mode == 4) {
 			// Native aligned cards use the emitter X/Z plane at birth. Keeping
@@ -225,7 +227,11 @@ void process() {
 	} else if (mode == 5) {
 		// A streak along the velocity, as long as the distance covered in the blur time.
 		float speed = length(VELOCITY);
-		by = (speed > 1e-4 ? VELOCITY / speed : vec3(0.0, 1.0, 0.0)) * (sz.y + speed * blur);
+		// A particle thrown out with a speed streaks by that speed: smoke that only drifts up on its mass (psi_shadbody:
+		// velocity 0.01, mass -0.15, blurlength 60) stays a puff, not a thread as long as it has fallen. One thrown
+		// with no speed of its own (rain driven by its mass) streaks by its current speed.
+		float streak = USERDATA2.x > 1e-4 ? USERDATA2.x : speed;
+		by = (speed > 1e-4 ? VELOCITY / speed : vec3(0.0, 1.0, 0.0)) * (sz.y + streak * blur);
 	} else if (mode == 6) {
 		uint s = hash_u(NUMBER * 2654435761u + 7u);
 		vec3 axis = normalize(vec3(rnd(s), rnd(s), rnd(s)) * 2.0 - 1.0 + vec3(1e-3));

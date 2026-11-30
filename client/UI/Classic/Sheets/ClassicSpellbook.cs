@@ -60,9 +60,9 @@ public sealed class SpellbookModel
         Ctx.Session.Request("spell-memorize", new { @class = classId, level, slot, spell, meta });
     }
 
-    public void Cast(int spell, int classId, int meta = 0)
+    public void Cast(int spell, int classId, int meta = 0, bool spontaneous = false)
     {
-        Ctx.Casting.Cast(spell, classId, meta);
+        Ctx.Casting.Cast(spell, classId, meta, spontaneous);
         Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
     }
 
@@ -236,6 +236,21 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 _list.Content.AddChild(row);
                 y += Row;
             }
+            // 3.5 自发转换：牧师/德鲁伊等把已准备法术换成治疗/造伤/召唤
+            if (cls.TryGetProperty("spontaneous", out var spontaneous) && spontaneous.ValueKind == JsonValueKind.Array)
+                foreach (var s in spontaneous.EnumerateArray())
+                {
+                    int sp = SpellbookModel.I(s, "spell");
+                    var info = Model.Info.GetValueOrDefault(sp);
+                    var row = new TreeRow
+                    {
+                        Assets = a, Arrow = 0, Icon = a.Texture(info.Icon), Text = UiLanguage.T("Spontaneous · ") + (info.Name ?? UiLanguage.F("Spell {0}", sp)),
+                        Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                    };
+                    row.Clicked = () => Model.Cast(sp, classId, 0, spontaneous: true);
+                    _list.Content.AddChild(row);
+                    y += Row;
+                }
         }
         _list.SetContentHeight(y + 1);
     }

@@ -44,6 +44,9 @@ public static class RulesToggles
     /// <summary>PNP 猛力攻击：可选挡位（-N 命中 / +N 伤害，双手或两用手持 +2N，轻型武器无加成）。</summary>
     public static bool PnpPowerAttack;
 
+    /// <summary>baseitems.2da 的 WeaponWield「单手」值（和 CreatureCombatRules 里的同名常量一致）。</summary>
+    const int WieldOneHandedItem = 1;
+
     /// <summary>
     /// 猛力攻击的当前状态：挡位、实际伤害加成、是否双手持用。
     /// 双手 / 两用两手握 +2N，轻型武器 +0。
@@ -56,7 +59,11 @@ public static class RulesToggles
         var main = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
         int wield = main != null ? bi.GetInt(main.BaseItem, "WeaponWield") : 0;
         bool light = wield == 2;
-        bool two = wield is 4 or 8 || (wield == 1 && OffHandFree(c, bi));
+        // 与 CreatureCombatRules.UsesTwoHands 同一口径：双手 / 双头 / 比体型大的武器（含 PRC 表拍平的原版兜底），
+        // 以及单手武器而另一手空着（两用武器两手握）。弓弩不算（猛力攻击本来就只对近战）。
+        bool two = main != null && bi.Get(main.BaseItem, "RangedWeapon").Length == 0
+            && TwoHandedWeapons.NeedsBothHands(bi, main.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(w, c));
+        if (!two && wield == WieldOneHandedItem && OffHandFree(c, bi)) two = true;
         int dmg = light ? 0 : step * (two ? 2 : 1);
         return (step, dmg, two);
     }

@@ -349,6 +349,10 @@ public sealed partial class CreatureCombatRules : ICombatRules
         foreach (var p in item.Properties) if (p.Valid) yield return p;
     }
 
+    /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>
+    public IEnumerable<ItemProperty> Props(AttackContext a, Item? item) =>
+        item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack);
+
     /// <summary>The item whose weapon properties (enhancement, attack and damage bonuses, keen) an attack uses: the weapon, or gloves for an unarmed strike.</summary>
     public Item? WeaponItem(AttackContext a) => a.Weapon ?? (a.Attacker.Equipment.GetValueOrDefault(EquipSlot.Arms) is { BaseItem: CombatK.BaseGloves } g ? g : null);
 
@@ -356,7 +360,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     public int Enhancement(AttackContext a)
     {
         int best = 0, penalty = 0;
-        foreach (var p in Props(WeaponItem(a)))
+        foreach (var p in Props(a, WeaponItem(a)))
         {
             switch (p.Type)
             {
@@ -367,7 +371,6 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
-        if (ForkClassRules.OtherEndEnhancement(_w, a.Attacker, WeaponItem(a) ?? a.Attacker.Equipment.GetValueOrDefault(EquipSlot.RightHand), a.OffHand, a.ExtraAttack) is int other) best = other;
         return best - penalty;
     }
 

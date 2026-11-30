@@ -9,8 +9,8 @@ namespace OpenWinter.Game.Rules;
 /// A module without the table is unaffected, and the module local <c>OW_RULES_CLASSIC</c> switches it off.
 ///
 /// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE or RESONANCE),
-/// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: text the appearance
-/// label of an elemental or outsider caster must hold, e.g. Water), CapToLevel (1: a caster level bonus never takes
+/// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: the elemental
+/// subtype the caster must have, e.g. Water; see <see cref="ForkRaceGaps"/>), CapToLevel (1: a caster level bonus never takes
 /// the caster level past the character's hit dice), CasterRace (saves only: RACIAL_TYPE_* the caster must have), Bonus (0 with a Local: the local's value). **** means "any"; a row must name who
 /// it is for (Race, Feat or Local) and may narrow the spells (School, else Descriptor, else Subschool). Matching rows
 /// add up.
@@ -59,12 +59,8 @@ public static partial class CreatureRules
         }
     }
 
-    const int RaceElemental = 16, RaceOutsider = 20;
-
-    /// <summary>The nearest thing the game has to a creature's elemental subtype: what an elemental or outsider looks like.</summary>
     static bool CasterLooksLike(World w, GameObject? versus, string needed) =>
-        CasterOf(w, versus) is { Race: RaceElemental or RaceOutsider } by
-        && w.Resources.TwoDA("appearance").Get(by.AppearanceType, "LABEL").Contains(needed, StringComparison.OrdinalIgnoreCase);
+        CasterOf(w, versus) is { } by && ForkRaceGaps.HasSubtype(w, by, needed);
 
     static Creature? CasterOf(World w, GameObject? versus) =>
         (versus is AreaOfEffect area ? w.Get(area.Creator) : versus) as Creature;
@@ -101,6 +97,7 @@ public static partial class CreatureRules
             // A script may name the descriptors of what it is casting itself (PRC8's SetDescriptor).
             int has = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
             if (has == 0 && spell < spells.RowCount) has = Hex(spells.Get(spell, "Descriptor"));
+            has = ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyOverride);
             return (has & descriptor) != 0;
         }
         int subschool = Hex(t.Get(row, "Subschool"));

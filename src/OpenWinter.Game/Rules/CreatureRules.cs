@@ -293,9 +293,6 @@ public static partial class CreatureRules
         return (Math.Max(0, inc), Math.Max(0, dec));
     }
 
-    /// <summary>GetAbilityScore: base score plus item and effect adjustments within the bonus/penalty limits (never below 3).</summary>
-    static readonly string[] RacialAdjustColumns = { "StrAdjust", "DexAdjust", "ConAdjust", "IntAdjust", "WisAdjust", "ChaAdjust" };
-
     /// <summary>
     /// Base ability score: the stored score plus the racial adjustment (racialtypes.2da). Character
     /// and creature files store scores before racial adjustments; the engine applies them at runtime.
@@ -304,7 +301,7 @@ public static partial class CreatureRules
     {
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
-        int score = c.Abilities[ability];
+        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability);
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
@@ -312,12 +309,13 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        return score + w.Resources.TwoDA("racialtypes").GetInt(c.Race, RacialAdjustColumns[ability]);
+        return score + Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability);
     }
 
     /// <summary>The polymorph a creature is under (EffectPolymorph), or null.</summary>
     public static PolymorphState? Polymorph(World w, Creature c) => c.PolymorphForm;
 
+    /// <summary>GetAbilityScore: base score plus item and effect adjustments within the bonus/penalty limits (never below 3).</summary>
     /// <param name="helpless">Whether a helpless creature's Dexterity counts as 3 (combat leaves that to entanglement).</param>
     public static int AbilityScore(World w, Creature c, int ability, bool baseOnly = false, bool effects = true, bool helpless = true, bool items = true)
     {
@@ -683,6 +681,28 @@ public static partial class CreatureRules
     };
 
     /// <summary>
+    /// Tumble's AC bonus: the classic rules give +1 dodge AC per 5 base ranks, as NWN does; by the book
+    /// (the default rules) Tumble gives no passive AC.
+    /// </summary>
+    public static int TumbleAcBonus(World w, Creature c)
+    {
+        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
+        return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
+    }
+
+    /// <summary>
+    /// Ranks per +1 for a skill bonus. PRC8's ruleset.2da writes 99 into these keys as its way of turning the bonus
+    /// off (prc8_2das.hak: TUMBLE_NUM_RANKS_PER_AC_BONUS / SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS = 99). That choice now
+    /// belongs to the classic/PnP rules, so PRC's "pretend it's off" value is intercepted and read as the NWN 5; a
+    /// module's other deliberate values (e.g. 10) still count.
+    /// </summary>
+    public static int SkillBonusStep(World w, string key)
+    {
+        int step = Ruleset.Int(w, key, 5);
+        return step is <= 0 or >= 50 ? 5 : step;
+    }
+
+    /// <summary>
     /// Armour class parts. Without <paramref name="versus"/> only unconditional bonuses count (GetAC);
     /// combat passes the attacker and its weapon's DAMAGE_TYPE_* bits so versus-alignment/race effects and
     /// item properties and AC-versus-damage-type bonuses apply.
@@ -758,14 +778,13 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
-        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c);
+        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
 
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);
         // The Dodge feat only counts against the creature's current opponent; combat rounds apply it.
-        int tumbleStep = Ruleset.Int(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS", 5);
-        if (tumbleStep > 0) dodge += SkillRankBase(c, NwRules.SkillTumble) / tumbleStep;
+        dodge += TumbleAcBonus(w, c);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
@@ -784,7 +803,7 @@ public static partial class CreatureRules
             p.ArmourEnchant = best[NwRules.AcArmour];
             p.ShieldEnchant = best[NwRules.AcShield];
         }
-        p.Deflection = best[NwRules.AcDeflection] - worst[NwRules.AcDeflection];
+        p.Deflection = Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
@@ -1002,7 +1021,7 @@ public static partial class CreatureRules
             feat += Ruleset.Int(w, $"EPIC_SPELL_RESISTANCE_{rank}", 2 * rank);
             break;
         }
-        best = Math.Max(best, feat);
+        best = Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)

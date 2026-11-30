@@ -23,24 +23,24 @@ public sealed partial class SkillSystem
     /// </summary>
     bool Decipher(Creature c, Item item, int skill)
     {
-        if (_world.Inventory.Owner(item) != c) { Tell(c, "文书要拿在手上才能解读。"); return false; }
+        if (_world.Inventory.Owner(item) != c) { Tell(c, "Hold the document in hand to decipher it."); return false; }
         int dc = item.Locals.Ints.GetValueOrDefault(ForeignLocal);
-        if (dc <= 0 || Deciphered(c, item)) { Tell(c, "这份文字你已经看得懂。"); return false; }
+        if (dc <= 0 || Deciphered(c, item)) { Tell(c, "You can already read this text."); return false; }
         string retry = DecipherRanksPrefix + item.Tag;
         int ranks = Ranks(c, skill);
-        if (c.Locals.Ints.TryGetValue(retry, out int failedAt) && ranks <= failedAt) { Tell(c, "你已经试过了，要等技能再长进才能再读。"); return false; }
-        if (!Check(c, skill, dc).Success) { c.Locals.Ints[retry] = ranks; Tell(c, "你读不懂这份文字。"); return false; }
+        if (c.Locals.Ints.TryGetValue(retry, out int failedAt) && ranks <= failedAt) { Tell(c, "You have tried already; your skill must improve before you can try again."); return false; }
+        if (!Check(c, skill, dc).Success) { c.Locals.Ints[retry] = ranks; Tell(c, "You cannot make sense of this text."); return false; }
         c.Locals.Ints[DecipheredPrefix + item.Tag] = 1;
         c.Locals.Ints.Remove(retry);
-        Tell(c, "你读懂了这份文字。");
+        Tell(c, "You decipher the text.");
         return true;
     }
 
     /// <summary>Copies a carried document by hand: the copy is marked forged and keeps the forger's check for scripts to compare.</summary>
     bool Forge(Creature c, Item doc, int skill)
     {
-        if (_world.Inventory.Owner(doc) != c) { Tell(c, "文书要拿在手上才能仿造。"); return false; }
-        if (doc.Locals.Ints.GetValueOrDefault(DocLocal) <= 0 || doc.Locals.Ints.GetValueOrDefault(ForgedLocal) != 0) { Tell(c, "这不是能仿造的文书。"); return false; }
+        if (_world.Inventory.Owner(doc) != c) { Tell(c, "Hold the document in hand to forge it."); return false; }
+        if (doc.Locals.Ints.GetValueOrDefault(DocLocal) <= 0 || doc.Locals.Ints.GetValueOrDefault(ForgedLocal) != 0) { Tell(c, "This is not a document that can be forged."); return false; }
         var roll = Check(c, skill, 0, feedback: false);
         var copy = _world.Inventory.CopyItem(doc, c, copyVars: true);
         if (copy == null) return false;

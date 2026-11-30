@@ -13,4 +13,19 @@ public sealed partial class Creature
     /// the clients are sent Position plus this.
     /// </summary>
     public float FlightAltitude;
+
+    /// <summary>When this creature last walked (a 5-foot step doesn't count), and its 5-foot steps this round.</summary>
+    public double LastWalkAt = double.NegativeInfinity, StepRoundStart = double.NegativeInfinity, StepRootUntil = double.NegativeInfinity;
+    public int StepsThisRound;
+
+    /// <summary>When this creature last cast a quickened spell (tabletop rules allow one a round).</summary>
+    public double LastQuickCastAt = double.NegativeInfinity;
+
+    /// <summary>A Dervish's dance this round: feet moved, the square just left, whether the movement has drawn its attacks of opportunity, and whether the last step failed.</summary>
+    public float DanceMoved;
+    public System.Numerics.Vector2 DanceFrom;
+    public bool DanceProvoked, DanceMissedStep;
+
+    /// <summary>A Thousand Cuts has doubled a round already (it ends at the next).</summary>
+    public bool CutsUsed;
 }

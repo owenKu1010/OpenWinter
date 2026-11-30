@@ -47,7 +47,7 @@ public static class MostDamagingWeapon
         var main = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
         if (main != null && rules.IsRangedWeapon(main.BaseItem)) main = null;
         var candidates = Loose(world, c).Where(i => rules.IsWeapon(i.BaseItem) && !rules.IsRangedWeapon(i.BaseItem) && inv.CanWield(c, i)
-            && (!offHand || (!rules.IsTwoHanded(i.BaseItem, c.Size) && rules.WeaponSize(i.BaseItem) <= c.Size))).ToList();
+            && (!offHand || (!rules.IsTwoHanded(i.BaseItem, c) && rules.WeaponSize(i.BaseItem) <= c.Size))).ToList();
         if (candidates.Count == 0)
             return fallback && !monk ? Ranged(world, c, versus, fallback: false) : new();
         Item? best = null;

@@ -14,7 +14,8 @@ public static partial class CreatureRules
     /// <summary>The race's land speed in feet per round.</summary>
     public static int RaceSpeedFeet(World world, Creature c)
     {
-        int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSpeed", 0);
+        int feet = c.Locals.Ints.GetValueOrDefault("OW_SPEED") is > 0 and var own ? own        // this creature's own
+            : world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSpeed", 0);
         return feet > 0 ? feet : (int)HumanSpeedFeet;
     }
 

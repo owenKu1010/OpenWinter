@@ -306,7 +306,20 @@ public sealed partial class EffectSystem : IWorldSystem
         // 不可破坏（剧情标记）：伤害记 0，聊天与头顶数字都显示 0
         bool noDamage = HitPoints.TakesNoDamage(target);
         var breakdown = new DamageBreakdown();
+        // Nonlethal damage meets the same resistances and immunities: it lands on a cushion of hit points, which is then
+        // taken away again, and what got through is counted as nonlethal instead.
+        var soft = e.Tag == Nonlethal.DamageTag && !noDamage ? target as Creature : null;
+        int before = soft?.CurrentHitPoints ?? 0;
+        if (soft != null) soft.CurrentHitPoints = before + 10000;
         HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId);
+        if (soft != null)
+        {
+            int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);
+            soft.CurrentHitPoints = before;
+            Nonlethal.Add(_world, soft, through);
+            _world.MarkChanged(soft);
+        }
+        else if (target is Creature hurt && Nonlethal.Of(hurt) > 0) Nonlethal.Refresh(_world, hurt);
         var source = _world.Get(e.Creator) as Creature;
         // Players involved, and a nearby master of an associate involved (killxp: "Bandit damages Goblin" from a henchman).
         var audience = Society.AssociateService.FeedbackPlayers(_world, target, target as Creature, source);
@@ -331,6 +344,8 @@ public sealed partial class EffectSystem : IWorldSystem
         int heal = ev is { HasResult: true } && int.TryParse(ev.Result, out var r) ? r : e.Ints[0];
         if (HitPoints.IsDead(target) || target is not Creature healed) { HitPoints.Heal(_world, target, heal); ev?.After(); return; }
         int amount = HitPoints.Heal(_world, target, heal);
+        // Healing takes off as much nonlethal damage as it heals.
+        Nonlethal.Reduce(_world, healed, heal);
         ev?.After();
         var audience = Society.AssociateService.FeedbackPlayers(_world, target, healed, _world.Get(e.Creator) as Creature);
         if (audience.Count == 0) return;

@@ -51,6 +51,14 @@ public static class SpellbookRequests
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
 
+    /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
+    [ClientRequest("psi-augment")]
+    static void Augment(Request r)
+    {
+        ForkPsionics.SetAugment(r.Player, Math.Clamp(r.Int("points", 0), 0, 99));
+        SendBook(r);
+    }
+
     static void SendBook(Request r)
     {
         if (r.World.Output is not { } output) return;
@@ -98,7 +106,7 @@ public static class SpellbookRequests
         }
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
         if (meta != 0 && !ForkMetaMagic.HasFeats(w, c, meta)) return "You don't have that metamagic feat.";
-        if (meta != 0 && (MetaMagicAllowed(w, spell) & ForkMetaMagic.Base(meta)) != ForkMetaMagic.Base(meta)) return "That metamagic can't be applied to this spell.";
+        if (!SpellSlots.AllowsMeta(w, spell, meta)) return "That metamagic can't be applied to this spell.";
         // 5 版风格准备：准备的是法术种类，同一种法术只占一条，不按次数重复准备。
         if (w.FiveESpellPrep)
             for (int lvl = 0; lvl < 10; lvl++)
@@ -112,12 +120,10 @@ public static class SpellbookRequests
         if (w.UnlimitedCantrips && level == 0 && meta == 0)
             for (int i = 0; i < list.Count; i++)
                 if (i != slot && list[i].Spell == spell) return "A level 0 row cannot hold the same cantrip twice.";
-        if (meta != 0 && !MetaFeats.Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
-            return "You don't have that metamagic feat.";
-        if (meta != 0 && (MetaMagicAllowed(w, spell) & meta) == 0) return "That metamagic can't be applied to this spell.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
         if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
+        if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
         list[slot] = (spell, meta, false);
         return null;
     }
@@ -138,13 +144,6 @@ public static class SpellbookRequests
         foreach (var d in new[] { cc.Domain1, cc.Domain2 })
             if (d >= 0 && domains.Get(d, $"Level_{level}") is { Length: > 0 } v && int.TryParse(v, out int spell) && SpellTable.Exists(w, spell))
                 yield return spell;
-    }
-
-    static int MetaMagicAllowed(World w, int spell)
-    {
-        var raw = SpellTable.Get(w, spell, "MetaMagic");
-        if (raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) raw = raw[2..];
-        return raw.Length > 0 && int.TryParse(raw, System.Globalization.NumberStyles.HexNumber, null, out int v) ? v : 0;
     }
 
     /// <summary>
@@ -410,7 +409,12 @@ public static class SpellbookRequests
             for (int l = 0; l < 10; l++)
             {
                 sb.Append(c.SpellSlotsLeft.TryGetValue((ci, l), out int left) ? left : 0).Append(',');
-                sb.Append(cc.Memorized[l].Count).Append(',');
+                // 准备型职业的「已用/已换法术」只改 Memorized 的内容，不改变 Count，
+                // 也不写 SpellSlotsLeft；必须把每个格的 spell/meta/ready 编进签名，
+                // 否则法师放完法术后书和快捷施法栏不会收到刷新。
+                sb.Append(cc.Memorized[l].Count).Append(':');
+                foreach (var m in cc.Memorized[l])
+                    sb.Append(m.Spell).Append('/').Append(m.Meta).Append('/').Append(m.Ready ? '1' : '0').Append(',');
                 sb.Append(cc.KnownSpells[l].Count).Append(',');
             }
         }
@@ -441,7 +445,8 @@ public static class SpellbookRequests
         {
             var cl = c.Classes[ci];
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
-            if (!CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
+            var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
+            if (manifest == null && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
             bool memorizes = CreatureRules.MemorizesSpells(w, cl.Class);
             var (manSummary, manLevels, manSpells) = Maneuvers(w, c, cl.Class);
             // 招式的真实效果 spell 也要进 info，否则客户端只显示「法术 17360」且没有图标
@@ -462,7 +467,19 @@ public static class SpellbookRequests
                 // 便利性调整：0 环无限次 —— 客户端把这一环的计数显示成 ∞、格子始终可点
                 bool unlimited = level == 0 && w.UnlimitedCantrips;
                 bool fiveE = w.FiveESpellPrep && memorizes;
-                if (memorizes)
+                if (manifest != null)
+                {
+                    max = ForkPsionics.MaxPoints(w, c);
+                    left = ForkPsionics.PointsLeft(w, c);
+                    foreach (var spell in cl.KnownSpells[level].Where(s => SpellTable.Exists(w, s)))
+                    {
+                        used.Add(spell);
+                        // how many more times at this level's plain cost; 0 for a power that can't be manifested
+                        bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
+                        entries.Add(new { spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, 2 * level - 1)) : 0, total = max });
+                    }
+                }
+                else if (memorizes)
                 {
                     max = CreatureRules.MemorizedSlotCount(w, c, cl.Class, level);
                     var mem = cl.Memorized[level];
@@ -517,8 +534,14 @@ public static class SpellbookRequests
                 name = res.TlkString(unchecked((uint)classTable.GetInt(cl.Class, "Name", 0))),
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
-                casterLevel = CreatureRules.CasterLevel(w, c, cl.Class),
-                ability = classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                casterLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class) : SpellSlots.ClassCasterLevel(w, c, cl.Class),
+                ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
+                    : classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                psionic = manifest == null ? null : new
+                {
+                    points = ForkPsionics.PointsLeft(w, c), maxPoints = ForkPsionics.MaxPoints(w, c),
+                    augment = c.Locals.Ints.GetValueOrDefault(ForkPsionics.LocalAugment),
+                },
                 memorizes,
                 fiveE = w.FiveESpellPrep && memorizes,
                 spellbook = ProgressionRules.HasSpellbook(w, cl.Class),
@@ -589,7 +612,7 @@ public static class SpellbookRequests
                 school = maneuverLevels.TryGetValue(spell, out var mv) ? mv.Discipline : SchoolName(spells.Get(spell, "School")),
                 components = spells.Get(spell, "VS").ToUpperInvariant(),
                 innate = maneuverLevels.TryGetValue(spell, out var ml) ? ml.Level : spells.GetInt(spell, "Innate", -1),
-                metamagic = MetaMagicAllowed(w, spell),
+                metamagic = SpellTable.MetaMagicMask(w, spell),
                 // Bit flags from spells.2da TargetType: 1 self, 2 creature, 4 area/ground, 8 item, 16 door, 32 placeable, 64 trigger.
                 targetType = Convert.ToInt32(spells.Get(spell, "TargetType") is { Length: > 2 } hex && hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? hex[2..] : "0", 16),
                 hostile = SpellTable.Hostile(w, spell),

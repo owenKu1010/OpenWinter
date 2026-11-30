@@ -503,7 +503,7 @@ public static class CgSearch
         var edit = new LineEdit
         {
             Position = new Vector2(x, b.Position.Y + 2), Size = new Vector2(Math.Max(60, right - x - toggle - 4), b.Size.Y - 4),
-            PlaceholderText = "搜索 / Search", ClearButtonEnabled = true, ContextMenuEnabled = false, CaretBlink = true,
+            PlaceholderText = UiLanguage.T("Search"), ClearButtonEnabled = true, ContextMenuEnabled = false, CaretBlink = true,
             Name = "ClassSearch",
         };
         var font = ClassicText.For(a, ClassicText.NameFont, 16);
@@ -518,7 +518,7 @@ public static class CgSearch
         var only = new Button
         {
             Position = new Vector2(edit.Position.X + edit.Size.X + 4, edit.Position.Y), Size = new Vector2(toggle, edit.Size.Y),
-            Text = "可选", TooltipText = "只显示现在可以选的职业 / Only classes you can take now", ToggleMode = true,
+            Text = UiLanguage.T("Available"), TooltipText = UiLanguage.T("Only classes you can take now"), ToggleMode = true,
             FocusMode = Control.FocusModeEnum.None, Name = "ClassAvailableOnly",
         };
         only.AddThemeFontOverride("font", font.Font);

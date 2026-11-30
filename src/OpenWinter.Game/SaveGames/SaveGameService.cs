@@ -386,6 +386,7 @@ public static class SaveGameService
             EpicAttackProgression = current.EpicAttackProgression,
             ArchvAllSpells = current.ArchvAllSpells,
             FiveESpellPrep = current.FiveESpellPrep,
+            BuffInstant = current.BuffInstant,
         };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();

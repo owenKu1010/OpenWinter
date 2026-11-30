@@ -52,7 +52,7 @@ public static class ChargenData
                 description = Tlk(w, "racialtypes", r, "Description"),
                 adjust = Enumerable.Range(0, 6).Select(a => ProgressionRules.RacialAdjustment(w, r, a)).ToArray(),
                 budget = ProgressionRules.PointBuyBudget(w, r),
-                favored = races.GetInt(r, "Favored", -1),
+                favored = Rules.ForkRacePnp.RaceInt(w, r, "Favored", "ForkPnpFavored", -1),
                 source = ProgressionRules.RaceSource(w, r),
                 stock = r <= 6,
                 book = races.Get(r, ProgressionRules.BookColumn),
@@ -297,7 +297,7 @@ public static class ChargenData
                 canSwap = p.CanSwapManeuvers,
                 known = p.KnownManeuvers.Select(k => new { spell = k.Spell, level = k.Level, stance = k.Stance }),
             },
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

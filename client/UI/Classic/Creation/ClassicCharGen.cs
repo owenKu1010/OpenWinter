@@ -137,7 +137,7 @@ public partial class ClassicCharGen : CgFlow
                     if (part is "skills" or "all") l.Skills = c.Skills;
                     if (part is "feats" or "all") l.Feats = c.Feats;
                     if (part is "spells" or "all") l.Spells = c.Spells;
-                    if (part is "school" or "all") l.School = c.School;
+                    if (part is "school" or "all") { l.School = c.School; l.Barred = c.Barred; }
                     if (part is "domains" or "all") { l.Domain1 = c.Domain1; l.Domain2 = c.Domain2; }
                     if (part is "familiar" or "all") l.Familiar = c.Familiar;
                     if (part is "companion" or "all") l.Companion = c.Companion;
