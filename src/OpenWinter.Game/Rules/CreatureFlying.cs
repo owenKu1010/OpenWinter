@@ -32,7 +32,8 @@ public static partial class CreatureRules
         float want = FlyHeight(c);
         if (c.FlightAltitude == want) return false;
         float d = want - c.FlightAltitude;
-        c.FlightAltitude = Math.Abs(d) <= ClimbRate * dt ? want : c.FlightAltitude + Math.Sign(d) * ClimbRate * dt;
+        float rate = ForkFlight.VerticalRate(c, d > 0) ?? ClimbRate;
+        c.FlightAltitude = Math.Abs(d) <= rate * dt ? want : c.FlightAltitude + Math.Sign(d) * rate * dt;
         return true;
     }
 }
