@@ -66,18 +66,25 @@ public static class ForkTerrain
     /// <summary>How difficult the ground is at a place: 0 not, 1 a square costs 2, 2 a square costs 4. Always 0 under classic rules.</summary>
     public static int Difficulty(World w, Area area, Vector3 at)
     {
-        if (!ForkRaceGaps.Tabletop(w)) return 0;
-        int worst = 0;
-        bool path = false;
+        return ForkRaceGaps.Tabletop(w) ? Math.Clamp(Marked(area, at, DifficultLocal), 0, Heavy) : 0;
+    }
+
+    /// <summary>
+    /// What a local int marks a place with: that of the triggers there, else the area's. Overlapping triggers: the highest counts,
+    /// or with <paramref name="lowest"/> a negative one (a shelter) before any other.
+    /// </summary>
+    internal static int Marked(Area area, Vector3 at, string local, bool lowest = false)
+    {
+        int high = 0, low = 0;
         foreach (var t in Triggers(area))
         {
-            int here = t.Locals.Ints.GetValueOrDefault(DifficultLocal);
+            int here = t.Locals.Ints.GetValueOrDefault(local);
             if (here == 0 || !t.Contains(at)) continue;
-            if (here < 0) path = true;
-            else worst = Math.Max(worst, here);
+            high = Math.Max(high, here);
+            low = Math.Min(low, here);
         }
-        if (worst == 0 && !path) worst = Math.Max(0, area.Locals.Ints.GetValueOrDefault(DifficultLocal));
-        return Math.Min(worst, Heavy);
+        if (low < 0 && (lowest || high == 0)) return low;
+        return high > 0 ? high : area.Locals.Ints.GetValueOrDefault(local);
     }
 
     /// <summary>Whether difficult ground doesn't hamper the creature: it flies, burrows or swims.</summary>
