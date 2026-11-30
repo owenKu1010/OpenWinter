@@ -1,0 +1,169 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Skills;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// Actions in combat that everyone has under the tabletop rules and the game lacks (SRD "Sunder", "Total Defense", "Aid
+/// Another"), and repairing what was sundered. Trip, disarm, bull rush, overrun, charge, grapple, shield bash and
+/// fighting defensively are PRC8's. fork_maneuver.2da (Feat, Kind) says which feats are which; without it, or under the
+/// classic rules, nothing here happens.
+/// </summary>
+public static class ForkManeuvers
+{
+    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder }
+
+    public const string TotalDefenseTag = "OW_TOTAL_DEFENSE";
+    /// <summary>spells.2da: PRC8's fighting defensively, an effect that lasts until it is turned off.</summary>
+    public const int SpellFightingDefensively = 3495;
+
+    public static Kind KindOf(World w, int feat)
+    {
+        var t = w.Resources.TwoDA("fork_maneuver");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Feat", -1) == feat && Enum.TryParse<Kind>(t.Get(i, "Kind"), out var kind)) return kind;
+        return Kind.None;
+    }
+
+    public static bool HasImprovedSunder(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA("fork_maneuver");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.Get(i, "Kind") == nameof(Kind.ImprovedSunder) && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A feat of fork_maneuver.2da was used. False leaves it to its script: any other feat, and sundering a weapon under
+    /// the classic rules, whose script says there is none.
+    /// </summary>
+    public static bool Use(World w, Creature c, int feat, uint target)
+    {
+        var kind = KindOf(w, feat);
+        if (kind is Kind.None or Kind.ImprovedSunder) return false;
+        if (!ForkClassRules.Pnp(w))
+        {
+            if (kind == Kind.SunderWeapon) return false;
+            Tell(w, c, "The classic rules have no such action.");
+            return true;
+        }
+        if (kind == Kind.RepairItem)
+        {
+            var item = w.Get(target) as Item ?? ForkSunder.FirstDamaged(w, c);
+            Tell(w, c, item == null ? "You have nothing damaged." : item.Possessor != c.Id ? "You aren't holding that." : ForkSunder.Repair(w, c, item));
+            return true;
+        }
+        if (kind != Kind.TotalDefense && w.System<CombatSystem>().ManeuverRefusal(c, kind, w.Get(target) as Creature) is { } why)
+        {
+            Tell(w, c, why);
+            return true;
+        }
+        var action = new ForkManeuverAction { Maneuver = kind, Target = target };
+        if (c.IsPC) ActionQueues.EnqueuePlayerTask(w, c, action);
+        else c.Actions.Insert(0, action);
+        return true;
+    }
+
+    public static void Tell(World w, Creature c, string text) { if (c.IsPC) w.Output?.SendMessage(c, text); }
+
+    // ------------------------------------------------------------------ total defence
+
+    /// <summary>+4; +6 with 5 ranks in Tumble, +10 with 25, and 2 more per 10 ranks beyond.</summary>
+    public static int TotalDefenseBonus(int tumbleRanks) => tumbleRanks < 5 ? 4 : tumbleRanks < 25 ? 6 : 10 + 2 * ((tumbleRanks - 25) / 10);
+
+    public static bool InTotalDefense(Creature c) => c.Effects.Any(e => e.Tag == TotalDefenseTag);
+
+    public static bool FightingDefensively(Creature c) => c.Effects.Any(e => e.SpellId == SpellFightingDefensively);
+
+    /// <summary>Fighting defensively or in total defence, for class features that ask (tabletop rules).</summary>
+    public static bool Defending(World w, Creature c) => ForkClassRules.Pnp(w) && (InTotalDefense(c) || FightingDefensively(c));
+
+    /// <summary>
+    /// A round of total defence: a dodge bonus for six seconds. It can't be combined with fighting defensively or with
+    /// Expertise, so those are turned off first.
+    /// </summary>
+    public static int BeginTotalDefense(World w, Creature c)
+    {
+        var effects = w.System<EffectSystem>();
+        effects.RemoveWhere(c, e => e.SpellId == SpellFightingDefensively || e.Tag == TotalDefenseTag);
+        foreach (int mode in new[] { CombatK.ModeExpertise, CombatK.ModeImprovedExpertise })
+            if (c.ActionModes.Contains(mode)) Requests.AbilityRequests.SetMode(w, c, mode, false);
+        RulesToggles.SetExpertiseStep(c, 0);
+        int bonus = TotalDefenseBonus(CreatureRules.SkillRank(w, c, SkillIds.Tumble, baseOnly: true));
+        var k = EffectConstants.Of(w);
+        var e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary, Creator = c.Id, Tag = TotalDefenseTag };
+        e.Ints[0] = bonus;
+        e.Ints[1] = NwRules.AcDodge;
+        e.Ints[2] = NwRules.AcVsDamageTypeAll;
+        effects.Apply(e, k.Temporary, c, CombatSystem.RoundSeconds);
+        return bonus;
+    }
+
+    // ------------------------------------------------------------------ aid another
+
+    /// <summary>What helpers gave this attack's attacker: +2 each, against that opponent.</summary>
+    public static int AidAttack(World w, AttackContext a) => w.System<CombatSystem>().AidBonus(a.Attacker, a.Target, attack: true);
+
+    /// <summary>What helpers gave this attack's target: +2 AC each, against that opponent.</summary>
+    public static int AidArmor(World w, AttackContext a) => a.Target is Creature t ? w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) : 0;
+}
+
+/// <summary>
+/// A maneuver as a standard action: walks up, waits out an attack round already begun, carries it out and takes up the
+/// rest of the round. Total defence goes on round after round until the fight is over or another order comes.
+/// </summary>
+public sealed class ForkManeuverAction : GameAction
+{
+    public required ForkManeuvers.Kind Maneuver;
+    public uint Target = GameObject.InvalidId;
+    MoveAction? _move;
+    bool _started;
+
+    public override int ActionType => Maneuver == ForkManeuvers.Kind.TotalDefense ? 36 : 3; // ACTION_WAIT, ACTION_ATTACKOBJECT
+    public override int TurnCost => TurnEconomy.Standard;
+
+    public override ActionStatus Step(World world, GameObject owner, float dt)
+    {
+        if (owner is not Creature c || !ForkClassRules.Pnp(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        var combat = world.System<CombatSystem>();
+        if (Maneuver == ForkManeuvers.Kind.TotalDefense)
+        {
+            if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
+            if (_started && !c.InCombat) return ActionStatus.Done;
+            _started = true;
+            if (c.IsPC) TurnEconomy.Note(world, c, TurnEconomy.Standard);
+            combat.TotalDefense(c);
+            return c.InCombat ? ActionStatus.InProgress : ActionStatus.Done;
+        }
+        var target = world.Get(Target) as Creature;
+        if (combat.ManeuverRefusal(c, Maneuver, target) is { } why) { ForkManeuvers.Tell(world, c, why); return ActionStatus.Failed; }
+        var foe = Maneuver == ForkManeuvers.Kind.AidAnother ? combat.AidOpponent(c, target!) : target;
+        if (foe == null) return ActionStatus.Failed;
+        if (!combat.ManeuverReaches(c, foe))
+        {
+            _move ??= new MoveAction { TargetObject = foe.Id, TargetOrigin = true, Range = combat.MeleeDistance(c, foe), Run = true };
+            var status = _move.Step(world, c, dt);
+            if (status == ActionStatus.InProgress) return status;
+            _move = null;
+            if (!combat.ManeuverReaches(c, foe)) return ActionStatus.Failed;
+        }
+        if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
+        if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
+        if (Maneuver == ForkManeuvers.Kind.AidAnother) combat.AidAnother(c, target!);
+        else combat.Sunder(c, foe, shield: Maneuver == ForkManeuvers.Kind.SunderShield);
+        // A player's character goes on fighting afterwards; anyone else's attack is still queued behind this.
+        if (c is { IsPC: true, IsDead: false } && c.Actions.Count == 1 && !foe.IsDead) c.Actions.Add(new AttackAction { Target = foe.Id });
+        return ActionStatus.Done;
+    }
+
+    public override void Cancel(World world, GameObject owner)
+    {
+        _move?.Cancel(world, owner);
+        _move = null;
+        // Breaking off total defence gives up its bonus; the round stays spent.
+        if (Maneuver == ForkManeuvers.Kind.TotalDefense && owner is Creature c)
+            world.System<EffectSystem>().RemoveWhere(c, e => e.Tag == ForkManeuvers.TotalDefenseTag);
+    }
+}

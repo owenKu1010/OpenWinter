@@ -104,6 +104,10 @@ public static class ForkClassRules
 
     static bool Owns(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
+    /// <summary>Exotic Sunder: 1d6 more damage when sundering with an exotic weapon.</summary>
+    public static bool ExoticSunder(World w, Creature c, Item weapon) => IsExotic(w, weapon) && Owns(w, c, FeatExoticSunder);
+    const int FeatExoticSunder = 27016;
+
     /// <summary>Twin Exotic Weapon Fighting: the same light exotic weapon in each hand.</summary>
     public static bool TwinExotic(World w, Creature c, Item? main, Item? off) =>
         main != null && off != null && main.BaseItem == off.BaseItem && Flag(w, main, "Light") && Owns(w, c, FeatTwinExotic);
@@ -420,7 +424,7 @@ public static class ForkClassRules
         if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
         else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
         else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
-        else return false;
+        else return ForkManeuvers.Use(w, c, feat, target);
         return true;
     }
 

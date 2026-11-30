@@ -2131,3 +2131,28 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+
+# ---- 击破、全力防御、协助他人、修理 ----
+The classic rules have no such action.	经典规则没有这个动作。
+You have nothing damaged.	你没有损坏的武器或盾牌。
+You aren't holding that.	那不是你身上的东西。
+You need a melee weapon for that.	这个动作需要近战武器。
+There is nobody to help here.	这里没有可以协助的同伴。
+You can't do that to this target.	不能对这个目标这么做。
+You need a slashing or bludgeoning weapon to sunder.	击破需要挥砍或钝击武器。
+The target holds no shield.	目标没有拿盾牌。
+The target holds no weapon.	目标没有拿武器。
+That can't be damaged.	那件东西无法损坏。
+Sunder failed ({0} vs. {1}).	击破失败（{0} 对 {1}）。
+Sunder: destroyed ({0} vs. {1}).	击破：已毁坏（{0} 对 {1}）。
+Sunder: {0} damage ({1} vs. {2}).	击破：造成 {0} 点伤害（{1} 对 {2}）。
+Sunder: the hardness stops the blow ({0} vs. {1}).	击破：伤害没有超过硬度（{0} 对 {1}）。
+Aid another failed.	协助他人失败。
+Aid another: +2 to hit	协助他人：命中 +2
+Aid another: +2 AC	协助他人：AC +2
+You can't repair anything in combat.	战斗中不能修理。
+That isn't damaged.	那件东西没有损坏。
+The repair costs {0} gold.	修理需要 {0} 金币。
+Repaired ({0} vs. DC {1}) for {2} gold.	修好了（{0} 对 DC {1}），花费 {2} 金币。
+The repair makes no progress ({0} vs. DC {1}).	修理没有进展（{0} 对 DC {1}）。
+The repair fails and ruins {0} gold of materials ({1} vs. DC {2}).	修理失败，损失 {0} 金币的材料（{1} 对 DC {2}）。
