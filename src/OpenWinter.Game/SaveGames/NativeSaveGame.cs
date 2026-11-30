@@ -101,8 +101,10 @@ public static class NativeSaveGame
             EpicAttackProgression = current.EpicAttackProgression,
             ArchvAllSpells = current.ArchvAllSpells,
             FiveESpellPrep = current.FiveESpellPrep,
+            CharGenRoll = current.CharGenRoll,
             PnpSpontaneousCasting = current.PnpSpontaneousCasting,
             PnpNeutralClericInflict = current.PnpNeutralClericInflict,
+            PnpDivinePower = current.PnpDivinePower,
         };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();

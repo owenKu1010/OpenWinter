@@ -206,8 +206,10 @@ public partial class Main : Node3D
             world.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.EpicAttacks;
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
+            world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
             world.PnpSpontaneousCasting = Settings.Current.Gameplay.PnpSpontaneousCasting;
             world.PnpNeutralClericInflict = Settings.Current.Gameplay.PnpNeutralClericInflict;
+            world.PnpDivinePower = Settings.Current.Gameplay.PnpDivinePower;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -216,8 +218,10 @@ public partial class Main : Node3D
                     _server.World.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && s.Convenience.EpicAttacks;
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
+                    _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
                     _server.World.PnpSpontaneousCasting = s.Gameplay.PnpSpontaneousCasting;
                     _server.World.PnpNeutralClericInflict = s.Gameplay.PnpNeutralClericInflict;
+                    _server.World.PnpDivinePower = s.Gameplay.PnpDivinePower;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -342,6 +346,7 @@ public partial class Main : Node3D
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
         hud.TurnSlot.AddChild(new TurnBar { Session = _session });
+        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting });
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;

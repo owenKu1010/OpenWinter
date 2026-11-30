@@ -431,6 +431,35 @@ public static partial class CreatureRules
 
     static int BabFloor(Creature c) => c.Locals.Ints.GetValueOrDefault(BabFloorLocal);
 
+    /// <summary>神能（Divine Power）。原版 spells.2da 第 42 行；PRC8 沿用同一个 id，只在脚本里改效果。</summary>
+    public const int SpellDivinePower = 42;
+
+    /// <summary>
+    /// 3.5 神能给的基础攻击次数：BAB 变成「人物等级」，因此按人物等级迭代。
+    /// 只在 <see cref="World.PnpDivinePower"/> 打开、且目标身上确实挂着神能效果时才算；经典模式返回 0（原版不加攻击次数）。
+    /// 命中加值不在这里给——法术脚本自己会贴 <c>EffectAttackIncrease</c>，引擎不再重复加。
+    /// </summary>
+    static int DivinePowerAttacks(World w, Creature c)
+    {
+        if (!w.PnpDivinePower || !EffectQueries.HasSpell(c, SpellDivinePower)) return 0;
+        int level = Math.Max(1, c.TotalLevel);
+        int step = Ruleset.Int(w, "MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER", 5);
+        if (step <= 0) step = 5;
+        return Math.Clamp((level - 1) / step + 1, 1, 10);
+    }
+
+    /// <summary>
+    /// 经典（原版）模式下的拦截：PRC8 的 <c>NW_S0_DivPower</c> 走 <c>prc_bab_caller</c> → <c>SetBaseAttackBonus</c>
+    /// 把攻击次数直接写进 <see cref="Creature.BaseAttackOverride"/>，而原版神能没有这一条。
+    /// 只有「覆盖值正好等于 PRC 记下的神能次数」时才忽略它——同时生效的 Tenser's 若给了更大的数，仍然照用。
+    /// </summary>
+    static bool OnlyDivinePowerOverride(World w, Creature c)
+    {
+        if (w.PnpDivinePower) return false;
+        int fromDivinePower = c.Locals.Ints.GetValueOrDefault("AttackCount_DivinePower");
+        return fromDivinePower > 0 && c.BaseAttackOverride == fromDivinePower;
+    }
+
     /// <summary>Base attack bonus from the class attack tables (pre-epic levels) plus +1 per two epic levels.</summary>
     public static int BaseAttackBonus(World w, Creature c)
     {
@@ -446,7 +475,9 @@ public static partial class CreatureRules
     public static int AttacksPerRound(World w, Creature c, bool checkOverride = true)
     {
         EnsureInit(w, c);
-        if (checkOverride && c.BaseAttackOverride > 0) return Math.Clamp(c.BaseAttackOverride, 1, 10);
+        // 经典模式：PRC8 用 SetBaseAttackBonus 把神能的攻击次数写进覆盖值，原版没有这一条 → 跳过它（见 OnlyDivinePowerOverride）。
+        if (checkOverride && c.BaseAttackOverride > 0 && !OnlyDivinePowerOverride(w, c))
+            return Math.Clamp(c.BaseAttackOverride, 1, 10);
         var (pre, epic) = LevelSplit(c);
         int bab = 0;
         foreach (var (cls, lvl) in pre)
@@ -461,17 +492,23 @@ public static partial class CreatureRules
         else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
+        int attacks;
         if (!nwn2 && monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
         {
             // The ruleset value is the penalty per extra attack; 0 (no iterative penalty) keeps the standard steps.
             int monkStep = Ruleset.Int(w, "MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER_MONK", 3);
             if (monkStep <= 0) monkStep = 3;
-            return Math.Clamp((bab - 1) / monkStep + 1, 1, 10);
+            attacks = Math.Clamp((bab - 1) / monkStep + 1, 1, 10);
         }
-        int step = Ruleset.Int(w, "MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER", 5);
-        if (step <= 0) step = 5;
-        // DND3R：不再卡 4 次上限，BAB 每 +5 继续迭代（epic 也照算）
-        return Math.Clamp((bab - 1) / step + 1, 1, 10);
+        else
+        {
+            int step = Ruleset.Int(w, "MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER", 5);
+            if (step <= 0) step = 5;
+            // DND3R：不再卡 4 次上限，BAB 每 +5 继续迭代（epic 也照算）
+            attacks = Math.Clamp((bab - 1) / step + 1, 1, 10);
+        }
+        // 3.5 神能：BAB = 人物等级，多出来的攻击次数由引擎算（不依赖 PRC 的 SetBaseAttackBonus）。
+        return Math.Max(attacks, DivinePowerAttacks(w, c));
     }
 
     // ------------------------------------------------------------------ saving throws
@@ -576,6 +613,7 @@ public static partial class CreatureRules
             (effSave == NwRules.SaveAll || effSave == save) && (effType == NwRules.SaveTypeAll || (saveType != NwRules.SaveTypeAll && effType == saveType));
         foreach (var e in Effects(c))
         {
+            if (e.SpellId == GlouraGraceSpell) continue; // handled directly by UnearthlyGrace
             // Saves versus a race or alignment count only against a matching object (WillSave's oSaveVersus).
             if (e.Type is NwRules.EffectSavingThrowIncrease or NwRules.EffectSavingThrowDecrease && !EffectQueries.AppliesVersus(e, versus)) continue;
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);
@@ -613,6 +651,18 @@ public static partial class CreatureRules
     }
 
     /// <summary>
+    /// Unearthly Grace (Gloura): Charisma modifier as a deflection bonus to AC and to all saving throws.
+    /// The PRC race_skin script normally applies this through a temporary effect; when that script has not
+    /// run (or its casting proxy failed), compute it directly so the racial feat is never dead weight.
+    /// </summary>
+    static int UnearthlyGrace(World w, Creature c)
+    {
+        if (!HasFeat(w, c, NwRules.FeatUnearthlyGrace, ignoreUses: true)) return 0;
+        return Math.Max(0, AbilityModifier(w, c, NwRules.AbilityCha));
+    }
+    const int GlouraGraceSpell = 19015;
+
+    /// <summary>
     /// Total saving throw (Get*SavingThrow): class base + ability + template bonus + feats + capped
     /// item/effect adjustments. With a save type, type-specific bonuses (vs. poison, fear, ...) are included.
     /// Doors and placeables use their template values.
@@ -626,6 +676,7 @@ public static partial class CreatureRules
         total += save switch { NwRules.SaveFort => c.FortBonus, NwRules.SaveReflex => c.RefBonus, _ => c.WillBonus };
         total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
+        total += UnearthlyGrace(w, c);
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus);
     }
@@ -738,6 +789,7 @@ public static partial class CreatureRules
         int dodge = 0, dodgePenalty = 0;
         foreach (var e in Effects(c))
         {
+            if (e.SpellId == GlouraGraceSpell) continue; // handled directly by UnearthlyGrace
             if (e.Type != NwRules.EffectAcIncrease && e.Type != NwRules.EffectAcDecrease) continue;
             if (e.Ints[2] != 0 && e.Ints[2] != NwRules.AcVsDamageTypeAll && (e.Ints[2] & damageType) == 0) continue; // only versus some damage types
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
@@ -808,7 +860,7 @@ public static partial class CreatureRules
             p.ArmourEnchant = best[NwRules.AcArmour];
             p.ShieldEnchant = best[NwRules.AcShield];
         }
-        p.Deflection = best[NwRules.AcDeflection] - worst[NwRules.AcDeflection];
+        p.Deflection = best[NwRules.AcDeflection] - worst[NwRules.AcDeflection] + UnearthlyGrace(w, c);
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;

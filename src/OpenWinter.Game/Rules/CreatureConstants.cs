@@ -64,6 +64,7 @@ public static class NwRules
     public const int FeatAlertness = 0, FeatDodge = 10, FeatExtraTurning = 13, FeatGreatFortitude = 14, FeatIronWill = 22,
         FeatLightningReflexes = 24, FeatStunningFist = 39, FeatToughness = 40, FeatAnimalCompanion = 199, FeatVenomImmunity = 203,
         FeatStillMind = 208, FeatPurityOfBody = 209, FeatDiamondBody = 214, FeatDiamondSoul = 215, FeatDivineGrace = 217,
+        FeatUnearthlyGrace = 4593,
         FeatDivineHealth = 219, FeatHardinessPoisons = 229, FeatHardinessSpells = 230, FeatSkillAffinityLore = 234,
         FeatImmunityToSleep = 235, FeatHardinessEnchantments = 236, FeatSkillAffinityListen = 237, FeatSkillAffinitySearch = 238,
         FeatSkillAffinitySpot = 239, FeatSkillAffinityConcentration = 243, FeatPartialAffinityListen = 244,

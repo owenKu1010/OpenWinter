@@ -215,7 +215,11 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (hasted) extra += RI("HASTED_BONUS_ATTACKS", 1);
         if (slowed) count = Math.Max(1, RI("SLOWED_ATTACKS", 1));
         int modify = 0;
-        foreach (var e in c.Effects) if (e.Type == CombatK.EffectModifyAttacks) modify += e.Ints[0];
+        foreach (var e in c.Effects)
+            // 神能（PRC8 的 Bioware 版走 EffectModifyAttacks）自己那条不算：次数由引擎按开关统一算，
+            // 否则 3.5 模式下会「引擎加一组 + 脚本又加一组」翻倍（见 CreatureRules.AttacksPerRound）。
+            if (e.Type == CombatK.EffectModifyAttacks && e.SpellId != CreatureRules.SpellDivinePower)
+                modify += e.Ints[0];
         // EffectModifyAttacks gives at most five, or the creature's own limit (NWNX_Creature_SetMaximumBonusAttacks).
         int maxBonus = c.Overrides?.MaxBonusAttacks ?? 5;
         // A negative one takes extra attacks away (nwserver nwnx_creature_combat: -1 beside haste leaves one attack).

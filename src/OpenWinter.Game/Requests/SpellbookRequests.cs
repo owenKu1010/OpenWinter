@@ -448,6 +448,8 @@ public static class SpellbookRequests
             var (one, two) = PrcManeuvers.ActiveStances(c);
             sb.Append(one).Append('/').Append(two).Append(';');
         }
+        // 变形形态变了，formAbilities 和形态法术的 info 都会变；旧签名会让客户端一直用上一个形态的技能。
+        sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
         return sb.ToString();
     }
 

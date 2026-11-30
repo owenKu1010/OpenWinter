@@ -97,7 +97,8 @@ public static class SpellTable
     public static string CastClip(string castAnim) => castAnim.ToLowerInvariant() switch
     {
         "out" => "castout",
-        "touch" or "point" => "castpoint",
+        "touch" => "casttouch",
+        "point" => "castpoint",
         "up" => "castup",
         "self" => "castself",
         "area" => "castarea",

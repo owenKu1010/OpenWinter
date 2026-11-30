@@ -125,8 +125,10 @@ public static class CharacterRequests
             carryHeavy = enc.GetInt(str, "Heavy", 0),
             // The weapons' attack bonus, damage range and critical (the classic character record's combat summary).
             weapons = Weapons(w, c),
-            walkSpeed = c.WalkRate,
-            runSpeed = c.RunRate,
+            // The sheet's speed is the real movement rate: race/ForkSpeed, monk fast movement and speed effects
+            // all count. Raw RunRate alone stayed 3.5 m/s for a 20th-level monk.
+            walkSpeed = c.WalkRate * CreatureRules.RaceSpeedFactor(w, c) * CreatureRules.MovementSpeedFactor(w, c) * CreatureRules.SwimSpeedFactor(w, c),
+            runSpeed = c.RunRate * CreatureRules.RaceSpeedFactor(w, c) * CreatureRules.MovementSpeedFactor(w, c) * CreatureRules.SwimSpeedFactor(w, c),
             skills = Enumerable.Range(0, skillTable.RowCount)
                 .Where(s => skillTable.Get(s, "Label").Length > 0 && !skillTable.Get(s, "Name").StartsWith("****") && CreatureRules.HasSkill(w, c, s))
                 .Select(s => new

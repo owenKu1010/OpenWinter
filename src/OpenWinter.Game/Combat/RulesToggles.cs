@@ -50,6 +50,15 @@ public static class RulesToggles
     /// </summary>
     public static bool PnpSkillBonuses;
 
+    /// <summary>DND3R 种族速度档位：0 = NWN 经典（忽略种族速度），1 = PnP（racialtypes.Endurance），2 = 统一 30 尺。</summary>
+    public static int PnpRaceSpeedMode = 1;
+    /// <summary>DND3R 盔甲速度：中甲 ×0.75、重甲 ×0.666（PRC prc_speed 口径）。</summary>
+    public static bool PnpArmorSpeed = true;
+    /// <summary>DND3R 武僧快速移动。</summary>
+    public static bool PnpMonkSpeed = true;
+    /// <summary>DND3R 野蛮人快速移动。</summary>
+    public static bool PnpBarbarianSpeed = true;
+
     /// <summary>baseitems.2da 的 WeaponWield「单手」值（和 CreatureCombatRules 里的同名常量一致）。</summary>
     const int WieldOneHandedItem = 1;
 

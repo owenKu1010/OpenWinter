@@ -165,9 +165,35 @@ public sealed class AreaLoader
         if (o is Door) area.DoorCache = null;
     }
 
+    /// <summary>
+    /// A GIT instance usually carries only TemplateResRef and placement; the UTP/UTD/UTT/UTI/UTM/UTE/UTS/UTW holds
+    /// the appearance, scripts, name and other fields. Merge the blueprint with the instance (instance wins) before
+    /// building the object. Without this, HAK/module placeables, doors and triggers looked empty or never fired.
+    /// </summary>
+    GffStruct WithBlueprint(GffStruct instance, ushort type)
+    {
+        string res = instance.GetString("TemplateResRef");
+        if (res.Length == 0) return instance;
+        var blueprint = _rm.ReadGff(res, type);
+        if (blueprint == null) return instance;
+        var merged = blueprint.DeepClone();
+        foreach (var f in instance.Fields)
+        {
+            // A GIT instance often leaves appearance/scripts/name at their zero value. Those are not overrides;
+            // without this check a HAK placeable with Appearance 0 hid the blueprint's real appearance.
+            if (f.Label == "Appearance" && Convert.ToInt64(f.Value) == 0) continue;
+            if (f.Label is "GenericType" or "GenericType_New" && Convert.ToInt64(f.Value) == 0) continue;
+            if (f.Value is string s && s.Length == 0) continue;
+            if (f.Value is LocString l && l.StrRef < 0 && l.Strings.Count == 0) continue;
+            merged.Set(f.Label, f.Type, f.Value);
+        }
+        return merged;
+    }
+
     /// <summary>A placeable from a GIT or UTP struct; with no area, one in no area and without walkmesh.</summary>
     public Placeable CreatePlaceable(Area? area, GffStruct s, Vector3 position, float bearing)
     {
+        s = WithBlueprint(s, ResType.Utp);
         var p = new Placeable
         {
             Appearance = (int)s.GetInt("Appearance"),
@@ -203,6 +229,7 @@ public sealed class AreaLoader
     /// <summary>A door from a GIT or UTD struct at a position. Its walkmesh is added to the area's (none without an area).</summary>
     public Door CreateDoor(Area? area, GffStruct s, Vector3 position, float bearing)
     {
+        s = WithBlueprint(s, ResType.Utd);
         var d = new Door
         {
             Appearance = (int)s.GetInt("Appearance"),
@@ -254,6 +281,7 @@ public sealed class AreaLoader
 
     public Waypoint CreateWaypoint(Area? area, GffStruct s, Vector3 position, float facing)
     {
+        s = WithBlueprint(s, ResType.Utw);
         var w = new Waypoint
         {
             Position = position,
@@ -271,6 +299,7 @@ public sealed class AreaLoader
     /// <summary>A trigger from a GIT or UTT struct; its geometry points are relative to <paramref name="origin"/>.</summary>
     public Trigger CreateTrigger(Area? area, GffStruct s, Vector3 origin)
     {
+        s = WithBlueprint(s, ResType.Utt);
         var t = new Trigger
         {
             Position = origin,
@@ -291,6 +320,7 @@ public sealed class AreaLoader
 
     public Sound CreateSound(Area? area, GffStruct s, Vector3 position)
     {
+        s = WithBlueprint(s, ResType.Uts);
         var o = new Sound
         {
             Template = s,
@@ -314,6 +344,7 @@ public sealed class AreaLoader
     /// <summary>An encounter from a GIT or UTE struct; its geometry points are relative to <paramref name="origin"/>.</summary>
     public Encounter CreateEncounter(Area? area, GffStruct s, Vector3 origin)
     {
+        s = WithBlueprint(s, ResType.Ute);
         var e = new Encounter { Position = origin, Active = s.GetInt("Active") != 0, Template = s };
         foreach (var p in s.GetList("Geometry"))
             e.Geometry.Add(origin + new Vector3(p.GetFloat("X"), p.GetFloat("Y"), p.GetFloat("Z")));
@@ -328,6 +359,7 @@ public sealed class AreaLoader
     /// <summary>A store from a GIT or UTM struct; its stock is read from the struct when first needed.</summary>
     public Store CreateStore(Area? area, GffStruct s, Vector3 position, float facing)
     {
+        s = WithBlueprint(s, ResType.Utm);
         var o = new Store
         {
             Position = position,
@@ -342,6 +374,7 @@ public sealed class AreaLoader
 
     void AddItem(Area area, GffStruct s)
     {
+        s = WithBlueprint(s, ResType.Uti);
         var i = new Item
         {
             Position = new Vector3(s.GetFloat("XPosition"), s.GetFloat("YPosition"), s.GetFloat("ZPosition")),

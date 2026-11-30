@@ -145,6 +145,9 @@ static class BuiltinRequests
     {
         if (r.Player.Player is not { DeathPanelRespawn: true } session) return;
         session.DeathPanelRespawn = false;
+        // A raised player is nobody's target: clear any attack/pursuit still aimed at her before the module jumps
+        // her to its respawn point (Swordflight Ch 1: monsters followed the respawned player to the temple).
+        r.World.System<OpenWinter.Game.Combat.CombatSystem>().StopAttacksOn(r.Player);
         r.World.RunEvent(r.World.Module, "Mod_OnSpawnBtnDn", new Scripting.EventContext().Set("Respawner", r.Player.Id));
     }
 

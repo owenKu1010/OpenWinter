@@ -35,6 +35,9 @@ public static class CharacterSheetVersion
         h.Add(history.Count); foreach (var level in history) h.Add(level.GetInt("LvlStatClass"));
         h.Add(w.Limits.AbilityBonus); h.Add(w.Limits.AbilityPenalty); h.Add(w.Limits.AttackBonus);
         h.Add(w.Limits.DamageBonus); h.Add(w.Limits.SavingThrowBonus); h.Add(w.Limits.SkillBonus);
+        // 3.5 的「重击范围扩大不叠加」直接改武器的重击范围：换选项时人物界面要重取一次，
+        // 否则那两行（武器下面的重击）会停在旧值上。
+        h.Add(Combat.RulesToggles.PnpCritNoStack);
         h.Add(c.Effects.Count);
         foreach (var e in c.Effects)
         {

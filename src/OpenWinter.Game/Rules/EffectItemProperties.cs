@@ -134,11 +134,15 @@ public static class ItemPropertyRules
     }
 
     /// <summary>Best damage reduction (soak) from equipped items that a hit of <paramref name="power"/> doesn't overcome.</summary>
-    public static int ItemDamageReduction(World w, GameObject o, int power)
+    /// <param name="adamantine">
+    /// A monk's Ki Strike (adamantine) treats the unarmed hit as an adamantine weapon: it bypasses the mithral and
+    /// adamantine golem hides (item-property subtypes 4 and 6, +5/+7).
+    /// </param>
+    public static int ItemDamageReduction(World w, GameObject o, int power, bool adamantine = false)
     {
         int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = 0;
         foreach (var ip in Equipped(o))
-            if (ip.Type == prop && power < ProtectionPower(ip.SubType))
+            if (ip.Type == prop && power < ProtectionPower(ip.SubType) && !(adamantine && ip.SubType is 4 or 6))
                 best = Math.Max(best, Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue));
         return best;
     }

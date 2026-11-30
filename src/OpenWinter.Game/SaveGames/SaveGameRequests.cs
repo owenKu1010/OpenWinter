@@ -153,6 +153,14 @@ public static class SaveGameRequests
             loaded.World.System<JournalService>().SendAll(pc);
             // A conversation saved in progress (an autosave from a line's script) is shown again.
             loaded.World.System<Conversations.ConversationService>().Reshow(s.PlayerCreature ?? pc);
+            // A save made while dead or dying would otherwise load into a character that can never get the death
+            // panel back (Swordflight Ch 1: the panel is the only way to its respawn point): show it again.
+            if (pc.IsDead || pc.CurrentHitPoints <= 0)
+            {
+                s.DeathPanelRespawn = true;
+                loaded.World.Output?.Notify("gui-death", pc,
+                    new { respawn = true, waitForHelp = false, help = "" }, pc);
+            }
             Result(loaded.World, pc, "load", true, $"Loaded: {loaded.Info.Name}");
         }
         return loaded;

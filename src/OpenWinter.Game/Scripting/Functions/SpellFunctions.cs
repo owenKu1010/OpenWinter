@@ -90,6 +90,21 @@ static class SpellFunctions
         cheat && c.Thread.Program.Name is { } name
         && name.StartsWith("prc_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_sp_gen", StringComparison.OrdinalIgnoreCase);
 
+    [NwFunc("ActionCastSpellOnSelf")]
+    static object? CastOnSelf(Call c)
+    {
+        // nSpell, nMetaMagic, bCheat, nDomainLevel, nProjectilePathType, bInstantSpell, nClass, bSpontaneousCast
+        if (c.Self is not Creature self) return null;
+        if (c.I(4) > SpellTable.MaxScriptProjectilePath) return null;
+        Enqueue(c, new CastSpellAction
+        {
+            Spell = c.I(0), Target = self.Id, MetaMagic = c.I(1, SpellSlots.MetaAny), Cheat = c.I(2) != 0,
+            DomainLevel = c.I(3), ProjectilePathType = c.I(4), Instant = c.I(5) != 0,
+            Class = c.I(6, -1), Spontaneous = c.I(7) != 0,
+        });
+        return null;
+    }
+
     [NwFunc("ActionCastSpellAtLocation")]
     static object? CastAtLocation(Call c)
     {

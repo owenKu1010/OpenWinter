@@ -128,6 +128,10 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpSkillBonuses = r.Bool("skillBonuses");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
         Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
+        Combat.RulesToggles.PnpRaceSpeedMode = Math.Clamp(r.Int("speedMode", 1), 0, 2);
+        Combat.RulesToggles.PnpArmorSpeed = r.Element("armorSpeed") is not { ValueKind: System.Text.Json.JsonValueKind.False };
+        Combat.RulesToggles.PnpMonkSpeed = r.Element("monkSpeed") is not { ValueKind: System.Text.Json.JsonValueKind.False };
+        Combat.RulesToggles.PnpBarbarianSpeed = r.Element("barbarianSpeed") is not { ValueKind: System.Text.Json.JsonValueKind.False };
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
         Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
@@ -875,6 +879,15 @@ public sealed class AbilitiesFeed : IWorldSystem
 
     /// <summary>Check again shortly (after a use or a mode change).</summary>
     public void Soon(Creature pc) { if (_sent.ContainsKey(pc.Id)) _timer = Math.Min(_timer, 0.3f); }
+
+    /// <summary>Send a fresh spellbook/form-ability list now (a polymorph changed the form's SPELL1-3).</summary>
+    public void ForceBook(Creature pc)
+    {
+        if (_world.Output == null) return;
+        var book = SpellbookRequests.Describe(_world, pc);
+        _bookVer[pc.Id] = SpellbookRequests.Signature(_world, pc);
+        _world.Output.Notify("spellbook", pc, book, pc);
+    }
 
     public void Step(float dt)
     {

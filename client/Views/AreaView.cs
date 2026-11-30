@@ -187,10 +187,11 @@ public partial class AreaView : Node3D
     static void ApplyFog(Godot.Environment env, int amount, Color color, float clipDistance, float cameraDistance = 0f)
     {
         var (density, begin, end, curve) = FogCurve(amount, clipDistance);
-        // The distance fog counts from the player, not the camera (from straight above, the ground round the
+        // The fog counts from the player, not the camera (from straight above, the ground round the
         // player stays clear however high the camera): Godot's fog counts from the camera, so push it out by
-        // the camera's distance from the player. The amount haze does count from the camera.
-        if (amount <= 8) { begin += cameraDistance; end += cameraDistance; }
+        // the camera's distance from the player.
+        begin += cameraDistance;
+        end += cameraDistance;
         env.FogEnabled = density > 0;
         env.FogMode = Godot.Environment.FogModeEnum.Depth;
         env.FogLightColor = color;
@@ -203,17 +204,20 @@ public partial class AreaView : Node3D
     }
 
     /// <summary>
-    /// Godot depth fog (maximum, begin and end in metres, curve) for a fog amount and clip distance. Up to amount 8:
-    /// the original's distance fog (fitted at FogClipDist 45, scaled with it). Above: its amount haze, fitted at 6 to
-    /// 36 m (scene fogcal), which there outweighs the distance fog.
+    /// Godot depth fog (maximum, begin and end in metres, curve) for a fog amount and clip distance. The EE toolset
+    /// allows Fog Amount 0-200: 0 keeps the area's measured distance fog (clear to about 45% of the clip distance,
+    /// solid at it); above that the amount adds haze inward from the clip distance, in metres at the 45 m scale
+    /// (50 at the default clip distance reaches the player, as the toolset describes). The old 0-15 reading stopped
+    /// growing at 15 and, worse, ignored Fog Clip Distance above 8, so a module's fog distance looked reset.
     /// </summary>
     public static (float Density, float Begin, float End, float Curve) FogCurve(int amount, float clipDistance = 45f)
     {
         float clip = clipDistance > 1f ? clipDistance : 45f;
-        // From the player: clear to about a seventh of the clip distance... solid at three quarters of it
-        // (measured from a camera 10 m behind the player: clear to 20 m, solid at 43 m).
+        amount = Math.Clamp(amount, 0, 200);
         if (amount <= 8) return (1f, -6.5f * clip / 45f, 35f * clip / 45f, 2.9f);
-        return (Math.Clamp((amount - 8) / 7f, 0f, 1f), -145f, 88f, 6.5f);
+        // From the player: the base distance fog, plus the amount reaching inward from the clip distance.
+        float begin = clip * 0.45f - amount * clip / 45f;
+        return (1f, begin, clip, 2.9f);
     }
 
     void UpdateSky(float daylight)

@@ -727,6 +727,11 @@ public partial class QuickCastPanel : UiTheme.Window
         count.AnchorTop = count.AnchorBottom = 1;
         count.OffsetLeft = -16; count.OffsetTop = -14; count.OffsetRight = -1; count.OffsetBottom = 0;
         count.MouseFilter = MouseFilterEnum.Ignore;
+        // 次数压在法术图标上，图标的亮部会把数字吃掉（尤其亮的治疗/神圣图标）：加黑描边 + 加粗。
+        // 字号只有 10，描边太厚会糊成一团，所以取 3（动作条那边 12 号字用的是 4）。
+        count.AddThemeConstantOverride("outline_size", 3);
+        count.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.92f));
+        count.AddThemeFontOverride("font", Fonts.UiBold);
         b.AddChild(count);
 
         // 当前激活的架势：最后一个加，保证压在图标上面（否则会被图标盖住看不见）。

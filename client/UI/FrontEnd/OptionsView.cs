@@ -136,6 +136,7 @@ public partial class OptionsView : VBoxContainer
         // 切换一级菜单（如界面/控制/游戏玩法）时必须回到一级页；
         // 旧实现保留 _sub，导致上一个二级页的内容跟着新一级页继续显示。
         _sub = null;
+        _subParent = null;
         _tabs[page].ButtonPressed = true;
         Rebuild();
     }
@@ -151,7 +152,12 @@ public partial class OptionsView : VBoxContainer
         // 二级页：返回按钮 + 子页内容（进子页时不重建整个页面）
         if (_sub != null)
         {
-            var back = Ui.Ghost(UiLanguage.T("← Back"), () => { _sub = null; Rebuild(); });
+            var back = Ui.Ghost(UiLanguage.T("← Back"), () =>
+            {
+                _sub = _subParent;
+                _subParent = null;
+                Rebuild();
+            });
             back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             _content.AddChild(back);
             _sub();
@@ -481,10 +487,13 @@ public partial class OptionsView : VBoxContainer
 
     /// <summary>current sub-page builder while inside one (null on the normal pages).</summary>
     Action? _sub;
+    /// <summary>The sub-page that opened the current one, so a nested menu's Back returns to it.</summary>
+    Action? _subParent;
 
     /// <summary>Shows a sub-page of the current options page, with a back button.</summary>
     void SubPage(string title, Action build)
     {
+        _subParent = _sub;
         _sub = () => { Section(title); build(); };
         Rebuild();
     }
@@ -494,12 +503,13 @@ public partial class OptionsView : VBoxContainer
     {
         var i = _work.Interface;
         var g = _work.Gameplay;
-        if (Mods.Enabled(Mods.CharGenRoll))
+        // 掷骰是游戏自带功能，但只有便利性调整里打开开关才会出现在这里
+        if (_work.Convenience.CharGenRoll)
             Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling is 3.5's 4d6 drop lowest, six sets assigned freely, with racial adjustments on top.",
                 new List<(int, string)> { (0, "NWN classic (30-point buy)"), (1, "Roll (4d6 drop lowest)"), (2, "28-point buy"), (3, "32-point buy") },
                 g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         else
-            Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling is an optional mod (mods/chargen-roll.txt) and is not offered by default.",
+            Choice("Ability generation", "NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling (4d6 drop lowest) appears in this list once 「Roll for ability scores」 is turned on in the convenience options.",
                 new List<(int, string)> { (0, "NWN classic (30-point buy)"), (2, "28-point buy"), (3, "32-point buy") },
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         Choice("Turn actions", "NWN classic: a round's attack can be interrupted to cast at any time; the progress bar is only a hint. PnP (experimental): D&D 3.5 rules — one standard, swift or immediate action per round, and once a full attack begins no further standard action that round (it queues to the next). No restriction outside combat.",
@@ -513,6 +523,8 @@ public partial class OptionsView : VBoxContainer
             g.PnpSpontaneousCasting, v => g.PnpSpontaneousCasting = v);
         Toggle("Neutral cleric: inflict", "Only with 3.5 spontaneous conversion: a neutral cleric converts to inflict rather than cure. Off (the default) a neutral cleric cures; good clerics always cure and evil ones always inflict.",
             g.PnpNeutralClericInflict, v => g.PnpNeutralClericInflict = v);
+        Toggle("3.5 Divine Power (extra attacks)", "On: D&D 3.5 Divine Power sets the caster's base attack bonus to its character level, so a mid-level cleric can gain extra attacks per round. Off follows the original game, where Divine Power only adds to hit, gives 1 temporary hit point per caster level and raises Strength to 18, and never adds attacks. The engine works the attacks out itself and ignores what a PRC script tries to set.",
+            g.PnpDivinePower, v => g.PnpDivinePower = v);
         Toggle("Critical range increases do not stack", "3.5: keen, impact (keen for bludgeoning) and Improved Critical all double the range and count once; the weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original, where everything stacks (20/x2 becomes 14-20).",
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
         Toggle("Combat expertise (adjustable)", "D&D 3.5: each -1 to hit buys +1 AC, up to 5. Off uses the original fixed -5/+5 (improved: -10/+10).",
@@ -521,6 +533,30 @@ public partial class OptionsView : VBoxContainer
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
         Toggle("Tumble and Spellcraft (PnP)", "D&D 3.5: Tumble gives no AC, and Spellcraft gives no bonus on saves against spells (it no longer helps against their DC). Off follows the original, where every 5 ranks give +1 AC and +1 on spell saves.",
             g.PnpSkillBonuses, v => g.PnpSkillBonuses = v);
+        Row("PnP 速度规则", "种族速度（NWN 经典 / PnP / 统一 30 尺）、盔甲、武僧与野蛮人快速移动，逐项开关",
+            Ui.Ghost("打开设置…", () => SubPage("PnP 速度规则", BuildPnpSpeed)));
+    }
+
+    /// <summary>DND3R 速度规则：种族速度三档 + 盔甲/武僧/野蛮人各自开关。</summary>
+    void BuildPnpSpeed()
+    {
+        var g = _work.Gameplay;
+        Choice("种族速度",
+            "NWN 经典：不考虑种族速度。原版玩家跑速 4.0，普通怪 3.5；PRC 的 creaturespeed.2da 把玩家行改成了 3.5，所以这里给玩家补回 4.0。"
+            + "PnP：使用 racialtypes.2da 的 Endurance（矮人/侏儒/半身人 20 尺，人类 30 尺等）。"
+            + "统一 30 尺：所有种族基础速度都是 30 尺。",
+            new List<(int, string)>
+            {
+                (0, "NWN 经典（忽略种族速度）"),
+                (1, "PnP（种族 Endurance）"),
+                (2, "统一 30 尺（不分种族）"),
+            }, g.PnpRaceSpeedMode, v => g.PnpRaceSpeedMode = v);
+        Toggle("盔甲速度（PnP）", "中甲 ×0.75、重甲 ×0.666（PRC prc_speed 表）。矮人与 Wildren 忽略；PRC 骑士 4 级起忽略中甲、9 级起忽略重甲。",
+            g.PnpArmorSpeed, v => g.PnpArmorSpeed = v);
+        Toggle("武僧快速移动", "D&D 3.5：武僧 3/6/9/12/15/18 级分别 +10…+60 尺；穿身体盔甲或中/重载时丢失。关闭时用 NWN 原版的每 3 级 +10%（30 级 +100%）。",
+            g.PnpMonkSpeed, v => g.PnpMonkSpeed = v);
+        Toggle("野蛮人快速移动", "D&D 3.5：野蛮人 1 级起 +10 尺；穿重甲或重载时丢失。关闭时用 NWN 原版的 +10%。",
+            g.PnpBarbarianSpeed, v => g.PnpBarbarianSpeed = v);
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
@@ -541,6 +577,11 @@ public partial class OptionsView : VBoxContainer
     void BuildConvenience()
     {
         var c = _work.Convenience;
+        // 掷骰本身已编进游戏；这里只决定它在「规则集 → 属性生成」里出不出现
+        Toggle("Roll for ability scores",
+            "On: the DND3R ruleset's ability generation list gains 「Roll (4d6 drop lowest)」 — six sets, assigned freely, racial adjustments on top. "
+            + "Off: that entry stays hidden and only the point-buy tiers are offered. Default off.",
+            c.CharGenRoll, v => c.CharGenRoll = v);
         Toggle("Unlimited cantrips (level 0)",
             "Level-0 slots limit only how many cantrips can be prepared or learned, not how often they are cast. Player characters only, through this engine's own casting. "
             + "Metamagic cantrips still use and spend a higher slot; prepared casters still memorise first; a level-0 slot still cannot hold two of the same cantrip; "

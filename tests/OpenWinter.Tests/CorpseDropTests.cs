@@ -125,6 +125,22 @@ public sealed class CorpseDropTests
     }
 
     [DataFact]
+    public void PlotQuestItemsStillDropWhenTheInventoryEntryIsDroppable()
+    {
+        var g = new Game();
+        var npc = g.Spawn(new GffStruct()
+            .SetList("ItemList", [Ref(0, "InventoryRes", "nw_it_mpotion001", dropable: 1)]), 10);
+        var quest = npc.Inventory.Single();
+        quest.Plot = true; // Swordflight's 扎塔罗斯之书: blueprint Plot=1, inventory entry Dropable=1
+        Assert.True(quest.Droppable);
+        var at = npc.Position;
+        HitPoints.Kill(g.World, npc, GameObject.InvalidId);
+        g.Run(4.5f);
+        var bag = Assert.Single(g.BagsNear(at));
+        Assert.Contains(g.World.Inventory.Items(bag), i => i == quest);
+    }
+
+    [DataFact]
     public void ABlowToMinusElevenEndsTheBodyInThreeSeconds()
     {
         var g = new Game();

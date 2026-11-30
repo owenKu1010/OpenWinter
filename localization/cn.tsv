@@ -367,6 +367,27 @@ Weapon attack bonus	武器攻击加值
 Weapon damage	武器伤害
 {0} - damage {1}	{0} — 伤害：{1}
 {0} deals this damage on a hit.	{0} 命中时造成这些伤害。
+Critical: {0} / x{1}	重击：{0} / x{1}
+
+# ---- 角色选择：删除角色 ----
+Delete	删除
+Delete character	删除角色
+{0} will be deleted from your local vault for good. This cannot be undone.	{0} 将从你的本地角色库里永久删除，无法恢复。
+Delete the chosen character from your local vault. This cannot be undone.	从本地角色库里删除选中的角色，无法恢复。
+Server vault characters live on the server and cannot be deleted from here.	服务器角色库里的角色保存在服务器上，不能在这里删除。
+Don't ask again	不再提醒
+this character	这个角色
+This character is not a file in your local vault, so it cannot be deleted here.	这个角色不是本地角色库里的文件，不能在这里删除。
+Could not delete {0}: {1}	无法删除 {0}：{1}
+Server vault: read only	服务器角色库：只读
+NWN user folder: read only	文档角色库：只读
+Characters in the NWN user folder (Documents\Neverwinter Nights\localvault) belong to the original game; OpenWinter only deletes from its own character library (userdata\localvault).	文档里的 NWN 用户目录（Documents\Neverwinter Nights\localvault）属于原版游戏，OpenWinter 只删自己角色库（userdata\localvault）里的角色。
+Choose a character first.	先选一个角色。
+Weapon critical	武器重击
+Threat range	威胁范围
+Multiplier	倍率
+Weapon	武器
+The lowest d20 attack roll that threatens a critical hit, and how many times the damage is multiplied when that critical is confirmed. Keen, Improved Critical, Ki Critical and Increased Multiplier are already counted.	从哪一点 d20 起算重击（最低的攻击骰），以及确认重击后伤害翻几倍。锐锋、精通重击、武器大师的 Ki Critical 与 Increased Multiplier 都已经算在里面。
 Armor Class	护甲等级
 Armour class	护甲等级
 Armour	护甲
@@ -1579,6 +1600,8 @@ On: familiars come from PRC's prc_familiar table (bat, cat, hawk, owl, rat, rave
 On: prepared divine casters (cleric, druid and the like) can burn a prepared spell for a cure or inflict of the same or a lower level (cleric), or for summon nature's ally (druid); a cleric's alignment decides between cure and inflict. Off: the original NWN rule, same level only and no alignment split.	开：牧师/德鲁伊等准备型神术职业可以把已准备的法术烧掉，换成同环或更低环的治疗/造伤（牧师）或召唤自然盟友（德鲁伊）；牧师按阵营限制治疗或造伤。关：按 NWN 原版，只允许同环且不区分阵营。
 Neutral cleric: inflict	中立牧师：自发造伤
 Only with 3.5 spontaneous conversion: a neutral cleric converts to inflict rather than cure. Off (the default) a neutral cleric cures; good clerics always cure and evil ones always inflict.	仅配合「3.5 自发转换」：阵营中立的牧师选择造成伤害而不是治疗。关（默认）时中立牧师用治疗；善良牧师永远治疗，邪恶牧师永远造伤。
+3.5 Divine Power (extra attacks)	3.5 神能（多出攻击次数）
+On: D&D 3.5 Divine Power sets the caster's base attack bonus to its character level, so a mid-level cleric can gain extra attacks per round. Off follows the original game, where Divine Power only adds to hit, gives 1 temporary hit point per caster level and raises Strength to 18, and never adds attacks. The engine works the attacks out itself and ignores what a PRC script tries to set.	开：D&D 3.5 的《神能》把施法者的基本攻击加值改成等于其人物等级，中等级别的牧师因此每轮可能多出攻击次数。关（默认）沿用原版：神能只加命中、每施法者等级 1 点临时 HP、把力量抬到 18，从不增加攻击次数。攻击次数由引擎自己算，不认 PRC 脚本写进去的那一份。
 Critical range increases do not stack	重击范围扩大不叠加
 3.5: keen, impact (keen for bludgeoning) and Improved Critical all double the range and count once; the weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original, where everything stacks (20/x2 becomes 14-20).	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
 Combat expertise (adjustable)	寓守于攻（可选挡位）
@@ -1907,3 +1930,6 @@ No	否
 # ---- 法术书：领域位提示 ----
 This level has one extra slot that only takes a spell from your domains (Prepare page).	这一环有一个额外法术位，只能准备你的领域法术（准备页）。
 Each spell level has one extra slot that only takes a spell from your domains; pick it on the Prepare page.	每一环都有一个额外法术位，只能准备你的领域法术；在准备页选择。
+Roll for ability scores	掷骰开卡
+On: the DND3R ruleset's ability generation list gains 「Roll (4d6 drop lowest)」 — six sets, assigned freely, racial adjustments on top. Off: that entry stays hidden and only the point-buy tiers are offered. Default off.	开：DND3R 规则集的属性生成里多出「掷骰（4d6 去最低）」——六组数自由分配，种族加值另算。关：那一项不显示，只提供购点档次。默认关。
+NWN classic is a 30-point buy; 28 and 32 are the tiers tabletop groups commonly use. Rolling (4d6 drop lowest) appears in this list once 「Roll for ability scores」 is turned on in the convenience options.	NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。在便利性调整里打开「掷骰开卡」后，这里才会多出「掷骰（4d6 去最低）」。

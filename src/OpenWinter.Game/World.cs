@@ -45,6 +45,12 @@ public sealed partial class World
     public bool FiveESpellPrep;
 
     /// <summary>
+    /// 便利性调整「掷骰开卡」：打开后 DND3R 的属性规则里多出「掷骰（4d6 去最低）」这一项。
+    /// 默认关，关着的时候规则集里看不到这一项。
+    /// </summary>
+    public bool CharGenRoll;
+
+    /// <summary>
     /// 3.5 自发转换（默认关）：牧师/德鲁伊等能把已准备的法术换成同环或更低环的
     /// 治疗/造成伤害（牧师）或召唤自然盟友（德鲁伊）法术；牧师按阵营限制治疗或造伤。
     /// </summary>
@@ -52,6 +58,14 @@ public sealed partial class World
 
     /// <summary>中立牧师在 3.5 自发转换中选「造成伤害」而不是「治疗」（默认治疗）。</summary>
     public bool PnpNeutralClericInflict;
+
+    /// <summary>
+    /// 3.5 神能（默认关 = 原版无冬的口径）：原版 <c>NW_S0_DivPower</c> 只给命中加值、临时 HP 和「力量到 18」，
+    /// **不增加攻击次数**；3.5 的《神能》把基本攻击加值改成等于人物等级，因而可能多出攻击。
+    /// 打开后由引擎按人物等级算攻击次数（见 <see cref="Rules.CreatureRules.AttacksPerRound"/>），
+    /// 并拦掉 PRC8 脚本自己塞进来的攻击次数（PRC 的 <c>prc_bab_caller</c> / <c>EffectModifyAttacks</c>）。
+    /// </summary>
+    public bool PnpDivinePower;
 
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
@@ -393,6 +407,11 @@ public sealed partial class World
             if (c.PolymorphForm != null) System<Rules.EffectSystem>().ForgetPolymorph(c);
             foreach (var item in c.Equipment.Values.Concat(c.Inventory).ToList()) Destroy(item);
         }
+        // A smashed chest/barrel leaves its contents on the ground, as the original's breakable placeables do.
+        // Without this the inventory items stayed registered to an object that no longer exists (invisible loot).
+        if (o is Placeable && o.Area != null)
+            foreach (var item in Inventory.Items(o).ToList())
+                Inventory.Drop(item, o.Location);
         // The area's OnExit runs after the object is gone (GetExitingObject is invalid then).
         if (o is Creature && o.Area is { } area)
         {

@@ -874,7 +874,17 @@ public sealed partial class EffectSystem : IWorldSystem
             var host = _world.Get(aoe.AttachedTo);
             if (host == null || host.Area == null) { DestroyAreaOfEffect(aoe); return; }
             if (host.Area != aoe.Area) _world.AddToArea(aoe, host.Area, host.Position, host.Facing);
-            else aoe.Position = host.Position;
+            else
+            {
+                // A mobile aura follows its host; the client needs the move update or the VFX stays at the old spot.
+                if (aoe.Position != host.Position || aoe.Facing != host.Facing)
+                {
+                    aoe.Position = host.Position;
+                    aoe.Facing = host.Facing;
+                    _world.MarkChanged(aoe);
+                    Notify("aoe-moved", aoe.Area, new { id = aoe.Id, pos = Vec(aoe.Position), facing = aoe.FacingDegrees });
+                }
+            }
         }
         if (aoe.ExpiresAt > 0 && now >= aoe.ExpiresAt) { DestroyAreaOfEffect(aoe); return; }
 

@@ -59,7 +59,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             int rule = Settings.Current.Gameplay.PnpCharGenRule;
             // 掷骰是选装 mod：没装就按 NWN 30 buy 处理（选项里也不会出现这一档）
-            return rule == 1 && !Client.Mods.Enabled(Client.Mods.CharGenRoll) ? 0 : rule;
+            return rule == 1 && !Settings.Current.Convenience.CharGenRoll ? 0 : rule;
         }
     }
     bool _rollMode;
