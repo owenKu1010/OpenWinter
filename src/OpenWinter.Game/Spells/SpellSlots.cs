@@ -297,9 +297,6 @@ public static class SpellSlots
         {
             // 3.5 圣武士没有自发转换；即使某个 2DA 把它标成能转，也不放行。
             if (cc.Class == NwRules.ClassPaladin) return null;
-            // 总闸（本地分支的二级开关）：关掉就是「不转换」，不再落到上游那条原生分支上兜底。
-            // 经典规则下这个属性恒为 false，等于原版 NWN 没有自发转换。
-            if (!w.PnpSpontaneousCasting) return null;
             if (PnpClassCanConvert(w, cc.Class)) return FindPnpSpontaneous(w, c, ci, spell, meta);
             if (!SpellTable.SpontaneouslyCast(w, spell) || !CanSpontaneouslyConvert(w, cc.Class) || level < 0) return null;
             int m = meta == MetaAny ? NwRules.MetaNone : meta;

@@ -119,6 +119,10 @@ public static class SpellbookRequests
             for (int i = 0; i < list.Count; i++)
                 if (i != slot && list[i].Spell == spell) return "A level 0 row cannot hold the same cantrip twice.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
+        // 准备的超魔必须全都得有对应专长（叠加/模块超魔按分量检查，见 ForkMetaMagic）
+        if (meta != 0 && !ForkMetaMagic.HasFeats(w, c, meta)) return "You don't have that metamagic feat.";
+        // 这一条超魔能不能用在这个法术上（Persistent 只给自身范围；经典规则另有口径）
+        if (meta != 0 && !SpellSlots.AllowsMeta(w, spell, meta)) return "That metamagic can't be applied to this spell.";
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
         if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
         if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
