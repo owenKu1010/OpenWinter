@@ -95,6 +95,15 @@ public class ForkApiTests
     [Fact]
     public void TheRegisterListsTheCurrentLevel() => Assert.Contains($"| {OpenWinterPlugin.ApiLevel} |", Doc);
 
+    [Fact]
+    public void EveryNameTheQuestionsAnswerIsInTheRegister()
+    {
+        string functions = Regex.Split(Doc, "^## ", RegexOptions.Multiline).Single(s => s.StartsWith("函数"));
+        Assert.Contains("BaseWill", OpenWinterPlugin.CreatureInfoNames);
+        foreach (var name in OpenWinterPlugin.CreatureInfoNames.Concat(OpenWinterPlugin.RuleNames))
+            Assert.Matches($"(?<![A-Za-z]){name}(?![A-Za-z])", functions);
+    }
+
     static World Scripted()
     {
         var world = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
@@ -179,5 +188,76 @@ public class ForkApiTests
             SetLocalInt(GetModule(), "old", NWNXPopInt() + 10);
             """);
         Assert.Equal(10, w.Module.Locals.Ints["old"]);
+    }
+
+    [DataFact]
+    public void CreatureInfoAnswersByName()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        c.Classes.Add(new CreatureClass { Class = 4, Level = 4 });   // a fighter: 4 / 1 / 1
+        c.Locals.Ints["OW_SPEED"] = 40;
+        c.Locals.Ints["OW_SWIM"] = 25;
+        c.Locals.Ints["OW_DARKVISION"] = 90;
+        c.Locals.Ints["OW_CLIMB"] = 1;
+        c.Locals.Ints["OW_NONLETHAL"] = 3;
+        w.Register(c);
+        w.Module.Locals.Objects["c"] = c.Id;
+        const string ask = """
+            object o = GetModule(); object c = GetLocalObject(o, "c");
+            SetLocalInt(o, "fort", OW_CreatureInfo(c, "BaseFortitude", -9));
+            SetLocalInt(o, "will", OW_CreatureInfo(c, "basewill", -9));
+            SetLocalInt(o, "land", OW_CreatureInfo(c, "LandSpeed", -9));
+            SetLocalInt(o, "swim", OW_CreatureInfo(c, "SwimSpeed", -9));
+            SetLocalInt(o, "burrow", OW_CreatureInfo(c, "BurrowSpeed", -9));
+            SetLocalInt(o, "dark", OW_CreatureInfo(c, "Darkvision", -9));
+            SetLocalInt(o, "climb", OW_CreatureInfo(c, "SpiderClimb", -9));
+            SetLocalInt(o, "under", OW_CreatureInfo(c, "Burrowing", -9));
+            SetLocalInt(o, "fly", OW_CreatureInfo(c, "FlyHeight", -9));
+            SetLocalInt(o, "hurt", OW_CreatureInfo(c, "Nonlethal", -9));
+            SetLocalInt(o, "unknown", OW_CreatureInfo(c, "NoSuchName", -9));
+            SetLocalInt(o, "module", OW_CreatureInfo(o, "BaseWill", -9));
+            SetLocalInt(o, "invalid", OW_CreatureInfo(OBJECT_INVALID, "BaseWill", -9));
+            """;
+        Run(w, ask);
+        var ints = w.Module.Locals.Ints;
+        Assert.Equal((4, 1), (ints["fort"], ints["will"]));
+        Assert.Equal((40, 25, 0, 90), (ints["land"], ints["swim"], ints["burrow"], ints["dark"]));
+        Assert.Equal((1, 0, 0, 3), (ints["climb"], ints["under"], ints["fly"], ints["hurt"]));
+        Assert.Equal((-9, -9, -9), (ints["unknown"], ints["module"], ints["invalid"]));
+        ints["OW_RULES_CLASSIC"] = 1;
+        Run(w, ask);
+        Assert.Equal((30, -1), (ints["land"], ints["dark"]));
+    }
+
+    [DataFact]
+    public void RuleAnswersByName()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        bool turns = OpenWinter.Game.Combat.RulesToggles.PnpTurnRules;
+        try
+        {
+            OpenWinter.Game.Combat.RulesToggles.PnpTurnRules = true;
+            const string ask = """
+                object o = GetModule();
+                SetLocalInt(o, "classic", OW_Rule("Classic", -9));
+                SetLocalInt(o, "turns", OW_Rule("turnactions", -9));
+                SetLocalInt(o, "unknown", OW_Rule("NoSuchRule", -9));
+                SetLocalInt(o, "r30", OW_Rule("Rules30", -9));
+                """;
+            Run(w, ask);
+            var ints = w.Module.Locals.Ints;
+            Assert.Equal((0, 1, -9), (ints["classic"], ints["turns"], ints["unknown"]));
+            Assert.Equal(0, ints["r30"]);                             // 3.5 unless asked
+            ints["OW_RULES_30"] = 1;
+            Run(w, ask);
+            Assert.Equal(1, ints["r30"]);
+            OpenWinter.Game.Combat.RulesToggles.PnpTurnRules = false;
+            ints["OW_RULES_CLASSIC"] = 1;
+            Run(w, ask);
+            Assert.Equal((1, 0), (ints["classic"], ints["turns"]));
+            Assert.Equal(0, ints["r30"]);                             // the classic rules have no edition
+        }
+        finally { OpenWinter.Game.Combat.RulesToggles.PnpTurnRules = turns; }
     }
 }
