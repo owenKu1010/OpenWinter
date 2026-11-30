@@ -425,6 +425,7 @@ public static class HitPoints
             // old value).
             world.System<KillRewards>().Died(c, killer);
             Died?.Invoke(c, killer);
+            ForkFinalUtterance.Begin(world, c);
             return;
         }
         // A door breaks open and stays a doorway (docs/INTER_AREA_MOVEMENT.md, "Killed doors").

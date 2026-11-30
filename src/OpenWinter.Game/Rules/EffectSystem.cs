@@ -917,19 +917,19 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
-            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
+            _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
             if (aoe.IsDestroyed) return;
         }
         foreach (var id in inside.Where(id => !aoe.Inside.Contains(id)))
         {
             aoe.Inside.Add(id);
-            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnObjEnter", new EventContext().Set("Entering", id));
+            _world.RunEvent(aoe, "OnObjEnter", new EventContext().Set("Entering", id));
             if (aoe.IsDestroyed) return;
         }
         if (heartbeat && now >= aoe.NextHeartbeat)
         {
             aoe.NextHeartbeat = Math.Max(aoe.NextHeartbeat + World.HeartbeatInterval, now);
-            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnHeartbeat", new EventContext());
+            _world.RunEvent(aoe, "OnHeartbeat", new EventContext());
         }
     }
 
@@ -946,7 +946,7 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);
-            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
+            _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
         }
     }
 

@@ -12,6 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// player picked (1-9) for the words that give up a slot or leave one empty, OW_WORD_META the metamagic of Naenhoon.
 /// A slot given up is a spontaneous slot or a slot with nothing prepared in it, never a prepared spell. The daily uses are the
 /// ability's feat uses, given back when the word can't be used. Until the start of the next turn is one round (6 seconds).
+/// While its sigils are put out (OW_SIGILS_OUT, set by the module's ability) the creature has none of the words' benefits.
 /// </summary>
 public static class ForkRaceWords
 {
@@ -21,7 +22,7 @@ public static class ForkRaceWords
     public const int LeaveEmpty = 1 << 20, NextLevel = 1 << 21, NextMeta = 1 << 22;
 
     public const string WordsLocal = "OW_WORDS", RequestLocal = "OW_WORD_REQ", LevelLocal = "OW_WORD_LEVEL", MetaLocal = "OW_WORD_META",
-        EmptyWanted = "OW_WORD_EMPTY", EmptyKept = "OW_WORD_KEPT", SpentLocal = "OW_WORD_SPENT_", ArmedMeta = "OW_WORD_ARMED";
+        EmptyWanted = "OW_WORD_EMPTY", EmptyKept = "OW_WORD_KEPT", SpentLocal = "OW_WORD_SPENT_", ArmedMeta = "OW_WORD_ARMED", OutLocal = "OW_SIGILS_OUT";
     const double Round = 6.0;
 
     /// <summary>What lasts a round or so; it is not saved.</summary>
@@ -34,11 +35,13 @@ public static class ForkRaceWords
     static readonly ConditionalWeakTable<Creature, State> States = new();
 
     public static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
-    public static bool Has(World w, Creature c, int word) => (c.Locals.Ints.GetValueOrDefault(WordsLocal) & word) != 0 && Tabletop(w);
+    /// <summary>Whether the creature's sigils shine (and the rules are the tabletop's).</summary>
+    static bool Lit(World w, Creature c) => Tabletop(w) && c.Locals.Ints.GetValueOrDefault(OutLocal) == 0;
+    public static bool Has(World w, Creature c, int word) => (c.Locals.Ints.GetValueOrDefault(WordsLocal) & word) != 0 && Lit(w, c);
 
     /// <summary>The value of a word that is in force, 0 otherwise.</summary>
     public static int Active(World w, Creature c, int word) =>
-        States.TryGetValue(c, out var s) && s.On.TryGetValue(word, out var v) && v.Until > w.Time && Tabletop(w) ? v.Value : 0;
+        States.TryGetValue(c, out var s) && s.On.TryGetValue(word, out var v) && v.Until > w.Time && Lit(w, c) ? v.Value : 0;
 
     static void Start(World w, Creature c, int word, int value, double seconds) =>
         States.GetOrCreateValue(c).On[word] = (value, w.Time + seconds);
@@ -143,6 +146,7 @@ public static class ForkRaceWords
             }
             case NextMeta: return PickMeta(w, c);
         }
+        if (!Lit(w, c)) return "Your sigils are put out.";
         if (!Has(w, c, req)) return "Your power sigils do not form this Illumian word.";
         bool free = req == Vaulnaen;
         int cost = req == Vaulkrau ? TurnEconomy.Immediate : TurnEconomy.Swift;
@@ -208,7 +212,7 @@ public static class ForkRaceWords
     public static int TakeMeta(World w, Creature c, int spell, int slotMeta)
     {
         int meta = c.Locals.Ints.GetValueOrDefault(ArmedMeta);
-        if (meta == 0 || !Tabletop(w)) return 0;
+        if (meta == 0 || !Lit(w, c)) return 0;
         int flags = ForkMetaMagic.Base(meta);
         if ((ForkMetaMagic.Base(slotMeta) & flags) != 0 || (SpellTable.MetaMagicMask(w, spell) & flags) != flags) return 0;
         Set(c, ArmedMeta, 0);
@@ -226,7 +230,7 @@ public static class ForkRaceWords
     /// <summary>Vaulnaen: whether this prepared spell is cast from the slot given up, and so stays prepared.</summary>
     public static bool CastFromGivenUp(World w, Creature c, SpellSlot slot)
     {
-        if (slot.Kind != SlotKind.Memorized || !States.TryGetValue(c, out var s) || s.FreeLevel == 0 || s.FreeLevel != slot.SlotLevel || !Tabletop(w)) return false;
+        if (slot.Kind != SlotKind.Memorized || !States.TryGetValue(c, out var s) || s.FreeLevel == 0 || s.FreeLevel != slot.SlotLevel || !Lit(w, c)) return false;
         s.FreeLevel = 0;
         return true;
     }

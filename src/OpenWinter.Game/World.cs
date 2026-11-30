@@ -210,6 +210,7 @@ public sealed partial class World
         if (nwnx != null && nwnx.Add("EVENT_TYPE", type).Add("EVENT_SCRIPT", script).Before()) return 0;
         if (script.Length == 0) { nwnx?.After(); return 0; }
         var scoped = ctx.Clone().Set("EventScriptType", type).Set("DirectEventScriptType", type);
+        using var shown = o is AreaOfEffect aoe ? Spells.SpellSystem.ShowArea(this, aoe) : null;
         try { return Scripts.Run(script, o.Id, scoped); }
         finally { ctx.CopyPayloadFrom(scoped); nwnx?.After(); }
     }
