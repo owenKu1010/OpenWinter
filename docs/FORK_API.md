@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 3 | `Grant`、`Revoke`、`Granted` |
 | 2 | `CreatureInfo`、`Rule` |
 | 1 | `ApiLevel`、`Supports`；在此之前就有的 `JumpArc`、`HearsVoice` |
 
@@ -36,6 +37,9 @@
 | `OpenWinter.HearsVoice` | 声源、听者 | 1 听得到，2 听不到，0 旧引擎 |
 | `OpenWinter.CreatureInfo` | 生物、名称 | 状态，再取数值（见下） |
 | `OpenWinter.Rule` | 名称 | 状态，再取 1 开／0 关（见下） |
+| `OpenWinter.Grant` | 生物、来源、项目、类型、数值、期限 | 1 成功，2 不适用（经典规则或不是生物），−1 项目、−2 类型、−3 来源、−4 期限不对，0 旧引擎（见下） |
+| `OpenWinter.Revoke` | 生物、来源（`名称/` 表示以它开头的全部） | 1 已撤，2 没有 |
+| `OpenWinter.Granted` | 生物、项目 | 状态，再取叠加后的数值 |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -50,6 +54,19 @@
 | Nonlethal | 累计的非致命伤害 |
 
 `Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、Familiars、LooseManeuverRecovery。
+
+### 加值（Grant）
+
+引擎记住每个加值的来源，直接算进规则，用来代替皮肤物品上的加值。只在 PnP 生效。
+
+- 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills。AC、攻击还没做。
+- 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
+- 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
+- 来源：1–64 字，不以 `/` 结尾，例如 `dervish/ac`。同一来源对同一项目再给＝替换，给 0＝收回，所以脚本重跑几次都一样。
+- 叠加照 3.5：同类型取最高；dodge、circumstance、untyped 不同来源相加；减值不同来源相加；同一来源对同一件事只算一次。
+- 不受原版属性、豁免、技能加值上限限制（那些上限管装备与效果）。
+- 属性的 enhancement 与穿戴物品的属性加值取高；皮肤不算穿戴。**法术等效果没有类型，直接相加**（例如士气加值的法术与 morale 会相加）。
+- 不是 1 就表示角色身上没有这个加值：照旧办法给；是 1 就把旧办法给的清掉，免得算两次。
 
 ## 变量：公开
 
@@ -107,7 +124,7 @@
 `OW_GOSSIP_` `OW_KNOW_` `OW_TRACK_AGAIN` `OW_WAGE_DAY` `OW_KNACK` `OW_SHARE_OFF` `OW_SHARED_BY` `OW_SHARED_SPELLS`
 `OW_GRAPPLE` `OW_GRAPPLE_MARK` `OW_NET` `OW_ROPE` `OW_NL_DOWN` `OW_NL_STAGGER` `OW_NL_TICKING`
 `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
-`OW_PERF`（环境变量）
+`OW_GRANTS` `OW_PERF`（环境变量）
 
 ## 资料表
 

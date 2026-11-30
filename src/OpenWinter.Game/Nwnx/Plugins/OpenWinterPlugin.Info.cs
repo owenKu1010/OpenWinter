@@ -71,4 +71,34 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "Rule")]
     static void Rule(NwnxCall n) =>
         Answer(n, RuleAnswers.TryGetValue(n.PopString(), out var ask) ? ask(n.World) ? 1 : 0 : null);
+
+    /// <summary>
+    /// Grant (push the creature, the source, what it is to, the bonus type, the value, how long; pops a
+    /// <see cref="ForkBonuses.Result"/>): 1 done, 2 not a creature or classic rules, negative a bad argument.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Grant")]
+    static void Grant(NwnxCall n)
+    {
+        string lasts = n.PopString();
+        int value = n.PopInt();
+        string type = n.PopString(), item = n.PopString(), source = n.PopString();
+        n.Push((int)(n.PopObject<Creature>() is { } c
+            ? ForkBonuses.Grant(n.World, c, source, item, type, value, lasts) : ForkBonuses.Result.NotApplicable));
+    }
+
+    /// <summary>Revoke (push the creature, then the source, or "name/" for all that begin so; pops 1 taken back, 2 there was none).</summary>
+    [NwnxFunc("OpenWinter", "Revoke")]
+    static void Revoke(NwnxCall n)
+    {
+        string source = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && ForkBonuses.Revoke(n.World, c, source) ? 1 : 2);
+    }
+
+    /// <summary>Granted (push the creature, then what to; pops the status, then what the bonuses come to).</summary>
+    [NwnxFunc("OpenWinter", "Granted")]
+    static void Granted(NwnxCall n)
+    {
+        string item = n.PopString();
+        Answer(n, n.PopObject<Creature>() is { } c ? ForkBonuses.Total(n.World, c, item) : null);
+    }
 }
