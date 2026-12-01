@@ -626,6 +626,8 @@ static class Check
                 var foes = server.World.ByTag("FO_R").OfType<Creature>().Where(c => !c.IsDead).ToList();
                 Ok(foes.Count == count, $"the study: {word}: {foes.Count} of {count} come");
             }
+            Ok(server.World.ByTag("TG_R_DISG1").Count > 0 && server.World.ByTag("TG_R_DISG2").Count > 0, "two friendly humanoids stand to be imitated");
+            Ok(server.World.ByTag("PL_R_CHEST").OfType<Placeable>().Any(ch => ch.Locked && ch.OpenLockDC == 20), "the chest is locked, check 20");
             Desk("NPC_R_DESK", "清走对手");
             Ok(server.World.ByTag("FO_R").OfType<Creature>().Count(c => !c.IsDead) == 0, "the study's foes are sent away");
             Desk("NPC_R_DESK", "回庭院");

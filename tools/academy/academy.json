@@ -2181,6 +2181,49 @@
           "strings": {
             "DIALOG": "ow_ac_study"
           }
+        },
+        {
+          "tag": "PL_R_CHEST",
+          "template": "plc_chest1",
+          "at": [
+            40,
+            10
+          ],
+          "facing": 270,
+          "name": "锁着的箱子",
+          "description": "开锁和强行打开，各试一试。",
+          "ints": {
+            "LOCKDC": 20
+          }
+        }
+      ],
+      "onEnter": "ow_ac_r_enter",
+      "creatures": [
+        {
+          "tag": "TG_R_DISG1",
+          "template": "nw_bandit001",
+          "name": "友方：人类",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            20,
+            16
+          ],
+          "facing": 270,
+          "friend": true
+        },
+        {
+          "tag": "TG_R_DISG2",
+          "template": "nw_orca",
+          "name": "友方：兽人",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            24,
+            16
+          ],
+          "facing": 270,
+          "friend": true
         }
       ]
     }

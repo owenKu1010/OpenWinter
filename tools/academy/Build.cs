@@ -294,6 +294,8 @@ static class Build
             .SetLocString("Description", new LocString(p.Description)).SetByte("Useable", useable ? 1 : 0).SetByte("Static", useable ? 0 : 1)
             .SetByte("Plot", 1).SetByte("HasInventory", 0).SetByte("Locked", 0).SetResRef("OnUsed", p.OnUsed).SetResRef("Conversation", p.Conversation)
             .SetFloat("X", p.At[0]).SetFloat("Y", p.At[1]).SetFloat("Z", ground).SetFloat("Bearing", Radians(p.Facing));
+        if (p.Ints != null && p.Ints.TryGetValue("LOCKDC", out int dc))
+            g.SetByte("Useable", 1).SetByte("Static", 0).SetByte("Locked", 1).SetByte("Lockable", 1).SetByte("OpenLockDC", (byte)dc);
         if (p.Appearance >= 0) g.SetDWord("Appearance", (uint)p.Appearance);
         if (p.Ints != null || p.Strings != null) g.SetList("VarTable", Variables(p.Ints, p.Strings));
         return g;
