@@ -22,8 +22,26 @@ $data = Get-ChildItem -LiteralPath $app -Directory -Filter "data_OpenWinter.Clie
 if (-not $data) { throw "upstream zip has no data_OpenWinter.Client_* folder" }
 
 Copy-Item (Join-Path $root "client\.godot\mono\temp\bin\ExportRelease\OpenWinter.Client.dll") $data.FullName -Force
-foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn") {
+foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn", "Editor") {
   Copy-Item (Join-Path $root "src\OpenWinter.$p\bin\ExportRelease\net10.0\OpenWinter.$p.dll") $data.FullName -Force
+}
+
+# 上游的 deps.json 没有本分支新增的 OpenWinter.Editor，运行时会找不到：补上登记。
+$depsFile = Join-Path $data.FullName "OpenWinter.Client.deps.json"
+$deps = [System.IO.File]::ReadAllText($depsFile)
+if ($deps -notmatch '"OpenWinter.Editor/') {
+  $own = '"OpenWinter.Net.Nwn": "([^"]+)"'
+  $version = [regex]::Match($deps, $own).Groups[1].Value
+  if (-not $version) { throw "deps.json has no OpenWinter.Net.Nwn" }
+  $deps = [regex]::Replace($deps, $own, "`"OpenWinter.Editor`": `"$version`", `$0", 1)
+  $entry = "`"OpenWinter.Editor/$version`": { `"dependencies`": { `"OpenWinter.Aurora`": `"$version`" }, `"runtime`": { `"OpenWinter.Editor.dll`": {} } }, "
+  $library = "`"OpenWinter.Editor/$version`": { `"type`": `"project`", `"serviceable`": false, `"sha512`": `"`" }, "
+  $name = "`"OpenWinter.Net.Nwn/$version`": {"
+  $first = $deps.IndexOf($name); $last = $deps.LastIndexOf($name)
+  if ($first -lt 0 -or $first -eq $last) { throw "deps.json: unexpected layout" }
+  $deps = $deps.Insert($last, $library).Insert($first, $entry)
+  $null = $deps | ConvertFrom-Json
+  [System.IO.File]::WriteAllText($depsFile, $deps, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 # 界面译文表（OpenWinter 自己写死的英文）
