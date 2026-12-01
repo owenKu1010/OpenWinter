@@ -11,6 +11,10 @@ public partial class ModuleBrowser : VBoxContainer
 {
     public required GamePathsHolder Paths;
     public Action<FrontEndContent.ModuleInfo>? Play;
+    /// <summary>What the button that takes the chosen module says; the module editor's list says Edit.</summary>
+    public string PlayText = "Play";
+    /// <summary>The page header, for a host that lists modules for something other than playing.</summary>
+    public (string Section, string Title, string Caption) Heading = ("New game", "Choose an adventure", "Modules from your modules folder and the official campaign");
 
     readonly List<FrontEndContent.ModuleInfo> _modules = new();
     readonly List<(FrontEndContent.ModuleInfo Module, PanelContainer Card, TextureRect Thumb, Label Name, Label Caption)> _cards = new();
@@ -33,7 +37,7 @@ public partial class ModuleBrowser : VBoxContainer
         AddThemeConstantOverride("separation", Palette.Space4);
         SizeFlagsVertical = SizeFlags.ExpandFill;
         var head = Ui.HBox(Palette.Space4);
-        var title = FrontEndUi.Header("New game", "Choose an adventure", "Modules from your modules folder and the official campaign");
+        var title = FrontEndUi.Header(Heading.Section, Heading.Title, Heading.Caption);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
         _filter = new LineEdit { PlaceholderText = "Search modules", CustomMinimumSize = new Vector2(240, 36), SizeFlagsVertical = SizeFlags.ShrinkEnd, ClearButtonEnabled = true };
@@ -100,7 +104,7 @@ public partial class ModuleBrowser : VBoxContainer
         var actions = Ui.HBox(Palette.Space2);
         actions.Alignment = AlignmentMode.End;
         detail.AddChild(actions);
-        _play = Ui.Primary("Play", () => { if (_selected != null) Play?.Invoke(_selected); });
+        _play = Ui.Primary(PlayText, () => { if (_selected != null) Play?.Invoke(_selected); });
         _play.CustomMinimumSize = new Vector2(200, 46);
         Styles.NwnButtonFrame(_play, primary: true);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);

@@ -107,6 +107,7 @@ public partial class Main
         _menu = menu;
         menu.Start = choice =>
         {
+            if (choice.TryGetValue("editor", out var edited)) { menu.QueueFree(); _menu = null; ShowEditor(edited); return; } // Editor/Main.Editor.cs
             foreach (var (k, v) in choice) _args[k] = v;
             var server = choice.GetValueOrDefault("connect") ?? choice.GetValueOrDefault("connect-nwn");
             string title = server ?? ModuleTitle(choice.GetValueOrDefault("module", ""));
@@ -227,6 +228,7 @@ public partial class Main
         await Wait(2.2);
         await Shot(dir, "40_menu");
         if (_args.ContainsKey("menu-only")) { GetTree().Quit(); return; }
+        if (_args.ContainsKey("menu-editor")) { await CaptureMenuEditor(dir, menu); return; } // Editor/Main.Editor.cs
         if (_args.TryGetValue("start-module", out var startModule))
         {
             // New Game from the menu: the loader while the module starts, then character selection.

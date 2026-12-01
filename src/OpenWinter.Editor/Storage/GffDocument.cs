@@ -114,6 +114,12 @@ public sealed class GffDocument
         return doc;
     }
 
+    /// <summary>
+    /// Takes <paramref name="saved"/> as the file this tree now stands for: after a save, the
+    /// tree is unchanged again, and stays the same object so the edit history still points at it.
+    /// </summary>
+    public void Rebase(byte[] saved) => Original = saved;
+
     /// <summary>The original bytes while nothing changed, a fresh layout otherwise.</summary>
     public byte[] ToBytes()
     {

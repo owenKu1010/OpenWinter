@@ -2185,14 +2185,10 @@ MODULE EDITOR	模组编辑器
 Undo	撤销
 Redo	重做
 Filter by name	按名称筛选
-Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area	右键拖动：旋转   中键拖动或 W A S D：移动   滚轮：缩放   F：看全区域
 Field	字段
 Field value	值
-Text check	文字检查
-Type text to see how this module would store it	输入文字，看这个模组会怎么保存它
 Opening the module…	正在打开模组…
 The module could not be opened: {0}	打不开这个模组：{0}
-Read-only preview	只读预览
 Text: {0}	文字编码：{0}
 uncertain	未确定
 {0} areas	{0} 个区域
@@ -2206,13 +2202,69 @@ Resources ({0})	资源（{0}）
 … {0} more: narrow them with the filter	… 还有 {0} 项：用筛选缩小范围
 Building {0}…	正在搭建 {0}…
 The area could not be shown: {0}	显示不了这个区域：{0}
-{0}: {1} × {2} tiles, tileset {3}. Placeables and doors are shown; creatures, items and markers come with editing.	{0}：{1} × {2} 格，地形集 {3}。目前显示可放置物与门；生物、物品与标记点等编辑功能做好时一起加上。
 {0}  ·  {1} bytes	{0}  ·  {1} 字节
 This resource is not field data; its own editor comes in a later stage.	这个资源不是字段数据，专用的编辑界面在后面的阶段做。
 This resource could not be read: {0}	读不了这个资源：{0}
 language {0}	语言 {0}
-New text in this module is stored as {0}.	这个模组里新写的文字按 {0} 保存。
 {0} characters, {1} bytes as {2}.	{0} 个字符，按 {2} 保存是 {1} 字节。
-{0} cannot hold this text; the editor would ask before changing the module's encoding.	{0} 存不下这段文字；编辑器会先问你，再决定要不要改模组的编码。
 Work light	工作灯
 A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
+Module editor	模组编辑器
+Choose a module to edit	选择要编辑的模组
+The game's own modules open to look at only; yours can be changed and saved	游戏自带的模组只能查看；你自己的模组可以修改并保存
+Objects in this area	这个区域里的对象
+Click: pick a marker   Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area	左键：选标记   右键拖动：旋转   中键拖动或 W A S D：移动   滚轮：缩放   F：看全区域
+Markers	标记
+Choose which kinds of object are marked in the view.	选择哪些种类的对象要在画面上标出来。
+Doors	门
+Encounter	遭遇
+Sound	声音
+Waypoint	路点
+Read only	只读
+This file is opened to look at only: it is one of the game's own modules, or the system marks it read-only.	这个文件只能看、不能改：它是游戏自带的模组，或者系统把它标成了只读。
+Unsaved changes	有改动未保存
+The encoding new and changed text is written in. Click to choose another.	新写的和改过的文字按这个编码保存。点一下可以换。
+File name not plain Latin	文件名含非英文字符
+Module files named with other than plain Latin letters have been seen to fail to save in play. Renaming the file avoids it.	文件名里有英文字母以外的字符的模组，出现过游戏中存不了档的情况。把文件改个名字就能避开。
+{0}: {1} × {2} tiles, tileset {3}. {4} objects are marked; click a marker to see its fields.	{0}：{1} × {2} 格，地形集 {3}。标出了 {4} 个对象；点标记可以看它的字段。
+No objects are placed in this area.	这个区域里没有摆放任何对象。
+The module's resources are not open.	模组的资源没有打开。
+The area could not be read.	读不了这个区域。
+Edit field	修改字段
+Language	语言
+Talk-table entry	对话表条目
+none	无
+The language number of the text below: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish, 5 Polish, 128 Korean, 129 Traditional Chinese, 130 Simplified Chinese, 131 Japanese. Odd numbers are the feminine form.	下面这段文字的语言编号：0 英语，1 法语，2 德语，3 意大利语，4 西班牙语，5 波兰语，128 韩语，129 繁体中文，130 简体中文，131 日语。奇数是女性称呼用的版本。
+The talk-table entry shown when the field has no text of its own. Empty for none.	这个字段自己没有文字时，显示对话表里的这一条。留空表示不用。
+Puts back what the field holds now.	把输入框改回字段现在的值。
+This file is opened to look at only.	这个文件只能看、不能改。
+Choose a field above to change it.	在上面选一个字段来修改。
+Not a language number.	这不是语言编号。
+Enter applies.	按 Enter 应用。
+Ctrl+Enter applies.	按 Ctrl+Enter 应用。
+{0} cannot hold this text; applying asks which encoding to write it in.	{0} 存不下这段文字；应用时会问你要按哪种编码保存。
+{0} cannot hold this text. Choose the encoding to write new text in, or cancel and change the text. Text already in the module is never converted; a module that mixes encodings may show some of its text wrongly in the original game.	{0} 存不下这段文字。请选新文字要用的编码，或者取消后改一改文字。模组里已有的文字不会被转换；编码混用的模组，在原版游戏里可能有一部分文字显示不对。
+Nothing to apply: the field already holds this.	没有要应用的：字段里已经是这个值。
+Changed {0}. Not saved yet.	已修改 {0}，还没有保存。
+New and changed text is written in one encoding. This module's existing text counts UTF-8 {0}, GBK {1}, Big5 {2}, either Chinese code page {3}, Western {4}. Now writing: {5}. Text already in the module is never converted.	新写的和改过的文字统一按一种编码保存。这个模组现有的文字：UTF-8 {0} 条，GBK {1} 条，Big5 {2} 条，GBK 与 Big5 都说得通的 {3} 条，西文 {4} 条。现在用的是：{5}。模组里已有的文字不会被转换。
+Text encoding	文字编码
+Change field value	修改字段值
+Not a number.	这不是数字。
+Not a whole number from {0} to {1}.	要填 {0} 到 {1} 之间的整数。
+Resource names use plain Latin letters, digits and underscores.	资源名只能用英文字母、数字和下划线。
+Resource names are at most 16 characters; this is {0}.	资源名最多 16 个字符，现在是 {0} 个。
+This kind of field is not edited as text.	这种字段不能当文字来改。
+Not a talk-table entry number.	这不是对话表条目编号。
+Saving	正在保存
+Writing the module, then reading it back to check every resource…	正在写入模组，写完会读回来逐个资源核对…
+Saved: {0} resources changed. The file as it was before is kept at {1}	已保存：改动了 {0} 个资源。保存前的文件备份在 {1}
+Saved: {0} resources changed.	已保存：改动了 {0} 个资源。
+Not saved: {0}	没有保存：{0}
+What was written is left at {0}	已写出的文件留在 {0}
+Not saved	没有保存
+The module file is as it was. Your changes are still here; you can try again.	模组文件保持原样。你的改动还在，可以再试一次。
+This module has changes that are not saved. Leaving without saving loses them.	这个模组有改动还没保存。不保存就离开，这些改动会丢失。
+Discard changes	放弃改动
+The file was changed by another program since it was opened.	打开之后，这个文件被别的程序改过了。
+The file is in use by another program or cannot be written.	这个文件正被别的程序使用，或者无法写入。
+The file was removed since it was opened.	打开之后，这个文件被移走或删除了。

@@ -128,6 +128,7 @@ public partial class MainMenu : Control
         Entry("new", "New game", null, () => Open("new"), group);
         Entry("load", "Load game", null, () => Open("load"), group);
         Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("editor", "Module editor", null, () => Open("editor"), group);
         Entry("options", "Options", null, () => Open("options"), group);
         Entry("credits", "Credits", null, () => Open("credits"), group);
         Entry("quit", "Quit", null, () => GetTree().Quit(), null);
@@ -370,6 +371,7 @@ public partial class MainMenu : Control
         Control screen = id switch
         {
             "new" => new ModuleBrowser { Paths = _paths, Play = m => StartModule(new() { ["module"] = m.Path }) },
+            "editor" => new ModuleBrowser { Paths = _paths, PlayText = "Edit", Heading = ("Module editor", "Choose a module to edit", "The game's own modules open to look at only; yours can be changed and saved"), Play = m => Start?.Invoke(new() { ["editor"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },
             "options" => OptionsScreen(),

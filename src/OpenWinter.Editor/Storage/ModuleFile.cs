@@ -74,6 +74,17 @@ public sealed class ModuleFile : IDisposable
 
     public bool Changed => Archive.Changed || _open.Values.Any(d => d.IsModified());
 
+    /// <summary>
+    /// True for files the editor opens to look at only: the game's own campaign modules
+    /// (<c>.nwm</c>), and files the system marks read-only.
+    /// </summary>
+    public bool ReadOnly =>
+        System.IO.Path.GetExtension(Path).Equals(".nwm", StringComparison.OrdinalIgnoreCase)
+        || (File.GetAttributes(Path) & FileAttributes.ReadOnly) != 0;
+
+    /// <summary>True when the file name has characters outside ASCII, such module files have been seen to fail to save in play.</summary>
+    public bool NameNeedsCare => System.IO.Path.GetFileName(Path).Any(c => c > 0x7E);
+
     /// <summary>Resources whose content differs from the file on disk.</summary>
     public List<ErfItem> ChangedItems()
     {
@@ -102,10 +113,18 @@ public sealed class ModuleFile : IDisposable
         var result = SafeSave.Save(path, opened, s => Archive.WriteTo(s), Verify, keepBackups, Archive.ReleaseFile);
         if (reopen)
         {
+            // The opened trees stay the same objects, so the edit history keeps working across a save.
+            var docs = Archive.Items.Select(i => _open.GetValueOrDefault(i)).ToList();
             Archive.Dispose();
             Archive = ErfArchive.Open(Path);
             Stamp = result.Stamp;
             _open.Clear();
+            for (int i = 0; i < docs.Count && i < Archive.Items.Count; i++)
+            {
+                if (docs[i] is not { } doc) continue;
+                doc.Rebase(Archive.Read(Archive.Items[i]));
+                _open[Archive.Items[i]] = doc;
+            }
         }
         return result;
     }
