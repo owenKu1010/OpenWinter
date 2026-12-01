@@ -8,12 +8,13 @@ namespace OpenWinter.Game.Combat;
 /// <summary>
 /// Actions in combat that everyone has under the tabletop rules and the game lacks (SRD "Sunder", "Total Defense", "Aid
 /// Another"), and repairing what was sundered. Trip, disarm, bull rush, overrun, charge, grapple, shield bash and
-/// the rest are PRC8's. fork_maneuver.2da (Feat, Spell, Kind) says which feats, and which choices of a radial feat (Spell),
+/// the rest are PRC8's, replaced here under the tabletop rules (<see cref="Replaces"/>). fork_maneuver.2da (Feat, Spell, Kind) says which feats, and which choices of a radial feat (Spell),
 /// are which; whatever it doesn't list, and everything under the classic rules, is left to its script.
 /// </summary>
 public static class ForkManeuvers
 {
-    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm, BullRush, Overrun, Charge, ChargeBullRush, ImprovedBullRush, ImprovedOverrun, ShieldBash, ImprovedShieldBash }
+    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm, BullRush, Overrun, Charge, ChargeBullRush, ImprovedBullRush, ImprovedOverrun, ShieldBash, ImprovedShieldBash,
+        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto }
 
     /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
     public const string PrcVariable = "OW_PRC_MANEUVERS";
@@ -35,10 +36,29 @@ public static class ForkManeuvers
     }
 
     /// <summary>The maneuvers PRC8 has too: left to its scripts unless <see cref="Replaces"/>.</summary>
-    static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm or Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush or Kind.ShieldBash;
+    static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm or Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush or Kind.ShieldBash
+        or Kind.Grapple || GrappleOptionOf(kind) != null;
 
     /// <summary>Feats that only better a maneuver.</summary>
-    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash;
+    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple;
+
+    /// <summary>What a choice of the grapple menus has a grappling creature do.</summary>
+    public static GrappleOption? GrappleOptionOf(Kind kind) => kind switch
+    {
+        Kind.GrappleDamage => GrappleOption.Damage, Kind.GrappleAttack => GrappleOption.Attack, Kind.GrappleEscape => GrappleOption.Escape,
+        Kind.GrapplePin => GrappleOption.Pin, Kind.GrappleBreakPin => GrappleOption.BreakPin, Kind.GrappleMove => GrappleOption.Move,
+        Kind.GrappleUseWeapon => GrappleOption.UseTheirWeapon, Kind.GrappleDraw => GrappleOption.DrawWeapon,
+        Kind.GrappleRelease => GrappleOption.Release, Kind.GrappleAuto => GrappleOption.Auto, _ => null,
+    };
+
+    /// <summary>fork_maneuver.2da has a row of this kind.</summary>
+    public static bool Lists(World w, Kind kind)
+    {
+        var t = w.Resources.TwoDA("fork_maneuver");
+        string name = kind.ToString();
+        for (int i = 0; i < t.RowCount; i++) if (t.Get(i, "Kind") == name) return true;
+        return false;
+    }
 
     /// <summary>Has a feat that fork_maneuver.2da gives this meaning (the Improved ones).</summary>
     public static bool Has(World w, Creature c, Kind kind)
@@ -66,6 +86,17 @@ public static class ForkManeuvers
         }
         if (kind == Kind.FightDefensively) { ForkStances.ToggleDefensive(w, c); return true; }
         if (kind == Kind.ShieldBash) { ForkShieldBash.Toggle(w, c); return true; }
+        if (GrappleOptionOf(kind) is { } option)
+        {
+            if (!w.System<CombatSystem>().ChooseGrapple(c, option, null, w.Get(target) as Creature)) Tell(w, c, "You aren't grappling.");
+            return true;
+        }
+        // Used on someone it already grapples: hurting them.
+        if (kind == Kind.Grapple && w.Get(target) is Creature partner && w.System<CombatSystem>().GrapplingWith(c, partner))
+        {
+            w.System<CombatSystem>().ChooseGrapple(c, GrappleOption.Damage, null, partner);
+            return true;
+        }
         if (kind == Kind.RepairItem)
         {
             var item = w.Get(target) as Item ?? ForkSunder.FirstDamaged(w, c);
@@ -77,7 +108,7 @@ public static class ForkManeuvers
             Tell(w, c, why);
             return true;
         }
-        if (kind is Kind.Trip or Kind.Disarm) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
+        if (kind is Kind.Trip or Kind.Disarm or Kind.Grapple) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
         if (kind is Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush)
         {
             var rush = new ForkMoveAction { Maneuver = kind, Target = target };
@@ -135,7 +166,7 @@ public static class ForkManeuvers
 
     /// <summary>What helpers gave this attack's target (+2 AC each, against that opponent), and fighting defensively.</summary>
     public static int ArmorModifier(World w, AttackContext a) => a.Target is Creature t
-        ? ForkStances.ArmorModifier(w, a) + w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) : 0;
+        ? ForkStances.ArmorModifier(w, a) + w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) + w.System<CombatSystem>().GrappleArmor(t, a.Attacker) : 0;
 }
 
 /// <summary>

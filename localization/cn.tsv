@@ -2578,3 +2578,33 @@ Your weapon takes both hands: the other hand's item is put away.	你的武器要
 Shield bash: on	盾击：开
 Shield bash: off	盾击：关
 Shield bash: it takes a light or heavy shield.	盾击：要拿着轻盾或重盾。
+Grapple failed ({0} vs. {1}).	擒抱失败（{0} 对 {1}）。
+Grapple: grabbed ({0} vs. {1}).	擒抱：抓住了（{0} 对 {1}）。
+Grapple: no damage ({0} vs. {1}).	擒抱：没有造成伤害（{0} 对 {1}）。
+Grapple: {0} damage ({1} vs. {2}).	擒抱：造成 {0} 点伤害（{1} 对 {2}）。
+Grapple: no pin ({0} vs. {1}).	擒抱：没压制住（{0} 对 {1}）。
+Grapple: pinned ({0} vs. {1}).	擒抱：压制住了（{0} 对 {1}）。
+Grapple: still pinned ({0} vs. {1}).	擒抱：仍被压制（{0} 对 {1}）。
+Grapple: the pin holds ({0} vs. {1}).	擒抱：压制没被解开（{0} 对 {1}）。
+Grapple: the pin is broken ({0} vs. {1}).	擒抱：压制被挣开了（{0} 对 {1}）。
+Grapple: the attack of opportunity spoils the attempt.	擒抱：被借机攻击打伤，没抓成。
+Grapple: the touch misses.	擒抱：接触攻击没碰到。
+Grapple: the weapon stays put ({0} vs. {1}).	擒抱：没能用上对方的武器（{0} 对 {1}）。
+Grapple: weapon drawn ({0} vs. {1}).	擒抱：拔出了武器（{0} 对 {1}）。
+Grapple: you can't get at your weapon ({0} vs. {1}).	擒抱：够不到自己的武器（{0} 对 {1}）。
+Grapple: you can't move the grapple ({0} vs. {1}).	擒抱：拖不动（{0} 对 {1}）。
+Grapple: choose a spot to move to.	擒抱：先选一个要拖去的地点。
+Grapple: you will hurt your opponent.	擒抱：接下来伤害对手。
+Grapple: you will attack with a light weapon.	擒抱：接下来用轻型武器攻击。
+Grapple: you will struggle free.	擒抱：接下来挣脱。
+Grapple: you will pin your opponent.	擒抱：接下来压制对手。
+Grapple: you will break your ally's pin.	擒抱：接下来替同伴解开压制。
+Grapple: you will drag the grapple along.	擒抱：接下来拖着对手移动。
+Grapple: you will turn your opponent's weapon on them.	擒抱：接下来用对手的武器打对手。
+Grapple: you will draw a light weapon.	擒抱：接下来拔出轻型武器。
+Grapple: you will act as seems best.	擒抱：接下来自动选择。
+You aren't grappling.	你不在擒抱中。
+You break free of the grapple ({0} vs. {1}).	你挣脱了擒抱（{0} 对 {1}）。
+You fail to break free ({0} vs. {1}).	你没能挣脱（{0} 对 {1}）。
+Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1}）。
+You carry no light weapon to draw.	你身上没有可拔的轻型武器。

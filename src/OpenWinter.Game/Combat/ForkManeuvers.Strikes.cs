@@ -40,6 +40,7 @@ public sealed partial class CombatSystem
         State(c).SwingTarget = t.Id;
         State(c).LastSwingAt = _world.Time;
         if (strike.Kind == ForkManeuvers.Kind.Trip) Trip(c, t, planned.Penalty, swing);
+        else if (strike.Kind == ForkManeuvers.Kind.Grapple) GrappleAttempt(c, t, planned.Penalty, swing);
         else DisarmAttempt(c, t, planned.Penalty, swing);
         return true;
     }

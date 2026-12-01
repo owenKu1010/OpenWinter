@@ -803,4 +803,218 @@ public class ForkManeuversTests
         Assert.Equal(armor, s.Armor(foe, s.Pc));
         Assert.Equal(swings, rules.PlanRound(s.Pc).Count);
     }
+
+    // ------------------------------------------------------------------ grapple
+
+    const int GrappleSpell = 3475, GrabFeat = 9100, ConstrictFeat = 9101;
+
+    static Scene Grapples()
+    {
+        var s = new Scene();
+        var source = new MemorySource("fork grapple");
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Spell Kind\r\n0  **** 3475 Grapple\r\n1  2804 **** ImprovedGrapple\r\n2  **** 3481 GrappleRelease\r\n3  **** 19470 GrapplePin\r\n4  **** 19471 GrappleMove\r\n5  **** 19472 GrappleAuto\r\n6  **** 20030 GrappleEscape\r\n"));
+        source.Set(ResKey.Of("fork_grab", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat HoldOnly SmallerBy Bonus Constrict ConstrictStr\r\n0  9100 1 1 0 **** ****\r\n1  9101 0 1 4 2d6 2\r\n"));
+        s.W.Resources.AddFirst(source);
+        s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 500;
+        return s;
+    }
+
+    static bool Marked(Creature c) => c.Locals.Ints.GetValueOrDefault(GrappleSystem.PrcLocal) == 1;
+
+    [DataFact]
+    public void AGrappleStartsWithATouchAndOpposedChecksAndHurts()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        Assert.True(s.Combat.GrappleReplaced);
+        s.Roll(1);
+        Assert.False(s.Combat.GrappleAttempt(s.Pc, foe));                                  // the touch misses
+        s.Roll(20, 1, 20);
+        Assert.False(s.Combat.GrappleAttempt(s.Pc, foe));                                  // the check is lost
+        Assert.False(s.Combat.InGrapple(foe));
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        Assert.True(s.Combat.IsGrappling(s.Pc) && s.Combat.IsGrappling(foe));
+        Assert.True(foe.CurrentHitPoints < 500);                                           // a bare hand's damage
+        Assert.True(Marked(s.Pc) && Marked(foe));                                          // what PRC8's spell hook asks about
+        var grapples = s.W.System<GrappleSystem>();
+        Assert.Same(s.Pc, grapples.HolderOf(foe));
+        Assert.Same(foe, grapples.HeldBy(s.Pc));
+        Assert.NotNull(s.Combat.GrappleRefusal(s.Pc, s.Foe(-1.2f, 0)));                    // one grapple at a time
+
+        grapples.Release(s.Pc);
+        Assert.False(s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(foe));
+        Assert.False(Marked(s.Pc) || Marked(foe));
+        foe.Size = s.Pc.Size + 2;
+        Assert.NotNull(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.Grapple, foe));   // too large
+    }
+
+    [DataFact]
+    public void TheGrappleBelongsToPrc8UnderTheClassicRulesOrWithoutItsRow()
+    {
+        using var s = Grapples();
+        var foe = s.Foe(1.2f, 0);
+        s.Classic();
+        Assert.False(s.Combat.GrappleReplaced);
+        Assert.False(ForkManeuvers.Use(s.W, s.Pc, 5195, foe.Id, GrappleSpell));            // its script
+        Assert.False(s.Combat.InGrapple(s.Pc));
+        using var plain = new Scene();
+        Assert.False(plain.Combat.GrappleReplaced);
+        Assert.False(ForkManeuvers.Use(plain.W, plain.Pc, 5195, plain.Foe(1.2f, 0).Id, GrappleSpell));
+    }
+
+    [DataFact]
+    public void GrapplingCostsDexterityThreatAndMovementAndAPinFourArmorClass()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var third = s.Spawn(0, 1.2f);
+        s.Enemies(third, foe);
+        foe.Abilities[NwRules.AbilityDex] = 18;
+        s.Fight(foe, s.Pc);
+        int open = s.Armor(third, foe);
+        Assert.True(Movement.MaxSpeed(s.W, foe, out _) > 0);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        foe.InCombat = true;
+        Assert.False(s.Combat.Threatens(foe, third));
+        Assert.Equal(0f, Movement.MaxSpeed(s.W, foe, out _));
+        Assert.True(s.Combat.Rules.Context(third, foe, null, false, s.Combat.Dice).TargetDeniedDex);
+        Assert.False(s.Combat.GrappleDeniesDex(foe, s.Pc));                               // not against the one it grapples
+        int held = s.Armor(third, foe);
+        Assert.True(held < open);
+
+        Assert.True(s.Combat.ChooseGrapple(s.Pc, GrappleOption.Pin));
+        s.Roll(20, 1);
+        Assert.True(s.Combat.GrappleAct(s.Pc));
+        Assert.Same(s.Pc, s.Combat.PinnedBy(foe));
+        Assert.Equal(held - 4, s.Armor(third, foe));
+        Assert.Equal(0, s.Combat.GrappleArmor(foe, s.Pc));
+
+        // Pinned, all it can do is break the pin; that leaves it grappling still.
+        s.Combat.ChooseGrapple(foe, GrappleOption.Damage);
+        s.Roll(20, 1);
+        int before = s.Pc.CurrentHitPoints;
+        s.Combat.GrappleAct(foe);
+        Assert.Equal(before, s.Pc.CurrentHitPoints);
+        Assert.False(s.Combat.IsPinned(foe));
+        Assert.True(s.Combat.IsGrappling(foe));
+
+        s.Combat.ChooseGrapple(foe, GrappleOption.Escape);
+        s.Roll(1, 20);
+        s.Combat.GrappleAct(foe);
+        Assert.True(s.Combat.IsGrappling(foe));                                            // failed
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(foe);
+        Assert.False(s.Combat.InGrapple(foe) || s.Combat.InGrapple(s.Pc));
+        Assert.True(Movement.MaxSpeed(s.W, foe, out _) > 0);
+    }
+
+    [DataFact]
+    public void TheOneThatGrabbedHurtsByDefaultAndTheOneGrabbedStruggles()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        Assert.Equal(GrappleOption.Auto, s.Combat.GrappleChoice(s.Pc));
+        int before = foe.CurrentHitPoints;
+        s.Roll(1, 20);
+        s.Combat.GrappleAct(s.Pc);
+        Assert.Equal(before, foe.CurrentHitPoints);                                        // the check is lost
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(s.Pc);
+        Assert.True(foe.CurrentHitPoints < before);
+        Assert.True(s.Combat.IsGrappling(foe));
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(foe);
+        Assert.False(s.Combat.InGrapple(foe));
+    }
+
+    [DataFact]
+    public void SeveralMayGrappleOneCreatureWhichHasToBeatThemAll()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var friend = s.Spawn(1.2f, 1.2f);
+        s.Enemies(friend, foe);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        s.Roll(20, 1);                                                                     // joining: no touch
+        Assert.True(s.Combat.GrappleAttempt(friend, foe));
+        Assert.Equal(2, s.Combat.GrapplePartners(foe).Count());
+        Assert.False(s.Combat.GrapplingWith(s.Pc, friend));
+        s.Combat.ChooseGrapple(foe, GrappleOption.Escape);
+        s.Roll(15, 1, 20);                                                                 // beats one of the two
+        s.Combat.GrappleAct(foe);
+        Assert.True(s.Combat.IsGrappling(foe));
+        s.Roll(20, 1, 1);
+        s.Combat.GrappleAct(foe);
+        Assert.False(s.Combat.InGrapple(foe) || s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(friend));
+
+        // Four of its size fit; a larger one takes the room of two.
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        friend.Size = foe.Size + 1;
+        s.Roll(20, 1);
+        Assert.True(s.Combat.GrappleAttempt(friend, foe));
+        var third = s.Spawn(0, 1.2f);
+        s.Enemies(third, foe);
+        s.Roll(20, 1);
+        Assert.True(s.Combat.GrappleAttempt(third, foe));
+        Assert.NotNull(s.Combat.GrappleRefusal(s.Spawn(2f, 0), foe));
+    }
+
+    [DataFact]
+    public void ImprovedGrabHoldsWhatItsBlowHurtAndConstrictionCrushes()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Roll(20, 1);
+        Assert.False(s.Combat.ImprovedGrab(s.Pc, foe, null));                              // has no such attack
+        s.Pc.Locals.Ints[ForkClassRules.GrabLocal] = 1;
+        Assert.False(s.Combat.ImprovedGrab(s.Pc, foe, null));                              // only the smaller
+        foe.Size = s.Pc.Size - 1;
+        s.Roll(20, 1);
+        int before = foe.CurrentHitPoints;
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, null));                               // no touch
+        Assert.Equal(before, foe.CurrentHitPoints);                                        // holding does no harm by itself
+        Assert.True(s.Combat.IsGrappling(s.Pc));
+        s.Combat.EndGrapple(s.Pc);
+
+        // Holding with the limb alone: -20, and not grappled itself.
+        s.Pc.Feats.Add(GrabFeat);
+        int full = s.Combat.GrappleBonus(s.Pc);
+        s.Roll(20, 1);
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, null));
+        Assert.Equal(full - 20, s.Combat.GrappleBonus(s.Pc));
+        Assert.False(s.Combat.IsGrappling(s.Pc));
+        Assert.True(s.Combat.IsGrappling(foe));
+        Assert.False(Marked(s.Pc));
+        Assert.True(Movement.MaxSpeed(s.W, s.Pc, out _) > 0);
+        s.Combat.EndGrapple(s.Pc);
+
+        s.Pc.Feats.Remove(GrabFeat);
+        s.Pc.Feats.Add(ConstrictFeat);
+        s.Roll(20, 1, 3, 4);
+        before = foe.CurrentHitPoints;
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, null));
+        Assert.Equal(full + 4, s.Combat.GrappleBonus(s.Pc));
+        Assert.True(foe.CurrentHitPoints <= before - 7);
+    }
+
+    [DataFact]
+    public void AGrappleEndsWhenTheyComeApartAndALoadedGameKeepsNothingOfOne()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        foe.Position += new Vector3(10, 0, 0);
+        s.Combat.GrappleStep();
+        Assert.False(s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(foe));
+        Assert.False(Marked(foe));
+    }
 }

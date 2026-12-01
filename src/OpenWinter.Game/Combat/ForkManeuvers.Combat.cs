@@ -52,6 +52,7 @@ public sealed partial class CombatSystem
             return ChargeHindrance(c, target) ?? (kind == ForkManeuvers.Kind.ChargeBullRush && target.Size > c.Size + 1 ? "The target is too large." : null);
         if (kind == ForkManeuvers.Kind.Trip)
             return target.Size > c.Size + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
+        if (kind == ForkManeuvers.Kind.Grapple) return GrappleRefusal(c, target);
         if (kind == ForkManeuvers.Kind.Disarm)
             return DisarmedItem(target) is not { } held ? "The target holds no weapon." : !target.Disarmable || held.Plot ? "The target can't be disarmed." : null;
         if (main == null || r.Stats(main).Type == 1) return "You need a slashing or bludgeoning weapon to sunder.";
