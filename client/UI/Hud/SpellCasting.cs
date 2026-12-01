@@ -34,10 +34,13 @@ public sealed class SpellCasting
     /// </summary>
     Color TintFor(int spell)
     {
-        int flags = TargetFlags(spell);
-        bool harmAlly = (flags & 2) != 0, harmEnemy = (flags & 1) != 0, helpAlly = (flags & 4) != 0;
-        Color tint = harmAlly ? new Color("ff5f4d") : harmEnemy ? new Color("5aa8ff")
-                   : helpAlly ? new Color("57d564") : new Color("c8d8ff");
+        Color tint = AreaTints.For(TargetFlags(spell)) switch
+        {
+            AreaTint.HarmsEveryone => new Color("ff5f4d"),
+            AreaTint.HarmsEnemies => new Color("5aa8ff"),
+            AreaTint.HelpsAllies => new Color("57d564"),
+            _ => new Color("c8d8ff"),
+        };
         tint.A = 0.9f;
         return tint;
     }

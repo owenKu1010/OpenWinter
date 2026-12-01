@@ -56,12 +56,11 @@ public sealed class TalkTable
     /// <summary>The entry is within the declared count and its 40 bytes lie inside the table.</summary>
     static bool HasEntry(byte[] t, uint index) => index < Count(t) && 20 + index * 40L + 40 <= t.Length;
 
+    // The flags are not looked at: published talk tables (PRC, CEP merges) leave "text present" clear on entries with text.
     static string Lookup(byte[]? t, uint index)
     {
         if (t == null || !HasEntry(t, index)) return "";
         int e = 20 + (int)index * 40;
-        uint flags = BinaryPrimitives.ReadUInt32LittleEndian(t.AsSpan(e));
-        if ((flags & 1) == 0) return "";
         long strings = BinaryPrimitives.ReadUInt32LittleEndian(t.AsSpan(16));
         long offset = BinaryPrimitives.ReadUInt32LittleEndian(t.AsSpan(e + 28));
         long size = BinaryPrimitives.ReadUInt32LittleEndian(t.AsSpan(e + 32));
