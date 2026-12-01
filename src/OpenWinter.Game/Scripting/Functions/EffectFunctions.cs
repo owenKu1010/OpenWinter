@@ -22,12 +22,16 @@ static class EffectFunctions
         var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Magical, Creator = c.SelfId };
         bool hasSpell = c.Event.Values.ContainsKey("SpellId");
         e.SpellId = hasSpell ? c.Event.Int("SpellId") : -1;
-        if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
+        // What Energy Substitution makes of it, decided now: what applies the effect may run long after the cast.
+        if (Spells.SpellSystem.Substituted(c.Self) is { } mark) e.SwapEnergy = mark.Energy;
+        else if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
+        else if (hasSpell) e.SwapEnergy = c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, e.SpellId);
         e.CasterLevel = c.Event.Int("CasterLevel");
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)
         {
             e.Creator = aoe.Creator;
+            e.SwapEnergy = aoe.SwapEnergy != 0 ? aoe.SwapEnergy : -1;
             if (!hasSpell) e.SpellId = aoe.SpellId;
             if (e.CasterLevel == 0) e.CasterLevel = aoe.CasterLevel;
         }
