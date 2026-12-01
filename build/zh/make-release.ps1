@@ -44,6 +44,17 @@ if ($deps -notmatch '"OpenWinter.Editor/') {
   [System.IO.File]::WriteAllText($depsFile, $deps, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# 模组转换工具：自带运行环境的单个 exe（玩家不用装 .NET），连同说明放在包的根目录。
+# 裁剪过（约 11 MB）；只验过 convert 命令，见 docs\MODULE_CONVERTER.zh.md。
+$tool = Join-Path $root "src\OpenWinter.Editor.Tool\bin\publish-zh"
+if (Test-Path -LiteralPath $tool) { Remove-Item -LiteralPath $tool -Recurse -Force }
+& $Dotnet publish (Join-Path $root "src\OpenWinter.Editor.Tool\OpenWinter.Editor.Tool.csproj") -c Release -r win-x64 --self-contained `
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=true -p:DebugType=none `
+  -o $tool --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "publish of the module converter failed" }
+Copy-Item (Join-Path $tool "openwinter-editor-tool.exe") $app -Force
+Copy-Item (Join-Path $root "docs\MODULE_CONVERTER.zh.md") (Join-Path $app "模组转换工具说明.md") -Force
+
 # 界面译文表（OpenWinter 自己写死的英文）
 Copy-Item (Join-Path $root "localization") $app -Recurse -Force
 

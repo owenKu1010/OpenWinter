@@ -30,6 +30,12 @@
 - 没有「卸掉 PRC8」的选项。装错了就用备份还原。
 - 不设 PRC8 的各种开关变量（要调的话装完用 PRC8 自己的办法设）。
 
+## 工具在哪
+
+中文版发行包的根目录（和游戏主程序同一个文件夹）里有 `openwinter-editor-tool.exe`，自带运行环境，不用另外装 .NET。它是命令行程序：在那个文件夹打开「终端」或「命令提示符」，照下面「用法」输入命令；直接双击只会闪一下。
+
+（这个 exe 由 `build\zh\make-release.ps1` 打进包；zh.7 及更早的包里没有。）
+
 ## 先装好
 
 1. PRC8：10 个 `prc8_*.hak` 放在 `hak`，`prc8_consortium.tlk` 放在 `tlk`，`prc8_consortium.erf` 放在 `erf`。
