@@ -2574,3 +2574,11 @@ The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
 Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
+Master gains {0} hit points	主人获得 {0} 点生命值
+What the master gains while this familiar is around.	这个魔宠在身边时主人获得的好处。
+Stored spells ({0})	已收起的法术（{0}）
+Stored maneuvers ({0})	已收起的招式（{0}）
+Hide stored	不显示已收起的
+Hold Ctrl and click a spell (or maneuver) to hide it.	按住 Ctrl 点一个法术（或招式）把它收起来
+Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 Ctrl 点一个法术（或招式）把它放回列表
+Your familiar is already with you.	你的魔宠已经在你身边了。

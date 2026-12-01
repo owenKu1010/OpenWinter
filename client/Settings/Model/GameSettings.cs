@@ -260,6 +260,8 @@ public sealed class InterfaceSettings
     public const int MaxFavoriteClasses = 8;
     /// <summary>The classes starred on the class step, in the order they were starred.</summary>
     public List<int> FavoriteClasses { get; set; } = new();
+    /// <summary>The spells ("s:123") and maneuvers ("m:45") the player put away from the lists (see HiddenSpells).</summary>
+    public List<string> HiddenSpells { get; set; } = new();
     public bool Glass { get; set; } = true;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
@@ -334,6 +336,7 @@ public sealed class InterfaceSettings
         ChatSecondaryLines = Math.Clamp(ChatSecondaryLines, 0, 60);
         ChatExcluded ??= new();
         FontScale = float.IsNaN(FontScale) || FontScale <= 0 ? 1f : Math.Clamp(FontScale, 0.8f, 1.5f);
+        HiddenSpells = (HiddenSpells ?? new()).Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
         FavoriteClasses = (FavoriteClasses ?? new()).Distinct().Take(MaxFavoriteClasses).ToList();
         UiScale = UiScale <= 0 || float.IsNaN(UiScale) ? 0 : Math.Clamp(UiScale, 0.75f, 2f);
         ChatFontSize = Math.Clamp(ChatFontSize, 11, 24);
