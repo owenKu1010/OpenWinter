@@ -76,7 +76,10 @@ public static class ScrollScribing
         int level = CreatureRules.SpellLevelFor(w, c, classId, spell);
         if (level < 0 || level > 9) return new(false, "This spell is not on your class spell list.", spell, -1);
 
-        if (level > ProgressionRules.MaxSpellLevel(w, classId, c.Classes[ci].Level))
+        // A prestige class that advances this class's casting (Mystic Theurge and the like) raises the level of
+        // spells the class can scribe, so use the effective caster level, not the raw class level.
+        int casterLevel = CreatureRules.CasterLevel(w, c, classId);
+        if (level > ProgressionRules.MaxSpellLevel(w, classId, casterLevel))
             return new(false, "You have not reached the level needed to learn this spell.", spell, level);
 
         int intScore = CreatureRules.AbilityScore(w, c, NwRules.AbilityInt);

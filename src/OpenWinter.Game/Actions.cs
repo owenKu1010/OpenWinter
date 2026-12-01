@@ -157,6 +157,7 @@ public sealed class AnimationAction : GameAction
         {
             _started = true;
             _length = BlockingTime(Animation, Speed, Duration);
+            WorldObjects.PlaceableAnimations.Apply(world, owner, Animation);
             world.Output?.PlayAnimation(owner, Animation, Speed, Duration);
             return ActionStatus.InProgress;
         }

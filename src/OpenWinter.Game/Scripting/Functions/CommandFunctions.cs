@@ -124,7 +124,11 @@ static class CommandFunctions
     [NwFunc("PlayAnimation")]
     static object? Anim(Call c)
     {
-        if (c.Self is { } o) c.World.Output?.PlayAnimation(o, c.I(0), c.F(1, 1), c.F(2));
+        if (c.Self is { } o)
+        {
+            WorldObjects.PlaceableAnimations.Apply(c.World, o, c.I(0));
+            c.World.Output?.PlayAnimation(o, c.I(0), c.F(1, 1), c.F(2));
+        }
         return null;
     }
     [NwFunc("ActionMoveToObject")]

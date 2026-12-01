@@ -20,7 +20,7 @@ public static partial class OpenWinterPlugin
         ["BaseFortitude"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveFort),
         ["BaseReflex"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveReflex),
         ["BaseWill"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveWill),
-        ["LandSpeed"] = (w, c) => w.System<SkillSystem>().PnpRules ? CreatureRules.RaceSpeedFeet(w, c) : (int)CreatureRules.HumanSpeedFeet,
+        ["LandSpeed"] = (w, c) => w.System<SkillSystem>().PnpRules ? CreatureRules.LandSpeedFeet(w, c) : (int)CreatureRules.HumanSpeedFeet,
         ["SwimSpeed"] = CreatureRules.SwimSpeed,
         ["BurrowSpeed"] = (_, c) => Math.Max(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.BurrowSpeedLocal)),
         ["Darkvision"] = (w, c) => Feet(CreatureRules.DarkvisionFeetOf(w, c)),
@@ -43,7 +43,7 @@ public static partial class OpenWinterPlugin
         ["PowerAttack"] = _ => RulesToggles.PnpPowerAttack,
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
-        ["Familiars"] = _ => RulesToggles.PnpFamiliars,
+        ["Familiars"] = w => FamiliarTables.ForNew(w),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
     };
 

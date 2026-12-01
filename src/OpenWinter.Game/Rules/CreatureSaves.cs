@@ -114,7 +114,7 @@ public static partial class CreatureRules
     /// </summary>
     public static int SpellcraftSaveBonus(World w, Creature c)
     {
-        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
+        if (w.Pnp(PnpRule.Spellcraft)) return 0;
         return SkillRankBase(c, Skills.SkillIds.Spellcraft) / SkillBonusStep(w, "SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS");
     }
 

@@ -11,7 +11,7 @@ public static class ForkLanguages
 {
     public const string Local = "ZH_LANG", PickScript = "zh_lang_pick";
 
-    static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
+    static bool Tabletop(World w) => w.Pnp(PnpRule.Languages);
 
     public static bool Missing(World w, Creature c, int language) =>
         Tabletop(w) && (uint)language < 31 && (c.Locals.Ints.GetValueOrDefault(Local) & (1 << language)) == 0;

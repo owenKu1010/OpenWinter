@@ -108,13 +108,13 @@ public static partial class ProgressionRules
             switch (type)
             {
                 case "FEAT":
-                    if (!HasPrerequisiteFeat(w, c, i1)) errors.Add(new("prereq", $"Requires the feat {FeatName(w, i1)}."));
+                    if (!HasPrerequisiteFeat(w, c, i1)) errors.Add(new("prereq", NeedsFeat(w, i1)));
                     break;
                 case "SKILL":
-                    if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", $"Requires {i2} ranks in {SkillName(w, i1)}."));
+                    if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", NeedsSkill(w, i1, i2)));
                     break;
                 case "BAB":
-                    if (Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)) < i1) errors.Add(new("prereq", $"Requires a base attack bonus of +{i1}."));
+                    if (Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)) < i1) errors.Add(new("prereq", NeedsAttack(i1)));
                     break;
                 case "VAR":
                     // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
@@ -122,25 +122,25 @@ public static partial class ProgressionRules
                     if (checkVariables && c.Locals.Ints.GetValueOrDefault(p1) != i2) errors.Add(new("prereq", $"This class is not allowed here ({p1})."));
                     break;
                 case "ARCSPELL":
-                    if (HighestSpellLevel(w, c, arcaneOnly: true) < i1) errors.Add(new("prereq", $"Requires the ability to cast level {i1} arcane spells."));
+                    if (HighestSpellLevel(w, c, arcaneOnly: true) < i1) errors.Add(new("prereq", NeedsArcane(i1)));
                     break;
                 case "SPELL":
-                    if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", $"Requires the ability to cast level {i1} spells."));
+                    if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", NeedsSpells(i1)));
                     break;
                 case "NOBARRED":
-                    if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", "Cannot have given up that school of magic."));
+                    if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", NeedsSchool));
                     break;
                 case "LANG":
                     // tabletop rules: the language (fork_language.2da row ReqParam1) must have been learnt; NPCs aren't asked
                     if (c.IsPC && ForkLanguages.Missing(w, c, i1))
-                        errors.Add(new("prereq", $"Requires the language {ForkLanguages.Name(w, i1)}."));
+                        errors.Add(new("prereq", NeedsLanguage(w, i1)));
                     break;
                 case "LANGPICK":
                     if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
-                        errors.Add(new("prereq", $"Requires {i2} of these languages: {string.Join(", ", Enumerable.Range(0, 31).Where(b => (i1 & (1 << b)) != 0).Select(b => ForkLanguages.Name(w, b)))}."));
+                        errors.Add(new("prereq", NeedsLanguages(w, i1, i2)));
                     break;
                 case "CLASSNOT":
-                    if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", $"Cannot be taken by a {ClassName(w, i1)}."));
+                    if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", NotClass(w, i1)));
                     break;
                 case "FEATOR":
                 case "RACE":
@@ -160,19 +160,14 @@ public static partial class ProgressionRules
                 }
                 case "SAVE":
                     if (i1 is >= 1 and <= 3 && CreatureRules.PrerequisiteSave(w, c, i1) < i2)
-                        errors.Add(new("prereq", $"Requires a base {SaveName(i1)} save of {i2}."));
+                        errors.Add(new("prereq", NeedsSave(i1, i2)));
                     break;
                     // ALIGN: met (prog_prereq); any other type: ignored.
             }
         }
         foreach (var (type, g) in groups)
             if (!g.Met)
-                errors.Add(new("prereq", type switch
-                {
-                    "FEATOR" => $"Requires one of the feats: {string.Join(", ", g.Names.Take(6))}{(g.Names.Count > 6 ? ", ..." : "")}.",
-                    "RACE" => $"Requires the race: {string.Join(" or ", g.Names)}.",
-                    _ => $"Requires a level in: {string.Join(" or ", g.Names)}.",
-                }));
+                errors.Add(new("prereq", NeedsOne(type, g.Names)));
         return errors;
     }
 
@@ -183,7 +178,7 @@ public static partial class ProgressionRules
     /// </summary>
     static bool HasPrerequisiteFeat(World w, Creature c, int feat)
     {
-        if (c.Feats.Contains(feat)) return true;
+        if (c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat)) return true;
         if (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters) return false;
         var table = w.Resources.TwoDA("iprp_feats");
         return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour

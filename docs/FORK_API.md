@@ -51,14 +51,14 @@
 | 名称 | 数值 |
 |---|---|
 | BaseFortitude、BaseReflex、BaseWill | 职业等级给的基本豁免，不含属性、专长、效果 |
-| LandSpeed | 种族或自身的陆地速度（尺）；经典规则一律 30 |
+| LandSpeed | 现在的陆地速度（尺）：种族或自身的，加上武僧、野蛮人，扣掉中甲重甲（照 PnP 子规则）；经典规则一律 30 |
 | SwimSpeed、BurrowSpeed | 游泳、掘地速度（尺），0＝没有 |
 | Darkvision、Blindsight | 尺；0＝没有，−1＝不限距离（经典规则） |
 | FlyHeight | 现在离地的高度（分米） |
 | Swimming、Burrowing、SpiderClimb、BreathesWater | 1 是，0 否 |
 | Nonlethal | 累计的非致命伤害 |
 
-`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、Familiars、LooseManeuverRecovery。
+`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。
 
 ### 施放（CurrentCast）
 
@@ -143,6 +143,7 @@
 
 引擎自己记账，或给客户端、诊断用。
 
+`OW_PNP_OFF`（模块：关掉的 PnP 子规则，World.PnpRules.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
 `OW_Barred1` `OW_Barred2` `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_DECIPHER_RANKS_` `OW_DISG_APP` `OW_DISG_BODY` `OW_DISG_CHECK` `OW_DISG_COLORS` `OW_DISG_GENDER` `OW_DISG_MODEL`
 `OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS`
@@ -204,4 +205,3 @@
 | zh-newsys-terrain（zh-newsys-flight 的 `OW_FATIGUE` 同名，之后改用这边的） | `OW_ACCLIMATED` `OW_ALTITUDE` `OW_BARREN` `OW_COLD` `OW_COLD_SAVE` `OW_CREATE_FOOD` `OW_CREATE_WATER` `OW_DIFFICULT` `OW_DRINK` `OW_DRY` `OW_DRY_DAYS` `OW_DRY_HOURS` `OW_DUST` `OW_EAT` `OW_FATIGUE` `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_FOOD` `OW_HEAT` `OW_HEAT_SAVE` `OW_HUNGER_HOURS` `OW_HUNGER_NL` `OW_METAL` `OW_SCARF` `OW_TERRAIN` `OW_THIRST_NL` `OW_UNTIL_REST_DRY` `OW_UNTIL_REST_FATIGUE` `OW_WARM` `OW_WATER` `OW_WATER_MAX` `OW_WEATHER_NL` `fork_terrain` |
 | zh-newsys-combat | `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `fork_itemhp` `fork_maneuver` `OpenWinter.CombatManeuver` `OpenWinter.GrappleState` `OpenWinter.GrapplePartner` `OW_PRC_MANEUVERS` `OW_ON_GRAPPLE_BEGIN` `OW_ON_GRAPPLE_END` `OW_ON_GRAPPLE_PIN` `OW_ON_GRAPPLE_ESCAPE` |
 | zh-newsys-flight | `OW_DIVE` `OW_DIVE_AC` `OW_DIVE_ANY` `OW_FLY_DAY` `OW_FLY_EXERT` `OW_FLY_FREE_HD` `OW_FLY_HD` `OW_FLY_HEIGHT` `OW_FLY_MAN` `OW_FLY_SECS` `OW_FLY_SPEED` `OW_FLY_STATE` `OW_FLY_WANT` `OW_GLIDE` |
-| zh-pr-1b | `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP` |

@@ -889,7 +889,17 @@ public sealed partial class EffectSystem : IWorldSystem
             var host = _world.Get(aoe.AttachedTo);
             if (host == null || host.Area == null) { DestroyAreaOfEffect(aoe); return; }
             if (host.Area != aoe.Area) _world.AddToArea(aoe, host.Area, host.Position, host.Facing);
-            else aoe.Position = host.Position;
+            else
+            {
+                // A mobile aura follows its host; the client needs the move update or the VFX stays at the old spot.
+                if (aoe.Position != host.Position || aoe.Facing != host.Facing)
+                {
+                    aoe.Position = host.Position;
+                    aoe.Facing = host.Facing;
+                    _world.MarkChanged(aoe);
+                    Notify("aoe-moved", aoe.Area, new { id = aoe.Id, pos = Vec(aoe.Position), facing = aoe.FacingDegrees });
+                }
+            }
         }
         if (aoe.ExpiresAt > 0 && now >= aoe.ExpiresAt) { DestroyAreaOfEffect(aoe); return; }
 
@@ -1136,9 +1146,17 @@ public sealed partial class EffectSystem : IWorldSystem
     /// </summary>
     public int IconFor(Effect e) => IconOf(K, e);
 
+    /// <summary>
+    /// PRC's attack bonuses (prc_setcompatt) always link a penalty for the hand that has less, 0 when neither has: that
+    /// one does nothing and isn't shown. The bonus beside it is a real one.
+    /// </summary>
+    public bool ShowsNothing(Effect e) => e.Type is NwRules.EffectAttackIncrease or NwRules.EffectAttackDecrease && e.Ints[0] == 0
+        && e.SpellId >= 0 && _world.Resources.TwoDA("spells").Get(e.SpellId, "Label") == "SetCompositeAttackBonus";
+
     int IconOf(EffectConstants k, Effect e)
     {
         if (e.Type == k.Icon) return e.Ints.Length > 0 ? e.Ints[0] : 0;
+        if (ShowsNothing(e)) return 0;
         if (_iconRows == null)
         {
             var t = _world.Resources.TwoDA("effecticons");
