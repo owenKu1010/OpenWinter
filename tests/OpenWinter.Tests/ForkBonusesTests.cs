@@ -220,6 +220,45 @@ public class ForkBonusesTests
     }
 
     [DataFact]
+    public void ConditionsCountOnlyWhileTheCreatureMeetsThem()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        const int feat = 0;                                       // Alertness
+        Give(w, c, "f", "Str", "untyped", 1, $"session;feat:{feat}");
+        Give(w, c, "c", "Str", "untyped", 2, "Session;Class:4:4");
+        Give(w, c, "k", "Str", "untyped", 4, $"Keep;Feat:{feat};Class:4");
+        Give(w, c, "r", "Con", "untyped", 4, "Rest;Class:4:5");
+        Assert.Equal(12, Str(w, c));                              // a level 4 fighter without the feat
+        Assert.Equal(10, CreatureRules.AbilityScore(w, c, NwRules.AbilityCon));
+        c.Feats.Add(feat);
+        Assert.Equal(17, Str(w, c));
+        var kept = w.Creatures.FromTemplate(ObjectSerializer.CreatureGff(w, c, 0xFFFFFFFF, asCharacter: true));
+        Assert.Equal(4, ForkBonuses.Total(w, kept, "Str"));
+        c.Classes[0].Level = 3;
+        Assert.Equal(15, Str(w, c));
+        c.Classes[0].Level = 5;
+        Assert.Equal((17, 14), (Str(w, c), CreatureRules.AbilityScore(w, c, NwRules.AbilityCon)));
+        c.Feats.Remove(feat);
+        Assert.Equal(12, Str(w, c));
+        CreatureRules.Rest(w, c);
+        Assert.Equal(10, CreatureRules.AbilityScore(w, c, NwRules.AbilityCon));
+        c.Classes[0].Class = 5;                                   // no level of the class at all
+        Assert.Equal(10, Str(w, c));
+    }
+
+    [DataFact]
+    public void BadConditionsAreRefused()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        foreach (var bad in new[] { "Session;", "Session;Feat", "Session;Feat:", "Session;Feat:x", "Session;Feat:-1", "Session;Feat:999999", "Session;Feat:1:2",
+            "Session;Class:9999", "Session;Class:4:5:6", "Session;Race:6", "Feat:1", "Session;Feat:0;Feat:1;Feat:2;Feat:3;Feat:4" })
+            Assert.Equal((bad, ForkBonuses.Result.BadDuration), (bad, ForkBonuses.Grant(w, c, "a", "Str", "luck", 1, bad)));
+        // and one a hand wrote into the character: it doesn't count
+        c.Locals.Strings[ForkBonuses.KeptLocal] = "a\tStr\tluck\t5\t\tNonsense\nb\tStr\tluck\t5\t\tClass:4\nc\tDex\tluck\t2";
+        Assert.Equal((0, 2), (ForkBonuses.Total(w, c, "Str"), ForkBonuses.Total(w, c, "Dex")));
+    }
+
+    [DataFact]
     public void TheIncludeGivesAsksAndTakesBack()
     {
         var (w, c) = Make(); using var _ = w.Resources;
@@ -233,7 +272,7 @@ public class ForkBonusesTests
             void main()
             {
                 object o = GetModule(); object c = GetLocalObject(o, "c");
-                SetLocalInt(o, "give", OW_Grant(c, "cls/a", "Str", "luck", 3));
+                SetLocalInt(o, "give", OW_Grant(c, "cls/a", "Str", "luck", 3, OW_LASTS_SESSION + ";Class:4"));
                 SetLocalInt(o, "keep", OW_Grant(c, "cls/b", "Will", "morale", -2, OW_LASTS_KEEP));
                 SetLocalInt(o, "bad", OW_Grant(c, "cls/c", "Str", "nonsense", 3));
                 SetLocalInt(o, "module", OW_Grant(o, "cls/c", "Str", "luck", 3));

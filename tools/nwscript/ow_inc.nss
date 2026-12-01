@@ -34,6 +34,8 @@ const string OW_LASTS_KEEP = "Keep";        // stored with the character
 // Gives oCreature a standing bonus (a penalty when negative). The same source giving to the same thing again replaces
 // what it gave, so a script may run any number of times; 0 takes it back. Stacks as in D&D 3.5 by type.
 //   sTo:   "Str" ... "Cha", "Fortitude", "Reflex", "Will", "AllSaves", "Skill:<skills.2da row>", "AllSkills"
+//   sLasts: one of the above, and conditions: OW_LASTS_SESSION + ";Feat:3235;Class:87:5" counts only while the creature
+//          has the feat and 5 levels of the class (";Class:87": any), whether or not a script takes the bonus back
 //   sType: "enhancement", "competence", "luck", "dodge", "untyped" ... (docs/FORK_API.md)
 // OW_YES, OW_NO (classic rules, or not a creature), OW_OLD_ENGINE, or below 0 for a bad argument. On anything but
 // OW_YES the creature has no such bonus: give it the old way, and take the old way's away on OW_YES.
