@@ -74,8 +74,13 @@ public partial class Main
             }
         }
         if (_args.ContainsKey("verify-races") || _args.ContainsKey("verify-classes")) return 0;
+        int resultLevel = 0; // the level the server reports after the last level-up request
         _session.NotifyReceived += n =>
         {
+            if (n.Kind == "levelup-result")
+            {
+                try { resultLevel = System.Text.Json.JsonDocument.Parse(n.Json).RootElement.GetProperty("level").GetInt32(); } catch { resultLevel = -1; }
+            }
             if (n.Kind is "levelup-result" or "chargen-result" || n.Kind is "levelup-plan" or "chargen-plan" && n.Json.Contains("\"message\""))
                 GD.Print($"[verify] {n.Kind} {n.Json[..Math.Min(n.Json.Length, 700)]}");
         };
@@ -144,8 +149,13 @@ public partial class Main
                 lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Confirm);
                 await Wait(1);
                 await Shot(dir, $"21_level{n + 1}_confirm");
+                resultLevel = 0;
                 lvl.Apply();
-                bool leveled = await Until(() => !lvl.Visible, 20, $"level {n + 1} taken"); // the window closes when the server accepts
+                await Until(() => !lvl.Visible, 20, $"level {n + 1} window closed");
+                await Until(() => resultLevel != 0, 5, "level-up result");
+                // The window also closes when the server refuses (racial hit dice, too little experience): trust the reported level.
+                bool leveled = resultLevel >= n + 1;
+                GD.Print($"[verify] level {n + 1} taken: {(leveled ? "ok" : "REFUSED")} (server level {resultLevel})");
                 if (!leveled) { await Shot(dir, $"22_level{n + 1}_refused"); return 5; }
                 await Wait(1.5);
             }
