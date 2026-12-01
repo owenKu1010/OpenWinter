@@ -106,8 +106,8 @@ public class ForkFlightTests
         s.Set(GrappleSystem.PrcLocal, 1);
         Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));
         s.Set(GrappleSystem.PrcLocal, 0);
-        s.Flight.Tire(s.Pc);
-        Assert.True(ForkFlight.IsFatigued(s.Pc));
+        ForkFatigue.Tire(s.World, s.Pc);
+        Assert.True(ForkFlight.IsFatigued(s.World, s.Pc));
         Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));
     }
 
@@ -141,7 +141,7 @@ public class ForkFlightTests
         s.Want();
         s.Pass(7, moving: 2f);
         Assert.Equal(ForkFlight.Gliding, s.State);
-        Assert.False(ForkFlight.IsFatigued(s.Pc));
+        Assert.False(ForkFlight.IsFatigued(s.World, s.Pc));
         s.Set(ForkFlight.TirelessLocal, 1);                         // enough hit dice: never tires
         Assert.False(ForkFlight.Tires(s.Pc));
     }
@@ -155,7 +155,7 @@ public class ForkFlightTests
         s.Want();
         s.Pass(14);
         Assert.Equal(0, s.State);
-        Assert.False(ForkFlight.IsFatigued(s.Pc));
+        Assert.False(ForkFlight.IsFatigued(s.World, s.Pc));
     }
 
     [DataFact]
@@ -169,7 +169,7 @@ public class ForkFlightTests
         s.Pass(8);
         Assert.Equal(ForkFlight.Flying, s.State);
         s.Pass(6);
-        Assert.True(ForkFlight.IsFatigued(s.Pc));
+        Assert.True(ForkFlight.IsFatigued(s.World, s.Pc));
         Assert.NotEqual(ForkFlight.Flying, s.State);
     }
 
@@ -183,8 +183,68 @@ public class ForkFlightTests
         s.Set(ForkFlight.SecondsLocal, 599);
         s.Want();
         s.Pass(8);
-        Assert.True(ForkFlight.IsFatigued(s.Pc));
+        Assert.True(ForkFlight.IsFatigued(s.World, s.Pc));
     }
+
+    /// <summary>An exhausting flight: one safe round and one more.</summary>
+    static void FlyTooLong(Sky s)
+    {
+        s.Con(10);
+        s.Set(ForkFlight.TirelessLocal, 40);
+        s.Set(ForkFlight.ExertLocal, 1);
+        s.Want();
+        s.Pass(14);
+    }
+
+    [DataFact]
+    public void FlyingTooLongIsTheSameFatigueAsAnyOther()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        FlyTooLong(s);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(s.World, s.Pc));
+        int strength = Penalty(s);
+        Assert.Equal(2, strength);
+        ForkFatigue.Tire(s.World, s.Pc);                            // something else tiring: exhausted, not fatigued anew
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(s.World, s.Pc));
+        Assert.Equal(6, Penalty(s));
+        ForkFatigue.Cure(s.World, s.Pc);
+        Assert.Equal(0, Penalty(s));
+        Assert.Null(ForkFlight.Hindrance(s.World, s.Pc));
+    }
+
+    [DataFact]
+    public void FlyingTooLongKeepsItsFatigueWhenPrc8sOwnIsAddedAndGoes()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        FlyTooLong(s);
+        var fx = s.World.System<EffectSystem>();
+        fx.Apply(new Effect { Type = NwRules.EffectAbilityDecrease, Tag = ForkFatigue.PrcFatigue, Creator = s.Pc.Id }, EffectConstants.Of(s.World).Permanent, s.Pc, 0);
+        s.Pass(2);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(s.World, s.Pc));
+        fx.RemoveWhere(s.Pc, e => e.Tag == ForkFatigue.PrcFatigue);
+        s.Pass(2);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(s.World, s.Pc));
+        Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));
+    }
+
+    [DataFact]
+    public void AnyFatigueGroundsAFlier()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        s.Want();
+        s.Pass(2);
+        Assert.Equal(ForkFlight.Flying, s.State);
+        ForkFatigue.Tire(s.World, s.Pc);
+        s.Pass(6);
+        Assert.Equal(0, s.State);
+        ForkFatigue.Cure(s.World, s.Pc);
+        // PRC8's fatigue puts nothing of ours on the creature.
+        s.World.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectAbilityDecrease, Tag = ForkFatigue.PrcExhausted, Creator = s.Pc.Id },
+            EffectConstants.Of(s.World).Permanent, s.Pc, 0);
+        Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));
+    }
+
+    static int Penalty(Sky s) => s.Pc.Effects.Where(e => e.Type == NwRules.EffectAbilityDecrease && e.Ints[0] == NwRules.AbilityStr).Sum(e => e.Ints[1]);
 
     [DataFact]
     public void AGlideSinksAQuarterOfTheWayForward()
