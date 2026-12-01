@@ -629,6 +629,16 @@ static class Check
             Ok(Pc().Area?.ResRef == "ac_hall", "the mobility ground's desk leads back to the hall");
         }
 
+        Portal("低顶室", "ac_low");
+        {
+            Go("WP_L_START", 15);
+            Ok(Pc().Area?.ResRef == "ac_low" && Away("WP_L_START") < 2, "the low room: the player stands at its start");
+            Ok(Pc().Area!.IsInterior && Pc().Area!.IsUnderground, "it is indoors and underground, so it has a ceiling");
+            Desk("NPC_L_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the low room's desk leads back to the hall");
+        }
+
         Portal("专题厅", "ac_study");
         {
             Go("WP_R_START", 15);

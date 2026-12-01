@@ -11,7 +11,7 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Content;
 
 Console.OutputEncoding = Encoding.UTF8;
-if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list" or "show" or "2da") || (args[0] == "check" && args.Length < 3))
+if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list" or "show" or "2da" or "corners") || (args[0] == "check" && args.Length < 3))
 {
     Console.Error.WriteLine("academy build <out.mod> | academy check <mod> <folder>");
     return 2;
@@ -56,6 +56,13 @@ if (args[0] == "2da")   // the original game's table
     rm.AddBaseGame(includeUserOverride: false);
     var t = rm.TwoDA(args[1]);
     for (int r = 0; r < t.RowCount; r++) Console.WriteLine($"{r} " + string.Join(" ", t.Columns.Select(c => t.Get(r, c))));
+    return 0;
+}
+if (args[0] == "corners")
+{
+    var rm = new ResMan(paths);
+    rm.AddBaseGame(includeUserOverride: false);
+    foreach (var k in Build.TilesByCorners(rm, args[1]).Keys.Where(k => k.Split(',').Distinct().Count() == 1)) Console.WriteLine(k);
     return 0;
 }
 if (args[0] == "has")

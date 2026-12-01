@@ -2374,6 +2374,67 @@
           "facing": 270
         }
       ]
+    },
+    {
+      "resref": "ac_low",
+      "tag": "AC_LOW",
+      "name": "低顶室",
+      "tileset": "tdc01",
+      "ground": 0,
+      "flags": 3,
+      "terrain": {
+        "W": "wall",
+        "F": "floor",
+        "P": "pit"
+      },
+      "map": [
+        "WWWWWWW",
+        "WFFFFFW",
+        "WFFFFFW",
+        "WFFPFFW",
+        "WFPPPFW",
+        "WFFPFFW",
+        "WFFFFFW",
+        "WFFFFFW",
+        "WFFFFFW",
+        "WWWWWWW"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_L_START",
+          "at": [
+            30,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_L_FAR",
+          "at": [
+            30,
+            76
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_L_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            12
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "低顶室：室内，天花板很低；中间有一个深坑。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_low"
+          }
+        }
+      ]
     }
   ],
   "dialogs": {
@@ -2808,7 +2869,8 @@
             7,
             8,
             6,
-            9
+            9,
+            10
           ]
         }
       ],
@@ -2860,6 +2922,11 @@
         {
           "text": "机动场。",
           "script": "ow_ac_go_move",
+          "entries": []
+        },
+        {
+          "text": "低顶室。",
+          "script": "ow_ac_go_low",
           "entries": []
         }
       ]
@@ -4283,6 +4350,55 @@
       "entries": [
         {
           "text": "机动场：先是跑道，可以试冲锋；再往北是一条水道，可以试游泳、跳跃、飞行；过了水是一道窄门；最北边是岩石和木箱，可以试掩蔽。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_low": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "低顶室：这里是室内，天花板很低。可以试飞行时碰到天花板、蛛行爬天花板、掘地；中间有一个深坑。",
           "replies": [
             0,
             1,
