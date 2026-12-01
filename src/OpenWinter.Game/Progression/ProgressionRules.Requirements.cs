@@ -10,6 +10,7 @@ public static partial class ProgressionRules
     static string NeedsAttack(int bonus) => $"Requires a base attack bonus of +{bonus}.";
     static string NeedsArcane(int level) => $"Requires the ability to cast level {level} arcane spells.";
     static string NeedsSpells(int level) => $"Requires the ability to cast level {level} spells.";
+    const string NeedsScar = "Requires having once lost a level or ability points to an undead's draining.";
     const string NeedsSchool = "Cannot have given up that school of magic.";
     static string NeedsLanguage(World w, int language) => $"Requires the language {ForkLanguages.Name(w, language)}.";
     static string NeedsLanguages(World w, int among, int count) =>
@@ -50,6 +51,7 @@ public static partial class ProgressionRules
                 case "ARCSPELL": Add("arcane", "", i1, NeedsArcane(i1)); break;
                 case "SPELL": Add("spell", "", i1, NeedsSpells(i1)); break;
                 case "NOBARRED": Add("school", $"{i1}", 0, NeedsSchool); break;
+                case "UNLIFESCAR": Add("scar", "", 0, NeedsScar); break;
                 case "LANG": Add("language", $"{i1}", 0, NeedsLanguage(w, i1)); break;
                 case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;

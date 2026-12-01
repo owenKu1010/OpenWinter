@@ -54,6 +54,18 @@ public sealed partial class SpellSystem
     /// <summary>The damage type Energy Substitution puts in the creature's spell whose script is running (0: none).</summary>
     public int RunningEnergy(uint creator, int spell) => EnergyOverride != 0 && _ctx.Any(c => c.Until > _world.Time && c.Creator == creator && c.Spell == spell && c.Energy == EnergyOverride) ? EnergyOverride : 0;
 
+    const string SwapLocal = "OW_ENERGY_SWAP";
+
+    /// <summary>A placeable made within an energy-substituted spell (a glyph of warding) keeps the swap, with its other locals, for what it does later.</summary>
+    internal static void MarkSubstituted(GameObject o, uint caster, int energy)
+    {
+        o.Locals.Ints[SwapLocal] = energy;
+        o.Locals.Objects[SwapLocal] = caster;
+    }
+
+    internal static (uint Caster, int Energy)? Substituted(GameObject? o) => o is Placeable && o.Locals.Ints.TryGetValue(SwapLocal, out int energy) && energy != 0
+        ? (o.Locals.Objects.GetValueOrDefault(SwapLocal, GameObject.InvalidId), energy) : null;
+
     /// <summary>Called for each damage effect a script applies: Energy Substitution changes the energy type, a chained secondary takes half, Empower done by the engine adds half again.</summary>
     public Effect AdjustDamage(Effect e, GameObject target)
     {
@@ -68,16 +80,17 @@ public sealed partial class SpellSystem
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx == null)
         {
-            // Made by a command the spell's script delayed: it has no spell id, only the swap.
-            if (e.SwapEnergy == 0 || !ForkMetaMagic.IsEnergyDamage(e.Ints[1])) return e;
+            // Made by a command the spell's script delayed, or long after the cast: it has only the swap.
+            if (e.SwapEnergy <= 0 || !ForkMetaMagic.IsEnergyDamage(e.Ints[1])) return e;
             e = e.Clone();
             e.Ints[1] = e.SwapEnergy;
             return e;
         }
-        bool swap = ctx.Energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != ctx.Energy;
+        int energy = e.SwapEnergy != 0 ? Math.Max(0, e.SwapEnergy) : ctx.Energy;                  // -1: made by an area of effect without it
+        bool swap = energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != energy;
         if (!swap && !ctx.Chain && !ctx.Empower) return e;
         var copy = e.Clone();
-        if (swap) copy.Ints[1] = ctx.Energy;
+        if (swap) copy.Ints[1] = energy;
         if (ctx.Empower) copy.Ints[0] += EmpowerShare(copy.Ints[0]);
         if (ctx.Chain)
         {

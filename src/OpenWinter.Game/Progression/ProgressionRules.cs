@@ -140,6 +140,10 @@ public static partial class ProgressionRules
                     if (c.IsPC && ForkLanguages.Missing(w, c, i1))
                         errors.Add(new("prereq", NeedsLanguage(w, i1)));
                     break;
+                case "UNLIFESCAR":
+                    // Hunter of the Dead: drained by an undead once; NPCs aren't asked
+                    if (c.IsPC && !Combat.HunterOfTheDeadRules.Scarred(w, c)) errors.Add(new("prereq", NeedsScar));
+                    break;
                 case "LANGPICK":
                     if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
                         errors.Add(new("prereq", NeedsLanguages(w, i1, i2)));

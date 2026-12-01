@@ -278,6 +278,103 @@ public class ForkIncantatrixTests
     }
 
     [DataFact]
+    public void EnergySubstitutionLastsAsLongAsWhatTheSpellLeavesBehind()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var spells = w.System<SpellSystem>();
+        void Script(string name, string source)
+        {
+            var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(source, name, w.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(code != null, error);
+            w.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+        }
+        const string burn = "void Burn(object t, int n) { ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(n, DAMAGE_TYPE_FIRE), t); } ";
+        string script = SpellTable.ImpactScript(w, Fireball);
+        var hits = new List<int>();
+        Creature goblin = null!;
+        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target == goblin) hits.AddRange(by.Keys); }
+        void Run(double seconds) { for (int i = 0; i < seconds * GameServer.TickRate; i++) fx.Server.Tick(1f / GameServer.TickRate); }
+        void Cast(int meta)
+        {
+            hits.Clear();
+            spells.RunImpact(pc, new SpellCastInfo
+            {
+                SpellId = Fireball, CasterLevel = 10, MetaMagic = meta, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
+            });
+        }
+        void Goblin()
+        {
+            if (goblin != null) w.Destroy(goblin);
+            goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+            w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+            goblin.IsImmortal = true; pc.Plot = true;
+        }
+        int acid = ForkMetaMagic.EnergyMeta(1);
+        HitPoints.Damaged += Hit;
+        try
+        {
+            // An area of effect, past the twelve seconds the cast itself is remembered; a plain cast of the same spell meanwhile changes neither.
+            Script("zz_hb", burn + "void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); Burn(t, 1); AssignCommand(GetAreaOfEffectCreator(), Burn(t, 2)); DelayCommand(0.1, Burn(t, 3)); }");
+            Script(script, "void main() { ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectAreaOfEffect(AOE_PER_FOGACID, \"****\", \"zz_hb\", \"****\"), GetSpellTargetLocation(), 32.0); }");
+            foreach (var (meta, type) in new[] { (acid, 16), (0, 256) })
+            {
+                Goblin();
+                w.Module.Locals.Objects["zz_t"] = goblin.Id;
+                Cast(meta);
+                Run(34);
+                Assert.True(hits.Count >= 12, $"{hits.Count}");
+                Assert.All(hits, h => Assert.Equal(type, h));
+            }
+            Goblin();
+            w.Module.Locals.Objects["zz_t"] = goblin.Id;
+            Cast(0);                                                                          // a plain cloud next to a later changed one
+            Cast(acid);
+            Run(34);
+            Assert.Equal(hits.Count(h => h == 16), hits.Count(h => h == 256));
+            // Damage made at once and applied late.
+            Script(script, "void main() { DelayCommand(15.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(5, DAMAGE_TYPE_FIRE), GetSpellTargetObject())); effect e = EffectDamage(5, DAMAGE_TYPE_FIRE); object t = GetSpellTargetObject(); DelayCommand(15.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, e, t)); }");
+            Goblin();
+            Cast(acid);
+            Run(16);
+            Assert.Contains(16, hits);
+            Assert.DoesNotContain(256, hits);
+            // A thing it puts down that goes off later, having the caster deal the damage (a glyph of warding).
+            Script("zz_boom", burn + "void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); AssignCommand(GetLocalObject(OBJECT_SELF, \"zz_caster\"), Burn(t, 1)); Burn(t, 2); }");
+            Script(script, "void main() { object g = CreateObject(OBJECT_TYPE_PLACEABLE, \"plc_chest1\", GetSpellTargetLocation()); SetLocalObject(g, \"zz_caster\", OBJECT_SELF); SetLocalObject(GetModule(), \"zz_g\", g); }");
+            foreach (var (meta, type) in new[] { (acid, 16), (0, 256) })
+            {
+                Goblin();
+                w.Module.Locals.Objects["zz_t"] = goblin.Id;
+                Cast(meta);
+                Run(20);
+                w.Scripts!.Run("zz_boom", w.Module.Locals.Objects["zz_g"]);
+                Run(1);
+                Assert.Equal([type, type], hits);
+            }
+        }
+        finally { HitPoints.Damaged -= Hit; }
+    }
+
+    /// <summary>PRC8's scripts write the energy type and caster level on the area of effect after making it (Wall of Fire, Delayed Blast Fireball).</summary>
+    [DataFact]
+    public void AnAreaOfEffectIsEnteredAfterTheScriptThatMadeItIsDone()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        void Script(string name, string source)
+        {
+            var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(source, name, w.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(code != null, error);
+            w.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+        }
+        Script("zz_in", "void main() { SetLocalInt(GetModule(), \"zz_seen\", 1 + GetLocalInt(OBJECT_SELF, \"zz_type\")); }");
+        Script("zz_make", "void main() { location l = GetLocation(OBJECT_SELF); ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectAreaOfEffect(AOE_PER_FOGACID, \"zz_in\", \"****\", \"****\"), l, 12.0); "
+            + "SetLocalInt(GetNearestObjectToLocation(OBJECT_TYPE_AREA_OF_EFFECT, l), \"zz_type\", 256); }");
+        w.Scripts!.Run("zz_make", pc.Id);
+        fx.Server.Tick(1f / GameServer.TickRate);
+        Assert.Equal(257, w.Module.Locals.Ints["zz_seen"]);
+    }
+
+    [DataFact]
     public void EnergySubstitutionReachesDamageTheSpellsScriptDelays()
     {
         var (fx, pc, w) = Setup(); using var _ = fx;
@@ -302,7 +399,7 @@ public class ForkIncantatrixTests
         Script("zz_other", later + "void main() { DelayCommand(1.0, Later(GetLocalObject(OBJECT_SELF, \"t\"), 0)); }");
         var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
         w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
-        goblin.IsImmortal = true;
+        goblin.IsImmortal = true; pc.Plot = true;
         pc.Locals.Objects["t"] = goblin.Id;
         var hits = new List<int>();
         void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target == goblin) hits.AddRange(by.Keys); }
