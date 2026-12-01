@@ -412,6 +412,8 @@ public partial class OptionsView : VBoxContainer
             Enum((LightShadowQuality.Off, "Off"), (LightShadowQuality.Low, "Low"), (LightShadowQuality.Medium, "Medium"), (LightShadowQuality.High, "High")), g.LightShadows, v => g.LightShadows = v, enabled: g.Style == VisualStyle.Enhanced);
         Choice("Light in the air", "Sunbeams, moonlight and a glow round fires in misty air (volumetric fog). Costly on slower graphics cards.",
             Enum((AirQuality.Off, "Off"), (AirQuality.Low, "Low"), (AirQuality.High, "High")), g.Air, v => g.Air = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Grass", "Low: darker roots, light through the blades, and grass that bends away from creatures. Medium and High: also thicker grass, seen from further away.",
+            Enum((GrassQuality.Original, "Original look"), (GrassQuality.Low, "Low"), (GrassQuality.Medium, "Medium"), (GrassQuality.High, "High")), g.Grass, v => g.Grass = v, enabled: g.Style == VisualStyle.Enhanced);
         Choice("Colour grade", "A little more contrast, warmer highlights and darker corners.",
             Enum((false, "Off"), (true, "On")), g.ColourGrade, v => g.ColourGrade = v, enabled: g.Style == VisualStyle.Enhanced);
         Choice("Weather detail", "Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.",

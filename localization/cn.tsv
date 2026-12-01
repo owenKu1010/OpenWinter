@@ -2144,6 +2144,8 @@ Torch and lamp shadows	火把与灯光阴影
 How many lights near you cast shadows of creatures and objects (2, 4 or 8). Needs Shadows on.	身边有多少盏灯会投下生物与物体的影子（2、4 或 8 盏）。需要开启“阴影”。
 Light in the air	空气中的光
 Sunbeams, moonlight and a glow round fires in misty air (volumetric fog). Costly on slower graphics cards.	薄雾中的阳光、月光与火光光晕（体积雾）。显卡较慢时开销较大。
+Grass	草地
+Low: darker roots, light through the blades, and grass that bends away from creatures. Medium and High: also thicker grass, seen from further away.	低：草根较暗、草叶透光，生物走过时草会倒向两旁。中、高：草更密，更远处也看得到。
 Colour grade	调色
 A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
 Weather detail	天气细节

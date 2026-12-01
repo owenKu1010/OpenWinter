@@ -16,6 +16,7 @@ public enum VisualStyle { Original, Enhanced }
 public enum WaterQuality { Original, Simple, Full, Reflections }
 public enum LightShadowQuality { Off, Low, Medium, High }
 public enum AirQuality { Off, Low, High }
+public enum GrassQuality { Original, Low, Medium, High }
 public enum TextureFiltering { Bilinear, Aniso2, Aniso4, Aniso8, Aniso16 }
 
 /// <summary>Everything the player can change in Options, persisted as user://settings.json.</summary>
@@ -105,6 +106,8 @@ public sealed class GraphicsSettings
     public LightShadowQuality LightShadows { get; set; } = LightShadowQuality.Medium;
     /// <summary>Enhanced style: light that shows in the air (volumetric fog).</summary>
     public AirQuality Air { get; set; } = AirQuality.Low;
+    /// <summary>Enhanced style: how grass is drawn (shading and bending at Low; thicker and seen further above it).</summary>
+    public GrassQuality Grass { get; set; } = GrassQuality.Medium;
     /// <summary>Enhanced style: a slight colour grade and darker corners.</summary>
     public bool ColourGrade { get; set; } = true;
     /// <summary>Enhanced style: rain splashes, softly landing snow and lightning that casts shadows.</summary>
@@ -130,6 +133,8 @@ public sealed class GraphicsSettings
     [JsonIgnore]
     public AirQuality EffectiveAir => Style == VisualStyle.Enhanced ? Air : AirQuality.Off;
     [JsonIgnore]
+    public GrassQuality EffectiveGrass => Style == VisualStyle.Enhanced ? Grass : GrassQuality.Original;
+    [JsonIgnore]
     public bool Graded => Style == VisualStyle.Enhanced && ColourGrade;
     [JsonIgnore]
     public bool DetailedWeather => Style == VisualStyle.Enhanced && WeatherDetail;
@@ -152,6 +157,7 @@ public sealed class GraphicsSettings
         if (!Enum.IsDefined(Style)) Style = VisualStyle.Original;
         if (!Enum.IsDefined(Water)) Water = WaterQuality.Reflections;
         if (!Enum.IsDefined(Air)) Air = AirQuality.Low;
+        if (!Enum.IsDefined(Grass)) Grass = GrassQuality.Medium;
         if (!Enum.IsDefined(LightShadows)) LightShadows = LightShadowQuality.Medium;
         if (!Enum.IsDefined(TextureFiltering)) TextureFiltering = TextureFiltering.Aniso8;
     }
@@ -169,6 +175,7 @@ public sealed class GraphicsSettings
         Water = level switch { 0 => WaterQuality.Original, 1 => WaterQuality.Simple, _ => WaterQuality.Reflections };
         LightShadows = level switch { 0 => LightShadowQuality.Off, 1 => LightShadowQuality.Low, 2 => LightShadowQuality.Medium, _ => LightShadowQuality.High };
         Air = level switch { 0 or 1 => AirQuality.Off, 2 => AirQuality.Low, _ => AirQuality.High };
+        Grass = level switch { 0 => GrassQuality.Original, 1 => GrassQuality.Low, 2 => GrassQuality.Medium, _ => GrassQuality.High };
         ColourGrade = level >= 1;
         WeatherDetail = level >= 1;
         TextureFiltering = level switch { 0 => TextureFiltering.Aniso2, 1 => TextureFiltering.Aniso4, 2 => TextureFiltering.Aniso8, _ => TextureFiltering.Aniso16 };

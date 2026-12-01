@@ -173,11 +173,13 @@ public sealed class SettingsTests
         Assert.Equal(AirQuality.Off, g.EffectiveAir);
         Assert.False(g.Graded || g.DetailedWeather);
         Assert.Equal(WaterQuality.Original, g.EffectiveWater);
+        Assert.Equal(GrassQuality.Original, g.EffectiveGrass);
         Assert.Equal(0, g.ShadowedLights);
         g.Style = VisualStyle.Enhanced;
         Assert.Equal(WaterQuality.Reflections, g.EffectiveWater);
         Assert.Equal(4, g.ShadowedLights);
         Assert.Equal(AirQuality.Low, g.EffectiveAir);
+        Assert.Equal(GrassQuality.Medium, g.EffectiveGrass);
         Assert.True(g.Graded && g.DetailedWeather);
         g.Shadows = ShadowQuality.Off;
         Assert.Equal(0, g.ShadowedLights);
