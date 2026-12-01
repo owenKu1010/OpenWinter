@@ -103,6 +103,38 @@ static class Check
         Ok(server.World.ByTag("BT_H_RULES").Any(), "the board is still there");
         Sim(2);
 
+
+        // The helpers talk through their conversations: each choice is picked by its words.
+        void Talk(string tag, params string[] choices)
+        {
+            dialogs.Clear();
+            client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = w.ByTag(tag).First().Id }.Write());
+            Sim(15);
+            foreach (var choice in choices)
+            {
+                var reply = dialogs.LastOrDefault(d => !d.Ended)?.Replies.FirstOrDefault(r => r.Text.Contains(choice));
+                if (reply is not { } hit) { Ok(false, $"{tag}: no choice \"{choice}\""); break; }
+                client.Send(new DialogReplyMessage { Choice = hit.Index }.Write());
+                Sim(2);
+            }
+            if (dialogs.LastOrDefault() is { Ended: false }) { var bye = dialogs.Last().Replies.FirstOrDefault(r => r.Text.Contains("再见") || r.Text.Contains("够了") || r.Text.Contains("不用了")); if (bye is { } leave) { client.Send(new DialogReplyMessage { Choice = leave.Index }.Write()); Sim(1); } }
+        }
+        Talk("NPC_H_TRAINER", "给我经验", "10 级");
+        Ok(Pc().Experience >= 45000, $"the trainer gives experience ({Pc().Experience})");
+        int gold = Pc().Gold;
+        Talk("NPC_H_VAULT", "10 万");
+        Ok(Pc().Gold - gold == 100000, $"the vault gives gold ({Pc().Gold - gold})");
+        int items = Pc().Inventory.Count;
+        Talk("NPC_H_KITS", "战士");
+        Ok(Pc().Inventory.Count - items >= 5, $"the rack gives a kit ({Pc().Inventory.Count - items} items)");
+        Talk("NPC_H_TRAINER", "治疗");
+        Talk("NPC_H_TRAINER", "休息");
+        Talk("NPC_H_TRAINER", "清除");
+        Talk("NPC_H_TRAINER", "调整我的阵营", "守序");
+        Ok(!log.Any(l => l.Contains("no such item")), "every kit item exists");
+
+        Talk("NPC_H_PORTAL", "岸边");
+        Ok(Away("WP_H_SHORE") < 2, $"the portal moves to the shore ({Away("WP_H_SHORE"):0.0} m)");
         Pc().Locals.Ints["OW_SWIM"] = 30;      // a swim speed, so the crossing doesn't hang on dice
         Go("WP_H_POOL", 20);
         Ok(CreatureRules.IsSwimming(server.World, Pc()), $"swims in the pool ({Away("WP_H_POOL"):0.0} m away)");
