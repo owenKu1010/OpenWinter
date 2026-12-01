@@ -31,9 +31,59 @@ public sealed partial class CombatSystem
         else if (!AttackAction.Retarget(_world, c, target.Id)) c.Actions.Insert(0, attack);
     }
 
+    /// <summary>The creature's own chance in a hundred, each round, to sunder; -1 never. Unset: <see cref="NpcSunderModuleLocal"/>.</summary>
+    public const string NpcSunderLocal = "OW_SUNDER";
+    /// <summary>On the module: the chance for creatures without Improved Sunder that have none of their own; -1 none.</summary>
+    public const string NpcSunderModuleLocal = "OW_NPC_SUNDER";
+    public const int NpcSunderChance = 5, NpcImprovedSunderChance = 30;
+    /// <summary>Intelligence at or under this (beasts, the mindless) never thinks of it, unless its own local says so.</summary>
+    public const int NpcSunderMind = 3;
+
+    /// <summary>
+    /// A creature nobody plays may sunder with the first attack of its round (the book lets anyone; how often is the
+    /// game's): the weapon the target holds, else its shield. Those that follow a player don't, unless they are told to
+    /// by their own local, so that they leave the spoils whole; nor do the witless, nor one whose hardest blow the item's
+    /// hardness would stop.
+    /// </summary>
+    public int NpcSunderChanceOf(Creature c)
+    {
+        if (c.IsPC || c.Player != null) return 0;
+        int own = c.Locals.Ints.GetValueOrDefault(NpcSunderLocal);
+        if (own != 0) return own;
+        if (Society.AssociateService.PlayerMaster(_world, c) != null || CreatureRules.AbilityScore(_world, c, NwRules.AbilityInt) <= NpcSunderMind) return 0;
+        if (ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder)) return NpcImprovedSunderChance;
+        int all = _world.Module.Locals.Ints.GetValueOrDefault(NpcSunderModuleLocal);
+        return all != 0 ? all : NpcSunderChance;
+    }
+
+    void ChooseNpcSunder(Creature c, GameObject target, PlannedAttack planned)
+    {
+        if (c.IsPC || planned.OffHand || planned.Extra || planned.Penalty != 0 || planned.OpportunityTarget != GameObject.InvalidId
+            || target is not Creature t || _strikes.ContainsKey(c.Id) || !ForkClassRules.Pnp(_world) || !ForkManeuvers.Lists(_world, ForkManeuvers.Kind.SunderWeapon)
+            || c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == null) return;
+        int chance = NpcSunderChanceOf(c);
+        if (chance <= 0) return;
+        var kind = ManeuverRefusal(c, ForkManeuvers.Kind.SunderWeapon, t) == null ? ForkManeuvers.Kind.SunderWeapon
+            : ManeuverRefusal(c, ForkManeuvers.Kind.SunderShield, t) == null ? ForkManeuvers.Kind.SunderShield : ForkManeuvers.Kind.None;
+        if (kind == ForkManeuvers.Kind.None || !CanMarItem(c, t, SunderedItem(t, kind == ForkManeuvers.Kind.SunderShield)!)) return;
+        if (Dice.Roll(100) <= chance) _strikes[c.Id] = (kind, t.Id);
+    }
+
+    /// <summary>Its hardest blow with the weapon in hand (dice, Strength, enhancement) gets past the item's hardness.</summary>
+    public bool CanMarItem(Creature c, Creature holder, Item item)
+    {
+        if (Creature is not { } r || r.Weapons(c).Main is not { } weapon || ForkSunder.Of(_world, item) is not { } d) return false;
+        var a = Rules.Context(c, holder, weapon, false, Dice);
+        var stats = r.Stats(weapon);
+        var (count, die) = r.WeaponDiceOf(a, stats);
+        int most = count * die + r.StrengthDamage(a, stats) + Math.Max(0, ForkSunder.Enhancement(_world, weapon)) + (ForkClassRules.ExoticSunder(_world, c, weapon) ? 6 : 0);
+        return most > ForkSunder.EffectiveHardness(d.Hardness, weapon);
+    }
+
     /// <summary>A planned attack comes up: carries out the maneuver chosen in its place. False leaves the attack as it is.</summary>
     bool TakeStrike(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
+        ChooseNpcSunder(c, target, planned);
         if (_strikes.Count == 0 || planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId || !_strikes.Remove(c.Id, out var strike)) return false;
         bool sunder = strike.Kind is ForkManeuvers.Kind.SunderWeapon or ForkManeuvers.Kind.SunderShield;   // not one of PRC8's
         if (strike.Target != target.Id || target is not Creature t || !(sunder ? ForkClassRules.Pnp(_world) : ForkManeuvers.Replaces(_world))) return false;
