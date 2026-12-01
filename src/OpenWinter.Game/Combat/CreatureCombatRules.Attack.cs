@@ -163,7 +163,8 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         var (main, off, _) = Weapons(c);
         if (off == null) return 0;
-        bool light = Stats(off).IsDouble || Stats(off).Size < c.Size || DervishRules.LightScimitar(_w, c, Stats(off));
+        bool light = Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
+            : Stats(off).IsDouble || Stats(off).Size < c.Size || DervishRules.LightScimitar(_w, c, Stats(off));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);

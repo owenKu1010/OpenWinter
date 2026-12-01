@@ -22,26 +22,56 @@ public static class TwoHandedWeapons
     /// 这一行要不要两只手（弓、弩、双头武器也算；盾、火把、生物武器、投掷武器不算）。
     /// <paramref name="monkeyGrip"/> 为真（角色有猴爪）时，因为「比体型大」才双手的那类可以单手持用。
     /// </summary>
-    public static bool NeedsBothHands(TwoDA baseItems, int baseItem, int creatureSize, bool monkeyGrip = false)
+    public static bool NeedsBothHands(TwoDA baseItems, int baseItem, int creatureSize, bool monkeyGrip = false, int larger = 0)
     {
         if (baseItem < 0 || baseItem >= baseItems.RowCount) return false;
         int wield = baseItems.GetInt(baseItem, "WeaponWield", 0);
         if (wield is 7 or 9 or 10 or 11) return false;           // 盾 / 生物武器 / 投石索 / 投掷武器
         if (wield is 4 or 5 or 6 or 8) return true;              // 长杆、弓、弩、双头
-        if (WeaponSize(baseItems, baseItem, wield) <= Math.Max(1, creatureSize)) return false;
+        if (Math.Max(WeaponSize(baseItems, baseItem, wield), larger > 0 ? 4 : 0) <= Math.Max(1, creatureSize)) return false;
         // 猴爪（PnP）：两只手改用一只手，随之失去 1.5 倍力量与猛力 +2N，攻击 -2（见 FeatAttackBonus）
-        return !(monkeyGrip && MonkeyGripMakesItOneHanded(baseItems, baseItem, creatureSize));
+        return !(monkeyGrip && MonkeyGripMakesItOneHanded(baseItems, baseItem, creatureSize, larger));
+    }
+
+    /// <summary>
+    /// The same under the rules in force: with the tabletop rules, a weapon marked TwoHand in fork_weaponuse.2da (the
+    /// spiked chain, which the tables hold as a small one-handed weapon) counts as a large one, two-handed for a medium
+    /// creature and one-handed for a large one. Classic rules: as the table.
+    /// </summary>
+    public static bool NeedsBothHands(World w, int baseItem, int creatureSize, bool monkeyGrip = false) =>
+        NeedsBothHands(w.Resources.TwoDA("baseitems"), baseItem, creatureSize, monkeyGrip, Larger(w, baseItem));
+
+    /// <summary>
+    /// A character saved under other rules may hold something beside a weapon that now takes both hands (see
+    /// <see cref="Larger"/>): the off hand's item goes to the backpack when its round of attacks begins.
+    /// </summary>
+    public static void FreeOffHand(World w, Creature c)
+    {
+        if (c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is not { } main || Larger(w, main.BaseItem) == 0
+            || c.Equipment.GetValueOrDefault(EquipSlot.LeftHand) is not { } off
+            || !NeedsBothHands(w, main.BaseItem, c.Size, HasMonkeyGrip(w, c))) return;
+        if (w.Inventory.Unequip(c, off, force: true) && c.IsPC) w.Output?.SendMessage(c, "Your weapon takes both hands: the other hand's item is put away.");
+    }
+
+    /// <summary>1 for a weapon the tabletop rules hold in two hands though its table row doesn't say so, else 0.</summary>
+    public static int Larger(World w, int baseItem)
+    {
+        if (baseItem < 0 || !ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_weaponuse");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "BaseItem", -1) == baseItem) return t.GetInt(i, "TwoHand", 0) == 1 ? 1 : 0;
+        return 0;
     }
 
     /// <summary>
     /// 猴爪（Monkey Grip）只把「因为太大才要双手」的那一类改成单手；长杆 / 双头 / 弓弩不在其列。
     /// </summary>
-    public static bool MonkeyGripMakesItOneHanded(TwoDA baseItems, int baseItem, int creatureSize)
+    public static bool MonkeyGripMakesItOneHanded(TwoDA baseItems, int baseItem, int creatureSize, int larger = 0)
     {
         if (baseItem < 0 || baseItem >= baseItems.RowCount) return false;
         int wield = baseItems.GetInt(baseItem, "WeaponWield", 0);
         if (wield is 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11) return false;
-        return WeaponSize(baseItems, baseItem, wield) > Math.Max(1, creatureSize);
+        return Math.Max(WeaponSize(baseItems, baseItem, wield), larger > 0 ? 4 : 0) > Math.Max(1, creatureSize);
     }
 
     /// <summary>

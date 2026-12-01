@@ -37,6 +37,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        NoteShieldBash(a);
         o.Animation = a.Animation ?? Animation(a);
         // Native grunts accompany attempts, including misses, without a fixed
         // cooldown. Measurements support approximate rates of 50% melee / 40%

@@ -306,6 +306,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
         if (c.IsPC) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
+        TwoHandedWeapons.FreeOffHand(_world, c);
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)

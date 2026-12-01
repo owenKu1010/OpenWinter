@@ -394,6 +394,41 @@ public class ForkManeuversTests
         return s;
     }
 
+    const int SpikedChain = 111;   // the whip's row stands in: the test data has no spiked chain, and PRC8's row 215 is the same small one-handed weapon
+
+    [DataFact]
+    public void AWeaponMarkedTwoHandedTakesBothHandsUnderTheTabletopRulesOnly()
+    {
+        using var s = new Scene();
+        var source = new MemorySource("fork weaponuse two hands");
+        source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   BaseItem Trip Disarm Drop TwoHand\n0  111 1 2 1 1\n1  4 1 2 1 ****\n"));
+        s.W.Resources.AddFirst(source);
+        var items = s.W.Resources.TwoDA("baseitems");
+        Assert.False(TwoHandedWeapons.NeedsBothHands(items, SpikedChain, s.Pc.Size));       // the table's own answer
+        Assert.True(TwoHandedWeapons.NeedsBothHands(s.W, SpikedChain, s.Pc.Size));
+        Assert.False(TwoHandedWeapons.NeedsBothHands(s.W, SpikedChain, s.Pc.Size + 1));     // one hand for the larger
+        Assert.False(TwoHandedWeapons.NeedsBothHands(s.W, Flail, s.Pc.Size) != TwoHandedWeapons.NeedsBothHands(items, Flail, s.Pc.Size));
+        Assert.False(TwoHandedWeapons.NeedsBothHands(s.W, Longsword, s.Pc.Size));
+
+        var chain = s.Give(s.Pc, EquipSlot.RightHand, s.Make(SpikedChain));
+        Assert.Equal(ForkSunder.Grip.TwoHanded, ForkWeapons.GripOf(s.W, s.Pc, chain));
+        Assert.True(s.W.Inventory.Rules.IsTwoHanded(SpikedChain, s.Pc));
+
+        // A character saved with a shield beside it puts the shield away when it starts to fight.
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+        TwoHandedWeapons.FreeOffHand(s.W, s.Pc);
+        Assert.False(s.Pc.Equipment.ContainsKey(EquipSlot.LeftHand));
+        Assert.Contains(shield, s.Pc.Inventory);
+
+        s.Classic();
+        Assert.False(TwoHandedWeapons.NeedsBothHands(s.W, SpikedChain, s.Pc.Size));
+        Assert.NotEqual(ForkSunder.Grip.TwoHanded, ForkWeapons.GripOf(s.W, s.Pc, chain));
+        s.Give(s.Pc, EquipSlot.LeftHand, shield);
+        TwoHandedWeapons.FreeOffHand(s.W, s.Pc);
+        Assert.True(s.Pc.Equipment.ContainsKey(EquipSlot.LeftHand));
+    }
+
     static bool Down(Creature c) => c.Effects.Any(e => e.Type == CombatK.EffectKnockdown);
 
     [DataFact]
@@ -449,6 +484,41 @@ public class ForkManeuversTests
         Assert.Equal(str + 4, s.Combat.BodyCheck(s.Pc, defending: false));
         s.Pc.Size = 2;
         Assert.Equal(str - 4, s.Combat.BodyCheck(s.Pc, defending: false));
+    }
+
+    [DataFact]
+    public void ATiedTripGoesToTheHigherModifierAndIsRolledAgainBetweenEquals()
+    {
+        using var s = Strikes();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Pc.Abilities[NwRules.AbilityStr] = 18;
+        foe.Abilities[NwRules.AbilityStr] = foe.Abilities[NwRules.AbilityDex] = 10;
+        int ahead = s.Combat.BodyCheck(s.Pc, defending: false) - s.Combat.BodyCheck(foe, defending: true);
+        Assert.InRange(ahead, 1, 9);
+        s.Roll(20, 5, 5 + ahead);                                                         // a tie: the better modifier has it
+        Assert.True(s.Combat.Trip(s.Pc, foe));
+        foe.Effects.Clear();
+        foe.Abilities[NwRules.AbilityStr] = 10 + 2 * ahead;
+        Assert.Equal(s.Combat.BodyCheck(s.Pc, defending: false), s.Combat.BodyCheck(foe, defending: true));
+        s.Roll(20, 10, 10, 5, 4);                                                         // equals roll again
+        Assert.True(s.Combat.Trip(s.Pc, foe));
+        Assert.True(Down(foe));
+    }
+
+    [DataFact]
+    public void AStabilityThatSaysSoDoesNotCountAgainstAnOverrun()
+    {
+        using var s = Strikes();
+        var source = new MemorySource("fork stable overrun");
+        source.Set(ResKey.Of("fork_stable", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Race Feat Bonus Overrun\n0  **** 9001 4 ****\n1  **** 9002 4 0\n"));
+        s.W.Resources.AddFirst(source);
+        int plain = s.Combat.BodyCheck(s.Pc, defending: true);
+        s.Pc.Feats.Add(9002);                                                             // the dwarf's: bull rushes and trips alone
+        Assert.Equal(plain + 4, s.Combat.BodyCheck(s.Pc, defending: true));
+        Assert.Equal(plain, s.Combat.BodyCheck(s.Pc, defending: true, overrun: true));
+        s.Pc.Feats.Add(9001);                                                             // four legs: all three
+        Assert.Equal(plain + 4, s.Combat.BodyCheck(s.Pc, defending: true, overrun: true));
     }
 
     [DataFact]
@@ -667,5 +737,70 @@ public class ForkManeuversTests
             Assert.Empty(s.Pc.Actions);
             Assert.False(ForkManeuvers.Has(s.W, s.Pc, ForkManeuvers.Kind.ImprovedSunder));
         }
+    }
+
+    // ------------------------------------------------------------------ shield bash
+
+    const int BashFeat = 27565, ImprovedBashFeat = 3250;
+
+    [DataFact]
+    public void AShieldThatBashesIsAnOffHandWeaponAndGuardsNothingForARound()
+    {
+        using var s = new Scene();
+        var source = new MemorySource("fork shield bash");
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Spell Kind\n0  27565 **** ShieldBash\n1  3250 **** ImprovedShieldBash\n"));
+        source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   BaseItem Trip Disarm Drop TwoHand Bash BashLight\n0  14 0 0 0 **** 3 1\n1  56 0 0 0 **** 4 0\n"));
+        s.W.Resources.AddFirst(source);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var foe = s.Foe(1.2f, 0);
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var heavy = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        s.Fight(s.Pc, foe);
+        int attack = s.Attack(s.Pc, foe), armor = s.Armor(foe, s.Pc), swings = rules.PlanRound(s.Pc).Count;
+        Assert.Null(rules.Weapons(s.Pc).Off);
+
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, BashFeat, GameObject.InvalidId));
+        Assert.Same(heavy, rules.Weapons(s.Pc).Off);
+        var plan = rules.PlanRound(s.Pc);
+        Assert.Equal(swings + 1, plan.Count);
+        Assert.Same(heavy, Assert.Single(plan, p => p.OffHand).Weapon);
+        int withHeavy = s.Attack(s.Pc, foe);
+        Assert.True(withHeavy < attack);                                                  // fighting with two weapons
+        Assert.Equal(armor, s.Armor(foe, s.Pc));                                          // hasn't bashed yet
+
+        // A martial bludgeoning weapon: 1d4 for a Medium wielder's heavy shield, a step for each size.
+        var bash = rules.Context(s.Pc, foe, heavy, true, s.Combat.Dice);
+        var stats = rules.Stats(heavy);
+        Assert.Equal((1, 4), rules.WeaponDiceOf(bash, stats));
+        Assert.Equal(CombatK.DamageBludgeoning, rules.PhysicalType(bash, stats));
+        Assert.Equal(new[] { ForkShieldBash.FeatMartialWeapons }, stats.ProficiencyFeats);
+        Assert.Equal((1, 3), ForkShieldBash.Dice(4, 2));
+        Assert.Equal((1, 6), ForkShieldBash.Dice(4, 4));
+        Assert.Equal((1, 2), ForkShieldBash.Dice(3, 2));
+        Assert.Equal((1, 4), ForkShieldBash.Dice(3, 4));
+
+        // Improved Shield Bash keeps the shield's AC; without it the shield guards nothing for a round.
+        s.Pc.Feats.Add(ImprovedBashFeat);
+        s.Combat.Resolve(bash);
+        Assert.Equal(armor, s.Armor(foe, s.Pc));
+        s.Pc.Feats.Remove(ImprovedBashFeat);
+        s.Combat.Resolve(rules.Context(s.Pc, foe, heavy, true, s.Combat.Dice));
+        Assert.Equal(armor - CreatureRules.ShieldBaseAC(s.W, s.Pc), s.Armor(foe, s.Pc));
+
+        // A light shield is a light weapon: 2 better with both hands.
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+        Assert.Equal(withHeavy + 2, s.Attack(s.Pc, foe));
+        // A tower shield can't.
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(Tower));
+        Assert.Null(rules.Weapons(s.Pc).Off);
+        Assert.Equal(attack, s.Attack(s.Pc, foe));
+
+        s.Give(s.Pc, EquipSlot.LeftHand, heavy);
+        s.Classic();
+        Assert.Null(rules.Weapons(s.Pc).Off);
+        Assert.Equal(armor, s.Armor(foe, s.Pc));
+        Assert.Equal(swings, rules.PlanRound(s.Pc).Count);
     }
 }

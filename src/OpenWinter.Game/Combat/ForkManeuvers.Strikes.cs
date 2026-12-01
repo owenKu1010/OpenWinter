@@ -67,6 +67,19 @@ public sealed partial class CombatSystem
         AttackResolved?.Invoke(o);
     }
 
+    // ------------------------------------------------------------------ shield bash
+
+    readonly Dictionary<uint, double> _bashes = new();
+
+    void NoteShieldBash(AttackContext a)
+    {
+        if (a.Weapon is { } shield && _world.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "WeaponWield", 0) == ForkShieldBash.WieldShield
+            && !ForkManeuvers.Has(_world, a.Attacker, ForkManeuvers.Kind.ImprovedShieldBash)) _bashes[a.Attacker.Id] = _world.Time;
+    }
+
+    /// <summary>It attacked with its shield within the last round, and so has no AC from it (Improved Shield Bash keeps it).</summary>
+    public bool ShieldLowered(Creature c) => _bashes.TryGetValue(c.Id, out double at) && _world.Time - at < RoundSeconds;
+
     // ------------------------------------------------------------------ trip
 
     /// <summary>The AC a touch meets by the book: size, deflection, and Dexterity and dodge unless denied (the game's own touch attacks leave those out).</summary>
@@ -79,11 +92,27 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
-    public int BodyCheck(Creature c, bool defending, bool strengthOnly = false)
+    public int BodyCheck(Creature c, bool defending, bool strengthOnly = false, bool overrun = false)
     {
         int ability = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);
         if (defending && !strengthOnly) ability = Math.Max(ability, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
-        return ability + 4 * (c.Size - MediumSize) + (defending ? ForkWeapons.Stability(_world, c) : 0) + ForkClassRules.AbilityCheckPenalty(c);
+        return ability + 4 * (c.Size - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0) + ForkClassRules.AbilityCheckPenalty(c);
+    }
+
+    /// <summary>
+    /// Opposed checks whose rule names no winner of a tie (trip, overrun): the higher modifier wins one, and with the
+    /// same modifier both roll again (PHB "Opposed Checks"). True when the first side wins.
+    /// </summary>
+    bool WinsOpposed(int myModifier, int theirModifier, out int mine, out int theirs)
+    {
+        for (int again = 0; ; again++)
+        {
+            mine = Dice.Roll(20) + myModifier;
+            theirs = Dice.Roll(20) + theirModifier;
+            if (mine != theirs) return mine > theirs;
+            if (myModifier != theirModifier) return myModifier > theirModifier;
+            if (again == 20) return false;
+        }
     }
 
     void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
@@ -115,8 +144,7 @@ public sealed partial class CombatSystem
         ShowStrike(a, touched, roll, bonus, armor, swing);
         if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
 
-        int mine = Dice.Roll(20) + BodyCheck(c, defending: false) + (improved ? 4 : 0), theirs = Dice.Roll(20) + BodyCheck(target, defending: true);
-        if (mine > theirs)
+        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0), BodyCheck(target, defending: true), out int mine, out int theirs))
         {
             if (!CanFall(target, c)) { TellBoth(c, target, "Trip: the target can't be knocked down."); return false; }
             KnockProne(c, target);
@@ -131,9 +159,7 @@ public sealed partial class CombatSystem
         }
         TellBoth(c, target, $"Trip failed ({mine} vs. {theirs}).");
         if (!CanAttack(target) || c.Size > target.Size + 1 || !CanFall(c, target)) return false;
-        mine = Dice.Roll(20) + BodyCheck(c, defending: true);
-        theirs = Dice.Roll(20) + BodyCheck(target, defending: false);
-        if (theirs <= mine) return false;
+        if (WinsOpposed(BodyCheck(c, defending: true), BodyCheck(target, defending: false), out mine, out theirs)) return false;
         if (weapon is { Plot: false, Cursed: false } && ForkWeapons.DropsToStayUp(_world, weapon) && ForkClassRules.DropsWeaponToAvoidFall(c))
         {
             Disarm(c, weapon);
