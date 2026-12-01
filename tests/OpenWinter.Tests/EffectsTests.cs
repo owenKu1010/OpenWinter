@@ -428,6 +428,7 @@ public class EffectsTests
         var target = s.Spawn("fx_target", new Vector3(12, 10, 0));
         s.Spawn("fx_far", new Vector3(30, 30, 0));
         s.Run("effects_aoe", caster);
+        s.World.Step(0.01f);
         Dump(s);
         var aoe = Assert.Single(s.Area.Objects.OfType<AreaOfEffect>());
         Assert.Equal(caster.Id, aoe.Creator);
@@ -459,6 +460,7 @@ public class EffectsTests
         var s = Make();
         var caster = s.Spawn("fx_caster", new Vector3(10, 10, 0));
         s.Run("effects_aoe", caster);
+        s.World.Step(0.01f);
         var aoe = Assert.Single(s.Area.Objects.OfType<AreaOfEffect>());
         s.World.Destroy(aoe);
         s.World.Destroy(aoe);

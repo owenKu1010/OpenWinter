@@ -36,20 +36,7 @@ public sealed class LevelSteps
     public string FeatTab = "all";
     public bool ShowLockedFeats;
 
-    static readonly (string Key, string Label)[] FeatTabs =
-    [
-        ("all", "All"), ("combat", "Combat"), ("defense", "Defensive"), ("cast", "Casting"),
-        ("psionic", "Psionic"), ("class", "Class and racial"), ("other", "Other"),
-    ];
-
-    /// <summary>专长属于哪个分页：灵能专长认名字（feat.2da 没有单独的灵能分类），其余按 TOOLSCATEGORIES。</summary>
-    string FeatTabOf(int feat)
-    {
-        string name = Model.FeatName(feat);
-        if (name.Contains("灵能") || name.Contains("Psionic", StringComparison.OrdinalIgnoreCase) || name.Contains("Psion", StringComparison.OrdinalIgnoreCase)) return "psionic";
-        int.TryParse(Model.Feats.GetValueOrDefault(feat)?.Str("category"), out int cat);
-        return cat switch { 1 or 2 => "combat", 3 => "defense", 4 => "cast", 5 => "class", _ => "other" };
-    }
+    string FeatTabOf(int feat) => Model.FeatTab(feat);
 
     /// <summary>同 <see cref="WizardFrame.KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
     void KeepListScroll(ItemList list, string key)
@@ -290,7 +277,8 @@ public sealed class LevelSteps
         lists.AddChild(mid);
         lists.AddChild(right);
 
-        var options = plan.GeneralChoices.Union(plan.BonusChoices).Where(f => !ch.Feats.Contains(f)).OrderBy(Model.FeatName).ToList();
+        // 某一类名额用完后，只能用那类名额的专长就先不列出来；退回一个专长会再出现
+        var options = plan.FeatOptions(ch.Feats).OrderBy(Model.FeatName).ToList();
         var lockedOptions = locked.Keys.OrderBy(Model.FeatName).ToList();
         var shown = new List<int>();
         void FillAvailable()
@@ -323,7 +311,7 @@ public sealed class LevelSteps
         {
             foreach (var c in tabRow.GetChildren()) c.QueueFree();
             var pool = options.Concat(ShowLockedFeats ? lockedOptions : []).ToList();
-            foreach (var (key, label) in FeatTabs)
+            foreach (var (key, label) in FeatPicking.Tabs)
             {
                 int count = key == "all" ? pool.Count : pool.Count(f => FeatTabOf(f) == key);
                 if (key != "all" && count == 0 && FeatTab != key) continue;
@@ -345,7 +333,7 @@ public sealed class LevelSteps
         void Add()
         {
             var sel = available.GetSelectedItems();
-            if (sel.Length == 0 || ch.Feats.Count >= slots || locked.ContainsKey(shown[sel[0]])) return;
+            if (sel.Length == 0 || locked.ContainsKey(shown[sel[0]]) || !plan.FeatFits(shown[sel[0]], ch.Feats)) return;
             ch.Feats.Add(shown[sel[0]]);
             Changed?.Invoke();
         }
