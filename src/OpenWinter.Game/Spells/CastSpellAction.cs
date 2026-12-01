@@ -690,6 +690,7 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            if (IsPower) info.PowerPoints = _slot!.Points;
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: IsPower ? _slot!.Script : null);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
         }

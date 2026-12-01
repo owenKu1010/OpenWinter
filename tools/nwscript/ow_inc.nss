@@ -47,6 +47,22 @@ int OW_Revoke(object oCreature, string sSource);
 // What the granted bonuses to one thing come to, or nDefault when the engine can't say.
 int OW_Granted(object oCreature, string sTo, int nDefault = 0);
 
+// The number of the spell that is taking effect, to ask about with OW_CastInfo and OW_CastDC, later too: in a delayed
+// command GetCasterLevel and GetSpellSaveDC may answer for another spell cast since. Take it at the start of the impact
+// script into a variable and pass that on: DelayCommand works its arguments out when the delay is over, and in a delayed
+// command the answer is -1. In the scripts of an area of effect it is the spell that made it, at any time.
+//   int nCast = OW_CurrentCast();  DelayCommand(6.0, Burn(oTarget, nCast));    // not Burn(oTarget, OW_CurrentCast())
+// -1 no spell, OW_OLD_ENGINE (0).
+int OW_CurrentCast();
+
+// A number about a cast, or nDefault when the engine can't say (old engine, no such cast or too long ago, unknown name):
+// "CasterLevel", "SpellLevel", "Class", "MetaMagic", "BaseDC", "FromItem" ... (docs/FORK_API.md).
+//   int nLevel = OW_CastInfo(nCast, "CasterLevel", GetCasterLevel(OBJECT_SELF));
+int OW_CastInfo(int nCast, string sName, int nDefault = 0);
+
+// The save DC of a cast for oTarget, or nDefault when the engine can't say: OW_CastDC(nCast, oTarget, GetSpellSaveDC()).
+int OW_CastDC(int nCast, object oTarget, int nDefault = 0);
+
 // Whether oListener hears oSource's voice: OW_YES, OW_NO or OW_OLD_ENGINE.
 int OW_HearsVoice(object oListener, object oSource);
 
@@ -116,6 +132,32 @@ int OW_Granted(object oCreature, string sTo, int nDefault = 0)
     NWNXPushObject(oCreature);
     NWNXPushString(sTo);
     NWNXCall("NWNX_OpenWinter", "Granted");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_CurrentCast()
+{
+    NWNXCall("NWNX_OpenWinter", "CurrentCast");
+    return NWNXPopInt();
+}
+
+int OW_CastInfo(int nCast, string sName, int nDefault = 0)
+{
+    NWNXPushInt(nCast);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "CastInfo");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_CastDC(int nCast, object oTarget, int nDefault = 0)
+{
+    NWNXPushInt(nCast);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "CastDC");
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : nDefault;
