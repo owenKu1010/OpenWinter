@@ -57,7 +57,7 @@ public static partial class CreatureRules
 
     /// <summary>Whether a resurrection effect from this spell fails on the creature.</summary>
     public static bool ResurrectionRefused(World w, GameObject target, int spell) =>
-        spell >= 0 && HasForkAbility(w, target, LocalHellbound)
+        Combat.HunterOfTheDeadRules.Destroyed(target, spell) || spell >= 0 && HasForkAbility(w, target, LocalHellbound)
         && w.Resources.TwoDA("spells").Get(spell, "Label").Replace("_", "").Equals("RaiseDead", StringComparison.OrdinalIgnoreCase);
 
     const float SmiteReach = 5f;
