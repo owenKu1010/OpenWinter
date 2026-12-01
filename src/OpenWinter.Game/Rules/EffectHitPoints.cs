@@ -426,6 +426,7 @@ public static class HitPoints
             // the killing blow's own log lines and after OnDeath (killxp3: GetXP in the victim's OnDeath still reads the
             // old value).
             world.System<KillRewards>().Died(c, killer);
+            Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

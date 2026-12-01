@@ -778,7 +778,7 @@ public sealed partial class GameServer : IWorldOutput
             module = Admin.ModuleName ?? World.Module.Name.Resolve(World.Resources.Talk),
             players = _sessions.Count(x => x.Creature != null && !x.IsDM),
             maxPlayers = _options.MaxPlayers,
-            // Levels allowed (nwserver's default 1 - 40, more with NWNX_MAXLEVEL_MAX; NWNX_Administration_SetMinLevel / SetMaxLevel).
+            // Levels allowed (no highest one unless NWNX_MAXLEVEL_MAX sets it; NWNX_Administration_SetMinLevel / SetMaxLevel).
             minLevel = Admin.MinLevel,
             maxLevel = Admin.MaxLevel,
             password = Admin.PlayerPassword.Length > 0,
