@@ -132,10 +132,13 @@ static class Check
         Ok(Logged("pass 1"), $"passes by walking to the light ({Away("WP_T_GOAL"):0.0} m away)");
         Ask("NPC_T_1", "第一站");
         Ok(Offers("下一站") && !Offers("跳过这一站"), "passed: the next station is offered");
-        Choose("NPC_T_1", "再见");
-        dialogs.Clear();
-        Go("WP_T_3", 30);
-        Ok(Meets("战斗。"), "the combat station's helper speaks");
+        Choose("NPC_T_1", "下一站");
+        Ok(Meets("第二站"), "the second station's helper speaks");
+        Read("NPC_T_2", "规则在哪里选", "两套规则差在哪");
+        Ok(Offers("看完了") && !Logged("pass 2"), "a station of reading: not passed before it is read");
+        Choose("NPC_T_2", "看完了");
+        Ok(Logged("pass 2"), "read: passed");
+        Ok(Meets("战斗。"), $"and on to combat ({Away("WP_T_3"):0.0} m away)");
         Read("NPC_T_3", "怎么攻击");
         Both("NPC_T_3", "快步和击破");
         Choose("NPC_T_3", "再见");
@@ -172,7 +175,17 @@ static class Check
         Ok(One("TG_T_FOE").CurrentHitPoints == foe && Pc().CurrentHitPoints > 0, "nothing is hurt by the demonstration");
         Ask("NPC_T_4", "施法。");
         Choose("NPC_T_4", "下一站");
-        Ok(Meets("最后一站"), "the last station's helper speaks");
+        Ok(Meets("第五站"), "the skills station speaks");
+        Read("NPC_T_5", "被缠住了怎么办", "绳技", "游泳");
+        Choose("NPC_T_5", "看完了");
+        Ok(Meets("第六站") && Logged("pass 5"), "read: the station of levels, rest and saves speaks");
+        Read("NPC_T_6", "怎么升级", "休息", "存档读档");
+        Choose("NPC_T_6", "看完了");
+        Ok(Meets("第七站") && Logged("pass 6"), "read: the station of races speaks");
+        Both("NPC_T_7", "两套规则下的种族");
+        Read("NPC_T_7", "夜视", "我的种族有什么特别");
+        Choose("NPC_T_7", "看完了");
+        Ok(Meets("最后一站") && Logged("pass 7"), "read: the last station's helper speaks");
         Read("NPC_T_8", "怎么找新职业", "哪里有手册", "怎么回报");
         Ok(!Logged("over"), "(not over yet)");
         Choose("NPC_T_8", "毕业");
@@ -203,15 +216,16 @@ static class Check
         Choose("NPC_T_4", "结束教学");
         Sim(3);
         Ok(Pc().Area?.ResRef == "ac_hall", "the tutorial can be left at any station");
-        foreach (var (choice, words, tag) in new[] { ("操作", "第一站", "NPC_T_1"), ("战斗", "战斗。", "NPC_T_3"), ("毕业", "最后一站", "NPC_T_8"), ("从门口", "你要怎么开始", "NPC_T_0") })
+        foreach (var (choice, words, tag) in new[] { ("操作", "第一站", "NPC_T_1"), ("战斗", "战斗。", "NPC_T_3"), ("毕业", "最后一站", "NPC_T_8"), ("种族与移动", "第七站", "NPC_T_7"), ("从门口", "你要怎么开始", "NPC_T_0") })
         {
             Again(choice, words);
             if (tag != "NPC_T_0")
             {
-                if (tag != "NPC_T_8")
+                if (tag == "NPC_T_7") { Choose(tag, "结束教学"); }
+                else if (tag != "NPC_T_8")
                 {
                     Choose(tag, "跳过这一站");
-                    Ok(Meets(tag == "NPC_T_1" ? "战斗。" : "施法。"), $"{tag}: skipped");
+                    Ok(Meets(tag == "NPC_T_1" ? "第二站" : "施法。"), $"{tag}: skipped");
                     Choose(tag, "结束教学");
                 }
                 else Choose(tag, "毕业");
@@ -223,8 +237,8 @@ static class Check
         Choose("NPC_T_0", "只看新东西");
         Ok(Meets("快捷施法：默认 F"), "who knows the game sees the new keys at once");
         Choose("NPC_T_1", "下一站");
-        Ok(Meets("战斗。"), "and goes on to combat");
-        Choose("NPC_T_3", "结束教学");
+        Ok(Meets("第二站"), "and goes on to the rules");
+        Choose("NPC_T_2", "结束教学");
         Sim(3);
         Ok(Pc().Area?.ResRef == "ac_hall" && Away("WP_H_START") < 2, "and to the hall");
         {
@@ -534,6 +548,58 @@ static class Check
         Desk("NPC_D_DESK", "回庭院");
         Sim(3);
         Ok(Pc().Area?.ResRef == "ac_hall", "the desk leads back to the hall");
+
+        Portal("竞技场", "ac_arena");
+        {
+            List<Creature> Foes() => server.World.ByTag("FO_A").OfType<Creature>().Where(c => !c.IsDead).ToList();
+            Go("WP_A_START", 15);
+            void Fight(string word)
+            {
+                dialogs.Clear();
+                for (int i = 0; i < 300 && dialogs.LastOrDefault() is not { Ended: false }; i++)
+                {
+                    Whole();
+                    if (i > 0 && i % 60 == 0) Nss("AssignCommand(OBJECT_SELF, JumpToObject(GetWaypointByTag(\"WP_A_START\")));");   // foes may stand in the way to the desk
+                    if (i % 60 == 0) client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag("NPC_A_DESK").First().Id }.Write());
+                    Sim(0.1f);
+                }
+                Whole();
+                Choose("NPC_A_DESK", word);
+                if (dialogs.LastOrDefault() is { Ended: false, Replies.Count: > 0 } still) Choose("NPC_A_DESK", still.Replies[^1].Text);
+            }
+            Fight("强度加");
+            Fight("数量加");
+            Fight("数量加");
+            Fight("叫出来");
+            Sim(1);
+            var foes = Foes();
+            Ok(foes.Count == 3 && foes.All(f => f.TotalLevel == 4), $"strength 4, three of them: {foes.Count} foes of level {foes.FirstOrDefault()?.TotalLevel}");
+            bool hit = false;
+            for (int i = 0; i < 400 && !hit; i++) { Whole(); Sim(0.1f); hit = Pc().CurrentHitPoints < CreatureRules.MaxHitPoints(server.World, Pc()); }
+            Ok(hit, "they come for the player");
+            Fight("还剩几个");
+            Ok(log.Any(l => l.Contains("academy|alive 3")), "the desk tells how many are left");
+            Fight("清走对手");
+            Ok(Foes().Count == 0, "sent away");
+            for (int i = 0; i < 12; i++) Fight("强度减");
+            Fight("叫出来");
+            Sim(1);
+            Ok(Foes().Count == 3 && Foes().All(f => f.TotalLevel == 1), "strength stays at the lowest rung");
+            for (int i = 0; i < 12; i++) Fight("强度加");
+            Fight("清走对手");
+            Fight("叫出来");
+            Sim(1);
+            Ok(Foes().Count == 3 && Foes().All(f => f.TotalLevel == 13), $"and at the highest ({Foes().FirstOrDefault()?.TotalLevel})");
+            Fight("重置");
+            Sim(2);
+            Ok(Foes().Count == 0 && Pc().Area?.ResRef == "ac_arena" && Away("WP_A_START") < 2, "reset: nobody is left, the player stands at the start");
+            Fight("叫出来");
+            Sim(1);
+            Ok(Foes().Count == 1 && Foes().All(f => f.TotalLevel == 3), "and the numbers are back: strength 3, one foe");
+            Fight("回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the arena's desk leads back to the hall");
+        }
 
         Portal("施法场", "ac_spell");
         Targets("ac_spell");
