@@ -178,4 +178,89 @@ public sealed class ScriptEditTests : IDisposable
         Assert.Contains("int StartingConditional()", ScriptEdit.Template(ScriptKind.Condition));
         Assert.DoesNotContain("main", ScriptEdit.Template(ScriptKind.Include));
     }
+
+    [Fact]
+    public void Finding_gives_the_lines_that_have_the_text()
+    {
+        string source = "void main()\n{\n    SetLocalInt(OBJECT_SELF, \"n\", 1);\r\n    setlocalint();\n}\n";
+        Assert.Equal([(3, "SetLocalInt(OBJECT_SELF, \"n\", 1);")], ScriptEdit.Find(source, "SetLocalInt", true));
+        Assert.Equal([3, 4], ScriptEdit.Find(source, "SetLocalInt", false).Select(f => f.Line));
+        Assert.Empty(ScriptEdit.Find(source, "", true));
+    }
+
+    [Fact]
+    public void A_renamed_script_takes_its_files_its_fields_and_its_includes_along()
+    {
+        var area = new GffDocument { FileType = "ARE " };
+        area.Root.Set("OnEnter", GffType.ResRef, A("Door_Open"));
+        area.Root.Set("OnExit", GffType.ResRef, A("door_open2"));
+        area.Root.Set("Tileset", GffType.ResRef, A("door_open")); // not a script field
+        var inner = new GffStruct();
+        inner.Set("ScriptHeartbeat", GffType.ResRef, A("door_open"));
+        area.Root.Set("Things", GffType.List, new List<GffStruct> { inner });
+        var other = new GffDocument { FileType = "ARE " };
+        other.Root.Set("OnEnter", GffType.ResRef, A("else"));
+        string path = Module(("door_open", Nss, A("void main() {}")), ("door_open", Ncs, [7]),
+            ("user", Nss, A("#include \"door_open\"\r\n// #include \"door_open\"\nvoid main() { ExecuteScript(\"door_open\"); }")),
+            ("area1", 2012, area.ToBytes()), ("area2", 2012, other.ToBytes()));
+        using (var module = ModuleFile.Open(path))
+        {
+            var stack = new CommandStack();
+            Assert.Null(ScriptEdit.Rename(module, "nothing", "x", "Rename script"));
+            var (command, count) = ScriptEdit.Rename(module, "door_open", "gate_open", "Rename script")!.Value;
+            Assert.Equal(new ScriptEdit.RenameCount(2, 1, 1), count);
+            stack.Do(command);
+            Assert.Null(module.Archive.Find("door_open", Nss));
+            Assert.Null(module.Archive.Find("door_open", Ncs));
+            Assert.Equal([7], module.Archive.Read(module.Archive.Find("gate_open", Ncs)!));
+            Assert.Equal(A("#include \"gate_open\"\r\n// #include \"door_open\"\nvoid main() { ExecuteScript(\"door_open\"); }"), module.Archive.Read(module.Archive.Find("user", Nss)!));
+            var root = module.Gff(module.Archive.Find("area1", 2012)!).Root;
+            Assert.Equal(A("gate_open"), root.GetRaw("OnEnter"));
+            Assert.Equal(A("door_open2"), root.GetRaw("OnExit"));
+            Assert.Equal(A("door_open"), root.GetRaw("Tileset"));
+            Assert.Equal(A("gate_open"), root.GetList("Things")[0].GetRaw("ScriptHeartbeat"));
+            Assert.Null(module.Opened(module.Archive.Find("area2", 2012)!)); // never read as a tree
+
+            stack.Undo();
+            Assert.Equal(A("void main() {}"), module.Archive.Read(module.Archive.Find("door_open", Nss)!));
+            Assert.Null(module.Archive.Find("gate_open", Nss));
+            Assert.Equal(A("Door_Open"), root.GetRaw("OnEnter"));
+            stack.Redo();
+            module.Save();
+        }
+        using var saved = ModuleFile.Open(path);
+        Assert.Equal(A("gate_open"), saved.Gff(saved.Archive.Find("area1", 2012)!).Root.GetRaw("OnEnter"));
+        Assert.NotNull(saved.Archive.Find("gate_open", Nss));
+        Assert.Null(saved.Archive.Find("door_open", Nss));
+    }
+
+    [Fact]
+    public void A_quest_with_another_tag_takes_the_conversation_lines_that_name_it_along()
+    {
+        GffDocument Talk(params string[] quests)
+        {
+            var doc = DialogEdit.New();
+            var stack = new CommandStack();
+            foreach (string q in quests)
+            {
+                var (command, spot) = DialogEdit.Add(doc, DialogOwner.Start, 0, new GffLocString(), "Add line")!.Value;
+                stack.Do(command);
+                doc.Root.GetList(DialogEdit.Entries)[^1].Set(JournalEdit.LineQuest, GffType.String, A(q));
+            }
+            return doc;
+        }
+        string path = Module(("one", DialogEdit.Dlg, Talk("Q_Rats", "q_rats2", "").ToBytes()), ("two", DialogEdit.Dlg, Talk("other").ToBytes()),
+            ("s", Nss, A("void main() { AddJournalQuestEntry(\"q_rats\", 1, OBJECT_SELF); }")));
+        using var module = ModuleFile.Open(path);
+        var (commands, lines, dialogs) = JournalEdit.Retag(module, A("q_rats"), A("q_mice"), "Change journal");
+        Assert.Equal((1, 1), (lines, dialogs));
+        Assert.Null(module.Opened(module.Archive.Find("two", DialogEdit.Dlg)!)); // never read as a tree
+        var stack2 = new CommandStack();
+        stack2.Do(new CompositeCommand("Change journal", commands));
+        var entries = module.Gff(module.Archive.Find("one", DialogEdit.Dlg)!).Root.GetList(DialogEdit.Entries);
+        Assert.Equal(["q_mice", "q_rats2", ""], entries.Select(e => Encoding.ASCII.GetString(e.GetRaw(JournalEdit.LineQuest)!)));
+        stack2.Undo();
+        Assert.Equal(A("Q_Rats"), entries[0].GetRaw(JournalEdit.LineQuest));
+        Assert.Empty(JournalEdit.Retag(module, [], A("x"), "Change journal").Commands);
+    }
 }

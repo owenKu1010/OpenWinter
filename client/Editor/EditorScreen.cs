@@ -198,6 +198,7 @@ public partial class EditorScreen : Control
         _view.AddChild(corner);
         _view.AddChild(ScriptPanel()); // over the area while a script is edited
         _view.AddChild(DialogPanel()); // or a conversation
+        _view.AddChild(JournalPanel()); // or the journal
         return _view;
     }
 
@@ -682,7 +683,7 @@ public partial class EditorScreen : Control
         if (e is not InputEventKey { Pressed: true, Echo: false } key || _saving) return;
         var focus = GetViewport().GuiGetFocusOwner();
         // With a script over the area, the keys that act on the area and its objects rest.
-        if ((_scriptPanel.Visible || _dialogPanel.Visible) && !(key.CtrlPressed && key.Keycode is Key.S or Key.Z or Key.Y)) return;
+        if ((_scriptPanel.Visible || _dialogPanel.Visible || _journalPanel.Visible) && !(key.CtrlPressed && key.Keycode is Key.S or Key.Z or Key.Y)) return;
         if (key.Keycode == Key.Escape && (CancelStroke() || CancelPointDrag() || CancelSpawnDrag() || CancelDrag() || CancelDraft())) GetViewport().SetInputAsHandled();
         else if (key.Keycode is Key.Enter or Key.KpEnter && FinishDraft()) GetViewport().SetInputAsHandled();
         else if (key.Keycode == Key.Backspace && DraftBack()) GetViewport().SetInputAsHandled();

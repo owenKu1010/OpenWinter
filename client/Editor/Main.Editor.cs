@@ -103,6 +103,8 @@ public partial class Main
 
         if (_args.ContainsKey("editor-scripts")) await CaptureEditorScripts(dir, editor, stage);
         if (_args.ContainsKey("editor-dialogs")) await CaptureEditorDialogs(dir, editor, stage);
+        if (_args.ContainsKey("editor-journal")) await CaptureEditorJournal(dir, editor, stage);
+        if (_args.ContainsKey("editor-rename")) await CaptureEditorRename(dir, editor, stage);
 
         if (_args.ContainsKey("editor-save"))
         {
@@ -126,7 +128,8 @@ public partial class Main
                 await Wait(3.0);
                 await Shot(dir, "editor_5b_saved_again");
             }
-            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs"))
+            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs")
+                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");

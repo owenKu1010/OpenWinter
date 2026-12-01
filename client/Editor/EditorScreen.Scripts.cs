@@ -38,7 +38,11 @@ public partial class EditorScreen
     CodeEdit _code = null!;
     Label _scriptName = null!, _scriptState = null!, _scriptHint = null!;
     ItemList _findings = null!;
-    Button _check = null!, _store = null!, _newScript = null!, _deleteScript = null!, _replaceOne = null!, _replaceAll = null!;
+    Button _check = null!, _store = null!, _newScript = null!, _deleteScript = null!, _renameScript = null!, _replaceOne = null!, _replaceAll = null!;
+    /// <summary>What the list under the text holds: places a search found, not what the compiler said.</summary>
+    bool _foundBySearch;
+    /// <summary>A search across scripts stops listing at this many lines.</summary>
+    const int FindLimit = 500;
     Control _findBar = null!;
     LineEdit _findText = null!, _replaceText = null!;
     Label _findCount = null!;
@@ -82,11 +86,13 @@ public partial class EditorScreen
         _store.TooltipText = "Ctrl+Enter. Puts the text into the module and compiles it; scripts that include this one are compiled again. The module file is written by Save.";
         _deleteScript = Ui.Ghost("Delete script", DeleteScript);
         _deleteScript.TooltipText = "Takes this script out of the module, source and compiled file. Undo brings it back.";
+        _renameScript = Ui.Ghost("Rename…", RenameScript);
+        _renameScript.TooltipText = "Gives the script another name. The events and conversations of the module that name it, and the #include lines of its other scripts, follow.";
         var find = Ui.Ghost("Find", () => ShowFind(false));
         find.TooltipText = "Ctrl+F to find, Ctrl+H to replace, F3 for the next one.";
         var back = Ui.Button("Back to the area", HideScript);
         back.TooltipText = "Shows the area again. What is typed here is kept until it is stored or the editor is left.";
-        foreach (var b in new[] { find, _deleteScript, _check, _store, back })
+        foreach (var b in new[] { find, _renameScript, _deleteScript, _check, _store, back })
         {
             b.FocusMode = FocusModeEnum.None;
             b.AddThemeFontSizeOverride("font_size", 13);
@@ -112,7 +118,9 @@ public partial class EditorScreen
         _replaceOne = Ui.Ghost("Replace", ReplaceOne);
         _replaceAll = Ui.Ghost("Replace all", ReplaceAll);
         var close = Ui.Ghost("Close", HideFind);
-        foreach (var b in new[] { next, _replaceOne, _replaceAll, close })
+        var everywhere = Ui.Ghost("In all scripts", FindEverywhere);
+        everywhere.TooltipText = "Lists every line of the module's scripts that has this text; a click on a line of the list goes there.";
+        foreach (var b in new[] { next, everywhere, _replaceOne, _replaceAll, close })
         {
             b.FocusMode = FocusModeEnum.None;
             b.AddThemeFontSizeOverride("font_size", 13);
@@ -120,6 +128,8 @@ public partial class EditorScreen
         bar.MoveChild(_replaceText, -1);
         bar.AddChild(next);
         bar.MoveChild(next, 2);
+        bar.AddChild(everywhere);
+        bar.MoveChild(everywhere, 3);
         bar.AddChild(_replaceOne);
         bar.AddChild(_replaceAll);
         bar.AddChild(close);
@@ -178,6 +188,7 @@ public partial class EditorScreen
         _store.Disabled = !can || _script == null;
         _check.Disabled = _module == null || _script == null;
         _deleteScript.Disabled = !can || _script == null;
+        _renameScript.Disabled = !can || _script == null;
         _replaceOne.Disabled = _replaceAll.Disabled = !can;
         _replaceText.Editable = can;
         _code.Editable = can;
@@ -421,6 +432,64 @@ public partial class EditorScreen
         _status.Text = F("{0} places replaced in {1}. Not stored in the module yet.", n, _script.Name);
     }
 
+    /// <summary>Every line of the module's scripts that has what the find box holds, listed under the text. Scripts typed in here and not stored are looked through as typed.</summary>
+    void FindEverywhere()
+    {
+        string find = _findText.Text;
+        if (_module == null || find.Length == 0) return;
+        var found = new List<ScriptFinding>();
+        int lines = 0, scripts = 0;
+        foreach (var item in _module.Archive.Items.Where(i => i.Type == ScriptEdit.Nss).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            string text;
+            if (_drafts.TryGetValue(item.Name, out var draft)) text = draft.Text;
+            else
+            {
+                try { text = ScriptEdit.Read(_module, _module.Archive.Read(item)).Text; }
+                catch (IOException) { continue; }
+            }
+            var here = ScriptEdit.Find(text, find, true);
+            if (here.Count == 0) continue;
+            scripts++;
+            lines += here.Count;
+            foreach (var (line, shown) in here)
+                if (found.Count < FindLimit) found.Add(new ScriptFinding(item.Name, line, shown));
+        }
+        ShowFindings(found, true);
+        _status.Text = lines == 0 ? F("\"{0}\" is in none of the module's scripts.", find)
+            : F("\"{0}\" is on {1} lines of {2} scripts.", find, lines, scripts) + (lines > FindLimit ? " " + F("The first {0} are listed.", FindLimit) : "");
+    }
+
+    // ---- a script renamed ----
+
+    void RenameScript()
+    {
+        if (_module == null || _readOnly || _saving || _script is not { } d) return;
+        string from = d.Name;
+        var form = _form = EditorForm.Show(this, "Rename script", "Rename");
+        var file = form.Row("New file name", new LineEdit { Text = from, PlaceholderText = T("Letters, digits and the underscore, 16 at most"), MaxLength = ResourceEdit.NameSize });
+        form.Note(T("Events and conversations of the module that name the script follow, and so do the #include lines of its other scripts. A name a script builds as text, as for ExecuteScript, is not found: look for it with \"In all scripts\"."));
+        file.GrabFocus();
+        file.SelectAll();
+        form.Accept = () =>
+        {
+            if (_module == null || _readOnly || _saving) return T("The module cannot be changed now.");
+            string to = file.Text.Trim().ToLowerInvariant();
+            if (to == from.ToLowerInvariant()) return T("That is the name it has.");
+            if (ScriptEdit.NameRefusal(_module.Archive, to) is { } refused) return T(refused);
+            // What is typed and not stored would be lost with the old name, or would undo the changed #include lines.
+            if (!StoreDrafts()) return EncodingRefusal();
+            var watch = Stopwatch.StartNew();
+            if (ScriptEdit.Rename(_module, from, to, "Rename script\t" + from) is not { } renamed) return T("The module cannot be changed now.");
+            _history.Do(renamed.Command); // the history's change closes the script under its old name
+            OpenScript(to);
+            _status.Text = F("Script {0} is {1} now.", from, to) + " "
+                + F("{0} fields in {1} resources and {2} #include lines follow.", renamed.Count.Fields, renamed.Count.Resources, renamed.Count.Includes) + " " + T("Not saved yet.");
+            GD.Print($"[editor] script {from} renamed to {to} in {watch.ElapsedMilliseconds} ms");
+            return null;
+        };
+    }
+
     // ---- a script taken out ----
 
     void DeleteScript()
@@ -615,15 +684,17 @@ public partial class EditorScreen
         return _script is not { Dirty: true } shown || StoreScript(shown); // the shown one last: its findings stay on screen
     }
 
-    void ShowFindings(IReadOnlyList<ScriptFinding> findings)
+    void ShowFindings(IReadOnlyList<ScriptFinding> findings, bool bySearch = false)
     {
+        _foundBySearch = bySearch;
+        _findings.AddThemeColorOverride("font_color", bySearch ? Palette.Text : Palette.Danger);
         _found.Clear();
         _found.AddRange(findings);
         _findings.Clear();
         foreach (var f in findings) _findings.AddItem(FindingText(f));
         _findings.Visible = findings.Count > 0;
         // The first one in the shown script is where the caret goes.
-        if (_script != null && findings.FirstOrDefault(f => f.Line > 0 && f.File.Equals(_script.Name, StringComparison.OrdinalIgnoreCase)) is { } here) GoToLine(here.Line);
+        if (!bySearch && _script != null && findings.FirstOrDefault(f => f.Line > 0 && f.File.Equals(_script.Name, StringComparison.OrdinalIgnoreCase)) is { } here) GoToLine(here.Line);
     }
 
     void GoToLine(int line)
@@ -641,8 +712,9 @@ public partial class EditorScreen
         var f = _found[at];
         if (_script != null && f.File.Equals(_script.Name, StringComparison.OrdinalIgnoreCase)) { GoToLine(f.Line); _code.GrabFocus(); return; }
         var kept = _found.ToList();
+        bool bySearch = _foundBySearch;
         if (!OpenScript(f.File, f.Line)) { _status.Text = F("{0} is not a script of this module; it comes from the game or a hak file.", f.File); return; }
-        ShowFindings(kept); // the list stays while its scripts are gone through
+        ShowFindings(kept, bySearch); // the list stays while its scripts are gone through
         GoToLine(f.Line);
     }
 
@@ -725,6 +797,14 @@ public partial class EditorScreen
     public bool DevStoreScript() => _script != null && StoreScript(_script);
     public void DevHideScript() => HideScript();
     public void DevDeleteScript() => DeleteScript();
+    public void DevRenameScript() => RenameScript();
+    public string DevFindEverywhere(string find)
+    {
+        ShowFind(false);
+        _findText.Text = find;
+        FindEverywhere();
+        return $"{_found.Count} listed; first '{(_found.Count > 0 ? FindingText(_found[0]) : "")}'";
+    }
     public string DevFind(string find, string? replace = null, bool all = false)
     {
         ShowFind(replace != null);

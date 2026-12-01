@@ -37,6 +37,22 @@ public partial class EditorScreen
         _applyLine = null!, _newDialog = null!, _deleteDialog = null!, _openCondition = null!, _openAction = null!;
     string _linePath = "";
     bool _fillingLines;
+    /// <summary>The rows that show a line, in the order shown.</summary>
+    readonly List<TreeItem> _lineOrder = [];
+    LineEdit _lineFind = null!;
+    Label _lineFindCount = null!;
+    Button _copyLine = null!, _pasteLine = null!;
+    /// <summary>The branch last copied; it stays while other conversations are opened.</summary>
+    DialogBranch? _branch;
+    /// <summary>The rows of the strip: a line's boxes and its quest, or the boxes of the conversation as a whole.</summary>
+    Control _lineRow = null!, _questRow = null!, _wholeRow = null!;
+    OptionButton _lineQuest = null!, _lineQuestEntry = null!;
+    /// <summary>What the items of the two lists stand for: a quest's tag ("" for none) and an entry's number.</summary>
+    readonly List<string> _questTags = [];
+    readonly List<uint> _questEntryIds = [];
+    LineEdit _dialogEnd = null!, _dialogAbort = null!;
+    CheckBox _dialogNoZoom = null!;
+    Button _openEnd = null!, _openAbort = null!, _applyWhole = null!;
 
     // ---- layout ----
 
@@ -82,7 +98,34 @@ public partial class EditorScreen
         _linkLine.TooltipText = "Under the chosen line, adds a link to the marked one: the conversation goes on there. A creature's line links to an answer, an answer to a creature's line.";
         _goLine = Ui.Ghost("Go to its place", GoToPlace);
         _goLine.TooltipText = "A link shows a line that has its place elsewhere; this chooses it there.";
-        foreach (var b in new[] { _addLine, _deleteLine, _lineUp, _lineDown, _markLine, _linkLine, _goLine }) Small(b, tools);
+        _copyLine = Ui.Ghost("Copy branch", CopyBranch);
+        _copyLine.TooltipText = "Ctrl+C. Remembers the chosen line with the lines under it, to paste here or in another conversation.";
+        _pasteLine = Ui.Ghost("Paste branch", PasteBranch);
+        _pasteLine.TooltipText = "Ctrl+V. Puts the copied lines under the chosen line as new lines: a creature's line under an answer or at the start, an answer under a creature's line.";
+        foreach (var b in new[] { _addLine, _deleteLine, _lineUp, _lineDown, _copyLine, _pasteLine, _markLine, _linkLine, _goLine }) Small(b, tools);
+
+        var find = Ui.HBox(6);
+        col.AddChild(find);
+        _lineFind = new LineEdit { PlaceholderText = T("Find in the lines: text, speaker or script"), SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
+        _lineFind.AddThemeFontSizeOverride("font_size", 14);
+        _lineFind.TextChanged += _ => CountLineFinds();
+        _lineFind.TextSubmitted += _ => FindLine(1);
+        _lineFind.GuiInput += e =>
+        {
+            if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+            if (key.Keycode == Key.Escape) { _lines.GrabFocus(); GetViewport().SetInputAsHandled(); }
+            else if (key.Keycode == Key.F3) { FindLine(key.ShiftPressed ? -1 : 1); GetViewport().SetInputAsHandled(); }
+        };
+        find.AddChild(_lineFind);
+        _lineFindCount = Data(Ui.Text("", Ui.TextStyle.Small, Palette.TextSecondary));
+        _lineFindCount.CustomMinimumSize = new Vector2(64, 0);
+        find.AddChild(_lineFindCount);
+        var findNext = Ui.Ghost("Find next", () => FindLine(1));
+        findNext.TooltipText = "F3, or Enter in the box. Ctrl+F puts the caret in the box.";
+        var findBefore = Ui.Ghost("Find previous", () => FindLine(-1));
+        findBefore.TooltipText = "Shift+F3.";
+        Small(findNext, find);
+        Small(findBefore, find);
 
         _lines = MakeTree(2);
         _lines.SetColumnExpandRatio(0, 5);
@@ -116,15 +159,19 @@ public partial class EditorScreen
         strip.AddChild(_lineText);
 
         var row = Ui.HBox(8);
+        _lineRow = row;
         strip.AddChild(row);
+        var into = row;
+        Action apply = ApplyLine;
         LineEdit Box(string label, string tooltip, int width, out Label caption)
         {
             caption = Ui.Text(label, Ui.TextStyle.Small, Palette.TextSecondary);
-            row.AddChild(caption);
+            into.AddChild(caption);
             var box = new LineEdit { CustomMinimumSize = new Vector2(width, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = T(tooltip), AutoTranslateMode = AutoTranslateModeEnum.Disabled };
             box.AddThemeFontSizeOverride("font_size", 14);
-            box.TextSubmitted += _ => ApplyLine();
-            row.AddChild(box);
+            var act = apply;
+            box.TextSubmitted += _ => act();
+            into.AddChild(box);
             return box;
         }
         _lineSpeaker = Box("Speaker", "The tag of the creature that says the line; empty for the one the conversation belongs to.", 110, out _speakerLabel);
@@ -137,6 +184,45 @@ public partial class EditorScreen
         _applyLine = Ui.Primary("Apply", ApplyLine);
         _applyLine.TooltipText = "Ctrl+Enter in the text, Enter in the boxes.";
         Small(_applyLine, row);
+
+        // The quest the line moves on: chosen from the module's journal, not typed.
+        var quest = Ui.HBox(8);
+        _questRow = quest;
+        strip.AddChild(quest);
+        OptionButton List(string label, string tooltip, int ratio)
+        {
+            quest.AddChild(Ui.Text(label, Ui.TextStyle.Small, Palette.TextSecondary));
+            var list = new OptionButton
+            {
+                TooltipText = T(tooltip), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = ratio,
+                ClipText = true, FitToLongestItem = false, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+            };
+            list.AddThemeFontSizeOverride("font_size", 14);
+            quest.AddChild(list);
+            return list;
+        }
+        _lineQuest = List("Journal", "When the line is said or chosen, the player's journal gets this quest at the entry beside it. The quests are those of the module's journal.", 2);
+        _lineQuest.ItemSelected += at => FillQuestEntries(at >= 0 && at < _questTags.Count ? _questTags[(int)at] : "", null);
+        _lineQuestEntry = List("Entry", "The entry of the quest the journal shows from this line on.", 3);
+
+        // The conversation as a whole, shown while no line is chosen.
+        var whole = Ui.HBox(8);
+        _wholeRow = whole;
+        strip.AddChild(whole);
+        into = whole;
+        apply = ApplyWhole;
+        _dialogEnd = Box("When it ends", "A script run when the conversation comes to its end; empty: none.", 130, out _);
+        _openEnd = Ui.Ghost("Open", () => OpenLineScript(_dialogEnd.Text));
+        Small(_openEnd, whole);
+        _dialogAbort = Box("When it is broken off", "A script run when the player leaves the conversation before its end; empty: none.", 130, out _);
+        _openAbort = Ui.Ghost("Open", () => OpenLineScript(_dialogAbort.Text));
+        Small(_openAbort, whole);
+        _dialogNoZoom = new CheckBox { Text = T("No zoom"), TooltipText = T("The camera stays where it is when the conversation starts."), FocusMode = FocusModeEnum.None };
+        _dialogNoZoom.AddThemeFontSizeOverride("font_size", 14);
+        whole.AddChild(_dialogNoZoom);
+        _applyWhole = Ui.Primary("Apply", ApplyWhole);
+        _applyWhole.TooltipText = "Enter in the boxes.";
+        Small(_applyWhole, whole);
         return panel;
     }
 
@@ -166,6 +252,8 @@ public partial class EditorScreen
         _lineUp.Disabled = !open || line == null || line.Spot.Position == 0;
         _lineDown.Disabled = !open || line == null || line.Spot.Position >= siblings - 1;
         _markLine.Disabled = line is not { Link: false };
+        _copyLine.Disabled = !(_dialogDoc != null && _dialogPanel.Visible) || line == null;
+        _pasteLine.Disabled = _branch == null || !(start && _branch.Entry || own && line!.Entry != _branch.Entry);
         _linkLine.Disabled = !own || _markedLine == null || _markedEntry == line!.Entry;
         _goLine.Visible = line is { Link: true };
         _lineText.Editable = own;
@@ -176,6 +264,15 @@ public partial class EditorScreen
         _speakerLabel.Modulate = line is { Entry: false } ? new Color(1, 1, 1, 0.4f) : Colors.White;
         _openCondition.Disabled = !IsModuleScript(_lineCondition.Text);
         _openAction.Disabled = !IsModuleScript(_lineAction.Text);
+        _lineRow.Visible = _questRow.Visible = line != null;
+        _lineText.Visible = line != null;
+        _wholeRow.Visible = line == null;
+        _lineQuest.Disabled = !own;
+        _lineQuestEntry.Disabled = !own || _questEntryIds.Count == 0;
+        _dialogEnd.Editable = _dialogAbort.Editable = open;
+        _dialogNoZoom.Disabled = _applyWhole.Disabled = !open;
+        _openEnd.Disabled = !IsModuleScript(_dialogEnd.Text);
+        _openAbort.Disabled = !IsModuleScript(_dialogAbort.Text);
     }
 
     bool IsModuleScript(string name) => _module != null && name.Trim().Length > 0 && _module.Archive.Find(name.Trim().ToLowerInvariant(), ScriptEdit.Nss) != null;
@@ -237,6 +334,7 @@ public partial class EditorScreen
     /// <summary>Shows the area again.</summary>
     void HideDialog()
     {
+        HideJournal(); // whatever puts a conversation away puts the journal away too
         if (!_dialogPanel.Visible) return;
         _dialogPanel.Visible = false;
         _dialog = null;
@@ -244,6 +342,7 @@ public partial class EditorScreen
         _markedLine = null;
         _lineRows.Clear();
         _linePaths.Clear();
+        _lineOrder.Clear();
         RefreshDialogTools();
         _view.GrabFocus();
     }
@@ -265,6 +364,7 @@ public partial class EditorScreen
         _lines.Clear();
         _lineRows.Clear();
         _linePaths.Clear();
+        _lineOrder.Clear();
         var root = doc.Root;
         var hidden = _lines.CreateItem();
         var start = _lines.CreateItem(hidden);
@@ -297,6 +397,7 @@ public partial class EditorScreen
                 bool entry = DialogEdit.LeadsToEntries(owner), link = DialogEdit.IsLink(pointer);
                 var line = new Line(new DialogSpot(owner, index, i), pointer, target.Node, target.Index, entry, link);
                 _lineRows[item.GetInstanceId()] = line;
+                _lineOrder.Add(item);
                 PaintLine(item, line);
                 if (link || !above.Add(target.Node)) continue;
                 Under(item, entry ? DialogOwner.Entry : DialogOwner.Reply, target.Index, here);
@@ -315,6 +416,7 @@ public partial class EditorScreen
         chosen.Select(0);
         _lines.ScrollToItem(chosen);
         _fillingLines = false;
+        CountLineFinds();
         LineChosen();
     }
 
@@ -331,6 +433,7 @@ public partial class EditorScreen
         var notes = new List<string>();
         if (condition.Length > 0) notes.Add(F("when {0}", condition));
         if (action.Length > 0) notes.Add(F("runs {0}", action));
+        if (!line.Link && _module!.Text(line.Node.GetRaw(JournalEdit.LineQuest) ?? []) is { Length: > 0 } quest) notes.Add(F("journal {0} {1}", quest, line.Node.GetUInt(JournalEdit.LineEntry)));
         item.SetText(1, string.Join("  ·  ", notes));
         item.SetCustomColor(1, Palette.TextMuted);
     }
@@ -350,6 +453,10 @@ public partial class EditorScreen
         _lineSpeaker.Text = line is { Entry: true } ? _module.Text(line.Node.GetRaw("Speaker") ?? []) : "";
         _lineCondition.Text = line == null ? "" : Name(line.Pointer, "Active");
         _lineAction.Text = line == null ? "" : Name(line.Node, "Script");
+        FillQuests(line);
+        _dialogEnd.Text = Name(_dialogDoc.Root, "EndConversation");
+        _dialogAbort.Text = Name(_dialogDoc.Root, "EndConverAbort");
+        _dialogNoZoom.ButtonPressed = _dialogDoc.Root.GetUInt("PreventZoomIn") != 0;
         string title = _dialog + ".dlg";
         if (line == null) ShowStruct(title + "  ·  " + T("the whole conversation"), _dialogDoc.Root);
         else ShowStruct(title + "  ·  " + (line.Entry ? F("creature's line {0}", line.Index) : F("answer {0}", line.Index)), line.Node);
@@ -363,6 +470,88 @@ public partial class EditorScreen
         else if (key.Keycode == Key.Up && key.AltPressed) { MoveLine(-1); _lines.AcceptEvent(); }
         else if (key.Keycode == Key.Down && key.AltPressed) { MoveLine(1); _lines.AcceptEvent(); }
         else if (key.Keycode == Key.Insert) { AddLine(); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.F && key.CtrlPressed) { _lineFind.GrabFocus(); _lineFind.SelectAll(); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.F3) { FindLine(key.ShiftPressed ? -1 : 1); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.C && key.CtrlPressed) { CopyBranch(); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.V && key.CtrlPressed) { PasteBranch(); _lines.AcceptEvent(); }
+    }
+
+    // ---- finding ----
+
+    /// <summary>
+    /// True when a row has what is looked for, capitals and small letters alike: in the line's
+    /// text, its speaker or its script, or in the condition of this place. A link is found by
+    /// its condition only; the rest is found at the line's own place.
+    /// </summary>
+    bool LineHas(Line line, string find)
+    {
+        const StringComparison how = StringComparison.OrdinalIgnoreCase;
+        if (Name(line.Pointer, "Active").Contains(find, how)) return true;
+        if (line.Link) return false;
+        return LineText(line.Node).Contains(find, how) || Name(line.Node, "Script").Contains(find, how)
+            || line.Entry && _module!.Text(line.Node.GetRaw("Speaker") ?? []).Contains(find, how);
+    }
+
+    void CountLineFinds()
+    {
+        string find = _lineFind.Text;
+        if (find.Length == 0 || _module == null) { _lineFindCount.Text = ""; return; }
+        int n = 0;
+        foreach (var item in _lineOrder)
+            if (_lineRows.TryGetValue(item.GetInstanceId(), out var line) && LineHas(line, find)) n++;
+        _lineFindCount.Text = F("{0} found", n);
+    }
+
+    /// <summary>Chooses the next row after the chosen one (or the one before it) that has what is looked for, around the end. False when there is none.</summary>
+    bool FindLine(int direction)
+    {
+        string find = _lineFind.Text;
+        if (find.Length == 0 || _module == null || _lineOrder.Count == 0) return false;
+        int from = _lines.GetSelected() is { } chosen ? _lineOrder.IndexOf(chosen) : -1;
+        if (from < 0) from = direction > 0 ? -1 : 0;
+        for (int step = 1; step <= _lineOrder.Count; step++)
+        {
+            int at = ((from + direction * step) % _lineOrder.Count + _lineOrder.Count) % _lineOrder.Count;
+            var item = _lineOrder[at];
+            if (!_lineRows.TryGetValue(item.GetInstanceId(), out var line) || !LineHas(line, find)) continue;
+            for (var up = item.GetParent(); up != null; up = up.GetParent()) up.Collapsed = false;
+            item.Select(0);
+            _lines.ScrollToItem(item);
+            LineChosen();
+            return true;
+        }
+        _status.Text = F("\"{0}\" is not in this conversation.", find);
+        return false;
+    }
+
+    // ---- a branch copied and pasted ----
+
+    void CopyBranch()
+    {
+        if (_dialogDoc == null || ChosenLine() is not { } line) return;
+        if (DialogEdit.Copy(_dialogDoc.Root, line.Entry, line.Index) is not { } branch) return;
+        _branch = branch;
+        _status.Text = F("{0} lines copied. Choose where they go and press \"Paste branch\".", branch.Lines)
+            + (branch.Dropped > 0 ? " " + F("{0} links to lines outside the branch are not part of the copy.", branch.Dropped) : "");
+        RefreshDialogTools();
+    }
+
+    void PasteBranch()
+    {
+        if (!DialogOpenToChange || _branch is not { } branch) return;
+        var line = ChosenLine();
+        if (line == null && _linePath.Length > 0 || line is { Link: true }) return;
+        var owner = line == null ? DialogOwner.Start : line.Entry ? DialogOwner.Entry : DialogOwner.Reply;
+        if (DialogEdit.Paste(_dialogDoc!, owner, line?.Index ?? 0, branch, "Paste branch\t" + _dialog) is not { } made)
+        {
+            _status.Text = T(branch.Entry ? "The copied branch starts with a creature's line: it goes under an answer of the player or at the start."
+                : "The copied branch starts with an answer of the player: it goes under a creature's line.");
+            return;
+        }
+        _foldedLines.Remove(_linePath);
+        _linePath = PathOf(_linePath, made.Spot.Position);
+        _history.Do(made.Command);
+        _status.Text = F("{0} lines pasted. Not saved yet.", branch.Lines);
     }
 
     // ---- changes ----
@@ -451,6 +640,86 @@ public partial class EditorScreen
         }
     }
 
+    // ---- the quest of a line, from the journal ----
+
+    /// <summary>The module's quests, or none when it has no journal or the journal cannot be read.</summary>
+    List<GffStruct> JournalQuests()
+    {
+        if (_module?.Archive.Find(JournalEdit.File, JournalEdit.Jrl) is not { } item) return [];
+        try { return _module.Gff(item).Root.GetList(JournalEdit.Quests); }
+        catch (Exception e) when (e is IOException or GffFormatException) { return []; }
+    }
+
+    static string Short(string text, int most) => (text = text.ReplaceLineEndings(" ")).Length > most ? text[..most] + "…" : text;
+
+    /// <summary>Fills the list of quests and chooses the line's; a tag the journal does not have stays in the list, and says so.</summary>
+    void FillQuests(Line? line)
+    {
+        _lineQuest.Clear();
+        _questTags.Clear();
+        _lineQuest.AddItem(T("(none)"));
+        _questTags.Add("");
+        string held = line == null ? "" : _module!.Text(line.Node.GetRaw(JournalEdit.LineQuest) ?? []);
+        int chosen = 0;
+        foreach (var quest in JournalQuests())
+        {
+            string tag = _module!.Text(quest.GetRaw("Tag") ?? []);
+            if (tag.Length == 0) continue;
+            if (chosen == 0 && held.Length > 0 && tag.Equals(held, StringComparison.OrdinalIgnoreCase)) chosen = _questTags.Count;
+            _lineQuest.AddItem(Short(JournalText(quest, "Name"), 40) + "  ·  " + tag);
+            _questTags.Add(tag);
+        }
+        if (held.Length > 0 && chosen == 0)
+        {
+            chosen = _questTags.Count;
+            _lineQuest.AddItem(F("{0} (not in the journal)", held));
+            _questTags.Add(held);
+        }
+        _lineQuest.Selected = chosen;
+        FillQuestEntries(held, line?.Node.GetUInt(JournalEdit.LineEntry));
+    }
+
+    /// <summary>Fills the list of a quest's entries and chooses the one with the number, or the first.</summary>
+    void FillQuestEntries(string tag, uint? number)
+    {
+        _lineQuestEntry.Clear();
+        _questEntryIds.Clear();
+        if (tag.Length > 0)
+        {
+            var quest = JournalQuests().FirstOrDefault(q => _module!.Text(q.GetRaw("Tag") ?? []).Equals(tag, StringComparison.OrdinalIgnoreCase));
+            foreach (var entry in quest?.GetList(JournalEdit.Entries) ?? [])
+            {
+                uint id = entry.GetUInt("ID");
+                _lineQuestEntry.AddItem(id + ":  " + Short(JournalText(entry, "Text"), 60) + (entry.GetUInt("End") != 0 ? "  ·  " + T("ends the quest") : ""));
+                _questEntryIds.Add(id);
+            }
+            if (number is { } n && !_questEntryIds.Contains(n))
+            {
+                _lineQuestEntry.AddItem(F("{0} (not in the journal)", n));
+                _questEntryIds.Add(n);
+            }
+            if (_questEntryIds.Count > 0) _lineQuestEntry.Selected = Math.Max(0, number is { } wanted ? _questEntryIds.IndexOf(wanted) : 0);
+        }
+        _lineQuestEntry.Disabled = _lineQuest.Disabled || _questEntryIds.Count == 0;
+    }
+
+    /// <summary>Puts the boxes of the conversation as a whole into it, as one change.</summary>
+    void ApplyWhole()
+    {
+        if (!DialogOpenToChange || _dialogDoc == null) return;
+        var root = _dialogDoc.Root;
+        var parts = new List<IEditCommand>();
+        const string label = "Change conversation";
+        if (ScriptName(_dialogEnd.Text) is not { } end || ScriptName(_dialogAbort.Text) is not { } abort) return;
+        if (end != Name(root, "EndConversation")) parts.Add(new SetFieldCommand(root, "EndConversation", GffType.ResRef, Encoding.Latin1.GetBytes(end), label));
+        if (abort != Name(root, "EndConverAbort")) parts.Add(new SetFieldCommand(root, "EndConverAbort", GffType.ResRef, Encoding.Latin1.GetBytes(abort), label));
+        uint zoom = _dialogNoZoom.ButtonPressed ? 1u : 0u;
+        if (zoom != root.GetUInt("PreventZoomIn")) parts.Add(new SetFieldCommand(root, "PreventZoomIn", GffType.Byte, zoom, label));
+        if (parts.Count == 0) { _status.Text = T("Nothing to apply: the conversation already holds this."); return; }
+        _history.Do(new CompositeCommand(label + "\t" + _dialog, parts));
+        _status.Text = T("Conversation changed. Not saved yet.");
+    }
+
     void OpenLineScript(string name)
     {
         name = name.Trim().ToLowerInvariant();
@@ -490,6 +759,15 @@ public partial class EditorScreen
                     parts.Add(new SetFieldCommand(line.Node, "Text", GffType.LocString, changed, "Change line"));
                 if (line.Entry && speaker != _module.Text(line.Node.GetRaw("Speaker") ?? []))
                     parts.Add(new SetFieldCommand(line.Node, "Speaker", GffType.String, TextCodec.Encode(speaker, _module.TextEncoding), "Change line"));
+                string quest = _lineQuest.Selected >= 0 && _lineQuest.Selected < _questTags.Count ? _questTags[_lineQuest.Selected] : "";
+                if (!quest.Equals(_module.Text(line.Node.GetRaw(JournalEdit.LineQuest) ?? []), StringComparison.OrdinalIgnoreCase))
+                    parts.Add(new SetFieldCommand(line.Node, JournalEdit.LineQuest, GffType.String, TextCodec.Encode(quest, _module.TextEncoding), "Change line"));
+                if (quest.Length > 0 && _lineQuestEntry.Selected >= 0 && _lineQuestEntry.Selected < _questEntryIds.Count)
+                {
+                    uint number = _questEntryIds[_lineQuestEntry.Selected];
+                    if (line.Node.Find(JournalEdit.LineEntry) == null || number != line.Node.GetUInt(JournalEdit.LineEntry))
+                        parts.Add(new SetFieldCommand(line.Node, JournalEdit.LineEntry, GffType.Dword, number, "Change line"));
+                }
             }
         }
         catch (EncoderFallbackException)
@@ -574,6 +852,35 @@ public partial class EditorScreen
     public void DevMarkLine() => MarkLine();
     public void DevLinkLine() => LinkLine();
     public void DevGoToPlace() => GoToPlace();
+    public string DevFindLine(string find, int direction = 1)
+    {
+        _lineFind.Text = find;
+        CountLineFinds();
+        return $"{_lineFindCount.Text}; found {FindLine(direction)} at '{_linePath}'";
+    }
+    /// <summary>Development: chooses a quest by its tag and an entry by its number in the strip's lists, and applies.</summary>
+    public string DevLineQuest(string tag, uint number)
+    {
+        int quest = _questTags.FindIndex(t => t.Equals(tag, StringComparison.OrdinalIgnoreCase));
+        if (quest < 0) return $"no quest {tag} among {_questTags.Count}";
+        _lineQuest.Selected = quest;
+        FillQuestEntries(_questTags[quest], null);
+        int entry = _questEntryIds.IndexOf(number);
+        if (tag.Length > 0 && entry < 0) return $"no entry {number} among {_questEntryIds.Count}";
+        if (entry >= 0) _lineQuestEntry.Selected = entry;
+        ApplyLine();
+        return $"quests listed {_questTags.Count - 1}, entries listed {_questEntryIds.Count}; chosen '{_lineQuest.GetItemText(_lineQuest.Selected)}' / '{(_lineQuestEntry.Selected >= 0 ? _lineQuestEntry.GetItemText(_lineQuestEntry.Selected) : "")}'";
+    }
+    public void DevWholeType(string? end, string? abort = null, bool? noZoom = null)
+    {
+        if (end != null) _dialogEnd.Text = end;
+        if (abort != null) _dialogAbort.Text = abort;
+        if (noZoom is { } z) _dialogNoZoom.ButtonPressed = z;
+        ApplyWhole();
+    }
+    public string DevWhole => _dialogDoc == null ? "none" : $"ends '{Name(_dialogDoc.Root, "EndConversation")}' broken off '{Name(_dialogDoc.Root, "EndConverAbort")}' no zoom {_dialogDoc.Root.GetUInt("PreventZoomIn")}";
+    public void DevCopyBranch() => CopyBranch();
+    public void DevPasteBranch() => PasteBranch();
     public void DevLineType(string? text, string? speaker = null, string? condition = null, string? action = null)
     {
         if (text != null) _lineText.Text = text;

@@ -19,6 +19,22 @@ public sealed class SwapFieldsCommand(GffStruct node, List<GffField> fields, str
 }
 
 /// <summary>
+/// A line of a conversation with every line that has its place under it, taken as a copy to
+/// be put in elsewhere. The lines point at each other by their numbers within the branch;
+/// the top line is number 0 of its kind.
+/// </summary>
+public sealed class DialogBranch
+{
+    /// <summary>True when the top line is one a creature says.</summary>
+    public bool Entry { get; init; }
+    public List<GffStruct> Entries { get; } = [];
+    public List<GffStruct> Replies { get; } = [];
+    /// <summary>Links that led to lines outside the branch and were left out of the copy.</summary>
+    public int Dropped { get; set; }
+    public int Lines => Entries.Count + Replies.Count;
+}
+
+/// <summary>
 /// Changes to the shape of a conversation file (DLG), per BioWare's published conversation
 /// format: lines a creature says (EntryList) and lines the player answers (ReplyList), each
 /// pointing at the other kind by number, with the conversation's first lines in StartingList.
@@ -188,6 +204,79 @@ public static class DialogEdit
         pointers.RemoveAt(spot.Position);
         Tidy(root, orphans);
         return new SwapFieldsCommand(doc.Root, root.Fields, label);
+    }
+
+    /// <summary>
+    /// A copy of a line and of every line that has its place under it. Links between lines of
+    /// the branch stay links; links to lines outside it are left out and counted. Null when
+    /// there is no such line.
+    /// </summary>
+    public static DialogBranch? Copy(GffStruct root, bool entry, int index)
+    {
+        var top = root.GetList(entry ? Entries : Replies);
+        if (index < 0 || index >= top.Count) return null;
+        var isEntry = new HashSet<GffStruct>(root.GetList(Entries), ReferenceEqualityComparer.Instance);
+        var number = new Dictionary<GffStruct, uint>(ReferenceEqualityComparer.Instance);
+        var order = new List<GffStruct>();
+        uint entries = 0, replies = 0;
+        void Take(GffStruct line)
+        {
+            if (number.ContainsKey(line)) return;
+            number[line] = isEntry.Contains(line) ? entries++ : replies++;
+            order.Add(line);
+        }
+        Take(top[index]);
+        for (int i = 0; i < order.Count; i++)
+        {
+            bool e = isEntry.Contains(order[i]);
+            foreach (var p in order[i].GetList(e ? "RepliesList" : "EntriesList"))
+                if (!IsLink(p) && Led(root, !e, p) is { } under) Take(under);
+        }
+        var branch = new DialogBranch { Entry = entry };
+        foreach (var line in order)
+        {
+            bool e = isEntry.Contains(line);
+            var copy = line.Clone();
+            var from = line.GetList(e ? "RepliesList" : "EntriesList");
+            var to = copy.GetList(e ? "RepliesList" : "EntriesList");
+            for (int i = from.Count - 1; i >= 0; i--)
+            {
+                if (Led(root, !e, from[i]) is { } target && number.TryGetValue(target, out uint n)) to[i].Set("Index", GffType.Dword, n);
+                else { to.RemoveAt(i); branch.Dropped++; }
+            }
+            (e ? branch.Entries : branch.Replies).Add(copy);
+        }
+        return branch;
+    }
+
+    /// <summary>
+    /// Puts a copied branch under an owner, after its other lines, as new lines of the file.
+    /// Null when the branch's top line is not of the kind the owner leads to, or there is no such owner.
+    /// </summary>
+    public static (IEditCommand Command, DialogSpot Spot)? Paste(GffDocument doc, DialogOwner owner, int index, DialogBranch branch, string label)
+    {
+        if (LeadsToEntries(owner) != branch.Entry || branch.Lines == 0) return null;
+        var root = doc.Root.Clone();
+        if (OwnerNode(root, owner, index) is not { } holder) return null;
+        var entries = ListOf(root, Entries);
+        var replies = ListOf(root, Replies);
+        uint entryBase = (uint)entries.Count, replyBase = (uint)replies.Count;
+        foreach (var line in branch.Entries)
+        {
+            var copy = line.Clone();
+            foreach (var p in copy.GetList("RepliesList")) p.Set("Index", GffType.Dword, p.GetUInt("Index") + replyBase);
+            entries.Add(copy);
+        }
+        foreach (var line in branch.Replies)
+        {
+            var copy = line.Clone();
+            foreach (var p in copy.GetList("EntriesList")) p.Set("Index", GffType.Dword, p.GetUInt("Index") + entryBase);
+            replies.Add(copy);
+        }
+        var pointers = ListOf(holder, PointerField(owner));
+        pointers.Add(NewPointer(owner, (int)(branch.Entry ? entryBase : replyBase), false));
+        Number(root);
+        return (new SwapFieldsCommand(doc.Root, root.Fields, label), new DialogSpot(owner, index, pointers.Count - 1));
     }
 
     // ---- keeping the file whole ----

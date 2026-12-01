@@ -72,6 +72,9 @@ public sealed class ModuleFile : IDisposable
         return doc;
     }
 
+    /// <summary>The tree a resource is being edited as, when it has been opened; null otherwise.</summary>
+    public GffDocument? Opened(ErfItem item) => _open.GetValueOrDefault(item);
+
     public bool Changed => Archive.Changed || _open.Values.Any(d => d.IsModified());
 
     /// <summary>

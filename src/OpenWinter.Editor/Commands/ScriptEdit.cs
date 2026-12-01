@@ -182,6 +182,109 @@ public static class ScriptEdit
         return parts.Count == 0 ? null : new CompositeCommand(label, parts);
     }
 
+    /// <summary>The lines of a source that have <paramref name="find"/>, numbered from 1, each with its text trimmed.</summary>
+    public static List<(int Line, string Text)> Find(string source, string find, bool matchCase)
+    {
+        var found = new List<(int, string)>();
+        if (find.Length == 0) return found;
+        var how = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        int line = 0;
+        foreach (string text in source.Split('\n'))
+        {
+            line++;
+            if (text.Contains(find, how)) found.Add((line, text.Trim()));
+        }
+        return found;
+    }
+
+    /// <summary>True for a field that holds the name of a script: an event of an object, an area or the module, or a script of a conversation.</summary>
+    public static bool IsScriptSlot(GffField field)
+    {
+        if (field.Type != GffType.ResRef) return false;
+        string label = field.Label;
+        return label.StartsWith("On", StringComparison.Ordinal) || label.StartsWith("Mod_On", StringComparison.Ordinal)
+            || label.Contains("Script", StringComparison.Ordinal) || label is "Active" or "EndConversation" or "EndConverAbort";
+    }
+
+    /// <summary>What a rename changed besides the script's own two files.</summary>
+    public readonly record struct RenameCount(int Fields, int Resources, int Includes);
+
+    /// <summary>
+    /// Gives a script another name: its source and compiled file move, every script field of
+    /// the module's resources that names it follows, and so does every <c>#include</c> line
+    /// that names it. One change that undo takes back. Null when the module has no such
+    /// script. Names built in script text (ExecuteScript and the like) are not looked for.
+    /// </summary>
+    public static (IEditCommand Command, RenameCount Count)? Rename(ModuleFile module, string from, string to, string label)
+    {
+        var parts = new List<IEditCommand>();
+        int fields = 0, resources = 0, includes = 0;
+        byte[] newName = System.Text.Encoding.ASCII.GetBytes(to);
+        byte[] lower = System.Text.Encoding.ASCII.GetBytes(from.ToLowerInvariant());
+        var includeOfIt = new Regex(@"^([ \t]*#include[ \t]+"")" + Regex.Escape(from) + @"("")", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        var moved = new List<(ushort Type, byte[] Data)>();
+        foreach (var item in module.Archive.Items.ToList())
+        {
+            bool self = item.Name.Equals(from, StringComparison.OrdinalIgnoreCase);
+            if (item.Type == Ncs) { if (self) moved.Add((Ncs, module.Archive.Read(item))); continue; }
+            if (item.Type == Nss)
+            {
+                byte[] raw = module.Archive.Read(item);
+                string text = System.Text.Encoding.Latin1.GetString(raw);
+                string changed = includeOfIt.Replace(text, m => { includes++; return m.Groups[1].Value + to + m.Groups[2].Value; });
+                byte[] now = changed == text ? raw : System.Text.Encoding.Latin1.GetBytes(changed);
+                if (self) moved.Add((Nss, now));
+                else if (changed != text) parts.Add(new SetResourceCommand(module, item.Name, Nss, now, label));
+                continue;
+            }
+            // Other resources: only those whose bytes have the name at all are opened as trees.
+            var doc = module.Opened(item);
+            if (doc == null)
+            {
+                byte[] raw = module.Archive.Read(item);
+                if (!ModuleFile.LooksLikeGff(raw) || !HasName(raw, lower)) continue;
+                try { doc = module.Gff(item); }
+                catch (GffFormatException) { continue; }
+            }
+            int before = fields;
+            Walk(doc.Root);
+            if (fields > before) resources++;
+            void Walk(GffStruct node)
+            {
+                foreach (var f in node.Fields)
+                {
+                    if (f.Value is GffStruct one) Walk(one);
+                    else if (f.Value is List<GffStruct> many) foreach (var s in many) Walk(s);
+                    else if (IsScriptSlot(f) && f.Value is byte[] held && held.Length == lower.Length && HasName(held, lower))
+                    {
+                        parts.Add(new SetFieldCommand(node, f.Label, GffType.ResRef, newName, label));
+                        fields++;
+                    }
+                }
+            }
+        }
+        if (moved.Count == 0) return null;
+        foreach (var (type, data) in moved)
+        {
+            parts.Add(new RemoveResourceCommand(module, from, type, label));
+            parts.Add(new AddResourceCommand(module, to, type, data, label));
+        }
+        return (new CompositeCommand(label, parts), new RenameCount(fields, resources, includes));
+    }
+
+    /// <summary>True when the bytes hold the lower-case ASCII name somewhere, capitals and small letters alike.</summary>
+    internal static bool HasName(ReadOnlySpan<byte> data, ReadOnlySpan<byte> lower)
+    {
+        if (lower.Length == 0) return false;
+        for (int i = 0; i + lower.Length <= data.Length; i++)
+        {
+            int k = 0;
+            while (k < lower.Length && (data[i + k] | (data[i + k] is >= (byte)'A' and <= (byte)'Z' ? 0x20 : 0)) == lower[k]) k++;
+            if (k == lower.Length) return true;
+        }
+        return false;
+    }
+
     static bool Differs(ModuleFile module, string name, ushort type, byte[] data) =>
         module.Archive.Find(name, type) is not { } item || !module.Archive.Read(item).AsSpan().SequenceEqual(data);
 }

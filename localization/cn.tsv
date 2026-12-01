@@ -2560,3 +2560,90 @@ Change line	修改对话句子
 Delete link	删除链接
 Move line	移动对话句子
 Link line	链接对话句子
+"{0}" is in none of the module's scripts.	模组的脚本里都没有“{0}”。
+"{0}" is not in this conversation.	这段对话里没有“{0}”。
+"{0}" is on {1} lines of {2} scripts.	“{0}”出现在 {2} 个脚本的 {1} 行里。
+(no name)	（未命名）
+(no text)	（无文字）
+Add entry	添加条目
+Add journal entry	添加日志条目
+Add quest	添加任务
+Adds a quest: a heading in the player's journal, with a tag that scripts and conversations call it by.	添加一个任务：玩家日志里的一个标题，带有脚本和对话用来指代它的标签。
+Alt+Up.	Alt+上。
+Another entry of this quest already has the number {0}.	这个任务已有另一个条目用了编号 {0}。
+Another quest already has the tag {0}.	已有另一个任务用了标签 {0}。
+At this entry the quest moves to the finished quests of the player's journal.	到这个条目时，任务会移到玩家日志的已完成任务里。
+Change journal	修改日志
+Choose a quest or an entry above to change it, or add a quest.	在上面选一个任务或条目来修改，或者添加任务。
+Copy branch	复制分支
+Ctrl+C. Remembers the chosen line with the lines under it, to paste here or in another conversation.	Ctrl+C。记住选中的句子和它下面的句子，可以贴到这段或别的对话里。
+Ctrl+V. Puts the copied lines under the chosen line as new lines: a creature's line under an answer or at the start, an answer under a creature's line.	Ctrl+V。把复制的句子作为新句子放到选中的句子下面：生物的话放在回答下面或开头，回答放在生物的话下面。
+Delete journal entry	删除日志条目
+Delete quest	删除任务
+Delete. Takes out the chosen entry, or the chosen quest with its entries.	Delete。删掉选中的条目，或选中的任务连同它的条目。
+Ends the quest	结束任务
+Entry added. Type its text below. Not saved yet.	已添加条目。在下面输入它的文字。尚未保存。
+Entry changed. Not saved yet.	条目已修改。尚未保存。
+Entry deleted; Undo brings it back. Not saved yet.	条目已删除；撤销可以恢复。尚未保存。
+Events and conversations of the module that name the script follow, and so do the #include lines of its other scripts. A name a script builds as text, as for ExecuteScript, is not found: look for it with "In all scripts".	模组里指名这个脚本的事件和对话会跟着改，其他脚本的 #include 行也会。脚本用文字拼出来的名字（例如给 ExecuteScript 用的）找不到：请用“所有脚本”查找。
+Experience the quest is worth; scripts read it with GetJournalQuestExperience.	任务值多少经验；脚本用 GetJournalQuestExperience 读取。
+F3, or Enter in the box. Ctrl+F puts the caret in the box.	F3，或在框里按 Enter。Ctrl+F 把光标放进框里。
+Find in the lines: text, speaker or script	在句子里查找：文字、说话者或脚本
+Find previous	上一个
+Give the quest a tag: scripts and conversations call it by that.	请给任务一个标签：脚本和对话靠它指代任务。
+Gives the script another name. The events and conversations of the module that name it, and the #include lines of its other scripts, follow.	给脚本改名。模组里指名它的事件和对话，以及其他脚本的 #include 行，会跟着改。
+In all scripts	所有脚本
+Insert. Adds an entry to the chosen quest: the text the journal shows when the quest stands at the entry's number.	Insert。给选中的任务添加条目：任务处于该条目的编号时，日志显示的文字。
+JOURNAL	任务日志
+Journal…	任务日志…
+Lists every line of the module's scripts that has this text; a click on a line of the list goes there.	列出模组脚本里含有这段文字的每一行；点列表里的一行就跳到那里。
+Move in journal	在日志里移动
+New file name	新文件名
+Nothing to apply: the journal already holds this.	没有要应用的：日志里已经是这样。
+Number	编号
+Paste branch	粘贴分支
+Quest added. Type its name below and give it a tag. Not saved yet.	已添加任务。在下面输入名称并给它一个标签。尚未保存。
+Quest changed. Not saved yet.	任务已修改。尚未保存。
+Quest deleted with its {0} entries; Undo brings it back. Not saved yet.	任务连同它的 {0} 个条目已删除；撤销可以恢复。尚未保存。
+Rename	改名
+Rename script	脚本改名
+Rename…	改名…
+Script {0} is {1} now.	脚本 {0} 现在叫 {1}。
+Shift+F3.	Shift+F3。
+Shows the module's quests and the entries the player's journal has for each.	显示模组的任务，以及玩家日志里每个任务的条目。
+That is the name it has.	它现在就叫这个名字。
+The copied branch starts with a creature's line: it goes under an answer of the player or at the start.	复制的分支以生物的话开头：要放在玩家的回答下面或开头。
+The copied branch starts with an answer of the player: it goes under a creature's line.	复制的分支以玩家的回答开头：要放在生物的话下面。
+The first {0} are listed.	只列出前 {0} 行。
+The module has no journal yet; the first quest makes one.	模组还没有任务日志；添加第一个任务时会建立。
+The number scripts and conversations set the quest to, to show this entry. Each entry of a quest has its own.	脚本和对话把任务设成这个编号，就显示这个条目。同一任务的每个条目各有自己的编号。
+What scripts and conversations call the quest by, as in AddJournalQuestEntry and a conversation line's Quest.	脚本和对话用它指代任务，例如 AddJournalQuestEntry 和对话句子的 Quest。
+Where the quest stands among the others in the player's journal.	这个任务在玩家日志里排在其他任务的什么位置。
+XP	经验值
+ends the quest	结束任务
+quest {0}	任务 {0}
+quest {0}, entry {1}	任务 {0}，条目 {1}
+{0} fields in {1} resources and {2} #include lines follow.	{1} 个资源里的 {0} 个字段和 {2} 行 #include 跟着改了。
+{0} lines copied. Choose where they go and press "Paste branch".	已复制 {0} 句。选好要放的位置，再按“粘贴分支”。
+{0} lines pasted. Not saved yet.	已粘贴 {0} 句。尚未保存。
+{0} links to lines outside the branch are not part of the copy.	指向分支外句子的 {0} 个链接不在复制内容里。
+{0} quests, {1} entries	{0} 个任务，{1} 个条目
+{0} takes a whole number from 0 up; "{1}" is not one.	{0}要填 0 以上的整数；“{1}”不是。
+Tag	标签
+(none)	（无）
+A script run when the conversation comes to its end; empty: none.	对话正常结束时执行的脚本；留空：没有。
+A script run when the player leaves the conversation before its end; empty: none.	玩家中途离开对话时执行的脚本；留空：没有。
+Change conversation	修改对话
+Conversation changed. Not saved yet.	对话已修改。尚未保存。
+Enter in the boxes.	在框里按 Enter。
+Entry	条目
+No zoom	不拉近镜头
+Nothing to apply: the conversation already holds this.	没有要应用的：对话里已经是这样。
+Quest changed; {0} conversation lines in {1} conversations follow the new tag. Scripts that name the old one are not changed: look for it with "In all scripts". Not saved yet.	任务已修改；{1} 段对话里的 {0} 句跟着换成新标签。指名旧标签的脚本不会改：请用“所有脚本”查找。尚未保存。
+The camera stays where it is when the conversation starts.	对话开始时镜头留在原处。
+The entry of the quest the journal shows from this line on.	从这句起，日志显示该任务的这个条目。
+When it ends	结束时
+When it is broken off	中断时
+When the line is said or chosen, the player's journal gets this quest at the entry beside it. The quests are those of the module's journal.	说出或选中这句时，玩家日志会把这个任务设到旁边的条目。任务来自模组的任务日志。
+{0} (not in the journal)	{0}（日志里没有）
+journal {0} {1}	日志 {0} {1}

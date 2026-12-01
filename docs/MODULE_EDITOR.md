@@ -620,9 +620,9 @@ not taken) and adds an empty conversation; "Delete conversation" takes it out of
 module. Both undo. Fields that name a deleted conversation are left as they are.
 
 **Limits.** No conversation-wide fields in the panel other than through the property
-panel (end scripts, word count, zoom). No drag and drop, no copy and paste of branches, no
-search, no tokens preview, no sound playing. Text is edited in one language at a time.
-Journal entries (`module.jrl`) are not edited yet, so a line's Quest is typed by hand.
+panel (end scripts, word count, zoom). No drag and drop, no tokens preview, no sound
+playing. Text is edited in one language at a time. A line's Quest is typed by hand.
+(Search, copied branches and the journal came in stage 9.)
 
 Core: `DialogEdit`, `SwapFieldsCommand` (`src/OpenWinter.Editor/Commands/DialogEdit.cs`),
 tested in `DialogEditTests`. Client: `EditorScreen.Dialogs.cs`; `FieldDialog` in
@@ -642,6 +642,134 @@ Undo brought them back; the conversation was deleted and brought back. The saved
 differs from the original in the one new `.dlg` only.
 Not checked: by hand, the keys themselves (the run calls what the keys call), the saved
 conversation in the original toolset, and talking it through in the game.
+
+## Stage 9: search and copied branches in conversations, the journal, scripts searched and renamed
+
+**Finding a line.** The conversation panel has a find row: what is typed is looked for in
+every line's text, Speaker and scripts (the condition and the one it runs), without regard
+to case; the count of lines that have it stands beside the box. "Find next" (F3, or Enter
+in the box) and "Find previous" (Shift+F3) go from the chosen line through the tree in
+the order shown and around its end; Ctrl+F puts the caret in the box. A line that is only
+shown as a link is skipped: the search stops at the spot where the line lives. Folded
+branches open as needed.
+
+**Copying a branch.** "Copy branch" (Ctrl+C in the tree) remembers the chosen line with
+every line placed under it; "Paste branch" (Ctrl+V) puts the copy under the chosen line as
+new lines, or at the start when nothing is chosen. A creature's line goes under an answer
+or at the start, an answer under a creature's line; the other way round is refused and
+says why. Links between lines of the branch are kept and point at the copies; links to
+lines outside the branch are left out of the copy, and the status line says how many. The
+copy is kept while the editor is open, so it can be pasted into another conversation of
+the module. A paste is one change in the history.
+
+**The journal.** "Journal…" under the list of areas (or `module.jrl` in the resource
+tree) shows the module's quests over the view: a tree of quests, under each the entries
+the player's journal shows as the quest goes on. The strip below changes the chosen row:
+a quest's name, tag (what `AddJournalQuestEntry` and a conversation line's Quest call it
+by), priority (Highest to Lowest) and XP; an entry's text, its number (what the quest is
+set to, to show this entry) and whether it ends the quest. Apply (Ctrl+Enter in the text,
+Enter in a box) stores them as one change. Two quests with one tag, two entries of a
+quest with one number, an empty tag and a number that is none are refused. "Add quest",
+"Add entry" (Insert), "Delete" (Delete; a quest goes with its entries) and "Move up" /
+"Move down" (Alt+Up, Alt+Down) change the shape; every one undoes. A module that has no
+`module.jrl` gets one with its first quest, and Undo takes the file out again. A new
+quest's tag is `quest`, `quest2`, … until changed; a new entry's number is one more than
+the quest's highest. Text is asked about like any other text when the module's encoding
+is not certain. A quest's other fields (Comment, Picture) are in the property panel.
+
+**Searching all scripts.** "In all scripts" in the script editor's find bar lists every
+line of the module's scripts that has the text (up to 500 lines, and it says so when
+there are more) where the compiler's findings are listed; a click goes to the script and
+line. Text typed and not stored in the open script is searched as typed.
+
+**Renaming a script.** "Rename…" in the script editor asks for a new file name (a
+resource name, not taken). The source and the compiled script move to it; script fields
+of the module's other resources that name it (events, a conversation's conditions and
+actions and end scripts) are changed, and so are the `#include` lines of the other
+scripts. Only resources whose bytes have the name are opened to look. Scripts that
+include the renamed one are not compiled again: their compiled form does not hold the
+name. A name a script builds as text (for `ExecuteScript`) cannot be found this way; "In
+all scripts" shows where the old name still stands. The whole rename is one change in the
+history.
+
+**Limits.** Conversations: no drag and drop, no tokens preview, no sound playing; the
+copy does not go to the system clipboard or to another module. Journal: one language at
+a time. Search in all scripts has no replace. (A line's quest chosen from the journal,
+and conversation lines following a changed tag, came right after: next section.)
+
+Core: `DialogEdit.Copy` / `Paste`, `JournalEdit`, `ScriptEdit.Find` / `Rename`
+(`src/OpenWinter.Editor/Commands`), tested in `DialogEditTests`, `JournalEditTests`,
+`ScriptEditTests`. Client: `EditorScreen.Dialogs.cs`, `EditorScreen.Journal.cs`,
+`EditorScreen.Scripts.cs`. The journal's format is the public BioWare journal document's
+(`Categories` with `Name`, `Tag`, `Priority`, `XP`, `EntryList` of `ID`, `Text`, `End`).
+
+### What was run
+
+On a copy of Honor Among Thieves CN with `--editor-dialogs --editor-journal
+--editor-rename --editor-save`, Chinese interface. In the test conversation a word was
+found forwards and backwards and one that is not there was reported as such; a branch of
+three lines with a link out of it was copied (the link reported as left out), refused
+under an answer, pasted under the first line (9 rows, the game's reader took it: 3
+entries, 5 replies, every pointer in range), undone and redone. The module's journal
+opened with 46 quests and 326 entries; a quest with a tag, priority and XP and two
+entries was added; "ten" as a number, a number already taken and "x" as XP were refused;
+an entry was moved and put back; the quest was deleted with its entries and brought
+back. "GetFirstPC" was found on 47 lines of 20 scripts in 22 ms and a finding opened its
+script; `at_1000gold` was renamed to `ow_renamed` in 145 ms, 4 fields in 3 conversations
+following, undone and done again. The saved copy differs from the original in exactly
+these: `ow_dlg_test.dlg` new, the script's two files under the new name, `module.jrl`,
+and the three conversations that named the script.
+Not checked: by hand, the keys themselves (the run calls what the keys call), a module
+with no journal in the client (the core's test covers the new file), `#include` lines
+following a rename in a real module (the core's test covers it; this script is included
+nowhere), the saved files in the original toolset, and the quest showing in the game's
+journal.
+
+## After stage 9: a line's quest from the journal, the conversation as a whole, tags that are followed
+
+**A line's quest.** Under a line's boxes the conversation panel has two lists: "Journal"
+with the module's quests (name and tag; "(none)" first) and "Entry" with the chosen
+quest's entries (number, the start of the text, and whether it ends the quest). Apply
+writes the line's `Quest` and `QuestEntry` with the rest of the strip, as one change. A
+tag or a number the journal does not have stays in its list, marked "(not in the
+journal)", so applying something else does not lose it unseen. The tree's second column
+shows "journal *tag* *number*" on such a line. The lists are read from the journal as it
+stands, unsaved changes included.
+
+**The conversation as a whole.** While the row "start of the conversation" is chosen (no
+line), the strip shows the conversation's own boxes instead: "When it ends"
+(`EndConversation`) and "When it is broken off" (`EndConverAbort`), each with an Open
+button, and "No zoom" (`PreventZoomIn`). Apply stores them as one change; a name that is
+not a script name is refused. The other fields of the root are in the property panel.
+
+**A quest's tag changed.** When Apply in the journal changes a quest's tag, every
+conversation line of the module whose Quest is the old tag (capitals and small letters
+alike) gets the new one in the same change, so one Undo takes all of it back; the status
+line says how many lines in how many conversations. Only conversations whose bytes have
+the old tag are opened to look. Scripts are not changed: a tag there is text like any
+other, and "In all scripts" finds it.
+
+**Small.** A quest that Undo brings back is chosen again in the journal.
+
+**Limits.** A changed entry number is not followed in conversations or scripts. No list
+of the lines and scripts that use a quest.
+
+Core: `JournalEdit.Retag` (tested in `ScriptEditTests`, which has the module helper).
+Client: `EditorScreen.Dialogs.cs` (`FillQuests`, `ApplyWhole`), `EditorScreen.Journal.cs`.
+
+### What was run
+
+On a copy of Honor Among Thieves CN with `--editor-dialogs --editor-journal
+--editor-save`, Chinese interface: for the first line of the test conversation the lists
+offered the 47 quests and the two entries of the new quest, and the choice was written
+(the row shows "journal ow_quest_test 20"); a bad end script was refused, an end script
+and "No zoom" were stored, undone and redone; the new quest's tag was changed and the
+line followed (1 line in 1 conversation), back with Undo; the tag of the module's first
+quest was changed (3 lines in 2 conversations followed) and undone; the quest brought
+back by Undo was chosen again. The saved copy differs from the original in the new
+`ow_dlg_test.dlg` and `module.jrl` only.
+Not checked: by hand; the lists clicked with the mouse (the run sets them as a click
+does); the journal moving on in the game when the line is said.
 
 ## Which encoding a module's text is in
 
@@ -711,8 +839,17 @@ and mends the include, and leaves text typed and not stored for the save.
 `--editor-dialogs` opens every conversation of the module, counts the rows and has the
 game's own reader take each; changes a line of the largest (`--editor-dialog <name>` for a
 certain one) and undoes; then makes a conversation `ow_dlg_test` with answers, a
-condition, a script, a link and a moved line, deletes a branch and the conversation and
-undoes both.
+condition, a script, a link and a moved line, looks for lines in it, copies a branch and
+pastes it, deletes a branch and the conversation and undoes both.
+
+`--editor-journal` shows the journal, adds a quest with two entries, tries numbers that
+are refused, moves an entry, deletes the quest and undoes; when `--editor-dialogs` ran
+before it, it also gives a line of `ow_dlg_test` the quest from the lists, sets the
+conversation's end script, and changes quest tags to see the lines follow.
+
+`--editor-rename` looks for a word in all scripts (`--editor-find <text>`, default
+`GetFirstPC`), then renames a script (`--editor-script <name>`, else the first) to
+`ow_renamed`, undoes and does it again.
 
 More switches for the cases that do not come up by themselves:
 

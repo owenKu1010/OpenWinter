@@ -111,6 +111,7 @@ public partial class EditorScreen
         if (_module == null) return;
         if (item.Type == ScriptEdit.Nss) { OpenScript(item.Name); return; }
         if (item.Type == DialogEdit.Dlg && OpenDialog(item.Name)) return;
+        if (item.Type == JournalEdit.Jrl && item.Name.Equals(JournalEdit.File, StringComparison.OrdinalIgnoreCase) && OpenJournal()) return;
         HideScript();
         HideDialog();
         string title = F("{0}  ·  {1} bytes", fileName, item.Length);
@@ -470,6 +471,7 @@ public partial class EditorScreen
         SyncArea(); // the shown area changed size, or is gone
         SyncScripts(); // a script's stored text changed, or the script is gone
         SyncDialogs(); // a conversation's lines changed, or the conversation is gone
+        SyncJournal(); // quests or entries came or went, or the journal itself
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();
         ReloadObjects();

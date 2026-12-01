@@ -103,6 +103,24 @@ public partial class Main
         editor.DevUndo();
         GD.Print($"[editor] undone: {State()}; in the game's reader: {editor.DevDialogInGame("ow_dlg_test")}");
 
+        // ---- looking for a line, and a branch copied ----
+        GD.Print($"[editor] find: {editor.DevFindLine("守卫")}; again: {editor.DevFindLine("守卫")}; back: {editor.DevFindLine("ow_dlg_bye", -1)}; none: {editor.DevFindLine("没有这句")}");
+        await Shot(dir, "dialogs_4b_find");
+        editor.DevChooseLine("0/0");
+        editor.DevCopyBranch();
+        GD.Print($"[editor] branch copied: {editor.DevStatus}");
+        editor.DevPasteBranch();
+        GD.Print($"[editor] pasted under an answer: {editor.DevStatus}");
+        editor.DevChooseLine("0");
+        editor.DevPasteBranch();
+        GD.Print($"[editor] pasted under the first line: {State()}; rows: {editor.DevLines()}");
+        GD.Print($"[editor] in the game's reader: {editor.DevDialogInGame("ow_dlg_test")}");
+        await Wait(0.4);
+        await Shot(dir, "dialogs_4c_pasted");
+        editor.DevUndo();
+        GD.Print($"[editor] paste undone: {State()}");
+        editor.DevRedo();
+
         editor.DevDeleteDialog();
         await Wait(0.3);
         GD.Print($"[editor] conversation deleted: in the module {editor.DevHas("ow_dlg_test", DialogEdit.Dlg)}; {editor.DevDialog}; {editor.DevStatus}");

@@ -179,4 +179,38 @@ public sealed class DialogEditTests
         public TempDir() => Directory.CreateDirectory(Path);
         public void Dispose() => Directory.Delete(Path, true);
     }
+
+    [Fact]
+    public void A_copied_branch_is_pasted_as_new_lines_and_keeps_the_links_inside_it()
+    {
+        var (doc, stack) = Sample();
+        // Under "bye" a link back to "good" (inside the branch of "yes"), and one to "hello" (outside it).
+        stack.Do(DialogEdit.Link(doc, DialogOwner.Reply, 2, 1, "Link")!.Value.Command);
+        stack.Do(DialogEdit.Link(doc, DialogOwner.Reply, 2, 0, "Link")!.Value.Command);
+        Assert.Equal("hello\n yes\n  good\n   bye\n    ->good\n    ->hello\n no\n  bad\nbusy\n", Shape(doc.Root));
+
+        var branch = DialogEdit.Copy(doc.Root, false, 0)!; // "yes" and what is under it
+        Assert.False(branch.Entry);
+        Assert.Equal((1, 2, 1), (branch.Entries.Count, branch.Replies.Count, branch.Dropped));
+        Assert.Null(DialogEdit.Copy(doc.Root, true, 9));
+
+        // An answer goes under a creature's line, not under the start or another answer.
+        Assert.Null(DialogEdit.Paste(doc, DialogOwner.Start, 0, branch, "Paste"));
+        Assert.Null(DialogEdit.Paste(doc, DialogOwner.Reply, 1, branch, "Paste"));
+        var (command, spot) = DialogEdit.Paste(doc, DialogOwner.Entry, 3, branch, "Paste")!.Value; // under "busy"
+        stack.Do(command);
+        Assert.Equal(new DialogSpot(DialogOwner.Entry, 3, 0), spot);
+        Assert.Equal("hello\n yes\n  good\n   bye\n    ->good\n    ->hello\n no\n  bad\nbusy\n yes\n  good\n   bye\n    ->good\n", Shape(doc.Root));
+        Assert.Equal(5, doc.Root.GetList(DialogEdit.Entries).Count);
+        Assert.Equal(5, doc.Root.GetList(DialogEdit.Replies).Count);
+        // The pasted lines are their own: the copy's link leads to the copy.
+        var pastedBye = doc.Root.GetList(DialogEdit.Replies)[4];
+        Assert.Equal(4u, pastedBye.GetList("EntriesList")[0].GetUInt("Index"));
+        // The branch can be pasted again, and is not changed by having been pasted.
+        stack.Do(DialogEdit.Paste(doc, DialogOwner.Entry, 2, branch, "Paste")!.Value.Command);
+        Assert.Equal(6, doc.Root.GetList(DialogEdit.Entries).Count);
+        stack.Undo();
+        stack.Undo();
+        Assert.Equal("hello\n yes\n  good\n   bye\n    ->good\n    ->hello\n no\n  bad\nbusy\n", Shape(doc.Root));
+    }
 }
