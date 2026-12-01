@@ -71,6 +71,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
+        foreach (var leaf in leaves) ForkReduction.Stamp(_world, leaf);
 
         if (durationType == k.Instant)
         {
@@ -311,7 +312,10 @@ public sealed partial class EffectSystem : IWorldSystem
         var soft = e.Tag == Nonlethal.DamageTag && !noDamage ? target as Creature : null;
         int before = soft?.CurrentHitPoints ?? 0;
         if (soft != null) soft.CurrentHitPoints = before + 10000;
-        HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId);
+        HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId,
+            // By the book a spell's damage ignores damage reduction (SRD, Damage Reduction), but not immunity or resistance;
+            // the classic game reduces it.
+            traits: e.SpellId >= 0 ? BlowTraits.Spell : null);
         if (soft != null)
         {
             int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);

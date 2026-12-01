@@ -136,6 +136,7 @@
 | `fork_party_save` | Feat Bonus | 全队对法术豁免 |
 | `fork_knack` | Feat Class | 龙伙伴的法术天赋：看哪个职业的等级 |
 | `fork_knacklist` | Color Spell | 各色龙会的奥术 |
+| `fork_reduction` | Kind Id Amount Bypass Check | 伤害减免照 3.5 原书改成条件式（只在 PnP）。**引擎自带一份**（`ForkReductionTable.cs`），不用放进 hak；放了同名 2da 就整张取代自带的。Kind 为 `spell`（Id 是 spells.2da 行）或 `appearance`（Id 是 appearance.2da 行）；Bypass 用 `magic` `epic` `good` `evil` `lawful` `chaotic` `silver` `coldiron` `adamantine` `bludgeoning` `piercing` `slashing`，`+` 表示同时要、`\|` 表示任一、`-` 表示什么都穿不过；Amount 填了就取代游戏原本的数值，`****` 保留；Check 是该行的标签（spells.2da 的 Label、appearance.2da 的 LABEL）必须含有的字（`+` 全部、`\|` 任一），对不上就不套用，防别的 hak 在同一行放了别的东西。表里没有的，+1～+5 当魔法、+6 以上当传奇 |
 | `fork_dragon` | Race HD Age 属性、Natural、DR、SR 等 | 真龙种族的年龄阶段 |
 | `fork_language` | Name 等 | 语言 |
 | `fork_psionics` | Class Book Powers Ability | 灵能职业 |

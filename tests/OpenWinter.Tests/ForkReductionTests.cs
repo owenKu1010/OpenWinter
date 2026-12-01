@@ -142,6 +142,115 @@ public class ForkReductionTests
     }
 
     [DataFact]
+    public void ASpellsDamageIgnoresReductionByTheBookOnly()
+    {
+        foreach (var classic in new[] { false, true })
+        {
+            var (w, area) = Make(classic);
+            var t = Human(w, area, 6);
+            t.Effects.Add(Reduction(w, 5, 1, "-"));
+            Assert.Equal(15, Through(w, t, 0, None));
+            Assert.Equal(classic ? 15 : 20, Through(w, t, 0, BlowTraits.Spell));
+        }
+    }
+
+    [DataFact]
+    public void TheTableSaysWhatTheBookDoesForSpellsAndHides()
+    {
+        const int Stoneskin = 172, IronGolem = 89, Mummy = 58, Permanent = 2;
+        foreach (var classic in new[] { false, true })
+        {
+            var (w, area) = Make(classic);
+            var source = new MemorySource("fork reduction");
+            source.Set(ResKey.Of(ForkReduction.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+                "2DA V2.0\r\n\r\n   Kind Id Amount Bypass\r\n0 spell 172 **** adamantine\r\n1 appearance 89 15 adamantine\r\n2 appearance 58 **** -\r\n3 spell 1 **** steel\r\n"));
+            w.Resources.AddFirst(source);
+            w.Resources.ClearCaches();
+            var t = Human(w, area, 6);
+
+            // A spell's reduction says "+5"; by the book adamantine overcomes it and a magic weapon doesn't.
+            var e = Reduction(w, 10, 5);
+            e.SpellId = Stoneskin;
+            w.System<EffectSystem>().Apply(e, Permanent, t, 0);
+            Assert.Equal(10, Through(w, t, 1, Magic | Slash));
+            Assert.Equal(classic ? 10 : 20, Through(w, t, 1, Adamantine | Slash));
+            Assert.Equal(classic ? 20 : 10, Through(w, t, 5, Magic | Slash));
+            t.Effects.Clear();
+            // What the effect says itself stays, as does a spell the table doesn't know or says nonsense of.
+            foreach (var (spell, own) in new[] { (Stoneskin, "silver"), (2, ""), (1, "") })
+            {
+                e = Reduction(w, 10, 5, own);
+                e.SpellId = spell;
+                w.System<EffectSystem>().Apply(e, Permanent, t, 0);
+                Assert.Equal(own, t.Effects.Single(x => x.Type == e.Type).Strings[ForkReduction.BypassString]);
+                t.Effects.Clear();
+            }
+
+            // A monster's hide: 30/+3 in the game's data, 15/adamantine by the book.
+            Give(w, t, CreatureHide, EquipSlot.CreatureArmour, Ip(IpReduction, subType: 2, cost: 6));
+            t.AppearanceType = IronGolem;
+            int Soak(BlowTraits traits, int power) => ItemPropertyRules.ItemDamageReduction(w, t, ForkReduction.Blow(w, power, traits, 0));
+            Assert.Equal(classic ? 30 : 15, Soak(Magic | Slash, 2));
+            Assert.Equal(classic ? 30 : 0, Soak(Adamantine, 2));
+            Assert.Equal(classic ? 0 : 15, Soak(Magic | Epic, 3));
+            t.AppearanceType = Mummy;                                           // nothing overcomes it; the game's amount stays
+            Assert.Equal(30, Soak((BlowTraits)~0 & ~BlowTraits.Spell, 2));
+            t.AppearanceType = 6;                                               // not in the table: the power says
+            Assert.Equal(classic ? 30 : 0, Soak(Magic, 2));
+            // The reduction of a ring isn't the monster's own.
+            t.AppearanceType = IronGolem;
+            t.Equipment.Remove(EquipSlot.CreatureArmour);
+            Give(w, t, 52, EquipSlot.LeftRing, Ip(IpReduction, subType: 2, cost: 6));
+            Assert.Equal(classic ? 30 : 0, Soak(Magic, 2));
+        }
+    }
+
+    [Fact]
+    public void EveryLineOfTheEnginesOwnTableSaysSomething()
+    {
+        var t = OpenWinter.Aurora.Formats.TwoDA.Parse(System.Text.Encoding.ASCII.GetBytes(ForkReduction.BuiltInText));
+        var seen = new HashSet<(string, int)>();
+        Assert.True(t.RowCount > 60);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            Assert.Contains(t.Get(i, "Kind"), new[] { "spell", "appearance" });
+            Assert.NotNull(ReductionBypass.Parse(t.Get(i, "Bypass")));
+            Assert.NotEqual("", t.Get(i, "Check"));
+            Assert.True(seen.Add((t.Get(i, "Kind"), t.GetInt(i, "Id", -1))), $"line {i} twice");
+        }
+    }
+
+    [DataFact]
+    public void WithoutTheFileTheEnginesOwnTableIsUsedWhereTheNamesAgree()
+    {
+        const int Stoneskin = 172, GreaterStoneskin = 74, IronGolem = 89, Permanent = 2;
+        var (w, area) = Make();
+        var t = Human(w, area, 6);
+        var e = Reduction(w, 10, 5);
+        e.SpellId = Stoneskin;
+        w.System<EffectSystem>().Apply(e, Permanent, t, 0);
+        Assert.Equal("adamantine", t.Effects.Single(x => x.Type == e.Type).Strings[ForkReduction.BypassString]);
+        t.Effects.Clear();
+        e = Reduction(w, 20, 5);
+        e.SpellId = GreaterStoneskin;                                           // no entry in the book: the power says
+        w.System<EffectSystem>().Apply(e, Permanent, t, 0);
+        Assert.Equal("", t.Effects.Single(x => x.Type == e.Type).Strings[ForkReduction.BypassString]);
+        t.Effects.Clear();
+
+        Give(w, t, CreatureHide, EquipSlot.CreatureArmour, Ip(IpReduction, subType: 2, cost: 6));
+        t.AppearanceType = IronGolem;
+        Assert.Equal(0, ItemPropertyRules.ItemDamageReduction(w, t, ForkReduction.Blow(w, 0, Adamantine, 0)));
+        Assert.Equal(30, ItemPropertyRules.ItemDamageReduction(w, t, ForkReduction.Blow(w, 5, Magic, 0)));
+
+        // Another set of haks has something else in that row: the line doesn't count.
+        var source = new MemorySource("other appearances");
+        source.Set(ResKey.Of("appearance", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   LABEL\r\n" + string.Concat(Enumerable.Range(0, 90).Select(i => i + " Cow\r\n"))));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(0, ItemPropertyRules.ItemDamageReduction(w, t, ForkReduction.Blow(w, 5, Magic, 0)));
+    }
+
+    [DataFact]
     public void ByTheBookTheTraitsDecide()
     {
         var (w, area) = Make();
@@ -156,7 +265,7 @@ public class ForkReductionTests
         Assert.Equal(15, Through(w, t, 20, null));                              // no power makes a cut a blow
         Assert.Equal(20, Through(w, t, 0, null, CombatK.DamageBludgeoning));
         e.Strings[ForkReduction.BypassString] = "-";
-        Assert.Equal(15, Through(w, t, 20, (BlowTraits)~0));
+        Assert.Equal(15, Through(w, t, 20, (BlowTraits)~0 & ~BlowTraits.Spell));      // all but a spell
         Assert.Equal(20, Through(w, t, 0, null, CombatK.DamageFire));           // energy isn't reduced
         e.Strings[ForkReduction.BypassString] = "no such thing";
         Assert.Equal(20, Through(w, t, 0, Slash | Magic));                      // falls back to the power

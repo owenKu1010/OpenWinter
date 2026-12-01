@@ -140,9 +140,20 @@ public static class ItemPropertyRules
     public static int ItemDamageReduction(World w, GameObject o, ReductionBlow blow)
     {
         int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = ForkDragons.DamageReduction(w, o, blow.EffectivePower);
-        foreach (var ip in Equipped(o))
-            if (ip.Type == prop && blow.StoppedBy(ProtectionPower(ip.SubType)))
-                best = Math.Max(best, Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue));
+        if (o is not Creature c) return best;
+        // A monster's own reduction is its hide's; by the book what overcomes it is in fork_reduction.2da.
+        var hide = blow.Tabletop ? ForkReduction.Hide(w, c) : null;
+        foreach (var (slot, item) in c.Equipment)
+            foreach (var ip in item.Properties)
+            {
+                if (ip.Type != prop || !Inventory.ItemPropertyEffects.Active(ip)) continue;
+                int amount = Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue);
+                if (hide is { } own && slot == EquipSlot.CreatureArmour)
+                {
+                    if (blow.StoppedBy(own.Bypass)) best = Math.Max(best, own.Amount > 0 ? own.Amount : amount);
+                }
+                else if (blow.StoppedBy(ProtectionPower(ip.SubType))) best = Math.Max(best, amount);
+            }
         return best;
     }
 

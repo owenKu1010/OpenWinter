@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
@@ -10,6 +12,8 @@ public enum BlowTraits
 {
     None = 0, Magic = 1, Epic = 2, Good = 4, Evil = 8, Lawful = 16, Chaotic = 32,
     Silver = 64, ColdIron = 128, Adamantine = 256, Bludgeoning = 512, Piercing = 1024, Slashing = 2048,
+    /// <summary>Damage of a spell: no damage reduction stops it.</summary>
+    Spell = 4096,
 }
 
 /// <summary>
@@ -55,13 +59,16 @@ public sealed class ReductionBypass
 public readonly record struct ReductionBlow(int Power, bool Tabletop, BlowTraits Traits)
 {
     /// <summary>The damage power the blow comes to where only a power is known (a dragon's reduction).</summary>
-    public int EffectivePower => !Tabletop ? Power : (Traits & BlowTraits.Epic) != 0 ? ForkReduction.PowerPlus6 : (Traits & BlowTraits.Magic) != 0 ? 1 : 0;
+    public int EffectivePower => !Tabletop ? Power : (Traits & (BlowTraits.Epic | BlowTraits.Spell)) != 0 ? ForkReduction.PowerPlus6 : (Traits & BlowTraits.Magic) != 0 ? 1 : 0;
 
     /// <summary>Whether a reduction that has only a damage power stops the blow.</summary>
-    public bool StoppedBy(int power) => Tabletop ? !ForkReduction.FromPower(power).OvercomeBy(Traits) : Power < power;
+    public bool StoppedBy(int power) => Tabletop ? (Traits & BlowTraits.Spell) == 0 && !ForkReduction.FromPower(power).OvercomeBy(Traits) : Power < power;
+
+    /// <summary>Whether a reduction that this overcomes stops the blow (tabletop rules only).</summary>
+    public bool StoppedBy(ReductionBypass bypass) => (Traits & BlowTraits.Spell) == 0 && !bypass.OvercomeBy(Traits);
 
     /// <summary>Whether an EffectDamageReduction stops the blow.</summary>
-    public bool StoppedBy(Effect e) => Tabletop ? !ForkReduction.Of(e).OvercomeBy(Traits) : Power < e.Ints[1];
+    public bool StoppedBy(Effect e) => Tabletop ? (Traits & BlowTraits.Spell) == 0 && !ForkReduction.Of(e).OvercomeBy(Traits) : Power < e.Ints[1];
 }
 
 /// <summary>
@@ -69,7 +76,7 @@ public readonly record struct ReductionBlow(int Power, bool Tabletop, BlowTraits
 /// overcomes it is magic, epic, an alignment, a material or a kind of damage, not how many plusses. Sources: the SRD's
 /// Damage Reduction, Magic Weapons, Special Materials and Monk.
 /// </summary>
-public static class ForkReduction
+public static partial class ForkReduction
 {
     /// <summary>DAMAGE_POWER_* counts +1 to +5, then ENERGY (6), then +6 (7) and up.</summary>
     public const int PowerEnergy = 6, PowerPlus6 = 7;
@@ -90,6 +97,57 @@ public static class ForkReduction
     /// <summary>What overcomes a damage reduction effect: what it says itself, else what its power comes to.</summary>
     public static ReductionBypass Of(Effect e) =>
         e.Strings[BypassString] is { Length: > 0 } text && ReductionBypass.Parse(text) is { } own ? own : FromPower(e.Ints[1]);
+
+    /// <summary>
+    /// fork_reduction.2da (Kind, Id, Amount, Bypass): what the book says overcomes a spell's reduction (Kind "spell", Id
+    /// its spells.2da row) or a monster's own (Kind "appearance", Id its appearance.2da row), where the game's data
+    /// says only "+N". Amount, when given, replaces the game's. Check, when given, is what the row's label (spells.2da
+    /// Label, appearance.2da LABEL) must contain, "+" for all of the words and "|" for either: another set of haks may
+    /// have something else in that row. Without the file the engine's own table (<see cref="BuiltInText"/>) is used.
+    /// Tabletop rules only.
+    /// </summary>
+    public const string Table = "fork_reduction";
+    static readonly ConditionalWeakTable<TwoDA, Dictionary<(bool Spell, int Id), (int Amount, string Text, ReductionBypass Bypass, string Check)>> Lists = new();
+    static readonly TwoDA BuiltIn = TwoDA.Parse(System.Text.Encoding.ASCII.GetBytes(BuiltInText));
+
+    static (int Amount, string Text, ReductionBypass Bypass)? Listed(World w, bool spell, int id)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (t.RowCount == 0) t = BuiltIn;
+        var list = Lists.GetValue(t, static t =>
+        {
+            var d = new Dictionary<(bool, int), (int, string, ReductionBypass, string)>();
+            for (int i = 0; i < t.RowCount; i++)
+            {
+                string kind = t.Get(i, "Kind") ?? "", text = t.Get(i, "Bypass") ?? "";
+                bool spell = kind.Equals("spell", StringComparison.OrdinalIgnoreCase);
+                if ((spell || kind.Equals("appearance", StringComparison.OrdinalIgnoreCase)) && t.GetInt(i, "Id", -1) is >= 0 and var id
+                    && ReductionBypass.Parse(text) is { } bypass)
+                    d[(spell, id)] = (t.GetInt(i, "Amount", 0), text, bypass, t.Get(i, "Check") ?? "");
+            }
+            return d;
+        });
+        if (!list.TryGetValue((spell, id), out var found)) return null;
+        if (found.Check.Length > 0)
+        {
+            string label = (spell ? w.Resources.TwoDA("spells").Get(id, "Label") : w.Resources.TwoDA("appearance").Get(id, "LABEL")) ?? "";
+            if (!found.Check.Split('|').Any(words => words.Split('+').All(word => label.Contains(word, StringComparison.OrdinalIgnoreCase)))) return null;
+        }
+        return (found.Amount, found.Text, found.Bypass);
+    }
+
+    /// <summary>A spell's damage reduction being applied: what the book says overcomes it, unless the effect says itself.</summary>
+    public static void Stamp(World w, Effect e)
+    {
+        if (e.SpellId < 0 || e.Type != EffectConstants.Of(w).DamageReduction || e.Strings[BypassString].Length > 0 || !Pnp(w)) return;
+        if (Listed(w, true, e.SpellId) is not { } listed) return;
+        e.Strings[BypassString] = listed.Text;
+        if (listed.Amount > 0) e.Ints[0] = listed.Amount;
+    }
+
+    /// <summary>What the book says of the reduction of a creature that looks like this one (its hide's), or null.</summary>
+    public static (int Amount, ReductionBypass Bypass)? Hide(World w, Creature c) =>
+        Listed(w, false, c.AppearanceType) is { } listed ? (listed.Amount, listed.Bypass) : null;
 
     /// <summary>The traits a blow has by its damage power alone (EffectDamage, NWNX DealDamage).</summary>
     public static BlowTraits TraitsOfPower(int power) =>
@@ -181,7 +239,7 @@ public static class ForkReduction
         }
         if (c.Equipment.TryGetValue(EquipSlot.CreatureArmour, out var hide))
             foreach (var p in hide.Properties)
-                if (p.Valid && p.Type == IpReduction) Add(FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
+                if (p.Valid && p.Type == IpReduction) Add(Hide(w, c)?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }
