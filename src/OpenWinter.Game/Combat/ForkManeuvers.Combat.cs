@@ -10,6 +10,10 @@ public sealed partial class CombatSystem
     public bool ManeuverBusy(Creature c) => TryState(c) is { } s && (_world.Time < s.SpellRoundEnd
         || s.RoundStart >= 0 && s.NextAttack > 0 && _world.Time < s.RoundStart + s.RoundLength);
 
+    /// <summary>Has swung within its round: its running round of attacks, or the last six seconds.</summary>
+    public bool AttackedThisRound(Creature c) => TryState(c) is { } s && (_world.Time - s.LastSwingAt < RoundSeconds
+        || s.RoundStart >= 0 && s.NextAttack > 0 && _world.Time < s.RoundStart + s.RoundLength);
+
     /// <summary>The round is spent: no attacks left in the one running, and no new one for six seconds.</summary>
     void SpendRound(Creature c)
     {
@@ -40,17 +44,23 @@ public sealed partial class CombatSystem
         if (main != null && r.Stats(main).Ranged) return "You need a melee weapon for that.";
         if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null ? "There is nobody to help here." : null;
         if (_world.RefusesPvp(c, target)) return BadTarget;
+        if (kind == ForkManeuvers.Kind.Trip)
+            return target.Size > c.Size + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
+        if (kind == ForkManeuvers.Kind.Disarm)
+            return DisarmedItem(target) is not { } held ? "The target holds no weapon." : !target.Disarmable || held.Plot ? "The target can't be disarmed." : null;
         if (main == null || r.Stats(main).Type == 1) return "You need a slashing or bludgeoning weapon to sunder.";
         bool shield = kind == ForkManeuvers.Kind.SunderShield;
         if (SunderedItem(target, shield) is not { } item) return shield ? "The target holds no shield." : "The target holds no weapon.";
         return item.Plot ? "That can't be damaged." : null;
     }
 
+    static bool HasKnockdown(Creature c) => c.Effects.Any(e => e.Type == CombatK.EffectKnockdown);
+
     /// <summary>Opposed attack roll modifiers: two-handed +4, light -4; the larger +4 per size category; Improved Sunder +4.</summary>
     public int SunderModifier(Creature c, Item? weapon, Creature other, bool improved)
     {
         int m = weapon == null || ForkSunder.IsShield(_world, weapon) ? 0
-            : ForkSunder.GripOf(_world, weapon) switch { ForkSunder.Grip.TwoHanded => 4, ForkSunder.Grip.Light => -4, _ => 0 };
+            : ForkWeapons.GripOf(_world, c, weapon) switch { ForkSunder.Grip.TwoHanded => 4, ForkSunder.Grip.Light => -4, _ => 0 };
         return m + 4 * Math.Max(0, c.Size - other.Size) + (improved ? 4 : 0);
     }
 
@@ -62,17 +72,10 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r || SunderedItem(target, shield) is not { } item) return false;
         SpendRound(c);
-        bool improved = ForkManeuvers.HasImprovedSunder(_world, c);
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder);
         // Judged before the sunder itself puts the target in combat: one taken unawares makes none.
         bool provokes = !improved && Threatens(target, c);
-        TellAttacked(c, target);
-        foreach (var fighter in new[] { c, target })
-        {
-            State(fighter).LastHostile = _world.Time;
-            if (!fighter.InCombat) { fighter.InCombat = true; _world.MarkChanged(fighter); PrcManeuvers.RefreshOnEncounterStart(_world, fighter); }
-        }
-        State(target).LastAttacker = c.Id;
-        Society.SocietyService.SetLastHostileActor(_world, target, c);
+        BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || item.IsDestroyed || r.Weapons(c).Main is not { } weapon) return false;
 

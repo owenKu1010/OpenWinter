@@ -2189,6 +2189,21 @@ Sunder failed ({0} vs. {1}).	击破失败（{0} 对 {1}）。
 Sunder: destroyed ({0} vs. {1}).	击破：已毁坏（{0} 对 {1}）。
 Sunder: {0} damage ({1} vs. {2}).	击破：造成 {0} 点伤害（{1} 对 {2}）。
 Sunder: the hardness stops the blow ({0} vs. {1}).	击破：伤害没有超过硬度（{0} 对 {1}）。
+Fighting defensively: on	防御式战斗：开
+Fighting defensively: off	防御式战斗：关
+Trip: the touch misses.	绊摔：没有碰到。
+Trip: the target can't be knocked down.	绊摔：目标无法被绊倒。
+Trip: knocked down ({0} vs. {1}).	绊摔：绊倒了（{0} 对 {1}）。
+Trip failed ({0} vs. {1}).	绊摔失败（{0} 对 {1}）。
+Tripped back: dropped the weapon to stay up.	被反绊：丢下武器站稳了。
+Tripped back: knocked down ({0} vs. {1}).	被反绊倒地（{0} 对 {1}）。
+Disarm: the attack of opportunity spoils the attempt.	卸除：被借机攻击打断。
+Disarm: disarmed ({0} vs. {1}).	卸除：武器脱手（{0} 对 {1}）。
+Disarm failed ({0} vs. {1}).	卸除失败（{0} 对 {1}）。
+Disarmed in return ({0} vs. {1}).	被反卸除（{0} 对 {1}）。
+The target is too large.	目标体型太大。
+The target is already down.	目标已经倒地。
+The target can't be disarmed.	目标无法被卸除武器。
 Aid another failed.	协助他人失败。
 Aid another: +2 to hit	协助他人：命中 +2
 Aid another: +2 AC	协助他人：AC +2
