@@ -175,6 +175,258 @@
           "strings": {
             "DIALOG": "ow_ac_portal"
           }
+        },
+        {
+          "tag": "SH_H_1",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            30
+          ],
+          "facing": 0,
+          "name": "武器店一",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_1"
+          }
+        },
+        {
+          "tag": "SH_H_2",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            38
+          ],
+          "facing": 0,
+          "name": "武器店二",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_2"
+          }
+        },
+        {
+          "tag": "SH_H_3",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            46
+          ],
+          "facing": 0,
+          "name": "武器店三",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_3"
+          }
+        },
+        {
+          "tag": "SH_H_4",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            54
+          ],
+          "facing": 0,
+          "name": "魔法店一",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_4"
+          }
+        },
+        {
+          "tag": "SH_H_5",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            62
+          ],
+          "facing": 0,
+          "name": "魔法店二",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_5"
+          }
+        },
+        {
+          "tag": "SH_H_6",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            30
+          ],
+          "facing": 180,
+          "name": "神殿店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_6"
+          }
+        },
+        {
+          "tag": "SH_H_7",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            38
+          ],
+          "facing": 180,
+          "name": "盗贼店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_7"
+          }
+        },
+        {
+          "tag": "SH_H_8",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            46
+          ],
+          "facing": 180,
+          "name": "自然店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_8"
+          }
+        },
+        {
+          "tag": "SH_H_9",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            54
+          ],
+          "facing": 180,
+          "name": "特殊店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_9"
+          }
+        },
+        {
+          "tag": "SH_H_10",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            62
+          ],
+          "facing": 180,
+          "name": "杂货店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_10"
+          }
+        }
+      ],
+      "stores": [
+        {
+          "tag": "ST_H_1",
+          "template": "nw_storeweap001",
+          "at": [
+            15,
+            30
+          ],
+          "facing": 0,
+          "name": "武器店一"
+        },
+        {
+          "tag": "ST_H_2",
+          "template": "nw_storeweap002",
+          "at": [
+            15,
+            38
+          ],
+          "facing": 0,
+          "name": "武器店二"
+        },
+        {
+          "tag": "ST_H_3",
+          "template": "nw_storeweap003",
+          "at": [
+            15,
+            46
+          ],
+          "facing": 0,
+          "name": "武器店三"
+        },
+        {
+          "tag": "ST_H_4",
+          "template": "nw_storemagic001",
+          "at": [
+            15,
+            54
+          ],
+          "facing": 0,
+          "name": "魔法店一"
+        },
+        {
+          "tag": "ST_H_5",
+          "template": "nw_storemagic002",
+          "at": [
+            15,
+            62
+          ],
+          "facing": 0,
+          "name": "魔法店二"
+        },
+        {
+          "tag": "ST_H_6",
+          "template": "nw_storetmple001",
+          "at": [
+            65,
+            30
+          ],
+          "facing": 0,
+          "name": "神殿店"
+        },
+        {
+          "tag": "ST_H_7",
+          "template": "nw_storethief001",
+          "at": [
+            65,
+            38
+          ],
+          "facing": 0,
+          "name": "盗贼店"
+        },
+        {
+          "tag": "ST_H_8",
+          "template": "nw_storenatu001",
+          "at": [
+            65,
+            46
+          ],
+          "facing": 0,
+          "name": "自然店"
+        },
+        {
+          "tag": "ST_H_9",
+          "template": "nw_storespec001",
+          "at": [
+            65,
+            54
+          ],
+          "facing": 0,
+          "name": "特殊店"
+        },
+        {
+          "tag": "ST_H_10",
+          "template": "x2_storegenl001",
+          "at": [
+            65,
+            62
+          ],
+          "facing": 0,
+          "name": "杂货店"
         }
       ]
     }

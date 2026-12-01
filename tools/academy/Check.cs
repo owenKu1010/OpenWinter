@@ -40,7 +40,7 @@ static class Check
         Ok(!w.RulesFixedByModule && w.ClassicRules == classic, "the rules are the host's choice");
 
         // Placeables stand on the ground (waypoints are checked below).
-        foreach (var o in w.AllObjects.OfType<Placeable>().Where(o => o.Tag.StartsWith("BT_")))
+        foreach (var o in w.AllObjects.OfType<Placeable>().Where(o => o.Tag.StartsWith("BT_") || o.Tag.StartsWith("NPC_") || o.Tag.StartsWith("SH_")))
             Ok(o.Area!.Walkmesh.GroundHeight(o.Position.X, o.Position.Y, o.Position.Z, 0.2f, noPlaceables: true) != null, $"{o.Tag} stands on the ground");
         // Every point stands on the ground it asks for.
         using (var points = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(mod, ".points.json"))))
@@ -132,6 +132,12 @@ static class Check
         Talk("NPC_H_TRAINER", "清除");
         Talk("NPC_H_TRAINER", "调整我的阵营", "守序");
         Ok(!log.Any(l => l.Contains("no such item")), "every kit item exists");
+        for (int i = 1; i <= 10; i++)
+        {
+            Talk($"SH_H_{i}");
+            Sim(20);
+            Ok(log.Any(l => l.Contains($"shop ST_H_{i}")), $"shop {i} opens a store");
+        }
 
         Talk("NPC_H_PORTAL", "岸边");
         Ok(Away("WP_H_SHORE") < 2, $"the portal moves to the shore ({Away("WP_H_SHORE"):0.0} m)");

@@ -8,13 +8,20 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Content;
 
 Console.OutputEncoding = Encoding.UTF8;
-if (args.Length < 2 || args[0] is not ("build" or "check" or "has") || (args[0] == "check" && args.Length < 3))
+if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list") || (args[0] == "check" && args.Length < 3))
 {
     Console.Error.WriteLine("academy build <out.mod> | academy check <mod> <folder>");
     return 2;
 }
 var cfg = LocalConfig.Find() ?? throw new InvalidOperationException("config/local.json not found");
 var paths = new GamePaths(cfg.GameRoot, Environment.GetEnvironmentVariable("OW_USER") ?? cfg.UserRoot, "cn");
+if (args[0] == "list")
+{
+    var rm = new ResMan(paths);
+    rm.AddBaseGame(includeUserOverride: false);
+    foreach (var k in rm.All(ResType.FromExtension(args[1])).Select(k => k.ToString()).Where(n => args.Length < 3 || n.StartsWith(args[2], StringComparison.OrdinalIgnoreCase)).Distinct().Order()) Console.WriteLine(k);
+    return 0;
+}
 if (args[0] == "has")
 {
     var rm = new ResMan(paths);

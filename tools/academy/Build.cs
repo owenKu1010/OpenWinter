@@ -10,8 +10,9 @@ sealed record ModuleSpec(string Name, string Description, List<string> Haks, str
 sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "walk");
 sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facing, string Name, string Description = "", int Appearance = -1,
     string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null);
+sealed record StoreSpec(string Tag, string Template, float[] At, float Facing, string Name);
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
-    List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0);
+    List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
 sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs);
@@ -39,7 +40,7 @@ static class Build
             entries.Add(new ErfEntry(name, ResType.FromExtension(ext), data));
         }
         AddScripts(Path.Combine(source, "scripts"), rm, Add);
-        var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)));
+        var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)).Concat((a.Stores ?? []).Select(st => st.Tag)));
         if (tags.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new InvalidDataException($"tag used twice: {twice.Key}");
         foreach (var area in spec.Areas)
         {
@@ -72,6 +73,7 @@ static class Build
         foreach (var a in spec.Areas)
         {
             texts.Add(a.Name);
+            texts.AddRange((a.Stores ?? []).Select(st => st.Name));
             foreach (var p in a.Placeables ?? [])
             {
                 texts.Add(p.Name);
@@ -189,6 +191,17 @@ static class Build
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing)));
         }
         foreach (var p in a.Placeables ?? []) git.GetList("Placeable List").Add(Placeable(p, rm, a.Ground));
+        foreach (var st in a.Stores ?? [])
+        {
+            var g = Gff.Read(rm.Read(st.Template, ResType.Utm) ?? throw new FileNotFoundException(st.Template + ".utm"));
+            g.StructType = 11;
+            float facing = Radians(st.Facing);
+            foreach (var f in g.Fields.Where(f => f.Type == GffType.ResRef && f.Label.StartsWith("On", StringComparison.Ordinal))) f.Value = "";
+            g.SetString("Tag", st.Tag).SetLocString("LocName", new LocString(st.Name))
+                .SetFloat("XPosition", st.At[0]).SetFloat("YPosition", st.At[1]).SetFloat("ZPosition", a.Ground)
+                .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
+            git.GetList("StoreList").Add(g);
+        }
         return (are, git);
     }
 
