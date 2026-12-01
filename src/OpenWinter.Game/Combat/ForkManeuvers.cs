@@ -108,7 +108,13 @@ public static class ForkManeuvers
             Tell(w, c, why);
             return true;
         }
-        if (kind is Kind.Trip or Kind.Disarm or Kind.Grapple) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
+        // A friend nobody is fighting: help with their next skill check.
+        if (kind == Kind.AidAnother && w.Get(target) is Creature friend && w.System<CombatSystem>().AidOpponent(c, friend) == null)
+        {
+            w.System<CombatSystem>().AidSkill(c, friend);
+            return true;
+        }
+        if (kind is Kind.Trip or Kind.Disarm or Kind.Grapple or Kind.SunderWeapon or Kind.SunderShield) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
         if (kind is Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush)
         {
             var rush = new ForkMoveAction { Maneuver = kind, Target = target };
@@ -170,8 +176,9 @@ public static class ForkManeuvers
 }
 
 /// <summary>
-/// A maneuver as a standard action: walks up, waits out an attack round already begun, carries it out and takes up the
-/// rest of the round. Total defence goes on round after round until the fight is over or another order comes.
+/// A maneuver as a standard action (total defence, aid another): walks up, waits out an attack round already begun,
+/// carries it out and takes up the rest of the round. Total defence goes on round after round until the fight is over
+/// or another order comes. (A sunder takes the place of one attack: <see cref="CombatSystem.QueueStrike"/>.)
 /// </summary>
 public sealed class ForkManeuverAction : GameAction
 {
@@ -210,8 +217,8 @@ public sealed class ForkManeuverAction : GameAction
         }
         if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
         if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
-        if (Maneuver == ForkManeuvers.Kind.AidAnother) combat.AidAnother(c, target!);
-        else combat.Sunder(c, foe, shield: Maneuver == ForkManeuvers.Kind.SunderShield);
+        if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
+        combat.AidAnother(c, target!);
         // A player's character goes on fighting afterwards; anyone else's attack is still queued behind this.
         if (c is { IsPC: true, IsDead: false } && c.Actions.Count == 1 && !foe.IsDead) c.Actions.Add(new AttackAction { Target = foe.Id });
         return ActionStatus.Done;

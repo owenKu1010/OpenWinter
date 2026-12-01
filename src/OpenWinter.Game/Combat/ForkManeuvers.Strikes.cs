@@ -4,7 +4,7 @@ using OpenWinter.Game.Rules;
 namespace OpenWinter.Game.Combat;
 
 /// <summary>
-/// The maneuvers made in place of one melee attack (tabletop rules; SRD "Trip", "Disarm"): chosen, they take the place of
+/// The maneuvers made in place of one melee attack (tabletop rules; SRD "Trip", "Disarm", "Sunder"): chosen, they take the place of
 /// the next main-hand attack on that target, at that attack's bonus; the round's other attacks go on.
 /// </summary>
 public sealed partial class CombatSystem
@@ -35,11 +35,13 @@ public sealed partial class CombatSystem
     bool TakeStrike(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
         if (_strikes.Count == 0 || planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId || !_strikes.Remove(c.Id, out var strike)) return false;
-        if (strike.Target != target.Id || target is not Creature t || !ForkManeuvers.Replaces(_world)) return false;
+        bool sunder = strike.Kind is ForkManeuvers.Kind.SunderWeapon or ForkManeuvers.Kind.SunderShield;   // not one of PRC8's
+        if (strike.Target != target.Id || target is not Creature t || !(sunder ? ForkClassRules.Pnp(_world) : ForkManeuvers.Replaces(_world))) return false;
         if (ManeuverRefusal(c, strike.Kind, t) is { } why) { ForkManeuvers.Tell(_world, c, why); return false; }
         State(c).SwingTarget = t.Id;
         State(c).LastSwingAt = _world.Time;
-        if (strike.Kind == ForkManeuvers.Kind.Trip) Trip(c, t, planned.Penalty, swing);
+        if (sunder) Sunder(c, t, strike.Kind == ForkManeuvers.Kind.SunderShield, planned.Penalty, swing);
+        else if (strike.Kind == ForkManeuvers.Kind.Trip) Trip(c, t, planned.Penalty, swing);
         else if (strike.Kind == ForkManeuvers.Kind.Grapple) GrappleAttempt(c, t, planned.Penalty, swing);
         else DisarmAttempt(c, t, planned.Penalty, swing);
         return true;

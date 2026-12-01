@@ -187,8 +187,24 @@ public class ForkManeuversTests
         Assert.True(s.Combat.Sunder(s.Pc, foe, shield: false));
         Assert.True(sword.IsDestroyed);
         Assert.Equal(hp, foe.CurrentHitPoints);                                           // the wielder takes nothing
-        Assert.True(s.Combat.ManeuverBusy(s.Pc));                                         // and the round is spent
+        Assert.False(s.Combat.ManeuverBusy(s.Pc));                                        // one attack's worth: the round isn't spent
         Assert.Null(s.Combat.SunderedItem(foe, shield: false));
+    }
+
+    [DataFact]
+    public void ASunderTakesThePlaceOfTheNextMainHandAttack()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Greatsword));
+        s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, SunderFeat, foe.Id));
+        Assert.Equal(ForkManeuvers.Kind.SunderWeapon, s.Combat.PendingStrike(s.Pc));
+        Assert.IsType<AttackAction>(Assert.Single(s.Pc.Actions));                         // fought as an attack, not a round's action
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, ShieldFeat, foe.Id));                    // no shield there: refused, the first choice stands
+        Assert.Equal(ForkManeuvers.Kind.SunderWeapon, s.Combat.PendingStrike(s.Pc));
+        for (int i = 0; i < 30 && s.Combat.PendingStrike(s.Pc) != ForkManeuvers.Kind.None; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(ForkManeuvers.Kind.None, s.Combat.PendingStrike(s.Pc));              // carried out with that attack
     }
 
     [DataFact]
@@ -658,7 +674,60 @@ public class ForkManeuversTests
         Assert.Equal(ForkManeuvers.Kind.None, s.Combat.PendingStrike(s.Pc));
     }
 
+    /// <summary>
+    /// PRC8's ForcePutDown (its disarm under the classic rules) clears the queue and orders the put-down again at most a
+    /// second apart, less than a player's takes: ordered again for the same item, it goes on from where it was cut short.
+    /// </summary>
+    [DataFact]
+    public void AScriptPutDownOrderedAgainGoesOnFromWhereItWasCutShort()
+    {
+        using var s = new Scene();
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var first = new OpenWinter.Game.Inventory.PutDownItemAction { ItemId = sword.Id };
+        Assert.Equal(ActionStatus.InProgress, first.Step(s.W, s.Pc, 1f));
+        first.Cancel(s.W, s.Pc);
+        var second = new OpenWinter.Game.Inventory.PutDownItemAction { ItemId = sword.Id };
+        Assert.Equal(ActionStatus.InProgress, second.Step(s.W, s.Pc, 0.3f));
+        Assert.Equal(ActionStatus.Done, second.Step(s.W, s.Pc, 0.3f));                    // 1 + 0.3 + 0.3 of the 1.5 seconds
+        Assert.Equal(s.Pc.Area, sword.Area);
+        // Another item starts from nothing.
+        var dagger = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Dagger));
+        var third = new OpenWinter.Game.Inventory.PutDownItemAction { ItemId = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(Dagger)).Id };
+        third.Step(s.W, s.Pc, 1f);
+        third.Cancel(s.W, s.Pc);
+        var fourth = new OpenWinter.Game.Inventory.PutDownItemAction { ItemId = dagger.Id };
+        Assert.Equal(ActionStatus.InProgress, fourth.Step(s.W, s.Pc, 1f));
+        Assert.Null(dagger.Area);
+    }
+
     // ------------------------------------------------------------------ aid another
+
+    [DataFact]
+    public void AidAnotherOnAFriendOutOfAFightHelpsTheirNextSkillCheck()
+    {
+        using var s = new Scene();
+        var friend = s.Spawn(0, 1.2f);
+        s.W.Factions.SetPersonal(friend, s.Pc, 100);
+        s.W.Factions.SetPersonal(s.Pc, friend, 100);
+        const int Spot = 17;
+        int rank = CreatureRules.SkillRank(s.W, s.Pc, Spot);
+        Assert.Null(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.AidAnother, friend));
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, AidFeat, friend.Id));
+        Assert.Empty(s.Pc.Actions);                                                       // an offer, not an action
+        Assert.Equal(0, s.Combat.SkillAidBonus(s.Pc, Spot));                              // the helper's own checks get nothing
+        s.Roll(10 - rank);
+        Assert.Equal(2, s.Combat.SkillAidBonus(friend, Spot));
+        Assert.Equal(0, s.Combat.SkillAidBonus(friend, Spot));                            // used up
+        Assert.True(s.Combat.AidSkill(s.Pc, friend));
+        s.Roll(9 - rank);
+        Assert.Equal(0, s.Combat.SkillAidBonus(friend, Spot));                            // short of DC 10
+        Assert.True(s.Combat.AidSkill(s.Pc, friend));
+        friend.Position = s.Pc.Position + new System.Numerics.Vector3(0, 8, 0);
+        Assert.Equal(0, s.Combat.SkillAidBonus(friend, Spot));                            // too far to help
+        friend.Position = s.Pc.Position + new System.Numerics.Vector3(0, 1.2f, 0);
+        s.Classic();
+        Assert.False(s.Combat.AidSkill(s.Pc, friend));
+    }
 
     [DataFact]
     public void AidAnotherHelpsTheNextAttackOrAgainstTheNextOne()
