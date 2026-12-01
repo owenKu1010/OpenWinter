@@ -56,6 +56,7 @@
 | `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
 | `OW_DROP_WEAPON` | 立刻放下手中武器 |
 | `OW_TRIP_DROP` | 1＝绊摔失败时可丢下武器 |
+| `OW_OVERRUN_AVOID` | 玩家生物：1＝被冲越时闪开而不是挡（有精通冲越则无效） |
 | `OW_END` | 1＝额外攻击与投掷用双头武器的另一端 |
 | `OW_BLEED` `OW_FEINT_BY` | 流血伤口模式；物件：谁对它佯攻成功 |
 | `OW_DSTUDY_TARGET` `OW_DSTUDY_DC` `OW_DSTUDY_READY` | 研究目标的致死攻击（目标是物件） |
@@ -109,7 +110,7 @@
 `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
 `OW_FATIGUE`（也是效果标签） `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_UNTIL_REST_FATIGUE` `OW_UNTIL_REST_DRY`
 `OW_DRY_HOURS` `OW_HUNGER_HOURS` `OW_THIRST_NL` `OW_HUNGER_NL` `OW_WEATHER_NL`
-`OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY`
+`OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_CHARGE_AC`
 `OW_PERF`（环境变量）
 
 ## 资料表
@@ -146,7 +147,7 @@
 | `fork_subtype` | Subtype Appearance | 元素子类 |
 | `fork_terrain` | Tileset Terrain | 地砖集当作哪种地形 |
 | `fork_itemhp` | BaseItem Hardness HP | 物品的硬度与生命值（击破） |
-| `fork_maneuver` | Feat Spell Kind | 哪个专长、或选单专长的哪个选项（Spell）是哪个战斗动作 |
+| `fork_maneuver` | Feat Spell Kind | 哪个专长、或选单专长的哪个选项（Spell）是哪个战斗动作（Kind 含 BullRush Overrun Charge ChargeBullRush ImprovedBullRush ImprovedOverrun） |
 | `fork_weaponuse` | BaseItem Trip Disarm Drop | 武器可否绊摔、卸除加值、被反绊时可否丢下 |
 | `fork_stable` | Race Feat Bonus | 特别稳固的种族或专长（抵抗绊摔等） |
 | `fork_defend` | Class MinLevel | 防御式战斗与全力防御加上等级的职业 |

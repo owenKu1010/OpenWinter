@@ -2252,3 +2252,18 @@ Animal speech, {0}: I see {1}. Keep away from me!	{0}说：「我看见了：{1}
 Animal speech, {0}: I see {1}.	{0}说：「我看见了：{1}。」
 Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近没什么动静。 别靠近我！」
 Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
+You have already overrun someone this round.	这一轮你已经冲越过了。
+You are too tired to charge.	你太疲乏，不能冲锋。
+You can't move.	你不能移动。
+You are too close to charge.	离得太近，不能冲锋。
+Your target is too far away to charge.	目标太远，冲锋够不到。
+You can't see your target.	看不见目标。
+There is no clear way to charge.	去路不畅，不能冲锋。
+Bull rush: pushed back {0} feet ({1} vs. {2}).	冲撞：把对方推退 {0} 尺（{1} 对 {2}）。
+Bull rush: the target has no room to go back ({0} vs. {1}).	冲撞：对方身后没有退路（{0} 对 {1}）。
+Bull rush failed ({0} vs. {1}).	冲撞失败（{0} 对 {1}）。
+Overrun: the target steps aside.	冲越：对方闪到一旁。
+Overrun: ridden down ({0} vs. {1}).	冲越：把对方撞倒（{0} 对 {1}）。
+Overrun failed ({0} vs. {1}).	冲越失败（{0} 对 {1}）。
+Overrun: the mover falls.	冲越：冲撞的人摔倒了。
+You can't take a 5-foot step in the round of a charge.	冲锋的这一轮不能用 5 尺快步。
