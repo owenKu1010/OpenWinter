@@ -80,11 +80,12 @@ public static partial class ForkReduction
         66   LanternArchon      appearance  103     10      evil+magic                Lantern
         67   IntellectDevourer  appearance  117     10      adamantine                Intellect
         68   SlaadDeath         appearance  152     10      lawful                    Slaad+Death
-        69   SlaadBlack         appearance  426     ****    epic                      Slaad+Black
-        70   SlaadWhite         appearance  427     ****    epic                      Slaad+White
-        71   GolemDiamond       appearance  149     15      adamantine                Golem+Diamond
-        72   GolemEmerald       appearance  169     10      adamantine                Golem+Emerald
-        73   GolemRuby          appearance  173     10      adamantine                Golem+Ruby
-        74   GolemDemonflesh    appearance  468     10      adamantine+good           Golem+Demonflesh
+        69   SlaadGray          appearance  153     10      lawful                    Slaad+Gray
+        70   SlaadBlack         appearance  426     ****    epic                      Slaad+Black
+        71   SlaadWhite         appearance  427     ****    epic                      Slaad+White
+        72   GolemDiamond       appearance  149     15      adamantine                Golem+Diamond
+        73   GolemEmerald       appearance  169     10      adamantine                Golem+Emerald
+        74   GolemRuby          appearance  173     10      adamantine                Golem+Ruby
+        75   GolemDemonflesh    appearance  468     10      adamantine+good           Golem+Demonflesh
         """;
 }
