@@ -244,6 +244,32 @@ public static partial class ForkReduction
         return traits;
     }
 
+    const int FeatBarbarian1 = 196, FeatBarbarian2 = 332, FeatBarbarian3 = 333, FeatBarbarian4 = 334, FeatBarbarianEpic = 1067;
+    const int FeatDefender = 948, FeatPerfectSelf = 216, FeatEpic3 = 492, FeatEpic6 = 493, FeatEpic9 = 494;
+
+    /// <summary>
+    /// The reduction a class or a feat gives, against a blow. By the book (SRD Barbarian, Dwarven Defender, Monk, the
+    /// epic feat Damage Reduction): a barbarian 1/- at 7th level and one more every three, a dwarven defender 3/- at 6th
+    /// and three more every four, of which the better counts; the epic feat's 3, 6 or 9 adds to it; Perfect Self is
+    /// 10/magic. In the classic game the feats decide as in the original: the barbarian's 1 to 4 at levels 11 to 20 and
+    /// one more every three past 20, the defender's the same as by the book, Perfect Self 20/+1, and all of them add up.
+    /// </summary>
+    public static int OfClass(World w, GameObject o, ReductionBlow blow)
+    {
+        if (o is not Creature c || (blow.Traits & BlowTraits.Spell) != 0) return 0;
+        bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+        int barbarian = CreatureRules.ClassLevel(c, NwRules.ClassBarbarian), defender = CreatureRules.ClassLevel(c, NwRules.ClassDwarvenDefender);
+        int epic = Has(FeatEpic9) ? 9 : Has(FeatEpic6) ? 6 : Has(FeatEpic3) ? 3 : 0;
+        int ofDefender = defender >= 6 && (blow.Tabletop || Has(FeatDefender)) ? 3 + 3 * ((defender - 6) / 4) : 0;
+        if (blow.Tabletop)
+        {
+            int always = Math.Max(barbarian >= 7 ? (barbarian - 4) / 3 : 0, ofDefender) + epic;
+            return Math.Max(always, Has(FeatPerfectSelf) && blow.StoppedBy(ReductionBypass.Magic) ? 10 : 0);
+        }
+        int ofBarbarian = Has(FeatBarbarianEpic) ? 4 + Math.Max(0, (barbarian - 20) / 3) : Has(FeatBarbarian4) ? 4 : Has(FeatBarbarian3) ? 3 : Has(FeatBarbarian2) ? 2 : Has(FeatBarbarian1) ? 1 : 0;
+        return Math.Max(ofBarbarian + ofDefender + epic, Has(FeatPerfectSelf) && blow.Power < 1 ? 20 : 0);
+    }
+
     /// <summary>GetIsWeaponEffective by the book: whether the weapon overcomes every reduction the target has.</summary>
     public static bool WeaponEffective(World w, Creature attacker, Item? weapon, GameObject target, bool offHand)
     {

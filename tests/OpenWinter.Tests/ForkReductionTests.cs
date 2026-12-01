@@ -232,9 +232,9 @@ public class ForkReductionTests
         Assert.Equal("adamantine", t.Effects.Single(x => x.Type == e.Type).Strings[ForkReduction.BypassString]);
         t.Effects.Clear();
         e = Reduction(w, 20, 5);
-        e.SpellId = GreaterStoneskin;                                           // no entry in the book: the power says
+        e.SpellId = GreaterStoneskin;                                           // no entry in the book: ruled like stoneskin
         w.System<EffectSystem>().Apply(e, Permanent, t, 0);
-        Assert.Equal("", t.Effects.Single(x => x.Type == e.Type).Strings[ForkReduction.BypassString]);
+        Assert.Equal("adamantine", t.Effects.Single(x => x.Type == e.Type).Strings[ForkReduction.BypassString]);
         t.Effects.Clear();
 
         Give(w, t, CreatureHide, EquipSlot.CreatureArmour, Ip(IpReduction, subType: 2, cost: 6));
@@ -248,6 +248,40 @@ public class ForkReductionTests
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         Assert.Equal(0, ItemPropertyRules.ItemDamageReduction(w, t, ForkReduction.Blow(w, 5, Magic, 0)));
+    }
+
+    [DataFact]
+    public void ClassesAndFeatsGiveTheirOwn()
+    {
+        const int Barbarian = 0, Monk = 5, Defender = 36, Barbarian1 = 196, PerfectSelf = 216, Epic3 = 492, DefenderFeat = 948;
+        int Soak(World w, Creature c, BlowTraits traits, int power = 0) => ItemPropertyRules.ItemDamageReduction(w, c, ForkReduction.Blow(w, power, traits, 0));
+        var (w, area) = Make();
+        // By the book the level decides: 1/- at 7th, 2/- at 10th, 5/- at 19th; nothing overcomes it but a spell.
+        Assert.Equal(0, Soak(w, Human(w, area, 1, Barbarian, 6), None));
+        Assert.Equal(1, Soak(w, Human(w, area, 2, Barbarian, 7), Magic | Epic | Adamantine));
+        Assert.Equal(5, Soak(w, Human(w, area, 3, Barbarian, 19), None));
+        Assert.Equal(0, Soak(w, Human(w, area, 4, Barbarian, 19), BlowTraits.Spell));
+        Assert.Equal(3, Soak(w, Human(w, area, 5, Defender, 6), None));
+        Assert.Equal(6, Soak(w, Human(w, area, 6, Defender, 10), None));
+        // The epic feat adds to the class's; two classes don't add to each other.
+        var both = Human(w, area, 7, Barbarian, 10, Epic3);
+        both.Classes.Add(new CreatureClass { Class = Defender, Level = 6 });
+        Assert.Equal(6, Soak(w, both, None));
+        // Perfect Self: 10/magic.
+        var monk = Human(w, area, 8, Monk, 20, PerfectSelf);
+        Assert.Equal(10, Soak(w, monk, None));
+        Assert.Equal(0, Soak(w, monk, Magic));
+
+        // The classic game: the feats decide, they add up, and Perfect Self is 20/+1.
+        var (old, oldArea) = Make(classic: true);
+        Assert.Equal(0, Soak(old, Human(old, oldArea, 1, Barbarian, 7), None));
+        Assert.Equal(1, Soak(old, Human(old, oldArea, 2, Barbarian, 11, Barbarian1), None, 5));
+        var sum = Human(old, oldArea, 3, Barbarian, 11, Barbarian1, DefenderFeat, Epic3);
+        sum.Classes.Add(new CreatureClass { Class = Defender, Level = 6 });
+        Assert.Equal(7, Soak(old, sum, None));
+        var oldMonk = Human(old, oldArea, 4, Monk, 20, PerfectSelf);
+        Assert.Equal(20, Soak(old, oldMonk, None));
+        Assert.Equal(0, Soak(old, oldMonk, None, 1));
     }
 
     [DataFact]

@@ -139,7 +139,7 @@ public static class ItemPropertyRules
     /// <summary>The same, against a blow.</summary>
     public static int ItemDamageReduction(World w, GameObject o, ReductionBlow blow)
     {
-        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = ForkDragons.DamageReduction(w, o, blow.EffectivePower);
+        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow));
         if (o is not Creature c) return best;
         // A monster's own reduction is its hide's; by the book what overcomes it is in fork_reduction.2da.
         var hide = blow.Tabletop ? ForkReduction.Hide(w, c) : null;
