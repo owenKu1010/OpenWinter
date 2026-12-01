@@ -138,6 +138,7 @@ public static partial class ProgressionRules
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
+        GreatAbilities.Gain(s, s.Feats.Except(c.Feats));
         PlanSpells(w, s, ch, plan, cc, player);
 
         // Familiar and animal companion types come with the feats that summon them, and can be chosen again at every
