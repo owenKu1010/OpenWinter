@@ -47,6 +47,9 @@ public static class Movement
     public static void Step(World world, Creature c, float dt)
     {
         if (c.Area == null) return;
+        // Held by a gate (World.ActGates): it stays where it is and keeps its path.
+        if (world.ActGates.Holds(c)) return;
+        using var acting = world.Acting(c);
         if (Rules.CreatureRules.StepAltitude(c, dt)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
