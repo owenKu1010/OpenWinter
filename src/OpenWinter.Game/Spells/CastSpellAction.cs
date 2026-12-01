@@ -362,7 +362,7 @@ public sealed partial class CastSpellAction : GameAction
         if (s != ActionStatus.InProgress) _move = null;
         // Blocked by another creature on the way (casters crowding one target): wait a moment and go round, as the
         // original's casters do (cast_crowd: six casters abreast all reach a touch target), rather than give up.
-        if (s == ActionStatus.Failed && owner is Creature { } blocked && blocked.LastBlockedAt == world.GameTime && t != null && !t.IsDestroyed
+        if (s == ActionStatus.Failed && owner is Creature { } blocked && blocked.LastBlockedAt == world.ActionGameTime && t != null && !t.IsDestroyed
             && (_blockedSince ??= world.Time) > world.Time - 30)
             return ActionStatus.InProgress;
         return s;

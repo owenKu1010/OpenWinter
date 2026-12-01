@@ -142,7 +142,7 @@ static class ItemPropertyFunctions
     {
         var ip = c.IP(0);
         if (!ip.Valid || ip.DurationType != K(c).Temporary) return 0;
-        return ip.ExpiresAt == 0 ? (int)ip.Duration : (int)Math.Max(0, ip.ExpiresAt - c.World.Time);
+        return ip.ExpiresAt == 0 ? (int)ip.Duration : (int)Math.Max(0, ip.ExpiresAt - c.World.RuleTime);
     }
     [NwFunc("GetItemPropertyUsesPerDayRemaining")]
     static object? UsesPerDayRemaining(Call c)

@@ -26,6 +26,10 @@ public partial class CharacterSelectPanel : Control
     public RulesChooser? Rules;
     OptionButton _rules = null!;
     Label _rulesLabel = null!;
+    /// <summary>The turn-based combat switch (unfinished), offered beside the rules choice when this player hosts the game (else null).</summary>
+    public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
+    public TurnBasedChooser? TurnBased;
+    CheckBox _turnBased = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -155,8 +159,11 @@ public partial class CharacterSelectPanel : Control
         _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
         _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
-        _rules.ItemSelected += index => Rules?.Choose(index == 1);
+        _rules.ItemSelected += index => { Rules?.Choose(index == 1); RefreshTurnBased(); };
         Bottom(_rules);
+        _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
+        Bottom(_turnBased);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -191,6 +198,19 @@ public partial class CharacterSelectPanel : Control
         Session.CharacterListReceived += Show;
     }
 
+    /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
+    void RefreshTurnBased()
+    {
+        _turnBased.Visible = TurnBased != null;
+        if (TurnBased == null) return;
+        bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
+        _turnBased.SetPressedNoSignal(TurnBased.On());
+        _turnBased.Disabled = fixedByModule || classic;
+        _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
+            : classic ? "Turn-based combat has no effect under the classic rules."
+            : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
+    }
+
     /// <summary>Shows the list again (back from character creation).</summary>
     public void Reopen()
     {
@@ -211,6 +231,7 @@ public partial class CharacterSelectPanel : Control
                 ? "This module sets the rules itself."
                 : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.");
         }
+        RefreshTurnBased();
         _heroes.Clear();
         if (m.Mode == VaultMode.Server) _heroes.AddRange(m.Characters.Select(c => new Hero { Entry = c }));
         else _heroes.AddRange(ReadLocalVault());
