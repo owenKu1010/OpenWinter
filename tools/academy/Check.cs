@@ -380,7 +380,7 @@ static class Check
         }
         // Kits stack and weigh: each is counted, and carried, on its own.
         void Empty() { foreach (var item in Pc().Inventory.ToList()) server.World.Destroy(item); Sim(1); }
-        foreach (var kit in new[] { "战士", "神术", "奥术", "潜行" })
+        foreach (var kit in new[] { "战士", "神术", "奥术", "潜行", "异种武器", "超魔试验" })
         {
             Empty();
             var had = new HashSet<Item>();
@@ -596,6 +596,7 @@ static class Check
             Fight("叫出来");
             Sim(1);
             Ok(Foes().Count == 1 && Foes().All(f => f.TotalLevel == 3), "and the numbers are back: strength 3, one foe");
+            Ok(Pc().Area?.Are.GetInt("PlayerVsPlayer", 3) == 2, "the arena is open to fighting between players");
             Fight("回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the arena's desk leads back to the hall");
@@ -616,6 +617,18 @@ static class Check
             Ok(Pc().Area?.ResRef == "ac_hall", "the dark room's desk leads back to the hall");
         }
 
+        Portal("机动场", "ac_move");
+        {
+            Go("WP_M_START", 15);
+            Ok(Pc().Area?.ResRef == "ac_move" && Away("WP_M_START") < 2, "the mobility ground: the player stands at its start");
+            Ok(server.World.ByTag("TG_M_DUMMY").Count > 0 && server.World.ByTag("SG_M_10").Count > 0 && server.World.ByTag("SG_M_30").Count > 0, "a runway with two marks and a target");
+            Ok(Enumerable.Range(1, 4).All(n => server.World.ByTag("PL_M_C" + n).Count > 0), "four pieces of cover lie at the north end");
+            Ok(server.World.ByTag("WP_M_FAR").Count > 0 && server.World.ByTag("WP_M_COVER").Count > 0, "the far bank and the cover field have their points");
+            Desk("NPC_M_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the mobility ground's desk leads back to the hall");
+        }
+
         Portal("专题厅", "ac_study");
         {
             Go("WP_R_START", 15);
@@ -628,6 +641,9 @@ static class Check
             }
             Ok(server.World.ByTag("TG_R_DISG1").Count > 0 && server.World.ByTag("TG_R_DISG2").Count > 0, "two friendly humanoids stand to be imitated");
             Ok(server.World.ByTag("PL_R_CHEST").OfType<Placeable>().Any(ch => ch.Locked && ch.OpenLockDC == 20), "the chest is locked, check 20");
+            Ok(Enumerable.Range(1, 3).All(n => server.World.ByTag("TP_R_" + n).Count > 0), "three traps lie in the path");
+            Desk("NPC_R_DESK", "陌生文字");
+            Ok(log.Any(l => l.Contains("academy|docs given")), "a text in a strange tongue and a document are handed out");
             Desk("NPC_R_DESK", "清走对手");
             Ok(server.World.ByTag("FO_R").OfType<Creature>().Count(c => !c.IsDead) == 0, "the study's foes are sent away");
             Desk("NPC_R_DESK", "回庭院");

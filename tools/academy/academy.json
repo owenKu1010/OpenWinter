@@ -1961,7 +1961,8 @@
             "T10": "10：巴洛魔首领（原版 13 级）"
           }
         }
-      ]
+      ],
+      "pvp": 2
     },
     {
       "resref": "ac_dark",
@@ -2224,6 +2225,153 @@
           ],
           "facing": 270,
           "friend": true
+        }
+      ]
+    },
+    {
+      "resref": "ac_move",
+      "tag": "AC_MOVE",
+      "name": "机动场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass",
+        "W": "water"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTGTTT",
+        "TGGGGGT",
+        "TWWWWWT",
+        "TWWWWWT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_M_START",
+          "at": [
+            30,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_M_FAR",
+          "at": [
+            30,
+            72
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_M_COVER",
+          "at": [
+            30,
+            100
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_M_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            12
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "机动场：跑道、水道、窄门、掩体。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_move"
+          }
+        },
+        {
+          "tag": "SG_M_10",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            24
+          ],
+          "facing": 270,
+          "name": "10 尺（冲锋）",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_M_30",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            34
+          ],
+          "facing": 270,
+          "name": "30 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "PL_M_C1",
+          "template": "plc_boulder",
+          "at": [
+            20,
+            104
+          ],
+          "facing": 0,
+          "name": "岩石（掩蔽）"
+        },
+        {
+          "tag": "PL_M_C2",
+          "template": "plc_boulder",
+          "at": [
+            40,
+            104
+          ],
+          "facing": 0,
+          "name": "岩石（掩蔽）"
+        },
+        {
+          "tag": "PL_M_C3",
+          "template": "plc_box1",
+          "at": [
+            30,
+            112
+          ],
+          "facing": 0,
+          "name": "木箱（矮掩体）"
+        },
+        {
+          "tag": "PL_M_C4",
+          "template": "plc_barrel",
+          "at": [
+            50,
+            112
+          ],
+          "facing": 0,
+          "name": "木桶（矮掩体）"
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_M_DUMMY",
+          "template": "nw_bandit001",
+          "name": "靶子：冲锋",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            38
+          ],
+          "facing": 270
         }
       ]
     }
@@ -2588,7 +2736,9 @@
             1,
             2,
             3,
-            4
+            4,
+            5,
+            6
           ]
         }
       ],
@@ -2622,6 +2772,20 @@
           ]
         },
         {
+          "text": "异种武器：武士刀、单镰、双头斧、双头剑、双头硬头锤、重剑、手里剑。",
+          "script": "ow_ac_kexo",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "超魔试验：烈火魔杖、恐惧魔杖、飞弹魔杖、忍受元素伤害卷轴、阵营防护卷轴、抵抗元素伤害卷轴、次级复原术卷轴、致命伤治疗药水。",
+          "script": "ow_ac_kmet",
+          "entries": [
+            0
+          ]
+        },
+        {
           "text": "够了。",
           "entries": []
         }
@@ -2643,7 +2807,8 @@
             3,
             7,
             8,
-            6
+            6,
+            9
           ]
         }
       ],
@@ -2690,6 +2855,11 @@
         {
           "text": "专题厅。",
           "script": "ow_ac_go_study",
+          "entries": []
+        },
+        {
+          "text": "机动场。",
+          "script": "ow_ac_go_move",
           "entries": []
         }
       ]
@@ -3830,7 +4000,7 @@
       ],
       "entries": [
         {
-          "text": "竞技场。从原版怪物里挑一种，叫出来打；打倒了不会回来，要再来就再叫。\n强度：<CUSTOM9030>\n数量：<CUSTOM9031>",
+          "text": "竞技场。从原版怪物里挑一种，叫出来打；打倒了不会回来，要再来就再叫。\n强度：<CUSTOM9030>\n数量：<CUSTOM9031>\n玩家对战：这里开放，不过要开局的主机也设成全面对战才算数。",
           "replies": [
             0,
             1,
@@ -4007,7 +4177,7 @@
       ],
       "entries": [
         {
-          "text": "专题厅。选一群来打：兽人、夺心魔、邪恶、不死、龙。",
+          "text": "专题厅。选一群来打：兽人、夺心魔、邪恶、不死、龙；点过知识的，查看它们能看到情报。也可以要一份陌生文字和一份文书来试解读和伪造；友方人形能打听消息；右边的箱子上了锁；北边的小路有陷阱。",
           "replies": [
             0,
             1,
@@ -4019,7 +4189,8 @@
             7,
             8,
             9,
-            10
+            10,
+            11
           ]
         }
       ],
@@ -4060,12 +4231,68 @@
           ]
         },
         {
+          "text": "给我一份陌生文字和一份文书。",
+          "script": "ow_ac_r_docs",
+          "entries": [
+            0
+          ]
+        },
+        {
           "text": "清走对手。",
           "script": "ow_ac_fogone",
           "entries": [
             0
           ]
         },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_move": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "机动场：先是跑道，可以试冲锋；再往北是一条水道，可以试游泳、跳跃、飞行；过了水是一道窄门；最北边是岩石和木箱，可以试掩蔽。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
         {
           "text": "治疗我。",
           "script": "ow_ac_heal",

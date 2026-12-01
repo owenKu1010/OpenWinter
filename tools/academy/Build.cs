@@ -25,7 +25,7 @@ sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int
 sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
     List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null,
-    List<TriggerSpec>? Triggers = null, string OnEnter = "", bool Night = false);
+    List<TriggerSpec>? Triggers = null, string OnEnter = "", bool Night = false, int Pvp = 1);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
 sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests, List<JournalSpec>? Journal = null);
@@ -205,7 +205,7 @@ static class Build
             .SetInt("ModListenCheck", 0).SetInt("ModSpotCheck", 0).SetDWord("MoonAmbientColor", 0x404040).SetDWord("MoonDiffuseColor", 0x606060)
             .SetByte("MoonFogAmount", 0).SetDWord("MoonFogColor", 0).SetByte("MoonShadows", 0).SetLocString("Name", new LocString(a.Name))
             .SetByte("NoRest", 0).SetResRef("OnEnter", a.OnEnter).SetResRef("OnExit", "").SetResRef("OnHeartbeat", "").SetResRef("OnUserDefined", "")
-            .SetByte("PlayerVsPlayer", 1).SetResRef("ResRef", a.Resref).SetByte("ShadowOpacity", 60).SetByte("SkyBox", 1)
+            .SetByte("PlayerVsPlayer", a.Pvp).SetResRef("ResRef", a.Resref).SetByte("ShadowOpacity", 60).SetByte("SkyBox", 1)
             .SetDWord("SunAmbientColor", 0x707070).SetDWord("SunDiffuseColor", 0xB0B0B0).SetByte("SunFogAmount", 0).SetDWord("SunFogColor", 0)
             .SetByte("SunShadows", 1).SetString("Tag", a.Tag).SetList("Tile_List", tiles).SetResRef("Tileset", a.Tileset)
             .SetDWord("Version", 1).SetInt("Width", width).SetInt("WindPower", 0);
