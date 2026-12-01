@@ -29,6 +29,44 @@ public sealed class EventContext
                 && !key.StartsWith("param:", StringComparison.Ordinal)) Values[key] = value;
     }
 
+    /// <summary>
+    /// Event values the original keeps on the object, so they answer after the event too. The user, opener and closer
+    /// have rules of their own (GameObject.NoteActor).
+    /// </summary>
+    static readonly HashSet<string> KeptKeys = new(StringComparer.Ordinal)
+    {
+        "Entering", "Exiting", "Clicking", "LockedBy", "UnlockedBy", "Disturber", "DisturbItem", "DisturbType",
+        "Speaker", "ListenPatternNumber", "MatchedSubstrings",
+        "Perceived", "PerceptionSeen", "PerceptionHeard", "PerceptionVanished", "PerceptionInaudible",
+        "ActivatedItem", "Activator", "ActivatedTarget", "ActivatedLocation", "AcquiredItem", "AcquiredFrom", "AcquiredBy", "AcquiredStack",
+        "LostItem", "LostBy", "LevellingUp", "PlayerDied", "PlayerDying", "Respawner", "Rester", "RestEventType",
+    };
+    /// <summary>The kept values that belong to the module whatever object asks (item activation, rest, death, level-up).</summary>
+    static readonly HashSet<string> ModuleKeys = new(StringComparer.Ordinal)
+    {
+        "ActivatedItem", "Activator", "ActivatedTarget", "ActivatedLocation", "AcquiredItem", "AcquiredFrom", "AcquiredBy", "AcquiredStack",
+        "LostItem", "LostBy", "LevellingUp", "PlayerDied", "PlayerDying", "Respawner", "Rester", "RestEventType",
+    };
+
+    /// <summary>Remembers on <paramref name="o"/> what its event carries (called for every event, scripted or not).</summary>
+    public static void Keep(GameObject o, EventContext ctx)
+    {
+        // A heard line replaces the last one whole: its matched text does not outlive a later event without any.
+        if (ctx.Values.ContainsKey("ListenPatternNumber")) o.LastEvent?.Remove("MatchedSubstrings");
+        foreach (var (key, value) in ctx.Values)
+            if (KeptKeys.Contains(key)) (o.LastEvent ??= new(StringComparer.Ordinal))[key] = value;
+    }
+
+    /// <summary>The running event's value, else what <paramref name="holder"/> (or the module, for module values) last kept.</summary>
+    public bool TryValue(string key, GameObject? holder, GameObject? module, out object value)
+    {
+        if (Values.TryGetValue(key, out value!)) return true;
+        if (holder?.LastEvent != null && holder.LastEvent.TryGetValue(key, out value!)) return true;
+        if (module?.LastEvent != null && ModuleKeys.Contains(key) && module.LastEvent.TryGetValue(key, out value!)) return true;
+        value = null!;
+        return false;
+    }
+
     public EventContext Clone()
     {
         var c = new EventContext();
@@ -49,6 +87,13 @@ public sealed class Call
     public uint SelfId => Thread.Self;
     public GameObject? Self => World.Get(Thread.Self);
     public EventContext Event => Host.CurrentEvent;
+    /// <summary>An event value: the running event's, else the one <paramref name="holder"/> (default OBJECT_SELF) kept.</summary>
+    public object? Kept(string key, GameObject? holder = null) =>
+        Event.TryValue(key, holder ?? Self, World.Module, out var v) ? v : null;
+    /// <summary>A kept object id that still exists, else OBJECT_INVALID.</summary>
+    public uint KeptObj(string key, GameObject? holder = null) =>
+        Kept(key, holder) is uint id && World.Get(id) != null ? id : GameObject.InvalidId;
+    public int KeptInt(string key, int fallback = 0, GameObject? holder = null) => Kept(key, holder) is int i ? i : fallback;
 
     public int I(int i, int fallback = 0) => i < Args.Length && Args[i] is int v ? v : fallback;
     public float F(int i, float fallback = 0) => i < Args.Length && Args[i] is float v ? v : fallback;

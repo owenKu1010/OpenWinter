@@ -213,6 +213,7 @@ public sealed partial class World
     /// <summary>Runs an object's event script (the script named by one of its event fields).</summary>
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
+        EventContext.Keep(o, ctx);
         if (o is Area entered && !o.IsDestroyed) entered.NoteEntryEvent(field, ctx);
         if (o is Door or Placeable && !o.IsDestroyed) o.NoteActor(field, ctx);
         if (Scripts == null || o.IsDestroyed) return 0;
