@@ -44,4 +44,39 @@ public static class FamiliarTables
         var t = w.Resources.TwoDA(Resolve(w, pnp));
         return row >= 0 && row < t.RowCount ? t.Get(row, "BASERESREF").ToLowerInvariant() : "";
     }
+
+    /// <summary>
+    /// 一只 PnP 魔宠给主人的加成（<c>prc_familiar.2da</c> 的 <c>BONUS / PARAM1 / PARAM2</c>）：
+    /// <c>sk</c> 技能（PARAM1 = skills.2da 行）、<c>sv</c> 豁免（1 强韧 / 2 反射 / 3 意志）、<c>hp</c> 生命值（PARAM1 = 点数）。
+    /// 经典 <c>hen_familiar</c> 没有这一列 → null。
+    /// </summary>
+    public static (string Kind, int Param, int Amount)? MasterBonus(World w, int row)
+    {
+        var t = w.Resources.TwoDA(Pnp);
+        if (row < 0 || row >= t.RowCount || !t.Columns.Contains("BONUS")) return null;
+        string kind = t.Get(row, "BONUS").ToLowerInvariant();
+        if (kind.Length == 0) return null;
+        int p1 = t.GetInt(row, "PARAM1", 0), p2 = t.GetInt(row, "PARAM2", 0);
+        return kind switch
+        {
+            "sk" => ("sk", p1, p2),
+            "sv" => ("sv", p1, p2),
+            "hp" => ("hp", p1, p1),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// 这个主人**此刻**应当拿到的魔宠加成：只有 PnP 魔宠、而且它真在场（召唤出来还没死）时才算。
+    /// 引擎不走 PRC 的 effect 路线（那套要生命期管理），改成在豁免 / 技能 / 生命值的计算里现算。
+    /// 只看玩家角色（NPC 没有魔宠），免得每次豁免都扫全场。
+    /// </summary>
+    public static (string Kind, int Param, int Amount)? ActiveMasterBonus(World w, Creature c)
+    {
+        if (!c.IsPC || !IsPnp(w, c)) return null;
+        bool present = false;
+        foreach (var x in w.AllObjects.OfType<Creature>())
+            if (x.Master == c.Id && x.AssociateType == NwRules.AssociateFamiliar && !x.IsDestroyed) { present = true; break; }
+        return present ? MasterBonus(w, c.FamiliarType) : null;
+    }
 }

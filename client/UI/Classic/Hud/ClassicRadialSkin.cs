@@ -74,6 +74,10 @@ public sealed class ClassicRadialSkin : RadialMenu.ISkin
         var font = assets.Font(ClassicChatStyle.FontName);
         var centre = menu.Centre.Round();
 
+        // The original's ring background (gui_ra_menu). It was only used for its hook nodes before, so a
+        // modern-interface radial showed its option icons on bare terrain with no wheel behind them.
+        if (_menu != null) GuiDraw.Model(canvas, assets, _menu.Rest, centre, Colors.White);
+
         // Native items show their layered inventory art at its own pixel size, without a portrait panel.
         if (menu.Path.Count == 1 && menu.TargetItemArt is { } item)
         {

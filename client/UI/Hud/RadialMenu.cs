@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.UI.Classic;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using OpenWinter.Net;
@@ -798,6 +799,9 @@ public partial class RadialMenu : Control
             if (hovered) rect = rect.Grow(2);
             var mod = e.Disabled ? new Color(0.5f, 0.48f, 0.46f, 0.8f) : Colors.White;
             var look = e.Look ?? new SlotLook(e.Label, [], e.Glyph, -1, e.Active, !e.Disabled, "", "");
+            // Modern radial style still uses the original game's ir_* icons for every option; the only
+            // fallback left is another original icon, never an OpenWinter glyph.
+            look = look with { Icons = ClassicIcons.For(content, look, e.Slot) };
             bool gameIcon = look.Icons.Any(x => x.Length > 0 && content?.Textures.Get(x) != null);
             if (gameIcon) o.DrawStyleBox(Styles.Box(new Color(0, 0, 0, 0.45f), 5, hovered ? Palette.Accent : Palette.Line, 1, 0), rect.Grow(2));
             SlotArt.DrawIcon(o, content, look, rect, mod, e.Disabled ? Palette.TextMuted : hovered ? Palette.AccentBright : Palette.Accent);

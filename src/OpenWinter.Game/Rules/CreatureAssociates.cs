@@ -88,4 +88,33 @@ public static partial class CreatureRules
         }
         return summoned;
     }
+
+    /// <summary>
+    /// 引擎已经知道这个角色选了哪只魔宠（建角或升级时选过）→ 可以直接召，不必再问。
+    /// 背景：PRC 的 <c>nw_s2_familiar</c> 靠 <c>GetPersistantLocalInt(oPC, "PnPFamiliarType")</c> 判断「选过没有」，
+    /// 那个函数引擎没实现，所以它每次都弹「选魔宠」对话；而建角时选的那只只写进了 <c>FamiliarType</c> 与本地值。
+    /// 带**专属魔宠**的 PRC 职业（影之主、缚元素师、恐惧死灵、莎瑞丝信徒）不走这条捷径，交给 PRC 自己的脚本。
+    /// </summary>
+    public static bool CanSummonKnownFamiliar(World w, Creature c)
+    {
+        if (!HasAssociateAbility(w, c, NwRules.AssociateFamiliar)) return false;
+        bool pnp = FamiliarTables.IsPnp(w, c);
+        if (c.FamiliarType is < 0 or 255 || !FamiliarTables.Valid(w, pnp, c.FamiliarType)) return false;
+        return !HasSpecialFamiliarClass(w, c);
+    }
+
+    /// <summary>这些 PRC 职业的魔宠是职业专属的（影之主召唤影子、缚元素师召唤元素…），不能按普通魔宠直接召。</summary>
+    static bool HasSpecialFamiliarClass(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var cc in c.Classes)
+        {
+            string label = classes.Get(cc.Class, "Label");
+            foreach (var special in SpecialFamiliarClasses)
+                if (label.Contains(special, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    static readonly string[] SpecialFamiliarClasses = { "MasterOfShadow", "BondedSummon", "DreadNecromancer", "CelebrantOfSharess" };
 }

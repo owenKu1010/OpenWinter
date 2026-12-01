@@ -2200,6 +2200,13 @@ Spell save DC = 10 + spell level + casting ability modifier + school focus + oth
 spell level {0}: +{1}	{0} 环 +{1}
 {0} {1} ({2}) gives extra slots: {3}	{0} {1}（{2}）带来的额外法术位：{3}
 Another {0} slots from a specialised school, items or scripts.	另有 {0} 个来自专精学派、物品或脚本。
+
+Master gains {0} hit points	主人获得 {0} 点生命值
+What the master gains while this familiar is around.	这个魔宠在身边时主人获得的收益。
+
+# ---- 法术 / 招式「收纳」----
+Stored ({0})	已收纳（{0}）
+Stop showing stored spells	收起已收纳
 Weapon critical	武器重击
 Threat range	威胁范围
 Multiplier	倍率
@@ -2266,3 +2273,5 @@ On: the weapon focus feats a Swordsage is given (SwordsageWeaponFocus*) also sat
 Use the race's own speed	按种族速度
 NWN classic (characters a little faster than monsters)	无冬经典规则（人物比敌人略快）
 How fast characters move. Everyone at 30 ft: no race difference. The race's own speed: tabletop. NWN classic: everyone 30 ft, characters a little faster than monsters. The extras below are off by default.	移动速度口径。所有人 30 尺：不分种族；按种族速度：桌面规则；无冬经典：所有人 30 尺，人物比敌人略快。下面几项默认关。
+Hold Ctrl and click a spell (or maneuver) to hide it.	按住 Ctrl 点一个法术（或招式）将其隐藏
+Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 Ctrl 点一个法术（或招式）可以放回列表

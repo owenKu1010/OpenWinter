@@ -209,6 +209,11 @@ public sealed class InterfaceSettings
     /// 建角界面收藏的职业（最多 8 个，存 class id，按收藏顺序），用来在「收藏前置」里一起看这些职业的前置要求。
     /// </summary>
     public List<int> FavoriteClasses { get; set; } = new();
+    /// <summary>
+    /// 被「收纳」起来的法术 / 灵能 / 招式（键形如 <c>s:123</c>、<c>m:45</c>，法术与招式 id 各占一个空间）。
+    /// 收纳后列表里默认不再出现，点「已收纳 N」可以展开看/放出来。见 <c>OpenWinter.Client.Gameplay.HiddenSpells</c>。
+    /// </summary>
+    public List<string> HiddenSpells { get; set; } = new();
     /// <summary>Interface scale (0 = automatic from the window height).</summary>
     public float UiScale { get; set; }
     /// <summary>

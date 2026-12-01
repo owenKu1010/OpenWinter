@@ -17,6 +17,10 @@ public static class ClassicIcons
         ["emote"] = "ir_emotes", ["taunt"] = "ir_taunt", ["book"] = "ir_read", ["pickup"] = "ir_pickup", ["meditate"] = "ir_meditate",
         ["feat"] = "ir_xability", ["skill"] = "ir_skillself", ["bag"] = "ir_inventory", ["potion"] = "ir_drink", ["menu"] = "ir_more_sp_ab",
         ["cog"] = "ir_action", ["lock"] = "ir_lock", ["unlock"] = "ir_unlock", ["open"] = "ir_open", ["trap"] = "ir_trap",
+        // Modern radial glyphs that used to fall back to OpenWinter's own symbols: all have an original icon.
+        ["cancel"] = "ir_abort", ["chest"] = "ir_open", ["craft"] = "ir_craft", ["drop"] = "ir_drop",
+        ["move"] = "ir_move", ["offhand"] = "ir_equip_l", ["party"] = "ir_party", ["spellbook"] = "ir_splbook",
+        ["use"] = "ir_use", ["weapon"] = "ir_equip_r", ["levelup"] = "ir_charsheet",
     };
 
     static readonly Dictionary<string, string> ByCommand = new()
@@ -39,7 +43,7 @@ public static class ClassicIcons
             "mode" => ByMode.GetValueOrDefault(slot.Id),
             _ => null,
         };
-        ir ??= ByGlyph.GetValueOrDefault(look.Glyph);
+        ir ??= ByGlyph.GetValueOrDefault(look.Glyph) ?? "ir_action";
         return ir != null && content?.Textures.Get(ir) != null ? [ir] : look.Icons;
     }
 

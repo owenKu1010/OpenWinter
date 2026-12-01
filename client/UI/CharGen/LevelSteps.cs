@@ -1,3 +1,4 @@
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using OpenWinter.Game.Progression;
@@ -348,6 +349,11 @@ public sealed class LevelSteps
         ((MarginContainer)content.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         // 招式模式：把招式表里的条目全列出来（不可选的置灰）；否则用浮现法术候选。
         var maneuverMode = plan.ManeuverSlots + plan.StanceSlots > 0;
+        // 「已收纳 N」开关 + 一句提示：默认不列被收纳的条目，展开期间 Ctrl+点击可以放回去。
+        var stowRow = Ui.HBox(8);
+        stowRow.AddChild(HiddenSpells.ToggleChip(maneuverMode ? HiddenSpells.Maneuver : HiddenSpells.Spell, () => Changed?.Invoke()));
+        stowRow.AddChild(Ui.Text(UiLanguage.T("Hold Ctrl and click a spell (or maneuver) to hide it."), Ui.TextStyle.Caption, Palette.TextMuted));
+        box.AddChild(stowRow);
         // 架势集合：优先用服务端下发的全量条目（含已选），回退到 stanceSpells。
         var stanceSet = plan.ManeuverEntries.Count > 0
             ? plan.ManeuverEntries.Where(e => e.Stance).Select(e => e.Spell).ToHashSet()
@@ -364,7 +370,9 @@ public sealed class LevelSteps
             grid.AddThemeConstantOverride("h_separation", 8);
             grid.AddThemeConstantOverride("v_separation", 8);
             content.AddChild(grid);
-            foreach (var sp in options.OrderBy(Model.SpellName))
+            // 被「收纳」的条目默认不列（Ctrl+点击卡片可以收纳/放出）
+            string stowKind = maneuverMode ? HiddenSpells.Maneuver : HiddenSpells.Spell;
+            foreach (var sp in options.Where(x => HiddenSpells.Showing || !HiddenSpells.IsHidden(stowKind, x)).OrderBy(Model.SpellName))
             {
                 bool on = ch.Spells.GetValueOrDefault(lvl)?.Contains(sp) == true;
                 bool isStance = stanceSet.Contains(sp);
@@ -376,6 +384,8 @@ public sealed class LevelSteps
                     ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
                 card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 card.Selected = on;
+                // 已收纳的条目（只有展开时才列出来）画灰，提示可以放回去
+                if (HiddenSpells.IsHidden(stowKind, sp)) card.Modulate = new Color(1f, 1f, 1f, 0.35f);
                 if (on) card.Trailing.AddChild(Chip.Create("Learnt", Palette.Accent, solid: true, fontSize: 10));
                 // 招式 / 架势各占各的名额；已满的那一类直接置灰不可选。
                 if (maneuverMode && !on)
@@ -389,7 +399,13 @@ public sealed class LevelSteps
                 }
                 int level = lvl, spell = sp;
                 card.MouseEntered += () => Describe?.Invoke("spell", spell);
-                if (!card.Disabled) card.Pressed += () => { Describe?.Invoke("spell", spell); Toggle((level, spell)); };
+                if (!card.Disabled) card.Pressed += () =>
+                {
+                    // Ctrl+点击：收纳 / 放出（用不上的法术就不占列表了）
+                    if (Input.IsKeyPressed(Key.Ctrl)) { HiddenSpells.Toggle(stowKind, spell); Changed?.Invoke(); return; }
+                    Describe?.Invoke("spell", spell);
+                    Toggle((level, spell));
+                };
                 grid.AddChild(card);
             }
         }
@@ -460,6 +476,24 @@ public sealed class LevelSteps
         return box;
     }
 
+    /// <summary>
+    /// 魔宠/伙伴给主人的收益（PRC 的 prc_familiar.2da 里有：老鼠 = 强韧 +3、蟾蜍 = +3 生命值）。
+    /// 服务端已经把 BONUS/PARAM1/PARAM2 整理成 { kind, name, param, save }，这里翻成人话；没有就返回 null。
+    /// </summary>
+    static string? AssociateBenefit(ChargenEntry e)
+    {
+        if (!e.Raw.TryGetProperty("benefit", out var b) || b.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
+        string kind = b.TryGetProperty("kind", out var k) ? k.GetString() ?? "" : "";
+        int amount = b.TryGetProperty("param", out var p) && p.TryGetInt32(out int a) ? a : 0;
+        if (kind == "hp") return UiLanguage.F("Master gains {0} hit points", amount);
+        string name = kind == "sv"
+            ? (b.TryGetProperty("save", out var s) && s.TryGetInt32(out int sv)
+                ? sv switch { 1 => UiLanguage.T("Fortitude"), 2 => UiLanguage.T("Reflex"), _ => UiLanguage.T("Will") } : "")
+            : (b.TryGetProperty("name", out var n) ? NwnText.Strip(n.GetString() ?? "") : "");
+        if (name.Length == 0) return null;
+        return amount >= 0 ? $"{name} +{amount}" : $"{name} {amount}";
+    }
+
     /// <summary>PnP 魔宠开关：打开用 PRC 的 prc_familiar，关闭用 NWN 的 hen_familiar。</summary>
     CheckButton PnpFamiliarToggle(LevelChoice ch)
     {
@@ -519,13 +553,18 @@ public sealed class LevelSteps
         ((MarginContainer)grid.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         foreach (var e in table.Values.OrderBy(e => e.Name))
         {
-            var card = SelectCard.Create(e.Name, null, ChargenModel.Icon(Content, e.Icon), 28, pad: 10);
+            // 收益标签（PRC 的 prc_familiar 有：老鼠 = 强韧 +3）；经典魔宠表没有
+            string? benefit = AssociateBenefit(e);
+            var card = SelectCard.Create(e.Name, benefit, ChargenModel.Icon(Content, e.Icon), 28, pad: 10);
             card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             card.Selected = e.Id == value;
             if (ChargenModel.AssociateLook(e) == null) card.Trailing.AddChild(Chip.Create("No model", Palette.TextMuted, fontSize: 10));
             var entry = e;
             card.Pressed += () => { set(entry.Id); Changed?.Invoke(); };
-            if (e.Description.Length > 0) card.Tooltip = () => Tip.Card(entry.Name, title, Tip.Trim(NwnText.Strip(entry.Description), 420), width: 320);
+            if (benefit != null || e.Description.Length > 0)
+                card.Tooltip = () => Tip.Card(entry.Name, title,
+                    e.Description.Length > 0 ? Tip.Trim(NwnText.Strip(entry.Description), 420)
+                        : UiLanguage.T("What the master gains while this familiar is around."), width: 320);
             grid.AddChild(card);
         }
 

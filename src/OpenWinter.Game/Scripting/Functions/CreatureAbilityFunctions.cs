@@ -341,6 +341,14 @@ public sealed class UseFeatAction : GameAction
             return _attack.Step(world, owner, dt);
         }
         if (spell < 0) return ActionStatus.Done;
+        // Summon Familiar：引擎已经知道角色选了哪只（建角/升级时选过）就直接召，不再进 PRC 的「选魔宠」对话
+        // （PRC 的脚本靠 GetPersistantLocalInt(pc,"PnPFamiliarType") 判断，那个函数引擎没实现，于是每次都问）。
+        if (Feat == NwRules.FeatSummonFamiliar && CreatureRules.CanSummonKnownFamiliar(world, c))
+        {
+            CreatureRules.AdjustFeatUses(world, c, Feat, 1);   // 和 PRC 的脚本一样：召唤魔宠不消耗次数
+            CreatureRules.SummonAssociate(world, c, NwRules.AssociateFamiliar);
+            return ActionStatus.Done;
+        }
         // Feat spells are cast like spell-like abilities (no slot) at the feat's target.
         _cast = new Spells.CastSpellAction
         {

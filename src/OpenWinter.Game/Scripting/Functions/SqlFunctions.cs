@@ -33,6 +33,18 @@ static class SqlFunctions
         q.Db = dbName;
         if (sql.Trim().Length == 0) return q; // nothing to run, and not an error
         q.Statement = db.Prepare(sql, out var error);
+        if (q.Statement == null && error.Contains("no such table: PEPS_TABLE", StringComparison.OrdinalIgnoreCase))
+        {
+            // Some modules' nw_ch_ac1 reads a small AI-state table that their onmoduleload script normally creates.
+            // When that script did not run (or a save was made before it), create the table with the columns the
+            // query uses and retry, rather than spamming every player with a raw sqlite error.
+            try
+            {
+                db.Exec("CREATE TABLE IF NOT EXISTS PEPS_TABLE (name TEXT PRIMARY KEY, aidata TEXT)");
+                q.Statement = db.Prepare(sql, out error);
+            }
+            catch (InvalidOperationException e) { error = e.Message; }
+        }
         if (q.Statement == null) Fail(c, q, error, raw.sqlite3_extended_errcode(db.Handle));
         return q;
     }

@@ -1,4 +1,5 @@
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.HudParts;
 using OpenWinter.Client.UI.Kit;
 using Godot;
@@ -163,8 +164,13 @@ public partial class Hud : CanvasLayer
         AddChild(arrange);
         UiLayout.Arrange = arrange.Open;
 
+        var levelUpSound = new AudioStreamPlayer { Bus = AudioBuses.Interface, VolumeDb = -3f };
+        AddChild(levelUpSound);
         State.LevelUpAvailable += () =>
         {
+            if (levelUpSound.Stream == null && Session.Content?.Audio.Get("gui_level_up") is { } sound)
+                levelUpSound.Stream = sound;
+            if (levelUpSound.Stream != null) levelUpSound.Play();
             Toasts.Show("New level available", "Open your character sheet (C) or click your level to level up.", "levelup", Palette.AccentBright, 6);
             Menu.Attention("Character", true);
         };

@@ -189,8 +189,31 @@ public static class ChargenData
                 id = r,
                 name = Tlk(w, table, r, "STRREF") is { Length: > 0 } n ? n : t.Get(r, "NAME"),
                 description = Tlk(w, table, r, "DESCRIPTION"),
+                // PRC 的表记着「主人得到什么」（老鼠 = 强韧 +3），经典表没有这一列
+                benefit = AssociateBenefit(w, t, r),
                 appearance = AssociateAppearance(w, t.Get(r, "BASERESREF")),
             }).ToArray();
+    }
+
+    /// <summary>
+    /// <c>prc_familiar.2da</c> 的收益列：BONUS=sk 技能（PARAM1 = skills.2da 行，PARAM2 = 加值）、
+    /// sv 豁免（PARAM1 1 强韧 / 2 反射 / 3 意志，PARAM2 = 加值）、hp 生命值（PARAM1 = 点数）。
+    /// 返回 { kind, name, param, save }；没这一列（经典 hen_familiar）就返回 null，界面不显示收益。
+    /// </summary>
+    static object? AssociateBenefit(World w, OpenWinter.Aurora.Formats.TwoDA t, int row)
+    {
+        if (!t.Columns.Contains("BONUS")) return null;
+        string kind = t.Get(row, "BONUS").ToLowerInvariant();
+        if (kind.Length == 0) return null;
+        int p1 = t.GetInt(row, "PARAM1", 0), p2 = t.GetInt(row, "PARAM2", 0);
+        return new
+        {
+            kind,
+            // 技能直接给名字（TLK，跟着汉化走）；豁免给编号，客户端翻「强韧 / 反射 / 意志」
+            name = kind == "sk" ? ProgressionRules.SkillName(w, p1) : "",
+            param = kind == "hp" ? p1 : p2,
+            save = kind == "sv" ? p1 : 0,
+        };
     }
 
     /// <summary>

@@ -651,6 +651,9 @@ public static partial class CreatureRules
             }
         }
         int inc = bonuses.Total;
+        // PnP 魔宠给主人的豁免加值（老鼠 = 强韧 +3；prc_familiar.2da 的 sv 行）
+        if (FamiliarTables.ActiveMasterBonus(w, c) is { Kind: "sv" } familiar && (save == NwRules.SaveAll || familiar.Param == save))
+            inc += familiar.Amount;
         dec += penalties.Total;
         return (Math.Max(0, inc), Math.Max(0, dec));
     }
@@ -907,7 +910,9 @@ public static partial class CreatureRules
     public static int MaxHitPoints(World w, Creature c)
     {
         EnsureInit(w, c);
-        return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset);
+        // PnP 魔宠给主人的生命值加成（蟾蜍 = +3；prc_familiar.2da 的 hp 行）
+        int familiar = FamiliarTables.ActiveMasterBonus(w, c) is { Kind: "hp" } hp ? hp.Amount : 0;
+        return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + familiar);
     }
 
     /// <summary>Current hit points (without temporary ones), once the template's bonus is applied.</summary>
@@ -1055,6 +1060,9 @@ public static partial class CreatureRules
             else if (p.Type == NwRules.IpDecreasedSkill) penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
         }
         int inc = bonuses.Total;
+        // PnP 魔宠给主人的技能加值（猫 = 潜行 +3；prc_familiar.2da 的 sk 行）
+        if (FamiliarTables.ActiveMasterBonus(w, c) is { Kind: "sk" } familiar && (familiar.Param == skill || familiar.Param == NwRules.SkillAll))
+            inc += familiar.Amount;
         dec += penalties.Total;
         return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus);
     }

@@ -61,6 +61,10 @@ public partial class SpellbookPanel : UiTheme.Window
     PillTabs _classTabs = null!, _levelTabs = null!, _modeTabs = null!;
     HBoxContainer _classInfo = null!;
     HFlowContainer _metaRow = null!;   // wraps: Heighten +1…+9 and the rest are many buttons
+    /// <summary>「已收纳」开关固定在最右侧（九环标签下方），不随超魔按钮数量移动。</summary>
+    HBoxContainer _stowRow = null!;
+    /// <summary>当前职业是不是招式职业（准备页要用它决定显不显示「已收纳招式」开关）。</summary>
+    bool _hasManeuvers;
     VBoxContainer _list = null!, _detail = null!;
     ScrollContainer _scroll = null!;
     Label _hint = null!;
@@ -116,7 +120,15 @@ public partial class SpellbookPanel : UiTheme.Window
         _metaRow = new HFlowContainer();
         _metaRow.AddThemeConstantOverride("h_separation", 6);
         _metaRow.AddThemeConstantOverride("v_separation", 4);
-        left.AddChild(_metaRow);
+        _metaRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // 「已收纳」固定在右侧（九环标签下方那一片的右端），不跟着超魔按钮的多少左右乱跑。
+        _stowRow = Ui.HBox(6);
+        _stowRow.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        _stowRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var metaLine = Ui.HBox(10);
+        metaLine.AddChild(_metaRow);
+        metaLine.AddChild(_stowRow);
+        left.AddChild(metaLine);
         var well = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         well.AddThemeStyleboxOverride("panel", Styles.Inset(12));
         left.AddChild(well);
@@ -404,6 +416,7 @@ public partial class SpellbookPanel : UiTheme.Window
         foreach (var c in _list.GetChildren()) { _list.RemoveChild(c); c.QueueFree(); }
         foreach (var c in _classInfo.GetChildren()) { _classInfo.RemoveChild(c); c.QueueFree(); }
         foreach (var c in _metaRow.GetChildren()) { _metaRow.RemoveChild(c); c.QueueFree(); }
+        foreach (var c in _stowRow.GetChildren()) { _stowRow.RemoveChild(c); c.QueueFree(); }
         _hint.RemoveThemeColorOverride("font_color");
         var classes = _doc?.RootElement.GetProperty("classes").EnumerateArray().ToList() ?? new();
         if (classes.Count == 0)
@@ -422,6 +435,7 @@ public partial class SpellbookPanel : UiTheme.Window
         int classId = I(cls, "class");
         bool memorizes = cls.TryGetProperty("memorizes", out var mz) && mz.ValueKind == JsonValueKind.True;
         bool hasManeuvers = cls.TryGetProperty("maneuvers", out var man) && man.ValueKind == JsonValueKind.Object;
+        _hasManeuvers = hasManeuvers;
         if (!memorizes && !hasManeuvers && _prepare) _prepare = false;
         // A prepared caster with nothing prepared starts in the Prepare view.
         if (memorizes && !_modeChosen && cls.GetProperty("levels").EnumerateArray().All(l => l.GetProperty("spells").GetArrayLength() == 0)) _prepare = true;
@@ -622,7 +636,19 @@ public partial class SpellbookPanel : UiTheme.Window
         string sub = UiLanguage.F("{0} · {1} · level {2}", DisciplineName(I(row, "discipline")), ManeuverTypeName(I(row, "type")), level)
             + (_info.GetValueOrDefault(rowSpell) is { Range.Length: > 0 } mi ? " · " + ManeuverRangeText(mi.Range) : "");
         tile.Tooltip = () => Tip.Card(name, sub, footer: footer, icon: GameIcon(icon), width: 280);
-        tile.Clicked = onClick;
+        tile.Clicked = () =>
+        {
+            // Ctrl+点击：收纳 / 放出这一招（列表默认不再列出被收纳的招式）
+            if (Input.IsKeyPressed(Key.Ctrl))
+            {
+                HiddenSpells.Toggle(HiddenSpells.Maneuver, rowSpell);
+                Render();
+                return;
+            }
+            onClick();
+        };
+        if (HiddenSpells.IsHidden(HiddenSpells.Maneuver, rowSpell))
+            tile.Modulate = new Color(1f, 1f, 1f, 0.35f);   // 只有「收起已收纳」时才会画到这一格
         // 拖到动作条：招式是 feat 槽
         int rowFeat = I(row, "feat");
         if (rowFeat > 0)
@@ -646,7 +672,8 @@ public partial class SpellbookPanel : UiTheme.Window
         bool any = false;
         foreach (var l in levels.Where(x => I(x, "level") > 0 && LevelShown(x)))
         {
-            var rows = l.GetProperty("spells").EnumerateArray().ToList();
+            var rows = l.GetProperty("spells").EnumerateArray()
+                .Where(r => !Stowed(HiddenSpells.Maneuver, I(r, "spell"))).ToList();
             if (rows.Count == 0) continue;
             any = true;
             int ready = rows.Count(r => I(r, "ready") == 1);
@@ -768,7 +795,8 @@ public partial class SpellbookPanel : UiTheme.Window
         // 按环列出已学招式（架子/架势天然一直"准备着"，不在准备页出现）
         foreach (var l in levels.Where(x => I(x, "level") > 0 && LevelShown(x)))        {
             var rows = l.GetProperty("spells").EnumerateArray()
-                .Where(r => !(r.TryGetProperty("stance", out var sv) && sv.ValueKind == JsonValueKind.True)).ToList();
+                .Where(r => !(r.TryGetProperty("stance", out var sv) && sv.ValueKind == JsonValueKind.True))
+                .Where(r => !Stowed(HiddenSpells.Maneuver, I(r, "spell"))).ToList();
             if (rows.Count == 0) continue;
             _list.AddChild(ManeuverSectionHeader(UiLanguage.F("Level {0}", I(l, "level")),
                 UiLanguage.F("{0} learned · {1} readied", rows.Count, rows.Count(r => _maneuverPlan.Contains(I(r, "spell"))))));
@@ -837,6 +865,9 @@ public partial class SpellbookPanel : UiTheme.Window
     void RenderCast(JsonElement cls, int classId, bool memorizes, List<JsonElement> levels)
     {
         _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click for its description";
+        // 施法页也要能展开/收起「已收纳」，位置与准备页一致（右上角）
+        _stowRow.AddChild(HiddenSpells.ToggleChip(HiddenSpells.Spell, Render));
+        if (_hasManeuvers) _stowRow.AddChild(HiddenSpells.ToggleChip(HiddenSpells.Maneuver, Render));
         string domainNames = DomainNames(cls);
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
@@ -857,7 +888,7 @@ public partial class SpellbookPanel : UiTheme.Window
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
             _list.AddChild(flow);
-            foreach (var s in spells.OrderBy(s => _info.GetValueOrDefault(I(s, "spell"))?.Name))
+            foreach (var s in spells.Where(s => !Stowed(HiddenSpells.Spell, I(s, "spell"))).OrderBy(s => _info.GetValueOrDefault(I(s, "spell"))?.Name))
             {
                 int spell = I(s, "spell"), ready = I(s, "ready"), total = I(s, "total"), meta = I(s, "meta");
                 if (meta != 0 && s.TryGetProperty("metaName", out var entryName) && entryName.GetString() is { Length: > 0 } en) _metaNames[meta] = en;
@@ -1027,10 +1058,26 @@ public partial class SpellbookPanel : UiTheme.Window
         string sub = info == null ? "" : (info.Innate == 0 ? UiLanguage.T("Cantrip") : info.Innate > 0 ? UiLanguage.F("Level {0}", info.Innate) : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText
             + (domainSlot ? " · " + UiLanguage.T("Domain") : "");
         tile.Tooltip = () => Tip.Card(info?.Name ?? $"Spell {spell}", sub, footer: footer, icon: GameIcon(info?.Icon ?? ""), width: 280);
-        tile.Clicked = onClick ?? (() => { if (castable && ready) Cast(spell, classId, meta, spontaneous); });
+        var action = onClick ?? (Action)(() => { if (castable && ready) Cast(spell, classId, meta, spontaneous); });
+        // Ctrl+点击 = 收纳 / 放出。用不上、只占位的法术收起来，列表默认就不再显示它。
+        tile.Clicked = () =>
+        {
+            if (Input.IsKeyPressed(Key.Ctrl))
+            {
+                HiddenSpells.Toggle(HiddenSpells.Spell, spell);
+                Render();
+                return;
+            }
+            action();
+        };
+        if (HiddenSpells.IsHidden(HiddenSpells.Spell, spell))
+            tile.Modulate = new Color(1f, 1f, 1f, 0.35f);   // 只有「显示已收纳」时才会画到这一格
         if (castable && !spontaneous) tile.RightClicked = () => ShowDescription(tile, spell);
         return tile;
     }
+
+    /// <summary>被收纳的法术不列出来（点开「已收纳」开关时才列，且画灰）。</summary>
+    static bool Stowed(string kind, int id) => !HiddenSpells.Showing && HiddenSpells.IsHidden(kind, id);
 
     void Cast(int spell, int classId, int meta, bool spontaneous = false, bool domainSlot = false)
     {
@@ -1167,6 +1214,9 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         // Several can be ticked together: their levels add up and the slot is that much higher.
         int cost = _picks.Sum(p => p.Levels);
+        // 收纳开关：用不上的法术/招式收起来，列表默认不显示；点一下展开还能放回去。
+        _stowRow.AddChild(HiddenSpells.ToggleChip(HiddenSpells.Spell, Render));
+        if (_hasManeuvers) _stowRow.AddChild(HiddenSpells.ToggleChip(HiddenSpells.Maneuver, Render));
         _hint.Text = "Click a spell to prepare it in the first free slot of its level  ·  click a prepared slot to empty it  ·  prepared spells are ready after resting";
         bool spellbook = cls.TryGetProperty("spellbook", out var sb) && sb.ValueKind == JsonValueKind.True;
         foreach (var l in levels.Where(LevelShown))
@@ -1219,7 +1269,7 @@ public partial class SpellbookPanel : UiTheme.Window
             flow.AddThemeConstantOverride("v_separation", 8);
             _list.AddChild(flow);
             int free = normalSlots.Where(s => I(s, "spell") < 0).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
-            foreach (var sp in available.OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
+            foreach (var sp in available.Where(x => !Stowed(HiddenSpells.Spell, x)).OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
             {
                 int spell = sp, lvl = level, slot = free;
                 flow.AddChild(SpellTile(sp, classId, _meta, ready: free >= 0, badge: "", castable: false,
@@ -1240,7 +1290,7 @@ public partial class SpellbookPanel : UiTheme.Window
             domainFlow.AddThemeConstantOverride("h_separation", 8);
             domainFlow.AddThemeConstantOverride("v_separation", 8);
             _list.AddChild(domainFlow);
-            foreach (var sp in domainCandidates.OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
+            foreach (var sp in domainCandidates.Where(x => !Stowed(HiddenSpells.Spell, x)).OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
             {
                 int spell = sp, lvl = level, slot = domainFree;
                 domainFlow.AddChild(SpellTile(sp, classId, _meta, ready: domainFree >= 0, badge: "", castable: false, domainSlot: true,
