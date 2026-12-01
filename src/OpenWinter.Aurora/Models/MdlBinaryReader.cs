@@ -218,6 +218,11 @@ public sealed partial class MdlBinaryReader
             Texture = S(o + 0xE8, 64),
         };
         if (m.Texture.Equals("null", StringComparison.OrdinalIgnoreCase)) m.Texture = "";
+        // The fourth texture slot holds the mesh's "materialname" (read off the models of Beamdog's HD art pack: it
+        // names their MTRs). Their normal-mapped meshes have tangents in the raw block (a vec3 per vertex along the
+        // texture's u, checked against the UVs) where others have none.
+        m.MaterialName = S(o + 0x1A8, 64);
+        if (m.MaterialName.Equals("null", StringComparison.OrdinalIgnoreCase)) m.MaterialName = "";
 
         int count = BinaryPrimitives.ReadUInt16LittleEndian(_b.AsSpan(12 + o + 0x230));
         uint verts = U(o + 0x22C), uvs = U(o + 0x234), normals = U(o + 0x244);
@@ -232,6 +237,8 @@ public sealed partial class MdlBinaryReader
             for (int i = 0; i < count; i++)
                 m.Uvs[i] = new Vector2(RawF((int)uvs + i * 8), 1f - RawF((int)uvs + i * 8 + 4));
         }
+        uint tangents = U(o + 0x258);
+        m.NormalMapped = tangents != None && InRaw(tangents, count * 12);
         if (normals != None && InRaw(normals, count * 12))
         {
             m.Normals = new Vector3[count];
