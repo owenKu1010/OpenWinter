@@ -176,6 +176,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-classic", out var classicDir))
             _ = UI.Classic.ClassicCapture.Run(this, classicDir, _args.GetValueOrDefault("classic-only"), _args.GetValueOrDefault("classic-models"),
                 async () => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame), () => GetTree().Quit());
+        else if (_args.TryGetValue("editor", out var editorModule)) ShowEditor(editorModule); // Editor/Main.Editor.cs
         else ShowMainMenu();
     }
 

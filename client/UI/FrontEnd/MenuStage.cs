@@ -21,7 +21,8 @@ public partial class MenuStage : Node3D
     float _radius = 30, _height = 14, _angle;
     float _speed = 0.022f;
 
-    sealed record Plan(ResMan Rm, LoadAreaMessage Area, List<SpawnMessage> Objects);
+    /// <summary>An area read and ready to build; the module editor's view builds from the same plan.</summary>
+    internal sealed record Plan(ResMan Rm, LoadAreaMessage Area, List<SpawnMessage> Objects);
 
     /// <summary>Starts building <paramref name="area"/> of <paramref name="modulePath"/> (null area: a scenic one is picked), by moonlight when <paramref name="night"/>.</summary>
     public void Load(GamePaths paths, string modulePath, string? area, bool night = false)
@@ -37,7 +38,7 @@ public partial class MenuStage : Node3D
         }).ContinueWith(t => Callable.From(() => Build(t.IsCompletedSuccessfully ? t.Result : null)).CallDeferred());
     }
 
-    static Plan? Prepare(GamePaths paths, string modulePath, string? areaResRef, bool night)
+    internal static Plan? Prepare(GamePaths paths, string modulePath, string? areaResRef, bool night)
     {
         var rm = ResMan.ForModule(paths, modulePath);
         var ifo = rm.ReadGff("module", ResType.Ifo);
