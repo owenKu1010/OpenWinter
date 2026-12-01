@@ -205,6 +205,11 @@ public sealed class InterfaceSettings
 {
     /// <summary>Interface scale (0 = automatic from the window height).</summary>
     public float UiScale { get; set; }
+    /// <summary>Scales the text only, not the layout (0.8-1.5).</summary>
+    public float FontScale { get; set; } = 1f;
+    public const int MaxFavoriteClasses = 8;
+    /// <summary>The classes starred on the class step, in the order they were starred.</summary>
+    public List<int> FavoriteClasses { get; set; } = new();
     public bool Glass { get; set; } = true;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
@@ -263,11 +268,6 @@ public sealed class InterfaceSettings
     /// 开：专长表变干净、存档变小；关：不动旧专长。
     /// </summary>
     public bool ArchvFeatCleanup { get; set; } = true;
-
-    /// <summary>
-    /// 清理旧引擎的武术数据：招式专长去重 + 删掉已不存在于原生法术书的残留专长。
-    /// </summary>
-    public bool ManeuverFeatCleanup { get; set; } = true;
     /// <summary>The classic chat window's menu (right-click its bar): split into two windows side by side (server messages, combat and dice rolls in the right one).</summary>
     public bool ChatSplit { get; set; }
     /// <summary>Lines shown by the classic chat window (the left one when split) and by the right one when split; 0 leaves just the bar (the original saves both heights).</summary>
@@ -281,6 +281,8 @@ public sealed class InterfaceSettings
         ChatLines = Math.Clamp(ChatLines, 0, 60);
         ChatSecondaryLines = Math.Clamp(ChatSecondaryLines, 0, 60);
         ChatExcluded ??= new();
+        FontScale = float.IsNaN(FontScale) || FontScale <= 0 ? 1f : Math.Clamp(FontScale, 0.8f, 1.5f);
+        FavoriteClasses = (FavoriteClasses ?? new()).Distinct().Take(MaxFavoriteClasses).ToList();
         UiScale = UiScale <= 0 || float.IsNaN(UiScale) ? 0 : Math.Clamp(UiScale, 0.75f, 2f);
         ChatFontSize = Math.Clamp(ChatFontSize, 11, 24);
         OverheadTextSize = OverheadTextSize <= 0 ? 16 : Math.Clamp(OverheadTextSize, 11, 30);
@@ -341,14 +343,20 @@ public sealed class GameplaySettings
     public bool HideRulesNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
     public bool PnpArmorBonus { get; set; }
-    /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
-    public bool PnpFamiliars { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
     public bool PnpExpertise { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+    /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells instead of cures (the host's).</summary>
+    public bool NeutralClericsInflict { get; set; }
+    /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>
+    public int PnpOff { get; set; }
+    /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
+    public bool Workshop { get; set; } = true;
+    /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>
+    public bool PatchHaks { get; set; } = true;
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
@@ -372,6 +380,8 @@ public sealed class GameplaySettings
 /// </summary>
 public sealed class ConvenienceSettings
 {
+    /// <summary>Offers rolling (4d6, drop the lowest) among the ability score rules.</summary>
+    public bool CharGenRoll { get; set; }
     /// <summary>
     /// 戏法（0 环）无限次：0 环法术位只限制「能准备/学会几种」，不限制施放次数。
     /// 走本作施法系统的施法者（PC）都适用；超魔戏法仍按原规则吃高环位并消耗；

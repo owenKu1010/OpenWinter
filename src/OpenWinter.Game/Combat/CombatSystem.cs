@@ -228,6 +228,27 @@ public sealed partial class CombatSystem : IWorldSystem
     const int FeatImprovedInitiative = 377, FeatBlooded = 379, FeatThug = 402, FeatEpicSuperiorInitiative = 753;
 
     /// <summary>
+    /// Ends every attack on <paramref name="victim"/> now (nwserver: a dead or raised player is nobody's attack
+    /// target any more; a monster that was fighting her does not follow her to the death temple or the respawn
+    /// area). Attack actions aimed at her are cancelled, pursuit included, and their owners leave combat.
+    /// </summary>
+    public void StopAttacksOn(GameObject victim)
+    {
+        foreach (var (id, s) in _states.ToList())
+        {
+            if (s.Target != victim.Id && s.SwingTarget != victim.Id) continue;
+            if (_world.Get(id) is not Creature attacker) continue;
+            foreach (var action in attacker.Actions.ToList())
+                if (action is AttackAction attack && attack.Target == victim.Id)
+                {
+                    attack.Cancel(_world, attacker);
+                    attacker.Actions.Remove(action);
+                }
+            Stop(attacker);
+        }
+    }
+
+    /// <summary>
     /// Ends an attack order. Unless <paramref name="leaveCombat"/>, the creature stays in combat until the hostility
     /// times out (nwserver ai_queries: ClearAllActions keeps GetIsInCombat true, ClearAllActions(TRUE) ends it).
     /// </summary>

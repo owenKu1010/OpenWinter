@@ -22,7 +22,8 @@ public static class ChargenData
         (85, 15, "Lawful Evil"), (50, 15, "Neutral Evil"), (15, 15, "Chaotic Evil"),
     };
 
-    public static object Static(World w)
+    /// <param name="native">For a real NWN server, whose own rules choose the familiars.</param>
+    public static object Static(World w, bool native = false)
     {
         var res = w.Resources;
         var races = res.TwoDA("racialtypes");
@@ -147,7 +148,7 @@ public static class ChargenData
             familiars = Associates(w, FamiliarTables.Classic),
             pnpFamiliars = Associates(w, FamiliarTables.Pnp),
             pnpFamiliarsAvailable = FamiliarTables.PnpAvailable(w),
-            pnpFamiliarsDefault = Combat.RulesToggles.PnpFamiliars,
+            pnpFamiliarsDefault = !native && FamiliarTables.ForNew(w),
             companions = Associates(w, "hen_companion"),
             phenotypes = Enumerable.Range(0, Math.Min(31, phenotypes.RowCount)).Where(p => (mask & (1 << p)) != 0)
                 .Select(p => new { id = p, name = Tlk(w, "phenotype", p, "Name") is { Length: > 0 } n ? n : phenotypes.Get(p, "Label") }).ToArray(),

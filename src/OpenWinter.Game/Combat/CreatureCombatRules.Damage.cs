@@ -410,6 +410,8 @@ public sealed partial class CreatureCombatRules
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3
                 : Has(c, CombatK.FeatKiStrike2) ? 2 : Has(c, CombatK.FeatKiStrike) ? 1 : 0;
             e = Math.Max(e, ki);
+            // By the book a 16th-level monk's fists are adamantine: a golem's damage reduction (its hide is +5 to +7) doesn't stop them.
+            if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }
         return e <= 0 ? 0 : e <= 5 ? e : e + 1;
     }

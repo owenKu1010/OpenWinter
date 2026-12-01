@@ -136,7 +136,21 @@ public partial class Main : Node3D
             var v = sl.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             (Views.StaticObjectView.StaticLightRange, Views.StaticObjectView.StaticLightAttenuation, Views.StaticObjectView.StaticLightEnergy) = (v[0], v[1], v[2]);
         }
+        UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;   // the theme takes its sizes from it
+        void PlayerContent(Preferences.GameSettings s) =>
+            (ResMan.UseWorkshop, ResMan.UsePatchHaks) = (s.Gameplay.Workshop, s.Gameplay.PatchHaks);
+        PlayerContent(Settings.Current);
+        Settings.Changed += PlayerContent;
+        TreeExiting += () => Settings.Changed -= PlayerContent;
         UI.Kit.GameTheme.Install(GetTree());
+        Settings.Changed += FontSize;
+        TreeExiting += () => Settings.Changed -= FontSize;
+        void FontSize(Preferences.GameSettings s)
+        {
+            if (UI.Kit.Palette.FontScale == s.Interface.FontScale) return;
+            UI.Kit.Palette.FontScale = s.Interface.FontScale;
+            UI.Kit.GameTheme.Rebuild(GetTree());
+        }
         UI.HudParts.Cursors.InstallPointer();
         // A player's install has no config/local.json: find the game, and keep OpenWinter's writes in its own user folder.
         var cfg = LocalConfig.Find(ProjectSettings.GlobalizePath("res://")) ?? LocalConfig.Detect(System.IO.Path.Combine(OS.GetUserDataDir(), "userdata"));
@@ -207,6 +221,9 @@ public partial class Main : Node3D
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
+            world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
+            world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
+            world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -216,6 +233,9 @@ public partial class Main : Node3D
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
+                    _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
+                    _server.World.PnpOffChoice = s.Gameplay.PnpOff;
+                    _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -328,6 +348,7 @@ public partial class Main : Node3D
         AddChild(effects);
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
+        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting }); // needs Casting
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
@@ -391,6 +412,10 @@ public partial class Main : Node3D
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
         hud.AddChild(saves);
+        // Single player: the death panel can load a game. The HUD may be hidden (a cutscene); the save list lives in it.
+        if (_server != null) playerFx.LoadGame = () => { hud.Visible = true; saves.Open(SaveLoadPanel.Mode.Load); };
+        saves.VisibilityChanged += () => { if (!saves.Visible) playerFx.SavesClosed(); };
+        playerFx.ExitGame = ExitToMainMenu;
         var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));

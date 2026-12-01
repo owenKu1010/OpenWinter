@@ -245,7 +245,7 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                     var row = new TreeRow
                     {
                         Assets = a, Arrow = 0, Icon = a.Texture(info.Icon), Text = UiLanguage.T("Spontaneous · ") + (info.Name ?? UiLanguage.F("Spell {0}", sp)),
-                        Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                        Position = new Vector2(0, y), Size = new Vector2(331, Row + 1), Dim = SpellbookModel.I(s, "ready") <= 0,
                     };
                     row.Clicked = () => Model.Cast(sp, classId, 0, spontaneous: true);
                     _list.Content.AddChild(row);

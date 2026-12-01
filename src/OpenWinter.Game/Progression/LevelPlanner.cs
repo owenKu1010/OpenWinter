@@ -141,7 +141,7 @@ public static partial class ProgressionRules
         // capture; a cleric level of the same character doesn't).
         plan.PickFamiliar = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatSummonFamiliar);
         plan.PickCompanion = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatAnimalCompanion);
-        string familiarTable = FamiliarTables.Resolve(w, ch.PnpFamiliars);
+        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
         if (plan.PickCompanion && ch.Companion >= 0 && (ch.Companion >= w.Resources.TwoDA("hen_companion").RowCount || w.Resources.TwoDA("hen_companion").Get(ch.Companion, "BASERESREF").Length == 0))

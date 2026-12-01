@@ -26,7 +26,7 @@ public static class FiveFootStep
     /// <summary>Why the creature can't take a step now, or null when it can.</summary>
     public static string? Refusal(World w, Creature c)
     {
-        bool pnp = ForkClassRules.Pnp(w), capricious = CreatureRules.HasFeat(w, c, CapriciousStep, ignoreUses: true);
+        bool pnp = w.Pnp(PnpRule.FiveFootStep), capricious = CreatureRules.HasFeat(w, c, CapriciousStep, ignoreUses: true);
         if (!pnp && !capricious) return "The classic rules have no 5-foot step.";
         if (c.IsDead || !c.Commandable || c.Area == null || Movement.MaxSpeed(w, c, out _, rooted: false) <= 0) return "You can't move.";
         int taken = w.Time - c.StepRoundStart < Round ? c.StepsThisRound : 0;
@@ -55,7 +55,7 @@ public static class FiveFootStep
         }
         if (w.Time - c.StepRoundStart >= Round) { c.StepRoundStart = w.Time; c.StepsThisRound = 0; }
         c.StepsThisRound++;
-        if (ForkClassRules.Pnp(w)) c.StepRootUntil = c.StepRoundStart + Round;
+        if (w.Pnp(PnpRule.FiveFootStep)) c.StepRootUntil = c.StepRoundStart + Round;
         return true;
     }
 }

@@ -59,7 +59,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             int rule = Settings.Current.Gameplay.PnpCharGenRule;
             // 掷骰是选装 mod：没装就按 NWN 30 buy 处理（选项里也不会出现这一档）
-            return rule == 1 && !Client.Mods.Enabled(Client.Mods.CharGenRoll) ? 0 : rule;
+            return rule == 1 && !Client.Mods.MayRoll(Settings.Current) ? 0 : rule;
         }
     }
     bool _rollMode;
@@ -123,7 +123,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         Visible = true;
         _creating = false;
-        if (_model == null) Session.Request("chargen-data", new { pnpFamiliars = Settings.Current.Gameplay.PnpFamiliars });
+        if (_model == null) Session.Request("chargen-data");
         else Render();
     }
 
@@ -154,6 +154,7 @@ public partial class CharGenWindow : UiTheme.Window
                 RenderSummary();
                 break;
             }
+            case "chargen-class-prereqs": ShowRequirements(m.Json); break;
             case "chargen-plan":
             {
                 using var doc = JsonDocument.Parse(m.Json);
@@ -613,6 +614,131 @@ public partial class CharGenWindow : UiTheme.Window
     /// <summary>Where the portrait and package lists were scrolled to, for the redraw after a pick.</summary>
     readonly Dictionary<string, int> _scrolls = new();
 
+    /// <summary>The starred classes, each a way back to its description (or, for a base class, a pick); null without any.</summary>
+    Control? FavoriteBar()
+    {
+        var starred = Settings.Current.Interface.FavoriteClasses.Where(_model!.Classes.ContainsKey).Select(id => _model.Classes[id]).ToList();
+        if (starred.Count == 0) return null;
+        var row = new HFlowContainer();
+        row.AddThemeConstantOverride("h_separation", 6);
+        row.AddThemeConstantOverride("v_separation", 4);
+        row.AddChild(Ui.Text(UiLanguage.F("Starred {0}/{1}", starred.Count, Preferences.InterfaceSettings.MaxFavoriteClasses), Ui.TextStyle.Caption, Palette.TextMuted));
+        if (starred.Any(c => c.Bool("prestige")))
+        {
+            var all = Ui.Button(UiLanguage.T("Their requirements"), () => Session.Request("chargen-class-prereqs", new { classes = starred.Select(c => c.Id).ToArray() }), "GhostButton");
+            all.FocusMode = FocusModeEnum.None;
+            all.TooltipText = UiLanguage.T("What the starred prestige classes ask for, one by one and all together.");
+            row.AddChild(all);
+        }
+        foreach (var c in starred)
+        {
+            var entry = c;
+            var b = Ui.Button("★ " + c.Name, () =>
+            {
+                bool prestige = entry.Bool("prestige");
+                if (_prestigeTab != prestige) { _prestigeTab = prestige; _classCards.ScrollToTop(); Render(); }
+                if (prestige) ShowPrestige(entry); else SetClass(entry.Id);
+            }, "GhostButton");
+            b.FocusMode = FocusModeEnum.None;
+            b.TooltipText = UiLanguage.T("Show this class.");
+            row.AddChild(b);
+        }
+        return row;
+    }
+
+    Button FavoriteStar(int id)
+    {
+        var starred = Settings.Current.Interface.FavoriteClasses;
+        bool on = starred.Contains(id), full = !on && starred.Count >= Preferences.InterfaceSettings.MaxFavoriteClasses;
+        var b = Ui.Button(on ? "★" : "☆", () =>
+        {
+            Settings.Update(s =>
+            {
+                var list = s.Interface.FavoriteClasses;
+                if (!list.Remove(id) && list.Count < Preferences.InterfaceSettings.MaxFavoriteClasses) list.Add(id);
+            });
+            if (_step == Step.Class) Render();
+        }, "GhostButton");
+        b.CustomMinimumSize = new Vector2(28, 0);
+        b.FocusMode = FocusModeEnum.None;
+        b.Disabled = full;
+        b.TooltipText = UiLanguage.T(full ? "All the stars are used: take one away first." : on ? "Take the star away." : "Star this class: starred classes stay at the top.");
+        return b;
+    }
+
+    PopupPanel? _requirements;
+
+    void ShowRequirements(string json)
+    {
+        if (_model == null) return;
+        using var doc = JsonDocument.Parse(json);
+        _requirements?.QueueFree();
+        var popup = _requirements = new PopupPanel();
+        AddChild(popup);
+        var column = Ui.VBox(8);
+        popup.AddChild(Ui.Pad(column, 16, 14, 16, 14));
+        column.AddChild(Ui.Text(UiLanguage.T("What the starred classes ask for"), Ui.TextStyle.Title));
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(480, 380), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        column.AddChild(scroll);
+        var list = Ui.VBox(4);
+        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(list);
+        void Line(string text, Color? color = null)
+        {
+            var line = Ui.Text("· " + text, Ui.TextStyle.Small, color);
+            line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            line.CustomMinimumSize = new Vector2(440, 0);
+            list.AddChild(line);
+        }
+        // All together: of what several classes ask for, the most.
+        var most = new Dictionary<(string, string), (int Value, string Text)>();
+        int classes = 0;
+        foreach (var e in doc.RootElement.EnumerateArray())
+        {
+            if (!e.GetProperty("class").TryGetInt32(out int id) || !_model.Classes.TryGetValue(id, out var entry) || !entry.Bool("prestige")) continue;
+            classes++;
+            list.AddChild(Ui.Text(entry.Name, Ui.TextStyle.Strong, Palette.AccentBright));
+            bool chinese = ClassReasonText.HasChinese(entry.Name), any = false;
+            foreach (var r in e.GetProperty("reqs").EnumerateArray())
+            {
+                any = true;
+                string kind = r.GetProperty("kind").GetString() ?? "", text = r.GetProperty("text").GetString() ?? "";
+                int value = r.GetProperty("value").GetInt32();
+                if (chinese) text = ClassReasonText.Chinese(text);
+                Line(text);
+                var key = (kind, r.GetProperty("key").GetString() ?? "");
+                if (kind != "script" && (!most.TryGetValue(key, out var known) || value > known.Value)) most[key] = (value, text);
+            }
+            // The book's own words, which name the scripted conditions too.
+            foreach (var text in Prerequisites(entry.Description)) { any = true; Line(text, Palette.TextMuted); }
+            if (!any) Line(UiLanguage.T("No requirements."));
+        }
+        if (classes > 1 && most.Count > 0)
+        {
+            list.AddChild(new Divider { Color = Palette.AccentDim, CustomMinimumSize = new Vector2(0, 1) });
+            list.AddChild(Ui.Text(UiLanguage.F("All {0} classes together", classes), Ui.TextStyle.Strong, Palette.AccentBright));
+            foreach (var (_, text) in most.Values) Line(text);
+        }
+        column.AddChild(Ui.Button(UiLanguage.T("Close"), () => popup.Hide(), "GhostButton"));
+        popup.PopupCentered();
+    }
+
+    /// <summary>The lines under a class description's "Prerequisites:" heading, up to the next blank line.</summary>
+    static IEnumerable<string> Prerequisites(string description)
+    {
+        bool inside = false;
+        foreach (var raw in description.Split('\n'))
+        {
+            string line = raw.Trim();
+            if (!inside) inside = line.TrimEnd(':', '：') is "先决条件" or "前置条件" or "Prerequisites" or "Requirements" && line.Length > 0 && line[^1] is ':' or '：';
+            else if (line.Length == 0) yield break;
+            else yield return line;
+        }
+    }
+
+    void ShowPrestige(ChargenEntry entry) =>
+        SetDescription(entry.Name, UiLanguage.T("Prestige class: take it by levelling up once you meet the requirements.") + "\n\n" + entry.Description, entry.Icon);
+
     void RenderClass()
     {
         var m = _model!;
@@ -629,6 +755,7 @@ public partial class CharGenWindow : UiTheme.Window
             tabs.AddChild(tab);
         }
         column.AddChild(tabs);
+        if (FavoriteBar() is { } favorites) column.AddChild(favorites);
         if (_prestigeTab) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
         column.AddChild(scroll);
@@ -639,6 +766,7 @@ public partial class CharGenWindow : UiTheme.Window
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
+            card.Trailing.AddChild(FavoriteStar(c.Id));
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
@@ -648,7 +776,7 @@ public partial class CharGenWindow : UiTheme.Window
                 card.Disabled = true;
                 card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
                 var entry = c;
-                card.Pressed += () => SetDescription(entry.Name, UiLanguage.T("Prestige class: take it by levelling up once you meet the requirements.") + "\n\n" + entry.Description, entry.Icon);
+                card.Pressed += () => ShowPrestige(entry);
             }
             else
             {

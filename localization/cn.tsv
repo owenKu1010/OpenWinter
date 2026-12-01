@@ -2131,3 +2131,130 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+Form abilities	形态能力
+Form ability (can't be used now)	形态能力（现在不能用）
+Friendly or neutral	友好或中立
+This form's own ability; it goes when you change back or change form. It uses no spell slots.	当前形态自带的能力；变回原形或换形态后消失，不占用法术位。
+Exit to main menu	返回主菜单
+Delete	删除
+Delete character	删除角色
+this character	这个角色
+{0} will be moved to the recycle bin, and can be restored from there.	{0} 将移到回收站，需要时可以从回收站还原。
+Move the chosen character to the recycle bin.	把选中的角色移到回收站。
+Could not move {0} to the recycle bin: another program may have it open, or it is read-only.	无法把 {0} 移到回收站：可能正被其他程序占用，或文件是只读的。
+Server vault: read only	服务器角色库：只读
+Server vault characters live on the server and cannot be deleted from here.	服务器角色库里的角色保存在服务器上，不能在这里删除。
+NWN user folder: read only	原版用户文件夹：只读
+Characters in the original game's user folder can't be deleted here, only those in OpenWinter's own vault.	原版游戏用户文件夹里的角色不能在这里删除，只能删除 OpenWinter 自己角色库里的角色。
+Choose a character first.	先选一个角色。
+Critical: {0} / x{1}	重击：{0} / x{1}
+Weapon critical	武器重击
+Threat range	威胁范围
+Multiplier	倍率
+Weapon	武器
+The lowest d20 attack roll that threatens a critical hit, and how many times the damage is multiplied when that critical is confirmed. Keen, Improved Critical, Ki Critical and Increased Multiplier are already counted.	攻击骰（d20）至少要骰到几点才有重击威胁，以及确认重击后伤害乘几倍。锐锋、精通重击、武器大师的气之重击与倍率提升都已算入。
+Click to cast	点击施放
+Maneuvers to learn	可学的招式
+School to give up	要放弃的学派
+Schools to give up  ·  choose two	要放弃的学派  ·  选两个
+Choose a school to give up	选择要放弃的学派
+Choose two schools to give up	选择两个要放弃的学派
+You will never learn or cast their spells, nor use their scrolls and wands.	你将永远不能学习或施放这些学派的法术，也不能使用它们的卷轴和魔杖。
+Save / Load	存档 / 读档
+C O N T I N U E	继　续
+E N D   C O N V E R S A T I O N	结 束 对 话
+Neutral clerics convert to inflict spells	中立牧师自发转换为造成伤害系
+PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides.	桌面（PnP）规则：善良牧师可把准备的法术换成治疗法术，邪恶牧师换成造成伤害法术，中立牧师二选一。开启：造成伤害。关闭：治疗。经典规则不受此项影响。多人游戏以主机设置为准。
+You can prepare one domain spell of each level.	每一环只能准备一个领域法术。
+One slot of each level is kept for a domain spell.	每一环有一个法术位专门留给领域法术。
+Monks and barbarians are faster by the book's feet per round; medium and heavy armour slow everyone but dwarves to two thirds.	武僧与野蛮人按原书的尺数加快移动；除矮人外，穿中甲或重甲的人移动速度降为三分之二。
+Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.	牧师每一环留一个法术位给领域法术；善良牧师可把准备的法术转换成治疗法术，邪恶牧师转换成造成伤害法术，德鲁伊转换成召唤法术。
+A 16th-level monk's fists count as adamantine against golems.	16级武僧的拳头对付魔像等构装生物时视为精金武器。
+Monks move 10% faster per three levels (to 60%) and barbarians 10%; armour doesn't slow anyone.	武僧每三级移动加快10%（最多60%），野蛮人加快10%；护甲不影响移动速度。
+Domain spells take any slot of their level; clerics convert prepared spells of the same level into cure or inflict spells, druids convert none.	领域法术可放进该环任何法术位；牧师可把同环已准备的法术转换成治疗或造成伤害法术，德鲁伊不能转换。
+A 16th-level monk's fists count as +3 weapons.	16级武僧的拳头视为+3武器。
+That class doesn't prepare spells.	这个职业不需要准备法术。
+There is no such spell slot.	没有这个法术位。
+Unknown spell.	未知的法术。
+You don't have that metamagic feat.	你没有这个超魔专长。
+That metamagic can't be applied to this spell.	这种超魔不能用在这个法术上。
+You can't prepare that spell in this slot.	这个法术位不能准备该法术。
+That slot is kept for your specialty school.	这个法术位专门留给你的专精学派。
+Class {0}	职业 {0}
+Empty level-{0} slot: click a spell below to prepare it	空的{0}法术位：点击下面的法术即可准备
++ Spell Focus ({0}) {1}	+ 法术专攻（{0}）{1}
++ other bonuses {0}	+ 其它修正 {0}
++ {0} modifier {1}	+ {0}调整 {1}
+Advanced by prestige classes {0}	进阶职业推进 {0}
+Another {0} slots from a specialised school, items or scripts.	另有 {0} 个来自专精学派、物品或脚本。
+Overridden by a script	由脚本直接指定
+Roll for ability scores	掷骰开卡
+Script adjustment {0}	脚本调整 {0}
+spell level {0}: +{1}	{0} 环 +{1}
+{0} base	基础 {0}
+{0} {1} ({2}) gives extra slots: {3}	{0} {1}（{2}）带来的额外法术位：{3}
+Spell save DC = 10 + spell level + casting ability modifier + school focus + other bonuses	法术豁免 DC = 10 + 法术环数 + 施法属性调整值 + 学派专攻 + 其它修正
++ spell level (by the spell)	+ 法术环数（按所选法术）
+Font size	字体大小
+Power save DC = 10 + power level + ability modifier + other bonuses	异能豁免 DC = 10 + 异能环数 + 属性调整值 + 其它修正
++ power level (by the power)	+ 异能环数（按所选异能）
+Other classes {0}	其他职业 {0}
+Starred {0}/{1}	收藏 {0}/{1}
+Show this class.	查看这个职业。
+All the stars are used: take one away first.	收藏已满：先取消一个。
+Take the star away.	取消收藏。
+Star this class: starred classes stay at the top.	收藏这个职业：收藏的职业会列在最上面。
+Scales the text only, not the layout. Windows that are already open take it when they are next drawn.	只缩放文字，不动布局。已经打开的窗口要重新绘制时才会变。
+Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling (4d6, drop the lowest) is offered once it is turned on among the convenience rules.	NWN 经典是 30 点购买；28、32 点是桌面团常用的购点档次。在便利性调整里打开「掷骰开卡」后，这里才会出现掷骰（4d6 去最低）。
+On: the ability score rule of the D&D 3.5 rule set also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides.	打开后，D&D 3.5 规则集的「属性生成」会多出掷骰（4d6 去最低）：掷六组数自由分配，种族加值另算。默认关。多人游戏以主机设置为准。
+Copy these rules	复制这些规则
+Paste rules	粘贴规则
+The rules are on the clipboard.	规则已复制到剪贴板。
+The rules were taken from the clipboard.	已从剪贴板套用规则。
+The clipboard has no OpenWinter rules.	剪贴板里没有 OpenWinter 规则。
+All {0} classes together	全部 {0} 个职业合在一起
+No requirements.	没有前置要求。
+Their requirements	收藏前置
+What the starred classes ask for	收藏职业的前置要求
+What the starred prestige classes ask for, one by one and all together.	列出收藏的进阶职业各要什么，最后合成一份。
+Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。
+Each part of the PnP rules can be left out by itself: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules.	PnP 规则的每一项都可以单独关掉：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则。
+PnP sub-rules	PnP 子规则
+These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide.	这些只在选人界面的规则选 PnP 时有效；选经典时全部关闭。多人游戏以主机设置为准。
+Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook.	旧存档（PRC 引擎）把卷宗学者的每个法术都做成专长，专长表很长。这里清掉已经搬进原生系统的那些。招式专长一律会搬进法术书。
+You have not learned this maneuver.	你还没有学会这个招式。
+Added content	外加内容
+Steam Workshop	Steam 创意工坊
+Reads the Workshop items you subscribe to: their override folders, and their haks for modules that need them. Takes effect with the next module.	读取你订阅的创意工坊内容：它们的 override 文件夹，以及模组需要的 hak。下次载入模组时生效。
+Patch haks (userpatch.ini)	补丁 hak（userpatch.ini）
+Loads the haks listed in your Neverwinter Nights folder's userpatch.ini over every module's own. Takes effect with the next module.	把无冬之夜用户文件夹里 userpatch.ini 列出的 hak 载入，盖过模组自己的。下次载入模组时生效。
+Tumble	翻滚
+Spellcraft	法术辨识
+Darkvision distances	黑暗视觉距离
+5-foot step	5 尺快步
+Swimming	游泳
+Water dependency	水分依赖
+Languages	语言
+Grapple and rope use	擒抱与绳技
+Quickened and spontaneous metamagic	瞬发与自发超魔
+Race speed	种族速度
+Class speed	职业速度
+Armour speed	护甲速度
+Adamantine fists	精金拳
+On: Tumble gives no AC. Off: +1 AC per 5 base ranks.	开：翻滚不给 AC。关：每 5 点基础技能 +1 AC。
+On: Spellcraft gives no bonus on saves against spells. Off: +1 per 5 base ranks.	开：法术辨识不给对法术的豁免加值。关：每 5 点基础技能 +1。
+On: darkvision and blindsight reach as far as the race says, and some races see twice as far by torchlight. Off: without limit.	开：黑暗视觉与盲感有种族规定的距离，有些种族的火把照得两倍远。关：不限距离。
+On: one step of five feet a round that draws no attacks, if you don't move otherwise. Off: only those with Capricious Step have one.	开：每轮没有其他移动时，可走一步 5 尺且不引发借机攻击。关：只有带「变幻快步」的人才有。
+On: anyone can swim, by Swim checks. Off: only races with a swim speed go into deep water.	开：人人可以游泳，要过游泳检定。关：只有有游泳速度的种族能下深水。
+On: water races suffer when they stay out of the water too long. Off: they don't.	开：水生种族离水太久会受害。关：没有这回事。
+On: languages are learnt, and some prestige classes ask for them. Off: neither.	开：要学语言，有些进阶职业要求会某种语言。关：都没有。
+On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round.	开：擒抱每轮持续、每轮有选择，抓住的人可以绑起来。关：缠住只有一轮。
+On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发。关：照游戏原本的施法。
+On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike.	开：各种族有自己的速度（矮人每轮 20 尺、人类 30 尺）。关：所有种族一样快。
+On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%.	开：野蛮人多 10 尺，武僧每三级多 10 尺，最多 60 尺。关：野蛮人快 10%，武僧每三级快 10%，最多 60%。
+On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow.	开：除矮人外，穿中甲、重甲的人速度降为三分之二。关：护甲不减速。
+On: a cleric keeps one slot of each level for a domain spell. Off: domain spells take any of the level's slots.	开：牧师每一环留一个法术位给领域法术。关：领域法术可放进该环任何法术位。
+On: good clerics convert into cures, evil ones into inflict spells, druids into summons, from that level or higher. Off: clerics into both, from the same level only, and druids not at all.	开：善良牧师转换成治疗、邪恶牧师转换成造成伤害、德鲁伊转换成召唤，可用同环或更高环。关：牧师两种都能转，但只能用同环；德鲁伊不能转换。
+On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
+Familiars	魔宠
+On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。

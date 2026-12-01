@@ -48,6 +48,12 @@ public sealed partial class World
     /// </summary>
     public bool BuffInstant;
 
+    /// <summary>Characters may be made with rolled ability scores (the host's convenience option; the marker file mods/chargen-roll.txt still does it too).</summary>
+    public bool CharGenRoll;
+
+    /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells (the host's setting) rather than cures.</summary>
+    public bool NeutralClericsInflict;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;

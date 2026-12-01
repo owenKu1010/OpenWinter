@@ -29,6 +29,15 @@ foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn") {
 # 界面译文表（OpenWinter 自己写死的英文）
 Copy-Item (Join-Path $root "localization") $app -Recurse -Force
 
+# 便利性调整标记：只让「选项 → 便利性调整」页出现；页内开关仍默认全关。
+# 发行包必须保留这个文件，否则玩家看不到这一页。
+$mods = Join-Path $root "mods"
+if (Test-Path -LiteralPath $mods) {
+  $target = Join-Path $app "mods"
+  New-Item -ItemType Directory -Force $target | Out-Null
+  Copy-Item (Join-Path $mods "*") $target -Recurse -Force
+}
+
 # 语言设为 cn：读 lang\cn\data 的 dialog.tlk 与 ovr 里的中文字体。路径留空则由 OpenWinter 自动寻找。
 $cfg = [ordered]@{ language = "cn" }
 if ($GameRoot) { $cfg.gameRoot = $GameRoot }

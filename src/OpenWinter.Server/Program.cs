@@ -15,6 +15,7 @@ var cfg = LocalConfig.Find(Directory.GetCurrentDirectory()) ?? LocalConfig.Find(
 var paths = new GamePaths(cfg.GameRoot, cfg.UserRoot, cfg.Language);
 OpenWinter.Game.Persistence.PersistenceSystem.SandboxRoot = cfg.WriteRoot;
 if (cfg.WriteRoot != null) Console.WriteLine($"[server] user data sandboxed in {cfg.WriteRoot} (set \"liveUserData\": true in config/local.json to use the real folder)");
+(ResMan.UseWorkshop, ResMan.UsePatchHaks) = (cfg.Workshop, cfg.PatchHaks);
 var configPath = opts.GetValueOrDefault("config", "server.json");
 var settings = ServerConfig.Load(configPath);
 settings.Apply(opts);
@@ -30,6 +31,7 @@ var sw = Stopwatch.StartNew();
 // A dedicated server: NWNX plugins may reach outside the game (programs, HTTP, RPC) where their own settings say so.
 OpenWinter.Game.Nwnx.NwnxRegistry.DedicatedServer = true;
 var world = new World(ResMan.ForModule(paths, module));
+foreach (var name in world.Resources.MissingPatchHaks) Console.WriteLine($"[server] userpatch.ini: {name}.hak was not found");
 world.EnableScripts();
 // --harness <dir>: the multiplayer sync harness records the server's state and relays the scene's markers (MultiplayerHarness.cs).
 MultiplayerHarness? harness = null;

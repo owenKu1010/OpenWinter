@@ -21,7 +21,7 @@ public static class EffectRequests
         var list = new JsonArray();
         foreach (var e in pc.Effects)
         {
-            if (e.Hidden) continue;
+            if (e.Hidden || effects.ShowsNothing(e)) continue;
             double remaining = e.DurationType == k.Permanent ? -1 : Math.Max(0, e.ExpiresAt - now);
             list.Add(new JsonObject
             {
@@ -40,7 +40,7 @@ public static class EffectRequests
             var effs = new JsonArray();
             foreach (var e in m.Effects)
             {
-                if (e.Hidden) continue;
+                if (e.Hidden || effects.ShowsNothing(e)) continue;
                 double left = e.DurationType == k.Permanent ? -1 : Math.Max(0, e.ExpiresAt - now);
                 effs.Add(new JsonObject
                 {

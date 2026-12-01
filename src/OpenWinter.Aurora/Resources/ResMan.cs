@@ -114,7 +114,11 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Base game sources, lowest priority: user override, EE texture packs, KEY/BIFs.</summary>
     public void AddBaseGame(bool includeUserOverride = true)
     {
-        if (includeUserOverride) Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+        if (includeUserOverride)
+        {
+            Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+            AddWorkshopOverrides();
+        }
         // nwn_retail.key (data/ovr.bif) patches the base data: newer classes/spells/skills/ruleset 2DAs, damagetypes.2da, ...
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
@@ -151,11 +155,12 @@ public sealed partial class ResMan : IDisposable
         {
             var dev = Path.Combine(paths.UserRoot, "development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
+            rm.AddPatchHaks();
             module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
             var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
             foreach (var hak in ModuleHaks(ifo))
             {
-                var path = paths.Hak(hak);
+                var path = rm.HakPath(hak);
                 if (File.Exists(path)) rm.Add(new ErfSource(path));
                 else rm.MissingHaks.Add(hak);
             }
@@ -181,9 +186,10 @@ public sealed partial class ResMan : IDisposable
     public static ResMan ForClient(GamePaths paths, IEnumerable<string> haks, string customTlk, IReadOnlyDictionary<string, string>? downloaded = null, IEnumerable<string>? modulePackages = null)
     {
         var rm = new ResMan(paths);
+        rm.AddPatchHaks();
         foreach (var hak in haks)
         {
-            var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);
+            var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : rm.HakPath(hak);
             if (File.Exists(path)) rm.Add(new ErfSource(path));
             else rm.MissingHaks.Add(hak);
         }

@@ -116,6 +116,14 @@ public sealed class CorpseDropTests
         var bag = Assert.Single(g.BagsNear(at));
         Assert.Equal(new[] { "nw_it_mpotion002", "nw_wswls001" }, g.World.Inventory.Items(bag).Select(i => i.ResRef).Order());
 
+        // A quest item marked droppable is left, too (Meldanen's key); one that isn't marked stays.
+        var keeper = g.Spawn(new GffStruct().SetList("ItemList", [Ref(0, "InventoryRes", "nw_it_mpotion002", 1), Ref(0, "InventoryRes", "nw_it_mpotion001", 0)]), 50);
+        foreach (var item in g.World.Inventory.Items(keeper)) item.Plot = true;
+        var keeperAt = keeper.Position;
+        HitPoints.Kill(g.World, keeper, GameObject.InvalidId);
+        g.Run(6);
+        Assert.Equal("nw_it_mpotion002", Assert.Single(g.World.Inventory.Items(Assert.Single(g.BagsNear(keeperAt)))).ResRef);
+
         // Nothing droppable: the corpse goes and leaves no bag.
         var placedAt = placed.Position;
         HitPoints.Kill(g.World, placed, GameObject.InvalidId);

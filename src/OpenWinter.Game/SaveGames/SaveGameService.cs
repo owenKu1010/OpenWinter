@@ -387,6 +387,9 @@ public static class SaveGameService
             ArchvAllSpells = current.ArchvAllSpells,
             FiveESpellPrep = current.FiveESpellPrep,
             BuffInstant = current.BuffInstant,
+            NeutralClericsInflict = current.NeutralClericsInflict,
+            PnpOffChoice = current.PnpOffChoice,
+            CharGenRoll = current.CharGenRoll,
         };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();
