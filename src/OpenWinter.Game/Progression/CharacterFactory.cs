@@ -98,9 +98,14 @@ public static class CharacterFactory
         var c = w.Creatures.FromTemplate(BlankTemplate(w, n));
         var plan = ProgressionRules.Plan(w, c, n.Level, player: true);
         errors.AddRange(plan.Errors);
+        plan.Languages = ForkLanguages.ForNew(w, c, n.Level.Class);
+        int rules = errors.Count;
+        ForkLanguages.Check(plan.Languages, n.Level.Languages, errors);
+        plan.Errors.AddRange(errors.Skip(rules));
         if (!commit || errors.Count > 0) return new(null, plan, errors);
 
         LevelApplier.Apply(w, c, n.Level, plan);
+        ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;

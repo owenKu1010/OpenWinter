@@ -567,15 +567,16 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
     public static bool CanAttack(Creature c)
     {
-        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c)) return false;
+        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
         return true;
     }
 
-    /// <summary>Distance between two objects for reach: along the ground, and (tabletop rules) up in the air for fliers.</summary>
+    /// <summary>Distance between two objects for reach: along the ground, and (tabletop rules) up in the air for fliers; out of any reach through the ground.</summary>
     float Distance2(GameObject a, GameObject b)
     {
+        if (OpenWinter.Game.Rules.ForkBurrow.Apart(a, b)) return float.MaxValue;
         float flat = Vector2.Distance(new(a.Position.X, a.Position.Y), new(b.Position.X, b.Position.Y));
         float up = ForkClassRules.VerticalGap(_world, a, b);
         return up == 0 ? flat : MathF.Sqrt(flat * flat + up * up);

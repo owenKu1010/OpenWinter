@@ -11,15 +11,15 @@ namespace OpenWinter.Client.UI.CharGen;
 
 /// <summary>
 /// New character wizard, NWN style: gender, race, portrait, class, alignment, abilities (point
-/// buy), package, class options, skills, feats, spells, appearance (live 3D preview), details,
+/// buy), package, class options, skills, languages, feats, spells, appearance (live 3D preview), details,
 /// finish. Every rule comes from the server ("chargen-data", "chargen-validate" plans), so a
 /// module's hak 2DAs decide what is offered; the server builds and saves the character.
 /// Laid out by <see cref="WizardFrame"/>: step rail, step content, summary and descriptions.
 /// </summary>
 public partial class CharGenWindow : UiTheme.Window
 {
-    public enum Step { Gender, Race, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Feats, Spells, Appearance, Details, Finish }
-    static readonly string[] StepNames = { "Gender", "Race", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Feats", "Spells", "Appearance", "Details", "Finish" };
+    public enum Step { Gender, Race, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
+    static readonly string[] StepNames = { "Gender", "Race", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
     static readonly string[] StepHints =
     {
         "Gender decides the body models, portraits and voices offered. Both are equal in the rules.",
@@ -31,6 +31,7 @@ public partial class CharGenWindow : UiTheme.Window
         "A package is a ready-made build for your class. Recommended lets it choose your skills, feats and spells.",
         "Choices your class makes at its first level.",
         "Class skills cost one point per rank, cross-class skills two. Unspent points are saved for later levels.",
+        "The languages you learnt besides those of your race, one for each point of Intelligence bonus.",
         "Select a feat to read about it; double-click to add or remove it.",
         "Choose the spells your character starts with.",
         "Head, body, colours and voice. Drag the preview to turn your character.",
@@ -159,6 +160,7 @@ public partial class CharGenWindow : UiTheme.Window
                 using var doc = JsonDocument.Parse(m.Json);
                 var root = doc.RootElement;
                 _plan = LevelPlanView.Parse(root.GetProperty("plan"));
+                if (_plan.TrimLanguages(_n.Level)) Validate();
                 _identity = root.GetProperty("identity").EnumerateArray().Select(e => (e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? "")).ToList();
                 _pointsSpent = root.GetProperty("pointsSpent").GetInt32();
                 _budget = root.GetProperty("pointsBudget").GetInt32();
@@ -288,6 +290,7 @@ public partial class CharGenWindow : UiTheme.Window
     bool StepShown(Step s) => s switch
     {
         Step.Options => _plan?.HasOptions == true,
+        Step.Languages => _plan?.HasLanguages == true,
         Step.Spells => _plan?.HasSpells == true,
         _ => true,
     };
@@ -309,6 +312,11 @@ public partial class CharGenWindow : UiTheme.Window
             case Step.Abilities: list.AddRange(_identity.Where(e => e.Code == "abilities").Select(e => e.Message)); break;
             case Step.Options: if (p != null) list.AddRange(p.ErrorsFor("domains", "school", "familiar", "companion")); break;
             case Step.Skills: if (p != null) list.AddRange(p.ErrorsFor("skills")); break;
+            case Step.Languages:
+                if (p == null) break;
+                list.AddRange(p.ErrorsFor("languages"));
+                if (_n.Level.Languages.Count < p.LanguageSlots) list.Add("Choose all of your languages.");
+                break;
             case Step.Feats: if (p != null) list.AddRange(p.ErrorsFor("feats", "feat-prereq", "feats-unspent")); break;
             case Step.Spells: if (p != null) list.AddRange(p.ErrorsFor("spells")); break;
             case Step.Details: if (_n.FirstName.Trim().Length == 0) list.Add("Enter a first name."); break;
@@ -371,6 +379,10 @@ public partial class CharGenWindow : UiTheme.Window
             case Step.Skills:
                 content.AddChild(_steps.Skills());
                 StepHelp("Skills", "Class skills cost one point per rank, cross-class skills two. Ranks are capped at level + 3 (half that for skills none of your classes has). Unspent points are saved for later levels.");
+                break;
+            case Step.Languages:
+                content.AddChild(_steps.Languages());
+                StepHelp("Languages", "You speak the languages of your race. For each point of Intelligence bonus you choose one more, from those your race or class may learn. Later levels can buy more with skill points. Some classes require a language.");
                 break;
             case Step.Feats:
                 content.AddChild(_steps.Feats());

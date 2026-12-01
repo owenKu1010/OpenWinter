@@ -58,6 +58,8 @@ public sealed class LevelPlan
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
     /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
     public int BarredSchools;
+    /// <summary>The languages a new character has and may choose from (null: not asked).</summary>
+    public LanguagePick? Languages;
     public readonly List<RuleError> Errors = new();
     /// <summary>A copy of the creature after the level (not part of the world).</summary>
     public Creature After = new();

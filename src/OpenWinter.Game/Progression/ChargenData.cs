@@ -297,6 +297,12 @@ public static class ChargenData
                 canSwap = p.CanSwapManeuvers,
                 known = p.KnownManeuvers.Select(k => new { spell = k.Spell, level = k.Level, stance = k.Stance }),
             },
+            languages = p.Languages is { } tongues ? new
+            {
+                slots = tongues.Slots,
+                own = tongues.Own.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
+                choices = tongues.Choices.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
+            } : null,
             pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {
