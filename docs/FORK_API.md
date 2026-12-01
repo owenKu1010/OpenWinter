@@ -41,6 +41,7 @@
 | 名字 | 意思 |
 |---|---|
 | `OW_RULES_CLASSIC` | 模块：1＝经典规则，没设＝PnP |
+| `OW_TURN_BASED` | 模块：1＝允许回合制战斗（经典规则下无效；只有核心，还没接上战斗） |
 | `OW_PRC_MANEUVERS` | 模块：1＝PRC8 原有的战斗动作照跑 PRC 脚本，没设＝用引擎的 |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
