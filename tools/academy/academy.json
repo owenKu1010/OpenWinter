@@ -1962,6 +1962,227 @@
           }
         }
       ]
+    },
+    {
+      "resref": "ac_dark",
+      "tag": "AC_DARK",
+      "name": "暗室",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "night": true,
+      "waypoints": [
+        {
+          "tag": "WP_N_START",
+          "at": [
+            30,
+            6
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_N_INV",
+          "at": [
+            30,
+            24
+          ],
+          "facing": 270
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_N_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            10
+          ],
+          "facing": 270,
+          "name": "暗室牌",
+          "description": "叫出隐形的对手、清走、治疗、休息、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_dark"
+          }
+        },
+        {
+          "tag": "SG_N_60",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            24.29
+          ],
+          "facing": 270,
+          "name": "60 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_N_90",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            33.43
+          ],
+          "facing": 270,
+          "name": "90 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_N_120",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            42.58
+          ],
+          "facing": 270,
+          "name": "120 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "TO_N_1",
+          "template": "plc_freetorch",
+          "at": [
+            27,
+            12
+          ],
+          "facing": 270,
+          "name": "火把"
+        },
+        {
+          "tag": "TO_N_2",
+          "template": "plc_freetorch",
+          "at": [
+            33,
+            12
+          ],
+          "facing": 270,
+          "name": "火把"
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_N_60",
+          "template": "nw_bandit001",
+          "name": "靶子：60 尺",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            24.29
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_N_90",
+          "template": "nw_bandit001",
+          "name": "靶子：90 尺",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            33.43
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_N_120",
+          "template": "nw_bandit001",
+          "name": "靶子：120 尺",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            42.58
+          ],
+          "facing": 270
+        }
+      ]
+    },
+    {
+      "resref": "ac_study",
+      "tag": "AC_STUDY",
+      "name": "专题厅",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "night": false,
+      "waypoints": [
+        {
+          "tag": "WP_R_START",
+          "at": [
+            30,
+            6
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_R_S1",
+          "at": [
+            26,
+            40
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_R_S2",
+          "at": [
+            34,
+            40
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_R_S3",
+          "at": [
+            42,
+            40
+          ],
+          "facing": 270
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_R_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            10
+          ],
+          "facing": 270,
+          "name": "专题牌",
+          "description": "叫出一群兽人、夺心魔、邪恶、不死或龙来打。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_study"
+          }
+        }
+      ]
     }
   ],
   "dialogs": {
@@ -2377,6 +2598,8 @@
             4,
             5,
             3,
+            7,
+            8,
             6
           ]
         }
@@ -2414,6 +2637,16 @@
         {
           "text": "竞技场。",
           "script": "ow_ac_go_arena",
+          "entries": []
+        },
+        {
+          "text": "暗室。",
+          "script": "ow_ac_go_dark",
+          "entries": []
+        },
+        {
+          "text": "专题厅。",
+          "script": "ow_ac_go_study",
           "entries": []
         }
       ]
@@ -3648,6 +3881,168 @@
           "text": "重置：清走、治疗、强度数量归位。",
           "script": "ow_ac_a_reset",
           "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_dark": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "暗室。夜里，地上的尺寸牌是 60、90、120 尺，靶子站在牌旁边。可以叫出一个隐形的对手。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "叫出隐形的对手。",
+          "script": "ow_ac_n_inv",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_study": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "专题厅。选一群来打：兽人、夺心魔、邪恶、不死、龙。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "叫一群兽人。",
+          "script": "ow_ac_r_orc",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫夺心魔。",
+          "script": "ow_ac_r_mind",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫邪恶的。",
+          "script": "ow_ac_r_evil",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫不死的。",
+          "script": "ow_ac_r_undead",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫龙。",
+          "script": "ow_ac_r_dragon",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
         },
         {
           "text": "回庭院。",

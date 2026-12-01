@@ -601,6 +601,38 @@ static class Check
             Ok(Pc().Area?.ResRef == "ac_hall", "the arena's desk leads back to the hall");
         }
 
+        Portal("暗室", "ac_dark");
+        {
+            Go("WP_N_START", 15);
+            Ok(Pc().Area?.ResRef == "ac_dark" && Away("WP_N_START") < 2, "the dark room: the player stands at its start");
+            foreach (var ft in new[] { "60", "90", "120" }) Ok(server.World.ByTag("TG_N_" + ft).Count > 0 && server.World.ByTag("SG_N_" + ft).Count > 0, ft + " feet: a mark and a target");
+            Desk("NPC_N_DESK", "叫出隐形");
+            Sim(1);
+            Ok(server.World.ByTag("FO_N").OfType<Creature>().Count(c => !c.IsDead) == 1, "an invisible foe is called");
+            Desk("NPC_N_DESK", "清走对手");
+            Ok(server.World.ByTag("FO_N").OfType<Creature>().Count(c => !c.IsDead) == 0, "and sent away");
+            Desk("NPC_N_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the dark room's desk leads back to the hall");
+        }
+
+        Portal("专题厅", "ac_study");
+        {
+            Go("WP_R_START", 15);
+            foreach (var (word, count) in new[] { ("兽人", 4), ("夺心魔", 2), ("邪恶", 2), ("不死", 4), ("龙", 1) })
+            {
+                Desk("NPC_R_DESK", word);
+                Sim(1);
+                var foes = server.World.ByTag("FO_R").OfType<Creature>().Where(c => !c.IsDead).ToList();
+                Ok(foes.Count == count, $"the study: {word}: {foes.Count} of {count} come");
+            }
+            Desk("NPC_R_DESK", "清走对手");
+            Ok(server.World.ByTag("FO_R").OfType<Creature>().Count(c => !c.IsDead) == 0, "the study's foes are sent away");
+            Desk("NPC_R_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the study's desk leads back to the hall");
+        }
+
         Portal("施法场", "ac_spell");
         Targets("ac_spell");
         foreach (var (tag, type) in new[] { ("ACID", "DAMAGE_TYPE_ACID"), ("COLD", "DAMAGE_TYPE_COLD"), ("ELEC", "DAMAGE_TYPE_ELECTRICAL"), ("FIRE", "DAMAGE_TYPE_FIRE"), ("SONIC", "DAMAGE_TYPE_SONIC") })

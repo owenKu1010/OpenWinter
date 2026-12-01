@@ -25,7 +25,7 @@ sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int
 sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
     List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null,
-    List<TriggerSpec>? Triggers = null, string OnEnter = "");
+    List<TriggerSpec>? Triggers = null, string OnEnter = "", bool Night = false);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
 sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests, List<JournalSpec>? Journal = null);
@@ -201,7 +201,7 @@ static class Build
         var are = new GffStruct()
             .SetInt("ChanceLightning", 0).SetInt("ChanceRain", 0).SetInt("ChanceSnow", 0).SetString("Comments", "").SetInt("Creator_ID", -1)
             .SetByte("DayNightCycle", 0).SetList("Expansion_List", []).SetDWord("Flags", 0).SetFloat("FogClipDist", 45)
-            .SetInt("Height", height).SetInt("ID", -1).SetByte("IsNight", 0).SetByte("LightingScheme", 0).SetWord("LoadScreenID", 0)
+            .SetInt("Height", height).SetInt("ID", -1).SetByte("IsNight", a.Night ? 1 : 0).SetByte("LightingScheme", 0).SetWord("LoadScreenID", 0)
             .SetInt("ModListenCheck", 0).SetInt("ModSpotCheck", 0).SetDWord("MoonAmbientColor", 0x404040).SetDWord("MoonDiffuseColor", 0x606060)
             .SetByte("MoonFogAmount", 0).SetDWord("MoonFogColor", 0).SetByte("MoonShadows", 0).SetLocString("Name", new LocString(a.Name))
             .SetByte("NoRest", 0).SetResRef("OnEnter", a.OnEnter).SetResRef("OnExit", "").SetResRef("OnHeartbeat", "").SetResRef("OnUserDefined", "")
