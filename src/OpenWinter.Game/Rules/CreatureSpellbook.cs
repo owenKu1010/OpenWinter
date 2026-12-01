@@ -257,9 +257,8 @@ public static partial class CreatureRules
         if (cl <= 0) return 0;
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
         if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return 0;
-        int ability = NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(cls, "SpellcastingAbil"));
         // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
-        if (ability < 0) ability = PrcCastingAbility.ForBonusSlots(cls);
+        int ability = PrcCastingAbility.Slots(w, cls);
         if (ability >= 0)
         {
             int score = AbilityScore(w, c, ability);

@@ -536,7 +536,7 @@ public static class SpellbookRequests
                 level = cl.Level,
                 casterLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class) : SpellSlots.ClassCasterLevel(w, c, cl.Class),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
-                    : classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                    : PrcCastingAbility.Shown(PrcCastingAbility.Slots(w, cl.Class), PrcCastingAbility.DC(w, cl.Class)),
                 psionic = manifest == null ? null : new
                 {
                     points = ForkPsionics.PointsLeft(w, c), maxPoints = ForkPsionics.MaxPoints(w, c),
