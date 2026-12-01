@@ -68,7 +68,8 @@ public class ForkAreaDcTests
         var spells = w.System<SpellSystem>();
         spells.RunImpact(c, Info(c, ForkMetaMagic.HeightenMeta(2)), impactScript: "adc_make");
         Assert.Equal(1 + gain, m["impact"]);
-        Assert.Equal(1 + gain, m["in"]);                         // entered while the spell's own script still ran
+        Step(w, .25f);
+        Assert.Equal(1 + gain, m["in"]);                         // entered once the spell's own script is done
         Assert.Equal(plain + gain, m["dc"]);
         Assert.False(c.Locals.Ints.ContainsKey("PRC_DC_ADJUSTMENT"));
 
@@ -89,6 +90,7 @@ public class ForkAreaDcTests
         c.Locals.Ints["PRC_DC_ADJUSTMENT"] = 1;                  // the module's own
         var spells = w.System<SpellSystem>();
         spells.RunImpact(c, Info(c, 0), impactScript: "adc_make");
+        Step(w, .25f);
         Assert.Equal(2, m["in"]);
         var aoe = Assert.Single(c.Area!.Objects.OfType<AreaOfEffect>());
         Script(w, "adc_kill", string.Format(Log, "before", "OBJECT_SELF")
@@ -137,6 +139,7 @@ public class ForkAreaDcTests
             Script(w, "adc_" + name, $"SetLocalInt(GetModule(), \"{name}\", 1 + GetLocalInt(GetAreaOfEffectCreator(), \"MagicPowerAura\"));");
         var spells = w.System<SpellSystem>();
         spells.RunImpact(c, Info(c, 0), impactScript: "adc_make");
+        Step(w, .25f);
         Assert.Equal(1, m["in"]);
         c.Locals.Ints[ForkRaceWords.WordsLocal] = ForkRaceWords.Uurhoon;
         c.Locals.Ints[ForkRaceWords.LevelLocal] = 1;

@@ -874,6 +874,7 @@ public sealed partial class EffectSystem : IWorldSystem
             EffectId = e.UniqueId,
             SpellId = e.SpellId,
             CasterLevel = e.CasterLevel,
+            SwapEnergy = Math.Max(0, e.SwapEnergy),
             ExpiresAt = expiresAt,
         };
         aoe.Scripts["OnObjEnter"] = e.Strings[0].Length > 0 ? e.Strings[0] : table.Get(row, "ONENTER");
@@ -897,7 +898,8 @@ public sealed partial class EffectSystem : IWorldSystem
             id = aoe.Id, aoe = row, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         });
-        StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false);
+        // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
+        _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
     }
 
