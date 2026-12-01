@@ -294,6 +294,7 @@ Class skills cost one point per rank, cross-class skills two. Unspent points are
 Class skills cost one point per rank, cross-class skills two. Ranks are capped at level + 3 (half that for skills none of your classes has). Unspent points are saved for later levels.	本职技能每级花 1 点，跨职技能花 2 点。技能上限为等级 + 3（所有职业都没有的技能减半）。没用完的点数留到之后。
 Skill points	技能点
 Remove a rank	减少一级
+Hold Shift while clicking to go straight to the highest or lowest rank.	按住 Shift 点击，直接升到最高或降到最低。
 Search skills	搜索技能
 Search feats	搜索专长
 Feats to choose	可选专长
@@ -1227,6 +1228,7 @@ PRC8	PRC8
 PRC Classic	PRC Classic
 Source books	来源书籍
 ZH	ZH
+All classes	全部职业
 Base classes	基础职业
 Prestige classes	进阶职业
 Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.	进阶职业不能在 1 级选择。这里可以先浏览；等满足条件后，升级时再选。
@@ -2322,3 +2324,7 @@ Choose henchman's levels	由我选队友的升级
 Henchman levels itself	队友自动升级（点一下改回由模组决定）
 Close quick cast after casting	施法后自动关闭快捷施法栏
 The window closes by itself after you cast a spell or a quick buff. Maneuvers and stances keep it open; F or Esc also close it.	施放法术或快速增益后窗口自动关闭；招式和架势不会关闭；也可按 F 或 Esc 关闭。
+Casting	施法
+Psionic	灵能
+Show feats you do not qualify for	显示未满足前置条件的专长
+Prerequisites not met	未满足前置条件

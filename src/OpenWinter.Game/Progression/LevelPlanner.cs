@@ -53,6 +53,8 @@ public sealed class LevelPlan
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
     public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
+    /// <summary>Feats this level's slots could take if their prerequisites were met, with why not (the feat list's "show locked" switch).</summary>
+    public readonly List<(int Feat, bool Bonus, string Why)> LockedFeatChoices = new();
     public readonly List<int> BonusFeatChoices = new();
     public readonly List<SpellPick> Spells = new();
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
@@ -237,7 +239,13 @@ public static partial class ProgressionRules
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
-                if (FeatPrerequisiteErrors(w, s, f, others, spellsFrom).Count > 0) continue;
+                var unmet = FeatPrerequisiteErrors(w, s, f, others, spellsFrom);
+                if (unmet.Count > 0)
+                {
+                    string prefix = FeatName(w, f) + ": ";
+                    plan.LockedFeatChoices.Add((f, !asGeneral, string.Join("\n", unmet.Select(e => e.Message.StartsWith(prefix, StringComparison.Ordinal) ? e.Message[prefix.Length..] : e.Message))));
+                    continue;
+                }
                 if (asGeneral) plan.GeneralFeatChoices.Add(f);
                 if (asBonus) plan.BonusFeatChoices.Add(f);
             }

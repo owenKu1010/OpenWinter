@@ -1,3 +1,4 @@
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using OpenWinter.Game.Progression;
@@ -31,6 +32,24 @@ public sealed class LevelSteps
 
     /// <summary>专长搜索框的内容：重绘后要保留，否则选一个专长搜索词就没了。</summary>
     public string FeatFilter = "";
+    /// <summary>专长分页（all/combat/defense/cast/psionic/class/other）与「显示未满足前置的专长」开关，重绘后保留。</summary>
+    public string FeatTab = "all";
+    public bool ShowLockedFeats;
+
+    static readonly (string Key, string Label)[] FeatTabs =
+    [
+        ("all", "All"), ("combat", "Combat"), ("defense", "Defensive"), ("cast", "Casting"),
+        ("psionic", "Psionic"), ("class", "Class and racial"), ("other", "Other"),
+    ];
+
+    /// <summary>专长属于哪个分页：灵能专长认名字（feat.2da 没有单独的灵能分类），其余按 TOOLSCATEGORIES。</summary>
+    string FeatTabOf(int feat)
+    {
+        string name = Model.FeatName(feat);
+        if (name.Contains("灵能") || name.Contains("Psionic", StringComparison.OrdinalIgnoreCase) || name.Contains("Psion", StringComparison.OrdinalIgnoreCase)) return "psionic";
+        int.TryParse(Model.Feats.GetValueOrDefault(feat)?.Str("category"), out int cat);
+        return cat switch { 1 or 2 => "combat", 3 => "defense", 4 => "cast", 5 => "class", _ => "other" };
+    }
 
     /// <summary>同 <see cref="WizardFrame.KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
     void KeepListScroll(ItemList list, string key)
@@ -127,7 +146,15 @@ public sealed class LevelSteps
             name.ClipText = true;
             h.AddChild(name);
             if (info?.Str("ability") is { Length: > 0 } ab) h.AddChild(Chip.Create(ab.ToUpperInvariant(), Palette.TextSecondary, fontSize: 10));
-            var minus = Round("−", added <= 0, () => { ch.Skills[id] = Math.Max(0, ch.SkillRanks(id) - 1); if (ch.Skills[id] == 0) ch.Skills.Remove(id); Changed?.Invoke(); }, "Remove a rank");
+            void Click(bool up)
+            {
+                int now = ch.SkillRanks(id);
+                ch.Skills[id] = SkillRankStep.After(now, up, Input.IsKeyPressed(Key.Shift), s.Current, s.Max, s.Cost, plan.SkillLeftWith(ch.Skills));
+                if (ch.Skills[id] == 0) ch.Skills.Remove(id);
+                Changed?.Invoke();
+            }
+            string shift = "\n" + UiLanguage.T("Hold Shift while clicking to go straight to the highest or lowest rank.");
+            var minus = Round("−", added <= 0, () => Click(false), UiLanguage.T("Remove a rank") + shift);
             h.AddChild(minus);
             var ranks = Ui.Text(added > 0 ? $"{s.Current}+{added}" : s.Current.ToString(), Ui.TextStyle.Number, added > 0 ? Palette.AccentBright : Palette.Text, Palette.FontLarge);
             ranks.CustomMinimumSize = new Vector2(48, 0);
@@ -135,8 +162,8 @@ public sealed class LevelSteps
             ranks.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             h.AddChild(ranks);
             bool atMax = s.Current + added >= s.Max;
-            var plus = Round("+", atMax || plan.SkillLeft < s.Cost, () => { ch.Skills[id] = ch.SkillRanks(id) + 1; Changed?.Invoke(); },
-                atMax ? UiLanguage.F("At the maximum of {0} ranks", s.Max) : UiLanguage.F("Add a rank ({0} points)", s.Cost));
+            var plus = Round("+", atMax || plan.SkillLeft < s.Cost, () => Click(true),
+                atMax ? UiLanguage.F("At the maximum of {0} ranks", s.Max) : UiLanguage.F("Add a rank ({0} points)", s.Cost) + shift);
             h.AddChild(plus);
             var max = Ui.Text(UiLanguage.F("max {0}", s.Max), Ui.TextStyle.Caption);
             max.CustomMinimumSize = new Vector2(46, 0);
@@ -196,6 +223,13 @@ public sealed class LevelSteps
         }
         var filter = new LineEdit { PlaceholderText = "Search feats", ClearButtonEnabled = true, Text = FeatFilter };
         box.AddChild(filter);
+        var locked = plan.LockedChoices.Where(l => !ch.Feats.Contains(l.Feat)).ToDictionary(l => l.Feat);
+        var tabRow = new HFlowContainer();
+        tabRow.AddThemeConstantOverride("h_separation", 4);
+        tabRow.AddThemeConstantOverride("v_separation", 4);
+        box.AddChild(tabRow);
+        var showLocked = new CheckButton { Text = UiLanguage.T("Show feats you do not qualify for"), ButtonPressed = ShowLockedFeats, FocusMode = Control.FocusModeEnum.None, Name = "ShowLockedFeats" };
+        box.AddChild(showLocked);
         var lists = Ui.HBox(10);
         lists.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         lists.CustomMinimumSize = new Vector2(0, 220);
@@ -221,25 +255,52 @@ public sealed class LevelSteps
         lists.AddChild(right);
 
         var options = plan.GeneralChoices.Union(plan.BonusChoices).Where(f => !ch.Feats.Contains(f)).OrderBy(Model.FeatName).ToList();
+        var lockedOptions = locked.Keys.OrderBy(Model.FeatName).ToList();
         var shown = new List<int>();
         void FillAvailable()
         {
             available.Clear();
             shown.Clear();
             string q = filter.Text.Trim();
-            foreach (var f in options)
+            bool Visible(int f) => (FeatTab == "all" || FeatTabOf(f) == FeatTab)
+                && (q.Length == 0 || Model.FeatName(f).Contains(q, StringComparison.OrdinalIgnoreCase));
+            foreach (var f in options.Where(Visible))
             {
                 var name = Model.FeatName(f);
-                if (q.Length > 0 && !name.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
                 bool bonusOnly = !plan.GeneralChoices.Contains(f);
                 int i = available.AddItem(name + (bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
                 if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
                 available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
                 shown.Add(f);
             }
+            // 未满足前置条件的专长：灰色排在可选之后，不能加入，悬停和点选都能看到缺什么
+            if (ShowLockedFeats)
+                foreach (var f in lockedOptions.Where(Visible))
+                {
+                    int i = available.AddItem(Model.FeatName(f), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
+                    available.SetItemCustomFgColor(i, Palette.TextSecondary with { A = 0.6f });
+                    available.SetItemTooltip(i, UiLanguage.T("Prerequisites not met") + "\n" + ClassReasonText.FeatChinese(locked[f].Why));
+                    shown.Add(f);
+                }
         }
+        void BuildTabs()
+        {
+            foreach (var c in tabRow.GetChildren()) c.QueueFree();
+            var pool = options.Concat(ShowLockedFeats ? lockedOptions : []).ToList();
+            foreach (var (key, label) in FeatTabs)
+            {
+                int count = key == "all" ? pool.Count : pool.Count(f => FeatTabOf(f) == key);
+                if (key != "all" && count == 0 && FeatTab != key) continue;
+                string k = key;
+                var b = new Button { Text = $"{UiLanguage.T(label)}  {count}", ToggleMode = true, ButtonPressed = FeatTab == key, FocusMode = Control.FocusModeEnum.None, Name = "FeatTab_" + key };
+                b.Pressed += () => { FeatTab = k; BuildTabs(); FillAvailable(); };
+                tabRow.AddChild(b);
+            }
+        }
+        BuildTabs();
         FillAvailable();
         filter.TextChanged += _ => { FeatFilter = filter.Text; FillAvailable(); };
+        showLocked.Toggled += on => { ShowLockedFeats = on; BuildTabs(); FillAvailable(); };
         foreach (var f in ch.Feats)
         {
             int i = chosen.AddItem(Model.FeatName(f), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
@@ -248,7 +309,7 @@ public sealed class LevelSteps
         void Add()
         {
             var sel = available.GetSelectedItems();
-            if (sel.Length == 0 || ch.Feats.Count >= slots) return;
+            if (sel.Length == 0 || ch.Feats.Count >= slots || locked.ContainsKey(shown[sel[0]])) return;
             ch.Feats.Add(shown[sel[0]]);
             Changed?.Invoke();
         }
@@ -267,6 +328,7 @@ public sealed class LevelSteps
         add.CustomMinimumSize = new Vector2(96, 34);
         add.TooltipText = "Take the selected feat";
         add.Disabled = ch.Feats.Count >= slots;
+        available.ItemSelected += i => add.Disabled = ch.Feats.Count >= slots || locked.ContainsKey(shown[(int)i]);
         mid.AddChild(add);
         var remove = Ui.Button("Remove", Remove, "GhostButton", null);
         remove.CustomMinimumSize = new Vector2(96, 34);

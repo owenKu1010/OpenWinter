@@ -165,8 +165,15 @@ public sealed class LevelPlanView
     public int BarredSchools;
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
+
+    /// <summary>Skill points left with these picks, which the server may not have judged yet.</summary>
+    public int SkillLeftWith(IReadOnlyDictionary<int, int> picks) =>
+        SkillAvailable - picks.Sum(k => k.Value * (Skills.Any(s => s.Id == k.Key) ? Skills.First(s => s.Id == k.Key).Cost : 2));
+
     public int GeneralSlots, BonusSlots;
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
+    /// <summary>名额和职业都允许、但前置条件没满足的专长（置灰显示），附原因。</summary>
+    public List<(int Feat, bool Bonus, string Why)> LockedChoices = new();
     public List<SpellPickView> Spells = new();
     /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
     public int ManeuverSlots, StanceSlots;
@@ -225,6 +232,9 @@ public sealed class LevelPlanView
         v.Granted = Ints(f.GetProperty("granted"));
         v.GeneralChoices = Ints(f.GetProperty("generalChoices"));
         v.BonusChoices = Ints(f.GetProperty("bonusChoices"));
+        if (f.TryGetProperty("lockedChoices", out var lk) && lk.ValueKind == JsonValueKind.Array)
+            foreach (var l in lk.EnumerateArray())
+                v.LockedChoices.Add((l.GetProperty("feat").GetInt32(), l.GetProperty("bonus").GetBoolean(), l.GetProperty("why").GetString() ?? ""));
         if (p.TryGetProperty("maneuvers", out var man))
         {
             v.ManeuverSlots = man.TryGetProperty("slots", out var mSlots) ? mSlots.GetInt32() : 0;

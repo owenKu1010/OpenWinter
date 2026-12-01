@@ -35,9 +35,14 @@ public static partial class ProgressionRules
     /// <summary>
     /// A prestige class is never available at first level: one with a prerequisite table, unless classes.2da EpicLevel
     /// -1 marks it a base class (PRC gives its base classes tables holding a script switch). A table-less class with
-    /// another EpicLevel is a base class as before.
+    /// another EpicLevel is a base class as before, except this fork's own rows (256 on): their EpicLevel alone decides,
+    /// some prestige classes having no prerequisite a table can hold.
     /// </summary>
-    public static bool IsPrestige(World w, int cls) => Classes(w).Get(cls, "PreReqTable").Length > 0 && Classes(w).GetInt(cls, "EpicLevel", 0) != -1;
+    public static bool IsPrestige(World w, int cls)
+    {
+        int epic = Classes(w).GetInt(cls, "EpicLevel", 0);
+        return epic != -1 && (Classes(w).Get(cls, "PreReqTable").Length > 0 || (cls >= 256 && epic > 0));
+    }
     public static int HitDie(World w, int cls) => Math.Max(1, Classes(w).GetInt(cls, "HitDie", 8));
 
     /// <summary>

@@ -92,7 +92,7 @@ public abstract partial class CgFlow
     void OpenSkills()
     {
         if (ShowScreen("cg_skills", Title(A.Tlk(396))) is not { } p) return;
-        SetHelp(A.Tlk(58250), A.Tlk(58251));
+        SetHelp(A.Tlk(58250), A.Tlk(58251) + "\n\n" + UiLanguage.T("Hold Shift while clicking to go straight to the highest or lowest rank."));
         _skillSelected = -1;
         WireStepButtons();
         On("RecommendButton", () => Recommend("skills"));
@@ -126,8 +126,8 @@ public abstract partial class CgFlow
                 ranks.Position = box.Position;
                 ranks.Size = box.Size;
                 row.AddChild(ranks);
-                RowButton(row, "skillup", "ctl_cg_btn_skup", () => ChangeSkill(id, +1));
-                RowButton(row, "skilldown", "ctl_cg_btn_skdn", () => ChangeSkill(id, -1));
+                RowButton(row, "skillup", "ctl_cg_btn_skup", () => ChangeSkill(id, true));
+                RowButton(row, "skilldown", "ctl_cg_btn_skdn", () => ChangeSkill(id, false));
                 list.Add(row);
                 rows[id] = (row, ranks);
             }
@@ -140,15 +140,15 @@ public abstract partial class CgFlow
             ShowSkillHelp(id);
             Update();
         }
-        void ChangeSkill(int id, int delta)
+        void ChangeSkill(int id, bool up)
         {
             var plan = Plan;
             var opt = plan?.Skills.FirstOrDefault(o => o.Id == id);
             if (plan == null || opt is not { } o || !plan.Skills.Any(x => x.Id == id)) return;
             int added = Choice.SkillRanks(id);
-            if (delta > 0 && (o.Current + added >= o.Max || SkillLeft() < o.Cost)) return;
-            if (delta < 0 && added <= 0) return;
-            Choice.Skills[id] = added + delta;
+            int after = SkillRankStep.After(added, up, Input.IsKeyPressed(Key.Shift), o.Current, o.Max, o.Cost, SkillLeft());
+            if (after == added) return;
+            Choice.Skills[id] = after;
             if (Choice.Skills[id] == 0) Choice.Skills.Remove(id);
             if (_skillSelected != id) SelectSkill(id);
             else ShowSkillHelp(id);
@@ -181,10 +181,7 @@ public abstract partial class CgFlow
     /// <summary>Skill points left by the latest plan and the picks made since.</summary>
     protected int SkillLeft()
     {
-        var plan = Plan;
-        if (plan == null) return 0;
-        int spent = Choice.Skills.Sum(k => k.Value * (plan.Skills.FirstOrDefault(o => o.Id == k.Key) is { Id: >= 0 } o && plan.Skills.Any(x => x.Id == k.Key) ? o.Cost : 2));
-        return plan.SkillAvailable - spent;
+        return Plan?.SkillLeftWith(Choice.Skills) ?? 0;
     }
 
     /// <summary>Ranks the character already has in a skill (for skills this class can't raise).</summary>
