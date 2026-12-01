@@ -178,3 +178,4 @@
 | zh-newsys-combat | `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `fork_itemhp` `fork_maneuver` `OpenWinter.CombatManeuver` `OpenWinter.GrappleState` `OpenWinter.GrapplePartner` `OW_PRC_MANEUVERS` `OW_ON_GRAPPLE_BEGIN` `OW_ON_GRAPPLE_END` `OW_ON_GRAPPLE_PIN` `OW_ON_GRAPPLE_ESCAPE` |
 | zh-newsys-flight | `OW_DIVE` `OW_DIVE_AC` `OW_DIVE_ANY` `OW_FLY_DAY` `OW_FLY_EXERT` `OW_FLY_FREE_HD` `OW_FLY_HD` `OW_FLY_HEIGHT` `OW_FLY_MAN` `OW_FLY_SECS` `OW_FLY_SPEED` `OW_FLY_STATE` `OW_FLY_WANT` `OW_GLIDE` |
 | zh-pr-1b | `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP` |
+| zh-wish（队友升级由玩家选） | `OW_HENCH_MANUAL`（队友：1＝由玩家选升级，`LevelUpHenchman` 不升它）`OW_HENCH_NO_CHOICE`（模块：1＝玩家不能替队友选升级） |

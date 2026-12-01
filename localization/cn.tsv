@@ -2179,3 +2179,15 @@ Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近�
 Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
 Luck of chaos is ready: your next attack roll that misses is rerolled once.	混沌之力待命：你下一次没命中的攻击检定会重掷一次。
 Luck of chaos has no effect under the classic rules.	经典规则下混沌之力没有效果。
+
+# ---- 队友升级 ----
+That isn't your henchman.	那不是你的队友。
+This module doesn't let you choose your henchmen's levels.	这个模块不让玩家替队友选升级。
+Your henchman isn't here.	队友不在这里。
+Not while one of you is dead.	你和队友都活着才能升级。
+Not in combat.	战斗中不能这么做。
+Your henchman is talking.	队友正在对话。
+Your henchman is polymorphed.	队友正在变形。
+{0} can gain a level.	{0} 可以升级了。
+Choose henchman's levels	由我选队友的升级
+Henchman levels itself	队友自动升级（点一下改回由模组决定）
