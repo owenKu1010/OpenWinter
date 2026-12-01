@@ -30,8 +30,8 @@ public sealed class AttackAction : GameAction
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         if (owner is not Creature c || world.Get(Target) is not { } t) return ActionStatus.Failed;
-        // total cover: nobody can attack what is under the ground
-        if (t is Creature below && OpenWinter.Game.Rules.CreatureRules.IsBurrowing(below)) { world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
+        // total cover: nobody can attack what is under the ground, but something else down there
+        if (t is Creature below && OpenWinter.Game.Rules.CreatureRules.IsBurrowing(below) && !OpenWinter.Game.Rules.ForkBurrow.EngageBelow(world, c, below)) { world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
         // A broken door closed again is knocked open rather than fought (a deliberate difference from the original,
         // where nothing happens: docs/INTER_AREA_MOVEMENT.md, "Killed doors").
         if (t is Door { Broken: true, IsOpen: false } || _knock != null)

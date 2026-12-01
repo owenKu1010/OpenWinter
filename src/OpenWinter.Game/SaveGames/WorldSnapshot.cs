@@ -154,7 +154,11 @@ public static class WorldSnapshot
 
         // ---- phase 2: state, in the order it was written (shared instances refer back)
         var reader = new SnapshotReader(world, objects);
-        if (snap["world"] is JsonObject worldFields) reader.Populate(world, worldFields);
+        if (snap["world"] is JsonObject worldFields)
+        {
+            reader.Populate(world, worldFields);
+            if (!worldFields.Any(p => p.Key.Contains("RuleTime", StringComparison.Ordinal))) world.SyncRuleTime();
+        }
         foreach (var s in (snap["systems"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
         {
             var typeName = s["type"]!.GetValue<string>();

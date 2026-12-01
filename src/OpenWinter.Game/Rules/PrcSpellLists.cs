@@ -474,7 +474,7 @@ public static class PrcSpellLists
         ImportFromSave(w, c);
         // 旧存档里的卷宗法术专长（PRC 实现方式）：迁移完的那些可以丢了
         ArchvFeatCleanup.Run(w, c);
-        ManeuverFeatCleanup.Run(w, c);
+        ManeuverFeats.Migrate(w, c);
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cc = c.Classes[ci];

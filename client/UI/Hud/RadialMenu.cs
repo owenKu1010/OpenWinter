@@ -44,6 +44,8 @@ public partial class RadialMenu : Control
     public SpellCasting Casting = null!;
     /// <summary>Opens the examine window.</summary>
     public Action<uint>? Examine;
+    /// <summary>Opens the level-up window for one of the player's henchmen (the player chooses its levels).</summary>
+    public Action<uint>? LevelUpFor;
     AbilityBook _book = null!;
     AbilityUser _user = null!;
     Interaction Interaction => Casting.Interaction;
@@ -1194,6 +1196,22 @@ public partial class RadialMenu : Control
                 ring[5] = Order(t, -21, 83327, "Toggle Spell-Casting", "ir_spell");
                 ring[6] = Order(t, -22, 83410, "Toggle Stealth Mode", "ir_stealth");
                 ring[7] = Order(t, -23, 83411, "Toggle Search Mode", "ir_search");
+                // Fork: the player chooses the henchman's levels (the eight places of the original are all taken, so these follow).
+                if (Fact("henchChoice"))
+                {
+                    bool manual = Fact("henchManual");
+                    ring.Add(Icon(new RadialEntry
+                    {
+                        Label = manual ? "Henchman levels itself" : "Choose henchman's levels", Glyph = "command", Active = manual,
+                        Act = () => Session.Request("henchman-manual", new { target = t.ObjectId, on = !manual }),
+                    }, "ir_assoc_action"));
+                    if (manual)
+                        ring.Add(Icon(new RadialEntry
+                        {
+                            Label = "Level up", Glyph = "feat", Disabled = !Fact("henchLevel"),
+                            Act = () => LevelUpFor?.Invoke(t.ObjectId),
+                        }, "ir_assoc_action"));
+                }
                 break;
             case 2: ring[3] = Order(t, -9, 1569, "Unsummon", "ir_unsummon"); break;
             case 3:

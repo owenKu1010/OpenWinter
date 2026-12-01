@@ -57,7 +57,7 @@ public static class ArchvRequests
         w.Output?.Notify("archv-scrolls", pc, new
         {
             classLevel,
-            maxLevel = ArchvSpellbook.MaxSpellLevel(w, classLevel),
+            maxLevel = ArchvSpellbook.MaxSpellLevelFor(w, pc),
             lore = CreatureRules.SkillRank(w, pc, Skills.SkillIds.Lore),
             known = knownList,
             scrolls = list,

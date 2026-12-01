@@ -114,7 +114,7 @@ public static partial class CreatureRules
     /// </summary>
     public static int SpellcraftSaveBonus(World w, Creature c)
     {
-        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
+        if (w.Pnp(PnpRule.Spellcraft)) return 0;
         return SkillRankBase(c, Skills.SkillIds.Spellcraft) / SkillBonusStep(w, "SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS");
     }
 
@@ -146,7 +146,9 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
-        return RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0));
+        int extra = SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0);
+        if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
+        return RollSave(w, target, save, dc, saveType, versus, extra: extra);
     }
 
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
@@ -179,6 +181,7 @@ public static partial class CreatureRules
         }
         dc = Math.Clamp(dc, 1, 255);
         int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target);
+        if (target is Creature saver) bonus += ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
@@ -197,6 +200,7 @@ public static partial class CreatureRules
     {
         int rank = SkillRank(w, c, skill);
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
+        rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;

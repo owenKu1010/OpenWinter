@@ -38,6 +38,7 @@ public class TwoHandedWeaponsTests
 18  greataxe 0x10 **** 3 3 ****
 35  heavyflail 0x10 **** 2 3 ****
 95  trident 0x10 **** 1 3 ****
+213 zh_hookedhammer 0x10 8 5 3 ****
 """));
         rm.Add(src);
         return rm;
@@ -54,6 +55,23 @@ public class TwoHandedWeaponsTests
         Assert.False(TwoHandedWeapons.NeedsBothHands(items, Longsword, 3));
         Assert.True(TwoHandedWeapons.NeedsBothHands(items, Halberd, 3));
         Assert.True(TwoHandedWeapons.NeedsBothHands(items, TwoBladed, 3));
+    }
+
+    /// <summary>勾式战锤的 WeaponSize 是 3：小型侏儒装得上；双头武器（WeaponWield 8）不论体型都要两只手。</summary>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    [InlineData(5, true)]
+    public void ASizeThreeDoubleWeaponFitsSmallWieldersAndAlwaysNeedsBothHands(int size, bool fits)
+    {
+        const int HookedHammer = 213;
+        var rm = Make();
+        Assert.Equal(fits, new ItemRules(new World(rm)).FitsWielder(HookedHammer, size));
+        Assert.Equal(size >= 3, new ItemRules(new World(rm)).FitsWielder(TwoBladed, size));   // size 4, as the hammer had
+        Assert.True(TwoHandedWeapons.NeedsBothHands(Items(rm), HookedHammer, size));
+        Assert.True(TwoHandedWeapons.NeedsBothHands(Items(rm), HookedHammer, size, monkeyGrip: true));
     }
 
     [Fact]

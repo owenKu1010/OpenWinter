@@ -33,13 +33,21 @@ public sealed record GamePaths(string GameRoot, string UserRoot, string Language
     /// </summary>
     string? Workshop(string folder, string file)
     {
-        if (GameRoot.Length == 0) return null;
-        var items = Path.GetFullPath(Path.Combine(GameRoot, "..", "..", "workshop", "content", SteamApp));
-        return !Directory.Exists(items) ? null
-            : Directory.GetDirectories(items).Order(StringComparer.Ordinal).Select(item => Find(Path.Combine(item, folder), file)).FirstOrDefault(f => f != null);
+        return UseWorkshop ? WorkshopItems().Select(item => Find(Path.Combine(item, folder), file)).FirstOrDefault(f => f != null) : null;
     }
 
     const string SteamApp = "704450";
+
+    /// <summary>Whether haks and TLKs that aren't in the usual folders are looked for in the Workshop (the player's option).</summary>
+    public static bool UseWorkshop = true;
+
+    /// <summary>The folders of the Steam Workshop subscriptions, in a stable order.</summary>
+    internal IEnumerable<string> WorkshopItems()
+    {
+        if (GameRoot.Length == 0) return [];
+        var items = Path.GetFullPath(Path.Combine(GameRoot, "..", "..", "workshop", "content", SteamApp));
+        return Directory.Exists(items) ? Directory.GetDirectories(items).Order(StringComparer.Ordinal) : [];
+    }
 
     /// <summary>
     /// A file in a folder, matched without regard to case as modules name haks, TLKs and modules by resref
@@ -137,7 +145,11 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Base game sources, lowest priority: user override, EE texture packs, KEY/BIFs.</summary>
     public void AddBaseGame(bool includeUserOverride = true)
     {
-        if (includeUserOverride) Add(new DirectorySource(Paths.UserFolder("override")));
+        if (includeUserOverride)
+        {
+            Add(new DirectorySource(Paths.UserFolder("override")));
+            AddWorkshopOverrides();
+        }
         // nwn_retail.key (data/ovr.bif) patches the base data: newer classes/spells/skills/ruleset 2DAs, damagetypes.2da, ...
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
@@ -174,6 +186,7 @@ public sealed partial class ResMan : IDisposable
         {
             var dev = paths.UserFolder("development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
+            rm.AddPatchHaks();
             module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
             var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
             foreach (var hak in ModuleHaks(ifo))
@@ -204,6 +217,7 @@ public sealed partial class ResMan : IDisposable
     public static ResMan ForClient(GamePaths paths, IEnumerable<string> haks, string customTlk, IReadOnlyDictionary<string, string>? downloaded = null, IEnumerable<string>? modulePackages = null)
     {
         var rm = new ResMan(paths);
+        rm.AddPatchHaks();
         foreach (var hak in haks)
         {
             var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);

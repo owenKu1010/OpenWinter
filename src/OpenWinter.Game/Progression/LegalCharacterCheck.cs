@@ -89,7 +89,7 @@ public static class LegalCharacterCheck
             if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0))
                 errors.Add(new("skills", $"{ProgressionRules.SkillName(w, sk)} has {c.Skills[sk]} ranks; the level history gives {(sk < s.Skills.Length ? s.Skills[sk] : 0)}.", Skill: sk));
         foreach (var f in c.Feats.Distinct())
-            if (!s.Feats.Contains(f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
+            if (!s.Feats.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
         foreach (var cc in c.Classes)
         {
             var replayed = s.Classes.FirstOrDefault(x => x.Class == cc.Class);

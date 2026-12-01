@@ -74,3 +74,8 @@ unimplemented functions it calls and any script errors.
 
 Data tests need `config/local.json`; when running from another checkout, point
 `OPENWINTER_CONFIG` at it.
+
+## The fork's own interface
+
+The `NWNX_OpenWinter` functions, `OW_*` variables and `fork_*.2da` tables this fork adds are registered in
+[FORK_API.md](FORK_API.md) (Chinese); `ForkApiTests` fails for one that isn't. Scripts use `tools/nwscript/ow_inc.nss`.

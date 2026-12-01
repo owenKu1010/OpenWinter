@@ -397,6 +397,8 @@ public static class HitPoints
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
             c.Actions.Clear();
+            // A dead player is nobody's attack target: what killed her doesn't follow her to the respawn point.
+            if (c.IsPC) world.System<CombatSystem>().StopAttacksOn(c);
             // Death strips effects except unyielding ones (state-changing effects go regardless).
             var k = EffectConstants.Of(world);
             // Native retains standalone beams on corpses. A linked removable buff
@@ -425,6 +427,7 @@ public static class HitPoints
             // old value).
             world.System<KillRewards>().Died(c, killer);
             Died?.Invoke(c, killer);
+            ForkFinalUtterance.Begin(world, c);
             return;
         }
         // A door breaks open and stays a doorway (docs/INTER_AREA_MOVEMENT.md, "Killed doors").
@@ -453,7 +456,7 @@ public static class HitPoints
         // A raised player can act again (dying: GetCommandable reads 1 after EffectResurrection), and its death panel
         // closes (dying: no panel after the raise).
         if (c.IsPC) c.Commandable = true;
-        if (c.Player != null) c.Player.DeathPanelRespawn = false;
+        Players.DeathPanel.Close(c);
         world.MarkChanged(c);
     }
 }

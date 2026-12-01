@@ -362,7 +362,7 @@ public sealed partial class CastSpellAction : GameAction
         if (s != ActionStatus.InProgress) _move = null;
         // Blocked by another creature on the way (casters crowding one target): wait a moment and go round, as the
         // original's casters do (cast_crowd: six casters abreast all reach a touch target), rather than give up.
-        if (s == ActionStatus.Failed && owner is Creature { } blocked && blocked.LastBlockedAt == world.GameTime && t != null && !t.IsDestroyed
+        if (s == ActionStatus.Failed && owner is Creature { } blocked && blocked.LastBlockedAt == world.ActionGameTime && t != null && !t.IsDestroyed
             && (_blockedSince ??= world.Time) > world.Time - 30)
             return ActionStatus.InProgress;
         return s;
@@ -382,7 +382,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (_autoMeta >= 0) return Allowed(world, _autoMeta);
         _autoMeta = _slot is { Kind: not SlotKind.Ability } s && owner is Creature c && FeatId < 0 && !IsItem && s.SpellLevel >= 0
-            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) : 0;
+            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s) : 0;
         return Allowed(world, _autoMeta);
     }
 
@@ -445,12 +445,15 @@ public sealed partial class CastSpellAction : GameAction
             meta |= Rules.ForkIncantatrix.TakeInstant(world, incant, Spell, _slot.Class, own, meta | held) & ~held;
             meta |= Rules.ForkIncantatrix.TakeCooperative(world, incant, Spell, own, meta);
         }
+        int word = _slot is { Kind: not SlotKind.Ability } && FeatId < 0 && !IsItem && owner is Creature wc ? Rules.ForkRaceWords.TakeMeta(world, wc, Spell, meta | held) : 0;   // Naenhoon
+        meta |= word;
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         int cls = _slot?.Class ?? (Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
         int level = _slot?.SpellLevel ?? -1;
+        if (level >= 0) level = Math.Min(9, level + Rules.ForkMetaMagic.HeightenBy(word));
         if (level < 0 && DomainLevel > 0 && FeatId < 0 && !IsItem) level = DomainLevel;
         if (level < 0 && cls != NwRules.ClassInvalid) level = CreatureRules.SpellLevelForClass(world, cls, Spell);
         if (level < 0) level = SpellTable.Innate(world, Spell);
@@ -468,7 +471,7 @@ public sealed partial class CastSpellAction : GameAction
             ClassType = cls,
             SpellLevel = level,
             Spontaneous = _slot?.Spontaneous ?? false,
-            DomainLevel = _slot is { Domain: true } ? _slot.SpellLevel : 0,
+            DomainLevel = _slot is { Domain: true } ? _slot.SpellLevel - Rules.ForkMetaMagic.HeightenBy(_slot.Meta) : 0,   // the domain's own level; SpellSaveDC adds Heighten's
             Instant = Instant,
             CastItem = IsItem ? ItemId : GameObject.InvalidId,
             Target = target?.Id ?? GameObject.InvalidId,
@@ -691,6 +694,7 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            if (IsPower) info.PowerPoints = _slot!.Points;
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: IsPower ? _slot!.Script : null);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
         }

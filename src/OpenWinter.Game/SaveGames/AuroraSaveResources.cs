@@ -195,7 +195,7 @@ static class AuroraSaveResources
                 s.SetInt("AreaEffectId", aoe.AoeId);
                 s.SetDWord("CreatorId", aoe.Creator);
                 s.SetInt("SpellId", aoe.SpellId);
-                s.SetFloat("Duration", aoe.ExpiresAt > 0 ? (float)Math.Max(0, aoe.ExpiresAt - world.Time) : 0f);
+                s.SetFloat("Duration", aoe.ExpiresAt > 0 ? (float)Math.Max(0, aoe.ExpiresAt - world.RuleTime) : 0f);
                 return ("AreaEffectList", s);
             }
         }

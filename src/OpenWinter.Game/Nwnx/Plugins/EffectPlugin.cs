@@ -488,7 +488,7 @@ static class EffectPlugin
         if (Single(n.World, u, NativeOf(k, e), out float remaining) is not { } src) return;
         bool hidden = e.Hidden;
         Retime(n.World, e, src.SubType, src.DurationType, src.Duration);
-        if (src.DurationType == k.Temporary) e.ExpiresAt = n.World.Time + remaining;
+        if (src.DurationType == k.Temporary) e.ExpiresAt = n.World.RuleTime + remaining;
         e.Hidden = hidden || src.DurationType == k.Instant;
         e.Creator = src.Creator;
         e.SpellId = src.SpellId;

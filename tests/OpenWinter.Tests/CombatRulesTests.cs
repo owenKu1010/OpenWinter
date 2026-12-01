@@ -1465,4 +1465,41 @@ public class CombatRulesTests
         f.Dice(1);
         Assert.StartsWith("nw", f.Combat.Resolve(Ctx(f, human, foe)).Animation);
     }
+
+    [DataTheory]
+    [InlineData(CreatureRules.RerollAttack, false, true)]
+    [InlineData(CreatureRules.RerollChecks, false, false)]
+    [InlineData(CreatureRules.RerollAttack, true, false)]
+    public void AnArmedRerollTakesAMissedAttackRollOnce(int kind, bool classic, bool rerolled)
+    {
+        var f = Make();
+        if (classic) f.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        var a = Make(f, Fighter, 1, new Vector3(10, 10, 0));
+        var t = Target(f, new Vector3(11, 10, 0));
+        int left = rerolled ? 0 : kind;
+        void Arm() => a.Locals.Ints[CreatureRules.LocalReroll] = kind;
+
+        Arm();
+        f.Dice(2, 19);
+        var o = f.Combat.Resolve(Ctx(f, a, t));
+        Assert.Equal((rerolled, rerolled ? 19 : 2), (o.Hit, o.Roll));
+        Assert.Equal(left, a.Locals.Ints.GetValueOrDefault(CreatureRules.LocalReroll));
+        // A second miss in a row stands: the reroll is spent.
+        f.Dice(2, 19);
+        Assert.False(f.Combat.Resolve(Ctx(f, a, t)).Hit);
+
+        Arm();
+        f.Dice(2, 19);
+        Assert.Equal(rerolled ? 1 : 0, f.Combat.TouchAttack(a, t, false, false));
+        Assert.Equal(left, a.Locals.Ints.GetValueOrDefault(CreatureRules.LocalReroll));
+
+        // A hit spends nothing.
+        Arm();
+        f.Dice(19);
+        Assert.True(f.Combat.Resolve(Ctx(f, a, t)).Hit);
+        Assert.Equal(kind, a.Locals.Ints[CreatureRules.LocalReroll]);
+        // Nor does a failed save use one armed for attacks.
+        int save = CreatureRules.TakeReroll(f.W, a) ? 1 : 0;
+        Assert.Equal(!classic && kind == CreatureRules.RerollChecks ? 1 : 0, save);
+    }
 }

@@ -66,6 +66,23 @@ public partial class Main
         }
     }
 
+    void GraphicsOverrides(string? spec = null)
+    {
+        // --visual-graphics "Glow=false;Ssao=false": graphics options for an experiment (captures never save settings).
+        if ((spec ?? _args.GetValueOrDefault("visual-graphics")) is { } overrides)
+            Settings.Update(s =>
+            {
+                foreach (var pair in overrides.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)))
+                {
+                    var prop = typeof(Preferences.GraphicsSettings).GetProperty(pair[0].Trim());
+                    if (prop == null || pair.Length < 2) { GD.PrintErr($"[visual] unknown graphics option {pair[0]}"); continue; }
+                    var type = prop.PropertyType;
+                    prop.SetValue(s.Graphics, type.IsEnum ? Enum.Parse(type, pair[1].Trim(), true)
+                        : System.Convert.ChangeType(pair[1].Trim(), type, System.Globalization.CultureInfo.InvariantCulture));
+                }
+            });
+    }
+
     async Task RunVisualScene(string dir)
     {
         System.IO.Directory.CreateDirectory(dir);
@@ -94,19 +111,7 @@ public partial class Main
                     if (pair.Length == 2 && float.TryParse(pair[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v))
                         s.Audio.Set(pair[0].Trim() switch { "music" => "Music", "effects" => "Effects", "voices" => "Voice", "ambient" => "Ambient", "interface" => "Interface", _ => pair[0].Trim() }, v);
             });
-        // --visual-graphics "Glow=false;Ssao=false": graphics options for an experiment (captures never save settings).
-        if (_args.TryGetValue("visual-graphics", out var overrides))
-            Settings.Update(s =>
-            {
-                foreach (var pair in overrides.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)))
-                {
-                    var prop = typeof(Preferences.GraphicsSettings).GetProperty(pair[0].Trim());
-                    if (prop == null || pair.Length < 2) { GD.PrintErr($"[visual] unknown graphics option {pair[0]}"); continue; }
-                    var type = prop.PropertyType;
-                    prop.SetValue(s.Graphics, type.IsEnum ? Enum.Parse(type, pair[1].Trim(), true)
-                        : System.Convert.ChangeType(pair[1].Trim(), type, System.Globalization.CultureInfo.InvariantCulture));
-                }
-            });
+        GraphicsOverrides();
         // --keyhole "min-diameter=0.5,max-diameter=0.5,min-z-offset=0": the original's keyholing settings, as the
         // harness's --keyhole gives them to the original.
         if (_args.TryGetValue("keyhole", out var keyhole))

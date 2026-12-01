@@ -100,6 +100,7 @@ public partial class AreaView
             }
         }
         _tileLights[i] = built.Lights;
+        foreach (var (_, light) in built.Lights) Rendering.LightShadows.Register(light);
         _tileSourceNodes[i] = data.Parts.Select((part, p) => (part, p))
             .Where(x => x.part.Name.EndsWith("sl1", StringComparison.OrdinalIgnoreCase) || x.part.Name.EndsWith("sl2", StringComparison.OrdinalIgnoreCase))
             .Select(x => (x.part.Name.EndsWith("sl1", StringComparison.OrdinalIgnoreCase) ? 1 : 2, Rendering.Convert.T(globals[x.p]))).ToList();
@@ -183,11 +184,13 @@ public partial class AreaView
                 if (part.Light is { } l)
                 {
                     var c = track is { LightColors.Length: > 0 } ? track.LightColors[0] : l.Color;
-                    holder.AddChild(new OmniLight3D
+                    var flameLight = new OmniLight3D
                     {
                         Name = part.Name, LightColor = new Color(c.X, c.Y, c.Z), OmniRange = Math.Max(0.5f, l.Radius),
                         LightEnergy = Math.Clamp(l.Multiplier, 0.2f, 3f) * ModelBuilder.LightScale, ShadowEnabled = false, OmniAttenuation = 1.2f, Transform = xf,
-                    });
+                    };
+                    Rendering.LightShadows.Register(flameLight, source: true, flame: true);
+                    holder.AddChild(flameLight);
                 }
                 if (part.Emitter is { } e)
                 {

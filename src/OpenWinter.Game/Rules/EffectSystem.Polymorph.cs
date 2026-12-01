@@ -176,6 +176,7 @@ public sealed partial class EffectSystem
         }
         TellArmour(c);
         _world.MarkChanged(c);
+        if (c.IsPC) _world.System<Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>
@@ -258,7 +259,7 @@ public sealed partial class EffectSystem
             form.Ending = true;
             ShowChangeBack(c, form);
         }
-        _world.After(Math.Max(0, due - _world.Time), () =>
+        _world.After(Math.Max(0, due - _world.RuleTime), () =>
         {
             var still = link.Where(target.Effects.Contains).ToList();
             if (still.Count > 0) RemoveLinks(target, still);
@@ -288,7 +289,7 @@ public sealed partial class EffectSystem
     public void CancelPolymorph(Creature c, Effect polymorph)
     {
         if (!c.Effects.Contains(polymorph)) return;
-        DeferPolymorphEnd(c, c.Effects.Where(x => x.LinkId == polymorph.LinkId).ToList(), _world.Time + UnpolymorphDelay);
+        DeferPolymorphEnd(c, c.Effects.Where(x => x.LinkId == polymorph.LinkId).ToList(), _world.RuleTime + UnpolymorphDelay);
     }
 
     /// <summary>
@@ -366,6 +367,7 @@ public sealed partial class EffectSystem
         MoveHitPoints(c);
         TellArmour(c);
         _world.MarkChanged(c);
+        if (c.IsPC) _world.System<Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>

@@ -1,0 +1,405 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off and
+/// brings a flier down). <see cref="CreatureRules.FlyLocal"/> is only a height above the ground; this decides when a creature
+/// may take off, how high and fast it goes, and when it comes down. A script says what the creature can do and what it wants:
+/// <list type="bullet">
+/// <item>OW_FLY_SPEED fly speed in feet; OW_FLY_MAN maneuverability, 1 clumsy to 5 perfect (3, average, without one);</item>
+/// <item>OW_FLY_HD hit dice needed to fly; OW_FLY_FREE_HD hit dice from which flying doesn't tire (without it, never tires);</item>
+/// <item>OW_GLIDE glide speed in feet (wings that hold when their owner can't beat them);</item>
+/// <item>OW_FLY_HEIGHT cruising height in decimetres (45 without one);</item>
+/// <item>OW_FLY_WANT set to fly, removed to land; OW_FLY_EXERT set to fly on past the safe rounds; OW_DIVE the creature to dive at.</item>
+/// </list>
+/// The rules are the d20 SRD's (Movement, Special Abilities: Fly; Environment: Falling), and for tiring wings and gliding the
+/// raptoran's and dragonborn's. Turning circles, climb angles and the level flight between a descent and a climb are not kept.
+/// </summary>
+public sealed class ForkFlight : IWorldSystem
+{
+    public const string SpeedLocal = "OW_FLY_SPEED", ManeuverLocal = "OW_FLY_MAN", HitDiceLocal = "OW_FLY_HD", TirelessLocal = "OW_FLY_FREE_HD",
+        GlideLocal = "OW_GLIDE", HeightLocal = "OW_FLY_HEIGHT", WantLocal = "OW_FLY_WANT", ExertLocal = "OW_FLY_EXERT",
+        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY";
+    /// <summary>Kept by this system: 1 flying, 2 gliding, 3 coming down; and what the creature has flown today.</summary>
+    public const string StateLocal = "OW_FLY_STATE", DayLocal = "OW_FLY_DAY", SecondsLocal = "OW_FLY_SECS";
+    const string DiveTag = "OW_DIVE_AC";
+    public const int Clumsy = 1, Poor = 2, Average = 3, Good = 4, Perfect = 5;
+    public const int Flying = 1, Gliding = 2, Sinking = 3;
+
+    public const double RoundSeconds = 6, SafeSecondsADay = 600;
+    public const float MetresPerFoot = 0.3048f;
+    const float Interval = 0.25f, FallRate = 12f, IndoorHeight = 2f, TopHeight = 9f, FightHeight = 0.8f, FightRange = 10f, Jumped = 12f;
+    const int DefaultHeight = 45;
+
+    /// <summary>What a flight needs to remember between ticks; a reloaded creature starts a new round.</summary>
+    sealed class Flight
+    {
+        public Vector3 At;
+        public float Moved, Altitude, Glide, FellFrom, Second;
+        public double RoundStart;
+        public int Rounds;
+        public bool Falling;
+    }
+
+    sealed class Dive { public uint Target; public double Until; }
+
+    readonly World _world;
+    readonly Dictionary<uint, Flight> _flights = new();
+    readonly Dictionary<uint, Dive> _dives = new();
+    static readonly ConditionalWeakTable<AttackContext, object> DiveSwings = new();
+    float _wait;
+    /// <summary>Rolls falling damage (tests replace it).</summary>
+    public IDice Dice = new RandomDice();
+
+    public ForkFlight(World world) { _world = world; }
+
+    static int Int(Creature c, string name, int fallback = 0) => c.Locals.Ints.GetValueOrDefault(name, fallback);
+
+    // ------------------------------------------------------------------ what the creature is capable of
+    public static bool HasWings(Creature c) => Int(c, SpeedLocal) > 0;
+    /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
+    public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
+    public static int Maneuver(Creature c) => Math.Clamp(Int(c, ManeuverLocal, Average), Clumsy, Perfect);
+    public static bool CanHover(Creature c) => Maneuver(c) >= Good;
+    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c);
+    /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
+    public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
+    /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
+    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Level(w, c) > 0;
+
+    /// <summary>A speed in medium or heavy armour: two thirds, to the next 5 feet (30 becomes 20, 20 becomes 15, 70 becomes 50).</summary>
+    public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;
+
+    /// <summary>Medium armour starts at a base AC of 4.</summary>
+    public static bool SlowedByArmour(World w, Creature c) => c.PolymorphForm == null && CreatureRules.ArmourBaseAC(w, c) >= 4;
+
+    public static int SpeedFeet(World w, Creature c)
+    {
+        int feet = Int(c, StateLocal) == Gliding && Int(c, GlideLocal) is > 0 and var glide ? glide : Int(c, SpeedLocal);
+        return SlowedByArmour(w, c) ? ArmouredSpeed(feet) : feet;
+    }
+
+    /// <summary>Grappled or entangled: wings can't beat.</summary>
+    public static bool IsBound(Creature c) => Int(c, GrappleSystem.PrcLocal) != 0
+        || c.Effects.Any(e => e.Type is NwRules.EffectEntangle or NwRules.EffectCutsceneImmobilize);
+
+    static bool IsOut(Creature c) => c.IsDead || c.IsDying || CombatVision.Helpless(c);
+
+    /// <summary>Why the creature can't fly now (a message for its player), or null. Being in the air already is not asked.</summary>
+    public static string? Hindrance(World w, Creature c)
+    {
+        if (!ForkRaceGaps.Tabletop(w) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
+        if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
+        if (c.LoadStage > 0) return "You carry too much to fly.";
+        if (IsFatigued(w, c)) return "You are too tired to fly.";
+        if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
+        return null;
+    }
+
+    /// <summary>Cruising height (m): the creature's own, lower under a roof. Areas don't say how high their ceilings are.</summary>
+    public static float CruiseHeight(Creature c)
+    {
+        float own = Math.Clamp(Int(c, HeightLocal, DefaultHeight) / 10f, 0.5f, TopHeight);
+        return c.Area is { } a && (a.IsInterior || a.IsUnderground) ? Math.Min(own, IndoorHeight) : own;
+    }
+
+    // ------------------------------------------------------------------ hooks for movement
+    /// <summary>The factor flying puts on movement in place of the race's and swimming's; null for a creature not aloft by these rules.</summary>
+    public static float? SpeedFactor(World w, Creature c)
+    {
+        if (!IsAloft(c)) return null;
+        return SpeedFeet(w, c) / CreatureRules.HumanSpeedFeet * (w.System<ForkFlight>()._dives.ContainsKey(c.Id) ? 2 : 1);
+    }
+
+    /// <summary>
+    /// How fast it climbs or sinks (m/s): down at double speed, up at half (all of it with perfect maneuverability), and a
+    /// creature that falls at once; null when not aloft by these rules.
+    /// </summary>
+    public static float? VerticalRate(Creature c, bool up)
+    {
+        if (!IsAloft(c)) return null;
+        if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FallRate;
+        float level = Int(c, SpeedLocal) * MetresPerFoot / (float)RoundSeconds;
+        return Math.Max(0.25f, level * (up ? Maneuver(c) == Perfect ? 1f : 0.5f : 2f));
+    }
+
+    // ------------------------------------------------------------------ the system
+    public void Step(float dt)
+    {
+        if ((_wait += dt) < Interval) return;
+        float passed = _wait;
+        _wait = 0;
+        foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => HasWings(x) || IsAloft(x)).ToList()) Step(c, passed);
+        foreach (uint id in _flights.Keys.Where(id => _world.Get(id) is not Creature).ToList()) { _flights.Remove(id); _dives.Remove(id); }
+    }
+
+    /// <summary>One creature's flight for <paramref name="dt"/> seconds.</summary>
+    public void Step(Creature c, float dt)
+    {
+        var ints = c.Locals.Ints;
+        if (c.Area == null) return;
+        uint diveAt = c.Locals.Objects.GetValueOrDefault(DiveLocal, GameObject.InvalidId);
+        c.Locals.Objects.Remove(DiveLocal);
+        if (!IsAloft(c))
+        {
+            if (ints.GetValueOrDefault(WantLocal) != 0) TakeOff(c);
+            return;
+        }
+
+        if (!_flights.TryGetValue(c.Id, out var f)) _flights[c.Id] = f = NewFlight(c);
+        if (f.Falling) { if (c.FlightAltitude <= 0) HitGround(c, f); return; }
+        // A switch to classic rules, or another ability that took its height away: it just isn't flying any more.
+        if (!c.IsDead && (!ForkRaceGaps.Tabletop(_world) || !HasWings(c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
+        {
+            Settle(c);
+            return;
+        }
+        // Helpless in the air, or wings held fast: a creature that can't hover drops.
+        if (IsOut(c) || IsBound(c) && !CanHover(c)) { Fall(c, f); return; }
+        if (Int(c, StateLocal) == Sinking) { if (c.FlightAltitude <= 0) Settle(c); return; }
+        if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
+        if (c.LoadStage > 0) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
+        if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
+
+        // What it has moved this round, along the ground and up or down.
+        float flat = Vector2.Distance(new(c.Position.X, c.Position.Y), new(f.At.X, f.At.Y));
+        if (flat > Jumped) flat = 0;       // a jump, not flight
+        f.Moved += MathF.Sqrt(flat * flat + MathF.Pow(c.FlightAltitude - f.Altitude, 2));
+        f.At = c.Position;
+        f.Altitude = c.FlightAltitude;
+
+        if (ints.GetValueOrDefault(WantLocal) == 0)
+        {
+            if (Footing(c)) { ComeDown(c); return; }
+            ints[WantLocal] = 1;
+            Say(c, "There is nowhere to land here.");
+        }
+
+        if (diveAt != GameObject.InvalidId) BeginDive(c, diveAt);
+        if (_dives.TryGetValue(c.Id, out var dive) && (_world.Time > dive.Until || _world.Get(dive.Target) is not Creature { IsDead: false } prey || prey.Area != c.Area))
+            _dives.Remove(c.Id);
+
+        if (Int(c, StateLocal) == Gliding)
+        {
+            // Twenty feet forward for every five down.
+            f.Glide = Math.Max(0, f.Glide - flat / 4);
+            SetHeight(c, f.Glide);
+            if (f.Glide <= 0.1f) { ComeDown(c); return; }
+        }
+        else
+        {
+            CountDay(c, f, dt);
+            float height = CruiseHeight(c);
+            // To fight hand to hand it goes down to its foe, where the foe reaches it too.
+            if (Prey(c) is { } foe) height = Math.Min(height, foe.FlightAltitude + FightHeight);
+            SetHeight(c, height);
+        }
+        if (_world.Time - f.RoundStart >= RoundSeconds) EndRound(c, f);
+    }
+
+    void TakeOff(Creature c)
+    {
+        // Already up by other means (a class's wings): those have the say.
+        bool other = c.Locals.Ints.GetValueOrDefault(CreatureRules.FlyLocal) > 0;
+        if (other || Hindrance(_world, c) is not null)
+        {
+            c.Locals.Ints.Remove(WantLocal);
+            Say(c, other ? "You are flying already." : Hindrance(_world, c)!);
+            return;
+        }
+        c.Locals.Ints[StateLocal] = Flying;
+        SetHeight(c, CruiseHeight(c));
+        _flights[c.Id] = NewFlight(c);
+    }
+
+    void EndRound(Creature c, Flight f)
+    {
+        bool gliding = Int(c, StateLocal) == Gliding;
+        // Nobody hovers while gliding, and only good fliers do at all; the rest keep half their speed up or come down.
+        bool slow = (gliding || !CanHover(c)) && f.Moved < SpeedFeet(_world, c) * MetresPerFoot / 2;
+        f.RoundStart = _world.Time;
+        f.Moved = 0;
+        if (slow) { Say(c, "You are too slow to stay in the air."); ComeDown(c); return; }
+        if (gliding)
+        {
+            if (IsFatigued(_world, c)) return;      // glides on down
+            f.Rounds = 0;
+            c.Locals.Ints[StateLocal] = Flying;
+            return;
+        }
+        if (!Tires(c)) return;
+        f.Rounds++;
+        int safe = SafeRounds(c);
+        if (Int(c, SecondsLocal) > SafeSecondsADay) ForkFatigue.Tire(_world, c);
+        else if (f.Rounds < safe) return;
+        else if (Int(c, ExertLocal) != 0)
+        {
+            if (f.Rounds < safe * 2) return;
+            ForkFatigue.Tire(_world, c);
+        }
+        RestWings(c, f);
+    }
+
+    /// <summary>Stops beating its wings: glides if it can (true), else comes down.</summary>
+    bool RestWings(Creature c, Flight f)
+    {
+        if (Int(c, GlideLocal) <= 0) { ComeDown(c); return false; }
+        _dives.Remove(c.Id);
+        c.Locals.Ints[StateLocal] = Gliding;
+        f.Glide = c.FlightAltitude;
+        SetHeight(c, f.Glide);
+        return true;
+    }
+
+    /// <summary>Seconds flown today.</summary>
+    void CountDay(Creature c, Flight f, float dt)
+    {
+        if (!Tires(c)) return;
+        var ints = c.Locals.Ints;
+        int day = (int)_world.Clock.DayNumber;
+        if (ints.GetValueOrDefault(DayLocal, -1) != day) { ints[DayLocal] = day; ints[SecondsLocal] = 0; }
+        f.Second += dt;
+        int whole = (int)f.Second;
+        if (whole == 0) return;
+        f.Second -= whole;
+        ints[SecondsLocal] = ints.GetValueOrDefault(SecondsLocal) + whole;
+    }
+
+    // ------------------------------------------------------------------ coming down
+    Flight NewFlight(Creature c) => new() { At = c.Position, RoundStart = _world.Time, Altitude = c.FlightAltitude, Glide = c.FlightAltitude };
+
+    static void SetHeight(Creature c, float metres) => c.Locals.Ints[CreatureRules.FlyLocal] = Math.Max(1, (int)MathF.Round(metres * 10));
+
+    /// <summary>Ground (or water it swims) to come down on.</summary>
+    bool Footing(Creature c) => c.Area is { } a && (a.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null
+        || CreatureRules.CanSwim(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
+
+    /// <summary>Sinks to the ground unhurt; with no footing below, to the nearest there is.</summary>
+    void ComeDown(Creature c)
+    {
+        _dives.Remove(c.Id);
+        c.Locals.Ints.Remove(WantLocal);
+        ReachFooting(c);
+        c.Locals.Ints.Remove(CreatureRules.FlyLocal);
+        c.Locals.Ints[StateLocal] = Sinking;
+        if (c.FlightAltitude <= 0) Settle(c);
+    }
+
+    void ReachFooting(Creature c)
+    {
+        if (Footing(c) || c.Area is not { } area || area.Walkmesh.NearestWalkable(c.Position, 40f) is not { } open) return;
+        c.Position = open;
+        area.CreatureGrid.Update(c);
+        c.Actions.Clear();
+        _world.MarkChanged(c);
+    }
+
+    void Fall(Creature c, Flight f)
+    {
+        _dives.Remove(c.Id);
+        f.Falling = true;
+        f.FellFrom = c.FlightAltitude;
+        c.Locals.Ints.Remove(WantLocal);
+        ReachFooting(c);
+        c.Locals.Ints[StateLocal] = Sinking;
+        c.Locals.Ints[CreatureRules.FlyLocal] = -1;         // no height, and no time taken over it
+        if (c.FlightAltitude <= 0) HitGround(c, f);
+    }
+
+    /// <summary>Falling damage dice (d6) for a height: one for each 10 feet, at most 20; wings that glide by themselves leave one.</summary>
+    public static int FallDice(float metres, bool wingsHold)
+    {
+        int dice = Math.Min(20, (int)(metres / MetresPerFoot / 10));
+        return wingsHold ? Math.Min(1, dice) : dice;
+    }
+
+    void HitGround(Creature c, Flight f)
+    {
+        int dice = FallDice(f.FellFrom, Int(c, GlideLocal) > 0 && !IsBound(c) && c.LoadStage <= 0);
+        Settle(c);
+        if (dice <= 0 || c.IsDead) return;
+        Say(c, "You fall to the ground.");
+        HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, 6) }, 0);
+    }
+
+    /// <summary>Not flying any more, whatever its height still is.</summary>
+    void Settle(Creature c)
+    {
+        foreach (var name in new[] { StateLocal, WantLocal, CreatureRules.FlyLocal }) c.Locals.Ints.Remove(name);
+        _flights.Remove(c.Id);
+        _dives.Remove(c.Id);
+        ReachFooting(c);
+        _world.MarkChanged(c);
+    }
+
+    // ------------------------------------------------------------------ fighting
+    CreatureCombatRules? Weaponry => _world.System<CombatSystem>().Rules as CreatureCombatRules;
+
+    /// <summary>The creature it is attacking hand to hand, near enough to go down to.</summary>
+    Creature? Prey(Creature c)
+    {
+        if (_dives.TryGetValue(c.Id, out var dive) && _world.Get(dive.Target) is Creature dived) return dived;
+        if (_world.Get(_world.System<CombatSystem>().TargetOf(c)) is not Creature t || t.IsDead || t.Area != c.Area) return null;
+        if (Weaponry is not { } r || (r.Weapons(c).Main is { } w && r.Stats(w).Ranged)) return null;
+        return Vector2.Distance(new(c.Position.X, c.Position.Y), new(t.Position.X, t.Position.Y)) <= FightRange ? t : null;
+    }
+
+    /// <summary>Why the creature can't dive at the target, or null.</summary>
+    public string? DiveHindrance(Creature c, Creature t)
+    {
+        if (t == c || t.IsDead || t.Area != c.Area || Int(c, StateLocal) != Flying || Hindrance(_world, c) != null
+            || c.Effects.Any(e => e.Type == CombatK.EffectSlow)) return "You can't dive now.";
+        float down = c.FlightAltitude + c.Position.Z - t.FlightAltitude - t.Position.Z;
+        if (down < 10 * MetresPerFoot) return "You must be higher above your target to dive.";
+        float flat = Vector2.Distance(new(c.Position.X, c.Position.Y), new(t.Position.X, t.Position.Y)), way = MathF.Sqrt(flat * flat + down * down);
+        if (way < 30 * MetresPerFoot) return "You are too close to dive.";
+        if (way > 2 * SpeedFeet(_world, c) * MetresPerFoot) return "Your target is too far away to dive at.";
+        if (Int(c, DiveAnyWeaponLocal) == 0 && !(Weaponry is { } r && r.Weapons(c).Main is { } w && !r.Stats(w).Ranged
+            && (CreatureCombatRules.WeaponDamageBits(r.Stats(w)) & CombatK.DamagePiercing) != 0)) return "You need a piercing weapon in hand to dive.";
+        // A charge: straight, nothing in the way.
+        var ground = CreatureRules.GroundFor(_world, c);
+        if (ground.ClosedDoorBetween(c.Position, t.Position, CreatureRules.FlyStep) != 0 || ground.Trace(c.Position, t.Position, CreatureRules.FlyStep) < 0.999f)
+            return "There is no clear way to dive.";
+        return null;
+    }
+
+    public bool BeginDive(Creature c, uint target)
+    {
+        if (_world.Get(target) is not Creature t) return false;
+        if (DiveHindrance(c, t) is { } why) { Say(c, why); return false; }
+        if (_world.RefusesPvp(c, t)) return false;
+        ActionQueues.Clear(_world, c);
+        c.Actions.Add(new AttackAction { Target = t.Id });
+        _dives[c.Id] = new Dive { Target = t.Id, Until = _world.Time + RoundSeconds };
+        // A charge costs 2 AC for a round.
+        var k = EffectConstants.Of(_world);
+        var ac = new Effect { Type = NwRules.EffectAcDecrease, SubType = k.Extraordinary, Tag = DiveTag, Creator = c.Id };
+        ac.Ints[0] = 2;
+        ac.Ints[1] = NwRules.AcDodge;
+        _world.System<EffectSystem>().Apply(ac, k.Temporary, c, (float)RoundSeconds);
+        Say(c, "You dive!");
+        return true;
+    }
+
+    /// <summary>The hook where a swing begins: a diver's first at its target gets the charge's +2 and, if it hits, double damage.</summary>
+    public static void DiveSwing(World w, Creature c, GameObject target, AttackContext a)
+    {
+        if (!IsAloft(c) || a.Ranged || a.OffHand || a.Kind != AttackKind.Normal) return;
+        var dives = w.System<ForkFlight>()._dives;
+        if (!dives.TryGetValue(c.Id, out var d) || d.Target != target.Id) return;
+        dives.Remove(c.Id);
+        if (w.Time > d.Until) return;
+        a.Modifier += 2;
+        DiveSwings.AddOrUpdate(a, a);
+    }
+
+    /// <summary>What a dive adds to the damage multiplier: 1 for a hit from a dive (doubled; a critical's multiplier goes up by one).</summary>
+    public static int DiveExtra(AttackContext a) => DiveSwings.TryGetValue(a, out _) ? 1 : 0;
+
+    void Say(Creature c, string text) => _world.Output?.SendMessage(c, text);
+}

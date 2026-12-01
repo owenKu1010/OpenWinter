@@ -64,4 +64,19 @@ public class BurrowClimbTests
         Assert.False(Crosses(m.Flying, 3, 4f));                         // flight here only hovers
         Assert.True(Crosses(m.Climbing, 3, 8f));
     }
+
+    [Fact]
+    public void AClimberGoesOverAWallOnlyUnderTheOpenSky()
+    {
+        // a sheer wall with a flat top 3 m up (its faces have no extent seen from above)
+        var m = Strip(x => Quad(x, 4, 6, 3, 3, 2, false));
+        Assert.False(Crosses(m.Climbing, 0, 8f));
+        m.OpenSky = true;
+        Assert.True(Crosses(m.Climbing, 0, 8f));
+        Assert.False(Crosses(m, 0, 0.9f));
+        Assert.False(Crosses(m.Flying, 0, 4f));
+        var footing = Strip(x => Quad(x, 4, 6, 0, 0, Nonwalk, false));
+        footing.OpenSky = true;
+        Assert.False(Crosses(footing.Climbing, 0, 8f));                 // a building's footing is not a wall top
+    }
 }

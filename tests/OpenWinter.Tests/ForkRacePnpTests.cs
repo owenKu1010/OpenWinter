@@ -118,6 +118,19 @@ public class ForkRacePnpTests
         Assert.Equal(blindsight, CreatureRules.BlindsightFeet(w, c));
     }
 
+    [DataTheory]
+    [InlineData(false, Elf, 30)]             // out of the water only the race's own blindsight is gone
+    [InlineData(false, 6, 30)]               // a race without any
+    [InlineData(true, Elf, int.MaxValue)]
+    [InlineData(true, 6, 0)]                 // Devil's Sight is a tabletop feat
+    public void BlindsightFromElsewhereDoesNotNeedTheWater(bool classic, ushort race, int feet)
+    {
+        var w = Make(classic);
+        var c = new Creature { Race = race };
+        c.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = 1, Tag = ForkRaceFeats.BlindsightTag });
+        Assert.Equal(feet, CreatureRules.BlindsightFeet(w, c));
+    }
+
     [DataFact]
     public void BreathLastsTheRacesMultipleOfConstitution()
     {

@@ -166,7 +166,7 @@ Choose your hero	选择你的英雄
 Local vault	本地角色库
 Server vault	服务器角色库
 New Character	新建角色
-New character	新角色
+New character	新建角色
 No characters yet. Create one to begin.	还没有角色。新建一个开始游戏。
 Class	职业
 Race	种族
@@ -294,6 +294,7 @@ Class skills cost one point per rank, cross-class skills two. Unspent points are
 Class skills cost one point per rank, cross-class skills two. Ranks are capped at level + 3 (half that for skills none of your classes has). Unspent points are saved for later levels.	本职技能每级花 1 点，跨职技能花 2 点。技能上限为等级 + 3（所有职业都没有的技能减半）。没用完的点数留到之后。
 Skill points	技能点
 Remove a rank	减少一级
+Hold Shift while clicking to go straight to the highest or lowest rank.	按住 Shift 点击，直接升到最高或降到最低。
 Search skills	搜索技能
 Search feats	搜索专长
 Feats to choose	可选专长
@@ -601,7 +602,7 @@ Pan	平移
 Zoom	缩放
 Wheel	滚轮
 Zoom in (+)	放大 (+)
-Zoom out (−)	缩小 (−)
+Zoom out (−)	缩小 (-)
 
 # ---- 法术书 ----
 Cast	施放
@@ -1227,6 +1228,7 @@ PRC8	PRC8
 PRC Classic	PRC Classic
 Source books	来源书籍
 ZH	ZH
+All classes	全部职业
 Base classes	基础职业
 Prestige classes	进阶职业
 Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.	进阶职业不能在 1 级选择。这里可以先浏览；等满足条件后，升级时再选。
@@ -1290,7 +1292,7 @@ Local modules	本地模组
 ★ Favorites	★ 收藏
 Close (Esc)	关闭 (Esc)
 OK	确定
-Auto save	自动保存
+Auto save	自动存档
 Just now	刚刚
 {0} min ago	{0} 分钟前
 {0} h ago	{0} 小时前
@@ -1363,9 +1365,9 @@ All maneuvers are readied	所有招式都已准备
 Every readied maneuver slot is already filled.	可准备的招式位已经满了。
 You have recovered all expended maneuvers	所有已消耗的招式都恢复了
 You have recovered all expended Reth Dekala maneuvers	所有已消耗的瑞斯·德卡拉招式都恢复了
-Maneuver recovery initiated.	开始恢复招式
-Maneuver recovery completed.	恢复招式完成
-Readied maneuvers updated and recovered.	准备名单已更新并恢复
+Maneuver recovery initiated.	开始恢复招式。
+Maneuver recovery completed.	恢复招式完成。
+Readied maneuvers updated and recovered.	准备名单已更新并恢复。
 The maneuver plan could not be applied. Your readied maneuvers were not changed.	准备方案无法应用，准备名单没有改变。
 That maneuver is no longer available for this plan.	那个招式已经不能放进准备方案了。
 That Swordsage maneuver is no longer available to recover.	那个贤者之剑招式已经无法恢复了。
@@ -1378,18 +1380,34 @@ You have lost concentration on the maneuver you were attempting to initiate!	你
 Forsakers cannot use supernatural maneuvers!	弃信者不能使用超自然招式！
 Master of Nine Dual Stance Activated	九剑宗师：双架势已激活
 You are not in Mountain Fortress Stance.	你不在「山岳堡垒」架势中。
-*Select a maneuver using the conversation before using ability*	＊先通过对话选择招式，再使用这个能力＊
+*Select a maneuver using the conversation before using ability*	*先通过对话选择招式，再使用这个能力*
 You have {0} seconds until maneuvers are recovered	还有 {0} 秒招式就会恢复
-{0} is not readied.	{0}：没有准备
-{0} is already expended.	{0}：已经消耗
-{0} is recovering Warblade maneuvers.	{0}：正在恢复军道之剑招式
+{0} is not readied.	{0}：没有准备。
+{0} is already expended.	{0}：已经消耗。
+{0} is recovering Warblade maneuvers.	{0}：正在恢复军道之剑招式。
 {0} is granted	{0}：已授予
 {0} recovered	{0}：已恢复
-*{0} Already Expended*	＊{0}：已经消耗＊
+*{0} Already Expended*	*{0}：已经消耗*
 You have already used your swift action this round.	你这轮已经用过迅捷动作了。
 You have already used your move action this round.	你这轮已经用掉移动动作了。
 You have already used your standard action this round.	你这轮已经用掉标准动作了。
 You have already used your free action this round.	你这轮已经用掉自由动作了。
+You can't take a 5-foot step into difficult terrain.	不能用 5 尺快步进入困难地形。
+You can't step there.	不能快步到那里。
+You are fatigued.	你感到疲乏。
+You are exhausted.	你精疲力竭。
+You are no longer fatigued.	你不再疲乏。
+The cold wears you down.	寒冷令你体力不支。
+The heat wears you down.	炎热令你体力不支。
+Your metal armour is freezing cold.	你的金属护甲冷得刺骨。
+Your metal armour is searing hot.	你的金属护甲烫得灼人。
+You choke on the dust!	你被沙尘呛得喘不过气！
+The thin air leaves you breathless.	稀薄的空气让你喘不过气。
+The height makes you ill.	高山症令你全身不适。
+You drink some of your water.	你喝了些带着的水。
+You are parched with thirst.	你渴得难受。
+You eat some of your provisions.	你吃了些带着的干粮。
+You are weak with hunger.	你饿得没有力气。
 Loaded: Quick Save	已读取：快速存档
 Loaded: Auto Save	已读取：自动存档
 Game Saved	游戏已保存
@@ -1401,10 +1419,10 @@ Slashing	挥砍
 Poison	毒素
 Magic	魔法
 That item has no uses left.	这件物品已经用完了。
-parried	被格挡
+parried	被招架
 deflected	被偏转
 concealed	被隐蔽
-epic dodge	闪避
+epic dodge	传奇闪避
 vs.	对抗
 Death	死亡
 Mind	心智
@@ -1418,7 +1436,7 @@ Paralysis	麻痹
 This module has no model for it.	这个模组没有对应的模型。
 Saving Throw	豁免检定
 Someone	某人
-Armour Class	防御等级
+Armour Class	护甲等级
 Critical 	重击 
 Quicksave	快速存档
 Choose a character	选择角色
@@ -1506,8 +1524,8 @@ Stance	架势
 Feature	功能
 Recovering…	恢复中…
 Recover maneuvers	恢复招式
-Recovering the whole round: no maneuvers can be used for these few seconds; when it ends the expended ones return.	正在整轮恢复：这几秒内不能出招，结束后已消耗的招式就回来了
-Full-round recovery: costs a round of actions and restores all expended maneuvers (in combat you can click an expended maneuver to recover it alone).	整轮恢复：消耗一轮动作，把已消耗的招式恢复回来（战斗中可点已消耗的招式单独恢复）
+Recovering the whole round: no maneuvers can be used for these few seconds; when it ends the expended ones return.	正在整轮恢复：这几秒内不能出招，结束后已消耗的招式就回来了。
+Full-round recovery: costs a round of actions and restores all expended maneuvers (in combat you can click an expended maneuver to recover it alone).	整轮恢复：消耗一轮动作，把已消耗的招式恢复回来（战斗中可点已消耗的招式单独恢复）。
 Self	自身
 Close range (8 m)	近距（8 米）
 Medium range (20 m)	中距（20 米）
@@ -1517,7 +1535,7 @@ Area	区域
 Placeable	可放置物
 Trigger	触发区
 Spell {0}	法术 {0}
-You must improve your Lore skill before you can try again.	你必须在知识（Lore）技能上有所长进，才能再试一次。
+You must improve your Lore skill before you can try again.	你必须在传闻技能上有所长进，才能再试一次。
 Lore check failed (DC {0}); you cannot learn this spell yet.	知识检定失败（DC {0}），这个法术暂时学不会。
 {0} has been scribed into the {1} spellbook.	{0} 已抄录进{1}的法术书。
 You cannot learn anything from this item.	你无法从这件物品上学到任何东西。
@@ -1537,13 +1555,13 @@ Stop attacking (end this round)	停手（结束本轮攻击）
 # ---- 动作模式（AbilityRequests.Modes 的英文名；轮盘/快捷栏悬停显示）----
 Detect Mode	侦察模式
 Stealth Mode	潜行模式
-Parry	格挡
+Parry	招架
 Power Attack	猛力攻击
-Improved Power Attack	强力猛力攻击
+Improved Power Attack	精通猛力攻击
 Flurry of Blows	疾风连击
 Rapid Shot	快速射击
-Expertise	精通
-Improved Expertise	高等精通
+Expertise	寓守于攻
+Improved Expertise	精通寓守于攻
 Defensive Casting	防御式施法
 Dirty Fighting	阴招
 Total {0}	合计 {0}
@@ -1576,7 +1594,7 @@ Left hand	左手
 Turn actions	回合动作
 0 = off; each -1 to hit buys +1 damage, +2 with two hands or a two-handed grip, no damage bonus for light weapons.	0 = 关闭；每 -1 命中换 +1 伤害，双手或两用双手 +2，轻型武器不加伤害。
 0 = off; each -1 to hit buys +1 AC, up to 5.	0 = 关闭；每 -1 命中换 +1 AC，上限 5。
-Initiator level: class levels + sword prestige levels + half the other levels	Initiator Level：本职等级 + 剑术进阶等级 + 其余等级的一半
+Initiator level: class levels + sword prestige levels + half the other levels	武术家等级：本职等级 + 剑术进阶等级 + 其余等级的一半
 Maneuvers known {0}/{1}	已知招式 {0}/{1}
 Maneuvers learned / most this class level allows (maneuvers are learned on PRC's level-up screen)	已学招式 / 当前职业等级可学上限（学招式在 PRC 的升级界面）
 Granted this turn {0}/{1}	本回合已授予 {0}/{1}
@@ -1685,7 +1703,7 @@ Armour and shield bonus fix	护甲 / 盾牌加值修正
 Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。
 On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on).	开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。
 Critical threat ranges do not stack	重击范围扩大不叠加
-3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all "double the range" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
+3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all "double the range" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的斗气灭（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
 Expertise (chosen steps)	寓守于攻（可选挡位）
 3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10).	按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。
 Power Attack (chosen steps)	猛力攻击（可选挡位）
@@ -1705,20 +1723,20 @@ For example a level 40 pure fighter with BAB 30 gets 6 attacks (+30/+25/+20/+15/
 Monks lose the NWN1 3-point fast progression and iterate in 5-point steps like everyone else.	武僧取消 1 代的 3 点快速进程，与所有人一样按 5 点步长迭代。
 Extra attacks from feats, spells, haste and so on are not included; the crossbow cap stays as it was.	不含专长、法术、急速等给出的额外攻击；弩的攻击次数上限照旧。
 Archivist: choose from the whole table	卷宗：全表选法术
-An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),	卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning 与纯奥术），
+An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),	卷宗学者升级时从 cls_spell_archv 的全部条目选（含进阶学习与纯奥术），
 not just the AL=0 cleric/normal table. Only level-up choices change; scribing scrolls still follows the divine-only rule.	不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。
 Off by default; turning it on does not clear non-catalog spells an old save already learned.	默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。
 5th edition style preparation	5 版风格准备
 Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and so on) prepare spell kinds only; a level cannot hold the same spell twice;	准备型职业（法师/牧师/德鲁伊/圣武士/游侠/卷宗等）只准备法术「种类」，同一环不能重复准备；
 casting any prepared spell spends one slot of the level that spell actually takes,	施放任意已准备的法术时，按该法术实际占用的环位扣一次法术位，
 not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic.	而不是消耗某个具体准备的次数。超魔按施放时占用的环位扣位；准备时仍可用超魔筛选可用法术。
-D&D 3.5 rule set	DND3R 规则集
+D&D 3.5 rule set	D&D 3.5 规则集
 Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch	回合动作、护甲/盾牌加值、猛力攻击——按 D&D 3.5 规则重做的那批行为，各自可开关
 Convenience	便利性调整
 A group of convenience rules (mods) bundled with this fork; the switches are on the sub page, all off by default	本项目自带的一组便利性规则（mod），开关都在二级页里，默认全关
 Clean up old engine data	清理旧引擎数据
 Old saves (from the PRC engine) made every spell and maneuver a feat, so the feat list is huge. This removes the ones already moved to the native system.	旧存档（PRC 引擎）把每个法术 / 招式都做成了专长，专长表会很大。这里把已经迁移到原生系统的那些清掉。
-Game folder	游戏目录 / Game folder
+Game folder	游戏目录
 Neverwinter Nights: Enhanced Edition was not found; use the button on the right to pick its install folder.	未找到 Neverwinter Nights: Enhanced Edition，请点右侧按钮指定安装目录。
 Choose folder…	选择目录…
 Choose the Neverwinter Nights: Enhanced Edition install folder (it contains data\\nwn_base.key)	选择 Neverwinter Nights: Enhanced Edition 安装目录（含 data\\nwn_base.key）
@@ -1751,13 +1769,13 @@ Free	由
 Meditating to recover…	冥想恢复中…
 Resting to recover…	静养恢复中…
 The recovery was interrupted.	恢复被打断。
-The Expertise step is not enabled (Options > Gameplay > D&D 3.5 rule set).	寓守于攻挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。
+The Expertise step is not enabled (Options > Gameplay > D&D 3.5 rule set).	寓守于攻挡位没有开启（选项 → 游戏玩法 → D&D 3.5 规则集）。
 Expertise: currently -{0} to hit / +{0} AC. /ea + adds a step, /ea off turns it off (up to 5).	寓守于攻：当前 -{0} 命中 / +{0} AC。/ea + 加一档，/ea off 关闭（上限 5）。
 Expertise: off (up to 5). /ea number or /ea + turns it on.	寓守于攻：关闭（上限 5）。/ea 数字 或 /ea + 开启。
 Usage: /ea [number|+|-|off|max]	用法：/ea [数字|+|-|off|max]
 Expertise: -{0} to hit / +{0} AC	寓守于攻：-{0} 命中 / +{0} AC
 Expertise: off	寓守于攻：关闭
-The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).	猛力攻击挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。
+The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).	猛力攻击挡位没有开启（选项 → 游戏玩法 → D&D 3.5 规则集）。
 Power Attack: currently -{0} to hit / +{0} damage (two-handed +{1}), up to {2}. /pa + adds a step, /pa off turns it off.	猛力攻击：当前 -{0} 命中 / +{0} 伤害（双手 +{1}），上限 {2}。/pa + 加一档，/pa off 关闭。
 Power Attack: off (up to {0}). /pa number or /pa + turns it on.	猛力攻击：关闭（上限 {0}）。/pa 数字 或 /pa + 开启。
 Usage: /pa [number|+|-|off|max]	用法：/pa [数字|+|-|off|max]
@@ -1849,6 +1867,8 @@ The tabletop uses of skills and grappling are in.	有桌上版的技能用途与
 Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).	部分职业能力照原书（例如龙之邻与龙结契，龙有自己的巢穴）。
 Only the game's six metamagic feats, and casting as the game plays it.	超魔只有游戏原本的六种，施法照游戏原来的玩法。
 The tabletop-only race, skill and grappling rules above are off.	上面那些只照原书的种族、技能与擒抱规则停用。
+Difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous, and tire you out.	模组标了困难地形的地方，走路变慢，也不能用 5 尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险，会让人疲乏。
+No difficult ground, fatigue or dangers from the surroundings of that kind.	没有上面的困难地形、疲乏与环境危害。
 Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).	部分职业能力改用游戏里好操作的做法（例如龙之邻改为召唤幼龙跟随）。
 Psionics are still in development: for now they are the same under both rules.	灵能仍在开发中：目前两种规则相同。
 See the player's manual for the full list. Don't switch for a character already in play.	详细内容请看玩家手册。已经在玩的角色请不要换规则。
@@ -1873,7 +1893,7 @@ On: prepared divine casters (cleric, druid and the like) can burn a prepared spe
 Neutral cleric: inflict	中立牧师：自发造伤
 Only with 3.5 spontaneous conversion: a neutral cleric converts to inflict rather than cure. Off (the default) a neutral cleric cures; good clerics always cure and evil ones always inflict.	仅配合「3.5 自发转换」：阵营中立的牧师选择造成伤害而不是治疗。关（默认）时中立牧师用治疗；善良牧师永远治疗，邪恶牧师永远造伤。
 Critical range increases do not stack	重击范围扩大不叠加
-3.5: keen, impact (keen for bludgeoning) and Improved Critical all double the range and count once; the weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original, where everything stacks (20/x2 becomes 14-20).	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
+3.5: keen, impact (keen for bludgeoning) and Improved Critical all double the range and count once; the weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original, where everything stacks (20/x2 becomes 14-20).	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的斗气灭（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
 Combat expertise (adjustable)	寓守于攻（可选挡位）
 D&D 3.5: each -1 to hit buys +1 AC, up to 5. Off uses the original fixed -5/+5 (improved: -10/+10).	按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。
 Power attack (adjustable)	猛力攻击（可选挡位）
@@ -1888,12 +1908,12 @@ Level-0 slots limit only how many cantrips can be prepared or learned, not how o
 Epic attack progression (Neverwinter Nights 2)	传奇攻击次数（无冬之夜 2）
 Base attack bonus from epic levels counts towards the number of attacks: every +5 of total BAB adds one attack, no longer capped at four. Example: a 40th-level fighter with BAB 30 gets six (+30/+25/+20/+15/+10/+5). The monk loses the first game's three-point progression and steps by five like everyone else. Attacks from feats, spells, haste and the like are not included; crossbows keep their own cap.	传奇等级给的 BAB 也计入攻击次数：总 BAB 每 +5 多一次攻击，不再卡在 4 次。例：40 级纯战士 BAB 30 → 6 次（+30/+25/+20/+15/+10/+5）。武僧取消 1 代的 3 点快速进程，与所有人一样按 5 点步长迭代。不含专长、法术、急速等给出的额外攻击；弩的攻击次数上限照旧。
 Archivist: pick from the whole table	卷宗：全表选法术
-An archivist choosing spells on level-up picks from every row of cls_spell_archv (Advanced Learning and pure arcane included), not just the AL=0 cleric table. This affects level-up choices only; scribing still follows the rule that only divine spells can be learned. Off by default; turning it on does not clear off-list spells a saved character already knows.	卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning 与纯奥术），不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。
+An archivist choosing spells on level-up picks from every row of cls_spell_archv (Advanced Learning and pure arcane included), not just the AL=0 cleric table. This affects level-up choices only; scribing still follows the rule that only divine spells can be learned. Off by default; turning it on does not clear off-list spells a saved character already knows.	卷宗学者升级时从 cls_spell_archv 的全部条目选（含进阶学习与纯奥术），不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。
 5e-style preparation	5 版风格准备
 Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and others) prepare kinds of spell, and the same spell cannot be prepared twice in one level. Casting any prepared spell spends one slot of the level it actually occupies, not a specific prepared count. Metamagic spends the level it occupies when cast, and can still filter what is available while preparing.	准备型职业（法师/牧师/德鲁伊/圣武士/游侠/卷宗等）只准备法术「种类」，同一环不能重复准备；施放任意已准备的法术时，按该法术实际占用的环位扣一次法术位，而不是消耗某个具体的准备次数。超魔按施放时占用的环位扣位；准备时仍可用超魔筛选可用法术。
 One-click buff	快速增益
 Type /buff in the chat box to cast the self-buffs you have prepared or learned, one after another, instead of clicking each one before a fight. It casts normally: every spell picks and spends a real slot, caster level comes from that slot's class, and metamagic is settled as the prepared version (a prepared empowered stoneskin is cast empowered). Spells with no slot or not prepared are skipped, and effects already on you are not recast.	聊天框输入 /buff，把你已经准备 / 学会的自身增益法术依次放出去，省掉开打前一个个点。走正常施法：每个法术挑真实法术位并消耗，施法者等级按该位的职业算，超魔按准备的那个版本结算（准备的是强效石肤，就按强效放）。法术位不够或没准备的法术会跳过；已经在身上生效的不重复放。
-D&D 3.5 ruleset	DND3R 规则集
+D&D 3.5 ruleset	D&D 3.5 规则集
 Turn actions, armour and shield bonuses, power attack — the behaviours redone for D&D 3.5, each with its own switch	回合动作、护甲/盾牌加值、猛力攻击——按 D&D 3.5 规则重做的那批行为，各自可开关
 Convenience options	便利性调整
 This fork's own convenience rules (a mod). The switches are on a second page and all start off	本项目自带的一组便利性规则（mod），开关都在二级页里，默认全关
@@ -1910,7 +1930,7 @@ Spells and maneuvers available today: click to cast, spells can be dragged to th
 Choose the spells and maneuvers to prepare	选择要准备的法术 / 招式
 Opening the spellbook…	正在打开法术书…
 This character cannot cast spells.	这个角色不会施法。
-Initiator level: class levels + martial prestige levels + half of everything else	Initiator Level：本职等级 + 剑术进阶等级 + 其余等级的一半
+Initiator level: class levels + martial prestige levels + half of everything else	武术家等级：本职等级 + 剑术进阶等级 + 其余等级的一半
 Maneuvers learned / the cap for your current class level (maneuvers are learned on PRC's level-up screens)	已学招式 / 当前职业等级可学上限（学招式在 PRC 的升级界面）
 A crusader is granted a random part of its readied list each round; only granted maneuvers can be used	十字军每回合从已准备名单里随机授予，只有被授予的招式能施放
 Granted maneuvers are drawn from this list; adjust it on the Prepare page	被授予的招式从这个名单里抽；在「准备」页调整
@@ -1957,7 +1977,7 @@ Prepared in game: {0}	当前游戏内已准备：{0}
 
 # ---- 角色卡 ----
 Melee attack and damage rolls, carry weight, and Strength-based skills such as Concentration.	近战攻击与伤害检定、负重上限，以及「专注」这类力量技能。
-Armour class (capped by your armour), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.	防护等级（受护甲上限限制）、远程攻击检定、反射豁免，以及躲藏、潜行、格挡、翻滚等技能。
+Armour class (capped by your armour), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.	护甲等级（受护甲上限限制）、远程攻击检定、反射豁免，以及躲藏、潜行、格挡、翻滚等技能。
 Hit points per level, Fortitude saves, and Concentration.	每级获得的生命值、强韧豁免，以及「专注」。
 Skill points per level, wizard spells (bonus slots and save DCs), and skills such as Lore, Search and Spellcraft.	每级的技能点、法师法术（额外法术位与豁免 DC），以及知识、搜索、法术辨识等技能。
 Will saves, cleric, druid, paladin and ranger spells, and skills such as Heal, Listen and Spot.	意志豁免，牧师/德鲁伊/圣武士/游侠的法术，以及医疗、聆听、侦察等技能。
@@ -2005,7 +2025,7 @@ The sum of the six rolled values (unchanged by assigning them)	六项掷骰值�
 All six values are placed	6 个值都放好了
 / 6 left to assign	/ 6 待分配
 Return this rolled value to the pool	把这个掷骰值退回池子
-Lower	Lower
+Lower	降低
 Place the highest value from the pool on this ability	把池子里最高的值放到这个属性
 {0} maneuvers + {1} stances, up to level {2} (set by initiator level, with the discipline prerequisites met).	招式 {0} 个 + 架势 {1} 个：上限 {2} 级（由武术家等级决定，同流派前置要够）。
 Swap maneuver:	换招式：
@@ -2034,6 +2054,22 @@ Spontaneous · 	自发 ·
 You fail to grab your opponent.	你没能抓住对方。
 You grab your opponent!	你抓住了对方！
 You are grabbed!	你被抓住了！
+There is no clear way to dive.	俯冲的路线被挡住了。
+There is nowhere to land here.	这里没有可以降落的地方。
+You are flying already.	你已经在飞行了。
+You are too close to dive.	距离太近，无法俯冲。
+You are too slow to stay in the air.	你飞得太慢，无法停留在空中。
+You are too tired to fly.	你太疲劳了，飞不起来。
+You aren't strong enough to fly yet.	你的力量还不足以飞行。
+You can't dive now.	你现在无法俯冲。
+You can't fly.	你无法飞行。
+You can't spread your wings.	你无法展开翅膀。
+You carry too much to fly.	你负重太多，无法飞行。
+You dive!	你俯冲而下！
+You fall to the ground.	你坠落到地上。
+You must be higher above your target to dive.	你必须比目标飞得更高才能俯冲。
+You need a piercing weapon in hand to dive.	俯冲时手中必须持有穿刺武器。
+Your target is too far away to dive at.	目标太远，无法俯冲。
 You break free of the grapple.	你挣脱了擒抱。
 Your opponent lets you go.	对方放开了你。
 Your opponent breaks free of your grapple.	对方挣脱了你的擒抱。
@@ -2053,7 +2089,7 @@ Hold the document in hand to forge it.	文书要拿在手上才能仿造。
 This is not a document that can be forged.	这不是能仿造的文书。
 Combat expertise: off	寓守于攻：关闭
 Power attack: off	猛力攻击：关闭
-A warblade recovers one maneuver at a time: click Recover on that maneuver in the maneuver book.	贤者之剑一次只能恢复一个招式：在招式书上对那个招式点恢复。
+A warblade recovers one maneuver at a time: click Recover on that maneuver in the maneuver book.	军道之剑一次只能恢复一个招式：在招式书上对那个招式点恢复。
 
 # ---- batch-src-2.json ----
 You are making a full attack this round (a full-round action) and cannot take a standard action.	你本轮正在进行全力攻击（整轮动作），不能再做标准动作。
@@ -2077,6 +2113,8 @@ Your target is neither held by you nor helpless, so it cannot be bound.	对方�
 Your target is already bound.	对方已经被绑住了。
 You searched this area just now; try again later.	这一带你刚刚找过了，过一阵子再试。
 No tracks are found nearby.	附近没有找到任何踪迹。
+You can't do that while burrowing.	掘地时不能这样做。
+You can't reach it under the ground.	它在地下，你碰不到它。
 You fail to make out the tracks.	你没能辨认出踪迹。
 The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.	地面太硬了：没有「追踪」专长（游侠）只能跟随很明显的踪迹。
 That one has no news for you.	对方没法跟你打听消息。
@@ -2104,9 +2142,9 @@ no maneuver slots left	招式名额已用完
 This level has no new maneuver slots.	这一级没有新的招式名额。
 
 # ---- batch-src-5.json ----
-Combat expertise is not switched on (Options → Gameplay → D&D 3.5 ruleset).	寓守于攻挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。
-Combat expertise: off (up to 5). /ea <number> or /ea + to switch it on.	寓守于攻：关闭（上限 5）。/ea 数字 或 /ea + 开启。
-Power attack is not switched on (Options → Gameplay → D&D 3.5 ruleset).	猛力攻击挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。
+Combat expertise is not switched on (Options → Gameplay → D&D 3.5 ruleset).	寓守于攻挡位没有开启（选项 → 游戏玩法 → D&D 3.5 规则集）。
+Combat expertise: off (up to 5). /ea <number> or /ea + to switch it on.	寓守于攻：关闭（上限 5）。/ea <数字> 或 /ea + 开启。
+Power attack is not switched on (Options → Gameplay → D&D 3.5 ruleset).	猛力攻击挡位没有开启（选项 → 游戏玩法 → D&D 3.5 规则集）。
 One-click buff is not switched on (Options → Gameplay → Convenience options).	快速增益没有开启（选项 → 游戏玩法 → 便利性调整）。
 One-click buff: no self-buffs can be cast (nothing prepared, or the slots are spent).	快速增益：没有能放的自身增益法术（没准备，或者法术位已经用完）。
 
@@ -2136,3 +2174,403 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+
+# ---- 击破、全力防御、协助他人、修理 ----
+The classic rules have no such action.	经典规则没有这个动作。
+You have nothing damaged.	你没有损坏的武器或盾牌。
+You aren't holding that.	那不是你身上的东西。
+You need a melee weapon for that.	这个动作需要近战武器。
+There is nobody to help here.	这里没有可以协助的同伴。
+You can't do that to this target.	不能对这个目标这么做。
+You need a slashing or bludgeoning weapon to sunder.	击破需要挥砍或钝击武器。
+The target holds no shield.	目标没有拿盾牌。
+The target holds no weapon.	目标没有拿武器。
+That can't be damaged.	那件东西无法损坏。
+Sunder failed ({0} vs. {1}).	击破失败（{0} 对 {1}）。
+Sunder: destroyed ({0} vs. {1}).	击破：已毁坏（{0} 对 {1}）。
+Sunder: {0} damage ({1} vs. {2}).	击破：造成 {0} 点伤害（{1} 对 {2}）。
+Sunder: the hardness stops the blow ({0} vs. {1}).	击破：伤害没有超过硬度（{0} 对 {1}）。
+Fighting defensively: on	防御式战斗：开
+Fighting defensively: off	防御式战斗：关
+Trip: the touch misses.	绊摔：没有碰到。
+Trip: the target can't be knocked down.	绊摔：目标无法被绊倒。
+Trip: knocked down ({0} vs. {1}).	绊摔：绊倒了（{0} 对 {1}）。
+Trip failed ({0} vs. {1}).	绊摔失败（{0} 对 {1}）。
+Tripped back: dropped the weapon to stay up.	被反绊：丢下武器站稳了。
+Tripped back: knocked down ({0} vs. {1}).	被反绊倒地（{0} 对 {1}）。
+Disarm: the attack of opportunity spoils the attempt.	卸除：被借机攻击打断。
+Disarm: disarmed ({0} vs. {1}).	卸除：武器脱手（{0} 对 {1}）。
+Disarm failed ({0} vs. {1}).	卸除失败（{0} 对 {1}）。
+Disarmed in return ({0} vs. {1}).	被反卸除（{0} 对 {1}）。
+The target is too large.	目标体型太大。
+The target is already down.	目标已经倒地。
+The target can't be disarmed.	目标无法被卸除武器。
+Aid another failed.	协助他人失败。
+Aid another: +2 to hit	协助他人：命中 +2
+Aid another: +2 AC	协助他人：AC +2
+You can't repair anything in combat.	战斗中不能修理。
+That isn't damaged.	那件东西没有损坏。
+The repair costs {0} gold.	修理需要 {0} 金币。
+Repaired ({0} vs. DC {1}) for {2} gold.	修好了（{0} 对 DC {1}），花费 {2} 金币。
+The repair makes no progress ({0} vs. DC {1}).	修理没有进展（{0} 对 DC {1}）。
+The repair fails and ruins {0} gold of materials ({1} vs. DC {2}).	修理失败，损失 {0} 金币的材料（{1} 对 DC {2}）。
+Illumian words do nothing under the classic rules.	经典规则下符文之语不起作用。
+Spell slot level for Illumian words: {0}.	符文之语使用的环位：{0} 环。
+A level {0} spell slot will be left empty at your next rest (you need a slot with nothing prepared in it).	下次休息时留空一个 {0} 环法术位（要有没准备法术的空位）。
+A level {0} spell slot will no longer be left empty.	不再留空 {0} 环法术位。
+Your power sigils do not form this Illumian word.	你的能量符文没有组成这个符文之语。
+You have already used your swift or immediate action this round.	这一轮的迅捷或直觉动作已经用掉了。
+You have no level {0} spell slot to sacrifice (slots with a prepared spell do not count).	没有可以牺牲的 {0} 环法术位（已准备法术的不算）。
+You have no Wisdom bonus.	你的感知没有调整加值。
+You have no uses of turn (or rebuke) undead left.	没有驱散（或斥喝）不死生物的次数了。
+Choose a metamagic you know first.	先选一种你会的超魔。
+You do not have enough uses of turn (or rebuke) undead left.	驱散（或斥喝）不死生物的次数不够。
+This Illumian word works by itself.	这个符文之语会自动生效。
+The Illumian word takes effect.	符文之语生效。
+You have no metamagic feats.	你没有任何超魔专长。
+Metamagic for Naenhoon: {0} (costs {1} turning uses).	意志之质使用的超魔：{0}（消耗 {1} 次驱散）。
+Devil's Favor: +2 on this roll.	魔鬼恩宠：这次掷骰 +2。
+You have already meditated today; rest before meditating again.	今天已经冥想过了，休息之后才能再冥想。
+Devil-touched feats do nothing under the classic rules.	经典规则下魔染专长不起作用。
+Not enough uses: the swift action costs two.	次数不够：迅捷动作要消耗两次。
+The target must be within 60 feet and able to hear and understand you.	对方要在 60 尺内，并且听得见、听得懂你说话。
+You choose one devil-touched feat at 4 and one at 14 Hit Dice; there is none to choose now.	生命骰 4 与 14 时各能选一个魔染专长，现在没有可选的。
+You already have this feat.	你已经有这个专长了。
+Luck of chaos is ready: your next failed save or skill check is rerolled once.	混沌之力待命：你下一次失败的豁免或技能检定会重掷一次。
+The target is more than 100 feet (about 30 meters) away.	对方在 100 尺（约 30 米）之外。
+The target has no mind you can speak with.	对方没有能交谈的心智。
+Telepathy needs 15 Hit Dice.	要到 15 生命骰才能心灵感应。
+That is not an animal.	这不是动物。
+Prerequisite not met: Charisma 13, Intimidate 9 ranks.	不符合先决条件：魅力 13、威吓 9 级。
+Prerequisite not met: base Fortitude save +3.	不符合先决条件：基本强韧豁免 +3。
+Prerequisite not met: Constitution 15.	不符合先决条件：体质 15。
+Prerequisite not met: Wisdom 15.	不符合先决条件：感知 15。
+Prerequisite not met: Charisma 15.	不符合先决条件：魅力 15。
+Devil's Favor is ready: +2 on your next attack.	魔鬼恩宠待命：你的下一次攻击 +2。
+Devil's Favor is ready: +2 on your next save.	魔鬼恩宠待命：你的下一次豁免 +2。
+Devil's Favor is ready: +2 on your next check.	魔鬼恩宠待命：你的下一次检定 +2。
+Animal speech, {0}: I see {1}. Keep away from me!	{0}说：「我看见了：{1}。别靠近我！」
+Animal speech, {0}: I see {1}.	{0}说：「我看见了：{1}。」
+Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近没什么动静。别靠近我！」
+Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
+Luck of chaos is ready: your next attack roll that misses is rerolled once.	混沌之力待命：你下一次没命中的攻击检定会重掷一次。
+Luck of chaos has no effect under the classic rules.	经典规则下混沌之力没有效果。
+Form abilities	形态能力
+Form ability (can't be used now)	形态能力（现在不能用）
+Friendly or neutral	友好或中立
+This form's own ability; it goes when you change back or change form. It uses no spell slots.	当前形态自带的能力；变回原形或换形态后消失，不占用法术位。
+Exit to main menu	返回主菜单
+Delete	删除
+Delete character	删除角色
+this character	这个角色
+{0} will be moved to the recycle bin, and can be restored from there.	{0} 将移到回收站，需要时可以从回收站还原。
+Move the chosen character to the recycle bin.	把选中的角色移到回收站。
+Could not move {0} to the recycle bin: another program may have it open, or it is read-only.	无法把 {0} 移到回收站：可能正被其他程序占用，或文件是只读的。
+Server vault: read only	服务器角色库：只读
+Server vault characters live on the server and cannot be deleted from here.	服务器角色库里的角色保存在服务器上，不能在这里删除。
+NWN user folder: read only	原版用户文件夹：只读
+Characters in the original game's user folder can't be deleted here, only those in OpenWinter's own vault.	原版游戏用户文件夹里的角色不能在这里删除，只能删除 OpenWinter 自己角色库里的角色。
+Choose a character first.	先选一个角色。
+Critical: {0} / x{1}	重击：{0} / x{1}
+Weapon critical	武器重击
+Threat range	威胁范围
+Multiplier	倍率
+Weapon	武器
+The lowest d20 attack roll that threatens a critical hit, and how many times the damage is multiplied when that critical is confirmed. Keen, Improved Critical, Ki Critical and Increased Multiplier are already counted.	攻击骰（d20）至少要骰到几点才有重击威胁，以及确认重击后伤害乘几倍。锐锋、精通重击、武器大师的气之重击与倍率提升都已算入。
+Click to cast	点击施放
+Maneuvers to learn	可学的招式
+School to give up	要放弃的学派
+Schools to give up  ·  choose two	要放弃的学派  ·  选两个
+Choose a school to give up	选择要放弃的学派
+Choose two schools to give up	选择两个要放弃的学派
+You will never learn or cast their spells, nor use their scrolls and wands.	你将永远不能学习或施放这些学派的法术，也不能使用它们的卷轴和魔杖。
+Save / Load	存档 / 读档
+C O N T I N U E	继　续
+E N D   C O N V E R S A T I O N	结 束 对 话
+Neutral clerics convert to inflict spells	中立牧师自发转换为造成伤害系
+PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides.	桌面（PnP）规则：善良牧师可把准备的法术换成治疗法术，邪恶牧师换成造成伤害法术，中立牧师二选一。开启：造成伤害。关闭：治疗。经典规则不受此项影响。多人游戏以主机设置为准。
+You can prepare one domain spell of each level.	每一环只能准备一个领域法术。
+One slot of each level is kept for a domain spell.	每一环有一个法术位专门留给领域法术。
+Monks and barbarians are faster by the book's feet per round; medium and heavy armour slow everyone but dwarves to two thirds.	武僧与野蛮人按原书的尺数加快移动；除矮人外，穿中甲或重甲的人移动速度降为三分之二。
+Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.	牧师每一环留一个法术位给领域法术；善良牧师可把准备的法术转换成治疗法术，邪恶牧师转换成造成伤害法术，德鲁伊转换成召唤法术。
+A 16th-level monk's fists count as adamantine against golems.	16级武僧的拳头对付魔像等构装生物时视为精金武器。
+Monks move 10% faster per three levels (to 60%) and barbarians 10%; armour doesn't slow anyone.	武僧每三级移动加快10%（最多60%），野蛮人加快10%；护甲不影响移动速度。
+Domain spells take any slot of their level; clerics convert prepared spells of the same level into cure or inflict spells, druids convert none.	领域法术可放进该环任何法术位；牧师可把同环已准备的法术转换成治疗或造成伤害法术，德鲁伊不能转换。
+A 16th-level monk's fists count as +3 weapons.	16级武僧的拳头视为+3武器。
+
+# F9: strings the code shows that had no row
+Class {0}	职业 {0}
+When your hit points fall to zero you fall unconscious and die. Resting restores them.	生命值降到零时，你会失去意识并死亡。休息可以恢复生命值。
+How hard you are to hit: an attack hits when its roll plus attack bonus reaches your AC.	你有多难被击中：攻击掷骰加攻击加值达到你的 AC 时，攻击命中。
+Penalty from armour and shield to skills marked with the armour icon (Hide, Move Silently, Tumble...).	护甲和盾牌对带护甲图标的技能（躲藏、潜行、翻滚等）的减值。
+How fast you run. Walking, stealth and detect mode are slower.	你跑步的速度。步行、潜行和侦测模式会更慢。
+Choose your character's head, body type, colours and voice. Armour and clothing will cover most of the body in play.\n\nDrag the preview to turn the character.	选择角色的头部、体型、颜色和语音。游戏中护甲和衣服会盖住大部分身体。\n\n拖动预览可以转动角色。
+Keyhole dissolve is not available yet.	透视遮挡功能暂时还不能用。
+Quick group {0} set.	快速编组 {0} 已设定。
+Quick group {0} cleared (nothing was selected).	快速编组 {0} 已清空（没有选中任何东西）。
+Joining server	加入服务器
+Loading saved game	读取存档
+Starting module	开始模组
+Loading the module…	载入模组中…
+host or host:port	主机 或 主机:端口
+2D/3D bias	2D/3D 偏向
+No map for this area.	这个区域没有地图。
+hold for bar 2	按住切到第 2 条
+hold for bar 3	按住切到第 3 条
+You can't use this feat	你不能使用这个专长
+1 item	1 件物品
+1 hak	1 个 hak
+You have run out of ammunition.	你的弹药用完了。
+You cannot damage your target with your currently equipped weapon!	你目前装备的武器无法伤害目标！
+Your inventory is full.	你的物品栏已满。
+Your alignment has shifted towards Good.	你的阵营向善良偏移。
+Your alignment has shifted towards Evil.	你的阵营向邪恶偏移。
+Your alignment has shifted towards Law.	你的阵营向守序偏移。
+Your alignment has shifted towards Chaos.	你的阵营向混乱偏移。
+Spell failed!	法术失败！
+Your spell was countered.	你的法术被反制了。
+Spell interrupted.	法术被打断。
+You triggered a Trap!	你触发了一个陷阱！
+You failed to pick the lock.	你没能撬开锁。
+A specific key is required to open this lock.	打开这把锁需要特定的钥匙。
+The classic rules have no 5-foot step.	经典规则没有五尺快步。
+You have already taken your 5-foot step this round.	你这一轮已经用过五尺快步了。
+You have already moved this round.	你这一轮已经移动过了。
+The classic rules don't tell a weapon's two ends apart.	经典规则不区分武器的两端。
+You aren't holding a double weapon.	你没有拿着双头武器。
+Weapon turned round: this end has {0} properties, the other {1}.	武器已调头：这一端有 {0} 个属性，另一端有 {1} 个。
+Your dragon hasn't accepted you yet.	你的龙还没有接受你。
+Your dragon doesn't know that spell.	你的龙不会这个法术。
+You need Charisma {0} for that spell.	这个法术需要魅力 {0}。
+A Dungeon Master has muted you.	地下城主已将你禁言。
+A Dungeon Master has unmuted you.	地下城主已解除你的禁言。
+You have been muted by a Dungeon Master.	你已被地下城主禁言。
+You have been banned from this server.	你已被这个服务器封禁。
+Invalid password.	密码错误。
+This server takes characters of level {0} to {1}.	这个服务器只接受 {0} 到 {1} 级的角色。
+God mode on.	无敌模式开启。
+God mode off.	无敌模式关闭。
+The server is full.	服务器已满。
+That player name is in use with a different key.	这个玩家名已被另一个密钥使用。
+That character could not be loaded.	无法载入这个角色。
+Only a Dungeon Master can pause this game.	只有地下城主能暂停这个游戏。
+You have no uses of {0} left.	{0}没有剩余次数。
+You need a trap kit to set a trap.	设置陷阱需要陷阱工具。
+You cannot use that item.	你不能使用这件物品。
+That class doesn't prepare spells.	这个职业不需要准备法术。
+There is no such spell slot.	没有这个法术位。
+Unknown spell.	未知的法术。
+You don't have that metamagic feat.	你没有这个超魔专长。
+That metamagic can't be applied to this spell.	这种超魔不能用在这个法术上。
+You can't prepare that spell in this slot.	这个法术位不能准备该法术。
+That slot is kept for your specialty school.	这个法术位专门留给你的专精学派。
+Empty level-{0} slot: click a spell below to prepare it	空的{0}法术位：点击下面的法术即可准备
++ Spell Focus ({0}) {1}	+ 法术专攻（{0}）{1}
++ other bonuses {0}	+ 其它修正 {0}
++ {0} modifier {1}	+ {0}调整 {1}
+Advanced by prestige classes {0}	进阶职业推进 {0}
+Another {0} slots from a specialised school, items or scripts.	另有 {0} 个来自专精学派、物品或脚本。
+Overridden by a script	由脚本直接指定
+Roll for ability scores	掷骰开卡
+Script adjustment {0}	脚本调整 {0}
+spell level {0}: +{1}	{0} 环 +{1}
+{0} base	基础 {0}
+{0} {1} ({2}) gives extra slots: {3}	{0} {1}（{2}）带来的额外法术位：{3}
+Spell save DC = 10 + spell level + casting ability modifier + school focus + other bonuses	法术豁免 DC = 10 + 法术环数 + 施法属性调整值 + 学派专攻 + 其它修正
++ spell level (by the spell)	+ 法术环数（按所选法术）
+Font size	字体大小
+Power save DC = 10 + power level + ability modifier + other bonuses	异能豁免 DC = 10 + 异能环数 + 属性调整值 + 其它修正
++ power level (by the power)	+ 异能环数（按所选异能）
+Other classes {0}	其他职业 {0}
+Starred {0}/{1}	收藏 {0}/{1}
+Show this class.	查看这个职业。
+All the stars are used: take one away first.	收藏已满：先取消一个。
+Take the star away.	取消收藏。
+Star this class: starred classes stay at the top.	收藏这个职业：收藏的职业会列在最上面。
+Scales the text only, not the layout. Windows that are already open take it when they are next drawn.	只缩放文字，不动布局。已经打开的窗口要重新绘制时才会变。
+Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling (4d6, drop the lowest) is offered once it is turned on among the convenience rules.	NWN 经典是 30 点购买；28、32 点是桌面团常用的购点档次。在便利性调整里打开「掷骰开卡」后，这里才会出现掷骰（4d6 去最低）。
+On: the ability score rule of the D&D 3.5 rule set also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides.	打开后，D&D 3.5 规则集的「属性生成」会多出掷骰（4d6 去最低）：掷六组数自由分配，种族加值另算。默认关。多人游戏以主机设置为准。
+Copy these rules	复制这些规则
+Paste rules	粘贴规则
+The rules are on the clipboard.	规则已复制到剪贴板。
+The rules were taken from the clipboard.	已从剪贴板套用规则。
+The clipboard has no OpenWinter rules.	剪贴板里没有 OpenWinter 规则。
+All {0} classes together	全部 {0} 个职业合在一起
+No requirements.	没有前置要求。
+Their requirements	收藏前置
+What the starred classes ask for	收藏职业的前置要求
+What the starred prestige classes ask for, one by one and all together.	列出收藏的进阶职业各要什么，最后合成一份。
+Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。
+Each part of the PnP rules can be left out by itself: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules.	PnP 规则的每一项都可以单独关掉：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则。
+PnP sub-rules	PnP 子规则
+These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide.	这些只在选人界面的规则选 PnP 时有效；选经典时全部关闭。多人游戏以主机设置为准。
+Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook.	旧存档（PRC 引擎）把卷宗学者的每个法术都做成专长，专长表很长。这里清掉已经搬进原生系统的那些。招式专长一律会搬进法术书。
+You have not learned this maneuver.	你还没有学会这个招式。
+Added content	外加内容
+Steam Workshop	Steam 创意工坊
+Reads the Workshop items you subscribe to: their override folders, and their haks for modules that need them. Takes effect with the next module.	读取你订阅的创意工坊内容：它们的 override 文件夹，以及模组需要的 hak。下次载入模组时生效。
+Patch haks (userpatch.ini)	补丁 hak（userpatch.ini）
+Loads the haks listed in your Neverwinter Nights folder's userpatch.ini over every module's own. Takes effect with the next module.	把无冬之夜用户文件夹里 userpatch.ini 列出的 hak 载入，盖过模组自己的。下次载入模组时生效。
+Tumble	翻滚
+Spellcraft	法术辨识
+Darkvision distances	黑暗视觉距离
+5-foot step	5 尺快步
+Swimming	游泳
+Water dependency	水分依赖
+Languages	语言
+Grapple and rope use	擒抱与绳技
+Quickened and spontaneous metamagic	瞬发与自发超魔
+Race speed	种族速度
+Class speed	职业速度
+Armour speed	护甲速度
+Adamantine fists	精金拳
+On: Tumble gives no AC. Off: +1 AC per 5 base ranks.	开：翻滚不给 AC。关：每 5 点基础技能 +1 AC。
+On: Spellcraft gives no bonus on saves against spells. Off: +1 per 5 base ranks.	开：法术辨识不给对法术的豁免加值。关：每 5 点基础技能 +1。
+On: darkvision and blindsight reach as far as the race says, and some races see twice as far by torchlight. Off: without limit.	开：黑暗视觉与盲感有种族规定的距离，有些种族的火把照得两倍远。关：不限距离。
+On: one step of five feet a round that draws no attacks, if you don't move otherwise. Off: only those with Capricious Step have one.	开：每轮没有其他移动时，可走一步 5 尺且不引发借机攻击。关：只有带「变幻快步」的人才有。
+On: anyone can swim, by Swim checks. Off: only races with a swim speed go into deep water.	开：人人可以游泳，要过游泳检定。关：只有有游泳速度的种族能下深水。
+On: water races suffer when they stay out of the water too long. Off: they don't.	开：水生种族离水太久会受害。关：没有这回事。
+On: languages are learnt, and some prestige classes ask for them. Off: neither.	开：要学语言，有些进阶职业要求会某种语言。关：都没有。
+On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round.	开：擒抱每轮持续、每轮有选择，抓住的人可以绑起来。关：缠住只有一轮。
+On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发。关：照游戏原本的施法。
+On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike.	开：各种族有自己的速度（矮人每轮 20 尺、人类 30 尺）。关：所有种族一样快。
+On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%.	开：野蛮人多 10 尺，武僧每三级多 10 尺，最多 60 尺。关：野蛮人快 10%，武僧每三级快 10%，最多 60%。
+On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow.	开：除矮人外，穿中甲、重甲的人速度降为三分之二。关：护甲不减速。
+On: a cleric keeps one slot of each level for a domain spell. Off: domain spells take any of the level's slots.	开：牧师每一环留一个法术位给领域法术。关：领域法术可放进该环任何法术位。
+On: good clerics convert into cures, evil ones into inflict spells, druids into summons, from that level or higher. Off: clerics into both, from the same level only, and druids not at all.	开：善良牧师转换成治疗、邪恶牧师转换成造成伤害、德鲁伊转换成召唤，可用同环或更高环。关：牧师两种都能转，但只能用同环；德鲁伊不能转换。
+On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
+Familiars	魔宠
+On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
+The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
+Your sigils are put out.	你的光之符文熄灭着。
+
+# ---- 队友升级 ----
+That isn't your henchman.	那不是你的队友。
+This module doesn't let you choose your henchmen's levels.	这个模块不让玩家替队友选升级。
+Your henchman isn't here.	队友不在这里。
+Not while one of you is dead.	你和队友都活着才能升级。
+Not in combat.	战斗中不能这么做。
+Your henchman is talking.	队友正在对话。
+Your henchman is polymorphed.	队友正在变形。
+{0} can gain a level.	{0} 可以升级了。
+Choose henchman's levels	由我选队友的升级
+Henchman levels itself	队友自动升级（点一下改回由模组决定）
+Close quick cast after casting	施法后自动关闭快捷施法栏
+The window closes by itself after you cast a spell or a quick buff. Maneuvers and stances keep it open; F or Esc also close it.	施放法术或快速增益后窗口自动关闭；招式和架势不会关闭；也可按 F 或 Esc 关闭。
+Casting	施法
+Psionic	灵能
+Show feats you do not qualify for	显示未满足前置条件的专长
+Prerequisites not met	未满足前置条件
+
+# ---- 建角选语言 ----
+The languages you learnt besides those of your race, one for each point of Intelligence bonus.	除种族语言外学会的语言，智力调整值每有一点可选一种。
+Choose all of your languages.	请把可选的语言选满。
+You speak the languages of your race. For each point of Intelligence bonus you choose one more, from those your race or class may learn. Later levels can buy more with skill points. Some classes require a language.	你会说自己种族的语言。智力调整值每有一点，可以从种族或职业能学的语言里多选一种。以后升级可以花技能点再学。有些职业要求会某种语言。
+You already speak: {0}	已经会说：{0}
+You can choose {0} languages.	你可以选 {0} 种语言。
+That language is not available to you.	你不能学这种语言。
+Available languages	可选的语言
+Languages you speak	已会的语言
+Languages to choose	还能选的数量
+The water stills your longing for the sea.	海水平息了你对大海的憧憬。
+You long for the sea: -1 to Wisdom skills.	你憧憬着大海：感知类技能 -1。
+Enhanced look	增强画面
+Visual style	画面风格
+Original keeps the original game's look. Enhanced adds softer shadows, stronger contact shading and bloom, and the options below.	“原版画面”保持原版观感；“增强画面”加上更柔和的阴影、更明显的接触阴影与泛光，以及下列选项。
+Original look	原版画面
+Water surface	水面
+Simple: moving ripples and glints. Full: also depth and foam at the shore. Reflections: also mirrors what is on screen; costs the most.	简单：会动的波纹与反光。完整：再加上深浅与岸边泡沫。倒影：再映出画面上的景物，开销最大。
+Simple water	简单
+Full water	完整
+Water with reflections	完整＋倒影
+Torch and lamp shadows	火把与灯光阴影
+How many lights near you cast shadows of creatures and objects (2, 4 or 8). Needs Shadows on.	身边有多少盏灯会投下生物与物体的影子（2、4 或 8 盏）。需要开启“阴影”。
+Light in the air	空气中的光
+Sunbeams, moonlight and a glow round fires in misty air (volumetric fog). Costly on slower graphics cards.	薄雾中的阳光、月光与火光光晕（体积雾）。显卡较慢时开销较大。
+Grass	草地
+Low: darker roots, light through the blades, and grass that bends away from creatures. Medium and High: also thicker grass, seen from further away.	低：草根较暗、草叶透光，生物走过时草会倒向两旁。中、高：草更密，更远处也看得到。
+Colour grade	调色
+A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
+Weather detail	天气细节
+Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
+
+# ---- 模组编辑器（N 线） ----
+MODULE EDITOR	模组编辑器
+Undo	撤销
+Redo	重做
+Filter by name	按名称筛选
+Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area	右键拖动：旋转   中键拖动或 W A S D：移动   滚轮：缩放   F：看全区域
+Field	字段
+Field value	值
+Text check	文字检查
+Type text to see how this module would store it	输入文字，看这个模组会怎么保存它
+Opening the module…	正在打开模组…
+The module could not be opened: {0}	打不开这个模组：{0}
+Read-only preview	只读预览
+Text: {0}	文字编码：{0}
+uncertain	未确定
+{0} areas	{0} 个区域
+{0} resources	{0} 个资源
+{0} hak packs	{0} 个 hak 包
+{0} unreadable	{0} 个读不了
+Module text counted: UTF-8 {0}, GBK {1}, Big5 {2}, either Chinese code page {3}, Western {4}.	模组文字统计：UTF-8 {0} 条，GBK {1} 条，Big5 {2} 条，GBK 与 Big5 都说得通的 {3} 条，西文 {4} 条。
+Areas ({0})	区域（{0}）
+Resources ({0})	资源（{0}）
+{0} × {1} tiles, tileset {2}	{0} × {1} 格，地形集 {2}
+… {0} more: narrow them with the filter	… 还有 {0} 项：用筛选缩小范围
+Building {0}…	正在搭建 {0}…
+The area could not be shown: {0}	显示不了这个区域：{0}
+{0}: {1} × {2} tiles, tileset {3}. Placeables and doors are shown; creatures, items and markers come with editing.	{0}：{1} × {2} 格，地形集 {3}。目前显示可放置物与门；生物、物品与标记点等编辑功能做好时一起加上。
+{0}  ·  {1} bytes	{0}  ·  {1} 字节
+This resource is not field data; its own editor comes in a later stage.	这个资源不是字段数据，专用的编辑界面在后面的阶段做。
+This resource could not be read: {0}	读不了这个资源：{0}
+language {0}	语言 {0}
+New text in this module is stored as {0}.	这个模组里新写的文字按 {0} 保存。
+{0} characters, {1} bytes as {2}.	{0} 个字符，按 {2} 保存是 {1} 字节。
+{0} cannot hold this text; the editor would ask before changing the module's encoding.	{0} 存不下这段文字；编辑器会先问你，再决定要不要改模组的编码。
+Work light	工作灯
+A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
+You have already overrun someone this round.	这一轮你已经冲越过了。
+You are too tired to charge.	你太疲乏，不能冲锋。
+You can't move.	你不能移动。
+You are too close to charge.	离得太近，不能冲锋。
+Your target is too far away to charge.	目标太远，冲锋够不到。
+You can't see your target.	看不见目标。
+There is no clear way to charge.	去路不畅，不能冲锋。
+Bull rush: pushed back {0} feet ({1} vs. {2}).	冲撞：把对方推退 {0} 尺（{1} 对 {2}）。
+Bull rush: the target has no room to go back ({0} vs. {1}).	冲撞：对方身后没有退路（{0} 对 {1}）。
+Bull rush failed ({0} vs. {1}).	冲撞失败（{0} 对 {1}）。
+Overrun: the target steps aside.	冲越：对方闪到一旁。
+Overrun: ridden down ({0} vs. {1}).	冲越：把对方撞倒（{0} 对 {1}）。
+Overrun failed ({0} vs. {1}).	冲越失败（{0} 对 {1}）。
+Overrun: the mover falls.	冲越：冲撞的人摔倒了。
+You can't take a 5-foot step in the round of a charge.	冲锋的这一轮不能用 5 尺快步。
+Turn-based combat (not finished yet)	回合制战斗（还没做完）
+Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，战斗还没接上。默认关闭。模组自己设定了就以模组为准；经典规则下无效。
+This module sets turn-based combat itself.	这个模组自己设定了回合制战斗，不能更改。
+Turn-based combat has no effect under the classic rules.	经典规则下回合制战斗无效。
+That school of magic is prohibited to you.	你不能使用这个魔法学派。
+Choose schools of magic to give up.	选择要放弃的魔法学派。
+You can't give up your own specialty.	你不能放弃自己的专精学派。
+Divination can't be given up.	预言系不能放弃。
+The classic rules don't have this ability.	经典规则没有这个能力。
+You have no uses of it left.	它没有剩余次数了。
+Choose one of your metamagic feats.	选择你的一个超魔专长。
+Instant metamagic: your next spell takes it without a higher slot.	瞬间超魔：你的下一个法术套用这个超魔，不占更高的法术位。
+Choose an ally next to you who is about to cast.	选择你身边一个即将施法的盟友。
+Ready: the ally's next spell this round takes your metamagic if your Spellcraft check succeeds.	待命：如果你的法术辨识检定成功，这个盟友本轮的下一个法术会套用你的超魔。
+There is no lasting spell next to you there.	你身边那里没有持续中的法术。
+That spell can't be made persistent.	这个法术不能变成持久。
+The spell doesn't take your metamagic.	这个法术没有套用你的超魔。
+The spell takes your metamagic.	这个法术套用了你的超魔。
+Your next wand or staff takes the metamagic, spending extra charges.	你下一次使用魔杖或法杖时套用这个超魔，并消耗额外充能。
+Choose another caster's summoned creature within 30 feet.	选择 30 尺内另一个施法者召唤的生物。
+The summoned creature is yours ({0} against {1}).	这个召唤生物归你了（{0} 对 {1}）。
+You go under the water!	你沉到水下了！
+You struggle against the water.	你在水里挣扎。
+You can't breathe air: get back into deep water.	你不能呼吸空气，快回到深水里。
+You are drowning!	你快溺水了！
+The water eases your thirst.	水缓解了你的干渴。
+You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
+Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
+Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。

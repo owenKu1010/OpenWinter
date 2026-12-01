@@ -51,6 +51,21 @@ public sealed partial class SpellSystem
         _ctx.LastOrDefault(c => c.Until > _world.Time && c.Creator == creator && c.Spell == spell && c.Target == target)
         ?? _ctx.LastOrDefault(c => c.Until > _world.Time && c.Creator == creator && c.Spell == spell && c.Target == 0);
 
+    /// <summary>The damage type Energy Substitution puts in the creature's spell whose script is running (0: none).</summary>
+    public int RunningEnergy(uint creator, int spell) => EnergyOverride != 0 && _ctx.Any(c => c.Until > _world.Time && c.Creator == creator && c.Spell == spell && c.Energy == EnergyOverride) ? EnergyOverride : 0;
+
+    const string SwapLocal = "OW_ENERGY_SWAP";
+
+    /// <summary>A placeable made within an energy-substituted spell (a glyph of warding) keeps the swap, with its other locals, for what it does later.</summary>
+    internal static void MarkSubstituted(GameObject o, uint caster, int energy)
+    {
+        o.Locals.Ints[SwapLocal] = energy;
+        o.Locals.Objects[SwapLocal] = caster;
+    }
+
+    internal static (uint Caster, int Energy)? Substituted(GameObject? o) => o is Placeable && o.Locals.Ints.TryGetValue(SwapLocal, out int energy) && energy != 0
+        ? (o.Locals.Objects.GetValueOrDefault(SwapLocal, GameObject.InvalidId), energy) : null;
+
     /// <summary>Called for each damage effect a script applies: Energy Substitution changes the energy type, a chained secondary takes half, Empower done by the engine adds half again.</summary>
     public Effect AdjustDamage(Effect e, GameObject target)
     {
@@ -61,12 +76,21 @@ public sealed partial class SpellSystem
             e = e.Clone();
             e.Tag = Rules.Nonlethal.DamageTag;
         }
+        if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: false) is > 0 and var harm) { e = e.Clone(); e.Ints[0] += harm; }
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
-        if (ctx == null) return e;
-        bool swap = ctx.Energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != ctx.Energy;
+        if (ctx == null)
+        {
+            // Made by a command the spell's script delayed, or long after the cast: it has only the swap.
+            if (e.SwapEnergy <= 0 || !ForkMetaMagic.IsEnergyDamage(e.Ints[1])) return e;
+            e = e.Clone();
+            e.Ints[1] = e.SwapEnergy;
+            return e;
+        }
+        int energy = e.SwapEnergy != 0 ? Math.Max(0, e.SwapEnergy) : ctx.Energy;                  // -1: made by an area of effect without it
+        bool swap = energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != energy;
         if (!swap && !ctx.Chain && !ctx.Empower) return e;
         var copy = e.Clone();
-        if (swap) copy.Ints[1] = ctx.Energy;
+        if (swap) copy.Ints[1] = energy;
         if (ctx.Empower) copy.Ints[0] += EmpowerShare(copy.Ints[0]);
         if (ctx.Chain)
         {
@@ -176,6 +200,7 @@ public sealed partial class SpellSystem
             .Where(o => o != caster && o != primary && !o.IsDead && Vector3.Distance(o.Position, primary.Position) <= ThirtyFeet && _world.Factions.IsEnemyOf(o, caster) == hostile)
             .OrderBy(o => Vector3.Distance(o.Position, primary.Position)).Take(Math.Clamp(info.CasterLevel, 1, 20)).Select(o => o.Id).ToList();
         if (next.Count == 0) return;
+        int energy = EnergyOverride;
         _world.After(ChainDelaySeconds, () =>
         {
             if (_world.Get(caster.Id) is not Creature { IsDestroyed: false } c) return;
@@ -188,8 +213,9 @@ public sealed partial class SpellSystem
                 var copy = Retarget(c, info, target);
                 copy.SaveDC = damaging ? dc : dc - 4;        // without damage the arcs are harder to resist by four less
                 ChainSecondary = true; ChainDc = copy.SaveDC; ChainTarget = target.Id;
+                EnergyOverride = energy;
                 try { RunImpactOnce(c, copy, null, null); }
-                finally { ChainSecondary = false; ChainDc = 0; ChainTarget = 0; }
+                finally { ChainSecondary = false; ChainDc = 0; ChainTarget = 0; EnergyOverride = 0; }
             }
         });
     }
@@ -199,6 +225,7 @@ public sealed partial class SpellSystem
     /// <summary>Called for each heal effect a script applies: the engine's share of Empower.</summary>
     public Effect AdjustHeal(Effect e, GameObject target)
     {
+        if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: true) is > 0 and var more) { e = e.Clone(); e.Ints[0] += more; }
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx is not { Empower: true }) return e;
         var copy = e.Clone();
