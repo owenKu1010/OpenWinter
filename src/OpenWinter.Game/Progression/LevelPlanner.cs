@@ -230,6 +230,10 @@ public static partial class ProgressionRules
         var withChosen = new HashSet<int>(have);
         withChosen.UnionWith(chosen);
 
+        // A level that asks for one of a group (the incantatrix's prohibited school): once one is chosen the others aren't offered.
+        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        bool groupChosen = chosen.Any(group.Contains);
+
         // Options (prerequisites may be met by feats picked in the same level).
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
@@ -239,6 +243,7 @@ public static partial class ProgressionRules
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
+                if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
                 var unmet = FeatPrerequisiteErrors(w, s, f, others, spellsFrom);
@@ -268,8 +273,7 @@ public static partial class ProgressionRules
             else onlyBonus++;
             s.Feats.Add(f);
         }
-        // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
-        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;

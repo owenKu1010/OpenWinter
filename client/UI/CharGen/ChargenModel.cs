@@ -73,6 +73,9 @@ public sealed class ChargenModel
     /// <summary>Point-buy cost of a score (the server's table).</summary>
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];
 
+    /// <summary>The feat step tab a feat is listed on (<see cref="OpenWinter.Client.Gameplay.FeatPicking.Tabs"/>).</summary>
+    public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "");
+
     public string FeatName(int id) => Feats.TryGetValue(id, out var f) ? f.Name : $"Feat {id}";
     public string SpellName(int id) => Spells.TryGetValue(id, out var s) ? s.Name : $"Spell {id}";
     public string SkillName(int id) => Skills.TryGetValue(id, out var s) ? s.Name : $"Skill {id}";
@@ -177,6 +180,13 @@ public sealed class LevelPlanView
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
     /// <summary>名额和职业都允许、但前置条件没满足的专长（置灰显示），附原因。</summary>
     public List<(int Feat, bool Bonus, string Why)> LockedChoices = new();
+    /// <summary>Whether a feat still fits the general and bonus slots left beside the chosen ones.</summary>
+    public bool FeatFits(int feat, IReadOnlyCollection<int> chosen) =>
+        OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots);
+
+    /// <summary>The feats that can be taken now: offered at this level, not chosen yet, and with a slot of their kind left.</summary>
+    public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Where(f => FeatFits(f, chosen));
+
     public List<SpellPickView> Spells = new();
     /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
     public int ManeuverSlots, StanceSlots;

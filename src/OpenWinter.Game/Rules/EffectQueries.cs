@@ -131,6 +131,7 @@ public static class EffectImmunity
         if (target is Creature { Plot: true } or Creature { IsImmortal: true } && IsSubdual(k, e.Type)) return BlockedByPlot;
         if (e.IgnoreImmunity) return NotBlocked;
         if (target is Creature { Plot: true } && IsHarmful(k, e.Type)) return BlockedByPlot;
+        if (Combat.OccultSlayerRules.Refuses(world, target, e)) return k["IMMUNITY_TYPE_MIND_SPELLS"];
         var types = ImmunitiesFor(k, e.Type);
         if (types.Length == 0) return NotBlocked;
         var versus = world.Get(e.Creator);

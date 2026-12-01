@@ -174,7 +174,7 @@ public abstract partial class CgFlow : Control
     }
 
     /// <summary>The information popup of a feat or spell (cg_spellinfo: its icon, name and description, OK).</summary>
-    protected void ShowInfo(string kind, int id, string icon)
+    protected void ShowInfo(string kind, int id, string icon, string before = "")
     {
         var p = ShowPopup("cg_spellinfo");
         if (p == null) return;
@@ -189,7 +189,7 @@ public abstract partial class CgFlow : Control
             body.Justify = false;
             if (p.Node("icon") is { } at && A.Texture(icon) is { } tex)
                 p.AddChild(new TextureRect { Texture = tex, Position = (at - new Vector2(16, 16)).Floor(), Size = new Vector2(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore });
-            Describe(kind, id, (name, desc) => { if (title != null) title.Text = CgKit.Clean(name); body.Text = desc; });
+            Describe(kind, id, (name, desc) => { if (title != null) title.Text = CgKit.Clean(name); body.Text = before + desc; });
         }
         foreach (var tag in new[] { "CloseButton", "OkButton" })
             if (p.Get<GuiButton>(tag) is { } b) b.Pressed += ClosePopup;
