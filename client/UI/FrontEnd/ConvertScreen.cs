@@ -35,7 +35,8 @@ public partial class ConvertScreen : VBoxContainer
         _files = new InstalledFiles(
             name => paths.Hak(name) is { Length: > 0 } p && File.Exists(p) ? p : null,
             name => paths.Tlk(name) is { } p && File.Exists(p) ? p : null,
-            name => GamePaths.Find(paths.UserFolder("erf"), name + ".erf"));
+            name => GamePaths.Find(paths.UserFolder("erf"), name + ".erf"),
+            BaseTable);
 
         var split = Ui.HBox(Palette.Space5);
         split.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -218,6 +219,21 @@ public partial class ConvertScreen : VBoxContainer
         return string.Join("\n\n", lines);
     }
 
+    ResMan? _base;
+
+    /// <summary>The original game's table of that name, for merging a module's tables with PRC8's.</summary>
+    byte[]? BaseTable(string name)
+    {
+        if (_base == null)
+        {
+            _base = new ResMan(Paths.Paths);
+            _base.AddBaseGame(includeUserOverride: false);
+        }
+        return _base.Read(name, 2017);
+    }
+
+    public override void _ExitTree() => _base?.Dispose();
+
     void Convert()
     {
         if (_selected == null) return;
@@ -229,6 +245,7 @@ public partial class ConvertScreen : VBoxContainer
             {
                 var outcome = ModuleConversion.Run(module, _prc8.ButtonPressed && _kind == ModuleKind.Plain, PackChoice, _force.ButtonPressed, _files);
                 if (!outcome.Ready) { _notes.Text = Describe(outcome, Asked); _convert.Disabled = true; return; }
+                ModuleConversion.WriteFiles(outcome, Paths.Paths.UserFolder);
                 backup = module.Save().Backup ?? "";
                 done = ConversionText.Steps(outcome.Steps);
             }
