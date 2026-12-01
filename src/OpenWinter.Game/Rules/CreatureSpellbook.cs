@@ -267,7 +267,7 @@ public static partial class CreatureRules
             int mod = Modifier(score);
             if (level > 0 && mod >= level) slots += (mod - level) / 4 + 1;
         }
-        slots += ForkSchools.SpecialistSlots(w, c, cls);
+        slots += ForkSchools.SpecialistSlots(w, c, cls) + ForkFeatTables.BonusSlots(w, c, cls, level);
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) slots++;
         if (c.Overrides is { } o) slots += o.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level));

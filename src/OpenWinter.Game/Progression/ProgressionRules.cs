@@ -90,7 +90,8 @@ public static partial class ProgressionRules
     /// EE's SAVE (ReqParam1 1 Fortitude, 2 Reflex, 3 Will; ReqParam2 the least class save plus feat save
     /// bonuses, without ability modifiers or effects; other save types are met). Measured on nwserver
     /// (parity suite prog_prereq); ALIGN rows block nothing there (ReqParam1 1, ReqParam2 0 under any
-    /// alignment), so they are met here too.
+    /// alignment), so they are met here too. Fork rows: SKILLOF (skill, ranks, ReqParam3 how many of the rows), FEATOF (feat,
+    /// how many of the rows), SCHOOLSPELLS (school, how many different spells, ReqParam3 the level one of them needs).
     /// </summary>
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true)
     {
@@ -98,6 +99,7 @@ public static partial class ProgressionRules
         var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
         if (t.RowCount == 0) return errors;
         var groups = new Dictionary<string, (bool Met, List<string> Names)>();
+        var counts = new Dictionary<(string Type, int Ranks, int Need), (int Met, List<string> Names)>();
         for (int r = 0; r < t.RowCount; r++)
         {
             string type = t.Get(r, "ReqType").ToUpperInvariant();
@@ -137,6 +139,25 @@ public static partial class ProgressionRules
                     if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
                         errors.Add(new("prereq", $"Requires {i2} of these languages: {string.Join(", ", Enumerable.Range(0, 31).Where(b => (i1 & (1 << b)) != 0).Select(b => ForkLanguages.Name(w, b)))}."));
                     break;
+                case "SKILLOF":
+                case "FEATOF":
+                {
+                    bool skill = type == "SKILLOF";
+                    var key = (type, skill ? i2 : 0, skill ? t.GetInt(r, "ReqParam3", 1) : i2);
+                    var g = counts.TryGetValue(key, out var found) ? found : (Met: 0, Names: new List<string>());
+                    g.Names.Add(skill ? SkillName(w, i1) : FeatName(w, i1));
+                    bool met = skill ? CreatureRules.SkillRankBase(c, i1) >= i2 : HasPrerequisiteFeat(w, c, i1);
+                    counts[key] = (g.Met + (met ? 1 : 0), g.Names);
+                    break;
+                }
+                case "SCHOOLSPELLS":
+                {
+                    int top = t.GetInt(r, "ReqParam3", 0);
+                    var (known, highest) = ForkFeatTables.SchoolSpells(w, c, i1);
+                    if (known < i2 || highest < top)
+                        errors.Add(new("prereq", $"Requires {i2} different spells of the school {SchoolName(w, i1)}, one of them of level {top} or higher."));
+                    break;
+                }
                 case "CLASSNOT":
                     if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", $"Cannot be taken by a {ClassName(w, i1)}."));
                     break;
@@ -171,6 +192,12 @@ public static partial class ProgressionRules
                     "RACE" => $"Requires the race: {string.Join(" or ", g.Names)}.",
                     _ => $"Requires a level in: {string.Join(" or ", g.Names)}.",
                 }));
+        foreach (var ((type, ranks, need), g) in counts)
+            if (g.Met < need)
+            {
+                string names = string.Join(", ", g.Names.Take(12)) + (g.Names.Count > 12 ? ", ..." : "");
+                errors.Add(new("prereq", type == "SKILLOF" ? $"Requires {ranks} ranks in {need} of these skills: {names}." : $"Requires {need} of these feats: {names}."));
+            }
         return errors;
     }
 
@@ -187,6 +214,9 @@ public static partial class ProgressionRules
         return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour
             && e.Prop.Type == NwRules.IpBonusFeat && table.GetInt(e.Prop.SubType, "FeatIndex", -1) == feat);
     }
+
+    static string SchoolName(World w, int school) =>
+        w.Resources.TwoDA("spellschools").GetInt(school, "StringRef", -1) is >= 0 and var strref ? w.Resources.TlkString((uint)strref) : $"#{school}";
 
     static string SaveName(int save) => save switch { 1 => "Fortitude", 2 => "Reflex", _ => "Will" };
 

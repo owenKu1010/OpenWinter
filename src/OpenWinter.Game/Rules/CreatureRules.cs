@@ -525,6 +525,7 @@ public static partial class CreatureRules
             if (Has(NwRules.FeatLucky)) b += R("LUCKY_SAVE_BONUS", 1);
             if (Has(NwRules.FeatDivineGrace) || Has(NwRules.FeatDarkBlessing))
                 b += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityCha));
+            b += ForkFeatTables.Bonus(w, c, save switch { NwRules.SaveFort => ForkFeatTables.Fortitude, NwRules.SaveReflex => ForkFeatTables.Reflex, _ => ForkFeatTables.Will });
             return b;
         }
         switch (saveType)
@@ -784,7 +785,7 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);
         // The Dodge feat only counts against the creature's current opponent; combat rounds apply it.
-        dodge += TumbleAcBonus(w, c);
+        dodge += TumbleAcBonus(w, c) + ForkFeatTables.Bonus(w, c, ForkFeatTables.Dodge);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
@@ -838,6 +839,7 @@ public static partial class CreatureRules
             bonus += Ruleset.Int(w, $"FEAT_EPIC_TOUGHNESS_HP_BONUS_{rank}", 20 * rank);
             break;
         }
+        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints);
         return bonus;
     }
 

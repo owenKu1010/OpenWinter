@@ -207,7 +207,8 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
-        plan.GeneralFeatSlots = GeneralFeatSlots(w, s.Race, s.TotalLevel);
+        plan.GeneralFeatSlots = GeneralFeatSlots(w, s.Race, s.TotalLevel)
+            + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 
         var feats = FeatTable(w);
@@ -261,7 +262,7 @@ public static partial class ProgressionRules
         // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
         var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
-            plan.Errors.Add(new("feats", "Choose one school to give up."));
+            plan.Errors.Add(new("feats", ForkIncantatrix.PickIsSchool(w, cls, cc.Level) ? "Choose one school to give up." : "Choose one of this level's class feats."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
         if (onlyGeneral > general) plan.Errors.Add(new("feats", $"Only {general} general feat(s) can be chosen at this level."));
         if (onlyBonus > bonusSlots) plan.Errors.Add(new("feats", $"Only {bonusSlots} {ClassName(w, cls)} bonus feat(s) can be chosen at this level."));
