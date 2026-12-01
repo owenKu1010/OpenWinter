@@ -91,6 +91,19 @@ public sealed class NssCodeGen
         return g.Program(decls, file, mainOnly);
     }
 
+    /// <summary>
+    /// Checks a parsed program as <see cref="Generate"/> would, but every function that has a body (not only those
+    /// main reaches), and a file without an entry point is checked all the same. False when it has no entry point.
+    /// </summary>
+    public static bool Check(NssDefinitions defs, List<Node> decls, string file, bool mainOnly = false)
+    {
+        var g = new NssCodeGen(defs) { _check = true };
+        g.Program(decls, file, mainOnly);
+        return g._hasMain;
+    }
+
+    bool _check, _hasMain;
+
     static NssCompileException Error(Node at, string message) => new(at.File, at.Line, message);
 
     // ---- types ----
@@ -204,7 +217,12 @@ public sealed class NssCodeGen
         var main = _functions.GetValueOrDefault("main") is { Body: not null } m && m.Returns == CType.Void && m.Params.Count == 0 ? m
             : !mainOnly && _functions.GetValueOrDefault("StartingConditional") is { Body: not null } sc && sc.Returns == CType.Int && sc.Params.Count == 0 ? sc
             : null;
-        if (main == null) throw new NssCompileException(file, 0, "NO FUNCTION MAIN() IN SCRIPT");
+        _hasMain = main != null;
+        if (main == null)
+        {
+            if (!_check) throw new NssCompileException(file, 0, "NO FUNCTION MAIN() IN SCRIPT");
+            main = new Function { Name = "#none", Returns = CType.Void, Params = new() };
+        }
         bool conditional = main.Name == "StartingConditional";
 
         var globals = decls.OfType<GlobalDecl>().ToList();
@@ -261,9 +279,16 @@ public sealed class NssCodeGen
         }
 
         // Only functions reachable from main are generated (a prototype without a body is fine while unused).
-        _pending.Enqueue(main);
+        if (_hasMain) _pending.Enqueue(main);
         _queued.Add(main);
         while (_pending.TryDequeue(out var next)) FunctionBody(next);
+        if (_check)
+            foreach (var f in _functions.Values)
+            {
+                if (f.Body?.Body == null || !_queued.Add(f)) continue;
+                _pending.Enqueue(f);
+                while (_pending.TryDequeue(out var more)) FunctionBody(more);
+            }
 
         var file2 = new List<byte>(System.Text.Encoding.ASCII.GetBytes("NCS V1.0")) { 0x42 };
         Span<byte> size = stackalloc byte[4];

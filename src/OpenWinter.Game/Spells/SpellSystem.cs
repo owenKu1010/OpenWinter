@@ -59,11 +59,12 @@ public sealed partial class SpellSystem : IWorldSystem
     void RunImpactScript(GameObject caster, SpellCastInfo info, Item? item, string? impactScript, int full)
     {
         caster.LastSpell = info;
-        info.CastAt = _world.ActionGameTime;
+        info.CastAt = _world.ActionClock(caster);
         if (item != null) info.CastItem = item.Id;
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (script.Length == 0 || _world.Scripts == null) return;
+        if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);

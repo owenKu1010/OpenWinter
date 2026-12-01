@@ -52,8 +52,9 @@ public static partial class CreatureRules
         var baseRef = w.Resources.TwoDA(table).Get(type, "BASERESREF");
         if (baseRef.Length == 0) return null;
 
+        int level = familiar && FamiliarTables.PnpAvailable(w) ? FamiliarStats.Level(w, master) : AssociateLevel(master, associateType);
         Creature? summoned = null;
-        for (int lvl = Math.Clamp(AssociateLevel(master, associateType), 1, 40); lvl >= 1 && summoned == null; lvl--)
+        for (int lvl = Math.Clamp(level, 1, 40); lvl >= 1 && summoned == null; lvl--)
             summoned = w.Creatures.FromBlueprint($"{baseRef}{lvl:00}".ToLowerInvariant());
         summoned ??= w.Creatures.FromBlueprint(baseRef.ToLowerInvariant());
         if (summoned == null) return null;
@@ -66,6 +67,8 @@ public static partial class CreatureRules
         summoned.Master = master.Id;
         summoned.AssociateType = associateType;
         summoned.Faction = master.Faction;
+        if (FamiliarStats.MasterOf(w, summoned) != null)
+            summoned.CurrentHitPoints = summoned.MaxHitPoints = MaxHitPoints(w, summoned);
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;

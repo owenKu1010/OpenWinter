@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.UI.Classic;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using OpenWinter.Net;
@@ -800,6 +801,8 @@ public partial class RadialMenu : Control
             if (hovered) rect = rect.Grow(2);
             var mod = e.Disabled ? new Color(0.5f, 0.48f, 0.46f, 0.8f) : Colors.White;
             var look = e.Look ?? new SlotLook(e.Label, [], e.Glyph, -1, e.Active, !e.Disabled, "", "");
+            // The original's icon for an option that has one, as in the classic ring.
+            look = look with { Icons = ClassicIcons.For(content, look, e.Slot) };
             bool gameIcon = look.Icons.Any(x => x.Length > 0 && content?.Textures.Get(x) != null);
             if (gameIcon) o.DrawStyleBox(Styles.Box(new Color(0, 0, 0, 0.45f), 5, hovered ? Palette.Accent : Palette.Line, 1, 0), rect.Grow(2));
             SlotArt.DrawIcon(o, content, look, rect, mod, e.Disabled ? Palette.TextMuted : hovered ? Palette.AccentBright : Palette.Accent);
@@ -1196,22 +1199,8 @@ public partial class RadialMenu : Control
                 ring[5] = Order(t, -21, 83327, "Toggle Spell-Casting", "ir_spell");
                 ring[6] = Order(t, -22, 83410, "Toggle Stealth Mode", "ir_stealth");
                 ring[7] = Order(t, -23, 83411, "Toggle Search Mode", "ir_search");
-                // Fork: the player chooses the henchman's levels (the eight places of the original are all taken, so these follow).
-                if (Fact("henchChoice"))
-                {
-                    bool manual = Fact("henchManual");
-                    ring.Add(Icon(new RadialEntry
-                    {
-                        Label = manual ? "Henchman levels itself" : "Choose henchman's levels", Glyph = "command", Active = manual,
-                        Act = () => Session.Request("henchman-manual", new { target = t.ObjectId, on = !manual }),
-                    }, "ir_assoc_action"));
-                    if (manual)
-                        ring.Add(Icon(new RadialEntry
-                        {
-                            Label = "Level up", Glyph = "feat", Disabled = !Fact("henchLevel"),
-                            Act = () => LevelUpFor?.Invoke(t.ObjectId),
-                        }, "ir_assoc_action"));
-                }
+                // Fork: ten places hold the level entries as well; the original's eight do not (AssociateAbilities).
+                if (LevelsInActions) ring.AddRange(HenchmanLevels(t));
                 break;
             case 2: ring[3] = Order(t, -9, 1569, "Unsummon", "ir_unsummon"); break;
             case 3:
@@ -1234,7 +1223,36 @@ public partial class RadialMenu : Control
     {
         var ring = SpecialAbilities(t, true);
         if (_book.Skill(18) is { } taunt) ring[1] = SlotEntry(new BarSlot { Kind = "skill", Id = taunt.Skill }, t);
+        // Fork: in a ring of eight the level entries take places the original leaves empty, or follow the feats, so that
+        // none of the original's own entries moves and the NW ring keeps Toggle Search Mode on its first page.
+        if (!LevelsInActions)
+            foreach (var entry in HenchmanLevels(t))
+                if (ring.FindIndex(r => r.Hidden) is var free and >= 0) ring[free] = entry;
+                else ring.Add(entry);
         return ring;
+    }
+
+    /// <summary>Whether the NW ring has room for <see cref="HenchmanLevels"/> beside the henchman's eight orders.</summary>
+    bool LevelsInActions => MaxPerRing >= 10;
+
+    /// <summary>Fork: the player chooses the henchman's levels: the switch and, when she does, Level up.</summary>
+    List<RadialEntry> HenchmanLevels(ObjectView t)
+    {
+        var list = new List<RadialEntry>();
+        if (!Fact("henchChoice")) return list;
+        bool manual = Fact("henchManual");
+        list.Add(Icon(new RadialEntry
+        {
+            Label = manual ? "Henchman levels itself" : "Choose henchman's levels", Glyph = "command", Active = manual,
+            Act = () => Session.Request("henchman-manual", new { target = t.ObjectId, on = !manual }),
+        }, "ir_assoc_action"));
+        if (manual)
+            list.Add(Icon(new RadialEntry
+            {
+                Label = "Level up", Glyph = "feat", Disabled = !Fact("henchLevel"),
+                Act = () => LevelUpFor?.Invoke(t.ObjectId),
+            }, "ir_assoc_action"));
+        return list;
     }
 
     RadialEntry FamiliarEntry(bool possess)

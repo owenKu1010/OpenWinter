@@ -1,4 +1,5 @@
 using OpenWinter.Aurora.Resources;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.FrontEnd;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Content;
@@ -36,6 +37,7 @@ public partial class MainMenu : Control
     MenuEntry? _continue;
     SaveEntry? _latest;
     Label _sceneCaption = null!;
+    AudioStreamPlayer? _music;
 
     const string ForkTitle = "OpenWinter Community Chinese Edition";
     /// <summary>This fork's name and release tag. The engine version (multiplayer compatibility) stays NetworkVersion's.</summary>
@@ -48,6 +50,10 @@ public partial class MainMenu : Control
         Theme = GameTheme.Theme; // the root window's theme does not reach through the 3D main node
         _paths = new GamePathsHolder { Paths = Paths, Config = Config };
         FrontEndContent.Begin(Paths);
+
+        // The original's title theme; the front end's content may still be opening in the background.
+        _music = new AudioStreamPlayer { Bus = AudioBuses.Music, VolumeDb = -5f };
+        AddChild(_music);
 
         // Backdrop: the 3D stage (if any), smoke and embers over it.
         _atmosphere = new Atmosphere();
@@ -234,6 +240,18 @@ public partial class MainMenu : Control
             if (System.IO.File.Exists(file)) return (file, s.Area, s.Night);
         }
         return config.Module.Length > 0 ? (config.Module, "", false) : null;
+    }
+
+    bool _musicLoaded;
+
+    public override void _Process(double delta)
+    {
+        if (_musicLoaded || _music == null) return;
+        if (FrontEndContent.Base is not { } content) return;
+        _musicLoaded = true;
+        _music.Stream = content.Audio.GetLooping("mus_theme_main")
+            ?? content.Audio.GetLooping("mus_theme_nwn");
+        if (_music.Stream != null) _music.Play();
     }
 
     void StartStage()

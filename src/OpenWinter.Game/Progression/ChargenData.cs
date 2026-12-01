@@ -187,9 +187,15 @@ public static class ChargenData
                 id = r,
                 name = Tlk(w, table, r, "STRREF") is { Length: > 0 } n ? n : t.Get(r, "NAME"),
                 description = Tlk(w, table, r, "DESCRIPTION"),
+                benefit = AssociateBenefit(w, table, r),
                 appearance = AssociateAppearance(w, t.Get(r, "BASERESREF")),
             }).ToArray();
     }
+
+    /// <summary>What a tabletop familiar gives its master ({ kind, param, amount, name }); null for the other tables.</summary>
+    static object? AssociateBenefit(World w, string table, int row) =>
+        table == FamiliarTables.Pnp && FamiliarTables.MasterBonus(w, row) is var (kind, param, amount)
+            ? new { kind, param, amount, name = kind == "sk" ? ProgressionRules.SkillName(w, param) : "" } : null;
 
     /// <summary>
     /// How a familiar or companion looks, for the wizard's 3D preview: its first-level blueprint

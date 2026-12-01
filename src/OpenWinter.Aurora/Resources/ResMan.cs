@@ -121,6 +121,7 @@ public sealed partial class ResMan : IDisposable
 {
     readonly List<IResourceSource> _sources = new();
     readonly ConcurrentDictionary<string, TwoDA?> _twoDAs = new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string, Tileset?> _tilesets = new(StringComparer.OrdinalIgnoreCase);
 
     public GamePaths Paths { get; }
     public IReadOnlyList<IResourceSource> Sources => _sources;
@@ -270,6 +271,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var source in _sources.OfType<IDisposable>().Distinct()) source.Dispose();
         _sources.Clear();
         _twoDAs.Clear();
+        _tilesets.Clear();
     }
 
     public readonly List<string> MissingHaks = new();
@@ -286,6 +288,7 @@ public sealed partial class ResMan : IDisposable
         if (newName.Length == 0) _overrides.TryRemove(key, out _);
         else _overrides[key] = newName.ToLowerInvariant();
         if (type == ResType.TwoDA) _twoDAs.TryRemove(oldName, out _);
+        if (type == ResType.Set) _tilesets.TryRemove(oldName, out _);
     }
 
     /// <summary>The name a lookup of <paramref name="name"/> is redirected to, or null.</summary>
@@ -294,7 +297,7 @@ public sealed partial class ResMan : IDisposable
     ResKey Redirect(ResKey key) => !_overrides.IsEmpty && _overrides.TryGetValue(key, out var to) ? new ResKey(to, key.Type) : key;
 
     /// <summary>Forgets cached tables, so they are read again from the sources.</summary>
-    public void ClearCaches() => _twoDAs.Clear();
+    public void ClearCaches() { _twoDAs.Clear(); _tilesets.Clear(); }
 
     public bool Contains(string resref, ushort type) => Contains(ResKey.Of(resref, type));
 
@@ -320,6 +323,10 @@ public sealed partial class ResMan : IDisposable
 
     /// <summary>Cached 2DA lookup. Returns an empty table when missing.</summary>
     public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n => Read(n, ResType.TwoDA) is { } b ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+
+    /// <summary>A tileset's .set file as typed data, parsed once; null when there is none of that name.</summary>
+    public Tileset? Tileset(string name) =>
+        name.Length == 0 ? null : _tilesets.GetOrAdd(name, n => Read(n, ResType.Set) is { } b ? Formats.Tileset.Parse(b, n.ToLowerInvariant()) : null);
 
     public string TlkString(uint strref) => Talk.Get(strref);
 
