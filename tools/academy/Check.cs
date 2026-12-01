@@ -103,44 +103,103 @@ static class Check
         Ok(server.World.ByTag("BT_H_RULES").Any(), "the board is still there");
         Sim(2);
 
-
         // The helpers talk through their conversations: each choice is picked by its words.
-        void Talk(string tag, params string[] choices)
+        bool Choose(string tag, string choice)
+        {
+            var replies = dialogs.LastOrDefault() is { Ended: false } open ? open.Replies : [];
+            int at = replies.FindIndex(r => r.Text.Contains(choice));
+            if (at < 0) { Ok(false, $"{tag}: no choice \"{choice}\""); return false; }
+            client.Send(new DialogReplyMessage { Choice = replies[at].Index }.Write());
+            Sim(1);
+            return true;
+        }
+        void Use(string tag)
         {
             dialogs.Clear();
-            client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = w.ByTag(tag).First().Id }.Write());
-            Sim(15);
-            foreach (var choice in choices)
-            {
-                var reply = dialogs.LastOrDefault(d => !d.Ended)?.Replies.FirstOrDefault(r => r.Text.Contains(choice));
-                if (reply is not { } hit) { Ok(false, $"{tag}: no choice \"{choice}\""); break; }
-                client.Send(new DialogReplyMessage { Choice = hit.Index }.Write());
-                Sim(2);
-            }
-            if (dialogs.LastOrDefault() is { Ended: false }) { var bye = dialogs.Last().Replies.FirstOrDefault(r => r.Text.Contains("再见") || r.Text.Contains("够了") || r.Text.Contains("不用了")); if (bye is { } leave) { client.Send(new DialogReplyMessage { Choice = leave.Index }.Write()); Sim(1); } }
+            client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag(tag).First().Id }.Write());
         }
-        Talk("NPC_H_TRAINER", "给我经验", "10 级");
-        Ok(Pc().Experience >= 45000, $"the trainer gives experience ({Pc().Experience})");
-        int gold = Pc().Gold;
-        Talk("NPC_H_VAULT", "10 万");
-        Ok(Pc().Gold - gold == 100000, $"the vault gives gold ({Pc().Gold - gold})");
-        int items = Pc().Inventory.Count;
-        Talk("NPC_H_KITS", "战士");
-        Ok(Pc().Inventory.Count - items >= 5, $"the rack gives a kit ({Pc().Inventory.Count - items} items)");
+        void Talk(string tag, params string[] choices)
+        {
+            Use(tag);
+            Sim(25);
+            if (choices.All(c => Choose(tag, c)) && dialogs.LastOrDefault() is { Ended: false } left)
+            {
+                if (left.Replies.All(r => !r.Text.Contains("再见"))) Choose(tag, left.Replies.Any(r => r.Text.Contains("回上一页")) ? "回上一页" : "够了");
+                if (dialogs.Last() is { Ended: false }) Choose(tag, "再见");
+            }
+        }
+        foreach (var (level, xp) in new[] { (3, 3000), (5, 10000), (6, 15000), (10, 45000), (12, 66000), (15, 105000), (20, 190000), (3, 190000) })
+        {
+            Talk("NPC_H_TRAINER", "给我经验", $"{level} 级");
+            Ok(Pc().Experience == xp, $"the trainer gives experience for level {level} ({Pc().Experience})");
+        }
+        Ok(Pc().TotalLevel == 1, "and leaves levelling up to the player");
+        int full = CreatureRules.MaxHitPoints(server.World, Pc());
+        Pc().CurrentHitPoints = 1;
         Talk("NPC_H_TRAINER", "治疗");
-        Talk("NPC_H_TRAINER", "休息");
+        Ok(Pc().CurrentHitPoints == full, $"heals ({Pc().CurrentHitPoints} of {full})");
+        Pc().CurrentHitPoints = 1;
+        Talk("NPC_H_TRAINER", "让我休息");
+        Ok(Pc().CurrentHitPoints == full, $"rests ({Pc().CurrentHitPoints} of {full})");
+        bool Slowed() => Pc().Effects.Any(e => e.Type == NwRules.EffectAcDecrease);
+        server.World.System<EffectSystem>().Apply(new OpenWinter.Game.Scripting.Effect { Type = NwRules.EffectAcDecrease, SubType = 8, Ints = { [0] = 1 } }, 1, Pc(), 600);
+        Ok(Slowed(), "(an effect to clear)");
         Talk("NPC_H_TRAINER", "清除");
-        Talk("NPC_H_TRAINER", "调整我的阵营", "守序");
+        Ok(!Slowed(), "clears effects");
+        foreach (var (word, right) in new (string, Func<bool>)[] { ("守序", () => Pc().LawfulChaotic == 100), ("混乱", () => Pc().LawfulChaotic == 0), ("善良", () => Pc().GoodEvil == 100), ("邪恶", () => Pc().GoodEvil == 0) })
+        {
+            Talk("NPC_H_TRAINER", "调整我的阵营", word);
+            Ok(right(), $"alignment {word}: law {Pc().LawfulChaotic}, good {Pc().GoodEvil}");
+        }
+        foreach (var (words, amount) in new[] { ("1 千", 1000), ("1 万", 10_000), ("10 万", 100_000), ("100 万", 1_000_000), ("1000 万", 10_000_000) })
+        {
+            int gold = Pc().Gold;
+            Talk("NPC_H_VAULT", words);
+            Ok(Pc().Gold - gold == amount, $"the vault gives {words} ({Pc().Gold - gold})");
+        }
+        // Kits stack and weigh: each is counted, and carried, on its own.
+        void Empty() { foreach (var item in Pc().Inventory.ToList()) server.World.Destroy(item); Sim(1); }
+        foreach (var kit in new[] { "战士", "神术", "奥术", "潜行" })
+        {
+            Empty();
+            var had = new HashSet<Item>();
+            Use("NPC_H_KITS");
+            Sim(25);
+            var promised = dialogs.Last().Replies.First(r => r.Text.Contains(kit)).Text;
+            Choose("NPC_H_KITS", kit);
+            Choose("NPC_H_KITS", "够了");
+            var got = Pc().Inventory.Where(o => !had.Contains(o)).Select(o => o.Name.Resolve(rm.Talk)).ToList();
+            var lacking = promised.TrimEnd('。')[(promised.IndexOf('：') + 1)..].Split('、', '与').Select(x => x.Replace("卷轴", "")).Where(x => !got.Contains(x)).ToList();
+            Ok(got.Count > 0 && lacking.Count == 0, $"kit {kit}: {string.Join(", ", got)}" + (lacking.Count > 0 ? "; promised but not given: " + string.Join(", ", lacking) : ""));
+        }
         Ok(!log.Any(l => l.Contains("no such item")), "every kit item exists");
+        Empty();
         for (int i = 1; i <= 10; i++)
         {
-            Talk($"SH_H_{i}");
-            Sim(20);
-            Ok(log.Any(l => l.Contains($"shop ST_H_{i}")), $"shop {i} opens a store");
+            Use($"SH_H_{i}");
+            Sim(40);
+            var store = server.World.Inventory.SessionOf(Pc())?.Store;
+            Ok(store?.Tag == $"ST_H_{i}" && store.Inventory.Count > 0, $"shop {i} is open: {store?.Tag} {store?.Name.Resolve(rm.Talk)}, {store?.Inventory.Count} items");
+        }
+        {
+            var store = server.World.ByTag("ST_H_10").OfType<Store>().First();
+            var item = store.Inventory[0];
+            int gold = Pc().Gold, count = Pc().Inventory.Count;
+            Ok(server.World.Inventory.Buy(Pc(), store, item) && Pc().Gold < gold && Pc().Inventory.Count == count + 1, $"buys {item.Name.Resolve(rm.Talk)} for {gold - Pc().Gold}");
         }
 
-        Talk("NPC_H_PORTAL", "岸边");
-        Ok(Away("WP_H_SHORE") < 2, $"the portal moves to the shore ({Away("WP_H_SHORE"):0.0} m)");
+        foreach (var (word, tag) in new[] { ("入口", "WP_H_START"), ("岸边", "WP_H_SHORE"), ("池中", "WP_H_POOL") })
+        {
+            Use("NPC_H_PORTAL");
+            Sim(40);
+            Choose("NPC_H_PORTAL", word);
+            if (classic && tag == "WP_H_POOL")   // under the classic rules deep water takes no one who cannot swim
+                Ok(Away(tag) < 12 && !CreatureRules.IsSwimming(server.World, Pc()), $"the portal leaves who cannot swim on the bank ({Away(tag):0.0} m away)");
+            else Ok(Away(tag) < 3, $"the portal goes to {tag} ({Away(tag):0.0} m away)");
+        }
+        // Someone who cannot swim must get out again.
+        Go("WP_H_SHORE", 40);
+        Ok(Away("WP_H_SHORE") < 1, $"out of the pool without a swim speed ({Away("WP_H_SHORE"):0.0} m away)");
         Pc().Locals.Ints["OW_SWIM"] = 30;      // a swim speed, so the crossing doesn't hang on dice
         Go("WP_H_POOL", 20);
         Ok(CreatureRules.IsSwimming(server.World, Pc()), $"swims in the pool ({Away("WP_H_POOL"):0.0} m away)");

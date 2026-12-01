@@ -1,6 +1,8 @@
 // Builds the tutorial and test ground module from academy.json and scripts\, and checks it in the engine without a window.
 //   academy build <out.mod>            writes the module, and <out>.points.json: every WP_/TG_/BT_ object and where it is
 //   academy has <resref>...            says which of them exist as item, placeable, store or creature blueprints
+//   academy list <ext> [prefix]         the original game's blueprints of a kind
+//   academy show <resref>...            an item's name, or a store's stock
 //   academy check <out.mod> <folder>   a character enters, walks, reads the rules board, swims, saves and loads (writes only to <folder>)
 // The module names the haks and the event scripts of the pack it runs with; it holds nothing of theirs.
 using System.Text;
@@ -8,7 +10,7 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Content;
 
 Console.OutputEncoding = Encoding.UTF8;
-if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list") || (args[0] == "check" && args.Length < 3))
+if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list" or "show") || (args[0] == "check" && args.Length < 3))
 {
     Console.Error.WriteLine("academy build <out.mod> | academy check <mod> <folder>");
     return 2;
@@ -20,6 +22,22 @@ if (args[0] == "list")
     var rm = new ResMan(paths);
     rm.AddBaseGame(includeUserOverride: false);
     foreach (var k in rm.All(ResType.FromExtension(args[1])).Select(k => k.ToString()).Where(n => args.Length < 3 || n.StartsWith(args[2], StringComparison.OrdinalIgnoreCase)).Distinct().Order()) Console.WriteLine(k);
+    return 0;
+}
+if (args[0] == "show")
+{
+    var rm = new ResMan(paths);
+    rm.AddBaseGame(includeUserOverride: false);
+    string Item(string name) => rm.Read(name, ResType.FromExtension("uti")) is { } raw
+        ? OpenWinter.Aurora.Formats.Gff.Read(raw) is var g ? $"{name}={g.GetLocString("LocalizedName").Resolve(rm.Talk)}" : "" : name + "=?";
+    foreach (var name in args.Skip(1))
+        if (rm.Read(name, ResType.FromExtension("utm")) is { } raw)
+        {
+            var g = OpenWinter.Aurora.Formats.Gff.Read(raw);
+            Console.WriteLine($"{name} {g.GetLocString("LocName").Resolve(rm.Talk)}: " + string.Join(" | ", g.GetList("StoreList").Select(l =>
+                string.Join(", ", l.GetList("ItemList").Select(i => i.GetString("InventoryRes")).Select(Item).Select(t => t[(t.IndexOf('=') + 1)..])))));
+        }
+        else Console.WriteLine(Item(name));
     return 0;
 }
 if (args[0] == "has")

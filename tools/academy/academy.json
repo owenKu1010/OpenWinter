@@ -184,7 +184,7 @@
             30
           ],
           "facing": 0,
-          "name": "武器店一",
+          "name": "兵甲店一",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -199,7 +199,7 @@
             38
           ],
           "facing": 0,
-          "name": "武器店二",
+          "name": "兵甲店二",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -214,7 +214,7 @@
             46
           ],
           "facing": 0,
-          "name": "武器店三",
+          "name": "兵甲店三",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -259,7 +259,7 @@
             30
           ],
           "facing": 180,
-          "name": "神殿店",
+          "name": "圣品店",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -274,7 +274,7 @@
             38
           ],
           "facing": 180,
-          "name": "盗贼店",
+          "name": "黑市",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -289,7 +289,7 @@
             46
           ],
           "facing": 180,
-          "name": "自然店",
+          "name": "自然商店",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -304,7 +304,7 @@
             54
           ],
           "facing": 180,
-          "name": "特殊店",
+          "name": "专卖店",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -336,7 +336,7 @@
             30
           ],
           "facing": 0,
-          "name": "武器店一"
+          "name": "兵甲店一"
         },
         {
           "tag": "ST_H_2",
@@ -346,7 +346,7 @@
             38
           ],
           "facing": 0,
-          "name": "武器店二"
+          "name": "兵甲店二"
         },
         {
           "tag": "ST_H_3",
@@ -356,7 +356,7 @@
             46
           ],
           "facing": 0,
-          "name": "武器店三"
+          "name": "兵甲店三"
         },
         {
           "tag": "ST_H_4",
@@ -386,7 +386,7 @@
             30
           ],
           "facing": 0,
-          "name": "神殿店"
+          "name": "圣品店"
         },
         {
           "tag": "ST_H_7",
@@ -396,7 +396,7 @@
             38
           ],
           "facing": 0,
-          "name": "盗贼店"
+          "name": "黑市"
         },
         {
           "tag": "ST_H_8",
@@ -406,7 +406,7 @@
             46
           ],
           "facing": 0,
-          "name": "自然店"
+          "name": "自然商店"
         },
         {
           "tag": "ST_H_9",
@@ -416,7 +416,7 @@
             54
           ],
           "facing": 0,
-          "name": "特殊店"
+          "name": "专卖店"
         },
         {
           "tag": "ST_H_10",
@@ -691,28 +691,28 @@
       ],
       "replies": [
         {
-          "text": "战士：长剑、巨剑、大盾、全身甲、长弓与箭。",
+          "text": "战士：长剑、巨剑、大型盾、全身铠甲、长弓与箭、重伤治疗药水。",
           "script": "ow_ac_kwar",
           "entries": [
             0
           ]
         },
         {
-          "text": "神术：木杖、大盾、锁甲、神术卷轴。",
+          "text": "神术：硬头锤、大型盾、链甲、次级复原术卷轴、致命伤治疗药水。",
           "script": "ow_ac_kdiv",
           "entries": [
             0
           ]
         },
         {
-          "text": "奥术：木杖、飞镖、奥术卷轴。",
+          "text": "奥术：木棍、轻型弩与矢、忍受元素伤害与阵营防护卷轴、致命伤治疗药水。",
           "script": "ow_ac_karc",
           "entries": [
             0
           ]
         },
         {
-          "text": "潜行：皮甲、长剑、短弓与箭、开锁工具。",
+          "text": "潜行：镶钉皮甲、短剑、短弓与箭、盗贼工具+1、重伤治疗药水。",
           "script": "ow_ac_krog",
           "entries": [
             0
