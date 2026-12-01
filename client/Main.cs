@@ -230,6 +230,7 @@ public partial class Main : Node3D
             world.Scripts!.Log = line => { GD.Print(line); VisualLog(line); };
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
+            if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -405,6 +406,16 @@ public partial class Main : Node3D
                 },
                 () => !Settings.Current.Gameplay.HideRulesNotice,
                 () => Settings.Update(s => s.Gameplay.HideRulesNotice = true));
+        // Turn-based combat (unfinished), next to the rules choice: the host chooses, a module that sets it itself decides.
+        if (_server != null)
+            select.TurnBased = new CharacterSelectPanel.TurnBasedChooser(
+                () => _server.World.TurnBasedWanted,
+                () => _server.World.TurnBasedFixedByModule,
+                on =>
+                {
+                    _server.World.ChooseTurnBased(on);
+                    Settings.Update(s => s.Gameplay.TurnBased = on);
+                });
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);

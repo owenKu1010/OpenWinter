@@ -337,6 +337,9 @@ public sealed class GameplaySettings
     /// <summary>The rules a new single-player or hosted game starts with, chosen on the character selection screen:
     /// false = the tabletop (PnP) rules, true = the classic rules.</summary>
     public bool ClassicRules { get; set; }
+    /// <summary>Turn-based combat (unfinished: the scheduling core only, nothing in the game uses it yet). Off by default; a module that sets
+    /// OW_TURN_BASED itself decides, and it does nothing under the classic rules.</summary>
+    public bool TurnBased { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>

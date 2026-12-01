@@ -164,6 +164,7 @@ public sealed partial class World
             if (f.Label.StartsWith("Mod_On", StringComparison.Ordinal) && f.Value is string s) Module.Scripts[f.Label] = s;
         Module.Locals.LoadFrom(ifo);
         LoadRulesChoice();
+        LoadTurnBasedChoice();
         Register(Module);
         Clock.Load(ifo);
         Factions.Load(Resources);

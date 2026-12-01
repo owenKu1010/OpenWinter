@@ -2261,3 +2261,7 @@ Not in combat.	战斗中不能这么做。
 Your henchman is talking.	队友正在对话。
 Your henchman is polymorphed.	队友正在变形。
 {0} can gain a level.	{0} 可以升级了。
+Turn-based combat (not finished yet)	回合制战斗（还没做完）
+Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，战斗还没接上。默认关闭。模组自己设定了就以模组为准；经典规则下无效。
+This module sets turn-based combat itself.	这个模组自己设定了回合制战斗，不能更改。
+Turn-based combat has no effect under the classic rules.	经典规则下回合制战斗无效。
