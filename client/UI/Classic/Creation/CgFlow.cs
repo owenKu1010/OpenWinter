@@ -209,7 +209,7 @@ public abstract partial class CgFlow : Control
 
     // ------------------------------------------------------------------ level steps
 
-    protected enum LevelStep { Ability, Skills, Feats, School, Barred, Domains, Spells, Familiar, Companion }
+    protected enum LevelStep { Ability, Skills, Languages, Feats, School, Barred, Domains, Spells, Familiar, Companion }
 
     /// <summary>Whether a level step is part of this level (by the latest plan).</summary>
     protected virtual bool StepWanted(LevelStep s)
@@ -219,6 +219,7 @@ public abstract partial class CgFlow : Control
         {
             LevelStep.Ability => p?.AbilityIncrease == true,
             LevelStep.Skills => true,
+            LevelStep.Languages => p?.HasLanguages == true,
             // A level with no feat to choose has no feat screen (l06: a wizard 2 goes from skills to spells).
             LevelStep.Feats => p == null || p.GeneralSlots + p.BonusSlots > 0,
             LevelStep.School => p?.PickSchool == true,
@@ -256,6 +257,7 @@ public abstract partial class CgFlow : Control
         {
             case LevelStep.Ability: OpenAbilityIncrease(); break;
             case LevelStep.Skills: OpenSkills(); break;
+            case LevelStep.Languages: OpenLanguages(); break;
             case LevelStep.Feats: OpenFeats(); break;
             case LevelStep.School: OpenSchool(); break;
             case LevelStep.Barred: OpenBarredSchools(); break;

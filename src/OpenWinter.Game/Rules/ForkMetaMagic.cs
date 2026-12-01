@@ -45,10 +45,10 @@ public static partial class ForkMetaMagic
 
     public static int Base(int meta) => meta & ~ArgMask;
     public static int DelayMeta(int rounds) => Delay | (rounds << DelayShift);
-    public static int DelayBy(int meta) => Base(meta) == Delay ? (meta >> DelayShift) & 7 : 0;
+    public static int DelayBy(int meta) => (meta & Delay) != 0 ? (meta >> DelayShift) & 7 : 0;
     public static int EnergyMeta(int type) => EnergySub | (type << EnergyShift);
     /// <summary>1 acid, 2 cold, 3 electricity, 4 fire, 5 sonic (0 when it isn't Energy Substitution).</summary>
-    public static int EnergyOf(int meta) => Base(meta) == EnergySub ? (meta >> EnergyShift) & 7 : 0;
+    public static int EnergyOf(int meta) => (meta & EnergySub) != 0 ? (meta >> EnergyShift) & 7 : 0;
     static readonly int[] EnergyDamage = { 0, Combat.CombatK.DamageAcid, Combat.CombatK.DamageCold, Combat.CombatK.DamageElectrical, Combat.CombatK.DamageFire, Combat.CombatK.DamageSonic };
     public static int EnergyDamageType(int energy) => EnergyDamage[energy];
     // PRC8's DESCRIPTOR_ACID, COLD, ELECTRICITY, FIRE and SONIC, in the same order.

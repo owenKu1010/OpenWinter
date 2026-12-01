@@ -22,6 +22,7 @@ static class EffectFunctions
         var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Magical, Creator = c.SelfId };
         bool hasSpell = c.Event.Values.ContainsKey("SpellId");
         e.SpellId = hasSpell ? c.Event.Int("SpellId") : -1;
+        if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
         e.CasterLevel = c.Event.Int("CasterLevel");
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)
@@ -294,7 +295,7 @@ static class EffectFunctions
         if (!e.IsValid || e.DurationType != K(c).Temporary) return 0;
         // A copy that was never applied has its whole duration left.
         if (e.Target == GameObject.InvalidId && e.ExpiresAt == 0) return (int)e.Duration;
-        return (int)Math.Max(0, e.ExpiresAt - c.World.Time);
+        return (int)Math.Max(0, e.ExpiresAt - c.World.RuleTime);
     }
     [NwFunc("GetEffectInteger")] static object? Int(Call c) => c.I(1) is >= 0 and < 8 ? ReportedInts(c, c.E(0))[c.I(1)] : 0;
     [NwFunc("GetEffectFloat")] static object? Float(Call c) => c.I(1) >= 0 && c.I(1) < c.E(0).Floats.Length ? c.E(0).Floats[c.I(1)] : 0f;

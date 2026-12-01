@@ -202,6 +202,7 @@ public static partial class CreatureRules
         w.System<EffectSystem>().RemoveWhere(c, e => e.SubType != k.Unyielding && !(e.SubType == k.Supernatural && e.DurationType == k.Permanent));
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
+        ForkBonuses.Rested(w, c);
         SyncHitPoints(w, c);
         Nonlethal.Clear(w, c);
         // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).

@@ -61,6 +61,8 @@ public sealed partial class EffectSystem : IWorldSystem
         "INVISIBILITY", "SANCTUARY", "ETHEREAL", "CUTSCENEIMMOBILIZE", "CUTSCENE_DOMINATED",
     };
 
+    const float InstantKnockdownSeconds = 3f;
+
     // ---------------------------------------------------------------- applying
 
     /// <summary>ApplyEffectToObject.</summary>
@@ -88,6 +90,13 @@ public sealed partial class EffectSystem : IWorldSystem
                     if (leaf.Floats[0] == 0) continue;
                     leaf.FromInstant = true;
                     Land([leaf], target, k.Temporary, MathF.Abs(6f / leaf.Floats[0]), hidden: false);
+                    continue;
+                }
+                // A knockdown applied as instant is a three-second knockdown whatever duration was passed, listed
+                // like any other (parity instant_knockdown; PRC's failed jump applies it this way).
+                if (leaf.Type == k.Knockdown)
+                {
+                    Land([leaf], target, k.Temporary, InstantKnockdownSeconds, hidden: false);
                     continue;
                 }
                 if (IsInstantAction(k, leaf.Type)) ApplyInstant(leaf, target, durationType, 0);
@@ -176,7 +185,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         string linkId = NewLinkId();
-        double now = _world.Time;
+        double now = _world.RuleTime;
         var added = new List<Effect>();
         var extra = new List<Effect>();
         var scripts = new List<(string Script, Effect Poison)>();
@@ -282,7 +291,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 });
             else if (leaf.Type == k.AreaOfEffect && durationType != k.Instant)
                 CreateAreaOfEffect(leaf, area, location.Position, location.FacingDegrees * MathF.PI / 180f, null,
-                    durationType == k.Temporary ? _world.Time + Math.Max(0, duration) : 0);
+                    durationType == k.Temporary ? _world.RuleTime + Math.Max(0, duration) : 0);
             else if (leaf.Type == k.SummonCreature)
                 Summon(leaf, location, _world.Get<Creature>(leaf.Creator), durationType, duration);
             else if (leaf.Type == k.DispelAll || leaf.Type == k.DispelBest)
@@ -384,7 +393,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void OnApplied(Effect e, GameObject target)
     {
         var k = K;
-        double now = _world.Time;
+        double now = _world.RuleTime;
         if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, e.DurationType == k.Temporary ? e.Duration : -1f, e.UniqueId));
         else if (e.Type == k.Beam)
@@ -723,7 +732,7 @@ public sealed partial class EffectSystem : IWorldSystem
         copy.OnItem = true;
         copy.DurationType = durationType;
         copy.Duration = durationType == k.Temporary ? Math.Max(0, duration) : 0;
-        copy.ExpiresAt = durationType == k.Temporary ? _world.Time + copy.Duration : 0;
+        copy.ExpiresAt = durationType == k.Temporary ? _world.RuleTime + copy.Duration : 0;
         item.Properties.Add(copy);
         if (durationType == k.Temporary) _tempProperties.Add(item);
         _world.MarkChanged(item);
@@ -751,7 +760,7 @@ public sealed partial class EffectSystem : IWorldSystem
 
     public void Step(float dt)
     {
-        double now = _world.Time;
+        double now = _world.RuleTime;
         var k = K;
         foreach (var o in _tracked.ToList())
         {
@@ -870,14 +879,14 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[4] = context.SaveDC;
             e.Ints[5] = 65535;
         }
-        aoe.NextHeartbeat = _world.Time + World.HeartbeatInterval;
+        aoe.NextHeartbeat = _world.RuleTime + World.HeartbeatInterval;
         _aoes.Add(aoe);
         Notify("aoe-created", area, new
         {
             id = aoe.Id, aoe = row, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         });
-        StepAreaOfEffect(aoe, _world.Time, heartbeat: false);
+        StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false);
         return aoe;
     }
 
@@ -889,7 +898,17 @@ public sealed partial class EffectSystem : IWorldSystem
             var host = _world.Get(aoe.AttachedTo);
             if (host == null || host.Area == null) { DestroyAreaOfEffect(aoe); return; }
             if (host.Area != aoe.Area) _world.AddToArea(aoe, host.Area, host.Position, host.Facing);
-            else aoe.Position = host.Position;
+            else
+            {
+                // A mobile aura follows its host; the client needs the move update or the VFX stays at the old spot.
+                if (aoe.Position != host.Position || aoe.Facing != host.Facing)
+                {
+                    aoe.Position = host.Position;
+                    aoe.Facing = host.Facing;
+                    _world.MarkChanged(aoe);
+                    Notify("aoe-moved", aoe.Area, new { id = aoe.Id, pos = Vec(aoe.Position), facing = aoe.FacingDegrees });
+                }
+            }
         }
         if (aoe.ExpiresAt > 0 && now >= aoe.ExpiresAt) { DestroyAreaOfEffect(aoe); return; }
 
@@ -978,7 +997,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var k = K;
         int level = e.Ints[0] > 0 ? e.Ints[0] : e.CasterLevel;
         if (level <= 0) return;
-        double due = _world.Time + UnpolymorphDelay;
+        double due = _world.RuleTime + UnpolymorphDelay;
         _world.After(0, () =>
         {
             if (target.IsDestroyed) return;
@@ -1037,7 +1056,7 @@ public sealed partial class EffectSystem : IWorldSystem
         void Complete()
         {
             if (master.IsDestroyed || (stored && (!master.Effects.Contains(e)
-                || (e.DurationType == K.Temporary && _world.Time >= e.ExpiresAt)))) return;
+                || (e.DurationType == K.Temporary && _world.RuleTime >= e.ExpiresAt)))) return;
             int summoned = K["ASSOCIATE_TYPE_SUMMONED"];
             // A new summon replaces the master's current one.
             foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed).ToList())
@@ -1104,7 +1123,7 @@ public sealed partial class EffectSystem : IWorldSystem
     public IEnumerable<(string Kind, object Data)> LastingVisuals(GameObject o)
     {
         var k = K;
-        double now = _world.Time;
+        double now = _world.RuleTime;
         foreach (var e in o.Effects)
         {
             if (e.DurationType == k.Instant) continue;
@@ -1136,9 +1155,17 @@ public sealed partial class EffectSystem : IWorldSystem
     /// </summary>
     public int IconFor(Effect e) => IconOf(K, e);
 
+    /// <summary>
+    /// PRC's attack bonuses (prc_setcompatt) always link a penalty for the hand that has less, 0 when neither has: that
+    /// one does nothing and isn't shown. The bonus beside it is a real one.
+    /// </summary>
+    public bool ShowsNothing(Effect e) => e.Type is NwRules.EffectAttackIncrease or NwRules.EffectAttackDecrease && e.Ints[0] == 0
+        && e.SpellId >= 0 && _world.Resources.TwoDA("spells").Get(e.SpellId, "Label") == "SetCompositeAttackBonus";
+
     int IconOf(EffectConstants k, Effect e)
     {
         if (e.Type == k.Icon) return e.Ints.Length > 0 ? e.Ints[0] : 0;
+        if (ShowsNothing(e)) return 0;
         if (_iconRows == null)
         {
             var t = _world.Resources.TwoDA("effecticons");
@@ -1174,7 +1201,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// (hidden from the effect list) still show the temporary hit points icon after the polymorph's own
     /// (visual scene polymorphpc: the Rakshasa form shows both, the water elemental, without HPBONUS, only one).</summary>
     public int[] PortraitIcons(GameObject target) => target.Effects
-        .Where(e => (!e.Hidden || IsPolymorphBonus(e, target)) && (e.DurationType != K.Temporary || e.ExpiresAt > _world.Time))
+        .Where(e => (!e.Hidden || IsPolymorphBonus(e, target)) && (e.DurationType != K.Temporary || e.ExpiresAt > _world.RuleTime))
         .OrderBy(e => e.UniqueId).SelectMany(e => IconsOf(K, e)).Where(icon => icon > 0).Distinct().ToArray();
 
     /// <summary>

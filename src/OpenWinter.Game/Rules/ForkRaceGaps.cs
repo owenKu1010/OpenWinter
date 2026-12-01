@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Rules;
 /// OW_RULES_CLASSIC turns it all off, and a module without the columns and tables is unaffected).
 ///
 /// racialtypes.2da ForkClassSkills: skills ("5" or "5;14") that are class skills whatever class is levelled.
-/// fork_race_uses.2da (Race, Feat, PerHD): one more use a day of the feat for every PerHD hit dice.
+/// fork_race_uses.2da (Race, Feat, PerHD, Uses): Uses (optional) replaces the feat's own uses a day, and PerHD (which
+/// may be **** then) adds one more for every PerHD hit dice.
 /// fork_subtype.2da (Subtype, Appearance): the creatures of an elemental subtype. An elemental or outsider of any
 /// appearance whose label holds the subtype's name has it too.
 /// Effects versus a race tagged "ZH_RACE:Subtype" or "ZH_RACE:Subtype:Size" (CREATURE_SIZE_* at least) count against
@@ -28,15 +29,18 @@ public static class ForkRaceGaps
         return skills.Length > 0 && Tabletop(w) && skills.Split(';').Any(s => int.TryParse(s, out int own) && own == skill);
     }
 
-    /// <summary>More uses a day of a limited feat, for the creature's hit dice.</summary>
-    public static int MoreUses(World w, Creature c, int feat)
+    /// <summary>The uses a day of a limited feat, changed for the creature's race and hit dice.</summary>
+    public static int DailyUses(World w, Creature c, int feat, int uses)
     {
-        if (c.Race < FirstAddedRace || !Tabletop(w)) return 0;
+        if (c.Race < FirstAddedRace || !Tabletop(w)) return uses;
         var t = w.Resources.TwoDA("fork_race_uses");
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Race", -1) == c.Race && t.GetInt(r, "Feat", -1) == feat)
-                return c.TotalLevel / Math.Max(1, t.GetInt(r, "PerHD", 1));
-        return 0;
+            {
+                if (t.GetInt(r, "Uses", 0) is > 0 and var own) uses = own;
+                return t.GetInt(r, "PerHD", 0) is > 0 and var per ? uses + c.TotalLevel / per : uses;
+            }
+        return uses;
     }
 
     /// <summary>The nearest thing the game has to a creature's subtypes: what it looks like.</summary>

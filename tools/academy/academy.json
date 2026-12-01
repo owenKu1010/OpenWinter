@@ -1,0 +1,765 @@
+{
+  "module": {
+    "name": "OW_Academy",
+    "description": "新手教学与测试场。需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。",
+    "haks": [
+      "prc8_2d5c",
+      "prc8_scripts",
+      "prc8_nsb",
+      "prc8_spells",
+      "prc8_epicspells",
+      "prc8_psionics",
+      "prc8_race",
+      "prc8_textures",
+      "prc8_misc",
+      "prc8_craft2das"
+    ],
+    "tlk": "prc8_cons507cls",
+    "entry": "WP_H_START",
+    "events": {
+      "OnHeartbeat": "prc_onheartbeat",
+      "OnModLoad": "prc_onmodload",
+      "OnClientEntr": "prc_onenter",
+      "OnClientLeav": "prc_onleave",
+      "OnActvtItem": "prc_onactivate",
+      "OnAcquirItem": "prc_onaquire",
+      "OnUnAqreItem": "prc_onunaquire",
+      "OnUsrDefined": "prc_onuserdef",
+      "OnPlrDeath": "prc_ondeath",
+      "OnPlrDying": "prc_ondying",
+      "OnSpawnBtnDn": "prc_onrespawn",
+      "OnPlrEqItm": "prc_equip",
+      "OnPlrUnEqItm": "prc_unequip",
+      "OnPlrLvlUp": "prc_levelup",
+      "OnPlrRest": "prc_rest",
+      "OnCutsnAbort": "prc_oncutabort",
+      "OnPlrChat": "prc_onplayerchat",
+      "OnPlrTarget": "prc_onplaytarget",
+      "OnPlrGuiEvt": "prc_onplayergui",
+      "OnNuiEvent": "prc_onplayernui"
+    },
+    "ints": {
+      "PRC_PNP_SHIFTER_BONUS": 50,
+      "PRC_XP_USE_SIMPLE_LA": 1,
+      "PRC_XP_USE_SIMPLE_RACIAL_HD": 1,
+      "PRC_XP_USE_SIMPLE_RACIAL_HD_NO_FREE_XP": 1,
+      "PRC_CRAFTING_TIME_SCALE": 3
+    }
+  },
+  "areas": [
+    {
+      "resref": "ac_hall",
+      "tag": "AC_HALL",
+      "name": "学院庭院",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass",
+        "W": "water",
+        "S": "sand"
+      },
+      "map": [
+        "TTTTTTTTT",
+        "TGGGGGGGT",
+        "TGGSSSSGT",
+        "TGGSWWSGT",
+        "TGGSWWSGT",
+        "TGGSWWSGT",
+        "TGGSSSSGT",
+        "TGGGGGGGT",
+        "TTTTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_H_START",
+          "at": [
+            25,
+            15
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_H_SHORE",
+          "at": [
+            32,
+            40
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "WP_H_POOL",
+          "at": [
+            45,
+            40
+          ],
+          "facing": 0,
+          "ground": "swim"
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "BT_H_RULES",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            25,
+            22
+          ],
+          "facing": 270,
+          "name": "规则牌",
+          "description": "点一下，看看这局游戏用的是哪一套规则。",
+          "onUsed": "ow_ac_rules",
+          "strings": {
+            "PNP": "你现在用的是 PnP 规则（预设）：照桌面游戏 3.5 版的做法。任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢。",
+            "CLASSIC": "你现在用的是经典规则：接近原版游戏。只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。",
+            "HOW": "要换规则，请回到选角画面，在左下角的“规则”里选，再开新角色进来。进了游戏以后不能换。"
+          }
+        },
+        {
+          "tag": "NPC_H_TRAINER",
+          "template": "plc_magicblue",
+          "at": [
+            15,
+            18
+          ],
+          "facing": 270,
+          "name": "教官",
+          "description": "给经验、治疗、休息、清除效果、调整阵营。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_trainer"
+          }
+        },
+        {
+          "tag": "NPC_H_VAULT",
+          "template": "plc_chest2",
+          "at": [
+            35,
+            18
+          ],
+          "facing": 270,
+          "name": "金库",
+          "description": "按金额领金币，不限次数。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_vault"
+          }
+        },
+        {
+          "tag": "NPC_H_KITS",
+          "template": "plc_weaponrack",
+          "at": [
+            45,
+            18
+          ],
+          "facing": 270,
+          "name": "装备架",
+          "description": "领一套练习用的装备。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_kits"
+          }
+        },
+        {
+          "tag": "NPC_H_PORTAL",
+          "template": "plc_magicgreen",
+          "at": [
+            55,
+            18
+          ],
+          "facing": 270,
+          "name": "传送石",
+          "description": "在庭院里的几个地点之间传送。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_portal"
+          }
+        },
+        {
+          "tag": "SH_H_1",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            30
+          ],
+          "facing": 0,
+          "name": "武器店一",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_1"
+          }
+        },
+        {
+          "tag": "SH_H_2",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            38
+          ],
+          "facing": 0,
+          "name": "武器店二",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_2"
+          }
+        },
+        {
+          "tag": "SH_H_3",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            46
+          ],
+          "facing": 0,
+          "name": "武器店三",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_3"
+          }
+        },
+        {
+          "tag": "SH_H_4",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            54
+          ],
+          "facing": 0,
+          "name": "魔法店一",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_4"
+          }
+        },
+        {
+          "tag": "SH_H_5",
+          "template": "plc_chest1",
+          "at": [
+            15,
+            62
+          ],
+          "facing": 0,
+          "name": "魔法店二",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_5"
+          }
+        },
+        {
+          "tag": "SH_H_6",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            30
+          ],
+          "facing": 180,
+          "name": "神殿店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_6"
+          }
+        },
+        {
+          "tag": "SH_H_7",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            38
+          ],
+          "facing": 180,
+          "name": "盗贼店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_7"
+          }
+        },
+        {
+          "tag": "SH_H_8",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            46
+          ],
+          "facing": 180,
+          "name": "自然店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_8"
+          }
+        },
+        {
+          "tag": "SH_H_9",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            54
+          ],
+          "facing": 180,
+          "name": "特殊店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_9"
+          }
+        },
+        {
+          "tag": "SH_H_10",
+          "template": "plc_chest1",
+          "at": [
+            65,
+            62
+          ],
+          "facing": 180,
+          "name": "杂货店",
+          "description": "点一下，打开商店。",
+          "onUsed": "ow_ac_shop",
+          "strings": {
+            "STORE": "ST_H_10"
+          }
+        }
+      ],
+      "stores": [
+        {
+          "tag": "ST_H_1",
+          "template": "nw_storeweap001",
+          "at": [
+            15,
+            30
+          ],
+          "facing": 0,
+          "name": "武器店一"
+        },
+        {
+          "tag": "ST_H_2",
+          "template": "nw_storeweap002",
+          "at": [
+            15,
+            38
+          ],
+          "facing": 0,
+          "name": "武器店二"
+        },
+        {
+          "tag": "ST_H_3",
+          "template": "nw_storeweap003",
+          "at": [
+            15,
+            46
+          ],
+          "facing": 0,
+          "name": "武器店三"
+        },
+        {
+          "tag": "ST_H_4",
+          "template": "nw_storemagic001",
+          "at": [
+            15,
+            54
+          ],
+          "facing": 0,
+          "name": "魔法店一"
+        },
+        {
+          "tag": "ST_H_5",
+          "template": "nw_storemagic002",
+          "at": [
+            15,
+            62
+          ],
+          "facing": 0,
+          "name": "魔法店二"
+        },
+        {
+          "tag": "ST_H_6",
+          "template": "nw_storetmple001",
+          "at": [
+            65,
+            30
+          ],
+          "facing": 0,
+          "name": "神殿店"
+        },
+        {
+          "tag": "ST_H_7",
+          "template": "nw_storethief001",
+          "at": [
+            65,
+            38
+          ],
+          "facing": 0,
+          "name": "盗贼店"
+        },
+        {
+          "tag": "ST_H_8",
+          "template": "nw_storenatu001",
+          "at": [
+            65,
+            46
+          ],
+          "facing": 0,
+          "name": "自然店"
+        },
+        {
+          "tag": "ST_H_9",
+          "template": "nw_storespec001",
+          "at": [
+            65,
+            54
+          ],
+          "facing": 0,
+          "name": "特殊店"
+        },
+        {
+          "tag": "ST_H_10",
+          "template": "x2_storegenl001",
+          "at": [
+            65,
+            62
+          ],
+          "facing": 0,
+          "name": "杂货店"
+        }
+      ]
+    }
+  ],
+  "dialogs": {
+    "ow_ac_rules": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "<CUSTOM9010>\n\n<CUSTOM9011>",
+          "replies": [
+            0
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "知道了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_trainer": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "我是教官。要我帮你什么？",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "text": "给你经验，到哪一级？升级要你自己按升级键。",
+          "replies": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "text": "往哪边偏一点？",
+          "replies": [
+            14,
+            15,
+            16,
+            17,
+            13
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "给我经验，让我可以升级。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息（恢复法术和能力）。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "调整我的阵营。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "3 级",
+          "script": "ow_ac_xp3",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "5 级",
+          "script": "ow_ac_xp5",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "6 级",
+          "script": "ow_ac_xp6",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "10 级",
+          "script": "ow_ac_xp10",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "12 级",
+          "script": "ow_ac_xp12",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "15 级",
+          "script": "ow_ac_xp15",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "20 级",
+          "script": "ow_ac_xp20",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "守序。",
+          "script": "ow_ac_lawful",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "混乱。",
+          "script": "ow_ac_chaotic",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "善良。",
+          "script": "ow_ac_good",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "邪恶。",
+          "script": "ow_ac_evil",
+          "entries": [
+            2
+          ]
+        }
+      ]
+    },
+    "ow_ac_vault": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "要领多少金币？",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "1 千",
+          "script": "ow_ac_gold1",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "1 万",
+          "script": "ow_ac_gold2",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "10 万",
+          "script": "ow_ac_gold3",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "100 万",
+          "script": "ow_ac_gold4",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "1000 万",
+          "script": "ow_ac_gold5",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "够了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_kits": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "要哪一套？每套都是原版物品，领多少次都可以。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "战士：长剑、巨剑、大盾、全身甲、长弓与箭。",
+          "script": "ow_ac_kwar",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "神术：木杖、大盾、锁甲、神术卷轴。",
+          "script": "ow_ac_kdiv",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "奥术：木杖、飞镖、奥术卷轴。",
+          "script": "ow_ac_karc",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "潜行：皮甲、长剑、短弓与箭、开锁工具。",
+          "script": "ow_ac_krog",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "够了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_portal": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "传送到哪里？",
+          "replies": [
+            0,
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "入口。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "岸边。",
+          "script": "ow_ac_go_shore",
+          "entries": []
+        },
+        {
+          "text": "池中（深水）。",
+          "script": "ow_ac_go_pool",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    }
+  }
+}

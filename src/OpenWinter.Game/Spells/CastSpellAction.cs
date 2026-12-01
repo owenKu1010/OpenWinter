@@ -269,7 +269,8 @@ public sealed partial class CastSpellAction : GameAction
 
         var target = world.Get(Target);
         if (Target != GameObject.InvalidId && target == null) return false;
-        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || SpellTable.IsPersonal(world, Spell))
+        // A personal-range spell cast by a creature always lands on that creature; a placeable (PRC's rod trick) keeps the target it was given.
+        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || (owner is Creature && SpellTable.IsPersonal(world, Spell)))
         {
             target = owner;
             Target = owner.Id;
@@ -361,7 +362,7 @@ public sealed partial class CastSpellAction : GameAction
         if (s != ActionStatus.InProgress) _move = null;
         // Blocked by another creature on the way (casters crowding one target): wait a moment and go round, as the
         // original's casters do (cast_crowd: six casters abreast all reach a touch target), rather than give up.
-        if (s == ActionStatus.Failed && owner is Creature { } blocked && blocked.LastBlockedAt == world.GameTime && t != null && !t.IsDestroyed
+        if (s == ActionStatus.Failed && owner is Creature { } blocked && blocked.LastBlockedAt == world.ActionGameTime && t != null && !t.IsDestroyed
             && (_blockedSince ??= world.Time) > world.Time - 30)
             return ActionStatus.InProgress;
         return s;
@@ -693,6 +694,7 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            if (IsPower) info.PowerPoints = _slot!.Points;
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: IsPower ? _slot!.Script : null);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
         }

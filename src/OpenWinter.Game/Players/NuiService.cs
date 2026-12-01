@@ -100,7 +100,7 @@ public sealed class NuiService : IWorldSystem
         switch (node)
         {
             case JsonObject o:
-                if (o.Count == 1 && o.TryGetPropertyValue("bind", out var b) && b is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var name))
+                if (o.TryGetPropertyValue("bind", out var b) && b is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var name))
                 {
                     yield return name;
                     yield break;

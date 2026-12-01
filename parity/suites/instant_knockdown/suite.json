@@ -1,0 +1,5 @@
+{
+ "seconds": 40,
+ "tile": 4,
+ "areas": [ { "resref": "ik_a", "tag": "IK_A", "size": 8, "instances": [] } ]
+}

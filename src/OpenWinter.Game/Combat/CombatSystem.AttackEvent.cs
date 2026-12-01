@@ -85,7 +85,7 @@ public sealed partial class CombatSystem
             data.SneakAttack = (sneak > 0 ? 1 : 0) | (death > 0 ? 2 : 0);
         if (hit && o.Damage is { } d)
         {
-            var dealt = HitPoints.Defend(_world, t, att.Id, d.ByType, d.Power, ignoreReductions: false, a.Ranged, d.Unresisted, null, consume: false, d.Traits);
+            var dealt = HitPoints.Defend(_world, t, att.Id, d.ByType, d.Power, ignoreReductions: false, a.Ranged, d.Unresisted, null, consume: false);
             var reported = new Dictionary<int, int>();
             int total = 0;
             foreach (var (type, raw) in d.ByType)
@@ -122,7 +122,7 @@ public sealed partial class CombatSystem
             o.Devastating = data.AttackResult == NwnxAttackEventData.DevastatingCritical;
             if (!data.Damage.SameAs(before) || o.Damage == null)
             {
-                var set = new DamageRoll { Defended = true, Power = o.Damage?.Power ?? 0, Traits = o.Damage?.Traits, Met = o.Damage is { Defended: false } rolled ? rolled : o.Damage?.Met };
+                var set = new DamageRoll { Defended = true, Power = o.Damage?.Power ?? 0, Met = o.Damage is { Defended: false } rolled ? rolled : o.Damage?.Met };
                 foreach (var (type, amount) in data.Damage.ToDictionary()) set.ByType[type] = amount;
                 o.Damage = set;
             }

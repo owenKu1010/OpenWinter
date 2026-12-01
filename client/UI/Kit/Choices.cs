@@ -5,8 +5,9 @@ namespace OpenWinter.Client.UI.Kit;
 /// <summary>A small rounded tag ("Class skill", "x2", "Armour check").</summary>
 public static class Chip
 {
-    public static PanelContainer Create(string text, Color color, bool solid = false, string? tooltip = null, int fontSize = Palette.FontCaption)
+    public static PanelContainer Create(string text, Color color, bool solid = false, string? tooltip = null, int fontSize = 0)
     {
+        if (fontSize <= 0) fontSize = Palette.FontCaption;
         var p = new PanelContainer { MouseFilter = tooltip != null ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore, TooltipText = tooltip ?? "" };
         p.AddThemeStyleboxOverride("panel", Styles.Box(solid ? color : color with { A = 0.13f }, 4, solid ? null : color with { A = 0.45f }, 1, 6, 1));
         var l = Ui.Text(text, Ui.TextStyle.Caption, solid ? Palette.TextOnAccent : color.Lightened(0.15f), fontSize);

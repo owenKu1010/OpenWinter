@@ -9,7 +9,7 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public sealed class ForkTurnBased : IWorldSystem
 {
-    /// <summary>Provisional name, not registered yet (docs/FORK_API.md).</summary>
+    /// <summary>The module variable (docs/FORK_API.md); the host sets it on the character selection screen (<see cref="World.ChooseTurnBased"/>).</summary>
     public const string Switch = "OW_TURN_BASED";
 
     readonly World _world;

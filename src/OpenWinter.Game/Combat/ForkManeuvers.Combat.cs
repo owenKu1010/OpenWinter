@@ -15,6 +15,8 @@ public sealed partial class CombatSystem
         || s.RoundStart >= 0 && s.NextAttack > 0 && _world.Time < s.RoundStart + s.RoundLength);
 
     /// <summary>The round is spent: no attacks left in the one running, and no new one for six seconds.</summary>
+    public void SpendRoundOf(Creature c) => SpendRound(c);
+
     void SpendRound(Creature c)
     {
         var s = State(c);
@@ -41,9 +43,13 @@ public sealed partial class CombatSystem
         if (target == null || target == c || target.Area == null || target.Area != c.Area || target.IsDestroyed || HitPoints.IsDead(target)
             || Creature is not { } r) return BadTarget;
         var main = r.Weapons(c).Main;
-        if (main != null && r.Stats(main).Ranged) return "You need a melee weapon for that.";
+        if (main != null && r.Stats(main).Ranged && kind is not (ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun or ForkManeuvers.Kind.ChargeBullRush)) return "You need a melee weapon for that.";
         if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null ? "There is nobody to help here." : null;
         if (_world.RefusesPvp(c, target)) return BadTarget;
+        if (kind is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun)
+            return target.Size > c.Size + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
+        if (kind is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush)
+            return ChargeHindrance(c, target) ?? (kind == ForkManeuvers.Kind.ChargeBullRush && target.Size > c.Size + 1 ? "The target is too large." : null);
         if (kind == ForkManeuvers.Kind.Trip)
             return target.Size > c.Size + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
         if (kind == ForkManeuvers.Kind.Disarm)

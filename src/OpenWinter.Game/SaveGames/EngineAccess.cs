@@ -56,7 +56,7 @@ namespace OpenWinter.Game.Scripting
         internal void ReplaceScheduled(IEnumerable<(ScriptSituation Situation, uint Self, double At, long Seq)> items)
         {
             _scheduled.Clear();
-            foreach (var (s, self, at, seq) in items) _scheduled.Enqueue((s, self), (at, seq));
+            foreach (var (s, self, at, seq) in items) _scheduled.Enqueue((s, self, null), (at, seq));
         }
     }
 }

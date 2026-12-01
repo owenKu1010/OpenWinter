@@ -87,6 +87,7 @@ public sealed class AreaLoader
         area.TileHeightStep = set.GetFloat("GENERAL", "Transition", 5f);
         var list = area.Are.GetList("Tile_List");
         area.Tiles = new TileInfo[list.Count];
+        area.Walkmesh.OpenSky = !area.IsInterior && !area.IsUnderground;
         for (int i = 0; i < list.Count; i++)
         {
             var t = list[i];

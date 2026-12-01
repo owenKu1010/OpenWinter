@@ -1,0 +1,9 @@
+{
+ "seconds": 60,
+ "tile": 4,
+ "templates": { "la_door": { "from": "nw_door_normal", "type": "utd", "set": { "OnDeath": "" } } },
+ "areas": [
+  { "resref": "la_a", "tag": "LA_A", "size": 8,
+   "instances": [ { "type": "utd", "from": "la_door", "x": 30, "y": 55, "facing": 0, "set": { "Tag": "DR", "Lockable": 1 } } ] }
+ ]
+}

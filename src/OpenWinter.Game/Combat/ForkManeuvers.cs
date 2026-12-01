@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public static class ForkManeuvers
 {
-    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm }
+    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm, BullRush, Overrun, Charge, ChargeBullRush, ImprovedBullRush, ImprovedOverrun }
 
     /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
     public const string PrcVariable = "OW_PRC_MANEUVERS";
@@ -35,10 +35,10 @@ public static class ForkManeuvers
     }
 
     /// <summary>The maneuvers PRC8 has too: left to its scripts unless <see cref="Replaces"/>.</summary>
-    static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm;
+    static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm or Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush;
 
     /// <summary>Feats that only better a maneuver.</summary>
-    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm;
+    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun;
 
     /// <summary>Has a feat that fork_maneuver.2da gives this meaning (the Improved ones).</summary>
     public static bool Has(World w, Creature c, Kind kind)
@@ -77,6 +77,13 @@ public static class ForkManeuvers
             return true;
         }
         if (kind is Kind.Trip or Kind.Disarm) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
+        if (kind is Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush)
+        {
+            var rush = new ForkMoveAction { Maneuver = kind, Target = target };
+            if (c.IsPC) ActionQueues.EnqueuePlayerTask(w, c, rush);
+            else c.Actions.Insert(0, rush);
+            return true;
+        }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
         if (c.IsPC) ActionQueues.EnqueuePlayerTask(w, c, action);
         else c.Actions.Insert(0, action);

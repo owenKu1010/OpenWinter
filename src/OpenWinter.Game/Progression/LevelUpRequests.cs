@@ -143,7 +143,7 @@ public static class LevelUpRequests
             baseAbilities = c.Abilities.ToArray(),
             ranks = c.Skills.ToArray(),
             familiar = c.FamiliarType, familiarName = c.FamiliarName,
-            pnpFamiliar = FamiliarTables.IsPnp(w, c),
+            pnpFamiliar = FamiliarTables.Rule(w, c),
             companion = c.CompanionType, companionName = c.CompanionName,
             henchman = !c.IsPC, manual = HenchmanChoice.IsManual(c),
         };

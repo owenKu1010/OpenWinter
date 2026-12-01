@@ -31,7 +31,7 @@ public static class CharacterExportRequests
         var c = pc.Player?.PlayerCreature ?? pc;
 
         // 真实用户目录（不是开发沙箱）：角色选择界面扫的就是这里。
-        var dir = Path.Combine(w.Resources.Paths.UserRoot, LocalVaultFolder);
+        var dir = w.Resources.Paths.UserFolder(LocalVaultFolder);
         Directory.CreateDirectory(dir);
 
         var root = ObjectSerializer.CreatureGff(w, c, 0xFFFFFFFF, asCharacter: true);

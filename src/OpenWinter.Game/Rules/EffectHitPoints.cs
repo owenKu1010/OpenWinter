@@ -139,7 +139,7 @@ public static class HitPoints
     /// <param name="defended">The amounts already got past the target's defences (keys as given, zeros kept).</param>
     public static int Damage(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power = 0, bool ignoreReductions = false, bool ranged = false,
         bool combat = false, IReadOnlyDictionary<int, int>? unresisted = null, DamageBreakdown? breakdown = null, int spellId = -1, bool weaponStyle = false,
-        bool defended = false, BlowTraits? traits = null)
+        bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target)) return 0;
@@ -166,7 +166,7 @@ public static class HitPoints
         }
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
-            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true, traits);
+            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -260,7 +260,7 @@ public static class HitPoints
     /// changes (a preview of a hit).
     /// </summary>
     public static Dictionary<int, int> Defend(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power, bool ignoreReductions,
-        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume, BlowTraits? traits = null)
+        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume)
     {
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -316,10 +316,9 @@ public static class HitPoints
             if (physical > 0)
             {
                 Effect? bestEffect = null;
-                var blow = ForkReduction.Blow(world, power, traits, dealt.Where(kv => kv.Value > 0).Aggregate(0, (bits, kv) => bits | kv.Key));
-                int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
+                int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
-                    if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
+                    if (power < e.Ints[1] && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
                 int absorbed = Math.Min(physical, soak);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
@@ -398,6 +397,8 @@ public static class HitPoints
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
             c.Actions.Clear();
+            // A dead player is nobody's attack target: what killed her doesn't follow her to the respawn point.
+            if (c.IsPC) world.System<CombatSystem>().StopAttacksOn(c);
             // Death strips effects except unyielding ones (state-changing effects go regardless).
             var k = EffectConstants.Of(world);
             // Native retains standalone beams on corpses. A linked removable buff
@@ -426,6 +427,7 @@ public static class HitPoints
             // old value).
             world.System<KillRewards>().Died(c, killer);
             Died?.Invoke(c, killer);
+            ForkFinalUtterance.Begin(world, c);
             return;
         }
         // A door breaks open and stays a doorway (docs/INTER_AREA_MOVEMENT.md, "Killed doors").
@@ -454,7 +456,7 @@ public static class HitPoints
         // A raised player can act again (dying: GetCommandable reads 1 after EffectResurrection), and its death panel
         // closes (dying: no panel after the raise).
         if (c.IsPC) c.Commandable = true;
-        if (c.Player != null) c.Player.DeathPanelRespawn = false;
+        Players.DeathPanel.Close(c);
         world.MarkChanged(c);
     }
 }

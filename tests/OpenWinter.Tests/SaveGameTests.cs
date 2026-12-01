@@ -548,6 +548,34 @@ public sealed class SaveGameTests : IDisposable
         Assert.Equal((int)server2.World.Areas.First(a => a.ResRef == load.ResRef).Are.GetInt("LoadScreenID"), load.LoadScreen);
     }
 
+    /// <summary>
+    /// PRC8's "choose your new powers" window is NUI, which a save does not keep, and PRC's OnClientEnter skips a loaded
+    /// single-player game: after a load the engine runs PRC's own check (prc_amagsys_gain) for each player again.
+    /// </summary>
+    [Fact]
+    public void ALoadedGameAsksPrcForItsLearningWindowAgain()
+    {
+        if (TestData.Config == null) return;
+        var (world, server, client, pc) = StartGame();
+        var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(
+            "void main(){ SetLocalInt(OBJECT_SELF, \"prc_gain_ran\", GetLocalInt(OBJECT_SELF, \"prc_gain_ran\") + 1); }",
+            "prc_amagsys_gain", world.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(code != null, error);
+        var dir = Path.Combine(_root, "prc_scripts");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "prc_amagsys_gain.ncs"), code!);
+        world.Resources.AddFirst(new DirectorySource(dir));
+        Run(server, client, 1);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("prc_gain_ran"));
+        var info = SaveGameService.Save(world, "PRC window");
+
+        var loaded = SaveGameRequests.LoadInto(server, info.Folder);
+        _worlds.Add(loaded.World);
+        Run(server, client, 1);
+        var after = server.Sessions[0].Creature!;
+        Assert.Equal(1, after.Locals.Ints.GetValueOrDefault("prc_gain_ran"));
+    }
+
     /// <summary>Lists differing JSON paths.</summary>
     static void Diff(string path, JsonNode? a, JsonNode? b, List<string> diffs)
     {

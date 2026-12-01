@@ -41,7 +41,7 @@ public sealed partial class EffectSystem
     {
         var clock = _world.Clock;
         long dayMs = 24 * clock.HourMs;
-        long at = clock.TotalMs + (long)Math.Round(Math.Max(0, worldTime - _world.Time) * 1000);
+        long at = clock.TotalMs + (long)Math.Round(Math.Max(0, worldTime - _world.RuleTime) * 1000);
         return ((int)(at / dayMs), (int)(at % dayMs));
     }
 

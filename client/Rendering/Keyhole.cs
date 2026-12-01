@@ -137,6 +137,7 @@ public static class Keyhole
         sm.SetShaderParameter("uv1_scale", m.Uv1Scale);
         sm.SetShaderParameter("uv1_offset", m.Uv1Offset);
         sm.SetShaderParameter("alpha_scissor_threshold", m.AlphaScissorThreshold);
+        if (Water.Wants(m)) Water.Register(sm);
         Converted.AddOrUpdate(m, sm);
         return sm;
     }

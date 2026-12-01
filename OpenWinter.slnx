@@ -7,6 +7,8 @@
   <Folder Name="/src/">
     <Project Path="src/OpenWinter.Aurora/OpenWinter.Aurora.csproj" />
     <Project Path="src/OpenWinter.Content/OpenWinter.Content.csproj" />
+    <Project Path="src/OpenWinter.Editor.Tool/OpenWinter.Editor.Tool.csproj" />
+    <Project Path="src/OpenWinter.Editor/OpenWinter.Editor.csproj" />
     <Project Path="src/OpenWinter.Game/OpenWinter.Game.csproj" />
     <Project Path="src/OpenWinter.Net.Nwn/OpenWinter.Net.Nwn.csproj" />
     <Project Path="src/OpenWinter.Net/OpenWinter.Net.csproj" />
@@ -14,6 +16,7 @@
     <Project Path="src/OpenWinter.Tools/OpenWinter.Tools.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OpenWinter.Editor.Tests/OpenWinter.Editor.Tests.csproj" />
     <Project Path="tests/OpenWinter.Tests/OpenWinter.Tests.csproj" />
   </Folder>
 </Solution>
