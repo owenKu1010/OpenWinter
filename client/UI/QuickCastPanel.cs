@@ -283,13 +283,13 @@ public partial class QuickCastPanel : UiTheme.Window
 
         var items = new List<(string Label, string Tooltip, int Count, Action Act)>
         {
-            (selfFull, selfFull, BuffSet.Plan(BuffSet.Self).Count, () => BuffSet.Cast(Session, BuffSet.Self)),
+            (selfFull, selfFull, BuffSet.Plan(BuffSet.Self).Count, () => { BuffSet.Cast(Session, BuffSet.Self); CloseAfter(QuickCastAutoClose.Click.Buff); }),
         };
         foreach (var v in party)
         {
             var who = v;
             items.Add((who.Name, who.Name, BuffSet.Plan(who.Name).Count,
-                () => BuffSet.Cast(Session, who.Name, who.Id)));
+                () => { BuffSet.Cast(Session, who.Name, who.Id); CloseAfter(QuickCastAutoClose.Click.Buff); }));
         }
 
         // 量一下放不放得下：放不下就统一缩写
@@ -327,6 +327,12 @@ public partial class QuickCastPanel : UiTheme.Window
             total += font.GetStringSize(s, HorizontalAlignment.Left, -1, fs).X + 32f + 6f;   // 文字 + 内边距 + 间距
         return total > avail;
     }
+    /// <summary>Closes the bar after a cast when the option is on (see <see cref="QuickCastAutoClose"/>).</summary>
+    void CloseAfter(QuickCastAutoClose.Click click)
+    {
+        if (QuickCastAutoClose.ShouldClose(Settings.Current.Interface.QuickCastAutoClose, click)) Visible = false;
+    }
+
     public void Toggle()
     {
         if (Visible) { Visible = false; return; }
@@ -727,7 +733,12 @@ public partial class QuickCastPanel : UiTheme.Window
         // 点击：能用就施放；已消耗的招式（贤者之剑/战刃）点一下开始恢复这一招
         b.Clicked = () =>
         {
-            if (usable) { if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta, spontaneous); return; }
+            if (usable)
+            {
+                if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta, spontaneous);
+                CloseAfter(feat > 0 ? QuickCastAutoClose.Click.Feat : QuickCastAutoClose.Click.Spell);
+                return;
+            }
             if (feat > 0 && total > 0) Session.Request("recover-maneuver", new { @class = classId, spell });
         };
 

@@ -2308,3 +2308,17 @@ Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
+
+# ---- 队友升级 ----
+That isn't your henchman.	那不是你的队友。
+This module doesn't let you choose your henchmen's levels.	这个模块不让玩家替队友选升级。
+Your henchman isn't here.	队友不在这里。
+Not while one of you is dead.	你和队友都活着才能升级。
+Not in combat.	战斗中不能这么做。
+Your henchman is talking.	队友正在对话。
+Your henchman is polymorphed.	队友正在变形。
+{0} can gain a level.	{0} 可以升级了。
+Choose henchman's levels	由我选队友的升级
+Henchman levels itself	队友自动升级（点一下改回由模组决定）
+Close quick cast after casting	施法后自动关闭快捷施法栏
+The window closes by itself after you cast a spell or a quick buff. Maneuvers and stances keep it open; F or Esc also close it.	施放法术或快速增益后窗口自动关闭；招式和架势不会关闭；也可按 F 或 Esc 关闭。

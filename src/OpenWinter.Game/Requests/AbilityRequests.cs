@@ -699,6 +699,10 @@ public static class AbilityRequests
             associate = cr != null && cr != pc && cr.Master != GameObject.InvalidId && AssociateService.CommandableBy(w, pc, cr),
             // ASSOCIATE_TYPE_* of the player's own associate: its radial's NW ring differs by type (docs/ASSOCIATE_COMMANDS.md).
             associateType = cr != null && cr != pc && cr.Master != GameObject.InvalidId && AssociateService.CommandableBy(w, pc, cr) ? cr.AssociateType : AssociateService.None,
+            // The player's own henchman: whether its levels are the player's to choose, whether they are, and whether one is due.
+            henchChoice = Progression.HenchmanChoice.Facts(w, pc, cr).Choice,
+            henchManual = Progression.HenchmanChoice.Facts(w, pc, cr).Manual,
+            henchLevel = Progression.HenchmanChoice.Facts(w, pc, cr).Level,
             // Another player: the party ring's entries (docs/PARTY.md).
             party = cr is { IsPC: true } other && other != pc ? PartyService.Of(w).Facts(pc, other) : null,
             plot = o.Plot,

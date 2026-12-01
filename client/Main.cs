@@ -446,6 +446,7 @@ public partial class Main : Node3D
         hud.OpenJournal = Journal.Toggle;
         hud.OpenMap = Map.Toggle;
         hud.Rest = () => _session.Request("rest");
+        if (Inventory.Radial != null) Inventory.Radial.LevelUpFor = id => levelUp.Open(id);
         hud.OpenLevelUp = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenMenu = () => GameMenu?.Toggle();
         if (_args.TryGetValue("capture-select", out var selectDir)) _ = CaptureSelect(selectDir, select);

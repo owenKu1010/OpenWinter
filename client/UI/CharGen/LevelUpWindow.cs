@@ -39,6 +39,8 @@ public partial class LevelUpWindow : UiTheme.Window
     string? _pendingAutoPart;
     Step _step;
     public Step Current => _step;
+    /// <summary>The henchman whose level this is (the player chooses it; zero is the controlled character itself).</summary>
+    uint _target;
     readonly Dictionary<(string, int), (string Name, string Text)> _descCache = new();
     (string, int) _describing;
     WizardFrame _f = null!;
@@ -72,22 +74,41 @@ public partial class LevelUpWindow : UiTheme.Window
     }
 
     /// <summary>Opens at the class step for the controlled character.</summary>
-    public void Open()
+    public void Open() => Open(0);
+
+    /// <summary>Opens at the class step for the controlled character, or for one of its henchmen when a target is given.</summary>
+    public void Open(uint target)
     {
         Visible = true;
+        _target = target;
+        _summary = null;
         _choice = new LevelChoice();
         _plan = null;
         _step = Step.Class;
         if (_model == null) Session.Request("chargen-data");
-        Session.Request("levelup-data");
+        Req("levelup-data");
         Render();
     }
 
     /// <summary>The server says which familiars: the character's own rule, or the host's for a new one.</summary>
     void FamiliarRule() => _choice.PnpFamiliars = _summary is { ValueKind: JsonValueKind.Object } s && s.TryGetProperty("pnpFamiliar", out var pnp) && pnp.ValueKind == JsonValueKind.True;
 
+    /// <summary>A level-up request, with the henchman it is about when there is one.</summary>
+    void Req(string kind, object? data = null)
+    {
+        var body = new Dictionary<string, object?>();
+        if (data != null)
+            foreach (var p in data.GetType().GetProperties()) body[p.Name] = p.GetValue(data);
+        if (_target != 0) body["target"] = _target;
+        Session.Request(kind, body);
+    }
+
+    /// <summary>Whether a level-up answer is about the creature this window is for.</summary>
+    bool Mine(NotifyMessage m) => _target != 0 ? m.Subject == _target : m.Subject == 0 || m.Subject == Session.ControlledId || Session.ControlledId == 0;
+
     void OnNotify(NotifyMessage m)
     {
+        if (m.Kind is "levelup-data" or "levelup-plan" or "levelup-result" && Visible && !Mine(m)) return;
         switch (m.Kind)
         {
             case "chargen-data":
@@ -146,7 +167,7 @@ public partial class LevelUpWindow : UiTheme.Window
         }
     }
 
-    void Validate(bool auto = false) => Session.Request("levelup-data", new { choice = _choice.ToJson(), auto });
+    void Validate(bool auto = false) => Req("levelup-data", new { choice = _choice.ToJson(), auto });
 
     public void Recommend(string part)
     {
@@ -267,9 +288,11 @@ public partial class LevelUpWindow : UiTheme.Window
             entries.Add(new StepRail.Entry(StepNames[(int)s], s < _step, s == _step, reachable));
         }
         int level = _summary is { } sum ? sum.GetProperty("level").GetInt32() + 1 : 0;
+        string who = _target != 0 && _summary is { } hs && hs.TryGetProperty("name", out var nm) ? NwnText.Strip(nm.GetString() ?? "") : "";
         _f.Caption.Text = level > 0 ? UiLanguage.F("LEVEL UP  ·  LEVEL {0}", level) : "LEVEL UP";
+        if (who.Length > 0) _f.Caption.Text += "  ·  " + who;
         _f.SetSteps(entries, Math.Max(0, _shownSteps.IndexOf(_step)), StepNames[(int)_step], StepHints[(int)_step]);
-        TitleLabel.Text = level > 0 ? UiLanguage.F("Level up  —  level {0}", level) : "Level up";
+        TitleLabel.Text = (level > 0 ? UiLanguage.F("Level up  —  level {0}", level) : "Level up") + (who.Length > 0 ? "  —  " + who : "");
         RenderSummary(level);
 
         var content = _f.Content;
@@ -441,7 +464,7 @@ public partial class LevelUpWindow : UiTheme.Window
     public void Apply()
     {
         if (StepErrors(Step.Confirm) is { Count: > 0 } errs) { _f.ShowErrors(errs); return; }
-        Session.Request("levelup-apply", new { choice = _choice.ToJson() });
+        Req("levelup-apply", new { choice = _choice.ToJson() });
     }
 
     /// <summary>The new level in a brass ring.</summary>

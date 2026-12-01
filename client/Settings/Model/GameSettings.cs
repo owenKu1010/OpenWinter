@@ -223,6 +223,8 @@ public sealed class InterfaceSettings
     public bool QuickbarKeyLabels { get; set; } = true;
     /// <summary>快捷施法窗口里在每个法术图标下方显示法术名。</summary>
     public bool QuickCastNames { get; set; } = true;
+    /// <summary>Close the quick cast window by itself after casting a spell or a quick buff.</summary>
+    public bool QuickCastAutoClose { get; set; } = true;
     /// <summary>快捷施法窗口的缩放倍率（0.6-1.6），作用在基准尺寸上。</summary>
     public float QuickCastScale { get; set; } = 1f;
     /// <summary>快捷施法的悬浮提示：0 = 完整法术卡，1 = 只显示法术名，2 = 不显示。</summary>
