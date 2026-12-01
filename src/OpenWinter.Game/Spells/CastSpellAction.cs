@@ -269,7 +269,8 @@ public sealed partial class CastSpellAction : GameAction
 
         var target = world.Get(Target);
         if (Target != GameObject.InvalidId && target == null) return false;
-        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || SpellTable.IsPersonal(world, Spell))
+        // A personal-range spell cast by a creature always lands on that creature; a placeable (PRC's rod trick) keeps the target it was given.
+        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || (owner is Creature && SpellTable.IsPersonal(world, Spell)))
         {
             target = owner;
             Target = owner.Id;
