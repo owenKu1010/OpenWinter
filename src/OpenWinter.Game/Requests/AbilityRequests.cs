@@ -223,6 +223,7 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (sub != 0 && Combat.ForkManeuvers.Use(w, pc, feat, target, sub)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
         if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }

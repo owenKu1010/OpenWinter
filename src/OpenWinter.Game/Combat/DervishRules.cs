@@ -42,7 +42,7 @@ public static class DervishRules
         if (level > 0 && Unburdened(w, c, shieldToo: true) && CreatureRules.MovementSpeedFactor(w, c) > 0) bonus = 1 + (level - 1) / 4;
         // The game has no fighting defensively or total defence: Expertise and Parry stand for them.
         if (Owns(w, c, FeatParry) && (c.ActionModes.Contains(CombatK.ModeParry) || c.ActionModes.Contains(CombatK.ModeExpertise)
-            || c.ActionModes.Contains(CombatK.ModeImprovedExpertise) || RulesToggles.PnpExpertise && RulesToggles.ExpertiseStep(c) > 0)) bonus += 4;
+            || c.ActionModes.Contains(CombatK.ModeImprovedExpertise) || RulesToggles.PnpExpertise && RulesToggles.ExpertiseStep(c) > 0 || ForkManeuvers.Defending(w, c))) bonus += 4;
         return bonus;
     }
 

@@ -19,6 +19,7 @@ public sealed partial class CombatSystem
     /// <summary>Attacks of opportunity a creature may make per round.</summary>
     public int MaxAttacksOfOpportunity(Creature c)
     {
+        if (ForkManeuvers.InTotalDefense(c)) return 0;
         int n = Math.Max(0, RI("NUM_ATTACKS_OF_OPPORTUNITY", 1));
         if (_combatReflexes == -2) _combatReflexes = Creature?.FeatByLabel("CombatReflexes") ?? -1;
         if (_combatReflexes >= 0 && HasFeat(c, _combatReflexes))

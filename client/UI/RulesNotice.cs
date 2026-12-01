@@ -21,6 +21,7 @@ public partial class RulesNotice : Control
         "Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.",
         "A 16th-level monk's fists count as adamantine against golems.",
         "The tabletop uses of skills and grappling are in.",
+        "Difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous, and tire you out.",
         "Tumble gives no AC, and Spellcraft no bonus on saves against spells.",
         "Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).",
     };
@@ -29,6 +30,7 @@ public partial class RulesNotice : Control
     {
         "Only the game's six metamagic feats, and casting as the game plays it.",
         "The tabletop-only race, skill and grappling rules above are off.",
+        "No difficult ground, fatigue or dangers from the surroundings of that kind.",
         "Tumble gives AC, and Spellcraft a bonus on saves against spells.",
         "Monks move 10% faster per three levels (to 60%) and barbarians 10%; armour doesn't slow anyone.",
         "Domain spells take any slot of their level; clerics convert prepared spells of the same level into cure or inflict spells, druids convert none.",

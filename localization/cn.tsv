@@ -1392,6 +1392,22 @@ You have already used your swift action this round.	你这轮已经用过迅捷�
 You have already used your move action this round.	你这轮已经用掉移动动作了。
 You have already used your standard action this round.	你这轮已经用掉标准动作了。
 You have already used your free action this round.	你这轮已经用掉自由动作了。
+You can't take a 5-foot step into difficult terrain.	不能用 5 尺快步进入困难地形。
+You can't step there.	不能快步到那里。
+You are fatigued.	你感到疲乏。
+You are exhausted.	你精疲力竭。
+You are no longer fatigued.	你不再疲乏。
+The cold wears you down.	寒冷令你体力不支。
+The heat wears you down.	炎热令你体力不支。
+Your metal armour is freezing cold.	你的金属护甲冷得刺骨。
+Your metal armour is searing hot.	你的金属护甲烫得灼人。
+You choke on the dust!	你被沙尘呛得喘不过气！
+The thin air leaves you breathless.	稀薄的空气让你喘不过气。
+The height makes you ill.	高山症令你全身不适。
+You drink some of your water.	你喝了些带着的水。
+You are parched with thirst.	你渴得难受。
+You eat some of your provisions.	你吃了些带着的干粮。
+You are weak with hunger.	你饿得没有力气。
 Loaded: Quick Save	已读取：快速存档
 Loaded: Auto Save	已读取：自动存档
 Game Saved	游戏已保存
@@ -1851,6 +1867,8 @@ The tabletop uses of skills and grappling are in.	有桌上版的技能用途与
 Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).	部分职业能力照原书（例如龙之邻与龙结契，龙有自己的巢穴）。
 Only the game's six metamagic feats, and casting as the game plays it.	超魔只有游戏原本的六种，施法照游戏原来的玩法。
 The tabletop-only race, skill and grappling rules above are off.	上面那些只照原书的种族、技能与擒抱规则停用。
+Difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous, and tire you out.	模组标了困难地形的地方，走路变慢，也不能用 5 尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险，会让人疲乏。
+No difficult ground, fatigue or dangers from the surroundings of that kind.	没有上面的困难地形、疲乏与环境危害。
 Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).	部分职业能力改用游戏里好操作的做法（例如龙之邻改为召唤幼龙跟随）。
 Psionics are still in development: for now they are the same under both rules.	灵能仍在开发中：目前两种规则相同。
 See the player's manual for the full list. Don't switch for a character already in play.	详细内容请看玩家手册。已经在玩的角色请不要换规则。
@@ -2036,6 +2054,22 @@ Spontaneous · 	自发 ·
 You fail to grab your opponent.	你没能抓住对方。
 You grab your opponent!	你抓住了对方！
 You are grabbed!	你被抓住了！
+There is no clear way to dive.	俯冲的路线被挡住了。
+There is nowhere to land here.	这里没有可以降落的地方。
+You are flying already.	你已经在飞行了。
+You are too close to dive.	距离太近，无法俯冲。
+You are too slow to stay in the air.	你飞得太慢，无法停留在空中。
+You are too tired to fly.	你太疲劳了，飞不起来。
+You aren't strong enough to fly yet.	你的力量还不足以飞行。
+You can't dive now.	你现在无法俯冲。
+You can't fly.	你无法飞行。
+You can't spread your wings.	你无法展开翅膀。
+You carry too much to fly.	你负重太多，无法飞行。
+You dive!	你俯冲而下！
+You fall to the ground.	你坠落到地上。
+You must be higher above your target to dive.	你必须比目标飞得更高才能俯冲。
+You need a piercing weapon in hand to dive.	俯冲时手中必须持有穿刺武器。
+Your target is too far away to dive at.	目标太远，无法俯冲。
 You break free of the grapple.	你挣脱了擒抱。
 Your opponent lets you go.	对方放开了你。
 Your opponent breaks free of your grapple.	对方挣脱了你的擒抱。
@@ -2140,6 +2174,46 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+
+# ---- 击破、全力防御、协助他人、修理 ----
+The classic rules have no such action.	经典规则没有这个动作。
+You have nothing damaged.	你没有损坏的武器或盾牌。
+You aren't holding that.	那不是你身上的东西。
+You need a melee weapon for that.	这个动作需要近战武器。
+There is nobody to help here.	这里没有可以协助的同伴。
+You can't do that to this target.	不能对这个目标这么做。
+You need a slashing or bludgeoning weapon to sunder.	击破需要挥砍或钝击武器。
+The target holds no shield.	目标没有拿盾牌。
+The target holds no weapon.	目标没有拿武器。
+That can't be damaged.	那件东西无法损坏。
+Sunder failed ({0} vs. {1}).	击破失败（{0} 对 {1}）。
+Sunder: destroyed ({0} vs. {1}).	击破：已毁坏（{0} 对 {1}）。
+Sunder: {0} damage ({1} vs. {2}).	击破：造成 {0} 点伤害（{1} 对 {2}）。
+Sunder: the hardness stops the blow ({0} vs. {1}).	击破：伤害没有超过硬度（{0} 对 {1}）。
+Fighting defensively: on	防御式战斗：开
+Fighting defensively: off	防御式战斗：关
+Trip: the touch misses.	绊摔：没有碰到。
+Trip: the target can't be knocked down.	绊摔：目标无法被绊倒。
+Trip: knocked down ({0} vs. {1}).	绊摔：绊倒了（{0} 对 {1}）。
+Trip failed ({0} vs. {1}).	绊摔失败（{0} 对 {1}）。
+Tripped back: dropped the weapon to stay up.	被反绊：丢下武器站稳了。
+Tripped back: knocked down ({0} vs. {1}).	被反绊倒地（{0} 对 {1}）。
+Disarm: the attack of opportunity spoils the attempt.	卸除：被借机攻击打断。
+Disarm: disarmed ({0} vs. {1}).	卸除：武器脱手（{0} 对 {1}）。
+Disarm failed ({0} vs. {1}).	卸除失败（{0} 对 {1}）。
+Disarmed in return ({0} vs. {1}).	被反卸除（{0} 对 {1}）。
+The target is too large.	目标体型太大。
+The target is already down.	目标已经倒地。
+The target can't be disarmed.	目标无法被卸除武器。
+Aid another failed.	协助他人失败。
+Aid another: +2 to hit	协助他人：命中 +2
+Aid another: +2 AC	协助他人：AC +2
+You can't repair anything in combat.	战斗中不能修理。
+That isn't damaged.	那件东西没有损坏。
+The repair costs {0} gold.	修理需要 {0} 金币。
+Repaired ({0} vs. DC {1}) for {2} gold.	修好了（{0} 对 DC {1}），花费 {2} 金币。
+The repair makes no progress ({0} vs. DC {1}).	修理没有进展（{0} 对 DC {1}）。
+The repair fails and ruins {0} gold of materials ({1} vs. DC {2}).	修理失败，损失 {0} 金币的材料（{1} 对 DC {2}）。
 Illumian words do nothing under the classic rules.	经典规则下符文之语不起作用。
 Spell slot level for Illumian words: {0}.	符文之语使用的环位：{0} 环。
 A level {0} spell slot will be left empty at your next rest (you need a slot with nothing prepared in it).	下次休息时留空一个 {0} 环法术位（要有没准备法术的空位）。

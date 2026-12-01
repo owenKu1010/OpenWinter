@@ -19,7 +19,7 @@ public sealed partial class CreatureCombatRules
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
-        int mult = critical ? Math.Max(1, Critical(a).Multiplier) : 1;
+        int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a);
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
 
@@ -67,6 +67,7 @@ public sealed partial class CreatureCombatRules
         if (d.Total <= 0) { d.ByType.Clear(); d.ByType[baseType] = 1; }
         foreach (var k in d.Unresisted.Keys.ToList()) d.Unresisted[k] = Math.Min(d.Unresisted[k], d.ByType.GetValueOrDefault(k));
         d.Power = DamagePower(a, s);
+        d.Traits = ForkReduction.Traits(_w, this, a, s);
         return d;
     }
 

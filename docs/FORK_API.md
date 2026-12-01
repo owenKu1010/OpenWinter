@@ -130,6 +130,8 @@
 |---|---|
 | `OW_RULES_CLASSIC` | 模块：1＝经典规则，没设＝PnP |
 | `OW_RULES_30` | 模块：1＝已做好 3.0 版的规则用 3.0，没设＝3.5（默认）；`OW_RULES_CLASSIC` 为 1 时不看。目前读它的：法术专攻系列专长的 DC（3.5＝+1／+2／+3，3.0＝+2／+4／+6） |
+| `OW_TURN_BASED` | 模块：1＝允许回合制战斗（经典规则下无效；只有核心，还没接上战斗） |
+| `OW_PRC_MANEUVERS` | 模块：1＝PRC8 原有的战斗动作照跑 PRC 脚本，没设＝用引擎的 |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
 | `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
@@ -161,6 +163,25 @@
 | `OW_PSI_ML` `OW_PSI_LEVEL` `OW_PSI_AUGMENT_USED` | 引擎写给灵能脚本：显能者等级、位阶、实际强化 |
 | `OW_FOREIGN_DC` `OW_DOC` | 物品：异文难度；可伪造的文件 |
 | `OW_FORGED` `OW_FORGERY_CHECK` `OW_DECIPHERED_` | 物品：伪造品与伪造检定；生物：后接物品标签＝已解读 |
+| `OW_TERRAIN` | 区域或触发区，字符串：地形种类（`none` 也算回答） |
+| `OW_DIFFICULT` | 区域或触发区：1 困难地形、2 极难；触发区 −1＝困难地形里的小路 |
+| `OW_COLD` `OW_HEAT` | 区域或触发区：1–3 寒冷、炎热的程度；触发区 −1＝有遮蔽 |
+| `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
+| `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
+| `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
+| `OW_WARM` `OW_SCARF` `OW_METAL` | 穿着的物品：冬衣；掩口布；身甲 1 金属、−1 非金属 |
+| `OW_WATER` `OW_WATER_MAX` `OW_FOOD` | 携带的物品：饮水份数、装满的份数、食物份数 |
+| `OW_COLD_SAVE` `OW_HEAT_SAVE` | 对寒冷、炎热检定的加值 |
+| `OW_ACCLIMATED` `OW_DRY_DAYS` | 适应高山；比常人多耐渴几天 |
+| `OW_DRINK` `OW_EAT` | 脚本要求：现在喝、吃一份（用掉即清） |
+| `OW_CREATE_WATER` `OW_CREATE_FOOD` | 施法者造出的水（加仑）、食物（人份），分给身边同伴 |
+| `OW_FLY_SPEED` `OW_FLY_MAN` `OW_GLIDE` | 飞行速度（尺）；机动 1 笨拙至 5 完美（没设为 3）；滑翔速度（尺） |
+| `OW_FLY_HD` `OW_FLY_FREE_HD` | 能飞所需的生命骰；从多少生命骰起飞行不累（没设＝从不累） |
+| `OW_FLY_HEIGHT` | 巡航高度（分米，没设为 45） |
+| `OW_FLY_WANT` `OW_FLY_EXERT` | 设了＝要飞，拿掉＝降落；设了＝累了也继续飞 |
+| `OW_DIVE` `OW_DIVE_ANY` | 物件：俯冲的目标；1＝任何武器都能俯冲 |
+| `OW_HENCH_MANUAL` | 队友：1＝由玩家选升级，`LevelUpHenchman` 不升它，只回答会到的等级 |
+| `OW_HENCH_NO_CHOICE` | 模块：1＝玩家不能替队友选升级 |
 | `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |
 | `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
 
@@ -179,6 +200,9 @@
 `OW_GOSSIP_` `OW_KNOW_` `OW_TRACK_AGAIN` `OW_WAGE_DAY` `OW_KNACK` `OW_SHARE_OFF` `OW_SHARED_BY` `OW_SHARED_SPELLS`
 `OW_GRAPPLE` `OW_GRAPPLE_MARK` `OW_NET` `OW_ROPE` `OW_NL_DOWN` `OW_NL_STAGGER` `OW_NL_TICKING`
 `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
+`OW_FATIGUE`（也是效果标签） `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_UNTIL_REST_FATIGUE` `OW_UNTIL_REST_DRY`
+`OW_DRY_HOURS` `OW_HUNGER_HOURS` `OW_THIRST_NL` `OW_HUNGER_NL` `OW_WEATHER_NL`
+`OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY`
 `OW_GRANTS` `OW_PERF`（环境变量）
 
 ## 资料表
@@ -215,8 +239,14 @@
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加 |
 | `fork_subtype` | Subtype Appearance | 元素子类 |
+| `fork_terrain` | Tileset Terrain | 地砖集当作哪种地形 |
+| `fork_itemhp` | BaseItem Hardness HP | 物品的硬度与生命值（击破） |
+| `fork_maneuver` | Feat Spell Kind | 哪个专长、或选单专长的哪个选项（Spell）是哪个战斗动作 |
+| `fork_weaponuse` | BaseItem Trip Disarm Drop | 武器可否绊摔、卸除加值、被反绊时可否丢下 |
+| `fork_stable` | Race Feat Bonus | 特别稳固的种族或专长（抵抗绊摔等） |
+| `fork_defend` | Class MinLevel | 防御式战斗与全力防御加上等级的职业 |
 
-原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。
+原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。
 
 ## 引擎代码接口（C#）
 
@@ -237,7 +267,5 @@
 | zh-classes-systems2 | `OW_BURROW_HUNTS` `OW_ODOUR` `OW_TREMOR` `OW_CEILING` `OW_CLINGING` `OW_DRAGON_KIN` |
 | zh-classes-kensai | `OpenWinter.KensaiQuote` `OpenWinter.KensaiImbue` `OpenWinter.KensaiBaseSave` `OpenWinter.KensaiLawful` `fork_kensai` |
 | zh-classes-loremaster | `fork_extrafeat` `fork_featbonus` `fork_skillfeat` `fork_slotfeat` |
-| zh-newsys-terrain（zh-newsys-flight 的 `OW_FATIGUE` 同名，之后改用这边的） | `OW_ACCLIMATED` `OW_ALTITUDE` `OW_BARREN` `OW_COLD` `OW_COLD_SAVE` `OW_CREATE_FOOD` `OW_CREATE_WATER` `OW_DIFFICULT` `OW_DRINK` `OW_DRY` `OW_DRY_DAYS` `OW_DRY_HOURS` `OW_DUST` `OW_EAT` `OW_FATIGUE` `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_FOOD` `OW_HEAT` `OW_HEAT_SAVE` `OW_HUNGER_HOURS` `OW_HUNGER_NL` `OW_METAL` `OW_SCARF` `OW_TERRAIN` `OW_THIRST_NL` `OW_UNTIL_REST_DRY` `OW_UNTIL_REST_FATIGUE` `OW_WARM` `OW_WATER` `OW_WATER_MAX` `OW_WEATHER_NL` `fork_terrain` |
 | zh-newsys-combat | `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `fork_itemhp` `fork_maneuver` `OpenWinter.CombatManeuver` `OpenWinter.GrappleState` `OpenWinter.GrapplePartner` `OW_PRC_MANEUVERS` `OW_ON_GRAPPLE_BEGIN` `OW_ON_GRAPPLE_END` `OW_ON_GRAPPLE_PIN` `OW_ON_GRAPPLE_ESCAPE` |
-| zh-newsys-flight | `OW_DIVE` `OW_DIVE_AC` `OW_DIVE_ANY` `OW_FLY_DAY` `OW_FLY_EXERT` `OW_FLY_FREE_HD` `OW_FLY_HD` `OW_FLY_HEIGHT` `OW_FLY_MAN` `OW_FLY_SECS` `OW_FLY_SPEED` `OW_FLY_STATE` `OW_FLY_WANT` `OW_GLIDE` |
 | zh-wish（队友升级由玩家选） | `OW_HENCH_MANUAL`（队友：1＝由玩家选升级，`LevelUpHenchman` 不升它）`OW_HENCH_NO_CHOICE`（模块：1＝玩家不能替队友选升级） |

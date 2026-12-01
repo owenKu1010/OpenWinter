@@ -19,8 +19,8 @@ public static partial class CreatureRules
         return feet > 0 ? feet : (int)HumanSpeedFeet;
     }
 
-    /// <summary>The factor land speed puts on movement (1 for an unarmoured human, and under classic rules).</summary>
-    public static float RaceSpeedFactor(World world, Creature c) => Tabletop(world) ? LandSpeedFeet(world, c) / HumanSpeedFeet : 1f;
+    /// <summary>The factor land speed and difficult ground (<see cref="ForkTerrain"/>) put on movement: 1 for an unarmoured human on open ground, and under classic rules.</summary>
+    public static float RaceSpeedFactor(World world, Creature c) => Tabletop(world) ? LandSpeedFeet(world, c) / HumanSpeedFeet * ForkTerrain.SpeedFactor(world, c) : 1f;
 
     const int FeatBarbarianSpeed = 194, FeatMonkSpeed = 207, ClassKnight = 238;
     const int MediumArmour = 4, HeavyArmour = 6;
