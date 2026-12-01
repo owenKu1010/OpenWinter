@@ -29,7 +29,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
     public ForkTurnOrder? Order => _order;
     public bool InEncounter(Creature c) => _order?.Find(c.Id) != null;
 
-    public void Step(float dt) { }
+
 
     /// <summary>A creature's used actions, as <see cref="TurnEconomy"/> keeps them.</summary>
     sealed class Flags(World w, Creature c) : ITurnFlags

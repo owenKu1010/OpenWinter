@@ -1,0 +1,163 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Turn-based combat, stage 3: the encounter joined to the fight (who swings when, how a turn ends, how it all ends).</summary>
+public class ForkTurnDriveTests
+{
+    const int Fighter = 4, Longsword = 1;
+
+    sealed class Quiet : IWorldOutput
+    {
+        public readonly List<uint> Swings = new();
+        public void Speak(GameObject speaker, string text, int volume) { }
+        public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
+        public void SendMessage(Creature pc, string text) { }
+        public void FloatingText(Creature over, string text, bool toFaction) { }
+        public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
+        {
+            if (kind == "attack") Swings.Add((uint)data.GetType().GetProperty("attacker")!.GetValue(data)!);
+        }
+        public int By(Creature c) => Swings.Count(id => id == c.Id);
+    }
+
+    static (World W, CombatSystem Combat, ForkTurnBased Turns, Quiet Output, Creature A, Creature T) Fight(bool on = true)
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame();
+        var w = new World(rm);
+        var output = new Quiet();
+        w.Output = output;
+        w.Register(w.Module);
+        var area = new Area { ResRef = "turn_area", Tag = "turn_area" };
+        w.Register(area);
+        w.Areas.Add(area);
+        w.Factions.SetFactionReputation(FactionTable.Hostile, FactionTable.Defender, 0);
+        w.Factions.SetFactionReputation(FactionTable.Defender, FactionTable.Hostile, 0);
+        if (on) w.Module.Locals.Ints[ForkTurnBased.Switch] = 1;
+        Creature Make(int level, Vector3 pos, int faction)
+        {
+            var c = w.Creatures.FromTemplate(new GffStruct());
+            c.Classes.Add(new CreatureClass { Class = Fighter, Level = level });
+            c.Race = 6;
+            c.MaxHitPoints = c.CurrentHitPoints = 5000;
+            c.Faction = faction;
+            c.Feats.AddRange([44, 45, 46]);
+            w.Register(c);
+            CreatureRules.EnsureInit(w, c);
+            c.Size = 3;
+            w.AddToArea(c, area, pos, 0);
+            var sword = new Item { BaseItem = Longsword, StackSize = 1, ResRef = "turn_sword", Tag = "turn_sword" };
+            w.Register(sword);
+            c.Equipment[EquipSlot.RightHand] = sword;
+            sword.Possessor = c.Id;
+            return c;
+        }
+        var a = Make(11, new Vector3(10, 10, 0), FactionTable.Defender);
+        var t = Make(1, new Vector3(11, 10, 0), FactionTable.Hostile);
+        return (w, w.System<CombatSystem>(), w.System<ForkTurnBased>(), output, a, t);
+    }
+
+    static void Run(World w, double seconds) { for (int i = 0; i < (int)Math.Round(seconds * 10); i++) w.Step(0.1f); }
+
+    [DataFact]
+    public void AnAttackStartsAnEncounterAndOnlyTheOneWhoseTurnItIsSwings()
+    {
+        var (w, combat, turns, output, a, t) = Fight();
+        combat.Attack(a, t);
+        combat.Attack(t, a);
+        Run(w, 0.3);
+        Assert.NotNull(turns.Order);
+        Assert.True(turns.InEncounter(a) && turns.InEncounter(t));
+
+        int changes = 0;
+        for (int i = 0; i < 400 && turns.Order != null; i++)
+        {
+            uint current = turns.Order.Current;
+            int byA = output.By(a), byT = output.By(t);
+            w.Step(0.1f);
+            if (current != a.Id) Assert.Equal(byA, output.By(a));
+            if (current != t.Id) Assert.Equal(byT, output.By(t));
+            if (turns.Order != null && turns.Order.Current != current) changes++;
+        }
+        Assert.NotNull(turns.Order);
+        // Forty seconds of acting at six a turn: about six turns, three for each, three attacks a round for the level 11 one.
+        Assert.InRange(changes, 5, 8);
+        Assert.InRange(output.By(a), 6, 12);
+        Assert.InRange(output.By(t), 2, 4);
+        Assert.True(turns.Order.Round >= 2);
+        Assert.True(a.InCombat && t.InCombat);
+    }
+
+    [DataFact]
+    public void WithoutEnemiesLeftTheWorldGoesBackToRealTime()
+    {
+        var (w, combat, turns, output, a, t) = Fight();
+        combat.Attack(a, t);
+        combat.Attack(t, a);
+        Run(w, 3);
+        Assert.NotNull(turns.Order);
+        w.Factions.SetFactionReputation(FactionTable.Hostile, FactionTable.Defender, 100);
+        w.Factions.SetFactionReputation(FactionTable.Defender, FactionTable.Hostile, 100);
+        Run(w, 0.2);
+        Assert.Null(turns.Order);
+        Assert.False(w.ActGates.Holds(a) || w.ActGates.Holds(t));
+        double rule = w.RuleTime;
+        Run(w, 2);
+        Assert.Equal(rule + 2, w.RuleTime, 3);
+    }
+
+    [DataFact]
+    public void SwitchedOffNothingStarts()
+    {
+        var (w, combat, turns, output, a, t) = Fight(on: false);
+        combat.Attack(a, t);
+        combat.Attack(t, a);
+        Run(w, 13);
+        Assert.Null(turns.Order);
+        Assert.Equal(0, w.ActGates.Held(a) + w.ActGates.Held(t));
+        Assert.True(output.By(a) >= 6 && output.By(t) >= 2);      // both on the six-second clock at once, as ever
+    }
+
+    [DataFact]
+    public void APlayersTurnWaitsForThePlayerAndEndsAfterSixSecondsOfActing()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var a = f.Join("One").Session.Creature!;
+        var b = f.Join("Two").Session.Creature!;
+        var w = f.Server.World;
+        w.Module.Locals.Ints[ForkTurnBased.Switch] = 1;
+        w.Factions.SetPersonal(a, b, 0); w.Factions.SetPersonal(b, a, 0);
+        var turns = w.System<ForkTurnBased>();
+        Assert.True(turns.Begin([(a, true), (b, true)]));
+        Run(w, 0.2);
+        var first = w.Get<Creature>(turns.Order!.Current)!;
+        var other = first == a ? b : a;
+
+        Run(w, 30);                                       // thinking costs nothing
+        Assert.Equal(first.Id, turns.Order!.Current);
+        Assert.True(w.ActGates.Holds(other));
+        Assert.False(w.ActGates.Holds(first));
+        Assert.True(first.InCombat);                      // the eight seconds of hostility do not run out meanwhile
+        Assert.Equal(6, turns.TurnSecondsLeft, 3);
+
+        Assert.False(turns.EndTurn(other));
+        Assert.True(turns.EndTurn(first));
+        Assert.Equal(other.Id, turns.Order!.Current);
+
+        other.Actions.Add(new WaitAction { Remaining = 20 });
+        Run(w, 3);
+        Assert.Equal(other.Id, turns.Order!.Current);
+        Assert.Equal(3, turns.TurnSecondsLeft, 1);
+        Run(w, 3.2);                                      // six seconds of acting: the turn is over by itself
+        Assert.Equal(first.Id, turns.Order!.Current);
+    }
+}

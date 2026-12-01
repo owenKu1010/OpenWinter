@@ -1,0 +1,157 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// Turn-based combat joined to the fight itself (a fork addition): a creature going into combat starts an encounter
+/// (<see cref="CombatSystem.CombatEntered"/>, <see cref="Gather"/>), everyone in it but the one whose turn it is stands
+/// still (<see cref="ActGates"/>), and that one's round of attacks begins and ends with its turn
+/// (<see cref="CombatSystem.RoundDriver"/>). A turn lasts as long as six seconds of acting: time spent with nothing
+/// queued does not count, so a player may think. A player ends the turn with <see cref="EndTurn"/>; a creature without
+/// a player ends it when it has nothing left to do. When no two enemies are left the world goes back to real time.
+/// </summary>
+public sealed partial class ForkTurnBased
+{
+    /// <summary>How long a creature without a player may stand with nothing queued before its turn is passed.</summary>
+    public const float IdleSeconds = 0.5f;
+
+    // What started the encounter that is to begin at the next step (the event comes in the middle of an attack order).
+    uint _startA, _startB;
+    // Of the turn under way: seconds spent acting, and seconds with nothing queued.
+    double _acted, _idle;
+
+    /// <summary>Seconds of acting left in the turn under way.</summary>
+    public double TurnSecondsLeft => _order == null ? 0 : Math.Max(0, ForkTurnOrder.RoundSeconds - _acted);
+
+    bool Driver(Creature c) => _order?.Find(c.Id) != null;
+
+    ActHold Gate(GameObject o) =>
+        _order != null && o is Creature c && _order.Current != c.Id && _order.Find(c.Id) != null ? ActHold.Hold : ActHold.None;
+
+    // Which combat system this one listens to: kept outside the instance, so that a saved game does not bring it along.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CombatSystem, ForkTurnBased> Listening = new();
+
+    // Listens for creatures going into combat always (that costs nothing); drives the rounds and holds the others only
+    // while an encounter is on, so that nothing is different without one.
+    CombatSystem Hooked()
+    {
+        var combat = _world.System<CombatSystem>();
+        if (!Listening.TryGetValue(combat, out var who) || !ReferenceEquals(who, this))
+        {
+            Listening.AddOrUpdate(combat, this);
+            combat.CombatEntered += OnEntered;
+            // A fight that began before this first step was not heard of: taken up from two enemies already in combat.
+            if (_order == null && _startA == 0 && Enabled(_world))
+                foreach (var area in _world.Areas)
+                {
+                    var fighting = area.Objects.OfType<Creature>().Where(c => c.InCombat && Fights(c)).ToList();
+                    var first = fighting.FirstOrDefault(c => fighting.Any(o => o != c && _world.Factions.IsEnemy(c, o)));
+                    if (first == null) continue;
+                    (_startA, _startB) = (first.Id, fighting.First(o => o != first && _world.Factions.IsEnemy(first, o)).Id);
+                    break;
+                }
+        }
+        bool mine = ReferenceEquals(combat.RoundDriver?.Target, this);
+        if (_order != null && !mine)
+        {
+            combat.RoundDriver = Driver;
+            _world.ActGates.Remove(Gate);
+            _world.ActGates.Add(Gate);
+        }
+        else if (_order == null && mine)
+        {
+            combat.RoundDriver = null;
+            _world.ActGates.Remove(Gate);
+        }
+        return combat;
+    }
+
+    void OnEntered(Creature c, GameObject? foe)
+    {
+        if (!Enabled(_world)) return;
+        if (_order != null)
+        {
+            // It turns on one that is in the fight, or one in the fight turns on it: both are in.
+            if (foe is Creature other && (InEncounter(c) || InEncounter(other))) { Join(c); Join(other); }
+            return;
+        }
+        if (_startA == 0 && foe is Creature f && f != c && c.Area != null && c.Area == f.Area) (_startA, _startB) = (c.Id, f.Id);
+    }
+
+    public void Step(float dt)
+    {
+        var combat = Hooked();
+        if (_order == null)
+        {
+            if (_startA == 0) return;
+            var (a, b) = (_world.Get<Creature>(_startA), _world.Get<Creature>(_startB));
+            _startA = _startB = 0;
+            if (a != null && b != null && Enabled(_world)) Begin(a, b);
+            if (_order == null) return;
+            Hooked();
+        }
+        if (!Enabled(_world) || !Opposed()) { Finish(combat); return; }
+        if (_world.Get<Creature>(_order.Current) is not { } c || !Fights(c) || c.Area!.Id != _area) { Next(combat); return; }
+
+        KeepInCombat(combat, c);
+        bool busy = c.Actions.Count > 0 || combat.TargetOf(c) != GameObject.InvalidId;      // something queued, or an attack order
+        if (busy) { _acted += dt; _idle = 0; } else _idle += dt;
+        if (_acted >= ForkTurnOrder.RoundSeconds || !c.IsPC && !busy && _idle >= IdleSeconds) Next(combat);
+    }
+
+    /// <summary>The one whose turn it is ends it (the player's button). False when it is not that creature's turn.</summary>
+    public bool EndTurn(Creature c)
+    {
+        if (_order == null || _order.Current != c.Id) return false;
+        Next(Hooked());
+        return true;
+    }
+
+    // The turn under way ends, its round of attacks with it, and the next begins.
+    void Next(CombatSystem combat)
+    {
+        if (_order == null) return;
+        if (_world.Get<Creature>(_order.Current) is { } done && Fights(done)) combat.EndRound(done);
+        _acted = _idle = 0;
+        if (_order == null) return;                      // a script of the round's end may have ended it
+        if (Advance() is not { } c) { if (_order != null) Finish(combat); return; }
+        combat.BeginRound(c);
+        // A creature without a player that has nothing queued decides now, as it would at the end of a round.
+        if (!c.IsPC && c.Actions.Count == 0) _world.RunEvent(c, "ScriptEndRound", new EventContext());
+    }
+
+    void Finish(CombatSystem combat)
+    {
+        if (_order == null) return;
+        // The round of the one acting is open; the clock takes it over from here.
+        if (_world.Get<Creature>(_order.Current) is { } c && Fights(c)) combat.EndRound(c);
+        _acted = _idle = 0;
+        End();
+        Hooked();
+    }
+
+    // Two of them that are enemies and can still fight: otherwise there is nothing to take turns over.
+    bool Opposed()
+    {
+        var alive = _order!.Entries.Select(e => _world.Get<Creature>(e.Id)).Where(c => c != null && Fights(c) && c.Area!.Id == _area).ToList();
+        var factions = _world.Factions;
+        for (int i = 0; i < alive.Count; i++)
+            for (int j = i + 1; j < alive.Count; j++)
+                if (factions.IsEnemy(alive[i]!, alive[j]!) || factions.IsEnemy(alive[j]!, alive[i]!)) return true;
+        return false;
+    }
+
+    // The one acting is not held, so its eight seconds of hostility would run out while a player thinks: kept alive
+    // against an enemy in the fight (the held ones' own timers are moved along by the gate).
+    void KeepInCombat(CombatSystem combat, Creature c)
+    {
+        var factions = _world.Factions;
+        foreach (var e in _order!.Entries)
+            if (e.Id != c.Id && _world.Get<Creature>(e.Id) is { } foe && Fights(foe) && (factions.IsEnemy(c, foe) || factions.IsEnemy(foe, c)))
+            {
+                combat.RecordScriptHostility(c, foe, _world.Time, damage: true);
+                return;
+            }
+    }
+}

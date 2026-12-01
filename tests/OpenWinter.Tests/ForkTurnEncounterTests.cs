@@ -16,6 +16,7 @@ public class ForkTurnEncounterTests
         var b = f.Join("Two").Session.Creature!;
         var w = f.Server.World;
         w.Module.Locals.Ints[ForkTurnBased.Switch] = 1;
+        w.Factions.SetPersonal(a, b, 0); w.Factions.SetPersonal(b, a, 0);      // enemies: otherwise there is nothing to take turns over
         w.System<CombatSystem>().Dice = new ScriptedDice(1, 20, 1);
         return (a, b, w.System<ForkTurnBased>());
     }
@@ -44,19 +45,19 @@ public class ForkTurnEncounterTests
         Assert.True(turns.Begin([(a, true), (b, true)]));
         double start = w.RuleTime, time = w.Time;
         w.After(6.0, () => fired = true);
-        Run(w, 3);                                   // nobody's turn yet: held
-        Assert.Equal(start, w.RuleTime, 5);
-        Assert.True(w.Time > time + 2.9);
+        Run(w, 3);                                   // the first turn opens by itself; the rules stand at its moment
+        Assert.Equal(start + turns.Order!.Elapsed, w.RuleTime, 4);
+        Assert.True(w.RuleTime < start + 3 && w.Time > time + 2.9);
 
-        var first = turns.Advance()!;
-        Run(w, 10);                                  // however long the turn takes, the rules stand at its moment
+        var first = w.Get<Creature>(turns.Order.Current)!;
+        Run(w, 10);                                  // however long a player's turn takes
         double at = w.RuleTime;
         Assert.Equal(start + turns.Order!.Elapsed, at, 4);
+        Assert.False(fired);
         var second = turns.Advance()!;
         Assert.NotSame(first, second);
         Run(w, 1);
         Assert.True(w.RuleTime > at && w.RuleTime < at + 6);
-        Assert.False(fired);
         Assert.Same(first, turns.Advance());         // the same one again: exactly a round later
         Run(w, 1);
         Assert.Equal(at + ForkTurnOrder.RoundSeconds, w.RuleTime, 4);
@@ -123,5 +124,59 @@ public class ForkTurnEncounterTests
         Assert.True(turns.Begin(a, b));
         Assert.True(turns.Order!.SurpriseRound);
         Assert.Equal(4, turns.Order.Entries.Count);
+    }
+
+    static TurnRefusal Why(ForkTurnBased t, Creature c, TurnActionKind k) => t.Options(c).Single(o => o.Kind == k).Refusal;
+
+    [DataFact]
+    public void OptionsFollowTheBudgetOfTheTurn()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, b, turns) = Two(f);
+        Assert.True(turns.Begin([(a, true), (b, true)]));
+        var first = turns.Advance()!;
+        var other = first == a ? b : a;
+        Assert.All(turns.Options(other), o => Assert.Equal(TurnRefusal.NotYourTurn, o.Refusal));
+        Assert.All(turns.Options(first), o => Assert.True(o.Allowed, o.Kind.ToString()));
+        float speed = turns.Options(first).Single(o => o.Kind == TurnActionKind.Move).Feet / 2;   // a double move at the start
+        Assert.True(speed >= 5);
+
+        Assert.Equal(TurnRefusal.None, turns.Try(first, TurnActionKind.Attack));
+        Assert.Equal(TurnRefusal.Used, Why(turns, first, TurnActionKind.Attack));
+        Assert.Equal(TurnRefusal.Used, Why(turns, first, TurnActionKind.Spell));
+        Assert.Equal(TurnRefusal.Used, Why(turns, first, TurnActionKind.Delay));
+        Assert.Equal(TurnRefusal.None, Why(turns, first, TurnActionKind.FullAttack));       // the rest of the attacks may follow
+        Assert.Equal(TurnRefusal.None, Why(turns, first, TurnActionKind.FiveFootStep));
+        Assert.Equal(speed, turns.Options(first).Single(o => o.Kind == TurnActionKind.Move).Feet);
+        Assert.Equal(TurnRefusal.TooFar, turns.Can(first, TurnActionKind.Move, feet: speed + 5));
+        Assert.Equal(TurnRefusal.None, turns.Try(first, TurnActionKind.Move, feet: speed));
+        Assert.Equal(TurnRefusal.AlreadyMoved, Why(turns, first, TurnActionKind.FullAttack));
+        Assert.Equal(TurnRefusal.AlreadyMoved, Why(turns, first, TurnActionKind.FiveFootStep));
+        Assert.Equal(TurnRefusal.Used, Why(turns, first, TurnActionKind.Move));
+        Assert.Equal(TurnRefusal.None, turns.Try(first, TurnActionKind.Feat, TurnEconomy.Swift));
+        Assert.Equal(TurnRefusal.Used, turns.Can(first, TurnActionKind.Feat, TurnEconomy.Swift));
+        Assert.Equal(TurnRefusal.None, turns.Try(first, TurnActionKind.EndTurn));
+
+        // Off turn: the one that hasn't acted yet is flat-footed (no immediate action, no attack of opportunity); the other isn't.
+        Assert.All(turns.Reactions(other), o => Assert.Equal(TurnRefusal.FlatFooted, o.Refusal));
+        Assert.Same(other, turns.Advance());
+        Assert.All(turns.Reactions(first), o => Assert.True(o.Allowed));
+        Assert.Equal(TurnRefusal.None, turns.Try(other, TurnActionKind.FullAttack));        // the whole round at once
+        Assert.Equal(TurnRefusal.Used, Why(turns, other, TurnActionKind.Attack));
+        Assert.Equal(TurnRefusal.Used, Why(turns, other, TurnActionKind.Move));
+        Assert.Equal(TurnRefusal.None, Why(turns, other, TurnActionKind.FiveFootStep));
+    }
+
+    [DataFact]
+    public void WithoutAnEncounterTheOptionsAreThoseOfRealTime()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _, turns) = Two(f);
+        var w = f.Server.World;
+        Assert.All(turns.Options(a), o => Assert.True(o.Allowed, o.Kind.ToString()));
+        Assert.Equal(TurnRefusal.None, turns.Try(a, TurnActionKind.Spell));
+        Assert.False(TurnEconomy.Used(a, TurnEconomy.Standard));                            // nothing is written in real time
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.All(turns.Options(a), o => Assert.True(o.Allowed));
     }
 }
