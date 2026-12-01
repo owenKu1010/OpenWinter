@@ -20,12 +20,14 @@ public enum ActHold
 /// it (ClearAllActions, new actions), it is still hit, hurt and killed, and its events other than the heartbeat still
 /// run. The time it is held does not count: its waits run on <see cref="World.ActionGameTime"/> less
 /// <see cref="Held"/>, and its combat timers are moved along (<see cref="CombatSystem.Held"/>).
-/// Nothing changes while no gate is registered. Not saved.
+/// Nothing changes while no gate is registered. A save keeps how long each object has been held and not the gates
+/// themselves: after a load there are none, and whoever registered them registers them again.
 /// </summary>
 public sealed class ActGates
 {
     readonly World _world;
-    readonly List<Func<GameObject, ActHold>> _gates = new();
+    // The gates are code, which a save cannot hold: they live on the world, outside what it saves.
+    List<Func<GameObject, ActHold>> _gates => _world.ActGateList;
     readonly Dictionary<uint, ActHold> _now = new();
     readonly Dictionary<uint, double> _held = new();
     CombatSystem? _combat;
@@ -78,6 +80,7 @@ public sealed class ActGates
 public sealed partial class World
 {
     ActGates? _actGates;
+    internal readonly List<Func<GameObject, ActHold>> ActGateList = new();
     /// <summary>Gates that keep single objects from acting (a fork addition); see <see cref="Game.ActGates"/>.</summary>
     public ActGates ActGates => _actGates ??= new ActGates(this);
 
