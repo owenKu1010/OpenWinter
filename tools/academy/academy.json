@@ -1,0 +1,55 @@
+{
+  "module": {
+    "name": "OW_Academy",
+    "description": "新手教学与测试场。需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。",
+    "haks": ["prc8_2d5c", "prc8_scripts", "prc8_nsb", "prc8_spells", "prc8_epicspells", "prc8_psionics", "prc8_race", "prc8_textures", "prc8_misc", "prc8_craft2das"],
+    "tlk": "prc8_cons507cls",
+    "entry": "WP_H_START",
+    "events": {
+      "OnHeartbeat": "prc_onheartbeat", "OnModLoad": "prc_onmodload", "OnClientEntr": "prc_onenter", "OnClientLeav": "prc_onleave",
+      "OnActvtItem": "prc_onactivate", "OnAcquirItem": "prc_onaquire", "OnUnAqreItem": "prc_onunaquire", "OnUsrDefined": "prc_onuserdef",
+      "OnPlrDeath": "prc_ondeath", "OnPlrDying": "prc_ondying", "OnSpawnBtnDn": "prc_onrespawn", "OnPlrEqItm": "prc_equip",
+      "OnPlrUnEqItm": "prc_unequip", "OnPlrLvlUp": "prc_levelup", "OnPlrRest": "prc_rest", "OnCutsnAbort": "prc_oncutabort",
+      "OnPlrChat": "prc_onplayerchat", "OnPlrTarget": "prc_onplaytarget", "OnPlrGuiEvt": "prc_onplayergui", "OnNuiEvent": "prc_onplayernui"
+    },
+    "ints": { "PRC_PNP_SHIFTER_BONUS": 50, "PRC_XP_USE_SIMPLE_LA": 1, "PRC_XP_USE_SIMPLE_RACIAL_HD": 1, "PRC_XP_USE_SIMPLE_RACIAL_HD_NO_FREE_XP": 1, "PRC_CRAFTING_TIME_SCALE": 3 }
+  },
+  "areas": [
+    {
+      "resref": "ac_hall", "tag": "AC_HALL", "name": "学院庭院", "tileset": "trm02", "ground": 5,
+      "terrain": { "T": "trees", "G": "grass", "W": "water", "S": "sand" },
+      "map": [
+        "TTTTTTTTT",
+        "TGGGGGGGT",
+        "TGGSSSSGT",
+        "TGGSWWSGT",
+        "TGGSWWSGT",
+        "TGGSWWSGT",
+        "TGGSSSSGT",
+        "TGGGGGGGT",
+        "TTTTTTTTT"
+      ],
+      "waypoints": [
+        { "tag": "WP_H_START", "at": [25, 15], "facing": 90 },
+        { "tag": "WP_H_SHORE", "at": [32, 40], "facing": 0 },
+        { "tag": "WP_H_POOL", "at": [45, 40], "facing": 0, "ground": "swim" }
+      ],
+      "placeables": [
+        { "tag": "BT_H_RULES", "template": "plc_billboard1", "appearance": 139, "at": [25, 22], "facing": 270,
+          "name": "规则牌", "description": "点一下，看看这局游戏用的是哪一套规则。", "onUsed": "ow_ac_rules",
+          "strings": {
+            "PNP": "你现在用的是 PnP 规则（预设）：照桌面游戏 3.5 版的做法。任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢。",
+            "CLASSIC": "你现在用的是经典规则：接近原版游戏。只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。",
+            "HOW": "要换规则，请回到选角画面，在左下角的“规则”里选，再开新角色进来。进了游戏以后不能换。"
+          } }
+      ]
+    }
+  ],
+  "dialogs": {
+    "ow_ac_rules": {
+      "starts": [0],
+      "entries": [{ "text": "<CUSTOM9010>\n\n<CUSTOM9011>", "replies": [0] }],
+      "replies": [{ "text": "知道了。", "entries": [] }]
+    }
+  }
+}
