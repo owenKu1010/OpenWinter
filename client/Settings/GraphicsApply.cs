@@ -128,6 +128,9 @@ public static class GraphicsApply
         ApplyEnvironment(env, sun, _current);
     }
 
+    /// <summary>Applies the current settings to one environment again (its metadata changed).</summary>
+    public static void Reapply(Godot.Environment env, DirectionalLight3D? sun) => ApplyEnvironment(env, sun, _current);
+
     static void ApplyEnvironment(Godot.Environment env, DirectionalLight3D? sun, GraphicsSettings g)
     {
         bool enhanced = g.Style == VisualStyle.Enhanced;
@@ -139,11 +142,13 @@ public static class GraphicsApply
         env.GlowEnabled = g.Glow;
         if (g.Glow)
         {
-            env.GlowIntensity = enhanced ? 0.8f : 0.55f;
-            env.GlowStrength = enhanced ? 1f : 0.9f;
-            env.GlowBloom = enhanced ? 0.04f : 0.02f;
-            env.GlowHdrThreshold = enhanced ? 0.85f : 0.95f;
-            env.GlowBlendMode = enhanced ? Godot.Environment.GlowBlendModeEnum.Screen : Godot.Environment.GlowBlendModeEnum.Softlight;
+            // The title screen has a brighter grade of its own, on which the enhanced bloom burns flames out to white discs.
+            bool bloom = enhanced && !env.HasMeta(OwnGradeMeta);
+            env.GlowIntensity = bloom ? 0.8f : 0.55f;
+            env.GlowStrength = bloom ? 1f : 0.9f;
+            env.GlowBloom = bloom ? 0.04f : 0.02f;
+            env.GlowHdrThreshold = bloom ? 0.85f : 0.95f;
+            env.GlowBlendMode = bloom ? Godot.Environment.GlowBlendModeEnum.Screen : Godot.Environment.GlowBlendModeEnum.Softlight;
         }
         env.TonemapExposure = g.Brightness;
         // Always: the original writes its picture with a plain power curve (its gamma option, 2.2 by default)
@@ -172,6 +177,8 @@ public static class GraphicsApply
         if (sun != null && GodotObject.IsInstanceValid(sun)) sun.ShadowEnabled = g.Shadows != ShadowQuality.Off && (!sun.HasMeta(AreaShadowsMeta) || sun.GetMeta(AreaShadowsMeta).AsBool());
     }
 
+    /// <summary>Metadata on an environment with a grade of its own (the title screen's).</summary>
+    public const string OwnGradeMeta = "ow_own_grade";
     /// <summary>Metadata on an area's sun light: whether the area wants its shadows.</summary>
     public const string AreaShadowsMeta = "area_shadows";
 

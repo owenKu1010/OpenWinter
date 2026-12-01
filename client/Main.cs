@@ -977,6 +977,9 @@ public partial class Main : Node3D
         var rounds = sets.Select(_ => new List<double>()).ToArray();
         float yaw = _camera.Yaw;
         await Wait(8.0); // the server's first steps, the loading screen's fade
+        // --look-weather works here too (the server's first steps set the area's own weather, so after them).
+        var weather = GetNodeOrNull<Views.WorldFx.WorldFxPlayer>("WorldFx")?.Weather;
+        if (int.TryParse(_args.GetValueOrDefault("look-weather"), out var shown)) { weather?.Set(shown, 0); await Wait(7.0); }
         for (int round = 0; round < 6; round++)
             for (int i = 0; i < sets.Length; i++)
             {
@@ -1001,7 +1004,7 @@ public partial class Main : Node3D
             times[i].Sort();
             rounds[i].Sort();
             GD.Print($"[compare] {_session.Area?.Info.Name} | {sets[i]} | gpu {times[i][times[i].Count / 2]:0.000} ms, rounds {rounds[i][0]:0.000}-{rounds[i][^1]:0.000}, " +
-                $"draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, clock {_session.Area?.ClockMinutes:0.0}");
+                $"draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, clock {_session.Area?.ClockMinutes:0.0}, weather {weather?.Current}");
         }
         GetTree().Quit();
     }
