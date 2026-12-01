@@ -109,6 +109,7 @@ public partial class EditorStage : Node3D
     {
         Release();
         _rm = rm;
+        rm.AddFirst(_unsaved); // what the editor changed and has not saved comes before the file
         _content = new ClientContent(rm);
     }
 
@@ -123,6 +124,7 @@ public partial class EditorStage : Node3D
         var rm = _rm;
         _rm = null;
         _content = null;
+        _unsaved.Files.Clear();
         if (rm == null) return;
         // An area still being read in the background finishes first.
         lock (_reading) rm.Dispose();

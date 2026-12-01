@@ -42,6 +42,15 @@ public sealed class TileStroke
 
     bool CornerInside(int cx, int cy) => cx >= 0 && cy >= 0 && cx <= Map.Width && cy <= Map.Height;
 
+    /// <summary>Asks for a cell to be given a tile that shows what the grids say around it.</summary>
+    public void Demand(int x, int y) => Enqueue(x, y);
+
+    /// <summary>Asks for a corner to stay as the grids have it: no tile may be chosen that shows it otherwise.</summary>
+    public void HoldCorner(int cx, int cy)
+    {
+        if (CornerInside(cx, cy)) _heldCorners.Add(Map.CornerAt(cx, cy));
+    }
+
     /// <summary>Asks for a terrain at a corner of the grid (0..Width, 0..Height).</summary>
     public void SetTerrain(int cx, int cy, string terrain)
     {

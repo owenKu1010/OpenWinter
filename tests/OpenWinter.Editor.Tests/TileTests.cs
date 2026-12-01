@@ -9,7 +9,7 @@ namespace OpenWinter.Editor.Tests;
 public class TileTests
 {
     /// <summary>A small tileset: grass and water with every way they meet, a road, a hill and a two-tile feature.</summary>
-    static Tileset Set()
+    internal static Tileset Set()
     {
         var text = new StringBuilder("[GENERAL]\nDefault=Grass\nTransition=5.0\nHasHeightTransition=1\n[TERRAIN TYPES]\nCount=2\n[TERRAIN0]\nName=Grass\n[TERRAIN1]\nName=Water\n[CROSSER TYPES]\nCount=1\n[CROSSER0]\nName=Road\n");
         var tiles = new List<string>();
@@ -40,7 +40,7 @@ public class TileTests
         return Tileset.Parse(Encoding.Latin1.GetBytes(text.ToString()), "test");
     }
 
-    static GffDocument Area(int width, int height, int tile = 0)
+    internal static GffDocument Area(int width, int height, int tile = 0)
     {
         var are = new GffDocument { FileType = "ARE " };
         are.Root.Set("Width", GffType.Int, (uint)width);

@@ -441,6 +441,7 @@ public partial class EditorScreen
         if (_module == null) return;
         _dirty = _module.Changed;
         RefreshIndexIfStale(); // resources came or went
+        SyncArea(); // the shown area changed size, or is gone
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();
         ReloadObjects();

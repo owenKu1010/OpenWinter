@@ -122,7 +122,7 @@ public partial class EditorScreen
             }
             catch (Exception e) when (e is GffFormatException or IOException) { GD.PrintErr($"[editor] {_area.ResRef}.are: {e.Message}"); }
         }
-        if (_tiles != null && !Stage.Shows(_tiles.Cells)) Stage.Retile(_tiles.Cells);
+        if (!ReshowIfResized() && _tiles != null && !Stage.Shows(_tiles.Cells)) Stage.Retile(_tiles.Cells);
         if (_ground) FillBrushes();
         MarkGround(null);
     }

@@ -1,0 +1,122 @@
+using OpenWinter.Client.UI.Kit;
+using Godot;
+
+namespace OpenWinter.Client.Editor;
+
+/// <summary>
+/// A few fields to fill in over the dimmed editor, with a line under them that says what the
+/// answer comes to or why it cannot be taken. Enter takes it, Esc leaves.
+/// </summary>
+public partial class EditorForm : Control
+{
+    GridContainer _rows = null!;
+    Label _note = null!;
+
+    /// <summary>Asked when the form is taken: the reason it cannot be (in the user's language), or null to close it.</summary>
+    public Func<string?>? Accept;
+
+    /// <param name="title">English, translated by the label.</param>
+    /// <param name="ok">English text of the button that takes the form.</param>
+    public static EditorForm Show(Control host, string title, string ok)
+    {
+        var form = new EditorForm { MouseFilter = MouseFilterEnum.Stop, ZIndex = 100, Theme = GameTheme.Theme };
+        form.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        form.AddChild(new ColorRect { Color = Palette.Scrim, AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
+
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(520, 0) };
+        panel.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.Radius, Palette.LineStrong, 1, 24, 20));
+        var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
+        center.AddChild(panel);
+        form.AddChild(center);
+
+        var col = Ui.VBox(Palette.Space3);
+        panel.AddChild(col);
+        col.AddChild(Ui.Text(title, Ui.TextStyle.Title));
+        form._rows = new GridContainer { Columns = 2 };
+        form._rows.AddThemeConstantOverride("h_separation", 16);
+        form._rows.AddThemeConstantOverride("v_separation", 8);
+        col.AddChild(form._rows);
+        form._note = Ui.Text("", Ui.TextStyle.Secondary);
+        form._note.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        form._note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        form._note.CustomMinimumSize = new Vector2(472, 44);
+        col.AddChild(form._note);
+
+        var buttons = Ui.HBox(Palette.Space2);
+        buttons.Alignment = BoxContainer.AlignmentMode.End;
+        col.AddChild(buttons);
+        var cancel = Ui.Button("Cancel", form.QueueFree);
+        var take = Ui.Primary(ok, form.Take);
+        cancel.CustomMinimumSize = take.CustomMinimumSize = new Vector2(104, 38);
+        buttons.AddChild(cancel);
+        buttons.AddChild(take);
+        host.AddChild(form);
+        return form;
+    }
+
+    /// <summary>Adds a field under the ones already there; the label is English.</summary>
+    public T Row<T>(string label, T field) where T : Control
+    {
+        _rows.AddChild(Ui.Text(label, Ui.TextStyle.Secondary));
+        field.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        field.CustomMinimumSize = new Vector2(280, 0);
+        _rows.AddChild(field);
+        return field;
+    }
+
+    /// <summary>A whole number to type or step.</summary>
+    public SpinBox Number(string label, int from, int to, int value, Action? changed = null)
+    {
+        var box = Row(label, new SpinBox { MinValue = from, MaxValue = to, Step = 1, Rounded = true, Value = value });
+        if (changed != null) box.ValueChanged += _ => changed();
+        return box;
+    }
+
+    /// <summary>The line under the fields; text already in the user's language.</summary>
+    public void Note(string text, bool refused = false)
+    {
+        _note.Text = text;
+        _note.AddThemeColorOverride("font_color", refused ? Palette.Danger : Palette.TextSecondary);
+    }
+
+    void Take()
+    {
+        if (IsQueuedForDeletion()) return;
+        // A number being typed counts as typed.
+        foreach (var box in _rows.GetChildren().OfType<SpinBox>()) box.Apply();
+        if (Accept?.Invoke() is { } refused) Note(refused, true);
+        else QueueFree();
+    }
+
+    /// <summary>Development: takes the form as the button would. False when it was refused.</summary>
+    public bool DevTake()
+    {
+        Take();
+        return IsQueuedForDeletion();
+    }
+
+    public string DevNote => _note.Text;
+
+    /// <summary>Development: fills in the field of a row (0 is the first). A list takes the entry whose text ends with the value.</summary>
+    public bool DevSet(int row, string value)
+    {
+        switch (_rows.GetChildOrNull<Control>(row * 2 + 1))
+        {
+            case SpinBox box: box.Value = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); return true;
+            case LineEdit line: line.Text = value; return true;
+            case OptionButton list:
+                for (int i = 0; i < list.ItemCount; i++)
+                    if (list.GetItemText(i).EndsWith(value, StringComparison.OrdinalIgnoreCase)) { list.Selected = i; return true; }
+                return false;
+            default: return false;
+        }
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.Enter or Key.KpEnter } key) return;
+        GetViewport().SetInputAsHandled();
+        if (key.Keycode == Key.Escape) QueueFree();
+        else Take();
+    }
+}

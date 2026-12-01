@@ -354,6 +354,80 @@ take); kinds other than creature copied into the module (the code path is the sa
 Known limits: a spawn point's facing is only a field (no handle in the view); a copied
 blueprint is not added to a custom palette of the module.
 
+## Stage 6: new areas, and areas made larger or smaller
+
+Two buttons under the list of areas (`EditorScreen.Areas.cs`, the form is `EditorForm.cs`,
+the changes are `Commands/AreaEdit.cs`).
+
+**New area…** asks for a name, a file name (made from the name when left empty: lower case
+letters, digits and the underscore, 16 at most, a three-digit number added when the name is
+taken), a tileset (every `.set` the game and the module's hak files have, by the name the
+tileset shows) and a width and height of 1 to 32 tiles. The area is added as its three
+files, `.are`, `.git` and `.gic`, and as an entry of `Mod_Area_list` in `module.ifo`; all of
+it is one undoable change. Its ground is one terrain all over: the tileset's default
+terrain (for an indoor tileset that is usually solid wall, which shows black: rooms are
+then painted with the ground brushes), or the first terrain plain tiles can be found for.
+Its light and its kind of place (`Flags`, the sun and moon colours, fog, day and night) are
+those of another area of the module with the same tileset where there is one, of an area of
+the same kind (indoors or not) otherwise, and plain defaults with neither. The fields
+written are those of the published ARE, GIT and GIC layouts; compared with an area the
+original toolset made, the new files have the same labels with the same types.
+
+**Resize area…** asks how many tiles to add at the west, east, south and north sides; a
+number below zero takes tiles away. The tiles that stay are the same list entries as
+before. New cells get tiles that join the ground at that side: each corner no tile touches
+takes the terrain and level of the nearest corner that is known, and the cells are then
+solved as a ground stroke is, first with the old ground held as it is and, should the
+tileset have no tiles for that, with the old tiles at the seam free to change (the status
+line says how many did). A new cell is lit as the nearest old cell. With tiles added at the
+west or south every object of the area moves by as many tiles, so that it stands on the same
+ground as before; the camera moves with it. Objects left outside a smaller area are kept
+where they are and counted in the status line. Width, height, tile list and the moved
+objects are one undoable change.
+
+**How the view shows what is not saved.** The view builds an area from the module's
+resources, and a new or resized area is not in the file yet. The stage therefore keeps a
+small source of its own in front of the module's (`EditorStage.Unsaved.cs`), which the
+screen fills with the area's `.are` and `.git` as they are now each time an area is shown.
+After a change of size, an undo or a redo the area is built again with the camera kept; the
+list of areas is read again so that it shows the new size.
+
+### What was run
+
+`tests/OpenWinter.Editor.Tests/AreaEditTests.cs` (8 tests; 92 in all pass): growing with
+ground like what was there, joining a shore, objects moving with the ground, objects left
+outside, sizes refused, names, a new area with undo, redo, save and reopen.
+
+On copies of Honor Among Thieves CN with `--editor-areas`, through the screen's own forms,
+once with the Chinese interface on the indoor `area003` (4 x 4, `tic01`, 122 objects) and
+once with the English one on the outdoor `valleyof4corners` (12 x 18, `ttr01`, 75 objects):
+
+- East +2 and north +1, then west +1 and south +1: 4 x 4 became 6 x 5 and 7 x 6, 12 x 18
+  became 14 x 19 and 15 x 20; no old tile had to change; after the second every object was
+  10 metres further east and north (the first creature from 82.87, 44.73 to 92.87, 54.73).
+  Undo and redo gave the sizes and positions back and forth, and the view showed each.
+- East +31 was refused in the form ("An area is at most 32 tiles along a side."); east -1
+  made the area a tile narrower.
+- A new area "新磨坊 Old Mill", file `old_mill`, 6 x 5, of the shown area's tileset: shown
+  at once (grass with rocks and trees for `ttr01`, black wall for `tic01`), a waypoint
+  added in it, then made 8 x 7 (the waypoint moved from 30, 25 to 40, 25). Three undos took
+  the area out of the module and showed another; three redos brought it back.
+- Saved, each module differs from the original in the resized area's `.are` and `.git`,
+  `module.ifo`, and the three new `old_mill` files only.
+
+Two faults the first run showed were fixed before the second: an area resized by a redo
+while another was shown kept its old size in the list, and the status line was left at
+"Building…" after an undo. A third, the same status line after the undo that takes a new
+area out, was fixed after the second run and not run again.
+
+Not tried: a person's hands on the forms; the saved module in the game, in OpenWinter's own
+play, or in the original toolset; a tileset where the old tiles at the seam must change
+(the unit test for a shore covers the code, no real area did); very large areas.
+
+Known limits: an area cannot be deleted or copied; a new area has no map notes, scripts or
+sound, which are fields to fill in afterwards; the new area is not made the module's start
+area; objects outside a smaller area are not removed.
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:
@@ -404,6 +478,11 @@ drags a creature, selects an item, then on the first encounter of the area (or o
 game's, placed first) adds, drags, chooses and removes spawn points, undoes and redoes, and
 drags the encounter; last it copies a creature blueprint of the game into the module
 (`--editor-copy <name.utc>` for a certain one), places the copy, and undoes and redoes both.
+
+`--editor-areas` resizes the shown area through the form (east and north, west and south,
+a size that is refused, one tile less), undoes and redoes, adds a new area of the same
+tileset (`--editor-tileset <name>` for another), puts a waypoint in it, resizes it, and
+undoes and redoes all three.
 
 More switches for the cases that do not come up by themselves:
 

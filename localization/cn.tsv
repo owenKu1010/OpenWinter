@@ -2380,3 +2380,42 @@ Makes the chosen blueprint of the game a blueprint of this module, under a new n
 Copied {0} into the module as {1}. It is under Blueprints, In this module; change its fields here. Not saved yet.	已把 {0} 复制进模组，名为 {1}。它在“蓝图”的“本模组”之下；可以在这里改它的字段。尚未保存。
 This blueprint is no longer in the module.	这个蓝图已经不在模组里了。
 Copy blueprint to module	把蓝图复制到模组
+New area…	新建区域…
+Resize area…	调整区域大小…
+Adds an area of plain ground to the module: you choose its name, its tileset and its size.	给模组加一个平地区域：名称、地形集和大小由你定。
+Adds tiles to the sides of the shown area, or takes them away. Objects stay on the ground they stand on.	在当前区域的四边加地块或减地块。物件仍然站在原来的那块地上。
+No tileset could be read: an area cannot be made.	读不到任何地形集，无法新建区域。
+New area	新建区域
+Create	创建
+As players see it	玩家看到的名称
+File name	文件名
+Made from the name when left empty	留空时由名称生成
+Tileset	地形集
+Width (tiles)	宽（地块数）
+Height (tiles)	高（地块数）
+{0} × {1} tiles of plain ground, each 10 metres along a side. The file name takes letters without accents, digits and the underscore, 16 at most.	{0} × {1} 块平地，每块边长 10 米。文件名只能用不带重音的英文字母、数字和下划线，最多 16 个字符。
+The module cannot be changed now.	现在不能改动这个模组。
+This tileset could not be read.	这个地形集读不出来。
+Give the area a name.	请给区域起个名称。
+The file name takes letters without accents, digits and the underscore only.	文件名只能用不带重音的英文字母、数字和下划线。
+Area {0} added: {1} × {2} tiles. Not saved yet.	已新建区域 {0}：{1} × {2} 块地。尚未保存。
+This area's size cannot be changed: its tileset could not be read.	无法调整这个区域的大小：它的地形集读不出来。
+This area's size cannot be changed: its tile list could not be read.	无法调整这个区域的大小：它的地块列表读不出来。
+Resize area	调整区域大小
+Resize	调整
+Tiles added at the west side	西边增加的地块数
+Tiles added at the east side	东边增加的地块数
+Tiles added at the south side	南边增加的地块数
+Tiles added at the north side	北边增加的地块数
+Now {0} × {1} tiles; it would be {2} × {3}. A number below zero takes tiles away. An area is 1 to 32 tiles along a side.	现在是 {0} × {1} 块地，调整后是 {2} × {3}。填负数是减地块。区域每边 1 到 32 块。
+The area is now {0} × {1} tiles: {2} tiles are new, {3} changed to join them. Not saved yet.	区域现在是 {0} × {1} 块地：新增 {2} 块，另有 {3} 块为了衔接而改动。尚未保存。
+{0} objects are now outside the area; they were kept where they are.	有 {0} 个物件现在落在区域之外，位置没有改动。
+This area's tile list could not be read.	这个区域的地块列表读不出来。
+The size is the same as before: nothing changed.	大小和原来一样，没有改动。
+An area is at least one tile wide and one tile deep.	区域的宽和高至少各 1 块地。
+An area is at most 32 tiles along a side.	区域每边最多 32 块地。
+This tileset has no tiles that join the new ground to the ground at that side.	这个地形集里没有能把新地面和那一边原有地面接起来的地块。
+This module has no module.ifo: an area cannot be added to it.	这个模组没有 module.ifo，无法加入区域。
+This module's module.ifo could not be read: an area cannot be added to it.	这个模组的 module.ifo 读不出来，无法加入区域。
+This tileset has no tiles for a plain ground: an area cannot be made of it.	这个地形集没有可以铺成平地的地块，无法用它新建区域。
+The name has characters this module's text encoding cannot hold.	名称里有这个模组的文字编码存不了的字符。

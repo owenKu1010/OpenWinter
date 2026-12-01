@@ -143,6 +143,7 @@ public partial class EditorScreen : Control
         _browser.ItemSelected += () => Picked(_browser);
         _browser.ItemCollapsed += Expanded;
         col.AddChild(_browser);
+        col.AddChild(AreaTools());
 
         var objects = Ui.VBox(Palette.Space2);
         objects.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -511,11 +512,15 @@ public partial class EditorScreen : Control
     void ShowArea(AreaEntry area, bool keepCamera = false)
     {
         if (_module == null) return;
+        area = Fresh(area);
         _area = area;
         _areaCaption.Text = area.Name;
-        _status.Text = F("Building {0}…", area.Name);
+        if (!keepCamera) _quietShow = false; // a quiet reshow that this one overtakes never reports
+        if (!_quietShow) _status.Text = F("Building {0}…", area.Name);
+        FeedStage(area);
         if (!keepCamera)
         {
+            _reshown = null;
             DropOutlineState();
             _selectedObject = null;
             _objects = [];

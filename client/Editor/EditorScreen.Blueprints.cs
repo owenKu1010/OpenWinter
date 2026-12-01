@@ -202,6 +202,13 @@ public partial class EditorScreen
     void RefreshIndexIfStale()
     {
         if (_module == null || _index == null || _index.ByType.Values.Sum(l => l.Count) == _module.Archive.Items.Count) return;
+        RebuildIndex();
+    }
+
+    /// <summary>Reads the module's lists again from the editor's data and fills the browser.</summary>
+    void RebuildIndex()
+    {
+        if (_module == null) return;
         var module = _module;
         try { _index = Stage.Read(rm => ModuleIndex.Build(module, Talk(rm))) ?? ModuleIndex.Build(module); }
         catch (Exception e) when (e is GffFormatException or IOException or InvalidDataException or EndOfStreamException) { GD.PrintErr($"[editor] index: {e.Message}"); return; }

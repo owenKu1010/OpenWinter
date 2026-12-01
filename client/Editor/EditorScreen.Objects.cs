@@ -86,6 +86,7 @@ public partial class EditorScreen
         _entryCopy.Disabled = _entryRemove.Disabled = _module == null || _readOnly || _saving || _entryRow == null;
         RefreshOutlineTools();
         RefreshSpawnTools();
+        RefreshAreaTools();
     }
 
     /// <summary>The shown area's object file, opened for editing; null when the area has none or it cannot be read.</summary>

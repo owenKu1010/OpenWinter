@@ -37,7 +37,8 @@ public partial class Main
     /// blueprints and reshapes a trigger's outline; --editor-ground "brush@x,y;brush@x,y>x,y"
     /// paints the ground (see <see cref="CaptureEditorGround"/>); --editor-small shows creature
     /// and item models, edits an encounter's spawn points and copies a blueprint of the game
-    /// into the module (--editor-copy name.utc names it); --editor-save then saves. Saving writes
+    /// into the module (--editor-copy name.utc names it); --editor-areas resizes the area and
+    /// adds a new one (see <see cref="CaptureEditorAreas"/>); --editor-save then saves. Saving writes
     /// the module: run it on a copy.
     /// </summary>
     async Task CaptureEditor(string dir)
@@ -98,6 +99,8 @@ public partial class Main
 
         if (_args.ContainsKey("editor-small")) await CaptureEditorSmall(dir, editor, stage);
 
+        if (_args.ContainsKey("editor-areas")) await CaptureEditorAreas(dir, editor, stage);
+
         if (_args.ContainsKey("editor-save"))
         {
             // --editor-block-save: another reader that does not allow the file to be replaced, as a program holding the module would.
@@ -120,7 +123,7 @@ public partial class Main
                 await Wait(3.0);
                 await Shot(dir, "editor_5b_saved_again");
             }
-            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small"))
+            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
