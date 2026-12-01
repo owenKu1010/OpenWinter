@@ -131,25 +131,30 @@ public static partial class PartBasedBuilder
     /// <summary>
     /// Whole-body models (appearance.2da MODELTYPE F) hold weapons, shields and torches too: the original shows
     /// them in the hands of NPCs such as the bandits and elf mages (parity/visual, scene torch). They have the
-    /// skeleton's rhand, lhand and lforearm nodes. Returns a copy when something is attached.
+    /// skeleton's rhand, lhand and lforearm nodes. Simple models (S) show none, whatever nodes they have, and the
+    /// others scale them by WEAPONSCALE (nwn.wiki, appearance.2da). Returns a copy when something is attached.
     /// </summary>
     public static ModelData WithHeldItems(ModelData model, Appearance a, ClientContent content, int hiddenEquipmentSlots = 0)
     {
         var held = a.Equipment.Where(e => (e.Slot is SlotRight or SlotLeft) && (e.Slot & hiddenEquipmentSlots) == 0).ToList();
         if (held.Count == 0) return model;
+        var appearances = content.Resources.TwoDA("appearance");
+        if (appearances.Get(a.Type, "MODELTYPE").StartsWith("S", StringComparison.OrdinalIgnoreCase)) return model;
+        float scale = appearances.GetFloat(a.Type, "WEAPONSCALE", 1);
+        if (scale <= 0) scale = 1;
         var copy = PltTinter.ShallowCopy(model);
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
-        foreach (var item in held) AttachHeld(copy, item, content, creatureColors);
+        foreach (var item in held) AttachHeld(copy, item, content, creatureColors, scale);
         return copy;
     }
 
-    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors)
+    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale = 1)
     {
         string bone = item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand";
         // A model without the node (c_fairy) draws no item there: Bone() would fall back to the root, and the item
         // would lie at the model's origin, on the ground under a body that stands above it.
         if (model.FindPart(bone) < 0) return;
-        AttachItem(model, item, content, bone, creatureColors);
+        AttachItem(model, item, content, bone, creatureColors, scale);
     }
 
     /// <summary>
