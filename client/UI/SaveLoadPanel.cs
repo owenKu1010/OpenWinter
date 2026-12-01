@@ -282,6 +282,15 @@ public partial class SaveLoadPanel : UiTheme.Window
         _status.Text = "Saving…";
     }
 
+    /// <summary>Loads the save with that name (scripted captures); false when the list has none.</summary>
+    public bool LoadNamed(string name)
+    {
+        var save = _saves.FirstOrDefault(x => x.Name == name);
+        if (save == null) return false;
+        Load(save);
+        return true;
+    }
+
     void Load(SaveEntry s)
     {
         Session.Request("load-game", new { folder = s.Folder });
