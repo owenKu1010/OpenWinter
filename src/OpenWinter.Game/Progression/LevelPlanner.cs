@@ -306,8 +306,11 @@ public static partial class ProgressionRules
                 // A player learns the row difference, whatever else it was granted. A creature levelled by its
                 // package fills up to the table's total (LevelUpHenchman from a blueprint with none known learns the
                 // whole row: parity suite package_spell_picks).
+                // A player who knows fewer than the table gave up to the level before (an earlier version emptied
+                // the list when the spellbook opened, and the save kept it empty) learns the missing ones as well.
+                int before = KnownCount(w, cls, cc.Level - 1, lvl);
                 int need = player
-                    ? KnownCount(w, cls, cc.Level, lvl) - KnownCount(w, cls, cc.Level - 1, lvl)
+                    ? KnownCount(w, cls, cc.Level, lvl) - Math.Min(before, cc.KnownSpells[lvl].Count)
                     : KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();

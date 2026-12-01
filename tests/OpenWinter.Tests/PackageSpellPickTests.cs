@@ -129,4 +129,25 @@ public class PackageSpellPickTests
         var npc = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: false);
         Assert.False(npc.Spells.ContainsKey(0));
     }
+
+    [DataFact]
+    public void APlayerWhoseKnownSpellsWereLostLearnsThemAgainAtTheNextLevel()
+    {
+        // An earlier version emptied a bard's or sorcerer's known spells when the spellbook opened. The save has
+        // nothing left of them, so the next level-up owes what the table gave up to the level before as well.
+        var (w, c) = Npc(NwRules.ClassSorcerer);
+        var sorc = c.Classes.Single();
+        int had0 = ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 1, 0), had1 = ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 1, 1);
+        Assert.Equal(had0, sorc.KnownSpells[0].Count);
+        for (int lvl = 0; lvl < 10; lvl++) sorc.KnownSpells[lvl].Clear();
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: true);
+        var pick = plan.Spells.Single();
+        Assert.Equal(ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 2, 0), pick.PerLevel.GetValueOrDefault(0));
+        Assert.Equal(ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 2, 1), pick.PerLevel.GetValueOrDefault(1));
+        Assert.True(had1 > 0);
+        // The recommended choice fills all of it.
+        var choice = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer });
+        Assert.DoesNotContain(ProgressionRules.Plan(w, c, choice).Errors, e => e.Code == "spells");
+        Assert.Equal(pick.PerLevel[1], choice.Spells[1].Count);
+    }
 }
