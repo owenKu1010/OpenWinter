@@ -110,7 +110,7 @@ public static partial class PartBasedBuilder
             {
                 case SlotRight:
                 case SlotLeft:
-                    AttachHeld(model, item, content, creatureColors);
+                    AttachHeld(model, item, content, creatureColors, HeldScale(a, content));
                     break;
                 case SlotHead:
                     AttachItem(model, item, content, "head_g", creatureColors, appearance.GetFloat(a.Type, a.Gender == 1 ? "HELMET_SCALE_F" : "HELMET_SCALE_M", 1));
@@ -138,17 +138,19 @@ public static partial class PartBasedBuilder
     {
         var held = a.Equipment.Where(e => (e.Slot is SlotRight or SlotLeft) && (e.Slot & hiddenEquipmentSlots) == 0).ToList();
         if (held.Count == 0) return model;
-        var appearances = content.Resources.TwoDA("appearance");
-        if (appearances.Get(a.Type, "MODELTYPE").StartsWith("S", StringComparison.OrdinalIgnoreCase)) return model;
-        float scale = appearances.GetFloat(a.Type, "WEAPONSCALE", 1);
-        if (scale <= 0) scale = 1;
+        if (content.Resources.TwoDA("appearance").Get(a.Type, "MODELTYPE").StartsWith("S", StringComparison.OrdinalIgnoreCase)) return model;
+        float scale = HeldScale(a, content);
         var copy = PltTinter.ShallowCopy(model);
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
         foreach (var item in held) AttachHeld(copy, item, content, creatureColors, scale);
         return copy;
     }
 
-    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale = 1)
+    /// <summary>The size of what an appearance holds (appearance.2da WEAPONSCALE): halfling 0.8, half-orc 1.3, most 1.</summary>
+    static float HeldScale(Appearance a, ClientContent content) =>
+        content.Resources.TwoDA("appearance").GetFloat(a.Type, "WEAPONSCALE", 1) is var scale and > 0 ? scale : 1;
+
+    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale)
     {
         string bone = item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand";
         // A model without the node (c_fairy) draws no item there: Bone() would fall back to the root, and the item
