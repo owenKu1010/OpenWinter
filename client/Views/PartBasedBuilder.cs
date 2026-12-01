@@ -146,10 +146,8 @@ public static partial class PartBasedBuilder
     static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors)
     {
         string bone = item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand";
-        // Some models name their nodes with a _g suffix (c_curst, c_bodak: rhand_g). One with neither (c_fairy) holds
-        // nothing: Bone() would fall back to the root, and the item would lie at the model's origin, on the ground
-        // under a body that is raised by its own animation.
-        if (model.FindPart(bone) < 0) bone += "_g";
+        // A model without the node (c_fairy) draws no item there: Bone() would fall back to the root, and the item
+        // would lie at the model's origin, on the ground under a body that stands above it.
         if (model.FindPart(bone) < 0) return;
         AttachItem(model, item, content, bone, creatureColors);
     }
