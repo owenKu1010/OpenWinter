@@ -7,18 +7,24 @@ namespace OpenWinter.Aurora.Resources;
 public sealed record GamePaths(string GameRoot, string UserRoot, string Language = "en")
 {
     /// <summary>
+    /// One of the user's data folders ("modules", "hak", "override", ...): where nwn.ini's [Alias] moved it, as the
+    /// original reads it, otherwise the folder of that name under <see cref="UserRoot"/>.
+    /// </summary>
+    public string UserFolder(string name) => UserFolders.Alias(UserRoot, name) ?? Path.Combine(UserRoot, name);
+
+    /// <summary>
     /// The hak's file. Names come from modules and servers, so one that is not a plain file name (a path, a drive,
     /// "..") resolves to nothing: the returned path is empty and does not exist.
     /// </summary>
     public string Hak(string name) => !IsPlainName(name) ? "" :
-        Find(Path.Combine(UserRoot, "hak"), name + ".hak")
+        Find(UserFolder("hak"), name + ".hak")
         ?? Find(Path.Combine(GameRoot, "data", "hak"), name + ".hak")
         ?? Find(Path.Combine(GameRoot, "data", "hk"), name + ".hak") // where the install keeps the premium modules' haks
         ?? Workshop("hak", name + ".hak")
         ?? Path.Combine(GameRoot, "data", "hak", name + ".hak");
 
     public string? Tlk(string name) => !IsPlainName(name) ? null :
-        Find(Path.Combine(UserRoot, "tlk"), name + ".tlk") ?? Find(Path.Combine(GameRoot, "data", "tlk"), name + ".tlk")
+        Find(UserFolder("tlk"), name + ".tlk") ?? Find(Path.Combine(GameRoot, "data", "tlk"), name + ".tlk")
         ?? Workshop("tlk", name + ".tlk");
 
     /// <summary>
@@ -88,7 +94,7 @@ public sealed record GamePaths(string GameRoot, string UserRoot, string Language
         string full;
         try { full = Path.GetFullPath(path); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
-        var folders = new[] { Path.Combine(UserRoot, "modules"), Path.Combine(GameRoot, "data", "nwm"), Path.Combine(GameRoot, "data", "mod"), extraFolder };
+        var folders = new[] { UserFolder("modules"), Path.Combine(UserRoot, "modules"), Path.Combine(GameRoot, "data", "nwm"), Path.Combine(GameRoot, "data", "mod"), extraFolder };
         foreach (var folder in folders)
         {
             if (string.IsNullOrEmpty(folder)) continue;
@@ -131,7 +137,7 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Base game sources, lowest priority: user override, EE texture packs, KEY/BIFs.</summary>
     public void AddBaseGame(bool includeUserOverride = true)
     {
-        if (includeUserOverride) Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+        if (includeUserOverride) Add(new DirectorySource(Paths.UserFolder("override")));
         // nwn_retail.key (data/ovr.bif) patches the base data: newer classes/spells/skills/ruleset 2DAs, damagetypes.2da, ...
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
@@ -141,7 +147,7 @@ public sealed partial class ResMan : IDisposable
         if (Directory.Exists(langOvr)) Add(new DirectorySource(langOvr));
         Add(new DirectorySource(Path.Combine(Paths.GameRoot, "ovr")));
         // Loose content folders: user music and portraits, then the install's music, ambient and portraits.
-        foreach (var dir in new[] { Path.Combine(Paths.UserRoot, "music"), Path.Combine(Paths.UserRoot, "portraits"),
+        foreach (var dir in new[] { Paths.UserFolder("music"), Paths.UserFolder("portraits"),
                      Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") })
             if (Directory.Exists(dir)) Add(new DirectorySource(dir));
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
@@ -166,7 +172,7 @@ public sealed partial class ResMan : IDisposable
         IResourceSource? module = null;
         try
         {
-            var dev = Path.Combine(paths.UserRoot, "development");
+            var dev = paths.UserFolder("development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
             module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
             var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));

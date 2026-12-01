@@ -391,7 +391,7 @@ public partial class Main : Node3D
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
         hud.AddChild(saves);
-        var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
+        var select = CharacterSelectPanel.Create(_session, _paths.UserFolder("localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));
         if (_server != null)

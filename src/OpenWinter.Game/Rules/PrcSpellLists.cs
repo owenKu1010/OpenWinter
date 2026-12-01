@@ -277,8 +277,8 @@ public static class PrcSpellLists
                 roots.Add(Path.Combine(exeDir, "userdata", "saves"));
                 roots.Add(Path.Combine(exeDir, "userdata", "localvault"));
             }
-            roots.Add(Path.Combine(w.Resources.Paths.UserRoot, "saves"));
-            roots.Add(Path.Combine(w.Resources.Paths.UserRoot, "localvault"));
+            roots.Add(w.Resources.Paths.UserFolder("saves"));
+            roots.Add(w.Resources.Paths.UserFolder("localvault"));
 
             string want = c.Name?.ToString() ?? "";
             if (want.Length == 0) { SaveDebug = "the character has no name; the saves are not scanned"; return _saveMap; }

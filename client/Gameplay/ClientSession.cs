@@ -150,8 +150,8 @@ public partial class ClientSession : Node3D
                 ModuleName = w.ModuleName;
                 _welcome = w;
                 var sync = new ContentSync(
-                    [System.IO.Path.Combine(Paths.UserRoot, "hak"), System.IO.Path.Combine(Paths.GameRoot, "data", "hak")],
-                    [System.IO.Path.Combine(Paths.UserRoot, "tlk"), System.IO.Path.Combine(Paths.GameRoot, "data", "tlk")],
+                    [Paths.UserFolder("hak"), System.IO.Path.Combine(Paths.GameRoot, "data", "hak")],
+                    [Paths.UserFolder("tlk"), System.IO.Path.Combine(Paths.GameRoot, "data", "tlk")],
                     ProjectSettings.GlobalizePath("user://content"));
                 sync.Plan(w.Files);
                 if (sync.Done) { InstallContent(w, sync); break; }
