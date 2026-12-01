@@ -186,6 +186,9 @@ public partial class Main
             await Shot(dir, "23_sheet_feats");
         }
         if (_args.ContainsKey("verify-save") && !await VerifySaveLoad(dir)) return 6;
+        if (_args.ContainsKey("verify-feats") || _args.ContainsKey("verify-spells")) VerifyGrant(cls);
+        if (_args.ContainsKey("verify-meta")) { await VerifyMetamagic(dir, cls); return 0; }
+        if (_args.ContainsKey("verify-nui")) { await VerifyNui(dir); return 0; }
         Character.Close();
         Spellbook.Toggle();
         await Wait(1.5);
