@@ -3,35 +3,34 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
-/// <summary>The two clocks (action time and rule time) of turn-based combat: the same unless a step hook holds the rule clock.</summary>
+/// <summary>The two clocks of turn-based combat: Time runs always, RuleTime (effects, timers, heartbeats) is the same unless a step hook holds it.</summary>
 public class ForkTurnClockTests
 {
-    static World Fresh(ModuleTransitionTests.Fixture f) => f.Server.World;
-
     [Fact]
     public void WithoutAHookBothClocksRunTogether()
     {
         using var f = new ModuleTransitionTests.Fixture();
-        var w = Fresh(f);
-        double t0 = w.Time, a0 = w.ActionTime;
+        var w = f.Server.World;
+        double t0 = w.Time, r0 = w.RuleTime;
         for (int i = 0; i < 20; i++) w.Step(0.05f);
-        Assert.Equal(w.Time - t0, w.ActionTime - a0, 6);
+        Assert.Equal(w.Time - t0, w.RuleTime - r0, 6);
         Assert.True(w.Time > t0);
+        Assert.Equal(w.GameTime, w.ActionGameTime, 6);
     }
 
     [Fact]
-    public void HeldRuleClockStopsTimersButNotActionTime()
+    public void HeldRuleClockStopsTimersAndEffectsButNotTime()
     {
         using var f = new ModuleTransitionTests.Fixture();
-        var w = Fresh(f);
+        var w = f.Server.World;
         bool fired = false;
         w.After(0.5, () => fired = true);
         w.RuleStep = _ => 0;
-        double t = w.Time, a = w.ActionTime;
+        double t = w.Time, r = w.RuleTime;
         for (int i = 0; i < 40; i++) w.Step(0.05f);
         Assert.False(fired);
-        Assert.Equal(t, w.Time);
-        Assert.True(w.ActionTime > a + 1.9);
+        Assert.Equal(r, w.RuleTime);
+        Assert.True(w.Time > t + 1.9);
         w.RuleStep = null;
         for (int i = 0; i < 20; i++) w.Step(0.05f);
         Assert.True(fired);

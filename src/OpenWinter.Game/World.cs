@@ -65,16 +65,20 @@ public sealed partial class World
     /// <summary>Seconds since the module started.</summary>
     public double Time { get; private set; }
     /// <summary>The world timer delayed commands run on: Time plus the jumps SetTime and SetCalendar made.</summary>
-    public double GameTime => Time + _skipped;
+    public double GameTime => RuleTime + _skipped;
     double _skipped;
 
     /// <summary>
-    /// Seconds of action time since the module started (a fork addition for turn-based combat). Movement and the action queues run on
-    /// it; <see cref="Time"/> is the rule clock (effects, calendar, timers, heartbeats). They are the same unless <see cref="RuleStep"/> is set.
+    /// Seconds of rule time (a fork addition for turn-based combat): what effects, timers, heartbeats and the calendar run on. It is the
+    /// same as <see cref="Time"/> unless <see cref="RuleStep"/> is set, so that a turn-based encounter can hold it while animations play.
     /// </summary>
-    public double ActionTime { get; private set; }
-    /// <summary>Turns the seconds of a step into the seconds the rule clock advances (null: all of them). Set only while a turn-based encounter holds the world.</summary>
+    public double RuleTime { get; private set; }
+    /// <summary>A save from before the two clocks has no rule time: it was the same as <see cref="Time"/>.</summary>
+    public void SyncRuleTime() => RuleTime = Time;
+    /// <summary>Turns the seconds of a step into the seconds the rule clock advances (null: all of them). Set only while a turn-based encounter holds the rules.</summary>
     public Func<float, float>? RuleStep;
+    /// <summary>Time plus the jumps, on the action clock: what waits inside action queues run on.</summary>
+    public double ActionGameTime => Time + _skipped;
 
     /// <summary>The clock jumped forward (SetTime, SetCalendar): everything due on the way comes due now.</summary>
     public void SkipTime(double seconds)
@@ -473,8 +477,8 @@ public sealed partial class World
     void StepCore(float dt)
     {
         float rule = RuleStep?.Invoke(dt) ?? dt;
-        ActionTime += dt;
-        Time += rule;
+        Time += dt;
+        RuleTime += rule;
         Clock.Advance(rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).
@@ -504,7 +508,7 @@ public sealed partial class World
         if (Profile != null) t0 = Measure("heartbeats", t0);
         foreach (var system in Systems)
         {
-            system.Step(rule);
+            system.Step(dt);
             if (Profile != null) t0 = Measure(system.GetType().Name, t0);
         }
         foreach (var area in Areas)

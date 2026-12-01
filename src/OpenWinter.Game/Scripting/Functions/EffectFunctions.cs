@@ -294,7 +294,7 @@ static class EffectFunctions
         if (!e.IsValid || e.DurationType != K(c).Temporary) return 0;
         // A copy that was never applied has its whole duration left.
         if (e.Target == GameObject.InvalidId && e.ExpiresAt == 0) return (int)e.Duration;
-        return (int)Math.Max(0, e.ExpiresAt - c.World.Time);
+        return (int)Math.Max(0, e.ExpiresAt - c.World.RuleTime);
     }
     [NwFunc("GetEffectInteger")] static object? Int(Call c) => c.I(1) is >= 0 and < 8 ? ReportedInts(c, c.E(0))[c.I(1)] : 0;
     [NwFunc("GetEffectFloat")] static object? Float(Call c) => c.I(1) >= 0 && c.I(1) < c.E(0).Floats.Length ? c.E(0).Floats[c.I(1)] : 0f;
