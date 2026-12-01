@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 4 | `Grant` 的期限可加条件 |
 | 3 | `Grant`、`Revoke`、`Granted` |
 | 2 | `CreatureInfo`、`Rule` |
 | 1 | `ApiLevel`、`Supports`；在此之前就有的 `JumpArc`、`HearsVoice` |
@@ -62,6 +63,7 @@
 - 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills。AC、攻击还没做。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
+- 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
 - 来源：1–64 字，不以 `/` 结尾，例如 `dervish/ac`。同一来源对同一项目再给＝替换，给 0＝收回，所以脚本重跑几次都一样。
 - 叠加照 3.5：同类型取最高；dodge、circumstance、untyped 不同来源相加；减值不同来源相加；同一来源对同一件事只算一次。
 - 不受原版属性、豁免、技能加值上限限制（那些上限管装备与效果）。
