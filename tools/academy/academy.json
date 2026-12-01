@@ -170,7 +170,7 @@
           ],
           "facing": 270,
           "name": "传送石",
-          "description": "在庭院里的几个地点之间传送。",
+          "description": "传送到庭院里的几个地点、木人场与施法场。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_portal"
@@ -427,6 +427,899 @@
           ],
           "facing": 0,
           "name": "杂货店"
+        }
+      ]
+    },
+    {
+      "resref": "ac_dummy",
+      "tag": "AC_DUMMY",
+      "name": "木人场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTTTT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TTTTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_D_START",
+          "at": [
+            40,
+            15
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_D_FOE1",
+          "at": [
+            60,
+            19
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "WP_D_FOE2",
+          "at": [
+            60,
+            16
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "WP_D_FOE3",
+          "at": [
+            60,
+            22
+          ],
+          "facing": 180
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_D_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            40,
+            20
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "恢复靶子、治疗、休息、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_dummy"
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_D_AC10",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 10",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            15,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 0
+        },
+        {
+          "tag": "TG_D_AC15",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 15",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            23,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 5
+        },
+        {
+          "tag": "TG_D_AC20",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 20",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            31,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 10
+        },
+        {
+          "tag": "TG_D_AC25",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 25",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            39,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 15
+        },
+        {
+          "tag": "TG_D_AC30",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 30",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            47,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 20
+        },
+        {
+          "tag": "TG_D_AC35",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 35",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            55,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 25
+        },
+        {
+          "tag": "TG_D_AC40",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 40",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            15,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 30
+        },
+        {
+          "tag": "TG_D_AC45",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 45",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            23,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 35
+        },
+        {
+          "tag": "TG_D_AC50",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 50",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            31,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 40
+        },
+        {
+          "tag": "TG_D_AC60",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 60",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            39,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 50
+        },
+        {
+          "tag": "TG_D_AC70",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 70",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            47,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 60
+        },
+        {
+          "tag": "TG_D_AC80",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 80",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            55,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 70
+        },
+        {
+          "tag": "TG_D_DR",
+          "template": "nw_bandit001",
+          "name": "靶子：伤害减免 10／+1",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            63,
+            30
+          ],
+          "facing": 270,
+          "ints": {
+            "AC_REDUCE": 10
+          }
+        },
+        {
+          "tag": "TG_D_UNDEAD",
+          "template": "nw_zombie01",
+          "name": "靶子：不死",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            63,
+            42
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_TINY",
+          "template": "nw_rat001",
+          "name": "靶子：超小型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            15,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_SMALL",
+          "template": "nw_goblina",
+          "name": "靶子：小型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            25,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_MEDIUM",
+          "template": "nw_bandit001",
+          "name": "靶子：中型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            36,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_LARGE",
+          "template": "nw_ogre01",
+          "name": "靶子：大型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            48,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_HUGE",
+          "template": "nw_gntfire",
+          "name": "靶子：超大型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            61,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "FO_D_SHIELD",
+          "template": "nw_bandit001",
+          "name": "拿盾的对手",
+          "hp": 60,
+          "level": 3,
+          "strength": 14,
+          "equip": {
+            "right": "nw_wswls001",
+            "left": "nw_ashlw001",
+            "chest": "nw_aarcl004"
+          }
+        },
+        {
+          "tag": "FO_D_GREAT",
+          "template": "nw_bandit001",
+          "name": "拿巨剑的对手",
+          "hp": 60,
+          "level": 3,
+          "strength": 14,
+          "equip": {
+            "right": "nw_wswgs001",
+            "chest": "nw_aarcl004"
+          }
+        },
+        {
+          "tag": "FO_D_DOUBLE",
+          "template": "nw_bandit001",
+          "name": "拿双头剑的对手",
+          "hp": 60,
+          "level": 3,
+          "strength": 14,
+          "equip": {
+            "right": "nw_wdbsw001",
+            "chest": "nw_aarcl004"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_spell",
+      "tag": "AC_SPELL",
+      "name": "施法场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTTTTTTTT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TTTTTTTTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_S_START",
+          "at": [
+            16,
+            40
+          ],
+          "facing": 0
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_S_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            16,
+            34
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "恢复靶子、治疗、休息、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_spell"
+          }
+        },
+        {
+          "tag": "SG_S_R8",
+          "template": "plc_signpost",
+          "at": [
+            24,
+            65
+          ],
+          "facing": 270,
+          "name": "8 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R16",
+          "template": "plc_signpost",
+          "at": [
+            32,
+            65
+          ],
+          "facing": 270,
+          "name": "16 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R20",
+          "template": "plc_signpost",
+          "at": [
+            36,
+            65
+          ],
+          "facing": 270,
+          "name": "20 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R40",
+          "template": "plc_signpost",
+          "at": [
+            56,
+            65
+          ],
+          "facing": 270,
+          "name": "40 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R80",
+          "template": "plc_signpost",
+          "at": [
+            96,
+            65
+          ],
+          "facing": 270,
+          "name": "80 米",
+          "onUsed": "ow_ac_sign"
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_S_C1",
+          "template": "nw_bandit001",
+          "name": "聚靶 1",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31.5,
+            37.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C2",
+          "template": "nw_bandit001",
+          "name": "聚靶 2",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            37.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C3",
+          "template": "nw_bandit001",
+          "name": "聚靶 3",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36.5,
+            37.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C4",
+          "template": "nw_bandit001",
+          "name": "聚靶 4",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31.5,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C5",
+          "template": "nw_bandit001",
+          "name": "聚靶 5",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C6",
+          "template": "nw_bandit001",
+          "name": "聚靶 6",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36.5,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C7",
+          "template": "nw_bandit001",
+          "name": "聚靶 7",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31.5,
+            42.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C8",
+          "template": "nw_bandit001",
+          "name": "聚靶 8",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            42.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C9",
+          "template": "nw_bandit001",
+          "name": "聚靶 9",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36.5,
+            42.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_W1",
+          "template": "nw_bandit001",
+          "name": "外圈靶：9 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            43,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_W2",
+          "template": "nw_bandit001",
+          "name": "外圈靶：12 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            46,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_FRIEND1",
+          "template": "nw_bandit001",
+          "name": "友方靶",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            45
+          ],
+          "facing": 180,
+          "friend": true
+        },
+        {
+          "tag": "TG_S_L1",
+          "template": "nw_bandit001",
+          "name": "直线靶 1",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            26,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L2",
+          "template": "nw_bandit001",
+          "name": "直线靶 2",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L3",
+          "template": "nw_bandit001",
+          "name": "直线靶 3",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L4",
+          "template": "nw_bandit001",
+          "name": "直线靶 4",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            41,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L5",
+          "template": "nw_bandit001",
+          "name": "直线靶 5",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            46,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R8",
+          "template": "nw_bandit001",
+          "name": "射程靶：8 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            24,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R16",
+          "template": "nw_bandit001",
+          "name": "射程靶：16 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            32,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R20",
+          "template": "nw_bandit001",
+          "name": "射程靶：20 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R40",
+          "template": "nw_bandit001",
+          "name": "射程靶：40 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            56,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R80",
+          "template": "nw_bandit001",
+          "name": "射程靶：80 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            96,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_ACID",
+          "template": "nw_bandit001",
+          "name": "靶子：强酸抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            18
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 16
+          }
+        },
+        {
+          "tag": "TG_S_COLD",
+          "template": "nw_bandit001",
+          "name": "靶子：寒冷抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            24
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 32
+          }
+        },
+        {
+          "tag": "TG_S_ELEC",
+          "template": "nw_bandit001",
+          "name": "靶子：闪电抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            30
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 128
+          }
+        },
+        {
+          "tag": "TG_S_FIRE",
+          "template": "nw_bandit001",
+          "name": "靶子：火焰抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            36
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 256
+          }
+        },
+        {
+          "tag": "TG_S_SONIC",
+          "template": "nw_bandit001",
+          "name": "靶子：音波抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            42
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 2048
+          }
+        },
+        {
+          "tag": "TG_S_FIREIM",
+          "template": "nw_bandit001",
+          "name": "靶子：火焰免疫",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            48
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_IMMUNE": 256
+          }
+        },
+        {
+          "tag": "TG_S_SR",
+          "template": "nw_bandit001",
+          "name": "靶子：法术抗力 25",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            94,
+            20
+          ],
+          "facing": 0,
+          "ints": {
+            "AC_SR": 25
+          }
+        },
+        {
+          "tag": "TG_S_UNDEAD",
+          "template": "nw_zombie01",
+          "name": "靶子：不死",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            94,
+            28
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK1",
+          "template": "nw_bandit001",
+          "name": "弱靶 1",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            94,
+            40
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK2",
+          "template": "nw_bandit001",
+          "name": "弱靶 2",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            94,
+            43
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK3",
+          "template": "nw_bandit001",
+          "name": "弱靶 3",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            97,
+            40
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK4",
+          "template": "nw_bandit001",
+          "name": "弱靶 4",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            97,
+            43
+          ],
+          "facing": 0
         }
       ]
     }
@@ -841,6 +1734,8 @@
             0,
             1,
             2,
+            4,
+            5,
             3
           ]
         }
@@ -864,8 +1759,577 @@
         {
           "text": "不用了。",
           "entries": []
+        },
+        {
+          "text": "木人场。",
+          "script": "ow_ac_go_dummy",
+          "entries": []
+        },
+        {
+          "text": "施法场。",
+          "script": "ow_ac_go_spell",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_dummy": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "木人场。靶子只照规则借机攻击，不会还手，倒下一轮后回来。对手会还手，倒下不会回来。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "恢复全部靶子。",
+          "script": "ow_ac_tgback",
+          "entries": []
+        },
+        {
+          "text": "来一个拿盾的对手。",
+          "script": "ow_ac_fo1",
+          "entries": []
+        },
+        {
+          "text": "来一个拿巨剑的对手。",
+          "script": "ow_ac_fo2",
+          "entries": []
+        },
+        {
+          "text": "来一个拿双头剑的对手。",
+          "script": "ow_ac_fo3",
+          "entries": []
+        },
+        {
+          "text": "来三个拿盾的对手。",
+          "script": "ow_ac_fo4",
+          "entries": []
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": []
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": []
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": []
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_spell": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "施法场。中间是聚靶，南边是直线靶，北边是射程靶，东边是抗力、不死与弱靶。靶子只照规则借机攻击，不会还手，倒下一轮后回来。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "恢复全部靶子。",
+          "script": "ow_ac_tgback",
+          "entries": []
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": []
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": []
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
         }
       ]
     }
-  }
+  },
+  "tests": [
+    {
+      "id": "B6",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C1",
+        "TG_S_C2",
+        "TG_S_C3",
+        "TG_S_C4",
+        "TG_S_C5",
+        "TG_S_C6",
+        "TG_S_C7",
+        "TG_S_C8",
+        "TG_S_C9",
+        "TG_S_W1",
+        "TG_S_W2"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "对聚靶 5 放一般火球，再放加宽火球。",
+      "expect": "一般火球打不到两个外圈靶，加宽的打得到。",
+      "button": ""
+    },
+    {
+      "id": "B7",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "放强效的单体伤害法术，和没强效的比。",
+      "expect": "强效伤害比较高，多打几次比平均。",
+      "button": ""
+    },
+    {
+      "id": "B8",
+      "area": "ac_spell",
+      "at": [
+        16,
+        62
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_R8",
+        "TG_S_R16",
+        "TG_S_R20",
+        "TG_S_R40",
+        "TG_S_R80"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "对 16 米靶放近距离法术，一般与扩大各一次。",
+      "expect": "一般的要走近才放，扩大的站着就放。",
+      "button": ""
+    },
+    {
+      "id": "B10",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C1",
+        "TG_S_C2",
+        "TG_S_C3",
+        "TG_S_C4",
+        "TG_S_C5",
+        "TG_S_C6",
+        "TG_S_C7",
+        "TG_S_C8",
+        "TG_S_C9"
+      ],
+      "level": 11,
+      "rules": "both",
+      "do": "连锁法术打聚靶 5。",
+      "expect": "旁边的聚靶也中，次要目标伤害较低。",
+      "button": ""
+    },
+    {
+      "id": "B11",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 15,
+      "rules": "both",
+      "do": "双生法术打聚靶 4。",
+      "expect": "效果出现两次。",
+      "button": ""
+    },
+    {
+      "id": "B12",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 13,
+      "rules": "both",
+      "do": "重复法术打聚靶 4。",
+      "expect": "下一轮自动再放一次。",
+      "button": ""
+    },
+    {
+      "id": "B13",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "延迟法术打聚靶 4。",
+      "expect": "靶子身上有效果图标，过指定轮数才发动。",
+      "button": ""
+    },
+    {
+      "id": "B14",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4",
+        "TG_S_C5"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "分裂射线打聚靶 4。",
+      "expect": "多一道射线。",
+      "button": ""
+    },
+    {
+      "id": "B15",
+      "area": "ac_spell",
+      "at": [
+        68,
+        36
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_FIRE",
+        "TG_S_FIREIM",
+        "TG_S_COLD"
+      ],
+      "level": 7,
+      "rules": "both",
+      "do": "火球打火焰免疫靶，再用换成寒冷的火球打。",
+      "expect": "一般的没有伤害，换成寒冷的有伤害；寒冷抗力靶少受 20。",
+      "button": ""
+    },
+    {
+      "id": "B16",
+      "area": "ac_spell",
+      "at": [
+        16,
+        20
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_L1",
+        "TG_S_L2",
+        "TG_S_L3",
+        "TG_S_L4",
+        "TG_S_L5"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "塑形成直线的火球朝正东放。",
+      "expect": "五个直线靶都中。",
+      "button": ""
+    },
+    {
+      "id": "B17",
+      "area": "ac_spell",
+      "at": [
+        104,
+        42
+      ],
+      "facing": 180,
+      "targets": [
+        "TG_S_WEAK1",
+        "TG_S_WEAK2",
+        "TG_S_WEAK3",
+        "TG_S_WEAK4"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "打开非致命替换，用火球打弱靶。",
+      "expect": "弱靶昏倒而不死；恢复全部靶子后回来。",
+      "button": ""
+    },
+    {
+      "id": "B18",
+      "area": "ac_spell",
+      "at": [
+        104,
+        42
+      ],
+      "facing": 180,
+      "targets": [
+        "TG_S_WEAK1"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "弱靶昏迷时存档、读档。",
+      "expect": "仍然昏迷，之后正常恢复。",
+      "button": ""
+    },
+    {
+      "id": "D1",
+      "area": "ac_dummy",
+      "at": [
+        40,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "对手打你时用 5 尺快步走开。",
+      "expect": "走开不吃借机攻击。",
+      "button": "来一个拿盾的对手"
+    },
+    {
+      "id": "D3",
+      "area": "ac_dummy",
+      "at": [
+        44,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 3,
+      "rules": "both",
+      "do": "被三个对手围住时快步离开再施法。",
+      "expect": "快步离开后施法不吃借机攻击。",
+      "button": "来三个拿盾的对手"
+    },
+    {
+      "id": "D4",
+      "area": "ac_dummy",
+      "at": [
+        48,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_GREAT"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "用击破武器打对手的巨剑。",
+      "expect": "打几次能打坏，讯息清楚。",
+      "button": "来一个拿巨剑的对手"
+    },
+    {
+      "id": "D5",
+      "area": "ac_dummy",
+      "at": [
+        36,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "打开“绊倒失败：丢武器”，绊摔对手。",
+      "expect": "失败时的讯息与开关一致。",
+      "button": "来一个拿盾的对手"
+    },
+    {
+      "id": "D6",
+      "area": "ac_dummy",
+      "at": [
+        15,
+        26
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "双头武器附魔后翻转，各打几下。",
+      "expect": "主手、副手各打出自己的属性。",
+      "button": ""
+    },
+    {
+      "id": "D8",
+      "area": "ac_dummy",
+      "at": [
+        52,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "在对手身边射箭。",
+      "expect": "引发借机攻击。",
+      "button": "来一个拿盾的对手"
+    },
+    {
+      "id": "D9",
+      "area": "ac_dummy",
+      "at": [
+        17,
+        26
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "武僧空手与拿剑各用一次震慑拳。",
+      "expect": "空手能用，拿剑没作用。",
+      "button": ""
+    },
+    {
+      "id": "D2-1",
+      "area": "ac_dummy",
+      "at": [
+        19,
+        26
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 6,
+      "rules": "both",
+      "do": "有猴爪，单手拿巨剑、副手拿盾打靶。",
+      "expect": "攻击 -2，没有 1.5 倍力量。",
+      "button": ""
+    },
+    {
+      "id": "D2-4",
+      "area": "ac_dummy",
+      "at": [
+        32,
+        24
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 3,
+      "rules": "both",
+      "do": "在靶子 30 米内用快速增益。",
+      "expect": "不能用，有提示。",
+      "button": ""
+    },
+    {
+      "id": "G6",
+      "area": "ac_dummy",
+      "at": [
+        48,
+        52
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_TINY",
+        "TG_D_SMALL",
+        "TG_D_MEDIUM",
+        "TG_D_LARGE",
+        "TG_D_HUGE"
+      ],
+      "level": 3,
+      "rules": "both",
+      "do": "抓住各体型的靶子，用绳技绑。",
+      "expect": "照体型差成功或失败，讯息清楚。",
+      "button": ""
+    },
+    {
+      "id": "G9",
+      "area": "ac_dummy",
+      "at": [
+        36,
+        52
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_SMALL",
+        "TG_D_MEDIUM",
+        "TG_D_LARGE"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "丢捕网。",
+      "expect": "丢中的被缠住，能挣脱。",
+      "button": ""
+    }
+  ]
 }

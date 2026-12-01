@@ -11,11 +11,19 @@ sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "w
 sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facing, string Name, string Description = "", int Appearance = -1,
     string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null);
 sealed record StoreSpec(string Tag, string Template, float[] At, float Facing, string Name);
+/// <summary>
+/// A creature made from an original blueprint. A target (TG_) stands where it is put, carries nothing, has no scripts but
+/// its spawn and death, and comes back; a foe (FO_) only becomes a blueprint, for the desks to create.
+/// </summary>
+sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int Level, float[]? At = null, float Facing = 270, int NaturalAc = 0,
+    bool Friend = false, Dictionary<string, int>? Ints = null, Dictionary<string, string>? Equip = null, int Strength = 10);
+/// <summary>A place to run one item of the field test list from: where to stand, at what, and what to see.</summary>
+sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
-    List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null);
+    List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
-sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs);
+sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests);
 
 static class Build
 {
@@ -40,7 +48,23 @@ static class Build
             entries.Add(new ErfEntry(name, ResType.FromExtension(ext), data));
         }
         AddScripts(Path.Combine(source, "scripts"), rm, Add);
-        var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)).Concat((a.Stores ?? []).Select(st => st.Tag)));
+        // Each test has its own place to stand, each target the place it comes back to.
+        for (int i = 0; i < spec.Areas.Count; i++)
+        {
+            var a = spec.Areas[i];
+            spec.Areas[i] = a with
+            {
+                Waypoints = (a.Waypoints ?? []).Concat(spec.Tests.Where(t => t.Area == a.Resref).Select(t => new PointSpec("WP_" + t.Id, t.At, t.Facing)))
+                    .Concat((a.Creatures ?? []).Where(c => c.At != null).Select(c => new PointSpec("SP_" + c.Tag[3..], c.At!, c.Facing))).ToList(),
+            };
+        }
+        var made = spec.Areas.SelectMany(a => a.Creatures ?? []).Select(c => c.Tag).ToHashSet();
+        foreach (var t in spec.Tests)
+        {
+            if (spec.Areas.All(a => a.Resref != t.Area)) throw new InvalidDataException($"test {t.Id}: no area {t.Area}");
+            foreach (var target in t.Targets.Where(x => !made.Contains(x))) throw new InvalidDataException($"test {t.Id}: no target {target}");
+        }
+        var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)).Concat((a.Stores ?? []).Select(st => st.Tag)).Concat((a.Creatures ?? []).Select(c => c.Tag)));
         if (tags.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new InvalidDataException($"tag used twice: {twice.Key}");
         foreach (var area in spec.Areas)
         {
@@ -50,6 +74,7 @@ static class Build
             var gic = new GffStruct();
             foreach (var list in GitLists) gic.SetList(list, []);
             Add(area.Resref, "gic", Gff.Write(gic, "GIC "));
+            foreach (var c in area.Creatures ?? []) Add(Blueprint(c), "utc", Gff.Write(Creature(c, rm), "UTC "));
         }
         foreach (var (name, dialog) in spec.Dialogs) Add(name, "dlg", Gff.Write(Dialog(dialog), "DLG "));
         Add("module", "ifo", Gff.Write(Ifo(spec), "IFO "));
@@ -74,6 +99,7 @@ static class Build
         {
             texts.Add(a.Name);
             texts.AddRange((a.Stores ?? []).Select(st => st.Name));
+            texts.AddRange((a.Creatures ?? []).Select(c => c.Name));
             foreach (var p in a.Placeables ?? [])
             {
                 texts.Add(p.Name);
@@ -202,7 +228,44 @@ static class Build
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
             git.GetList("StoreList").Add(g);
         }
+        foreach (var c in (a.Creatures ?? []).Where(c => c.At != null))
+        {
+            var g = Creature(c, rm);
+            float facing = Radians(c.Facing);
+            g.StructType = 4;
+            g.SetFloat("XPosition", c.At![0]).SetFloat("YPosition", c.At[1]).SetFloat("ZPosition", a.Ground)
+                .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
+            git.GetList("Creature List").Add(g);
+        }
         return (are, git);
+    }
+
+    /// <summary>The blueprint of TG_D_AC10 is ac_d_ac10; scripts derive it the same way.</summary>
+    static string Blueprint(CreatureSpec c) => "ac_" + c.Tag[3..].ToLowerInvariant();
+
+    static GffStruct Creature(CreatureSpec c, ResMan rm)
+    {
+        if (!c.Tag.StartsWith("TG_") && !c.Tag.StartsWith("FO_")) throw new InvalidDataException($"{c.Tag}: a creature's tag starts with TG_ or FO_");
+        bool target = c.Tag.StartsWith("TG_");
+        if (target != (c.At != null)) throw new InvalidDataException($"{c.Tag}: targets have a place, foes none");
+        var g = Gff.Read(rm.Read(c.Template, ResType.Utc) ?? throw new FileNotFoundException(c.Template + ".utc"));
+        foreach (var label in new[] { "ItemList", "Equip_ItemList", "FeatList", "SpecAbilityList", "SkillList", "VarTable" })
+            if (target || label is not ("FeatList" or "SkillList")) g.SetList(label, []);
+        if (target) foreach (var f in g.Fields.Where(f => f.Type == GffType.ResRef && f.Label.StartsWith("Script", StringComparison.Ordinal))) f.Value = "";
+        foreach (var (slot, item) in c.Equip ?? [])
+            g.GetList("Equip_ItemList").Add(new GffStruct(slot switch { "chest" => 2u, "right" => 16u, "left" => 32u, _ => throw new InvalidDataException(slot) }).SetResRef("EquippedRes", item));
+        var classes = g.GetList("ClassList");
+        classes.RemoveRange(1, classes.Count - 1);
+        classes[0].SetShort("ClassLevel", (short)c.Level);
+        foreach (var f in new[] { "Str", "Dex", "Con", "Int", "Wis", "Cha" }) g.SetByte(f, (byte)(f == "Str" ? c.Strength : 10));
+        foreach (var f in new[] { "fortbonus", "refbonus", "willbonus" }) g.SetShort(f, 0);
+        g.SetString("Tag", c.Tag).SetResRef("TemplateResRef", Blueprint(c)).SetLocString("FirstName", new LocString(c.Name)).SetLocString("LastName", new LocString(""))
+            .SetResRef("Conversation", "").SetByte("NaturalAC", (byte)c.NaturalAc).SetFloat("ChallengeRating", 0).SetInt("CRAdjust", 0)
+            .SetShort("HitPoints", (short)c.Hp).SetShort("CurrentHitPoints", (short)c.Hp).SetShort("MaxHitPoints", (short)c.Hp)
+            .SetWord("FactionID", c.Friend ? (ushort)5 : (ushort)1).SetByte("Plot", 0).SetByte("IsImmortal", 0).SetByte("Lootable", 0)
+            .SetDWord("DecayTime", 5000).SetList("VarTable", Variables(c.Ints, null));
+        if (target) g.SetResRef("ScriptSpawn", "ow_ac_tg").SetResRef("ScriptDeath", "ow_ac_tgdead").SetResRef("ScriptAttacked", "ow_ac_tgcalm").SetResRef("ScriptDamaged", "ow_ac_tgcalm").SetResRef("ScriptHeartbeat", "ow_ac_tgcalm");
+        return g;
     }
 
     static GffStruct Placeable(PlaceableSpec p, ResMan rm, float ground)
@@ -271,12 +334,12 @@ static class Build
         return ifo;
     }
 
-    /// <summary>The five factions every module has.</summary>
+    /// <summary>The five factions every module has, and the targets that count as friends.</summary>
     static GffStruct Factions()
     {
-        string[] names = ["PC", "Hostile", "Commoner", "Merchant", "Defender"];
+        string[] names = ["PC", "Hostile", "Commoner", "Merchant", "Defender", "Friend"];
         // Row: whose opinion; column: of whom.
-        int[][] opinion = [[100, 0, 50, 50, 50], [0, 100, 0, 0, 0], [50, 0, 100, 50, 100], [50, 0, 50, 100, 100], [50, 0, 100, 100, 100]];
+        int[][] opinion = [[100, 0, 50, 50, 50, 100], [0, 100, 0, 0, 0, 50], [50, 0, 100, 50, 100, 50], [50, 0, 50, 100, 100, 50], [50, 0, 100, 100, 100, 50], [100, 50, 50, 50, 50, 100]];
         var list = new List<GffStruct>();
         for (int holder = 1; holder < names.Length; holder++)
             for (int of = 0; of < names.Length; of++)
@@ -293,7 +356,15 @@ static class Build
     {
         var points = spec.Areas.SelectMany(a =>
             (a.Waypoints ?? []).Select(w => new { tag = w.Tag, kind = "waypoint", area = a.Resref, x = w.At[0], y = w.At[1], facing = w.Facing, ground = w.Ground })
-            .Concat((a.Placeables ?? []).Select(p => new { tag = p.Tag, kind = "placeable", area = a.Resref, x = p.At[0], y = p.At[1], facing = p.Facing, ground = "walk" })));
-        File.WriteAllText(path, JsonSerializer.Serialize(points, new JsonSerializerOptions { WriteIndented = true }));
+            .Concat((a.Placeables ?? []).Select(p => new { tag = p.Tag, kind = "placeable", area = a.Resref, x = p.At[0], y = p.At[1], facing = p.Facing, ground = "walk" }))
+            .Concat((a.Creatures ?? []).Where(c => c.At != null).Select(c => new { tag = c.Tag, kind = "creature", area = a.Resref, x = c.At![0], y = c.At[1], facing = c.Facing, ground = "walk" })));
+        var json = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        File.WriteAllText(path, JsonSerializer.Serialize(points, json));
+        // The tests: the item's number in the field test list, the level it needs, the rules it holds under, what to do and see.
+        File.WriteAllText(path.Replace(".points.json", ".tests.json"), JsonSerializer.Serialize(spec.Tests.Select(t => new
+        {
+            id = t.Id, stand = "WP_" + t.Id, area = t.Area, x = t.At[0], y = t.At[1], facing = t.Facing, targets = t.Targets, button = t.Button,
+            level = t.Level, rules = t.Rules, todo = t.Do, expect = t.Expect,
+        }), json));
     }
 }

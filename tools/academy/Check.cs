@@ -211,20 +211,191 @@ static class Check
         foreach (var (word, tag) in new[] { ("入口", "WP_H_START"), ("岸边", "WP_H_SHORE"), ("池中", "WP_H_POOL") })
         {
             Use("NPC_H_PORTAL");
-            Sim(40);
+            // The way from the shore may lead through the water, where a failed Swim check can end the walk: use it again.
+            for (int i = 0; i < 160 && dialogs.LastOrDefault() is not { Ended: false }; i++) { if (i % 40 == 39) Use("NPC_H_PORTAL"); Sim(1); }
+            Sim(1);
             Choose("NPC_H_PORTAL", word);
             if (classic && tag == "WP_H_POOL")   // under the classic rules deep water takes no one who cannot swim
                 Ok(Away(tag) < 12 && !CreatureRules.IsSwimming(server.World, Pc()), $"the portal leaves who cannot swim on the bank ({Away(tag):0.0} m away)");
             else Ok(Away(tag) < 3, $"the portal goes to {tag} ({Away(tag):0.0} m away)");
         }
         // Someone who cannot swim must get out again.
-        Go("WP_H_SHORE", 40);
+        for (int i = 0; i < 5 && Away("WP_H_SHORE") >= 1; i++) Go("WP_H_SHORE", 40);
         Ok(Away("WP_H_SHORE") < 1, $"out of the pool without a swim speed ({Away("WP_H_SHORE"):0.0} m away)");
         Pc().Locals.Ints["OW_SWIM"] = 30;      // a swim speed, so the crossing doesn't hang on dice
         Go("WP_H_POOL", 20);
         Ok(CreatureRules.IsSwimming(server.World, Pc()), $"swims in the pool ({Away("WP_H_POOL"):0.0} m away)");
         Go("WP_H_START", 40);
         Ok(Away("WP_H_START") < 1, "and comes back on land");
+        // The training ground and the casting ground.
+        var deskWords = new List<string>();
+        Creature One(string tag) => server.World.ByTag(tag).OfType<Creature>().First(c => !c.IsDead);
+        int Race(string tag) => One(tag).Race;
+        bool AtPlace(string tag) => Vector2.Distance(new(One(tag).Position.X, One(tag).Position.Y), new(At("SP_" + tag[3..]).X, At("SP_" + tag[3..]).Y)) < 0.5f;
+        void Nss(string code)
+        {
+            var host = server.World.Scripts!;
+            var ncs = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile("void main() { " + code + " }", "Check", host.Definitions, host.ScriptSource, out var error, mainOnly: true);
+            if (ncs == null) { Ok(false, "script: " + error); return; }
+            host.Run(new OpenWinter.Game.Scripting.NcsProgram("!Check", ncs), "!Check", Pc().Id);
+        }
+        int Hit(string tag, int amount, string type, string power = "DAMAGE_POWER_NORMAL")
+        {
+            var c = One(tag);
+            int before = c.CurrentHitPoints;
+            Nss($"ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage({amount}, {type}, {power}), GetObjectByTag(\"{tag}\"));");
+            Sim(0.5f);
+            return before - c.CurrentHitPoints;
+        }
+        void Portal(string word, string resref)
+        {
+            Use("NPC_H_PORTAL");
+            Sim(40);
+            Choose("NPC_H_PORTAL", word);
+            Sim(3);
+            Ok(Pc().Area?.ResRef == resref, $"the portal goes to {resref} ({Pc().Area?.ResRef})");
+        }
+        // One choice of a desk; what it offers is kept, and the conversation closed if it is still open.
+        void Desk(string tag, string choice)
+        {
+            Use(tag);
+            for (int i = 0; i < 60 && dialogs.LastOrDefault() is not { Ended: false }; i++) Sim(0.5f);
+            if (dialogs.LastOrDefault() is { Ended: false } open) deskWords.AddRange(open.Replies.Select(r => r.Text));
+            Choose(tag, choice);
+            if (dialogs.LastOrDefault() is { Ended: false, Replies.Count: > 0 } still) Choose(tag, still.Replies[^1].Text);
+        }
+        void Targets(string resref)
+        {
+            foreach (var c in server.World.AllObjects.OfType<Creature>().Where(c => c.Area?.ResRef == resref && c.Tag.StartsWith("TG_")).ToList())
+            {
+                bool friend = c.Tag == "TG_S_FRIEND1";
+                Ok(friend ? server.World.Factions.IsFriend(c, Pc()) : server.World.Factions.IsEnemy(c, Pc()), $"{c.Tag} is {(friend ? "a friend" : "an enemy")}, {c.CurrentHitPoints} hit points, level {c.TotalLevel}, size {c.Size}");
+                Ok(AtPlace(c.Tag), $"{c.Tag} stands at its place");
+                if (c.Tag.StartsWith("TG_D_AC")) Ok(CreatureRules.ArmorClass(server.World, c).Total == int.Parse(c.Tag[7..]), $"{c.Tag}: armour class {CreatureRules.ArmorClass(server.World, c).Total}");
+            }
+        }
+        void Whole() => Pc().CurrentHitPoints = CreatureRules.MaxHitPoints(server.World, Pc());
+        var tests = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(mod, ".tests.json"))).RootElement;
+        void Walks()
+        {
+            foreach (var t in tests.EnumerateArray().Where(t => t.GetProperty("area").GetString() == Pc().Area?.ResRef))
+            {
+                var id = t.GetProperty("id").GetString()!;
+                Go("WP_" + id, 40);
+                Ok(Away("WP_" + id) < 1, $"test {id}: walks there ({Away("WP_" + id):0.0} m away)");
+                foreach (var name in t.GetProperty("targets").EnumerateArray().Select(x => x.GetString()!).Where(x => !x.StartsWith("FO_")))
+                    Ok(server.World.ByTag(name).OfType<Creature>().Any(c => c.Area == Pc().Area), $"test {id}: {name}");
+            }
+        }
+
+        Portal("木人场", "ac_dummy");
+        Targets("ac_dummy");
+        foreach (var (tag, size) in new[] { ("TINY", 1), ("SMALL", 2), ("MEDIUM", 3), ("LARGE", 4), ("HUGE", 5) })
+            Ok(One("TG_D_" + tag).Size == size, $"TG_D_{tag}: size {One("TG_D_" + tag).Size}");
+        {
+            Whole();
+            int its = One("TG_D_AC10").CurrentHitPoints;
+            // Bare hands draw an attack of opportunity a round; with the attacker gone it must not come after him.
+            Nss("AssignCommand(OBJECT_SELF, ActionAttack(GetObjectByTag(\"TG_D_AC10\")));");
+            for (int i = 0; i < 400; i++) { Whole(); Sim(0.1f); }
+            Ok(One("TG_D_AC10").CurrentHitPoints < its, $"the dummy takes blows ({its - One("TG_D_AC10").CurrentHitPoints})");
+            Go("WP_D6", 4);
+            Whole();
+            int own = Pc().CurrentHitPoints;
+            Sim(20);
+            Ok(Pc().CurrentHitPoints == own && AtPlace("TG_D_AC10"), "and does not go on fighting");
+            Go("WP_D_START", 20);
+            Desk("NPC_D_DESK", "恢复全部靶子");
+            Sim(2);
+            Ok(One("TG_D_AC10").CurrentHitPoints == its && server.World.ByTag("TG_D_AC10").Count() == 1, $"and is whole again ({One("TG_D_AC10").CurrentHitPoints})");
+            int plain = Hit("TG_D_DR", 30, "DAMAGE_TYPE_SLASHING"), magic = Hit("TG_D_DR", 30, "DAMAGE_TYPE_SLASHING", "DAMAGE_POWER_PLUS_ONE");
+            Ok(plain == 20 && magic == 30, $"damage reduction 10/+1: {plain} of 30 from a plain blow, {magic} from a +1 blow");
+            Ok(Race("TG_D_UNDEAD") == 24, "the undead dummy is undead");
+        }
+        Walks();
+        foreach (var (word, tag, item, count) in new[] { ("拿盾的对手", "FO_D_SHIELD", "nw_wswls001", 1), ("拿巨剑", "FO_D_GREAT", "nw_wswgs001", 1), ("拿双头剑", "FO_D_DOUBLE", "nw_wdbsw001", 1), ("来三个", "FO_D_SHIELD", "nw_wswls001", 3) })
+        {
+            Go("WP_D_START", 15);
+            Whole();
+            Desk("NPC_D_DESK", word);
+            var foes = server.World.ByTag(tag).OfType<Creature>().ToList();
+            var held = foes.Select(f => f.Equipment.GetValueOrDefault(EquipSlot.RightHand)?.ResRef ?? "nothing").ToList();
+            bool struck = false;
+            for (int i = 0; i < 300 && !struck; i++)
+            {
+                Sim(0.1f);
+                struck = Pc().CurrentHitPoints < CreatureRules.MaxHitPoints(server.World, Pc());
+            }
+            Ok(foes.Count == count && held.All(h => h.Equals(item, StringComparison.OrdinalIgnoreCase)), $"{foes.Count} {tag} holding {string.Join(", ", held)}");
+            Ok(struck, $"{tag} strikes the player");
+            // The desk in the middle of the fight.
+            dialogs.Clear();
+            for (int i = 0; i < 300 && dialogs.LastOrDefault() is not { Ended: false }; i++)
+            {
+                Whole();
+                if (i % 60 == 0) client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag("NPC_D_DESK").First().Id }.Write());
+                Sim(0.1f);
+            }
+            Whole();
+            if (Choose("NPC_D_DESK", "清走对手")) Ok(!server.World.ByTag(tag).OfType<Creature>().Any(), $"{tag} sent away in the middle of the fight");
+            Whole();
+            Sim(8);
+        }
+        foreach (var t in tests.EnumerateArray().Where(t => t.GetProperty("button").GetString() != ""))
+            Ok(deskWords.Any(x => x.Contains(t.GetProperty("button").GetString()!)), $"test {t.GetProperty("id")}: the desk has \"{t.GetProperty("button")}\"");
+        Go("WP_D_START", 15);
+        Desk("NPC_D_DESK", "回庭院");
+        Sim(3);
+        Ok(Pc().Area?.ResRef == "ac_hall", "the desk leads back to the hall");
+
+        Portal("施法场", "ac_spell");
+        Targets("ac_spell");
+        foreach (var (tag, type) in new[] { ("ACID", "DAMAGE_TYPE_ACID"), ("COLD", "DAMAGE_TYPE_COLD"), ("ELEC", "DAMAGE_TYPE_ELECTRICAL"), ("FIRE", "DAMAGE_TYPE_FIRE"), ("SONIC", "DAMAGE_TYPE_SONIC") })
+        {
+            int own = Hit("TG_S_" + tag, 30, type), other = Hit("TG_S_" + tag, 30, tag == "FIRE" ? "DAMAGE_TYPE_COLD" : "DAMAGE_TYPE_FIRE");
+            Ok(own == 10 && other == 30, $"TG_S_{tag}: {own} of 30 of its own kind, {other} of another");
+        }
+        {
+            int fire = Hit("TG_S_FIREIM", 30, "DAMAGE_TYPE_FIRE"), cold = Hit("TG_S_FIREIM", 30, "DAMAGE_TYPE_COLD");
+            Ok(fire == 0 && cold == 30, $"TG_S_FIREIM: fire {fire}, cold {cold}");
+            Nss("SetLocalInt(OBJECT_SELF, \"AC_T\", GetSpellResistance(GetObjectByTag(\"TG_S_SR\")));");
+            Ok(Pc().Locals.Ints.GetValueOrDefault("AC_T") == 25, $"TG_S_SR: spell resistance {Pc().Locals.Ints.GetValueOrDefault("AC_T")}");
+            Ok(Race("TG_S_UNDEAD") == 24, "the undead target is undead");
+            Desk("NPC_S_DESK", "不用了");
+            Go("WP_B6", 10);
+            var near = Enumerable.Range(1, 9).Select(i => "TG_S_C" + i).ToList();
+            var was = near.Concat(["TG_S_W1", "TG_S_W2", "TG_S_FRIEND1"]).ToDictionary(t => t, t => One(t).CurrentHitPoints);
+            Nss("AssignCommand(OBJECT_SELF, ActionCastSpellAtLocation(SPELL_FIREBALL, GetLocation(GetObjectByTag(\"TG_S_C5\")), METAMAGIC_ANY, TRUE));");
+            Sim(8);
+            Ok(near.All(t => One(t).CurrentHitPoints < was[t]), "a fireball takes in all nine: " + string.Join(" ", near.Select(t => was[t] - One(t).CurrentHitPoints)) + $" (the friend: {was["TG_S_FRIEND1"] - One("TG_S_FRIEND1").CurrentHitPoints})");
+            Ok(new[] { "TG_S_W1", "TG_S_W2" }.All(t => One(t).CurrentHitPoints == was[t]), "and neither of the two outside");
+            Ok(near.All(AtPlace), "and nobody moves");
+        }
+        Walks();
+        {
+            var again = SaveGameService.Save(server.World, "Academy2");
+            SaveGameRequests.LoadInto(server, again.Folder);
+            server.World.Scripts!.Log = log.Add;
+            Sim(2);
+            int fire = Hit("TG_S_FIRE", 30, "DAMAGE_TYPE_FIRE");
+            Ok(Pc().Area?.ResRef == "ac_spell" && fire == 10, $"loaded in {Pc().Area?.ResRef}, the target still resists ({fire} of 30)");
+            Ok(server.World.ByTag("TG_S_C1").Count() == 1, "and stands there once");
+            Go("WP_S_START", 40);
+            Desk("NPC_S_DESK", "恢复全部靶子");
+            Sim(2);
+            Ok(One("TG_S_C5").CurrentHitPoints == 1000 && One("TG_S_FIRE").CurrentHitPoints == 1000, "all targets are whole again");
+            fire = Hit("TG_S_FIRE", 30, "DAMAGE_TYPE_FIRE");
+            Ok(fire == 10, $"and resist again ({fire} of 30)");
+            var weak = One("TG_S_WEAK1");
+            Hit("TG_S_WEAK1", 50, "DAMAGE_TYPE_FIRE");
+            Ok(weak.IsDead, "a weak target dies");
+            Sim(9);
+            var back = server.World.ByTag("TG_S_WEAK1").OfType<Creature>().ToList();
+            Ok(back.Count == 1 && !back[0].IsDead && back[0].CurrentHitPoints == 5, $"and comes back ({back.Count}, {back.FirstOrDefault()?.CurrentHitPoints} hit points)");
+        }
+        Desk("NPC_S_DESK", "回庭院");
+        Sim(3);
+        Ok(Pc().Area?.ResRef == "ac_hall", "the desk leads back to the hall");
         foreach (var line in log.Where(l => l.Contains("[script error]")).Distinct().Take(10)) Console.WriteLine("       " + line);
         Ok(!log.Any(l => l.Contains("[script error]")), "no script errors");
     }
