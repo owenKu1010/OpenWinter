@@ -82,6 +82,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public double ScriptHostilityUntil;
         /// <summary>Feat attack queued by ActionUseFeat for the next attack (FEAT_*), or -1.</summary>
         public int PendingFeat = -1;
+        /// <summary>Smite Undead goes with the pending Smite Evil (Hunter of the Dead).</summary>
+        public bool PendingUndead;
         public int PendingSubFeat;
         // Per-round allowances.
         public double CounterStart = -100;
@@ -726,6 +728,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (s.PendingFeat >= 0 && !planned.OffHand)
         {
             ApplyPendingFeat(a, s.PendingFeat, s.PendingSubFeat);
+            if (s.PendingUndead && s.PendingFeat == NwRules.FeatSmiteEvil) a.SmiteUndead = true;
             s.PendingFeat = -1;
         }
         ProvokeUnarmed(a);

@@ -86,6 +86,8 @@ public sealed class AttackContext
     public int SpecialAttack;
     /// <summary>FEAT_* used for a special attack (smite, stunning fist, quivering palm...), or -1.</summary>
     public int SpecialFeat = -1;
+    /// <summary>The attack is (also) a Hunter of the Dead's Smite Undead.</summary>
+    public bool SmiteUndead;
     /// <summary>Touch attack: armour, shield and natural armour don't count.</summary>
     public bool Touch;
     /// <summary>Swing animation to send instead of the weapon's ("" = none).</summary>

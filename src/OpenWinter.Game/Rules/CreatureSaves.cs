@@ -74,7 +74,8 @@ public static partial class CreatureRules
     internal static bool IsImmuneByRules(World w, Creature c, int immunity, GameObject? versus)
     {
         if (immunity <= NwRules.ImmunityNone) return false;
-        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)) return true;
+        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)
+            || Combat.HunterOfTheDeadRules.Immune(w, c, immunity)) return true;
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;
@@ -180,7 +181,8 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         dc = Math.Clamp(dc, 1, 255);
-        int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target);
+        int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target)
+            + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus);
         if (target is Creature saver) bonus += ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
