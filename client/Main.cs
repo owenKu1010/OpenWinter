@@ -138,7 +138,7 @@ public partial class Main : Node3D
         }
         UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;   // the theme takes its sizes from it
         void PlayerContent(Preferences.GameSettings s) =>
-            (ResMan.UseWorkshop, ResMan.UsePatchHaks) = (s.Gameplay.Workshop, s.Gameplay.PatchHaks);
+            ResMan.UsePlayerContent(s.Gameplay.Workshop, s.Gameplay.PatchHaks);
         PlayerContent(Settings.Current);
         Settings.Changed += PlayerContent;
         TreeExiting += () => Settings.Changed -= PlayerContent;

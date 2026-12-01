@@ -137,7 +137,7 @@ public class PnpSubRuleTests
     public void PatchHaksAreReadFromTheirSection()
     {
         Assert.Equal(["one", "two"], ResMan.PatchNames(["﻿[Other]", "PatchFile000=no", "[patch]", "; note", "PatchFile000=one", "PatchFile001 = \"two.hak\"", "PatchFile002=ONE", "PatchFile003=../up", "Else=x"]));
-        Assert.False(ResMan.UseWorkshop);      // tests and tools don't read what a machine has installed
+        Assert.False(ResMan.UseWorkshopOverrides);      // tests and tools don't read what a machine has installed
         Assert.False(ResMan.UsePatchHaks);
     }
 }

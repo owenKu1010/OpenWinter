@@ -6,6 +6,9 @@ public sealed partial class SpellCastInfo
     public int SpellId = -1;
     public int CasterLevel;
     public int MetaMagic;
+    /// <summary>All the metamagic of the cast while its script, which is shown only part of it, runs (else the same as <see cref="MetaMagic"/>).</summary>
+    public int MetaMagicCast { get => _fullMeta ?? MetaMagic; set => _fullMeta = value; }
+    int? _fullMeta;
     /// <summary>FEAT_* the spell came from, or -1.</summary>
     public int FeatId = -1;
     /// <summary>CLASS_TYPE_* the spell was cast as, or 255 (item, innate ability).</summary>

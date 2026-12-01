@@ -15,7 +15,7 @@ var cfg = LocalConfig.Find(Directory.GetCurrentDirectory()) ?? LocalConfig.Find(
 var paths = new GamePaths(cfg.GameRoot, cfg.UserRoot, cfg.Language);
 OpenWinter.Game.Persistence.PersistenceSystem.SandboxRoot = cfg.WriteRoot;
 if (cfg.WriteRoot != null) Console.WriteLine($"[server] user data sandboxed in {cfg.WriteRoot} (set \"liveUserData\": true in config/local.json to use the real folder)");
-(ResMan.UseWorkshop, ResMan.UsePatchHaks) = (cfg.Workshop, cfg.PatchHaks);
+ResMan.UsePlayerContent(cfg.Workshop, cfg.PatchHaks);
 var configPath = opts.GetValueOrDefault("config", "server.json");
 var settings = ServerConfig.Load(configPath);
 settings.Apply(opts);

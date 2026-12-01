@@ -197,7 +197,7 @@ public static class CharacterRequests
             object Summary(Item? weapon, bool offHand)
             {
                 // A context against nobody in particular (no situation: flanking, unseen ...), as the sheet shows it.
-                var s = rules.Stats(weapon);
+                var s = ForkWeaponEnds.Of(w, rules.Stats(weapon), c.Size, offHand);
                 AttackContext Context(bool highRolls) => new()
                 {
                     World = w, Attacker = c, Target = c, Dice = new FixedDice(highRolls), Weapon = weapon, OffHand = offHand,

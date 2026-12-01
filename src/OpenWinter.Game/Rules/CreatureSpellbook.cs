@@ -165,6 +165,9 @@ public static partial class CreatureRules
         return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
     }
 
+    /// <summary>Adds to a creature's local until disposed.</summary>
+    public static IDisposable AddToLocal(Creature c, string local, int amount) => new LocalAddition(c, local, amount);
+
     sealed class LocalAddition : IDisposable
     {
         readonly Creature _c; readonly string _name; readonly int _amount; readonly bool _had;
@@ -305,7 +308,7 @@ public static partial class CreatureRules
         {
             int score = AbilityScore(w, c, ability);
             if (score < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
-            int mod = Modifier(score);
+            int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(score));
             if (level > 0 && mod >= level) bonus = (mod - level) / 4 + 1;
         }
         int specialist = ForkSchools.SpecialistSlots(w, c, cls);

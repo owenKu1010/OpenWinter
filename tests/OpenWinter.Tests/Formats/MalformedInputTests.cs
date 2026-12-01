@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Models;
@@ -22,6 +23,8 @@ public class MalformedInputTests
     // Generous bounds: they catch hangs and runaway work, not slow disks or a busy CI machine.
     static readonly TimeSpan PerInput = TimeSpan.FromSeconds(10);
     static readonly TimeSpan PerSuite = TimeSpan.FromSeconds(120);
+    // PerSuite is processor time where it can be read, so this only ends a suite that waits without working.
+    static readonly TimeSpan PerSuiteClock = TimeSpan.FromMinutes(10);
 
     // ---------------------------------------------------------------- harness
 
@@ -75,11 +78,15 @@ public class MalformedInputTests
     /// <summary>Runs the reader over every input on a worker thread, failing on hangs, blowups and stray exceptions.</summary>
     internal static void Survives(string format, IEnumerable<byte[]> inputs, Action<byte[]> read, params Type[] allowed)
     {
+        int index = 0;
+        long started = Stopwatch.GetTimestamp();
+        var suite = Stopwatch.StartNew();
         var worker = Task.Factory.StartNew(() =>
         {
-            int index = 0;
+            var work = WorkTime();
             foreach (var input in inputs)
             {
+                Volatile.Write(ref started, Stopwatch.GetTimestamp());
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 var clock = Stopwatch.StartNew();
                 try
@@ -98,12 +105,28 @@ public class MalformedInputTests
                     throw new Xunit.Sdk.XunitException($"{format} input #{index} took {clock.Elapsed.TotalSeconds:F1} s");
                 if (allocated > 64L * 1024 * 1024 + 256L * input.Length)
                     throw new Xunit.Sdk.XunitException($"{format} input #{index} ({input.Length} bytes) allocated {allocated / (1024 * 1024)} MB");
-                index++;
+                if (WorkTime() - work > PerSuite)
+                    throw new Xunit.Sdk.XunitException($"{format}: reader worked for more than {PerSuite.TotalSeconds} s by input #{index}");
+                Volatile.Write(ref index, index + 1);
             }
         }, TaskCreationOptions.LongRunning);
-        Assert.True(worker.Wait(PerSuite), $"{format}: reader did not finish within {PerSuite.TotalSeconds} s");
+        while (!worker.Wait(TimeSpan.FromMilliseconds(500)))
+        {
+            Assert.True(Stopwatch.GetElapsedTime(Volatile.Read(ref started)) <= PerSuite, $"{format} input #{Volatile.Read(ref index)} did not finish within {PerSuite.TotalSeconds} s");
+            Assert.True(suite.Elapsed <= PerSuiteClock, $"{format}: reader did not finish within {PerSuiteClock.TotalMinutes} min");
+        }
         worker.GetAwaiter().GetResult();
     }
+
+    /// <summary>
+    /// The calling thread's processor time on Windows, where a virus scanner can hold up every freshly written file and
+    /// the other tests take processor time too; the clock elsewhere.
+    /// </summary>
+    static TimeSpan WorkTime() => OperatingSystem.IsWindows() && GetThreadTimes(GetCurrentThread(), out _, out _, out long kernel, out long user)
+        ? TimeSpan.FromTicks(kernel + user) : Stopwatch.GetElapsedTime(0);
+
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr thread, out long created, out long exited, out long kernel, out long user);
 
     internal static void Put32(byte[] b, int at, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(at), v);
     internal static void Put16(byte[] b, int at, ushort v) => BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(at), v);
