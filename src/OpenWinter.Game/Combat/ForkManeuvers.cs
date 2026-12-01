@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public static class ForkManeuvers
 {
-    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively }
+    public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm }
 
     /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
     public const string PrcVariable = "OW_PRC_MANEUVERS";
@@ -34,11 +34,18 @@ public static class ForkManeuvers
         return Kind.None;
     }
 
-    public static bool HasImprovedSunder(World w, Creature c)
+    /// <summary>The maneuvers PRC8 has too: left to its scripts unless <see cref="Replaces"/>.</summary>
+    static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm;
+
+    /// <summary>Feats that only better a maneuver.</summary>
+    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm;
+
+    /// <summary>Has a feat that fork_maneuver.2da gives this meaning (the Improved ones).</summary>
+    public static bool Has(World w, Creature c, Kind kind)
     {
         var t = w.Resources.TwoDA("fork_maneuver");
         for (int i = 0; i < t.RowCount; i++)
-            if (t.Get(i, "Kind") == nameof(Kind.ImprovedSunder) && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;
+            if (t.Get(i, "Kind") == kind.ToString() && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;
         return false;
     }
 
@@ -49,8 +56,8 @@ public static class ForkManeuvers
     public static bool Use(World w, Creature c, int feat, uint target, int sub = 0)
     {
         var kind = KindOf(w, feat, sub);
-        if (kind is Kind.None or Kind.ImprovedSunder) return false;
-        if (sub > 0 && !Replaces(w)) return false;   // PRC8's choices keep their scripts
+        if (IsPassive(kind)) return false;
+        if (IsPrc(kind) && !Replaces(w)) return false;   // its script
         if (!ForkClassRules.Pnp(w))
         {
             if (kind == Kind.SunderWeapon) return false;
@@ -69,6 +76,7 @@ public static class ForkManeuvers
             Tell(w, c, why);
             return true;
         }
+        if (kind is Kind.Trip or Kind.Disarm) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
         if (c.IsPC) ActionQueues.EnqueuePlayerTask(w, c, action);
         else c.Actions.Insert(0, action);

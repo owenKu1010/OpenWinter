@@ -688,6 +688,7 @@ public sealed partial class CombatSystem : IWorldSystem
                 || Distance2(c, caster) > MeleeReach(c, caster)) return;
             target = caster;
         }
+        if (TakeStrike(c, target, planned, swing)) return;   // a maneuver in place of this attack
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;

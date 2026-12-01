@@ -1,0 +1,213 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// The maneuvers made in place of one melee attack (tabletop rules; SRD "Trip", "Disarm"): chosen, they take the place of
+/// the next main-hand attack on that target, at that attack's bonus; the round's other attacks go on.
+/// </summary>
+public sealed partial class CombatSystem
+{
+    const int MediumSize = 3;
+    /// <summary>
+    /// How long a tripped creature lies: getting up is a move action, half a round. (The book lets it act lying down, at
+    /// -4; the game's knockdown doesn't.)
+    /// </summary>
+    public const float ProneSeconds = RoundSeconds / 2;
+
+    readonly Dictionary<uint, (ForkManeuvers.Kind Kind, uint Target)> _strikes = new();
+
+    /// <summary>The maneuver waiting for this creature's next main-hand attack.</summary>
+    public ForkManeuvers.Kind PendingStrike(Creature c) => _strikes.TryGetValue(c.Id, out var s) ? s.Kind : ForkManeuvers.Kind.None;
+
+    /// <summary>Chooses a maneuver for the next main-hand attack on a target, and fights it.</summary>
+    public void QueueStrike(Creature c, ForkManeuvers.Kind kind, Creature target)
+    {
+        _strikes[c.Id] = (kind, target.Id);
+        if (TargetOf(c) == target.Id && c.Actions.Count > 0 && c.Actions[0] is AttackAction) return;
+        var attack = new AttackAction { Target = target.Id };
+        if (c.IsPC) ActionQueues.EnqueuePlayerTask(_world, c, attack);
+        else if (!AttackAction.Retarget(_world, c, target.Id)) c.Actions.Insert(0, attack);
+    }
+
+    /// <summary>A planned attack comes up: carries out the maneuver chosen in its place. False leaves the attack as it is.</summary>
+    bool TakeStrike(Creature c, GameObject target, PlannedAttack planned, float swing)
+    {
+        if (_strikes.Count == 0 || planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId || !_strikes.Remove(c.Id, out var strike)) return false;
+        if (strike.Target != target.Id || target is not Creature t || !ForkManeuvers.Replaces(_world)) return false;
+        if (ManeuverRefusal(c, strike.Kind, t) is { } why) { ForkManeuvers.Tell(_world, c, why); return false; }
+        State(c).SwingTarget = t.Id;
+        State(c).LastSwingAt = _world.Time;
+        if (strike.Kind == ForkManeuvers.Kind.Trip) Trip(c, t, planned.Penalty, swing);
+        else DisarmAttempt(c, t, planned.Penalty, swing);
+        return true;
+    }
+
+    /// <summary>The one attacked is told, and both are in combat.</summary>
+    void BeginHostility(Creature c, Creature target)
+    {
+        TellAttacked(c, target);
+        foreach (var fighter in new[] { c, target })
+        {
+            State(fighter).LastHostile = _world.Time;
+            if (!fighter.InCombat) { fighter.InCombat = true; _world.MarkChanged(fighter); PrcManeuvers.RefreshOnEncounterStart(_world, fighter); }
+        }
+        State(target).LastAttacker = c.Id;
+        Society.SocietyService.SetLastHostileActor(_world, target, c);
+    }
+
+    /// <summary>Shows the swing of a maneuver; what came of it is told in words.</summary>
+    void ShowStrike(AttackContext a, bool hit, int roll, int bonus, int against, float swing)
+    {
+        a.ShowFeedback = false;
+        var o = new AttackOutcome { Context = a, Swing = swing, Roll = roll, AttackBonus = bonus, ArmorClass = against, Hit = hit, Animation = Animation(a), Landed = true };
+        State(a.Attacker).LastAttack = o;
+        Report(o);
+        AttackResolved?.Invoke(o);
+    }
+
+    // ------------------------------------------------------------------ trip
+
+    /// <summary>The AC a touch meets by the book: size, deflection, and Dexterity and dodge unless denied (the game's own touch attacks leave those out).</summary>
+    public int TouchArmor(AttackContext a)
+    {
+        if (a.Target is not Creature t) return 10;
+        var p = CreatureRules.ArmorClass(_world, t, a.Attacker);
+        int dex = a.TargetDeniedDex ? Math.Min(0, p.Dex) : p.Dex, dodge = a.TargetDeniedDex ? 0 : p.Dodge;
+        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + ForkManeuvers.ArmorModifier(_world, a);
+    }
+
+    /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
+    public int BodyCheck(Creature c, bool defending)
+    {
+        int ability = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);
+        if (defending) ability = Math.Max(ability, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
+        return ability + 4 * (c.Size - MediumSize) + (defending ? ForkWeapons.Stability(_world, c) : 0) + ForkClassRules.AbilityCheckPenalty(c);
+    }
+
+    void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
+
+    bool CanFall(Creature c, Creature by) => !CreatureRules.IsImmune(_world, c, NwRules.ImmunityKnockdown, by);
+
+    /// <summary>
+    /// Trip: a touch attack, bare-handed (which draws an attack of opportunity) or with a weapon that trips, then opposed
+    /// checks. Lost, the target may trip back at once; a tripper with a weapon that can be dropped drops it instead of
+    /// falling if so set (<see cref="ForkClassRules.TripDropLocal"/>). Improved Trip: no attack of opportunity, +4, and the
+    /// attack is made after all. Returns whether the target went down.
+    /// </summary>
+    public bool Trip(Creature c, Creature target, int penalty = 0, float swing = 1f)
+    {
+        if (Creature is not { } r) return false;
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedTrip);
+        var main = r.Weapons(c).Main;
+        var weapon = ForkWeapons.Trips(_world, main) ? main : null;
+        bool provokes = weapon == null && !improved && !HasFeat(c, CombatK.FeatImprovedUnarmedStrike) && Threatens(target, c);
+        BeginHostility(c, target);
+        if (provokes) AttackOfOpportunity(target, c);
+        if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
+
+        var a = Rules.Context(c, target, weapon, false, Dice);
+        a.Penalty = penalty;
+        int bonus = Rules.AttackBonus(a), armor = TouchArmor(a), roll = Dice.Roll(20);
+        bool touched = roll == 20 || roll != 1 && roll + bonus >= armor;
+        if (touched && Rules.Concealment(a) is var pct and > 0 && Dice.Roll(100) <= pct) touched = false;
+        ShowStrike(a, touched, roll, bonus, armor, swing);
+        if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
+
+        int mine = Dice.Roll(20) + BodyCheck(c, defending: false) + (improved ? 4 : 0), theirs = Dice.Roll(20) + BodyCheck(target, defending: true);
+        if (mine > theirs)
+        {
+            if (!CanFall(target, c)) { TellBoth(c, target, "Trip: the target can't be knocked down."); return false; }
+            KnockProne(c, target);
+            TellBoth(c, target, $"Trip: knocked down ({mine} vs. {theirs}).");
+            if (improved && !HitPoints.IsDead(target))
+            {
+                var after = Rules.Context(c, target, main, false, Dice);
+                after.Penalty = penalty;
+                if (!after.Ranged) Resolve(after, swing);
+            }
+            return true;
+        }
+        TellBoth(c, target, $"Trip failed ({mine} vs. {theirs}).");
+        if (!CanAttack(target) || c.Size > target.Size + 1 || !CanFall(c, target)) return false;
+        mine = Dice.Roll(20) + BodyCheck(c, defending: true);
+        theirs = Dice.Roll(20) + BodyCheck(target, defending: false);
+        if (theirs <= mine) return false;
+        if (weapon is { Plot: false, Cursed: false } && ForkWeapons.DropsToStayUp(_world, weapon) && ForkClassRules.DropsWeaponToAvoidFall(c))
+        {
+            Disarm(c, weapon);
+            TellBoth(c, target, "Tripped back: dropped the weapon to stay up.");
+            return false;
+        }
+        KnockProne(target, c);
+        TellBoth(c, target, $"Tripped back: knocked down ({theirs} vs. {mine}).");
+        return false;
+    }
+
+    // ------------------------------------------------------------------ disarm
+
+    /// <summary>What a disarm goes for: the weapon in the main hand, else one in the off hand (never a shield).</summary>
+    public Item? DisarmedItem(Creature target) => SunderedItem(target, shield: false);
+
+    /// <summary>A disarm's opposed attack roll: two-handed +4, light (and bare hands) -4, the larger +4 per size, and the weapon's own bonus.</summary>
+    public int DisarmModifier(Creature c, Item? weapon, Creature other) =>
+        (ForkWeapons.GripOf(_world, c, weapon) switch { ForkSunder.Grip.TwoHanded => 4, ForkSunder.Grip.Light => -4, _ => 0 })
+        + 4 * Math.Max(0, c.Size - other.Size) + ForkWeapons.DisarmBonus(_world, weapon);
+
+    /// <summary>
+    /// Disarm: the target makes an attack of opportunity, and one that hurts spoils the attempt; then opposed attack rolls.
+    /// The weapon falls to the ground, or into the hands of a bare-handed attacker. Lost, the target may try to disarm the
+    /// attacker at once. Improved Disarm: no attack of opportunity, +4, no try in return.
+    /// </summary>
+    public bool DisarmAttempt(Creature c, Creature target, int penalty = 0, float swing = 1f)
+    {
+        if (Creature is not { } r || DisarmedItem(target) is not { } item) return false;
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedDisarm);
+        bool provokes = !improved && Threatens(target, c);
+        BeginHostility(c, target);
+        if (provokes && AttackOfOpportunity(target, c) is { Dealt: > 0 })
+        {
+            TellBoth(c, target, "Disarm: the attack of opportunity spoils the attempt.");
+            return false;
+        }
+        if (HitPoints.IsDead(c) || !CanAttack(c) || item.IsDestroyed || !target.Equipment.Values.Contains(item)) return false;
+
+        var weapon = r.Weapons(c).Main;
+        bool melee = ForkWeapons.IsMelee(_world, item);
+        var a = Rules.Context(c, target, weapon, false, Dice);
+        a.Penalty = penalty;
+        int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0);
+        // Something that isn't a melee weapon is defended bare-handed, at -4 more.
+        var held = melee ? item : null;
+        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4);
+        bool won = roll + bonus > theirs;
+        ShowStrike(a, won, roll, bonus, theirs, swing);
+        TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
+        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null);
+        if (improved || !melee || weapon == null || !CanAttack(target)) return false;
+
+        int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c);
+        int keep = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(c, target, weapon, false, Dice)) + DisarmModifier(c, weapon, target);
+        if (back <= keep || !c.Disarmable || weapon.Plot) return false;
+        TellBoth(c, target, $"Disarmed in return ({back} vs. {keep}).");
+        LoseWeapon(c, weapon, target, bareHanded: false);
+        return false;
+    }
+
+    /// <summary>The weapon goes (NWNX_ON_DISARM around it; a skip keeps it): to the ground, or to whoever took it bare-handed.</summary>
+    bool LoseWeapon(Creature loser, Item weapon, Creature taker, bool bareHanded)
+    {
+        var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_DISARM", loser)?.Add("DISARMER_OBJECT_ID", taker).Add("FEAT_ID", FeatDisarm);
+        bool lost = ev?.Before() != true;
+        if (lost)
+        {
+            if (bareHanded && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) is { } taken)
+                _world.Inventory.Equip(taker, taken, EquipSlot.RightHand);
+            else Disarm(loser, weapon);
+            _world.MarkChanged(loser);
+        }
+        ev?.Add("ACTION_RESULT", lost).After();
+        return lost;
+    }
+}
