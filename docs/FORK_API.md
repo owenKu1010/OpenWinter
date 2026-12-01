@@ -91,6 +91,8 @@
 | `OW_FLY_HEIGHT` | 巡航高度（分米，没设为 45） |
 | `OW_FLY_WANT` `OW_FLY_EXERT` | 设了＝要飞，拿掉＝降落；设了＝累了也继续飞 |
 | `OW_DIVE` `OW_DIVE_ANY` | 物件：俯冲的目标；1＝任何武器都能俯冲 |
+| `OW_HENCH_MANUAL` | 队友：1＝由玩家选升级，`LevelUpHenchman` 不升它，只回答会到的等级 |
+| `OW_HENCH_NO_CHOICE` | 模块：1＝玩家不能替队友选升级 |
 | `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |
 | `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
 

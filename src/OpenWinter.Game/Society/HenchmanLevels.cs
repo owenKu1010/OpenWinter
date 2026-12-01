@@ -25,6 +25,7 @@ public static class HenchmanLevels
     static int LevelUpNow(World world, Creature c, int cls, bool readyAllSpells, int package)
     {
         int level = c.TotalLevel;
+        if (Progression.HenchmanChoice.Answer(world, c) is { } answer) return answer;
         if (level >= MaxLevel) return 0;
         var exp = world.Resources.TwoDA("exptable");
         if (exp.RowCount > level)

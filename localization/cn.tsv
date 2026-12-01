@@ -2251,3 +2251,13 @@ Animal speech, {0}: I see {1}. Keep away from me!	{0}说：「我看见了：{1}
 Animal speech, {0}: I see {1}.	{0}说：「我看见了：{1}。」
 Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近没什么动静。 别靠近我！」
 Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
+
+# ---- 队友升级 ----
+That isn't your henchman.	那不是你的队友。
+This module doesn't let you choose your henchmen's levels.	这个模块不让玩家替队友选升级。
+Your henchman isn't here.	队友不在这里。
+Not while one of you is dead.	你和队友都活着才能升级。
+Not in combat.	战斗中不能这么做。
+Your henchman is talking.	队友正在对话。
+Your henchman is polymorphed.	队友正在变形。
+{0} can gain a level.	{0} 可以升级了。
