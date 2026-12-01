@@ -2179,3 +2179,40 @@ Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近�
 Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
 Luck of chaos is ready: your next attack roll that misses is rerolled once.	混沌之力待命：你下一次没命中的攻击检定会重掷一次。
 Luck of chaos has no effect under the classic rules.	经典规则下混沌之力没有效果。
+
+# ---- 模组编辑器（N 线） ----
+MODULE EDITOR	模组编辑器
+Undo	撤销
+Redo	重做
+Filter by name	按名称筛选
+Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area	右键拖动：旋转   中键拖动或 W A S D：移动   滚轮：缩放   F：看全区域
+Field	字段
+Field value	值
+Text check	文字检查
+Type text to see how this module would store it	输入文字，看这个模组会怎么保存它
+Opening the module…	正在打开模组…
+The module could not be opened: {0}	打不开这个模组：{0}
+Read-only preview	只读预览
+Text: {0}	文字编码：{0}
+uncertain	未确定
+{0} areas	{0} 个区域
+{0} resources	{0} 个资源
+{0} hak packs	{0} 个 hak 包
+{0} unreadable	{0} 个读不了
+Module text counted: UTF-8 {0}, GBK {1}, Big5 {2}, either Chinese code page {3}, Western {4}.	模组文字统计：UTF-8 {0} 条，GBK {1} 条，Big5 {2} 条，GBK 与 Big5 都说得通的 {3} 条，西文 {4} 条。
+Areas ({0})	区域（{0}）
+Resources ({0})	资源（{0}）
+{0} × {1} tiles, tileset {2}	{0} × {1} 格，地形集 {2}
+… {0} more: narrow them with the filter	… 还有 {0} 项：用筛选缩小范围
+Building {0}…	正在搭建 {0}…
+The area could not be shown: {0}	显示不了这个区域：{0}
+{0}: {1} × {2} tiles, tileset {3}. Placeables and doors are shown; creatures, items and markers come with editing.	{0}：{1} × {2} 格，地形集 {3}。目前显示可放置物与门；生物、物品与标记点等编辑功能做好时一起加上。
+{0}  ·  {1} bytes	{0}  ·  {1} 字节
+This resource is not field data; its own editor comes in a later stage.	这个资源不是字段数据，专用的编辑界面在后面的阶段做。
+This resource could not be read: {0}	读不了这个资源：{0}
+language {0}	语言 {0}
+New text in this module is stored as {0}.	这个模组里新写的文字按 {0} 保存。
+{0} characters, {1} bytes as {2}.	{0} 个字符，按 {2} 保存是 {1} 字节。
+{0} cannot hold this text; the editor would ask before changing the module's encoding.	{0} 存不下这段文字；编辑器会先问你，再决定要不要改模组的编码。
+Work light	工作灯
+A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。

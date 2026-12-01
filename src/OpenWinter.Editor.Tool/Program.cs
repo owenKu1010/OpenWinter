@@ -12,9 +12,11 @@ using OpenWinter.Editor.Storage;
 //     resource byte-identical and changes only that string.
 // Nothing is ever written beside the modules.
 
+if (args.Length > 0 && args[0] == "set-text") return OpenWinter.Editor.Tool.SetText.Run(args);
 if (args.Length < 2 || args[0] != "roundtrip")
 {
     Console.Error.WriteLine("usage: openwinter-editor-tool roundtrip <module-or-folder>... [--work <folder>] [--out <report.txt>] [--no-probe]");
+    Console.Error.WriteLine("       " + OpenWinter.Editor.Tool.SetText.Usage);
     return 2;
 }
 
@@ -247,16 +249,9 @@ sealed class Tally
         return string.Join(" ", parts);
     }
 
-    /// <summary>The encoding new text in this module should use: what most of its non-ASCII strings already are.</summary>
     public string Verdict()
     {
-        long utf8 = Text[(int)TextKind.Utf8] + Text[(int)TextKind.Mixed];
-        long gbk = Text[(int)TextKind.Gbk], big5 = Text[(int)TextKind.Big5], either = Text[(int)TextKind.GbkOrBig5];
-        long western = Text[(int)TextKind.Western];
-        long dbcs = gbk + big5 + either;
-        if (utf8 + dbcs + western == 0) return "ascii";
-        if (utf8 >= dbcs && utf8 >= western) return "utf-8";
-        if (western > dbcs) return "western";
-        return big5 > gbk ? "big5" : "gbk";
+        var v = ModuleEncoding.Decide(Text);
+        return v.Kind.ToString().ToLowerInvariant() + (v.Certain ? "" : "?");
     }
 }

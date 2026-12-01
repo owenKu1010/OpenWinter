@@ -27,6 +27,38 @@ public sealed class ModuleFile : IDisposable
         return new ModuleFile(path, ErfArchive.Open(path), stamp);
     }
 
+    EncodingVerdict? _verdict;
+    TextKind? _chosen;
+
+    /// <summary>What the module's existing text is in; surveyed once, on first use.</summary>
+    public EncodingVerdict Encoding => _verdict ??= ModuleEncoding.Survey(Archive);
+
+    /// <summary>The encoding new and changed text is written in: the surveyed one unless the user chose another.</summary>
+    public TextKind TextEncoding
+    {
+        get => _chosen ?? Encoding.Kind;
+        set => _chosen = value;
+    }
+
+    /// <summary>
+    /// Stored text for display. Each string is read as what its own bytes say it is; bytes
+    /// valid as both Chinese code pages follow the module's encoding.
+    /// </summary>
+    public string Text(byte[] raw)
+    {
+        var kind = TextCodec.Detect(raw);
+        if (kind == TextKind.GbkOrBig5) kind = TextEncoding == TextKind.Big5 ? TextKind.Big5 : TextKind.Gbk;
+        return TextCodec.Decode(raw, kind);
+    }
+
+    /// <summary>A localized string for display: its own first text, else what the talk table gives, else empty.</summary>
+    public string Text(GffLocString? loc, Func<uint, string?>? talk = null)
+    {
+        if (loc == null) return "";
+        if (loc.Texts.Count > 0 && loc.Texts[0].Raw.Length > 0) return Text(loc.Texts[0].Raw);
+        return loc.StrRef == 0xFFFFFFFF ? "" : talk?.Invoke(loc.StrRef) ?? "";
+    }
+
     /// <summary>True when the bytes start like a GFF V3.2 file.</summary>
     public static bool LooksLikeGff(ReadOnlySpan<byte> data) => data.Length >= 56 && data.Slice(4, 4).SequenceEqual("V3.2"u8);
 
