@@ -100,4 +100,69 @@ public class ForkAreaDcTests
         Assert.Equal(2, m["out"]);                               // its exit script: only the module's
         Assert.Equal(1, c.Locals.Ints["PRC_DC_ADJUSTMENT"]);
     }
+
+    [DataFact]
+    public void WhatASpellOrItsAreaDelaysHasItsGainToo()
+    {
+        var (w, c) = Make(false);
+        var m = w.Module.Locals.Ints;
+        Script(w, "adc_later", "DelayCommand(2.0, ExecuteScript(\"adc_late\", OBJECT_SELF)); AssignCommand(GetModule(), ExecuteScript(\"adc_mod\", GetModule()));");
+        Script(w, "adc_late", string.Format(Log, "late", "OBJECT_SELF") + "if (!GetLocalInt(GetModule(), \"twice\")) { SetLocalInt(GetModule(), \"twice\", 1); DelayCommand(1.0, ExecuteScript(\"adc_again\", OBJECT_SELF)); }");
+        Script(w, "adc_again", string.Format(Log, "again", "OBJECT_SELF"));
+        Script(w, "adc_mod", "SetLocalInt(GetModule(), \"assigned\", 1);");
+        var spells = w.System<SpellSystem>();
+        spells.RunImpact(c, Info(c, ForkMetaMagic.HeightenMeta(2)), impactScript: "adc_later");
+        spells.RunImpact(c, Info(c, 0), impactScript: "adc_plain");
+        Assert.Equal(1, m["impact"]);
+        Assert.False(m.ContainsKey("late"));
+        Step(w, 4);
+        Assert.Equal(1, m["assigned"]);
+        Assert.Equal(3, m["late"]);
+        Assert.Equal(3, m["again"]);                             // a command delayed by a delayed command
+        Assert.False(c.Locals.Ints.ContainsKey("PRC_DC_ADJUSTMENT"));
+
+        Script(w, "adc_hb", "object o = GetAreaOfEffectCreator(); DelayCommand(1.0, SetLocalInt(GetModule(), \"areadelay\", 1 + GetLocalInt(o, \"PRC_DC_ADJUSTMENT\")));");
+        spells.RunImpact(c, Info(c, ForkMetaMagic.HeightenMeta(3)), impactScript: "adc_make");
+        Step(w, 8);
+        Assert.Equal(4, m["areadelay"]);
+        Assert.False(c.Locals.Ints.ContainsKey("PRC_DC_ADJUSTMENT"));
+    }
+
+    [DataFact]
+    public void UurhoonsPenetrationReachesTheAreasScriptsWhileItLasts()
+    {
+        var (w, c) = Make(false);
+        var m = w.Module.Locals.Ints;
+        foreach (var name in new[] { "in", "hb", "out" })
+            Script(w, "adc_" + name, $"SetLocalInt(GetModule(), \"{name}\", 1 + GetLocalInt(GetAreaOfEffectCreator(), \"MagicPowerAura\"));");
+        var spells = w.System<SpellSystem>();
+        spells.RunImpact(c, Info(c, 0), impactScript: "adc_make");
+        Assert.Equal(1, m["in"]);
+        c.Locals.Ints[ForkRaceWords.WordsLocal] = ForkRaceWords.Uurhoon;
+        c.Locals.Ints[ForkRaceWords.LevelLocal] = 1;
+        c.Locals.Ints[ForkRaceWords.RequestLocal] = ForkRaceWords.Uurhoon;
+        Assert.True(ForkRaceWords.Take(w, c, -1));
+        int dex = CreatureRules.AbilityModifier(w, c, NwRules.AbilityDex);
+        Assert.Equal(dex, ForkRaceWords.Penetration(w, c));
+        Step(w, 7);
+        Assert.Equal(1 + dex, m["hb"]);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Step(w, 6);
+        Assert.Equal(1, m["out"]);
+        Assert.False(c.Locals.Ints.ContainsKey("MagicPowerAura"));
+    }
+
+    [DataFact]
+    public void AUserDefinedEventOfTheAreaHasItsSpellsGain()
+    {
+        var (w, c) = Make(false);
+        var m = w.Module.Locals.Ints;
+        Script(w, "adc_user", string.Format(Log, "user", "GetAreaOfEffectCreator()"));
+        w.System<SpellSystem>().RunImpact(c, Info(c, ForkMetaMagic.HeightenMeta(2)), impactScript: "adc_make");
+        var aoe = Assert.Single(c.Area!.Objects.OfType<AreaOfEffect>());
+        aoe.Scripts["OnUserDefined"] = "adc_user";
+        w.RunEvent(aoe, "OnUserDefined", new EventContext());
+        Assert.Equal(3, m["user"]);
+        Assert.False(c.Locals.Ints.ContainsKey("PRC_DC_ADJUSTMENT"));
+    }
 }
