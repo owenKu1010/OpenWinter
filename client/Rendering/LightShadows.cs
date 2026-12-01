@@ -22,6 +22,8 @@ public partial class LightShadows : Node
     {
         light.AddToGroup(Group);
         light.ShadowCasterMask = Views.CreatureLight.CasterLayer | ObjectLayer;
+        // In the air (volumetric fog) only flames and lamps show; a tile's fill light has no place it comes from.
+        light.LightVolumetricFogEnergy = source ? 1.2f : 0f;
         if (source) light.SetMeta(BaseEnergy, light.LightEnergy);
         if (flame) light.AddToGroup(Flame);
     }

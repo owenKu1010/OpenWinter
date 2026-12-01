@@ -13,8 +13,9 @@ public enum PostAntiAlias { Off, Fxaa, Smaa, Taa }
 public enum ShadowQuality { Off, Low, Medium, High, Ultra }
 /// <summary>Original: the look measured on the original. Enhanced: OpenWinter's own additions on top (each can be turned off).</summary>
 public enum VisualStyle { Original, Enhanced }
-public enum WaterQuality { Original, Simple, Full }
+public enum WaterQuality { Original, Simple, Full, Reflections }
 public enum LightShadowQuality { Off, Low, Medium, High }
+public enum AirQuality { Off, Low, High }
 public enum TextureFiltering { Bilinear, Aniso2, Aniso4, Aniso8, Aniso16 }
 
 /// <summary>Everything the player can change in Options, persisted as user://settings.json.</summary>
@@ -99,9 +100,15 @@ public sealed class GraphicsSettings
     /// <summary>Whether the enhanced style's options (<see cref="Water"/>, <see cref="LightShadows"/> and the softer light) are used.</summary>
     public VisualStyle Style { get; set; } = VisualStyle.Original;
     /// <summary>Enhanced style: how water is drawn.</summary>
-    public WaterQuality Water { get; set; } = WaterQuality.Full;
+    public WaterQuality Water { get; set; } = WaterQuality.Reflections;
     /// <summary>Enhanced style: how many torches, braziers and lamps near the player cast shadows.</summary>
     public LightShadowQuality LightShadows { get; set; } = LightShadowQuality.Medium;
+    /// <summary>Enhanced style: light that shows in the air (volumetric fog).</summary>
+    public AirQuality Air { get; set; } = AirQuality.Low;
+    /// <summary>Enhanced style: a slight colour grade and darker corners.</summary>
+    public bool ColourGrade { get; set; } = true;
+    /// <summary>Enhanced style: rain splashes, softly landing snow and lightning that casts shadows.</summary>
+    public bool WeatherDetail { get; set; } = true;
     /// <summary>Cut a hole through walls and roofs between the camera and the player (the original's keyholing, on by default).</summary>
     public bool Keyholing { get; set; } = true;
     /// <summary>Exposure multiplier (0.5 - 1.5).</summary>
@@ -120,6 +127,13 @@ public sealed class GraphicsSettings
     [JsonIgnore]
     public WaterQuality EffectiveWater => Style == VisualStyle.Enhanced ? Water : WaterQuality.Original;
 
+    [JsonIgnore]
+    public AirQuality EffectiveAir => Style == VisualStyle.Enhanced ? Air : AirQuality.Off;
+    [JsonIgnore]
+    public bool Graded => Style == VisualStyle.Enhanced && ColourGrade;
+    [JsonIgnore]
+    public bool DetailedWeather => Style == VisualStyle.Enhanced && WeatherDetail;
+
     internal void Normalize()
     {
         if (Width < 0 || Height < 0 || (Width > 0 && Width < 640) || (Height > 0 && Height < 360)) Width = Height = 0;
@@ -136,7 +150,8 @@ public sealed class GraphicsSettings
         if (!Enum.IsDefined(PostAntiAlias)) PostAntiAlias = PostAntiAlias.Off;
         if (!Enum.IsDefined(Shadows)) Shadows = ShadowQuality.High;
         if (!Enum.IsDefined(Style)) Style = VisualStyle.Original;
-        if (!Enum.IsDefined(Water)) Water = WaterQuality.Full;
+        if (!Enum.IsDefined(Water)) Water = WaterQuality.Reflections;
+        if (!Enum.IsDefined(Air)) Air = AirQuality.Low;
         if (!Enum.IsDefined(LightShadows)) LightShadows = LightShadowQuality.Medium;
         if (!Enum.IsDefined(TextureFiltering)) TextureFiltering = TextureFiltering.Aniso8;
     }
@@ -151,8 +166,11 @@ public sealed class GraphicsSettings
         Ssao = level >= 2;
         Glow = level >= 1;
         // What the enhanced style uses when it is on; the presets don't choose the style.
-        Water = level switch { 0 => WaterQuality.Original, 1 => WaterQuality.Simple, _ => WaterQuality.Full };
+        Water = level switch { 0 => WaterQuality.Original, 1 => WaterQuality.Simple, _ => WaterQuality.Reflections };
         LightShadows = level switch { 0 => LightShadowQuality.Off, 1 => LightShadowQuality.Low, 2 => LightShadowQuality.Medium, _ => LightShadowQuality.High };
+        Air = level switch { 0 or 1 => AirQuality.Off, 2 => AirQuality.Low, _ => AirQuality.High };
+        ColourGrade = level >= 1;
+        WeatherDetail = level >= 1;
         TextureFiltering = level switch { 0 => TextureFiltering.Aniso2, 1 => TextureFiltering.Aniso4, 2 => TextureFiltering.Aniso8, _ => TextureFiltering.Aniso16 };
         RenderScale = level == 0 ? 0.77f : 1f;
     }

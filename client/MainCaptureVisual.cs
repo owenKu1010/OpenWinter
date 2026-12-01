@@ -66,10 +66,10 @@ public partial class Main
         }
     }
 
-    void GraphicsOverrides()
+    void GraphicsOverrides(string? spec = null)
     {
         // --visual-graphics "Glow=false;Ssao=false": graphics options for an experiment (captures never save settings).
-        if (_args.TryGetValue("visual-graphics", out var overrides))
+        if ((spec ?? _args.GetValueOrDefault("visual-graphics")) is { } overrides)
             Settings.Update(s =>
             {
                 foreach (var pair in overrides.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)))
