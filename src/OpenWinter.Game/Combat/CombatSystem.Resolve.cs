@@ -62,6 +62,7 @@ public sealed partial class CombatSystem
         }
         bool hit = RollToHit();
         if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
 
         if (hit && tc != null && !a.TargetDeniedDex && !tState.EpicDodgeUsed && HasFeat(tc, CombatK.FeatEpicDodge))
         {
@@ -174,7 +175,7 @@ public sealed partial class CombatSystem
         var att = a.Attacker;
         var t = a.Target;
         var tc = t as Creature;
-        SoulbowRules.PhaseSpent(a);
+        SoulbowRules.Loosed(a, hit);
         if (hit)
         {
             if (o.Damage != null)
@@ -186,8 +187,21 @@ public sealed partial class CombatSystem
                 // what they took from the rolled blow.
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
+                // A merciful mind arrow: the damage lands on a cushion of hit points that is taken away again, and what
+                // got through counts as nonlethal.
+                var soft = tc != null && SoulbowRules.Merciful(a) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
+                int before = soft?.CurrentHitPoints ?? 0;
+                if (soft != null) soft.CurrentHitPoints = before + 10000;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
                     unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
+                if (soft != null)
+                {
+                    int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);
+                    soft.CurrentHitPoints = before;
+                    Nonlethal.Add(_world, soft, through);
+                    _world.MarkChanged(soft);
+                }
                 o.Killed = HitPoints.IsDead(t);
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }

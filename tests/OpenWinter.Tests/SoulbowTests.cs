@@ -18,7 +18,8 @@ public class SoulbowTests
 {
     const int Longsword = 1, Longbow = 8, Arrow = 20, Fighter = 4, Rogue = 8, Goblinoid = 12;
     // rows of the table below, as bits
-    const int Bane = 1 << 0, Flaming = 1 << 1, Seeking = 1 << 2, FlamingBurst = 1 << 3, Collision = 1 << 4, Wounding = 1 << 5, Speed = 1 << 6;
+    const int Bane = 1 << 0, Flaming = 1 << 1, Seeking = 1 << 2, FlamingBurst = 1 << 3, Collision = 1 << 4, Wounding = 1 << 5, Speed = 1 << 6,
+        Lucky = 1 << 7, Merciful = 1 << 8, Psibane = 1 << 9, Suppression = 1 << 10, Dislocator = 1 << 11;
     const int Fire = 256, Magical = 8;
 
     static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int soulbow, int soulknife = 0)
@@ -37,7 +38,12 @@ public class SoulbowTests
             + "3 FlamingBurst 2 1 16 10 7 **** 5\n"
             + "4 Collision 2 0 16 1 5 **** 0\n"
             + "5 Wounding 2 0 **** **** **** **** 3\n"
-            + "6 Speed 3 0 **** **** **** **** 1\n");
+            + "6 Speed 3 0 **** **** **** **** 1\n"
+            + "7 Lucky 1 0 **** **** **** **** 10\n"
+            + "8 Merciful 1 0 16 1 7 **** 9\n"
+            + "9 Psibane 2 0 **** **** **** **** 12\n"
+            + "10 Suppression 2 0 **** **** **** **** 13\n"
+            + "11 Dislocator 3 0 **** **** **** **** 14\n");
         w.Resources.AddFirst(source);
         pc.Feats.Add(SoulbowRules.FeatMindArrow);
         pc.Classes.Clear();
@@ -127,7 +133,7 @@ public class SoulbowTests
         Assert.Equal(SoulbowRules.SameGroup, SoulbowRules.Plan(w, pc, Flaming | FlamingBurst));
         Assert.Equal(0, SoulbowRules.Plan(w, pc, Speed));
         Assert.Equal(0, SoulbowRules.Plan(w, pc, Flaming | Wounding));
-        Assert.Equal(SoulbowRules.NoSuchAbility, SoulbowRules.Plan(w, pc, 1 << 7));
+        Assert.Equal(SoulbowRules.NoSuchAbility, SoulbowRules.Plan(w, pc, 1 << 12));
         pc.Feats.Remove(SoulbowRules.FeatMindArrow);
         Assert.Equal(SoulbowRules.NotSoulbow, SoulbowRules.Plan(w, pc, Flaming));
     }
@@ -259,5 +265,114 @@ public class SoulbowTests
         Assert.True(inventory.HasProficiency(pc, bow));
         pc.Feats.Remove(SoulbowRules.FeatMindArrow);
         Assert.False(inventory.HasProficiency(pc, bow));
+    }
+
+    /// <summary>Resolves the shot with the combat system's dice set to these rolls.</summary>
+    static AttackOutcome Loose(World w, AttackContext shot, params int[] rolls)
+    {
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, rolls);
+        return combat.Resolve(shot);
+    }
+
+    [DataFact]
+    public void ALuckyArrowRollsAgainOnceADay()
+    {
+        var (f, pc, w, rules) = Setup(2); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        Assert.False(SoulbowRules.TakeLucky(Shot(rules, pc, foe, bow)));           // not chosen
+        SoulbowRules.Choose(w, pc, Lucky, -1);
+        Assert.False(SoulbowRules.TakeLucky(Shot(rules, pc, foe, Wield(w, pc, Longbow, "longbow"))));
+        bow = Bow(w, pc);
+        // A miss (a natural 1) is rolled again: the 20 hits.
+        var o = Loose(w, Shot(rules, pc, foe, bow), 1, 20);
+        Assert.True(o.Hit);
+        Assert.Contains("Lucky Arrow", o.Feedback);
+        Assert.False(SoulbowRules.TakeLucky(Shot(rules, pc, foe, bow)));           // spent for the day
+        CreatureRules.Rest(w, pc);
+        Assert.True(SoulbowRules.TakeLucky(Shot(rules, pc, foe, bow)));
+    }
+
+    [DataFact]
+    public void AMercifulArrowDealsNonlethalDamage()
+    {
+        var (f, pc, w, rules) = Setup(2); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        CreatureRules.EnsureInit(w, foe); foe.BaseHitPoints = 500; foe.MaxHitPoints = 500; foe.CurrentHitPoints = 500;
+        SoulbowRules.Choose(w, pc, Merciful, -1);
+        Assert.True(SoulbowRules.Merciful(Shot(rules, pc, foe, bow)));
+        var o = Loose(w, Shot(rules, pc, foe, bow), 19);
+        Assert.True(o.Hit);
+        Assert.Equal(500, foe.CurrentHitPoints);
+        Assert.True(Nonlethal.Of(foe) > 0);
+    }
+
+    [DataFact]
+    public void APsibaneArrowIsTwoBetterAgainstThePsionic()
+    {
+        var (f, pc, w, rules) = Setup(6); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        SoulbowRules.Choose(w, pc, Psibane, -1);
+        Assert.Equal(1, rules.Enhancement(Shot(rules, pc, foe, bow)));
+        // a soulknife is a psionic creature
+        foe.Classes.Add(new CreatureClass { Class = Rogue, Level = 1 });
+        foe.Feats.Add(SoulbowRules.FeatThrowMindBlade);
+        Assert.True(SoulbowRules.IsPsionic(w, foe));
+        Assert.Equal(3, rules.Enhancement(Shot(rules, pc, foe, bow)));
+    }
+
+    [DataFact]
+    public void ASuppressionArrowDispelsThreeTimesADay()
+    {
+        var (f, pc, w, rules) = Setup(6); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        CreatureRules.EnsureInit(w, foe); foe.BaseHitPoints = 500; foe.MaxHitPoints = 500; foe.CurrentHitPoints = 500;
+        SoulbowRules.Choose(w, pc, Suppression, -1);
+        Assert.False(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));     // nothing on the target to dispel
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_HASTE"], SubType = k.Magical, Creator = foe.Id, SpellId = 78, CasterLevel = 0 }, k.Permanent, foe, 0);
+        for (int i = 0; i < 3; i++) Assert.True(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));
+        Assert.False(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));
+        CreatureRules.Rest(w, pc);
+        // the arrow that hits dispels (level 10: d20 + 10 against 11 + 0 never fails)
+        var o = Loose(w, Shot(rules, pc, foe, bow), 19, 4, 20, 20, 20);
+        Assert.True(o.Hit);
+        Assert.Contains("Suppression", o.Feedback);
+        w.Step(1f / 30);                                                          // the dispel lands on the next update
+        Assert.DoesNotContain(foe.Effects, e => e.SpellId == 78);
+    }
+
+    [DataFact]
+    public void ADislocatingArrowSendsAwayWhatFailsItsWillSave()
+    {
+        var (f, pc, w, rules) = Setup(10); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        CreatureRules.EnsureInit(w, foe); foe.BaseHitPoints = 500; foe.MaxHitPoints = 500; foe.CurrentHitPoints = 500;
+        Assert.Equal(0, SoulbowRules.DislocationsLeft(w, pc));
+        SoulbowRules.Choose(w, pc, Dislocator, -1);
+        Assert.Equal(3, SoulbowRules.DislocationsLeft(w, pc));
+        // A miss wastes it.
+        pc.Locals.Ints[SoulbowRules.DislocateLocal] = 1;
+        var o = Loose(w, Shot(rules, pc, foe, bow), 1);
+        Assert.False(o.Hit);
+        Assert.Equal(2, SoulbowRules.DislocationsLeft(w, pc));
+        Assert.False(pc.Locals.Ints.ContainsKey(SoulbowRules.DislocateLocal));
+        // An arrow not named does nothing.
+        o = Loose(w, Shot(rules, pc, foe, bow), 19);
+        Assert.True(o.Hit);
+        Assert.NotNull(foe.Area);
+        Assert.Equal(2, SoulbowRules.DislocationsLeft(w, pc));
+        // A hit: the save fails on a natural 1 and the target is gone from the area.
+        pc.Locals.Ints[SoulbowRules.DislocateLocal] = 1;
+        o = Loose(w, Shot(rules, pc, foe, bow), 19, 4, 1);
+        Assert.True(o.Hit);
+        Assert.Contains("Dislocator", o.Feedback);
+        Assert.Equal(1, SoulbowRules.DislocationsLeft(w, pc));
+        Assert.Null(foe.Area);
     }
 }

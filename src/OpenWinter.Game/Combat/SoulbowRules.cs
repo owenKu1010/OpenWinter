@@ -17,7 +17,7 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public static class SoulbowRules
 {
-    // Provisional numbers (the class line hands out the real ones): the four feats run on from FeatBase.
+    // The four feats run on from FeatBase (the class line's block for the Soulbow: 27480-27489).
     public const int FeatBase = 27480;
     public const int FeatMindArrow = FeatBase, FeatArrowEnhancement = FeatBase + 1, FeatCloseShot = FeatBase + 2, FeatPhaseArrow = FeatBase + 3;
     /// <summary>PRC8's Throw Mind Blade: its fork_classfeat.2da row tells the soulknife class.</summary>
@@ -31,7 +31,13 @@ public static class SoulbowRules
     public const string StrikeLocal = "PRC_PSI_SK_PsychisStrike_MainHand", KnifeLocal = "PRC_PSI_SK_KnifeToTheSoul";
     const string Table = "fork_soulbow";
     const int Permanent = 2, MaxBladeBonus = 5;
-    public const int FlagSpeed = 1, FlagWounding = 3, FlagBurst = 5, FlagSeeking = 6, FlagBane = 7, FlagForceBurst = 8;
+    public const int FlagSpeed = 1, FlagWounding = 3, FlagBurst = 5, FlagSeeking = 6, FlagBane = 7, FlagForceBurst = 8,
+        FlagMerciful = 9, FlagLucky = 10, FlagPsibane = 12, FlagSuppression = 13, FlagDislocator = 14;
+    /// <summary>Spent today (the engine clears OW_UNTIL_REST_ variables at rest): the lucky reroll, suppressions, dislocations.</summary>
+    public const string LuckyLocal = "OW_UNTIL_REST_ZH_SB_LUCKY", SuppressLocal = "OW_UNTIL_REST_ZH_SB_SUPP", DislocateUsedLocal = "OW_UNTIL_REST_ZH_SB_DISL";
+    /// <summary>The next mind arrow is to dislocate its target (1: the script named it; 2: that arrow hit).</summary>
+    public const string DislocateLocal = "ZH_SB_DISLOCATE";
+    public const int SuppressionsADay = 3, DislocationsADay = 3, DislocatorDc = 17, SuppressionLevel = 10;
     /// <summary>Why a choice of abilities can't be made (negative, the script's message number).</summary>
     public const int NotSoulbow = -1, OverBudget = -2, SameGroup = -3, NoSuchAbility = -4;
     const int RaceConstruct = 10, RaceUndead = 24, RaceVermin = 25, RaceOoze = 29;
@@ -143,6 +149,10 @@ public static class SoulbowRules
             {
                 case FlagBurst: yield return Property(w, CombatK.IpMassiveCriticals, -1, steps == 3 ? 55 : steps == 2 ? 13 : 9, -1); break;
                 case FlagForceBurst: yield return Property(w, CombatK.IpMassiveCriticals, -1, steps == 3 ? 54 : steps == 2 ? 10 : 7, -1); break;
+                case FlagPsibane when a.Target is Creature psionic && IsPsionic(w, psionic):
+                    yield return Property(w, CombatK.IpEnhancement, -1, enhancement + 2, -1);
+                    yield return Property(w, CombatK.IpDamageBonus, 1, 10, -1);
+                    break;
                 case FlagBane when Kept(c, BaneLocal) is > 0 and var race:
                     yield return Property(w, CombatK.IpEnhancementVsRace, race - 1, enhancement + 2, -1);
                     yield return Property(w, CombatK.IpDamageVsRace, race - 1, 10, 1);
@@ -169,6 +179,57 @@ public static class SoulbowRules
     public static bool Speed(World w, Creature c, Item? main) => IsBow(w, c, main) && HasFlag(w, Chosen(w, c), FlagSpeed);
 
     public static bool Wounds(AttackContext a) => Flagged(a, FlagWounding);
+
+    // ------------------------------------------------------------------ the psionic weapon abilities (Expanded Psionics Handbook 165-167) and merciful
+
+    /// <summary>A merciful arrow: all the damage of the shot is nonlethal.</summary>
+    public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful);
+
+    /// <summary>
+    /// A psionic creature, for a psibane arrow: one with power points of its own, or a soulknife (the engine has no mark for
+    /// psi-like abilities yet).
+    /// </summary>
+    public static bool IsPsionic(World w, Creature c) => ForkPsionics.MaxPoints(w, c) > 0 || SoulknifeLevel(w, c) > 0;
+
+    /// <summary>A lucky arrow that missed: once a day the roll is made again, with the same bonuses.</summary>
+    public static bool TakeLucky(AttackContext a)
+    {
+        if (!Flagged(a, FlagLucky) || a.Attacker.Locals.Ints.GetValueOrDefault(LuckyLocal) != 0) return false;
+        a.Attacker.Locals.Ints[LuckyLocal] = 1;
+        return true;
+    }
+
+    /// <summary>Dislocations left today (0 without the ability).</summary>
+    public static int DislocationsLeft(World w, Creature c) => !HasFlag(w, Chosen(w, c), FlagDislocator) ? 0
+        : Math.Max(0, DislocationsADay - c.Locals.Ints.GetValueOrDefault(DislocateUsedLocal));
+
+    /// <summary>
+    /// A mind arrow has flown (hit or miss): a phase arrow is spent, and so is a dislocation named for it; one that hit
+    /// waits (2) for the blow to land.
+    /// </summary>
+    public static void Loosed(AttackContext a, bool hit)
+    {
+        PhaseSpent(a);
+        var ints = a.Attacker.Locals.Ints;
+        if (!IsShot(a) || ints.GetValueOrDefault(DislocateLocal) != 1) return;
+        ints.Remove(DislocateLocal);
+        if (DislocationsLeft(a.World, a.Attacker) <= 0) return;
+        ints[DislocateUsedLocal] = ints.GetValueOrDefault(DislocateUsedLocal) + 1;
+        if (hit) ints[DislocateLocal] = 2;
+    }
+
+    /// <summary>The arrow that hit was named to dislocate (asked once).</summary>
+    public static bool TakeDislocation(AttackContext a) => IsShot(a) && a.Attacker.Locals.Ints.Remove(DislocateLocal, out int v) && v == 2;
+
+    /// <summary>A suppression arrow that hit something under a spell or power: one of the day's three is spent.</summary>
+    public static bool TakeSuppression(AttackContext a)
+    {
+        var ints = a.Attacker.Locals.Ints;
+        if (!Flagged(a, FlagSuppression) || ints.GetValueOrDefault(SuppressLocal) >= SuppressionsADay
+            || a.Target is not Creature t || !t.Effects.Any(e => e.SpellId >= 0)) return false;
+        ints[SuppressLocal] = ints.GetValueOrDefault(SuppressLocal) + 1;
+        return true;
+    }
 
     // ------------------------------------------------------------------ close combat shot, phase arrow, seeking
 
@@ -266,7 +327,8 @@ public static class SoulbowRules
 
     /// <summary>
     /// SoulbowInfo (push the Soulbow, then what to tell): 0 the abilities chosen (bits), 1 the budget, 2 the bane arrow's racial
-    /// type + 1, 3 the arrows' enhancement bonus, 4 Soulbow levels, each plus 1 where 0 is a possible answer (0, 1, 3 and 4).
+    /// type + 1, 3 the arrows' enhancement bonus, 4 Soulbow levels, 5 dislocations left today, each plus 1 where 0 is a possible
+    /// answer (all but 2).
     /// </summary>
     [Nwnx.NwnxFunc("OpenWinter", "SoulbowInfo")]
     static void InfoCall(Nwnx.NwnxCall n)
@@ -281,6 +343,7 @@ public static class SoulbowRules
             2 => Kept(c, BaneLocal),
             3 => OwnBonus(w, c) + SoulknifeBonus(w, c) + 1,
             4 => Level(w, c) + 1,
+            5 => DislocationsLeft(w, c) + 1,
             _ => 0,
         });
     }
