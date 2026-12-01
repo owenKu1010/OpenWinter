@@ -85,10 +85,13 @@ public partial class LevelUpWindow : UiTheme.Window
         _choice = new LevelChoice();
         _plan = null;
         _step = Step.Class;
-        if (_model == null) Session.Request("chargen-data", new { pnpFamiliars = Settings.Current.Gameplay.PnpFamiliars });
+        if (_model == null) Session.Request("chargen-data");
         Req("levelup-data");
         Render();
     }
+
+    /// <summary>The server says which familiars: the character's own rule, or the host's for a new one.</summary>
+    void FamiliarRule() => _choice.PnpFamiliars = _summary is { ValueKind: JsonValueKind.Object } s && s.TryGetProperty("pnpFamiliar", out var pnp) && pnp.ValueKind == JsonValueKind.True;
 
     /// <summary>A level-up request, with the henchman it is about when there is one.</summary>
     void Req(string kind, object? data = null)
@@ -116,14 +119,14 @@ public partial class LevelUpWindow : UiTheme.Window
                     Model = _model, Content = Session.Content, Choice = () => _choice, Plan = () => _plan,
                     Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = Recommend,
                 };
+                FamiliarRule();
                 if (Visible) Render();
                 break;
             case "levelup-data" when Visible:
             {
                 var root = JsonDocument.Parse(m.Json).RootElement.Clone();
                 _summary = root;
-                if (root.TryGetProperty("pnpFamiliar", out var pnpFam) && pnpFam.ValueKind == JsonValueKind.True)
-                    _choice.PnpFamiliars = true;
+                FamiliarRule();
                 Render();
                 break;
             }

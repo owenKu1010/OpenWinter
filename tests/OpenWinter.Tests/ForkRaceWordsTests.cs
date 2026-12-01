@@ -286,6 +286,26 @@ public class ForkRaceWordsTests
     }
 
     [DataFact]
+    public void AMeditationThatLendsSeveralMetamagicsLimitsEachOne()
+    {
+        var w = Make();
+        var c = Caster(w, NwRules.ClassSorcerer);
+        c.Locals.Ints[ForkRaceFeats.MeditationMeta] = NwRules.MetaEmpower | NwRules.MetaSilent;
+        c.Locals.Ints[ForkRaceFeats.MeditationUses] = 1;
+        CreatureRules.Rest(w, c);
+        ForkRaceFeats.SpendMeditation(w, c, NwRules.MetaStill);      // not one of them
+        Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaSilent));
+        ForkRaceFeats.SpendMeditation(w, c, NwRules.MetaEmpower);
+        Assert.True(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
+        Assert.True(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaSilent));
+        Assert.True(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower | NwRules.MetaSilent));
+        Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaStill));
+        c.Feats.Add(11);                                             // Empower by its own feat: only Silent is still lent
+        Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
+        Assert.True(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower | NwRules.MetaSilent));
+    }
+
+    [DataFact]
     public void DevilTouchedFeatsCountEachOther()
     {
         var w = Make();

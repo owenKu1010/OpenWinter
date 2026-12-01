@@ -381,6 +381,7 @@ public static partial class CreatureRules
         var (hasted, slowed) = Speed(c);
         if (hasted) up *= 1.5f;
         if (slowed) down *= 0.5f;
+        up *= ClassicClassSpeed(w, c);
         up = Math.Min(up, MovementRateFactorCap(w, c));
         return Math.Max(up * down, Ruleset.Float(w, "MOVEMENT_SPEED_PENALTY_CAP", 0.125f));
     }
@@ -435,7 +436,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
-        return Math.Max(bab + (epic + 1) / 2, BabFloor(c));
+        return Math.Max(bab + (epic + 1) / 2, BabFloor(c)) + Combat.KensaiRules.Instilled(c, 0);
     }
 
     /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression; the nwn2-epic-attacks mod counts epic BAB and drops the monk progression).</summary>
@@ -454,7 +455,7 @@ public static partial class CreatureRules
         if (nwn2) bab += (epic + 1) / 2;
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
-        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
+        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20)) + Combat.KensaiRules.Instilled(c, 0);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
         if (!nwn2 && monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
@@ -486,7 +487,7 @@ public static partial class CreatureRules
         int total = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) total += ClassTable(w, cls, "SavingThrowTable").GetInt(lvl - 1, SaveColumns[save]);
-        return total + epic / 2;
+        return total + epic / 2 + Combat.KensaiRules.Instilled(c, save);
     }
 
     /// <summary>
@@ -568,13 +569,14 @@ public static partial class CreatureRules
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: true);
-        bool frightened = false;
+        bool frightened = false, grace = HasUnearthlyGrace(w, c);
         bool Applies(int effSave, int effType) =>
             (effSave == NwRules.SaveAll || effSave == save) && (effType == NwRules.SaveTypeAll || (saveType != NwRules.SaveTypeAll && effType == saveType));
         foreach (var e in Effects(c))
         {
             // Saves versus a race or alignment count only against a matching object (WillSave's oSaveVersus).
             if (e.Type is NwRules.EffectSavingThrowIncrease or NwRules.EffectSavingThrowDecrease && !EffectQueries.AppliesVersus(e, versus)) continue;
+            if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSavingThrowDecrease && Applies(e.Ints[0], e.Ints[2])) penalties.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectNegativeLevel) dec += e.Ints[0];
@@ -621,8 +623,9 @@ public static partial class CreatureRules
         EnsureInit(w, c);
         int total = BaseSave(w, c, save) + AbilityModifier(w, c, SaveAbility[save]);
         total += save switch { NwRules.SaveFort => c.FortBonus, NwRules.SaveReflex => c.RefBonus, _ => c.WillBonus };
-        total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll);
+        total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
+        if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save);
     }
@@ -688,7 +691,7 @@ public static partial class CreatureRules
     /// </summary>
     public static int TumbleAcBonus(World w, Creature c)
     {
-        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
+        if (w.Pnp(PnpRule.Tumble)) return 0;
         return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
     }
 
@@ -733,11 +736,13 @@ public static partial class CreatureRules
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
         int[] best = new int[5], worst = new int[5];
         int dodge = 0, dodgePenalty = 0;
+        bool grace = HasUnearthlyGrace(w, c);
         foreach (var e in Effects(c))
         {
             if (e.Type != NwRules.EffectAcIncrease && e.Type != NwRules.EffectAcDecrease) continue;
             if (e.Ints[2] != 0 && e.Ints[2] != NwRules.AcVsDamageTypeAll && (e.Ints[2] & damageType) == 0) continue; // only versus some damage types
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
+            if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             int type = Math.Clamp(e.Ints[1], 0, 4);
             if (e.Type == NwRules.EffectAcDecrease)
             {
@@ -805,7 +810,7 @@ public static partial class CreatureRules
             p.ArmourEnchant = best[NwRules.AcArmour];
             p.ShieldEnchant = best[NwRules.AcShield];
         }
-        p.Deflection = Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
+        p.Deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
@@ -965,7 +970,7 @@ public static partial class CreatureRules
         int total = SkillRankBase(c, skill);
         int ability = NwRules.AbilityFromLabel(skills.Get(skill, "KeyAbility"));
         total += SkillAbilityModifier(w, c, skill, ability, owned);
-        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill);
+        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill);
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;

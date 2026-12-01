@@ -48,6 +48,30 @@ public sealed class TextureFactory
         });
     }
 
+    /// <summary>
+    /// A normal map with its rows the way round the colour texture it goes with has them (<paramref name="flipV"/>: one
+    /// texture matrix serves both); null when there is none.
+    /// </summary>
+    public Texture2D? Normal(string resref, bool flipV)
+    {
+        if (Get(resref) is not { Data: { } data } entry) return null;
+        if (data.FlipV == flipV) return entry.Texture;
+        return _cache.GetOrAdd($"nrm:{resref}", _ =>
+        {
+            Image? image;
+            TextureData? flipped = TextureDecoder.FlipBc5(data);
+            if (flipped != null) image = ToImage(flipped);
+            else if ((image = ToImage(data)) != null)
+            {
+                if (image.IsCompressed()) image.Decompress();
+                image.ClearMipmaps();
+                image.FlipY();
+                image.GenerateMipmaps();
+            }
+            return image == null ? null : new Entry { Texture = Named(ImageTexture.CreateFromImage(image), resref), Data = flipped ?? new TextureData { FlipV = flipV } };
+        })?.Texture;
+    }
+
     public static Image? ToImage(TextureData d)
     {
         var format = d.Format switch
@@ -57,6 +81,7 @@ public sealed class TextureFactory
             TextureFormat.L8 => Image.Format.L8,
             TextureFormat.Dxt1 => Image.Format.Dxt1,
             TextureFormat.Dxt3 => Image.Format.Dxt3,
+            TextureFormat.Bc5 => Image.Format.RgtcRg,
             _ => Image.Format.Dxt5,
         };
         try

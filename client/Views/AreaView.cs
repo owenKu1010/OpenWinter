@@ -71,6 +71,10 @@ public partial class AreaView : Node3D
         };
         AimLight(sun, Area(WorldFx.Logic.AreaLightDirection.Default));
         sun.SetMeta(Preferences.GraphicsApply.AreaShadowsMeta, msg.IsNight ? msg.MoonShadows : msg.SunShadows);
+        // Past the distance fog (and the camera's own distance from the player) no shadow shows.
+        env.SetMeta(Preferences.GraphicsApply.AreaInteriorMeta, msg.IsInterior);
+        sun.LightVolumetricFogEnergy = 1.6f;
+        sun.SetMeta(Preferences.GraphicsApply.AreaShadowDistanceMeta, Math.Clamp((msg.FogClipDistance > 1f ? msg.FogClipDistance : 45f) * 35f / 45f + 20f, 40f, 80f));
         // Options, Graphics (SSAO, glow, brightness, gamma, shadows) now and whenever they change.
         Preferences.GraphicsApply.RegisterEnvironment(env, sun);
         return view;
@@ -98,6 +102,7 @@ public partial class AreaView : Node3D
         _env = env;
         _sun = sun;
         _content = content;
+        AddChild(new Rendering.LightShadows { Name = "LightShadows" });
     }
 
     /// <summary>Game time of day in minutes since midnight (advances between server updates).</summary>
@@ -161,6 +166,9 @@ public partial class AreaView : Node3D
         var fog = Mix(Info.MoonFogColor, Info.SunFogColor);
         _env.AmbientLightColor = SeeInDark(Mix(Info.MoonAmbient, Info.SunAmbient), (float)delta);
         _env.BackgroundColor = fog;
+        // The air takes a little of the fog's tint (only used with Light in the air).
+        if (_env.VolumetricFogEnabled) _env.VolumetricFogAlbedo = Colors.White.Lerp(fog, 0.35f);
+        Rendering.Water.SetSky(fog, _env.AmbientLightColor, Info.IsInterior);
         var camera = GetViewport()?.GetCamera3D();
         float cameraDistance = camera is Gameplay.OrbitCamera { Target: { } t } cam && IsInstanceValid(t)
             ? cam.GlobalPosition.DistanceTo(t.GlobalPosition + Vector3.Up * cam.HeightOffset)
@@ -191,6 +199,8 @@ public partial class AreaView : Node3D
         // player stays clear however high the camera): Godot's fog counts from the camera, so push it out by
         // the camera's distance from the player. The amount haze does count from the camera.
         if (amount <= 8) { begin += cameraDistance; end += cameraDistance; }
+        // Thick fog (above 15) closes in on the player, so it counts from her more and more, or a high camera would see nothing.
+        else if (amount > 15) { float near = cameraDistance * (1f - 15f / amount); begin += near; end += near; }
         env.FogEnabled = density > 0;
         env.FogMode = Godot.Environment.FogModeEnum.Depth;
         env.FogLightColor = color;
@@ -205,7 +215,8 @@ public partial class AreaView : Node3D
     /// <summary>
     /// Godot depth fog (maximum, begin and end in metres, curve) for a fog amount and clip distance. Up to amount 8:
     /// the original's distance fog (fitted at FogClipDist 45, scaled with it). Above: its amount haze, fitted at 6 to
-    /// 36 m (scene fogcal), which there outweighs the distance fog.
+    /// 36 m (scene fogcal), which there outweighs the distance fog. Above 15, which modules use up to 100, that haze
+    /// closes in as the amount grows and with a shorter clip distance (not measured against the original).
     /// </summary>
     public static (float Density, float Begin, float End, float Curve) FogCurve(int amount, float clipDistance = 45f)
     {
@@ -213,7 +224,8 @@ public partial class AreaView : Node3D
         // From the player: clear to about a seventh of the clip distance... solid at three quarters of it
         // (measured from a camera 10 m behind the player: clear to 20 m, solid at 43 m).
         if (amount <= 8) return (1f, -6.5f * clip / 45f, 35f * clip / 45f, 2.9f);
-        return (Math.Clamp((amount - 8) / 7f, 0f, 1f), -145f, 88f, 6.5f);
+        float near = amount <= 15 ? 1f : 15f / amount * Math.Min(1f, clip / 45f);
+        return (Math.Clamp((amount - 8) / 7f, 0f, 1f), -145f * near, 88f * near, 6.5f);
     }
 
     void UpdateSky(float daylight)

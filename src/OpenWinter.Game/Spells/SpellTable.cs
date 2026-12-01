@@ -75,7 +75,18 @@ public static class SpellTable
     {
         int mask = Table(w).GetInt(spell, "MetaMagic", 0);
         // Persistent Spell is for spells with a personal range; a module's table lists every lasting spell.
-        return (mask & Rules.ForkMetaMagic.Persistent) != 0 && !IsPersonal(w, spell) ? mask & ~Rules.ForkMetaMagic.Persistent : mask;
+        return (mask & Rules.ForkMetaMagic.Persistent) != 0 && (!IsPersonal(w, spell) || IsTimeStop(w, spell)) ? mask & ~Rules.ForkMetaMagic.Persistent : mask;
+    }
+
+    /// <summary>
+    /// Time Stop, or its row in a class's own spellbook (Sorcerer_Time_Stop). It can't be made persistent for now: a provisional
+    /// ruling. The 3.5 text doesn't rule it out (personal range, 1d4+1 rounds); the only ground is a 3.0 FAQ answer known
+    /// second hand. With PRC's local time stop a persistent one would stop everyone near the caster for a day.
+    /// </summary>
+    static bool IsTimeStop(World w, int spell)
+    {
+        var label = Get(w, spell, "Label");
+        return label.Equals("Time_Stop", StringComparison.OrdinalIgnoreCase) || label.EndsWith("_Time_Stop", StringComparison.OrdinalIgnoreCase);
     }
     public static bool SpontaneouslyCast(World w, int spell) => Table(w).GetInt(spell, "SpontaneouslyCast", 0) != 0;
     public static int Counter1(World w, int spell) => Table(w).GetInt(spell, "Counter1", -1);

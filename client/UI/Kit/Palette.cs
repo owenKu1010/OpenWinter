@@ -61,7 +61,24 @@ public static class Palette
     // Metrics.
     public const int Radius = 10, RadiusSmall = 6, RadiusLarge = 14;
     public const int Space1 = 4, Space2 = 8, Space3 = 12, Space4 = 16, Space5 = 24, Space6 = 32;
-    public const int FontCaption = 12, FontSmall = 13, FontBody = 15, FontLarge = 17, FontTitle = 20, FontHeading = 26, FontDisplay = 40;
+
+    /// <summary>
+    /// 界面字号倍率（选项 → 界面 → 字体大小）。所有字号都从这里过一遍，
+    /// 所以改它等于「只放大文字，不动布局」（整体缩放是 <see cref="OpenWinter.Client.Preferences.InterfaceSettings.UiScale"/>）。
+    /// 由 <c>Main</c> 在装主题前按设置赋值；改设置后调 <c>GameTheme.Rebuild</c> 让新控件用上新字号。
+    /// </summary>
+    public static float FontScale = 1f;
+
+    /// <summary>把一个基准字号换算成当前字号（四舍五入，最小 8）。</summary>
+    public static int Scaled(int size) => size <= 0 ? size : Math.Max(8, (int)MathF.Round(size * FontScale, MidpointRounding.AwayFromZero));
+
+    public static int FontCaption => Scaled(12);
+    public static int FontSmall => Scaled(13);
+    public static int FontBody => Scaled(15);
+    public static int FontLarge => Scaled(17);
+    public static int FontTitle => Scaled(20);
+    public static int FontHeading => Scaled(26);
+    public static int FontDisplay => Scaled(40);
 
     public static string Hex(Color c) => "#" + c.ToHtml(false);
 }

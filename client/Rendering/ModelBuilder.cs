@@ -17,6 +17,8 @@ public static class ModelBuilder
         public readonly List<int> Indices = new();
         public readonly List<int> Bones = new();
         public readonly List<float> Weights = new();
+        /// <summary>Tangents (x, y, z, binormal sign), for normal-mapped materials.</summary>
+        public readonly List<float> Tangents = new();
         /// <summary>For module shaders that read the vertex in its mesh's space: the mesh-space position and the rows
         /// of the mesh's rest transform into the model, per vertex (CUSTOM0 to CUSTOM3).</summary>
         public readonly List<float>[] MeshSpace = [new(), new(), new(), new()];
@@ -111,7 +113,7 @@ public static class ModelBuilder
                         if (!fade.TryGetValue(group, out target!)) fade[group] = target = new();
                     }
                     if (!target.TryGetValue(mat, out var batch)) target[mat] = batch = new Batch();
-                    Append(batch, part.Mesh!, xf, -1, WantsMeshSpace(mat));
+                    Append(batch, part.Mesh!, xf, -1, WantsMeshSpace(mat), tangents: WantsTangents(mat));
                 }
             }
             if (lights && part.Light is { } l)
@@ -237,7 +239,7 @@ public static class ModelBuilder
             var mat = materialFor?.Invoke(part) ?? materials.Get(part.Mesh!, MaterialKind.Creature);
             if (mat == null) continue;
             if (!batches.TryGetValue(mat, out var batch)) batches[mat] = batch = new Batch();
-            Append(batch, part.Mesh!, Convert.T(globals[i]), i, WantsMeshSpace(mat), PlacesVertex(mat));
+            Append(batch, part.Mesh!, Convert.T(globals[i]), i, WantsMeshSpace(mat), PlacesVertex(mat), WantsTangents(mat));
         }
         if (batches.Count > 0)
         {
@@ -340,7 +342,7 @@ public static class ModelBuilder
     public static ArrayMesh MeshOf(MeshData mesh, Material? material = null)
     {
         var batch = new Batch();
-        Append(batch, mesh, Transform3D.Identity, -1, material != null && WantsMeshSpace(material));
+        Append(batch, mesh, Transform3D.Identity, -1, material != null && WantsMeshSpace(material), tangents: material != null && WantsTangents(material));
         var result = Commit(new Dictionary<Material, Batch> { [material ?? new StandardMaterial3D()] = batch }, false);
         if (material == null) result.SurfaceSetMaterial(0, null);
         return result;
@@ -353,7 +355,7 @@ public static class ModelBuilder
     public static bool Drawable(MeshData? mesh) =>
         mesh is { Render: true, IsWalkmesh: false } && mesh.Indices.Length > 0 && !(mesh.Texture.Length == 0 && mesh.TransparencyHint != 0);
 
-    static void Append(Batch batch, MeshData mesh, Transform3D xf, int ownBone, bool meshSpace = false, bool placesVertex = false)
+    static void Append(Batch batch, MeshData mesh, Transform3D xf, int ownBone, bool meshSpace = false, bool placesVertex = false, bool tangents = false)
     {
         int baseIndex = batch.Vertices.Count;
         if (meshSpace)
@@ -405,7 +407,43 @@ public static class ModelBuilder
                 batch.Weights.AddRange(new[] { 1f, 0, 0, 0 });
             }
         }
+        if (tangents) AddTangents(batch, mesh, baseIndex);
         foreach (var i in mesh.Indices) batch.Indices.Add(baseIndex + i);
+    }
+
+    static bool WantsTangents(Material material) => material is BaseMaterial3D { NormalEnabled: true };
+
+    /// <summary>
+    /// The tangents of the mesh just appended, from its UVs: along u, with the binormal towards the top of the texture
+    /// (decreasing v here, increasing in the model), as the compiled models' own tangents have it.
+    /// </summary>
+    static void AddTangents(Batch batch, MeshData mesh, int baseIndex)
+    {
+        int count = mesh.Vertices.Length;
+        var along = new Vector3[count];
+        var up = new Vector3[count];
+        for (int f = 0; f + 2 < mesh.Indices.Length; f += 3)
+        {
+            int a = mesh.Indices[f], b = mesh.Indices[f + 1], c = mesh.Indices[f + 2];
+            var e1 = batch.Vertices[baseIndex + b] - batch.Vertices[baseIndex + a];
+            var e2 = batch.Vertices[baseIndex + c] - batch.Vertices[baseIndex + a];
+            var d1 = batch.Uvs[baseIndex + b] - batch.Uvs[baseIndex + a];
+            var d2 = batch.Uvs[baseIndex + c] - batch.Uvs[baseIndex + a];
+            float det = d1.X * d2.Y - d2.X * d1.Y;
+            if (Math.Abs(det) < 1e-12f) continue;
+            var du = (e1 * d2.Y - e2 * d1.Y) / det;
+            var dv = (e1 * d2.X - e2 * d1.X) / det; // minus d/dv
+            along[a] += du; along[b] += du; along[c] += du;
+            up[a] += dv; up[b] += dv; up[c] += dv;
+        }
+        for (int v = 0; v < count; v++)
+        {
+            var n = batch.Normals[baseIndex + v];
+            var t = along[v] - n * n.Dot(along[v]);
+            if (t.LengthSquared() < 1e-12f) t = n.Cross(Math.Abs(n.Z) < 0.9f ? Vector3.Back : Vector3.Right);
+            t = t.Normalized();
+            batch.Tangents.AddRange([t.X, t.Y, t.Z, n.Cross(t).Dot(up[v]) < 0 ? -1f : 1f]);
+        }
     }
 
     static Vector3[] SmoothNormals(MeshData mesh)
@@ -449,6 +487,7 @@ public static class ModelBuilder
             arrays[(int)Mesh.ArrayType.Normal] = b.Normals.ToArray();
             arrays[(int)Mesh.ArrayType.TexUV] = b.Uvs.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = b.Indices.ToArray();
+            if (b.Vertices.Count > 0 && b.Tangents.Count == b.Vertices.Count * 4) arrays[(int)Mesh.ArrayType.Tangent] = b.Tangents.ToArray();
             if (skinned)
             {
                 arrays[(int)Mesh.ArrayType.Bones] = b.Bones.ToArray();

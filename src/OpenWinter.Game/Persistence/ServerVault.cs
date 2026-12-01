@@ -44,7 +44,7 @@ public static class ServerVault
         if (name.Length == 0) name = LocalFolder;
         var write = Path.Combine(world.System<PersistenceSystem>().UserRoot, "servervault", name);
         yield return write;
-        var real = Path.Combine(world.Resources.Paths.UserRoot, "servervault", name);
+        var real = Path.Combine(world.Resources.Paths.UserFolder("servervault"), name);
         if (!real.Equals(write, StringComparison.OrdinalIgnoreCase)) yield return real;
     }
 

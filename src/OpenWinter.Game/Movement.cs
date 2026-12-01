@@ -32,7 +32,7 @@ public static class Movement
     {
         float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * (Rules.CreatureRules.IsBurrowing(c)
             ? Rules.CreatureRules.BurrowSpeedFactor(world, c)
-            : Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
+            : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;

@@ -26,6 +26,10 @@ public partial class CharacterSelectPanel : Control
     public RulesChooser? Rules;
     OptionButton _rules = null!;
     Label _rulesLabel = null!;
+    /// <summary>The turn-based combat switch (unfinished), offered beside the rules choice when this player hosts the game (else null).</summary>
+    public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
+    public TurnBasedChooser? TurnBased;
+    CheckBox _turnBased = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -40,6 +44,8 @@ public partial class CharacterSelectPanel : Control
         public string Race = "", Gender = "", Alignment = "", Deity = "", Description = "";
         public int[]? Abilities;
         public int Experience;
+        /// <summary>来自 OW 自己的角色库（userdata\localvault）——只有这种角色能被删除。</summary>
+        public bool Own;
     }
 
     readonly List<Hero> _heroes = new();
@@ -52,7 +58,8 @@ public partial class CharacterSelectPanel : Control
     Control _noPortrait = null!;
     TextureRect _portrait = null!;
     HBoxContainer _stats = null!;
-    Button _play = null!, _new = null!;
+    Button _play = null!, _new = null!, _delete = null!;
+    Label _deleteHint = null!;
     Control _detail = null!;
 
     public static CharacterSelectPanel Create(ClientSession session, string localVault) =>
@@ -130,41 +137,78 @@ public partial class CharacterSelectPanel : Control
         _description.AddThemeConstantOverride("line_separation", 4);
         info.AddChild(_description);
 
-        // Bottom bar.
+        // Bottom bar. 74 高：上面 16 给删除按钮那行提示，下面 48 是按钮本身；
+        // 所有子项都靠底对齐（ShrinkEnd），否则 HBox 会把按钮拉成 74 高。
         var bar = Ui.HBox(Palette.Space3);
         bar.AnchorTop = bar.AnchorBottom = 1;
         bar.AnchorRight = 1;
-        bar.OffsetLeft = 88; bar.OffsetRight = -88; bar.OffsetTop = -84; bar.OffsetBottom = -36;
+        bar.OffsetLeft = 88; bar.OffsetRight = -88; bar.OffsetTop = -110; bar.OffsetBottom = -36;
         AddChild(bar);
+        void Bottom(Control c) { c.SizeFlagsVertical = SizeFlags.ShrinkEnd; bar.AddChild(c); }
         var back = Ui.Ghost("Main Menu", () => ExitToMenu?.Invoke());
         back.Icon = Icons.Get("exit", 32);
-        bar.AddChild(back);
+        Bottom(back);
         var options = Ui.Ghost("Options", () => OpenOptions?.Invoke());
         options.Icon = Icons.Get("options", 32);
-        bar.AddChild(options);
-        bar.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0) });
-        _rulesLabel = Ui.Text("Rules", Ui.TextStyle.Secondary);
+        Bottom(options);
+        Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
+        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
         _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        bar.AddChild(_rulesLabel);
+        Bottom(_rulesLabel);
         _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
         _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
-        _rules.ItemSelected += index => Rules?.Choose(index == 1);
-        bar.AddChild(_rules);
-        bar.AddChild(Ui.Spacer());
-        bar.AddChild(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
-        bar.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        _rules.ItemSelected += index => { Rules?.Choose(index == 1); RefreshTurnBased(); };
+        Bottom(_rules);
+        _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
+        Bottom(_turnBased);
+        Bottom(Ui.Spacer());
+        Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
+        Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
+        // 删除角色：和「新建角色」同一个框体尺寸与样式，只有字色是红的（红字表示危险动作）。
+        // 按钮**上面**留一行说明：删不了的时候就在这里写原因，按钮同时变灰。
+        var deleteBox = Ui.VBox(2);
+        deleteBox.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, Palette.FontSmall);
+        _deleteHint.HorizontalAlignment = HorizontalAlignment.Center;
+        _deleteHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _deleteHint.CustomMinimumSize = new Vector2(180, 18);
+        _deleteHint.MaxLinesVisible = 1;
+        _deleteHint.MouseFilter = MouseFilterEnum.Stop;
+        deleteBox.AddChild(_deleteHint);
+        _delete = Ui.Button(UiLanguage.T("Delete character"), DeleteSelected);
+        _delete.CustomMinimumSize = new Vector2(180, 48);
+        _delete.AddThemeColorOverride("font_color", Palette.Danger);
+        _delete.AddThemeColorOverride("font_hover_color", Palette.Danger.Lightened(0.3f));
+        _delete.Disabled = true;
+        deleteBox.AddChild(_delete);
+        Bottom(deleteBox);
         _new = Ui.Button("New Character", () => { Visible = false; NewCharacterRequested?.Invoke(); });
         _new.CustomMinimumSize = new Vector2(180, 48);
         _new.Visible = false;
-        bar.AddChild(_new);
+        Bottom(_new);
         _play = Ui.Primary("Play", Play);
         _play.CustomMinimumSize = new Vector2(200, 48);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);
         _play.Disabled = true;
-        bar.AddChild(_play);
+        Bottom(_play);
 
         Session.CharacterListReceived += Show;
+    }
+
+    /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
+    void RefreshTurnBased()
+    {
+        _turnBased.Visible = TurnBased != null;
+        if (TurnBased == null) return;
+        bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
+        _turnBased.SetPressedNoSignal(TurnBased.On());
+        _turnBased.Disabled = fixedByModule || classic;
+        _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
+            : classic ? "Turn-based combat has no effect under the classic rules."
+            : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>
@@ -187,16 +231,12 @@ public partial class CharacterSelectPanel : Control
                 ? "This module sets the rules itself."
                 : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.");
         }
+        RefreshTurnBased();
         _heroes.Clear();
         if (m.Mode == VaultMode.Server) _heroes.AddRange(m.Characters.Select(c => new Hero { Entry = c }));
         else _heroes.AddRange(ReadLocalVault());
         _kicker.Text = NwnText.Strip(Session.ModuleName).ToUpperInvariant();
-        _count.Text = UiLanguage.T(m.Mode == VaultMode.Server ? "Server vault" : "Local vault") + "  ·  " + UiLanguage.F("{0} characters", _heroes.Count);
-        BuildCards();
-        _empty.Visible = _heroes.Count == 0;
-        _detail.Visible = _heroes.Count > 0;
-        _play.Disabled = _heroes.Count == 0;
-        if (_heroes.Count > 0) Select(0);
+        Present();
         if (Suppressed) { Suppressed = false; return; }
         Visible = true;
         Gameplay.PlayerInput.Blocked = true;
@@ -208,6 +248,18 @@ public partial class CharacterSelectPanel : Control
             AddChild(_notice);
         }
         Callable.From(() => { if (_cards.Count > 0) _cards[Math.Max(0, _selected)].GrabFocus(); else if (_new.Visible) _new.GrabFocus(); }).CallDeferred();
+    }
+
+    /// <summary>把当前的 <see cref="_heroes"/> 铺到界面上：首次收到列表、以及删掉一个角色之后都走这里。</summary>
+    void Present()
+    {
+        _count.Text = UiLanguage.T(_mode == VaultMode.Server ? "Server vault" : "Local vault") + "  ·  " + UiLanguage.F("{0} characters", _heroes.Count);
+        BuildCards();
+        _empty.Visible = _heroes.Count == 0;
+        _detail.Visible = _heroes.Count > 0;
+        _play.Disabled = _heroes.Count == 0;
+        if (_heroes.Count > 0) Select(0);
+        else UpdateDeleteButton();
     }
 
     void BuildCards()
@@ -280,9 +332,14 @@ public partial class CharacterSelectPanel : Control
         var classes = rm.TwoDA("classes");
         var races = rm.TwoDA("racialtypes");
         var genders = rm.TwoDA("gender");
+        // OW 自己管的角色库（userdata\localvault）里的角色才允许删除；文档里的那个（原版 NWN 的用户目录）只读。
+        // 没有单独的 OW 角色库时（live user data 模式），LocalVault 就是 OW 在写的那个，按可删处理。
+        var ownVaults = ExtraVaults.Count > 0 ? ExtraVaults : new List<string> { LocalVault };
         var files = new[] { LocalVault }.Concat(ExtraVaults).Where(System.IO.Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase)
-            .SelectMany(dir => System.IO.Directory.EnumerateFiles(dir, "*.bic").OrderBy(p => p, StringComparer.OrdinalIgnoreCase));
-        foreach (var path in files)
+            .SelectMany(dir => System.IO.Directory.EnumerateFiles(dir, "*.bic")
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .Select(p => (Path: p, Own: ownVaults.Contains(dir, StringComparer.OrdinalIgnoreCase))));
+        foreach (var (path, own) in files)
         {
             try
             {
@@ -293,6 +350,7 @@ public partial class CharacterSelectPanel : Control
                 int gender = (int)bic.GetInt("Gender");
                 list.Add(new Hero
                 {
+                    Own = own,
                     Entry = new CharacterEntry
                     {
                         File = path,
@@ -371,7 +429,75 @@ public partial class CharacterSelectPanel : Control
         _portrait.Texture = Portrait(h.Entry.Portrait, "h", "l", "m");
         _noPortrait.Visible = _portrait.Texture == null;
         _play.Disabled = false;
+        UpdateDeleteButton();
         if (changed) FrontEndUi.FadeIn(_portrait, 0.25);
+    }
+
+    // ------------------------------------------------------------------ 删除角色
+
+    /// <summary>Moves the chosen character of the player's own vault to the recycle bin, once confirmed.</summary>
+    void DeleteSelected()
+    {
+        if (!CanDelete()) return;
+        var entry = _heroes[_selected].Entry;
+        string name = entry.Name.Length > 0 ? entry.Name : UiLanguage.T("this character");
+        ConfirmOverlay.Show(this, UiLanguage.T("Delete character"),
+            UiLanguage.F("{0} will be moved to the recycle bin, and can be restored from there.", name),
+            UiLanguage.T("Delete"), () => Delete(entry), danger: true);
+    }
+
+    /// <summary>
+    /// 删除按钮的可用状态与按钮上方那行原因：
+    /// 只有 **OW 自己的角色库**（`userdata\localvault`，`ExtraVaults`）里的 .bic 才亮、才删得掉；
+    /// 文档里的那个（原版 NWN 的 `Documents\Neverwinter Nights\localvault`）是只读的，按钮变暗并在上方写原因。
+    /// </summary>
+    void UpdateDeleteButton()
+    {
+        bool can = CanDelete();
+        _delete.Disabled = !can;
+        if (can)
+        {
+            _deleteHint.Text = "";
+            _deleteHint.TooltipText = "";
+            _delete.TooltipText = UiLanguage.T("Move the chosen character to the recycle bin.");
+            return;
+        }
+        var (brief, reason) = DeleteBlockedReason();
+        _deleteHint.Text = brief;
+        _deleteHint.TooltipText = reason;
+        _delete.TooltipText = reason;
+    }
+
+    /// <summary>选中的角色能不能删：必须是 OW 自己角色库里的文件，而且文件还在。</summary>
+    bool CanDelete()
+    {
+        if (_mode != VaultMode.Local || _selected < 0 || _selected >= _heroes.Count) return false;
+        var hero = _heroes[_selected];
+        return hero.Own && hero.Entry.File.Length > 0 && System.IO.File.Exists(hero.Entry.File);
+    }
+
+    /// <summary>删不了的原因：<c>Brief</c> 是按钮上方那一行的短句，<c>Reason</c> 给悬浮提示用。</summary>
+    (string Brief, string Reason) DeleteBlockedReason()
+    {
+        if (_mode == VaultMode.Server)
+            return (UiLanguage.T("Server vault: read only"),
+                UiLanguage.T("Server vault characters live on the server and cannot be deleted from here."));
+        if (_selected >= 0 && _selected < _heroes.Count && !_heroes[_selected].Own)
+            return (UiLanguage.T("NWN user folder: read only"),
+                UiLanguage.T("Characters in the original game's user folder can't be deleted here, only those in OpenWinter's own vault."));
+        return ("", UiLanguage.T("Choose a character first."));
+    }
+
+    void Delete(CharacterEntry entry)
+    {
+        var error = OS.MoveToTrash(entry.File);
+        _heroes.Clear();
+        _heroes.AddRange(ReadLocalVault());
+        _selected = -1;
+        Present();
+        if (error != Error.Ok)
+            ConfirmOverlay.Show(this, UiLanguage.T("Delete character"),
+                UiLanguage.F("Could not move {0} to the recycle bin: another program may have it open, or it is read-only.", entry.File), UiLanguage.T("Close"), () => { }, cancel: false);
     }
 
     static Control StatTile(string name, int value)
@@ -409,7 +535,7 @@ public partial class CharacterSelectPanel : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Visible || _notice != null || e is not InputEventKey { Pressed: true, Echo: false } k) return;   // the note is answered first
+        if (!Visible || _notice != null || GetChildren().OfType<ConfirmOverlay>().Any() || e is not InputEventKey { Pressed: true, Echo: false } k) return;   // the note or question is answered first
         if (k.Keycode is Key.Enter or Key.KpEnter) { Play(); GetViewport().SetInputAsHandled(); }
     }
 }

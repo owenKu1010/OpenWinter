@@ -22,11 +22,14 @@ public sealed class Walkmesh
 
         /// <summary>A steep rock face nobody can walk up, that a spider climber can (a fork addition).</summary>
         public readonly bool Climbable;
+        /// <summary>The flat top of a wall (a fork addition): a spider climber goes over it where there is sky above, see <see cref="OpenSky"/>.</summary>
+        public readonly bool WallTop;
         /// <summary>Solid ground nobody can walk on (a wall's footing, rock) that a burrower can pass through (a fork addition).</summary>
         public readonly bool Diggable;
 
         // surfacemat rows: NotDefined, Obscuring, Nonwalk are the solid ones; water, lava and pits are neither.
-        static bool Solid(int surface) => surface is 0 or 2 or 7;
+        const int Obscuring = 2;
+        static bool Solid(int surface) => surface is 0 or Obscuring or 7;
 
         public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner, bool swimmable = false, bool flyable = false)
         {
@@ -37,6 +40,7 @@ public sealed class Walkmesh
             var n = Vector3.Cross(b - a, c - a);
             float flat = n.LengthSquared() > 1e-12f ? MathF.Abs(n.Z) / n.Length() : 1f;
             Climbable = solid && flat is < 0.77f and > 0.17f;
+            WallTop = solid && surface == Obscuring && flat >= 0.77f;
         }
 
         /// <summary>Height of the triangle's plane at (x, y) if the point lies inside it in XY.</summary>
@@ -73,7 +77,10 @@ public sealed class Walkmesh
     /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing.</summary>
     readonly int _view;
     Walkmesh? _swimming, _flying, _climbing, _burrowing;
-    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, and steep rock faces.</summary>
+    /// <summary>The area has no roof: its walls have tops to climb over (indoors what a wall carries is solid to the ceiling).</summary>
+    public bool OpenSky { get => _land?.OpenSky ?? _openSky; set { _openSky = value; Changed(null); } }
+    bool _openSky;
+    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, steep rock faces, and wall tops under the open sky.</summary>
     public Walkmesh Climbing => _view == 3 ? this : (_land ?? this)._climbing ??= new Walkmesh(_land ?? this, 3);
     /// <summary>
     /// The ground as a burrower passes under it (a fork addition): solid rock and walls count, and nothing standing on the
@@ -104,7 +111,7 @@ public sealed class Walkmesh
 
     /// <summary>Ground in this view.</summary>
     bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 && t.Swimmable) || (_view is 2 or 3 && t.Flyable)
-        || (_view == 3 && t.Climbable) || (_view == 4 && t.Diggable);
+        || (_view == 3 && (t.Climbable || t.WallTop && OpenSky)) || (_view == 4 && t.Diggable);
 
     public int TriangleCount => _triangles.Count;
     /// <summary>Changes whenever walkability changes (doors opening, footprints added), so caches can rebuild.</summary>

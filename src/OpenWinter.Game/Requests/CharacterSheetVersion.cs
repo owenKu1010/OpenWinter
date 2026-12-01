@@ -35,6 +35,9 @@ public static class CharacterSheetVersion
         h.Add(history.Count); foreach (var level in history) h.Add(level.GetInt("LvlStatClass"));
         h.Add(w.Limits.AbilityBonus); h.Add(w.Limits.AbilityPenalty); h.Add(w.Limits.AttackBonus);
         h.Add(w.Limits.DamageBonus); h.Add(w.Limits.SavingThrowBonus); h.Add(w.Limits.SkillBonus);
+        // This rule changes the weapons' threat range, which the sheet shows.
+        h.Add(Combat.RulesToggles.PnpCritNoStack);
+        h.Add(w.PnpOff);
         h.Add(c.Effects.Count);
         foreach (var e in c.Effects)
         {

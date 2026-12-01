@@ -120,6 +120,9 @@ public static class SaveGameRequests
         });
     }
 
+    /// <summary>PRC8's script that opens its "choose what you learn" window for whatever a character still has to pick.</summary>
+    const string PrcLearningCheck = "prc_amagsys_gain";
+
     /// <summary>
     /// Loads a save and makes it the server's world: each connected player takes over the saved
     /// character with their player name (or the first one not taken) and is sent its area.
@@ -153,6 +156,12 @@ public static class SaveGameRequests
             loaded.World.System<JournalService>().SendAll(pc);
             // A conversation saved in progress (an autosave from a line's script) is shown again.
             loaded.World.System<Conversations.ConversationService>().Reshow(s.PlayerCreature ?? pc);
+            // A game saved while dead: the death panel again (it may be the only way to the module's respawn).
+            Players.DeathPanel.Reshow(loaded.World, pc);
+            // PRC8 asks for new powers, spells, maneuvers and the like in a script window (prc_amagsys_gain). Script
+            // windows are not saved and PRC's OnClientEnter skips a loaded single-player game, so the check runs again.
+            if (loaded.World.Scripts is { } scripts && scripts.Exists(PrcLearningCheck))
+                scripts.Run(PrcLearningCheck, (s.PlayerCreature ?? pc).Id);
             Result(loaded.World, pc, "load", true, $"Loaded: {loaded.Info.Name}");
         }
         return loaded;

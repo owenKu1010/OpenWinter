@@ -451,6 +451,22 @@ public sealed class SavePersistenceTests : IDisposable
     }
 
     [DataFact]
+    public void TheCastsScriptsHoldNumbersOfAreStillThereAfterLoading()
+    {
+        var (world, server, client, pc) = StartPrelude();
+        pc.LastSpell = new SpellCastInfo { SpellId = 58, CasterLevel = 7, SaveDC = 19, Target = pc.Id };
+        int id = world.System<OpenWinter.Game.Spells.ForkCasts>().Record(pc, pc.LastSpell, 4);
+        var info = SaveGameService.Save(world, "Casts", SaveSlotKind.Auto);
+        var loaded = SaveGameRequests.LoadInto(server, info.Folder);
+        _worlds.Add(loaded.World);
+        var again = server.Sessions[0].Creature!;
+        var casts = loaded.World.System<OpenWinter.Game.Spells.ForkCasts>();
+        Assert.Equal((58, 7, 19, 4), (casts.Find(id)!.Spell, casts.Find(id)!.CasterLevel, casts.Find(id)!.BaseDC, casts.Find(id)!.MetaMagic));
+        Assert.Equal(id, again.LastSpell!.CastId);
+        Assert.Equal(id + 1, casts.Record(again, again.LastSpell, 0));   // numbers go on from there
+    }
+
+    [DataFact]
     public void SaveFromAnEarlierBuildStillLoads()
     {
         // Fields a later build no longer has, or doesn't have yet, are skipped with a warning (a

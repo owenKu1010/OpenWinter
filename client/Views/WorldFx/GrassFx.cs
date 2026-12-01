@@ -12,7 +12,9 @@ namespace OpenWinter.Client.Views.WorldFx;
 /// (surfacemat.2da row 3) when the tileset's [GRASS] section enables it, with its density,
 /// height and colours. SetAreaGrassOverride adds or replaces grass per surface material,
 /// SetAreaDefaultGrassDisabled removes the tileset's own, ReloadAreaGrass rebuilds it, and
-/// SetAreaWind makes it sway.
+/// SetAreaWind makes it sway. The enhanced style (Options, "Grass") shades it more (darker roots, light through the
+/// blades, tufts that differ a little), bends it away from creatures, and at its higher settings grows more of it and
+/// shows it from further away; the original style draws it as before.
 /// </summary>
 public partial class GrassFx : Node
 {
@@ -31,6 +33,9 @@ public partial class GrassFx : Node
     float _windMagnitude;
     readonly List<ShaderMaterial> _materials = new();
     static Shader? _shader;
+    Preferences.GrassQuality _quality;
+    const int Pushers = 8;
+    readonly Vector4[] _pushers = new Vector4[Pushers];
 
     /// <summary>Tufts placed by the last build, per surface material (capture checks).</summary>
     public readonly Dictionary<int, int> Counts = new();
@@ -83,9 +88,47 @@ public partial class GrassFx : Node
 
     public override void _Process(double delta)
     {
+        var quality = Preferences.GraphicsApply.Current.EffectiveGrass;
+        if (quality != _quality)
+        {
+            // More or less grass needs it placed again; the shading alone doesn't.
+            if (Thickness(quality) != Thickness(_quality)) _dirty = true;
+            _quality = quality;
+            ApplyQuality();
+        }
+        if (_quality != Preferences.GrassQuality.Original && _materials.Count > 0) Push();
         if (!_dirty) return;
         _dirty = false;
         Rebuild();
+    }
+
+    /// <summary>How much more grass than the original's, and how far it shows (metres).</summary>
+    static float Thickness(Preferences.GrassQuality q) => q switch { Preferences.GrassQuality.Medium => 1.6f, Preferences.GrassQuality.High => 2.5f, _ => 1f };
+    static float Reach(Preferences.GrassQuality q) => q switch { Preferences.GrassQuality.Medium => 70f, Preferences.GrassQuality.High => 90f, _ => 55f };
+
+    void ApplyQuality()
+    {
+        foreach (var m in _materials) m.SetShaderParameter("enhanced", _quality != Preferences.GrassQuality.Original ? 1f : 0f);
+        if (_root == null || !IsInstanceValid(_root)) return;
+        foreach (var chunk in _root.GetChildren().OfType<MultiMeshInstance3D>()) chunk.VisibilityRangeEnd = Reach(_quality);
+    }
+
+    /// <summary>Tells the grass where the creatures nearest the view stand (xyz, and how wide they push it aside).</summary>
+    void Push()
+    {
+        if (GetViewport()?.GetCamera3D() is not { } camera) return;
+        var focus = camera is OrbitCamera { Target: { } t } && IsInstanceValid(t) ? t.GlobalPosition : camera.GlobalPosition;
+        var near = Session.Objects.Values.OfType<CreatureView>().Where(c => IsInstanceValid(c) && c.IsVisibleInTree())
+            .Select(c => (View: c, Distance: c.GlobalPosition.DistanceSquaredTo(focus))).Where(c => c.Distance < 40f * 40f)
+            .OrderBy(c => c.Distance).Take(Pushers).ToList();
+        for (int i = 0; i < Pushers; i++)
+        {
+            if (i >= near.Count) { _pushers[i] = new Vector4(0, -1e5f, 0, 0); continue; }
+            var p = near[i].View.GlobalPosition;
+            float width = near[i].View.SizeLetter switch { "T" => 0.35f, "S" => 0.5f, "L" => 1.3f, "H" => 2f, "G" => 3f, _ => 0.75f };
+            _pushers[i] = new Vector4(p.X, p.Y, p.Z, width);
+        }
+        foreach (var m in _materials) m.SetShaderParameter("pushers", _pushers);
     }
 
     Dictionary<int, Spec> Specs()
@@ -147,7 +190,7 @@ public partial class GrassFx : Node
                 int seed = HashCode.Combine(i, info.Tiles[i].Id, material);
                 int chunk = (i / info.Width / ChunkTiles) * chunksX + (i % info.Width / ChunkTiles);
                 chunks[chunk] ??= new();
-                foreach (var (pos, yaw, scale) in FxMath.ScatterGrass(tris, Density(spec.Density), seed))
+                foreach (var (pos, yaw, scale) in FxMath.ScatterGrass(tris, Density(spec.Density) * Thickness(_quality), seed))
                     chunks[chunk].Add((Rendering.Convert.V(pos), yaw, scale));
             }
             int total = 0;
@@ -161,18 +204,19 @@ public partial class GrassFx : Node
                     mm.SetInstanceTransform(k, new Transform3D(new Basis(Vector3.Back, yaw).Scaled(Vector3.One * s), p));
                     // Grass textures hold four tufts in a 2x2 grid; each tuft picks one.
                     int cell = (int)(yaw * 1000) & 3;
-                    mm.SetInstanceCustomData(k, new Color(cell & 1, cell >> 1, 0, 0));
+                    mm.SetInstanceCustomData(k, new Color(cell & 1, cell >> 1, yaw * 7.31f % 1f, 0));
                 }
                 _root.AddChild(new MultiMeshInstance3D
                 {
                     Name = $"Grass{material}_{c}", Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    VisibilityRangeEnd = 55, VisibilityRangeEndMargin = 8, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
+                    VisibilityRangeEnd = Reach(_quality), VisibilityRangeEndMargin = 8, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
                 });
                 total += list.Count;
             }
             Counts[material] = total;
         }
         ApplyWind();
+        ApplyQuality();
         if (WorldFxPlayer.Verbose) GD.Print($"[grass] {string.Join(", ", Counts.Select(kv => $"material {kv.Key}: {kv.Value} tufts"))}");
     }
 
@@ -229,15 +273,32 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disabl
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec3 wind_dir = vec3(1.0, 0.0, 0.0);
 uniform float wind_strength = 0.02;
+uniform float enhanced = 0.0;
+uniform vec4 pushers[8];
 varying float top;
 varying vec2 cell;
+varying float tuft;
 void vertex() {
     top = COLOR.r;
     cell = INSTANCE_CUSTOM.xy;
     vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     float phase = world.x * 0.37 + world.z * 0.29;
     float sway = (sin(TIME * 1.6 + phase) * 0.7 + sin(TIME * 3.3 + phase * 1.9) * 0.3 + 0.4) * wind_strength * 10.0 * COLOR.r;
-    VERTEX += (inverse(MODEL_MATRIX) * vec4(wind_dir * sway, 0.0)).xyz;
+    tuft = INSTANCE_CUSTOM.z;
+    vec3 move = wind_dir * sway;
+    if (enhanced > 0.5) {
+        // Gusts that cross the field, and blades that lean away from whoever stands in them.
+        move += wind_dir * (sin(TIME * 0.7 - dot(world.xz, wind_dir.xz) * 0.12) * 0.5 + 0.5) * wind_strength * 6.0 * COLOR.r;
+        vec3 root = MODEL_MATRIX[3].xyz;
+        for (int i = 0; i < 8; i++) {
+            vec3 from = root - pushers[i].xyz;
+            float reach = pushers[i].w + 0.35;
+            float near = (1.0 - smoothstep(reach * 0.35, reach, length(from.xz))) * step(abs(from.y), 1.5);
+            vec2 away = length(from.xz) > 0.001 ? normalize(from.xz) : vec2(1.0, 0.0);
+            move += vec3(away.x * 0.3, -0.22, away.y * 0.3) * near * COLOR.r;
+        }
+    }
+    VERTEX += (inverse(MODEL_MATRIX) * vec4(move, 0.0)).xyz;
 }
 void fragment() {
     vec4 c = texture(albedo_tex, (UV + cell) * 0.5);
@@ -245,6 +306,11 @@ void fragment() {
     // quad's back face would otherwise get a downward normal and render near black).
     NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
     ALBEDO = c.rgb * tint.rgb * mix(0.65, 1.0, top);
+    if (enhanced > 0.5) {
+        // Darker where the blades stand close at the root, each tuft a shade of its own, light coming through the tips.
+        ALBEDO = c.rgb * tint.rgb * mix(0.42, 1.05, smoothstep(0.0, 0.9, top)) * mix(vec3(0.86, 0.9, 0.84), vec3(1.08, 1.05, 0.92), tuft);
+        BACKLIGHT = c.rgb * tint.rgb * 0.4 * top;
+    }
     ALPHA = c.a;
     ALPHA_SCISSOR_THRESHOLD = 0.45;
     ROUGHNESS = 0.95;

@@ -92,7 +92,7 @@ public abstract partial class CgFlow
     void OpenSkills()
     {
         if (ShowScreen("cg_skills", Title(A.Tlk(396))) is not { } p) return;
-        SetHelp(A.Tlk(58250), A.Tlk(58251));
+        SetHelp(A.Tlk(58250), A.Tlk(58251) + "\n\n" + UiLanguage.T("Hold Shift while clicking to go straight to the highest or lowest rank."));
         _skillSelected = -1;
         WireStepButtons();
         On("RecommendButton", () => Recommend("skills"));
@@ -126,8 +126,8 @@ public abstract partial class CgFlow
                 ranks.Position = box.Position;
                 ranks.Size = box.Size;
                 row.AddChild(ranks);
-                RowButton(row, "skillup", "ctl_cg_btn_skup", () => ChangeSkill(id, +1));
-                RowButton(row, "skilldown", "ctl_cg_btn_skdn", () => ChangeSkill(id, -1));
+                RowButton(row, "skillup", "ctl_cg_btn_skup", () => ChangeSkill(id, true));
+                RowButton(row, "skilldown", "ctl_cg_btn_skdn", () => ChangeSkill(id, false));
                 list.Add(row);
                 rows[id] = (row, ranks);
             }
@@ -140,15 +140,15 @@ public abstract partial class CgFlow
             ShowSkillHelp(id);
             Update();
         }
-        void ChangeSkill(int id, int delta)
+        void ChangeSkill(int id, bool up)
         {
             var plan = Plan;
             var opt = plan?.Skills.FirstOrDefault(o => o.Id == id);
             if (plan == null || opt is not { } o || !plan.Skills.Any(x => x.Id == id)) return;
             int added = Choice.SkillRanks(id);
-            if (delta > 0 && (o.Current + added >= o.Max || SkillLeft() < o.Cost)) return;
-            if (delta < 0 && added <= 0) return;
-            Choice.Skills[id] = added + delta;
+            int after = SkillRankStep.After(added, up, Input.IsKeyPressed(Key.Shift), o.Current, o.Max, o.Cost, SkillLeft());
+            if (after == added) return;
+            Choice.Skills[id] = after;
             if (Choice.Skills[id] == 0) Choice.Skills.Remove(id);
             if (_skillSelected != id) SelectSkill(id);
             else ShowSkillHelp(id);
@@ -181,10 +181,7 @@ public abstract partial class CgFlow
     /// <summary>Skill points left by the latest plan and the picks made since.</summary>
     protected int SkillLeft()
     {
-        var plan = Plan;
-        if (plan == null) return 0;
-        int spent = Choice.Skills.Sum(k => k.Value * (plan.Skills.FirstOrDefault(o => o.Id == k.Key) is { Id: >= 0 } o && plan.Skills.Any(x => x.Id == k.Key) ? o.Cost : 2));
-        return plan.SkillAvailable - spent;
+        return Plan?.SkillLeftWith(Choice.Skills) ?? 0;
     }
 
     /// <summary>Ranks the character already has in a skill (for skills this class can't raise).</summary>
@@ -215,6 +212,60 @@ public abstract partial class CgFlow
     }
 
     // ------------------------------------------------------------------ feats
+
+    /// <summary>The languages are the only step left (the package took care of the rest).</summary>
+    protected bool LanguagesOnly;
+
+    /// <summary>A new character's languages, on the feat screen's two lists: those to choose from, and those spoken.</summary>
+    void OpenLanguages()
+    {
+        if (ShowScreen("cg_feats", Title(UiLanguage.T("Languages"))) is not { } p) return;
+        var available = CgList.Attach(p, "AvailBox");
+        var known = CgList.Attach(p, "KnownBox");
+        var remaining = p.Get<GuiLabel>("RemainLabel");
+        foreach (var (tag, text) in new[] { ("AvailTitle", "Available languages"), ("KnownTitle", "Languages you speak"), ("TGuiLabel", "Languages to choose") })
+            if (p.Get<GuiLabel>(tag) is { } label) label.Text = UiLanguage.T(text);
+        int Left() => (Plan?.LanguageSlots ?? 0) - Choice.Languages.Count;
+        On("OkButton", () =>
+        {
+            if (Left() != 0) return;
+            bool only = LanguagesOnly;
+            LanguagesOnly = false;
+            if (only) { CurrentStep = null; LevelStepsDone(); } else NextStep();
+        });
+        On("CancelButton", () => { LanguagesOnly = false; LevelStepsCancelled(); });
+        if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
+        On("ResetButton", () => { Choice.Languages.Clear(); Validate(); RefreshScreen?.Invoke(); });
+        CgButton Row(string name, bool add, bool greyed, Action arrow)
+        {
+            var row = CgButton.Make(A, "ctl_cg_btn_feat", name, null);
+            row.Greyed = greyed;
+            RowButton(row, "addremovebutton", add ? "ctl_cg_btn_right" : "ctl_cg_btn_left", arrow).Disabled = greyed;
+            return row;
+        }
+        void Build()
+        {
+            if (Plan is not { } plan || available == null || known == null) return;
+            if (remaining != null) remaining.Text = Left().ToString();
+            int topA = available.Top, topK = known.Top;
+            available.Clear();
+            known.Clear();
+            foreach (var (id, name) in plan.LanguageChoices)
+                if (!Choice.Languages.Contains(id))
+                    available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            foreach (var (_, name) in plan.OwnLanguages) known.Add(Row(name, false, true, () => { }));
+            foreach (var l in Choice.Languages)
+            {
+                int id = l;
+                known.Add(Row(plan.LanguageChoices.FirstOrDefault(c => c.Id == id).Name ?? "", false, false, () => { Choice.Languages.Remove(id); Validate(); Build(); }));
+            }
+            available.ScrollTo(topA);
+            known.ScrollTo(topK);
+            Enable("OkButton", Left() == 0);
+        }
+        Build();
+        RefreshScreen = Build;
+    }
 
     void OpenFeats()
     {
@@ -626,9 +677,12 @@ public abstract partial class CgFlow
 
     // ------------------------------------------------------------------ familiar / animal companion
 
+    /// <summary>Which familiars this character's level offers, when the server said so; null for a new character.</summary>
+    protected virtual bool? FamiliarRule => null;
+
     void OpenAssociate(bool companion)
     {
-        bool pnp = !companion && Settings.Current.Gameplay.PnpFamiliars && Model?.PnpFamiliars.Count > 0;
+        bool pnp = !companion && (FamiliarRule ?? Model?.PnpFamiliarsDefault == true) && Model?.PnpFamiliars.Count > 0;
         if (!companion) Choice.PnpFamiliars = pnp;
         string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;

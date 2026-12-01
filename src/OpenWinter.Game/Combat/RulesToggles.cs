@@ -20,20 +20,11 @@ public static class RulesToggles
     /// </summary>
     public static bool ArchvFeatCleanup = true;
 
-    /// <summary>
-    /// 清理旧引擎的武术数据：专长表里重复的招式专长去重，
-    /// 以及对应招式已经不在原生法术书里的残留专长（降级/换招式后的废数据）。
-    /// </summary>
-    public static bool ManeuverFeatCleanup = true;
-
     /// <summary>放宽的军道恢复：不再要求「本轮做过近战攻击」，只要还有迅捷动作就能走迅捷恢复。</summary>
     public static bool LooseManeuverRecovery;
 
     /// <summary>PNP 护甲/盾牌加值：装备的基础 AC 与附魔合并成「一个」护甲（盾牌）加值，同类型只取最高。</summary>
     public static bool PnpArmorBonus;
-
-    /// <summary>PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）而不是 NWN 的 hen_familiar（皮克精等）。</summary>
-    public static bool PnpFamiliars;
 
     /// <summary>
     /// PNP 重击范围：锐锋术 / 冲击武器（钝器版锐锋）/ 精通重击这类「范围翻倍」效果互不叠加，只算一次；

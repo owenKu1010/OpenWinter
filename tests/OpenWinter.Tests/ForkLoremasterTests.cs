@@ -56,6 +56,15 @@ public class ForkLoremasterTests
     }
 
     [DataFact]
+    public void WhatAClassAsksForListsTheSameWords()
+    {
+        var (w, c) = Make("0 a SKILLOF 7 10 2\n1 b SKILLOF 16 10 2\n2 d FEATOF 11 2 ****\n3 e FEATOF 12 2 ****\n4 f SCHOOLSPELLS 3 7 3\n");
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 8 });
+        Assert.Equal(Missing(w, c).Order(), ProgressionRules.Requirements(w, Shadowdancer).Select(r => r.Text).Order());
+        Assert.Equal(3, Missing(w, c).Count);
+    }
+
+    [DataFact]
     public void AClassMayAskForDifferentSpellsOfASchool()
     {
         var (w, c) = Make("0 a SCHOOLSPELLS 3 4 3\n");
@@ -158,6 +167,7 @@ public class ForkLoremasterTests
         int wizard1 = CreatureRules.SpellSlots(w, c, Wizard, 1), sorcerer1 = CreatureRules.SpellSlots(w, c, Sorcerer, 1), wizard2 = CreatureRules.SpellSlots(w, c, Wizard, 2);
         c.Feats.Add(22);
         Assert.Equal(wizard1 + 1, CreatureRules.SpellSlots(w, c, Wizard, 1));
+        Assert.Equal((1, wizard1 + 1), (CreatureRules.SpellSlotBreakdown(w, c, Wizard, 1).Feats, CreatureRules.SpellSlotBreakdown(w, c, Wizard, 1).Total));
         Assert.Equal(sorcerer1, CreatureRules.SpellSlots(w, c, Sorcerer, 1));                 // the book's one slot
         c.Feats.Add(24);
         Assert.Equal(wizard2 + 1, CreatureRules.SpellSlots(w, c, Wizard, 2));

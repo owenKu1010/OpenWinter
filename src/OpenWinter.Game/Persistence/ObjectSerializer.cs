@@ -297,12 +297,20 @@ public static partial class ObjectSerializer
                     else e.SetList(knownLabel, cc.KnownSpells[lvl].Select(sp => new GffStruct(3).SetWord("Spell", sp)).ToList());
                 }
                 var memLabel = $"MemorizedList{lvl}";
-                var storedMem = e.GetList(memLabel).Select(m => ((int)m.GetInt("Spell"), (int)m.GetInt("SpellMetaMagic"), m.GetInt("Ready", 1) != 0)).ToList();
-                if (!storedMem.SequenceEqual(cc.Memorized[lvl]))
+                // A domain slot is only marked by SpellDomain on its entry: keep the mark when the list is written again.
+                var domainSlots = new HashSet<int>();
+                foreach (var (domainClass, domainLevel, domainSlot) in c.DomainSlots)
+                    if (domainClass == i && domainLevel == lvl) domainSlots.Add(domainSlot);
+                var storedEntries = e.GetList(memLabel);
+                var storedMem = storedEntries.Select(m => ((int)m.GetInt("Spell"), (int)m.GetInt("SpellMetaMagic"), m.GetInt("Ready", 1) != 0)).ToList();
+                bool sameDomain = storedEntries.Count == cc.Memorized[lvl].Count
+                    && storedEntries.Select((m, index) => (m.GetInt("SpellDomain") != 0) == domainSlots.Contains(index)).All(same => same);
+                if (!storedMem.SequenceEqual(cc.Memorized[lvl]) || !sameDomain)
                 {
                     if (cc.Memorized[lvl].Count == 0) e.Remove(memLabel);
-                    else e.SetList(memLabel, cc.Memorized[lvl].Select(m => new GffStruct(3).SetWord("Spell", m.Spell)
-                        .SetByte("SpellFlags", 1).Set("SpellMetaMagic", m.Meta > 65535 ? GffType.DWord : m.Meta > 255 ? GffType.Word : GffType.Byte, m.Meta > 65535 ? (object)(uint)m.Meta : m.Meta > 255 ? (object)(ushort)m.Meta : (object)(byte)m.Meta).SetInt("Ready", m.Ready ? 1 : 0)).ToList());
+                    else e.SetList(memLabel, cc.Memorized[lvl].Select((m, index) => new GffStruct(3).SetWord("Spell", m.Spell)
+                        .SetByte("SpellFlags", 1).Set("SpellMetaMagic", m.Meta > 65535 ? GffType.DWord : m.Meta > 255 ? GffType.Word : GffType.Byte, m.Meta > 65535 ? (object)(uint)m.Meta : m.Meta > 255 ? (object)(ushort)m.Meta : (object)(byte)m.Meta).SetInt("Ready", m.Ready ? 1 : 0)
+                        .SetByte("SpellDomain", domainSlots.Contains(index) ? 1 : 0)).ToList());
                 }
             }
             classes.Add(e);

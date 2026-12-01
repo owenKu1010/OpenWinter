@@ -83,6 +83,10 @@ public sealed class MeshData
     /// PLT): materials (MTR) are still found by it, as in the original (scene handbitmapmtr).
     /// </summary>
     public string Bitmap = "";
+    /// <summary>The mesh's "materialname": the material file (MTR) it is drawn with, whatever its bitmap; empty when it names none.</summary>
+    public string MaterialName = "";
+    /// <summary>The mesh was made for normal mapping ("renderhint NormalAndSpecMapped" / "NormalTangents"; compiled models carry its tangents).</summary>
+    public bool NormalMapped;
     public bool Render = true;
     public int TransparencyHint;
     public Vector3 Diffuse = Vector3.One;

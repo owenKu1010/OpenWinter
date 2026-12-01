@@ -38,6 +38,8 @@ public partial class SpellbookPanel : UiTheme.Window
     readonly List<(int Meta, string Group, int Flags, int Levels)> _picks = new();
     /// <summary>What the server called each metamagic value it sent (a value can be several metamagic together).</summary>
     readonly Dictionary<int, string> _metaNames = new();
+    /// <summary>What each metamagic button is called, by its value, for the line above the spell list.</summary>
+    readonly Dictionary<int, string> _pickNames = new();
     bool _prepare;
     /// <summary>「一键 buff」页：右栏列清单、可拖入、可逐条移除。</summary>
     bool _buffPage;
@@ -273,6 +275,107 @@ public partial class SpellbookPanel : UiTheme.Window
         ? string.Join(", ", named.Split('、').Select(UiLanguage.T))
         : string.Join(", ", MetaNames.Where(x => (bits & x.Bit) != 0).Select(x => UiLanguage.T(x.Name)));
 
+    /// <summary>
+    /// 等级标签的悬浮提示：第一行是总数，然后逐行「来源 +N」。
+    /// 数据来自 payload 的 <c>casterLevelSources</c>（服务端拆的，口径与 ClassCasterLevel / ManifesterLevel /
+    /// InitiatorLevel 一致）；kind 决定这行怎么念（职业名直接用，规则调整由这里翻译）。
+    /// </summary>
+    static string LevelBreakdown(JsonElement cls, string header)
+    {
+        var lines = new List<string> { header };
+        if (cls.TryGetProperty("casterLevelSources", out var src) && src.ValueKind == JsonValueKind.Array)
+            foreach (var s in src.EnumerateArray())
+            {
+                int amount = I(s, "amount");
+                string name = S(s, "name");
+                lines.Add(S(s, "kind") switch
+                {
+                    "class" => $"{name} {Signed(amount)}",
+                    "mod" => UiLanguage.F("Script adjustment {0}", Signed(amount)),
+                    "override" => UiLanguage.T("Overridden by a script"),
+                    "psionic" => UiLanguage.F("Advanced by prestige classes {0}", Signed(amount)),
+                    "initiator" => UiLanguage.F("Other classes {0}", Signed(amount)),
+                    _ => $"{name} {Signed(amount)}".Trim(),
+                });
+            }
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// 施法属性标签：显示属性名（智力/感知…），悬浮提示列出**法术豁免 DC 的公式**——
+    /// 10 + 法术环数 + 施法属性调整值 + 学派专攻 + 其它修正。各构成项来自 payload 的 <c>spellDc</c>。
+    /// </summary>
+    Control AbilityChip(JsonElement cls, bool psionic)
+    {
+        string key = S(cls, "ability");
+        string name = AbilityName(key);
+        string tip = DcFormula(cls, name, psionic);
+        return Chip.Create(name, Palette.TextSecondary, tooltip: tip);
+    }
+
+    /// <summary>
+    /// 「准备施法 / 自发施法」标签：悬浮提示除了原本那两句说明，还列出**高施法属性多给的额外法术位**——
+    /// 例如「智力 18（+4）带来的额外法术位：1 环 +1、2 环 +1、3 环 +2」，以及专精/物品/脚本那部分的总数。
+    /// </summary>
+    Control CastingChip(JsonElement cls, bool memorizes)
+    {
+        var lines = new List<string>
+        {
+            memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.")
+                : UiLanguage.T("Spend a slot of the same level to cast any known spell."),
+        };
+        if (cls.TryGetProperty("slotBonus", out var sb) && sb.ValueKind == JsonValueKind.Object
+            && sb.TryGetProperty("levels", out var levels) && levels.ValueKind == JsonValueKind.Array)
+        {
+            var extra = new List<string>();
+            int other = 0;
+            foreach (var l in levels.EnumerateArray())
+            {
+                int ability = I(l, "ability");
+                if (ability > 0) extra.Add(UiLanguage.F("spell level {0}: +{1}", I(l, "level"), ability));
+                other += I(l, "specialist") + I(l, "items") + I(l, "script") + I(l, "feats");
+            }
+            if (extra.Count > 0)
+            {
+                string abil = AbilityName(S(sb, "ability"));
+                lines.Add(UiLanguage.F("{0} {1} ({2}) gives extra slots: {3}", abil, I(sb, "score"), Signed(I(sb, "mod")), string.Join(", ", extra)));
+            }
+            if (other > 0) lines.Add(UiLanguage.F("Another {0} slots from a specialised school, feats, items or scripts.", other));
+        }
+        return Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"),
+            Palette.TextSecondary, tooltip: string.Join("\n", lines));
+    }
+
+    static string AbilityName(string key) => key switch
+    {
+        "STR" => UiLanguage.T("Strength"),
+        "DEX" => UiLanguage.T("Dexterity"),
+        "CON" => UiLanguage.T("Constitution"),
+        "INT" => UiLanguage.T("Intelligence"),
+        "WIS" => UiLanguage.T("Wisdom"),
+        "CHA" => UiLanguage.T("Charisma"),
+        _ => key,
+    };
+
+    /// <summary>DC 公式的悬浮提示：标题一行，下面逐项列出（数值都来自服务端 payload）。</summary>
+    static string DcFormula(JsonElement cls, string abilityName, bool psionic)
+    {
+        var lines = new List<string> { UiLanguage.T(psionic ? "Power save DC = 10 + power level + ability modifier + other bonuses" : "Spell save DC = 10 + spell level + casting ability modifier + school focus + other bonuses") };
+        if (!cls.TryGetProperty("spellDc", out var dc) || dc.ValueKind != JsonValueKind.Object) return string.Join("\n", lines);
+        lines.Add(UiLanguage.F("{0} base", I(dc, "baseDc")));
+        lines.Add(UiLanguage.T(psionic ? "+ power level (by the power)" : "+ spell level (by the spell)"));
+        int mod = I(dc, "abilityMod");
+        lines.Add(UiLanguage.F("+ {0} modifier {1}", abilityName, Signed(mod)));
+        if (!psionic && dc.TryGetProperty("focus", out var focus) && focus.ValueKind == JsonValueKind.Array)
+            foreach (var f in focus.EnumerateArray())
+                lines.Add(UiLanguage.F("+ Spell Focus ({0}) {1}", S(f, "school"), Signed(I(f, "amount"))));
+        int other = I(dc, "other");
+        if (other != 0) lines.Add(UiLanguage.F("+ other bonuses {0}", Signed(other)));
+        return string.Join("\n", lines);
+    }
+
+    static string Signed(int v) => v >= 0 ? $"+{v}" : v.ToString();
+
     static string LevelName(int level) => level == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", level);
 
     // ------------------------------------------------------------------ rendering
@@ -318,7 +421,7 @@ public partial class SpellbookPanel : UiTheme.Window
             bool crus = man.TryGetProperty("crusader", out var crv) && crv.ValueKind == JsonValueKind.True;
             int gm = crus && man.TryGetProperty("granted", out var gv) && gv.ValueKind == JsonValueKind.Array ? gv.GetArrayLength() : 0;
             int gmax = I(man, "grantedMax");
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: UiLanguage.T("Initiator level: class levels + sword prestige levels + half the other levels")));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")), Palette.Magic, tooltip: LevelBreakdown(cls, UiLanguage.F("Initiator level {0}", I(man, "initiatorLevel")))));
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Maneuvers known {0}/{1}", km, kmax), km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: UiLanguage.T("Maneuvers learned / most this class level allows (maneuvers are learned on PRC's level-up screen)")));
             if (crus)
             {
@@ -334,8 +437,8 @@ public partial class SpellbookPanel : UiTheme.Window
         else if (cls.TryGetProperty("psionic", out var psi) && psi.ValueKind == JsonValueKind.Object)
         {
             int augment = I(psi, "augment");
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")), Palette.Magic));
-            if (S(cls, "ability") is { Length: > 0 } key) _classInfo.AddChild(Chip.Create(key, Palette.TextSecondary, tooltip: UiLanguage.F("This class's powers depend on {0}", key)));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")), Palette.Magic, tooltip: LevelBreakdown(cls, UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")))));
+            if (S(cls, "ability") is { Length: > 0 }) _classInfo.AddChild(AbilityChip(cls, psionic: true));
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Power points {0}/{1}", I(psi, "points"), I(psi, "maxPoints")), Palette.Magic));
             AugmentButton("−", augment - 1, augment > 0);
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Augment +{0}", augment), Palette.TextSecondary,
@@ -344,10 +447,9 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         else
         {
-            _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
-            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("This class's spells depend on {0}", ab)));
-            _classInfo.AddChild(Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"), Palette.TextSecondary,
-                tooltip: memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic, tooltip: LevelBreakdown(cls, UiLanguage.F("Caster level {0}", I(cls, "casterLevel")))));
+            if (S(cls, "ability") is { Length: > 0 }) _classInfo.AddChild(AbilityChip(cls, psionic: false));
+            _classInfo.AddChild(CastingChip(cls, memorizes));
         }
 
         _psionic = cls.TryGetProperty("psionic", out var pt) && pt.ValueKind == JsonValueKind.Object;
@@ -751,9 +853,9 @@ public partial class SpellbookPanel : UiTheme.Window
             _list.AddChild(flow);
             foreach (var s in spontaneous)
             {
-                int spell = I(s, "spell");
-                flow.AddChild(SpellTile(spell, classId, 0, ready: true, badge: UiLanguage.T("Convert"), castable: true, spontaneous: true,
-                    onClick: () => Cast(spell, classId, 0, spontaneous: true),
+                int spell = I(s, "spell"), uses = I(s, "ready");
+                flow.AddChild(SpellTile(spell, classId, 0, ready: uses > 0, badge: $"{UiLanguage.T("Convert")} {uses}", castable: true, spontaneous: true,
+                    onClick: () => { if (uses > 0) Cast(spell, classId, 0, spontaneous: true); },
                     tooltip: UiLanguage.T("Burn a prepared spell to cast this one instead (3.5 spontaneous conversion).")));
             }
         }
@@ -1005,6 +1107,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 {
                 // The button says "Still" for the metamagic, which elsewhere is another word: ask for it as "Stilled".
                 string metaName = S(m, "name") == "Still" ? "Stilled" : S(m, "name");
+                _pickNames[I(m, "meta")] = metaName;
                 _metaRow.AddChild(MetaToggle(metaName, I(m, "meta"), S(m, "group"), UiLanguage.F("Prepare with {0}: uses a slot {1} level(s) higher", UiLanguage.T(metaName), I(m, "levels")), GameIcon(S(m, "icon")), I(m, "flags", I(m, "meta")), I(m, "levels")));
             }
         }
@@ -1038,13 +1141,13 @@ public partial class SpellbookPanel : UiTheme.Window
             var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
             if (_meta != 0) available = available.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
-                : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, UiLanguage.T(MetaNames.First(x => x.Bit == _meta).Name).ToLowerInvariant()) : "")}", Ui.TextStyle.Caption);
+                : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, MetaCaption.Of(_picks.Select(p => p.Meta), m => _pickNames.TryGetValue(m, out var n) ? UiLanguage.T(n).ToLowerInvariant() : null)) : "")}", Ui.TextStyle.Caption);
             _list.AddChild(cap);
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 8);
             flow.AddThemeConstantOverride("v_separation", 8);
             _list.AddChild(flow);
-            int free = slots.Where(s => I(s, "spell") < 0 && !(s.TryGetProperty("domain", out var dd) && dd.ValueKind == JsonValueKind.True)).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
+            int free = slots.Where(s => I(s, "spell") < 0).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
             foreach (var sp in available.OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
             {
                 int spell = sp, lvl = level, slot = free;

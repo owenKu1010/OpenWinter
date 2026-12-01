@@ -58,6 +58,25 @@ public class ForkDragonTests
     }
 
     [DataFact]
+    public void ACompanionGrowsThroughTheAgesOfItsKind()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var c = Dragon(f, out var w, 4);
+        c.Race = 11;                                              // any dragon
+        Assert.False(ForkDragons.IsTrueDragon(w, c));
+        int str = CreatureRules.BaseAbility(w, c, NwRules.AbilityStr);
+        c.Locals.Ints[ForkDragons.KinLocal] = Race;
+        Assert.Equal(0, ForkDragons.Age(w, c));
+        Assert.Equal(0, ForkDragons.NaturalArmor(w, c));          // its blueprint has the wyrmling's already
+        Assert.Equal(str, CreatureRules.BaseAbility(w, c, NwRules.AbilityStr));
+        c.Classes[0].Level = 16;
+        Assert.Equal(4, ForkDragons.Age(w, c));
+        Assert.Equal(12, ForkDragons.NaturalArmor(w, c));
+        Assert.Equal(str + 8, CreatureRules.BaseAbility(w, c, NwRules.AbilityStr));
+        Assert.Equal(17, CreatureRules.SpellResistance(w, c));
+    }
+
+    [DataFact]
     public void OnlyATrueDragonGoesOnInTheDragonClass()
     {
         using var f = new ModuleTransitionTests.Fixture();

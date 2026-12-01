@@ -196,6 +196,29 @@ public abstract partial class GameObject
     public bool LastSpellHarmful;
 
     /// <summary>
+    /// The creature that last used (a door: opened), opened and closed the door or placeable. GetLastUsedBy,
+    /// GetLastOpenedBy and GetLastClosedBy answer it in the object's other events and outside them too (nwserver,
+    /// parity suites click_lastused and last_actor). Not saved.
+    /// </summary>
+    public uint LastUser = InvalidId, LastOpener = InvalidId, LastCloser = InvalidId;
+
+    /// <summary>Notes who used, opened or closed the door or placeable as its event comes up, script or not.</summary>
+    internal void NoteActor(string field, Scripting.EventContext ctx)
+    {
+        switch (field)
+        {
+            case "OnUsed": LastUser = ctx.Obj("UsedBy"); break;
+            // Opening a door counts as using it; closing it doesn't.
+            case "OnOpen":
+                if (ctx.Obj("OpenedBy") == Id) break; // opened by a script on itself: nobody's use
+                LastOpener = ctx.Obj("OpenedBy");
+                if (this is Door) LastUser = LastOpener;
+                break;
+            case "OnClosed" when ctx.Obj("ClosedBy") != Id: LastCloser = ctx.Obj("ClosedBy"); break;
+        }
+    }
+
+    /// <summary>
     /// NWScript GetFacing(): degrees, 0 = east, counter-clockwise. Placeables and doors keep their model's
     /// bearing in Facing; like the original, scripts see that bearing plus 90 degrees.
     /// </summary>

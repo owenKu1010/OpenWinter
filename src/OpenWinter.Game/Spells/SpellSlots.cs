@@ -37,7 +37,7 @@ public sealed class SpellSlot
 /// metamagic, domain slots, and spontaneous conversion (clerics' cure/inflict). Reuses the memorisation
 /// state <see cref="CreatureRules"/> keeps (CreatureSpellbook).
 /// </summary>
-public static class SpellSlots
+public static partial class SpellSlots
 {
     public const int MetaAny = 255;
 
@@ -145,10 +145,10 @@ public static class SpellSlots
             : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
 
     /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
-    static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !Combat.ForkClassRules.Pnp(w);
+    static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !w.Pnp(PnpRule.Metamagic);
 
     /// <summary>Tabletop rules: bard spells can't be enhanced by Silent Spell.</summary>
-    public static bool BardMayNotSilence(World w, int cls) => cls == NwRules.ClassBard && Combat.ForkClassRules.Pnp(w);
+    public static bool BardMayNotSilence(World w, int cls) => cls == NwRules.ClassBard && w.Pnp(PnpRule.Metamagic);
 
     static SpellSlot? FindMemorized(World w, Creature c, int ci, int spell, int meta, int domainLevel, bool spontaneous)
     {
@@ -156,21 +156,18 @@ public static class SpellSlots
         int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (spontaneous)
         {
-            if (!SpellTable.SpontaneouslyCast(w, spell) || !CanSpontaneouslyConvert(w, cc.Class) || level < 0) return null;
+            if (level < 0 || !ConvertsInto(w, c, cc, spell)) return null;
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
             if (!MayQuickenSpontaneously(w, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
-            if (slotLevel > 9) return null;
-            var list = cc.Memorized[slotLevel];
-            for (int i = 0; i < list.Count; i++)
-                if (list[i].Spell >= 0 && list[i].Ready && !c.DomainSlots.Contains((ci, slotLevel, i)))
-                    return new SpellSlot
-                    {
-                        Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = i,
-                        SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, Spontaneous = true,
-                    };
+            foreach (var (burntLevel, index) in Burnable(w, c, ci, slotLevel))
+                return new SpellSlot
+                {
+                    Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = burntLevel, SlotIndex = index,
+                    SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, Spontaneous = true, FiveE = w.FiveESpellPrep,
+                };
             return null;
         }
         // The native domain argument names the spell's base level in a selected
@@ -187,7 +184,7 @@ public static class SpellSlots
         if (level < 0) return null;
         // 5 版风格准备：已准备的是「种类」；施放时按法术实际占用的环位扣一个法术位，
         // 不再寻找某个具体已准备/未用的格子。
-        if (w.FiveESpellPrep && !domain)
+        if (w.FiveESpellPrep)
         {
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
@@ -201,7 +198,7 @@ public static class SpellSlots
             {
                 var preparedList = cc.Memorized[lvl];
                 for (int i = 0; i < preparedList.Count; i++)
-                    if (preparedList[i].Spell == spell && preparedList[i].Ready && !c.DomainSlots.Contains((ci, lvl, i)))
+                    if (preparedList[i].Spell == spell && preparedList[i].Ready && (domain || !c.DomainSlots.Contains((ci, lvl, i))))
                     {
                         prepared = true;
                         break;
@@ -211,7 +208,7 @@ public static class SpellSlots
             return new SpellSlot
             {
                 Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
-                SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, FiveE = true,
+                SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, FiveE = true, Domain = domain,
             };
         }
         // 无限戏法：0 环普通戏法即使这个位已经用过也能再放（准备型仍要先记忆过这一条）

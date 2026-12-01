@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Command-line checks for the editor core, run against real modules. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>openwinter-editor-tool</AssemblyName>
+    <RootNamespace>OpenWinter.Editor.Tool</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenWinter.Editor\OpenWinter.Editor.csproj" />
+    <ProjectReference Include="..\OpenWinter.Aurora\OpenWinter.Aurora.csproj" />
+  </ItemGroup>
+</Project>

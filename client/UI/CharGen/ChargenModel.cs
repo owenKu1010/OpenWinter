@@ -163,10 +163,20 @@ public sealed class LevelPlanView
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
     /// <summary>How many schools the chosen specialist must give up.</summary>
     public int BarredSchools;
+    /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
+    public int LanguageSlots;
+    public List<(int Id, string Name)> OwnLanguages = new(), LanguageChoices = new();
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
+
+    /// <summary>Skill points left with these picks, which the server may not have judged yet.</summary>
+    public int SkillLeftWith(IReadOnlyDictionary<int, int> picks) =>
+        SkillAvailable - picks.Sum(k => k.Value * (Skills.Any(s => s.Id == k.Key) ? Skills.First(s => s.Id == k.Key).Cost : 2));
+
     public int GeneralSlots, BonusSlots;
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
+    /// <summary>名额和职业都允许、但前置条件没满足的专长（置灰显示），附原因。</summary>
+    public List<(int Feat, bool Bonus, string Why)> LockedChoices = new();
     public List<SpellPickView> Spells = new();
     /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
     public int ManeuverSlots, StanceSlots;
@@ -190,6 +200,16 @@ public sealed class LevelPlanView
         public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0);
     }
 
+    /// <summary>Drops the chosen languages a changed race, class or Intelligence no longer allows; true when any went.</summary>
+    public bool TrimLanguages(OpenWinter.Game.Progression.LevelChoice choice)
+    {
+        int had = choice.Languages.Count;
+        choice.Languages.RemoveAll(l => LanguageChoices.All(c => c.Id != l));
+        if (choice.Languages.Count > LanguageSlots) choice.Languages.RemoveRange(LanguageSlots, choice.Languages.Count - LanguageSlots);
+        return choice.Languages.Count != had;
+    }
+
+    public bool HasLanguages => LanguageSlots > 0;
     public bool HasSpells => Spells.Any(s => s.Needed);
     public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
@@ -210,6 +230,12 @@ public sealed class LevelPlanView
             PickFamiliar = p.GetProperty("pickFamiliar").GetBoolean(),
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };
+        if (p.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Object)
+        {
+            v.LanguageSlots = tongues.GetProperty("slots").GetInt32();
+            foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
+                foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
+        }
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));
         var sp = p.GetProperty("skillPoints");
         v.SkillAvailable = sp.GetProperty("available").GetInt32();
@@ -225,6 +251,9 @@ public sealed class LevelPlanView
         v.Granted = Ints(f.GetProperty("granted"));
         v.GeneralChoices = Ints(f.GetProperty("generalChoices"));
         v.BonusChoices = Ints(f.GetProperty("bonusChoices"));
+        if (f.TryGetProperty("lockedChoices", out var lk) && lk.ValueKind == JsonValueKind.Array)
+            foreach (var l in lk.EnumerateArray())
+                v.LockedChoices.Add((l.GetProperty("feat").GetInt32(), l.GetProperty("bonus").GetBoolean(), l.GetProperty("why").GetString() ?? ""));
         if (p.TryGetProperty("maneuvers", out var man))
         {
             v.ManeuverSlots = man.TryGetProperty("slots", out var mSlots) ? mSlots.GetInt32() : 0;

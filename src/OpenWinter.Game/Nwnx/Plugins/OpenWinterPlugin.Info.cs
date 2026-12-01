@@ -2,6 +2,7 @@ using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Skills;
+using OpenWinter.Game.Spells;
 
 namespace OpenWinter.Game.Nwnx.Plugins;
 
@@ -19,7 +20,7 @@ public static partial class OpenWinterPlugin
         ["BaseFortitude"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveFort),
         ["BaseReflex"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveReflex),
         ["BaseWill"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveWill),
-        ["LandSpeed"] = (w, c) => w.System<SkillSystem>().PnpRules ? CreatureRules.RaceSpeedFeet(w, c) : (int)CreatureRules.HumanSpeedFeet,
+        ["LandSpeed"] = (w, c) => w.System<SkillSystem>().PnpRules ? CreatureRules.LandSpeedFeet(w, c) : (int)CreatureRules.HumanSpeedFeet,
         ["SwimSpeed"] = CreatureRules.SwimSpeed,
         ["BurrowSpeed"] = (_, c) => Math.Max(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.BurrowSpeedLocal)),
         ["Darkvision"] = (w, c) => Feet(CreatureRules.DarkvisionFeetOf(w, c)),
@@ -42,11 +43,28 @@ public static partial class OpenWinterPlugin
         ["PowerAttack"] = _ => RulesToggles.PnpPowerAttack,
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
-        ["Familiars"] = _ => RulesToggles.PnpFamiliars,
+        ["Familiars"] = w => FamiliarTables.ForNew(w),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
     };
 
-    /// <summary>The names the two functions answer (for the register's test).</summary>
+    /// <summary>What CastInfo answers about a spell that took effect.</summary>
+    static readonly Dictionary<string, Func<ForkCasts.Cast, int>> CastAnswers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Spell"] = c => c.Spell,
+        ["CasterLevel"] = c => c.CasterLevel,
+        ["SpellLevel"] = c => c.SpellLevel,
+        ["Class"] = c => c.Class,
+        ["MetaMagic"] = c => c.MetaMagic,
+        ["BaseDC"] = c => c.BaseDC,
+        ["FromItem"] = c => c.FromItem ? 1 : 0,
+        ["Feat"] = c => c.Feat,
+        ["Spontaneous"] = c => c.Spontaneous ? 1 : 0,
+        ["DomainLevel"] = c => c.DomainLevel,
+        ["PowerPoints"] = c => c.PowerPoints,
+    };
+
+    /// <summary>The names the functions answer (for the register's test).</summary>
+    public static IEnumerable<string> CastInfoNames => CastAnswers.Keys;
     public static IEnumerable<string> CreatureInfoNames => CreatureAnswers.Keys;
     public static IEnumerable<string> RuleNames => RuleAnswers.Keys;
 
@@ -71,6 +89,31 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "Rule")]
     static void Rule(NwnxCall n) =>
         Answer(n, RuleAnswers.TryGetValue(n.PopString(), out var ask) ? ask(n.World) ? 1 : 0 : null);
+
+    /// <summary>CurrentCast (pops the number of the spell whose impact script or area of effect is running, -1 none).</summary>
+    [NwnxFunc("OpenWinter", "CurrentCast")]
+    static void CurrentCast(NwnxCall n) =>
+        n.Push(n.World.System<ForkCasts>().Current(n.World.Get(n.Thread.Self), n.Host.CurrentEvent) is > 0 and var id ? id : -1);
+
+    /// <summary>CastInfo (push the cast's number, then the name; pops the status, then the number asked for).</summary>
+    [NwnxFunc("OpenWinter", "CastInfo")]
+    static void CastInfo(NwnxCall n)
+    {
+        string name = n.PopString();
+        var cast = n.World.System<ForkCasts>().Find(n.PopInt());
+        Answer(n, cast != null && CastAnswers.TryGetValue(name, out var ask) ? ask(cast) : null);
+    }
+
+    /// <summary>
+    /// CastDC (push the cast's number, then the target; pops the status, then the save DC for that target). The engine has
+    /// no target's own part in a DC yet, so it is the BaseDC; it is asked by target so that scripts needn't change.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "CastDC")]
+    static void CastDC(NwnxCall n)
+    {
+        n.PopObject<GameObject>();
+        Answer(n, n.World.System<ForkCasts>().Find(n.PopInt())?.BaseDC);
+    }
 
     /// <summary>
     /// Grant (push the creature, the source, what it is to, the bonus type, the value, how long; pops a

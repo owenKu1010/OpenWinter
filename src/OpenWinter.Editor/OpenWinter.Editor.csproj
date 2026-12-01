@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The module editor's core: documents, commands and lossless storage. No Godot, no running World. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>OpenWinter.Editor</RootNamespace>
+  </PropertyGroup>
+</Project>

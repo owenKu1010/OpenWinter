@@ -102,6 +102,7 @@ public static class SpellbookRequests
         if (spell < 0)
         {
             list[slot] = (-1, 0, false);
+            c.DomainSlots.Remove((ci, level, slot));
             return null;
         }
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
@@ -120,11 +121,18 @@ public static class SpellbookRequests
         if (w.UnlimitedCantrips && level == 0 && meta == 0)
             for (int i = 0; i < list.Count; i++)
                 if (i != slot && list[i].Spell == spell) return "A level 0 row cannot hold the same cantrip twice.";
-        bool domain = c.DomainSlots.Contains((ci, level, slot));
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
-        if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
+        if (baseLevel < 0) return "You can't prepare that spell in this slot.";
+        // A slot is a domain slot while it holds a domain spell. One that is on the class's own list too (a Healing
+        // cleric's Cure Light Wounds) goes in as a domain spell while the level's domain slot is free.
+        bool own = Preparable(w, c, ci, baseLevel).Contains(spell);
+        bool domain = Preparable(w, c, ci, baseLevel, domainSlot: true).Contains(spell);
+        if (!own && !domain) return "You can't prepare that spell in this slot.";
+        if (own && domain) domain = DomainSlots.Reserves(w, c, ci, level) && !DomainSlots.Marked(c, ci, level, slot);
+        if (DomainSlots.Refuses(w, c, ci, level, slot, domain) is { } kept) return kept;
         if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
         list[slot] = (spell, meta, false);
+        if (domain) c.DomainSlots.Add((ci, level, slot)); else c.DomainSlots.Remove((ci, level, slot));
         return null;
     }
 
@@ -161,7 +169,7 @@ public static class SpellbookRequests
         var known = PrcManeuvers.Known(w, c, cls);
         int classLevel = CreatureRules.ClassLevel(c, cls);
         // 老存档/旧版本学会的招式可能只有法术没有专长：打开招式书时补齐（幂等）
-        ManeuverLearning.SyncFeats(w, c, cls);
+        ManeuverFeats.Migrate(w, c);
         var (knownMax, _, stanceMax) = PrcManeuvers.Budget(w, cls, classLevel);
         var (readyFeat, recoverFeat) = PrcManeuvers.Controls(w, cls);
         int readiedMax = PrcManeuvers.ReadiedMax(w, c, cls);
@@ -426,7 +434,97 @@ public static class SpellbookRequests
             var (one, two) = PrcManeuvers.ActiveStances(c);
             sb.Append(one).Append('/').Append(two).Append(';');
         }
+        // The form's abilities are in the payload: a new form is a new book.
+        sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
+        // What a cleric converts into follows alignment and the host's setting; the domain marks follow preparing.
+        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append('/').Append(c.DomainSlots.Count).Append(';');
         return sb.ToString();
+    }
+
+    /// <summary>等级来源的一行：<c>Kind</c> 说明这行是哪一类（class 行直接用职业名，其余由客户端翻译）。</summary>
+    readonly record struct LevelSource(string Kind, string Name, int Amount);
+
+    /// <summary>
+    /// 施法者等级的来源明细，口径与 <see cref="SpellSlots.ClassCasterLevel"/> 一致：
+    /// 本职等级 + 各进阶职业按 Arc/DivCastProg 表加进来的等级，再算 classes.2da 的 CLMultiplier、
+    /// 以及 NWNX 的 CasterLevelModifier / CasterLevelOverride（覆盖时只留一行）。
+    /// 逐行显示在「施法者等级」的悬浮提示里；求和应当等于传进来那个 <paramref name="total"/>。
+    /// </summary>
+    static List<LevelSource> CasterLevelSources(World w, Creature c, int cls, int total)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        float mult = classes.GetFloat(cls, "CLMultiplier", 1f);
+        // A class multiplier isn't any one class's share: the whole level is shown as the class's own.
+        bool scaled = mult > 0 && Math.Abs(mult - 1f) > 1e-4f;
+        int mod = c.Overrides?.CasterLevelModifier.GetValueOrDefault(cls) ?? 0;
+        if (c.Overrides?.CasterLevelOverride.ContainsKey(cls) == true)
+            return new List<LevelSource> { new("override", "", total) };
+        if (scaled)
+        {
+            var flat = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cls), total - mod) };
+            if (mod != 0) flat.Add(new LevelSource("mod", "", mod));
+            return flat;
+        }
+        var list = CreatureRules.CasterLevelSources(w, c, cls).Select(x => new LevelSource("class", x.Source, x.Levels)).ToList();
+        if (mod != 0) list.Add(new LevelSource("mod", "", mod));
+        return list;
+    }
+
+    /// <summary>The ability a class casts with (its bonus slots' for an archivist is Wisdom); PRC's classes leave the 2da column empty.</summary>
+    static int CastingAbility(World w, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
+    {
+        if (manifest is { } book) return book.Ability;
+        return bonusSlots ? PrcCastingAbility.Slots(w, cls) : PrcCastingAbility.DC(w, cls);
+    }
+
+    /// <summary>
+    /// 法术豁免 DC 的公式组成（不针对某一个法术）：10 + 法术环数 + 施法属性调整值 + 学派专攻 + 其它专长修正。
+    /// 口径照 <see cref="CreatureRules.SpellSaveDC"/>；界面把它显示在「施法属性」标签的悬浮提示里。
+    /// 学派专攻逐学派列（专攻只影响对应学派），其它修正只取「对所有法术生效」的那部分。
+    /// </summary>
+    static object SpellDc(World w, Creature c, int cls, ForkPsionics.Book? manifest)
+    {
+        var res = w.Resources;
+        int ability = CastingAbility(w, cls, manifest);
+        int mod = ability >= 0 ? CreatureRules.AbilityModifier(w, c, ability) : 0;
+        var schools = res.TwoDA("schools");
+        var focus = CreatureRules.SpellFocusBySchool(w, c).Select(f => new
+        {
+            school = schools.GetInt(f.School, "Name", -1) is var s && s >= 0 ? res.TlkString(unchecked((uint)s)) : "",
+            amount = f.Bonus,
+        }).ToArray();
+        return new
+        {
+            ability = ability >= 0 ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[ability] : "",
+            abilityMod = mod,
+            baseDc = 10,
+            focus,
+            // RulesModifiers 里「对所有法术 +N」的那种（type 21）；按学派/按单个法术的要等具体法术才知道
+            other = Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, -1),
+        };
+    }
+
+    /// <summary>
+    /// 每个环位的法术位从哪儿来（<see cref="CreatureRules.SpellSlotBreakdown"/>）：表值 / 施法属性给的高属性额外位 /
+    /// 专精学派 / 物品 / 脚本。界面把它挂在「准备施法 · 自发施法」标签上，回答「多出来的位是哪个属性给的」。
+    /// </summary>
+    static object SlotBonuses(World w, Creature c, int cls, ForkPsionics.Book? manifest)
+    {
+        int ability = CastingAbility(w, cls, manifest, bonusSlots: true);
+        var levels = new List<object>();
+        for (int level = 1; level <= 9; level++)
+        {
+            var b = CreatureRules.SpellSlotBreakdown(w, c, cls, level);
+            if (b.Total <= 0) continue;
+            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script, feats = b.Feats });
+        }
+        return new
+        {
+            ability = ability >= 0 ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[ability] : "",
+            score = ability >= 0 ? CreatureRules.AbilityScore(w, c, ability) : 0,
+            mod = ability >= 0 ? CreatureRules.Modifier(CreatureRules.AbilityScore(w, c, ability)) : 0,
+            levels,
+        };
     }
 
     public static object Describe(World w, Creature c)
@@ -528,15 +626,40 @@ public static class SpellbookRequests
                 if (entries.Count > 0 || slots.Count > 0)
                     levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE });
             }
+            // 等级标签的悬浮提示：把这一项的等级拆成「谁给了多少」。
+            // 施法/显能等级由引擎的 ClassCasterLevel / ManifesterLevel 决定；武术家显示先攻等级（InitiatorLevel）。
+            bool martialClass = manSummary != null;
+            int shownLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class)
+                : martialClass ? PrcManeuvers.InitiatorLevel(w, c, cl.Class)
+                : SpellSlots.ClassCasterLevel(w, c, cl.Class);
+            List<LevelSource> levelSources;
+            if (martialClass)
+            {
+                int own = CreatureRules.ClassLevel(c, cl.Class);
+                levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
+                if (shownLevel != own) levelSources.Add(new LevelSource("initiator", "", shownLevel - own));
+            }
+            else if (manifest != null)
+            {
+                int own = CreatureRules.ClassLevel(c, cl.Class);
+                levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
+                if (shownLevel != own) levelSources.Add(new LevelSource("psionic", "", shownLevel - own));
+            }
+            else levelSources = CasterLevelSources(w, c, cl.Class, shownLevel);
+            var conversions = memorizes ? SpellSlots.Conversions(w, c, ci) : [];
+            foreach (var x in conversions) used.Add(x.Spell);
             classes.Add(new
             {
                 @class = cl.Class,
                 name = res.TlkString(unchecked((uint)classTable.GetInt(cl.Class, "Name", 0))),
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
-                casterLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class) : SpellSlots.ClassCasterLevel(w, c, cl.Class),
+                casterLevel = shownLevel,
+                casterLevelSources = levelSources.Select(x => new { kind = x.Kind, name = x.Name, amount = x.Amount }).ToArray(),
+                spellDc = SpellDc(w, c, cl.Class, manifest),
+                slotBonus = SlotBonuses(w, c, cl.Class, manifest),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
-                    : classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                    : PrcCastingAbility.Shown(PrcCastingAbility.Slots(w, cl.Class), PrcCastingAbility.DC(w, cl.Class)),
                 psionic = manifest == null ? null : new
                 {
                     points = ForkPsionics.PointsLeft(w, c), maxPoints = ForkPsionics.MaxPoints(w, c),
@@ -544,6 +667,8 @@ public static class SpellbookRequests
                 },
                 memorizes,
                 fiveE = w.FiveESpellPrep && memorizes,
+                // what it can convert its prepared spells into, and how many of them could go
+                spontaneous = conversions.Select(x => new { spell = x.Spell, level = x.Level, ready = x.Uses }).ToArray(),
                 spellbook = ProgressionRules.HasSpellbook(w, cl.Class),
                 // 临时诊断：PRC 表是否读到、列了多少、专长命中多少
                 prcTable = PrcSpellLists.TableName(w, cl.Class),

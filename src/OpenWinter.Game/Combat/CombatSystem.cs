@@ -228,6 +228,27 @@ public sealed partial class CombatSystem : IWorldSystem
     const int FeatImprovedInitiative = 377, FeatBlooded = 379, FeatThug = 402, FeatEpicSuperiorInitiative = 753;
 
     /// <summary>
+    /// Ends every attack on <paramref name="victim"/> now (nwserver: a dead or raised player is nobody's attack
+    /// target any more; a monster that was fighting her does not follow her to the death temple or the respawn
+    /// area). Attack actions aimed at her are cancelled, pursuit included, and their owners leave combat.
+    /// </summary>
+    public void StopAttacksOn(GameObject victim)
+    {
+        foreach (var (id, s) in _states.ToList())
+        {
+            if (s.Target != victim.Id && s.SwingTarget != victim.Id) continue;
+            if (_world.Get(id) is not Creature attacker) continue;
+            foreach (var action in attacker.Actions.ToList())
+                if (action is AttackAction attack && attack.Target == victim.Id)
+                {
+                    attack.Cancel(_world, attacker);
+                    attacker.Actions.Remove(action);
+                }
+            Stop(attacker);
+        }
+    }
+
+    /// <summary>
     /// Ends an attack order. Unless <paramref name="leaveCombat"/>, the creature stays in combat until the hostility
     /// times out (nwserver ai_queries: ClearAllActions keeps GetIsInCombat true, ClearAllActions(TRUE) ends it).
     /// </summary>
@@ -288,7 +309,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
-            s.Plan.Insert(0, new PlannedAttack { Weapon = Creature?.Weapons(c).Main, OpportunityTarget = owed.Id });
+            s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? NaturalWeapons.Single(_world, rules, c) : null, OpportunityTarget = owed.Id });
         s.OpportunityNextRound = GameObject.InvalidId;
         s.NextAttack = 0;
         s.OpportunitySwings = 0;
@@ -567,15 +588,16 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
     public static bool CanAttack(Creature c)
     {
-        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c)) return false;
+        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
         return true;
     }
 
-    /// <summary>Distance between two objects for reach: along the ground, and (tabletop rules) up in the air for fliers.</summary>
+    /// <summary>Distance between two objects for reach: along the ground, and (tabletop rules) up in the air for fliers; out of any reach through the ground.</summary>
     float Distance2(GameObject a, GameObject b)
     {
+        if (OpenWinter.Game.Rules.ForkBurrow.Apart(a, b)) return float.MaxValue;
         float flat = Vector2.Distance(new(a.Position.X, a.Position.Y), new(b.Position.X, b.Position.Y));
         float up = ForkClassRules.VerticalGap(_world, a, b);
         return up == 0 ? flat : MathF.Sqrt(flat * flat + up * up);
@@ -674,7 +696,7 @@ public sealed partial class CombatSystem : IWorldSystem
     {
         var s = State(c);
         var weapon = planned.Weapon;
-        if (weapon != null && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)
+        if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)
         {
             // The weapon was thrown away, used up or disarmed since the round was planned.
             var (main, off, creature) = r.Weapons(c);
@@ -688,6 +710,7 @@ public sealed partial class CombatSystem : IWorldSystem
                 || Distance2(c, caster) > MeleeReach(c, caster)) return;
             target = caster;
         }
+        if (TakeStrike(c, target, planned, swing)) return;   // a maneuver in place of this attack
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
@@ -697,6 +720,7 @@ public sealed partial class CombatSystem : IWorldSystem
             a.Insight = ForkClassRules.OpportunisticBonus(_world, c, victim, s.RoundStart - s.RoundLength);
         if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned))
             a.Mighty = ForkClassRules.TakeMighty(c);
+        ForkFlight.DiveSwing(_world, c, target, a);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
         if (s.PendingFeat >= 0 && !planned.OffHand)

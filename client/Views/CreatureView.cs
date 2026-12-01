@@ -97,9 +97,9 @@ public partial class CreatureView : ObjectView
         var transitions = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         _equipmentDrawEvents.Clear();
         _hitEvents.Clear();
-        foreach (var (name, anim, inherited) in animations)
+        foreach (var (name, anim, _) in animations)
         {
-            float scale = inherited || animSource != model ? model.AnimationScale : 1f;
+            float scale = content.Models.AnimationScale(model, name);
             var animation = ModelBuilder.BuildAnimation(PartBasedBuilder.WithItemTracks(model, name, anim, scale), Skeleton, "Skeleton3D", scale);
             AddFootstepEvents(animation, anim);
             ReadEquipmentDrawEvent(name, anim);

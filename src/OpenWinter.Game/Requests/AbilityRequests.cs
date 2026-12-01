@@ -126,10 +126,8 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
-        Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
-        Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
     }
 
     /// <summary>设定寓守于攻挡位：{step}（0 = 关闭，上限 5）。</summary>
@@ -225,6 +223,7 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (sub != 0 && Combat.ForkManeuvers.Use(w, pc, feat, target, sub)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
         if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
@@ -524,7 +523,8 @@ public static class AbilityRequests
     static List<object> Feats(World w, Creature c)
     {
         var feats = w.Resources.TwoDA("feat");
-        var owned = CreatureRules.AllFeats(w, c).ToHashSet();
+        // The quickbar's maneuvers are feats to the client: those the books stand for are listed with them.
+        var owned = CreatureRules.AllFeats(w, c).Concat(ManeuverFeats.All(w, c)).ToHashSet();
         // A successor (Barbarian Rage 2..7, Bard Song 2..20) is shown as its first feat, which counts its uses.
         var successors = owned.Select(f => feats.GetInt(f, "SUCCESSOR", -1)).Where(f => f >= 0).ToHashSet();
         var list = new List<object>();
