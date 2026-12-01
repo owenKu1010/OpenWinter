@@ -27,7 +27,7 @@ public sealed partial class CreatureCombatRules
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c)
-            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a));
+            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a)) + Prc35Rules.SniperDamage(a);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -214,7 +214,7 @@ public sealed partial class CreatureCombatRules
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
-            return Math.Min(str, mighty);
+            return Math.Min(str, mighty + Prc35Rules.BloodBow(a));
         }
         if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;
         if (str <= 0) return str;
@@ -365,7 +365,7 @@ public sealed partial class CreatureCombatRules
         foreach (var chain in CombatK.SneakAttackChains)
             for (int i = chain.Length - 1; i >= 0; i--)
                 if (owned.Contains(chain[i])) { sneak += i + 1; break; }
-        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon);
+        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon) + Prc35Rules.SneakDice(_w, c, weapon);
         int death = 0;
         for (int i = CombatK.DeathAttackChain.Length - 1; i >= 0; i--)
             if (owned.Contains(CombatK.DeathAttackChain[i])) { death = i + 1; break; }
