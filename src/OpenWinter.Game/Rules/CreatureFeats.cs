@@ -119,7 +119,7 @@ public static partial class CreatureRules
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
         if (uses > 0) uses = Combat.ForkClassRules.LevelUses(w, c, feat, uses);
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);
-        if (uses > 0) uses += ForkRaceGaps.MoreUses(w, c, f);
+        if (uses > 0) uses = ForkRaceGaps.DailyUses(w, c, f, uses);
         if (uses < 0) return -1;
         return Math.Min(uses, 100);
     }

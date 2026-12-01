@@ -213,7 +213,7 @@
 | `fork_powers` | Spell Script Augment | 有脚本的灵能 |
 | `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
-| `fork_race_uses` | Race Feat PerHD | 随生命骰增加次数 |
+| `fork_race_uses` | Race Feat PerHD（选填 Uses） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加 |
 | `fork_subtype` | Subtype Appearance | 元素子类 |
 
 原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。
