@@ -10,6 +10,8 @@
 
 都不勾，就只检查、不改任何文件。
 
+两种用法：游戏主菜单的「模组转换」（点选打勾），或者命令行（上表的写法是命令行的）。做的事完全一样。
+
 ## 它做什么、不做什么
 
 **装 PRC8（`--prc8`）**，做的事和 PRC8 自带的安装器（`PRC8.hif`）一样：
@@ -30,7 +32,21 @@
 - 没有「卸掉 PRC8」的选项。装错了就用备份还原。
 - 不设 PRC8 的各种开关变量（要调的话装完用 PRC8 自己的办法设）。
 
-## 工具在哪
+## 在游戏主菜单里用
+
+主菜单有一项「模组转换」（在「选项」上面），不用开命令行：
+
+1. 左边是你 `modules` 文件夹里的模组（含子文件夹），点一个。
+2. 右边写着它现在是哪一种（原版规则 / PRC8 / PRC8 + 拓展包），下面三个勾选：
+   - **装 PRC8**：等于 `--prc8`。已经是 PRC8 的模组这一格是勾着的、改不了（没有卸载）。
+   - **职业和种族拓展包**：勾上等于 `--pack`；开着拓展包的模组把勾去掉等于 `--no-pack`。
+   - **有问题也照转**：等于 `--force`。
+3. 勾选一变，下面马上写出会做什么、有什么问题和提示（说法和下面「检查结果怎么看」一样）；这时还没有改任何文件。
+4. 能转的时候「转换」按钮才能按。按下去直接改原文件，改之前自动备份（见「备份」），做完写出备份放在哪。
+
+主菜单里只处理 `modules` 文件夹里的 `.mod`，一次一个，都是直接改原文件。要另存一份、一次转一整个文件夹或转别处的文件，用下面的命令行。
+
+## 命令行工具在哪
 
 中文版发行包的根目录（和游戏主程序同一个文件夹）里有 `openwinter-editor-tool.exe`，自带运行环境，不用另外装 .NET。它是命令行程序：在那个文件夹打开「终端」或「命令提示符」，照下面「用法」输入命令；直接双击只会闪一下。
 
@@ -96,6 +112,8 @@
 - 装 PRC8：`src/OpenWinter.Editor/Conversion/Prc8Install.cs`（`Inspect` 只读检查，`Apply` 在内存里装；`Events` 是事件表，`JoinedSource` / `JoinedCode` 生成 `hif_…` 脚本的源码和编译码）。
 - 拓展包开关：`src/OpenWinter.Editor/Conversion/PackSwap.cs`（`Inspect`、`Apply`）。
 - 存盘走 `ModuleFile.Save` / `SaveCopy`，见 `MODULE_EDITOR_STORAGE.md`。
+- 两个选项的先后与「整个转好或完全不动」：`src/OpenWinter.Editor/Conversion/ModuleConversion.cs`（`ModuleConversion.Run` 只在内存里做，调用方存盘；`ConversionText` 是给玩家看的中文，命令行和主菜单共用）。
 - 命令：`src/OpenWinter.Editor.Tool/ConvertModule.cs`。
+- 主菜单画面：`client/UI/FrontEnd/ConvertScreen.cs`，入口在 `client/UI/MainMenu.cs`。开发截图：`--capture-menu <输出文件夹> --convert-folder <放模组副本的文件夹>`（会真的转换那个文件夹里的第一个模组）。
 - 测试：`tests/OpenWinter.Editor.Tests/Prc8InstallTests.cs`、`PackSwapTests.cs`。
 - 和 PRC8 安装器的差别：不写脚本缓存列表（只影响载入速度）；多设了安装器留给人手动设的三个事件（玩家选目标、界面事件、NUI 事件），PRC8 自己的模组里是设了的。

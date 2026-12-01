@@ -71,6 +71,7 @@ static class ConvertModule
         string? FindHak(string name) => paths.Hak(name) is { Length: > 0 } p && File.Exists(p) ? p : null;
         string? FindTlk(string name) => paths.Tlk(name) is { } p && File.Exists(p) ? p : null;
         string? FindErf(string name) => GamePaths.Find(paths.UserFolder("erf"), name + ".erf");
+        var installed = new InstalledFiles(FindHak, FindTlk, FindErf);
 
         var files = new List<string>();
         foreach (var input in inputs)
@@ -93,47 +94,23 @@ static class ConvertModule
             try
             {
                 using var module = ModuleFile.Open(file);
-                var changes = new List<string>();
-                var steps = new List<string>();
-                bool stopped = false;
-
-                var first = Prc8Install.Inspect(module, FindHak, FindTlk, FindErf);
-                Console.WriteLine($"  现在：{KindText(first.Kind)}；文本表 {(first.Tlk.Length == 0 ? "（无）" : first.Tlk)}；hak {first.Haks.Count} 个");
-                if (prc8 && !first.Done)
+                // In memory only; nothing is written unless the whole conversion goes through.
+                var result = ModuleConversion.Run(module, prc8, pack, force, installed);
+                var first = result.Before;
+                Console.WriteLine($"  现在：{ConversionText.Kind(first.Kind)}；文本表 {(first.Tlk.Length == 0 ? "（无）" : first.Tlk)}；hak {first.Haks.Count} 个");
+                foreach (var n in result.Notes) Console.WriteLine("  " + ConversionText.Line(n));
+                if (result.StoppedAt is { } at)
                 {
-                    foreach (var f in first.Findings) Console.WriteLine("  " + (f.Blocks ? "问题：" : "提示：") + FindingText(f, true, true));
-                    if (first.Blocked(force))
-                    {
-                        stopped = true;
-                        Console.WriteLine(first.Findings.Any(f => f.Blocks && !f.CanForce) ? "  不能装 PRC8。" : "  没有装 PRC8（加 --force 可以照装，后果见上）。");
-                    }
-                    else
-                    {
-                        // In memory only; nothing is written unless the whole conversion goes through.
-                        changes.AddRange(Prc8Install.Apply(module, FindErf(Prc8Install.AreaErf)));
-                        steps.Add("装 PRC8");
-                    }
+                    refused++;
+                    Console.WriteLine(at == ConversionStep.InstallPrc8
+                        ? (result.StopIsFinal ? "  不能装 PRC8。" : "  没有装 PRC8（加 --force 可以照装，后果见上）。")
+                        : (result.StopIsFinal ? "  不能转换。" : $"  没有{ConversionText.Step(at)}（加 --force 可以照转，后果见上）。"));
+                    if (result.Steps.Count > 0) Console.WriteLine("  这个模组整个没有改动。");
+                    continue;
                 }
-                if (!stopped && pack is { } want)
-                {
-                    var check = PackSwap.Inspect(module, want, FindHak, FindTlk);
-                    foreach (var f in check.Findings.Where(f => f.Kind != FindingKind.MissingHak || first.Done))
-                        Console.WriteLine("  " + (f.Blocks ? "问题：" : "提示：") + FindingText(f, want, false));
-                    if (check.Done) { }
-                    else if (check.Blocked(force))
-                    {
-                        stopped = true;
-                        Console.WriteLine(check.Findings.Any(f => f.Blocks && !f.CanForce) ? "  不能转换。" : $"  没有{(want ? "开启" : "关闭")}拓展包（加 --force 可以照转，后果见上）。");
-                    }
-                    else
-                    {
-                        changes.AddRange(PackSwap.Apply(module, want));
-                        steps.Add(want ? "开启拓展包" : "关闭拓展包");
-                    }
-                }
-                if (stopped) { refused++; if (steps.Count > 0) Console.WriteLine("  这个模组整个没有改动。"); continue; }
-                if (steps.Count == 0) { already++; Console.WriteLine("  已经是要的样子，不用转。"); continue; }
-                string what = string.Join("、", steps);
+                if (result.Already) { already++; Console.WriteLine("  已经是要的样子，不用转。"); continue; }
+                string what = ConversionText.Steps(result.Steps);
+                var changes = result.Changes;
                 if (!write) { converted++; Console.WriteLine($"  可以转换：{what}。"); continue; }
 
                 if (outDir != null)
@@ -171,26 +148,4 @@ static class ConvertModule
         Console.Error.WriteLine("用法：" + Usage);
         return 2;
     }
-
-    static string KindText(ModuleKind kind) => kind switch
-    {
-        ModuleKind.Pack => "PRC8 + 拓展包",
-        ModuleKind.Prc8 => "PRC8（没有拓展包）",
-        _ => "原版规则（没有 PRC8）",
-    };
-
-    /// <param name="prc8">The finding is from installing PRC8, not from turning the pack on or off.</param>
-    static string FindingText(Finding f, bool pack, bool prc8) => f.Kind switch
-    {
-        FindingKind.NotPrc8 => "这个模组没有用 PRC8（hak 列表里没有 prc8_2das）。拓展包是接在 PRC8 上的：请加 --prc8 先装 PRC8，或者用这个模组现成的 PRC8 版本。",
-        FindingKind.OtherTlk => $"模组用的是自己合并过的文本表 {f.Subject}.tlk，不是 PRC8 的 {PackSwap.BaseTlk}.tlk。{(pack ? "照转的话文本表不会换，拓展包的职业、种族、专长名称和说明会显示成空白或错字。" : "文本表不会动。")}",
-        FindingKind.Shadowed => $"排在前面的 {f.Subject}.hak 自带 {f.Tables.Count} 张拓展包改过的表（{Tables(f)}），游戏会用它的版本：拓展包在这些表里加的内容不会生效，可能和别的表对不上。",
-        FindingKind.OwnTlk => $"模组有自己的文本表 {f.Subject}.tlk。一个模组只能用一个文本表，要装 PRC8 得先把它和 PRC8 的文本表合并成一个（本工具不做）。",
-        FindingKind.Hidden => $"模组自己的 {f.Subject}.hak 带了 {f.Tables.Count} 张 PRC8 也有的表（{Tables(f)}）。PRC8 的 hak 排在最前面，游戏会用 PRC8 的版本：模组在这些表里加的东西（外观、物品、专长等）可能不见或对不上。",
-        FindingKind.MissingFile => $"没有找到 {f.Subject}。{(prc8 ? "请先装好 PRC8（hak 放进 hak 文件夹、tlk 放进 tlk 文件夹、erf 放进 erf 文件夹）" : pack ? "请先装好拓展包（把 hak 放进 hak 文件夹、tlk 放进 tlk 文件夹）" : "请先装好 PRC8")}，否则转出来的模组开不了。",
-        FindingKind.MissingHak => $"模组本来就要的 {f.Subject}.hak 没有找到（和这次转换无关，但缺了它模组内容会不全）。",
-        _ => f.Kind.ToString(),
-    };
-
-    static string Tables(Finding f) => string.Join("、", f.Tables.Take(12)) + (f.Tables.Count > 12 ? " 等" : "");
 }
