@@ -397,13 +397,8 @@ public static class ForkRaceFeats
     public const string MeditationMeta = "OW_MED_META", MeditationUses = "OW_MED_USES", MeditationLeft = "OW_MED_LEFT",
         CounterUses = "OW_MED_COUNTERS", CounterLeft = "OW_MED_COUNTERS_LEFT", MeditatedLocal = "OW_MED_DONE";
 
-    /// <summary>A rest: a new day for the meditation.</summary>
-    public static void OnRest(Creature c)
-    {
-        ForkRaceWords.Set(c, MeditatedLocal, 0);
-        ForkRaceWords.Set(c, MeditationLeft, c.Locals.Ints.GetValueOrDefault(MeditationUses));
-        ForkRaceWords.Set(c, CounterLeft, c.Locals.Ints.GetValueOrDefault(CounterUses));
-    }
+    /// <summary>A rest: a new meditation may be chosen. The uses belong to the meditation (its script sets them), so a rest inside its 24 hours gives none back.</summary>
+    public static void OnRest(Creature c) => ForkRaceWords.Set(c, MeditatedLocal, 0);
 
     static bool Lends(World w, Creature c, int meta)
     {
