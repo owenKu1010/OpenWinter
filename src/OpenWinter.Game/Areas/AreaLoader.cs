@@ -83,8 +83,8 @@ public sealed class AreaLoader
 
     void LoadTiles(Area area)
     {
-        var set = Ini.Parse(_rm.Read(area.Tileset, ResType.Set) ?? Array.Empty<byte>());
-        area.TileHeightStep = set.GetFloat("GENERAL", "Transition", 5f);
+        var set = _rm.Tileset(area.Tileset);
+        area.TileHeightStep = set?.Transition ?? 5f;
         var list = area.Are.GetList("Tile_List");
         area.Tiles = new TileInfo[list.Count];
         area.Walkmesh.OpenSky = !area.IsInterior && !area.IsUnderground;
@@ -103,7 +103,7 @@ public sealed class AreaLoader
                 AnimLoops = (byte)(t.GetInt("Tile_AnimLoop1") | (t.GetInt("Tile_AnimLoop2") << 1) | (t.GetInt("Tile_AnimLoop3") << 2)),
             };
             area.Tiles[i] = info;
-            var model = _models.Get(set.Get($"TILE{info.Id}", "Model"));
+            var model = _models.Get(set?.ModelOf(info.Id) ?? "");
             if (model == null) continue;
             var xf = TileTransform(area, i, info);
             AddWalkmesh(area.Walkmesh, model, xf, onlyWalkmeshNodes: true, owner: 0);

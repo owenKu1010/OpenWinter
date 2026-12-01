@@ -121,6 +121,17 @@ public sealed partial class World
     public void EnableScripts(NssDefinitions? definitions = null)
     {
         Scripts = new ScriptHost(this, definitions ?? ScriptHost.LoadDefinitions(Resources));
+        // A script replaced while running (ResMan.Replace) is read again the next time it runs. The resources can
+        // outlive this world, so they hold the host weakly and let go of it when it is gone.
+        var resources = Resources;
+        var host = new WeakReference<ScriptHost>(Scripts);
+        Action<ResKey>? forget = null;
+        forget = key =>
+        {
+            if (!host.TryGetTarget(out var scripts)) resources.Changed -= forget;
+            else if (key.Type == ResType.Ncs) scripts.Forget(key.ResRef);
+        };
+        resources.Changed += forget;
     }
 
     public void Register(GameObject o)

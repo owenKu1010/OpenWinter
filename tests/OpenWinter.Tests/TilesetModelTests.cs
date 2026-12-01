@@ -224,6 +224,17 @@ public class TilesetModelTests
     }
 
     [Fact]
+    public void ATilesModelIsAskedByIdEvenPastTheDeclaredCount()
+    {
+        var set = Parse("[TILES]\nCount=1\n[TILE0]\nModel=a01\n[TILE1]\nModel=a02\n");
+        Assert.Equal("a01", set.ModelOf(0));
+        Assert.Null(set.Tile(1));
+        Assert.Equal("a02", set.ModelOf(1));
+        Assert.Equal("", set.ModelOf(2));
+        Assert.Equal("", set.ModelOf(-1));
+    }
+
+    [Fact]
     public void LoadReadsATilesetOnceAndNullForNone()
     {
         using var rm = new ResMan(new GamePaths("", ""));
