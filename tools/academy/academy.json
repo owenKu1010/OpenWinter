@@ -15,7 +15,7 @@
       "prc8_craft2das"
     ],
     "tlk": "prc8_cons507cls",
-    "entry": "WP_H_START",
+    "entry": "WP_T_START",
     "events": {
       "OnHeartbeat": "prc_onheartbeat",
       "OnModLoad": "prc_onmodload",
@@ -114,6 +114,21 @@
             "PNP": "你现在用的是 PnP 规则（预设）：照桌面游戏 3.5 版的做法。任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢。",
             "CLASSIC": "你现在用的是经典规则：接近原版游戏。只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。",
             "HOW": "要换规则，请回到选角画面，在左下角的“规则”里选，再开新角色进来。进了游戏以后不能换。"
+          }
+        },
+        {
+          "tag": "NPC_H_GUIDE",
+          "template": "plc_magicwhite",
+          "at": [
+            32,
+            22
+          ],
+          "facing": 270,
+          "name": "带路人",
+          "description": "重看新手教学的任何一站。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_hall"
           }
         },
         {
@@ -427,6 +442,340 @@
           ],
           "facing": 0,
           "name": "杂货店"
+        }
+      ]
+    },
+    {
+      "resref": "ac_tutor",
+      "tag": "ac_tutor",
+      "name": "新手教学",
+      "tileset": "trm02",
+      "ground": 5,
+      "onEnter": "ow_ac_t_area",
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_T_START",
+          "at": [
+            25,
+            13
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_1",
+          "at": [
+            25,
+            30
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_GOAL",
+          "at": [
+            35,
+            43
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_3",
+          "at": [
+            25,
+            52
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_4",
+          "at": [
+            25,
+            72
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_8",
+          "at": [
+            25,
+            92
+          ],
+          "facing": 90
+        }
+      ],
+      "triggers": [
+        {
+          "tag": "TR_T_1",
+          "at": [
+            25,
+            30
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 1
+          }
+        },
+        {
+          "tag": "TR_T_GOAL",
+          "at": [
+            35,
+            43
+          ],
+          "size": [
+            5,
+            5
+          ],
+          "onEnter": "ow_ac_t_goal",
+          "ints": {
+            "STATION": 1
+          }
+        },
+        {
+          "tag": "TR_T_3",
+          "at": [
+            25,
+            52
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 3
+          }
+        },
+        {
+          "tag": "TR_T_4",
+          "at": [
+            25,
+            72
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 4
+          }
+        },
+        {
+          "tag": "TR_T_8",
+          "at": [
+            25,
+            92
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 8
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_T_0",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            19
+          ],
+          "facing": 270,
+          "name": "带路人",
+          "description": "新手教学从这里开始。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_0",
+            "NEXT": "WP_T_1"
+          },
+          "ints": {
+            "STATION": 0
+          }
+        },
+        {
+          "tag": "BT_T_RULES",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            18,
+            19
+          ],
+          "facing": 270,
+          "name": "规则牌",
+          "description": "点一下，告诉你这局游戏用的是哪一套规则。",
+          "onUsed": "ow_ac_rules",
+          "strings": {
+            "PNP": "你现在用的是 PnP 规则（预设）：照桌面游戏 3.5 版的做法。任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢。",
+            "CLASSIC": "你现在用的是经典规则：接近原版游戏。只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。",
+            "HOW": "要换规则，请回到选角画面，在左下角的“规则”里选，再开新角色进来。进了游戏以后不能换。"
+          }
+        },
+        {
+          "tag": "NPC_T_1",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            35
+          ],
+          "facing": 270,
+          "name": "带路人：操作",
+          "description": "第一站：走动、镜头与按键。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_1",
+            "NEXT": "WP_T_3",
+            "PASSED": "过关：走到光柱了。往北走到下一站。"
+          },
+          "ints": {
+            "STATION": 1
+          }
+        },
+        {
+          "tag": "SG_T_GOAL",
+          "template": "plc_solgreen",
+          "at": [
+            35,
+            46
+          ],
+          "facing": 270,
+          "name": "光柱"
+        },
+        {
+          "tag": "NPC_T_3",
+          "template": "plc_magicwhite",
+          "at": [
+            20,
+            56
+          ],
+          "facing": 270,
+          "name": "带路人：战斗",
+          "description": "第二站：攻击、快步、击破。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_3",
+            "NEXT": "WP_T_4",
+            "PASSED": "过关：打到木人了。往北走到下一站。",
+            "PNP": "PnP（预设）：5 尺快步人人都有。在环形菜单的专长里点「5尺快步」，再点地面，立刻走最多 5 尺，不会引来借机攻击，也不打断正在打的攻击。战斗中最近 6 秒走过路就不能用；用了以后这一轮走不动；每轮一次。施法的角色可以先快步离开敌人再施法。\n击破武器：点「击破武器」再点拿武器的对手，双方比攻击检定，赢了就打坏对方的武器。重做过的击破、绊摔、卸除、冲锋等通用动作还没接上按钮（尚未实作）。",
+            "CLASSIC": "经典：没有通用的 5 尺快步，也没有击破武器，其他照原版游戏。想离开敌人又不被借机攻击，用翻滚技能，或先把敌人解决。"
+          },
+          "ints": {
+            "STATION": 3,
+            "TOKEN": 9020
+          }
+        },
+        {
+          "tag": "NPC_T_4",
+          "template": "plc_magicwhite",
+          "at": [
+            20,
+            76
+          ],
+          "facing": 270,
+          "name": "带路人：施法",
+          "description": "第三站：准备法术、超魔、范围圈。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_4",
+            "NEXT": "WP_T_8",
+            "PASSED": "过关：法术放出来了。往北走到最后一站。",
+            "PNP": "PnP（预设）：超魔可以叠，准备法术时在法术书上面同时勾几种，位阶相加，每一种的专长都要有。新增的超魔（扩大、加宽、连锁、双生、重复等）都能用。一轮只能放一个瞬发法术，术士、吟游诗人等自发施法者不能用瞬发。",
+            "CLASSIC": "经典：超魔只有原版六种：强效 +2、延时 +1、极效 +3、瞬发 +4、默发 +1、定发 +1。施法照原版游戏。"
+          },
+          "ints": {
+            "STATION": 4,
+            "TOKEN": 9022
+          }
+        },
+        {
+          "tag": "NPC_T_8",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            97
+          ],
+          "facing": 270,
+          "name": "带路人：毕业",
+          "description": "最后一站：接下来去哪里。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_8"
+          },
+          "ints": {
+            "STATION": 8
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_T_DUMMY",
+          "template": "nw_bandit001",
+          "name": "木人：随便打",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            32,
+            58
+          ],
+          "facing": 270,
+          "ints": {
+            "AC_PASS": 3
+          }
+        },
+        {
+          "tag": "TG_T_FOE",
+          "template": "nw_bandit001",
+          "name": "靶子：敌人",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            32,
+            84
+          ],
+          "facing": 270,
+          "ints": {
+            "AC_PASS": 4
+          }
+        },
+        {
+          "tag": "TG_T_FRIEND",
+          "template": "nw_bandit001",
+          "name": "靶子：朋友",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            22,
+            82
+          ],
+          "facing": 270,
+          "friend": true,
+          "ints": {
+            "AC_PASS": 4
+          }
         }
       ]
     },
@@ -1899,6 +2248,596 @@
           "entries": []
         }
       ]
+    },
+    "ow_ac_t_0": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "欢迎。这里教你这套扩展包怎么玩，大约 10 分钟。每一站都能跳过，以后也能从庭院的带路人那里重看。\n\n先说一件事：CEP 可装可不装。没装的话，只有龙之邻的龙伙伴会用原版幼龙的样子，其他都一样。\n\n这局用的是 PnP 还是经典规则，点旁边的规则牌看。\n\n你要怎么开始？",
+          "replies": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "text": "好。往北走，会碰到下一位带路人。点地面就会走过去。\n日志（默认 J）会记下你走到哪一站。",
+          "replies": [
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "第一次玩。",
+          "script": "ow_ac_t_first",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "我会玩原版，只看新东西。",
+          "script": "ow_ac_t_new",
+          "entries": []
+        },
+        {
+          "text": "直接去测试场。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "知道了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_1": {
+      "starts": [
+        0,
+        1
+      ],
+      "entries": [
+        {
+          "text": "快捷施法：默认 F 打开，点图标就放；右下角可以调大小。\n攻击键：默认改成 Y。\n调整界面位置：按 Esc 打开游戏菜单，选「调整界面位置」，就能拖动头像、快捷栏、聊天等；也能一键还原。\n快捷栏第二、三排：默认 2、3 开关。\n这些按键都能在选项的控制里改。两套规则都一样。",
+          "replies": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "active": "ow_ac_t_isnew"
+        },
+        {
+          "text": "第一站：操作。你想先看哪一样？\n\n要做的事：走到东北边的绿色光柱。",
+          "replies": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "text": "点地面，角色就走过去。也可以用键盘：W、S 前后，A、D 转身，Q、E 横走。按住 Shift 是慢走。\n单人游戏按空格可以暂停。",
+          "replies": [
+            12,
+            13
+          ]
+        },
+        {
+          "text": "左右方向键转镜头，上下方向键拉近拉远，PageUp、PageDown 抬高压低。",
+          "replies": [
+            14,
+            15
+          ]
+        },
+        {
+          "text": "对人或东西按右键，会出现环形菜单，最上面是检视。按住 Tab 会显示附近东西的名字。\n对自己按右键，可以用专长、技能和法术。",
+          "replies": [
+            16,
+            17
+          ]
+        },
+        {
+          "text": "快捷施法：默认 F 打开，点图标就放；右下角可以调大小。\n攻击键：默认改成 Y。\n调整界面位置：按 Esc 打开游戏菜单，选「调整界面位置」，就能拖动头像、快捷栏、聊天等；也能一键还原。\n快捷栏第二、三排：默认 2、3 开关。\n这些按键都能在选项的控制里改。两套规则都一样。",
+          "replies": [
+            18,
+            19
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "entries": []
+        },
+        {
+          "text": "也看基本操作。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "怎么走动。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "怎么转镜头。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "怎么查看东西。",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "这个版本多了哪些按键。",
+          "entries": [
+            5
+          ]
+        },
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_ispass",
+          "entries": []
+        },
+        {
+          "text": "跳过这一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_nopass",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_3": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "战斗。要做的事：打旁边的木人一下，打中或打空都算。\n木人不会主动打人；空手打它，它会照规则借机攻击你一下。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "text": "左键点敌人就会攻击，直到一方倒下。攻击键默认 Y；默认 Z 在这一轮打完后停手。\n命中看攻击检定：掷 20 面骰加攻击加值，不低于对方的防御等级就打中。聊天框会显示每一次的数字。\n在敌人身边喝药、施法、用弓箭或空手打人，会引来借机攻击。",
+          "replies": [
+            7,
+            8
+          ]
+        },
+        {
+          "text": "快步让你挪一小步而不挨打；击破让对手没有武器用。\n\n你现在用的：\n<CUSTOM9020>\n\n另一套：\n<CUSTOM9021>\n\n想练的话，庭院的传送石能去木人场，那里的控制牌会叫出拿武器的对手。",
+          "replies": [
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么攻击。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "快步和击破。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "我受伤了，帮我治疗。",
+          "script": "ow_ac_t_heal",
+          "entries": []
+        },
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_ispass",
+          "entries": []
+        },
+        {
+          "text": "跳过这一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_nopass",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_4": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "施法。要做的事：对任一个靶子放一个法术。伤害法术打敌人，治疗或增益放在朋友身上。\n不会施法，就看我示范。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "text": "默认 B 打开法术书。\n法师、牧师、德鲁伊等要先准备：在「准备」里点法术放进格子，再休息（默认 R）就能用。\n术士、吟游诗人等不用准备，会的法术直接放。\n放的时候：按 F 用快捷施法，或把法术拖到快捷栏。",
+          "replies": [
+            8,
+            9
+          ]
+        },
+        {
+          "text": "超魔用更高环的法术位换更强的效果。占用的环 = 法术本来的环 + 超魔要加的级数。\n例：火球术 3 环，法术强效 +2，就占 5 环的格子。\n\n你现在用的：\n<CUSTOM9022>\n\n另一套：\n<CUSTOM9023>",
+          "replies": [
+            10,
+            11
+          ]
+        },
+        {
+          "text": "瞄准范围法术时，地上会画出它盖到的地方。两套规则都一样。\n红：会误伤队友。蓝：只伤敌人。绿：帮助队友。白：没有标注。",
+          "replies": [
+            12,
+            13
+          ]
+        },
+        {
+          "text": "看好：火球飞到那个敌人靶子，爆开的一圈就是范围。\n你自己放的时候，先选法术，再点地面或敌人。",
+          "replies": [
+            14,
+            15
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么准备法术。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "超魔怎么算。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "范围圈是什么。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "我不会施法，示范给我看。",
+          "script": "ow_ac_t_demo",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_ispass",
+          "entries": []
+        },
+        {
+          "text": "跳过这一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_nopass",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_8": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "最后一站。再来要去哪里，这里告诉你。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "text": "建角和升级时，职业、种族卡片上有来源和书名标签，可以按来源书籍过滤；搜索能用中文名或拼音首字母。\n升级时点灰色的职业，会列出不能选的原因。\n有些追加职业只有数值和说明，能力还没做，说明里会写。",
+          "replies": [
+            5,
+            6
+          ]
+        },
+        {
+          "text": "包里的「必看！新系统 玩家手册」写了两套规则、新系统与新职业。「实机测试清单」列了想请大家试的东西。",
+          "replies": [
+            7,
+            8
+          ]
+        },
+        {
+          "text": "照实机测试清单写项目编号，再写「正常」或「不对」。\n不对的话附上：哪个模组、种族与职业等级、用哪套规则、按了什么、看到什么、截图。当掉就写是做什么的时候。\n有没有装 CEP 也写上。",
+          "replies": [
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么找新职业和种族。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "哪里有手册。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "遇到问题怎么回报。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "毕业，去庭院。",
+          "script": "ow_ac_t_done",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_hall": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "要重看新手教学的哪一站？",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "从门口开始。",
+          "script": "ow_ac_go_t0",
+          "entries": []
+        },
+        {
+          "text": "操作。",
+          "script": "ow_ac_go_t1",
+          "entries": []
+        },
+        {
+          "text": "战斗。",
+          "script": "ow_ac_go_t3",
+          "entries": []
+        },
+        {
+          "text": "施法。",
+          "script": "ow_ac_go_t4",
+          "entries": []
+        },
+        {
+          "text": "毕业：新职业、手册、回报。",
+          "script": "ow_ac_go_t8",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
     }
   },
   "tests": [
@@ -2330,6 +3269,35 @@
       "do": "丢捕网。",
       "expect": "丢中的被缠住，能挣脱。",
       "button": ""
+    }
+  ],
+  "journal": [
+    {
+      "tag": "ow_tutor",
+      "name": "新手教学",
+      "entries": [
+        {
+          "id": 1,
+          "text": "往北走，每一站都有带路人。第一站要走到绿色光柱。"
+        },
+        {
+          "id": 10,
+          "text": "操作这一站过关了。再往北是战斗，打木人一下。"
+        },
+        {
+          "id": 30,
+          "text": "战斗这一站过关了。再往北是施法，对靶子放一个法术，或看示范。"
+        },
+        {
+          "id": 40,
+          "text": "施法这一站过关了。最北边的带路人会告诉你接下来去哪里。"
+        },
+        {
+          "id": 90,
+          "text": "教学结束。庭院的带路人可以让你重看任何一站。",
+          "end": true
+        }
+      ]
     }
   ]
 }

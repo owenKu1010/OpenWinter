@@ -10,6 +10,10 @@ sealed record ModuleSpec(string Name, string Description, List<string> Haks, str
 sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "walk");
 sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facing, string Name, string Description = "", int Appearance = -1,
     string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null);
+/// <summary>A rectangle on the ground, by its middle; ints tell its script what it stands for.</summary>
+sealed record TriggerSpec(string Tag, float[] At, float[] Size, string OnEnter, Dictionary<string, int>? Ints = null);
+sealed record JournalEntrySpec(int Id, string Text, bool End = false);
+sealed record JournalSpec(string Tag, string Name, List<JournalEntrySpec> Entries);
 sealed record StoreSpec(string Tag, string Template, float[] At, float Facing, string Name);
 /// <summary>
 /// A creature made from an original blueprint. A target (TG_) stands where it is put, carries nothing, has no scripts but
@@ -20,10 +24,11 @@ sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int
 /// <summary>A place to run one item of the field test list from: where to stand, at what, and what to see.</summary>
 sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
-    List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null);
+    List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null,
+    List<TriggerSpec>? Triggers = null, string OnEnter = "");
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
-sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests);
+sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests, List<JournalSpec>? Journal = null);
 
 static class Build
 {
@@ -64,7 +69,7 @@ static class Build
             if (spec.Areas.All(a => a.Resref != t.Area)) throw new InvalidDataException($"test {t.Id}: no area {t.Area}");
             foreach (var target in t.Targets.Where(x => !made.Contains(x))) throw new InvalidDataException($"test {t.Id}: no target {target}");
         }
-        var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)).Concat((a.Stores ?? []).Select(st => st.Tag)).Concat((a.Creatures ?? []).Select(c => c.Tag)));
+        var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)).Concat((a.Stores ?? []).Select(st => st.Tag)).Concat((a.Creatures ?? []).Select(c => c.Tag)).Concat((a.Triggers ?? []).Select(t => t.Tag)));
         if (tags.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new InvalidDataException($"tag used twice: {twice.Key}");
         foreach (var area in spec.Areas)
         {
@@ -78,6 +83,7 @@ static class Build
         }
         foreach (var (name, dialog) in spec.Dialogs) Add(name, "dlg", Gff.Write(Dialog(dialog), "DLG "));
         Add("module", "ifo", Gff.Write(Ifo(spec), "IFO "));
+        Add("module", "jrl", Gff.Write(Journal(spec), "JRL "));
         Add("repute", "fac", Gff.Write(Factions(), "FAC "));
 
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
@@ -107,6 +113,7 @@ static class Build
                 if (p.Strings != null) texts.AddRange(p.Strings.Values);
             }
         }
+        foreach (var j in spec.Journal ?? []) texts.AddRange(j.Entries.Select(e => e.Text).Append(j.Name));
         foreach (var d in spec.Dialogs.Values) texts.AddRange(d.Entries.Concat(d.Replies).Select(n => n.Text));
         var missing = string.Concat(texts.SelectMany(t => t).Where(c => c > 127 && !known.Contains(c)).Distinct());
         if (missing.Length > 0) throw new InvalidDataException("not in dialog.tlk: " + missing);
@@ -197,7 +204,7 @@ static class Build
             .SetInt("Height", height).SetInt("ID", -1).SetByte("IsNight", 0).SetByte("LightingScheme", 0).SetWord("LoadScreenID", 0)
             .SetInt("ModListenCheck", 0).SetInt("ModSpotCheck", 0).SetDWord("MoonAmbientColor", 0x404040).SetDWord("MoonDiffuseColor", 0x606060)
             .SetByte("MoonFogAmount", 0).SetDWord("MoonFogColor", 0).SetByte("MoonShadows", 0).SetLocString("Name", new LocString(a.Name))
-            .SetByte("NoRest", 0).SetResRef("OnEnter", "").SetResRef("OnExit", "").SetResRef("OnHeartbeat", "").SetResRef("OnUserDefined", "")
+            .SetByte("NoRest", 0).SetResRef("OnEnter", a.OnEnter).SetResRef("OnExit", "").SetResRef("OnHeartbeat", "").SetResRef("OnUserDefined", "")
             .SetByte("PlayerVsPlayer", 1).SetResRef("ResRef", a.Resref).SetByte("ShadowOpacity", 60).SetByte("SkyBox", 1)
             .SetDWord("SunAmbientColor", 0x707070).SetDWord("SunDiffuseColor", 0xB0B0B0).SetByte("SunFogAmount", 0).SetDWord("SunFogColor", 0)
             .SetByte("SunShadows", 1).SetString("Tag", a.Tag).SetList("Tile_List", tiles).SetResRef("Tileset", a.Tileset)
@@ -217,6 +224,15 @@ static class Build
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing)));
         }
         foreach (var p in a.Placeables ?? []) git.GetList("Placeable List").Add(Placeable(p, rm, a.Ground));
+        foreach (var t in a.Triggers ?? [])
+        {
+            float x = t.Size[0] / 2, y = t.Size[1] / 2;
+            git.GetList("TriggerList").Add(new GffStruct(1).SetString("Tag", t.Tag).SetResRef("TemplateResRef", "newgeneric").SetLocString("LocalizedName", new LocString(t.Tag))
+                .SetInt("Type", 0).SetString("LinkedTo", "").SetByte("LinkedToFlags", 0).SetByte("Cursor", 0).SetDWord("Faction", 1).SetFloat("HighlightHeight", 0)
+                .SetResRef("ScriptOnEnter", t.OnEnter).SetList("VarTable", Variables(t.Ints, null))
+                .SetFloat("XPosition", t.At[0]).SetFloat("YPosition", t.At[1]).SetFloat("ZPosition", a.Ground).SetFloat("XOrientation", 0).SetFloat("YOrientation", 0)
+                .SetList("Geometry", new[] { (-x, -y), (x, -y), (x, y), (-x, y) }.Select(c => new GffStruct(3).SetFloat("PointX", c.Item1).SetFloat("PointY", c.Item2).SetFloat("PointZ", 0)).ToList()));
+        }
         foreach (var st in a.Stores ?? [])
         {
             var g = Gff.Read(rm.Read(st.Template, ResType.Utm) ?? throw new FileNotFoundException(st.Template + ".utm"));
@@ -264,7 +280,7 @@ static class Build
             .SetShort("HitPoints", (short)c.Hp).SetShort("CurrentHitPoints", (short)c.Hp).SetShort("MaxHitPoints", (short)c.Hp)
             .SetWord("FactionID", c.Friend ? (ushort)5 : (ushort)1).SetByte("Plot", 0).SetByte("IsImmortal", 0).SetByte("Lootable", 0)
             .SetDWord("DecayTime", 5000).SetList("VarTable", Variables(c.Ints, null));
-        if (target) g.SetResRef("ScriptSpawn", "ow_ac_tg").SetResRef("ScriptDeath", "ow_ac_tgdead").SetResRef("ScriptAttacked", "ow_ac_tgcalm").SetResRef("ScriptDamaged", "ow_ac_tgcalm").SetResRef("ScriptHeartbeat", "ow_ac_tgcalm");
+        if (target) g.SetResRef("ScriptSpawn", "ow_ac_tg").SetResRef("ScriptDeath", "ow_ac_tgdead").SetResRef("ScriptAttacked", "ow_ac_tghit").SetResRef("ScriptDamaged", "ow_ac_tgcalm").SetResRef("ScriptSpellAt", "ow_ac_tgspell").SetResRef("ScriptHeartbeat", "ow_ac_tgcalm");
         return g;
     }
 
@@ -309,6 +325,10 @@ static class Build
             .SetList("ReplyList", d.Replies.Select((n, i) => Node(n, false, i)).ToList())
             .SetList("StartingList", Links(d.Starts, d.Entries));
     }
+
+    static GffStruct Journal(AcademySpec spec) => new GffStruct().SetList("Categories", (spec.Journal ?? []).Select((j, i) => new GffStruct((uint)i)
+        .SetString("Tag", j.Tag).SetLocString("Name", new LocString(j.Name)).SetDWord("Priority", 2).SetDWord("XP", 0).SetWord("Picture", 0xFFFF).SetString("Comment", "")
+        .SetList("EntryList", j.Entries.Select((e, k) => new GffStruct((uint)k).SetDWord("ID", (uint)e.Id).SetWord("End", (ushort)(e.End ? 1 : 0)).SetLocString("Text", new LocString(e.Text))).ToList())).ToList());
 
     static GffStruct Ifo(AcademySpec spec)
     {

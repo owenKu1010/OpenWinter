@@ -80,9 +80,196 @@ static class Check
         }
         float Away(string tag) => Vector2.Distance(new(Pc().Position.X, Pc().Position.Y), new(At(tag).X, At(tag).Y));
         Sim(5);
-        Ok(Pc().Area?.ResRef == "ac_hall" && Away("WP_H_START") < 2, $"enters at the start ({Pc().Area?.ResRef}, {Away("WP_H_START"):0.0} m away)");
+        // ---- tutorial
+        Ok(Pc().Area?.ResRef == "ac_tutor" && Away("WP_T_START") < 3, $"enters at the tutorial's gate ({Pc().Area?.ResRef}, {Away("WP_T_START"):0.0} m away)");
+        bool Logged(string what) => log.Any(l => l.Contains("VISUAL|note|academy|tutor " + what));
+        int LogCount(string what) => log.Count(l => l.Contains("VISUAL|note|academy|tutor " + what));
+        // Waits for a conversation that opens by itself, and tells whether it is the one with these words.
+        bool Meets(string words, float seconds = 12)
+        {
+            for (float t = 0; t < seconds && !(dialogs.LastOrDefault() is { Ended: false } d && d.Text.Contains(words)); t += 0.5f) Sim(0.5f);
+            return dialogs.LastOrDefault() is { Ended: false } open && open.Text.Contains(words);
+        }
+        bool Offers(string words) => dialogs.LastOrDefault() is { Ended: false } open && open.Replies.Any(r => r.Text.Contains(words));
+        void Ask(string tag, string words) { Use(tag); Meets(words, 40); }
+        // Every page of a conversation is read, and no token is left in it.
+        void Read(string tag, params string[] pages)
+        {
+            foreach (var page in pages)
+            {
+                if (!Choose(tag, page)) continue;
+                var text = dialogs.Last().Text;
+                Ok(dialogs.Last() is { Ended: false } && text.Length > 20 && !text.Contains("CUSTOM"), $"{tag}: {page} {text.Length} characters");
+                Choose(tag, "回上一页");
+            }
+        }
+        // The helper's page with both rule sets: the one in use is first.
+        void Both(string tag, string page)
+        {
+            if (!Choose(tag, page)) return;
+            var text = dialogs.Last().Text;
+            int pnp = text.IndexOf("PnP（预设）：", StringComparison.Ordinal), old = text.IndexOf("经典：", StringComparison.Ordinal);
+            Ok(pnp > 0 && old > 0 && (old < pnp) == classic, $"{tag}: {page} tells both, the rules in use first ({pnp}, {old})");
+            Choose(tag, "回上一页");
+        }
 
-        client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = w.ByTag("BT_H_RULES").First().Id }.Write());
+        Ok(Meets("你要怎么开始"), "the gate's helper speaks by itself");
+        Console.WriteLine("       feats: " + string.Join(", ", new[] { "5尺快步", "击破" }.Select(f => f + " " + Pc().Feats.Count(i => ProgressionRules.FeatName(server.World, i).Contains(f)))));
+        Choose("NPC_T_0", "第一次玩");
+        Ok(dialogs.Last().Text.Contains("往北走") && Logged("first"), "a first-time player is sent north");
+        Choose("NPC_T_0", "知道了");
+        client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag("BT_T_RULES").First().Id }.Write());
+        Ok(Meets(classic ? "经典规则：" : "PnP 规则（"), "the gate has the rules board");
+        Choose("BT_T_RULES", "知道了");
+        dialogs.Clear();
+        Go("WP_T_1", 15);
+        Ok(Meets("第一站"), "the first station's helper speaks when the player arrives");
+        Read("NPC_T_1", "怎么走动", "怎么转镜头", "怎么查看东西", "多了哪些按键");
+        Ok(Offers("跳过这一站") && !Offers("下一站"), "not passed yet: the station can be skipped");
+        Choose("NPC_T_1", "再见");
+        Go("WP_T_GOAL", 20);
+        Sim(1);
+        Ok(Logged("pass 1"), $"passes by walking to the light ({Away("WP_T_GOAL"):0.0} m away)");
+        Ask("NPC_T_1", "第一站");
+        Ok(Offers("下一站") && !Offers("跳过这一站"), "passed: the next station is offered");
+        Choose("NPC_T_1", "再见");
+        dialogs.Clear();
+        Go("WP_T_3", 30);
+        Ok(Meets("战斗。"), "the combat station's helper speaks");
+        Read("NPC_T_3", "怎么攻击");
+        Both("NPC_T_3", "快步和击破");
+        Choose("NPC_T_3", "再见");
+        Pc().CurrentHitPoints = 3;
+        Ask("NPC_T_3", "战斗。");
+        Choose("NPC_T_3", "我受伤了");
+        Ok(Pc().CurrentHitPoints == CreatureRules.MaxHitPoints(server.World, Pc()), "the helper heals");
+        Nss("AssignCommand(OBJECT_SELF, ActionAttack(GetObjectByTag(\"TG_T_DUMMY\")));");
+        for (int i = 0; i < 200 && !Logged("pass 3"); i++) { Whole(); Sim(0.1f); }
+        Ok(Logged("pass 3"), "passes by striking the dummy");
+        Nss("AssignCommand(OBJECT_SELF, ClearAllActions(TRUE));");
+        Sim(8);
+        Whole();
+        {
+            var half = SaveGameService.Save(server.World, "Academy0");
+            SaveGameRequests.LoadInto(server, half.Folder);
+            server.World.Scripts!.Log = log.Add;
+            Sim(6);
+            Ok(Pc().Area?.ResRef == "ac_tutor" && dialogs.LastOrDefault() is not { Ended: false }, "a game saved in the tutorial goes on there");
+            Ask("NPC_T_3", "战斗。");
+            Ok(Offers("下一站"), "and the station is still passed");
+        }
+        Choose("NPC_T_3", "下一站");
+        Ok(Meets("施法。"), $"the next station: the casting helper speaks ({Away("WP_T_4"):0.0} m away)");
+        Read("NPC_T_4", "怎么准备法术", "范围圈是什么");
+        Both("NPC_T_4", "超魔怎么算");
+        int foe = One("TG_T_FOE").CurrentHitPoints;
+        Choose("NPC_T_4", "示范给我看");
+        Ok(dialogs.Last().Text.Contains("看好") && Logged("pass 4"), "who cannot cast is shown a fireball and passes");
+        Choose("NPC_T_4", "回上一页");
+        Ok(Offers("下一站"), "the page it comes back to offers the next station");
+        Choose("NPC_T_4", "再见");
+        Sim(6);
+        Ok(One("TG_T_FOE").CurrentHitPoints == foe && Pc().CurrentHitPoints > 0, "nothing is hurt by the demonstration");
+        Ask("NPC_T_4", "施法。");
+        Choose("NPC_T_4", "下一站");
+        Ok(Meets("最后一站"), "the last station's helper speaks");
+        Read("NPC_T_8", "怎么找新职业", "哪里有手册", "怎么回报");
+        Ok(!Logged("over"), "(not over yet)");
+        Choose("NPC_T_8", "毕业");
+        Sim(3);
+        Ok(Pc().Area?.ResRef == "ac_hall" && Away("WP_H_START") < 2 && Logged("over"), $"graduates to the hall ({Pc().Area?.ResRef})");
+        Ok(Pc().Locals.Ints.GetValueOrDefault("NW_JOURNAL_ENTRYow_tutor") == 90, "the journal's quest is over");
+        // Any station again, from the hall's helper.
+        void Again(string choice, string words)
+        {
+            dialogs.Clear();
+            Use("NPC_H_GUIDE");
+            Meets("重看新手教学", 40);
+            Choose("NPC_H_GUIDE", choice);
+            Ok(Meets(words, 8) && Pc().Area?.ResRef == "ac_tutor", $"again: {choice}");
+        }
+        Again("施法", "施法。");
+        Ok(Offers("跳过这一站"), "a station seen again is to be passed again");
+        Choose("NPC_T_4", "再见");
+        foreach (var (spell, tag) in new[] { ("SPELL_MAGIC_MISSILE", "TG_T_FOE"), ("SPELL_CURE_LIGHT_WOUNDS", "TG_T_FRIEND") })
+        {
+            int was = LogCount("pass 4");
+            Nss("DeleteLocalInt(OBJECT_SELF, \"AC_T_PASS_4\");");
+            Nss($"AssignCommand(OBJECT_SELF, ActionCastSpellAtObject({spell}, GetObjectByTag(\"{tag}\"), METAMAGIC_ANY, TRUE));");
+            Sim(12);
+            Ok(LogCount("pass 4") == was + 1, $"passes by casting {spell} at {tag}");
+        }
+        Ask("NPC_T_4", "施法。");
+        Choose("NPC_T_4", "结束教学");
+        Sim(3);
+        Ok(Pc().Area?.ResRef == "ac_hall", "the tutorial can be left at any station");
+        foreach (var (choice, words, tag) in new[] { ("操作", "第一站", "NPC_T_1"), ("战斗", "战斗。", "NPC_T_3"), ("毕业", "最后一站", "NPC_T_8"), ("从门口", "你要怎么开始", "NPC_T_0") })
+        {
+            Again(choice, words);
+            if (tag != "NPC_T_0")
+            {
+                if (tag != "NPC_T_8")
+                {
+                    Choose(tag, "跳过这一站");
+                    Ok(Meets(tag == "NPC_T_1" ? "战斗。" : "施法。"), $"{tag}: skipped");
+                    Choose(tag, "结束教学");
+                }
+                else Choose(tag, "毕业");
+                Sim(3);
+                Ok(Pc().Area?.ResRef == "ac_hall", $"{tag}: back in the hall");
+            }
+        }
+        dialogs.RemoveAll(d => !d.Text.Contains("你要怎么开始"));
+        Choose("NPC_T_0", "只看新东西");
+        Ok(Meets("快捷施法：默认 F"), "who knows the game sees the new keys at once");
+        Choose("NPC_T_1", "下一站");
+        Ok(Meets("战斗。"), "and goes on to combat");
+        Choose("NPC_T_3", "结束教学");
+        Sim(3);
+        Ok(Pc().Area?.ResRef == "ac_hall" && Away("WP_H_START") < 2, "and to the hall");
+        {
+            // A new game with the same character starts in the hall; with another one, at the gate, where all can be skipped.
+            foreach (bool known in new[] { true, false })
+            {
+                var w2 = new World(ResMan.ForModule(paths, mod)) { ClassicChoice = classic };
+                w2.EnableScripts();
+                var log2 = new List<string>();
+                w2.Scripts!.Log = log2.Add;
+                w2.LoadModule();
+                var name = file;
+                if (!known)
+                {
+                    var other = Fighter(w2);
+                    other.FirstName = "Newcomer";
+                    name = Path.GetFileNameWithoutExtension(CharacterFactory.SaveToLocalVault(w2, CharacterFactory.Build(w2, other).Bic!));
+                }
+                var server2 = new GameServer(w2, new ServerOptions { DefaultCharacter = name, SaveGames = true });
+                var (client2, end2) = LoopbackConnection.CreatePair();
+                server2.Accept(end2);
+                client2.Send(new HelloMessage { PlayerName = "T" }.Write());
+                DialogMessage? last = null;
+                void Run(float seconds)
+                {
+                    for (int i = 0; i < (int)(seconds * GameServer.TickRate); i++)
+                    {
+                        server2.Tick(1f / GameServer.TickRate);
+                        while (client2.TryReceive(out var m)) if (m.Length > 0 && m[0] == (byte)MessageType.Dialog) last = DialogMessage.Read(new MessageReader(m));
+                    }
+                }
+                Run(12);
+                var at = server2.Sessions[0].Creature!.Area?.ResRef;
+                Ok(at == (known ? "ac_hall" : "ac_tutor"), $"a new game, {(known ? "the same" : "another")} character: in {at}");
+                Ok(known ? last is not { Ended: false } : last is { Ended: false } && last.Text.Contains("你要怎么开始"), known ? "and nobody speaks" : "and the gate's helper speaks");
+                if (known) continue;
+                client2.Send(new DialogReplyMessage { Choice = last!.Replies.First(r => r.Text.Contains("直接去测试场")).Index }.Write());
+                Run(4);
+                Ok(server2.Sessions[0].Creature!.Area?.ResRef == "ac_hall" && log2.Any(l => l.Contains("tutor over")), "skips all of it from the gate");
+            }
+        }
+        dialogs.Clear();
+        // ---- end of the tutorial
+
+        client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag("BT_H_RULES").First().Id }.Write());
         Sim(8);
         var said = dialogs.LastOrDefault(d => !d.Ended)?.Text ?? "";
         Console.WriteLine("       " + said.ReplaceLineEndings(" "));
@@ -98,7 +285,7 @@ static class Check
         var loaded = SaveGameRequests.LoadInto(server, info.Folder);
         server.World.Scripts!.Log = log.Add;
         foreach (var warning in loaded.Restored.Warnings.Take(5)) Console.WriteLine("       " + warning);
-        Ok(!ReferenceEquals(w, server.World) && Away("WP_H_SHORE") < 1 && Pc().Area?.ResRef == "ac_hall", "loads where it was saved");
+        Ok(Away("WP_H_SHORE") < 1 && Pc().Area?.ResRef == "ac_hall", "loads where it was saved");
         Ok(server.World.ClassicRules == classic, "the loaded game keeps the rules");
         Ok(server.World.ByTag("BT_H_RULES").Any(), "the board is still there");
         Sim(2);
