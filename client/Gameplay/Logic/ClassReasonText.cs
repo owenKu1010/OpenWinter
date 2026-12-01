@@ -25,6 +25,7 @@ public static class ClassReasonText
         R(@"^Requires the ability to cast level (\d+) arcane spells\.$", "需要能施放 {0} 级奥术"),
         R(@"^Requires the ability to cast level (\d+) spells\.$", "需要能施放 {0} 级法术"),
         R(@"^Requires the ability to cast level (\d+) divine spells\.$", "需要能施放 {0} 级神术"),
+        R(@"^Requires the ability to cast (?!level \d)(.+)\.$", "需要能施放：{0}"),
         R(@"^Requires the ability to manifest level (\d+) powers\.$", "需要能展现 {0} 级异能"),
         R(@"^Requires sneak attack \+(\d+)d6\.$", "需要偷袭 +{0}d6"),
         R(@"^Has more conditions of its own: see the class's description\.$", "另有脚本条件，见职业说明"),

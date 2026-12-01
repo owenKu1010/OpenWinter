@@ -147,6 +147,7 @@ public static partial class ProgressionRules
                 case "CLASSNOT":
                     if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", NotClass(w, i1)));
                     break;
+                case "SPELLOR":
                 case "FEATOR":
                 case "RACE":
                 case "CLASSOR":
@@ -154,12 +155,13 @@ public static partial class ProgressionRules
                     bool met = type switch
                     {
                         "FEATOR" => HasPrerequisiteFeat(w, c, i1),
+                        "SPELLOR" => ForkSummoning.CanCast(w, c, i1),
                         "RACE" => c.IsRace(i1), // an elf subrace counts as an elf
                         _ => CreatureRules.ClassLevel(c, i1) > 0,
                     };
-                    string what = type switch { "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
+                    string what = type switch { "FEATOR" => FeatName(w, i1), "SPELLOR" => SpellName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
                     var g = groups.TryGetValue(type, out var found) ? found : (Met: false, Names: new List<string>());
-                    g.Names.Add(what);
+                    if (type != "SPELLOR" || !g.Names.Contains(what)) g.Names.Add(what);   // the classes' copies of a spell share its name
                     groups[type] = (g.Met || met, g.Names);
                     break;
                 }

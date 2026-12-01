@@ -1067,6 +1067,7 @@ public sealed partial class EffectSystem : IWorldSystem
             if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
+            if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);
             e.SummonedObject = c.Id;
         }
         // Adoption keeps the creature in place and ignores arrival delay/animation.

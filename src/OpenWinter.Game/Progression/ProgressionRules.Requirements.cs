@@ -20,6 +20,7 @@ public static partial class ProgressionRules
     static string NeedsOne(string type, IReadOnlyCollection<string> names) => type switch
     {
         "FEATOR" => $"Requires one of the feats: {string.Join(", ", names.Take(6))}{(names.Count > 6 ? ", ..." : "")}.",
+        "SPELLOR" => $"Requires the ability to cast {string.Join(" or ", names)}.",
         "RACE" => $"Requires the race: {string.Join(" or ", names)}.",
         _ => $"Requires a level in: {string.Join(" or ", names)}.",
     };
@@ -54,10 +55,10 @@ public static partial class ProgressionRules
                 case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;
                 case "SAVE" when i1 is >= 1 and <= 3: Add("save", $"{i1}", i2, NeedsSave(i1, i2)); break;
-                case "FEATOR" or "RACE" or "CLASSOR":
+                case "FEATOR" or "SPELLOR" or "RACE" or "CLASSOR":
                 {
                     var names = groups.TryGetValue(type, out var found) ? found : groups[type] = [];
-                    string what = type switch { "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
+                    string what = type switch { "FEATOR" => FeatName(w, i1), "SPELLOR" => SpellName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
                     if (!names.Contains(what)) names.Add(what);
                     break;
                 }

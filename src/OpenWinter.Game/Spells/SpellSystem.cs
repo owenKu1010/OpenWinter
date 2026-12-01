@@ -72,7 +72,9 @@ public sealed partial class SpellSystem : IWorldSystem
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
         if ((full & Rules.ForkMetaMagic.Persistent) == 0) fx.EndPersistWindow(caster.Id, info.SpellId);
-        bool persistent = (full & Rules.ForkMetaMagic.Persistent) != 0, widen = (full & Rules.ForkMetaMagic.Widen) != 0, stretch = Rules.ForkMetaMagic.EngineExtends(full);
+        bool persistent = (full & Rules.ForkMetaMagic.Persistent) != 0, widen = (full & Rules.ForkMetaMagic.Widen) != 0, stretch;
+        float longer = Rules.ForkSummoning.Stretch(_world, caster, info, full);   // Extend Spell together with Empower or Maximize; Extended Summoning
+        stretch = longer > 1f;
         var knownAreas = persistent || widen || stretch ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         int outer = ImpactMeta;
         ImpactMeta = full;
@@ -83,7 +85,7 @@ public sealed partial class SpellSystem : IWorldSystem
         try { _world.Scripts.Run(script, caster.Id, ctx); }
         finally { ImpactMeta = outer; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
-        if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
+        if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, longer, knownAreas);
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)
             foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))
