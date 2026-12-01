@@ -114,5 +114,40 @@ public partial class Main
         stage.Frame();
         await Wait(1.0);
         await Shot(dir, "areas_11_new_redone");
+
+        // ---- a copy of the first area, and areas deleted ----
+        bool Has(string area) => editor.DevAreaNames.Split(' ').Contains(area);
+        string start = _args.GetValueOrDefault("editor-area", editor.DevAreaNames.Split(' ')[0]);
+        GD.Print($"[editor] back to {start}: {await Shown(() => editor.DevShowArea(start))}; {State()}");
+        editor.DevCopyArea();
+        await Wait(0.3);
+        string copied = "";
+        if (editor.DevForm is { } copyForm)
+        {
+            copyForm.DevSet(0, "副本 Second");
+            await Shot(dir, "areas_12_copy_form");
+            string result = await Shown(copyForm.DevTake);
+            copied = editor.DevArea.Split(' ')[0];
+            GD.Print($"[editor] copy of {start}: {result}; {State()}; {First()}");
+            stage.Frame();
+            await Wait(1.0);
+            await Shot(dir, "areas_13_copy");
+        }
+        else GD.Print($"[editor] copy: no form; {editor.DevStatus}");
+        GD.Print($"[editor] delete the copy {copied}: {await Shown(() => { editor.DevDeleteArea(); return true; })}; has it {Has(copied)}; {State()}");
+        await Shot(dir, "areas_14_copy_deleted");
+        GD.Print($"[editor] undo the delete: has it {(await Shown(() => { editor.DevUndo(); return false; })).Length > 0 && Has(copied)}; shown again: {await Shown(() => editor.DevShowArea(copied))}; {State()}; {First()}");
+        await Shot(dir, "areas_15_copy_back");
+        GD.Print($"[editor] delete the new area {made}: {await Shown(() => editor.DevShowArea(made))}, {await Shown(() => { editor.DevDeleteArea(); return true; })}; has it {Has(made)}; {State()}");
+        // The area the module starts in is refused.
+        string entry = editor.DevEntryArea;
+        if (entry.Length > 0 && Has(entry))
+        {
+            string shown = await Shown(() => editor.DevShowArea(entry));
+            editor.DevDeleteArea();
+            GD.Print($"[editor] delete of the start area {entry} ({shown}): still there {Has(entry)}; {editor.DevStatus}");
+            await Shot(dir, "areas_16_start_refused");
+        }
+        GD.Print($"[editor] at the end: {await Shown(() => editor.DevShowArea(copied))}; {State()}");
     }
 }

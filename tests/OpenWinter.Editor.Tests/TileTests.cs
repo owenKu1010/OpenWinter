@@ -142,6 +142,46 @@ public class TileTests
     }
 
     [Fact]
+    public void ObjectsGoUpAndDownWithTheGroundUnderThem()
+    {
+        var set = Set();
+        var map = TileMap.Read(Area(4, 4), set)!;
+        var git = new GffDocument { FileType = "GIT " };
+        GffStruct Thing(uint id, string x, string y, string z, float px, float py, float pz)
+        {
+            var s = new GffStruct { Id = id };
+            s.Set(x, GffType.Float, BitConverter.SingleToUInt32Bits(px));
+            s.Set(y, GffType.Float, BitConverter.SingleToUInt32Bits(py));
+            s.Set(z, GffType.Float, BitConverter.SingleToUInt32Bits(pz));
+            return s;
+        }
+        git.Root.Set("WaypointList", GffType.List, new List<GffStruct>
+        {
+            Thing(5, "XPosition", "YPosition", "ZPosition", 20, 20, 0.5f), // on the corner raised
+            Thing(5, "XPosition", "YPosition", "ZPosition", 25, 20, 0),    // half way down the slope
+            Thing(5, "XPosition", "YPosition", "ZPosition", 5, 5, 0),      // on ground left alone
+        });
+        git.Root.Set("Placeable List", GffType.List, new List<GffStruct> { Thing(9, "X", "Y", "Z", 20, 15, 1) });
+        var stroke = new TileStroke(map, new TileSolver(set));
+        stroke.Raise(2, 2, 1);
+        Assert.True(stroke.Solve());
+        var (lift, count) = stroke.LiftObjects(git, "Paint ground");
+        Assert.Equal(3, count);
+        var stack = new CommandStack();
+        stack.Do(lift!);
+        float Z(string list, int i, string z) => BitConverter.UInt32BitsToSingle(git.Root.GetList(list)[i].GetUInt(z));
+        Assert.Equal(0.5f + set.Transition, Z("WaypointList", 0, "ZPosition"), 3);
+        Assert.Equal(set.Transition / 2, Z("WaypointList", 1, "ZPosition"), 3);
+        Assert.Equal(0f, Z("WaypointList", 2, "ZPosition"), 3);
+        Assert.Equal(1 + set.Transition / 2, Z("Placeable List", 0, "Z"), 3);
+        stack.Undo();
+        Assert.Equal(0.5f, Z("WaypointList", 0, "ZPosition"), 3);
+        // A stroke that changes no height moves nothing.
+        var flat = new TileStroke(map, new TileSolver(set));
+        Assert.Equal(0, flat.LiftObjects(git, "Paint ground").Count);
+    }
+
+    [Fact]
     public void ARaisedCornerLiftsTheGroundAroundIt()
     {
         var set = Set();

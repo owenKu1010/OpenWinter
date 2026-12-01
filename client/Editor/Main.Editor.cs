@@ -101,6 +101,8 @@ public partial class Main
 
         if (_args.ContainsKey("editor-areas")) await CaptureEditorAreas(dir, editor, stage);
 
+        if (_args.ContainsKey("editor-scripts")) await CaptureEditorScripts(dir, editor, stage);
+
         if (_args.ContainsKey("editor-save"))
         {
             // --editor-block-save: another reader that does not allow the file to be replaced, as a program holding the module would.
@@ -123,7 +125,7 @@ public partial class Main
                 await Wait(3.0);
                 await Shot(dir, "editor_5b_saved_again");
             }
-            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas"))
+            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");

@@ -25,6 +25,31 @@ public sealed class AddResourceCommand(ModuleFile module, string name, ushort ty
     }
 }
 
+/// <summary>
+/// Takes a resource out of the module. Undo puts it back with the bytes, and the tree it was
+/// being edited as, that it had. Found by name each time, as a save reopens the file.
+/// </summary>
+public sealed class RemoveResourceCommand(ModuleFile module, string name, ushort type, string label) : IEditCommand
+{
+    byte[]? _data;
+    GffDocument? _doc;
+
+    public string Label => label;
+
+    public void Do()
+    {
+        _data = null;
+        if (module.RemoveResource(name, type) is not var (held, doc)) return;
+        _data = held;
+        _doc = doc;
+    }
+
+    public void Undo()
+    {
+        if (_data != null) module.AddResource(name, type, _data, _doc);
+    }
+}
+
 /// <summary>Adding resources to a module, as commands for the edit history.</summary>
 public static class ResourceEdit
 {

@@ -196,6 +196,7 @@ public partial class EditorScreen : Control
         light.Toggled += on => Stage.WorkLight = on;
         tools.AddChild(light);
         _view.AddChild(corner);
+        _view.AddChild(ScriptPanel()); // over the area while a script is edited
         return _view;
     }
 
@@ -346,7 +347,7 @@ public partial class EditorScreen : Control
         foreach (var c in _chips.GetChildren()) { _chips.RemoveChild(c); c.QueueFree(); }
         if (_module == null || _index == null) return;
         if (_readOnly) Chip(T("Read only"), Palette.Info, T("This file is opened to look at only: it is one of the game's own modules, or the system marks it read-only."));
-        else if (_dirty) Chip(T("Unsaved changes"), Palette.Warning);
+        else if (_dirty || DraftsPending) Chip(T("Unsaved changes"), Palette.Warning);
         var enc = _module.Encoding;
         bool settled = enc.Certain || _encodingChosen;
         Chip(F("Text: {0}", EncodingName(_module.TextEncoding)) + (settled ? "" : " · " + T("uncertain")), settled ? Palette.TextSecondary : Palette.Warning,
@@ -356,7 +357,7 @@ public partial class EditorScreen : Control
         if (_index.Haks.Count > 0) Chip(F("{0} hak packs", _index.Haks.Count), Palette.TextSecondary);
         if (_index.Unreadable.Count > 0) Chip(F("{0} unreadable", _index.Unreadable.Count), Palette.Danger);
         if (_module.NameNeedsCare) Chip(T("File name not plain Latin"), Palette.Warning, T("Module files named with other than plain Latin letters have been seen to fail to save in play. Renaming the file avoids it."));
-        _save.Disabled = !_dirty || _readOnly || _saving;
+        _save.Disabled = !(_dirty || DraftsPending) || _readOnly || _saving;
         RefreshObjectTools();
     }
 
@@ -413,6 +414,7 @@ public partial class EditorScreen : Control
         More(_browser, areaHead, areas.Count);
 
         FillBlueprints(root, filter);
+        FillScripts(root, filter);
 
         var resHead = Heading(_browser, root, F("Resources ({0})", filter.Length == 0 ? _module.Archive.Items.Count : _index.ByType.Values.Sum(l => l.Count(i => Match(i.Name)))));
         resHead.Collapsed = filter.Length == 0;
@@ -520,7 +522,9 @@ public partial class EditorScreen : Control
         FeedStage(area);
         if (!keepCamera)
         {
+            HideScript();
             _reshown = null;
+            _building = true;
             DropOutlineState();
             _selectedObject = null;
             _objects = [];
@@ -538,16 +542,19 @@ public partial class EditorScreen : Control
     void OnAreaShown(string resref, string? error)
     {
         var area = _index?.Areas.FirstOrDefault(a => a.ResRef == resref);
+        _building = false;
         if (error == null)
         {
             Stage.SetObjects(_objects, _selectedObject);
             RefreshGround(); // the file's tiles lack unsaved changes
         }
         if (_quietShow) { _quietShow = false; return; } // shown again after a save, which reports for itself
-        _status.Text = error != null
+        string note = _shownNote == null ? "" : _shownNote + " ";
+        _shownNote = null;
+        _status.Text = note + (error != null
             ? F("The area could not be shown: {0}", T(error))
             : F("{0}: {1} × {2} tiles, tileset {3}. {4} objects are marked; click a marker to see its fields.",
-                area?.Name ?? resref, area?.Width ?? 0, area?.Height ?? 0, area?.Tileset ?? "", _objects.Count);
+                area?.Name ?? resref, area?.Width ?? 0, area?.Height ?? 0, area?.Tileset ?? "", _objects.Count));
     }
 
     void FillObjects()
@@ -605,6 +612,7 @@ public partial class EditorScreen : Control
     void SelectObject(AreaObject o, bool look)
     {
         if (_module == null || _area == null) return;
+        HideScript();
         if (!ReferenceEquals(o.Node, _selectedObject?.Node)) DropOutlineState();
         _selectedObject = o;
         Stage.Selected = o;
@@ -669,6 +677,8 @@ public partial class EditorScreen : Control
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key || _saving) return;
         var focus = GetViewport().GuiGetFocusOwner();
+        // With a script over the area, the keys that act on the area and its objects rest.
+        if (_scriptPanel.Visible && !(key.CtrlPressed && key.Keycode is Key.S or Key.Z or Key.Y)) return;
         if (key.Keycode == Key.Escape && (CancelStroke() || CancelPointDrag() || CancelSpawnDrag() || CancelDrag() || CancelDraft())) GetViewport().SetInputAsHandled();
         else if (key.Keycode is Key.Enter or Key.KpEnter && FinishDraft()) GetViewport().SetInputAsHandled();
         else if (key.Keycode == Key.Backspace && DraftBack()) GetViewport().SetInputAsHandled();

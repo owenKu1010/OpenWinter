@@ -162,6 +162,7 @@ public partial class EditorScreen
     /// <summary>One of the game's blueprints becomes the one to place. It is not in the module file, so it has no fields to change here.</summary>
     void ChooseStock(BlueprintKind kind, string resref, string name)
     {
+        HideScript();
         ShowNote($"{resref}.{kind.Extension}  ·  " + T(KindOne(kind.Kind)) + (name != resref ? "  ·  " + name : ""),
             T("A blueprint of the game: it is not in the module file. Placed in the area, it becomes an object of the module, and its fields can then be changed."));
         _blueprint = new Blueprint(resref, kind.Kind, true);

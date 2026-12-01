@@ -12,7 +12,11 @@ namespace OpenWinter.Client.Editor;
 /// <summary>Whole areas: a new one, and the shown one made larger or smaller.</summary>
 public partial class EditorScreen
 {
-    Button _newArea = null!, _resizeArea = null!;
+    Button _newArea = null!, _resizeArea = null!, _copyArea = null!, _deleteArea = null!;
+    /// <summary>Said in front of what the status line says of the area shown next.</summary>
+    string? _shownNote;
+    /// <summary>Another area was asked for and is not shown yet: the view's size is still the last one's.</summary>
+    bool _building;
     List<(string ResRef, string Name)>? _tilesetList;
     (string ResRef, int Width, int Height)? _reshown;
 
@@ -21,7 +25,14 @@ public partial class EditorScreen
         var row = Ui.HBox(6);
         _newArea = Tool(row, "New area…", NewArea, "Adds an area of plain ground to the module: you choose its name, its tileset and its size.");
         _resizeArea = Tool(row, "Resize area…", ResizeArea, "Adds tiles to the sides of the shown area, or takes them away. Objects stay on the ground they stand on.");
-        return row;
+        ScriptTool(row);
+        var second = Ui.HBox(6);
+        _copyArea = Tool(second, "Copy area…", CopyArea, "Adds a second area like the shown one: its ground, its light and every object in it, under a new name.");
+        _deleteArea = Tool(second, "Delete area", DeleteArea, "Takes the shown area out of the module, with everything in it. Undo brings it back.");
+        var both = Ui.VBox(4);
+        both.AddChild(row);
+        both.AddChild(second);
+        return both;
     }
 
     void RefreshAreaTools()
@@ -29,6 +40,9 @@ public partial class EditorScreen
         bool can = _module != null && !_readOnly && !_saving;
         _newArea.Disabled = !can;
         _resizeArea.Disabled = !can || _area?.Are == null;
+        _copyArea.Disabled = !can || _area?.Are == null;
+        _deleteArea.Disabled = !can || _area == null;
+        RefreshScriptTools();
     }
 
     /// <summary>The tilesets the game and the module's hak files have, by the names they show.</summary>
@@ -132,6 +146,43 @@ public partial class EditorScreen
         };
     }
 
+    void CopyArea()
+    {
+        if (_module == null || _readOnly || _saving || _area?.Are == null) return;
+        var area = _area;
+        var form = _form = EditorForm.Show(this, "Copy area", "Copy");
+        var name = form.Row("Name", new LineEdit { Text = F("{0} (copy)", area.Name), MaxLength = 64 });
+        var file = form.Row("File name", new LineEdit { PlaceholderText = T("Made from this area's file name when left empty"), MaxLength = ResourceEdit.NameSize });
+        form.Note(F("A second area like {0} as it is now: {1} × {2} tiles and {3} objects. The objects keep their tags.", area.ResRef, area.Width, area.Height, _objects.Count));
+        name.GrabFocus();
+        name.SelectAll();
+        form.Accept = () =>
+        {
+            if (_module == null || _readOnly || _saving) return T("The module cannot be changed now.");
+            if (file.Text.Trim().Length > 0 && AreaEdit.CleanName(file.Text).Length == 0) return T("The file name takes letters without accents, digits and the underscore only.");
+            var made = AreaEdit.Copy(_module, area.ResRef, name.Text, file.Text);
+            if (made.Command == null) return T(made.Error ?? "");
+            CancelStroke();
+            _history.Do(made.Command);
+            _shownNote = F("Area {0} copied as {1}. Not saved yet.", area.ResRef, made.ResRef);
+            if (_index?.Areas.FirstOrDefault(a => a.ResRef == made.ResRef) is { } copy) ShowArea(copy);
+            else { _status.Text = _shownNote; _shownNote = null; }
+            return null;
+        };
+    }
+
+    void DeleteArea()
+    {
+        if (_module == null || _readOnly || _saving || _area == null) return;
+        var area = _area;
+        var gone = AreaEdit.Delete(_module, area.ResRef, "Delete area\t" + area.Name);
+        if (gone.Command == null) { _status.Text = T(gone.Error ?? ""); return; }
+        CancelStroke();
+        _shownNote = F("Area {0} deleted with its {1} objects; Undo brings it back. Not saved yet.", area.ResRef, _objects.Count);
+        _history.Do(gone.Command); // the history's change shows another area
+        if (_area == null) { _status.Text = _shownNote; _shownNote = null; }
+    }
+
     /// <summary>The area's entry with its size as it is now: a resize may have been undone or redone while another area was shown.</summary>
     AreaEntry Fresh(AreaEntry area)
     {
@@ -189,7 +240,7 @@ public partial class EditorScreen
     /// <summary>Shows the area again when its size is no longer what the view shows. True when it was asked for.</summary>
     bool ReshowIfResized()
     {
-        if (_area == null || _tiles == null || Stage.ShownSize is not var (w, h) || (w == _tiles.Width && h == _tiles.Height)) return false;
+        if (_building || _area == null || _tiles == null || Stage.ShownSize is not var (w, h) || (w == _tiles.Width && h == _tiles.Height)) return false;
         var want = (_area.ResRef, _tiles.Width, _tiles.Height);
         if (_reshown == want) return false; // asked for already; not again should it fail
         _reshown = want;
@@ -201,6 +252,10 @@ public partial class EditorScreen
     public EditorForm? DevForm => _form != null && IsInstanceValid(_form) && !_form.IsQueuedForDeletion() ? _form : null;
     public void DevNewArea() => NewArea();
     public void DevResizeArea() => ResizeArea();
+    public void DevCopyArea() => CopyArea();
+    public void DevDeleteArea() => DeleteArea();
+    public string DevEntryArea => _index?.EntryArea ?? "";
+    public string DevAreaNames => _index == null ? "" : string.Join(" ", _index.Areas.Select(a => a.ResRef));
     public string DevArea => _area == null ? "none" : $"{_area.ResRef} {_area.Width}x{_area.Height} {_area.Tileset}";
     public (int Width, int Height)? DevShownSize => Stage.ShownSize;
 }

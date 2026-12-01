@@ -24,7 +24,7 @@ public partial class EditorScreen
     TextEdit _editText = null!;
     LineEdit _editLanguage = null!, _editStrRef = null!;
     Control _locRow = null!;
-    Button _apply = null!, _revert = null!;
+    Button _apply = null!, _revert = null!, _openScript = null!;
 
     Control PropertyPanel()
     {
@@ -96,7 +96,10 @@ public partial class EditorScreen
         _revert.TooltipText = "Puts back what the field holds now.";
         _apply = Ui.Primary("Apply", Apply);
         _apply.TooltipText = "Ctrl+Enter";
-        foreach (var b in new[] { _revert, _apply }) { b.FocusMode = FocusModeEnum.None; buttons.AddChild(b); }
+        _openScript = Ui.Ghost("Open script", OpenFieldScript);
+        _openScript.TooltipText = "Shows the script this field names, to read and change it.";
+        _openScript.Visible = false;
+        foreach (var b in new[] { _openScript, _revert, _apply }) { b.FocusMode = FocusModeEnum.None; buttons.AddChild(b); }
         col.AddChild(buttons);
         return panel;
     }
@@ -106,6 +109,8 @@ public partial class EditorScreen
     void ShowResource(ErfItem item, string fileName)
     {
         if (_module == null) return;
+        if (item.Type == ScriptEdit.Nss) { OpenScript(item.Name); return; }
+        HideScript();
         string title = F("{0}  ·  {1} bytes", fileName, item.Length);
         _blueprint = null;
         byte[] data;
@@ -262,6 +267,7 @@ public partial class EditorScreen
         _editText.PlaceholderText = T(_readOnly ? "This file is opened to look at only." : "Choose a field above to change it.");
         _locRow.Visible = false;
         _apply.Disabled = _revert.Disabled = true;
+        _openScript.Visible = false;
         _editVerdict.Text = "";
         _filling = false;
     }
@@ -291,7 +297,18 @@ public partial class EditorScreen
             _editText.Text = Plain(field);
         }
         _filling = false;
+        _openScript.Visible = FieldScript() != null;
         RefreshEditVerdict();
+    }
+
+    /// <summary>The module's script the field being edited names, as the field holds it now; null when it names none.</summary>
+    string? FieldScript() =>
+        _module != null && _editing?.Node?.Find(_editing.Label) is { Type: GffType.ResRef, Value: byte[] { Length: > 0 } raw }
+            && Encoding.Latin1.GetString(raw) is var name && _module.Archive.Find(name, ScriptEdit.Nss) != null ? name : null;
+
+    void OpenFieldScript()
+    {
+        if (FieldScript() is { } name) OpenScript(name);
     }
 
     /// <summary>A field's value as the text that typing it back gives the same value.</summary>
@@ -442,6 +459,7 @@ public partial class EditorScreen
         _dirty = _module.Changed;
         RefreshIndexIfStale(); // resources came or went
         SyncArea(); // the shown area changed size, or is gone
+        SyncScripts(); // a script's stored text changed, or the script is gone
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();
         ReloadObjects();

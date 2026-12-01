@@ -199,4 +199,82 @@ public sealed class AreaEditTests : IDisposable
         Assert.NotNull(AreaEdit.Create(module, set, new TileSolver(set), "test", "Big", "", 33, 2).Error);
         Assert.NotNull(AreaEdit.Create(module, set, new TileSolver(set), "test", "Flat", "", 4, 0).Error);
     }
+
+    [Fact]
+    public void A_copied_area_has_the_tiles_and_objects_of_the_first_under_a_new_name()
+    {
+        string path = Module();
+        using (var module = ModuleFile.Open(path))
+        {
+            var stack = new CommandStack();
+            int files = module.Archive.Items.Count;
+            var git = module.Gff(module.Archive.Find("cave", AreaEdit.Git)!);
+            int objects = AreaObjects.Read(git).Count;
+            var made = AreaEdit.Copy(module, "cave", "Second Cave", "");
+            Assert.Null(made.Error);
+            Assert.Equal("cave001", made.ResRef);
+            stack.Do(made.Command!);
+
+            var index = ModuleIndex.Build(module);
+            var first = index.Areas.Single(a => a.ResRef == "cave");
+            var second = index.Areas.Single(a => a.ResRef == "cave001");
+            Assert.Equal(("Second Cave", first.Width, first.Height, first.Tileset), (second.Name, second.Width, second.Height, second.Tileset));
+            var are = module.Gff(module.Archive.Find("cave001", AreaEdit.Are)!);
+            Assert.Equal("cave001", Encoding.ASCII.GetString(are.Root.GetRaw("Tag")!));
+            Assert.Equal(module.Gff(module.Archive.Find("cave", AreaEdit.Are)!).Root.GetList("Tile_List").Count, are.Root.GetList("Tile_List").Count);
+            Assert.Equal(objects, AreaObjects.Read(module.Gff(module.Archive.Find("cave001", AreaEdit.Git)!)).Count);
+            Assert.NotEqual("Second Cave", first.Name);
+            Assert.Equal("mill", AreaEdit.Copy(module, "cave", "", "Mill").ResRef);
+            Assert.NotNull(AreaEdit.Copy(module, "nowhere", "x", "").Error);
+
+            stack.Undo();
+            Assert.Equal(files, module.Archive.Items.Count);
+            stack.Redo();
+            module.Save();
+        }
+        using var saved = ModuleFile.Open(path);
+        Assert.Equal(["cave", "cave001"], ModuleIndex.Build(saved).Areas.Select(a => a.ResRef));
+    }
+
+    [Fact]
+    public void An_area_is_deleted_with_its_files_and_comes_back_on_undo_but_not_the_start_or_the_only_one()
+    {
+        string path = Module();
+        using (var module = ModuleFile.Open(path))
+        {
+            var stack = new CommandStack();
+            Assert.NotNull(AreaEdit.Delete(module, "cave").Error); // the only one
+            stack.Do(AreaEdit.Copy(module, "cave", "Second Cave", "")!.Command!);
+            int files = module.Archive.Items.Count;
+            var ifo = module.Gff(module.Archive.Find("module", AreaEdit.Ifo)!);
+            ifo.Root.Set("Mod_Entry_Area", GffType.ResRef, Encoding.ASCII.GetBytes("cave"));
+            Assert.NotNull(AreaEdit.Delete(module, "cave").Error); // the module starts there
+            Assert.NotNull(AreaEdit.Delete(module, "nowhere").Error);
+
+            // An unsaved change to the area comes back with it.
+            var are = module.Gff(module.Archive.Find("cave001", AreaEdit.Are)!);
+            are.Root.Set("ChanceRain", GffType.Int, 55u);
+            var gone = AreaEdit.Delete(module, "cave001");
+            Assert.Null(gone.Error);
+            stack.Do(gone.Command!);
+            Assert.Equal(["cave"], ModuleIndex.Build(module).Areas.Select(a => a.ResRef));
+            Assert.Null(module.Archive.Find("cave001", AreaEdit.Are));
+            Assert.Null(module.Archive.Find("cave001", AreaEdit.Git));
+            Assert.True(module.Archive.Items.Count < files);
+
+            stack.Undo();
+            Assert.Equal(files, module.Archive.Items.Count);
+            Assert.Equal(["cave", "cave001"], ModuleIndex.Build(module).Areas.Select(a => a.ResRef));
+            Assert.Equal(55u, module.Gff(module.Archive.Find("cave001", AreaEdit.Are)!).Root.GetUInt("ChanceRain"));
+            stack.Redo();
+            module.Save();
+            stack.Undo(); // after the save, the area still comes back
+            Assert.Equal(55u, module.Gff(module.Archive.Find("cave001", AreaEdit.Are)!).Root.GetUInt("ChanceRain"));
+            stack.Redo();
+            module.Save();
+        }
+        using var saved = ModuleFile.Open(path);
+        Assert.Equal(["cave"], ModuleIndex.Build(saved).Areas.Select(a => a.ResRef));
+        Assert.Null(saved.Archive.Find("cave001", AreaEdit.Gic));
+    }
 }

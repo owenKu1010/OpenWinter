@@ -2419,3 +2419,78 @@ This module has no module.ifo: an area cannot be added to it.	这个模组没有
 This module's module.ifo could not be read: an area cannot be added to it.	这个模组的 module.ifo 读不出来，无法加入区域。
 This tileset has no tiles for a plain ground: an area cannot be made of it.	这个地形集没有可以铺成平地的地块，无法用它新建区域。
 The name has characters this module's text encoding cannot hold.	名称里有这个模组的文字编码存不了的字符。
+SCRIPT	脚本
+Check	检查
+Back to the area	回到区域
+F7. Compiles the text as it is typed and says what the compiler found. Nothing is stored.	F7。把现在输入的文本编译一遍，告诉你编译器发现了什么。不会存入任何东西。
+Ctrl+Enter. Puts the text into the module and compiles it; scripts that include this one are compiled again. The module file is written by Save.	Ctrl+Enter。把文本存入模组并编译；包含这个脚本的其他脚本会重新编译。模组文件要按“保存”才会写入。
+Shows the area again. What is typed here is kept until it is stored or the editor is left.	重新显示区域。这里输入的内容会保留，直到存入或离开编辑器。
+New script…	新建脚本…
+Adds a script to the module: one an event runs, one a conversation asks, or a file of functions for other scripts.	给模组加一个脚本：事件执行的、对话用来判断条件的，或给其他脚本包含的函数文件。
+Scripts ({0})	脚本（{0}）
+The module has no source for the script {0}.	模组里没有脚本 {0} 的源码。
+Script source; the module has its compiled file.	脚本源码；模组里有它的编译文件。
+Script source; the module has no compiled file for it.	脚本源码；模组里没有它的编译文件。
+Changed here, not stored in the module yet	这里改过，还没存入模组
+As stored in the module	与模组里存的一致
+The game's nwscript.nss could not be read, so nothing can be compiled.	读不到游戏的 nwscript.nss，无法编译。
+{0} compiles: {1} bytes of compiled script. Nothing was stored.	{0} 编译通过：编译结果 {1} 字节。没有存入任何东西。
+{0} has no main() or StartingConditional(): a file of functions for other scripts, checked when they are compiled.	{0} 没有 main() 也没有 StartingConditional()：它是给其他脚本包含的函数文件，在那些脚本编译时一并检查。
+{0} does not compile: {1}	{0} 编译不过：{1}
+This text has characters the module's text encoding cannot hold; choose another encoding at the top, or take them out.	文本里有这个模组的文字编码放不下的字符；请在上方换一种编码，或把这些字符删掉。
+Stored {0} and compiled it: {1} bytes.	已存入 {0} 并编译：{1} 字节。
+Stored {0}. It has no main() or StartingConditional(), so it is not compiled by itself.	已存入 {0}。它没有 main() 也没有 StartingConditional()，所以不单独编译。
+Stored {0}, but it does not compile: {1}. Its compiled file is as it was.	已存入 {0}，但编译不过：{1}。它的编译文件保持原样。
+{0} scripts include it: too many to compile again here.	有 {0} 个脚本包含它：太多了，这里不逐个重新编译。
+{0} scripts that include it were compiled again.	包含它的 {0} 个脚本已重新编译。
+{0} of them do not compile; they are listed under the text.	其中 {0} 个编译不过，列在文本下方。
+Not saved yet.	尚未保存。
+Nothing in the module changed.	模组里没有任何改动。
+{0} is not a script of this module; it comes from the game or a hak file.	{0} 不是这个模组的脚本；它来自游戏本体或 hak 文件。
+New script	新建脚本
+Letters, digits and the underscore, 16 at most	英文字母、数字和下划线，最多 16 个
+Starts as	初始内容
+Run by an event: void main()	由事件执行：void main()
+Asked by a conversation: int StartingConditional()	由对话判断条件：int StartingConditional()
+Functions for other scripts to include	给其他脚本包含的函数
+The name is what events, conversations and #include lines call the script by.	事件、对话和 #include 行都用这个名字来指这个脚本。
+Script {0} added. Not saved yet.	已添加脚本 {0}。尚未保存。
+This script is no longer in the module.	这个脚本已不在模组里。
+Give the script a file name.	请给脚本起一个文件名。
+The file name takes letters without accents, digits and the underscore only, 16 at most.	文件名只能用不带重音的小写英文字母、数字和下划线，最多 16 个。
+The module already has a script of this name.	模组里已经有同名的脚本。
+Store script	存入脚本
+Store in module	存入模组
+Copy area…	复制区域…
+Delete area	删除区域
+Copy area	复制区域
+Adds a second area like the shown one: its ground, its light and every object in it, under a new name.	在模组里加一个和当前区域一样的区域：地面、光照和里面的所有对象都照搬，用新的名称。
+Takes the shown area out of the module, with everything in it. Undo brings it back.	把当前区域连同里面的所有东西从模组里拿掉。撤销可以拿回来。
+{0} (copy)	{0}（副本）
+Made from this area's file name when left empty	留空则由这个区域的文件名生成
+A second area like {0} as it is now: {1} × {2} tiles and {3} objects. The objects keep their tags.	照 {0} 现在的样子再做一个区域：{1} × {2} 格、{3} 个对象。对象的标签不变。
+Area {0} copied as {1}. Not saved yet.	已把区域 {0} 复制为 {1}。尚未保存。
+Area {0} deleted with its {1} objects; Undo brings it back. Not saved yet.	已删除区域 {0} 和里面的 {1} 个对象；撤销可以拿回来。尚未保存。
+This module has no module.ifo: an area cannot be taken out of it.	这个模组没有 module.ifo：不能从里面删除区域。
+This module's module.ifo could not be read: an area cannot be taken out of it.	这个模组的 module.ifo 读不出来：不能从里面删除区域。
+The module has no such area.	模组里没有这个区域。
+The module starts in this area: it cannot be deleted. Give module.ifo another Mod_Entry_Area first.	模组从这个区域开始：不能删除。请先把 module.ifo 的 Mod_Entry_Area 改成别的区域。
+This is the module's only area: it cannot be deleted.	这是模组唯一的区域：不能删除。
+This area's files could not be read: it cannot be copied.	这个区域的文件读不出来：不能复制。
+Copy	复制
+{0} objects went up or down with the ground under them.	{0} 个对象跟着脚下的地面升高或降低了。
+Delete script	删除脚本
+Takes this script out of the module, source and compiled file. Undo brings it back.	把这个脚本的源码和编译文件从模组里拿掉。撤销可以拿回来。
+Find	查找
+Ctrl+F to find, Ctrl+H to replace, F3 for the next one.	Ctrl+F 查找，Ctrl+H 替换，F3 找下一个。
+Replace with	替换为
+Next	下一个
+Replace	替换
+Replace all	全部替换
+{0} found	{0} 处
+"{0}" is not in this script.	这个脚本里没有“{0}”。
+{0} places replaced in {1}. Not stored in the module yet.	已在 {1} 里替换 {0} 处。尚未存入模组。
+Script {0} deleted; Undo brings it back. Not saved yet.	已删除脚本 {0}；撤销可以拿回来。尚未保存。
+{0} scripts include it and will not compile without it.	有 {0} 个脚本包含它，少了它就编译不过。
+Open script	打开脚本
+Shows the script this field names, to read and change it.	打开这个字段指的脚本来看和改。

@@ -320,4 +320,75 @@ public static class AreaEdit
             new InsertStructCommand(ifo.Root, "Mod_Area_list", ifo.Root.GetList("Mod_Area_list").Count, entry, full),
         ]), null, file);
     }
+
+    // ---- an area taken out, an area copied ----
+
+    static GffStruct? ListEntry(GffStruct ifo, string resRef) =>
+        ifo.GetList("Mod_Area_list").FirstOrDefault(a => string.Equals(Encoding.Latin1.GetString(a.GetRaw("Area_Name") ?? []), resRef, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Takes an area out of the module: its three files and its entry in the module's list of
+    /// areas, as one change. Refused for the area the module starts in and for the only area.
+    /// What points at the area from elsewhere (transitions, scripts) is left as it is.
+    /// </summary>
+    public static AreaCreate Delete(ModuleFile module, string resRef, string label = "Delete area")
+    {
+        AreaCreate No(string error) => new(null, error, resRef);
+        if (module.Archive.Find("module", Ifo) is not { } ifoItem) return No("This module has no module.ifo: an area cannot be taken out of it.");
+        GffDocument ifo;
+        try { ifo = module.Gff(ifoItem); }
+        catch (GffFormatException) { return No("This module's module.ifo could not be read: an area cannot be taken out of it."); }
+        if (!Taken(module.Archive, resRef)) return No("The module has no such area.");
+        if (string.Equals(Encoding.Latin1.GetString(ifo.Root.GetRaw("Mod_Entry_Area") ?? []), resRef, StringComparison.OrdinalIgnoreCase))
+            return No("The module starts in this area: it cannot be deleted. Give module.ifo another Mod_Entry_Area first.");
+        if (module.Archive.Items.Count(i => i.Type == Are) <= 1 && module.Archive.Find(resRef, Are) != null)
+            return No("This is the module's only area: it cannot be deleted.");
+
+        var parts = new List<IEditCommand>();
+        if (ListEntry(ifo.Root, resRef) is { } entry) parts.Add(new RemoveStructCommand(ifo.Root, "Mod_Area_list", entry, label));
+        foreach (ushort type in new[] { Are, Git, Gic })
+            if (module.Archive.Find(resRef, type) != null) parts.Add(new RemoveResourceCommand(module, resRef, type, label));
+        return new(new CompositeCommand(label, parts), null, resRef);
+    }
+
+    /// <summary>
+    /// A second area like <paramref name="resRef"/> as it is now, unsaved changes and all:
+    /// its tiles, its light and every object in it, under a new file name, a new name and a
+    /// tag that is the file name. Added as <see cref="Create"/> adds one.
+    /// </summary>
+    public static AreaCreate Copy(ModuleFile module, string resRef, string name, string newResRef, string label = "Copy area")
+    {
+        AreaCreate No(string error) => new(null, error, "");
+        if (module.Archive.Find("module", Ifo) is not { } ifoItem) return No("This module has no module.ifo: an area cannot be added to it.");
+        if (module.Archive.Find(resRef, Are) is not { } areItem) return No("The module has no such area.");
+        GffDocument ifo, are;
+        var others = new List<(ushort Type, byte[] Data)>();
+        try
+        {
+            ifo = module.Gff(ifoItem);
+            are = GffDocument.Load(module.Gff(areItem).Serialize());
+            foreach (ushort type in new[] { Git, Gic })
+                if (module.Archive.Find(resRef, type) is { } item) others.Add((type, module.Gff(item).Serialize()));
+        }
+        catch (GffFormatException) { return No("This area's files could not be read: it cannot be copied."); }
+
+        string file = FreeAreaName(module.Archive, newResRef.Trim().Length > 0 ? newResRef : resRef);
+        name = name.Trim();
+        if (name.Length == 0) name = file;
+        if (!TextCodec.CanEncode(name, module.TextEncoding)) return No("The name has characters this module's text encoding cannot hold.");
+
+        var r = are.Root;
+        uint language = r.Find("Name")?.Value is GffLocString { Texts.Count: > 0 } named ? named.Texts[0].Id : 0;
+        r.Set("Name", GffType.LocString, new GffLocString { Texts = [new GffLocText { Id = language, Raw = TextCodec.Encode(name, module.TextEncoding) }] });
+        r.Set("ResRef", GffType.ResRef, Encoding.ASCII.GetBytes(file));
+        r.Set("Tag", GffType.String, Encoding.ASCII.GetBytes(file));
+
+        var entry = new GffStruct { Id = 6 };
+        entry.Set("Area_Name", GffType.ResRef, Encoding.ASCII.GetBytes(file));
+        string full = label + "\t" + name;
+        var parts = new List<IEditCommand> { new AddResourceCommand(module, file, Are, are.Serialize(), full) };
+        foreach (var (type, data) in others) parts.Add(new AddResourceCommand(module, file, type, data, full));
+        parts.Add(new InsertStructCommand(ifo.Root, "Mod_Area_list", ifo.Root.GetList("Mod_Area_list").Count, entry, full));
+        return new(new CompositeCommand(full, parts), null, file);
+    }
 }

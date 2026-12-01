@@ -24,6 +24,7 @@ public partial class EditorScreen
     void Save(Action? then = null)
     {
         if (_module == null || _saving || _readOnly) return;
+        if (!StoreDrafts()) return; // what is typed in scripts goes into the module first
         if (!_dirty) { then?.Invoke(); return; }
         _saving = true;
         _save.Disabled = true;
@@ -111,7 +112,7 @@ public partial class EditorScreen
     void LeaveAsking(Action leave)
     {
         if (_saving || (_leaving != null && IsInstanceValid(_leaving))) return;
-        if (!_dirty) { leave(); return; }
+        if (!_dirty && !DraftsPending) { leave(); return; }
         _leaving = EditorModal.Show(this, "Unsaved changes", T("This module has changes that are not saved. Leaving without saving loses them."),
             ("Save", () => Save(leave)), ("Discard changes", leave), ("Cancel", null));
     }

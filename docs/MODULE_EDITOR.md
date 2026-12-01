@@ -428,6 +428,154 @@ Known limits: an area cannot be deleted or copied; a new area has no map notes, 
 sound, which are fields to fill in afterwards; the new area is not made the module's start
 area; objects outside a smaller area are not removed.
 
+## Stage 7: scripts
+
+A script of the module is opened from the list at the left (a heading *Scripts* under the
+blueprints; the filter narrows it) or made with **New script…** under the list of areas. It
+shows in place of the view (`EditorScreen.Scripts.cs`; the text and the commands are
+`Commands/ScriptEdit.cs`); *Back to the area*, or choosing an area or an object, shows the
+view again.
+
+- **The text.** Line numbers, colours for keywords, types, strings, comments, numbers and
+  the engine's functions and constants (read from the game's `nwscript.nss`). Typing two
+  letters offers words: keywords, engine functions and constants, and names the file itself
+  uses. Inside the brackets of an engine function's call the line under the text shows that
+  function's parameters.
+- **Check** (F7) compiles what is typed with the engine's own compiler
+  (`OpenWinter.Game`'s `NssCompiler`) and stores nothing. What the compiler says is listed
+  under the text; a click on it goes to the line, and to the other file when the fault is in
+  an include. The compiler stops at the first fault, so there is one line at a time; its
+  messages are the compiler's own English.
+- **Store in module** (Ctrl+Enter) puts the source in the module as the `.nss` and its
+  compiled form as the `.ncs`, and compiles anew every script of the module that includes
+  the file, straight or through other includes (200 at most; beyond that it says so and
+  leaves them). All of it is one undoable change. A file with neither `main()` nor
+  `StartingConditional()` is a file of functions for others: it is stored without a compiled
+  file. Source that does not compile is stored all the same, with the old compiled file left
+  as it was, and the status line says so.
+- **Text typed and not stored** is kept per script while the editor is open, counts as
+  unsaved, and is stored when the module is saved (the save stops where a script's text
+  cannot be written in the file's or the module's encoding).
+- **New script…** asks for a file name (lower case letters, digits, underscore, 16 at most,
+  not one a script already has) and a kind: run by an event (`void main()`), a
+  conversation's condition (`int StartingConditional()`), or functions for other scripts.
+- **Bytes.** A script file keeps its line ends (CR LF or LF) and its encoding: text is read
+  in the encoding its bytes are valid as (the module's where they fit both Chinese code
+  pages) and written back the same; characters a plain ASCII file did not have go in the
+  module's encoding; where neither holds the text the store is refused. The compiler is
+  given the bytes as the engine gives them, so a string in a script reaches the game as the
+  bytes typed.
+
+### What was run
+
+`tests/OpenWinter.Editor.Tests/ScriptEditTests.cs` (8 tests): the compiler's message read
+into file, line and message; includes found and followed through other includes, a circle
+ending; line ends and encodings kept; names refused; a store that writes only what differs
+and undoes as one; a new script saved and its store undone after the save.
+
+On a copy of Honor Among Thieves CN with `--editor-scripts`, Chinese interface: of the
+module's 1248 sources, 1241 compile, 5 are files of functions, and 2 do not compile
+(`nw_c2_default2`, `pcu_commoner`: MISMATCHED TYPES; whether the original compiler takes
+them was not looked into, and the editor leaves their compiled files alone). 246 compile to
+the very bytes of the module's own `.ncs`; the others differ, as two compilers' output
+does, and were not compared further. A script was opened, checked, a line broken and the
+fault shown at its line, the hint and the words offered seen, a comment in Chinese stored,
+undone and redone; two names refused; a file of functions and an event script that includes
+it made; the include broken (the event script's check named the include's line, and the
+click went there) and mended (the event script was compiled anew); text typed and not
+stored kept through six undos and redos and stored by the save. The saved module differs
+from the original in `at_1000gold.nss` and `.ncs` and the three new files only. The same
+run with the English interface gave the same counts and the same saved difference.
+
+Not tried: a person typing; the stored scripts running in the game, in OpenWinter's own
+play or in the original toolset; a module with more than 200 scripts on one include.
+
+Known limits: one fault per check; an include is read as the module holds it, not as
+another script's unstored text has it; no button on an event field opens its script; a
+script cannot be renamed or deleted here; no search and replace.
+
+## After stage 7: areas copied and deleted, objects that follow the ground
+
+**Copy area…** (under the list of areas) asks for a name and a file name and adds a second
+area like the shown one as it is now, unsaved changes and all: its `.are`, `.git` and
+`.gic`, with a new `Name`, `ResRef` and a `Tag` that is the file name, and an entry in
+`Mod_Area_list`. The objects in it keep their tags.
+
+**Delete area** takes the shown area out of the module: its three files and its entry in
+`Mod_Area_list`, as one change that Undo takes back (changes to the area that were not
+saved come back with it). The area the module starts in (`Mod_Entry_Area`) and the only
+area of a module are refused. Nothing else is looked at: a door or a script that leads to
+the area still names it.
+
+**Objects follow the ground.** A ground stroke that raises or lowers ground moves the
+objects standing on it up or down by as much, in the same undoable change
+(`TileStroke.LiftObjects`). The height under an object is taken between the four corners of
+its tile, so an object on a slope moves by part of a level; at the foot of a cliff that is
+not quite what the tile's shape gives, and the height may want a touch by hand.
+
+A fault of stage 6 was mended on the way: after the shown area was taken out of the module
+(a delete, or the undo of a new area) the status line could stay at "Building…".
+
+### What was run
+
+`AreaEditTests.cs` (two more: a copy with its tiles and objects, saved; a delete undone,
+redone, saved, undone after the save, and refused for the start area and the only area) and
+`TileTests.cs` (one more: objects on, beside and away from a raised corner). 103 tests in
+all pass.
+
+On a copy of Honor Among Thieves CN with `--editor-areas`, Chinese interface: `area003`
+(6 x 6 after the resizes, 122 objects) copied as `area003001` and shown; the copy deleted
+and brought back by Undo with its 122 objects; the new area `old_mill` deleted; the delete
+of the start area refused. Saved, the module differs from the original in `area003.are`,
+`area003.git`, `module.ifo` and the three new `area003001` files only. With the English
+interface on the outdoor `valleyof4corners` (75 objects) the same steps gave the same, and
+the status line named the deleted area each time (the mended fault).
+
+With `--editor-ground "raise@8,4;raise@8,5;raise@9,4"` on `valleyof4corners`: each stroke
+changed 4 to 6 tiles and moved 2 objects with the ground; undone and redone the ground was
+as before; saved, the module differs in that area's `.are` and `.git` only. The heights the
+objects got were not compared by eye with the ground in the view.
+
+## After stage 7: a script opened from its field, find and replace, a script deleted
+
+**A script opened from the field that names it.** When the field chosen in the property
+panel is a resource name and what it holds is the name of a script whose source is in the
+module (an area's OnEnter, a door's OnOpen, a creature's heartbeat), an "Open script"
+button shows beside Revert and Apply and opens that script in the script editor. It goes
+by what the field holds now, not by what is typed and not yet applied. A script that is
+only in the game's own files has no button: the editor changes the module's scripts only.
+
+**Find and replace.** Ctrl+F in the script editor (or the Find button) shows a bar over
+the text with what to find, how often it is found, and Next; Ctrl+H puts the caret in the
+"Replace with" box. Every place found is marked in the text. F3 or Enter goes to the next
+one, from the top again after the last; Esc or Close puts the bar away. Capitals and small
+letters are told apart, and what is typed is looked for as it is (no patterns). Replace
+changes the one selected and goes to the next; Replace all changes every one in one step
+that the text box's own Ctrl+Z takes back. Nothing is stored in the module by replacing:
+that is still "Store in module". Finding is in the script shown only, not across scripts.
+
+**A script deleted.** "Delete script" in the script editor takes the source and the
+compiled file out of the module as one change in the history; Undo brings both back, and
+nothing is gone from the file until the module is saved. The status line says how many
+other scripts include the deleted one, since they stop compiling without it. Fields,
+conversations and other scripts that name it are left as they are: the editor does not
+look for them, which is a limit.
+
+Core: `ScriptEdit.Delete` (`src/OpenWinter.Editor/Commands/ScriptEdit.cs`), tested in
+`ScriptEditTests`. Client: `EditorScreen.Scripts.cs` (find bar, delete),
+`EditorScreen.Edit.cs` (`FieldScript`, `OpenFieldScript`).
+
+### What was run
+
+On a copy of Honor Among Thieves CN with `--editor-scripts`, Chinese interface: the find
+bar found the one `OwTwice` and selected it at line 6; one replace and two replace-alls
+(there and back) left the text as meant; a new script was deleted (source and compiled
+file gone), brought back by Undo and deleted again by Redo; deleting the include said one
+script includes it, and was undone; the area's OnEnter was set to the test script and
+"Open script" opened it from the field. The saved copy differs from the original in the
+test scripts, the one script the earlier steps change, and that area's `.are` only.
+Not checked: by hand, and the keys themselves (the run calls what the keys call).
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:
@@ -483,6 +631,15 @@ drags the encounter; last it copies a creature blueprint of the game into the mo
 a size that is refused, one tile less), undoes and redoes, adds a new area of the same
 tileset (`--editor-tileset <name>` for another), puts a waypoint in it, resizes it, and
 undoes and redoes all three.
+
+`--editor-areas` then goes on to copy the first area, delete the copy, undo that, delete
+the new area, and try to delete the area the module starts in.
+
+`--editor-scripts` compiles every script of the module and counts those that come to the
+module's own compiled bytes, then goes through the script editor: opens a script
+(`--editor-script <name>` for a certain one), checks it, breaks a line, stores a change,
+undoes and redoes, makes a file of functions and an event script that includes it, breaks
+and mends the include, and leaves text typed and not stored for the save.
 
 More switches for the cases that do not come up by themselves:
 

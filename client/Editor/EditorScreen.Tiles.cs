@@ -1,6 +1,7 @@
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Client.UI.Kit;
 using static OpenWinter.Client.UI.Kit.UiLanguage;
+using OpenWinter.Editor.Commands;
 using OpenWinter.Editor.Storage;
 using OpenWinter.Editor.Tiles;
 using Godot;
@@ -384,8 +385,16 @@ public partial class EditorScreen
             _status.Text = T("The ground there is already so: nothing changed.");
             return;
         }
+        int lifted = 0;
+        if (AreaGit() is { } git)
+        {
+            var (lift, count) = stroke.LiftObjects(git, command.Label);
+            if (lift != null) command = new CompositeCommand(command.Label, [command, lift]);
+            lifted = count;
+        }
         _history.Do(command); // the history's change reads the ground again
-        _status.Text = F("Ground painted: {0} tiles changed. Not saved yet.", changed);
+        _status.Text = F("Ground painted: {0} tiles changed. Not saved yet.", changed)
+            + (lifted > 0 ? " " + F("{0} objects went up or down with the ground under them.", lifted) : "");
     }
 
     /// <summary>Gives up a stroke under way. True when there was one.</summary>

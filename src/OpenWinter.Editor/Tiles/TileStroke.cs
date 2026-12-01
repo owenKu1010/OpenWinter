@@ -1,3 +1,4 @@
+using OpenWinter.Editor.Browse;
 using OpenWinter.Editor.Commands;
 using OpenWinter.Editor.Storage;
 
@@ -244,6 +245,37 @@ public sealed class TileStroke
             Set("Tile_Height", was.Height, now.Height);
         }
         return parts.Count == 0 ? null : new CompositeCommand(label, parts);
+    }
+
+    /// <summary>The ground's height in levels at a point given in tiles: between the four corners of its cell.</summary>
+    static float LevelAt(TileMap map, float gx, float gy)
+    {
+        int x = Math.Clamp((int)MathF.Floor(gx), 0, map.Width - 1), y = Math.Clamp((int)MathF.Floor(gy), 0, map.Height - 1);
+        float fx = Math.Clamp(gx - x, 0, 1), fy = Math.Clamp(gy - y, 0, 1);
+        float south = map.Level[map.CornerAt(x, y)] * (1 - fx) + map.Level[map.CornerAt(x + 1, y)] * fx;
+        float north = map.Level[map.CornerAt(x, y + 1)] * (1 - fx) + map.Level[map.CornerAt(x + 1, y + 1)] * fx;
+        return south * (1 - fy) + north * fy;
+    }
+
+    /// <summary>
+    /// The objects standing where this stroke raised or lowered the ground, moved up or down
+    /// by as much as the ground under them, as one change; and how many they are. The ground
+    /// between corners is taken as even, which a slope is and the foot of a cliff is not quite.
+    /// </summary>
+    public (IEditCommand? Command, int Count) LiftObjects(GffDocument git, string label, float tileSize = 10f)
+    {
+        if (Map.Cells.Length == 0) return (null, 0);
+        var was = new TileMap(Map.Set, Map.Width, Map.Height, (TileCell[])_before.Clone());
+        var parts = new List<IEditCommand>();
+        foreach (var o in AreaObjects.Read(git))
+        {
+            float gx = o.X / tileSize, gy = o.Y / tileSize;
+            if (gx < 0 || gy < 0 || gx > Map.Width || gy > Map.Height) continue;
+            float by = (LevelAt(Map, gx, gy) - LevelAt(was, gx, gy)) * Map.Set.Transition;
+            if (MathF.Abs(by) < 0.001f) continue;
+            parts.Add(ObjectEdit.Move(o, o.X, o.Y, o.Z + by, label));
+        }
+        return (parts.Count == 0 ? null : new CompositeCommand(label, parts), parts.Count);
     }
 
     // ---- what a user asks for, in one call ----
