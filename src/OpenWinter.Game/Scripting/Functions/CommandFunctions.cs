@@ -345,14 +345,17 @@ static class CommandFunctions
     }
 
     static uint Ev(Call c, string key) => c.World.Get(c.Event.Obj(key)) != null ? c.Event.Obj(key) : GameObject.InvalidId;
+    /// <summary>The event's actor; in any other event, or none, the one the object remembers.</summary>
+    static uint Ev(Call c, string key, uint? remembered) =>
+        Ev(c, key) is var id && id != GameObject.InvalidId ? id : c.World.Get(remembered ?? GameObject.InvalidId)?.Id ?? GameObject.InvalidId;
     [NwFunc("GetEnteringObject")] static object? Entering(Call c) => Ev(c, "Entering");
     [NwFunc("GetExitingObject")] static object? Exiting(Call c) => Ev(c, "Exiting");
-    [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy");
+    [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy", c.Self?.LastUser);
     [NwFunc("GetClickingObject")] static object? Clicking(Call c) => Ev(c, "Clicking");
     [NwFunc("GetLastSpeaker")] static object? Speaker(Call c) => Ev(c, "Speaker");
     [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) => ConversationFunctions.Speaker(c)?.Id ?? GameObject.InvalidId;
-    [NwFunc("GetLastOpenedBy")] static object? OpenedBy(Call c) => Ev(c, "OpenedBy");
-    [NwFunc("GetLastClosedBy")] static object? ClosedBy(Call c) => Ev(c, "ClosedBy");
+    [NwFunc("GetLastOpenedBy")] static object? OpenedBy(Call c) => Ev(c, "OpenedBy", c.Self?.LastOpener);
+    [NwFunc("GetLastClosedBy")] static object? ClosedBy(Call c) => Ev(c, "ClosedBy", c.Self?.LastCloser);
     [NwFunc("GetLastLocked")] static object? Locked(Call c) => Ev(c, "LockedBy");
     [NwFunc("GetLastUnlocked")] static object? Unlocked(Call c) => Ev(c, "UnlockedBy");
     [NwFunc("GetLastDisturbed")] static object? Disturbed(Call c) => Ev(c, "Disturber");
@@ -361,7 +364,7 @@ static class CommandFunctions
     [NwFunc("GetLastPCToCancelCutscene")]
     static object? CancelCutscene(Call c) =>
         c.World.Get(c.World.Module.LastCutsceneCanceller)?.Id ?? GameObject.InvalidId;
-    [NwFunc("GetPlaceableLastClickedBy")] static object? PlcClicked(Call c) => Ev(c, "Clicking");
+    [NwFunc("GetPlaceableLastClickedBy")] static object? PlcClicked(Call c) => c.Self is Placeable ? Ev(c, "Clicking") : GameObject.InvalidId; // a door or trigger: nobody (click_lastused)
     // Inside OnSpellCastAt the event's values; elsewhere what the object last received (nwserver ai_queries).
     static bool InSpellCastAt(Call c) => c.Event.Values.ContainsKey("SpellHarmful");
     [NwFunc("GetLastSpellCaster")]

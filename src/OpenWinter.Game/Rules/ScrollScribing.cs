@@ -59,7 +59,7 @@ public static class ScrollScribing
 
     /// <summary>
     /// 非卷宗职业的抄录检查（NWN:EE LearnScroll 职业）。不掷骰、不要钱、不消耗 Lore：
-    /// 卷轴上的法术得在该职业的法术表里、环位不超过这个职业等级能给的上限、智力够（10+环）、不能重复。
+    /// 卷轴上的法术得在该职业的法术表里、环位不超过这个职业的施法者等级能给的上限、智力够（10+环）、不能重复。
     /// </summary>
     public static CheckResult Check(World w, Creature c, Item item, int classId)
     {
@@ -76,7 +76,9 @@ public static class ScrollScribing
         int level = CreatureRules.SpellLevelFor(w, c, classId, spell);
         if (level < 0 || level > 9) return new(false, "This spell is not on your class spell list.", spell, -1);
 
-        if (level > ProgressionRules.MaxSpellLevel(w, classId, c.Classes[ci].Level))
+        // 和升级选法术一样按施法者等级（进阶职业会推高它），不只看本职业等级
+        int caster = Math.Max(c.Classes[ci].Level, CreatureRules.CasterLevel(w, c, classId));
+        if (level > ProgressionRules.MaxSpellLevel(w, classId, caster))
             return new(false, "You have not reached the level needed to learn this spell.", spell, level);
 
         int intScore = CreatureRules.AbilityScore(w, c, NwRules.AbilityInt);

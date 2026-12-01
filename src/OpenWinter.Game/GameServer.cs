@@ -988,8 +988,8 @@ public sealed partial class GameServer : IWorldOutput
         if (!string.IsNullOrEmpty(character))
         {
             // Characters made in development runs live in the sandboxed local vault; then the real one.
-            var bic = new[] { World.System<Persistence.PersistenceSystem>().UserRoot, World.Resources.Paths.UserRoot }
-                .Select(root => Path.Combine(root, "localvault", character + ".bic")).FirstOrDefault(File.Exists);
+            var bic = new[] { Path.Combine(World.System<Persistence.PersistenceSystem>().UserRoot, "localvault"), World.Resources.Paths.UserFolder("localvault") }
+                .Select(vault => Path.Combine(vault, character + ".bic")).FirstOrDefault(File.Exists);
             if (bic != null) c = World.Creatures.FromTemplate(Gff.Read(File.ReadAllBytes(bic)));
         }
         if (c == null)

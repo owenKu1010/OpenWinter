@@ -186,11 +186,11 @@ public static class MiscFunctions
     public static (string Alias, bool IsBase) Classify(IResourceSource s, GamePaths paths)
     {
         var path = s.Description.Replace('\\', '/');
-        var user = paths.UserRoot.Replace('\\', '/').TrimEnd('/');
+        string User(string folder) => paths.UserFolder(folder).Replace('\\', '/').TrimEnd('/');
         var game = paths.GameRoot.Replace('\\', '/').TrimEnd('/');
         if (path.EndsWith(".hak", StringComparison.OrdinalIgnoreCase)) return ("HAK:", false);
-        if (path.Equals(user + "/development", StringComparison.OrdinalIgnoreCase)) return ("DEVELOPMENT:", false);
-        if (path.Equals(user + "/override", StringComparison.OrdinalIgnoreCase)) return ("OVERRIDE:", false);
+        if (path.Equals(User("development"), StringComparison.OrdinalIgnoreCase)) return ("DEVELOPMENT:", false);
+        if (path.Equals(User("override"), StringComparison.OrdinalIgnoreCase)) return ("OVERRIDE:", false);
         // NWNX_Util's resource folder (the user folder's nwnx, or the sandbox copy development runs write to).
         if (s is DirectorySource && Path.GetFileName(path.TrimEnd('/')).Equals("nwnx", StringComparison.OrdinalIgnoreCase)) return ("NWNX:", false);
         if (s is KeyBifSource || path.StartsWith(game + "/", StringComparison.OrdinalIgnoreCase)) return ("NWNDATA:", true);

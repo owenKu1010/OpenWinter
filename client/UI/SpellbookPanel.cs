@@ -38,7 +38,7 @@ public partial class SpellbookPanel : UiTheme.Window
     readonly List<(int Meta, string Group, int Flags, int Levels)> _picks = new();
     /// <summary>What the server called each metamagic value it sent (a value can be several metamagic together).</summary>
     readonly Dictionary<int, string> _metaNames = new();
-    /// <summary>The name on each metamagic button (the caption over the spells to prepare names the ticked ones; new metamagic isn't in <see cref="MetaNames"/>).</summary>
+    /// <summary>What each metamagic button is called, by its value, for the line above the spell list.</summary>
     readonly Dictionary<int, string> _pickNames = new();
     bool _prepare;
     /// <summary>「一键 buff」页：右栏列清单、可拖入、可逐条移除。</summary>
@@ -1041,7 +1041,7 @@ public partial class SpellbookPanel : UiTheme.Window
             var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
             if (_meta != 0) available = available.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
-                : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, string.Join("、", _picks.Select(p => UiLanguage.T(_pickNames.GetValueOrDefault(p.Meta, "")).ToLowerInvariant()))) : "")}", Ui.TextStyle.Caption);
+                : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, MetaCaption.Of(_picks.Select(p => p.Meta), m => _pickNames.TryGetValue(m, out var n) ? UiLanguage.T(n).ToLowerInvariant() : null)) : "")}", Ui.TextStyle.Caption);
             _list.AddChild(cap);
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 8);
