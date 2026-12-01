@@ -466,12 +466,30 @@ public partial class Main : Node3D
             DM = _args.ContainsKey("dm") || _args.ContainsKey("capture-dm"), DMPassword = _args.GetValueOrDefault("dm-password", ""),
             PortalWaypoint = _args.GetValueOrDefault("portal-waypoint", ""), // arriving through ActivatePortal (Main.Portal.cs)
             Password = _args.GetValueOrDefault("password", ""),
+            DeviceProperties = DeviceProperties(),
         }.Write());
         _session.AreaLoaded += () => GD.Print($"[client] area loaded at {sw.ElapsedMilliseconds} ms");
         if (_args.TryGetValue("capture-prologue", out var prologueDir)) _ = CapturePrologue(prologueDir);
         if (_args.TryGetValue("capture-nwn-chargen", out var nwnChargenDir)) _ = CaptureNwnChargen(nwnChargenDir);
         if (_args.TryGetValue("mp-trace", out var mpDir)) StartMultiplayerTrace(mpDir, effects, hudState); // client/MainMultiplayerTrace.cs
         if (_args.ContainsKey("playtest")) StartPlaytest(hud); // client/Playtest/Main.Playtest.cs
+    }
+
+    /// <summary>
+    /// What scripts can read about this client with GetPlayerDeviceProperty, as the original client advertises it:
+    /// the window size, the interface scale in percent (what CCOH picks its font tables by) and the large-font option.
+    /// Only what is known goes in; the rest stays unavailable (-1).
+    /// </summary>
+    Dictionary<string, int> DeviceProperties()
+    {
+        var size = GetTree().Root.Size;
+        var ui = Settings.Current.Interface;
+        int scale = (int)Math.Round((ui.Classic ? ui.ClassicScale(size.X, size.Y) : ui.EffectiveScale(size.Y)) * 100);
+        return new(StringComparer.Ordinal)
+        {
+            ["gui_width"] = size.X, ["gui_height"] = size.Y, ["gui_scale"] = scale, ["ui.scale"] = scale,
+            ["ui.large-font"] = ui.HighResolutionFont ? 1 : 0,
+        };
     }
 
     public override void _PhysicsProcess(double delta)
