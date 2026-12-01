@@ -2213,7 +2213,7 @@ Module editor	模组编辑器
 Choose a module to edit	选择要编辑的模组
 The game's own modules open to look at only; yours can be changed and saved	游戏自带的模组只能查看；你自己的模组可以修改并保存
 Objects in this area	这个区域里的对象
-Click: pick a marker   Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area	左键：选标记   右键拖动：旋转   中键拖动或 W A S D：移动   滚轮：缩放   F：看全区域
+Click: pick   Drag a marker: move it   Right drag: turn   Middle drag or W A S D: pan   Wheel: zoom   F: whole area	左键：选标记   拖动标记：移动物件   右键拖动：旋转   中键拖动或 W A S D：平移   滚轮：缩放   F：看全区域
 Markers	标记
 Choose which kinds of object are marked in the view.	选择哪些种类的对象要在画面上标出来。
 Doors	门
@@ -2268,3 +2268,33 @@ Discard changes	放弃改动
 The file was changed by another program since it was opened.	打开之后，这个文件被别的程序改过了。
 The file is in use by another program or cannot be written.	这个文件正被别的程序使用，或者无法写入。
 The file was removed since it was opened.	打开之后，这个文件被移走或删除了。
+Add waypoint	新增路标
+Place blueprint	放置蓝图
+Duplicate	复制
+Delete	删除
+Duplicate entry	复制项目
+Remove entry	移除项目
+Puts a new waypoint on the ground in the middle of the view.	在视野中央的地面上放一个新路标。
+Puts the blueprint last opened under Resources into the area, in the middle of the view. Open a placeable, door, item, sound or waypoint blueprint there first.	把最近在“资源”里打开的蓝图放进区域，位置在视野中央。请先在那里打开一个可放置物、门、物品、声音或路标的蓝图。
+A copy of the selected object beside it. Ctrl+D	在选中物件旁边放一个副本。Ctrl+D
+Takes the selected object out of the area. Undo brings it back. Delete	把选中的物件从区域里拿掉，撤销可以拿回来。Delete
+Turns the selected object 15 degrees counter-clockwise. Q	把选中的物件逆时针转 15 度。Q
+Turns the selected object 15 degrees clockwise. E	把选中的物件顺时针转 15 度。E
+Adds a copy of the selected list entry right after it.	在选中的清单项目后面加一个副本。
+Takes the selected entry out of its list. Undo brings it back.	把选中的项目从清单里拿掉，撤销可以拿回来。
+Added waypoint {0}. Drag its marker to where it belongs. Not saved yet.	已新增路标 {0}。把它的标记拖到该放的位置。尚未保存。
+Placed {0}. Drag its marker to where it belongs. Not saved yet.	已放置 {0}。把它的标记拖到该放的位置。尚未保存。
+Duplicated: the copy is selected, one metre east of the original. Not saved yet.	已复制：副本已选中，在原物件东边一米处。尚未保存。
+Deleted {0}. Undo brings it back. Not saved yet.	已删除 {0}，撤销可以拿回来。尚未保存。
+Now facing {0} degrees. Not saved yet.	现在朝向 {0} 度。尚未保存。
+Moving to {0}, {1}, {2}. Release to put it there; Esc leaves it where it was.	移动到 {0}, {1}, {2}。放开鼠标就放在这里；按 Esc 留在原处。
+Moved to {0}, {1}, {2}. Not saved yet.	已移动到 {0}, {1}, {2}。尚未保存。
+Left where it was.	留在原处。
+Added a copy to {0}. Not saved yet.	已在 {0} 里加了一个副本。尚未保存。
+Removed an entry from {0}. Undo brings it back. Not saved yet.	已从 {0} 移除一个项目，撤销可以拿回来。尚未保存。
+Move object	移动物件
+Turn object	旋转物件
+Delete object	删除物件
+Duplicate object	复制物件
+Duplicate list entry	复制清单项目
+Remove list entry	移除清单项目

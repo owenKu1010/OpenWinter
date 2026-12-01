@@ -2,15 +2,18 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Client.UI.FrontEnd;
 using OpenWinter.Client.Views;
 using OpenWinter.Editor.Browse;
+using OpenWinter.Editor.Commands;
+using OpenWinter.Editor.Storage;
+using OpenWinter.Net;
 using Godot;
 
 namespace OpenWinter.Client.Editor;
 
 /// <summary>
 /// The module editor's 3D view: one area of the module as the game draws it, under a camera
-/// the user moves, with a marker on every object placed in the area. The tiles and models
-/// are read from the module file; the markers follow the editor's own data, edits included.
-/// The view never writes.
+/// the user moves, with a marker on every object placed in the area. The tiles are read
+/// from the module file; the markers, and the models of placeables and doors, follow the
+/// editor's own data, edits included. The view never writes.
 /// </summary>
 public partial class EditorStage : Node3D
 {
@@ -26,7 +29,7 @@ public partial class EditorStage : Node3D
     ClientContent? _content;
     readonly object _reading = new(); // one area at a time reads through the shared resources
 
-    Node3D? _built, _space, _markers;
+    Node3D? _built, _space, _markers, _models;
     AreaView? _area;
     Godot.Environment? _env;
     Camera3D _camera = null!;
@@ -43,6 +46,12 @@ public partial class EditorStage : Node3D
     StandardMaterial3D? _selectedMaterial;
     Mesh? _stem, _head;
     AreaObject? _selected;
+
+    /// <summary>What the model of a placeable or a door was built from; a change of any of it builds the model again.</summary>
+    readonly record struct Look(int Appearance, int Generic, int State);
+    readonly Dictionary<GffStruct, (StaticObjectView? View, Look Look)> _views = new(ReferenceEqualityComparer.Instance);
+    GffStruct? _moving;
+    Vector3 _movingTo;
 
     public override void _Ready()
     {
@@ -107,10 +116,12 @@ public partial class EditorStage : Node3D
             if (_built.GetParent() == this) RemoveChild(_built);
             _built.QueueFree();
         }
-        _built = _space = _markers = null;
+        _built = _space = _markers = _models = null;
         _area = null;
         _env = null;
         _pins.Clear();
+        _views.Clear();
+        _moving = null;
     }
 
     // ---- showing an area ----
@@ -168,8 +179,9 @@ public partial class EditorStage : Node3D
             root.AddChild(sun);
             area.Bind(env, sun, content);
             area.SetAllExplored(true); // an editor has no fog of war
-            foreach (var spawn in plan.Objects)
-                if (StaticObjectView.Create(spawn, content) is { } view) space.AddChild(view);
+            // Placeables and doors are drawn from the editor's data, in RefreshObjects, not from the file.
+            _models = new Node3D { Name = "Models" };
+            space.AddChild(_models);
 
             _areaWidth = plan.Area.Width * 10f;
             _areaHeight = plan.Area.Height * 10f;
@@ -206,11 +218,14 @@ public partial class EditorStage : Node3D
         _ => new Color("5b8def"),
     };
 
-    /// <summary>Marks the objects of the area now shown. They are read again on every <see cref="RefreshObjects"/>.</summary>
-    public void SetObjects(IReadOnlyList<AreaObject> objects)
+    /// <summary>
+    /// Marks the objects of the area now shown; given again whenever objects were added or
+    /// taken away. The selection is kept by the caller, across the change.
+    /// </summary>
+    public void SetObjects(IReadOnlyList<AreaObject> objects, AreaObject? selected = null)
     {
         _objects = objects;
-        _selected = null;
+        _selected = selected;
         RefreshObjects();
     }
 
@@ -222,11 +237,13 @@ public partial class EditorStage : Node3D
         _markers = new Node3D { Name = "Markers" };
         _space.AddChild(_markers);
         _pins.Clear();
+        RefreshModels();
         _stem ??= new BoxMesh { Size = new Vector3(0.07f, 0.07f, PinHeight) };
         _head ??= new SphereMesh { Radius = 0.3f, Height = 0.6f, RadialSegments = 10, Rings = 5 };
         foreach (var o in _objects)
         {
-            var pin = new Node3D { Position = new Vector3(o.X, o.Y, o.Z), Visible = !_hidden.Contains(o.Kind) };
+            var at = Where(o);
+            var pin = new Node3D { Position = at, Visible = !_hidden.Contains(o.Kind) };
             var material = o == _selected ? SelectedMaterial() : Material(o.Kind);
             // Placeables and doors already show as models; their markers stay small.
             float size = o.Kind is AreaObjectKind.Placeable or AreaObjectKind.Door ? 0.6f : 1f;
@@ -237,14 +254,123 @@ public partial class EditorStage : Node3D
 
             var outline = o.Outline();
             if (outline.Count < 2) continue;
+            var shift = at - new Vector3(o.X, o.Y, o.Z); // an object being dragged takes its outline along
             var lines = new ImmediateMesh();
             lines.SurfaceBegin(Mesh.PrimitiveType.LineStrip);
             // Lifted off the ground a little, where the tiles would otherwise hide it.
-            foreach (var (x, y, z) in outline.Append(outline[0])) lines.SurfaceAddVertex(new Vector3(x, y, z + 0.15f));
+            foreach (var (x, y, z) in outline.Append(outline[0])) lines.SurfaceAddVertex(new Vector3(x, y, z + 0.15f) + shift);
             lines.SurfaceEnd();
             _markers.AddChild(new MeshInstance3D { Mesh = lines, MaterialOverride = material, Visible = pin.Visible, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
     }
+
+    /// <summary>Where an object is drawn: where its data says, or where a drag now holds it.</summary>
+    Vector3 Where(AreaObject o) => ReferenceEquals(o.Node, _moving) ? _movingTo : new Vector3(o.X, o.Y, o.Z);
+
+    static int Number(GffStruct node, string label) => node.Find(label)?.Value is uint v ? (int)v : 0;
+
+    /// <summary>
+    /// Brings the models of placeables and doors in line with the data: one for each object,
+    /// where the object now is, built again when its appearance changed, gone when the object is.
+    /// </summary>
+    void RefreshModels()
+    {
+        if (_models == null || !IsInstanceValid(_models) || _content == null) return;
+        var seen = new HashSet<GffStruct>(ReferenceEqualityComparer.Instance);
+        foreach (var o in _objects)
+        {
+            if (o.Kind is not (AreaObjectKind.Placeable or AreaObjectKind.Door)) continue;
+            seen.Add(o.Node);
+            var look = new Look(Number(o.Node, "Appearance"), Number(o.Node, "GenericType"), Number(o.Node, "AnimationState"));
+            var at = Where(o);
+            var position = new System.Numerics.Vector3(at.X, at.Y, at.Z);
+            float facing = ObjectEdit.Facing(o.Node) ?? 0;
+            if (_views.TryGetValue(o.Node, out var had) && had.Look == look)
+            {
+                had.View?.ApplyUpdate(new UpdateMessage { Position = position, Facing = facing });
+                continue;
+            }
+            had.View?.QueueFree();
+            StaticObjectView? view = null;
+            try
+            {
+                view = StaticObjectView.Create(new SpawnMessage
+                {
+                    ObjectId = (uint)(_views.Count + 1), Kind = o.Kind == AreaObjectKind.Door ? ObjectKind.Door : ObjectKind.Placeable,
+                    Position = position, Facing = facing,
+                    Appearance = new Appearance { Type = look.Appearance, GenericDoorType = look.Generic },
+                    // AnimationState: 1 open, 3 destroyed, 4 activated (as the server reads it).
+                    Flags = o.Kind == AreaObjectKind.Placeable ? look.State switch { 1 => ObjectFlags.Open, 3 => ObjectFlags.Dead, 4 => ObjectFlags.Activated, _ => 0 } : 0,
+                }, _content);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or EndOfStreamException or ArgumentException or IndexOutOfRangeException)
+            {
+                GD.PrintErr($"[editor] model of {o.Kind} [{o.Index}]: {e.Message}"); // the marker still shows where it is
+            }
+            if (view != null) _models.AddChild(view);
+            _views[o.Node] = (view, look);
+        }
+        foreach (var gone in _views.Keys.Where(k => !seen.Contains(k)).ToList())
+        {
+            _views[gone].View?.QueueFree();
+            _views.Remove(gone);
+        }
+    }
+
+    /// <summary>
+    /// Shows an object at another place while it is dragged, without changing its data;
+    /// null puts everything back where the data says.
+    /// </summary>
+    public void ShowMoving(AreaObject? o, Vector3 to = default)
+    {
+        _moving = o?.Node;
+        _movingTo = to;
+        RefreshObjects();
+    }
+
+    /// <summary>
+    /// The point of the area under a point of the screen, in area coordinates: on the walkable
+    /// ground where the ray meets it, else on the level plane at <paramref name="fallbackZ"/>.
+    /// </summary>
+    public Vector3? Ground(Vector2 screen, float fallbackZ)
+    {
+        if (_space == null || !IsInstanceValid(_space)) return null;
+        var toArea = _space.GlobalTransform.AffineInverse();
+        var from = toArea * _camera.ProjectRayOrigin(screen);
+        var dir = (toArea.Basis * _camera.ProjectRayNormal(screen)).Normalized();
+        float best = float.MaxValue;
+        if (_area != null && IsInstanceValid(_area))
+        {
+            var tris = _area.WalkTriangles;
+            for (int i = 0; i + 2 < tris.Count; i += 3)
+                if (RayTriangle(from, dir, tris[i], tris[i + 1], tris[i + 2]) is { } t && t < best) best = t;
+        }
+        if (best < float.MaxValue) return from + dir * best;
+        float plane = Math.Abs(dir.Z) > 1e-6f ? (fallbackZ - from.Z) / dir.Z : -1;
+        return plane >= 0 && plane < 2000 ? from + dir * plane : null;
+    }
+
+    /// <summary>The distance along a ray to a triangle, either side of it; null when the ray misses.</summary>
+    static float? RayTriangle(Vector3 from, Vector3 dir, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var ab = b - a;
+        var ac = c - a;
+        var p = dir.Cross(ac);
+        float det = ab.Dot(p);
+        if (Math.Abs(det) < 1e-7f) return null;
+        float inv = 1 / det;
+        var s = from - a;
+        float u = s.Dot(p) * inv;
+        if (u < 0 || u > 1) return null;
+        var q = s.Cross(ab);
+        float v = dir.Dot(q) * inv;
+        if (v < 0 || u + v > 1) return null;
+        float t = ac.Dot(q) * inv;
+        return t > 1e-4f ? t : null;
+    }
+
+    /// <summary>The middle of the view on the screen: where new objects are put.</summary>
+    public Vector2 ScreenCentre => _camera.UnprojectPosition(_target);
 
     StandardMaterial3D Material(AreaObjectKind kind)
     {

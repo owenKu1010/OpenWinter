@@ -86,13 +86,70 @@ Moving a pin's position fields moves the pin at once.
 
 Limits of this stage:
 
-- Placeable and door **models** are drawn from the file on disk: after their position is
-  changed they stay where they were until the module is saved.
-- Objects cannot yet be added, removed or dragged; only their fields change.
-- Lists and structs cannot gain or lose entries.
+- (Lifted in stage 3: models follow the data; objects are added, removed and dragged;
+  lists gain and lose entries.)
 - The reason given by a failed save is in English when it carries file names or numbers.
 - One resource manager serves the whole session, so changing area no longer reads the hak
   packs again; a save opens it again.
+
+## Stage 3: add, remove, move and turn objects; list entries
+
+Core, `src/OpenWinter.Editor/Commands/ObjectEdit.cs` (no Godot, tested in
+`tests/OpenWinter.Editor.Tests/ObjectEditTests.cs`):
+
+- `InsertStructCommand` / `RemoveStructCommand` put a struct into a list field or take it
+  out, at a given index; inserting into a list the owner does not have adds the field, and
+  undo takes it away again. `GffStruct.Clone()` is the deep copy both rely on.
+- `ObjectEdit.Move` writes a position into the three fields the kind keeps it in (the labels
+  come from `AreaObject`); the outline of a trigger or an encounter is stored relative
+  to that position and so comes along.
+- `ObjectEdit.Facing` / `Face` read and write the direction in whichever form the kind
+  keeps it: `Bearing`, or the `XOrientation`/`YOrientation` pair. Kinds with neither cannot
+  be turned.
+- `ObjectEdit.Delete`, `Duplicate` (a deep copy, one metre east, next in the same list),
+  `NewWaypoint` (a waypoint with the fields the game's own files carry, and a tag not yet
+  used in the area, from `FreeTag`).
+- `ObjectEdit.Place` makes an area instance from a blueprint of the module: a copy of the
+  blueprint's fields without `Comment` and `PaletteID`, with `TemplateResRef`, the position
+  and the direction added. `PlacedKind` says which blueprint types this covers: `utp`,
+  `utd`, `uti`, `uts`, `utw`.
+
+Every one is a command on the same history as field edits: undo and redo cover them, and
+nothing is written until Save.
+
+Screen (`client/Editor/EditorScreen.Objects.cs`):
+
+- Under the object list: **Add waypoint**, **Place blueprint** (the blueprint last opened
+  under Resources), **Duplicate** (Ctrl+D), **Delete** (Delete, only while the view or the
+  object list has the keyboard), **Turn left** / **Turn right** (Q / E, 15 degrees).
+  New objects go where the middle of the view meets the ground.
+- Dragging a marker with the left button moves the object over the walkable ground; where
+  the ray meets none, over the level plane at the object's height. The object is drawn at
+  the new place while dragged and its data changes once, on release (one history entry);
+  Esc gives the drag up.
+- Under the field list: **Duplicate entry** / **Remove entry** act on the selected entry of
+  any list of what is shown (an item of a creature's `ItemList`, a class, a variable). The
+  field list is built again when entries or fields come or go, keeping open rows open.
+
+View (`client/Editor/EditorStage.cs`): the models of placeables and doors are now made
+from the editor's data, not from the file: moved, turned, added and removed with their
+object, and built again when `Appearance`, `GenericType` or `AnimationState` changes.
+`Ground(screen, fallbackZ)` is the ray against `AreaView.WalkTriangles` that dragging and
+placing use.
+
+Limits of this stage:
+
+- Creatures, stores, triggers and encounters cannot be placed from a blueprint (they can be
+  duplicated, moved and deleted); only the module's own blueprints are offered, not the
+  game's stock ones, and there is no palette: a blueprint is chosen by opening it under
+  Resources.
+- A trigger's or encounter's outline cannot be drawn or reshaped.
+- Turning is in steps of 15 degrees; a free angle goes in through the field.
+- A dragged object keeps its height above the ground it was taken from; it is not snapped
+  to a grid and other objects do not block it.
+- Creatures and items have no model in the view, only their marker.
+- Not checked by hand: a person dragging with a real mouse; the original toolset and
+  NWN:EE opening an area with objects added by the editor.
 
 ## Which encoding a module's text is in
 
@@ -119,6 +176,12 @@ and quits. With `--editor-set "Label=text"` it also changes that top-level field
 area, asks to leave (the unsaved-changes question), and clicks a marker with a real mouse
 event; with `--editor-save` it then saves and undoes once; `--editor-text <text>` goes into
 the filter. Run the saving ones on a copy of a module, never on the module itself.
+
+`--editor-objects` goes through the object tools on the first area: adds a waypoint, drags
+a placeable with real mouse events, turns it, duplicates it, deletes the copy, undoes and
+redoes that; `--editor-place <name.utp>` then places that blueprint and
+`--editor-entry "ItemList,0"` duplicates and removes that entry of the first object that
+has one. With `--editor-save` the result is saved (and not undone afterwards).
 
 More switches for the cases that do not come up by themselves:
 

@@ -151,6 +151,7 @@ public partial class EditorScreen : Control
             if (!_selecting && _objectTree.GetSelected() is { } item && _objectPick.TryGetValue(item.GetInstanceId(), out var o)) SelectObject(o, look: true);
         };
         col.AddChild(_objectTree);
+        col.AddChild(ObjectTools());
         return panel;
     }
 
@@ -166,7 +167,7 @@ public partial class EditorScreen : Control
         _areaCaption.MouseFilter = MouseFilterEnum.Ignore;
         _view.AddChild(_areaCaption);
 
-        var hint = Ui.Overlay("Click: pick a marker   Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area", 13, Palette.TextSecondary);
+        var hint = Ui.Overlay("Click: pick   Drag a marker: move it   Right drag: turn   Middle drag or W A S D: pan   Wheel: zoom   F: whole area", 13, Palette.TextSecondary);
         hint.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
         hint.Position = new Vector2(16, -30);
         hint.GrowVertical = GrowDirection.Begin;
@@ -322,6 +323,7 @@ public partial class EditorScreen : Control
         RefreshChips();
         FillBrowser();
         ClearEdit();
+        RefreshObjectTools();
         var enc = _module.Encoding;
         _status.Text = F("Module text counted: UTF-8 {0}, GBK {1}, Big5 {2}, either Chinese code page {3}, Western {4}.", enc.Utf8, enc.Gbk, enc.Big5, enc.GbkOrBig5, enc.Western);
 
@@ -345,6 +347,7 @@ public partial class EditorScreen : Control
         if (_index.Unreadable.Count > 0) Chip(F("{0} unreadable", _index.Unreadable.Count), Palette.Danger);
         if (_module.NameNeedsCare) Chip(T("File name not plain Latin"), Palette.Warning, T("Module files named with other than plain Latin letters have been seen to fail to save in play. Renaming the file avoids it."));
         _save.Disabled = !_dirty || _readOnly || _saving;
+        RefreshObjectTools();
     }
 
     void Chip(string text, Color color, string tooltip = "", Action? pressed = null)
@@ -520,8 +523,7 @@ public partial class EditorScreen : Control
         var area = _index?.Areas.FirstOrDefault(a => a.ResRef == resref);
         if (error == null)
         {
-            Stage.SetObjects(_objects);
-            Stage.Selected = _selectedObject;
+            Stage.SetObjects(_objects, _selectedObject);
         }
         if (_quietShow) { _quietShow = false; return; } // shown again after a save, which reports for itself
         _status.Text = error != null
@@ -590,6 +592,7 @@ public partial class EditorScreen : Control
         if (look) Stage.LookAt(o);
         MarkObjectRow();
         ShowStruct($"{T(KindOne(o.Kind))} [{o.Index}]" + (o.Tag.Length > 0 ? "  ·  " + o.Tag : "") + "  ·  " + _area.ResRef + ".git", o.Node);
+        RefreshObjectTools();
     }
 
     // ---- camera and picking ----
@@ -599,7 +602,8 @@ public partial class EditorScreen : Control
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
-                if (b.Pressed) _pressedAt = b.GlobalPosition;
+                if (b.Pressed) { _pressedAt = b.GlobalPosition; BeginPress(b.GlobalPosition); }
+                else if (EndPress()) { } // a drag ended: the object is where it was let go
                 else if (_pressedAt is { } at && at.DistanceTo(b.GlobalPosition) < 5 && Stage.Pick(b.GlobalPosition) is { } picked) SelectObject(picked, look: false);
                 if (!b.Pressed) _pressedAt = null;
                 break;
@@ -607,6 +611,7 @@ public partial class EditorScreen : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle } b: _panning = b.Pressed; break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }: Stage.Zoom(0.88f); break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }: Stage.Zoom(1.14f); break;
+            case InputEventMouseMotion m when _pressedAt is { } from && Drag(from, m.GlobalPosition): break;
             case InputEventMouseMotion m when _orbiting: Stage.Orbit(m.Relative.X * 0.006f, m.Relative.Y * 0.005f); break;
             case InputEventMouseMotion m when _panning: Stage.Pan(-m.Relative.X, m.Relative.Y); break;
         }
@@ -625,7 +630,14 @@ public partial class EditorScreen : Control
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key || _saving) return;
-        if (key.Keycode == Key.S && key.CtrlPressed) { Save(); GetViewport().SetInputAsHandled(); }
+        var focus = GetViewport().GuiGetFocusOwner();
+        if (key.Keycode == Key.Escape && CancelDrag()) GetViewport().SetInputAsHandled();
+        else if (key.Keycode == Key.D && key.CtrlPressed) { DuplicateSelected(); GetViewport().SetInputAsHandled(); }
+        // Delete acts on the object only from the view or the object list, never from a field list.
+        else if (key.Keycode == Key.Delete && (focus == _view || focus == _objectTree)) { DeleteSelected(); GetViewport().SetInputAsHandled(); }
+        else if (key.Keycode == Key.Q && !key.CtrlPressed) { TurnSelected(TurnStep); GetViewport().SetInputAsHandled(); }
+        else if (key.Keycode == Key.E && !key.CtrlPressed) { TurnSelected(-TurnStep); GetViewport().SetInputAsHandled(); }
+        else if (key.Keycode == Key.S && key.CtrlPressed) { Save(); GetViewport().SetInputAsHandled(); }
         else if (key.Keycode == Key.F && !key.CtrlPressed) { Stage.Frame(); GetViewport().SetInputAsHandled(); }
         else if (key.Keycode == Key.Z && key.CtrlPressed) { if (key.ShiftPressed) _history.Redo(); else _history.Undo(); GetViewport().SetInputAsHandled(); }
         else if (key.Keycode == Key.Y && key.CtrlPressed) { _history.Redo(); GetViewport().SetInputAsHandled(); }

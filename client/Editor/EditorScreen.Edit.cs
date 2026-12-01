@@ -13,7 +13,8 @@ namespace OpenWinter.Client.Editor;
 public partial class EditorScreen
 {
     /// <summary>What a row of the property tree shows: a field of a struct, or one entry of a list.</summary>
-    sealed record Row(GffStruct? Node, string Label, GffStruct? Entry);
+    /// <summary>For an entry, <c>Owner</c> is the struct holding its list and <c>ListField</c> the list's name.</summary>
+    sealed record Row(GffStruct? Node, string Label, GffStruct? Entry, GffStruct? Owner = null, string ListField = "");
 
     readonly Dictionary<ulong, Row> _rows = new();
     Row? _editing;
@@ -46,10 +47,14 @@ public partial class EditorScreen
         _properties.ItemCollapsed += Expanded;
         _properties.ItemSelected += () =>
         {
-            if (_properties.GetSelected() is { } item && _rows.TryGetValue(item.GetInstanceId(), out var row) && row.Node != null) BeginEdit(row, null);
+            _rows.TryGetValue(_properties.GetSelected()?.GetInstanceId() ?? 0, out var row);
+            _entryRow = row is { Entry: not null, Owner: not null } ? row : null;
+            if (row?.Node != null) BeginEdit(row, null);
             else ClearEdit();
+            RefreshObjectTools();
         };
         col.AddChild(_properties);
+        col.AddChild(EntryTools());
 
         col.AddChild(Ui.Section("Edit field"));
         _editName = Data(Ui.Text("", Ui.TextStyle.Strong));
@@ -102,6 +107,7 @@ public partial class EditorScreen
     {
         if (_module == null) return;
         string title = F("{0}  ·  {1} bytes", fileName, item.Length);
+        _blueprint = null;
         byte[] data;
         try { data = _module.Archive.Read(item); }
         catch (IOException e) { ShowNote(title, e.Message); return; }
@@ -114,6 +120,8 @@ public partial class EditorScreen
         {
             var doc = _module.Gff(item);
             ShowStruct(title + "  ·  " + doc.FileType.Trim() + " " + doc.Version, doc.Root);
+            if (ObjectEdit.PlacedKind(Aurora.Resources.ResType.Extension(item.Type)) is { } kind) _blueprint = (item, kind);
+            RefreshObjectTools();
         }
         catch (GffFormatException e) { ShowNote(title, F("This resource could not be read: {0}", e.Message)); }
     }
@@ -123,7 +131,11 @@ public partial class EditorScreen
         _properties.Clear();
         Forget(_properties);
         _rows.Clear();
+        _stale.Clear();
+        _shownNode = null;
+        _entryRow = null;
         ClearEdit();
+        RefreshObjectTools();
         _propertyTitle.Text = title;
         _propertyTitle.TooltipText = title;
         return _properties.CreateItem();
@@ -137,12 +149,25 @@ public partial class EditorScreen
         item.SetCustomColor(0, Palette.TextSecondary);
     }
 
-    void ShowStruct(string title, GffStruct node) => AddFields(ResetProperties(title), node);
+    void ShowStruct(string title, GffStruct node)
+    {
+        var root = ResetProperties(title);
+        _shownTitle = title;
+        _shownNode = node;
+        AddFields(root, node);
+    }
 
     void AddFields(TreeItem parent, GffStruct node)
     {
+        int fields = node.Fields.Count;
+        _stale.Add(() => node.Fields.Count != fields);
         foreach (var field in node.Fields)
         {
+            if (field.Value is List<GffStruct> entries)
+            {
+                int count = entries.Count;
+                _stale.Add(() => entries.Count != count);
+            }
             var item = _properties.CreateItem(parent);
             item.SetText(0, field.Label);
             item.SetText(1, GffDescribe.TypeName(field.Type));
@@ -165,7 +190,7 @@ public partial class EditorScreen
                             entry.SetCustomColor(1, Palette.TextMuted);
                             entry.SetText(2, Summary(list[i]));
                             var child = list[i];
-                            _rows[entry.GetInstanceId()] = new Row(null, "", child);
+                            _rows[entry.GetInstanceId()] = new Row(null, "", child, node, field.Label);
                             if (child.Fields.Count > 0) Lazy(_properties, entry, q => AddFields(q, child));
                         }
                         More(_properties, p, list.Count);
@@ -415,10 +440,11 @@ public partial class EditorScreen
         RefreshHistory();
         if (_module == null) return;
         _dirty = _module.Changed;
-        RefreshChips();
+        ReshowIfStale(); // entries or fields came or went
         RefreshRows();
-        Stage.RefreshObjects();
+        ReloadObjects();
         FillObjects(); // tags and names may have changed
+        RefreshChips();
         if (_editing != null) BeginEdit(_editing, CurrentLanguage());
     }
 

@@ -64,6 +64,26 @@ public sealed class GffStruct
 
     public List<GffStruct> GetList(string label) => Find(label)?.Value as List<GffStruct> ?? new();
 
+    /// <summary>A copy that shares nothing with this struct: changing one leaves the other as it was.</summary>
+    public GffStruct Clone()
+    {
+        var copy = new GffStruct { Id = Id };
+        foreach (var f in Fields)
+            copy.Fields.Add(new GffField
+            {
+                LabelRaw = (byte[])f.LabelRaw.Clone(), Type = f.Type,
+                Value = f.Value switch
+                {
+                    byte[] raw => raw.Clone(),
+                    GffLocString loc => new GffLocString { StrRef = loc.StrRef, Texts = loc.Texts.Select(t => new GffLocText { Id = t.Id, Raw = (byte[])t.Raw.Clone() }).ToList() },
+                    GffStruct child => child.Clone(),
+                    List<GffStruct> list => list.Select(e => e.Clone()).ToList(),
+                    var v => v,
+                },
+            });
+        return copy;
+    }
+
     /// <summary>Sets a field, replacing its type and value, or appends it.</summary>
     public GffField Set(string label, uint type, object value)
     {

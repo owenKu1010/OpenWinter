@@ -31,7 +31,10 @@ public partial class Main
     /// <summary>
     /// Development: screenshots of the editor once its first area shows, then quits.
     /// --editor-text narrows the lists; --editor-set "Label=text" changes a top-level field of
-    /// the area's .are; --editor-save then saves. Saving writes the module: run it on a copy.
+    /// the area's .are; --editor-objects adds, drags, turns, copies and deletes objects
+    /// (--editor-place name.utp places that blueprint, --editor-entry "List,index" copies and
+    /// removes a list entry of the selected object); --editor-save then saves. Saving writes
+    /// the module: run it on a copy.
     /// </summary>
     async Task CaptureEditor(string dir)
     {
@@ -83,6 +86,8 @@ public partial class Main
             await Shot(dir, "editor_4_picked");
         }
 
+        if (_args.ContainsKey("editor-objects")) await CaptureEditorObjects(dir, editor, stage);
+
         if (_args.ContainsKey("editor-save"))
         {
             // --editor-block-save: another reader that does not allow the file to be replaced, as a program holding the module would.
@@ -105,10 +110,13 @@ public partial class Main
                 await Wait(3.0);
                 await Shot(dir, "editor_5b_saved_again");
             }
-            editor.DevUndo();
-            GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
-            await Wait(0.5);
-            await Shot(dir, "editor_6_undone");
+            if (!_args.ContainsKey("editor-objects"))
+            {
+                editor.DevUndo();
+                GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
+                await Wait(0.5);
+                await Shot(dir, "editor_6_undone");
+            }
         }
         if (_args.TryGetValue("editor-text", out var text))
         {
@@ -118,6 +126,91 @@ public partial class Main
         }
         GetTree().Quit();
     }
+
+    /// <summary>Development: the object tools, each through the screen's own buttons and the window's own mouse input.</summary>
+    async Task CaptureEditorObjects(string dir, EditorScreen editor, EditorStage stage)
+    {
+        string Count() => string.Join(" ", editor.DevObjects.GroupBy(o => o.Kind).Select(g => $"{g.Key}:{g.Count()}"));
+        string Where(OpenWinter.Editor.Browse.AreaObject? o) => o == null ? "none" : $"{o.Kind} [{o.Index}] '{o.Tag}' at {o.X:0.00}, {o.Y:0.00}, {o.Z:0.00}";
+        GD.Print($"[editor] objects at the start: {Count()}");
+
+        GD.Print($"[editor] add waypoint: {editor.DevObjectTool("waypoint")}; selected {Where(editor.DevSelected)}; now {Count()}");
+        await Wait(0.5);
+        await Shot(dir, "objects_1_waypoint");
+
+        // Drag: a placeable when the area has one, so the model can be seen to follow; else what was just added.
+        var target = editor.DevObjects.FirstOrDefault(o => o.Kind == OpenWinter.Editor.Browse.AreaObjectKind.Placeable) ?? editor.DevSelected;
+        if (target != null)
+        {
+            editor.DevSelect(target);
+            await Wait(0.8);
+            await Shot(dir, "objects_2_before_drag");
+            if (stage.ScreenOf(target) is { } from)
+            {
+                string before = Where(target);
+                var to = from + new Vector2(140, 60);
+                EditorClick(from, true);
+                await Wait(0.1);
+                for (int i = 1; i <= 8; i++)
+                {
+                    EditorMove(from.Lerp(to, i / 8f));
+                    await Wait(0.05);
+                }
+                await Wait(0.3);
+                await Shot(dir, "objects_3_dragging");
+                EditorClick(to, false);
+                await Wait(0.6);
+                GD.Print($"[editor] drag: {before} -> {Where(editor.DevSelected)}; unsaved changes: {editor.Dirty}");
+                await Shot(dir, "objects_4_dropped");
+            }
+            GD.Print($"[editor] turn left: {editor.DevObjectTool("left")}");
+            await Wait(0.5);
+            await Shot(dir, "objects_5_turned");
+        }
+
+        GD.Print($"[editor] duplicate: {editor.DevObjectTool("duplicate")}; selected {Where(editor.DevSelected)}; now {Count()}");
+        await Wait(0.5);
+        await Shot(dir, "objects_6_duplicated");
+        GD.Print($"[editor] delete: {editor.DevObjectTool("delete")}; selected {Where(editor.DevSelected)}; now {Count()}");
+        await Wait(0.3);
+        editor.DevUndo();
+        GD.Print($"[editor] undo the delete: now {Count()}");
+        editor.DevRedo();
+        GD.Print($"[editor] redo the delete: now {Count()}");
+        await Wait(0.3);
+
+        if (_args.TryGetValue("editor-place", out var blueprint))
+        {
+            bool shown = editor.DevShowResource(blueprint);
+            GD.Print($"[editor] place {blueprint}: shown {shown}, placed {editor.DevObjectTool("place")}; selected {Where(editor.DevSelected)}; now {Count()}");
+            await Wait(0.8);
+            await Shot(dir, "objects_7_placed");
+        }
+
+        if (_args.TryGetValue("editor-entry", out var entry) && entry.Split(',') is [var list, var index] && target != null)
+        {
+            var holder = editor.DevObjects.FirstOrDefault(o => o.Node.GetList(list).Count > int.Parse(index));
+            if (holder != null) editor.DevSelect(holder);
+            GD.Print($"[editor] entry: on {Where(holder)}");
+            int Entries() => editor.DevSelected?.Node.GetList(list).Count ?? -1;
+            int had = Entries();
+            bool picked = editor.DevSelectEntry(list, int.Parse(index));
+            await Wait(0.3);
+            await Shot(dir, "objects_8a_entry_picked");
+            bool copied = editor.DevObjectTool("entry-copy");
+            await Wait(0.3);
+            await Shot(dir, "objects_8_entry_copied");
+            int after = Entries();
+            bool again = editor.DevSelectEntry(list, int.Parse(index));
+            bool removed = editor.DevObjectTool("entry-remove");
+            GD.Print($"[editor] entry of {list}: picked {picked}, copied {copied} ({had} -> {after}), picked again {again}, removed {removed} (-> {Entries()})");
+            await Wait(0.3);
+        }
+        GD.Print($"[editor] objects at the end: {Count()}; unsaved changes: {editor.Dirty}");
+    }
+
+    static void EditorMove(Vector2 at) =>
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left });
 
     /// <summary>--capture-menu dir --menu-editor: the main menu's editor entry, then Edit on the module it selects.</summary>
     async Task CaptureMenuEditor(string dir, UI.MainMenu menu)
