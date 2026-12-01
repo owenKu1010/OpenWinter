@@ -2582,3 +2582,5 @@ Hide stored	不显示已收起的
 Hold Ctrl and click a spell (or maneuver) to hide it.	按住 Ctrl 点一个法术（或招式）把它收起来
 Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 Ctrl 点一个法术（或招式）把它放回列表
 Your familiar is already with you.	你的魔宠已经在你身边了。
+Right-click wheel	右键轮盘
+Classic is the right-click menu of NWN:EE (its own art, 8 directions, a 56 px disc); Modern is OpenWinter's own wheel (sectors with text labels). Nothing else changes either way; it takes effect at once.	经典是原版 NWN:EE 的右键菜单（原版美术、8 个方位、56 px 圆盘）；现代是 OpenWinter 自己的轮盘（扇形加文字标签）。其余界面两边都不变，改完立刻生效。
