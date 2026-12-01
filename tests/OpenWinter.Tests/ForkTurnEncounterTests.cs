@@ -86,8 +86,10 @@ public class ForkTurnEncounterTests
         var restored = g.Server.World.System<ForkTurnBased>();
         Assert.Equal(turns.RuleTarget, restored.RuleTarget, 4);
         double r = g.Server.World.RuleTime;
-        Run(g.Server.World, 1);
-        Assert.Equal(r, g.Server.World.RuleTime, 4);  // still held after loading
+        // Still held after loading. (Nobody plays the loaded creatures here, so their turns would pass after IdleSeconds.)
+        Run(g.Server.World, 0.4);
+        Assert.Equal(r, g.Server.World.RuleTime, 4);
+        Assert.Equal(1, g.Server.World.ActGates.Count);   // the gate is back by itself
     }
 
     [DataFact]

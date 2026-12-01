@@ -96,7 +96,7 @@ public sealed partial class ForkTurnBased
 
         KeepInCombat(combat, c);
         bool busy = c.Actions.Count > 0 || combat.TargetOf(c) != GameObject.InvalidId;      // something queued, or an attack order
-        if (busy) { _acted += dt; _idle = 0; } else _idle += dt;
+        if (busy) { _acted += dt; _idle = 0; } else if (!c.IsPC) _idle += dt;     // a player may think as long as it likes
         if (_acted >= ForkTurnOrder.RoundSeconds || !c.IsPC && !busy && _idle >= IdleSeconds) Next(combat);
     }
 
