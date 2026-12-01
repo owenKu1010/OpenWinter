@@ -19,8 +19,19 @@ public sealed class HelloMessage
     public string PortalWaypoint = "";
     /// <summary>The server's player password, when it has one.</summary>
     public string Password = "";
+    /// <summary>
+    /// What the client tells scripts about itself (PLAYER_DEVICE_PROPERTY_*, for GetPlayerDeviceProperty): its window
+    /// size, interface scale, large-font option. Modules size their own windows from these. Left out, scripts read -1.
+    /// </summary>
+    public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
 
-    public byte[] Write() => new MessageWriter(MessageType.Hello).Str(PlayerName).Str(CharacterResRef).Str(PlayerKey).Bool(DM).Str(DMPassword).Bool(AreaReadyHandshake).Str(PortalWaypoint).Str(Password).ToArray();
+    public byte[] Write()
+    {
+        var w = new MessageWriter(MessageType.Hello).Str(PlayerName).Str(CharacterResRef).Str(PlayerKey).Bool(DM).Str(DMPassword).Bool(AreaReadyHandshake).Str(PortalWaypoint).Str(Password);
+        w.I32(DeviceProperties.Count);
+        foreach (var (name, value) in DeviceProperties) w.Str(name).I32(value);
+        return w.ToArray();
+    }
     public static HelloMessage Read(MessageReader r)
     {
         var m = new HelloMessage { PlayerName = r.Str(), CharacterResRef = r.Str(), PlayerKey = r.Remaining > 0 ? r.Str() : "" };
@@ -28,6 +39,8 @@ public sealed class HelloMessage
         if (r.Remaining > 0) m.AreaReadyHandshake = r.Bool();
         if (r.Remaining > 0) m.PortalWaypoint = r.Str();
         if (r.Remaining > 0) m.Password = r.Str();
+        if (r.Remaining > 0)
+            for (int i = 0, n = Math.Clamp(r.I32(), 0, 256); i < n; i++) m.DeviceProperties[r.Str()] = r.I32();
         return m;
     }
 }

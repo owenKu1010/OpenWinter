@@ -13,6 +13,8 @@ public sealed class PlayerSession
     public readonly Dictionary<uint, string> LastHud = new();
     public required IConnection Connection;
     public string PlayerName = "";
+    /// <summary>What the client advertised in its Hello (PLAYER_DEVICE_PROPERTY_*); copied to the creature it plays.</summary>
+    public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
     public Creature? Creature;
     public Creature? FamiliarMaster;
     public Creature? PlayerCreature => FamiliarMaster ?? Creature;
@@ -765,6 +767,7 @@ public sealed partial class GameServer : IWorldOutput
             return;
         }
         s.PlayerName = hello.PlayerName;
+        s.DeviceProperties = hello.DeviceProperties;
         s.AreaReadyHandshake = hello.AreaReadyHandshake;
         s.PublicKey = hello.PlayerKey;
         s.PortalWaypoint = hello.PortalWaypoint;
@@ -998,6 +1001,8 @@ public sealed partial class GameServer : IWorldOutput
 
     public void EnterArea(PlayerSession s, Area area, Vector3 position, float facing, bool alreadyPlaced = false)
     {
+        if (s.PlayerCreature is { } playing)
+            foreach (var (name, value) in s.DeviceProperties) playing.Client.DeviceProperties[name] = value;
         // A creature already standing in the area (save loads, ending possession) stays in the world:
         // only a creature arriving waits for the client.
         if (s.AreaReadyHandshake && !s.CommittingArea && !alreadyPlaced)
