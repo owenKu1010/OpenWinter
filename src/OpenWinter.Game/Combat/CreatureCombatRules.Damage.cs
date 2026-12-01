@@ -27,7 +27,7 @@ public sealed partial class CreatureCombatRules
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c)
-            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a)) + Prc35Rules.SniperDamage(a);
+            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a)) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -286,7 +286,8 @@ public sealed partial class CreatureCombatRules
     {
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
-        int level = Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
+        int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
+            : Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;
