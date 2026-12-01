@@ -17,7 +17,7 @@ public sealed partial class GameServer
         if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Contains('\\')
             || name.Contains("..") || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
         var paths = World.Resources.Paths;
-        var folders = new[] { Path.Combine(paths.UserRoot, "modules"),
+        var folders = new[] { paths.UserFolder("modules"),
             _options.ModulePath is { } current ? Path.GetDirectoryName(Path.GetFullPath(current)) : null,
             Path.Combine(paths.GameRoot, "data", "nwm"), Path.Combine(paths.GameRoot, "data", "mod") };
         foreach (var folder in folders.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))

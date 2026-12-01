@@ -416,7 +416,7 @@ public partial class Main : Node3D
         if (_server != null) playerFx.LoadGame = () => { hud.Visible = true; saves.Open(SaveLoadPanel.Mode.Load); };
         saves.VisibilityChanged += () => { if (!saves.Visible) playerFx.SavesClosed(); };
         playerFx.ExitGame = ExitToMainMenu;
-        var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
+        var select = CharacterSelectPanel.Create(_session, _paths.UserFolder("localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));
         if (_server != null)

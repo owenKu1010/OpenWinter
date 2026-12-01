@@ -139,7 +139,7 @@ public sealed partial class NwnAbilities
         foreach (var s in _formSpells.Where(SpellExists)) used.Add(s);
         var metamagic = new JsonArray();
         foreach (var m in AllMetaFeats().Where(m => _feats.ContainsKey(m.Feat)))
-            metamagic.Add(new JsonObject { ["meta"] = m.Meta, ["name"] = m.Name, ["levels"] = MetaCost(m.Meta), ["icon"] = Lower(data.TwoDA("feat", m.Feat, "ICON")) });
+            metamagic.Add(new JsonObject { ["meta"] = m.Meta, ["name"] = m.Name, ["levels"] = MetaCost(m.Meta), ["flags"] = (m.Meta & 1023) == 512 ? 512 : (m.Meta & 262144) != 0 ? 262144 : m.Meta, ["icon"] = Lower(data.TwoDA("feat", m.Feat, "ICON")) });
         var info = new JsonArray();
         foreach (var spell in used) info.Add(SpellInfo(spell));
         Notify("spellbook", new JsonObject

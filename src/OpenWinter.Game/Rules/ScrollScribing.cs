@@ -59,7 +59,7 @@ public static class ScrollScribing
 
     /// <summary>
     /// 非卷宗职业的抄录检查（NWN:EE LearnScroll 职业）。不掷骰、不要钱、不消耗 Lore：
-    /// 卷轴上的法术得在该职业的法术表里、环位不超过这个职业等级能给的上限、智力够（10+环）、不能重复。
+    /// 卷轴上的法术得在该职业的法术表里、环位不超过这个职业的施法者等级能给的上限、智力够（10+环）、不能重复。
     /// </summary>
     public static CheckResult Check(World w, Creature c, Item item, int classId)
     {
