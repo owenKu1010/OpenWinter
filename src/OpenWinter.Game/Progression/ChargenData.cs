@@ -276,7 +276,7 @@ public static class ChargenData
             abilityIncrease = p.AbilityIncrease,
             skillPoints = new { available = p.SkillPointsAvailable, carried = p.SkillPointsCarried, gained = p.SkillPointsGained, spent = p.SkillPointsSpent, left = p.SkillPointsLeft },
             skills = p.Skills.Select(s => new { id = s.Skill, cost = s.Cost, max = s.MaxRanks, current = s.Current, classSkill = s.ClassSkill }).ToArray(),
-            feats = new { general = p.GeneralFeatSlots, bonus = p.BonusFeatSlots, granted = p.GrantedFeats, generalChoices = p.GeneralFeatChoices, bonusChoices = p.BonusFeatChoices },
+            feats = new { general = p.GeneralFeatSlots, bonus = p.BonusFeatSlots, granted = p.GrantedFeats, generalChoices = p.GeneralFeatChoices, bonusChoices = p.BonusFeatChoices, lockedChoices = p.LockedFeatChoices.Select(l => new { feat = l.Feat, bonus = l.Bonus, why = l.Why }) },
             spells = p.Spells.Select(s => new
             {
                 @class = s.Class,
