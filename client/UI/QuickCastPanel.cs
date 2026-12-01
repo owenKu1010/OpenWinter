@@ -451,7 +451,7 @@ public partial class QuickCastPanel : UiTheme.Window
         int classId = I(classes[Math.Clamp(_classIndex, 0, classes.Count - 1)], "class");
         bool martialClass = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("maneuvers", out var manEl)
                             && manEl.ValueKind == JsonValueKind.Object;
-        foreach (var c in classes) _classCasterLevel[I(c, "class")] = I(c, "casterLevel");
+        foreach (var c in classes) _classCasterLevel[I(c, "class")] = c.TryGetProperty("engineCasterLevel", out _) ? I(c, "engineCasterLevel") : I(c, "casterLevel");
         Casting.SetCasterLevel(_classCasterLevel.GetValueOrDefault(classId));
 
         var items = new List<(int Level, int Spell, int Meta, int Ready, int Total, int Feat, bool Active)>();

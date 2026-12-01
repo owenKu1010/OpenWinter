@@ -128,6 +128,7 @@ public partial class MainMenu : Control
         Entry("new", "New game", null, () => Open("new"), group);
         Entry("load", "Load game", null, () => Open("load"), group);
         Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("convert", "Convert modules", null, () => Open("convert"), group);
         Entry("options", "Options", null, () => Open("options"), group);
         Entry("credits", "Credits", null, () => Open("credits"), group);
         Entry("quit", "Quit", null, () => GetTree().Quit(), null);
@@ -372,6 +373,7 @@ public partial class MainMenu : Control
             "new" => new ModuleBrowser { Paths = _paths, Play = m => StartModule(new() { ["module"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },
+            "convert" => new ConvertScreen { Paths = _paths },
             "options" => OptionsScreen(),
             "credits" => CreditsScreen(),
             _ => new Control(),

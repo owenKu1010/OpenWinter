@@ -145,7 +145,7 @@ public static class PrcManeuvers
     /// 武术家等级（Initiator Level，ToB p39）：本职等级 + 剑术进阶等级 + 其余等级的一半。
     /// 对应 PRC 的 <c>GetInitiatorLevel()</c>；进阶职业名单同 <c>GetBladeMagicPRCLevels()</c>。
     /// </summary>
-    static readonly int[] BladeMagicPrcClasses =
+    public static readonly int[] BladeMagicPrcClasses =
     [
         191, // Deepstone Sentinel
         192, // Jade Phoenix Mage

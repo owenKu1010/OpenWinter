@@ -295,8 +295,9 @@ public static class ForkClassRules
     /// starts a grapple against a smaller creature, with the grapple system's own rules (opposed checks, crushing every round,
     /// escape; tabletop rules only). The two dice are the holder's and the held creature's d20 rolls.
     /// </summary>
-    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice)
+    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice, Item? weapon = null)
     {
+        if (w.System<CombatSystem>() is { GrappleReplaced: true } combat) return !target.IsDead && combat.ImprovedGrab(attacker, target, weapon);
         if (attacker.Locals.Ints.GetValueOrDefault(GrabLocal) != 1 || target.IsDead || target == attacker || target.Size >= attacker.Size) return false;
         var grapples = w.System<GrappleSystem>();
         if (grapples.HolderOf(target) != null) return false;
