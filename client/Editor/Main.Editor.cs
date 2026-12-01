@@ -34,7 +34,10 @@ public partial class Main
     /// the area's .are; --editor-objects adds, drags, turns, copies and deletes objects
     /// (--editor-place name.utp places that blueprint, --editor-entry "List,index" copies and
     /// removes a list entry of the selected object); --editor-palette places the game's
-    /// blueprints and reshapes a trigger's outline; --editor-save then saves. Saving writes
+    /// blueprints and reshapes a trigger's outline; --editor-ground "brush@x,y;brush@x,y>x,y"
+    /// paints the ground (see <see cref="CaptureEditorGround"/>); --editor-small shows creature
+    /// and item models, edits an encounter's spawn points and copies a blueprint of the game
+    /// into the module (--editor-copy name.utc names it); --editor-save then saves. Saving writes
     /// the module: run it on a copy.
     /// </summary>
     async Task CaptureEditor(string dir)
@@ -91,6 +94,10 @@ public partial class Main
 
         if (_args.ContainsKey("editor-palette")) await CaptureEditorPalette(dir, editor, stage);
 
+        if (_args.TryGetValue("editor-ground", out var ground)) await CaptureEditorGround(dir, editor, stage, ground);
+
+        if (_args.ContainsKey("editor-small")) await CaptureEditorSmall(dir, editor, stage);
+
         if (_args.ContainsKey("editor-save"))
         {
             // --editor-block-save: another reader that does not allow the file to be replaced, as a program holding the module would.
@@ -113,7 +120,7 @@ public partial class Main
                 await Wait(3.0);
                 await Shot(dir, "editor_5b_saved_again");
             }
-            if (!_args.ContainsKey("editor-objects"))
+            if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
@@ -210,6 +217,82 @@ public partial class Main
             await Wait(0.3);
         }
         GD.Print($"[editor] objects at the end: {Count()}; unsaved changes: {editor.Dirty}");
+    }
+
+    /// <summary>
+    /// Development (--editor-ground): the ground brushes through the window's own mouse input.
+    /// The value is a list of strokes apart by semicolons: a brush as the log names it, then @
+    /// and where to click in tiles from the area's lower left corner ("terrain:water@2,3"),
+    /// with more points after > for a drag. Empty: only the brushes are listed and shown.
+    /// </summary>
+    async Task CaptureEditorGround(string dir, EditorScreen editor, EditorStage stage, string script)
+    {
+        static float Num(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        Vector2? Screen(string point)
+        {
+            var xy = point.Split(',');
+            float x = Num(xy[0]), y = Num(xy[1]);
+            float z = editor.DevCorner(Mathf.RoundToInt(x), Mathf.RoundToInt(y))?.Z ?? 0;
+            return stage.ScreenOfSpot(new Vector3(x * 10f, y * 10f, z));
+        }
+        if (_args.TryGetValue("editor-area", out var resref))
+        {
+            // Another area than the module's first: --editor-area <resref>.
+            var shown = new TaskCompletionSource<string?>();
+            void OnShown(string _, string? error) => shown.TrySetResult(error);
+            stage.Shown += OnShown;
+            bool found = editor.DevShowArea(resref);
+            if (found) await Task.WhenAny(shown.Task, Task.Delay(120_000));
+            stage.Shown -= OnShown;
+            GD.Print($"[editor] area {resref}: {(found ? shown.Task.IsCompleted ? shown.Task.Result ?? "shown" : "not shown in two minutes" : "not in the module")}");
+            await Wait(1.5);
+        }
+        stage.Frame();
+        await Wait(0.5);
+        editor.DevGround(true);
+        await Wait(0.5);
+        GD.Print($"[editor] ground: {editor.DevGroundState()}");
+        GD.Print($"[editor] brushes: {editor.DevBrushes()}");
+        await Shot(dir, "ground_1_panel");
+        int n = 1, done = 0;
+        foreach (var stroke in script.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int at = stroke.LastIndexOf('@');
+            if (at < 0) continue;
+            bool chosen = editor.DevBrush(stroke[..at]);
+            await Wait(0.2);
+            var points = stroke[(at + 1)..].Split('>').Select(Screen).ToList();
+            if (!chosen || points.Any(p => p == null)) { GD.Print($"[editor] stroke {stroke}: brush chosen {chosen}, a point is off the screen: {points.Any(p => p == null)}"); continue; }
+            string was = editor.DevGroundState();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            EditorMove(points[0]!.Value, false);
+            await Wait(0.15);
+            if (n == 1) await Shot(dir, "ground_2_hover");
+            EditorClick(points[0]!.Value, true);
+            await Wait(0.1);
+            for (int i = 1; i < points.Count; i++)
+                for (int k = 1; k <= 6; k++) { EditorMove(points[i - 1]!.Value.Lerp(points[i]!.Value, k / 6f)); await Wait(0.05); }
+            long ms = clock.ElapsedMilliseconds;
+            if (points.Count > 1) await Shot(dir, $"ground_{n + 2}a_dragging");
+            EditorClick(points[^1]!.Value, false);
+            await Wait(0.4);
+            if (editor.DevGroundState() != was) done++;
+            GD.Print($"[editor] stroke {stroke}: {ms} ms to the release; {editor.DevStatus}; unsaved changes: {editor.Dirty}; {editor.DevGroundState()}");
+            await Shot(dir, $"ground_{n + 2}_{stroke[..at].Replace(':', '_')}");
+            n++;
+        }
+        if (done == 0) return;
+        string after = editor.DevGroundState();
+        for (int i = 0; i < done; i++) editor.DevUndo();
+        await Wait(0.5);
+        GD.Print($"[editor] all undone: {editor.DevGroundState()}");
+        await Shot(dir, "ground_8_undone");
+        for (int i = 0; i < done; i++) editor.DevRedo();
+        await Wait(0.5);
+        GD.Print($"[editor] all redone, same as before the undo: {editor.DevGroundState() == after}");
+        editor.DevGround(false);
+        await Wait(0.3);
+        await Shot(dir, "ground_9_objects_again");
     }
 
     /// <summary>

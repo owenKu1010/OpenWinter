@@ -9,7 +9,7 @@ finished stage does and how to run it. The storage layer under it is described i
 | Part | Place | Depends on |
 |---|---|---|
 | Editing core: storage, text encodings, undo history, module index | `src/OpenWinter.Editor` | nothing (no Godot, no engine code) |
-| Command-line tool: round-trip acceptance, `set-text` | `src/OpenWinter.Editor.Tool` | core, `OpenWinter.Aurora` (resource type names only) |
+| Command-line tool: round-trip acceptance, `set-text`, `tiles-check` | `src/OpenWinter.Editor.Tool` | core, `OpenWinter.Aurora` (resource type names only) |
 | The editor screen | `client/Editor` | core, the client's views and UI kit |
 | Tests | `tests/OpenWinter.Editor.Tests` | core |
 
@@ -204,6 +204,156 @@ Limits of this stage:
   only shows the markers gone), the original toolset, NWN:EE and the OpenWinter game opening
   an area with objects placed and outlines drawn here.
 
+## Stage 5: painting the ground
+
+The user never chooses tiles. A brush says what the ground is to be, and the tiles that show
+it are found.
+
+How an area's tiles are read (measured, not assumed: `tiles-check` below):
+
+- `Tile_List` runs row by row from the bottom (south) row up; cell (x, y) is entry
+  `x + y * Width` and covers 10 m by 10 m from (10x, 10y).
+- A tileset's `.set` file gives every tile a terrain and a height at each corner (top left,
+  top right, bottom right, bottom left) and what crosses each edge (top, right, bottom, left).
+  A tile with `Tile_Orientation` n shows at corner c what the file has at corner (c + n) mod 4.
+- So an area is a grid of corners, each with one terrain and one level, and of edges, each
+  with one crosser or none. On 578 areas of three modules (29,691 cells) no tile was unknown
+  to its tileset and 18 cells disagreed with a neighbour.
+
+Core (no Godot), `src/OpenWinter.Editor/Tiles`, tested in `TileTests.cs`:
+
+- `Tileset.Parse` reads a `.set` file: terrains, crossers, tiles, groups, `Default`,
+  `Transition` (metres per level), `HasHeightTransition`. It is the editor's own small reader,
+  kept until the engine has a typed tileset model (interface request 5), which then replaces it.
+- `TileMap` is an area as corners and edges; `Fits(x, y)` says whether a cell's tile shows
+  what the grids say.
+- `TileSolver` lists the tiles that show given corners, levels and edges exactly. `Pick`
+  takes plain ground before tiles that belong to a group, the same tile each time for a cell.
+- `TileStroke` is one change worked out on a copy: `SetTerrain` and `Raise` at a corner,
+  `SetEdge` on an edge, `SetTile` and `PlaceGroup` on cells are held; `Solve` then gives every
+  cell around a tile. Where no tile shows exactly what is asked, the nearest one is taken and
+  the corners and edges it differs in change with it, outwards, never what was asked for.
+  `Solve` is false when the tileset cannot show it; nothing is then changed. `Command` is the
+  stroke as one history entry over `Tile_ID`, `Tile_Orientation` and `Tile_Height`.
+
+Screen (`client/Editor/EditorScreen.Tiles.cs`, `EditorStage.Ground.cs`):
+
+- **Ground** at the top right of the view turns ground painting on. The object list on the
+  left gives way to **Ground brushes**: the tileset's terrains; *Raise ground* and *Lower
+  ground* where the tileset has height; what can run along edges (roads, walls, streams:
+  whatever the tileset calls its crossers) and *Remove from edge*; *Another tile for the same
+  ground*; and the tileset's features (its groups, named from the talk table).
+- The pointer shows where the brush would act: a corner, an edge, or the cells of a feature.
+  Terrain and edge brushes paint along a drag; the others act once a click. The view shows the
+  stroke as it grows; releasing keeps it as one history entry, Esc gives it up. Q and E (or
+  **Turn feature**) turn the feature to be placed.
+- A stroke the tileset has no tiles for is refused with a sentence in the status bar and
+  changes nothing. In a module opened read-only the brushes mark but do not change.
+- While ground painting is on, clicks do not pick objects. The camera works as before.
+- The view draws the whole area again from the editor's tiles after every change
+  (`EditorStage.Retile`), also after undo and redo, and when an area with unsaved tile
+  changes is shown again.
+
+`tiles-check`:
+
+```
+dotnet openwinter-editor-tool.dll tiles-check <game-root> <user-root> <module>... [--strokes <n per area>]
+```
+
+reads every area of the modules as corners and edges, counts the cells that disagree with a
+neighbour, and tries random strokes. Nothing is written. On Honor Among Thieves CN, Doom of
+Icewind Dale and the game's Chapter 1, 20 strokes of each kind per area: terrain 7337 of 7357
+solved (4.4 cells changed on average), raise 634 of 677 (19.7), lower 630 of 646 (17.6),
+crosser 2754 of 2760 (3.5). No solved stroke left a cell disagreeing with a neighbour.
+
+Limits of this stage:
+
+- No new area, no resizing an area, no changing an area's tileset.
+- Objects keep their height when the ground under them is raised or lowered; walkmesh-bound
+  things (doors in doorways of a replaced tile, objects on a removed bridge) are not moved or
+  warned about.
+- A tile's lights and animation loops are kept as they were when its tile changes; there is
+  nothing to set them with.
+- Raising a corner changes about twenty cells in the game's tilesets: cliffs need room.
+  About one raise in fifteen is refused where the tileset has no way to close the slope.
+- Brush names are the tileset's own words (English in the game's files); features are named
+  from the talk table.
+Run on a copy of Doom of Icewind Dale through the window's own mouse input
+(`--editor-ground`, below), Chinese interface:
+
+- Frosted Pits (8 by 8, a tileset with height): a raise changed 4 tiles, a second raise at
+  the same corner 49, a lower 4, a dragged pit 21, the castle gate feature 15. At Death's Door
+  (16 by 15): dragged floor 7, wall 6, a bridge along three edges 16, a feature 9, a bridge
+  taken off an edge 2. No cell disagreed with a neighbour after any stroke. A stroke took
+  230 to 910 ms from the press to the release, waits of the script included.
+- Undoing every stroke gave the tiles the area was opened with; redoing gave the painted ones.
+- Saved, the module differs from the original in the two `.are` resources only, and opened
+  again Frosted Pits shows the painted tiles.
+- *Another tile for the same ground* changed one tile a click in an interior area and was
+  refused where the tileset has one tile only.
+
+Not tried: a person's hand on the mouse; the painted areas in the game, in OpenWinter's own
+play, or in the original toolset.
+
+## After stage 5: spawn points, creature and item models, blueprints copied into the module
+
+**Spawn points of an encounter.** A selected encounter shows each entry of its
+`SpawnPointList` as a cone standing on its tip, joined to the encounter by a line. The
+points are kept in area coordinates (not relative to the encounter). *Add spawn point* puts
+one in the middle of the view, facing as the last one does; a cone is dragged along the
+ground with the mouse; a click on a cone chooses it and *Remove spawn point* takes that one
+out. Where a cone and a corner of the outline are both under the mouse the nearer one is
+taken, the cone on a tie. Moving the encounter moves its spawn points by the same amount,
+and a duplicated encounter gets its own points beside the original's. Each of these is one
+undoable change (`Commands/SpawnPointEdit.cs`, `EditorScreen.Spawns.cs`,
+`EditorStage.Spawns.cs`).
+
+**Creature and item models.** Creatures placed in the area show as the game draws them:
+body, colours, wings and tail, and what they wear and hold (an entry of `Equip_ItemList` is
+either a whole item or the name of an item blueprint, which is read once and remembered).
+Items show as they lie on the ground. The views are the game's own (`CreatureView`,
+`StaticObjectView`) built from the editor's data; each stands in a holder the editor moves
+and turns, so dragging never builds a model again, and a model is rebuilt only when a field
+that it is made of changes. At most 12 ms of a frame go into building them, the rest on
+later frames. What has a model keeps a small marker; a model that cannot be built leaves
+the full marker and a line in the log. Hiding the layer hides the models
+(`EditorStage.Models.cs`).
+
+**Copy to module.** With a blueprint of the game chosen in the browser, *Copy to module*
+adds it to the module as a resource of its own: the name is the original's (cut to 13
+characters) and the first free three-digit number, `TemplateResRef` is set to that name,
+everything else is as the game has it. The copy appears under *In this module*, can be
+changed like any module blueprint and placed. Undo takes the resource out again, also after
+a save (`Commands/ResourceEdit.cs`, `ModuleFile.AddResource` / `RemoveResource`).
+
+### What was run
+
+On a copy of Honor Among Thieves CN, area `area003` (5 creatures, 66 items, 2 encounters),
+with the window's own mouse events, once with the Chinese and once with the English
+interface (`--editor-small`):
+
+- Models: creatures 5 of 5, items 66 of 66 (placeables 29 of 29, doors 7 of 7 as before),
+  all there when the area was first shown. A creature dragged with the mouse moved.
+- Spawn points of `NW_GiantEvil`: one added, dragged from 22.93, 37.23 to 22.32, 32.26, a
+  second added and removed, the removal undone and redone; the encounter dragged by
+  0.25, 3.44 and both points moved by the same.
+- `nw_battdevour` copied as `nw_battdevour001`: the module's creature blueprints went from
+  110 to 111, the copy was placed and showed its model; undo twice gave 110 again, redo
+  twice 111.
+- Saved, the module differs from the original in `area003.git` and the new
+  `nw_battdevour001.utc` only.
+
+The first run showed a fault that was then fixed: a new spawn point stood where the
+encounter's outline had a corner, and the corner was taken instead of the cone. The drag of
+a spawn point was therefore checked in the second (English) run only.
+
+Not tried: a person's hand on the mouse; the saved module in the game, in OpenWinter's own
+play, or in the original toolset; an area with hundreds of creatures (how long the models
+take); kinds other than creature copied into the module (the code path is the same).
+
+Known limits: a spawn point's facing is only a field (no handle in the view); a copied
+blueprint is not added to a custom palette of the module.
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:
@@ -241,6 +391,19 @@ not in the palette), places the first of the game's creatures, stores and encoun
 one of its triggers on a point of the view, drags a corner of that trigger with real mouse
 events, adds and removes a corner, undoes and redoes, draws a five-corner outline with real
 clicks and Enter, and hides two layers.
+
+`--editor-ground "<strokes>"` turns ground painting on and paints with real mouse events:
+strokes apart by semicolons, each a brush as the log lists them (`terrain:<name>`,
+`crosser:<name>`, `crosser:` to remove, `raise`, `lower`, `feature:<group index>`, `vary`),
+then `@x,y` in tiles from the area's lower left corner and more points after `>` for a drag,
+as in `terrain:water@2,3>4,3;raise@5,5`. An empty value only lists the brushes. Afterwards
+everything is undone and redone. `--editor-area <resref>` shows that area first.
+
+`--editor-small` waits for the creature and item models and prints how many there are,
+drags a creature, selects an item, then on the first encounter of the area (or one of the
+game's, placed first) adds, drags, chooses and removes spawn points, undoes and redoes, and
+drags the encounter; last it copies a creature blueprint of the game into the module
+(`--editor-copy <name.utc>` for a certain one), places the copy, and undoes and redoes both.
 
 More switches for the cases that do not come up by themselves:
 

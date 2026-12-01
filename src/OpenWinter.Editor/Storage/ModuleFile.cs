@@ -75,6 +75,30 @@ public sealed class ModuleFile : IDisposable
     public bool Changed => Archive.Changed || _open.Values.Any(d => d.IsModified());
 
     /// <summary>
+    /// Adds a resource to the module. Given the tree it was edited as before it was taken
+    /// out, that tree is the resource's again. Throws when the name is taken or does not fit.
+    /// </summary>
+    public ErfItem AddResource(string name, ushort type, byte[] data, GffDocument? doc = null)
+    {
+        var item = Archive.Add(name, type, data);
+        if (doc != null) _open[item] = doc;
+        return item;
+    }
+
+    /// <summary>
+    /// Takes a resource out of the module and gives what it held: its bytes as last edited,
+    /// and the tree it was being edited as, if any. Null when there is no such resource.
+    /// </summary>
+    public (byte[] Data, GffDocument? Doc)? RemoveResource(string name, ushort type)
+    {
+        if (Archive.Find(name, type) is not { } item) return null;
+        _open.Remove(item, out var doc);
+        byte[] data = doc != null && doc.IsModified() ? doc.ToBytes() : Archive.Read(item);
+        Archive.Remove(item);
+        return (data, doc);
+    }
+
+    /// <summary>
     /// True for files the editor opens to look at only: the game's own campaign modules
     /// (<c>.nwm</c>), and files the system marks read-only.
     /// </summary>

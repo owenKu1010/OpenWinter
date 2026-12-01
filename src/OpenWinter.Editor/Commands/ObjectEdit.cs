@@ -84,12 +84,17 @@ public static class ObjectEdit
     static float Float(GffStruct node, string label) =>
         node.Find(label) is { Type: GffType.Float, Value: uint bits } ? BitConverter.UInt32BitsToSingle(bits) : 0;
 
-    /// <summary>Moves an object. The outline of a trigger or an encounter is stored relative to its position and goes with it.</summary>
+    /// <summary>
+    /// Moves an object. The outline of a trigger or an encounter is stored relative to its
+    /// position and goes with it; an encounter's spawn points are stored in area coordinates
+    /// and are moved by as much.
+    /// </summary>
     public static IEditCommand Move(AreaObject o, float x, float y, float z, string label = "Move object") => new CompositeCommand(label,
     [
         new SetFieldCommand(o.Node, o.XLabel, GffType.Float, Bits(x), label),
         new SetFieldCommand(o.Node, o.YLabel, GffType.Float, Bits(y), label),
         new SetFieldCommand(o.Node, o.ZLabel, GffType.Float, Bits(z), label),
+        .. SpawnPointEdit.Shift(o, x - o.X, y - o.Y, z - o.Z, label),
     ]);
 
     /// <summary>
@@ -135,6 +140,8 @@ public static class ObjectEdit
         var copy = o.Node.Clone();
         copy.Set(o.XLabel, GffType.Float, Bits(o.X + dx));
         copy.Set(o.YLabel, GffType.Float, Bits(o.Y + dy));
+        // An encounter's spawn points are in area coordinates: the copy's go with it.
+        foreach (var shift in SpawnPointEdit.Shift(new AreaObject(o.Kind, o.Index + 1, copy), dx, dy, 0, label)) shift.Do();
         return (new InsertStructCommand(git.Root, ListOf(o.Kind), o.Index + 1, copy, label), copy);
     }
 

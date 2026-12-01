@@ -2328,3 +2328,55 @@ The outline now has {0} corners. Not saved yet.	外框现在有 {0} 个角。尚
 Move outline point	移动外框的角
 Add outline point	加外框的角
 Remove outline point	移除外框的角
+Paint the area's ground: terrain, height, roads and walls, features. While on, clicks in the view paint; objects are not picked.	画区域的地面：地形、高低、道路与墙、地物。开着的时候，在视图里点击是画地面，不会选中物件。
+Ground brushes	地面笔刷
+Turn feature	转地物
+Turns the feature to be placed a quarter turn. Q and E	把要放的地物转四分之一圈。Q 和 E
+Ground painting is off: clicks pick objects again.	已关闭画地面：点击又是选物件了。
+This area's ground cannot be painted: its tileset or its tile list could not be read.	这个区域的地面没法画：读不到它的地形集或地块表。
+This module is opened to look at only: the brushes show where they would act, but change nothing.	这个模组只能查看：笔刷会标出要画的位置，但不会改动任何东西。
+Choose a brush on the left, then click or drag in the view. Every drag is one change; Ctrl+Z takes it back.	先在左边选一支笔刷，再到视图里点击或拖动。每拖一次算一次改动，Ctrl+Z 可以撤销。
+No tileset could be read for this area.	读不到这个区域的地形集。
+Terrain ({0})	地形（{0}）
+Height	高低
+Raise ground	升高
+Lower ground	降低
+Along edges ({0})	沿地块边（{0}）
+Remove from edge	从边上移除
+Tiles	地块
+Another tile for the same ground	同样地面换一块地块
+Features ({0})	地物（{0}）
+No brush is chosen.	还没选笔刷。
+{0}: click or drag over the corners where tiles meet. The tiles around each corner change to show it.	{0}：在地块相接的角上点击或拖动。每个角周围的地块会跟着换成这种地形。
+Raise: each click lifts the corner under the pointer one level.	升高：每点一下，指针下的角升高一级。
+Lower: each click lowers the corner under the pointer one level.	降低：每点一下，指针下的角降低一级。
+Remove: click or drag along tile edges to take away what crosses them.	移除：沿地块的边点击或拖动，拿掉穿过这条边的东西。
+{0}: click or drag along tile edges; it runs across each edge marked.	{0}：沿地块的边点击或拖动；它会穿过每一条标出的边。
+Each click gives the tile under the pointer another look, where the tileset has more than one for the same ground.	每点一下，指针下的地块换一个样子（地形集里同样地面有不止一块时）。
+{0}: click to place it with its lower left tile under the pointer. The ground around changes to meet it.	{0}：点击放下，它左下角的地块落在指针下。周围的地面会跟着接上。
+The feature is turned {0} degrees.	地物已转 {0} 度。
+Choose a brush on the left first.	请先在左边选一支笔刷。
+This module is opened to look at only.	这个模组只能查看。
+This tileset has no tiles that would show that here.	这个地形集没有能在这里拼出这种地面的地块。
+{0} tiles change. Release to keep it; Esc gives it up.	会改动 {0} 块地块。松开鼠标保留；Esc 放弃。
+The feature does not fit inside the area there.	地物放在那里会超出区域。
+The tileset has no other tile for this ground.	地形集里这种地面没有别的地块可换。
+The ground there is already so: nothing changed.	那里的地面本来就是这样：没有改动。
+Ground painted: {0} tiles changed. Not saved yet.	已画地面：改动了 {0} 块地块。尚未保存。
+Left as it was.	保持原样。
+Paint ground	画地面
+Add spawn point	加出生点
+Remove spawn point	移除出生点
+Gives the selected encounter another place for its creatures to appear, in the middle of the view. Drag its cone to where it belongs.	给选中的遭遇再加一个生物出现的位置，放在画面正中。把它的锥形标记拖到该在的地方。
+Takes the chosen spawn point out of the encounter. With none left, its creatures appear inside the outline.	把选中的出生点从遭遇里拿掉。一个都不剩时，生物会出现在外框之内。
+Added spawn point {0} in the middle of the view. Drag its cone to where it belongs. Not saved yet.	已在画面正中加上第 {0} 个出生点。把它的锥形标记拖到该在的地方。尚未保存。
+Removed the spawn point. Undo brings it back. Not saved yet.	已移除这个出生点。撤销可以拿回来。尚未保存。
+Spawn point {0} to {1}, {2}, {3}. Release to put it there; Esc leaves it where it was.	第 {0} 个出生点移到 {1}、{2}、{3}。放开鼠标就定在那里；按 Esc 留在原处。
+Spawn point {0} of {1} is chosen. Drag it, or use Remove spawn point.	已选第 {0} 个出生点（共 {1} 个）。可以拖动它，或用“移除出生点”。
+Spawn point {0} moved to {1}, {2}, {3}. Not saved yet.	第 {0} 个出生点已移到 {1}、{2}、{3}。尚未保存。
+Move spawn point	移动出生点
+Copy to module	复制到模组
+Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way.	把选中的游戏内建蓝图复制成这个模组自己的蓝图，换一个新名字；之后可以改它的字段，从它放出来的物件都以改过的样子开始。
+Copied {0} into the module as {1}. It is under Blueprints, In this module; change its fields here. Not saved yet.	已把 {0} 复制进模组，名为 {1}。它在“蓝图”的“本模组”之下；可以在这里改它的字段。尚未保存。
+This blueprint is no longer in the module.	这个蓝图已经不在模组里了。
+Copy blueprint to module	把蓝图复制到模组

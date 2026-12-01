@@ -48,8 +48,8 @@ public partial class EditorStage : Node3D
     AreaObject? _selected;
 
     /// <summary>What the model of a placeable or a door was built from; a change of any of it builds the model again.</summary>
-    readonly record struct Look(int Appearance, int Generic, int State);
-    readonly Dictionary<GffStruct, (StaticObjectView? View, Look Look)> _views = new(ReferenceEqualityComparer.Instance);
+    readonly record struct Look(int Appearance, int Generic, int State, int Extra = 0);
+    readonly Dictionary<GffStruct, (Node3D? View, Look Look)> _views = new(ReferenceEqualityComparer.Instance);
     GffStruct? _moving;
     Vector3 _movingTo;
 
@@ -81,6 +81,7 @@ public partial class EditorStage : Node3D
     {
         // With the work light on the area is shown plainly: no fog or haze between the camera and the tiles.
         if (_env != null && _work.Visible) _env.FogEnabled = false;
+        if (_modelsPending) RefreshModels(); // creatures and items are built a few each frame
     }
 
     /// <summary>A plain light from the camera, on top of the area's own lighting.</summary>
@@ -135,12 +136,18 @@ public partial class EditorStage : Node3D
             if (_built.GetParent() == this) RemoveChild(_built);
             _built.QueueFree();
         }
-        _built = _space = _markers = _models = _draft = null;
+        _built = _space = _markers = _models = _draft = _groundMark = null;
+        _sky = null;
+        _sun = null;
+        _plan = null;
         _movingPoint = null;
+        _movingSpawn = _activeSpawn = null;
         _area = null;
         _env = null;
         _pins.Clear();
         _views.Clear();
+        _itemLooks.Clear();
+        _modelsPending = false;
         _moving = null;
     }
 
@@ -195,8 +202,11 @@ public partial class EditorStage : Node3D
             root.AddChild(space);
             var area = AreaView.Build(plan.Area, content, out var env, out var sun);
             space.AddChild(area);
-            root.AddChild(new WorldEnvironment { Environment = env });
+            _sky = new WorldEnvironment { Environment = env };
+            root.AddChild(_sky);
             root.AddChild(sun);
+            _sun = sun;
+            _plan = plan;
             area.Bind(env, sun, content);
             area.SetAllExplored(true); // an editor has no fog of war
             // Placeables and doors are drawn from the editor's data, in RefreshObjects, not from the file.
@@ -265,8 +275,8 @@ public partial class EditorStage : Node3D
             var at = Where(o);
             var pin = new Node3D { Position = at, Visible = !_hidden.Contains(o.Kind) };
             var material = o == _selected ? SelectedMaterial() : Material(o.Kind);
-            // Placeables and doors already show as models; their markers stay small.
-            float size = o.Kind is AreaObjectKind.Placeable or AreaObjectKind.Door ? 0.6f : 1f;
+            // What already shows as a model keeps a small marker.
+            float size = _views.TryGetValue(o.Node, out var model) && model.View != null ? 0.6f : 1f;
             pin.AddChild(new MeshInstance3D { Mesh = _stem, MaterialOverride = material, Position = new Vector3(0, 0, PinHeight / 2), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             pin.AddChild(new MeshInstance3D { Mesh = _head, MaterialOverride = material, Position = new Vector3(0, 0, PinHeight), Scale = Vector3.One * size * (o == _selected ? 1.7f : 1f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             _markers.AddChild(pin);
@@ -275,6 +285,7 @@ public partial class EditorStage : Node3D
             var shift = at - new Vector3(o.X, o.Y, o.Z); // an object being dragged takes its outline along
             var outline = o.Outline().Select(p => new Vector3(p.X, p.Y, p.Z + OutlineLift) + shift).ToList();
             if (o == _selected && _movingPoint is { } held && held < outline.Count) outline[held] = _movingPointTo + new Vector3(0, 0, OutlineLift);
+            AddSpawnMarkers(o, at, shift, pin.Visible, material);
             if (outline.Count < 2) continue;
             var lines = new ImmediateMesh();
             lines.SurfaceBegin(Mesh.PrimitiveType.LineStrip);
@@ -329,8 +340,12 @@ public partial class EditorStage : Node3D
             float d = _camera.UnprojectPosition(world).DistanceTo(screen);
             if (d < bestDistance) { bestDistance = d; best = i; }
         }
+        PickDistance = bestDistance;
         return best;
     }
+
+    /// <summary>How far, on the screen, the last picked corner or spawn point was from the click.</summary>
+    public float PickDistance { get; private set; }
 
     /// <summary>Where a corner of the selected outline is on the screen; null when there is none or it is behind the camera.</summary>
     public Vector2? ScreenOfPoint(int index)
@@ -393,8 +408,16 @@ public partial class EditorStage : Node3D
     {
         if (_models == null || !IsInstanceValid(_models) || _content == null) return;
         var seen = new HashSet<GffStruct>(ReferenceEqualityComparer.Instance);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _modelsPending = false;
         foreach (var o in _objects)
         {
+            if (Modelled(o.Kind))
+            {
+                seen.Add(o.Node);
+                if (!RefreshModelled(o, clock)) _modelsPending = true;
+                continue;
+            }
             if (o.Kind is not (AreaObjectKind.Placeable or AreaObjectKind.Door)) continue;
             seen.Add(o.Node);
             var look = new Look(Number(o.Node, "Appearance"), Number(o.Node, "GenericType"), Number(o.Node, "AnimationState"));
@@ -403,7 +426,7 @@ public partial class EditorStage : Node3D
             float facing = ObjectEdit.Facing(o.Node) ?? 0;
             if (_views.TryGetValue(o.Node, out var had) && had.Look == look)
             {
-                had.View?.ApplyUpdate(new UpdateMessage { Position = position, Facing = facing });
+                (had.View as ObjectView)?.ApplyUpdate(new UpdateMessage { Position = position, Facing = facing });
                 if (had.View != null) had.View.Visible = !_hidden.Contains(o.Kind);
                 continue;
             }
@@ -596,7 +619,7 @@ public partial class EditorStage : Node3D
     {
         _distance = Math.Clamp(_distance * factor, 4f, 600f);
         Place();
-        if (_selected != null && OutlineEdit.Has(_selected.Kind)) RefreshObjects(); // corner handles keep their size on the screen
+        if (_selected != null && OutlineEdit.Has(_selected.Kind)) RefreshObjects(); // corner and spawn point handles keep their size on the screen
     }
 
     void Place()

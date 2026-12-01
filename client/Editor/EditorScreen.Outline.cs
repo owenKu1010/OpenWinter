@@ -48,6 +48,7 @@ public partial class EditorScreen
         _point = null;
         _dragPoint = null;
         EndDraft();
+        DropSpawnState();
     }
 
     // ---- corners ----
@@ -82,9 +83,13 @@ public partial class EditorScreen
     {
         _dragPoint = null;
         _pointMoved = false;
-        if (_readOnly || _saving || Outlined == null || Stage.PickPoint(at) is not { } index) return false;
+        if (_readOnly || _saving || Outlined == null) return false;
+        // A spawn point as near the click as a corner is the one meant: its cone stands above the outline.
+        float spawnAt = Stage.PickSpawn(at) != null ? Stage.PickDistance : float.MaxValue;
+        if (Stage.PickPoint(at) is not { } index || spawnAt <= Stage.PickDistance) return false;
         _dragPoint = _point = index;
-        RefreshOutlineTools();
+        _spawn = null;
+        RefreshObjectTools();
         return true;
     }
 

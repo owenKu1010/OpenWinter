@@ -169,6 +169,52 @@ public partial class EditorScreen
         _status.Text = F("Chosen: {0}. Double-click it, drag it into the view, or press Place blueprint.", name);
     }
 
+    // ---- copying one of the game's into the module ----
+
+    /// <summary>
+    /// The chosen blueprint of the game becomes a blueprint of the module under a new name,
+    /// where its fields can be changed. The copy is then the one shown and the one to place.
+    /// </summary>
+    void CopyBlueprintToModule()
+    {
+        if (_readOnly || _saving || _module == null || _blueprint is not { Stock: true } blueprint) return;
+        var kind = BlueprintPalette.Of(blueprint.Kind);
+        string name;
+        try
+        {
+            if (Stage.Read(rm => rm.Read(blueprint.Name, kind.Type)) is not { } bytes) { _status.Text = F("This resource could not be read: {0}", blueprint.Name); return; }
+            (var command, name) = ResourceEdit.CopyBlueprint(_module, blueprint.Name, kind.Type, bytes, "Copy blueprint to module	" + blueprint.Name);
+            _history.Do(command);
+        }
+        catch (Exception e) when (e is GffFormatException or IOException or InvalidDataException or EndOfStreamException or ArgumentException)
+        {
+            _status.Text = F("This resource could not be read: {0}", blueprint.Name + ": " + e.Message);
+            return;
+        }
+        if (_module.Archive.Find(name, kind.Type) is { } item) ShowResource(item, $"{name}.{kind.Extension}");
+        _status.Text = F("Copied {0} into the module as {1}. It is under Blueprints, In this module; change its fields here. Not saved yet.", blueprint.Name, name);
+    }
+
+    /// <summary>
+    /// Resources came into the module or went out of it (a blueprint copied in, or that
+    /// undone): the lists are read again, and a blueprint that is gone is no longer the one to place.
+    /// </summary>
+    void RefreshIndexIfStale()
+    {
+        if (_module == null || _index == null || _index.ByType.Values.Sum(l => l.Count) == _module.Archive.Items.Count) return;
+        var module = _module;
+        try { _index = Stage.Read(rm => ModuleIndex.Build(module, Talk(rm))) ?? ModuleIndex.Build(module); }
+        catch (Exception e) when (e is GffFormatException or IOException or InvalidDataException or EndOfStreamException) { GD.PrintErr($"[editor] index: {e.Message}"); return; }
+        _stock.Clear();
+        FillBrowser();
+        if (_blueprint is { Stock: false } had && module.Archive.Find(had.Name, BlueprintPalette.Of(had.Kind).Type) == null)
+        {
+            _blueprint = null;
+            ShowNote(had.Name, T("This blueprint is no longer in the module."));
+            RefreshObjectTools();
+        }
+    }
+
     // ---- placing ----
 
     /// <summary>The blueprint's fields, from the module or from the game; null when it cannot be read.</summary>

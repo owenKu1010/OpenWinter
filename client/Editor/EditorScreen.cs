@@ -144,9 +144,15 @@ public partial class EditorScreen : Control
         _browser.ItemCollapsed += Expanded;
         col.AddChild(_browser);
 
+        var objects = Ui.VBox(Palette.Space2);
+        objects.SizeFlagsVertical = SizeFlags.ExpandFill;
+        objects.SizeFlagsStretchRatio = 2;
+        _objectsPart = objects;
+        col.AddChild(objects);
+        col.AddChild(GroundPanel()); // in the objects' place while the ground is painted
+        col = objects;
         col.AddChild(Ui.Section("Objects in this area"));
         _objectTree = MakeTree(1);
-        _objectTree.SizeFlagsStretchRatio = 2;
         _objectTree.ItemSelected += () =>
         {
             if (!_selecting && _objectTree.GetSelected() is { } item && _objectPick.TryGetValue(item.GetInstanceId(), out var o)) SelectObject(o, look: true);
@@ -183,6 +189,7 @@ public partial class EditorScreen : Control
         var tools = Ui.HBox(8);
         tools.MouseFilter = MouseFilterEnum.Ignore;
         corner.AddChild(tools);
+        tools.AddChild(GroundToggle());
         tools.AddChild(LayerMenu());
         var light = new CheckButton { Text = "Work light", ButtonPressed = true, FocusMode = FocusModeEnum.None, TooltipText = "A plain light from the camera, so dark areas can be read. Off shows the area's own lighting." };
         light.Toggled += on => Stage.WorkLight = on;
@@ -529,6 +536,7 @@ public partial class EditorScreen : Control
         if (error == null)
         {
             Stage.SetObjects(_objects, _selectedObject);
+            RefreshGround(); // the file's tiles lack unsaved changes
         }
         if (_quietShow) { _quietShow = false; return; } // shown again after a save, which reports for itself
         _status.Text = error != null
@@ -605,6 +613,7 @@ public partial class EditorScreen : Control
 
     void ViewInput(InputEvent e)
     {
+        if (_ground && GroundInput(e)) return;
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b when _draft != null:
@@ -622,10 +631,10 @@ public partial class EditorScreen : Control
                 {
                     _pressedAt = b.GlobalPosition;
                     // A corner of the selected outline comes before the markers under it.
-                    if (BeginPointPress(b.GlobalPosition)) _dragging = null;
+                    if (BeginPointPress(b.GlobalPosition) || BeginSpawnPress(b.GlobalPosition)) _dragging = null;
                     else BeginPress(b.GlobalPosition);
                 }
-                else if (EndPointPress()) { } // a corner was held: moved, or chosen
+                else if (EndPointPress() || EndSpawnPress()) { } // a corner or a spawn point was held: moved, or chosen
                 else if (EndPress()) { } // a drag ended: the object is where it was let go
                 else if (_pressedAt is { } at && at.DistanceTo(b.GlobalPosition) < 5 && Stage.Pick(b.GlobalPosition) is { } picked) SelectObject(picked, look: false);
                 if (!b.Pressed) _pressedAt = null;
@@ -634,7 +643,7 @@ public partial class EditorScreen : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle } b: _panning = b.Pressed; break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }: Stage.Zoom(0.88f); break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }: Stage.Zoom(1.14f); break;
-            case InputEventMouseMotion m when _pressedAt is { } from && (DragPoint(from, m.GlobalPosition) || Drag(from, m.GlobalPosition)): break;
+            case InputEventMouseMotion m when _pressedAt is { } from && (DragPoint(from, m.GlobalPosition) || DragSpawn(from, m.GlobalPosition) || Drag(from, m.GlobalPosition)): break;
             case InputEventMouseMotion m when _orbiting: Stage.Orbit(m.Relative.X * 0.006f, m.Relative.Y * 0.005f); break;
             case InputEventMouseMotion m when _panning: Stage.Pan(-m.Relative.X, m.Relative.Y); break;
             case InputEventMouseMotion m when _draft != null: DraftHover(m.GlobalPosition); break;
@@ -655,12 +664,13 @@ public partial class EditorScreen : Control
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key || _saving) return;
         var focus = GetViewport().GuiGetFocusOwner();
-        if (key.Keycode == Key.Escape && (CancelPointDrag() || CancelDrag() || CancelDraft())) GetViewport().SetInputAsHandled();
+        if (key.Keycode == Key.Escape && (CancelStroke() || CancelPointDrag() || CancelSpawnDrag() || CancelDrag() || CancelDraft())) GetViewport().SetInputAsHandled();
         else if (key.Keycode is Key.Enter or Key.KpEnter && FinishDraft()) GetViewport().SetInputAsHandled();
         else if (key.Keycode == Key.Backspace && DraftBack()) GetViewport().SetInputAsHandled();
         else if (key.Keycode == Key.D && key.CtrlPressed) { DuplicateSelected(); GetViewport().SetInputAsHandled(); }
         // Delete acts on the object only from the view or the object list, never from a field list.
         else if (key.Keycode == Key.Delete && (focus == _view || focus == _objectTree)) { DeleteSelected(); GetViewport().SetInputAsHandled(); }
+        else if (_ground && key.Keycode is Key.Q or Key.E && !key.CtrlPressed) { TurnFeature(key.Keycode == Key.Q ? 1 : -1); GetViewport().SetInputAsHandled(); }
         else if (key.Keycode == Key.Q && !key.CtrlPressed) { TurnSelected(TurnStep); GetViewport().SetInputAsHandled(); }
         else if (key.Keycode == Key.E && !key.CtrlPressed) { TurnSelected(-TurnStep); GetViewport().SetInputAsHandled(); }
         else if (key.Keycode == Key.S && key.CtrlPressed) { Save(); GetViewport().SetInputAsHandled(); }

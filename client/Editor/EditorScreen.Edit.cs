@@ -440,9 +440,11 @@ public partial class EditorScreen
         RefreshHistory();
         if (_module == null) return;
         _dirty = _module.Changed;
+        RefreshIndexIfStale(); // resources came or went
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();
         ReloadObjects();
+        RefreshGround();
         FillObjects(); // tags and names may have changed
         RefreshChips();
         if (_editing != null) BeginEdit(_editing, CurrentLanguage());

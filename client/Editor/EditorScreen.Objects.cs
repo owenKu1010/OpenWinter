@@ -17,7 +17,7 @@ public partial class EditorScreen
     /// <summary>One press of a turn button or key: a twenty-fourth of a circle.</summary>
     const float TurnStep = MathF.PI / 12;
 
-    Button _addWaypoint = null!, _place = null!, _duplicate = null!, _delete = null!, _turnLeft = null!, _turnRight = null!;
+    Button _addWaypoint = null!, _place = null!, _copyBlueprint = null!, _duplicate = null!, _delete = null!, _turnLeft = null!, _turnRight = null!;
     Button _entryCopy = null!, _entryRemove = null!;
 
     Row? _entryRow;
@@ -42,11 +42,13 @@ public partial class EditorScreen
         var change = add;
         _addWaypoint = Tool(add, "Add waypoint", AddWaypoint, "Puts a new waypoint on the ground in the middle of the view.");
         _place = Tool(add, "Place blueprint", PlaceBlueprint, "Puts the chosen blueprint into the area, in the middle of the view. Choose one under Blueprints; a double click there, or dragging it into the view, places it too.");
+        _copyBlueprint = Tool(add, "Copy to module", CopyBlueprintToModule, "Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way.");
         _duplicate = Tool(change, "Duplicate", DuplicateSelected, "A copy of the selected object beside it. Ctrl+D");
         _delete = Tool(change, "Delete", DeleteSelected, "Takes the selected object out of the area. Undo brings it back. Delete");
         _turnLeft = Tool(change, "Turn left", () => TurnSelected(TurnStep), "Turns the selected object 15 degrees counter-clockwise. Q");
         _turnRight = Tool(change, "Turn right", () => TurnSelected(-TurnStep), "Turns the selected object 15 degrees clockwise. E");
         OutlineTools(change);
+        SpawnTools(change);
         return add;
     }
 
@@ -78,10 +80,12 @@ public partial class EditorScreen
         bool can = _module != null && !_readOnly && !_saving && AreaGit() != null;
         _addWaypoint.Disabled = !can;
         _place.Disabled = !can || _blueprint == null;
+        _copyBlueprint.Disabled = _module == null || _readOnly || _saving || _blueprint is not { Stock: true };
         _duplicate.Disabled = _delete.Disabled = !can || _selectedObject == null;
         _turnLeft.Disabled = _turnRight.Disabled = !can || _selectedObject == null || ObjectEdit.Facing(_selectedObject.Node) == null;
         _entryCopy.Disabled = _entryRemove.Disabled = _module == null || _readOnly || _saving || _entryRow == null;
         RefreshOutlineTools();
+        RefreshSpawnTools();
     }
 
     /// <summary>The shown area's object file, opened for editing; null when the area has none or it cannot be read.</summary>
@@ -281,6 +285,7 @@ public partial class EditorScreen
         {
             "waypoint" => _addWaypoint,
             "place" => _place,
+            "copy-blueprint" => _copyBlueprint,
             "duplicate" => _duplicate,
             "delete" => _delete,
             "left" => _turnLeft,
@@ -288,6 +293,8 @@ public partial class EditorScreen
             "draw" => _drawOutline,
             "add-corner" => _addPoint,
             "remove-corner" => _removePoint,
+            "add-spawn" => _addSpawn,
+            "remove-spawn" => _removeSpawn,
             "entry-copy" => _entryCopy,
             "entry-remove" => _entryRemove,
             _ => null,
