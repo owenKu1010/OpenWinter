@@ -105,6 +105,28 @@ public class EffectsTests
         Assert.Equal(caster.Id, location.RootElement.GetProperty("creator").GetUInt32());
     }
 
+    /// <summary>
+    /// A knockdown applied as instant (PRC's failed jump) is a three-second knockdown, whatever duration is passed:
+    /// listed among the effects while it lasts, then gone, and the creature can be commanded again (parity suite
+    /// instant_knockdown).
+    /// </summary>
+    [DataTheory]
+    [InlineData(0f)]
+    [InlineData(6f)]
+    public void AnInstantKnockdownLastsThreeSeconds(float duration)
+    {
+        var s = Make();
+        var target = s.Spawn("target", new Vector3(15, 5, 0));
+        s.World.System<EffectSystem>().Apply(new Effect { Type = s.K.Knockdown }, s.K.Instant, target, duration);
+        Assert.Single(target.Effects, e => e.Type == s.K.Knockdown && !e.Hidden);
+        Assert.False(target.Commandable);
+        s.Step(2.5f);
+        Assert.False(target.Commandable);
+        s.Step(1f);
+        Assert.DoesNotContain(target.Effects, e => e.Type == s.K.Knockdown);
+        Assert.True(target.Commandable);
+    }
+
     [DataFact]
     public void AppliedAreaEffectSnapshotsItsSpellContextWithoutChangingConstructorValue()
     {

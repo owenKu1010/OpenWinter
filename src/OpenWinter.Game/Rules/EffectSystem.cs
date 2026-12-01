@@ -61,6 +61,8 @@ public sealed partial class EffectSystem : IWorldSystem
         "INVISIBILITY", "SANCTUARY", "ETHEREAL", "CUTSCENEIMMOBILIZE", "CUTSCENE_DOMINATED",
     };
 
+    const float InstantKnockdownSeconds = 3f;
+
     // ---------------------------------------------------------------- applying
 
     /// <summary>ApplyEffectToObject.</summary>
@@ -88,6 +90,13 @@ public sealed partial class EffectSystem : IWorldSystem
                     if (leaf.Floats[0] == 0) continue;
                     leaf.FromInstant = true;
                     Land([leaf], target, k.Temporary, MathF.Abs(6f / leaf.Floats[0]), hidden: false);
+                    continue;
+                }
+                // A knockdown applied as instant is a three-second knockdown whatever duration was passed, listed
+                // like any other (parity instant_knockdown; PRC's failed jump applies it this way).
+                if (leaf.Type == k.Knockdown)
+                {
+                    Land([leaf], target, k.Temporary, InstantKnockdownSeconds, hidden: false);
                     continue;
                 }
                 if (IsInstantAction(k, leaf.Type)) ApplyInstant(leaf, target, durationType, 0);
