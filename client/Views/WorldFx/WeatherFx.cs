@@ -44,8 +44,12 @@ public partial class WeatherFx : Node
     bool _detail;
     double _secondFlash;
 
+    /// <summary>How much of the sky the weather covers now (0 clear, 1 full rain or snow): the stars go out behind it.</summary>
+    public static float Cover { get; private set; }
+
     public void Reset()
     {
+        Cover = 0;
         foreach (var l in _layers) Free(l);
         _layers.Clear();
         _flash?.QueueFree();
@@ -188,6 +192,7 @@ public partial class WeatherFx : Node
     {
         var cam = GetViewport().GetCamera3D();
         float step = (float)delta / _fade;
+        Cover = Density;
         for (int i = _layers.Count - 1; i >= 0; i--)
         {
             var l = _layers[i];

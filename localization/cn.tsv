@@ -2492,6 +2492,10 @@ Low: darker roots, light through the blades, and grass that bends away from crea
 Colour grade	调色
 A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
 Weather detail	天气细节
+Sky	天空
+Soft particles	柔和粒子
+Smoke, fire and mist fade out where they meet the ground and walls instead of ending in a hard line.	烟、火、雾碰到地面和墙壁时逐渐淡出，不再被硬切出一条线。
+The sky changes gradually at dawn and dusk, and stars come out on clear nights.	黎明、黄昏时天空逐渐变化，晴朗的夜晚会有星星。
 Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
 
 # ---- 模组编辑器（N 线） ----
@@ -2576,3 +2580,12 @@ Your Sorcerous Knack is a different spell; that choice can't change.	你的术�
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+
+# ---- 模组转换（主菜单） ----
+Modules	模组
+Convert modules	模组转换
+Install PRC8 into your modules and turn the class and race expansion pack on or off	给你的模组装上 PRC8，开启或关闭职业和种族拓展包
+Install PRC8	装 PRC8
+Class and race expansion pack	职业和种族拓展包
+Convert even with problems	有问题也照转
+No modules found	没有找到模组

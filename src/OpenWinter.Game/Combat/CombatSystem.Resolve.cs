@@ -725,6 +725,8 @@ public sealed partial class CombatSystem
     {
         if (a.Kind == AttackKind.Whirlwind) return "whirlwind";
         var stance = StanceOf(a.Attacker);
+        if (a.Ranged && a.Weapon is { } held && ForkWeaponRange.OneHanded(_world, held.BaseItem)
+            && a.Attacker.Equipment.GetValueOrDefault(EquipSlot.LeftHand) == held) return WeaponStances.Dual + "slasho";
         if (a.Ranged) return stance.Shot.Length > 0 ? stance.Shot : a.Thrown ? "throwr" : "bowshot";
         var baseItems = _world.Resources.TwoDA("baseitems");
         int roll = Random.Shared.Next(1 << 20);
@@ -742,6 +744,6 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.Size, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
     }
 }
