@@ -100,6 +100,8 @@ public sealed class AttackContext
     public int Mighty;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>
     public bool ExtraAttack;
+    /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
+    public bool ViciousStrike;
 
     // ---- situation (rules fill these in Prepare)
     /// <summary>The target can't use its Dexterity bonus (flat-footed, helpless, can't see the attacker).</summary>

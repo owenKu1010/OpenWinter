@@ -74,7 +74,7 @@ public static partial class CreatureRules
     internal static bool IsImmuneByRules(World w, Creature c, int immunity, GameObject? versus)
     {
         if (immunity <= NwRules.ImmunityNone) return false;
-        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)) return true;
+        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity) || Combat.OccultSlayerRules.Immune(c, immunity)) return true;
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;
@@ -106,7 +106,7 @@ public static partial class CreatureRules
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell)
-        + Combat.ForkCompanion.ForceSaveBonus(w, c, spell);
+        + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + Combat.OccultSlayerRules.SaveBonus(w, c, spell);
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;

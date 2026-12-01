@@ -83,6 +83,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>Feat attack queued by ActionUseFeat for the next attack (FEAT_*), or -1.</summary>
         public int PendingFeat = -1;
         public int PendingSubFeat;
+        /// <summary>A readied Vicious Strike: the caster it waits for, until when (<see cref="World.RuleTime"/>) and where it was readied.</summary>
+        public (uint Target, double Until, Vector3 From)? Ready;
         // Per-round allowances.
         public double CounterStart = -100;
         public int AttacksOfOpportunity, Parries, Deflections, Cleaves, CircleKicks;

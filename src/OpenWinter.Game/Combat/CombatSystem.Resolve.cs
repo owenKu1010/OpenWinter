@@ -30,6 +30,7 @@ public sealed partial class CombatSystem
         var tState = State(t);
         Counters(aState);
         Counters(tState);
+        if (a.Kind == AttackKind.Normal && !a.ViciousStrike) aState.Ready = null;
 
         if (a.Ranged && !ConsumeAmmo(a))
         {
