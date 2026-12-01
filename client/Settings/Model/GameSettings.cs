@@ -112,6 +112,10 @@ public sealed class GraphicsSettings
     public bool ColourGrade { get; set; } = true;
     /// <summary>Enhanced style: rain splashes, softly landing snow and lightning that casts shadows.</summary>
     public bool WeatherDetail { get; set; } = true;
+    /// <summary>Enhanced style: dawn and dusk skies fade into each other, and stars come out at night.</summary>
+    public bool SkyDetail { get; set; } = true;
+    /// <summary>Enhanced style: smoke, fire and mist fade out where they meet the ground and walls.</summary>
+    public bool SoftParticles { get; set; } = true;
     /// <summary>Cut a hole through walls and roofs between the camera and the player (the original's keyholing, on by default).</summary>
     public bool Keyholing { get; set; } = true;
     /// <summary>Exposure multiplier (0.5 - 1.5).</summary>
@@ -138,6 +142,10 @@ public sealed class GraphicsSettings
     public bool Graded => Style == VisualStyle.Enhanced && ColourGrade;
     [JsonIgnore]
     public bool DetailedWeather => Style == VisualStyle.Enhanced && WeatherDetail;
+    [JsonIgnore]
+    public bool DetailedSky => Style == VisualStyle.Enhanced && SkyDetail;
+    [JsonIgnore]
+    public bool SoftEdges => Style == VisualStyle.Enhanced && SoftParticles;
 
     internal void Normalize()
     {
@@ -178,6 +186,8 @@ public sealed class GraphicsSettings
         Grass = level switch { 0 => GrassQuality.Original, 1 => GrassQuality.Low, 2 => GrassQuality.Medium, _ => GrassQuality.High };
         ColourGrade = level >= 1;
         WeatherDetail = level >= 1;
+        SkyDetail = level >= 1;
+        SoftParticles = level >= 1;
         TextureFiltering = level switch { 0 => TextureFiltering.Aniso2, 1 => TextureFiltering.Aniso4, 2 => TextureFiltering.Aniso8, _ => TextureFiltering.Aniso16 };
         RenderScale = level == 0 ? 0.77f : 1f;
     }

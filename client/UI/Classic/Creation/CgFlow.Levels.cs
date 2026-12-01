@@ -267,6 +267,8 @@ public abstract partial class CgFlow
         RefreshScreen = Build;
     }
 
+    readonly CgFeatTabs.State _featTabs = new();
+
     void OpenFeats()
     {
         if (ShowScreen("cg_feats", Title(A.Tlk(397))) is not { } p) return;
@@ -279,6 +281,7 @@ public abstract partial class CgFlow
         On("ResetButton", () => { Choice.Feats.Clear(); Validate(); RefreshScreen?.Invoke(); });
         string Icon(int f) => Model?.Feats.GetValueOrDefault(f)?.Icon ?? "";
         string selected = "";
+        CgFeatTabs? tabs = null;
         CgButton FeatRow(int f, string name, string icon, bool add, bool greyed, Action arrow, Action info)
         {
             var row = CgButton.Make(A, "ctl_cg_btn_feat", name, ChargenModel.Icon(A.Content, icon));
@@ -310,11 +313,14 @@ public abstract partial class CgFlow
             int topA = available.Top, topK = known.Top;
             available.Clear();
             known.Clear();
-            if (plan != null && left > 0)
+            bool OnTab(int f) => _featTabs.Tab == "all" || Model.FeatTab(f) == _featTabs.Tab;
+            if (plan != null)
             {
-                // Choosable feats not yet taken, by name; a master feat's choices share one row (its popup lists them).
-                var options = plan.GeneralChoices.Union(plan.BonusChoices).Where(f => !Choice.Feats.Contains(f)).ToList();
-                var groups = options.GroupBy(f => Model.Feats.GetValueOrDefault(f)?.Int("master", -1) ?? -1).ToList();
+                // Choosable feats with a slot left for them, by name; a master feat's choices share one row (its popup lists them).
+                var options = plan.FeatOptions(Choice.Feats).ToList();
+                var locked = _featTabs.Locked ? plan.LockedChoices.Where(l => !Choice.Feats.Contains(l.Feat)).ToList() : new();
+                tabs?.Show(options.Concat(locked.Select(l => l.Feat)).Select(Model.FeatTab).ToHashSet());
+                var groups = options.Where(OnTab).GroupBy(f => Model.Feats.GetValueOrDefault(f)?.Int("master", -1) ?? -1).ToList();
                 var entries = new List<(string Name, Action Add, Action Info, string Icon)>();
                 foreach (var g in groups)
                 {
@@ -326,11 +332,36 @@ public abstract partial class CgFlow
                     else foreach (var f in g)
                     {
                         int id = f;
-                        entries.Add((Model.FeatName(f), () => { Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
+                        entries.Add((Model.FeatName(f), () => { if (Plan?.FeatFits(id, Choice.Feats) != true) return; Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
                     }
                 }
-                foreach (var (name, add, info, icon) in entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
-                    available.Add(FeatRow(-1, name, icon, true, false, add, info));
+                var rows = entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(e => FeatRow(-1, e.Name, e.Icon, true, false, e.Add, e.Info)).ToList();
+                // With the switch on, those whose prerequisites aren't met follow, greyed; what is missing shows at the pointer and in the information.
+                string unmet = UiLanguage.T("Prerequisites not met");
+                var lockedRows = new List<(string Name, string Icon, string Why, Action Info)>();
+                foreach (var g in locked.Where(l => OnTab(l.Feat)).GroupBy(l => Model.Feats.GetValueOrDefault(l.Feat)?.Int("master", -1) ?? -1))
+                {
+                    if (g.Key >= 0 && Model.MasterFeats.TryGetValue(g.Key, out var master) && g.Count() > 1)
+                    {
+                        string each = string.Join("\n", g.Select(l => Model.FeatName(l.Feat) + " - " + LockedWhy(l.Why).Replace("\n", " / ")));
+                        string why = g.Select(l => l.Why).Distinct().Count() == 1 ? LockedWhy(g.First().Why) : "";
+                        lockedRows.Add((master.Name, master.Icon, why, () => ShowInfo("masterfeat", master.Id, master.Icon, $"{unmet}\n{each}\n\n")));
+                    }
+                    else foreach (var l in g)
+                    {
+                        string why = LockedWhy(l.Why);
+                        int id = l.Feat;
+                        lockedRows.Add((Model.FeatName(id), Icon(id), why, () => ShowInfo("feat", id, Icon(id), $"{unmet}\n{why}\n\n")));
+                    }
+                }
+                foreach (var (name, icon, why, info) in lockedRows.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    var row = FeatRow(-1, name, icon, true, true, () => { }, info);
+                    row.TooltipText = why.Length > 0 ? unmet + "\n" + why : unmet;
+                    rows.Add(row);
+                }
+                available.AddAll(rows);
             }
             // Gained automatically (greyed, by name), then the chosen ones in the order taken (c31).
             if (plan != null)
@@ -348,9 +379,12 @@ public abstract partial class CgFlow
             known.ScrollTo(topK);
             Enable("OkButton", FeatsDone());
         }
+        if (available != null && known != null) tabs = new CgFeatTabs(A, p, available, known, _featTabs, () => { available.ScrollTo(0); Build(); });
         Build();
         RefreshScreen = Build;
     }
+
+    static string LockedWhy(string reasons) => OpenWinter.Client.Gameplay.ClassReasonText.FeatChinese(reasons);
 
     /// <summary>A master feat's choices (cg_feats_popup): pick one, OK takes it.</summary>
     void MasterPopup(ChargenEntry master, List<int> subs)
@@ -371,7 +405,7 @@ public abstract partial class CgFlow
         }
         if (p.Get<GuiButton>("OkButton") is { } ok) ok.Pressed += () =>
         {
-            if (picked < 0) return;
+            if (picked < 0 || Plan?.FeatFits(picked, Choice.Feats) != true) return;
             ClosePopup();
             Choice.Feats.Add(picked);
             Validate();
@@ -392,7 +426,7 @@ public abstract partial class CgFlow
         var plan = Plan;
         if (plan == null) return false;
         if (FeatsLeft() == 0) return !plan.ErrorsFor("feats", "feat-prereq").Any();
-        return !plan.GeneralChoices.Union(plan.BonusChoices).Any(f => !Choice.Feats.Contains(f));
+        return !plan.FeatOptions(Choice.Feats).Any();
     }
 
     // ------------------------------------------------------------------ school of magic

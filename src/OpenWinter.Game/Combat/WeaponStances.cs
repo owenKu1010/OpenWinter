@@ -43,9 +43,11 @@ public static class WeaponStances
     /// The stance for a creature of <paramref name="creatureSize"/> (CREATURE_SIZE_*, appearance.2da SIZECATEGORY)
     /// holding <paramref name="right"/> and <paramref name="left"/> (base item rows, -1 for an empty hand).
     /// <paramref name="chainAnimated"/> tells whether a base item's model animates itself (the flails' chain).
+    /// <paramref name="oneHandShooter"/> tells a crossbow shot from one hand: with something in the other hand it is
+    /// held out like a one-handed weapon, else it keeps the crossbow stance.
     /// </summary>
     public static Stance For(TwoDA baseItems, int creatureSize, int right, int left, Func<int, bool>? chainAnimated = null,
-        bool monkeyGrip = false)
+        bool monkeyGrip = false, Func<int, bool>? oneHandShooter = null)
     {
         bool Valid(int row) => row >= 0 && row < baseItems.RowCount;
         int Wield(int row) => Valid(row) ? baseItems.GetInt(row, "WeaponWield", 0) : 0;
@@ -72,6 +74,13 @@ public static class WeaponStances
             ready = "bowrdy";
             shot = "bowshot";
             walk.Add("walk_bowl"); run.Add("run_bowl");
+        }
+        else if (wield == CombatK.WieldCrossbow && left >= 0 && oneHandShooter?.Invoke(right) == true)
+        {
+            prefix = Weapon(left) ? Dual : OneHanded;
+            ready = prefix + "readyr";
+            shot = prefix + "stab";
+            walk.Add("walk_swordr"); run.Add("run_swordr");
         }
         else if (wield == CombatK.WieldCrossbow)
         {

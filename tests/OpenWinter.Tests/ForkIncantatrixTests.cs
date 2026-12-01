@@ -134,6 +134,37 @@ public class ForkIncantatrixTests
     }
 
     [DataFact]
+    public void OneOfTheGroupChosenTakesTheOthersOffTheList()
+    {
+        const int Fighter = 4;
+        int one, two;
+        int level;
+        {
+            var (fx, pc, w) = Setup(); using var _ = fx;
+            level = (pc.Classes.FirstOrDefault(c => c.Class == Fighter)?.Level ?? 0) + 1;
+            var bonus = OpenWinter.Game.Progression.ProgressionRules.Plan(w, pc, new() { Class = Fighter }).BonusFeatChoices;
+            Assert.True(bonus.Count > 2);
+            (one, two) = (bonus.ElementAt(0), bonus.ElementAt(1));
+        }
+        {
+            var (fx, pc, w) = Setup(); using var _ = fx;
+            var source = new MemorySource("group");
+            source.Set(ResKey.Of("fork_pickone", ResType.TwoDA), Encoding.ASCII.GetBytes($"2DA V2.0\n\n   Class Level Feat School\n0  {Fighter} {level} {one} ****\n1  {Fighter} {level} {two} ****\n"));
+            w.Resources.AddFirst(source);
+            List<int> Offered(params int[] chosen)
+            {
+                var choice = new OpenWinter.Game.Progression.LevelChoice { Class = Fighter };
+                choice.Feats.AddRange(chosen);
+                var plan = OpenWinter.Game.Progression.ProgressionRules.Plan(w, pc, choice);
+                return plan.BonusFeatChoices.Union(plan.GeneralFeatChoices).Where(f => f == one || f == two).Order().ToList();
+            }
+            Assert.Equal(new[] { one, two }.Order(), Offered());
+            Assert.Equal([one], Offered(one));                                                // still there, to be taken back
+            Assert.Equal([two], Offered(two));
+        }
+    }
+
+    [DataFact]
     public void MetamagicEffectExtendsASpellAlreadyRunning()
     {
         var (fx, pc, w) = Setup(ExtendFeat, ForkIncantatrix.FeatMetamagicEffect); using var _ = fx;
