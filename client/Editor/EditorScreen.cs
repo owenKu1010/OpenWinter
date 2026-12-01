@@ -67,6 +67,7 @@ public partial class EditorScreen : Control
         middle.AddChild(ViewArea());
         middle.AddChild(PropertyPanel());
         rows.AddChild(StatusBar());
+        WireBlueprintDrag();
 
         Stage.Shown += OnAreaShown;
         _history.Changed += OnHistoryChanged;
@@ -190,10 +191,10 @@ public partial class EditorScreen : Control
         return _view;
     }
 
-    /// <summary>Which kinds of object are marked in the view.</summary>
+    /// <summary>Which kinds of object show in the view: markers, outlines and models.</summary>
     MenuButton LayerMenu()
     {
-        var menu = new MenuButton { Text = "Markers", Flat = false, FocusMode = FocusModeEnum.None, TooltipText = "Choose which kinds of object are marked in the view." };
+        var menu = new MenuButton { Text = "Layers", Flat = false, FocusMode = FocusModeEnum.None, TooltipText = "Choose which kinds of object show in the view: their markers, outlines and models. Hidden kinds cannot be picked." };
         var popup = menu.GetPopup();
         popup.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         popup.HideOnCheckableItemSelection = false;
@@ -320,6 +321,7 @@ public partial class EditorScreen : Control
         if (opened.Resources != null) Stage.Use(opened.Resources);
         if (_index.Name.Length > 0) _title.Text = _index.Name;
 
+        _stock.Clear();
         RefreshChips();
         FillBrowser();
         ClearEdit();
@@ -402,6 +404,8 @@ public partial class EditorScreen : Control
         }
         More(_browser, areaHead, areas.Count);
 
+        FillBlueprints(root, filter);
+
         var resHead = Heading(_browser, root, F("Resources ({0})", filter.Length == 0 ? _module.Archive.Items.Count : _index.ByType.Values.Sum(l => l.Count(i => Match(i.Name)))));
         resHead.Collapsed = filter.Length == 0;
         foreach (var (type, all) in _index.ByType)
@@ -460,7 +464,7 @@ public partial class EditorScreen : Control
     void Forget(Tree tree)
     {
         // Rows of a cleared tree are gone; their actions go with them.
-        if (tree == _browser) _pick.Clear();
+        if (tree == _browser) { _pick.Clear(); _blueprintRows.Clear(); }
         foreach (var id in _lazy.Keys.Where(id => !IsInstanceIdValid(id)).ToList()) _lazy.Remove(id);
     }
 
@@ -505,6 +509,7 @@ public partial class EditorScreen : Control
         _status.Text = F("Building {0}…", area.Name);
         if (!keepCamera)
         {
+            DropOutlineState();
             _selectedObject = null;
             _objects = [];
             if (area.Git != null)
@@ -587,6 +592,7 @@ public partial class EditorScreen : Control
     void SelectObject(AreaObject o, bool look)
     {
         if (_module == null || _area == null) return;
+        if (!ReferenceEquals(o.Node, _selectedObject?.Node)) DropOutlineState();
         _selectedObject = o;
         Stage.Selected = o;
         if (look) Stage.LookAt(o);
@@ -601,8 +607,25 @@ public partial class EditorScreen : Control
     {
         switch (e)
         {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } b when _draft != null:
+                // Drawing an outline: each click is a corner, a double click the end.
+                if (b.Pressed && b.DoubleClick) FinishDraft();
+                else if (b.Pressed) _pressedAt = b.GlobalPosition;
+                else
+                {
+                    if (_pressedAt is { } down && down.DistanceTo(b.GlobalPosition) < 5) DraftClick(b.GlobalPosition);
+                    _pressedAt = null;
+                }
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
-                if (b.Pressed) { _pressedAt = b.GlobalPosition; BeginPress(b.GlobalPosition); }
+                if (b.Pressed)
+                {
+                    _pressedAt = b.GlobalPosition;
+                    // A corner of the selected outline comes before the markers under it.
+                    if (BeginPointPress(b.GlobalPosition)) _dragging = null;
+                    else BeginPress(b.GlobalPosition);
+                }
+                else if (EndPointPress()) { } // a corner was held: moved, or chosen
                 else if (EndPress()) { } // a drag ended: the object is where it was let go
                 else if (_pressedAt is { } at && at.DistanceTo(b.GlobalPosition) < 5 && Stage.Pick(b.GlobalPosition) is { } picked) SelectObject(picked, look: false);
                 if (!b.Pressed) _pressedAt = null;
@@ -611,9 +634,10 @@ public partial class EditorScreen : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle } b: _panning = b.Pressed; break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }: Stage.Zoom(0.88f); break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }: Stage.Zoom(1.14f); break;
-            case InputEventMouseMotion m when _pressedAt is { } from && Drag(from, m.GlobalPosition): break;
+            case InputEventMouseMotion m when _pressedAt is { } from && (DragPoint(from, m.GlobalPosition) || Drag(from, m.GlobalPosition)): break;
             case InputEventMouseMotion m when _orbiting: Stage.Orbit(m.Relative.X * 0.006f, m.Relative.Y * 0.005f); break;
             case InputEventMouseMotion m when _panning: Stage.Pan(-m.Relative.X, m.Relative.Y); break;
+            case InputEventMouseMotion m when _draft != null: DraftHover(m.GlobalPosition); break;
         }
     }
 
@@ -631,7 +655,9 @@ public partial class EditorScreen : Control
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key || _saving) return;
         var focus = GetViewport().GuiGetFocusOwner();
-        if (key.Keycode == Key.Escape && CancelDrag()) GetViewport().SetInputAsHandled();
+        if (key.Keycode == Key.Escape && (CancelPointDrag() || CancelDrag() || CancelDraft())) GetViewport().SetInputAsHandled();
+        else if (key.Keycode is Key.Enter or Key.KpEnter && FinishDraft()) GetViewport().SetInputAsHandled();
+        else if (key.Keycode == Key.Backspace && DraftBack()) GetViewport().SetInputAsHandled();
         else if (key.Keycode == Key.D && key.CtrlPressed) { DuplicateSelected(); GetViewport().SetInputAsHandled(); }
         // Delete acts on the object only from the view or the object list, never from a field list.
         else if (key.Keycode == Key.Delete && (focus == _view || focus == _objectTree)) { DeleteSelected(); GetViewport().SetInputAsHandled(); }

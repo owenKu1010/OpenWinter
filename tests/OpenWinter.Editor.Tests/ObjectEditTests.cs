@@ -167,7 +167,7 @@ public class ObjectEditTests
         Assert.NotNull(blueprint.Find("Comment"));
 
         Assert.Equal(AreaObjectKind.Waypoint, ObjectEdit.PlacedKind("UTW"));
-        Assert.Null(ObjectEdit.PlacedKind("utc"));
+        Assert.Null(ObjectEdit.PlacedKind("nss"));
     }
 
     [Fact]

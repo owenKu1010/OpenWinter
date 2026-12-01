@@ -163,9 +163,8 @@ public static class ObjectEdit
     }
 
     /// <summary>
-    /// The kind of object a blueprint resource places, by its file extension; null for
-    /// blueprints not placed yet (creatures, stores, triggers and encounters carry more than
-    /// their blueprint when placed).
+    /// The kind of object a blueprint resource places, by its file extension; null for a
+    /// resource that is no blueprint.
     /// </summary>
     public static AreaObjectKind? PlacedKind(string extension) => extension.ToLowerInvariant() switch
     {
@@ -174,12 +173,18 @@ public static class ObjectEdit
         "uti" => AreaObjectKind.Item,
         "uts" => AreaObjectKind.Sound,
         "utw" => AreaObjectKind.Waypoint,
+        "utc" => AreaObjectKind.Creature,
+        "utm" => AreaObjectKind.Store,
+        "utt" => AreaObjectKind.Trigger,
+        "ute" => AreaObjectKind.Encounter,
         _ => null,
     };
 
     /// <summary>
     /// Places a blueprint in an area: the blueprint's fields without the two only a blueprint
     /// has, with the resource it came from and a position, at the end of its kind's list.
+    /// A trigger or an encounter starts with a square outline of <see cref="NewOutlineSide"/>
+    /// metres, its first corner on the position.
     /// </summary>
     public static (IEditCommand Command, GffStruct Node) Place(GffDocument git, AreaObjectKind kind, GffStruct blueprint, string resRef, float x, float y, float z, string label = "Place blueprint")
     {
@@ -192,15 +197,28 @@ public static class ObjectEdit
         node.Set(at.YLabel, GffType.Float, Bits(y));
         node.Set(at.ZLabel, GffType.Float, Bits(z));
         if (kind is AreaObjectKind.Door or AreaObjectKind.Placeable) node.Set("Bearing", GffType.Float, Bits(0));
-        else if (kind is AreaObjectKind.Item or AreaObjectKind.Waypoint)
+        else if (kind is AreaObjectKind.Item or AreaObjectKind.Waypoint or AreaObjectKind.Creature or AreaObjectKind.Store)
         {
             node.Set("XOrientation", GffType.Float, Bits(1));
             node.Set("YOrientation", GffType.Float, Bits(0));
         }
         else if (kind == AreaObjectKind.Sound) node.Set("GeneratedType", GffType.Dword, 0u);
+        else if (kind == AreaObjectKind.Trigger)
+        {
+            foreach (var axis in new[] { "XOrientation", "YOrientation", "ZOrientation" }) node.Set(axis, GffType.Float, Bits(0));
+            node.Set("Geometry", GffType.List, OutlineEdit.Square(kind, NewOutlineSide));
+        }
+        else if (kind == AreaObjectKind.Encounter)
+        {
+            node.Set("Geometry", GffType.List, OutlineEdit.Square(kind, NewOutlineSide));
+            if (node.Find("SpawnPointList") == null) node.Set("SpawnPointList", GffType.List, new List<GffStruct>());
+        }
         int end = git.Root.GetList(ListOf(kind)).Count;
         return (new InsertStructCommand(git.Root, ListOf(kind), end, node, label), node);
     }
+
+    /// <summary>The side of the square a newly placed trigger or encounter covers, in metres.</summary>
+    public const float NewOutlineSide = 4f;
 
     /// <summary>A tag not yet used by any object of the area: the base with the first free number.</summary>
     public static string FreeTag(IEnumerable<AreaObject> objects, string tagBase)

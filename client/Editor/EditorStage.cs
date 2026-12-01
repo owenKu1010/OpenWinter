@@ -53,6 +53,17 @@ public partial class EditorStage : Node3D
     GffStruct? _moving;
     Vector3 _movingTo;
 
+    // The selected trigger's or encounter's outline: its corners are handles.
+    /// <summary>How near a click must be to a corner to take hold of it, in screen pixels.</summary>
+    const float CornerRadius = 16;
+    /// <summary>How far outlines are lifted off the ground, where the tiles would otherwise hide them.</summary>
+    const float OutlineLift = 0.15f;
+    int? _activePoint, _movingPoint;
+    Vector3 _movingPointTo;
+    Node3D? _draft;
+    StandardMaterial3D? _cornerMaterial;
+    Mesh? _corner;
+
     public override void _Ready()
     {
         _camera = new Camera3D { Current = true, Fov = 50, Far = 600 };
@@ -85,6 +96,14 @@ public partial class EditorStage : Node3D
     /// The module's resources, opened once and read for every area shown. The stage owns them
     /// from here on and closes them in <see cref="Release"/>.
     /// </summary>
+    /// <summary>Reads from the module's and the game's resources, one reader at a time; default when they are closed.</summary>
+    public T? Read<T>(Func<ResMan, T> read)
+    {
+        var rm = _rm;
+        if (rm == null) return default;
+        lock (_reading) return read(rm);
+    }
+
     public void Use(ResMan rm)
     {
         Release();
@@ -116,7 +135,8 @@ public partial class EditorStage : Node3D
             if (_built.GetParent() == this) RemoveChild(_built);
             _built.QueueFree();
         }
-        _built = _space = _markers = _models = null;
+        _built = _space = _markers = _models = _draft = null;
+        _movingPoint = null;
         _area = null;
         _env = null;
         _pins.Clear();
@@ -252,16 +272,112 @@ public partial class EditorStage : Node3D
             _markers.AddChild(pin);
             _pins[o] = pin;
 
-            var outline = o.Outline();
-            if (outline.Count < 2) continue;
             var shift = at - new Vector3(o.X, o.Y, o.Z); // an object being dragged takes its outline along
+            var outline = o.Outline().Select(p => new Vector3(p.X, p.Y, p.Z + OutlineLift) + shift).ToList();
+            if (o == _selected && _movingPoint is { } held && held < outline.Count) outline[held] = _movingPointTo + new Vector3(0, 0, OutlineLift);
+            if (outline.Count < 2) continue;
             var lines = new ImmediateMesh();
             lines.SurfaceBegin(Mesh.PrimitiveType.LineStrip);
-            // Lifted off the ground a little, where the tiles would otherwise hide it.
-            foreach (var (x, y, z) in outline.Append(outline[0])) lines.SurfaceAddVertex(new Vector3(x, y, z + 0.15f) + shift);
+            foreach (var point in outline.Append(outline[0])) lines.SurfaceAddVertex(point);
             lines.SurfaceEnd();
             _markers.AddChild(new MeshInstance3D { Mesh = lines, MaterialOverride = material, Visible = pin.Visible, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            if (o != _selected || !pin.Visible || !OutlineEdit.Has(o.Kind)) continue;
+            // The selected outline's corners are handles: the chosen one larger and in the accent colour.
+            for (int i = 0; i < outline.Count; i++)
+                _markers.AddChild(Corner(outline[i], i == _activePoint));
         }
+    }
+
+    /// <summary>The size of a corner handle: it keeps about the same size on the screen as the camera moves away.</summary>
+    float CornerSize => Math.Clamp(_distance * 0.011f, 0.22f, 3f);
+
+    MeshInstance3D Corner(Vector3 at, bool active)
+    {
+        _corner ??= new BoxMesh { Size = Vector3.One };
+        _cornerMaterial ??= new StandardMaterial3D { AlbedoColor = new Color("ffd24a"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, NoDepthTest = true };
+        return new MeshInstance3D
+        {
+            Mesh = _corner, Position = at, Scale = Vector3.One * CornerSize * (active ? 1.7f : 1f),
+            MaterialOverride = active ? _cornerMaterial : SelectedMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+    }
+
+    /// <summary>The chosen corner of the selected outline, drawn larger; null for none.</summary>
+    public int? ActivePoint
+    {
+        get => _activePoint;
+        set
+        {
+            if (_activePoint == value) return;
+            _activePoint = value;
+            RefreshObjects();
+        }
+    }
+
+    /// <summary>The corner of the selected object's outline under a point of the screen; null for none.</summary>
+    public int? PickPoint(Vector2 screen)
+    {
+        if (_space == null || !IsInstanceValid(_space) || _selected is not { } o || !OutlineEdit.Has(o.Kind) || _hidden.Contains(o.Kind)) return null;
+        int? best = null;
+        float bestDistance = CornerRadius;
+        var toWorld = _space.GlobalTransform;
+        var outline = o.Outline();
+        for (int i = 0; i < outline.Count; i++)
+        {
+            var world = toWorld * new Vector3(outline[i].X, outline[i].Y, outline[i].Z + OutlineLift);
+            if (_camera.IsPositionBehind(world)) continue;
+            float d = _camera.UnprojectPosition(world).DistanceTo(screen);
+            if (d < bestDistance) { bestDistance = d; best = i; }
+        }
+        return best;
+    }
+
+    /// <summary>Where a corner of the selected outline is on the screen; null when there is none or it is behind the camera.</summary>
+    public Vector2? ScreenOfPoint(int index)
+    {
+        if (_space == null || !IsInstanceValid(_space) || _selected is not { } o || o.Outline() is not { } outline || index < 0 || index >= outline.Count) return null;
+        var world = _space.GlobalTransform * new Vector3(outline[index].X, outline[index].Y, outline[index].Z + OutlineLift);
+        return _camera.IsPositionBehind(world) ? null : _camera.UnprojectPosition(world);
+    }
+
+    /// <summary>Where a point of the area is on the screen.</summary>
+    public Vector2? ScreenOfSpot(Vector3 area)
+    {
+        if (_space == null || !IsInstanceValid(_space)) return null;
+        var world = _space.GlobalTransform * area;
+        return _camera.IsPositionBehind(world) ? null : _camera.UnprojectPosition(world);
+    }
+
+    /// <summary>Shows a corner of the selected outline at another place while it is dragged; null puts it back.</summary>
+    public void ShowPointMoving(int? index, Vector3 to = default)
+    {
+        _movingPoint = index;
+        _movingPointTo = to;
+        RefreshObjects();
+    }
+
+    /// <summary>
+    /// The outline being drawn: the corners clicked so far, and where the pointer now is.
+    /// Null corners end the drawing.
+    /// </summary>
+    public void SetDraft(IReadOnlyList<Vector3>? corners, Vector3? pointer)
+    {
+        if (_draft != null && IsInstanceValid(_draft)) _draft.QueueFree();
+        _draft = null;
+        if (corners == null || _space == null || !IsInstanceValid(_space)) return;
+        _draft = new Node3D { Name = "Draft" };
+        _space.AddChild(_draft);
+        var lift = new Vector3(0, 0, OutlineLift);
+        var line = corners.Select(c => c + lift).ToList();
+        foreach (var c in line) _draft.AddChild(Corner(c, true));
+        if (pointer is { } p) line.Add(p + lift);
+        if (line.Count < 2) return;
+        if (line.Count > 2) line.Add(line[0]); // closed, as it will be
+        var lines = new ImmediateMesh();
+        lines.SurfaceBegin(Mesh.PrimitiveType.LineStrip);
+        foreach (var c in line) lines.SurfaceAddVertex(c);
+        lines.SurfaceEnd();
+        _draft.AddChild(new MeshInstance3D { Mesh = lines, MaterialOverride = _cornerMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     /// <summary>Where an object is drawn: where its data says, or where a drag now holds it.</summary>
@@ -288,6 +404,7 @@ public partial class EditorStage : Node3D
             if (_views.TryGetValue(o.Node, out var had) && had.Look == look)
             {
                 had.View?.ApplyUpdate(new UpdateMessage { Position = position, Facing = facing });
+                if (had.View != null) had.View.Visible = !_hidden.Contains(o.Kind);
                 continue;
             }
             had.View?.QueueFree();
@@ -307,7 +424,7 @@ public partial class EditorStage : Node3D
             {
                 GD.PrintErr($"[editor] model of {o.Kind} [{o.Index}]: {e.Message}"); // the marker still shows where it is
             }
-            if (view != null) _models.AddChild(view);
+            if (view != null) { view.Visible = !_hidden.Contains(o.Kind); _models.AddChild(view); }
             _views[o.Node] = (view, look);
         }
         foreach (var gone in _views.Keys.Where(k => !seen.Contains(k)).ToList())
@@ -382,7 +499,7 @@ public partial class EditorStage : Node3D
     StandardMaterial3D SelectedMaterial() =>
         _selectedMaterial ??= new StandardMaterial3D { AlbedoColor = Colors.White, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, NoDepthTest = true };
 
-    /// <summary>Shows or hides the markers of one kind. Hidden kinds cannot be picked.</summary>
+    /// <summary>Shows or hides one kind: its markers, outlines and models. Hidden kinds cannot be picked.</summary>
     public void SetKindShown(AreaObjectKind kind, bool shown)
     {
         if (shown) _hidden.Remove(kind);
@@ -479,6 +596,7 @@ public partial class EditorStage : Node3D
     {
         _distance = Math.Clamp(_distance * factor, 4f, 600f);
         Place();
+        if (_selected != null && OutlineEdit.Has(_selected.Kind)) RefreshObjects(); // corner handles keep their size on the screen
     }
 
     void Place()

@@ -120,7 +120,7 @@ public partial class EditorScreen
         {
             var doc = _module.Gff(item);
             ShowStruct(title + "  ·  " + doc.FileType.Trim() + " " + doc.Version, doc.Root);
-            if (ObjectEdit.PlacedKind(Aurora.Resources.ResType.Extension(item.Type)) is { } kind) _blueprint = (item, kind);
+            if (ObjectEdit.PlacedKind(Aurora.Resources.ResType.Extension(item.Type)) is { } kind) _blueprint = new Blueprint(item.Name, kind, false);
             RefreshObjectTools();
         }
         catch (GffFormatException e) { ShowNote(title, F("This resource could not be read: {0}", e.Message)); }

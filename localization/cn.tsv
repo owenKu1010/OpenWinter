@@ -2214,8 +2214,6 @@ Choose a module to edit	选择要编辑的模组
 The game's own modules open to look at only; yours can be changed and saved	游戏自带的模组只能查看；你自己的模组可以修改并保存
 Objects in this area	这个区域里的对象
 Click: pick   Drag a marker: move it   Right drag: turn   Middle drag or W A S D: pan   Wheel: zoom   F: whole area	左键：选标记   拖动标记：移动物件   右键拖动：旋转   中键拖动或 W A S D：平移   滚轮：缩放   F：看全区域
-Markers	标记
-Choose which kinds of object are marked in the view.	选择哪些种类的对象要在画面上标出来。
 Doors	门
 Encounter	遭遇
 Sound	声音
@@ -2275,7 +2273,6 @@ Delete	删除
 Duplicate entry	复制项目
 Remove entry	移除项目
 Puts a new waypoint on the ground in the middle of the view.	在视野中央的地面上放一个新路标。
-Puts the blueprint last opened under Resources into the area, in the middle of the view. Open a placeable, door, item, sound or waypoint blueprint there first.	把最近在“资源”里打开的蓝图放进区域，位置在视野中央。请先在那里打开一个可放置物、门、物品、声音或路标的蓝图。
 A copy of the selected object beside it. Ctrl+D	在选中物件旁边放一个副本。Ctrl+D
 Takes the selected object out of the area. Undo brings it back. Delete	把选中的物件从区域里拿掉，撤销可以拿回来。Delete
 Turns the selected object 15 degrees counter-clockwise. Q	把选中的物件逆时针转 15 度。Q
@@ -2298,3 +2295,36 @@ Delete object	删除物件
 Duplicate object	复制物件
 Duplicate list entry	复制清单项目
 Remove list entry	移除清单项目
+Layers	图层
+Choose which kinds of object show in the view: their markers, outlines and models. Hidden kinds cannot be picked.	选择哪些种类的对象要在画面上显示：标记、外框和模型。隐藏的种类点不到。
+Blueprints	蓝图
+In this module ({0})	本模组（{0}）
+Game ({0})	游戏内建（{0}）
+Game, not in its palette ({0})	游戏内建、不在面板分类里（{0}）
+No blueprints of this kind.	没有这一种蓝图。
+A blueprint of this module. Double-click, or drag it into the view, to place it.	本模组的蓝图。双击，或拖进画面，就会放进区域。
+A blueprint of the game. Double-click, or drag it into the view, to place it.	游戏内建的蓝图。双击，或拖进画面，就会放进区域。
+A blueprint of the game: it is not in the module file. Placed in the area, it becomes an object of the module, and its fields can then be changed.	这是游戏内建的蓝图，不在模组文件里。放进区域之后它就是模组里的对象，那时可以改它的字段。
+Chosen: {0}. Double-click it, drag it into the view, or press Place blueprint.	已选：{0}。双击它、把它拖进画面，或按“放置蓝图”。
+Puts the chosen blueprint into the area, in the middle of the view. Choose one under Blueprints; a double click there, or dragging it into the view, places it too.	把选中的蓝图放进区域，位置在视野中央。先在“蓝图”里选一个；在那里双击，或把它拖进画面，也会放置。
+Placed {0} with a square outline. Drag its corners, or press Draw outline to draw it anew. Not saved yet.	已放置 {0}，外框先是一个方形。可以拖它的角，或按“画外框”重新画。尚未保存。
+Draw outline	画外框
+Finish outline	完成外框
+Add corner	加一个角
+Remove corner	移除这个角
+Draws the selected trigger's or encounter's outline anew: click its corners on the ground in order, then Enter or a double click. Esc gives it up.	重新画选中的触发区或遭遇的外框：依次在地面上点出各个角，再按 Enter 或双击。Esc 放弃。
+Adds a corner to the outline, halfway to the next one after the chosen corner.	在选中的角和下一个角的正中间加一个角。
+Takes the chosen corner out of the outline. An outline keeps at least three.	把选中的角从外框里拿掉。外框至少保留三个角。
+Added a corner halfway to the next one. Drag it to where it belongs. Not saved yet.	已在到下一个角的中点加了一个角。把它拖到该在的位置。尚未保存。
+Removed the corner. Undo brings it back. Not saved yet.	已移除这个角。撤销可以恢复。尚未保存。
+Corner {0} to {1}, {2}, {3}. Release to put it there; Esc leaves it where it was.	第 {0} 个角移到 {1}, {2}, {3}。放开鼠标就放在那里；Esc 留在原处。
+Corner {0} of {1} is chosen. Drag it, or use Add corner and Remove corner.	已选第 {0} 个角（共 {1} 个）。可以拖动它，或用“加一个角”“移除这个角”。
+Corner {0} moved to {1}, {2}, {3}. Not saved yet.	第 {0} 个角已移到 {1}, {2}, {3}。尚未保存。
+Drawing an outline: click its corners on the ground in order. Enter or a double click finishes, Backspace takes the last corner back, Esc gives it up.	正在画外框：依次在地面上点出各个角。Enter 或双击完成，Backspace 退回上一个角，Esc 放弃。
+The outline was left as it was.	外框保持原样。
+{0} corners so far. Enter or a double click finishes; Backspace takes the last one back.	已有 {0} 个角。Enter 或双击完成；Backspace 退回上一个。
+An outline needs at least three corners; {0} so far. Esc gives it up.	外框至少要三个角，现在有 {0} 个。Esc 放弃。
+The outline now has {0} corners. Not saved yet.	外框现在有 {0} 个角。尚未保存。
+Move outline point	移动外框的角
+Add outline point	加外框的角
+Remove outline point	移除外框的角

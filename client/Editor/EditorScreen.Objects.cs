@@ -20,8 +20,6 @@ public partial class EditorScreen
     Button _addWaypoint = null!, _place = null!, _duplicate = null!, _delete = null!, _turnLeft = null!, _turnRight = null!;
     Button _entryCopy = null!, _entryRemove = null!;
 
-    /// <summary>The resource now shown, when it is a blueprint that can be placed in the area.</summary>
-    (ErfItem Item, AreaObjectKind Kind)? _blueprint;
     Row? _entryRow;
 
     // The fields now shown, to show them again when entries were added or removed.
@@ -43,11 +41,12 @@ public partial class EditorScreen
         add.AddThemeConstantOverride("v_separation", 6);
         var change = add;
         _addWaypoint = Tool(add, "Add waypoint", AddWaypoint, "Puts a new waypoint on the ground in the middle of the view.");
-        _place = Tool(add, "Place blueprint", PlaceBlueprint, "Puts the blueprint last opened under Resources into the area, in the middle of the view. Open a placeable, door, item, sound or waypoint blueprint there first.");
+        _place = Tool(add, "Place blueprint", PlaceBlueprint, "Puts the chosen blueprint into the area, in the middle of the view. Choose one under Blueprints; a double click there, or dragging it into the view, places it too.");
         _duplicate = Tool(change, "Duplicate", DuplicateSelected, "A copy of the selected object beside it. Ctrl+D");
         _delete = Tool(change, "Delete", DeleteSelected, "Takes the selected object out of the area. Undo brings it back. Delete");
         _turnLeft = Tool(change, "Turn left", () => TurnSelected(TurnStep), "Turns the selected object 15 degrees counter-clockwise. Q");
         _turnRight = Tool(change, "Turn right", () => TurnSelected(-TurnStep), "Turns the selected object 15 degrees clockwise. E");
+        OutlineTools(change);
         return add;
     }
 
@@ -82,6 +81,7 @@ public partial class EditorScreen
         _duplicate.Disabled = _delete.Disabled = !can || _selectedObject == null;
         _turnLeft.Disabled = _turnRight.Disabled = !can || _selectedObject == null || ObjectEdit.Facing(_selectedObject.Node) == null;
         _entryCopy.Disabled = _entryRemove.Disabled = _module == null || _readOnly || _saving || _entryRow == null;
+        RefreshOutlineTools();
     }
 
     /// <summary>The shown area's object file, opened for editing; null when the area has none or it cannot be read.</summary>
@@ -136,19 +136,6 @@ public partial class EditorScreen
         _history.Do(command);
         SelectNode(node);
         _status.Text = F("Added waypoint {0}. Drag its marker to where it belongs. Not saved yet.", tag);
-    }
-
-    void PlaceBlueprint()
-    {
-        if (_readOnly || _saving || _module == null || _blueprint is not { } blueprint || AreaGit() is not { } git) return;
-        GffStruct root;
-        try { root = _module.Gff(blueprint.Item).Root; }
-        catch (Exception e) when (e is GffFormatException or IOException) { _status.Text = F("This resource could not be read: {0}", e.Message); return; }
-        var at = NewSpot();
-        var (command, node) = ObjectEdit.Place(git, blueprint.Kind, root, blueprint.Item.Name, at.X, at.Y, at.Z, "Place blueprint\t" + blueprint.Item.Name);
-        _history.Do(command);
-        SelectNode(node);
-        _status.Text = F("Placed {0}. Drag its marker to where it belongs. Not saved yet.", blueprint.Item.Name);
     }
 
     void DuplicateSelected()
@@ -298,6 +285,9 @@ public partial class EditorScreen
             "delete" => _delete,
             "left" => _turnLeft,
             "right" => _turnRight,
+            "draw" => _drawOutline,
+            "add-corner" => _addPoint,
+            "remove-corner" => _removePoint,
             "entry-copy" => _entryCopy,
             "entry-remove" => _entryRemove,
             _ => null,

@@ -33,7 +33,8 @@ public partial class Main
     /// --editor-text narrows the lists; --editor-set "Label=text" changes a top-level field of
     /// the area's .are; --editor-objects adds, drags, turns, copies and deletes objects
     /// (--editor-place name.utp places that blueprint, --editor-entry "List,index" copies and
-    /// removes a list entry of the selected object); --editor-save then saves. Saving writes
+    /// removes a list entry of the selected object); --editor-palette places the game's
+    /// blueprints and reshapes a trigger's outline; --editor-save then saves. Saving writes
     /// the module: run it on a copy.
     /// </summary>
     async Task CaptureEditor(string dir)
@@ -87,6 +88,8 @@ public partial class Main
         }
 
         if (_args.ContainsKey("editor-objects")) await CaptureEditorObjects(dir, editor, stage);
+
+        if (_args.ContainsKey("editor-palette")) await CaptureEditorPalette(dir, editor, stage);
 
         if (_args.ContainsKey("editor-save"))
         {
@@ -208,6 +211,100 @@ public partial class Main
         }
         GD.Print($"[editor] objects at the end: {Count()}; unsaved changes: {editor.Dirty}");
     }
+
+    /// <summary>
+    /// Development (--editor-palette): the blueprint palette, the game's blueprints placed, a
+    /// trigger's outline reshaped and drawn anew through the window's own mouse input, and a layer hidden.
+    /// </summary>
+    async Task CaptureEditorPalette(string dir, EditorScreen editor, EditorStage stage)
+    {
+        string Count() => string.Join(" ", editor.DevObjects.GroupBy(o => o.Kind).Select(g => $"{g.Key}:{g.Count()}"));
+        string Outline() => editor.DevSelected is { } o ? string.Join(" ", o.Outline().Select(p => $"({p.X:0.0},{p.Y:0.0})")) : "none";
+        string Sel() => editor.DevSelected is { } o ? $"{o.Kind} [{o.Index}] '{o.Tag}' at {o.X:0.00}, {o.Y:0.00}, {o.Z:0.00}" : "none";
+        async Task Click(Vector2 at)
+        {
+            EditorMove(at, false);
+            await Wait(0.05);
+            EditorClick(at, true);
+            await Wait(0.08);
+            EditorClick(at, false);
+            await Wait(0.15);
+        }
+        GD.Print($"[editor] palette (module/game palette/game unlisted): {editor.DevPaletteCounts()}");
+        GD.Print($"[editor] objects before: {Count()}");
+        stage.Frame();
+        stage.Zoom(0.45f);
+        await Wait(0.5);
+
+        editor.DevOpenBlueprints(OpenWinter.Editor.Browse.AreaObjectKind.Creature);
+        await Wait(0.4);
+        await Shot(dir, "palette_1_open");
+
+        foreach (var kind in new[] { OpenWinter.Editor.Browse.AreaObjectKind.Creature, OpenWinter.Editor.Browse.AreaObjectKind.Store, OpenWinter.Editor.Browse.AreaObjectKind.Encounter })
+        {
+            string? name = editor.DevFirstStock(kind);
+            bool chosen = name != null && editor.DevChooseBlueprint(name);
+            bool placed = chosen && editor.DevObjectTool("place");
+            GD.Print($"[editor] {kind}: {name ?? "none"} chosen {chosen}, placed {placed}; selected {Sel()}; outline {Outline()}");
+            await Wait(0.4);
+        }
+        await Shot(dir, "palette_2_placed");
+
+        // A trigger, dropped on a point of the view as a drag from the palette ends.
+        string? trigger = editor.DevFirstStock(OpenWinter.Editor.Browse.AreaObjectKind.Trigger);
+        bool got = trigger != null && editor.DevChooseBlueprint(trigger);
+        var centre = stage.ScreenCentre;
+        editor.DevDropBlueprint(centre + new Vector2(-60, 40));
+        await Wait(0.5);
+        GD.Print($"[editor] Trigger: {trigger ?? "none"} chosen {got}; dropped: selected {Sel()}; outline {Outline()}");
+        await Shot(dir, "palette_3_trigger");
+
+        if (editor.DevSelected is { } t && OpenWinter.Editor.Commands.OutlineEdit.Has(t.Kind))
+        {
+            if (stage.ScreenOfPoint(2) is { } from)
+            {
+                var to = from + new Vector2(90, -50);
+                EditorClick(from, true);
+                await Wait(0.1);
+                for (int i = 1; i <= 8; i++) { EditorMove(from.Lerp(to, i / 8f)); await Wait(0.05); }
+                await Wait(0.2);
+                await Shot(dir, "palette_4_corner_dragging");
+                EditorClick(to, false);
+                await Wait(0.4);
+                GD.Print($"[editor] corner 3 dragged: chosen corner {editor.DevPoint}; outline {Outline()}");
+            }
+            else GD.Print("[editor] corner 3 is not on the screen");
+            GD.Print($"[editor] add corner: {editor.DevObjectTool("add-corner")}; outline {Outline()}");
+            await Wait(0.3);
+            await Shot(dir, "palette_5_corner_added");
+            GD.Print($"[editor] remove corner: {editor.DevObjectTool("remove-corner")}; outline {Outline()}");
+            editor.DevUndo();
+            GD.Print($"[editor] undo: outline {Outline()}");
+            editor.DevRedo();
+
+            GD.Print($"[editor] draw outline: {editor.DevObjectTool("draw")}, drawing {editor.DevDrafting}");
+            foreach (var off in new[] { new Vector2(-150, -90), new Vector2(120, -110), new Vector2(170, 60), new Vector2(0, 130), new Vector2(-170, 70) })
+                await Click(centre + off);
+            EditorMove(centre + new Vector2(-160, -20), false);
+            await Wait(0.3);
+            await Shot(dir, "palette_6_drawing");
+            EditorKey(Godot.Key.Enter);
+            await Wait(0.5);
+            GD.Print($"[editor] drawn: drawing {editor.DevDrafting}; selected {Sel()}; outline {Outline()}");
+            await Shot(dir, "palette_7_drawn");
+        }
+
+        stage.SetKindShown(OpenWinter.Editor.Browse.AreaObjectKind.Placeable, false);
+        stage.SetKindShown(OpenWinter.Editor.Browse.AreaObjectKind.Door, false);
+        await Wait(0.4);
+        await Shot(dir, "palette_8_layers_hidden");
+        stage.SetKindShown(OpenWinter.Editor.Browse.AreaObjectKind.Placeable, true);
+        stage.SetKindShown(OpenWinter.Editor.Browse.AreaObjectKind.Door, true);
+        GD.Print($"[editor] objects after: {Count()}; unsaved changes: {editor.Dirty}");
+    }
+
+    static void EditorMove(Vector2 at, bool held) =>
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at, ButtonMask = held ? MouseButtonMask.Left : 0 });
 
     static void EditorMove(Vector2 at) =>
         Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left });
