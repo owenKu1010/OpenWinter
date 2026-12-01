@@ -150,4 +150,35 @@ public class PackageSpellPickTests
         Assert.DoesNotContain(ProgressionRules.Plan(w, c, choice).Errors, e => e.Code == "spells");
         Assert.Equal(pick.PerLevel[1], choice.Spells[1].Count);
     }
+
+    [DataFact]
+    public void ACharacterWhoseKnownSpellsWereLostPicksThemAgainWithoutALevel()
+    {
+        var (w, c) = Npc(NwRules.ClassSorcerer);
+        var sorc = c.Classes.Single();
+        Assert.Equal(-1, SpellRelearn.OwedClass(w, c));
+        int had0 = sorc.KnownSpells[0].Count, had1 = sorc.KnownSpells[1].Count;
+        for (int lvl = 0; lvl < 10; lvl++) sorc.KnownSpells[lvl].Clear();
+
+        Assert.Equal(NwRules.ClassSorcerer, SpellRelearn.OwedClass(w, c));
+        var pick = SpellRelearn.Owed(w, c, sorc)!;
+        Assert.Equal(had0, pick.PerLevel[0]);
+        Assert.Equal(had1, pick.PerLevel[1]);
+        // Nothing chosen, too few, or a spell off the list: refused, nothing learnt.
+        Assert.NotEmpty(SpellRelearn.Learn(w, c, NwRules.ClassSorcerer, new()));
+        var choice = SpellRelearn.Recommended(w, c, NwRules.ClassSorcerer);
+        var wrong = choice.ToDictionary(k => k.Key, k => k.Value.ToList());
+        wrong[1][0] = pick.Choices[0][0];
+        Assert.Contains(SpellRelearn.Learn(w, c, NwRules.ClassSorcerer, wrong), e => e.Code == "spells");
+        Assert.Empty(sorc.KnownSpells[0]);
+
+        Assert.Empty(SpellRelearn.Learn(w, c, NwRules.ClassSorcerer, choice));
+        Assert.Equal(had0, sorc.KnownSpells[0].Count);
+        Assert.Equal(had1, sorc.KnownSpells[1].Count);
+        Assert.Equal(-1, SpellRelearn.OwedClass(w, c));
+        // A class that learns nothing from a known table is never owed.
+        var (w2, wiz) = Npc(NwRules.ClassWizard);
+        for (int lvl = 0; lvl < 10; lvl++) wiz.Classes.Single().KnownSpells[lvl].Clear();
+        Assert.Equal(-1, SpellRelearn.OwedClass(w2, wiz));
+    }
 }
