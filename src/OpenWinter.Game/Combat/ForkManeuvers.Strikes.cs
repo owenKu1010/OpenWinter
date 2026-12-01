@@ -51,7 +51,7 @@ public sealed partial class CombatSystem
         foreach (var fighter in new[] { c, target })
         {
             State(fighter).LastHostile = _world.Time;
-            if (!fighter.InCombat) { fighter.InCombat = true; _world.MarkChanged(fighter); PrcManeuvers.RefreshOnEncounterStart(_world, fighter); }
+            Engage(fighter, fighter == c ? target : c);
         }
         State(target).LastAttacker = c.Id;
         Society.SocietyService.SetLastHostileActor(_world, target, c);
