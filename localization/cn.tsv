@@ -2328,3 +2328,14 @@ Casting	施法
 Psionic	灵能
 Show feats you do not qualify for	显示未满足前置条件的专长
 Prerequisites not met	未满足前置条件
+
+# ---- 建角选语言 ----
+The languages you learnt besides those of your race, one for each point of Intelligence bonus.	除种族语言外学会的语言，智力调整值每有一点可选一种。
+Choose all of your languages.	请把可选的语言选满。
+You speak the languages of your race. For each point of Intelligence bonus you choose one more, from those your race or class may learn. Later levels can buy more with skill points. Some classes require a language.	你会说自己种族的语言。智力调整值每有一点，可以从种族或职业能学的语言里多选一种。以后升级可以花技能点再学。有些职业要求会某种语言。
+You already speak: {0}	已经会说：{0}
+You can choose {0} languages.	你可以选 {0} 种语言。
+That language is not available to you.	你不能学这种语言。
+Available languages	可选的语言
+Languages you speak	已会的语言
+Languages to choose	还能选的数量

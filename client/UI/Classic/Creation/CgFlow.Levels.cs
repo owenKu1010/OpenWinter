@@ -213,6 +213,60 @@ public abstract partial class CgFlow
 
     // ------------------------------------------------------------------ feats
 
+    /// <summary>The languages are the only step left (the package took care of the rest).</summary>
+    protected bool LanguagesOnly;
+
+    /// <summary>A new character's languages, on the feat screen's two lists: those to choose from, and those spoken.</summary>
+    void OpenLanguages()
+    {
+        if (ShowScreen("cg_feats", Title(UiLanguage.T("Languages"))) is not { } p) return;
+        var available = CgList.Attach(p, "AvailBox");
+        var known = CgList.Attach(p, "KnownBox");
+        var remaining = p.Get<GuiLabel>("RemainLabel");
+        foreach (var (tag, text) in new[] { ("AvailTitle", "Available languages"), ("KnownTitle", "Languages you speak"), ("TGuiLabel", "Languages to choose") })
+            if (p.Get<GuiLabel>(tag) is { } label) label.Text = UiLanguage.T(text);
+        int Left() => (Plan?.LanguageSlots ?? 0) - Choice.Languages.Count;
+        On("OkButton", () =>
+        {
+            if (Left() != 0) return;
+            bool only = LanguagesOnly;
+            LanguagesOnly = false;
+            if (only) { CurrentStep = null; LevelStepsDone(); } else NextStep();
+        });
+        On("CancelButton", () => { LanguagesOnly = false; LevelStepsCancelled(); });
+        if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
+        On("ResetButton", () => { Choice.Languages.Clear(); Validate(); RefreshScreen?.Invoke(); });
+        CgButton Row(string name, bool add, bool greyed, Action arrow)
+        {
+            var row = CgButton.Make(A, "ctl_cg_btn_feat", name, null);
+            row.Greyed = greyed;
+            RowButton(row, "addremovebutton", add ? "ctl_cg_btn_right" : "ctl_cg_btn_left", arrow).Disabled = greyed;
+            return row;
+        }
+        void Build()
+        {
+            if (Plan is not { } plan || available == null || known == null) return;
+            if (remaining != null) remaining.Text = Left().ToString();
+            int topA = available.Top, topK = known.Top;
+            available.Clear();
+            known.Clear();
+            foreach (var (id, name) in plan.LanguageChoices)
+                if (!Choice.Languages.Contains(id))
+                    available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            foreach (var (_, name) in plan.OwnLanguages) known.Add(Row(name, false, true, () => { }));
+            foreach (var l in Choice.Languages)
+            {
+                int id = l;
+                known.Add(Row(plan.LanguageChoices.FirstOrDefault(c => c.Id == id).Name ?? "", false, false, () => { Choice.Languages.Remove(id); Validate(); Build(); }));
+            }
+            available.ScrollTo(topA);
+            known.ScrollTo(topK);
+            Enable("OkButton", Left() == 0);
+        }
+        Build();
+        RefreshScreen = Build;
+    }
+
     void OpenFeats()
     {
         if (ShowScreen("cg_feats", Title(A.Tlk(397))) is not { } p) return;

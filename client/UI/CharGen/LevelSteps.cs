@@ -103,6 +103,42 @@ public sealed class LevelSteps
         return b;
     }
 
+    // ------------------------------------------------------------------ languages
+
+    public Control Languages()
+    {
+        var box = Ui.VBox(10);
+        box.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        var plan = Plan();
+        if (plan == null) { box.AddChild(Waiting()); return box; }
+        var chosen = Choice().Languages;
+        int left = plan.LanguageSlots - chosen.Count;
+        box.AddChild(Budget("Languages", left, plan.LanguageSlots,
+            plan.OwnLanguages.Count > 0 ? UiLanguage.F("You already speak: {0}", string.Join(UiLanguage.T(", "), plan.OwnLanguages.Select(l => l.Name))) : "", left == 0));
+        var (scroll, grid) = WizardFrame.CardGrid(2);
+        scroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "languages");
+        box.AddChild(scroll);
+        foreach (var (id, name) in plan.LanguageChoices)
+        {
+            var card = SelectCard.Create(name, "");
+            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            card.CustomMinimumSize = new Vector2(0, 48);
+            card.Selected = chosen.Contains(id);
+            card.Pressed += () =>
+            {
+                if (!chosen.Remove(id))
+                {
+                    if (chosen.Count >= plan.LanguageSlots) chosen.RemoveAt(0);      // the oldest makes room
+                    chosen.Add(id);
+                }
+                Changed?.Invoke();
+            };
+            grid.AddChild(card);
+        }
+        return box;
+    }
+
     // ------------------------------------------------------------------ skills
 
     public Control Skills()

@@ -126,6 +126,7 @@ public partial class ClassicCharGen : CgFlow
                 using var doc = JsonDocument.Parse(m.Json);
                 var root = doc.RootElement;
                 _plan = LevelPlanView.Parse(root.GetProperty("plan"));
+                if (_plan.TrimLanguages(_n.Level)) Validate();
                 _identity = root.GetProperty("identity").EnumerateArray().Select(e => (e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? "")).ToList();
                 _record = root.TryGetProperty("sheet", out var sh) && sh.ValueKind == JsonValueKind.Object ? sh.Clone() : null;
                 if (_plan.Auto is { } auto && _pendingAuto != null)

@@ -969,7 +969,7 @@ public sealed partial class GameServer : IWorldOutput
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
-        Progression.ForkLanguages.Offer(World, creature);
+        Progression.ForkLanguages.Offer(World, creature, entering: true);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);

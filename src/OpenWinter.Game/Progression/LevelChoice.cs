@@ -29,6 +29,8 @@ public sealed class LevelChoice
     public string FamiliarName = "", CompanionName = "";
     /// <summary>packages.2da row the build follows (recorded as StartingPackage at creation), or -1.</summary>
     public int Package = -1;
+    /// <summary>The languages learnt at creation (fork_language.2da rows; see <see cref="ForkLanguages"/>).</summary>
+    public List<int> Languages = new();
     /// <summary>武术（军道/剑圣）：升级时用一个新招式换掉一个已知招式（法术 id，-1 = 不换）。</summary>
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
 
@@ -49,6 +51,8 @@ public sealed class LevelChoice
         c.Companion = Int(e, "companion", -1);
         c.PnpFamiliars = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out var pf) && pf.ValueKind == JsonValueKind.True;
         c.Package = Int(e, "package", -1);
+        if (e.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Array)
+            foreach (var v in tongues.EnumerateArray().Take(31)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
         c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
         c.FamiliarName = Str(e, "familiarName");
@@ -103,7 +107,7 @@ public sealed class LevelChoice
         domain1 = Domain1, domain2 = Domain2, school = School, barred = Barred,
         familiar = Familiar, familiarName = FamiliarName, pnpFamiliars = PnpFamiliars,
         companion = Companion, companionName = CompanionName,
-        package = Package,
+        package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
     };
 }

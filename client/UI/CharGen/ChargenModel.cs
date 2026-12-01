@@ -163,6 +163,9 @@ public sealed class LevelPlanView
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
     /// <summary>How many schools the chosen specialist must give up.</summary>
     public int BarredSchools;
+    /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
+    public int LanguageSlots;
+    public List<(int Id, string Name)> OwnLanguages = new(), LanguageChoices = new();
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
 
@@ -197,6 +200,16 @@ public sealed class LevelPlanView
         public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0);
     }
 
+    /// <summary>Drops the chosen languages a changed race, class or Intelligence no longer allows; true when any went.</summary>
+    public bool TrimLanguages(OpenWinter.Game.Progression.LevelChoice choice)
+    {
+        int had = choice.Languages.Count;
+        choice.Languages.RemoveAll(l => LanguageChoices.All(c => c.Id != l));
+        if (choice.Languages.Count > LanguageSlots) choice.Languages.RemoveRange(LanguageSlots, choice.Languages.Count - LanguageSlots);
+        return choice.Languages.Count != had;
+    }
+
+    public bool HasLanguages => LanguageSlots > 0;
     public bool HasSpells => Spells.Any(s => s.Needed);
     public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
@@ -217,6 +230,12 @@ public sealed class LevelPlanView
             PickFamiliar = p.GetProperty("pickFamiliar").GetBoolean(),
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };
+        if (p.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Object)
+        {
+            v.LanguageSlots = tongues.GetProperty("slots").GetInt32();
+            foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
+                foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
+        }
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));
         var sp = p.GetProperty("skillPoints");
         v.SkillAvailable = sp.GetProperty("available").GetInt32();

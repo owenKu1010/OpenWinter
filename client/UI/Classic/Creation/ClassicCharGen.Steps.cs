@@ -399,7 +399,13 @@ public partial class ClassicCharGen
         {
             if (selected < 0) return;
             ChoosePackage(selected);
-            _afterAuto = () => Taken(MainStep.Packages);
+            // A package says nothing about languages: those are asked for all the same.
+            _afterAuto = () =>
+            {
+                if (!StepWanted(LevelStep.Languages) || _n.Level.Languages.Count == _plan?.LanguageSlots) { Taken(MainStep.Packages); return; }
+                LanguagesOnly = true;
+                OpenStep(LevelStep.Languages);
+            };
             Recommend("all");
         });
         // Configure Packages walks through the choices, the package's as the starting point (c24).
