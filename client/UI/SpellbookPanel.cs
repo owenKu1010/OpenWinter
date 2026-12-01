@@ -38,6 +38,8 @@ public partial class SpellbookPanel : UiTheme.Window
     readonly List<(int Meta, string Group, int Flags, int Levels)> _picks = new();
     /// <summary>What the server called each metamagic value it sent (a value can be several metamagic together).</summary>
     readonly Dictionary<int, string> _metaNames = new();
+    /// <summary>What each metamagic button is called, by its value, for the line above the spell list.</summary>
+    readonly Dictionary<int, string> _pickNames = new();
     bool _prepare;
     /// <summary>「一键 buff」页：右栏列清单、可拖入、可逐条移除。</summary>
     bool _buffPage;
@@ -1005,6 +1007,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 {
                 // The button says "Still" for the metamagic, which elsewhere is another word: ask for it as "Stilled".
                 string metaName = S(m, "name") == "Still" ? "Stilled" : S(m, "name");
+                _pickNames[I(m, "meta")] = metaName;
                 _metaRow.AddChild(MetaToggle(metaName, I(m, "meta"), S(m, "group"), UiLanguage.F("Prepare with {0}: uses a slot {1} level(s) higher", UiLanguage.T(metaName), I(m, "levels")), GameIcon(S(m, "icon")), I(m, "flags", I(m, "meta")), I(m, "levels")));
             }
         }
@@ -1038,7 +1041,7 @@ public partial class SpellbookPanel : UiTheme.Window
             var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
             if (_meta != 0) available = available.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
-                : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, UiLanguage.T(MetaNames.First(x => x.Bit == _meta).Name).ToLowerInvariant()) : "")}", Ui.TextStyle.Caption);
+                : $"{(spellbook ? UiLanguage.T("From your spellbook") : UiLanguage.T("Available"))}{(_meta != 0 ? $" · " + UiLanguage.F("level {0} spells, {1}", baseLevel, MetaCaption.Of(_picks.Select(p => p.Meta), m => _pickNames.TryGetValue(m, out var n) ? UiLanguage.T(n).ToLowerInvariant() : null)) : "")}", Ui.TextStyle.Caption);
             _list.AddChild(cap);
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 8);
