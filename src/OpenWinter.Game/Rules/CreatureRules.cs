@@ -436,7 +436,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
-        return Math.Max(bab + (epic + 1) / 2, BabFloor(c));
+        return Math.Max(bab + (epic + 1) / 2, BabFloor(c)) + Combat.KensaiRules.Instilled(c, 0);
     }
 
     /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression; the nwn2-epic-attacks mod counts epic BAB and drops the monk progression).</summary>
@@ -455,7 +455,7 @@ public static partial class CreatureRules
         if (nwn2) bab += (epic + 1) / 2;
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
-        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
+        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20)) + Combat.KensaiRules.Instilled(c, 0);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
         if (!nwn2 && monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
@@ -487,7 +487,7 @@ public static partial class CreatureRules
         int total = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) total += ClassTable(w, cls, "SavingThrowTable").GetInt(lvl - 1, SaveColumns[save]);
-        return total + epic / 2;
+        return total + epic / 2 + Combat.KensaiRules.Instilled(c, save);
     }
 
     /// <summary>
@@ -624,6 +624,7 @@ public static partial class CreatureRules
         total += save switch { NwRules.SaveFort => c.FortBonus, NwRules.SaveReflex => c.RefBonus, _ => c.WillBonus };
         total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
+        if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save);
     }
@@ -967,7 +968,7 @@ public static partial class CreatureRules
         int total = SkillRankBase(c, skill);
         int ability = NwRules.AbilityFromLabel(skills.Get(skill, "KeyAbility"));
         total += SkillAbilityModifier(w, c, skill, ability, owned);
-        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill);
+        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill);
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;
