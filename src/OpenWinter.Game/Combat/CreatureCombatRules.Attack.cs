@@ -258,8 +258,7 @@ public sealed partial class CreatureCombatRules
             case CombatK.SpecialSap: return RI("SAP_TO_HIT_MODIFIER", -4);
             case CombatK.SpecialStunningFist: return RI("STUNNING_FIST_TO_HIT_MODIFIER", -4);
         }
-        if (SmiteApplies(a)) return Math.Max(0, Mod(c, NwRules.AbilityCha));
-        return 0;
+        return (SmiteApplies(a) ? Math.Max(0, Mod(c, NwRules.AbilityCha)) : 0) + HunterOfTheDeadRules.SmiteAttack(a);
     }
 
     /// <summary>Smite Evil against an evil target, Smite Good against a good one.</summary>

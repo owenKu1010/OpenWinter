@@ -30,6 +30,7 @@ public sealed partial class CombatSystem
         var tState = State(t);
         Counters(aState);
         Counters(tState);
+        if (a.Kind == AttackKind.Normal && !a.ViciousStrike) aState.Ready = null;
 
         if (a.Ranged && !ConsumeAmmo(a))
         {
@@ -209,7 +210,9 @@ public sealed partial class CombatSystem
                 StudiedDeathAttack(o);
                 BreachPowerResistance(o);
                 KensaiHit(o);
+                DisruptingHit(o);
             }
+            if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
@@ -269,6 +272,7 @@ public sealed partial class CombatSystem
         HitPoints.Kill(_world, t, att.Id);
         _world.System<KillRewards>().Flush(t);
         o.Killed = HitPoints.IsDead(t);
+        if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
         // Floated over the attacker for its player, not written to the chat window (parity/visual scene coupdegrace).
         if (att is { IsPC: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
@@ -533,7 +537,7 @@ public sealed partial class CombatSystem
             int imm = CreatureRules.ImmunityForSaveType(saveType);
             if (imm > 0 && CreatureRules.IsImmune(_world, c, imm, versus)) return 2;
         }
-        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType);
+        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);
         int roll = Dice.Roll(20);
         return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
     }

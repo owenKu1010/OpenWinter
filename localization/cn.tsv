@@ -2608,3 +2608,5 @@ You break free of the grapple ({0} vs. {1}).	你挣脱了擒抱（{0} 对 {1}）
 You fail to break free ({0} vs. {1}).	你没能挣脱（{0} 对 {1}）。
 Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1}）。
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
+Smite Undead	破亡斩
+Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。

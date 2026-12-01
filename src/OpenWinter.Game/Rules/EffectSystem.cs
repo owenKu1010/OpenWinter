@@ -199,6 +199,14 @@ public sealed partial class EffectSystem : IWorldSystem
             leaf.AppliedAt = now;
             leaf.ExpiresAt = durationType == k.Temporary ? now + leaf.Duration : 0;
             leaf.Hidden = hidden;
+            if (durationType == k.Permanent && !hidden && Combat.HunterOfTheDeadRules.DrainSeconds(_world, target, leaf) is { } drained)
+            {
+                // Sealed Life: goes after a day, without taking its link with it.
+                leaf.DurationType = k.Temporary;
+                leaf.Duration = drained;
+                leaf.ExpiresAt = now + drained;
+                leaf.LinkId = NewLinkId();
+            }
             if (durationType == k.Temporary) PersistLanding(leaf);
             if (!Admit(k, leaf, target)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
@@ -210,6 +218,7 @@ public sealed partial class EffectSystem : IWorldSystem
             target.Effects.Insert(EffectOrder.InsertAt(target.Effects, leaf.Type), leaf);
             _tracked.Add(target);
             added.Add(leaf);
+            Combat.HunterOfTheDeadRules.Landed(_world, target, leaf);
         }
         // Clients show some conditions on the body (GameServer.ConditionFlags).
         if (added.Count > 0) _world.MarkChanged(target);
@@ -366,6 +375,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void ApplyInstant(Effect e, GameObject target, int durationType, float duration)
     {
         var k = K;
+        bool alive = !HitPoints.IsDead(target);
         if (e.Type == k.Heal) ApplyHeal(_world.System<Spells.SpellSystem>().AdjustHeal(e, target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
@@ -388,6 +398,7 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.DisappearAppear) DisappearAppear(target, e);
         else if (e.Type == k.Appear) Notify("appear", target, new { animation = e.Ints[0] });
         // Other effect types do nothing when applied instantly, like the original.
+        if (alive && (e.Type == k.Damage || e.Type == k.Death)) Combat.HunterOfTheDeadRules.SpellDealt(_world, target, e);
     }
 
     void OnApplied(Effect e, GameObject target)
@@ -863,6 +874,7 @@ public sealed partial class EffectSystem : IWorldSystem
             EffectId = e.UniqueId,
             SpellId = e.SpellId,
             CasterLevel = e.CasterLevel,
+            SwapEnergy = Math.Max(0, e.SwapEnergy),
             ExpiresAt = expiresAt,
         };
         aoe.Scripts["OnObjEnter"] = e.Strings[0].Length > 0 ? e.Strings[0] : table.Get(row, "ONENTER");
@@ -886,7 +898,8 @@ public sealed partial class EffectSystem : IWorldSystem
             id = aoe.Id, aoe = row, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         });
-        StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false);
+        // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
+        _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
     }
 
