@@ -85,6 +85,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>Smite Undead goes with the pending Smite Evil (Hunter of the Dead).</summary>
         public bool PendingUndead;
         public int PendingSubFeat;
+        /// <summary>A readied Vicious Strike: the caster it waits for, until when (<see cref="World.RuleTime"/>) and where it was readied.</summary>
+        public (uint Target, double Until, Vector3 From)? Ready;
         // Per-round allowances.
         public double CounterStart = -100;
         public int AttacksOfOpportunity, Parries, Deflections, Cleaves, CircleKicks;

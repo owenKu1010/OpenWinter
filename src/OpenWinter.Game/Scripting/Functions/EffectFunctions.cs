@@ -353,7 +353,7 @@ static class EffectFunctions
 
     [NwFunc("GetHasSpellEffect")]
     static object? HasSpellEffect(Call c) =>
-        c.Obj(1) is { } o && EffectQueries.HasSpell(o, c.I(0)) ? 1 : 0;
+        c.Obj(1) is { } o && (EffectQueries.HasSpell(o, c.I(0)) || Combat.OccultSlayerRules.SeemsUndetectable(c.World, c.Self, o, c.I(0))) ? 1 : 0;
 
     // ------------------------------------------------------------------ applying / removing
 
