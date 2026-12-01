@@ -5,8 +5,10 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// Thirst and hunger, where there is no water (OW_DRY on an area or trigger) or no food (OW_BARREN) to be had.
 /// Without water a creature goes a day and as many hours as its Constitution (24 hours more for each in its local int
-/// OW_DRY_DAYS or the racialtypes.2da column ForkPnpDryDays), half of it in marked heat; then each hour a Constitution check,
-/// DC 10 and 1 more for each one before, or 1d6 nonlethal damage. Without food it goes three days, and then makes the same checks
+/// OW_DRY_DAYS or the racialtypes.2da column ForkPnpDryDays); in marked heat (Sandstorm) 12, 6 or 3 hours and its Constitution in
+/// hours, in unearthly heat its Constitution alone, in burning heat half of that, and it drinks a portion more for each step of heat.
+/// Then each hour a Constitution check, DC 10 and 1 more for each one before, or 1d6 nonlethal damage, lethal once that has knocked
+/// it out. Without food it goes three days, and then makes the same checks
 /// each day. The damage fatigues it, and doesn't heal until it has had what it lacked.
 /// It helps itself when it must from an item it carries with the local int OW_WATER or OW_FOOD (so many portions, and
 /// OW_WATER_MAX again where there is water; a Small creature takes half a portion); when a script sets its local int OW_DRINK or
@@ -23,6 +25,8 @@ public sealed partial class ForkWeatherSystem
         BarrenLocal = "OW_BARREN", HungerLocal = "OW_HUNGER_HOURS", FoodLocal = "OW_FOOD", EatLocal = "OW_EAT", HungerDamageLocal = "OW_HUNGER_NL",
         CreateWaterLocal = "OW_CREATE_WATER", CreateFoodLocal = "OW_CREATE_FOOD";
     const string RestedLocal = "OW_UNTIL_REST_DRY";
+    /// <summary>The hours beside the Constitution score, by the severity of the heat.</summary>
+    static readonly int[] DryHours = [Day, 12, 6, 3, 0, 0];
     const int Day = 24, FoodLimit = 3 * Day, NeedDc = 10, ForageDc = 10, ForagePer = 2, SizeSmall = 2, Whole = 2;
 
     /// <summary>One of the two needs: where it goes unmet, what counts it, what meets it.</summary>
@@ -42,18 +46,18 @@ public sealed partial class ForkWeatherSystem
     readonly Need _hunger = new(BarrenLocal, HungerLocal, FoodLocal, EatLocal, HungerDamageLocal, 24 * 60,
         "You eat some of your provisions.", "You are weak with hunger.");
 
-    /// <summary>Hours the creature can go without water.</summary>
-    public int DryLimit(Creature c) => Day + CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)
+    /// <summary>Hours the creature can go without water, in heat of a severity.</summary>
+    public int DryLimit(Creature c, int heat = 0) => DryHours[heat] + CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon) / (heat >= Burning ? 2 : 1)
         + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDryDays", 0));
 
     /// <summary>Time without food and water: whether the creature has gone without either for too long.</summary>
-    (bool Parched, bool Starved) Needs(Creature c, double seconds, bool hot)
+    (bool Parched, bool Starved) Needs(Creature c, double seconds, int heat)
     {
         var ints = c.Locals.Ints;
         Serve(c);
         bool without = c.Locals.Floats.ContainsKey(DryLocal) || c.Locals.Floats.ContainsKey(HungerLocal);
         bool fed = without && !ints.ContainsKey(RestedLocal) && Forages(c);
-        bool parched = Go(c, _thirst, seconds, hot ? 2 : 1, DryLimit(c), fed), starved = Go(c, _hunger, seconds, 1, FoodLimit, fed);
+        bool parched = Go(c, _thirst, seconds, 1 + heat, DryLimit(c, heat), fed), starved = Go(c, _hunger, seconds, 1, FoodLimit, fed);
         without = c.Locals.Floats.ContainsKey(DryLocal) || c.Locals.Floats.ContainsKey(HungerLocal);
         if (without == ints.ContainsKey(RestedLocal)) return (parched, starved);
         if (without) ints[RestedLocal] = 1;
@@ -62,7 +66,8 @@ public sealed partial class ForkWeatherSystem
         return (parched, starved);
     }
 
-    bool Go(Creature c, Need need, double seconds, int rate, int limit, bool fed)
+    /// <summary>Lets time pass for a need that takes so many <paramref name="portions"/> to last the <paramref name="limit"/> in hours.</summary>
+    bool Go(Creature c, Need need, double seconds, int portions, int limit, bool fed)
     {
         var floats = c.Locals.Floats;
         bool given = c.Locals.Ints.Remove(need.Given);
@@ -75,12 +80,14 @@ public sealed partial class ForkWeatherSystem
             return false;
         }
         if (given || fed) Meet(c, need);
-        floats[need.Hours] = floats.GetValueOrDefault(need.Hours) + (float)(seconds * 1000 / _world.Clock.HourMs * rate);
+        floats[need.Hours] = floats.GetValueOrDefault(need.Hours) + (float)(seconds * 1000 / _world.Clock.HourMs);
         c.Locals.Touch(need.Hours);
         if (floats[need.Hours] <= limit) return false;
         if (Consume(c, need.Portions))
         {
+            float left = floats[need.Hours] - (float)limit / portions;
             Meet(c, need);
+            if (portions > 1 && left > 0) floats[need.Hours] = left;
             Tell(c, need.Took);
             return false;
         }
@@ -89,6 +96,11 @@ public sealed partial class ForkWeatherSystem
         want.SinceCheck = 0;
         if (ConstitutionCheck(c, NeedDc + want.Checks++)) return true;
         int amount = Dice(6);
+        if (need == _thirst && Hurt(c, need.Damage) > 0 && Senseless(c))
+        {
+            HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [1] = amount }, 0, ignoreReductions: true);
+            return true;
+        }
         SetHurt(c, need.Damage, Hurt(c, need.Damage) + amount);
         Nonlethal.Add(_world, c, amount);
         Tell(c, need.Suffers);
@@ -153,7 +165,7 @@ public sealed partial class ForkWeatherSystem
                 Meet(o, _hunger);
                 Meet(o, _thirst);
             }
-            else if (water >= needs && o.Locals.Floats.ContainsKey(DryLocal))
+            else if (water >= (needs *= 1 + Heat(o, out _)) && o.Locals.Floats.ContainsKey(DryLocal))
             {
                 water -= needs;
                 Meet(o, _thirst);

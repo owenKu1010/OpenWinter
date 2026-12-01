@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
@@ -186,17 +187,79 @@ public class ForkHazardTests
         weather.Pass(pc, 1);
         Assert.Equal((0, 0), (Nonlethal.Of(pc), ForkFatigue.Level(w, pc)));
 
-        area.Locals.Ints["OW_HEAT"] = 1;                                 // twice as fast in the heat
+        area.Locals.Ints["OW_HEAT"] = 1;                                 // sooner in the heat
+        Assert.Equal((22, 16, 13, 10, 5), (weather.DryLimit(pc, 1), weather.DryLimit(pc, 2), weather.DryLimit(pc, 3), weather.DryLimit(pc, 4), weather.DryLimit(pc, 5)));
         pc.Locals.Ints["OW_DRINK"] = 1;
         weather.Pass(pc, 1);
         Resist(w, pc, "DAMAGE_IMMUNITY_INCREASE", 256, 100);             // (the heat itself is not the matter)
-        weather.Pass(pc, Hours(w, 16.9));                               // not yet
+        weather.Pass(pc, Hours(w, 21.9));                               // not yet
         weather.Pass(pc, weather.Seconds(60));
         Assert.Equal(1, Nonlethal.Of(pc));
         area.Locals.Ints.Clear();
         weather.Pass(pc, 1);
         Assert.Equal(3, skin.Locals.Ints["OW_WATER"]);                   // filled where there is water
         Assert.False(pc.Locals.Floats.ContainsKey("OW_DRY_HOURS"));
+    }
+
+    [DataFact]
+    public void HeatTakesMoreWaterAndTheDryLoseHitPointsToIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        area.Locals.Ints["OW_DRY"] = 1;
+        area.Locals.Ints["OW_HEAT"] = 1;
+        pc.Locals.Ints["OW_HEAT_SAVE"] = 100;
+        weather.Dice = sides => sides == 20 ? 2 : 1;                     // saves against the heat, fails Constitution checks
+        var skin = new Item();
+        skin.Locals.Ints["OW_WATER"] = 2;
+        pc.Inventory.Add(skin);
+        weather.Pass(pc, Hours(w, 22.5));
+        Assert.Equal(1, skin.Locals.Ints["OW_WATER"]);
+        Assert.Equal(11.5, pc.Locals.Floats["OW_DRY_HOURS"], 2);         // half of what it needs
+        weather.Pass(pc, Hours(w, 11));
+        Assert.Equal((0, 0), (skin.Locals.Ints["OW_WATER"], Nonlethal.Of(pc)));
+        weather.Pass(pc, Hours(w, 11));
+        Assert.Equal(1, Nonlethal.Of(pc));
+
+        int hp = HitPoints.Current(pc);
+        weather.Dice = _ => 1;                                           // dehydrated: what heat does is lethal
+        pc.Locals.Ints["OW_DRY_DAYS"] = 9;                               // (and no thirst meanwhile)
+        pc.Locals.Ints.Remove("OW_HEAT_SAVE");
+        area.Locals.Ints["OW_HEAT"] = 2;
+        weather.Pass(pc, 0.1);
+        Nonlethal.Add(w, pc, 1);
+        pc.Locals.Ints["OW_THIRST_NL"] = 1;
+        weather.Pass(pc, weather.Seconds(10));
+        Assert.Equal(hp - 1, HitPoints.Current(pc));
+
+        pc.Locals.Ints.Remove("OW_DRY_DAYS");                            // knocked out by thirst
+        area.Locals.Ints.Remove("OW_HEAT");
+        pc.Locals.Floats["OW_DRY_HOURS"] = 99;
+        pc.Locals.Ints["OW_THIRST_NL"] = hp + 10;
+        Nonlethal.Add(w, pc, hp + 10);
+        int total = Nonlethal.Of(pc);
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal((total, hp - 2), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+    }
+
+    [DataTheory]
+    [InlineData(3, 1, 1)]                                                // in 10 minutes
+    [InlineData(180, 1, 1)]
+    [InlineData(181, 1, 1)]                                              // in a round, the 1d4 without a save
+    [InlineData(211, 0, 3)]
+    public void ExtremeHeatHurtsEveryTenMinutesAndWorseEveryRound(int mark, int worn, int lost)
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        pc.Area!.Locals.Ints["OW_HEAT"] = mark;
+        if (mark > 180) pc.Locals.Ints["OW_HEAT_SAVE"] = 100;
+        double time = mark > 180 ? 6 : weather.Seconds(10);
+        int hp = HitPoints.Current(pc);
+        weather.Pass(pc, time - 1);
+        Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        weather.Pass(pc, 1);
+        Assert.Equal((worn, hp - lost), (Nonlethal.Of(pc), HitPoints.Current(pc)));
     }
 
     [DataFact]
@@ -284,6 +347,112 @@ public class ForkHazardTests
         Assert.False(ally.Locals.Floats.ContainsKey("OW_DRY_HOURS") || ally.Locals.Floats.ContainsKey("OW_HUNGER_HOURS"));
         Assert.True(pc.Locals.Floats["OW_HUNGER_HOURS"] < 1);
         Assert.False(pc.Locals.Ints.ContainsKey("OW_CREATE_FOOD") || pc.Locals.Ints.ContainsKey("OW_CREATE_WATER"));
+    }
+
+    /// <summary>Changes a row of one of the module's tables.</summary>
+    static void Table(World w, string name, int row, params (string Column, string Value)[] cells)
+    {
+        var lines = Encoding.Latin1.GetString(w.Resources.Read(name, ResType.TwoDA)!).Replace("\r", "").Split('\n').ToList();
+        int header = lines.FindIndex(1, l => l.Trim().Length > 0);
+        static List<string> Cells(string line) => Regex.Matches(line, "\"[^\"]*\"|\\S+").Select(m => m.Value).ToList();
+        var columns = Cells(lines[header]);
+        var missing = cells.Select(x => x.Column).Where(x => !columns.Contains(x)).ToList();
+        var rows = lines.Skip(header + 1).Where(l => l.Trim().Length > 0).Select(l => Cells(l).Concat(missing.Select(_ => "****")).ToList()).ToList();
+        columns.AddRange(missing);
+        while (rows.Count <= row) rows.Add([rows.Count.ToString(), .. columns.Select(_ => "****")]);
+        foreach (var (column, value) in cells) rows[row][1 + columns.IndexOf(column)] = value;
+        var source = new MemorySource("weather " + name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.Latin1.GetBytes("2DA V2.0\r\n\r\n " + string.Join(" ", columns) + "\r\n"
+            + string.Join("\r\n", rows.Select(r => string.Join(" ", r))) + "\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void TheRaceTableAddsToSavesAndTimeWithoutWater()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        int cold = weather.SaveBonus(pc, cold: true), heat = weather.SaveBonus(pc, cold: false), dry = weather.DryLimit(pc);
+        Table(w, "racialtypes", pc.Race, ("ForkPnpColdSave", "4"), ("ForkPnpHeatSave", "3"), ("ForkPnpDryDays", "1"));
+        Assert.Equal((cold + 4, heat + 3, dry + 24), (weather.SaveBonus(pc, cold: true), weather.SaveBonus(pc, cold: false), weather.DryLimit(pc)));
+        pc.Area!.Locals.Ints["OW_DRY"] = 1;
+        weather.Pass(pc, Hours(w, dry + 20));
+        Assert.Equal(0, Nonlethal.Of(pc));                               // the day more
+        weather.Pass(pc, Hours(w, 5));
+        Assert.Equal(1, Nonlethal.Of(pc));
+        pc.Race = 5;                                                     // another race has none of it
+        Assert.Equal((cold, heat), (weather.SaveBonus(pc, cold: true), weather.SaveBonus(pc, cold: false)));
+        Assert.Equal(24 + CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon), weather.DryLimit(pc));
+    }
+
+    [DataTheory]
+    [InlineData(0, "OW_HEAT", 1, 1)]
+    [InlineData(0, "OW_HEAT", 90, 0)]                                    // not over 90
+    [InlineData(0, "OW_HEAT", 91, 1)]
+    [InlineData(ForkWeatherSystem.HeatEndurance, "OW_HEAT", 1, 0)]
+    [InlineData(ForkWeatherSystem.HeatEndurance, "OW_HEAT", 2, 1)]       // in part: each hour
+    [InlineData(ForkWeatherSystem.HeatEndurance, "OW_HEAT", 120, 0)]
+    [InlineData(ForkWeatherSystem.HeatEndurance, "OW_HEAT", 121, 1)]
+    [InlineData(ForkWeatherSystem.HeatEndurance, "OW_COLD", 1, 1)]
+    [InlineData(ForkWeatherSystem.ImprovedHeatEndurance, "OW_HEAT", 2, 0)]
+    [InlineData(ForkWeatherSystem.HeatEndurance, "OW_HEAT", 3, 1)]
+    [InlineData(ForkWeatherSystem.ImprovedHeatEndurance, "OW_HEAT", 3, 0)]
+    [InlineData(ForkWeatherSystem.ImprovedHeatEndurance, "OW_HEAT", 160, 0)]
+    [InlineData(ForkWeatherSystem.ImprovedHeatEndurance, "OW_HEAT", 180, 0)]
+    [InlineData(ForkWeatherSystem.ImprovedHeatEndurance, "OW_HEAT", 181, 1)]   // unearthly: in part
+    [InlineData(ForkWeatherSystem.ColdEndurance, "OW_COLD", 1, 0)]
+    [InlineData(ForkWeatherSystem.ColdEndurance, "OW_COLD", 2, 1)]
+    [InlineData(ForkWeatherSystem.ColdEndurance, "OW_HEAT", 1, 1)]
+    public void EnduranceFeatsSpareTheSavesUpToTheirTemperature(int feat, string mark, int value, int hurt)
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Table(w, "feat", ForkWeatherSystem.HeatEndurance, ("LABEL", "HeatEndurance"));
+        Table(w, "feat", ForkWeatherSystem.ImprovedHeatEndurance, ("LABEL", "ImprovedHeatEndurance"));
+        Table(w, "feat", ForkWeatherSystem.ColdEndurance, ("LABEL", "ColdEndurance"));
+        if (feat > 0) pc.Feats.Add(feat);
+        pc.Area!.Locals.Ints[mark] = value;
+        int hp = HitPoints.Current(pc);
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal(hurt, Nonlethal.Of(pc));
+        Assert.Equal(hurt > 0 && value is 3 or > 180, HitPoints.Current(pc) < hp); // what extreme heat does besides
+    }
+
+    [DataFact]
+    public void HeatEnduranceMakesTheSavesInSevereHeatHourly()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Table(w, "feat", ForkWeatherSystem.HeatEndurance, ("LABEL", "HeatEndurance"));
+        pc.Area!.Locals.Ints["OW_HEAT"] = 2;
+        double hour = weather.Seconds(60), part = weather.Seconds(10);
+        Assert.True(part < hour);
+        weather.Pass(pc, part);
+        Assert.Equal(1, Nonlethal.Of(pc));
+        pc.Feats.Add(ForkWeatherSystem.HeatEndurance);
+        weather.Pass(pc, part);
+        Assert.Equal(1, Nonlethal.Of(pc));
+        weather.Pass(pc, hour - part);
+        Assert.Equal(2, Nonlethal.Of(pc));
+    }
+
+    [DataFact]
+    public void AnotherFeatInTheirPlaceAndClassicRulesMakeNoDifference()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Table(w, "feat", ForkWeatherSystem.HeatEndurance, ("LABEL", "SomethingElse"));
+        pc.Feats.Add(ForkWeatherSystem.HeatEndurance);
+        pc.Area!.Locals.Ints["OW_HEAT"] = 100;
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal(1, Nonlethal.Of(pc));
+        Nonlethal.Clear(w, pc);
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        pc.Area.Locals.Ints["OW_HEAT"] = 150;
+        int hp = HitPoints.Current(pc);
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
     }
 
     [DataFact]

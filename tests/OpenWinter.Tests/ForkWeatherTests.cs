@@ -194,9 +194,18 @@ public class ForkWeatherTests
         for (int i = 0; i < 5; i++) weather.Pass(pc, 100);
         Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
         area.Locals.Ints.Remove("OW_COLD");
-        area.Locals.Ints["OW_HEAT"] = 3;                                 // too hot even for it
-        weather.Pass(pc, 100);
-        Assert.True(HitPoints.Current(pc) < hp);
+        area.Locals.Ints["OW_HEAT"] = 3;                                 // level 3: not too hot for it (Sandstorm)
+        for (int i = 0; i < 3; i++) weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        area.Locals.Ints["OW_HEAT"] = 200;                               // unearthly: in part
+        weather.Pass(pc, weather.Seconds(10) - 1);
+        Assert.Equal(hp, HitPoints.Current(pc));
+        weather.Pass(pc, 1);
+        Assert.Equal((1, hp - 1), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        Nonlethal.Clear(w, pc);
+        area.Locals.Ints["OW_HEAT"] = 3;                                 // cooled: it can heal
+        weather.Pass(pc, 1);
+        Assert.Equal((0, 0), (Nonlethal.Of(pc), ForkFatigue.Level(w, pc)));
     }
 
     [DataFact]
