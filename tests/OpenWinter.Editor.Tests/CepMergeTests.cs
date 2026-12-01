@@ -118,6 +118,58 @@ public sealed class CepMergeTests : IDisposable
         Assert.Equal(["    Name Label Default", "0 1 normal 0", "1 16815210 horse 17", "2 16815211 pony 14"], rows);
     }
 
+    [Fact]
+    public void A_reserved_feat_with_only_a_flag_set_gives_way_but_an_unnamed_row_with_data_does_not()
+    {
+        byte[] start = Table("LABEL FEAT ReqAction", "alert 1 1");
+        byte[] module = Table("LABEL FEAT ReqAction", "alert 1 1", "pick 17 1", "sai 18 1");
+        byte[] rules = Table("LABEL FEAT ReqAction", "alert 1 1", "**** **** 1", "**** 900 1");
+        var rows = Rows(CepMerge.MergeTable(start, module, rules, out _, out int lost));
+        Assert.Equal(["    LABEL FEAT ReqAction", "0 alert 1 1", "1 pick 17 1", "2 **** 900 1"], rows);
+        Assert.Equal(1, lost);
+    }
+
+    [Fact]
+    public void A_feat_list_keeps_the_rules_rows_and_takes_the_modules_additions_after_them()
+    {
+        byte[] start = Table("FeatLabel FeatIndex List", "a 1 0", "b 2 0", "gone 3 0");
+        byte[] module = Table("FeatLabel FeatIndex List", "a 1 1", "b 2 2", "gone 3 0", "pick 1118 1", "**** **** ****", "shared 50 3");
+        byte[] rules = Table("FeatLabel FeatIndex List", "a 1 0", "x 60 0", "b 2 1", "shared 50 1");
+        var rows = Rows(CepMerge.MergeList(start, module, rules, out int conflicts));
+        Assert.Equal(
+        [
+            "    FeatLabel FeatIndex List",
+            "0 a 1 1",       // only the module changed it
+            "1 x 60 0",
+            "2 b 2 1",       // both changed it
+            "3 shared 50 1", // both added it
+            "4 pick 1118 1",
+        ], rows);
+        Assert.Equal(2, conflicts);
+    }
+
+    [Fact]
+    public void Requirements_merge_as_a_set()
+    {
+        byte[] start = Table("LABEL ReqType ReqParam1", "bab BAB 5");
+        byte[] module = Table("LABEL ReqType ReqParam1", "bab BAB 5", "pick FEATOR 1118");
+        byte[] rules = Table("LABEL ReqType ReqParam1", "bab BAB 5", "blade FEATOR 24705");
+        var rows = Rows(CepMerge.MergeList(start, module, rules, out _));
+        Assert.Equal(["    LABEL ReqType ReqParam1", "0 bab BAB 5", "1 blade FEATOR 24705", "2 pick FEATOR 1118"], rows);
+    }
+
+    [Fact]
+    public void A_race_both_made_keeps_the_rules_feats_and_says_what_is_left_out()
+    {
+        InstallEverything();
+        Hak(PackSwap.BaseHak, ("baseitems", BaseItems), ("race_feat_drow", Table("FeatLabel FeatIndex", "dark 228")));
+        Hak("cep3_2das", ("baseitems", Table("Label Cost", "sword 12", "bow 20")), ("race_feat_drow", Table("FeatLabel FeatIndex", "dark 228", "will 22")));
+        var hak = CepMerge.BuildHak(["cep3_2das"], false, n => Find(n, ".hak"), n => n == "baseitems" ? BaseItems : null, out bool lacking);
+        Assert.False(lacking);
+        Assert.Equal(["baseitems"], hak!.Tables);
+        Assert.Equal(1, hak.LostRows);
+    }
+
     // ---- through the whole conversion ----
 
     string Module(string tlk, params string[] haks)
