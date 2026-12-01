@@ -123,4 +123,22 @@ public sealed class ObjectDialogTests
         Assert.Equal(1, plc.Locals.Ints["used"]);
         Assert.Equal(1, plc.Locals.Ints["count"]);
     }
+
+    /// <summary>
+    /// The engine keeps who last used a placeable on the placeable: its conversation's scripts read GetLastUsedBy()
+    /// long after the use (Swordflight's chapter start: "begin the module" jumps GetLastUsedBy()).
+    /// </summary>
+    [DataFact]
+    public void LastUsedByStaysOnThePlaceableAfterTheUse()
+    {
+        var f = new Fixture();
+        var plc = (Placeable)f.Target("PLC"); plc.Useable = true;
+        f.Script("later", "void main(){SetLocalObject(OBJECT_SELF,\"by\",GetLastUsedBy());}");
+        f.World.Scripts!.Run("later", plc.Id);
+        Assert.Equal(GameObject.InvalidId, plc.Locals.Objects.GetValueOrDefault("by", GameObject.InvalidId));
+        // Used with its conversation (no OnUsed script at all), then a conversation script asks.
+        new InteractAction { Target = plc.Id }.Step(f.World, f.Pc, 0.1f);
+        f.World.Scripts.Run("later", plc.Id);
+        Assert.Equal(f.Pc.Id, plc.Locals.Objects.GetValueOrDefault("by", GameObject.InvalidId));
+    }
 }

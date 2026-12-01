@@ -347,7 +347,10 @@ static class CommandFunctions
     static uint Ev(Call c, string key) => c.World.Get(c.Event.Obj(key)) != null ? c.Event.Obj(key) : GameObject.InvalidId;
     [NwFunc("GetEnteringObject")] static object? Entering(Call c) => Ev(c, "Entering");
     [NwFunc("GetExitingObject")] static object? Exiting(Call c) => Ev(c, "Exiting");
-    [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy");
+    // Inside OnUsed the event's user; elsewhere whoever last used the object (the engine keeps it on the placeable).
+    [NwFunc("GetLastUsedBy")]
+    static object? UsedBy(Call c) =>
+        c.Event.Values.ContainsKey("UsedBy") ? Ev(c, "UsedBy") : c.Self is { } o && c.World.Get(o.LastUsedBy) != null ? o.LastUsedBy : GameObject.InvalidId;
     [NwFunc("GetClickingObject")] static object? Clicking(Call c) => Ev(c, "Clicking");
     [NwFunc("GetLastSpeaker")] static object? Speaker(Call c) => Ev(c, "Speaker");
     [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) => ConversationFunctions.Speaker(c)?.Id ?? GameObject.InvalidId;

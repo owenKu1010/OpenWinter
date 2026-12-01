@@ -62,6 +62,7 @@ public sealed class InteractAction : GameAction
                 }
                 break;
             case Placeable p:
+                p.LastUsedBy = pc.Id;
                 var dlg = p.Template.GetString("Conversation");
                 if (dlg.Length > 0 && Talk) convo.Start(p, pc, dlg);
                 else if (p.Useable)

@@ -368,6 +368,7 @@ public static class DoorService
             open?.After();
             return true;
         }
+        p.LastUsedBy = by.Id;
         world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", by.Id));
         return true;
     }
