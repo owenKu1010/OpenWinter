@@ -409,7 +409,8 @@ public static class ForkRaceFeats
     {
         int lent = c.Locals.Ints.GetValueOrDefault(MeditationMeta);
         if (lent == 0 || c.Locals.Ints.GetValueOrDefault(MeditationUses) == 0 || (ForkMetaMagic.Base(meta) & lent) == 0 || !ForkRaceWords.Tabletop(w)) return false;
-        return !c.Feats.Contains(ForkMetaMagic.FeatsOf(w, ForkMetaMagic.Components(meta).First(m => ForkMetaMagic.Base(m) == lent)).First());   // its own feat has no limit
+        // Any of the spell's metamagics that is lent and that the creature has no feat of its own for: its own feat has no limit.
+        return ForkMetaMagic.Components(meta).Any(m => (ForkMetaMagic.Base(m) & lent) != 0 && !ForkMetaMagic.FeatsOf(w, m).All(c.Feats.Contains));
     }
 
     /// <summary>A lent metamagic whose uses for the day are gone.</summary>

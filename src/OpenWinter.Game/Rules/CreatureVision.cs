@@ -65,9 +65,9 @@ public static partial class CreatureRules
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
     public static int BlindsightFeet(World world, Creature c)
     {
-        // Echolocation (ForkPnpBlindWater): under tabletop rules only while the creature is in the water.
-        if (world.Pnp(PnpRule.Vision) && world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) return 0;
         int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
+        // Echolocation (ForkPnpBlindWater): under tabletop rules the race's own blindsight works only while the creature is in the water.
+        if (world.Pnp(PnpRule.Vision) && world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) feet = 0;
         return feet > 0 && !world.Pnp(PnpRule.Vision) ? int.MaxValue : Math.Max(feet, ForkRaceFeats.Blindsight(world, c));
     }
 
