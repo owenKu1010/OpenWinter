@@ -13,6 +13,8 @@ public sealed class PlayerSession
     public readonly Dictionary<uint, string> LastHud = new();
     public required IConnection Connection;
     public string PlayerName = "";
+    /// <summary>"##DebugMode 1" in a single-player game: "##dm_runscript" is allowed.</summary>
+    public bool DebugMode;
     /// <summary>What the client advertised in its Hello (PLAYER_DEVICE_PROPERTY_*); copied to the creature it plays.</summary>
     public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
     public Creature? Creature;
@@ -431,6 +433,7 @@ public sealed partial class GameServer : IWorldOutput
         if (chat.Text.StartsWith("/pa", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
         if (chat.Text.StartsWith("/ea", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
         if (_options.DevCommands && chat.Text.StartsWith('/') && DevCommand(pc, chat.Text)) return;
+        if (_options.SaveGames && chat.Text.StartsWith("##") && DebugCommand(s, pc, chat.Text)) return;
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
         // TALKVOLUME_*: the DM channel is TALKVOLUME_SILENT_SHOUT (4), tells TALKVOLUME_TELL (6).
         int volume = chat.Channel switch { ChatChannel.Whisper => 1, ChatChannel.Shout => 2, ChatChannel.Party => 5, ChatChannel.Tell => 6, ChatChannel.Dm => 4, _ => 0 };
@@ -491,6 +494,31 @@ public sealed partial class GameServer : IWorldOutput
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedExpertise, false);
         World.Output?.SendMessage(pc, step > 0 ? $"Expertise: -{step} to hit / +{step} AC" : "Expertise: off");
         return true;
+    }
+
+    /// <summary>
+    /// The original's single-player debug chat (a multiplayer server has none): "##DebugMode 1|0" turns it on or off and,
+    /// with it on, "##dm_runscript name" runs that script with the player as OBJECT_SELF. Mods start themselves this way
+    /// (dpa_pspm, the Party Size Penalty Manager). Other "##" lines are ordinary chat.
+    /// </summary>
+    bool DebugCommand(PlayerSession s, Creature pc, string text)
+    {
+        var parts = text[2..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return false;
+        switch (parts[0].ToLowerInvariant())
+        {
+            case "debugmode":
+                s.DebugMode = parts.Length > 1 ? parts[1] != "0" : !s.DebugMode;
+                SendMessage(pc, s.DebugMode ? "Debug mode on." : "Debug mode off.");
+                return true;
+            case "dm_runscript":
+                if (!s.DebugMode) { SendMessage(pc, "Debug mode is off. Type ##DebugMode 1 first."); return true; }
+                if (parts.Length < 2 || World.Scripts is not { } scripts || !scripts.Exists(parts[1])) { SendMessage(pc, "Script not found."); return true; }
+                scripts.Run(parts[1], pc.Id);
+                return true;
+            default:
+                return false;
+        }
     }
 
     bool RulesCommand(Creature pc, string text)
