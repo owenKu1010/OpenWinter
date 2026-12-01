@@ -213,7 +213,39 @@ public static class PackageBuilder
         // Class errors (no such class, maximum level, alignment) stop the level; unfillable picks don't.
         if (plan.Errors.Any(e => e.Code is "class" or "alignment" or "prereq")) return 0;
         LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, cls));
+        if (!c.IsPC) PrepareSpells(w, c, cls, ch.Package);
         if (readyAllSpells) CreatureRules.RestoreSpells(w, c);
         return c.TotalLevel;
+    }
+
+    /// <summary>
+    /// Fills a preparing class's empty slots from its package's list: what is already prepared stays, and each empty
+    /// slot takes the spell prepared least often, the earliest on the list first. A spellbook offers only the spells in
+    /// it, and a repeat gives way to a spell not prepared yet. Nothing is ready until the creature rests (nwserver,
+    /// parity suite package_memorized; the original picks a wizard's repeats at random).
+    /// </summary>
+    static void PrepareSpells(World w, Creature c, int cls, int package)
+    {
+        int index = CreatureRules.ClassIndex(c, cls);
+        if (index < 0 || !CreatureRules.MemorizesSpells(w, cls)) return;
+        bool book = ProgressionRules.HasSpellbook(w, cls);
+        var cc = c.Classes[index];
+        var prefs = PrefList(w, w.Resources.TwoDA("packages").Get(package, "SpellPref2DA"), "SpellIndex").Distinct().ToList();
+        for (int lvl = 0; lvl < 10; lvl++)
+        {
+            int slots = CreatureRules.SpellSlots(w, c, cls, lvl);
+            var options = prefs.Where(s => CreatureRules.SpellLevelForClass(w, cls, s) == lvl && (!book || cc.KnownSpells[lvl].Contains(s))).ToList();
+            if (slots <= 0 || options.Count == 0) continue;
+            var list = cc.Memorized[lvl];
+            int Count(int spell) => list.Count(m => m.Spell == spell);
+            for (int i = list.Count - 1; i >= 0; i--)
+                if (Count(list[i].Spell) > 1 && options.Any(s => Count(s) == 0)) list[i] = (options.First(s => Count(s) == 0), 0, false);
+            for (int i = 0; i < slots; i++)
+            {
+                if (i < list.Count && list[i].Spell >= 0) continue;
+                var pick = (options.MinBy(Count), 0, false);
+                if (i < list.Count) list[i] = pick; else list.Add(pick);
+            }
+        }
     }
 }

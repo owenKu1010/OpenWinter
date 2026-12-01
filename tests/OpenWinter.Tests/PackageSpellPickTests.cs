@@ -55,6 +55,49 @@ public class PackageSpellPickTests
         }
     }
 
+    static int[] Prepared(Creature c, int level) => c.Classes.Single().Memorized[level].Select(m => m.Spell).Order().ToArray();
+
+    /// <summary>A class that prepares spells gets its slots filled from the package's list (nwserver, parity suite package_memorized).</summary>
+    [DataFact]
+    public void AClericPreparesItsPackagesSpellsAsItLevels()
+    {
+        var (w, c) = Npc(NwRules.ClassCleric);
+        c.Abilities[NwRules.AbilityWis] = 18;
+        foreach (var l in c.Classes.Single().Memorized) l.Clear();
+        void To(int level) { while (c.TotalLevel < level) Assert.NotEqual(0, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, c, NwRules.ClassCleric, true, NwRules.ClassCleric)); }
+        To(3);
+        Assert.Equal(new[] { 6, 32, 32, 432 }, Prepared(c, 1));
+        Assert.Equal(new[] { 1, 34, 433 }, Prepared(c, 2));
+        Assert.All(c.Classes.Single().Memorized[2], m => Assert.True(m.Ready));
+        // What was already prepared stays; the new slot takes the spell prepared least often.
+        c.Classes.Single().Memorized[1][0] = (154, 0, true);
+        c.Classes.Single().Memorized[1][1] = (46, 0, true);
+        var kept = c.Classes.Single().Memorized[1].ToList();
+        To(4);
+        Assert.Equal(kept, c.Classes.Single().Memorized[1].Take(4));
+        Assert.Equal(5, c.Classes.Single().Memorized[1].Count);
+        int Count(int s) => kept.Count(k => k.Spell == s);
+        Assert.Equal(new[] { 32, 432, 6 }.MinBy(Count), c.Classes.Single().Memorized[1][4].Spell);
+    }
+
+    [DataFact]
+    public void AWizardPreparesOnlyWhatItKnowsAndNotReadyUnlessAsked()
+    {
+        var (w, c) = Npc(NwRules.ClassWizard);
+        foreach (var l in c.Classes.Single().Memorized) l.Clear();
+        for (int level = 2; level <= 6; level++) Assert.Equal(level, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, c, NwRules.ClassWizard, false, NwRules.ClassWizard));
+        var wizard = c.Classes.Single();
+        Assert.NotEmpty(wizard.Memorized[2]);
+        for (int l = 0; l < 10; l++)
+            foreach (var m in wizard.Memorized[l].Where(m => m.Spell >= 0))
+            {
+                Assert.Contains(m.Spell, wizard.KnownSpells[l]);
+                Assert.False(m.Ready);
+            }
+        // A repeat gives way to a spell learnt later.
+        Assert.Equal(wizard.Memorized[2].Count, wizard.Memorized[2].Distinct().Count());
+    }
+
     [DataFact]
     public void APlayerSorcererWithAScriptGrantedSpellStillLearnsTheRowDifference()
     {
