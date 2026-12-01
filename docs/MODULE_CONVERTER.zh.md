@@ -48,9 +48,11 @@
 
 ## 命令行工具在哪
 
-中文版发行包的根目录（和游戏主程序同一个文件夹）里有 `openwinter-editor-tool.exe`，自带运行环境，不用另外装 .NET。它是命令行程序：在那个文件夹打开「终端」或「命令提示符」，照下面「用法」输入命令；直接双击只会闪一下。
+发行包里不带命令行工具（用主菜单的「模组转换」就行）。要用命令行（另存、整个文件夹一起转）得有源码和 .NET 10 SDK，在仓库根目录：
 
-（这个 exe 由 `build\zh\make-release.ps1` 打进包；zh.7 及更早的包里没有。）
+    dotnet run --project src/OpenWinter.Editor.Tool -- convert <模组>...
+
+下面「用法」里的 `openwinter-editor-tool` 就是指它。
 
 ## 先装好
 
