@@ -55,7 +55,8 @@ public static class SpellDefense
         if (spell >= 0 && Immune(w, target, caster, spell, school, level, feedback: true)) return ResistedByImmunity;
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: false, removeLevels: false, feedback: true)) return ResistedByImmunity;
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) return ResistedByAbsorption;
-        if (ResistanceRoll(w, target, caster, info.CasterLevel, -1, feedback: true)) return ResistedBySR;
+        int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
+        if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true)) return ResistedBySR;
         return NotResisted;
     }
 

@@ -74,7 +74,7 @@ public static partial class CreatureRules
     internal static bool IsImmuneByRules(World w, Creature c, int immunity, GameObject? versus)
     {
         if (immunity <= NwRules.ImmunityNone) return false;
-        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)) return true;
+        if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity) || Combat.SavantRules.Immune(w, c, immunity)) return true;
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;
@@ -145,7 +145,7 @@ public static partial class CreatureRules
             Feedback(w, target, versus, $"{Name(w, target)} : 刻文共鸣 : *immune*");
             return SaveImmune;
         }
-        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
+        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
         int extra = SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0);
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         return RollSave(w, target, save, dc, saveType, versus, extra: extra);
