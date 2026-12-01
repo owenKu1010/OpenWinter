@@ -570,6 +570,8 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;
         Toggle("Show spell names under icons", "Off shows icons only, so more levels fit on screen; hovering still shows the name and description.",
             i.QuickCastNames, v => i.QuickCastNames = v);
+        Toggle("Close quick cast after casting", "The window closes by itself after you cast a spell or a quick buff. Maneuvers and stances keep it open; F or Esc also close it.",
+            i.QuickCastAutoClose, v => i.QuickCastAutoClose = v);
         Choice("Tooltips", "What appears when the mouse rests on a spell icon.",
             new List<(int, string)> { (0, "Full spell card"), (1, "Name only"), (2, "Off") }, i.QuickCastTip, v => i.QuickCastTip = v);
         Slider("Background opacity", "How dark the quick cast window is; at 0 it is fully transparent and only spell icons remain.",

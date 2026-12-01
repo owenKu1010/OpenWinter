@@ -2143,3 +2143,5 @@ Your henchman is polymorphed.	队友正在变形。
 {0} can gain a level.	{0} 可以升级了。
 Choose henchman's levels	由我选队友的升级
 Henchman levels itself	队友自动升级（点一下改回由模组决定）
+Close quick cast after casting	施法后自动关闭快捷施法栏
+The window closes by itself after you cast a spell or a quick buff. Maneuvers and stances keep it open; F or Esc also close it.	施放法术或快速增益后窗口自动关闭；招式和架势不会关闭；也可按 F 或 Esc 关闭。
