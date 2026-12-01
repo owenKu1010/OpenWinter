@@ -209,6 +209,17 @@ public partial class AuroraEmitter : Node3D
 
     static readonly Dictionary<string, ShaderMaterial> DrawMaterials = new();
     static readonly Dictionary<ShaderMaterial, QuadMesh> DrawQuads = new();
+    static readonly Dictionary<ShaderMaterial, (string Blend, bool Tinted, bool TwoSided)> DrawKinds = new();
+    static bool _soft;
+
+    /// <summary>Enhanced style, "Soft particles": every draw material, made already or later, takes the shader that
+    /// fades particles out where they meet the scene (or the plain one again).</summary>
+    public static void SetSoft(bool soft)
+    {
+        if (soft == _soft) return;
+        _soft = soft;
+        foreach (var (m, kind) in DrawKinds) m.Shader = EmitterShaders.DrawShader(kind.Blend, kind.Tinted, kind.TwoSided, soft);
+    }
 
     /// <summary>The particle quad drawn with a draw material, shared by every emitter using it (making one each was
     /// most of the time an area's fires and smoke took to build).</summary>
@@ -228,7 +239,8 @@ public partial class AuroraEmitter : Node3D
         string key = $"{e.Texture}|{e.GridX}x{e.GridY}|{blend}|{drawMode}|{e.Tinted}|{twoSided}";
         if (DrawMaterials.TryGetValue(key, out var m)) return m;
         var tex = textures.Get(e.Texture);
-        m = new ShaderMaterial { Shader = EmitterShaders.DrawShader(blend, e.Tinted, twoSided) };
+        m = new ShaderMaterial { Shader = EmitterShaders.DrawShader(blend, e.Tinted, twoSided, _soft) };
+        DrawKinds[m] = (blend, e.Tinted, twoSided);
         if (tex != null) m.SetShaderParameter("tex", tex.Texture);
         m.SetShaderParameter("has_tex", tex != null);
         m.SetShaderParameter("grid", new Vector2(Math.Max(1, e.GridX), Math.Max(1, e.GridY)));

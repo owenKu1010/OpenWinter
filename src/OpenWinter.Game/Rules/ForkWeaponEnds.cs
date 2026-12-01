@@ -7,8 +7,9 @@ namespace OpenWinter.Game.Rules;
 /// Double weapons whose two ends differ (tabletop rules: a gnome hooked hammer's hammer does 1d8 bludgeoning, x3, its hook
 /// 1d6 piercing, x4). fork_weaponends.2da names them, one row for each end and wielder size: BaseItem, Size (the smallest
 /// CREATURE_SIZE_* the row is for; the smallest row also serves smaller wielders), End (0 the main hand's, 1 the off
-/// hand's), NumDice, Die, CritMult and Type (a baseitems WeaponType). Everything else, and every weapon under the classic
-/// rules (OW_RULES_CLASSIC), is as baseitems.2da has it.
+/// hand's), NumDice, Die, CritMult and Type (a baseitems WeaponType). A weapon that isn't double uses its End 0 rows, so a
+/// table can give it dice by its wielder's size (a hand crossbow 1d4, 1d3 for a small wielder). Everything else, and every
+/// weapon under the classic rules (OW_RULES_CLASSIC), is as baseitems.2da has it.
 /// </summary>
 public static class ForkWeaponEnds
 {
@@ -20,10 +21,10 @@ public static class ForkWeaponEnds
     /// <summary>The same for a wielder of some size and one end of its weapon.</summary>
     public static WeaponStats Of(World w, WeaponStats s, int size, bool otherEnd)
     {
-        if (!s.IsDouble || s.BaseItem < 0) return s;
+        if (s.BaseItem < 0 || s.Unarmed || s.Creature) return s;
         var t = w.Resources.TwoDA(Table);
         if (t.RowCount == 0 || !ForkClassRules.Pnp(w)) return s;
-        int end = otherEnd ? 1 : 0, best = -1, bestSize = 0;
+        int end = otherEnd && s.IsDouble ? 1 : 0, best = -1, bestSize = 0;
         for (int i = 0; i < t.RowCount; i++)
         {
             if (t.GetInt(i, "BaseItem", -1) != s.BaseItem || t.GetInt(i, "End", -1) != end) continue;
@@ -51,6 +52,7 @@ public static class ForkWeaponEnds
     /// <summary>Both ends of a weapon whose ends differ, for showing them; null for any other weapon.</summary>
     public static (WeaponStats First, WeaponStats Other)? Both(World w, WeaponStats s, int size)
     {
+        if (!s.IsDouble) return null;
         var first = Of(w, s, size, false);
         var other = Of(w, s, size, true);
         return ReferenceEquals(first, s) && ReferenceEquals(other, s) ? null : (first, other);

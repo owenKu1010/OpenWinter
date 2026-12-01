@@ -639,7 +639,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// 3.3 m from a goblin, 4.1 m from a red dragon).
     /// </summary>
     public float MaxAttackRange(Creature c, GameObject target) =>
-        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : RangedReach) : MeleeDistance(c, target) + 1.5f;
+        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : TableReach(w)) : MeleeDistance(c, target) + 1.5f;
 
     /// <summary>Measured ranged closing distance: authored PrefAttackDist plus target HITDIST, kept inside the ranged reach.</summary>
     public float RangedDistance(Creature c, GameObject target)
@@ -656,7 +656,11 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>How far a ranged weapon reaches: 40 m, or what a module set for its base item (NWNX_Weapon, parity suite nwnx_weapon).</summary>
     float RangedReachOf(Item? weapon) =>
         NetWeapon.IsPnpNet(_world, weapon) ? NetWeapon.RangeMetres :
-        weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : RangedReach;
+        weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : TableReach(weapon);
+
+    /// <summary>The ranged reach, or the weapon's own (fork_weaponrange Increments).</summary>
+    float TableReach(Item? weapon) =>
+        weapon != null && ForkWeaponRange.MaxRange(_world, weapon.BaseItem) is > 0 and var metres ? metres : RangedReach;
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
     public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f;
@@ -716,6 +720,9 @@ public sealed partial class CombatSystem : IWorldSystem
             target = caster;
         }
         if (TakeGrapple(c, planned, swing)) return;   // grappling: its choice in place of this attack
+        // A blade beside a hand-held shooter: no swing at what only the shooter reaches.
+        if (planned.OffHand && weapon != null && Creature is { } hands && !hands.Stats(weapon).Ranged
+            && hands.Weapons(c).Main is { } shooter && hands.Stats(shooter).Ranged && Distance2(c, target) > MeleeReach(c, target)) return;
         if (TakeStrike(c, target, planned, swing)) return;   // a maneuver in place of this attack
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);

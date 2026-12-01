@@ -156,13 +156,15 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var left = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         Item? main = IsWeapon(right) ? right : null;
         Item? off = null;
-        if (main != null && !Stats(main).Ranged)
+        // A shooter held in one hand (ForkWeaponRange) goes in either, beside a weapon or another of its kind.
+        bool leftArmed = IsWeapon(left) && (!Stats(left!).Ranged || ForkWeaponRange.OneHanded(_w, left!.BaseItem));
+        if (main != null && (!Stats(main).Ranged || ForkWeaponRange.OneHanded(_w, main.BaseItem)))
         {
             if (Stats(main).IsDouble) off = main;
-            else if (IsWeapon(left) && !Stats(left!).Ranged) off = left;
+            else if (leftArmed) off = left;
             else if (ForkShieldBash.Bashing(_w, c, left)) off = left;
         }
-        else if (main == null && IsWeapon(left) && !Stats(left!).Ranged) main = left; // weapon only in the left hand
+        else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
         var creature = new List<Item>();
         if (main == null)
@@ -238,7 +240,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (off != null && !dirty)
         {
             list.Add(new PlannedAttack { Weapon = off, OffHand = true });
-            if (Has(c, CombatK.FeatImprovedTwoWeaponFighting))
+            // A crossbow without Rapid Reload is shot as often as CROSSBOW_ATTACKS says, in either hand.
+            if (Has(c, CombatK.FeatImprovedTwoWeaponFighting) && (!Stats(off).IsCrossbow || Has(c, CombatK.FeatRapidReload) || RI("CROSSBOW_ATTACKS", 1) > 1))
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = Math.Max(step, 5) });
         }
         if (!slowed && !dirty && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));

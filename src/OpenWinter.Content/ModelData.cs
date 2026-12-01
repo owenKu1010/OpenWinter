@@ -100,6 +100,10 @@ public sealed class MeshData
     public bool Shadow = true;
     public bool IsWalkmesh;
     public bool IsDangly;
+    /// <summary>Danglymesh: how free each vertex is to move, 0 (held) to 255 (free). Empty when the mesh has none.</summary>
+    public float[] DanglyConstraints = Array.Empty<float>();
+    /// <summary>Danglymesh: how far a free vertex may move (metres), how stiffly it is held, and how fast it sways.</summary>
+    public float DanglyDisplacement, DanglyTightness, DanglyPeriod;
     /// <summary>Four influences per vertex: part indices (or -1) and weights. Empty for rigid meshes.</summary>
     public int[] BoneParts = Array.Empty<int>();
     public float[] BoneWeights = Array.Empty<float>();

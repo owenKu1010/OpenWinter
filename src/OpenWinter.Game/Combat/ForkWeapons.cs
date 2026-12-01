@@ -16,7 +16,7 @@ public static class ForkWeapons
     /// </summary>
     public static ForkSunder.Grip GripOf(World w, Creature wielder, Item? weapon, bool otherEnd = false)
     {
-        if (weapon == null || otherEnd) return ForkSunder.Grip.Light;
+        if (weapon == null || otherEnd || ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
         var t = w.Resources.TwoDA("baseitems");
         if (TwoHandedWeapons.NeedsBothHands(w, weapon.BaseItem, wielder.Size, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
         return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.Size ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;

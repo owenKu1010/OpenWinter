@@ -304,7 +304,7 @@ Take the selected feat	选取这个专长
 Give back the selected chosen feat	退回选中的专长
 Double-click to remove	双击移除
 Select a feat to read about it; double-click to add or remove it.	选中专长可查看说明；双击添加或移除。
-Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.	选中专长可查看说明；双击添加或移除。不符合条件的专长不会列出。
+Select a feat to read about it; double-click to add or remove it. The switch shows those whose requirements you don't meet yet, in grey.	选中专长可查看说明；双击添加或移除。打开「显示不符合条件的专长」开关，还不能选的会用灰色列出，选中可看缺什么。
 Spells	法术
 Choose the spells your character starts with.	选择角色的初始法术。
 Click spells to learn them; their descriptions show here.	点击法术即可学习；说明会显示在这里。
@@ -2492,6 +2492,10 @@ Low: darker roots, light through the blades, and grass that bends away from crea
 Colour grade	调色
 A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
 Weather detail	天气细节
+Sky	天空
+Soft particles	柔和粒子
+Smoke, fire and mist fade out where they meet the ground and walls instead of ending in a hard line.	烟、火、雾碰到地面和墙壁时逐渐淡出，不再被硬切出一条线。
+The sky changes gradually at dawn and dusk, and stars come out on clear nights.	黎明、黄昏时天空逐渐变化，晴朗的夜晚会有星星。
 Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
 
 # ---- 模组编辑器（N 线） ----
@@ -2613,3 +2617,12 @@ Requires having once lost a level or ability points to an undead's draining.	需
 Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
 Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
 Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
+
+# ---- 模组转换（主菜单） ----
+Modules	模组
+Convert modules	模组转换
+Install PRC8 into your modules and turn the class and race expansion pack on or off	给你的模组装上 PRC8，开启或关闭职业和种族拓展包
+Install PRC8	装 PRC8
+Class and race expansion pack	职业和种族拓展包
+Convert even with problems	有问题也照转
+No modules found	没有找到模组
