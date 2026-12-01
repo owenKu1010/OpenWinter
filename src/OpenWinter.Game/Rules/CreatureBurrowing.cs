@@ -39,24 +39,26 @@ public static partial class CreatureRules
     /// <summary>Digs in or comes up as the creature has asked, when the ground allows.</summary>
     public static void StepBurrow(World world, Creature c)
     {
+        if (c.Locals.Ints.ContainsKey(BurrowSpeedLocal)) ForkBurrow.Step(world, c);
         bool under = c.Locals.Ints.GetValueOrDefault(BurrowingLocal) != 0;
         bool want = !c.IsDead && c.Locals.Ints.GetValueOrDefault(BurrowWantLocal) != 0 && c.Locals.Ints.GetValueOrDefault(BurrowSpeedLocal) > 0;
         if (!under && !want) return;
         if (!under)
         {
-            if (!CanDigHere(world, c)) { c.Locals.Ints.Remove(BurrowWantLocal); return; }
+            if (!CanDigHere(world, c) || !ForkBurrow.MayDig(world, c)) { c.Locals.Ints.Remove(BurrowWantLocal); return; }
             c.Locals.Ints[BurrowingLocal] = 1;
+            ForkBurrow.DugIn(world, c);
         }
         else
         {
             bool mayStay = c.Area is { } a && (a.IsNatural || a.IsUnderground);
-            if (want && mayStay) return;
+            if (want && mayStay && !ForkBurrow.Forced(c)) return;
             var walk = c.Area?.Walkmesh;
             if (walk == null) return;
             if (walk.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null)
             {
                 // Taken somewhere it can't stay under: come up at the nearest open ground; else wait until it is on some.
-                if (mayStay && !c.IsDead) return;
+                if (mayStay && !c.IsDead && !ForkBurrow.Forced(c)) return;
                 if (walk.NearestWalkable(c.Position) is not { } open) return;
                 c.Position = open;
                 c.Area!.CreatureGrid.Update(c);
@@ -66,5 +68,6 @@ public static partial class CreatureRules
         c.Society.MustRecheck.Clear();
         c.Actions.Clear();
         world.MarkChanged(c);
+        if (under) ForkBurrow.Surfaced(world, c);
     }
 }

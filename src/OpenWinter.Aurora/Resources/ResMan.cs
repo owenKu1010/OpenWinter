@@ -13,10 +13,35 @@ public sealed record GamePaths(string GameRoot, string UserRoot, string Language
     public string Hak(string name) => !IsPlainName(name) ? "" :
         Find(Path.Combine(UserRoot, "hak"), name + ".hak")
         ?? Find(Path.Combine(GameRoot, "data", "hak"), name + ".hak")
+        ?? Find(Path.Combine(GameRoot, "data", "hk"), name + ".hak") // where the install keeps the premium modules' haks
+        ?? Workshop("hak", name + ".hak")
         ?? Path.Combine(GameRoot, "data", "hak", name + ".hak");
 
     public string? Tlk(string name) => !IsPlainName(name) ? null :
-        Find(Path.Combine(UserRoot, "tlk"), name + ".tlk") ?? Find(Path.Combine(GameRoot, "data", "tlk"), name + ".tlk");
+        Find(Path.Combine(UserRoot, "tlk"), name + ".tlk") ?? Find(Path.Combine(GameRoot, "data", "tlk"), name + ".tlk")
+        ?? Workshop("tlk", name + ".tlk");
+
+    /// <summary>
+    /// A file in that folder of a Steam Workshop subscription (CEP and the like), which the game loads in place;
+    /// null without one, or when the game isn't a Steam install.
+    /// </summary>
+    string? Workshop(string folder, string file)
+    {
+        return UseWorkshop ? WorkshopItems().Select(item => Find(Path.Combine(item, folder), file)).FirstOrDefault(f => f != null) : null;
+    }
+
+    const string SteamApp = "704450";
+
+    /// <summary>Whether haks and TLKs that aren't in the usual folders are looked for in the Workshop (the player's option).</summary>
+    public static bool UseWorkshop = true;
+
+    /// <summary>The folders of the Steam Workshop subscriptions, in a stable order.</summary>
+    internal IEnumerable<string> WorkshopItems()
+    {
+        if (GameRoot.Length == 0) return [];
+        var items = Path.GetFullPath(Path.Combine(GameRoot, "..", "..", "workshop", "content", SteamApp));
+        return Directory.Exists(items) ? Directory.GetDirectories(items).Order(StringComparer.Ordinal) : [];
+    }
 
     /// <summary>
     /// A file in a folder, matched without regard to case as modules name haks, TLKs and modules by resref
@@ -114,7 +139,11 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Base game sources, lowest priority: user override, EE texture packs, KEY/BIFs.</summary>
     public void AddBaseGame(bool includeUserOverride = true)
     {
-        if (includeUserOverride) Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+        if (includeUserOverride)
+        {
+            Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+            AddWorkshopOverrides();
+        }
         // nwn_retail.key (data/ovr.bif) patches the base data: newer classes/spells/skills/ruleset 2DAs, damagetypes.2da, ...
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
@@ -151,6 +180,7 @@ public sealed partial class ResMan : IDisposable
         {
             var dev = Path.Combine(paths.UserRoot, "development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
+            rm.AddPatchHaks();
             module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
             var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
             foreach (var hak in ModuleHaks(ifo))
@@ -181,6 +211,7 @@ public sealed partial class ResMan : IDisposable
     public static ResMan ForClient(GamePaths paths, IEnumerable<string> haks, string customTlk, IReadOnlyDictionary<string, string>? downloaded = null, IEnumerable<string>? modulePackages = null)
     {
         var rm = new ResMan(paths);
+        rm.AddPatchHaks();
         foreach (var hak in haks)
         {
             var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);
@@ -206,6 +237,25 @@ public sealed partial class ResMan : IDisposable
             foreach (var h in list) yield return h.GetString("Mod_Hak");
         else if (ifo.GetString("Mod_Hak") is { Length: > 0 } single)
             yield return single;
+    }
+
+    /// <summary>
+    /// The haks and the custom TLK (as "name.tlk") a module (a .mod/.nwm file or a module folder) asks for that aren't
+    /// installed; empty when there are none or the module can't be read.
+    /// </summary>
+    public static IReadOnlyList<string> MissingContent(GamePaths paths, string modulePath)
+    {
+        try
+        {
+            IResourceSource module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
+            using var close = module as IDisposable;
+            if (module.Read(ResKey.Of("module", ResType.Ifo)) is not { } bytes) return [];
+            var ifo = Gff.Read(bytes);
+            var missing = ModuleHaks(ifo).Where(h => h.Length > 0 && !File.Exists(paths.Hak(h))).ToList();
+            if (ifo.GetString("Mod_CustomTlk") is { Length: > 0 } tlk && paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
+            return missing;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return []; }
     }
 
     /// <summary>Release this manager's archive handles when its owner unloads it.</summary>

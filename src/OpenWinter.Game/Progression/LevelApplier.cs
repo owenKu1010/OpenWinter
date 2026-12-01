@@ -87,8 +87,7 @@ public static class LevelApplier
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
-        // 招式：法术书里记了法术，同时把招式专长补上（施放走 use-feat）
-        if (Rules.ManeuverLearning.Applies(w, cls)) Rules.ManeuverLearning.SyncFeats(w, c, cls);
+        Rules.ManeuverFeats.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
@@ -106,10 +105,11 @@ public static class LevelApplier
         bool hadCompanion = c.Feats.Contains(NwRules.FeatAnimalCompanion) && !gained.Contains(NwRules.FeatAnimalCompanion);
         if (plan.PickFamiliar)
         {
-            c.Locals.Ints[FamiliarTables.PnpLocal] = ch.PnpFamiliars ? 1 : 0;
-            c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls, ch.PnpFamiliars);
-            if (c.FamiliarType < 0 || c.FamiliarType == 255 || !FamiliarTables.Valid(w, ch.PnpFamiliars, c.FamiliarType))
-                c.FamiliarType = FamiliarTables.Default(w, ch.PnpFamiliars);
+            bool pnp = hadFamiliar ? FamiliarTables.IsPnp(w, c) : FamiliarTables.ForNew(w);
+            c.Locals.Ints[FamiliarTables.PnpLocal] = pnp ? 1 : 0;
+            c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls, pnp);
+            if (c.FamiliarType < 0 || c.FamiliarType == 255 || !FamiliarTables.Valid(w, pnp, c.FamiliarType))
+                c.FamiliarType = FamiliarTables.Default(w, pnp);
             if (ch.FamiliarName.Length > 0) c.FamiliarName = ch.FamiliarName;
             t.SetInt("FamiliarType", c.FamiliarType);
             t.SetString("FamiliarName", c.FamiliarName);

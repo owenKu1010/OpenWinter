@@ -313,6 +313,28 @@ public sealed class DeathAndDyingTests
     }
 
     [DataFact]
+    public void APlayerLoadedDeadGetsTheSamePanelBack()
+    {
+        var g = new Game();
+        // Dying is not dead, and a dead player with no panel open has none to show again.
+        g.HurtTo(-3);
+        Assert.False(OpenWinter.Game.Players.DeathPanel.Reshow(g.World, g.Pc));
+        g.Run("void main(){ApplyEffectToObject(DURATION_TYPE_INSTANT,EffectDeath(),OBJECT_SELF);}");
+        Assert.False(OpenWinter.Game.Players.DeathPanel.Reshow(g.World, g.Pc));
+        // A module that hides Respawn keeps it hidden.
+        g.Run("void main(){PopUpDeathGUIPanel(OBJECT_SELF,FALSE,TRUE,0,\"x\");}");
+        g.Pc.Player!.DeathPanelRespawn = true;
+        Assert.True(OpenWinter.Game.Players.DeathPanel.Reshow(g.World, g.Pc));
+        Assert.False(g.Pc.Player.DeathPanelRespawn);
+        g.Run("void main(){PopUpDeathGUIPanel(OBJECT_SELF);}");
+        g.Pc.Player.DeathPanelRespawn = false;
+        Assert.True(OpenWinter.Game.Players.DeathPanel.Reshow(g.World, g.Pc));
+        Assert.True(g.Pc.Player.DeathPanelRespawn);
+        g.Run("void main(){ApplyEffectToObject(DURATION_TYPE_INSTANT,EffectResurrection(),OBJECT_SELF);}");
+        Assert.False(OpenWinter.Game.Players.DeathPanel.Reshow(g.World, g.Pc));
+    }
+
+    [DataFact]
     public void RespawnPressNeedsThePanelButNotDeath()
     {
         var g = new Game();

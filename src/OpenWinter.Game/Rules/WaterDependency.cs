@@ -32,7 +32,7 @@ public sealed class WaterDependency : IWorldSystem
     {
         if ((_wait += dt) < Interval) return;
         _wait = 0;
-        if (_world.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return;
+        if (!_world.Pnp(PnpRule.WaterDependency)) return;
         long now = Hours(_world);
         foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.IsPC).ToList())
         {

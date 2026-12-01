@@ -153,6 +153,8 @@ public static class SaveGameRequests
             loaded.World.System<JournalService>().SendAll(pc);
             // A conversation saved in progress (an autosave from a line's script) is shown again.
             loaded.World.System<Conversations.ConversationService>().Reshow(s.PlayerCreature ?? pc);
+            // A game saved while dead: the death panel again (it may be the only way to the module's respawn).
+            Players.DeathPanel.Reshow(loaded.World, pc);
             Result(loaded.World, pc, "load", true, $"Loaded: {loaded.Info.Name}");
         }
         return loaded;

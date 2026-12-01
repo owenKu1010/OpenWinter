@@ -17,6 +17,9 @@ public partial class RulesNotice : Control
     {
         "Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken, and the added metamagic feats work.",
         "Races follow the books: darkvision has a range, races have their own land speeds, and swimming and water dependency apply.",
+        "Monks and barbarians are faster by the book's feet per round; medium and heavy armour slow everyone but dwarves to two thirds.",
+        "Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.",
+        "A 16th-level monk's fists count as adamantine against golems.",
         "The tabletop uses of skills and grappling are in.",
         "Tumble gives no AC, and Spellcraft no bonus on saves against spells.",
         "Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).",
@@ -27,6 +30,9 @@ public partial class RulesNotice : Control
         "Only the game's six metamagic feats, and casting as the game plays it.",
         "The tabletop-only race, skill and grappling rules above are off.",
         "Tumble gives AC, and Spellcraft a bonus on saves against spells.",
+        "Monks move 10% faster per three levels (to 60%) and barbarians 10%; armour doesn't slow anyone.",
+        "Domain spells take any slot of their level; clerics convert prepared spells of the same level into cure or inflict spells, druids convert none.",
+        "A 16th-level monk's fists count as +3 weapons.",
         "Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).",
     };
 
@@ -52,6 +58,7 @@ public partial class RulesNotice : Control
         Heading(column, "Classic (as the game plays)");
         foreach (var text in Classic) Line(column, text, Palette.TextSecondary, "•  ");
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+        Line(column, "Each part of the PnP rules can be left out by itself: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules.", Palette.Text);
         Line(column, "Psionics are still in development: for now they are the same under both rules.", Palette.TextMuted);
         Line(column, "See the player's manual for the full list. Don't switch for a character already in play.", Palette.Text);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });

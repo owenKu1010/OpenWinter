@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
@@ -625,9 +626,12 @@ public abstract partial class CgFlow
 
     // ------------------------------------------------------------------ familiar / animal companion
 
+    /// <summary>Which familiars this character's level offers, when the server said so; null for a new character.</summary>
+    protected virtual bool? FamiliarRule => null;
+
     void OpenAssociate(bool companion)
     {
-        bool pnp = !companion && Settings.Current.Gameplay.PnpFamiliars && Model?.PnpFamiliars.Count > 0;
+        bool pnp = !companion && (FamiliarRule ?? Model?.PnpFamiliarsDefault == true) && Model?.PnpFamiliars.Count > 0;
         if (!companion) Choice.PnpFamiliars = pnp;
         string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;
@@ -705,11 +709,10 @@ public abstract partial class CgFlow
     static string[] AssociateIdentity(JsonElement sheet)
     {
         string S(string n) => sheet.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? NwnText.Strip(v.GetString() ?? "") : "";
-        var lines = new List<string> { $"{S("race")}, {S("alignment")}" };
-        if (sheet.TryGetProperty("classes", out var cls))
-            lines.AddRange(Sheets.ClassicCharacterSheet.ClassLines(cls.EnumerateArray()
-                .Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()));
-        return lines.ToArray();
+        var classes = sheet.TryGetProperty("classes", out var cls)
+            ? cls.EnumerateArray().Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()
+            : new List<string>();
+        return IdentityText.Lines(S("race"), S("alignment"), classes, UiLanguage.T).ToArray();
     }
 
     /// <summary>The associate a screen opens with: the one the character has, else the package's.</summary>

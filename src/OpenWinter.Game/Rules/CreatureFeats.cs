@@ -19,14 +19,16 @@ public static partial class CreatureRules
     public static IEnumerable<int> AllFeats(World w, Creature c)
     {
         var seen = new HashSet<int>();
-        foreach (var f in c.Feats) if (seen.Add(f)) yield return f;
-        foreach (var f in BonusFeats(w, c)) if (seen.Add(f)) yield return f;
+        // Maneuvers are in the book, not here (ManeuverFeats).
+        foreach (var f in c.Feats) if (seen.Add(f) && !ManeuverFeats.BookDecides(w, c, f)) yield return f;
+        foreach (var f in BonusFeats(w, c)) if (seen.Add(f) && !ManeuverFeats.BookDecides(w, c, f)) yield return f;
     }
 
     // Stock UTCs can store only the highest rank. Missing intermediate ranks do not
     // break SUCCESSOR inheritance, and every alias consumes the highest rank's pool.
     static int HighestOwnedFeat(World w, Creature c, int feat)
     {
+        if (ManeuverFeats.BookDecides(w, c, feat)) return ManeuverFeats.Known(w, c, feat) ? feat : -1;
         var table = w.Resources.TwoDA("feat");
         HashSet<int>? bonus = null;
         int highest = -1;
@@ -89,6 +91,7 @@ public static partial class CreatureRules
         var feats = w.Resources.TwoDA("feat");
         int f = HighestOwnedFeat(w, c, feat);
         if (f < 0) return 0;
+        if (ForkRaceFeats.DevilUses(w, c, f) is >= 0 and var devil) return devil;
         // A rank supplied only by EffectBonusFeat/item bonus feats has unlimited uses.
         if (!c.Feats.Contains(f)) return -1;
         var raw = feats.Get(f, "USESPERDAY");

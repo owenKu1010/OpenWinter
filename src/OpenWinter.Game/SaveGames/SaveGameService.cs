@@ -312,6 +312,7 @@ public static class SaveGameService
         var world = (createWorld ?? (() => FreshWorld(current, otherModule)))();
         PlayedBefore.AddOrUpdate(world, new System.Runtime.CompilerServices.StrongBox<double>(info.PlayedSeconds));
         var restored = WorldSnapshot.Apply(world, snapshot);
+        Nwnx.PrcNwnx.AfterLoad(world);
         foreach (var w in restored.Warnings) Log($"[load] {w}");
         Log($"[load] loaded '{info.Name}' ({folder})");
         return new LoadedGame { World = world, Info = info, Restored = restored };
@@ -387,6 +388,9 @@ public static class SaveGameService
             ArchvAllSpells = current.ArchvAllSpells,
             FiveESpellPrep = current.FiveESpellPrep,
             BuffInstant = current.BuffInstant,
+            NeutralClericsInflict = current.NeutralClericsInflict,
+            PnpOffChoice = current.PnpOffChoice,
+            CharGenRoll = current.CharGenRoll,
         };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();

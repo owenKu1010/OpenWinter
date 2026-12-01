@@ -449,37 +449,12 @@ public sealed class LevelSteps
         }
         if (plan.PickFamiliar)
         {
-            box.AddChild(PnpFamiliarToggle(ch));
             var familiarTable = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? Model.PnpFamiliars : Model.Familiars;
             AssociateRow(box, "Familiar", familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
         }
         if (plan.PickCompanion) AssociateRow(box, "Animal companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
-    }
-
-    /// <summary>PnP 魔宠开关：打开用 PRC 的 prc_familiar，关闭用 NWN 的 hen_familiar。</summary>
-    CheckButton PnpFamiliarToggle(LevelChoice ch)
-    {
-        bool has = Model.PnpFamiliars.Count > 0;
-        var cb = new CheckButton
-        {
-            Text = UiLanguage.T("PnP familiars (3.5)"),
-            ButtonPressed = has && ch.PnpFamiliars,
-            Disabled = !has,
-            TooltipText = has
-                ? UiLanguage.T("On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: the classic NWN familiars such as pixie, imp, fire or ice bat.")
-                : UiLanguage.T("This module has no prc_familiar table; only the classic NWN familiars are available."),
-        };
-        cb.Toggled += on =>
-        {
-            ch.PnpFamiliars = on;
-            var table = on && Model.PnpFamiliars.Count > 0 ? Model.PnpFamiliars : Model.Familiars;
-            if (!table.ContainsKey(ch.Familiar))
-                ch.Familiar = table.Keys.OrderBy(k => k).Cast<int?>().FirstOrDefault() ?? -1;
-            Changed?.Invoke();
-        };
-        return cb;
     }
 
     /// <summary>

@@ -43,9 +43,9 @@ public partial class PlayerFx : CanvasLayer
     ColorRect _fade = null!;
     float _fadeAlpha, _fadeTarget, _fadeStep;
     Control _death = null!;
-    bool _sawDead;
+    bool _sawDead, _choosingSave;
     Label _deathText = null!;
-    Button _respawn = null!, _wait = null!;
+    Button _respawn = null!, _wait = null!, _load = null!, _exit = null!;
     Control _strings = null!;
     readonly Dictionary<int, (Label Label, double Until)> _posted = new();
     HBoxContainer _effects = null!;
@@ -317,8 +317,10 @@ public partial class PlayerFx : CanvasLayer
     void ShowDeath(bool respawn, bool wait, string help)
     {
         if (DeathPanel != null) { DeathPanel(respawn, wait, help); return; }
+        _load.Visible = LoadGame != null;
         _respawn.Visible = respawn;
         _wait.Visible = wait;
+        _exit.Visible = ExitGame != null;
         _deathText.Text = help.Length > 0 ? help : "Your journey is not over. Return to the living, or wait for an ally to raise you.";
         if (_death.Visible) return;
         _sawDead = false;
@@ -371,12 +373,26 @@ public partial class PlayerFx : CanvasLayer
         var buttons = Ui.HBox(16);
         buttons.Alignment = BoxContainer.AlignmentMode.Center;
         col.AddChild(Ui.Pad(buttons, 0, 10, 0, 0));
+        _load = Ui.Button("Load Game", () =>
+        {
+            // The save list lies under this layer: step aside until it is closed.
+            _choosingSave = true;
+            _death.Visible = false;
+            LoadGame?.Invoke();
+        });
+        _load.CustomMinimumSize = new Vector2(170, 44);
+        buttons.AddChild(_load);
         _respawn = Ui.Primary("Respawn", () => { Session.Request("respawn"); _death.Visible = false; });
         _respawn.CustomMinimumSize = new Vector2(170, 44);
         buttons.AddChild(_respawn);
         _wait = Ui.Button("Wait for help", () => _death.Visible = false);
         _wait.CustomMinimumSize = new Vector2(170, 44);
         buttons.AddChild(_wait);
+        _exit = Ui.Button("Exit to main menu", () => ConfirmOverlay.Show(_death, UiLanguage.T("Exit to the main menu?"),
+            UiLanguage.T(LoadGame != null ? "Exit to the main menu? Progress since your last save will be lost." : "Exit to the main menu? You will leave the server."),
+            UiLanguage.T("Exit"), () => ExitGame?.Invoke(), danger: true));
+        _exit.CustomMinimumSize = new Vector2(170, 44);
+        buttons.AddChild(_exit);
     }
 
     // ----- cutscenes and camera -----
@@ -503,6 +519,19 @@ public partial class PlayerFx : CanvasLayer
 
     /// <summary>Set by the HUD: opens the buff list window.</summary>
     public Action? OpenBuffs;
+
+    /// <summary>The death panel's Load Game (single player only: not set in multiplayer).</summary>
+    public Action? LoadGame;
+    /// <summary>The save list opened by <see cref="LoadGame"/> was closed: a player still dead gets the panel back.</summary>
+    public void SavesClosed()
+    {
+        if (!_choosingSave) return;
+        _choosingSave = false;
+        if (Session.Controlled is { } me && (me.Flags & ObjectFlags.Dead) != 0) _death.Visible = true;
+    }
+
+    /// <summary>The death panel's way to the main menu.</summary>
+    public Action? ExitGame;
 
     /// <summary>服务端下发的当前法术效果（名字、图标 resref、剩余秒数、是否自己施放）。</summary>
     public readonly List<(int Spell, string Name, string Icon, double Remaining, bool Self, bool HasSpell)> Buffs = new();

@@ -223,7 +223,7 @@ public sealed partial class SkillSystem
 
     /// <summary>
     /// Follows the tracks of creatures nearby. The ground sets the DC (soft natural ground 15, hard floors 20), one less
-    /// for every three creatures of a kind; without Track only DC 10 or lower can be followed. A failed search can't be
+    /// for every three creatures of a kind; a creature with Scent needs DC 10 anywhere; without Track only DC 10 or lower can be followed. A failed search can't be
     /// repeated for an hour outdoors, ten minutes indoors.
     /// </summary>
     bool Track(Creature c, int skill)
@@ -235,15 +235,18 @@ public sealed partial class SkillSystem
         int nowSeconds = unchecked((int)(now / 1000));
         string key = $"{retry}_{area.ResRef}";
         if (c.Locals.Ints.TryGetValue(key, out int until) && nowSeconds < until) { Tell(c, "You searched this area just now; try again later."); return false; }
-        int ground = area.IsNatural ? 15 : 20;
+        // Scent (Monster Manual): follows tracks by smell on any ground, DC 10, without the Track feat, by Wisdom if that is better.
+        bool scent = Combat.ForkClassRules.HasScent(_world, c);
+        int ground = scent ? 10 : area.IsNatural ? 15 : 20;
         var groups = area.Objects.OfType<Creature>()
             .Where(o => o != c && !o.IsDead && o.Master != c.Id && !o.IsPC && Distance2D(o, c) <= TrackRange)
             .GroupBy(o => Name(o))
             .Select(g => (Name: g.Key, Count: g.Count(), Nearest: g.MinBy(o => Distance2D(o, c))!))
             .OrderBy(g => Distance2D(g.Nearest, c)).ToList();
         if (groups.Count == 0) { Tell(c, "No tracks are found nearby."); return true; }
-        var roll = Check(c, skill, ground);
-        bool tracker = HasTrack(c);
+        int byWisdom = scent ? Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Bonus(c, skill)) : 0;
+        var roll = Check(c, skill, ground, byWisdom);
+        bool tracker = scent || HasTrack(c);
         var found = groups.Where(g => ground - g.Count / 3 is var dc && (tracker || dc <= 10) && roll.Total >= dc).Take(5).ToList();
         if (found.Count == 0)
         {

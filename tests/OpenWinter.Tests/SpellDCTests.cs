@@ -71,6 +71,11 @@ public class SpellDCTests
         Assert.Equal(plain + greater, DC(w, Caster(Wizard, 169, 397), Evocation));
         Assert.Equal(plain + epic, DC(w, Caster(Wizard, 169, 397, 614), Evocation));
         Assert.Equal(plain, DC(w, Caster(Wizard, 169, 397, 614), Illusion));   // another school
+        // the spellbook's list of schools says the same
+        Assert.Empty(CreatureRules.SpellFocusBySchool(w, Caster(Wizard)));
+        Assert.Equal([focus], CreatureRules.SpellFocusBySchool(w, Caster(Wizard, 169)).Select(f => f.Bonus));
+        Assert.Equal([greater], CreatureRules.SpellFocusBySchool(w, Caster(Wizard, 169, 397)).Select(f => f.Bonus));
+        Assert.Equal([epic], CreatureRules.SpellFocusBySchool(w, Caster(Wizard, 169, 397, 614)).Select(f => f.Bonus));
     }
 
     [Fact]

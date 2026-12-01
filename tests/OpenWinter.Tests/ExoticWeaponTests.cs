@@ -209,6 +209,82 @@ public class ExoticWeaponTests
         Assert.True(ForkClassRules.DropsWeaponToAvoidFall(pc));
     }
 
+    /// <summary>fork_weaponends: the two-bladed sword here is a hooked hammer, 1d8 bludgeoning x3 and 1d6 piercing x4 (small 1d6, 1d4).</summary>
+    static void Ends(World w)
+    {
+        var source = new MemorySource("fork weaponends");
+        source.Set(ResKey.Of("fork_weaponends", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n",
+            "2DA V2.0", "", "   BaseItem Size End NumDice Die CritMult Type",
+            "0 12 2 0 1 6 3 2", "1 12 2 1 1 4 4 1", "2 12 3 0 1 8 3 2", "3 12 3 1 1 6 4 1", "")));
+        w.Resources.AddFirst(source);
+    }
+
+    sealed class High : IDice { public int Roll(int sides) => sides; }
+
+    [DataTheory]
+    [InlineData(1, 6, 4)]
+    [InlineData(2, 6, 4)]
+    [InlineData(3, 8, 6)]
+    [InlineData(4, 8, 6)]
+    public void EachEndOfADoubleWeaponHasItsOwnDiceMultiplierAndTypeBySize(int size, int hammer, int hook)
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        Ends(w);
+        pc.Size = size;
+        var weapon = Weapon(w, TwoBladed);
+        weapon.Properties.Clear();
+        pc.Equipment[EquipSlot.RightHand] = weapon;
+        var main = Ctx(w, pc, weapon, false);
+        var off = Ctx(w, pc, weapon, true);
+        Assert.Equal((1, hammer), rules.WeaponDiceOf(main, ForkWeaponEnds.Of(main, rules.Stats(weapon))));
+        Assert.Equal((1, hook), rules.WeaponDiceOf(off, ForkWeaponEnds.Of(off, rules.Stats(weapon))));
+        Assert.Equal(3, rules.Critical(main).Multiplier);
+        Assert.Equal(4, rules.Critical(off).Multiplier);
+        Assert.Contains(CombatK.DamageBludgeoning, rules.Damage(main, false).ByType.Keys);
+        Assert.DoesNotContain(CombatK.DamageSlashing, rules.Damage(main, false).ByType.Keys);
+        Assert.Equal(new[] { CombatK.DamagePiercing }, rules.Damage(off, false).ByType.Keys.Where(k => (k & CombatK.PhysicalDamage) != 0));
+        pc.Abilities[NwRules.AbilityStr] = 10;
+        AttackContext High(bool offHand) => new() { World = w, Attacker = pc, Target = pc, Dice = new High(), Weapon = weapon, OffHand = offHand };
+        Assert.Equal(hammer - hook, rules.Damage(High(false), false).ByType[CombatK.DamageBludgeoning] - rules.Damage(High(true), false).ByType[CombatK.DamagePiercing]);
+        // An extra attack strikes with the end chosen (OW_END).
+        pc.Locals.Ints[ForkClassRules.EndLocal] = 1;
+        Assert.Equal(3, rules.Critical(main).Multiplier);
+        main.ExtraAttack = true;
+        Assert.Equal(4, rules.Critical(main).Multiplier);
+    }
+
+    [DataFact]
+    public void ADoubleWeaponsEndsAreAlikeWithoutTheTable()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var plain = rules.Stats(Weapon(w, TwoBladed));
+        Assert.Same(plain, ForkWeaponEnds.Of(w, plain, 3, true));
+        Assert.Null(ForkWeaponEnds.Both(w, plain, 3));
+    }
+
+    [DataFact]
+    public void EndsAreAlikeUnderClassicRulesAndOtherWeaponsNeverChange()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var weapon = Weapon(w, TwoBladed);
+        var sword = Weapon(w, Longsword);
+        var plain = rules.Stats(weapon);
+        Ends(w);
+        Assert.NotSame(plain, ForkWeaponEnds.Of(w, plain, 3, true));
+        Assert.Same(plain, rules.Stats(weapon));                                            // the shared record is untouched
+        Assert.Equal(plain.CritThreat, ForkWeaponEnds.Of(w, plain, 3, true).CritThreat);
+        foreach (var s in new[] { rules.Stats(sword), rules.Stats((Item?)null) })
+            Assert.Same(s, ForkWeaponEnds.Of(w, s, 3, true));                               // not double, unarmed
+        Assert.Null(ForkWeaponEnds.Both(w, rules.Stats(sword), 3));
+        Assert.Equal((8, 6), ForkWeaponEnds.Both(w, plain, 3) is var (a, b) ? (a.Die, b.Die) : default);
+        var info = System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc));
+        Assert.Contains("1d8 / 1d6", info);
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Same(plain, ForkWeaponEnds.Of(w, plain, 3, true));
+        Assert.Equal(plain.CritMult, rules.Critical(Ctx(w, pc, weapon, true)).Multiplier);
+        Assert.DoesNotContain("1d8 / 1d6", System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc)));
+    }
+
     [DataFact]
     public void ADoubleWeaponsEndsAreEnchantedSeparately()
     {

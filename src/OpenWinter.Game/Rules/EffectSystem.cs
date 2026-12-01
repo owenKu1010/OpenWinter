@@ -889,7 +889,17 @@ public sealed partial class EffectSystem : IWorldSystem
             var host = _world.Get(aoe.AttachedTo);
             if (host == null || host.Area == null) { DestroyAreaOfEffect(aoe); return; }
             if (host.Area != aoe.Area) _world.AddToArea(aoe, host.Area, host.Position, host.Facing);
-            else aoe.Position = host.Position;
+            else
+            {
+                // A mobile aura follows its host; the client needs the move update or the VFX stays at the old spot.
+                if (aoe.Position != host.Position || aoe.Facing != host.Facing)
+                {
+                    aoe.Position = host.Position;
+                    aoe.Facing = host.Facing;
+                    _world.MarkChanged(aoe);
+                    Notify("aoe-moved", aoe.Area, new { id = aoe.Id, pos = Vec(aoe.Position), facing = aoe.FacingDegrees });
+                }
+            }
         }
         if (aoe.ExpiresAt > 0 && now >= aoe.ExpiresAt) { DestroyAreaOfEffect(aoe); return; }
 
@@ -903,6 +913,12 @@ public sealed partial class EffectSystem : IWorldSystem
         {
             if (o.IsDestroyed || o == aoe || (o.Type & aoe.Tracks) == 0) continue;
             present.Add(o.Id);
+            // Total cover: what is under the ground is out of it (but its own), and is tested again when it comes up.
+            if (o is Creature under && under.Id != aoe.AttachedTo && CreatureRules.IsBurrowing(under))
+            {
+                aoe.LastSeen[o.Id] = new Vector3(float.NaN);
+                continue;
+            }
             bool moved = aoe.LastSeen.TryGetValue(o.Id, out var last) && last != o.Position;
             aoe.LastSeen[o.Id] = o.Position;
             if (fresh || moved ? aoe.Contains(o.Position) : aoe.Inside.Contains(o.Id)) inside.Add(o.Id);
@@ -911,19 +927,19 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
-            _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
+            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
             if (aoe.IsDestroyed) return;
         }
         foreach (var id in inside.Where(id => !aoe.Inside.Contains(id)))
         {
             aoe.Inside.Add(id);
-            _world.RunEvent(aoe, "OnObjEnter", new EventContext().Set("Entering", id));
+            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnObjEnter", new EventContext().Set("Entering", id));
             if (aoe.IsDestroyed) return;
         }
         if (heartbeat && now >= aoe.NextHeartbeat)
         {
             aoe.NextHeartbeat = Math.Max(aoe.NextHeartbeat + World.HeartbeatInterval, now);
-            _world.RunEvent(aoe, "OnHeartbeat", new EventContext());
+            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnHeartbeat", new EventContext());
         }
     }
 
@@ -940,7 +956,7 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);
-            _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
+            _world.System<Spells.SpellSystem>().RunAreaEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
         }
     }
 
@@ -1130,9 +1146,17 @@ public sealed partial class EffectSystem : IWorldSystem
     /// </summary>
     public int IconFor(Effect e) => IconOf(K, e);
 
+    /// <summary>
+    /// PRC's attack bonuses (prc_setcompatt) always link a penalty for the hand that has less, 0 when neither has: that
+    /// one does nothing and isn't shown. The bonus beside it is a real one.
+    /// </summary>
+    public bool ShowsNothing(Effect e) => e.Type is NwRules.EffectAttackIncrease or NwRules.EffectAttackDecrease && e.Ints[0] == 0
+        && e.SpellId >= 0 && _world.Resources.TwoDA("spells").Get(e.SpellId, "Label") == "SetCompositeAttackBonus";
+
     int IconOf(EffectConstants k, Effect e)
     {
         if (e.Type == k.Icon) return e.Ints.Length > 0 ? e.Ints[0] : 0;
+        if (ShowsNothing(e)) return 0;
         if (_iconRows == null)
         {
             var t = _world.Resources.TwoDA("effecticons");

@@ -38,6 +38,7 @@ public static class PackageBuilder
             : c.StartingPackage != 255 && Fits(w, c.StartingPackage, cls) ? c.StartingPackage
             : DefaultPackage(w, cls);
         ch.Package = pkg;
+        bool prc = player && PrcRecommend.Applies(w);
 
         var plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
         if (plan.AbilityIncrease && ch.Ability < 0)
@@ -64,6 +65,7 @@ public static class PackageBuilder
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
             int points = plan.SkillPointsAvailable;
             var order = PrefList(w, packages.Get(pkg, "SkillPref2DA"), "SKILLINDEX").ToList();
+            if (prc) order.InsertRange(0, PrcRecommend.FirstSkills(cls));
             // Then the class skills, then anything else, so points aren't left over when the list runs out.
             order.AddRange(plan.Skills.Where(o => o.ClassSkill).Select(o => o.Skill));
             foreach (var sk in order.Distinct())
@@ -82,6 +84,9 @@ public static class PackageBuilder
             var prefs = PrefList(w, packages.Get(pkg, "FeatPref2DA"), "FeatIndex").ToList();
             // A level that asks for one of a group (a school to give up) gets that first; the rest fills around it.
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
+            bool caster = CreatureRules.IsSpellCaster(w, cls);
+            var auras = prc ? PrcRecommend.MarshalAuras(w, plan.NewClassLevel) : default;
+            int dexterity = prc ? PrcRecommend.TwoWeaponDexterity(w, c) : int.MaxValue;
             var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
             if (group.Count > 0 && group.FirstOrDefault(plan.BonusFeatChoices.Contains, -1) is >= 0 and var required) ch.Feats.Add(required);
             for (int guard = 0; guard < 16; guard++)
@@ -91,7 +96,15 @@ public static class PackageBuilder
                 if (open.Count == 0) break;
                 bool bonusOpen = open.Any(e => e.Message.Contains("bonus"));
                 var choices = bonusOpen ? plan.BonusFeatChoices : plan.GeneralFeatChoices;
-                int pick = prefs.FirstOrDefault(f => choices.Contains(f) && !ch.Feats.Contains(f), -1);
+                int pick = -1;
+                if (prc)
+                {
+                    var owned = c.Feats.Concat(ch.Feats).ToHashSet();
+                    var weighed = choices.Select(f => (Feat: f, Weight: PrcRecommend.Weigh(cls, plan.NewClassLevel, f, owned, caster, auras, dexterity))).ToList();
+                    choices = weighed.Where(x => x.Weight >= 0).Select(x => x.Feat).ToList();
+                    pick = weighed.Where(x => x.Weight > 0 && !ch.Feats.Contains(x.Feat)).Select(x => x.Feat).FirstOrDefault(-1);
+                }
+                if (pick < 0) pick = prefs.FirstOrDefault(f => choices.Contains(f) && !ch.Feats.Contains(f), -1);
                 if (pick < 0) pick = choices.FirstOrDefault(f => !ch.Feats.Contains(f), -1);
                 if (pick < 0) break;
                 ch.Feats.Add(pick);
@@ -105,12 +118,15 @@ public static class PackageBuilder
             // Only spells on the package's list, in its order (nwserver, parity suite package_spell_picks: a sorcerer
             // stays at the list's four cantrips). A spellbook takes them from the levels it could cast before this
             // level: a wizard learns 1st-level spells at wizard 3 and its first 5th-level ones at wizard 10.
+            // A PRC class on another class's package, or with no spell list, has nothing to follow: any spell it may learn fills what is left.
+            bool noList = prc && (prefs.Count == 0 || packages.GetInt(pkg, "ClassID", -1) != cls) && !Rules.ManeuverLearning.Applies(w, cls);
             foreach (var pick in plan.Spells.Where(p => p.Class == cls))
             {
                 foreach (var (lvl, n) in pick.PerLevel)
                 {
                     var options = pick.Choices.GetValueOrDefault(lvl) ?? new List<int>();
                     var chosen = prefs.Where(options.Contains).Distinct().Take(n).ToList();
+                    if (noList) chosen.AddRange(options.Except(chosen).Take(n - chosen.Count).ToList());
                     if (chosen.Count > 0) ch.Spells[lvl] = chosen;
                 }
                 if (pick.AnyLevel > 0)
@@ -118,20 +134,40 @@ public static class PackageBuilder
                     int maxLevel = plan.NewClassLevel > 1 ? ProgressionRules.MaxSpellLevel(w, cls, plan.NewClassLevel - 1) : pick.MaxLevel;
                     var all = pick.Choices.Where(k => k.Key <= maxLevel).SelectMany(k => k.Value.Select(sp => (Level: k.Key, Spell: sp))).ToList();
                     var chosen = prefs.SelectMany(sp => all.Where(x => x.Spell == sp)).Distinct().Take(pick.AnyLevel).ToList();
+                    if (noList) chosen.AddRange(all.Except(chosen).Take(pick.AnyLevel - chosen.Count).ToList());
                     foreach (var (lvl, sp) in chosen)
                         (ch.Spells.TryGetValue(lvl, out var l) ? l : ch.Spells[lvl] = new List<int>()).Add(sp);
                 }
             }
         }
 
+        if (prc && fillSpells && ch.Spells.Count == 0) FillManeuvers(w, c, ch, player);
+
         if (ch.Familiar < 0 && packages.GetInt(pkg, "Associate", -1) is int assoc and >= 0)
         {
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
-            if (plan.PickFamiliar) ch.Familiar = FamiliarTables.Valid(w, ch.PnpFamiliars, assoc)
-                ? assoc : FamiliarTables.Default(w, ch.PnpFamiliars);
+            if (plan.PickFamiliar) ch.Familiar = FamiliarTables.Valid(w, FamiliarTables.Rule(w, c), assoc)
+                ? assoc : FamiliarTables.Default(w, FamiliarTables.Rule(w, c));
             if (plan.PickCompanion) ch.Companion = assoc;
         }
         return ch;
+    }
+
+    /// <summary>Picks a martial adept's maneuvers and stances in list order; each pick can open others of its discipline.</summary>
+    static void FillManeuvers(World w, Creature c, LevelChoice ch, bool player)
+    {
+        if (!Rules.ManeuverLearning.Applies(w, ch.Class)) return;
+        for (int guard = 0; guard < 40; guard++)
+        {
+            var plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
+            var picked = ch.Spells.Values.SelectMany(x => x).ToHashSet();
+            int stances = picked.Count(s => Rules.ManeuverLearning.IsStanceSpell(w, ch.Class, s));
+            bool stance = picked.Count - stances >= plan.ManeuverSlots;
+            if (stance && stances >= plan.StanceSlots) return;
+            int pick = (stance ? plan.StanceChoices : plan.ManeuverChoices).FirstOrDefault(s => !picked.Contains(s), -1);
+            if (pick < 0 || Rules.ManeuverLearning.Entry(w, ch.Class, pick) is not { } entry) return;
+            (ch.Spells.TryGetValue(entry.Level, out var list) ? list : ch.Spells[entry.Level] = new List<int>()).Add(pick);
+        }
     }
 
     /// <summary>Placeholder rows modules leave in skills.2da ("{Not Used}" names) that the original's sheet hides.</summary>
@@ -177,7 +213,39 @@ public static class PackageBuilder
         // Class errors (no such class, maximum level, alignment) stop the level; unfillable picks don't.
         if (plan.Errors.Any(e => e.Code is "class" or "alignment" or "prereq")) return 0;
         LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, cls));
+        if (!c.IsPC) PrepareSpells(w, c, cls, ch.Package);
         if (readyAllSpells) CreatureRules.RestoreSpells(w, c);
         return c.TotalLevel;
+    }
+
+    /// <summary>
+    /// Fills a preparing class's empty slots from its package's list: what is already prepared stays, and each empty
+    /// slot takes the spell prepared least often, the earliest on the list first. A spellbook offers only the spells in
+    /// it, and a repeat gives way to a spell not prepared yet. Nothing is ready until the creature rests (nwserver,
+    /// parity suite package_memorized; the original picks a wizard's repeats at random).
+    /// </summary>
+    static void PrepareSpells(World w, Creature c, int cls, int package)
+    {
+        int index = CreatureRules.ClassIndex(c, cls);
+        if (index < 0 || !CreatureRules.MemorizesSpells(w, cls)) return;
+        bool book = ProgressionRules.HasSpellbook(w, cls);
+        var cc = c.Classes[index];
+        var prefs = PrefList(w, w.Resources.TwoDA("packages").Get(package, "SpellPref2DA"), "SpellIndex").Distinct().ToList();
+        for (int lvl = 0; lvl < 10; lvl++)
+        {
+            int slots = CreatureRules.SpellSlots(w, c, cls, lvl);
+            var options = prefs.Where(s => CreatureRules.SpellLevelForClass(w, cls, s) == lvl && (!book || cc.KnownSpells[lvl].Contains(s))).ToList();
+            if (slots <= 0 || options.Count == 0) continue;
+            var list = cc.Memorized[lvl];
+            int Count(int spell) => list.Count(m => m.Spell == spell);
+            for (int i = list.Count - 1; i >= 0; i--)
+                if (Count(list[i].Spell) > 1 && options.Any(s => Count(s) == 0)) list[i] = (options.First(s => Count(s) == 0), 0, false);
+            for (int i = 0; i < slots; i++)
+            {
+                if (i < list.Count && list[i].Spell >= 0) continue;
+                var pick = (options.MinBy(Count), 0, false);
+                if (i < list.Count) list[i] = pick; else list.Add(pick);
+            }
+        }
     }
 }

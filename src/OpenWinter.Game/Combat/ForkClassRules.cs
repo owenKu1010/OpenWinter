@@ -321,9 +321,11 @@ public static class ForkClassRules
     /// <summary>Rage +1/Day: one more use of the barbarian rage (the rage feat and its ranks 326-331).</summary>
     public static int RageUsesBonus(World w, Creature c) => Owns(w, c, FeatRagePlus) ? 1 : 0;
 
+    public static bool HasScent(World w, Creature c) => Pnp(w) && Owns(w, c, FeatScent);
+
     /// <summary>Scent: a creature with the ability notices any creature in range (30 feet, changed by the wind), hidden or not (PnP rules).</summary>
     public static bool ScentDetects(World w, Creature observer, Creature scented, float distanceMetres) =>
-        Pnp(w) && Owns(w, observer, FeatScent) && distanceMetres <= ForkScent.RangeFeet(w, observer, scented) * MetresPerFoot;
+        HasScent(w, observer) && distanceMetres <= ForkScent.RangeFeet(w, observer, scented) * MetresPerFoot;
 
     /// <summary>
     /// Stunning Fist is for bare hands in the tabletop rules; Stunning Blow lets a melee exotic weapon use it too. (The original
