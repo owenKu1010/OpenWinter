@@ -48,6 +48,8 @@ public static class ForkWeapons
     /// </summary>
     public static int Stability(World w, Creature c)
     {
+        // Four legs steady nobody in the air.
+        if (CreatureRules.IsFlying(c)) return 0;
         var t = w.Resources.TwoDA("fork_stable");
         int best = 0;
         for (int i = 0; i < t.RowCount; i++)

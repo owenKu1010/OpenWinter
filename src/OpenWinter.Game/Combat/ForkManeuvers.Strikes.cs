@@ -79,10 +79,10 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
-    public int BodyCheck(Creature c, bool defending)
+    public int BodyCheck(Creature c, bool defending, bool strengthOnly = false)
     {
         int ability = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);
-        if (defending) ability = Math.Max(ability, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
+        if (defending && !strengthOnly) ability = Math.Max(ability, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
         return ability + 4 * (c.Size - MediumSize) + (defending ? ForkWeapons.Stability(_world, c) : 0) + ForkClassRules.AbilityCheckPenalty(c);
     }
 

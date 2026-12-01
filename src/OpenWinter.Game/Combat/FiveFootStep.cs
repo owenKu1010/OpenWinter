@@ -29,6 +29,7 @@ public static class FiveFootStep
         bool pnp = w.Pnp(PnpRule.FiveFootStep), capricious = CreatureRules.HasFeat(w, c, CapriciousStep, ignoreUses: true);
         if (!pnp && !capricious) return "The classic rules have no 5-foot step.";
         if (c.IsDead || !c.Commandable || c.Area == null || Movement.MaxSpeed(w, c, out _, rooted: false) <= 0) return "You can't move.";
+        if (pnp && w.System<CombatSystem>().Charged(c)) return "You can't take a 5-foot step in the round of a charge.";
         int taken = w.Time - c.StepRoundStart < Round ? c.StepsThisRound : 0;
         if (taken >= (pnp && capricious ? 2 : 1)) return "You have already taken your 5-foot step this round.";
         if (pnp && c.InCombat && w.Time - c.LastWalkAt < Round) return "You have already moved this round.";
