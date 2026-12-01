@@ -219,6 +219,37 @@ public sealed class PersonalSpaceTests
     }
 
     [DataFact]
+    public void ALongWalkGoesRoundACreatureThatWasTooFarOffToPlanFor()
+    {
+        var (world, area) = MakeWorld();
+        var a = Add(world, area, Goblin, 5, 5);
+        var b = Add(world, area, Goblin, 20, 5); // 15 m off when the walk sets out
+        Perceive(a, b);
+        b.Actions.Add(new WaitAction { Remaining = 60 });
+        a.Actions.Add(new MoveAction { Target = new Vector3(30, 5, 0), Run = true });
+        Run(world, 20);
+        Assert.True(Vector3.Distance(new Vector3(30, 5, 0), a.Position) < 0.01f, $"stopped at {a.Position}");
+        Assert.Equal(GameObject.InvalidId, a.LastBlockingDoor);
+        Assert.Equal(new Vector3(20, 5, 0), b.Position);
+    }
+
+    [DataFact]
+    public void AWalkEndsAtACreatureItHasNoWayRound()
+    {
+        var (world, area) = MakeWorld();
+        // A row of busy goblins from edge to edge, beyond planning range: one new plan, then the move fails as before.
+        var a = Add(world, area, Goblin, 5, 20);
+        var row = Enumerable.Range(0, 45).Select(i => Add(world, area, Goblin, 20, 0.5f + i * 0.88f)).ToArray();
+        Perceive([a, .. row]);
+        foreach (var r in row) r.Actions.Add(new WaitAction { Remaining = 60 });
+        a.Actions.Add(new MoveAction { Target = new Vector3(30, 20, 0), Run = true });
+        Run(world, 20);
+        Assert.Empty(a.Actions);
+        Assert.True(a.Position.X < 20);
+        Assert.Contains(row, r => r.Id == a.LastBlockingDoor);
+    }
+
+    [DataFact]
     public void PathsGoRoundABusyCreatureBesideTheGoal()
     {
         // The goal lies inside the busy creature's planning circle (personal spaces plus 0.05 m) but outside

@@ -610,12 +610,12 @@ public partial class RadialMenu : Control
         if (!PointerOwned && input is InputEventMouseButton { ButtonIndex: MouseButton.Left }) return;
         if (!PointerOwned && input is InputEventMouseMotion && !_openingRelease) return;
         // (Read before handling it: choosing a wedge closes the menu.)
-        bool releaseToOpener = _openingRelease && _custom && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
+        bool releaseToOpener = _openingRelease && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
         // The control that opened the menu can retain GUI mouse focus. Handle the
         // held release here for every target, including inventory and portraits.
         HandlePointer(input);
-        // A custom menu's opener (the chat bar) lets go of the GUI's mouse focus only when it sees the release;
-        // otherwise the next click anywhere would go to it.
+        // The opener (the chat bar, a party portrait) lets go of the GUI's mouse focus only when it sees the release;
+        // otherwise it keeps the pointer: the ring shows no hover, or the next click goes to it.
         if (releaseToOpener) return;
         GetViewport().SetInputAsHandled();
     }
