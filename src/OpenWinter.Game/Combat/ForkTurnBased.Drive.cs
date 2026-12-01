@@ -95,6 +95,7 @@ public sealed partial class ForkTurnBased
         if (_world.Get<Creature>(_order.Current) is not { } c || !Fights(c) || c.Area!.Id != _area) { Next(combat); return; }
 
         KeepInCombat(combat, c);
+        Walked(c);
         bool busy = c.Actions.Count > 0 || combat.TargetOf(c) != GameObject.InvalidId;      // something queued, or an attack order
         if (busy) { _acted += dt; _idle = 0; } else if (!c.IsPC) _idle += dt;     // a player may think as long as it likes
         if (_acted >= ForkTurnOrder.RoundSeconds || !c.IsPC && !busy && _idle >= IdleSeconds) Next(combat);
@@ -114,6 +115,7 @@ public sealed partial class ForkTurnBased
         if (_order == null) return;
         if (_world.Get<Creature>(_order.Current) is { } done && Fights(done)) combat.EndRound(done);
         _acted = _idle = 0;
+        _walker = 0;
         if (_order == null) return;                      // a script of the round's end may have ended it
         if (Advance() is not { } c) { if (_order != null) Finish(combat); return; }
         combat.BeginRound(c);
@@ -129,6 +131,25 @@ public sealed partial class ForkTurnBased
         _acted = _idle = 0;
         End();
         Hooked();
+    }
+
+    const float MetresPerFoot = 0.3048f;
+    // The one whose steps are being counted this turn, and where it stood when they last were.
+    uint _walker;
+    System.Numerics.Vector3 _stood;
+
+    // What the one acting walked since the last step comes off its movement (SRD "Move Actions": its speed for a move
+    // action, twice that when the standard action goes to a second move). Past that it is put back where it stood.
+    void Walked(Creature c)
+    {
+        if (_walker != c.Id) { _walker = c.Id; _stood = c.Position; return; }
+        float feet = System.Numerics.Vector3.Distance(c.Position, _stood) / MetresPerFoot;
+        if (feet < 0.01f) return;
+        var budget = _order!.Find(c.Id)!.Budget;
+        if (budget.Move(FlagsOf(c), feet, Rules.CreatureRules.LandSpeedFeet(_world, c)) == TurnRefusal.None) { _stood = c.Position; return; }
+        Movement.Stop(c);
+        c.Position = _stood;
+        _world.MarkChanged(c);
     }
 
     // Two of them that are enemies and can still fight: otherwise there is nothing to take turns over.

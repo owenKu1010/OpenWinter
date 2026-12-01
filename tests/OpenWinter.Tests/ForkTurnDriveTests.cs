@@ -160,4 +160,39 @@ public class ForkTurnDriveTests
         Run(w, 3.2);                                      // six seconds of acting: the turn is over by itself
         Assert.Equal(first.Id, turns.Order!.Current);
     }
+
+    [DataFact]
+    public void WalkingComesOffTheTurnsMovementAndStopsWhenItIsSpent()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var a = f.Join("One").Session.Creature!;
+        var b = f.Join("Two").Session.Creature!;
+        var w = f.Server.World;
+        w.Module.Locals.Ints[ForkTurnBased.Switch] = 1;
+        w.Factions.SetPersonal(a, b, 0); w.Factions.SetPersonal(b, a, 0);
+        var turns = w.System<ForkTurnBased>();
+        Assert.True(turns.Begin([(a, true), (b, true)]));
+        Run(w, 0.2);
+        var first = w.Get<Creature>(turns.Order!.Current)!;
+        float speed = CreatureRules.LandSpeedFeet(w, first);
+        var from = first.Position;
+        TurnOption Option(TurnActionKind k) => turns.Options(first).Single(o => o.Kind == k);
+        Assert.Equal(2 * speed, Option(TurnActionKind.Move).Feet, 1);
+
+        void Walk(float feet) { first.Position += new Vector3(feet * 0.3048f, 0, 0); w.Step(0.1f); }
+        Walk(5);
+        Assert.Equal(2 * speed - 5, Option(TurnActionKind.Move).Feet, 1);
+        Assert.True(Option(TurnActionKind.Spell).Allowed);                   // one move action: the standard one is still there
+        Assert.Equal(TurnRefusal.AlreadyMoved, Option(TurnActionKind.FullAttack).Refusal);
+        for (int i = 0; i < 40; i++) Walk(5);                                // far more than a double move
+        float walked = Vector3.Distance(first.Position, from) / 0.3048f;
+        Assert.InRange(walked, 2 * speed - 5, 2 * speed + 0.1f);
+        Assert.Equal(TurnRefusal.Used, Option(TurnActionKind.Spell).Refusal); // the second move took the standard action
+        Assert.Equal(first.Id, turns.Order!.Current);
+
+        Assert.True(turns.EndTurn(first));                                    // and a new turn has its movement again
+        Assert.True(turns.EndTurn(w.Get<Creature>(turns.Order!.Current)!));
+        Assert.Equal(first.Id, turns.Order!.Current);
+        Assert.Equal(2 * speed, Option(TurnActionKind.Move).Feet, 1);
+    }
 }
