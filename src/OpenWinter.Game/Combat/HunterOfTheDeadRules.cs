@@ -109,6 +109,84 @@ public static class HunterOfTheDeadRules
     public static bool Immune(World w, Creature c, int immunity) =>
         immunity == NwRules.ImmunityNegativeLevel && !ForkClassRules.Pnp(w) && Has(w, c, FeatSealed);
 
+    // ------------------------------------------------------------------ Detect Undead: what destroyed undead leave behind
+
+    /// <summary>An area's lingering undead auras, a line each: x y z, then when it goes (game clock, ms).</summary>
+    public const string AurasLocal = "ZH_HD_AURAS";
+    const int MostAuras = 60;
+    const float DetectMetres = 18.29f, HalfArc = 45;
+
+    /// <summary>How strong an undead's aura is: faint, moderate, strong, overwhelming.</summary>
+    public static int Aura(int hitDice) => hitDice <= 1 ? 0 : hitDice <= 4 ? 1 : hitDice <= 10 ? 2 : 3;
+
+    /// <summary>How long (game clock ms) the aura lingers: 1d6 rounds, minutes, ten minutes or days.</summary>
+    public static long LingerMs(World w, int aura, int d6) =>
+        d6 * aura switch { 0 => 6_000L, 1 => 60_000L, 2 => 600_000L, _ => 24 * w.Clock.HourMs };
+
+    /// <summary>A destroyed undead's aura stays where it fell for a while (PHB, Detect Undead).</summary>
+    public static void LeaveAura(World w, Creature dead)
+    {
+        if (!Undead(dead) || dead.Area is not { } area) return;
+        long until = w.Clock.TotalMs + LingerMs(w, Aura(dead.TotalLevel), Random.Shared.Next(1, 7));
+        var at = dead.Position;
+        area.Locals.Strings[AurasLocal] = string.Join('\n', Lines(w, area).TakeLast(MostAuras - 1)
+            .Append(FormattableString.Invariant($"{at.X:0.##} {at.Y:0.##} {at.Z:0.##} {until}")));
+    }
+
+    static IEnumerable<string> Lines(World w, GameObject area) =>
+        area.Locals.Strings.GetValueOrDefault(AurasLocal, "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(l => l.Split(' ') is { Length: 4 } p && long.TryParse(p[3], out long until) && until > w.Clock.TotalMs);
+
+    /// <summary>The lingering auras in sight in the 60 ft quarter-circle the hunter faces: how far (metres) and how far to the left (degrees).</summary>
+    public static List<(float Metres, float Off)> Lingering(World w, Creature hunter)
+    {
+        var found = new List<(float, float)>();
+        if (hunter.Area is not { } area) return found;
+        foreach (var line in Lines(w, area))
+        {
+            var p = line.Split(' ').Take(3).Select(x => float.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : 0).ToArray();
+            var at = new System.Numerics.Vector3(p[0], p[1], p[2]);
+            var d = at - hunter.Position;
+            float off = (MathF.Atan2(d.Y, d.X) * 180 / MathF.PI - hunter.Facing * 180 / MathF.PI) % 360;
+            if (off > 180) off -= 360; else if (off < -180) off += 360;
+            float metres = d.Length();
+            if (metres > DetectMetres || metres > 0.5f && Math.Abs(off) > HalfArc) continue;
+            var eye = new System.Numerics.Vector3(0, 0, Society.LineOfSight.EyeHeight);
+            if (Society.LineOfSight.Clear(w, area, hunter.Position + eye, at + eye)) found.Add((metres, off));
+        }
+        return found;
+    }
+
+    /// <summary>HunterLingering (push the hunter): the lingering auras it detects, each "metres|degrees to the left;".</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "HunterLingering")]
+    static void LingeringCall(Nwnx.NwnxCall n) => n.Push(n.PopObject() is Creature c
+        ? string.Concat(Lingering(n.World, c).Select(a => FormattableString.Invariant($"{a.Metres:0.0}|{a.Off:0};"))) : "");
+
+    // ------------------------------------------------------------------ Speak with Dead
+
+    /// <summary>The start of the names of the variables a body bag keeps of the creature whose remains it holds (Speak with Dead's scripts read them).</summary>
+    public const string RemainsLocal = "ZH_HDR_";
+
+    /// <summary>A corpse has gone and left this bag: what it could still be asked stays with the bag.</summary>
+    public static void Remember(World w, Creature corpse, Placeable bag)
+    {
+        var (ints, strings) = (bag.Locals.Ints, bag.Locals.Strings);
+        void Int(string name, int v) => ints[RemainsLocal + name] = v;
+        void Text(string name, string? v) { if (!string.IsNullOrEmpty(v)) strings[RemainsLocal + name] = v; }
+        Int("BODY", 1);
+        Int("RACE", corpse.Race);
+        Int("GOOD", corpse.GoodEvil);
+        Int("LAW", corpse.LawfulChaotic);
+        Int("FACTION", corpse.Faction);
+        Int("WILL", CreatureRules.SavingThrow(w, corpse, NwRules.SaveWill));
+        Int("INT", corpse.Abilities[NwRules.AbilityInt]);
+        if (corpse.Locals.Ints.GetValueOrDefault("ZH_HD_ASKED") is > 0 and var asked) ints["ZH_HD_ASKED"] = asked;
+        Text("NAME", corpse.DisplayName(w.Resources.Talk));
+        Text("CLASSES", string.Concat(corpse.Classes.Select(k => k.Class + ",")));
+        Text("KILLER", w.Get(corpse.LastKiller) is { } killer && killer != corpse ? killer.DisplayName(w.Resources.Talk) : null);
+        Text("CONV", corpse.Conversation);
+    }
+
     // ------------------------------------------------------------------ Disrupting Weapon
 
     /// <summary>

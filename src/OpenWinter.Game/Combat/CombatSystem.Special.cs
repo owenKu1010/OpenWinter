@@ -35,7 +35,9 @@ public sealed partial class CombatSystem
         // on as an ordinary one (nwserver ai_feat_use: Knockdown ordered between rounds or to start a fight knocks
         // down; ordered after the round's first or second swing it never does).
         if (s.RoundStart >= 0 && s.NextAttack > 0 && s.NextAttack < s.Plan.Count) return true;
-        s.PendingUndead = HunterOfTheDeadRules.Together(s.PendingFeat, feat);
+        // Ordered together already, pressing either again keeps both.
+        s.PendingUndead = HunterOfTheDeadRules.Together(s.PendingFeat, feat)
+            || s.PendingUndead && s.PendingFeat == NwRules.FeatSmiteEvil && (feat is NwRules.FeatSmiteEvil or HunterOfTheDeadRules.FeatSmite);
         s.PendingFeat = s.PendingUndead ? NwRules.FeatSmiteEvil : feat;
         s.PendingSubFeat = subFeat;
         return true;
