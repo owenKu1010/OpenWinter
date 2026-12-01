@@ -487,10 +487,10 @@ public static class SpellbookRequests
         var res = w.Resources;
         int ability = CastingAbility(w, cls, manifest);
         int mod = ability >= 0 ? CreatureRules.AbilityModifier(w, c, ability) : 0;
-        var schools = res.TwoDA("schools");
+        var schools = res.TwoDA("spellschools");
         var focus = CreatureRules.SpellFocusBySchool(w, c).Select(f => new
         {
-            school = schools.GetInt(f.School, "Name", -1) is var s && s >= 0 ? res.TlkString(unchecked((uint)s)) : "",
+            school = schools.GetInt(f.School, "StringRef", -1) is var s && s >= 0 ? res.TlkString(unchecked((uint)s)) : "",
             amount = f.Bonus,
         }).ToArray();
         return new
@@ -633,11 +633,22 @@ public static class SpellbookRequests
                 : martialClass ? PrcManeuvers.InitiatorLevel(w, c, cl.Class)
                 : SpellSlots.ClassCasterLevel(w, c, cl.Class);
             List<LevelSource> levelSources;
+            int engineLevel = shownLevel;
+            List<string> conditional = [];
             if (martialClass)
             {
                 int own = CreatureRules.ClassLevel(c, cl.Class);
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
-                if (shownLevel != own) levelSources.Add(new LevelSource("initiator", "", shownLevel - own));
+                // 剑术进阶职业的等级全算，其余等级折半（ToB p39）；总数与 InitiatorLevel 一致
+                int martial = own;
+                foreach (int pc in PrcManeuvers.BladeMagicPrcClasses)
+                    if (CreatureRules.ClassLevel(c, pc) is > 0 and var pl)
+                    {
+                        levelSources.Add(new LevelSource("class", ProgressionRules.ClassName(w, pc), pl));
+                        martial += pl;
+                    }
+                int half = shownLevel - martial;
+                if (half != 0) levelSources.Add(new LevelSource("initiatorHalf", Math.Max(0, c.TotalLevel - martial).ToString(), half));
             }
             else if (manifest != null)
             {
@@ -645,7 +656,15 @@ public static class SpellbookRequests
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
                 if (shownLevel != own) levelSources.Add(new LevelSource("psionic", "", shownLevel - own));
             }
-            else levelSources = CasterLevelSources(w, c, cl.Class, shownLevel);
+            else
+            {
+                levelSources = CasterLevelSources(w, c, cl.Class, shownLevel);
+                // PRC 脚本额外加的、对所有法术都加的那部分：列出来并计入总数（只用于显示）
+                var prc = PrcCasterLevel.Always(w, c, cl.Class, shownLevel);
+                foreach (var b in prc) levelSources.Add(new LevelSource(b.Kind, b.Name, b.Amount));
+                shownLevel += prc.Sum(x => x.Amount);
+                conditional = PrcCasterLevel.Conditionals(w, c, cl.Class);
+            }
             var conversions = memorizes ? SpellSlots.Conversions(w, c, ci) : [];
             foreach (var x in conversions) used.Add(x.Spell);
             classes.Add(new
@@ -655,6 +674,8 @@ public static class SpellbookRequests
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
                 casterLevel = shownLevel,
+                engineCasterLevel = engineLevel,
+                casterLevelConditional = conditional,
                 casterLevelSources = levelSources.Select(x => new { kind = x.Kind, name = x.Name, amount = x.Amount }).ToArray(),
                 spellDc = SpellDc(w, c, cl.Class, manifest),
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),
