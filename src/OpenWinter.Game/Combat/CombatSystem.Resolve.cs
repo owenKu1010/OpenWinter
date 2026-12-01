@@ -38,6 +38,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        NoteShieldBash(a);
         o.Animation = a.Animation ?? Animation(a);
         // Native grunts accompany attempts, including misses, without a fixed
         // cooldown. Measurements support approximate rates of 50% melee / 40%
@@ -192,7 +193,7 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
-                if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice);
+                if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice, a.Weapon);
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).

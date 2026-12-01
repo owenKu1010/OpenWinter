@@ -304,7 +304,7 @@ Take the selected feat	选取这个专长
 Give back the selected chosen feat	退回选中的专长
 Double-click to remove	双击移除
 Select a feat to read about it; double-click to add or remove it.	选中专长可查看说明；双击添加或移除。
-Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.	选中专长可查看说明；双击添加或移除。不符合条件的专长不会列出。
+Select a feat to read about it; double-click to add or remove it. The switch shows those whose requirements you don't meet yet, in grey.	选中专长可查看说明；双击添加或移除。打开「显示不符合条件的专长」开关，还不能选的会用灰色列出，选中可看缺什么。
 Spells	法术
 Choose the spells your character starts with.	选择角色的初始法术。
 Click spells to learn them; their descriptions show here.	点击法术即可学习；说明会显示在这里。
@@ -2578,8 +2578,45 @@ The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
 Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
+Your weapon takes both hands: the other hand's item is put away.	你的武器要用双手：另一只手的东西收起来了。
+Shield bash: on	盾击：开
+Shield bash: off	盾击：关
+Shield bash: it takes a light or heavy shield.	盾击：要拿着轻盾或重盾。
+Grapple failed ({0} vs. {1}).	擒抱失败（{0} 对 {1}）。
+Grapple: grabbed ({0} vs. {1}).	擒抱：抓住了（{0} 对 {1}）。
+Grapple: no damage ({0} vs. {1}).	擒抱：没有造成伤害（{0} 对 {1}）。
+Grapple: {0} damage ({1} vs. {2}).	擒抱：造成 {0} 点伤害（{1} 对 {2}）。
+Grapple: no pin ({0} vs. {1}).	擒抱：没压制住（{0} 对 {1}）。
+Grapple: pinned ({0} vs. {1}).	擒抱：压制住了（{0} 对 {1}）。
+Grapple: still pinned ({0} vs. {1}).	擒抱：仍被压制（{0} 对 {1}）。
+Grapple: the pin holds ({0} vs. {1}).	擒抱：压制没被解开（{0} 对 {1}）。
+Grapple: the pin is broken ({0} vs. {1}).	擒抱：压制被挣开了（{0} 对 {1}）。
+Grapple: the attack of opportunity spoils the attempt.	擒抱：被借机攻击打伤，没抓成。
+Grapple: the touch misses.	擒抱：接触攻击没碰到。
+Grapple: the weapon stays put ({0} vs. {1}).	擒抱：没能用上对方的武器（{0} 对 {1}）。
+Grapple: weapon drawn ({0} vs. {1}).	擒抱：拔出了武器（{0} 对 {1}）。
+Grapple: you can't get at your weapon ({0} vs. {1}).	擒抱：够不到自己的武器（{0} 对 {1}）。
+Grapple: you can't move the grapple ({0} vs. {1}).	擒抱：拖不动（{0} 对 {1}）。
+Grapple: choose a spot to move to.	擒抱：先选一个要拖去的地点。
+Grapple: you will hurt your opponent.	擒抱：接下来伤害对手。
+Grapple: you will attack with a light weapon.	擒抱：接下来用轻型武器攻击。
+Grapple: you will struggle free.	擒抱：接下来挣脱。
+Grapple: you will pin your opponent.	擒抱：接下来压制对手。
+Grapple: you will break your ally's pin.	擒抱：接下来替同伴解开压制。
+Grapple: you will drag the grapple along.	擒抱：接下来拖着对手移动。
+Grapple: you will turn your opponent's weapon on them.	擒抱：接下来用对手的武器打对手。
+Grapple: you will draw a light weapon.	擒抱：接下来拔出轻型武器。
+Grapple: you will act as seems best.	擒抱：接下来自动选择。
+You aren't grappling.	你不在擒抱中。
+You break free of the grapple ({0} vs. {1}).	你挣脱了擒抱（{0} 对 {1}）。
+You fail to break free ({0} vs. {1}).	你没能挣脱（{0} 对 {1}）。
+Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1}）。
+You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
+Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
+Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
 
 # ---- 模组转换（主菜单） ----
 Modules	模组

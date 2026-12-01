@@ -17,7 +17,7 @@ of the table is chosen with SetXP, her classes with LevelUpHenchman.
 in single precision, then the multiclass penalty (below). It is given **after the victim's OnDeath script** (GetXP
 there still reads the old value).
 
-- **Row: the party level**, the counted players' average level, truncated and kept to 1..40, where a player's level
+- **Row: the party level**, the counted players' average level, truncated (this fork has no cap of 40; levels past the table take its last row), where a player's level
   is the level her experience gives if that is higher than her hit dice. A level 1 player with 200,000 experience gets
   level 20's row (4 for a CR 1 kill); a level 2 player with 780,000 gets level 40's; 35,999 experience is still level
   8's row. With one player that is her own level; the average over several players is not measured

@@ -78,7 +78,7 @@ public static class CharacterRequests
             xp = c.Experience,
             // XP the current level started at, so the bar can show progress through this level.
             xpLevel = CreatureRules.XPForLevel(w, level),
-            xpNext = level < 40 ? CreatureRules.XPForLevel(w, level + 1) : c.Experience,
+            xpNext = level < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(w, level + 1) : -1,   // -1: the highest level
             classes = c.Classes.Select(cl => new { id = cl.Class, name = Tlk("classes", cl.Class, "Name"), level = cl.Level, icon = res.TwoDA("classes").Get(cl.Class, "Icon").ToLowerInvariant() }).ToArray(),
             abilities = Enumerable.Range(0, 6).Select(i => new
             {

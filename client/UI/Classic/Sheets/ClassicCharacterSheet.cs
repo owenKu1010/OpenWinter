@@ -218,10 +218,10 @@ public partial class ClassicCharacterSheet : ClassicWindow
         // Current hit points with temporary ones, like GetCurrentHitPoints: a polymorphed Rakshasa with its 30 bonus hit
         // points reads 35/6 on the original's sheet (visual scene polymorphpc). Other temporary hit points: not measured.
         _labels["HP"].Text = $"{I(d, "hp") + I(d, "tempHp")}/{I(d, "maxHp")}";
-        int level = I(d, "level"), xp = I(d, "xp"), next = I(d, "xpNext");
+        int xp = I(d, "xp"), next = I(d, "xpNext");
         _labels["XP"].Text = $"{a.Tlk(314)}: {xp}";
-        _labels["Next"].Text = level >= 40 ? "" : $"{a.Tlk(315)}: {next}";
-        bool canLevel = xp >= next && level < 40;
+        _labels["Next"].Text = next < 0 ? "" : $"{a.Tlk(315)}: {next}";
+        bool canLevel = next >= 0 && xp >= next;
         _levelUp.Visible = canLevel;
         _levelUp.ForcedState = canLevel ? "encouraged" : null;
         _labels["XP"].Visible = _labels["Next"].Visible = !canLevel;

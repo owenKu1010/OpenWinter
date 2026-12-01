@@ -83,7 +83,8 @@ public static partial class ProgressionRules
         if (c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc) maxClasses = Math.Min(maxClasses, mc.MulticlassLimit);
         if (current == 0 && c.Classes.Count >= maxClasses) errors.Add(new("class", $"A character can have at most {maxClasses} classes."));
         int max = Classes(w).GetInt(cls, "MaxLevel");
-        if (max > 0 && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
+        // A class open to the original's highest character level has no limit of its own.
+        if (max is > 0 and < CreatureRules.StandardMaxLevel && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
         if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
         if (total > 0 || !IsPrestige(w, cls))
             foreach (var e in PrerequisiteErrors(w, c, cls, checkVariables)) errors.Add(e);
@@ -274,10 +275,13 @@ public static partial class ProgressionRules
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
     public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
 
+    /// <summary>A character file keeps a skill's ranks in a signed byte.</summary>
+    const int MaxStoredRanks = 127;
+
     public static int MaxRanks(World w, Creature after, int skill)
     {
         int cap = after.TotalLevel + Ruleset.Int(w, "CHARGEN_SKILL_MAX_LEVEL_1_BONUS", 3);
-        return IsClassSkillForAny(w, after, skill) ? cap : cap / 2;
+        return Math.Min(MaxStoredRanks, IsClassSkillForAny(w, after, skill) ? cap : cap / 2);
     }
 
     /// <summary>
@@ -331,7 +335,16 @@ public static partial class ProgressionRules
     public static int BonusFeatSlots(World w, int cls, int newClassLevel)
     {
         var t = CreatureRules.ClassTable(w, cls, "BonusFeatsTable");
-        return newClassLevel >= 1 && newClassLevel <= t.RowCount ? Math.Max(0, t.GetInt(newClassLevel - 1, "Bonus")) : 0;
+        if (newClassLevel < 1 || t.RowCount == 0) return 0;
+        int At(int level) => Math.Max(0, t.GetInt(level - 1, "Bonus"));
+        if (newClassLevel <= t.RowCount) return At(newClassLevel);
+        if (t.RowCount <= CreatureRules.LastTableLevel) return 0;
+        // Past the table's end its last two feats give the interval to go on with.
+        int last = t.RowCount;
+        while (last > 0 && At(last) == 0) last--;
+        int before = last - 1;
+        while (before > 0 && At(before) == 0) before--;
+        return before > 0 && (newClassLevel - last) % (last - before) == 0 ? At(last) : 0;
     }
 
     /// <summary>
@@ -371,6 +384,11 @@ public static partial class ProgressionRules
     /// <summary>A feat can be picked with a class bonus feat slot: List 1/2 in the class's feat table, from its GrantedOnLevel.</summary>
     public static bool IsBonusFeat(World w, int cls, int feat, int classLevel = int.MaxValue) =>
         ClassFeats(w, cls).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b110) != 0 && (e.Granted <= 0 || classLevel >= e.Granted);
+
+    /// <summary>The MinLevel feat.2da marks feats with that no level-up gives (the DM and player tools, the horse menu).</summary>
+    public const int NeverLevel = 99;
+
+    public static bool NeverTaken(World w, int feat) => FeatTable(w).GetInt(feat, "MinLevel") >= NeverLevel;
 
     /// <summary>
     /// feat.2da prerequisites against the creature as it will be after this level: MINATTACKBONUS,
@@ -413,7 +431,8 @@ public static partial class ProgressionRules
         {
             int min = t.GetInt(feat, "MinLevel");
             int cls = t.GetInt(feat, "MinLevelClass", -1);
-            if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) < min : after.TotalLevel < min)
+            if (min >= NeverLevel) Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
+            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) < min : after.TotalLevel < min)
                 Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
         }
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
