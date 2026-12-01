@@ -29,6 +29,7 @@ public partial class EditorScreen
         var second = Ui.HBox(6);
         _copyArea = Tool(second, "Copy area…", CopyArea, "Adds a second area like the shown one: its ground, its light and every object in it, under a new name.");
         _deleteArea = Tool(second, "Delete area", DeleteArea, "Takes the shown area out of the module, with everything in it. Undo brings it back.");
+        DialogTool(second);
         var both = Ui.VBox(4);
         both.AddChild(row);
         both.AddChild(second);
@@ -43,6 +44,7 @@ public partial class EditorScreen
         _copyArea.Disabled = !can || _area?.Are == null;
         _deleteArea.Disabled = !can || _area == null;
         RefreshScriptTools();
+        RefreshDialogTools();
     }
 
     /// <summary>The tilesets the game and the module's hak files have, by the names they show.</summary>

@@ -1,0 +1,617 @@
+using System.Text;
+using OpenWinter.Client.UI.Kit;
+using OpenWinter.Editor.Commands;
+using OpenWinter.Editor.Storage;
+using Godot;
+using static OpenWinter.Client.UI.Kit.UiLanguage;
+
+namespace OpenWinter.Client.Editor;
+
+/// <summary>
+/// Conversations: the lines as a tree over the 3D view, what a creature says and what the
+/// player answers under each other, with the chosen line's text, speaker and scripts in a
+/// strip below. Every change goes into the edit history at once; the fields a line has
+/// beyond those of the strip show in the property panel.
+/// </summary>
+public partial class EditorScreen
+{
+    /// <summary>One row of the tree: a pointer, the line it leads to, and where the pointer sits.</summary>
+    sealed record Line(DialogSpot Spot, GffStruct Pointer, GffStruct Node, int Index, bool Entry, bool Link);
+
+    /// <summary>More rows than this are not built; such a conversation shows its first part.</summary>
+    const int LineLimit = 20000;
+
+    readonly Dictionary<ulong, Line> _lineRows = [];
+    readonly Dictionary<string, TreeItem> _linePaths = [];
+    readonly HashSet<string> _foldedLines = [];
+    string? _dialog;
+    GffDocument? _dialogDoc;
+    GffStruct? _markedLine;
+    bool _markedEntry;
+    Control _dialogPanel = null!;
+    Tree _lines = null!;
+    Label _dialogName = null!, _dialogState = null!, _speakerLabel = null!;
+    TextEdit _lineText = null!;
+    LineEdit _lineSpeaker = null!, _lineCondition = null!, _lineAction = null!;
+    Button _addLine = null!, _deleteLine = null!, _lineUp = null!, _lineDown = null!, _markLine = null!, _linkLine = null!, _goLine = null!,
+        _applyLine = null!, _newDialog = null!, _deleteDialog = null!, _openCondition = null!, _openAction = null!;
+    string _linePath = "";
+    bool _fillingLines;
+
+    // ---- layout ----
+
+    Control DialogPanel()
+    {
+        var panel = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop };
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        panel.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg1 with { A = 1 }, 0, null, 0, 14, 10));
+        _dialogPanel = panel;
+        var col = Ui.VBox(Palette.Space2);
+        panel.AddChild(col);
+
+        var head = Ui.HBox(8);
+        col.AddChild(head);
+        var kicker = Ui.Text("CONVERSATION", Ui.TextStyle.Caption, Palette.Accent);
+        kicker.AddThemeFontOverride("font", Fonts.UiBold);
+        head.AddChild(kicker);
+        _dialogName = Data(Ui.Text("", Ui.TextStyle.Strong));
+        head.AddChild(_dialogName);
+        _dialogState = Data(Ui.Text("", Ui.TextStyle.Small, Palette.TextSecondary));
+        _dialogState.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _dialogState.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        head.AddChild(_dialogState);
+        _deleteDialog = Ui.Ghost("Delete conversation", DeleteDialog);
+        _deleteDialog.TooltipText = "Takes this conversation out of the module. Undo brings it back.";
+        var back = Ui.Button("Back to the area", HideDialog);
+        back.TooltipText = "Shows the area again.";
+        foreach (var b in new[] { _deleteDialog, back }) Small(b, head);
+
+        var tools = Ui.HBox(6);
+        col.AddChild(tools);
+        _addLine = Ui.Ghost("Add line", AddLine);
+        _addLine.TooltipText = "Adds a line under the chosen one: an answer of the player under a creature's line, a creature's line under an answer or at the start.";
+        _deleteLine = Ui.Ghost("Delete line", DeleteLine);
+        _deleteLine.TooltipText = "Delete. Takes the chosen line away with the lines under it. A line that a link elsewhere still shows moves to that link.";
+        _lineUp = Ui.Ghost("Move up", () => MoveLine(-1));
+        _lineUp.TooltipText = "Alt+Up. The game offers lines in the order shown; of a creature's lines it says the first whose condition holds.";
+        _lineDown = Ui.Ghost("Move down", () => MoveLine(1));
+        _lineDown.TooltipText = "Alt+Down.";
+        _markLine = Ui.Ghost("Mark for a link", MarkLine);
+        _markLine.TooltipText = "Remembers the chosen line, to link to it from another place.";
+        _linkLine = Ui.Ghost("Link marked here", LinkLine);
+        _linkLine.TooltipText = "Under the chosen line, adds a link to the marked one: the conversation goes on there. A creature's line links to an answer, an answer to a creature's line.";
+        _goLine = Ui.Ghost("Go to its place", GoToPlace);
+        _goLine.TooltipText = "A link shows a line that has its place elsewhere; this chooses it there.";
+        foreach (var b in new[] { _addLine, _deleteLine, _lineUp, _lineDown, _markLine, _linkLine, _goLine }) Small(b, tools);
+
+        _lines = MakeTree(2);
+        _lines.SetColumnExpandRatio(0, 5);
+        _lines.SetColumnExpandRatio(1, 2);
+        _lines.SetColumnClipContent(0, true);
+        _lines.SetColumnClipContent(1, true);
+        _lines.ItemSelected += () => { if (!_fillingLines) LineChosen(); };
+        _lines.ItemCollapsed += item =>
+        {
+            if (_fillingLines || item.GetMetadata(0).VariantType != Variant.Type.String) return;
+            string path = item.GetMetadata(0).AsString();
+            if (item.Collapsed) _foldedLines.Add(path); else _foldedLines.Remove(path);
+        };
+        _lines.GuiInput += LinesKey;
+        col.AddChild(_lines);
+
+        var strip = Ui.VBox(6);
+        col.AddChild(strip);
+        _lineText = new TextEdit
+        {
+            CustomMinimumSize = new Vector2(0, 96), WrapMode = TextEdit.LineWrappingMode.Boundary, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+            ContextMenuEnabled = false, CaretBlink = true,
+        };
+        _lineText.AddThemeStyleboxOverride("normal", Styles.Inset(6));
+        _lineText.AddThemeStyleboxOverride("focus", Styles.Inset(6));
+        _lineText.AddThemeFontSizeOverride("font_size", 15);
+        _lineText.GuiInput += e =>
+        {
+            if (e is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.Enter or Key.KpEnter }) { _lineText.AcceptEvent(); ApplyLine(); }
+        };
+        strip.AddChild(_lineText);
+
+        var row = Ui.HBox(8);
+        strip.AddChild(row);
+        LineEdit Box(string label, string tooltip, int width, out Label caption)
+        {
+            caption = Ui.Text(label, Ui.TextStyle.Small, Palette.TextSecondary);
+            row.AddChild(caption);
+            var box = new LineEdit { CustomMinimumSize = new Vector2(width, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = T(tooltip), AutoTranslateMode = AutoTranslateModeEnum.Disabled };
+            box.AddThemeFontSizeOverride("font_size", 14);
+            box.TextSubmitted += _ => ApplyLine();
+            row.AddChild(box);
+            return box;
+        }
+        _lineSpeaker = Box("Speaker", "The tag of the creature that says the line; empty for the one the conversation belongs to.", 110, out _speakerLabel);
+        _lineCondition = Box("Shown when", "A script that answers whether this line shows here; empty: always. It belongs to this place, so a link has its own.", 130, out _);
+        _openCondition = Ui.Ghost("Open", () => OpenLineScript(_lineCondition.Text));
+        Small(_openCondition, row);
+        _lineAction = Box("Runs", "A script run when the line is said or chosen; empty: none.", 130, out _);
+        _openAction = Ui.Ghost("Open", () => OpenLineScript(_lineAction.Text));
+        Small(_openAction, row);
+        _applyLine = Ui.Primary("Apply", ApplyLine);
+        _applyLine.TooltipText = "Ctrl+Enter in the text, Enter in the boxes.";
+        Small(_applyLine, row);
+        return panel;
+    }
+
+    static void Small(Button b, Container into)
+    {
+        b.FocusMode = FocusModeEnum.None;
+        b.AddThemeFontSizeOverride("font_size", 13);
+        into.AddChild(b);
+    }
+
+    /// <summary>The button under the list of areas that adds a conversation.</summary>
+    Button DialogTool(Container row) =>
+        _newDialog = Tool(row, "New conversation…", NewDialog, "Adds an empty conversation to the module, to give to a creature, a door or a placeable.");
+
+    void RefreshDialogTools()
+    {
+        bool can = _module != null && !_readOnly && !_saving;
+        _newDialog.Disabled = !can;
+        bool open = can && _dialogDoc != null && _dialogPanel.Visible;
+        var line = ChosenLine();
+        bool start = open && line == null && _linePath.Length == 0;
+        bool own = open && line is { Link: false };
+        _deleteDialog.Disabled = !open;
+        _addLine.Disabled = !(start || own);
+        _deleteLine.Disabled = !open || line == null;
+        int siblings = line == null || _dialogDoc == null ? 0 : DialogEdit.Pointers(_dialogDoc.Root, line.Spot.Owner, line.Spot.Index).Count;
+        _lineUp.Disabled = !open || line == null || line.Spot.Position == 0;
+        _lineDown.Disabled = !open || line == null || line.Spot.Position >= siblings - 1;
+        _markLine.Disabled = line is not { Link: false };
+        _linkLine.Disabled = !own || _markedLine == null || _markedEntry == line!.Entry;
+        _goLine.Visible = line is { Link: true };
+        _lineText.Editable = own;
+        _lineSpeaker.Editable = own && line!.Entry;
+        _lineAction.Editable = own;
+        _lineCondition.Editable = open && line != null;
+        _applyLine.Disabled = !open || line == null;
+        _speakerLabel.Modulate = line is { Entry: false } ? new Color(1, 1, 1, 0.4f) : Colors.White;
+        _openCondition.Disabled = !IsModuleScript(_lineCondition.Text);
+        _openAction.Disabled = !IsModuleScript(_lineAction.Text);
+    }
+
+    bool IsModuleScript(string name) => _module != null && name.Trim().Length > 0 && _module.Archive.Find(name.Trim().ToLowerInvariant(), ScriptEdit.Nss) != null;
+
+    // ---- the list ----
+
+    void FillDialogs(TreeItem root, string filter)
+    {
+        if (_index == null || !_index.ByType.TryGetValue(DialogEdit.Dlg, out var all)) return;
+        var items = filter.Length == 0 ? all : all.Where(i => i.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+        var head = Heading(_browser, root, F("Conversations ({0})", items.Count));
+        if (items.Count == 0) return;
+        void Rows(TreeItem parent)
+        {
+            foreach (var res in items.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).Take(RowLimit))
+            {
+                var item = _browser.CreateItem(parent);
+                item.SetText(0, res.Name);
+                string name = res.Name;
+                _pick[item.GetInstanceId()] = () => OpenDialog(name);
+            }
+            More(_browser, parent, items.Count);
+        }
+        if (filter.Length == 0) Lazy(_browser, head, Rows);
+        else Rows(head);
+    }
+
+    // ---- showing a conversation ----
+
+    /// <summary>Shows a conversation of the module as a tree. False when the module has none of this name or it cannot be read.</summary>
+    bool OpenDialog(string name)
+    {
+        if (_module == null) return false;
+        if (_module.Archive.Find(name, DialogEdit.Dlg) is not { } item)
+        {
+            _status.Text = F("The module has no conversation named {0}.", name);
+            return false;
+        }
+        GffDocument doc;
+        try { doc = _module.Gff(item); }
+        catch (Exception e) when (e is IOException or GffFormatException) { _status.Text = F("This resource could not be read: {0}", e.Message); return false; }
+        HideScript();
+        if (!string.Equals(_dialog, item.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            _foldedLines.Clear();
+            _markedLine = null;
+            _linePath = "";
+        }
+        _dialog = item.Name;
+        _dialogDoc = doc;
+        _dialogPanel.Visible = true;
+        _dialogName.Text = item.Name + ".dlg";
+        _blueprint = null;
+        FillLines(_linePath);
+        _lines.GrabFocus();
+        return true;
+    }
+
+    /// <summary>Shows the area again.</summary>
+    void HideDialog()
+    {
+        if (!_dialogPanel.Visible) return;
+        _dialogPanel.Visible = false;
+        _dialog = null;
+        _dialogDoc = null;
+        _markedLine = null;
+        _lineRows.Clear();
+        _linePaths.Clear();
+        RefreshDialogTools();
+        _view.GrabFocus();
+    }
+
+    /// <summary>A line's text for a row: its own first text, else what the talk table gives.</summary>
+    string LineText(GffStruct node)
+    {
+        var loc = node.Find("Text")?.Value as GffLocString;
+        return _module!.Text(loc, id => Stage.Read(rm => rm.TlkString(id)));
+    }
+
+    static string Name(GffStruct node, string field) => node.GetRaw(field) is { Length: > 0 } raw ? Encoding.Latin1.GetString(raw) : "";
+
+    /// <summary>Builds the tree anew from the file and chooses the row at <paramref name="choose"/>, or the nearest above it.</summary>
+    void FillLines(string choose)
+    {
+        if (_module == null || _dialogDoc is not { } doc) return;
+        _fillingLines = true;
+        _lines.Clear();
+        _lineRows.Clear();
+        _linePaths.Clear();
+        var root = doc.Root;
+        var hidden = _lines.CreateItem();
+        var start = _lines.CreateItem(hidden);
+        int entries = root.GetList(DialogEdit.Entries).Count, replies = root.GetList(DialogEdit.Replies).Count;
+        start.SetText(0, T("Start of the conversation"));
+        start.SetCustomColor(0, Palette.Accent);
+        start.SetMetadata(0, "");
+        _linePaths[""] = start;
+        _dialogState.Text = F("{0} lines of creatures, {1} answers of the player", entries, replies);
+
+        int made = 0;
+        var above = new HashSet<GffStruct>(ReferenceEqualityComparer.Instance);
+        void Under(TreeItem parent, DialogOwner owner, int index, string path)
+        {
+            var pointers = DialogEdit.Pointers(root, owner, index);
+            for (int i = 0; i < pointers.Count; i++)
+            {
+                if (made++ >= LineLimit) return;
+                var pointer = pointers[i];
+                var item = _lines.CreateItem(parent);
+                string here = path.Length == 0 ? i.ToString() : path + "/" + i;
+                item.SetMetadata(0, here);
+                _linePaths[here] = item;
+                if (DialogEdit.Target(root, owner, pointer) is not { } target)
+                {
+                    item.SetText(0, T("(points at a line the file does not have)"));
+                    item.SetCustomColor(0, Palette.Danger);
+                    continue;
+                }
+                bool entry = DialogEdit.LeadsToEntries(owner), link = DialogEdit.IsLink(pointer);
+                var line = new Line(new DialogSpot(owner, index, i), pointer, target.Node, target.Index, entry, link);
+                _lineRows[item.GetInstanceId()] = line;
+                PaintLine(item, line);
+                if (link || !above.Add(target.Node)) continue;
+                Under(item, entry ? DialogOwner.Entry : DialogOwner.Reply, target.Index, here);
+                above.Remove(target.Node);
+                if (item.GetChildCount() > 0) item.Collapsed = _foldedLines.Contains(here);
+            }
+        }
+        Under(start, DialogOwner.Start, 0, "");
+        if (made >= LineLimit) _dialogState.Text += "  ·  " + F("only the first {0} rows are shown", LineLimit);
+
+        // The row asked for, or the nearest one above it that is still there.
+        string at = choose;
+        while (!_linePaths.ContainsKey(at)) at = at.Contains('/') ? at[..at.LastIndexOf('/')] : "";
+        var chosen = _linePaths[at];
+        for (var up = chosen.GetParent(); up != null && up != hidden; up = up.GetParent()) up.Collapsed = false;
+        chosen.Select(0);
+        _lines.ScrollToItem(chosen);
+        _fillingLines = false;
+        LineChosen();
+    }
+
+    void PaintLine(TreeItem item, Line line)
+    {
+        string text = LineText(line.Node).ReplaceLineEndings(" ⏎ ");
+        if (text.Length == 0) text = T(line.Entry ? "(no text: the conversation ends or goes on without words)" : "(no text: goes on without a choice)");
+        string who = line.Entry ? (Name(line.Node, "Speaker") is { Length: > 0 } tag ? tag : T("NPC")) : T("Player");
+        item.SetText(0, (line.Link ? "↪ " : "") + who + ":  " + text);
+        item.SetTooltipText(0, LineText(line.Node));
+        item.SetCustomColor(0, line.Link ? Palette.TextMuted : line.Entry ? Palette.Text : Palette.Info);
+        if (ReferenceEquals(line.Node, _markedLine) && !line.Link) item.SetCustomBgColor(0, Palette.Accent with { A = 0.18f });
+        string condition = Name(line.Pointer, "Active"), action = Name(line.Node, "Script");
+        var notes = new List<string>();
+        if (condition.Length > 0) notes.Add(F("when {0}", condition));
+        if (action.Length > 0) notes.Add(F("runs {0}", action));
+        item.SetText(1, string.Join("  ·  ", notes));
+        item.SetCustomColor(1, Palette.TextMuted);
+    }
+
+    Line? ChosenLine() =>
+        _dialogPanel.Visible && _lines.GetSelected() is { } item && _lineRows.TryGetValue(item.GetInstanceId(), out var line) ? line : null;
+
+    /// <summary>A row was chosen: the strip shows its line, the property panel every field of it.</summary>
+    void LineChosen()
+    {
+        if (_module == null || _dialogDoc == null || _lines.GetSelected() is not { } item) return;
+        _linePath = item.GetMetadata(0).VariantType == Variant.Type.String ? item.GetMetadata(0).AsString() : "";
+        var line = ChosenLine();
+        _lineText.Text = line == null ? "" : LineText(line.Node);
+        _lineText.PlaceholderText = line == null ? T("Choose a line above to change it, or add one.")
+            : line.Link ? T("A link: the text is changed at the line's own place.") : "";
+        _lineSpeaker.Text = line is { Entry: true } ? _module.Text(line.Node.GetRaw("Speaker") ?? []) : "";
+        _lineCondition.Text = line == null ? "" : Name(line.Pointer, "Active");
+        _lineAction.Text = line == null ? "" : Name(line.Node, "Script");
+        string title = _dialog + ".dlg";
+        if (line == null) ShowStruct(title + "  ·  " + T("the whole conversation"), _dialogDoc.Root);
+        else ShowStruct(title + "  ·  " + (line.Entry ? F("creature's line {0}", line.Index) : F("answer {0}", line.Index)), line.Node);
+        RefreshDialogTools();
+    }
+
+    void LinesKey(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (key.Keycode == Key.Delete) { DeleteLine(); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.Up && key.AltPressed) { MoveLine(-1); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.Down && key.AltPressed) { MoveLine(1); _lines.AcceptEvent(); }
+        else if (key.Keycode == Key.Insert) { AddLine(); _lines.AcceptEvent(); }
+    }
+
+    // ---- changes ----
+
+    bool DialogOpenToChange => _module != null && !_readOnly && !_saving && _dialogDoc != null && _dialog != null;
+
+    static string PathOf(string parent, int position) => parent.Length == 0 ? position.ToString() : parent + "/" + position;
+
+    static string ParentPath(string path) => path.Contains('/') ? path[..path.LastIndexOf('/')] : "";
+
+    void AddLine()
+    {
+        if (!DialogOpenToChange) return;
+        var line = ChosenLine();
+        if (line == null && _linePath.Length > 0 || line is { Link: true }) return;
+        var owner = line == null ? DialogOwner.Start : line.Entry ? DialogOwner.Entry : DialogOwner.Reply;
+        if (DialogEdit.Add(_dialogDoc!, owner, line?.Index ?? 0, new GffLocString(), "Add line\t" + _dialog) is not { } made) return;
+        string path = PathOf(_linePath, made.Spot.Position);
+        _foldedLines.Remove(_linePath);
+        _linePath = path;
+        _history.Do(made.Command);
+        _status.Text = DialogEdit.LeadsToEntries(owner) ? T("A creature's line added. Type its text below. Not saved yet.") : T("An answer of the player added. Type its text below. Not saved yet.");
+        _lineText.GrabFocus();
+    }
+
+    void DeleteLine()
+    {
+        if (!DialogOpenToChange || ChosenLine() is not { } line) return;
+        int entries = _dialogDoc!.Root.GetList(DialogEdit.Entries).Count, replies = _dialogDoc.Root.GetList(DialogEdit.Replies).Count;
+        if (DialogEdit.Remove(_dialogDoc, line.Spot, (line.Link ? "Delete link\t" : "Delete line\t") + _dialog) is not { } command) return;
+        _linePath = ParentPath(_linePath);
+        _history.Do(command);
+        int gone = entries + replies - _dialogDoc.Root.GetList(DialogEdit.Entries).Count - _dialogDoc.Root.GetList(DialogEdit.Replies).Count;
+        _status.Text = line.Link ? T("Link deleted; the line stays at its own place. Not saved yet.")
+            : gone == 0 ? T("The line left this place; a link elsewhere still shows it and is its place now. Not saved yet.")
+            : F("{0} lines deleted; Undo brings them back. Not saved yet.", gone);
+    }
+
+    void MoveLine(int by)
+    {
+        if (!DialogOpenToChange || ChosenLine() is not { } line) return;
+        if (DialogEdit.Move(_dialogDoc!, line.Spot, by, "Move line\t" + _dialog) is not { } moved) return;
+        // The folded state goes with the two rows that change places.
+        string from = _linePath, to = PathOf(ParentPath(_linePath), moved.Spot.Position);
+        var swapped = _foldedLines.Select(p => Under(p, from) ? to + p[from.Length..] : Under(p, to) ? from + p[to.Length..] : p).ToHashSet();
+        _foldedLines.Clear();
+        _foldedLines.UnionWith(swapped);
+        _linePath = to;
+        _history.Do(moved.Command);
+        static bool Under(string path, string of) => path == of || path.StartsWith(of + "/", StringComparison.Ordinal);
+    }
+
+    void MarkLine()
+    {
+        if (ChosenLine() is not { Link: false } line) return;
+        _markedLine = line.Node;
+        _markedEntry = line.Entry;
+        FillLines(_linePath);
+        _status.Text = T(line.Entry ? "Marked. Choose an answer of the player and press \"Link marked here\"." : "Marked. Choose a creature's line and press \"Link marked here\".");
+    }
+
+    void LinkLine()
+    {
+        if (!DialogOpenToChange || ChosenLine() is not { Link: false } line || _markedLine == null || _markedEntry == line.Entry) return;
+        int target = _dialogDoc!.Root.GetList(_markedEntry ? DialogEdit.Entries : DialogEdit.Replies).FindIndex(n => ReferenceEquals(n, _markedLine));
+        if (target < 0) { _markedLine = null; RefreshDialogTools(); return; }
+        if (DialogEdit.Link(_dialogDoc, line.Entry ? DialogOwner.Entry : DialogOwner.Reply, line.Index, target, "Link line\t" + _dialog) is not { } made) return;
+        _foldedLines.Remove(_linePath);
+        _linePath = PathOf(_linePath, made.Spot.Position);
+        _history.Do(made.Command);
+        _status.Text = T("Link added: the conversation goes on at the marked line. Not saved yet.");
+    }
+
+    /// <summary>From a link to the row where the line it shows has its place.</summary>
+    void GoToPlace()
+    {
+        if (ChosenLine() is not { Link: true } line) return;
+        foreach (var (id, other) in _lineRows)
+        {
+            if (other.Link || !ReferenceEquals(other.Node, line.Node) || InstanceFromId(id) is not TreeItem item) continue;
+            for (var up = item.GetParent(); up != null; up = up.GetParent()) up.Collapsed = false;
+            item.Select(0);
+            _lines.ScrollToItem(item);
+            LineChosen();
+            return;
+        }
+    }
+
+    void OpenLineScript(string name)
+    {
+        name = name.Trim().ToLowerInvariant();
+        if (name.Length > 0) OpenScript(name);
+    }
+
+    /// <summary>A script name as typed, checked; null (and the status line says why) when it cannot be one.</summary>
+    string? ScriptName(string typed)
+    {
+        string name = typed.Trim().ToLowerInvariant();
+        if (name.Length <= ResourceEdit.NameSize && name.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_')) return name;
+        _status.Text = F("\"{0}\" is not a script name: letters without accents, digits and the underscore, 16 at most.", typed.Trim());
+        return null;
+    }
+
+    /// <summary>Puts what the strip holds into the chosen line, as one change.</summary>
+    void ApplyLine()
+    {
+        if (!DialogOpenToChange || ChosenLine() is not { } line) return;
+        string text = _lineText.Text, speaker = _lineSpeaker.Text.Trim();
+        if (!line.Link && (text + speaker).Any(c => c > 0x7E) && !_module!.Encoding.Certain && !_encodingChosen)
+        {
+            AskEncoding(EncodingQuestion(), ApplyLine);
+            return;
+        }
+        var parts = new List<IEditCommand>();
+        try
+        {
+            if (ScriptName(_lineCondition.Text) is not { } condition) return;
+            if (condition != Name(line.Pointer, "Active")) parts.Add(new SetFieldCommand(line.Pointer, "Active", GffType.ResRef, Encoding.Latin1.GetBytes(condition), "Change line"));
+            if (!line.Link)
+            {
+                if (ScriptName(_lineAction.Text) is not { } action) return;
+                if (action != Name(line.Node, "Script")) parts.Add(new SetFieldCommand(line.Node, "Script", GffType.ResRef, Encoding.Latin1.GetBytes(action), "Change line"));
+                var loc = line.Node.Find("Text")?.Value as GffLocString ?? new GffLocString();
+                if (FieldEdit.WithText(loc, FieldEdit.FirstLanguage(loc), text, _module!.TextEncoding, _module.Text) is { } changed)
+                    parts.Add(new SetFieldCommand(line.Node, "Text", GffType.LocString, changed, "Change line"));
+                if (line.Entry && speaker != _module.Text(line.Node.GetRaw("Speaker") ?? []))
+                    parts.Add(new SetFieldCommand(line.Node, "Speaker", GffType.String, TextCodec.Encode(speaker, _module.TextEncoding), "Change line"));
+            }
+        }
+        catch (EncoderFallbackException)
+        {
+            AskEncoding(F("{0} cannot hold this text. Choose the encoding to write new text in, or cancel and change the text. Text already in the module is never converted; a module that mixes encodings may show some of its text wrongly in the original game.", EncodingName(_module!.TextEncoding)), ApplyLine);
+            return;
+        }
+        if (parts.Count == 0) { _status.Text = T("Nothing to apply: the line already holds this."); return; }
+        _history.Do(new CompositeCommand("Change line\t" + _dialog, parts));
+        _status.Text = T("Line changed. Not saved yet.");
+    }
+
+    void NewDialog()
+    {
+        if (_module == null || _readOnly || _saving) return;
+        var form = _form = EditorForm.Show(this, "New conversation", "Create");
+        var file = form.Row("File name", new LineEdit { PlaceholderText = T("Letters, digits and the underscore, 16 at most"), MaxLength = ResourceEdit.NameSize });
+        form.Note(T("The name is what a creature's, a door's or a placeable's Conversation field calls it by."));
+        file.GrabFocus();
+        form.Accept = () =>
+        {
+            if (_module == null || _readOnly || _saving) return T("The module cannot be changed now.");
+            string name = file.Text.Trim().ToLowerInvariant();
+            if (DialogEdit.NameRefusal(_module.Archive, name) is { } refused) return T(refused);
+            _history.Do(new AddResourceCommand(_module, name, DialogEdit.Dlg, DialogEdit.New().ToBytes(), "New conversation\t" + name));
+            OpenDialog(name);
+            _status.Text = F("Conversation {0} added. Not saved yet.", name);
+            return null;
+        };
+    }
+
+    void DeleteDialog()
+    {
+        if (!DialogOpenToChange) return;
+        string name = _dialog!;
+        _history.Do(new RemoveResourceCommand(_module!, name, DialogEdit.Dlg, "Delete conversation\t" + name)); // the history's change closes it
+        _status.Text = F("Conversation {0} deleted; Undo brings it back. Not saved yet.", name);
+    }
+
+    // ---- after a change of the history ----
+
+    /// <summary>The file's tree may be another one now, or the conversation gone: the rows are built anew.</summary>
+    void SyncDialogs()
+    {
+        if (_module == null || !_dialogPanel.Visible || _dialog == null) { RefreshDialogTools(); return; }
+        if (_module.Archive.Find(_dialog, DialogEdit.Dlg) is not { } item)
+        {
+            string name = _dialog;
+            HideDialog();
+            ShowNote(name + ".dlg", T("This conversation is no longer in the module."));
+            return;
+        }
+        try { _dialogDoc = _module.Gff(item); }
+        catch (Exception e) when (e is IOException or GffFormatException) { HideDialog(); return; }
+        if (_markedLine != null && !_dialogDoc.Root.GetList(_markedEntry ? DialogEdit.Entries : DialogEdit.Replies).Any(n => ReferenceEquals(n, _markedLine))) _markedLine = null;
+        FillLines(_linePath);
+    }
+
+    // ---- development runs ----
+
+    public IReadOnlyList<string> DevDialogNames =>
+        _index != null && _index.ByType.TryGetValue(DialogEdit.Dlg, out var all) ? all.Select(i => i.Name).ToList() : [];
+    public bool DevOpenDialog(string name) => OpenDialog(name);
+    public void DevHideDialog() => HideDialog();
+    public void DevNewDialog() => NewDialog();
+    public void DevDeleteDialog() => DeleteDialog();
+    public string DevDialog => _dialog == null || _dialogDoc == null ? "none"
+        : $"{_dialog} entries {_dialogDoc.Root.GetList(DialogEdit.Entries).Count} replies {_dialogDoc.Root.GetList(DialogEdit.Replies).Count} rows {_lineRows.Count} at '{_linePath}'";
+    public string DevLine => ChosenLine() is { } l ? $"{(l.Link ? "link to " : "")}{(l.Entry ? "entry" : "reply")} {l.Index} '{LineText(l.Node)}' when '{Name(l.Pointer, "Active")}' runs '{Name(l.Node, "Script")}'" : "start";
+    public bool DevChooseLine(string path)
+    {
+        if (!_linePaths.TryGetValue(path, out var item)) return false;
+        for (var up = item.GetParent(); up != null; up = up.GetParent()) up.Collapsed = false;
+        item.Select(0);
+        _lines.ScrollToItem(item);
+        LineChosen();
+        return true;
+    }
+    public void DevAddLine() => AddLine();
+    public void DevDeleteLine() => DeleteLine();
+    public void DevMoveLine(int by) => MoveLine(by);
+    public void DevMarkLine() => MarkLine();
+    public void DevLinkLine() => LinkLine();
+    public void DevGoToPlace() => GoToPlace();
+    public void DevLineType(string? text, string? speaker = null, string? condition = null, string? action = null)
+    {
+        if (text != null) _lineText.Text = text;
+        if (speaker != null) _lineSpeaker.Text = speaker;
+        if (condition != null) _lineCondition.Text = condition;
+        if (action != null) _lineAction.Text = action;
+        ApplyLine();
+    }
+    /// <summary>Development: the conversation as the game's own reader takes it from the bytes a save would write.</summary>
+    public string DevDialogInGame(string name)
+    {
+        if (_module?.Archive.Find(name, DialogEdit.Dlg) is not { } item) return "not in the module";
+        try
+        {
+            var game = OpenWinter.Game.Conversations.Dialog.Load(OpenWinter.Aurora.Formats.Gff.Read(_module.Gff(item).ToBytes()));
+            int links = game.Entries.Concat(game.Replies).Sum(n => n.Links.Count(l => l.IsChild));
+            bool whole = game.Starts.All(l => l.Index < game.Entries.Count) && game.Entries.All(n => n.Links.All(l => l.Index < game.Replies.Count)) && game.Replies.All(n => n.Links.All(l => l.Index < game.Entries.Count));
+            return $"starts {game.Starts.Count} entries {game.Entries.Count} replies {game.Replies.Count} links {links} every pointer in range {whole}";
+        }
+        catch (Exception e) { return "the game's reader refuses it: " + e.Message; }
+    }
+    /// <summary>Development: the tree as text, one row a line, indented by depth.</summary>
+    public string DevLines(int limit = 40)
+    {
+        var sb = new StringBuilder();
+        int n = 0;
+        void Walk(TreeItem item, int depth)
+        {
+            foreach (var child in item.GetChildren())
+            {
+                if (n++ >= limit) return;
+                sb.Append(' ', depth * 2).Append(child.GetText(0));
+                if (child.GetText(1).Length > 0) sb.Append("  [").Append(child.GetText(1)).Append(']');
+                sb.Append(" | ");
+                Walk(child, depth + 1);
+            }
+        }
+        if (_lines.GetRoot() is { } root) Walk(root, 0);
+        return sb.ToString();
+    }
+}

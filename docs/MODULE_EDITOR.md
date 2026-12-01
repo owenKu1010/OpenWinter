@@ -576,6 +576,73 @@ script includes it, and was undone; the area's OnEnter was set to the test scrip
 test scripts, the one script the earlier steps change, and that area's `.are` only.
 Not checked: by hand, and the keys themselves (the run calls what the keys call).
 
+## Stage 8: conversations
+
+The resource tree's conversations (`.dlg`) open in a conversation panel over the view, as
+scripts do; a field labelled "Conversation" that names one of the module's conversations
+gets an "Open conversation" button beside Revert and Apply.
+
+**What is shown.** A tree of lines as the game walks them: what the creature may say
+first, under each the player's answers, under each answer what the creature says next. The
+first column is the text (in the interface's language when the line has it, else the first
+language it has), the second who speaks (the Speaker tag, else "NPC", or "Player") and the
+scripts on it. A line that is reached from a second spot is stored once and shown there as
+a link, in another colour and without its own children; "Go to its place" goes from a link
+to the spot where the line lives. Branches fold, and stay folded while the conversation is
+open.
+
+**Changing a line.** The strip under the tree has the chosen line's text, Speaker (for
+what a creature says), "Shown when" (the condition script on the pointer that leads to
+it, so a link has its own) and "Runs" (the script run when the line is said), each script
+with an Open button that opens it in the script editor when its source is in the module.
+Apply stores all of them as one change in the history. The text goes into the language
+the line was shown in, and is asked about like any other text when the module's encoding
+is not certain. A script name that is not a resource name is refused. The chosen line's
+other fields (sound, animation, quest, delay) are in the property panel, as for any
+struct.
+
+**Changing the shape.** "Add line" (Insert) puts a new line under the chosen one, of the
+other speaker, or a new first line when nothing is chosen. "Delete line" (Delete) takes
+out the chosen spot. "Move up" and "Move down" (Alt+Up, Alt+Down) change its order among
+its siblings, which is the order the game tries conditions in. "Mark for a link", then
+"Link marked here" on a line of the other speaker, makes the marked line reachable from
+there as well.
+
+Deleting follows what the file means, not only what is shown: a line that is still
+reached from somewhere else stays, and the first of its links becomes its place (with
+its children showing there); lines that nothing reaches any more are taken out of the
+file and the rest renumbered, with every pointer following. Lines that nothing reached
+when the conversation was opened are left alone. Every one of these is one change in the
+history and undoes whole.
+
+**New and deleted conversations.** "New conversation" asks for a name (a resource name,
+not taken) and adds an empty conversation; "Delete conversation" takes it out of the
+module. Both undo. Fields that name a deleted conversation are left as they are.
+
+**Limits.** No conversation-wide fields in the panel other than through the property
+panel (end scripts, word count, zoom). No drag and drop, no copy and paste of branches, no
+search, no tokens preview, no sound playing. Text is edited in one language at a time.
+Journal entries (`module.jrl`) are not edited yet, so a line's Quest is typed by hand.
+
+Core: `DialogEdit`, `SwapFieldsCommand` (`src/OpenWinter.Editor/Commands/DialogEdit.cs`),
+tested in `DialogEditTests`. Client: `EditorScreen.Dialogs.cs`; `FieldDialog` in
+`EditorScreen.Edit.cs`. The format is the public BioWare conversation document's
+(`EntryList`, `ReplyList`, `StartingList`; pointers with `Index`, `Active`, `IsChild`).
+
+### What was run
+
+On a copy of Honor Among Thieves CN with `--editor-dialogs`, Chinese interface: all 157
+conversations of the module open (8877 rows in all, the largest 886, 0.7 s for all of
+them) and the game's own reader finds every pointer of each in range; a line of the
+largest was changed and undone. A new conversation got five lines, a condition, a script
+and a link back to its first line, and the game's reader took it (1 start, 2 entries, 3
+replies, 1 link); a bad file name and a bad script name were refused; a line was moved up
+and back; deleting an answer with two lines and a link under it took three lines out and
+Undo brought them back; the conversation was deleted and brought back. The saved copy
+differs from the original in the one new `.dlg` only.
+Not checked: by hand, the keys themselves (the run calls what the keys call), the saved
+conversation in the original toolset, and talking it through in the game.
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:
@@ -640,6 +707,12 @@ module's own compiled bytes, then goes through the script editor: opens a script
 (`--editor-script <name>` for a certain one), checks it, breaks a line, stores a change,
 undoes and redoes, makes a file of functions and an event script that includes it, breaks
 and mends the include, and leaves text typed and not stored for the save.
+
+`--editor-dialogs` opens every conversation of the module, counts the rows and has the
+game's own reader take each; changes a line of the largest (`--editor-dialog <name>` for a
+certain one) and undoes; then makes a conversation `ow_dlg_test` with answers, a
+condition, a script, a link and a moved line, deletes a branch and the conversation and
+undoes both.
 
 More switches for the cases that do not come up by themselves:
 

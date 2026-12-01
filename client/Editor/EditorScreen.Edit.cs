@@ -97,7 +97,7 @@ public partial class EditorScreen
         _apply = Ui.Primary("Apply", Apply);
         _apply.TooltipText = "Ctrl+Enter";
         _openScript = Ui.Ghost("Open script", OpenFieldScript);
-        _openScript.TooltipText = "Shows the script this field names, to read and change it.";
+        _openScript.TooltipText = "Shows the script or the conversation this field names, to read and change it.";
         _openScript.Visible = false;
         foreach (var b in new[] { _openScript, _revert, _apply }) { b.FocusMode = FocusModeEnum.None; buttons.AddChild(b); }
         col.AddChild(buttons);
@@ -110,7 +110,9 @@ public partial class EditorScreen
     {
         if (_module == null) return;
         if (item.Type == ScriptEdit.Nss) { OpenScript(item.Name); return; }
+        if (item.Type == DialogEdit.Dlg && OpenDialog(item.Name)) return;
         HideScript();
+        HideDialog();
         string title = F("{0}  ·  {1} bytes", fileName, item.Length);
         _blueprint = null;
         byte[] data;
@@ -297,7 +299,8 @@ public partial class EditorScreen
             _editText.Text = Plain(field);
         }
         _filling = false;
-        _openScript.Visible = FieldScript() != null;
+        _openScript.Visible = FieldScript() != null || FieldDialog() != null;
+        _openScript.Text = T(FieldDialog() != null ? "Open conversation" : "Open script");
         RefreshEditVerdict();
     }
 
@@ -306,9 +309,15 @@ public partial class EditorScreen
         _module != null && _editing?.Node?.Find(_editing.Label) is { Type: GffType.ResRef, Value: byte[] { Length: > 0 } raw }
             && Encoding.Latin1.GetString(raw) is var name && _module.Archive.Find(name, ScriptEdit.Nss) != null ? name : null;
 
+    /// <summary>The module's conversation a Conversation field names; null when it names none.</summary>
+    string? FieldDialog() =>
+        _module != null && _editing is { Label: "Conversation" } && _editing.Node?.Find(_editing.Label) is { Type: GffType.ResRef, Value: byte[] { Length: > 0 } raw }
+            && Encoding.Latin1.GetString(raw) is var name && _module.Archive.Find(name, DialogEdit.Dlg) != null ? name : null;
+
     void OpenFieldScript()
     {
-        if (FieldScript() is { } name) OpenScript(name);
+        if (FieldDialog() is { } dialog) OpenDialog(dialog);
+        else if (FieldScript() is { } name) OpenScript(name);
     }
 
     /// <summary>A field's value as the text that typing it back gives the same value.</summary>
@@ -460,6 +469,7 @@ public partial class EditorScreen
         RefreshIndexIfStale(); // resources came or went
         SyncArea(); // the shown area changed size, or is gone
         SyncScripts(); // a script's stored text changed, or the script is gone
+        SyncDialogs(); // a conversation's lines changed, or the conversation is gone
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();
         ReloadObjects();

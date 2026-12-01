@@ -107,7 +107,7 @@ public partial class EditorScreen
         _findCount = Data(Ui.Text("", Ui.TextStyle.Small, Palette.TextSecondary));
         _findCount.CustomMinimumSize = new Vector2(64, 0);
         bar.AddChild(_findCount);
-        var next = Ui.Ghost("Next", () => FindNext());
+        var next = Ui.Ghost("Find next", () => FindNext());
         bar.AddChild(_replaceText);
         _replaceOne = Ui.Ghost("Replace", ReplaceOne);
         _replaceAll = Ui.Ghost("Replace all", ReplaceAll);
@@ -264,6 +264,7 @@ public partial class EditorScreen
             _code.ClearUndoHistory();
             ShowFindings([]);
         }
+        HideDialog();
         _scriptPanel.Visible = true;
         _scriptName.Text = draft.Name + ".nss";
         _blueprint = null;

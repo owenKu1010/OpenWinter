@@ -197,6 +197,7 @@ public partial class EditorScreen : Control
         tools.AddChild(light);
         _view.AddChild(corner);
         _view.AddChild(ScriptPanel()); // over the area while a script is edited
+        _view.AddChild(DialogPanel()); // or a conversation
         return _view;
     }
 
@@ -415,6 +416,7 @@ public partial class EditorScreen : Control
 
         FillBlueprints(root, filter);
         FillScripts(root, filter);
+        FillDialogs(root, filter);
 
         var resHead = Heading(_browser, root, F("Resources ({0})", filter.Length == 0 ? _module.Archive.Items.Count : _index.ByType.Values.Sum(l => l.Count(i => Match(i.Name)))));
         resHead.Collapsed = filter.Length == 0;
@@ -523,6 +525,7 @@ public partial class EditorScreen : Control
         if (!keepCamera)
         {
             HideScript();
+            HideDialog();
             _reshown = null;
             _building = true;
             DropOutlineState();
@@ -613,6 +616,7 @@ public partial class EditorScreen : Control
     {
         if (_module == null || _area == null) return;
         HideScript();
+        HideDialog();
         if (!ReferenceEquals(o.Node, _selectedObject?.Node)) DropOutlineState();
         _selectedObject = o;
         Stage.Selected = o;
@@ -678,7 +682,7 @@ public partial class EditorScreen : Control
         if (e is not InputEventKey { Pressed: true, Echo: false } key || _saving) return;
         var focus = GetViewport().GuiGetFocusOwner();
         // With a script over the area, the keys that act on the area and its objects rest.
-        if (_scriptPanel.Visible && !(key.CtrlPressed && key.Keycode is Key.S or Key.Z or Key.Y)) return;
+        if ((_scriptPanel.Visible || _dialogPanel.Visible) && !(key.CtrlPressed && key.Keycode is Key.S or Key.Z or Key.Y)) return;
         if (key.Keycode == Key.Escape && (CancelStroke() || CancelPointDrag() || CancelSpawnDrag() || CancelDrag() || CancelDraft())) GetViewport().SetInputAsHandled();
         else if (key.Keycode is Key.Enter or Key.KpEnter && FinishDraft()) GetViewport().SetInputAsHandled();
         else if (key.Keycode == Key.Backspace && DraftBack()) GetViewport().SetInputAsHandled();

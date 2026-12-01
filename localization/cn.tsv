@@ -2484,7 +2484,7 @@ Takes this script out of the module, source and compiled file. Undo brings it ba
 Find	查找
 Ctrl+F to find, Ctrl+H to replace, F3 for the next one.	Ctrl+F 查找，Ctrl+H 替换，F3 找下一个。
 Replace with	替换为
-Next	下一个
+Find next	下一个
 Replace	替换
 Replace all	全部替换
 {0} found	{0} 处
@@ -2493,4 +2493,70 @@ Replace all	全部替换
 Script {0} deleted; Undo brings it back. Not saved yet.	已删除脚本 {0}；撤销可以拿回来。尚未保存。
 {0} scripts include it and will not compile without it.	有 {0} 个脚本包含它，少了它就编译不过。
 Open script	打开脚本
-Shows the script this field names, to read and change it.	打开这个字段指的脚本来看和改。
+CONVERSATION	对话
+Delete conversation	删除对话
+Takes this conversation out of the module. Undo brings it back.	把这个对话从模组里拿掉。撤销可以拿回来。
+Shows the area again.	回到区域。
+Add line	加一句
+Adds a line under the chosen one: an answer of the player under a creature's line, a creature's line under an answer or at the start.	在选中的这句底下加一句：生物说的话底下加玩家的回答，回答底下或开头加生物说的话。
+Delete line	删除这句
+Delete. Takes the chosen line away with the lines under it. A line that a link elsewhere still shows moves to that link.	Delete 键。删掉选中的这句和它底下的句子。别处还有链接指着的句子，会搬到那个链接的位置。
+Move up	上移
+Alt+Up. The game offers lines in the order shown; of a creature's lines it says the first whose condition holds.	Alt+上。游戏照这里的顺序列出句子；生物的话会说第一句条件成立的。
+Move down	下移
+Alt+Down.	Alt+下。
+Mark for a link	标记为链接目标
+Remembers the chosen line, to link to it from another place.	记住选中的这句，之后可以从别处链接到它。
+Link marked here	在这里链接到标记
+Under the chosen line, adds a link to the marked one: the conversation goes on there. A creature's line links to an answer, an answer to a creature's line.	在选中的这句底下加一个指向标记句的链接：对话会从那里接下去。生物的话链接到回答，回答链接到生物的话。
+Go to its place	到它本来的位置
+A link shows a line that has its place elsewhere; this chooses it there.	链接显示的是位置在别处的句子；按这个会选中它本来的位置。
+Speaker	说话者
+The tag of the creature that says the line; empty for the one the conversation belongs to.	说这句话的生物的标签；留空就是这个对话的主人。
+Shown when	出现条件
+A script that answers whether this line shows here; empty: always. It belongs to this place, so a link has its own.	决定这句在这里出不出现的脚本；留空就是总是出现。它属于这个位置，所以链接有自己的条件。
+Runs	执行脚本
+A script run when the line is said or chosen; empty: none.	这句被说出或被选中时执行的脚本；留空就是没有。
+Ctrl+Enter in the text, Enter in the boxes.	在文字里按 Ctrl+Enter，在小格里按 Enter。
+New conversation…	新建对话…
+Adds an empty conversation to the module, to give to a creature, a door or a placeable.	给模组加一个空对话，之后可以交给生物、门或可放置物。
+Conversations ({0})	对话（{0}）
+The module has no conversation named {0}.	模组里没有叫 {0} 的对话。
+Start of the conversation	对话开头
+{0} lines of creatures, {1} answers of the player	生物的话 {0} 句，玩家的回答 {1} 句
+only the first {0} rows are shown	只显示前 {0} 行
+(points at a line the file does not have)	（指向文件里没有的句子）
+(no text: the conversation ends or goes on without words)	（没有文字：对话结束，或不说话接下去）
+(no text: goes on without a choice)	（没有文字：不用选择直接接下去）
+NPC	NPC
+when {0}	条件 {0}
+runs {0}	执行 {0}
+Choose a line above to change it, or add one.	在上面选一句来修改，或加一句。
+A link: the text is changed at the line's own place.	这是链接：文字要到这句本来的位置去改。
+the whole conversation	整个对话
+creature's line {0}	生物的话 {0}
+answer {0}	回答 {0}
+A creature's line added. Type its text below. Not saved yet.	已加一句生物的话。在下面输入文字。尚未保存。
+An answer of the player added. Type its text below. Not saved yet.	已加一句玩家的回答。在下面输入文字。尚未保存。
+Link deleted; the line stays at its own place. Not saved yet.	已删除链接；句子还在它本来的位置。尚未保存。
+The line left this place; a link elsewhere still shows it and is its place now. Not saved yet.	这句离开了这个位置；别处还有链接指着它，那里现在是它的位置。尚未保存。
+{0} lines deleted; Undo brings them back. Not saved yet.	已删除 {0} 句；撤销可以拿回来。尚未保存。
+Marked. Choose an answer of the player and press "Link marked here".	已标记。选一句玩家的回答，再按“在这里链接到标记”。
+Marked. Choose a creature's line and press "Link marked here".	已标记。选一句生物的话，再按“在这里链接到标记”。
+Link added: the conversation goes on at the marked line. Not saved yet.	已加链接：对话会从标记的那句接下去。尚未保存。
+"{0}" is not a script name: letters without accents, digits and the underscore, 16 at most.	“{0}”不能当脚本名：只能用不带重音的字母、数字和下划线，最多 16 个。
+Nothing to apply: the line already holds this.	没有要应用的：这句已经是这样了。
+Line changed. Not saved yet.	已修改这句。尚未保存。
+New conversation	新建对话
+The name is what a creature's, a door's or a placeable's Conversation field calls it by.	生物、门或可放置物的 Conversation 字段就是用这个名字找它。
+Give the conversation a file name.	请给对话一个文件名。
+The module already has a conversation of this name.	模组里已经有这个名字的对话。
+Conversation {0} added. Not saved yet.	已新增对话 {0}。尚未保存。
+Conversation {0} deleted; Undo brings it back. Not saved yet.	已删除对话 {0}；撤销可以拿回来。尚未保存。
+This conversation is no longer in the module.	这个对话已经不在模组里了。
+Open conversation	打开对话
+Shows the script or the conversation this field names, to read and change it.	打开这个字段指的脚本或对话来看和改。
+Change line	修改对话句子
+Delete link	删除链接
+Move line	移动对话句子
+Link line	链接对话句子
