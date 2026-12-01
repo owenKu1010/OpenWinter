@@ -651,7 +651,7 @@ public partial class CharGenWindow : UiTheme.Window
             {
                 bool prestige = entry.Bool("prestige");
                 var tabOf = prestige ? ClassTab.Prestige : ClassTab.Base;
-                if (_classTab != ClassTab.All && _classTab != tabOf) { _classTab = tabOf; _classCards.ScrollToTop(); Render(); }
+                if (_classTab != tabOf) { _classTab = tabOf; _classCards.ScrollToTop(); Render(); }
                 if (prestige) ShowPrestige(entry); else SetClass(entry.Id);
             }, "GhostButton");
             b.FocusMode = FocusModeEnum.None;
