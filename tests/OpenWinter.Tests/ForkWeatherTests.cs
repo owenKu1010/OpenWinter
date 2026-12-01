@@ -216,7 +216,9 @@ public class ForkWeatherTests
         var area = pc.Area!;
         int hp = HitPoints.Current(pc);
         area.Locals.Ints["OW_COLD"] = 3;
-        weather.Pass(pc, weather.Seconds(1));
+        weather.Pass(pc, weather.Seconds(10) - 1);
+        Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        weather.Pass(pc, 1);
         Assert.Equal((1, hp - 1), (Nonlethal.Of(pc), HitPoints.Current(pc)));
 
         area.Locals.Ints["OW_COLD"] = 2;

@@ -419,6 +419,62 @@ public class ForkHazardTests
         Assert.Equal(hurt > 0 && value is 3 or > 180, HitPoints.Current(pc) < hp); // what extreme heat does besides
     }
 
+    /// <summary>Frostburn: what each level of protection does in each kind of cold, and how often the rest hurts (minutes).</summary>
+    [DataTheory]
+    [InlineData(1, 0, 60)]
+    [InlineData(1, 1, 0)]
+    [InlineData(2, 0, 10)]
+    [InlineData(2, 1, 60)]
+    [InlineData(2, 2, 0)]
+    [InlineData(3, 0, 10)]
+    [InlineData(3, 1, 10)]
+    [InlineData(3, 2, 60)]
+    [InlineData(3, 3, 0)]
+    [InlineData(4, 0, 1)]
+    [InlineData(4, 1, 1)]
+    [InlineData(4, 2, 10)]
+    [InlineData(4, 3, 10)]
+    [InlineData(4, 4, 0)]
+    public void ProtectionAgainstColdHelpsByItsLevel(int cold, int level, int minutes)
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Table(w, "feat", ForkWeatherSystem.ColdEndurance, ("LABEL", "ColdEndurance"));
+        if (level >= 3)
+        {
+            var k = EffectConstants.Of(w);
+            w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_ICON"], Creator = pc.Id, SpellId = ForkWeatherSystem.EndureElements, Ints = { [0] = 1 } }, k.Permanent, pc, 0);
+        }
+        else if (level >= 1) pc.Feats.Add(ForkWeatherSystem.ColdEndurance);
+        if (level is 2 or 4) Worn(pc, EquipSlot.Cloak, "OW_FUR");
+        Assert.Equal(level, weather.Protection(pc, cold: true));
+        if (cold == 4) pc.Locals.Ints["OW_COLD_SAVE"] = 100;             // it allows no save
+        pc.Area!.Locals.Ints["OW_COLD"] = cold;
+        int hp = HitPoints.Current(pc);
+        double time = weather.Seconds(minutes == 0 ? 60 : minutes);
+        weather.Pass(pc, time - 1);
+        if (minutes > 0) Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        weather.Pass(pc, 1);
+        Assert.Equal((minutes > 0 ? 1 : 0, minutes > 0 && cold >= 3 ? hp - 1 : hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+    }
+
+    [DataFact]
+    public void ClothesOilAndResistanceProtectAgainstCold()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Assert.Equal(0, weather.Protection(pc, cold: true));
+        Worn(pc, EquipSlot.Cloak, "OW_WARM");
+        Worn(pc, EquipSlot.Chest, "OW_OIL");
+        Assert.Equal(1, weather.Protection(pc, cold: true));             // not both
+        Worn(pc, EquipSlot.Head, "OW_FUR");
+        Assert.Equal((2, 0), (weather.Protection(pc, cold: true), weather.Protection(pc, cold: false)));
+        Resist(w, pc, "DAMAGE_RESISTANCE", 32, 4);
+        Assert.Equal(2, weather.Protection(pc, cold: true));
+        Resist(w, pc, "DAMAGE_RESISTANCE", 32, 5);
+        Assert.Equal(5, weather.Protection(pc, cold: true));
+    }
+
     [DataFact]
     public void HeatEnduranceMakesTheSavesInSevereHeatHourly()
     {

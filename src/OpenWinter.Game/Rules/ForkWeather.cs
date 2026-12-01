@@ -4,39 +4,41 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// The dangers of heat, cold, dust storms, thin air, thirst and hunger (a fork addition, tabletop rules; the module local
-/// OW_RULES_CLASSIC turns it off). Only where they are marked, so a module that marks nothing plays as before: the local ints of
-/// a trigger, or else of the area, OW_COLD and OW_HEAT (1 cold or very hot, 2 severe, 3 extreme), OW_DUST (1), OW_ALTITUDE (1, 2),
-/// OW_DRY (1) and OW_BARREN (1); -1 on a trigger is shelter from it. They touch players and their followers, and neither undead nor constructs.
+/// OW_RULES_CLASSIC turns it off). Only where they are marked, so a module that marks nothing plays as before: the local ints of a
+/// trigger, or else of the area, OW_COLD and OW_HEAT (1 cold or very hot, 2 severe, 3 extreme; OW_COLD 4 is unearthly cold, below -50
+/// degrees), OW_DUST (1), OW_ALTITUDE (1, 2), OW_DRY (1) and OW_BARREN (1); -1 on a trigger is shelter from it. They touch players and
+/// their followers, and neither undead nor constructs.
 ///
-/// Cold: Fortitude saves, DC 15 and 1 more for each one before, or 1d6 nonlethal damage, every hour (severe every 10 minutes).
-/// Extreme cold takes 1d6 hit points a minute and a save against 1d4 more. Heat, after Sandstorm: such saves or 1d4, every hour
-/// (severe every 10 minutes); extreme heat takes 1d6 hit points and a save every 10 minutes; unearthly heat (over 180 degrees) 1d6
-/// and 1d4 nonlethal a round without a save; burning heat (over 210) 3d10 a round. Extremes of either do to metal armour what Chill
-/// Metal and Heat Metal do, over and over.
-/// Who has been hurt that way is fatigued until that damage is gone, and it doesn't go while the creature is exposed. Knocked out by
-/// nonlethal damage it loses hit points instead (in heat without a save), and so does in heat who is dehydrated. Resistance and immunity to cold or fire count against all of it, and who can't be
-/// hurt at all makes no saves.
+/// Cold, after Frostburn: Fortitude saves, DC 15 and 1 more for each one before, or 1d6 nonlethal damage, every hour (severe every 10
+/// minutes); extreme cold takes 1d6 hit points and a save against 1d4 every 10 minutes; unearthly cold 1d6 and 1d4 nonlethal a minute
+/// without a save. Heat, after Sandstorm: such saves or 1d4, every hour (severe every 10 minutes); extreme heat takes 1d6 hit points
+/// and a save every 10 minutes; unearthly heat (over 180 degrees) 1d6 and 1d4 nonlethal a round without a save; burning heat (over 210)
+/// 3d10 a round. Extremes of either do to metal armour what Chill Metal and Heat Metal do, over and over. Who has been hurt that way is
+/// fatigued until that damage is gone, and it doesn't go while the creature is exposed. Knocked out by nonlethal damage it loses hit
+/// points instead (in heat without a save), and so does in heat who is dehydrated. Resistance and immunity to cold or fire count
+/// against all of it, and who can't be hurt at all makes no saves.
 ///
-/// Time is the game's, but an interval is never shorter than a minute of real time (an hour of the game is two, as a rule).
-/// Winter clothing (a worn item with the local int OW_WARM): +5 against cold, no saves in mere cold, hourly ones in severe cold;
-/// it or armour: -4 against heat. Survival (taking 10 against DC 15): +4 standing still, +2 unless running, and an ally beside
-/// for each point over the DC has it too. Endure Elements keeps its owner from cold, and is protection of level 3 against heat. The creature locals
-/// OW_COLD_SAVE and OW_HEAT_SAVE and the racialtypes.2da columns ForkPnpColdSave and ForkPnpHeatSave add to the saves.
-/// OW_HEAT may also be the temperature itself, in degrees Fahrenheit (4 or more; over 90 is very hot, over 110 severe, over 140 extreme).
-/// Protection against heat (Sandstorm): no harm in heat no worse than its level; the next worse (and unearthly heat from level 2) only
-/// in part, every hour (unearthly every 10 minutes); none helps in burning heat. The PRC8 feats Heat Endurance and its improved form
-/// are of level 1 and 3; Heat Endurance also spares the saves to 120 degrees, where the temperature is marked. Cold Endurance spares them in mere cold. What heat does to metal armour stays, and the
-/// feats' +2 on saves against fire and cold effects is none on these. Where feat.2da has something else there, they don't count.
-/// Metal armour is a body armour of 4 or more; the item's local int OW_METAL (1, or -1 for none) decides first.
+/// Time is the game's, but an interval is never shorter than a minute of real time (an hour of the game is two, as a rule). Winter
+/// clothing (a worn item with the local int OW_WARM): +5 against cold; it, furs or armour: -4 against heat. Survival (taking 10 against
+/// DC 15): +4 standing still, +2 unless running, and an ally beside for each point over the DC has it too. The creature locals
+/// OW_COLD_SAVE and OW_HEAT_SAVE and the racialtypes.2da columns ForkPnpColdSave and ForkPnpHeatSave add to the saves. OW_HEAT may also
+/// be the temperature itself, in degrees Fahrenheit (4 or more; over 90 is very hot, over 110 severe, over 140 extreme). Protection: no
+/// harm in cold or heat no worse than its level; the next worse (and the unearthly from level 2) only in part, every hour (the
+/// unearthly every 10 minutes); none helps in burning heat. Endure Elements is of level 3. The PRC8 feats Heat Endurance and its
+/// improved form are of level 1 and 3 against heat; Heat Endurance also spares the saves to 120 degrees, where the temperature is
+/// marked. Cold Endurance is of level 1 against cold, resistance of 5 to it 3; winter clothing or oiled armour (OW_OIL) adds 1, and
+/// furs (OW_FUR) 1 more. What either does to metal armour stays, and the feats' +2 on saves against fire and cold effects is none on
+/// these. Where feat.2da has something else there, they don't count. Metal armour is a body armour of 4 or more; the item's local int
+/// OW_METAL (1, or -1 for none) decides first.
 /// </summary>
 public sealed partial class ForkWeatherSystem : IWorldSystem
 {
-    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", MetalLocal = "OW_METAL",
+    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", FurLocal = "OW_FUR", OilLocal = "OW_OIL", MetalLocal = "OW_METAL",
         ColdSaveLocal = "OW_COLD_SAVE", HeatSaveLocal = "OW_HEAT_SAVE", DamageLocal = "OW_WEATHER_NL";
     public const int EndureElements = 50, BaseDc = 15;
     public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318;
     const int Endures = 120, VeryHot = 90, SevereHeat = 110, ExtremeHeat = 140, UnearthlyHeat = 180, BurningHeat = 210;
-    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, HeatPenalty = -4, MetalArmour = 4;
+    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, HeatPenalty = -4, MetalArmour = 4;
     const float Interval = 0.5f, Round = 6f, RealMinute = 60f, HelperRange = 10f;
     /// <summary>The d4 of Chill Metal and Heat Metal in each of their seven rounds.</summary>
     static readonly int[] MetalDice = [0, 1, 2, 2, 2, 1, 0];
@@ -83,17 +85,16 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (c.Area == null) return;
         int cold = Mark(c, ColdLocal), heat = Heat(c, out int degrees);
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
-        if (endures) cold = 0;
         bool exposed = cold > 0 || heat > 0;
         var (parched, starved) = Needs(c, seconds, heat);
-        Settle(c, exposed && !(endures && heat <= Extreme), parched, starved);
+        Settle(c, exposed && !(endures && Math.Max(cold, heat) <= EndureLevel), parched, starved);
         if (exposed) Expose(c, cold >= heat, Math.Max(cold, heat), degrees, seconds);
         else if (Hurt(c, DamageLocal) == 0) _exposed.Remove(c.Id);
         if (!c.IsDead) Dust(c, seconds);
         if (!c.IsDead) Altitude(c, seconds);
     }
 
-    int Mark(Creature c, string local) => Math.Clamp(ForkTerrain.Marked(c.Area!, c.Position, local, lowest: true), 0, Extreme);
+    int Mark(Creature c, string local) => Math.Clamp(ForkTerrain.Marked(c.Area!, c.Position, local, lowest: true), 0, Unearthly);
 
     /// <summary>How bad the heat is where the creature is, and how hot that is (0 = not marked).</summary>
     int Heat(Creature c, out int degrees)
@@ -103,16 +104,20 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         return marked switch { <= Extreme => Math.Max(marked, 0), > BurningHeat => Burning, > UnearthlyHeat => Unearthly, > ExtremeHeat => Extreme, > SevereHeat => Severe, > VeryHot => 1, _ => 0 };
     }
 
-    /// <summary>The creature's level of protection against heat.</summary>
-    int HeatProtection(Creature c) => EffectQueries.HasSpell(c, EndureElements) || Has(c, ImprovedHeatEndurance, nameof(ImprovedHeatEndurance)) ? Extreme
-        : Has(c, HeatEndurance, nameof(HeatEndurance)) ? 1 : 0;
+    /// <summary>The creature's level of protection against cold or heat.</summary>
+    public int Protection(Creature c, bool cold)
+    {
+        int level = EffectQueries.HasSpell(c, EndureElements) ? EndureLevel
+            : cold ? Through(c, cold, Resistant) == 0 ? ResistanceLevel : Has(c, ColdEndurance, nameof(ColdEndurance)) ? 1 : 0
+            : Has(c, ImprovedHeatEndurance, nameof(ImprovedHeatEndurance)) ? Extreme : Has(c, HeatEndurance, nameof(HeatEndurance)) ? 1 : 0;
+        return cold ? level + (Wears(c, WarmLocal) || Wears(c, OilLocal) ? 1 : 0) + (Wears(c, FurLocal) ? 1 : 0) : level;
+    }
 
-    /// <summary>Whether the creature is kept from the harm of such cold, or heat with a level of protection.</summary>
-    bool Comfortable(Creature c, bool cold, int severity, int degrees, int level) => cold
-        ? severity == 1 && Has(c, ColdEndurance, nameof(ColdEndurance))
-        : severity < Burning && level > 0 && (severity <= level || degrees is > 0 and <= Endures);
+    /// <summary>Whether a level of protection keeps from the harm of such cold or heat.</summary>
+    static bool Comfortable(bool cold, int severity, int degrees, int level) =>
+        severity < Burning && level > 0 && (severity <= level || !cold && degrees is > 0 and <= Endures);
 
-    /// <summary>Whether a level of protection helps in part against such heat.</summary>
+    /// <summary>Whether a level of protection helps in part against such cold or heat.</summary>
     static bool Partly(int severity, int level) => severity is Severe or Extreme or Unearthly && level >= Math.Min(severity - 1, 2);
 
     bool Has(Creature c, int feat, string label) =>
@@ -146,12 +151,12 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     void Expose(Creature c, bool cold, int severity, int degrees, double seconds)
     {
         if (!_exposed.TryGetValue(c.Id, out var x) || x.Cold != cold) _exposed[c.Id] = x = new Exposure { Cold = cold };
-        int level = cold ? 0 : HeatProtection(c);
-        bool comfortable = Comfortable(c, cold, severity, degrees, level), partly = Partly(severity, level);
-        double each = cold ? Seconds(1) : severity switch
+        int level = Protection(c, cold);
+        bool comfortable = Comfortable(cold, severity, degrees, level), partly = Partly(severity, level);
+        double each = severity switch
         {
             Burning => Round,
-            Unearthly => partly ? Seconds(10) : Round,
+            Unearthly => partly ? Seconds(10) : cold ? Seconds(1) : Round,
             _ => Seconds(partly ? 60 : 10),
         };
         if (severity >= Extreme && !comfortable && (x.SinceHarm += seconds) >= each)
@@ -182,10 +187,8 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         }
         else (x.SinceMetal, x.MetalRound) = (0, 0);
 
-        bool warm = Warm(c);
-        if (cold && severity == 1 && warm || comfortable || severity >= Unearthly) return;
-        int minutes = (cold, severity) switch { (_, 1) => 60, (true, Severe) when warm => 60, (true, Extreme) => 1, _ => partly ? 60 : 10 };
-        if ((x.SinceCheck += seconds) < Seconds(minutes)) return;
+        if (comfortable || severity >= Unearthly) return;
+        if ((x.SinceCheck += seconds) < Seconds(severity == 1 || partly ? 60 : 10)) return;
         x.SinceCheck = 0;
         int sides = cold && severity < Extreme ? 6 : 4;
         if (Through(c, cold, sides) == 0) return;
@@ -220,7 +223,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     int Through(Creature c, bool cold, int amount) =>
         Math.Max(0, HitPoints.Defend(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [Type(cold)] = amount }, 0, false, false, null, null, consume: false).Values.Sum());
 
-    static bool Warm(Creature c) => c.Equipment.Values.Any(i => i.Locals.Ints.GetValueOrDefault(WarmLocal) != 0);
+    static bool Wears(Creature c, string local) => c.Equipment.Values.Any(i => i.Locals.Ints.GetValueOrDefault(local) != 0);
 
     /// <summary>Whether the creature wears metal armour.</summary>
     public bool WearsMetal(Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var worn)
@@ -231,10 +234,10 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     {
         int bonus = c.Locals.Ints.GetValueOrDefault(cold ? ColdSaveLocal : HeatSaveLocal)
             + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, cold ? "ForkPnpColdSave" : "ForkPnpHeatSave", 0);
-        bool warm = Warm(c);
+        bool warm = Wears(c, WarmLocal);
         bool armoured = c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && CreatureRules.ArmourItemAC(_world, worn) > 0;
         if (cold && warm) bonus += WarmBonus;
-        if (!cold && (warm || armoured)) bonus += HeatPenalty;
+        if (!cold && (warm || armoured || Wears(c, FurLocal))) bonus += HeatPenalty;
         return bonus + Math.Max(OutdoorsBonus(c, c), Survives(c, BaseDc, 1) is { } helper ? OutdoorsBonus(c, helper) : 0);
     }
 
