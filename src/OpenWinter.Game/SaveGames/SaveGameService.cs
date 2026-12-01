@@ -313,6 +313,7 @@ public static class SaveGameService
         PlayedBefore.AddOrUpdate(world, new System.Runtime.CompilerServices.StrongBox<double>(info.PlayedSeconds));
         var restored = WorldSnapshot.Apply(world, snapshot);
         Nwnx.PrcNwnx.AfterLoad(world);
+        if (world.System<Rules.EffectSystem>().ClearStuckKnockdowns() is > 0 and var up) Log($"[load] {up} knockdown(s) stuck by an earlier version cleared");
         foreach (var w in restored.Warnings) Log($"[load] {w}");
         Log($"[load] loaded '{info.Name}' ({folder})");
         return new LoadedGame { World = world, Info = info, Restored = restored };
