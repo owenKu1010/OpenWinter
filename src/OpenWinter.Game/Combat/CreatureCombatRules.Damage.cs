@@ -65,6 +65,7 @@ public sealed partial class CreatureCombatRules
         if (d.Total <= 0) { d.ByType.Clear(); d.ByType[baseType] = 1; }
         foreach (var k in d.Unresisted.Keys.ToList()) d.Unresisted[k] = Math.Min(d.Unresisted[k], d.ByType.GetValueOrDefault(k));
         d.Power = DamagePower(a, s);
+        d.Traits = ForkReduction.Traits(_w, this, a, s);
         return d;
     }
 

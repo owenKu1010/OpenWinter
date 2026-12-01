@@ -134,11 +134,14 @@ public static class ItemPropertyRules
     }
 
     /// <summary>Best damage reduction (soak) from equipped items that a hit of <paramref name="power"/> doesn't overcome.</summary>
-    public static int ItemDamageReduction(World w, GameObject o, int power)
+    public static int ItemDamageReduction(World w, GameObject o, int power) => ItemDamageReduction(w, o, ForkReduction.Blow(w, power, null, 0));
+
+    /// <summary>The same, against a blow.</summary>
+    public static int ItemDamageReduction(World w, GameObject o, ReductionBlow blow)
     {
-        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = ForkDragons.DamageReduction(w, o, power);
+        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = ForkDragons.DamageReduction(w, o, blow.EffectivePower);
         foreach (var ip in Equipped(o))
-            if (ip.Type == prop && power < ProtectionPower(ip.SubType))
+            if (ip.Type == prop && blow.StoppedBy(ProtectionPower(ip.SubType)))
                 best = Math.Max(best, Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue));
         return best;
     }
