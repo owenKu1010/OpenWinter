@@ -903,6 +903,8 @@ public sealed class AbilitiesFeed : IWorldSystem
         foreach (var id in _sent.Keys.ToList())
         {
             if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            // Spells lost to an earlier version are offered again once the player's interface is up.
+            Progression.SpellRelearn.Offer(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);
