@@ -159,11 +159,11 @@ public sealed partial class CreatureCombatRules
     /// <summary>Two-weapon fighting: both hands take the normal penalties, lessened by a light off-hand weapon, Two-Weapon Fighting and Ambidexterity.</summary>
     public int TwoWeaponModifier(AttackContext a)
     {
-        if (a.Ranged || a.CreatureWeapon) return 0;
+        if (a.CreatureWeapon || a.Ranged && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
         var c = a.Attacker;
         var (main, off, _) = Weapons(c);
         if (off == null) return 0;
-        bool light = Stats(off).IsDouble || Stats(off).Size < c.Size || DervishRules.LightScimitar(_w, c, Stats(off));
+        bool light = ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.Size || DervishRules.LightScimitar(_w, c, Stats(off));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);

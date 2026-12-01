@@ -1,28 +1,41 @@
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Range increments (tabletop rules): each full increment between a shooter and its target is -2 to the attack.
-/// fork_weaponrange.2da names the weapons that have one here: BaseItem, Feet. Weapons it doesn't name, and every weapon
-/// under the classic rules (OW_RULES_CLASSIC), shoot as far as the engine lets them without a penalty.
+/// How far a shooter's weapon carries and what it takes to hold it. fork_weaponrange.2da: BaseItem, Feet (the range
+/// increment), Increments (how many of them it reaches), OneHand (1: shot from one hand, and light in either), SizeWeight
+/// (1: baseitems has a Medium creature's, half for a Small one and double for a Large one). Holding is the same under
+/// both rule sets; the rest is tabletop only (OW_RULES_CLASSIC off). Weapons the table doesn't name are as they were.
 /// </summary>
 public static class ForkWeaponRange
 {
     public const string Table = "fork_weaponrange";
     const float MetresPerFoot = 0.3048f;
     const int PenaltyPerIncrement = 2;
+    const int SizeSmall = 2, SizeLarge = 4;
 
-    /// <summary>A base item's range increment in metres; 0 when it has none (or the rules are classic).</summary>
-    public static float Increment(World w, int baseItem)
+    static int Value(TwoDA t, int baseItem, string column)
     {
         if (baseItem < 0) return 0;
-        var t = w.Resources.TwoDA(Table);
-        if (t.RowCount == 0 || !ForkClassRules.Pnp(w)) return 0;
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "BaseItem", -1) == baseItem) return Math.Max(0, t.GetInt(i, "Feet", 0)) * MetresPerFoot;
+            if (t.GetInt(i, "BaseItem", -1) == baseItem) return t.ColumnIndex(column) < 0 ? 0 : t.GetInt(i, column, 0);
         return 0;
     }
+
+    static int PnpValue(World w, int baseItem, string column)
+    {
+        int value = Value(w.Resources.TwoDA(Table), baseItem, column);
+        return value != 0 && ForkClassRules.Pnp(w) ? value : 0;
+    }
+
+    /// <summary>A base item's range increment in metres; 0 when it has none (or the rules are classic).</summary>
+    public static float Increment(World w, int baseItem) => Math.Max(0, PnpValue(w, baseItem, "Feet")) * MetresPerFoot;
+
+    /// <summary>The farthest a base item shoots in metres; 0 when the table doesn't say (or the rules are classic).</summary>
+    public static float MaxRange(World w, int baseItem) => Increment(w, baseItem) * Math.Max(0, PnpValue(w, baseItem, "Increments"));
 
     /// <summary>What an attack's distance does to its roll: 0 or less.</summary>
     public static int AttackModifier(World w, AttackContext a)
@@ -31,4 +44,14 @@ public static class ForkWeaponRange
         float increment = Increment(w, weapon.BaseItem);
         return increment <= 0 ? 0 : -PenaltyPerIncrement * (int)(a.Distance / increment);
     }
+
+    /// <summary>Shot from one hand: the other may hold a weapon, a shield or another of these, which count as light weapons.</summary>
+    public static bool OneHanded(World w, int baseItem) => OneHanded(w.Resources.TwoDA(Table), baseItem);
+
+    public static bool OneHanded(TwoDA table, int baseItem) => Value(table, baseItem, "OneHand") == 1;
+
+    /// <summary>What a weapon's base weight is for its owner's size.</summary>
+    public static float WeightFactor(World w, int baseItem, Creature? owner) =>
+        owner == null || PnpValue(w, baseItem, "SizeWeight") != 1 ? 1
+        : owner.Size <= SizeSmall ? 0.5f : owner.Size >= SizeLarge ? 2 : 1;
 }
