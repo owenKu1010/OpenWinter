@@ -2492,6 +2492,10 @@ Low: darker roots, light through the blades, and grass that bends away from crea
 Colour grade	调色
 A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
 Weather detail	天气细节
+Sky	天空
+Soft particles	柔和粒子
+Smoke, fire and mist fade out where they meet the ground and walls instead of ending in a hard line.	烟、火、雾碰到地面和墙壁时逐渐淡出，不再被硬切出一条线。
+The sky changes gradually at dawn and dusk, and stars come out on clear nights.	黎明、黄昏时天空逐渐变化，晴朗的夜晚会有星星。
 Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
 
 # ---- 模组编辑器（N 线） ----
