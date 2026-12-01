@@ -71,6 +71,10 @@ public partial class AreaView : Node3D
         };
         AimLight(sun, Area(WorldFx.Logic.AreaLightDirection.Default));
         sun.SetMeta(Preferences.GraphicsApply.AreaShadowsMeta, msg.IsNight ? msg.MoonShadows : msg.SunShadows);
+        // Past the distance fog (and the camera's own distance from the player) no shadow shows.
+        env.SetMeta(Preferences.GraphicsApply.AreaInteriorMeta, msg.IsInterior);
+        sun.LightVolumetricFogEnergy = 1.6f;
+        sun.SetMeta(Preferences.GraphicsApply.AreaShadowDistanceMeta, Math.Clamp((msg.FogClipDistance > 1f ? msg.FogClipDistance : 45f) * 35f / 45f + 20f, 40f, 80f));
         // Options, Graphics (SSAO, glow, brightness, gamma, shadows) now and whenever they change.
         Preferences.GraphicsApply.RegisterEnvironment(env, sun);
         return view;
@@ -98,6 +102,7 @@ public partial class AreaView : Node3D
         _env = env;
         _sun = sun;
         _content = content;
+        AddChild(new Rendering.LightShadows { Name = "LightShadows" });
     }
 
     /// <summary>Game time of day in minutes since midnight (advances between server updates).</summary>
@@ -161,6 +166,9 @@ public partial class AreaView : Node3D
         var fog = Mix(Info.MoonFogColor, Info.SunFogColor);
         _env.AmbientLightColor = SeeInDark(Mix(Info.MoonAmbient, Info.SunAmbient), (float)delta);
         _env.BackgroundColor = fog;
+        // The air takes a little of the fog's tint (only used with Light in the air).
+        if (_env.VolumetricFogEnabled) _env.VolumetricFogAlbedo = Colors.White.Lerp(fog, 0.35f);
+        Rendering.Water.SetSky(fog, _env.AmbientLightColor, Info.IsInterior);
         var camera = GetViewport()?.GetCamera3D();
         float cameraDistance = camera is Gameplay.OrbitCamera { Target: { } t } cam && IsInstanceValid(t)
             ? cam.GlobalPosition.DistanceTo(t.GlobalPosition + Vector3.Up * cam.HeightOffset)

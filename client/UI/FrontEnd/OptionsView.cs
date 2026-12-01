@@ -403,6 +403,22 @@ public partial class OptionsView : VBoxContainer
         Toggle("Bloom", "A soft glow around bright lights and spell effects.", g.Glow, v => g.Glow = v);
         Toggle("See-through walls", "Cut a hole through walls and roofs that hide you from the camera (the original's keyholing).", g.Keyholing, v => g.Keyholing = v);
 
+        Section("Enhanced look");
+        Choice("Visual style", "Original keeps the original game's look. Enhanced adds softer shadows, stronger contact shading and bloom, and the options below.",
+            Enum((VisualStyle.Original, "Original look"), (VisualStyle.Enhanced, "Enhanced look")), g.Style, v => g.Style = v, rebuild: true);
+        Choice("Water surface", "Simple: moving ripples and glints. Full: also depth and foam at the shore. Reflections: also mirrors what is on screen; costs the most.",
+            Enum((WaterQuality.Original, "Original look"), (WaterQuality.Simple, "Simple water"), (WaterQuality.Full, "Full water"), (WaterQuality.Reflections, "Water with reflections")), g.Water, v => g.Water = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Torch and lamp shadows", "How many lights near you cast shadows of creatures and objects (2, 4 or 8). Needs Shadows on.",
+            Enum((LightShadowQuality.Off, "Off"), (LightShadowQuality.Low, "Low"), (LightShadowQuality.Medium, "Medium"), (LightShadowQuality.High, "High")), g.LightShadows, v => g.LightShadows = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Light in the air", "Sunbeams, moonlight and a glow round fires in misty air (volumetric fog). Costly on slower graphics cards.",
+            Enum((AirQuality.Off, "Off"), (AirQuality.Low, "Low"), (AirQuality.High, "High")), g.Air, v => g.Air = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Grass", "Low: darker roots, light through the blades, and grass that bends away from creatures. Medium and High: also thicker grass, seen from further away.",
+            Enum((GrassQuality.Original, "Original look"), (GrassQuality.Low, "Low"), (GrassQuality.Medium, "Medium"), (GrassQuality.High, "High")), g.Grass, v => g.Grass = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Colour grade", "A little more contrast, warmer highlights and darker corners.",
+            Enum((false, "Off"), (true, "On")), g.ColourGrade, v => g.ColourGrade = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Weather detail", "Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.",
+            Enum((false, "Off"), (true, "On")), g.WeatherDetail, v => g.WeatherDetail = v, enabled: g.Style == VisualStyle.Enhanced);
+
         Section("Picture");
         Slider("Brightness", null, g.Brightness, 0.5f, 1.5f, 0.05f, v => $"{v * 100:0}%", v => g.Brightness = v);
         Slider("Gamma", "Raise it if dark areas look black; 2.2 is neutral.", g.Gamma, 1.6f, 2.8f, 0.05f, v => v.ToString("0.00"), v => g.Gamma = v);

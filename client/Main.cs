@@ -277,6 +277,7 @@ public partial class Main : Node3D
         _camera = new OrbitCamera { Current = true };
         AddChild(_camera);
         AddChild(new Rendering.HiliteGlow { Camera = _camera });
+        AddChild(new Rendering.Vignette { Session = _session });
         AddChild(new Rendering.Shaders.PostProcess { Session = _session, Camera = _camera });
         _input = new PlayerInput { Session = _session, Camera = _camera };
         AddChild(_input);
@@ -1008,13 +1009,63 @@ public partial class Main : Node3D
         return key;
     }
 
+    /// <summary>
+    /// --bench-compare "Style=Original|Style=Enhanced;Air=High": the graphics card's time with each set of graphics
+    /// options, taking turns in one session (runs differ too much from each other), over the same slow turn of the camera.
+    /// </summary>
+    async Task BenchCompare(string[] sets, double seconds)
+    {
+        var viewport = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        var times = sets.Select(_ => new List<double>()).ToArray();
+        var rounds = sets.Select(_ => new List<double>()).ToArray();
+        float yaw = _camera.Yaw;
+        await Wait(8.0); // the server's first steps, the loading screen's fade
+        // --look-weather works here too (the server's first steps set the area's own weather, so after them).
+        var weather = GetNodeOrNull<Views.WorldFx.WorldFxPlayer>("WorldFx")?.Weather;
+        if (int.TryParse(_args.GetValueOrDefault("look-weather"), out var shown)) { weather?.Set(shown, 0); await Wait(7.0); }
+        for (int round = 0; round < 6; round++)
+            for (int i = 0; i < sets.Length; i++)
+            {
+                GraphicsOverrides(sets[i]);
+                _camera.Yaw = yaw;
+                await Wait(1.2); // shadows fade in, shaders compile
+                var part = new List<double>();
+                double start = Time.GetTicksMsec() / 1000.0;
+                while (Time.GetTicksMsec() / 1000.0 - start < seconds)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    _camera.Yaw = yaw + (float)((Time.GetTicksMsec() / 1000.0 - start) / seconds * Mathf.Tau);
+                    part.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
+                }
+                if (round == 0) continue; // warming up
+                part.Sort();
+                rounds[i].Add(part[part.Count / 2]);
+                times[i].AddRange(part);
+            }
+        for (int i = 0; i < sets.Length; i++)
+        {
+            times[i].Sort();
+            rounds[i].Sort();
+            GD.Print($"[compare] {_session.Area?.Info.Name} | {sets[i]} | gpu {times[i][times[i].Count / 2]:0.000} ms, rounds {rounds[i][0]:0.000}-{rounds[i][^1]:0.000}, " +
+                $"draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, clock {_session.Area?.ClockMinutes:0.0}, weather {weather?.Current}");
+        }
+        GetTree().Quit();
+    }
+
     /// <summary>Frame-time benchmark: settles, then slowly orbits the camera and prints fps and render statistics.</summary>
     async Task Bench(double seconds)
     {
+        GraphicsOverrides();
         await Wait(3.0);
+        if (_args.TryGetValue("bench-compare", out var sets)) { await BenchCompare(sets.Split('|'), seconds); return; }
         var frames = new List<double>();
         double start = Time.GetTicksMsec() / 1000.0, last = start;
         long drawCalls = 0, primitives = 0, samples = 0;
+        // The graphics card's own time, which a busy CPU doesn't change.
+        var viewport = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        var gpu = new List<double>();
         while (Time.GetTicksMsec() / 1000.0 - start < seconds)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -1025,10 +1076,13 @@ public partial class Main : Node3D
             drawCalls += (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             primitives += (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
             samples++;
+            if (samples > 10) gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
         }
         frames.Sort();
+        gpu.Sort();
         double avg = frames.Average(), p99 = frames[(int)(frames.Count * 0.99)];
         GD.Print($"[bench] {_session.Area?.Info.Name}: {frames.Count} frames, avg {1 / avg:0.0} fps ({avg * 1000:0.00} ms), 1% low {1 / p99:0.0} fps, " +
+            $"gpu {(gpu.Count == 0 ? 0 : gpu[gpu.Count / 2]):0.00} ms (95%: {(gpu.Count == 0 ? 0 : gpu[(int)(gpu.Count * 0.95)]):0.00}), " +
             $"draw calls {drawCalls / Math.Max(1, samples)}, primitives {primitives / Math.Max(1, samples)}, objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, " +
             $"nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, video mem {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB");
         GetTree().Quit();
@@ -1063,9 +1117,13 @@ public partial class Main : Node3D
     /// <summary>Screenshots from fixed viewpoints: "x,y,z,yaw,pitch,dist[;...]" in area coordinates, saved to --out.</summary>
     async Task Look(string spec)
     {
+        GraphicsOverrides();
         string dir = _args.GetValueOrDefault("out", "out/look");
         System.IO.Directory.CreateDirectory(dir);
         await Wait(1.0);
+        // --look-weather 1: rain (2 snow), shown once it has faded in; --look-strike: a lightning flash before each picture.
+        var weather = GetNodeOrNull<Views.WorldFx.WorldFxPlayer>("WorldFx")?.Weather;
+        if (int.TryParse(_args.GetValueOrDefault("look-weather"), out var shown)) { weather?.Set(shown, 0); await Wait(7.0); }
         int n = 0;
         foreach (var view in spec.Split(';'))
         {
@@ -1079,6 +1137,7 @@ public partial class Main : Node3D
             _camera.HeightOffset = 0;
             _camera.Snap();
             await Wait(0.5);
+            if (_args.ContainsKey("look-strike")) { weather?.Strike(); await Wait(0.05); }
             await Shot(dir, $"look_{n++:00}");
             anchor.QueueFree();
         }
@@ -1088,6 +1147,7 @@ public partial class Main : Node3D
     /// <summary>Scripted demo: idle, walk, gesture while walking, run, combat stance, attack, overview.</summary>
     async Task Capture(string dir)
     {
+        GraphicsOverrides();
         System.IO.Directory.CreateDirectory(dir);
         _camera.Distance = 5.5f;
         _camera.Pitch = Mathf.DegToRad(-12);

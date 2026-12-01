@@ -2341,3 +2341,22 @@ Languages you speak	已会的语言
 Languages to choose	还能选的数量
 The water stills your longing for the sea.	海水平息了你对大海的憧憬。
 You long for the sea: -1 to Wisdom skills.	你憧憬着大海：感知类技能 -1。
+Enhanced look	增强画面
+Visual style	画面风格
+Original keeps the original game's look. Enhanced adds softer shadows, stronger contact shading and bloom, and the options below.	“原版画面”保持原版观感；“增强画面”加上更柔和的阴影、更明显的接触阴影与泛光，以及下列选项。
+Original look	原版画面
+Water surface	水面
+Simple: moving ripples and glints. Full: also depth and foam at the shore. Reflections: also mirrors what is on screen; costs the most.	简单：会动的波纹与反光。完整：再加上深浅与岸边泡沫。倒影：再映出画面上的景物，开销最大。
+Simple water	简单
+Full water	完整
+Water with reflections	完整＋倒影
+Torch and lamp shadows	火把与灯光阴影
+How many lights near you cast shadows of creatures and objects (2, 4 or 8). Needs Shadows on.	身边有多少盏灯会投下生物与物体的影子（2、4 或 8 盏）。需要开启“阴影”。
+Light in the air	空气中的光
+Sunbeams, moonlight and a glow round fires in misty air (volumetric fog). Costly on slower graphics cards.	薄雾中的阳光、月光与火光光晕（体积雾）。显卡较慢时开销较大。
+Grass	草地
+Low: darker roots, light through the blades, and grass that bends away from creatures. Medium and High: also thicker grass, seen from further away.	低：草根较暗、草叶透光，生物走过时草会倒向两旁。中、高：草更密，更远处也看得到。
+Colour grade	调色
+A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
+Weather detail	天气细节
+Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
