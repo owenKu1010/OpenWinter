@@ -2130,6 +2130,10 @@ You break free of the net.	你挣脱了网。
 You drag your opponent along.	你拖着对方移动。
 You can't drag your opponent there.	拖不过去。
 You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
+Your weapon is knocked out of your hand.	你的武器被打落了。
+You will try to pin your opponent.	你准备压制对方。
+You will try to break free.	你准备挣脱。
+You can't drag your opponent while you are held.	你被抓着，拖不动对方。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
