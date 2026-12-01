@@ -40,6 +40,8 @@ public sealed partial class CreatureCombatRules
         // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.
         if (a.Thrown && NetWeapon.IsPnpNet(_w, a.Weapon))
             parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
+        // A phase arrow passes through armour and shield.
+        if (SoulbowRules.PhaseShot(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
         if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight;
         int dodge = parts.Dodge;
         if (a.TargetDeniedDex)
@@ -73,6 +75,7 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public int Concealment(AttackContext a)
     {
+        if (SoulbowRules.IgnoresConcealment(a)) return 0;
         int kind = a.Ranged ? CombatK.MissVsRanged : CombatK.MissVsMelee;
         int best = 0;
         foreach (var e in a.Target.Effects)

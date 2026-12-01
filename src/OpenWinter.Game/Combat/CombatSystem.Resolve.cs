@@ -174,6 +174,7 @@ public sealed partial class CombatSystem
         var att = a.Attacker;
         var t = a.Target;
         var tc = t as Creature;
+        SoulbowRules.PhaseSpent(a);
         if (hit)
         {
             if (o.Damage != null)
@@ -201,6 +202,7 @@ public sealed partial class CombatSystem
                     if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
                 }
             }
+            SoulbowHit(o);
             if (!o.Killed && tc != null && !IsNetThrow(a))
             {
                 SpecialAttackHit(o);

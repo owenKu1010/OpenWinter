@@ -213,7 +213,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         bool hasted = CreatureRules.IsHasted(c), slowed = CreatureRules.IsSlowed(c);
         int extra = 0;
         if (hasted) extra += RI("HASTED_BONUS_ATTACKS", 1);
-        else if (KensaiRules.Speed(_w, c, main)) extra++;
+        else if (KensaiRules.Speed(_w, c, main) || SoulbowRules.Speed(_w, c, main)) extra++;
         if (slowed) count = Math.Max(1, RI("SLOWED_ATTACKS", 1));
         int modify = 0;
         foreach (var e in c.Effects) if (e.Type == CombatK.EffectModifyAttacks) modify += e.Ints[0];
@@ -225,6 +225,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (FlurryActive(c, main)) extra++;
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
+        // A phase arrow takes the whole round.
+        if (SoulbowRules.Phasing(_w, c, main)) { count = 1; extra = 0; }
 
         if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } natural) return natural;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main;
@@ -354,7 +356,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>
     public IEnumerable<ItemProperty> Props(AttackContext a, Item? item) =>
-        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a));
+        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a)).Concat(SoulbowRules.Properties(a, item));
 
     /// <summary>The item whose weapon properties (enhancement, attack and damage bonuses, keen) an attack uses: the weapon, or gloves for an unarmed strike.</summary>
     public Item? WeaponItem(AttackContext a) => a.Weapon ?? (a.Attacker.Equipment.GetValueOrDefault(EquipSlot.Arms) is { BaseItem: CombatK.BaseGloves } g ? g : null);
@@ -374,7 +376,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
-        return best - penalty;
+        return best - penalty + SoulbowRules.BladeBonus(a);
     }
 
     /// <summary>Highest arcane archer Enchant Arrow bonus (applies to arrows from bows).</summary>

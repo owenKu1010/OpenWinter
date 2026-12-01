@@ -751,6 +751,7 @@ public sealed partial class InventorySystem : IWorldSystem
             int feat = ArmorProficiency(item);
             return feat < 0 || global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, feat, ignoreUses: true);
         }
+        if (global::OpenWinter.Game.Combat.SoulbowRules.IsBow(_world, c, item)) return true;   // its maker shapes and shoots it untaught
         var bi = _world.Resources.TwoDA("baseitems");
         bool any = false;
         for (int i = 0; i < 5; i++)
