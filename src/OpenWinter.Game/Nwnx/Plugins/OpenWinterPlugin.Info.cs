@@ -1,0 +1,104 @@
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Skills;
+
+namespace OpenWinter.Game.Nwnx.Plugins;
+
+/// <summary>
+/// Questions answered by name. Any number may be the answer, 0 too, so two values come back: first the status (1 answered,
+/// 2 no such name or not a creature, 0 an engine without the function), then the answer (0 unless the status is 1).
+/// New names need no new function: a script that gets 2 falls back as it does for 0.
+/// </summary>
+public static partial class OpenWinterPlugin
+{
+    /// <summary>What CreatureInfo answers; names are matched without case. -1 feet = any distance (classic rules).</summary>
+    static readonly Dictionary<string, Func<World, Creature, int>> CreatureAnswers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // class levels only: no ability, feats or effects
+        ["BaseFortitude"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveFort),
+        ["BaseReflex"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveReflex),
+        ["BaseWill"] = (w, c) => CreatureRules.BaseSave(w, c, NwRules.SaveWill),
+        ["LandSpeed"] = (w, c) => w.System<SkillSystem>().PnpRules ? CreatureRules.RaceSpeedFeet(w, c) : (int)CreatureRules.HumanSpeedFeet,
+        ["SwimSpeed"] = CreatureRules.SwimSpeed,
+        ["BurrowSpeed"] = (_, c) => Math.Max(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.BurrowSpeedLocal)),
+        ["Darkvision"] = (w, c) => Feet(CreatureRules.DarkvisionFeetOf(w, c)),
+        ["Blindsight"] = (w, c) => Feet(CreatureRules.BlindsightFeet(w, c)),
+        ["FlyHeight"] = (_, c) => (int)MathF.Round(CreatureRules.FlyHeight(c) * 10),
+        ["Swimming"] = (w, c) => CreatureRules.IsSwimming(w, c) ? 1 : 0,
+        ["Burrowing"] = (_, c) => CreatureRules.IsBurrowing(c) ? 1 : 0,
+        ["SpiderClimb"] = (_, c) => CreatureRules.IsClimber(c) ? 1 : 0,
+        ["BreathesWater"] = (w, c) => CreatureRules.BreathesWater(w, c) ? 1 : 0,
+        ["Nonlethal"] = (_, c) => Nonlethal.Of(c),
+    };
+
+    /// <summary>What Rule answers: the module's rules, and the options RulesToggles holds.</summary>
+    static readonly Dictionary<string, Func<World, bool>> RuleAnswers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Classic"] = w => !w.System<SkillSystem>().PnpRules,
+        ["Rules30"] = ForkEdition.Is30,
+        ["TurnActions"] = _ => RulesToggles.PnpTurnRules,
+        ["ArmorBonus"] = _ => RulesToggles.PnpArmorBonus,
+        ["PowerAttack"] = _ => RulesToggles.PnpPowerAttack,
+        ["Expertise"] = _ => RulesToggles.PnpExpertise,
+        ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
+        ["Familiars"] = _ => RulesToggles.PnpFamiliars,
+        ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
+    };
+
+    /// <summary>The names the two functions answer (for the register's test).</summary>
+    public static IEnumerable<string> CreatureInfoNames => CreatureAnswers.Keys;
+    public static IEnumerable<string> RuleNames => RuleAnswers.Keys;
+
+    static int Feet(int feet) => feet == int.MaxValue ? -1 : feet;
+
+    static void Answer(NwnxCall n, int? value)
+    {
+        n.Push(value ?? 0);
+        n.Push(value != null ? 1 : 2);
+    }
+
+    /// <summary>CreatureInfo (push the creature, then the name; pops the status, then the number).</summary>
+    [NwnxFunc("OpenWinter", "CreatureInfo")]
+    static void CreatureInfo(NwnxCall n)
+    {
+        string name = n.PopString();
+        var c = n.PopObject<Creature>();
+        Answer(n, c != null && CreatureAnswers.TryGetValue(name, out var ask) ? ask(n.World, c) : null);
+    }
+
+    /// <summary>Rule (push the name; pops the status, then 1 on or 0 off).</summary>
+    [NwnxFunc("OpenWinter", "Rule")]
+    static void Rule(NwnxCall n) =>
+        Answer(n, RuleAnswers.TryGetValue(n.PopString(), out var ask) ? ask(n.World) ? 1 : 0 : null);
+
+    /// <summary>
+    /// Grant (push the creature, the source, what it is to, the bonus type, the value, how long; pops a
+    /// <see cref="ForkBonuses.Result"/>): 1 done, 2 not a creature or classic rules, negative a bad argument.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Grant")]
+    static void Grant(NwnxCall n)
+    {
+        string lasts = n.PopString();
+        int value = n.PopInt();
+        string type = n.PopString(), item = n.PopString(), source = n.PopString();
+        n.Push((int)(n.PopObject<Creature>() is { } c
+            ? ForkBonuses.Grant(n.World, c, source, item, type, value, lasts) : ForkBonuses.Result.NotApplicable));
+    }
+
+    /// <summary>Revoke (push the creature, then the source, or "name/" for all that begin so; pops 1 taken back, 2 there was none).</summary>
+    [NwnxFunc("OpenWinter", "Revoke")]
+    static void Revoke(NwnxCall n)
+    {
+        string source = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && ForkBonuses.Revoke(n.World, c, source) ? 1 : 2);
+    }
+
+    /// <summary>Granted (push the creature, then what to; pops the status, then what the bonuses come to).</summary>
+    [NwnxFunc("OpenWinter", "Granted")]
+    static void Granted(NwnxCall n)
+    {
+        string item = n.PopString();
+        Answer(n, n.PopObject<Creature>() is { } c ? ForkBonuses.Total(n.World, c, item) : null);
+    }
+}

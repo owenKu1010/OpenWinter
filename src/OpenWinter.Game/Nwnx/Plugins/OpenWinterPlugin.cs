@@ -5,10 +5,35 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 
 /// <summary>
 /// OpenWinter's own script functions (NWNXCall "NWNX_OpenWinter"). An engine without them pushes nothing, so a script
-/// that pops 0 falls back to what it did before.
+/// that pops 0 falls back to what it did before. So 0 always means "an engine without this function": one that answers no
+/// pushes something else (2, as HearsVoice does). Names don't start with Set or Get: an engine without the function would
+/// store what SetX was given and hand it back from GetX. docs/FORK_API.md lists the functions, variables and tables;
+/// ForkApiTests checks that it is complete.
 /// </summary>
-static class OpenWinterPlugin
+public static partial class OpenWinterPlugin
 {
+    /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered.</summary>
+    public const int ApiLevel = 4;
+
+    /// <summary>ApiLevel (pops the level, at least 1).</summary>
+    [NwnxFunc("OpenWinter", "ApiLevel")]
+    static void Level(NwnxCall n) => n.Push(ApiLevel);
+
+    /// <summary>
+    /// Supports (push a name; pops 1 supported, 2 not): "HearsVoice" is a function of this plugin, "NWNX_Creature.SetBaseAC"
+    /// one of another. A function whose engine behaviour is missing isn't supported.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Supports")]
+    static void Supports(NwnxCall n) => n.Push(IsSupported(n.PopString()) ? 1 : 2);
+
+    static bool IsSupported(string name)
+    {
+        int dot = name.IndexOf('.');
+        if (dot < 0) return NwnxRegistry.IsImplemented("OpenWinter", name);
+        string plugin = "NWNX_" + NwnxRegistry.PluginKey(name[..dot]);
+        return CorePlugin.PluginExists(plugin) && NwnxRegistry.IsImplemented(plugin, name[(dot + 1)..]);
+    }
+
     /// <summary>
     /// JumpArc (push the destination location, then the creature; pops the flight time in seconds, 0 if refused):
     /// clients draw the creature flying there in an arc, and it moves there when the flight ends. The creature's

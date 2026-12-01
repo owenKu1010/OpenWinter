@@ -51,7 +51,7 @@ public static partial class CreatureRules
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
         // a single creature's own darkvision (a gem dragon's), whatever its race: OW_DARKVISION, in feet
         int own = c.Locals.Ints.GetValueOrDefault("OW_DARKVISION");
-        if (!feat && !effect && own <= 0) return 0;
+        if (!feat && !effect && own <= 0) return ForkRaceFeats.Darkvision(world, c);
         if (!Tabletop(world)) return int.MaxValue;
         int feet = 0;
         if (feat)
@@ -59,7 +59,7 @@ public static partial class CreatureRules
             var spec = world.Resources.TwoDA("racialtypes").Get(c.Race, "ForkDarkvision");
             feet = spec.Length > 0 ? DarkvisionFeet(spec, c.TotalLevel) : StandardDarkvisionFeet;
         }
-        return Math.Max(own, effect ? Math.Max(feet, StandardDarkvisionFeet) : feet);
+        return Math.Max(own, effect ? Math.Max(feet, StandardDarkvisionFeet) : feet) + ForkRaceFeats.Darkvision(world, c);
     }
 
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
@@ -68,7 +68,7 @@ public static partial class CreatureRules
         // Echolocation (ForkPnpBlindWater): under tabletop rules only while the creature is in the water.
         if (Tabletop(world) && world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) return 0;
         int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
-        return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
+        return feet > 0 && !Tabletop(world) ? int.MaxValue : Math.Max(feet, ForkRaceFeats.Blindsight(world, c));
     }
 
     /// <summary>How many times as far a light the creature carries reaches: the race's ForkTorchLight (2 for a fire hobgoblin), 1 otherwise and under classic rules.</summary>

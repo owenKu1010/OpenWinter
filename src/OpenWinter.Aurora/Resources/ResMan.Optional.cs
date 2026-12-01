@@ -12,23 +12,11 @@ namespace OpenWinter.Aurora.Resources;
 /// </summary>
 public sealed partial class ResMan
 {
-    const string SteamApp = "704450";
-
     /// <summary>The optional haks this manager looked for and didn't find.</summary>
     public readonly List<string> MissingOptional = new();
 
-    /// <summary>The path of an optional hak: the usual hak folders, then the Steam Workshop subscriptions; null if absent.</summary>
-    public string? FindOptionalHak(string name)
-    {
-        var usual = Paths.Hak(name);
-        if (File.Exists(usual)) return usual;
-        if (!GamePaths.IsPlainName(name)) return null;
-        var workshop = Path.GetFullPath(Path.Combine(Paths.GameRoot, "..", "..", "workshop", "content", SteamApp));
-        if (!Directory.Exists(workshop)) return null;
-        foreach (var item in Directory.GetDirectories(workshop))
-            if (GamePaths.Find(Path.Combine(item, "hak"), name + ".hak") is { } found) return found;
-        return null;
-    }
+    /// <summary>The path of an optional hak, wherever <see cref="GamePaths.Hak"/> finds it; null if absent.</summary>
+    public string? FindOptionalHak(string name) => Paths.Hak(name) is var path && File.Exists(path) ? path : null;
 
     /// <summary>Applies fork_optional.2da; does nothing for a module without one.</summary>
     public void AddOptionalContent()

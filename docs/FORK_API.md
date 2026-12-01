@@ -1,0 +1,181 @@
+# OpenWinter-ZH 脚本与数据接口
+
+这里登记中文分叉自己加的接口：NWNX 函数、`OW_*` 变量与标签、`fork_*.2da`。标准 NWScript 见 [SCRIPTING.md](SCRIPTING.md)，NWNX 兼容情况见 [NWNX_DIAGNOSTICS.md](NWNX_DIAGNOSTICS.md)。
+
+`ForkApiTests` 会扫描源码：代码里用到、这里没登记的函数、变量和表会让测试失败；同一个名字登记两次也会失败。新增时在对应小节加一行即可。（加在原版表里的 `Fork*` 栏位也列在下面，但测试不检查。）
+
+## 约定
+
+- **0 永远表示“引擎没有这个函数”**（`JumpArc` 的 0 也表示拒绝）。回答“否”用 2，错误原因用负数。任何数都可能是答案的查询，先取回状态（1 有答案、2 没有、0 旧引擎），再取回数值。
+- 函数名**不以 Set、Get 开头**：旧引擎遇到不认识的 `SetX` 会存起来，再由 `GetX` 原样交回，脚本会误以为成功。
+- 已发布的名字不改、不删、不换意思；要变就加新名字。新名字先搜这份文件，避免撞名。
+- 没有表、没有变量就等于没有这项功能；引擎不因缺表报错，**但栏名打错也会静静当成没填**。
+- 变量只认“公开”一节。“内部”一节随时会变，脚本不要读写。
+- 加了脚本可以依赖的东西就把 `OpenWinterPlugin.ApiLevel` 加 1，并在“版本”写一行。
+
+脚本请用 `tools/nwscript/ow_inc.nss`，里面已包好旧引擎的退回（得到 0）。
+
+## 版本
+
+| ApiLevel | 内容 |
+|---|---|
+| 4 | `Grant` 的期限可加条件 |
+| 3 | `Grant`、`Revoke`、`Granted` |
+| 2 | `CreatureInfo`、`Rule` |
+| 1 | `ApiLevel`、`Supports`；在此之前就有的 `JumpArc`、`HearsVoice` |
+
+变量和表没有单独的查询：要求某个变量或表的脚本比较 `OW_ApiLevel()`，或查同一批加入的函数。ApiLevel 1 之前的版本（zh.6 及更早）回 0，但可能已经有 `JumpArc`、`HearsVoice`，直接调用看结果。
+
+## 函数
+
+用 `NWNXCall("NWNX_OpenWinter", 名字)`。
+
+| 函数 | 参数（先压的在前） | 取回 |
+|---|---|---|
+| `OpenWinter.ApiLevel` | 无 | 整数，至少 1；0＝旧引擎 |
+| `OpenWinter.Supports` | 字符串：`HearsVoice` 或 `NWNX_Creature.SetBaseAC` | 1 有，2 没有（含只占位、没有实际效果的），0 旧引擎 |
+| `OpenWinter.JumpArc` | 目的地、生物 | 飞行秒数；0＝拒绝（不在同一区域）或旧引擎 |
+| `OpenWinter.HearsVoice` | 声源、听者 | 1 听得到，2 听不到，0 旧引擎 |
+| `OpenWinter.CreatureInfo` | 生物、名称 | 状态，再取数值（见下） |
+| `OpenWinter.Rule` | 名称 | 状态，再取 1 开／0 关（见下） |
+| `OpenWinter.Grant` | 生物、来源、项目、类型、数值、期限 | 1 成功，2 不适用（经典规则或不是生物），−1 项目、−2 类型、−3 来源、−4 期限不对，0 旧引擎（见下） |
+| `OpenWinter.Revoke` | 生物、来源（`名称/` 表示以它开头的全部） | 1 已撤，2 没有 |
+| `OpenWinter.Granted` | 生物、项目 | 状态，再取叠加后的数值 |
+
+`CreatureInfo` 的名称（不分大小写）：
+
+| 名称 | 数值 |
+|---|---|
+| BaseFortitude、BaseReflex、BaseWill | 职业等级给的基本豁免，不含属性、专长、效果 |
+| LandSpeed | 种族或自身的陆地速度（尺）；经典规则一律 30 |
+| SwimSpeed、BurrowSpeed | 游泳、掘地速度（尺），0＝没有 |
+| Darkvision、Blindsight | 尺；0＝没有，−1＝不限距离（经典规则） |
+| FlyHeight | 现在离地的高度（分米） |
+| Swimming、Burrowing、SpiderClimb、BreathesWater | 1 是，0 否 |
+| Nonlethal | 累计的非致命伤害 |
+
+`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、Familiars、LooseManeuverRecovery。
+
+### 加值（Grant）
+
+引擎记住每个加值的来源，直接算进规则，用来代替皮肤物品上的加值。只在 PnP 生效。
+
+- 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills。AC、攻击还没做。
+- 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
+- 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
+- 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
+- 来源：1–64 字，不以 `/` 结尾，例如 `dervish/ac`。同一来源对同一项目再给＝替换，给 0＝收回，所以脚本重跑几次都一样。
+- 叠加照 3.5：同类型取最高；dodge、circumstance、untyped 不同来源相加；减值不同来源相加；同一来源对同一件事只算一次。
+- 不受原版属性、豁免、技能加值上限限制（那些上限管装备与效果）。
+- 属性的 enhancement 与穿戴物品的属性加值取高；皮肤不算穿戴。**法术等效果没有类型，直接相加**（例如士气加值的法术与 morale 会相加）。
+- 不是 1 就表示角色身上没有这个加值：照旧办法给；是 1 就把旧办法给的清掉，免得算两次。
+
+## 变量：公开
+
+没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
+
+| 名字 | 意思 |
+|---|---|
+| `OW_RULES_CLASSIC` | 模块：1＝经典规则，没设＝PnP |
+| `OW_RULES_30` | 模块：1＝已做好 3.0 版的规则用 3.0，没设＝3.5（默认）；`OW_RULES_CLASSIC` 为 1 时不看。占位：还没有规则读它 |
+| `OW_FLY` | 离地高度（分米），0＝在地面 |
+| `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
+| `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
+| `OW_CLIMB` | 大于 0＝蛛行 |
+| `OW_WATERBREATH` | 能在水下呼吸 |
+| `OW_DARKVISION` `OW_BLINDSENSE` | 自身的黑暗视觉、盲感（尺） |
+| `OW_BAB_FLOOR` | 基本攻击加值至少这么多 |
+| `OW_FORM_ADD` `OW_FORM_STR` `OW_FORM_DEX` `OW_FORM_CON` | 变形在自身属性上加值 |
+| `OW_MIGHTY` | 额外骰数，用掉即清 |
+| `OW_GRAB` | 1＝天生武器命中后自动擒抱较小的生物 |
+| `OW_GRAPPLE_REQ` | 物件：要擒抱的目标 |
+| `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
+| `OW_DROP_WEAPON` | 立刻放下手中武器 |
+| `OW_TRIP_DROP` | 1＝绊摔失败时可丢下武器 |
+| `OW_END` | 1＝额外攻击与投掷用双头武器的另一端 |
+| `OW_BLEED` `OW_FEINT_BY` | 流血伤口模式；物件：谁对它佯攻成功 |
+| `OW_DSTUDY_TARGET` `OW_DSTUDY_DC` `OW_DSTUDY_READY` | 研究目标的致死攻击（目标是物件） |
+| `OW_REROLL` | 下一次失败的豁免或技能重掷 |
+| `OW_SMITE` `OW_SMITE_EVIL` | 次数；1 对邪恶、−1 对善良的法术加 2d6 |
+| `OW_ITEM_SPELLS` | 字符串：法术标签以它开头的施法物品不受职业限制 |
+| `OW_EVIL_ITEMS` `OW_HELLBOUND` `OW_FEARPROOF_DRAGON` | 可用邪恶限定物品；复活术无效；免疫龙威 |
+| `OW_FORCE_RESIST` | 对力场法术的豁免加值 |
+| `OW_RECHARGE_AT` | 浮点，伙伴龙：吐息恢复的世界时间 |
+| `OW_CON_DMG` | 引擎写：离水造成的体质损失 |
+| `OW_NONLETHAL` | 累计的非致命伤害；同名**效果标签**＝这份伤害算非致命 |
+| `OW_NONLETHAL_SUB` | 非致命替换开关 |
+| `OW_SUDDEN_META` `OW_INSTANT_META` | 等着套到下一个法术的超魔 |
+| `OW_PSI_AUGMENT` | 每次灵能多花的点数 |
+| `OW_PSI_ML` `OW_PSI_LEVEL` `OW_PSI_AUGMENT_USED` | 引擎写给灵能脚本：显能者等级、位阶、实际强化 |
+| `OW_FOREIGN_DC` `OW_DOC` | 物品：异文难度；可伪造的文件 |
+| `OW_FORGED` `OW_FORGERY_CHECK` `OW_DECIPHERED_` | 物品：伪造品与伪造检定；生物：后接物品标签＝已解读 |
+| `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |
+| `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
+
+## 变量：内部
+
+引擎自己记账，或给客户端、诊断用。
+
+`OW_Barred1` `OW_Barred2` `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
+`OW_DECIPHER_RANKS_` `OW_DISG_APP` `OW_DISG_BODY` `OW_DISG_CHECK` `OW_DISG_COLORS` `OW_DISG_GENDER` `OW_DISG_MODEL`
+`OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS`
+`OW_DRY_CHECK` `OW_DRY_COUNT` `OW_DRY_ROUND` `OW_SOAK_AT` `OW_WET_AT`
+`OW_SWIM_BREATH` `OW_SWIM_DROWN` `OW_SWIM_OK` `OW_SWIM_ROUND` `OW_SWIM_UNDER`
+`OW_ExpertiseStep` `OW_PowerAttackStep` `OW_FullRoundActionUsed` `OW_ImmediateActionUsed` `OW_MoveActionUsed`
+`OW_StandardActionUsed` `OW_SwiftActionUsed`
+`OW_GOSSIP_` `OW_KNOW_` `OW_TRACK_AGAIN` `OW_WAGE_DAY` `OW_KNACK` `OW_SHARE_OFF` `OW_SHARED_BY` `OW_SHARED_SPELLS`
+`OW_GRAPPLE` `OW_GRAPPLE_MARK` `OW_NET` `OW_ROPE` `OW_NL_DOWN` `OW_NL_STAGGER` `OW_NL_TICKING`
+`OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
+`OW_GRANTS` `OW_PERF`（环境变量）
+
+## 资料表
+
+| 表 | 栏位 | 用途 |
+|---|---|---|
+| `fork_optional` | ModelHak TableHak Table From To | 有装别的包时借用它的模型 |
+| `fork_magic` `fork_class_magic` | Race Feat Local Kind Descriptor Subschool School Caster CasterRace CapToLevel Bonus | 按描述子加减施法者等级与豁免 |
+| `fork_metamagic` | Meta Feat Cost Name | 新增的超魔（Meta 从 64 起） |
+| `fork_metacut` | Feat Meta Cut | 专长减少的超魔升阶 |
+| `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
+| `fork_spellaccess` | Feat Column | 可学另一张法术表的法术 |
+| `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
+| `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
+| `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
+| `fork_levelUses` | Feat Class Mult Add Div | 每日次数随职业等级 |
+| `fork_classfeat` | Feat Class | 专长强度看哪个职业的等级 |
+| `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
+| `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
+| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet | 天敌类加值 |
+| `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型） |
+| `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
+| `fork_blade` | BaseItem | 匕首类武器 |
+| `fork_natac` | Feat Bonus | 专长给的天生护甲 |
+| `fork_resist` | Feat Class Type MinLevel Amount Companion | 专长给的能量抗力 |
+| `fork_party_save` | Feat Bonus | 全队对法术豁免 |
+| `fork_knack` | Feat Class | 龙伙伴的法术天赋：看哪个职业的等级 |
+| `fork_knacklist` | Color Spell | 各色龙会的奥术 |
+| `fork_dragon` | Race HD Age 属性、Natural、DR、SR 等 | 真龙种族的年龄阶段 |
+| `fork_language` | Name 等 | 语言 |
+| `fork_psionics` | Class Book Powers Ability | 灵能职业 |
+| `fork_powers` | Spell Script Augment | 有脚本的灵能 |
+| `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
+| `fork_race_uses` | Race Feat PerHD | 随生命骰增加次数 |
+| `fork_subtype` | Subtype Appearance | 元素子类 |
+
+原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。
+
+## 保留
+
+别的分支已经在用、还没并进来的名字（2026-12-01），先占住免得撞名。并进来时移到上面对应的小节。
+
+| 分支 | 名字 |
+|---|---|
+| zh-rel | `OW_BLINDSIGHT_30` `OW_DEVIL_FAVOR` `OW_FLATFOOTED` `OW_MED_COUNTERS` `OW_MED_COUNTERS_LEFT` `OW_MED_DONE` `OW_MED_LEFT` `OW_MED_META` `OW_MED_USES` `OW_TURN_BONUS` `OW_WORDS` `OW_WORD_ARMED` `OW_WORD_EMPTY` `OW_WORD_KEPT` `OW_WORD_LEVEL` `OW_WORD_META` `OW_WORD_REQ` `OW_WORD_SPENT_` `fork_devil` |
+| zh-classes-systems2 | `OW_BURROW_HUNTS` `OW_ODOUR` `OW_TREMOR` `OW_CEILING` `OW_CLINGING` `OW_DRAGON_KIN` |
+| zh-classes-kensai | `OpenWinter.KensaiQuote` `OpenWinter.KensaiImbue` `OpenWinter.KensaiBaseSave` `OpenWinter.KensaiLawful` `fork_kensai` |
+| zh-classes-loremaster | `fork_extrafeat` `fork_featbonus` `fork_skillfeat` `fork_slotfeat` |
+| zh-newsys-terrain（zh-newsys-flight 的 `OW_FATIGUE` 同名，之后改用这边的） | `OW_ACCLIMATED` `OW_ALTITUDE` `OW_BARREN` `OW_COLD` `OW_COLD_SAVE` `OW_CREATE_FOOD` `OW_CREATE_WATER` `OW_DIFFICULT` `OW_DRINK` `OW_DRY` `OW_DRY_DAYS` `OW_DRY_HOURS` `OW_DUST` `OW_EAT` `OW_FATIGUE` `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_FOOD` `OW_HEAT` `OW_HEAT_SAVE` `OW_HUNGER_HOURS` `OW_HUNGER_NL` `OW_METAL` `OW_SCARF` `OW_TERRAIN` `OW_THIRST_NL` `OW_UNTIL_REST_DRY` `OW_UNTIL_REST_FATIGUE` `OW_WARM` `OW_WATER` `OW_WATER_MAX` `OW_WEATHER_NL` `fork_terrain` |
+| zh-newsys-combat | `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `fork_itemhp` `fork_maneuver` `OpenWinter.CombatManeuver` `OpenWinter.GrappleState` `OpenWinter.GrapplePartner` `OW_PRC_MANEUVERS` `OW_ON_GRAPPLE_BEGIN` `OW_ON_GRAPPLE_END` `OW_ON_GRAPPLE_PIN` `OW_ON_GRAPPLE_ESCAPE` |
+| zh-newsys-flight | `OW_DIVE` `OW_DIVE_AC` `OW_DIVE_ANY` `OW_FLY_DAY` `OW_FLY_EXERT` `OW_FLY_FREE_HD` `OW_FLY_HD` `OW_FLY_HEIGHT` `OW_FLY_MAN` `OW_FLY_SECS` `OW_FLY_SPEED` `OW_FLY_STATE` `OW_FLY_WANT` `OW_GLIDE` |
+| zh-pr-1b | `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP` |
+| zh-wish（队友升级由玩家选） | `OW_HENCH_MANUAL`（队友：1＝由玩家选升级，`LevelUpHenchman` 不升它）`OW_HENCH_NO_CHOICE`（模块：1＝玩家不能替队友选升级） |

@@ -152,6 +152,66 @@ public class PnpCastingTests
         Assert.Equal(45, spells.AdjustDamage(classic, pc).Ints[0]);
     }
 
+    static Effect Fire(World w, Creature by, int spell, int amount)
+    {
+        var e = new Effect { Type = EffectConstants.Of(w).Damage, Creator = by.Id, SpellId = spell };
+        e.Ints[0] = amount; e.Ints[1] = 256;                      // DAMAGE_TYPE_FIRE
+        return e;
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThePlainSpellCastNextHasNothingOfTheLastOnesMetamagic(bool classic)
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        if (classic) Classic(w);
+        var spells = w.System<SpellSystem>();
+        SpellCastInfo Info(int meta) => new() { SpellId = MageArmor, CasterLevel = 5, MetaMagic = meta, Target = pc.Id, SpellLevel = 1, ClassType = Wizard, TargetLocation = spells.TargetLocationOf(pc) };
+        (int Amount, int Type) Hit() => spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc) is var e ? (e.Ints[0], e.Ints[1]) : default;
+
+        // Empower on top of Maximize: damage that comes a moment later is still empowered, the next cast's is not.
+        spells.RunImpact(pc, Info(NwRules.MetaEmpower | NwRules.MetaMaximize));
+        Run(f, 1);
+        Assert.InRange(Hit().Amount, 31, 45);
+        spells.RunImpact(pc, Info(NwRules.MetaMaximize));
+        Assert.Equal((30, 256), Hit());
+
+        // Energy Substitution, as the cast sets it up.
+        spells.EnergyOverride = 32;                               // DAMAGE_TYPE_COLD
+        spells.RunImpact(pc, Info(0));
+        spells.EnergyOverride = 0;
+        Assert.Equal((30, 32), Hit());
+        spells.RunImpact(pc, Info(0));
+        Assert.Equal((30, 256), Hit());
+
+        // A creature a chained spell arced to takes half; the plain spell aimed at it next does all its damage.
+        spells.ChainSecondary = true; spells.ChainTarget = pc.Id;
+        spells.PushContext(pc.Id, MageArmor, empower: false);
+        spells.ChainSecondary = false; spells.ChainTarget = 0;
+        Assert.InRange(Hit().Amount, 7, 15);
+        spells.RunImpact(pc, Info(0));
+        Assert.Equal((30, 256), Hit());
+    }
+
+    [DataFact]
+    public void TheArcsOfAChainedSpellLeaveItsFirstTargetsMetamagicAlone()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var spells = w.System<SpellSystem>();
+        spells.EnergyOverride = 32;
+        spells.PushContext(pc.Id, MageArmor, empower: false);
+        spells.EnergyOverride = 0;
+        spells.ChainSecondary = true; spells.ChainTarget = pc.Id + 1;
+        spells.PushContext(pc.Id, MageArmor, empower: false);
+        spells.ChainSecondary = false; spells.ChainTarget = 0;
+        var hit = spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc);
+        Assert.Equal((30, 32), (hit.Ints[0], hit.Ints[1]));
+        // Another spell's plain cast does not touch it either.
+        spells.PushContext(pc.Id, MageArmor + 1, empower: false);
+        Assert.Equal(32, spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc).Ints[1]);
+    }
+
     [DataFact]
     public void AQuickenedSpellNeverProvokesByTheBookEvenHasted()
     {

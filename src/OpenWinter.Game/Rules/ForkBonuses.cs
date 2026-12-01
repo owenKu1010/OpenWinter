@@ -1,0 +1,226 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Skills;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Standing bonuses scripts give a creature (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it
+/// off). Each is kept under its source, so giving it again replaces it instead of adding to it. They stack as in D&amp;D 3.5:
+/// of one type the best counts, except dodge, circumstance and untyped bonuses, which add up over different sources;
+/// penalties add up over different sources. One source never counts twice for the same thing. A bonus may have conditions
+/// (a feat, levels in a class): it counts only while the creature meets them all, whether or not a script takes it back.
+/// The engine's limits on ability, saving throw and skill bonuses are for items and effects, and don't count these.
+/// An enhancement bonus to an ability doesn't stack with those of worn items (a creature's skin isn't worn: modules keep
+/// class abilities there). Bonuses from effects have no types here, and simply add.
+/// </summary>
+public static class ForkBonuses
+{
+    /// <summary>The creature local (string) that holds the bonuses kept with the character.</summary>
+    public const string KeptLocal = "OW_GRANTS";
+    public const int MaxSourceLength = 64, MaxConditions = 4;
+
+    public enum Lasts
+    {
+        /// <summary>Until the character leaves the game (a saved game keeps it).</summary>
+        Session,
+        /// <summary>Until it rests or leaves.</summary>
+        Rest,
+        /// <summary>With the character.</summary>
+        Keep,
+    }
+
+    public enum Result { Done = 1, NotApplicable = 2, BadItem = -1, BadType = -2, BadSource = -3, BadDuration = -4 }
+
+    static readonly string[] Types =
+    {
+        "alchemical", "armor", "circumstance", "competence", "deflection", "dodge", "enhancement", "inherent", "insight",
+        "luck", "morale", "natural", "profane", "racial", "resistance", "sacred", "shield", "size", "untyped",
+    };
+    static readonly string[] Abilities = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
+    static readonly string[] Saves = { "AllSaves", "Fortitude", "Reflex", "Will" };
+    const string AllSkills = "AllSkills", SkillPrefix = "Skill:", Enhancement = "enhancement";
+
+    /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
+    sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
+
+    sealed class Parsed
+    {
+        public string? Session, Kept;
+        public List<Bonus> All = new();
+    }
+
+    static readonly ConditionalWeakTable<Creature, Parsed> Cache = new();
+    static readonly List<Bonus> None = new();
+
+    static bool Tabletop(World w) => w.System<SkillSystem>().PnpRules;
+
+    /// <summary>Whether the creature has any: nothing else is worked out for one that doesn't.</summary>
+    static bool HasAny(Creature c) => c.SessionBonuses is { Length: > 0 } || c.Locals.Strings.ContainsKey(KeptLocal);
+
+    static List<Bonus> Of(Creature c)
+    {
+        if (!HasAny(c)) return None;
+        var cache = Cache.GetOrCreateValue(c);
+        var kept = c.Locals.Strings.GetValueOrDefault(KeptLocal);
+        if (!ReferenceEquals(cache.Session, c.SessionBonuses) || !ReferenceEquals(cache.Kept, kept))
+        {
+            (cache.Session, cache.Kept) = (c.SessionBonuses, kept);
+            cache.All = Read(c.SessionBonuses).Concat(Read(kept, Lasts.Keep)).ToList();
+        }
+        return cache.All;
+    }
+
+    // One bonus a line: source, item, type, value, "Rest" or nothing, and the conditions, separated by tabs.
+    static IEnumerable<Bonus> Read(string? text, Lasts? lasts = null)
+    {
+        foreach (var line in (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = line.Split('\t');
+            if (p.Length >= 4 && int.TryParse(p[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
+                yield return new(p[0], p[1], p[2], value, lasts ?? (p.Length > 4 && p[4] == "Rest" ? Lasts.Rest : Lasts.Session),
+                    p.Length > 5 ? p[5] : "");
+        }
+    }
+
+    static string Write(IEnumerable<Bonus> bonuses) => string.Join('\n', bonuses.Select(b =>
+        string.Join('\t', b.Source, b.Item, b.Type, b.Value.ToString(CultureInfo.InvariantCulture), b.Lasts == Lasts.Rest ? "Rest" : "", b.While)));
+
+    static void Store(World w, Creature c, List<Bonus> all)
+    {
+        c.SessionBonuses = Write(all.Where(b => b.Lasts != Lasts.Keep)) is { Length: > 0 } session ? session : null;
+        if (Write(all.Where(b => b.Lasts == Lasts.Keep)) is { Length: > 0 } kept) c.Locals.Strings[KeptLocal] = kept;
+        else c.Locals.Strings.Remove(KeptLocal);
+        c.Locals.Touch(KeptLocal);
+        CreatureRules.EnsureInit(w, c);
+        CreatureRules.SyncHitPoints(w, c);
+        w.MarkChanged(c);
+    }
+
+    /// <summary>The proper spelling of what a bonus is to, or null.</summary>
+    static string? ItemName(World w, string item)
+    {
+        if (Abilities.Concat(Saves).Append(AllSkills).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
+        return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(item.AsSpan(SkillPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int skill)
+            && skill < w.Resources.TwoDA("skills").RowCount ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
+    }
+
+    /// <summary>The proper spelling of conditions ("Feat:row", "Class:row" or "Class:row:levels"), or null when one is bad.</summary>
+    static string? Conditions(World w, IEnumerable<string> parts)
+    {
+        var all = new List<string>();
+        foreach (var part in parts)
+        {
+            var p = part.Split(':');
+            var numbers = new int[p.Length];
+            for (int i = 1; i < p.Length; i++)
+                if (!int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i])) return null;
+            bool feat = p[0].Equals("Feat", StringComparison.OrdinalIgnoreCase), cls = p[0].Equals("Class", StringComparison.OrdinalIgnoreCase);
+            if (!(feat && p.Length == 2 || cls && p.Length is 2 or 3) || all.Count >= MaxConditions) return null;
+            if (numbers[1] >= w.Resources.TwoDA(feat ? "feat" : "classes").RowCount) return null;
+            all.Add(feat ? $"Feat:{numbers[1]}" : $"Class:{numbers[1]}:{(p.Length == 3 ? Math.Max(1, numbers[2]) : 1)}");
+        }
+        return string.Join(';', all);
+    }
+
+    /// <summary>Whether the creature meets a bonus's conditions now.</summary>
+    static bool Counts(World w, Creature c, Bonus b)
+    {
+        if (b.While.Length == 0) return true;
+        foreach (var condition in b.While.Split(';'))
+        {
+            var p = condition.Split(':');
+            int Number(int i) => p.Length > i && int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : -1;
+            bool met = p[0] switch
+            {
+                "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
+                "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
+                _ => false,                                       // one this engine doesn't know
+            };
+            if (!met) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Gives a bonus (or penalty), replacing what the source gave to the same item; 0 takes it back.</summary>
+    public static Result Grant(World w, Creature c, string source, string item, string type, int value, string lasts)
+    {
+        if (source.Length is 0 or > MaxSourceLength || source.EndsWith('/') || source.Any(char.IsControl)) return Result.BadSource;
+        if (ItemName(w, item) is not { } name) return Result.BadItem;
+        if (Types.FirstOrDefault(t => t.Equals(type, StringComparison.OrdinalIgnoreCase)) is not { } kind) return Result.BadType;
+        var parts = lasts.Split(';');
+        if (!Enum.GetNames<Lasts>().Contains(parts[0], StringComparer.OrdinalIgnoreCase)) return Result.BadDuration;
+        if (Conditions(w, parts.Skip(1)) is not { } conditions) return Result.BadDuration;
+        // A script that is told no uses its old way: what it gave before mustn't come back with the rules.
+        bool on = Tabletop(w);
+        var all = Of(c);
+        var old = all.FirstOrDefault(b => b.Source == source && b.Item == name);
+        var now = on && value != 0 ? new Bonus(source, name, kind, value, Enum.Parse<Lasts>(parts[0], ignoreCase: true), conditions) : null;
+        if (!Equals(old, now))
+        {
+            var next = all.Where(b => b != old).ToList();
+            if (now != null) next.Add(now);
+            Store(w, c, next);
+        }
+        return on ? Result.Done : Result.NotApplicable;
+    }
+
+    /// <summary>Takes back all a source gave; "name/" stands for every source that begins so. False when there was nothing.</summary>
+    public static bool Revoke(World w, Creature c, string source)
+    {
+        var left = Of(c).Where(b => !(source.EndsWith('/') ? b.Source.StartsWith(source, StringComparison.Ordinal) : b.Source == source)).ToList();
+        if (left.Count == Of(c).Count) return false;
+        Store(w, c, left);
+        return true;
+    }
+
+    /// <summary>The creature rested.</summary>
+    public static void Rested(World w, Creature c)
+    {
+        if (Of(c) is { Count: > 0 } all && all.Any(b => b.Lasts == Lasts.Rest)) Store(w, c, all.Where(b => b.Lasts != Lasts.Rest).ToList());
+    }
+
+    /// <summary>What the bonuses to one thing come to (an item name, or null for one that isn't known).</summary>
+    public static int? Total(World w, Creature c, string item)
+    {
+        if (ItemName(w, item) is not { } name) return null;
+        return Sum(w, c, name,
+            name.StartsWith(SkillPrefix, StringComparison.Ordinal) ? AllSkills : Array.IndexOf(Saves, name) > 0 ? Saves[0] : null);
+    }
+
+    public static int ToSave(World w, Creature c, int save) => HasAny(c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0]) : 0;
+
+    public static int ToSkill(World w, Creature c, int skill) =>
+        HasAny(c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills) : 0;
+
+    public static int ToAbility(World w, Creature c, int ability)
+    {
+        if (!HasAny(c)) return 0;
+        int worn = 0;
+        if (Of(c).Any(b => b.Item == Abilities[ability] && b.Type == Enhancement && b.Value > 0))
+            foreach (var (_, slot, p) in CreatureRules.EquippedProperties(c))
+                if (slot != EquipSlot.CreatureArmour && p.Type == NwRules.IpAbilityBonus && p.SubType == ability) worn += CreatureRules.PropertyValue(w, p);
+        return Sum(w, c, Abilities[ability], null, worn);
+    }
+
+    /// <param name="also">A second item that counts to the same thing (all saves, all skills).</param>
+    /// <param name="worn">An enhancement bonus the creature already has from items.</param>
+    static int Sum(World w, Creature c, string item, string? also, int worn = 0)
+    {
+        if (!HasAny(c) || !Tabletop(w)) return 0;
+        int total = 0;
+        var now = Of(c).Where(b => (b.Item == item || b.Item == also) && Counts(w, c, b)).ToList();
+        foreach (var type in now.GroupBy(b => b.Type))
+        {
+            bool adds = type.Key is "dodge" or "circumstance" or "untyped";
+            // one source: its best bonus and its worst penalty
+            var bonuses = type.Where(b => b.Value > 0).GroupBy(b => b.Source).Select(s => s.Max(b => b.Value)).ToList();
+            if (bonuses.Count > 0) total += adds ? bonuses.Sum() : type.Key == Enhancement ? Math.Max(0, bonuses.Max() - worn) : bonuses.Max();
+        }
+        foreach (var source in now.Where(b => b.Value < 0).GroupBy(b => b.Source))
+            total += source.Min(b => b.Value);
+        return total;
+    }
+}
