@@ -57,6 +57,7 @@ public sealed partial class GameServer
                 FiveESpellPrep = old.FiveESpellPrep,
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
+                IncarnumChoice = old.IncarnumFixedByModule ? old.IncarnumChoice : old.Module.Locals.Ints.GetValueOrDefault(Rules.ForkIncarnum.Switch) == 1,
                 BuffInstant = old.BuffInstant,
             };
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;

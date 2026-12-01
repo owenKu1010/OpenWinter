@@ -504,6 +504,8 @@ public partial class OptionsView : VBoxContainer
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
             new List<(int, string)> { (0, UiLanguage.T("NWN classic (advise only)")), (1, UiLanguage.T("PnP (experimental)")) }, i.TurnRules, v => i.TurnRules = v);
+        Choice(UiLanguage.T("Incarnum"), UiLanguage.T("Which incarnum a new game uses; a saved game keeps its own. PRC8: the module's scripts, as before. New: made after the 3.5 books, PnP rules only; it is still being made and changes nothing yet."),
+            new List<(int, string)> { (0, UiLanguage.T("PRC8 (original)")), (1, UiLanguage.T("New system (in development)")) }, g.IncarnumRules, v => g.IncarnumRules = v);
         Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T("On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action."), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
         Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top."),
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);

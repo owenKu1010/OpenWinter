@@ -2179,3 +2179,7 @@ Animal speech, {0}: Nothing stirs nearby. Keep away from me!	{0}说：「附近�
 Animal speech, {0}: Nothing stirs nearby.	{0}说：「附近没什么动静。」
 Luck of chaos is ready: your next attack roll that misses is rerolled once.	混沌之力待命：你下一次没命中的攻击检定会重掷一次。
 Luck of chaos has no effect under the classic rules.	经典规则下混沌之力没有效果。
+Incarnum	魂能
+Which incarnum a new game uses; a saved game keeps its own. PRC8: the module's scripts, as before. New: made after the 3.5 books, PnP rules only; it is still being made and changes nothing yet.	新游戏用哪一套魂能；已有的存档照原来的。PRC8：照旧跑模组的脚本。新系统：依 3.5 原书制作，只在 PnP 规则下有效；还在制作中，目前选了没有任何变化。
+PRC8 (original)	PRC8（原有）
+New system (in development)	新系统（制作中）

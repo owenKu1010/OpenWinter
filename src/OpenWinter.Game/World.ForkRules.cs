@@ -16,6 +16,13 @@ public sealed partial class World
 
     public bool ClassicRules => Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0;
 
+    /// <summary>The host's choice of incarnum for the module being loaded (true: the engine's, false: PRC8's); null leaves
+    /// the module as it is. Set before <see cref="LoadModule"/>; a module that sets <see cref="Rules.ForkIncarnum.Switch"/> decides.</summary>
+    public bool? IncarnumChoice;
+
+    /// <summary>The module sets the incarnum variable itself.</summary>
+    public bool IncarnumFixedByModule { get; private set; }
+
     public void ChooseRules(bool classic)
     {
         if (RulesFixedByModule) return;
@@ -36,6 +43,14 @@ public sealed partial class World
     void LoadRulesChoice()
     {
         RulesFixedByModule = Module.Locals.Ints.ContainsKey(Skills.SkillSystem.ClassicRulesVariable);
+        const string incarnum = Rules.ForkIncarnum.Switch;
+        IncarnumFixedByModule = Module.Locals.Ints.ContainsKey(incarnum);
+        if (!IncarnumFixedByModule && IncarnumChoice is { } engine)
+        {
+            if (engine) Module.Locals.Ints[incarnum] = 1;
+            else Module.Locals.Ints.Remove(incarnum);
+            Module.Locals.Touch(incarnum);
+        }
         ApplyRulesChoice();
     }
 }

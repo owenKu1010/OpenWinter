@@ -229,7 +229,11 @@ public partial class Main : Node3D
             world.EnableScripts();
             world.Scripts!.Log = line => { GD.Print(line); VisualLog(line); };
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
-            if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
+            if (!_args.ContainsKey("load"))
+            {
+                world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
+                world.IncarnumChoice = Settings.Current.Gameplay.IncarnumRules == 1;
+            }
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {

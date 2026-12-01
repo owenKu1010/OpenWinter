@@ -59,4 +59,45 @@ public class RulesChoiceTests
         }
         finally { Directory.Delete(root, recursive: true); }
     }
+
+    [DataFact]
+    public void IncarnumIsPrc8sUnlessTheHostChoosesTheEnginesAndAModuleThatDecidesWins()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "openwinter-incarnum-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "modules"));
+        try
+        {
+            bool Enabled(string name, int? module, bool? choice, bool classic = false)
+            {
+                var ifo = new GffStruct().SetLocString("Mod_Name", new LocString(name)).SetResRef("Mod_Entry_Area", "a")
+                    .SetList("Mod_Area_list", []);
+                if (module is { } value)
+                    ifo.SetList("VarTable", [new GffStruct().SetString("Name", "OW_INCARNUM").SetDWord("Type", 1u).SetInt("Value", value)]);
+                var path = Path.Combine(root, "modules", name + ".mod");
+                File.WriteAllBytes(path, Erf.Write([new ErfEntry("module", ResType.Ifo, Gff.Write(ifo, "IFO "))], "MOD "));
+                var world = new World(ResMan.ForModule(new GamePaths(TestData.Paths.GameRoot, root), path)) { ClassicChoice = classic, IncarnumChoice = choice };
+                world.LoadModule();
+                bool enabled = OpenWinter.Game.Rules.ForkIncarnum.Enabled(world);
+                world.Resources.Dispose();
+                return enabled;
+            }
+            Assert.False(Enabled("default", null, null));
+            Assert.False(Enabled("prc", null, false));
+            Assert.True(Enabled("engine", null, true));
+            Assert.False(Enabled("classic", null, true, classic: true));
+            Assert.False(Enabled("fixedprc", 0, true));
+            Assert.True(Enabled("fixedengine", 1, false));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [DataFact]
+    public void TheIncarnumChoiceStaysInTheNextModule()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        f.Join("Host");
+        f.Server.World.Module.Locals.Ints["OW_INCARNUM"] = 1;         // as a saved game that was started with it
+        f.Request("destination"); f.Server.Tick(.01f);
+        Assert.True(OpenWinter.Game.Rules.ForkIncarnum.Enabled(f.Server.World));
+    }
 }
