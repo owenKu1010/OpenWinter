@@ -262,6 +262,29 @@ public class ActGateTests
     }
 
     [DataFact]
+    public void ASaveKeepsTheHeldTimeAndNotTheGates()
+    {
+        var (f, a, t) = Fight();
+        f.W.ActGates.Add(o => o == a ? ActHold.Hold : ActHold.None);
+        f.Combat.Attack(a, t);
+        f.Run(5);
+        Assert.Equal(5, f.W.ActGates.Held(a), 3);
+        var snapshot = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(f.W, out _);
+
+        var g = Make();
+        OpenWinter.Game.SaveGames.WorldSnapshot.Apply(g.W, snapshot);
+        Assert.Equal(0, g.W.ActGates.Count);                       // a gate is code: whoever added it adds it again
+        var b = Assert.IsType<Creature>(g.W.Get(a.Id));
+        Assert.Equal(5, g.W.ActGates.Held(b), 3);                  // the clock of the held one does not jump
+        g.Run(1);                                                  // and stepping does not trip over a gate that is gone
+        Assert.Equal(5, g.W.ActGates.Held(b), 3);
+        g.W.ActGates.Add(o => o == b ? ActHold.Hold : ActHold.None);
+        g.Run(1);
+        Assert.Equal(6, g.W.ActGates.Held(b), 3);
+        Assert.Equal(1, f.W.ActGates.Count);                       // the world that was saved keeps its own
+    }
+
+    [DataFact]
     public void InitiativeIsDexterityAndTheFeats()
     {
         var f = Make();
