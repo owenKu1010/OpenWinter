@@ -59,7 +59,7 @@ public partial class SpellRelearnWindow : UiTheme.Window
         Visible = true;
         _choice = new LevelChoice { Class = cls };
         _plan = null;
-        if (_model == null) Session.Request("chargen-data", new { pnpFamiliars = Settings.Current.Gameplay.PnpFamiliars });
+        if (_model == null) Session.Request("chargen-data");
         Validate();
         Render();
     }
