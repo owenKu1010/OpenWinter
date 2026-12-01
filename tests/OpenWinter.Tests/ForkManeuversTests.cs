@@ -421,6 +421,16 @@ public class ForkManeuversTests
         Assert.False(s.Pc.Equipment.ContainsKey(EquipSlot.LeftHand));
         Assert.Contains(shield, s.Pc.Inventory);
 
+        // One that loads that way puts it away at once.
+        var saved = s.W.Creatures.FromTemplate(new GffStruct());
+        s.W.Register(saved);
+        saved.Size = s.Pc.Size;
+        s.Give(saved, EquipSlot.RightHand, s.Make(SpikedChain));
+        var held = s.Give(saved, EquipSlot.LeftHand, s.Make(SmallShield));
+        s.W.Inventory.Load(saved);
+        Assert.False(saved.Equipment.ContainsKey(EquipSlot.LeftHand));
+        Assert.Contains(held, saved.Inventory);
+
         s.Classic();
         Assert.False(TwoHandedWeapons.NeedsBothHands(s.W, SpikedChain, s.Pc.Size));
         Assert.NotEqual(ForkSunder.Grip.TwoHanded, ForkWeapons.GripOf(s.W, s.Pc, chain));

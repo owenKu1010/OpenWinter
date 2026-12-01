@@ -43,7 +43,8 @@ public static class TwoHandedWeapons
 
     /// <summary>
     /// A character saved under other rules may hold something beside a weapon that now takes both hands (see
-    /// <see cref="Larger"/>): the off hand's item goes to the backpack when its round of attacks begins.
+    /// <see cref="Larger"/>): the off hand's item goes to the backpack as the character loads, and again when its round of attacks begins
+    /// (the rules may have been switched since).
     /// </summary>
     public static void FreeOffHand(World w, Creature c)
     {
