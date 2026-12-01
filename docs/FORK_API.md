@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 5 | `CurrentCast`、`CastInfo`、`CastDC` |
 | 4 | `Grant` 的期限可加条件 |
 | 3 | `Grant`、`Revoke`、`Granted` |
 | 2 | `CreatureInfo`、`Rule` |
@@ -41,6 +42,9 @@
 | `OpenWinter.Grant` | 生物、来源、项目、类型、数值、期限 | 1 成功，2 不适用（经典规则或不是生物），−1 项目、−2 类型、−3 来源、−4 期限不对，0 旧引擎（见下） |
 | `OpenWinter.Revoke` | 生物、来源（`名称/` 表示以它开头的全部） | 1 已撤，2 没有 |
 | `OpenWinter.Granted` | 生物、项目 | 状态，再取叠加后的数值 |
+| `OpenWinter.CurrentCast` | 无（看正在跑的脚本） | 施放编号（正整数），−1 没有施放，0 旧引擎（见下） |
+| `OpenWinter.CastInfo` | 施放编号、名称 | 状态，再取数值（见下） |
+| `OpenWinter.CastDC` | 施放编号、目标 | 状态，再取对这个目标的豁免难度 |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -55,6 +59,29 @@
 | Nonlethal | 累计的非致命伤害 |
 
 `Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、Familiars、LooseManeuverRecovery。
+
+### 施放（CurrentCast）
+
+法术每生效一次就有一个编号，当时的资料存成不变的一份。`GetCasterLevel`、`GetSpellSaveDC` 读的是施法者最后一个法术，连放两个法术时，前一个的 `DelayCommand` 会读到后一个；拿着编号就不会。原生函数照旧，经典与 PnP 都能用，只回引擎算好的数字。
+
+- 在生效脚本**开头**取编号、**先存进变量**再传给延迟的函数。`DelayCommand` 的参数到时间才算，写成 `DelayCommand(6.0, Burn(OW_CurrentCast()))` 会得到 −1；`AssignCommand` 也一样。
+- 区域效果的进入、离开、心跳脚本，以及区域效果自己的延迟命令，取到的是做出它的那次施放。
+- 双生、连锁、重复等每跑一次生效脚本算一次，编号不同。武器命中施法也算。
+- 每个施法者留最近 64 次，超过约 2 小时（现实时间）的也可能清掉；还在的区域效果用到的不清。存档会保留。过期回 2。
+- `CastDC` 目前等于 BaseDC：引擎还没有只对某个目标的难度调整。以后加了，脚本不用改。
+
+| 名称 | 数值 |
+|---|---|
+| Spell | spells.2da 列号 |
+| CasterLevel | 施法者等级 |
+| SpellLevel | 施放时的环位，−1＝不知道 |
+| Class | classes.2da 列号，255＝没有（物品、类法术能力） |
+| MetaMagic | 施放时选的超魔，含本分叉的高位元（`GetMetaMagicFeat` 可能少几个） |
+| BaseDC | 不看目标的豁免难度 |
+| FromItem、Spontaneous | 1 是，0 否 |
+| Feat | 来自哪个专长，−1＝不是 |
+| DomainLevel | 领域位的环位，0＝不是 |
+| PowerPoints | 灵能花的点数 |
 
 ### 加值（Grant）
 
