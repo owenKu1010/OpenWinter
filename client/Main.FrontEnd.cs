@@ -49,6 +49,8 @@ public partial class Main
         TakePortalJoin(); // a portal's Join: straight on to its server (Main.Portal.cs)
         bool capture = _args.Keys.Any(k => k.StartsWith("capture") || k is "look" or "bench" or "playtest");
         Settings.Initialize(GetTree(), locked: capture);
+        // A capture's window is rarely the focused one: the world must not stop for that, or nothing in the pictures moves.
+        if (capture) Settings.Preview(Settings.Current.Clone().Also(s => s.Gameplay.PauseOnFocusLoss = false));
         // Run-only override for nameplate comparisons; captured settings are never saved.
         if (int.TryParse(_args.GetValueOrDefault("text-bubble-mode"), out var bubbleMode))
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.TextBubbleMode = bubbleMode));

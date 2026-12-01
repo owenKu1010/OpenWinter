@@ -24,13 +24,35 @@
 
 **开关拓展包（`--pack` / `--no-pack`）**只改 `module.ifo` 里的两个名字：规则 hak `prc8_2das` ↔ `prc8_2d5c`，文本表 `prc8_consortium` ↔ `prc8_cons507cls`。
 
-不管哪一种：不改 hak、不改 tlk、不改存档；存完会把文件读回来逐个资源核对。
+不管哪一种：不改你原有的 hak、tlk，不改存档；存完会把文件读回来逐个资源核对。
+
+**带 CEP 的模组**（文本表是 `cep` 开头的，例如 `cep23_v1`、`cep260`、`cep3`）会多做两件事，见下面「CEP 模组」。
 
 **不做的**：
 
-- 不替模组合并文本表、不替模组合并 hak（见下面「检查结果」）。带 CEP 这类大型素材包的模组基本都属于这种，要用别人做好的 PRC8 版。
+- 文本表不是 CEP 的（模组作者自己做的 tlk）不合并，装不了 PRC8。
+- 别人已经做好的「PRC8 + CEP」模组（文本表是 `prc8_cep…` 这类）开拓展包时不替它重新合并，见「检查结果」。
 - 没有「卸掉 PRC8」的选项。装错了就用备份还原。
 - 不设 PRC8 的各种开关变量（要调的话装完用 PRC8 自己的办法设）。
+
+## CEP 模组
+
+一个模组只能用一个文本表，而且同名的表游戏只认排在最前面的 hak 里那张。CEP 模组两样都和 PRC8 撞，所以工具替你合并出两个新文件，放进你的用户文件夹，模组改成用它们：
+
+| 新文件 | 放在 | 内容 |
+|---|---|---|
+| `owp_<CEP文本表名>.tlk`（开了拓展包是 `owx_…`） | `tlk` | PRC8（或拓展包）的文本表加上 CEP 的。两边编号几乎不重叠，重叠的 0 号和 30000–30070 号（两边共用的武器说明）用 PRC8 的，其余 CEP 有的用 CEP 的 |
+| `owm_<一串字母数字>.hak` | `hak` | 模组自己的 hak 和 PRC8 都有的表，逐张合并后的结果。排在 hak 列表最前面 |
+
+表怎么合并：拿游戏原版的同名表当底，模组改过的格子用模组的，PRC8 改过的格子用 PRC8 的，两边都改了同一格用 PRC8 的。原版没有的新行：只有一边填了就用那一边的；两边都填了同一行，整行用 PRC8 的（模组在这一行加的东西就没了）。工具会写出合并了哪几张表、有几格和几行是这样让给 PRC8 的。
+
+要注意：
+
+- **要给游戏安装文件夹**，工具才读得到原版的表。主菜单里自动有；命令行要加 `--game`。没给的话只合并文本表，表撞名照旧算「问题」。
+- 模组用 `cep2_top_2_71` 而你装了 PRC8 自带的 `prc8_cep271_mrg.hak` 时，那 11 张表直接照 PRC8 作者手工合并好的版本来。
+- 之后开关拓展包，这两个文件会按拓展包的版本重新合并一次（文件名不同，旧的留在原处，不用可以自己删）。
+- 把模组给别人玩，要连这两个新文件一起给。
+- 合并只管表和文字。CEP 的模型、贴图、脚本原样用模组自己的 hak，不动。
 
 ## 在游戏主菜单里用
 
@@ -70,7 +92,7 @@
 - `<模组>` 可以是模组文件的路径、`modules` 文件夹里的模组名（不用写 `.mod`），或者一个文件夹（处理里面全部 `.mod`）。可以一次给很多个。
 - `--in-place` 和 `--out` 二选一；勾了转换选项就一定要给其中一个。
 - `--user <文件夹>`：用户数据文件夹，默认是「文档\Neverwinter Nights」。
-- `--game <文件夹>`：游戏安装文件夹。给了它，工具才找得到装在游戏目录和 Steam 创意工坊里的 hak（例如 CEP）。
+- `--game <文件夹>`：游戏安装文件夹。给了它，工具才找得到装在游戏目录和 Steam 创意工坊里的 hak（例如 CEP），也才读得到原版的表去合并 CEP 模组的表。
 - `--force`：有「问题」也照转，见下。
 
 建议先什么都不勾跑一次：它会按「两个都勾」的情况告诉你每个模组能不能转。
@@ -99,8 +121,10 @@
 |---|---|
 | 可以转换：装 PRC8、开启拓展包 | 直接转就行（列出的是会做的步骤） |
 | 已经是要的样子 | 不用转 |
-| 模组有自己的文本表 | （装 PRC8）一个模组只能用一个文本表，要先把它和 PRC8 的合并成一个，本工具不做。**`--force` 也不行** |
-| 模组自己的 hak 带了 PRC8 也有的表 | （装 PRC8）PRC8 的 hak 排最前面，游戏会用 PRC8 的版本，模组在这些表里加的东西（外观、物品、专长等）可能不见或对不上。工具会列出是哪个 hak、哪几张表。`--force` 可以照装 |
+| 模组有自己的文本表 | （装 PRC8）一个模组只能用一个文本表。只有 CEP 的文本表（名字 `cep` 开头、你也装了）工具会合并，别的不做。**`--force` 也不行** |
+| 模组自己的 hak 带了 PRC8 也有的表 | （装 PRC8）PRC8 的 hak 排最前面，游戏会用 PRC8 的版本，模组在这些表里加的东西（外观、物品、专长等）可能不见或对不上。工具会列出是哪个 hak、哪几张表。CEP 模组给了游戏文件夹就会合并、不算问题；否则 `--force` 可以照装 |
+| 提示：文本表已和 CEP 的合并 | 写出新文本表的名字，见「CEP 模组」 |
+| 提示：某几张表已合并 | 写出新 hak 的名字、合并了哪几张表、有几格和几行让给了 PRC8，见「CEP 模组」 |
 | 这个模组没有用 PRC8 | 只勾了 `--pack`，而模组是原版规则的。加上 `--prc8` |
 | 文本表是模组自己合并过的 | （开拓展包）这个模组的 PRC8 版把自己的文字和 PRC8 的合成了一个 tlk。`--force` 照转只换 hak、不换文本表：拓展包的职业、种族、专长名称和说明会是空白或错字 |
 | 前面的 hak 自带拓展包改过的表 | （开拓展包）模组自己的 hak 排在规则 hak 前面，并且带了同名的表，游戏会用它的版本。`--force` 照转的话，拓展包在这些表里加的内容不会生效 |
@@ -115,7 +139,8 @@
 - 拓展包开关：`src/OpenWinter.Editor/Conversion/PackSwap.cs`（`Inspect`、`Apply`）。
 - 存盘走 `ModuleFile.Save` / `SaveCopy`，见 `MODULE_EDITOR_STORAGE.md`。
 - 两个选项的先后与「整个转好或完全不动」：`src/OpenWinter.Editor/Conversion/ModuleConversion.cs`（`ModuleConversion.Run` 只在内存里做，调用方存盘；`ConversionText` 是给玩家看的中文，命令行和主菜单共用）。
+- CEP 合并：`src/OpenWinter.Editor/Conversion/CepMerge.cs`（`MergeTlk`、`MergeTable`、`BuildHak`；`ModuleConversion.Run` 把要写的新文件放在 `ConversionOutcome.Files`，调用方用 `ModuleConversion.WriteFiles` 写出去再存模组）。原版的表由调用方经 `InstalledFiles.BaseTable` 给。
 - 命令：`src/OpenWinter.Editor.Tool/ConvertModule.cs`。
 - 主菜单画面：`client/UI/FrontEnd/ConvertScreen.cs`，入口在 `client/UI/MainMenu.cs`。开发截图：`--capture-menu <输出文件夹> --convert-folder <放模组副本的文件夹>`（会真的转换那个文件夹里的第一个模组）。
-- 测试：`tests/OpenWinter.Editor.Tests/Prc8InstallTests.cs`、`PackSwapTests.cs`。
+- 测试：`tests/OpenWinter.Editor.Tests/Prc8InstallTests.cs`、`PackSwapTests.cs`、`CepMergeTests.cs`。
 - 和 PRC8 安装器的差别：不写脚本缓存列表（只影响载入速度）；多设了安装器留给人手动设的三个事件（玩家选目标、界面事件、NUI 事件），PRC8 自己的模组里是设了的。

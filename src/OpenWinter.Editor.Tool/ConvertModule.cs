@@ -29,7 +29,7 @@ static class ConvertModule
           <模组>      .mod 文件的路径，或 modules 文件夹里的模组名；给文件夹就处理里面全部 .mod
           --force     有警告也照转（见说明文档；转出来的模组可能缺内容）
           --user      用户数据文件夹（默认：文档\Neverwinter Nights）
-          --game      游戏安装文件夹（用来找装在游戏目录或创意工坊里的 hak）
+          --game      游戏安装文件夹（用来找装在游戏目录或创意工坊里的 hak；合并模组和 PRC8 都有的表也要它）
         """;
 
     public static int Run(string[] args)
@@ -71,7 +71,10 @@ static class ConvertModule
         string? FindHak(string name) => paths.Hak(name) is { Length: > 0 } p && File.Exists(p) ? p : null;
         string? FindTlk(string name) => paths.Tlk(name) is { } p && File.Exists(p) ? p : null;
         string? FindErf(string name) => GamePaths.Find(paths.UserFolder("erf"), name + ".erf");
-        var installed = new InstalledFiles(FindHak, FindTlk, FindErf);
+        // The original game's tables, for merging a module's tables with PRC8's; only with the game folder.
+        using var baseGame = game == null ? null : new ResMan(paths);
+        baseGame?.AddBaseGame(includeUserOverride: false);
+        var installed = new InstalledFiles(FindHak, FindTlk, FindErf, baseGame == null ? null : name => baseGame.Read(name, 2017));
 
         var files = new List<string>();
         foreach (var input in inputs)
@@ -118,15 +121,18 @@ static class ConvertModule
                     Directory.CreateDirectory(outDir);
                     string target = Path.Combine(outDir, Path.GetFileName(file));
                     if (File.Exists(target)) { refused++; Console.WriteLine($"  没有转换：{target} 已经存在，请先移走。"); continue; }
+                    ModuleConversion.WriteFiles(result, paths.UserFolder);
                     module.SaveCopy(target);
                     Console.WriteLine($"  已{what}，另存：{target}");
                 }
                 else
                 {
+                    ModuleConversion.WriteFiles(result, paths.UserFolder);
                     var saved = module.Save();
                     Console.WriteLine($"  已{what}。原文件备份在：{saved.Backup}");
                 }
                 foreach (var c in changes) Console.WriteLine("    " + c);
+                foreach (var f in result.Files) Console.WriteLine($"    新文件：{Path.Combine(paths.UserFolder(f.Folder), f.Name)}");
                 converted++;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ErfFormatException or GffFormatException or SaveException or ArgumentException)

@@ -30,13 +30,19 @@ public enum FindingKind
     OwnTlk,
     /// <summary>Installing PRC8: a hak of the module carries tables PRC8 carries too; PRC8's go on top and hide them.</summary>
     Hidden,
+    /// <summary>Installing PRC8: the module's talk table is CEP's and is merged with PRC8's into a new one. Told, never blocks.</summary>
+    MergedTlk,
+    /// <summary>The tables the module's haks and the rules both carry are merged into a hak that goes on top. Told, never blocks.</summary>
+    MergedTables,
 }
 
 /// <param name="Subject">The hak or talk table the finding is about.</param>
-/// <param name="Tables">For <see cref="FindingKind.Shadowed"/>: the tables hidden.</param>
-public sealed record Finding(FindingKind Kind, string Subject, IReadOnlyList<string> Tables)
+/// <param name="Tables">The tables hidden or merged. For <see cref="FindingKind.MergedTlk"/>: the name of the merged talk table.</param>
+/// <param name="Conflicts">Merged tables: cells both sides changed, where the rules' value was kept.</param>
+/// <param name="LostRows">Merged tables: rows of the module's that gave way to a row of the rules' at the same number.</param>
+public sealed record Finding(FindingKind Kind, string Subject, IReadOnlyList<string> Tables, int Conflicts = 0, int LostRows = 0)
 {
-    public bool Blocks => Kind != FindingKind.MissingHak;
+    public bool Blocks => Kind is not (FindingKind.MissingHak or FindingKind.MergedTlk or FindingKind.MergedTables);
     public bool CanForce => Kind is FindingKind.OtherTlk or FindingKind.Shadowed or FindingKind.MissingFile or FindingKind.Hidden;
 }
 

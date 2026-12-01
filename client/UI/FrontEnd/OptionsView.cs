@@ -418,6 +418,10 @@ public partial class OptionsView : VBoxContainer
             Enum((false, "Off"), (true, "On")), g.ColourGrade, v => g.ColourGrade = v, enabled: g.Style == VisualStyle.Enhanced);
         Choice("Weather detail", "Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.",
             Enum((false, "Off"), (true, "On")), g.WeatherDetail, v => g.WeatherDetail = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Sky", "The sky changes gradually at dawn and dusk, and stars come out on clear nights.",
+            Enum((false, "Off"), (true, "On")), g.SkyDetail, v => g.SkyDetail = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Soft particles", "Smoke, fire and mist fade out where they meet the ground and walls instead of ending in a hard line.",
+            Enum((false, "Off"), (true, "On")), g.SoftParticles, v => g.SoftParticles = v, enabled: g.Style == VisualStyle.Enhanced);
 
         Section("Picture");
         Slider("Brightness", null, g.Brightness, 0.5f, 1.5f, 0.05f, v => $"{v * 100:0}%", v => g.Brightness = v);
