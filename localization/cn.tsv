@@ -2141,3 +2141,5 @@ Not in combat.	战斗中不能这么做。
 Your henchman is talking.	队友正在对话。
 Your henchman is polymorphed.	队友正在变形。
 {0} can gain a level.	{0} 可以升级了。
+Choose henchman's levels	由我选队友的升级
+Henchman levels itself	队友自动升级（点一下改回由模组决定）

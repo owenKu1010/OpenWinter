@@ -48,6 +48,13 @@ public static class HenchmanChoice
         return c.PolymorphForm != null ? new("henchman", "Your henchman is polymorphed.") : null;
     }
 
+    /// <summary>What the radial menu on a player's own henchman needs: whether its levels can be chosen at all, whether they are, and whether one can be taken now.</summary>
+    public static (bool Choice, bool Manual, bool Level) Facts(World w, Creature player, Creature? c)
+    {
+        if (NotIts(w, player, c) != null) return (false, false, false);
+        return (true, IsManual(c!), IsManual(c!) && Refusal(w, player, c) == null && CreatureRules.CanLevelUp(w, c!));
+    }
+
     /// <summary>Player rules, except that a henchman goes on in a class of its own that players can't take.</summary>
     public static bool PlayerRules(World w, Creature c, int cls) =>
         c.IsPC || ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) == 0;
