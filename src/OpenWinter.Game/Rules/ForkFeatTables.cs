@@ -12,6 +12,14 @@ public static class ForkFeatTables
 {
     public const string HitPoints = "HP", Fortitude = "FORT", Reflex = "REF", Will = "WILL", Attack = "ATTACK", Dodge = "DODGE";
 
+    /// <summary>The loremaster's Instant Mastery: the feat, the local its script leaves (skill + 1), and the ranks it gives.</summary>
+    const int FeatInstantMastery = 27220, MasteryRanks = 4;
+    const string MasteryLocal = "ZH_LM_SKILL";
+
+    /// <summary>Ranks of a skill that no level bought and are still lawful.</summary>
+    public static int InstantMastery(Creature c, int skill) =>
+        c.Feats.Contains(FeatInstantMastery) && c.Locals.Ints.GetValueOrDefault(MasteryLocal) == skill + 1 ? MasteryRanks : 0;
+
     static bool Has(World w, Creature c, int feat) => feat >= 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
     /// <summary>fork_featbonus.2da (Feat, Kind, Amount): flat bonuses of feats; different feats add up.</summary>

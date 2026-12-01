@@ -158,6 +158,33 @@ public class ForkLoremasterTests
     }
 
     [DataFact]
+    public void TheWeaponTrickCountsForTouchAttacksByTheBook()
+    {
+        var (w, c) = Make();
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 4 });
+        var foe = new Creature { Race = 6, RulesInitialised = true };
+        var rules = new CreatureCombatRules(w);
+        var touch = rules.Context(c, foe, null, false, new ScriptedDice());
+        touch.Touch = true;
+        int without = rules.AttackBonus(touch);
+        c.Feats.Add(14);
+        Assert.Equal(without + 1, rules.AttackBonus(touch));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(without, rules.AttackBonus(touch));
+    }
+
+    [DataFact]
+    public void InstantMasteryIsLawful()
+    {
+        var (_, c) = Make();
+        c.Locals.Ints["ZH_LM_SKILL"] = 6;
+        Assert.Equal(0, ForkFeatTables.InstantMastery(c, 5));
+        c.Feats.Add(27220);
+        Assert.Equal(4, ForkFeatTables.InstantMastery(c, 5));
+        Assert.Equal(0, ForkFeatTables.InstantMastery(c, 4));
+    }
+
+    [DataFact]
     public void AnExtraSlotGoesToTheBestCasterThatHasTheSpellLevel()
     {
         var (w, c) = Make();
