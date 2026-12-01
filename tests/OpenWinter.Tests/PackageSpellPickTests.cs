@@ -114,4 +114,19 @@ public class PackageSpellPickTests
         var npc = ProgressionRules.Plan(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: false);
         Assert.Equal(0, npc.Spells.SingleOrDefault()?.PerLevel.GetValueOrDefault(0) ?? 0);
     }
+
+    [DataFact]
+    public void APlayersRecommendedSpellsFillWhatThePackageListLeavesOpen()
+    {
+        // The sorcerer package lists four cantrips; the table gives a fifth at level 2, so the recommended choice
+        // of a player takes any other cantrip instead of leaving the level-up refused.
+        var (w, c) = Npc(NwRules.ClassSorcerer);
+        var choice = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer });
+        var plan = ProgressionRules.Plan(w, c, choice);
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "spells");
+        Assert.Single(choice.Spells[0]);
+        // A creature levelled by its package still keeps to the list.
+        var npc = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: false);
+        Assert.False(npc.Spells.ContainsKey(0));
+    }
 }
