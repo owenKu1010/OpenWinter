@@ -123,7 +123,7 @@ public static class MostDamagingWeapon
             if ((bits & CombatK.PhysicalDamage) != 0) damage += amount;
         damage = Math.Max(0, damage);
         if (versus == null) return damage;
-        damage = Mitigated(world, versus, c, baseType, damage, combat.DamagePower(a, s), ForkReduction.Traits(world, combat, a, s));
+        damage = Mitigated(world, versus, c, baseType, damage, combat.DamagePower(a, s));
         if (versus is Creature { Plot: false })
             foreach (var (bits, amount) in combat.ItemDamageBonuses(combat.WeaponItem(a), a, baseType))
                 if ((bits & CombatK.PhysicalDamage) == 0 && amount > 0) damage += Mitigated(world, versus, c, bits, amount, power: -1);
@@ -149,7 +149,7 @@ public static class MostDamagingWeapon
 
     /// <summary>What is left of damage after the target's immunity, resistance and (physical damage, <paramref name="power"/> 0 or more)
     /// damage reduction (nothing used up).</summary>
-    static int Mitigated(World world, GameObject target, Creature attacker, int type, int amount, int power, BlowTraits? traits = null)
+    static int Mitigated(World world, GameObject target, Creature attacker, int type, int amount, int power)
     {
         var k = EffectConstants.Of(world);
         int pct = ItemPropertyRules.ItemDamageImmunity(world, target, type);
@@ -162,10 +162,9 @@ public static class MostDamagingWeapon
             if ((e.Ints[0] & type) != 0 && e.Ints[3] == 0) resist = Math.Max(resist, e.Ints[1]);
         amount -= Math.Min(amount, resist);
         if (power < 0) return Math.Max(0, amount); // non-physical damage: no damage reduction
-        var blow = ForkReduction.Blow(world, power, traits, type);
-        int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
+        int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
         foreach (var e in EffectQueries.Active(target, k.DamageReduction, attacker))
-            if (blow.StoppedBy(e) && e.Ints[3] == 0) soak = Math.Max(soak, e.Ints[0]);
+            if (power < e.Ints[1] && e.Ints[3] == 0) soak = Math.Max(soak, e.Ints[0]);
         return Math.Max(0, amount - soak);
     }
 }

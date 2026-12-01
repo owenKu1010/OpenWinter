@@ -125,8 +125,6 @@ public sealed class DamageRoll
     /// <summary>The part of <see cref="ByType"/> that immunity and resistance don't touch (damage effects of other than physical types).</summary>
     public readonly Dictionary<int, int> Unresisted = new();
     public int Power;
-    /// <summary>What the blow counts as against damage reduction (null in the classic game: the power decides).</summary>
-    public Rules.BlowTraits? Traits;
     /// <summary>The amounts are final: they already got past the target's defences (a script set them).</summary>
     public bool Defended;
     /// <summary>For script-set damage, the rolled damage the target's defences met (their limits drain by it).</summary>
