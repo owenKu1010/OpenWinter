@@ -156,4 +156,31 @@ public class PsionicsTests
         Assert.Contains(PowerHigh, pc.Classes.First(c => c.Class == Psion).KnownSpells[2]);
         Assert.DoesNotContain(PowerHigh, pc.Classes.First(c => c.Class == Prestige).KnownSpells[2]);
     }
+
+    [DataFact]
+    public void ADisciplinesPowersAreOnlyForThePsionWhoChoseIt()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        const int Seer = 10, Shaper = 11;                        // two stock feats stand in for disciplines
+        var source = new MemorySource("fork disciplines");
+        Table(source, "fork_psionics", $"  Class Book    Powers   Ability Disciplines\n0 {Psion}    t_book  t_powers INT t_disc\n1 {Warrior}    t_book  t_powers WIS ****\n");
+        Table(source, "t_disc", $"  Feat\n0 {Seer}\n1 {Shaper}\n");
+        Table(source, "t_powers", $"  Label Level FeatID RealSpellID Discipline\n0 a 1 100 {PowerA} ****\n1 b 1 101 {PowerB} {Seer}\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Feats.Remove(Seer); pc.Feats.Remove(Shaper);
+        Assert.Equal(new[] { Seer, Shaper }, ForkPsionics.Disciplines(w, Psion));
+        Assert.Empty(ForkPsionics.Disciplines(w, Warrior));
+        Assert.Equal(new[] { PowerA }, ForkPsionics.PowerList(w, Psion, pc).Select(p => p.Spell));
+        Assert.Equal(new[] { PowerA }, ForkPsionics.PickFor(w, pc, Psion)!.Value.Choices[1]);
+        Assert.True(ForkPsionics.DisciplineAllowed(w, Psion, Shaper, pc.Feats));
+        Assert.False(ForkPsionics.DisciplineAllowed(w, Warrior, Shaper, pc.Feats));   // not this class's
+        pc.Feats.Add(Seer);
+        Assert.Equal(new[] { PowerA, PowerB }, ForkPsionics.PowerList(w, Psion, pc).Select(p => p.Spell));
+        Assert.False(ForkPsionics.DisciplineAllowed(w, Psion, Shaper, pc.Feats));     // never a second
+        Assert.True(ForkPsionics.DisciplineAllowed(w, Psion, 1, pc.Feats));           // other feats aren't its business
+        Classic(w);
+        Assert.Empty(ForkPsionics.Disciplines(w, Psion));
+        Assert.True(ForkPsionics.DisciplineAllowed(w, Warrior, Shaper, pc.Feats));
+    }
 }

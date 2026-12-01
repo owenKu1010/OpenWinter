@@ -84,6 +84,13 @@ public static class PackageBuilder
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
             var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
             if (group.Count > 0 && group.FirstOrDefault(plan.BonusFeatChoices.Contains, -1) is >= 0 and var required) ch.Feats.Add(required);
+            // A psion's discipline (the fork's own psionics): the package's preferred one, else the first; never two.
+            var disciplines = Rules.ForkPsionics.Disciplines(w, ch.Class);
+            if (plan.Errors.Any(e => e.Message == "Choose a discipline."))
+            {
+                int first = prefs.Concat(disciplines).FirstOrDefault(f => disciplines.Contains(f) && plan.BonusFeatChoices.Contains(f), -1);
+                if (first >= 0) ch.Feats.Add(first);
+            }
             for (int guard = 0; guard < 16; guard++)
             {
                 plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
@@ -91,8 +98,9 @@ public static class PackageBuilder
                 if (open.Count == 0) break;
                 bool bonusOpen = open.Any(e => e.Message.Contains("bonus"));
                 var choices = bonusOpen ? plan.BonusFeatChoices : plan.GeneralFeatChoices;
-                int pick = prefs.FirstOrDefault(f => choices.Contains(f) && !ch.Feats.Contains(f), -1);
-                if (pick < 0) pick = choices.FirstOrDefault(f => !ch.Feats.Contains(f), -1);
+                bool Free(int f) => choices.Contains(f) && !ch.Feats.Contains(f) && !disciplines.Contains(f);
+                int pick = prefs.FirstOrDefault(Free, -1);
+                if (pick < 0) pick = choices.FirstOrDefault(Free, -1);
                 if (pick < 0) break;
                 ch.Feats.Add(pick);
             }

@@ -32,6 +32,36 @@ public static class ForkPsionics
 
     public static bool IsManifester(World w, int cls) => cls >= 0 && BookOf(w, cls) != null;
 
+    /// <summary>
+    /// The feats that are a class's disciplines (fork_psionics.2da Disciplines names a table with a Feat column); none
+    /// for a class without them and under the classic rules. A psion takes exactly one, with its first level.
+    /// </summary>
+    public static List<int> Disciplines(World w, int cls)
+    {
+        var list = new List<int>();
+        if (!IsManifester(w, cls)) return list;
+        var t = w.Resources.TwoDA("fork_psionics");
+        for (int row = 0; row < t.RowCount; row++)
+            if (t.GetInt(row, "Class", -1) == cls && t.Get(row, "Disciplines") is { Length: > 0 } name)
+            {
+                var d = w.Resources.TwoDA(name);
+                for (int i = 0; i < d.RowCount; i++)
+                    if (d.GetInt(i, "Feat", -1) is >= 0 and var feat) list.Add(feat);
+            }
+        return list;
+    }
+
+    /// <summary>Whether a feat may be picked with a level of this class: a discipline only by its class, and only the first.</summary>
+    public static bool DisciplineAllowed(World w, int cls, int feat, ICollection<int> have)
+    {
+        if (!ForkClassRules.Pnp(w)) return true;
+        var t = w.Resources.TwoDA("fork_psionics");
+        for (int row = 0; row < t.RowCount; row++)
+            if (t.GetInt(row, "Class", -1) is >= 0 and var owner && Disciplines(w, owner) is var list && list.Contains(feat))
+                return owner == cls && !list.Any(have.Contains);
+        return true;
+    }
+
     /// <summary>Whether this level of a class raises a manifesting class.</summary>
     static bool Raises(World w, int cls, int classLevel)
     {
@@ -159,13 +189,17 @@ public static class ForkPsionics
             ? Math.Max(0, Math.Min(Row(w, book, ManifesterLevel(w, c, cls), "MaxPowerLevel"), Score(w, c, book) - 10))
             : 0;
 
-    /// <summary>The powers a class can learn, with their levels (rows with a feat: the others are a power's sub-choices).</summary>
-    public static IEnumerable<(int Spell, int Level)> PowerList(World w, int cls)
+    /// <summary>
+    /// The powers a class can learn, with their levels (rows with a feat: the others are a power's sub-choices). A row
+    /// with a Discipline (a discipline's feat) is only for a creature that has it.
+    /// </summary>
+    public static IEnumerable<(int Spell, int Level)> PowerList(World w, int cls, Creature? c = null)
     {
         if (BookOf(w, cls) is not { } book) yield break;
         var t = w.Resources.TwoDA(book.Powers);
         for (int row = 0; row < t.RowCount; row++)
-            if (t.GetInt(row, "FeatID", -1) >= 0 && t.GetInt(row, "RealSpellID", -1) is int spell and >= 0)
+            if (t.GetInt(row, "FeatID", -1) >= 0 && t.GetInt(row, "RealSpellID", -1) is int spell and >= 0
+                && (t.GetInt(row, "Discipline", -1) is not (>= 0 and var discipline) || (c != null && c.Feats.Contains(discipline))))
                 yield return (spell, t.GetInt(row, "Level"));
     }
 
@@ -182,7 +216,7 @@ public static class ForkPsionics
         int count = Row(w, book, after, "PowersKnown") - Row(w, book, after - 1, "PowersKnown");
         int max = MaxPowerLevel(w, c, target);
         var known = c.Classes.First(k => k.Class == target).KnownSpells.SelectMany(l => l).ToHashSet();
-        var choices = PowerList(w, target).Where(p => p.Level >= 1 && p.Level <= Math.Min(max, 9) && !known.Contains(p.Spell))
+        var choices = PowerList(w, target, c).Where(p => p.Level >= 1 && p.Level <= Math.Min(max, 9) && !known.Contains(p.Spell))
             .GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).ToList());
         count = Math.Min(count, choices.Values.Sum(l => l.Count));
         return count > 0 ? (target, count, choices) : null;
