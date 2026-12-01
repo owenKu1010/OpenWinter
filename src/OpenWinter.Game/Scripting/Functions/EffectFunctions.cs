@@ -22,6 +22,7 @@ static class EffectFunctions
         var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Magical, Creator = c.SelfId };
         bool hasSpell = c.Event.Values.ContainsKey("SpellId");
         e.SpellId = hasSpell ? c.Event.Int("SpellId") : -1;
+        if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
         e.CasterLevel = c.Event.Int("CasterLevel");
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)

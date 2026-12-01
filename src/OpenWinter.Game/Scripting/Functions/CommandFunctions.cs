@@ -18,23 +18,33 @@ static class CommandFunctions
         o.Actions.Add(a);
     }
 
+    /// <summary>The action a script stored. Within an energy-substituted spell it keeps the swap for the damage it deals later.</summary>
+    static ScriptSituation? Stored(Call c, int arg)
+    {
+        if (c.A(arg) is not { } s) return null;
+        if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
+        else if (c.Event.Values.ContainsKey("SpellId") && c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, c.Event.Int("SpellId")) is not 0 and var energy)
+            s.Swap = (c.SelfId, energy);
+        return s;
+    }
+
     [NwFunc("DelayCommand")]
     static object? Delay(Call c)
     {
-        if (c.A(1) is { } s) c.Host.Schedule(c.F(0), s, c.SelfId);
+        if (Stored(c, 1) is { } s) c.Host.Schedule(c.F(0), s, c.SelfId);
         return null;
     }
     [NwFunc("AssignCommand")]
     static object? Assign(Call c)
     {
         // Waypoints and sound objects never run assigned commands (audio_scripts).
-        if (c.A(1) is { } s && c.World.Get(c.O(0)) is { } o and not (Waypoint or Sound)) c.Host.Schedule(0, s, o.Id);
+        if (Stored(c, 1) is { } s && c.World.Get(c.O(0)) is { } o and not (Waypoint or Sound)) c.Host.Schedule(0, s, o.Id);
         return null;
     }
     [NwFunc("ActionDoCommand")]
     static object? DoCommand(Call c)
     {
-        if (c.A(0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s });
+        if (Stored(c, 0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s });
         return null;
     }
     [NwFunc("ExecuteScript")]

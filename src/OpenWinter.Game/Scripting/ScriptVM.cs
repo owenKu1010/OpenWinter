@@ -130,6 +130,8 @@ public sealed class ScriptSituation
     public required Cell[] Globals;
     public required Cell[] Locals;
     public required uint Self;
+    /// <summary>The caster and the damage type of an energy-substituted spell whose script stored this action.</summary>
+    public (uint Caster, int Energy)? Swap;
     public string ScriptName => Program.Name;
 }
 

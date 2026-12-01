@@ -13,6 +13,8 @@ public sealed partial class Effect
     public float Duration;
     public uint Creator = GameObject.InvalidId;
     public int SpellId = -1;
+    /// <summary>The energy type Energy Substitution gives the damage, when a delayed command of the spell made the effect (0: none).</summary>
+    public int SwapEnergy;
     public int CasterLevel;
     public string Tag = "";
     public int[] Ints = new int[8];

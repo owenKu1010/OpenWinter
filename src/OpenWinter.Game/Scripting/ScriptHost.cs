@@ -87,6 +87,8 @@ public sealed partial class ScriptHost : IScriptEngine
     readonly PriorityQueue<(ScriptSituation Situation, uint Self), (double, long)> _scheduled = new();
     long _seq;
     int _depth;
+    /// <summary>The event value that carries <see cref="ScriptSituation.Swap"/> to the effects a delayed command makes and the commands it delays in turn.</summary>
+    public const string SwapKey = "EnergySwap";
 
     public World World { get; }
     public NssDefinitions Definitions { get; }
@@ -195,6 +197,8 @@ public sealed partial class ScriptHost : IScriptEngine
     public void Run(ScriptSituation s, uint self, EventContext? ev = null)
     {
         _events.Push(ev ?? CurrentEvent.Clone());
+        // Only the energy swap goes with it: a delayed command is in no spell event (GetSpellId, the effects' spell ids).
+        if (s.Swap is { } swap) CurrentEvent.Set(SwapKey, swap);
         _depth++;
         try { VM.Run(s, self); }
         catch (ScriptException e)
