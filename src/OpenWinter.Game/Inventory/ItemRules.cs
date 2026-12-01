@@ -298,7 +298,7 @@ public sealed class ItemRules
             ? removed.Concat(item.Properties) : item.Properties;
         foreach (var p in props)
         {
-            if (p.DurationType != DurationPermanent) continue;
+            if (p.DurationType != DurationPermanent || Combat.KensaiRules.IsPower(p)) continue;   // worth nothing to anyone else
             float cost = PropertyCost(p);
             if (p.Type == PropCastSpell)
             {

@@ -37,5 +37,6 @@ public sealed partial class World
     {
         RulesFixedByModule = Module.Locals.Ints.ContainsKey(Skills.SkillSystem.ClassicRulesVariable);
         ApplyRulesChoice();
+        ApplyPnpOff();
     }
 }

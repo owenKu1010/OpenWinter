@@ -44,6 +44,8 @@ public partial class RadialMenu : Control
     public SpellCasting Casting = null!;
     /// <summary>Opens the examine window.</summary>
     public Action<uint>? Examine;
+    /// <summary>Opens the level-up window for one of the player's henchmen (the player chooses its levels).</summary>
+    public Action<uint>? LevelUpFor;
     AbilityBook _book = null!;
     AbilityUser _user = null!;
     Interaction Interaction => Casting.Interaction;
@@ -610,12 +612,12 @@ public partial class RadialMenu : Control
         if (!PointerOwned && input is InputEventMouseButton { ButtonIndex: MouseButton.Left }) return;
         if (!PointerOwned && input is InputEventMouseMotion && !_openingRelease) return;
         // (Read before handling it: choosing a wedge closes the menu.)
-        bool releaseToOpener = _openingRelease && _custom && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
+        bool releaseToOpener = _openingRelease && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
         // The control that opened the menu can retain GUI mouse focus. Handle the
         // held release here for every target, including inventory and portraits.
         HandlePointer(input);
-        // A custom menu's opener (the chat bar) lets go of the GUI's mouse focus only when it sees the release;
-        // otherwise the next click anywhere would go to it.
+        // The opener (the chat bar, a party portrait) lets go of the GUI's mouse focus only when it sees the release;
+        // otherwise it keeps the pointer: the ring shows no hover, or the next click goes to it.
         if (releaseToOpener) return;
         GetViewport().SetInputAsHandled();
     }
@@ -1194,6 +1196,8 @@ public partial class RadialMenu : Control
                 ring[5] = Order(t, -21, 83327, "Toggle Spell-Casting", "ir_spell");
                 ring[6] = Order(t, -22, 83410, "Toggle Stealth Mode", "ir_stealth");
                 ring[7] = Order(t, -23, 83411, "Toggle Search Mode", "ir_search");
+                // Fork: ten places hold the level entries as well; the original's eight do not (AssociateAbilities).
+                if (LevelsInActions) ring.AddRange(HenchmanLevels(t));
                 break;
             case 2: ring[3] = Order(t, -9, 1569, "Unsummon", "ir_unsummon"); break;
             case 3:
@@ -1216,7 +1220,36 @@ public partial class RadialMenu : Control
     {
         var ring = SpecialAbilities(t, true);
         if (_book.Skill(18) is { } taunt) ring[1] = SlotEntry(new BarSlot { Kind = "skill", Id = taunt.Skill }, t);
+        // Fork: in a ring of eight the level entries take places the original leaves empty, or follow the feats, so that
+        // none of the original's own entries moves and the NW ring keeps Toggle Search Mode on its first page.
+        if (!LevelsInActions)
+            foreach (var entry in HenchmanLevels(t))
+                if (ring.FindIndex(r => r.Hidden) is var free and >= 0) ring[free] = entry;
+                else ring.Add(entry);
         return ring;
+    }
+
+    /// <summary>Whether the NW ring has room for <see cref="HenchmanLevels"/> beside the henchman's eight orders.</summary>
+    bool LevelsInActions => MaxPerRing >= 10;
+
+    /// <summary>Fork: the player chooses the henchman's levels: the switch and, when she does, Level up.</summary>
+    List<RadialEntry> HenchmanLevels(ObjectView t)
+    {
+        var list = new List<RadialEntry>();
+        if (!Fact("henchChoice")) return list;
+        bool manual = Fact("henchManual");
+        list.Add(Icon(new RadialEntry
+        {
+            Label = manual ? "Henchman levels itself" : "Choose henchman's levels", Glyph = "command", Active = manual,
+            Act = () => Session.Request("henchman-manual", new { target = t.ObjectId, on = !manual }),
+        }, "ir_assoc_action"));
+        if (manual)
+            list.Add(Icon(new RadialEntry
+            {
+                Label = "Level up", Glyph = "feat", Disabled = !Fact("henchLevel"),
+                Act = () => LevelUpFor?.Invoke(t.ObjectId),
+            }, "ir_assoc_action"));
+        return list;
     }
 
     RadialEntry FamiliarEntry(bool possess)

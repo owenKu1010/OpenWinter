@@ -31,8 +31,6 @@ public static class ChargenRequests
             switch (kind)
             {
                 case "chargen-data":
-                    if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("pnpFamiliars", out var pnpFam))
-                        RulesToggles.PnpFamiliars = pnpFam.ValueKind == JsonValueKind.True;
                     Reply("chargen-data", ChargenData.Static(w));
                     break;
                 case "chargen-portraits": Reply("chargen-portraits", ChargenData.Portraits(w, Int(data, "race"), Int(data, "gender"))); break;
@@ -40,12 +38,26 @@ public static class ChargenRequests
                 case "chargen-validate": Reply("chargen-plan", Validate(w, data)); break;
                 case "chargen-create": Create(server, s, data, Reply); break;
                 case "chargen-associate": Reply("chargen-associate", AssociateSheet(w, data)); break;
+                case "chargen-class-prereqs": Reply("chargen-class-prereqs", ClassRequirements(w, data)); break;
             }
         }
         catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or FormatException or IndexOutOfRangeException or ArgumentException)
         {
             w.Scripts?.Log($"[chargen] {kind} from {s.PlayerName}: {e.Message}");
         }
+    }
+
+    const int MaxClassesAsked = 8;
+
+    /// <summary>What each class of {classes: [id, ...]} asks for, whoever takes it.</summary>
+    static object ClassRequirements(World w, JsonElement data)
+    {
+        var list = new List<object>();
+        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("classes", out var ids) || ids.ValueKind != JsonValueKind.Array) return list;
+        foreach (var e in ids.EnumerateArray().Take(MaxClassesAsked))
+            if (e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out int cls) && ProgressionRules.ClassExists(w, cls))
+                list.Add(new { @class = cls, reqs = ProgressionRules.Requirements(w, cls).Select(r => new { kind = r.Kind, key = r.Key, value = r.Value, text = r.Text }) });
+        return list;
     }
 
     /// <summary>The chargen-plan payload: plan for the first level plus identity errors (name, abilities, portrait, ...).</summary>

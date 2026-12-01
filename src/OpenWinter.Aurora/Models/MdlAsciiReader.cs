@@ -285,6 +285,8 @@ public sealed partial class MdlAsciiReader
         var m = new MeshData();
         var bitmap = Prop(n, "bitmap") is { Length: > 1 } b ? b[1] : "";
         m.Texture = bitmap.Equals("null", StringComparison.OrdinalIgnoreCase) ? "" : bitmap;
+        m.MaterialName = Prop(n, "materialname") is { Length: > 1 } mn && !mn[1].Equals("null", StringComparison.OrdinalIgnoreCase) ? mn[1] : "";
+        m.NormalMapped = Prop(n, "renderhint") is { Length: > 1 } rh && rh[1].StartsWith("Normal", StringComparison.OrdinalIgnoreCase);
         m.Render = Prop(n, "render") is not { Length: > 1 } r || PI(r[1]) != 0;
         m.TransparencyHint = Prop(n, "transparencyhint") is { Length: > 1 } th ? PI(th[1]) : 0;
         m.Diffuse = Prop(n, "diffuse") is { Length: > 3 } d ? V3(d, 1) : Vector3.One;

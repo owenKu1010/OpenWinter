@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Combat;
 
@@ -19,6 +20,11 @@ public sealed partial class CombatSystem
         int ac = Rules.ArmorClass(a);
         int roll = Dice.Roll(20);
         bool hit = roll == 20 || (roll != 1 && roll + ab >= ac);
+        if (!hit && CreatureRules.TakeReroll(_world, attacker, CreatureRules.RerollAttack))
+        {
+            roll = Dice.Roll(20);
+            hit = roll == 20 || (roll != 1 && roll + ab >= ac);
+        }
         string result = hit ? "*hit*" : "*miss*";
         if (hit && Rules.Concealment(a) is var pct and > 0)
         {

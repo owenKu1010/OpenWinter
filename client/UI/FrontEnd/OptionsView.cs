@@ -403,6 +403,22 @@ public partial class OptionsView : VBoxContainer
         Toggle("Bloom", "A soft glow around bright lights and spell effects.", g.Glow, v => g.Glow = v);
         Toggle("See-through walls", "Cut a hole through walls and roofs that hide you from the camera (the original's keyholing).", g.Keyholing, v => g.Keyholing = v);
 
+        Section("Enhanced look");
+        Choice("Visual style", "Original keeps the original game's look. Enhanced adds softer shadows, stronger contact shading and bloom, and the options below.",
+            Enum((VisualStyle.Original, "Original look"), (VisualStyle.Enhanced, "Enhanced look")), g.Style, v => g.Style = v, rebuild: true);
+        Choice("Water surface", "Simple: moving ripples and glints. Full: also depth and foam at the shore. Reflections: also mirrors what is on screen; costs the most.",
+            Enum((WaterQuality.Original, "Original look"), (WaterQuality.Simple, "Simple water"), (WaterQuality.Full, "Full water"), (WaterQuality.Reflections, "Water with reflections")), g.Water, v => g.Water = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Torch and lamp shadows", "How many lights near you cast shadows of creatures and objects (2, 4 or 8). Needs Shadows on.",
+            Enum((LightShadowQuality.Off, "Off"), (LightShadowQuality.Low, "Low"), (LightShadowQuality.Medium, "Medium"), (LightShadowQuality.High, "High")), g.LightShadows, v => g.LightShadows = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Light in the air", "Sunbeams, moonlight and a glow round fires in misty air (volumetric fog). Costly on slower graphics cards.",
+            Enum((AirQuality.Off, "Off"), (AirQuality.Low, "Low"), (AirQuality.High, "High")), g.Air, v => g.Air = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Grass", "Low: darker roots, light through the blades, and grass that bends away from creatures. Medium and High: also thicker grass, seen from further away.",
+            Enum((GrassQuality.Original, "Original look"), (GrassQuality.Low, "Low"), (GrassQuality.Medium, "Medium"), (GrassQuality.High, "High")), g.Grass, v => g.Grass = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Colour grade", "A little more contrast, warmer highlights and darker corners.",
+            Enum((false, "Off"), (true, "On")), g.ColourGrade, v => g.ColourGrade = v, enabled: g.Style == VisualStyle.Enhanced);
+        Choice("Weather detail", "Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.",
+            Enum((false, "Off"), (true, "On")), g.WeatherDetail, v => g.WeatherDetail = v, enabled: g.Style == VisualStyle.Enhanced);
+
         Section("Picture");
         Slider("Brightness", null, g.Brightness, 0.5f, 1.5f, 0.05f, v => $"{v * 100:0}%", v => g.Brightness = v);
         Slider("Gamma", "Raise it if dark areas look black; 2.2 is neutral.", g.Gamma, 1.6f, 2.8f, 0.05f, v => v.ToString("0.00"), v => g.Gamma = v);
@@ -453,6 +469,8 @@ public partial class OptionsView : VBoxContainer
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
             new[] { 0f, 0.75f, 0.85f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f }.Select(s => (s, s == 0 ? UiLanguage.F("Automatic ({0}%)", auto) : $"{s * 100:0}%")).ToList(),
             i.UiScale, v => i.UiScale = v);
+        Slider("Font size", "Scales the text only, not the layout. Windows that are already open take it when they are next drawn.",
+            i.FontScale, 0.8f, 1.5f, 0.05f, v => $"{v * 100:0}%", v => i.FontScale = v);
         Toggle("Frosted glass", "Panels blur what is behind them. Turn off on slower graphics cards.", i.Glass, v => i.Glass = v);
         var scenes = new List<(string, string)> { ("", "Default") };
         scenes.AddRange(MainMenu.Scenes.Select(s => (s.Id, s.Name)));
@@ -494,12 +512,12 @@ public partial class OptionsView : VBoxContainer
     {
         var i = _work.Interface;
         var g = _work.Gameplay;
-        if (Mods.Enabled(Mods.CharGenRoll))
+        if (Mods.MayRoll(_work))
             Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top."),
                 new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (1, UiLanguage.T("Roll (4d6, drop the lowest)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         else
-            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling is an optional mod (mods/chargen-roll.txt), not offered by default."),
+            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling (4d6, drop the lowest) is offered once it is turned on among the convenience rules."),
                 new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
                 g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
         Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
@@ -507,30 +525,111 @@ public partial class OptionsView : VBoxContainer
         Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T("On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action."), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
         Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top."),
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);
-        Toggle(UiLanguage.T("PnP familiars (3.5)"), UiLanguage.T("On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on)."),
-            g.PnpFamiliars, v => g.PnpFamiliars = v);
         Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T("3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original."),
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
+        Toggle(UiLanguage.T("Neutral clerics convert to inflict spells"), UiLanguage.T("PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides."),
+            g.NeutralClericsInflict, v => g.NeutralClericsInflict = v);
         Toggle(UiLanguage.T("Expertise (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpExpertise, v => g.PnpExpertise = v);
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
-        var skills = Ui.Text(UiLanguage.T("Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too."), Ui.TextStyle.Small);
-        skills.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _content.AddChild(skills);
+        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules)));
+        var presets = Ui.HBox(Palette.Space3);
+        presets.AddChild(Ui.Button("Copy these rules", CopyRules));
+        presets.AddChild(Ui.Button("Paste rules", PasteRules));
+        _content.AddChild(presets);
+    }
+
+    /// <summary>The parts of the tabletop rules that can be left out: what is played with it on, then off.</summary>
+    static readonly (Game.PnpRule Rule, string Name, string Text)[] PnpRules =
+    [
+        (Game.PnpRule.Tumble, "Tumble", "On: Tumble gives no AC. Off: +1 AC per 5 base ranks."),
+        (Game.PnpRule.Spellcraft, "Spellcraft", "On: Spellcraft gives no bonus on saves against spells. Off: +1 per 5 base ranks."),
+        (Game.PnpRule.Vision, "Darkvision distances", "On: darkvision and blindsight reach as far as the race says, and some races see twice as far by torchlight. Off: without limit."),
+        (Game.PnpRule.FiveFootStep, "5-foot step", "On: one step of five feet a round that draws no attacks, if you don't move otherwise. Off: only those with Capricious Step have one."),
+        (Game.PnpRule.Swimming, "Swimming", "On: anyone can swim, by Swim checks. Off: only races with a swim speed go into deep water."),
+        (Game.PnpRule.WaterDependency, "Water dependency", "On: water races suffer when they stay out of the water too long. Off: they don't."),
+        (Game.PnpRule.Languages, "Languages", "On: languages are learnt, and some prestige classes ask for them. Off: neither."),
+        (Game.PnpRule.Grapple, "Grapple and rope use", "On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round."),
+        (Game.PnpRule.Metamagic, "Quickened and spontaneous metamagic", "On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts."),
+        (Game.PnpRule.RaceSpeed, "Race speed", "On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike."),
+        (Game.PnpRule.ClassSpeed, "Class speed", "On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%."),
+        (Game.PnpRule.ArmourSpeed, "Armour speed", "On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow."),
+        (Game.PnpRule.DomainSlot, "Domain slot", "On: a cleric keeps one slot of each level for a domain spell. Off: domain spells take any of the level's slots."),
+        (Game.PnpRule.Conversion, "Spontaneous conversion", "On: good clerics convert into cures, evil ones into inflict spells, druids into summons, from that level or higher. Off: clerics into both, from the same level only, and druids not at all."),
+        (Game.PnpRule.AdamantineFists, "Adamantine fists", "On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons."),
+        (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
+    ];
+
+    void BuildPnpRules()
+    {
+        var g = _work.Gameplay;
+        var note = Ui.Text(UiLanguage.T("These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(note);
+        foreach (var (rule, name, text) in PnpRules)
+        {
+            int bit = 1 << (int)rule;
+            Toggle(UiLanguage.T(name), UiLanguage.T(text), (g.PnpOff & bit) == 0, on => g.PnpOff = on ? g.PnpOff & ~bit : g.PnpOff | bit);
+        }
+    }
+
+    const string RulesFormat = "openwinter-ruleset";
+
+    /// <summary>Puts this page's choices on the clipboard, for another player.</summary>
+    void CopyRules()
+    {
+        var g = _work.Gameplay;
+        DisplayServer.ClipboardSet(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["format"] = RulesFormat, ["version"] = 1,
+            ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff,
+            ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack,
+        }));
+        _status.Text = "The rules are on the clipboard.";
+    }
+
+    /// <summary>Takes the choices from the clipboard; what it doesn't name, or names wrongly, stays as it is.</summary>
+    void PasteRules()
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(DisplayServer.ClipboardGet());
+            var r = doc.RootElement;
+            if (r.ValueKind != System.Text.Json.JsonValueKind.Object || !r.TryGetProperty("format", out var format)
+                || format.ValueKind != System.Text.Json.JsonValueKind.String || format.GetString() != RulesFormat) throw new FormatException();
+            bool Is(string key, bool now) => r.TryGetProperty(key, out var v) && v.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False ? v.GetBoolean() : now;
+            int Of(string key, int now, int max) =>
+                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && n >= 0 && n <= max ? n : now;
+            var g = _work.Gameplay;
+            g.PnpCharGenRule = Of("chargen", g.PnpCharGenRule, 3);
+            _work.Interface.TurnRules = Of("turnRules", _work.Interface.TurnRules, 1);
+            _work.Interface.LooseManeuverRecovery = Is("looseRecovery", _work.Interface.LooseManeuverRecovery);
+            g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
+            g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
+            g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
+            g.PnpOff = Of("pnpOff", g.PnpOff, (1 << PnpRules.Length) - 1);
+            g.PnpExpertise = Is("expertise", g.PnpExpertise);
+            g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
+            Changed(rebuild: true);
+            _status.Text = "The rules were taken from the clipboard.";
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or FormatException)
+        {
+            _status.Text = "The clipboard has no OpenWinter rules.";
+        }
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
-    /// <summary>清理旧引擎（PRC）留下的数据：卷宗的法术专长、武术的招式专长。每个角色只跑一次。</summary>
+    /// <summary>清理旧引擎（PRC）留下的数据：卷宗的法术专长。每个角色只跑一次。</summary>
     void BuildLegacyCleanup()
     {
         var i = _work.Interface;
         Toggle(UiLanguage.T("Archivist: clean up migrated spell feats"),
             UiLanguage.T("On: the Archivist spell feats (Archivist_*) already moved to the native spellbook are removed from old saves' feat lists; the spells themselves are not touched. Off: nothing is changed."),
             i.ArchvFeatCleanup, v => i.ArchvFeatCleanup = v);
-        Toggle(UiLanguage.T("Martial: clean up old maneuver feats"),
-            UiLanguage.T("On: duplicate maneuver feats are merged and leftover maneuver feats that are no longer in your native spellbook (stale data from losing a level or swapping maneuvers) are removed. Off: nothing is changed."),
-            i.ManeuverFeatCleanup, v => i.ManeuverFeatCleanup = v);
         _content.AddChild(Ui.Text(UiLanguage.T("Takes effect next time you enter a game; characters already cleaned are not scanned again."), Ui.TextStyle.Small));
     }
 
@@ -562,6 +661,9 @@ public partial class OptionsView : VBoxContainer
         Toggle(UiLanguage.T("Quick buff: instant casting"),
             UiLanguage.T("On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default."),
             c.BuffInstant, v => c.BuffInstant = v);
+        Toggle(UiLanguage.T("Roll for ability scores"),
+            UiLanguage.T("On: the ability score rule of the D&D 3.5 rule set also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides."),
+            c.CharGenRoll, v => c.CharGenRoll = v);
     }
 
     /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>
@@ -570,6 +672,8 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;
         Toggle("Show spell names under icons", "Off shows icons only, so more levels fit on screen; hovering still shows the name and description.",
             i.QuickCastNames, v => i.QuickCastNames = v);
+        Toggle("Close quick cast after casting", "The window closes by itself after you cast a spell or a quick buff. Maneuvers and stances keep it open; F or Esc also close it.",
+            i.QuickCastAutoClose, v => i.QuickCastAutoClose = v);
         Choice("Tooltips", "What appears when the mouse rests on a spell icon.",
             new List<(int, string)> { (0, "Full spell card"), (1, "Name only"), (2, "Off") }, i.QuickCastTip, v => i.QuickCastTip = v);
         Slider("Background opacity", "How dark the quick cast window is; at 0 it is fully transparent and only spell icons remain.",
@@ -709,8 +813,11 @@ public partial class OptionsView : VBoxContainer
         if (OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience))
             Row(UiLanguage.T("Convenience"), UiLanguage.T("A group of convenience rules (mods) bundled with this fork; the switches are on the sub page, all off by default"),
                 Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Convenience"), BuildConvenience)));
-        Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every spell and maneuver a feat, so the feat list is huge. This removes the ones already moved to the native system."),
+        Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Clean up old engine data"), BuildLegacyCleanup)));
+        Section("Added content");
+        Toggle("Steam Workshop", "Reads the Workshop items you subscribe to: their override folders, and their haks for modules that need them. Takes effect with the next module.", g.Workshop, v => g.Workshop = v);
+        Toggle("Patch haks (userpatch.ini)", "Loads the haks listed in your Neverwinter Nights folder's userpatch.ini over every module's own. Takes effect with the next module.", g.PatchHaks, v => g.PatchHaks = v);
         Section("Camera");
         var modeKey = InputBindings.KeyText(ActionCatalog.CameraMode);
         Choice("Camera mode", "Top down stays where you turn it; chase swings round behind you as you move; driving stays right behind you."

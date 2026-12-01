@@ -1,0 +1,191 @@
+using System.Text;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Requests;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Spells;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Domain slots and spontaneous conversion, by the book and under classic rules.</summary>
+public class ClericPreparationTests
+{
+    const int Cleric = 2, Druid = 3;
+    const int Bless = 1, CureLight = 2, InflictLight = 3, NaturesAlly = 4, Summon = 5, Prayer = 6, CallLightning = 7, Burn = 8, Scorch = 9, MassCure = 10, Plain = 11, SummonThree = 12;
+
+    static World Make(bool classic = false)
+    {
+        var rm = new ResMan(new GamePaths("", ""));
+        var src = new MemorySource("cleric preparation");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        // The druid's CanCastSpontaneously is 0, as in the game and PRC.
+        Set("classes", """
+                MemorizesSpells SpellbookRestricted SpellCaster SpellGainTable SpellcastingAbil SpellTableColumn SpellKnownTable CanCastSpontaneously
+            0   **** **** **** **** **** **** **** ****
+            1   **** **** **** **** **** **** **** ****
+            2   1 0 1 gain WIS Cleric **** 1
+            3   1 0 1 gain WIS Druid **** 0
+            """);
+        Set("gain", """
+                SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3
+            0   3 1 1 2
+            1   3 1 1 2
+            2   3 1 1 2
+            3   3 1 1 2
+            4   3 1 1 2
+            """);
+        Set("domains", """
+                Label Level_1 Level_2 Level_3
+            0   Fire  8       ****    9
+            1   Good  ****    ****    ****
+            """);
+        Set("spells", """
+                Label Name Wiz_Sorc Cleric Druid Innate SpontaneouslyCast MetaMagic
+            0   **** **** **** **** **** **** 0 0
+            1   Bless 1 **** 1 **** 1 0 63
+            2   Cure_Light_Wounds 2 **** 1 1 1 1 63
+            3   Inflict_Light_Wounds 3 **** 1 **** 1 1 63
+            4   SPELL_SUMMON_NATURES_ALLY_1 4 **** **** 1 1 0 63
+            5   Summon_Creature_I 5 1 1 1 1 0 63
+            6   Prayer 6 **** 3 **** 3 0 63
+            7   Call_Lightning 7 **** **** 3 3 0 63
+            8   Burning_Hands 8 1 **** **** 1 0 63
+            9   Fireball 9 3 **** **** 3 0 63
+            10  Mass_Cure_Light_Wounds 10 **** 3 **** 3 1 63
+            11  Cause_Fear 11 **** 1 **** 1 0 63
+            12  Summon_Creature_III 12 3 3 3 3 0 63
+            """);
+        rm.Add(src);
+        var w = new World(rm);
+        if (classic) w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        return w;
+    }
+
+    static Creature Caster(int cls, int goodEvil = 100)
+    {
+        var c = new Creature { GoodEvil = goodEvil };
+        c.Abilities[NwRules.AbilityWis] = 13;   // one bonus slot of level 1
+        c.Classes.Add(new CreatureClass { Class = cls, Level = 5, Domain1 = cls == Cleric ? 0 : -1, Domain2 = cls == Cleric ? 1 : -1 });
+        return c;
+    }
+
+    static string? Prepare(World w, Creature c, int level, int slot, int spell) => SpellbookRequests.Memorize(w, c, c.Classes[0].Class, level, slot, spell, 0);
+    static SpellSlot? Convert(World w, Creature c, int spell, int meta = 0) => SpellSlots.Find(w, c, spell, meta, c.Classes[0].Class, 0, spontaneous: true);
+
+    [Fact]
+    public void OneSlotOfEachLevelIsTheDomainSpells()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        int slots = CreatureRules.MemorizedSlotCount(w, c, Cleric, 1);
+        Assert.Equal(2, slots);                                        // the table already counts it
+        Assert.Null(Prepare(w, c, 1, 0, Bless));
+        Assert.NotNull(Prepare(w, c, 1, 1, Bless));                     // the last one is the domain's
+        Assert.Null(Prepare(w, c, 1, 1, Burn));
+        Assert.Contains((0, 1, 1), c.DomainSlots);
+        Assert.Equal(slots, CreatureRules.MemorizedSlotCount(w, c, Cleric, 1));
+        Assert.NotNull(Prepare(w, c, 1, 0, Burn));                      // one domain spell a level
+        Assert.Null(Prepare(w, c, 1, 1, -1));
+        Assert.Empty(c.DomainSlots);
+        Assert.Null(Prepare(w, c, 1, 1, Burn));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.NotNull(SpellSlots.Find(w, c, Burn, 0, Cleric, 1, false));
+        Assert.Null(SpellSlots.Find(w, c, Burn, 0, Cleric, 0, false));  // only as a domain spell
+        Assert.Null(Prepare(w, c, 2, 0, -1));                           // no domain spell at 2: no slot is kept there
+    }
+
+    [Fact]
+    public void ClassicRulesLetDomainSpellsTakeAnySlot()
+    {
+        var w = Make(classic: true);
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 1, 0, Burn));
+        Assert.Null(Prepare(w, c, 1, 1, Burn));
+        Assert.Null(Prepare(w, c, 1, 0, Bless));
+        Assert.Null(Prepare(w, c, 1, 1, Bless));
+        Assert.Empty(c.DomainSlots);
+    }
+
+    [Fact]
+    public void AClericConvertsByAlignmentFromTheSameOrAHigherLevel()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        Assert.Null(Prepare(w, c, 3, 1, Scorch));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.Null(Convert(w, c, InflictLight));
+        Assert.Null(Convert(w, c, Plain));
+        Assert.NotNull(Convert(w, c, MassCure));
+        var slot = Convert(w, c, CureLight)!;
+        Assert.Equal((3, 0, 1), (slot.SlotLevel, slot.SlotIndex, slot.SpellLevel));
+        Assert.Null(Convert(w, c, CureLight, NwRules.MetaQuicken));
+        Assert.Equal((CureLight, 1, 1), SpellSlots.Conversions(w, c, 0).Single(x => x.Spell == CureLight));
+        // Casting it the ordinary way never gives up another spell.
+        Assert.Null(SpellSlots.Find(w, c, CureLight, 0, Cleric, 0, spontaneous: false));
+        SpellSlots.Spend(w, c, slot);
+        Assert.Null(Convert(w, c, CureLight));                          // the domain spell can't go
+        Assert.True(c.Classes[0].Memorized[3][1].Ready);
+
+        c.Classes[0].Memorized[3][0] = (Prayer, 0, true);
+        c.GoodEvil = 0;
+        Assert.NotNull(Convert(w, c, InflictLight));
+        Assert.Null(Convert(w, c, CureLight));
+        c.GoodEvil = 50;
+        Assert.NotNull(Convert(w, c, CureLight));
+        w.NeutralClericsInflict = true;
+        Assert.NotNull(Convert(w, c, InflictLight));
+        Assert.Null(Convert(w, c, CureLight));
+    }
+
+    [Fact]
+    public void ADruidConvertsIntoSummons()
+    {
+        var w = Make();
+        var c = Caster(Druid);
+        Assert.Null(Prepare(w, c, 3, 0, CallLightning));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.NotNull(Convert(w, c, NaturesAlly));
+        Assert.Null(Convert(w, c, Summon));                             // the list has Nature's Ally at that level
+        Assert.NotNull(Convert(w, c, SummonThree));                     // and none at this one
+        Assert.Null(Convert(w, c, CureLight));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Null(Convert(w, c, NaturesAlly));
+    }
+
+    [Fact]
+    public void ClassicConversionIsTheDatasAndTheSameLevel()
+    {
+        var w = Make(classic: true);
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.Null(Convert(w, c, CureLight));
+        Assert.NotNull(Convert(w, c, MassCure));
+        Assert.Null(Prepare(w, c, 1, 0, Bless));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.NotNull(Convert(w, c, CureLight));
+        Assert.NotNull(Convert(w, c, InflictLight));
+    }
+
+    [Fact]
+    public void FifthEditionPreparationSpendsTheLevelAndKeepsThePreparedSpell()
+    {
+        var w = Make();
+        w.FiveESpellPrep = true;
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        Assert.Null(Prepare(w, c, 1, 0, Burn));
+        CreatureRules.RestoreSpells(w, c);
+        int before = CreatureRules.SlotsLeft(w, c, 0, 1);
+        SpellSlots.Spend(w, c, Convert(w, c, CureLight)!);
+        Assert.Equal(before - 1, CreatureRules.SlotsLeft(w, c, 0, 1));
+        Assert.True(c.Classes[0].Memorized[1][0].Ready);
+        SpellSlots.Spend(w, c, SpellSlots.Find(w, c, Burn, 0, Cleric, 1, false)!);
+        Assert.Equal(before - 2, CreatureRules.SlotsLeft(w, c, 0, 1));
+        Assert.True(c.Classes[0].Memorized[1][0].Ready);
+    }
+}

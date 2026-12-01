@@ -110,7 +110,7 @@ public static partial class PartBasedBuilder
             {
                 case SlotRight:
                 case SlotLeft:
-                    AttachHeld(model, item, content, creatureColors);
+                    AttachHeld(model, item, content, creatureColors, HeldScale(a, content));
                     break;
                 case SlotHead:
                     AttachItem(model, item, content, "head_g", creatureColors, appearance.GetFloat(a.Type, a.Gender == 1 ? "HELMET_SCALE_F" : "HELMET_SCALE_M", 1));
@@ -131,20 +131,33 @@ public static partial class PartBasedBuilder
     /// <summary>
     /// Whole-body models (appearance.2da MODELTYPE F) hold weapons, shields and torches too: the original shows
     /// them in the hands of NPCs such as the bandits and elf mages (parity/visual, scene torch). They have the
-    /// skeleton's rhand, lhand and lforearm nodes. Returns a copy when something is attached.
+    /// skeleton's rhand, lhand and lforearm nodes. Simple models (S) show none, whatever nodes they have, and the
+    /// others scale them by WEAPONSCALE (nwn.wiki, appearance.2da). Returns a copy when something is attached.
     /// </summary>
     public static ModelData WithHeldItems(ModelData model, Appearance a, ClientContent content, int hiddenEquipmentSlots = 0)
     {
         var held = a.Equipment.Where(e => (e.Slot is SlotRight or SlotLeft) && (e.Slot & hiddenEquipmentSlots) == 0).ToList();
         if (held.Count == 0) return model;
+        if (content.Resources.TwoDA("appearance").Get(a.Type, "MODELTYPE").StartsWith("S", StringComparison.OrdinalIgnoreCase)) return model;
+        float scale = HeldScale(a, content);
         var copy = PltTinter.ShallowCopy(model);
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
-        foreach (var item in held) AttachHeld(copy, item, content, creatureColors);
+        foreach (var item in held) AttachHeld(copy, item, content, creatureColors, scale);
         return copy;
     }
 
-    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors) =>
-        AttachItem(model, item, content, item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand", creatureColors);
+    /// <summary>The size of what an appearance holds (appearance.2da WEAPONSCALE): halfling 0.8, half-orc 1.3, most 1.</summary>
+    static float HeldScale(Appearance a, ClientContent content) =>
+        content.Resources.TwoDA("appearance").GetFloat(a.Type, "WEAPONSCALE", 1) is var scale and > 0 ? scale : 1;
+
+    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale)
+    {
+        string bone = item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand";
+        // A model without the node (c_fairy) draws no item there: Bone() would fall back to the root, and the item
+        // would lie at the model's origin, on the ground under a body that stands above it.
+        if (model.FindPart(bone) < 0) return;
+        AttachItem(model, item, content, bone, creatureColors, scale);
+    }
 
     /// <summary>
     /// The texture a body or armour part is drawn with. The original ignores the part model's own bitmap when there
@@ -223,7 +236,7 @@ public static partial class PartBasedBuilder
                     if (mesh.Texture.Length > 0) mesh.Bitmap = mesh.Texture;
                     mesh.Texture = texture;
                 }
-                else if (texture != null && tinter.IsPalette(mesh.Texture)) mesh.Texture = texture;
+                else if (texture != null && tinter.IsPalette(mesh.Texture) && !WorldFx.Logic.PartTextureNames.KeepsBitmap(fallbackTexture, mesh.Texture, texture)) mesh.Texture = texture;
                 Texture(mesh, tinter, layers, fallbackTexture);
             }
             var emitter = equipped ? Equipped(part, src) : src.Emitter;

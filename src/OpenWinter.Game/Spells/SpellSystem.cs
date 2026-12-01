@@ -49,20 +49,24 @@ public sealed partial class SpellSystem : IWorldSystem
         ImpactRuns++;
         _runsBySpell[info.SpellId] = _runsBySpell.GetValueOrDefault(info.SpellId) + 1;
         int full = info.MetaMagic;                               // what the caster chose; the script is shown ForkMetaMagic.ScriptMeta of it
+        info.MetaMagicCast = full;
         info.MetaMagic = Rules.ForkMetaMagic.ScriptMeta(full);
         try { RunImpactScript(caster, info, item, impactScript, full); }
         finally { info.MetaMagic = full; }
+        Rules.ForkBurrow.SpellLanded(_world, caster, info);
     }
 
     void RunImpactScript(GameObject caster, SpellCastInfo info, Item? item, string? impactScript, int full)
     {
         caster.LastSpell = info;
-        info.CastAt = _world.GameTime;
+        info.CastAt = _world.ActionGameTime;
         if (item != null) info.CastItem = item.Id;
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (script.Length == 0 || _world.Scripts == null) return;
-        var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel);
+        if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
+        var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
+            .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
@@ -73,9 +77,13 @@ public sealed partial class SpellSystem : IWorldSystem
         var knownAreas = persistent || widen || stretch ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         int outer = ImpactMeta;
         ImpactMeta = full;
+        var locals = caster is Creature lc && info.CastItem == GameObject.InvalidId
+            ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
+        var shown = ShowImpact(caster, info);
         PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full));
         try { _world.Scripts.Run(script, caster.Id, ctx); }
-        finally { ImpactMeta = outer; }
+        finally { ImpactMeta = outer; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
+        if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)
@@ -154,6 +162,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if (copy.SaveDC < 0) copy.SaveDC = CreatureRules.SpellSaveDC(_world, creator);
         if (aoe.CasterLevel > 0) copy.CasterLevel = aoe.CasterLevel;
         else aoe.CasterLevel = copy.CasterLevel;
+        copy.AreaDc = AreaDc(creator, info);
         aoe.LastSpell = copy;
     }
 
@@ -202,6 +211,14 @@ public sealed partial class SpellSystem : IWorldSystem
                 SpellSlots.Spend(_world, c, slot);
                 cs.Countered = true;
                 Notify("spell-countered", caster, new { spell = info.SpellId, counter, by = c.Id });
+                _world.Output?.PlayAnimationClip(c, "castout", 1, 1f);
+                return c;
+            }
+            if (Rules.ForkRaceFeats.Counter(_world, c, info.SpellId, level) is { } higher)   // Improved Counterspell (spellscale meditation)
+            {
+                SpellSlots.Spend(_world, c, higher);
+                cs.Countered = true;
+                Notify("spell-countered", caster, new { spell = info.SpellId, counter = info.SpellId, by = c.Id });
                 _world.Output?.PlayAnimationClip(c, "castout", 1, 1f);
                 return c;
             }

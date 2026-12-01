@@ -30,6 +30,7 @@ public sealed partial class CombatSystem
         var tState = State(t);
         Counters(aState);
         Counters(tState);
+        if (a.Kind == AttackKind.Normal && !a.ViciousStrike) aState.Ready = null;
 
         if (a.Ranged && !ConsumeAmmo(a))
         {
@@ -48,15 +49,20 @@ public sealed partial class CombatSystem
                 WorldObjects.VoiceService.Play(_world, att, 11 + (voice - 1) % 3, caption: false);
         }
 
-        o.AttackBonus = Rules.AttackBonus(a);
+        o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
-        o.Roll = Dice.Roll(20);
-        bool hit = o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
-        // A script's modifier for this natural roll (NWNX_Creature_SetAttackRollOverride) also takes away its
-        // automatic hit or miss.
-        if (AttackRollOverride(att, o.Roll) is int rollMod) hit = o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
+        bool RollToHit()
+        {
+            o.Roll = Dice.Roll(20);
+            // A script's modifier for this natural roll (NWNX_Creature_SetAttackRollOverride) also takes away its
+            // automatic hit or miss.
+            if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
+            return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
+        }
+        bool hit = RollToHit();
+        if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
 
         if (hit && tc != null && !a.TargetDeniedDex && !tState.EpicDodgeUsed && HasFeat(tc, CombatK.FeatEpicDodge))
         {
@@ -183,6 +189,7 @@ public sealed partial class CombatSystem
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
                     unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
                 o.Killed = HitPoints.IsDead(t);
+                if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
                 if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice);
@@ -201,7 +208,10 @@ public sealed partial class CombatSystem
                 if (o.Critical && o.Devastating) DevastatingCritical(o);
                 StudiedDeathAttack(o);
                 BreachPowerResistance(o);
+                KensaiHit(o);
+                DisruptingHit(o);
             }
+            if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
@@ -261,6 +271,7 @@ public sealed partial class CombatSystem
         HitPoints.Kill(_world, t, att.Id);
         _world.System<KillRewards>().Flush(t);
         o.Killed = HitPoints.IsDead(t);
+        if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
         // Floated over the attacker for its player, not written to the chat window (parity/visual scene coupdegrace).
         if (att is { IsPC: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
@@ -525,7 +536,7 @@ public sealed partial class CombatSystem
             int imm = CreatureRules.ImmunityForSaveType(saveType);
             if (imm > 0 && CreatureRules.IsImmune(_world, c, imm, versus)) return 2;
         }
-        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType);
+        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);
         int roll = Dice.Roll(20);
         return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
     }

@@ -48,6 +48,12 @@ public sealed partial class World
     /// </summary>
     public bool BuffInstant;
 
+    /// <summary>Characters may be made with rolled ability scores (the host's convenience option; the marker file mods/chargen-roll.txt still does it too).</summary>
+    public bool CharGenRoll;
+
+    /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells (the host's setting) rather than cures.</summary>
+    public bool NeutralClericsInflict;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;
@@ -65,8 +71,20 @@ public sealed partial class World
     /// <summary>Seconds since the module started.</summary>
     public double Time { get; private set; }
     /// <summary>The world timer delayed commands run on: Time plus the jumps SetTime and SetCalendar made.</summary>
-    public double GameTime => Time + _skipped;
+    public double GameTime => RuleTime + _skipped;
     double _skipped;
+
+    /// <summary>
+    /// Seconds of rule time (a fork addition for turn-based combat): what effects, timers, heartbeats and the calendar run on. It is the
+    /// same as <see cref="Time"/> unless <see cref="RuleStep"/> is set, so that a turn-based encounter can hold it while animations play.
+    /// </summary>
+    public double RuleTime { get; private set; }
+    /// <summary>A save from before the two clocks has no rule time: it was the same as <see cref="Time"/>.</summary>
+    public void SyncRuleTime() => RuleTime = Time;
+    /// <summary>Turns the seconds of a step into the seconds the rule clock advances (null: all of them). Set only while a turn-based encounter holds the rules.</summary>
+    public Func<float, float>? RuleStep;
+    /// <summary>Time plus the jumps, on the action clock: what waits inside action queues run on.</summary>
+    public double ActionGameTime => Time + _skipped;
 
     /// <summary>The clock jumped forward (SetTime, SetCalendar): everything due on the way comes due now.</summary>
     public void SkipTime(double seconds)
@@ -152,6 +170,7 @@ public sealed partial class World
             if (f.Label.StartsWith("Mod_On", StringComparison.Ordinal) && f.Value is string s) Module.Scripts[f.Label] = s;
         Module.Locals.LoadFrom(ifo);
         LoadRulesChoice();
+        LoadTurnBasedChoice();
         Register(Module);
         Clock.Load(ifo);
         Factions.Load(Resources);
@@ -195,6 +214,7 @@ public sealed partial class World
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
         if (o is Area entered && !o.IsDestroyed) entered.NoteEntryEvent(field, ctx);
+        if (o is Door or Placeable && !o.IsDestroyed) o.NoteActor(field, ctx);
         if (Scripts == null || o.IsDestroyed) return 0;
         // A dead creature runs none of its combat and awareness events (nwserver ai_caster: an aura signalling the
         // corpses of the creatures it killed runs no OnSpellCastAt; ai_melee: corpses fire no OnHeartbeat).
@@ -210,6 +230,7 @@ public sealed partial class World
         if (nwnx != null && nwnx.Add("EVENT_TYPE", type).Add("EVENT_SCRIPT", script).Before()) return 0;
         if (script.Length == 0) { nwnx?.After(); return 0; }
         var scoped = ctx.Clone().Set("EventScriptType", type).Set("DirectEventScriptType", type);
+        using var shown = o is AreaOfEffect aoe ? Spells.SpellSystem.ShowArea(this, aoe) : null;
         try { return Scripts.Run(script, o.Id, scoped); }
         finally { ctx.CopyPayloadFrom(scoped); nwnx?.After(); }
     }
@@ -467,8 +488,10 @@ public sealed partial class World
 
     void StepCore(float dt)
     {
+        float rule = RuleStep?.Invoke(dt) ?? dt;
         Time += dt;
-        Clock.Advance(dt);
+        RuleTime += rule;
+        Clock.Advance(rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).
         foreach (var area in Areas)
@@ -483,6 +506,7 @@ public sealed partial class World
                     Combat.ForkCompanion.CheckShared(this, c);
                     Combat.ForkCompanion.CheckRecharge(this, c);
                     Rules.CreatureRules.StepBurrow(this, c);
+                    Rules.CreatureRules.StepCling(this, c);
                     if (c.Position != before)
                     {
                         Triggers(area, c);

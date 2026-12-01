@@ -37,6 +37,8 @@ public partial class Hud : CanvasLayer
     public CenterContainer QuickbarSlot2 = null!, QuickbarSlot3 = null!;
     /// <summary>回合进度条（一轮 6 秒 + 本回合已用的动作）。</summary>
     public CenterContainer TurnSlot = null!;
+    /// <summary>The form's abilities while polymorphed (above the Power Attack and Expertise steps).</summary>
+    public CenterContainer FormSlot = null!;
     /// <summary>猛力攻击挡位（点一下关闭）。</summary>
     public CenterContainer PowerAttackSlot = null!;
     /// <summary>寓守于攻挡位（点一下关闭）。</summary>
@@ -120,6 +122,11 @@ public partial class Hud : CanvasLayer
         TurnSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(TurnSlot);
         UiLayout.Register("turn", UiLanguage.T("Turn actions"), TurnSlot);
+        // The form's abilities, above the steps below; only while polymorphed (FormAbilityBar shows itself).
+        FormSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -90, OffsetRight = 90, OffsetTop = -224, OffsetBottom = -168 };
+        FormSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(FormSlot);
+        UiLayout.Register("formbar", UiLanguage.T("Form abilities"), FormSlot);
         // 猛力攻击挡位：回合条下方再上一格
         PowerAttackSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -140, OffsetBottom = -114 };
         PowerAttackSlot.MouseFilter = Control.MouseFilterEnum.Ignore;

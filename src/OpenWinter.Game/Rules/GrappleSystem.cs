@@ -46,7 +46,7 @@ public sealed class GrappleSystem : IWorldSystem
 
     public GrappleSystem(World world) { _world = world; }
 
-    static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
+    static bool Tabletop(World w) => w.Pnp(PnpRule.Grapple);
 
     public Creature? HolderOf(Creature held) => _byHeld.TryGetValue(held.Id, out var h) ? h.Holder : null;
     public Creature? HeldBy(Creature holder) => _byHeld.Values.FirstOrDefault(h => h.Holder == holder)?.Held;
@@ -142,7 +142,7 @@ public sealed class GrappleSystem : IWorldSystem
         var way = new Vector2(to.X - holder.Position.X, to.Y - holder.Position.Y);
         float length = way.Length();
         if (length < 0.05f) return false;
-        var step = way / length * MathF.Min(length, CreatureRules.RaceSpeedFeet(_world, holder) / 2f * MetresPerFoot);
+        var step = way / length * MathF.Min(length, CreatureRules.LandSpeedFeet(_world, holder) / 2f * MetresPerFoot);
         if (Landing(holder, step) is not { } a || Landing(held, step) is not { } b) return false;
         foreach (var (c, at) in new[] { (holder, a), (held, b) })
         {

@@ -16,10 +16,10 @@ public sealed partial class CreatureCombatRules
     public DamageRoll Damage(AttackContext a, bool critical)
     {
         var c = a.Attacker;
-        var s = Stats(a.Weapon);
+        var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
-        int mult = critical ? Math.Max(1, Critical(a).Multiplier) : 1;
+        int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0);
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
 
@@ -27,7 +27,8 @@ public sealed partial class CreatureCombatRules
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c)
-            + DervishRules.DanceBonus(_w, a, s);
+            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
+            + HunterOfTheDeadRules.SmiteDamage(a);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -36,6 +37,8 @@ public sealed partial class CreatureCombatRules
         {
             d.Add(baseType, DifficultyDice(a, s) + perRoll);
             foreach (var (type, amount) in ItemDamageBonuses(source, a, baseType)) d.Add(type, amount);
+            if (KensaiRules.Launcher(a) is { } launcher)
+                foreach (var (type, amount) in ItemDamageBonuses(launcher, a, baseType)) d.Add(type, amount);
             bonusTotal += EffectDamage(a, d, baseType, _w.Limits.DamageBonus - bonusTotal);
         }
 
@@ -51,6 +54,8 @@ public sealed partial class CreatureCombatRules
         if (DirtyFightingActive(c)) d.Add(baseType, a.Dice.Roll(1, RI("DIRTY_FIGHTING_BONUS_DICE", 4)));
         SneakAttack(a, d, baseType);
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
+        if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
+        if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
 
         // Penalties.
         int penalty = 0;
@@ -213,6 +218,7 @@ public sealed partial class CreatureCombatRules
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
             return Math.Min(str, mighty);
         }
+        if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
@@ -410,6 +416,8 @@ public sealed partial class CreatureCombatRules
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3
                 : Has(c, CombatK.FeatKiStrike2) ? 2 : Has(c, CombatK.FeatKiStrike) ? 1 : 0;
             e = Math.Max(e, ki);
+            // By the book a 16th-level monk's fists are adamantine: a golem's damage reduction (its hide is +5 to +7) doesn't stop them.
+            if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }
         return e <= 0 ? 0 : e <= 5 ? e : e + 1;
     }

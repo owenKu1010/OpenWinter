@@ -967,8 +967,9 @@ public sealed partial class GameServer : IWorldOutput
         World.Register(creature);
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
+        Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
-        Progression.ForkLanguages.Offer(World, creature);
+        Progression.ForkLanguages.Offer(World, creature, entering: true);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);
@@ -988,8 +989,8 @@ public sealed partial class GameServer : IWorldOutput
         if (!string.IsNullOrEmpty(character))
         {
             // Characters made in development runs live in the sandboxed local vault; then the real one.
-            var bic = new[] { World.System<Persistence.PersistenceSystem>().UserRoot, World.Resources.Paths.UserRoot }
-                .Select(root => Path.Combine(root, "localvault", character + ".bic")).FirstOrDefault(File.Exists);
+            var bic = new[] { Path.Combine(World.System<Persistence.PersistenceSystem>().UserRoot, "localvault"), World.Resources.Paths.UserFolder("localvault") }
+                .Select(vault => Path.Combine(vault, character + ".bic")).FirstOrDefault(File.Exists);
             if (bic != null) c = World.Creatures.FromTemplate(Gff.Read(File.ReadAllBytes(bic)));
         }
         if (c == null)

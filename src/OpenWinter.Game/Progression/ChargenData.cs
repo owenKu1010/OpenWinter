@@ -22,7 +22,8 @@ public static class ChargenData
         (85, 15, "Lawful Evil"), (50, 15, "Neutral Evil"), (15, 15, "Chaotic Evil"),
     };
 
-    public static object Static(World w)
+    /// <param name="native">For a real NWN server, whose own rules choose the familiars.</param>
+    public static object Static(World w, bool native = false)
     {
         var res = w.Resources;
         var races = res.TwoDA("racialtypes");
@@ -147,7 +148,7 @@ public static class ChargenData
             familiars = Associates(w, FamiliarTables.Classic),
             pnpFamiliars = Associates(w, FamiliarTables.Pnp),
             pnpFamiliarsAvailable = FamiliarTables.PnpAvailable(w),
-            pnpFamiliarsDefault = Combat.RulesToggles.PnpFamiliars,
+            pnpFamiliarsDefault = !native && FamiliarTables.ForNew(w),
             companions = Associates(w, "hen_companion"),
             phenotypes = Enumerable.Range(0, Math.Min(31, phenotypes.RowCount)).Where(p => (mask & (1 << p)) != 0)
                 .Select(p => new { id = p, name = Tlk(w, "phenotype", p, "Name") is { Length: > 0 } n ? n : phenotypes.Get(p, "Label") }).ToArray(),
@@ -276,7 +277,7 @@ public static class ChargenData
             abilityIncrease = p.AbilityIncrease,
             skillPoints = new { available = p.SkillPointsAvailable, carried = p.SkillPointsCarried, gained = p.SkillPointsGained, spent = p.SkillPointsSpent, left = p.SkillPointsLeft },
             skills = p.Skills.Select(s => new { id = s.Skill, cost = s.Cost, max = s.MaxRanks, current = s.Current, classSkill = s.ClassSkill }).ToArray(),
-            feats = new { general = p.GeneralFeatSlots, bonus = p.BonusFeatSlots, granted = p.GrantedFeats, generalChoices = p.GeneralFeatChoices, bonusChoices = p.BonusFeatChoices },
+            feats = new { general = p.GeneralFeatSlots, bonus = p.BonusFeatSlots, granted = p.GrantedFeats, generalChoices = p.GeneralFeatChoices, bonusChoices = p.BonusFeatChoices, lockedChoices = p.LockedFeatChoices.Select(l => new { feat = l.Feat, bonus = l.Bonus, why = l.Why }) },
             spells = p.Spells.Select(s => new
             {
                 @class = s.Class,
@@ -297,6 +298,12 @@ public static class ChargenData
                 canSwap = p.CanSwapManeuvers,
                 known = p.KnownManeuvers.Select(k => new { spell = k.Spell, level = k.Level, stance = k.Stance }),
             },
+            languages = p.Languages is { } tongues ? new
+            {
+                slots = tongues.Slots,
+                own = tongues.Own.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
+                choices = tongues.Choices.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
+            } : null,
             pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {

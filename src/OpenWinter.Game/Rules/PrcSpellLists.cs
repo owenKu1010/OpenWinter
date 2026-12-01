@@ -277,8 +277,8 @@ public static class PrcSpellLists
                 roots.Add(Path.Combine(exeDir, "userdata", "saves"));
                 roots.Add(Path.Combine(exeDir, "userdata", "localvault"));
             }
-            roots.Add(Path.Combine(w.Resources.Paths.UserRoot, "saves"));
-            roots.Add(Path.Combine(w.Resources.Paths.UserRoot, "localvault"));
+            roots.Add(w.Resources.Paths.UserFolder("saves"));
+            roots.Add(w.Resources.Paths.UserFolder("localvault"));
 
             string want = c.Name?.ToString() ?? "";
             if (want.Length == 0) { SaveDebug = "the character has no name; the saves are not scanned"; return _saveMap; }
@@ -474,7 +474,7 @@ public static class PrcSpellLists
         ImportFromSave(w, c);
         // 旧存档里的卷宗法术专长（PRC 实现方式）：迁移完的那些可以丢了
         ArchvFeatCleanup.Run(w, c);
-        ManeuverFeatCleanup.Run(w, c);
+        ManeuverFeats.Migrate(w, c);
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cc = c.Classes[ci];

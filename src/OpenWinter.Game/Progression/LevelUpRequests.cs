@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Progression;
 /// <summary>
 /// Level-up from the character sheet: "levelup-data" (classes the player may take, with reasons
 /// for the ones they can't; with a "choice" it answers "levelup-plan" with the options and errors of
-/// that choice, completed from the package when "auto" is set) and "levelup-apply".
+/// that choice, completed from the package when "auto" is set) and "levelup-apply". With a "target" they are about the
+/// player's henchman (<see cref="HenchmanChoice"/>): the answers' subject is that creature.
 /// </summary>
 public static class LevelUpRequests
 {
@@ -16,15 +17,20 @@ public static class LevelUpRequests
     static void Data(Request r)
     {
         var w = r.World;
-        var c = r.Player;
+        if (Target(r) is not { } c) return;
         if (r.Element("choice") is { ValueKind: JsonValueKind.Object } json)
         {
             var ch = LevelChoice.FromJson(json);
             LevelChoice? auto = null;
-            if (r.Bool("auto") && ProgressionRules.ClassExists(w, ch.Class)) ch = auto = PackageBuilder.Complete(w, c, ch);
-            var plan = ProgressionRules.Plan(w, c, ch);
-            w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), c);
-            if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), c);
+            if (r.Bool("auto") && ProgressionRules.ClassExists(w, ch.Class)) ch = auto = PackageBuilder.Complete(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
+            var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
+            w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), r.Player);
+            if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), r.Player);
+            return;
+        }
+        if (c != r.Player)
+        {
+            w.Output?.Notify("levelup-data", c, Summary(w, c), r.Player);
             return;
         }
         // Opening the level-up window: NWNX_ON_CLIENT_LEVEL_UP_BEGIN; a skip keeps it shut.
@@ -34,21 +40,40 @@ public static class LevelUpRequests
         ev?.After();
     }
 
+    /// <summary>The creature a request is about: the player, or the henchman it names. Null, with the player told why, when it may not.</summary>
+    static Creature? Target(Request r)
+    {
+        if (r.Element("target") is null) return r.Player;
+        var c = r.Obj<Creature>("target");
+        if (c == r.Player) return c;
+        if (HenchmanChoice.Refusal(r.World, r.Player, c) is not { } no) return c;
+        Result(r, c ?? r.Player, [no]);
+        return null;
+    }
+
+    static void Result(Request r, Creature c, List<RuleError> errors) => r.World.Output?.Notify("levelup-result", c, new
+    {
+        ok = errors.Count == 0,
+        errors = errors.Select(e => new { code = e.Code, message = e.Message }).ToArray(),
+        level = c.TotalLevel,
+    }, r.Player);
+
     [ClientRequest("levelup-apply")]
     static void Apply(Request r)
     {
+        if (Target(r) is not { } c) return;
         var ch = r.Element("choice") is { ValueKind: JsonValueKind.Object } json ? LevelChoice.FromJson(json) : new LevelChoice();
+        if (c != r.Player)
+        {
+            Result(r, c, LevelUp(r.World, c, ch));
+            return;
+        }
         // NWNX_ON_LEVEL_UP around the player's level-up; a skip refuses it.
         var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_LEVEL_UP", r.Player);
         if (ev?.Before() == true) { ev.After(); return; }
         var errors = LevelUp(r.World, r.Player, ch);
         ev?.After();
-        r.World.Output?.Notify("levelup-result", r.Player, new
-        {
-            ok = errors.Count == 0,
-            errors = errors.Select(e => new { code = e.Code, message = e.Message }).ToArray(),
-            level = r.Player.TotalLevel,
-        }, r.Player);
+        Result(r, r.Player, errors);
         if (errors.Count == 0) r.World.Output?.Notify("character-sheet", r.Player, CharacterRequests.Sheet(r.World, r.Player), r.Player);
     }
 
@@ -68,7 +93,8 @@ public static class LevelUpRequests
         var opts = w.System<ProgressionSystem>();
         // One roll per class and level: asking for the summary again shows the same figure rather than rolling anew.
         int die;
-        if (Pending.TryGetValue(c, out var held) && held.Class == ch.Class && held.Level == plan.NewCharacterLevel) die = held.Die;
+        if (!c.IsPC) die = ProgressionRules.HitDie(w, ch.Class);
+        else if (Pending.TryGetValue(c, out var held) && held.Class == ch.Class && held.Level == plan.NewCharacterLevel) die = held.Die;
         else
         {
             die = LevelApplier.HitPointsForLevel(w, plan.NewCharacterLevel, ProgressionRules.HitDie(w, ch.Class), opts.AlwaysMaxHitPoints, opts.Random);
@@ -88,7 +114,7 @@ public static class LevelUpRequests
         var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) > 0)
             .Select(cls =>
             {
-                var errors = ProgressionRules.ClassErrors(w, c, cls, player: true);
+                var errors = ProgressionRules.ClassErrors(w, c, cls, HenchmanChoice.PlayerRules(w, c, cls));
                 return new
                 {
                     id = cls,
@@ -117,8 +143,9 @@ public static class LevelUpRequests
             baseAbilities = c.Abilities.ToArray(),
             ranks = c.Skills.ToArray(),
             familiar = c.FamiliarType, familiarName = c.FamiliarName,
-            pnpFamiliar = FamiliarTables.IsPnp(w, c),
+            pnpFamiliar = FamiliarTables.Rule(w, c),
             companion = c.CompanionType, companionName = c.CompanionName,
+            henchman = !c.IsPC, manual = HenchmanChoice.IsManual(c),
         };
     }
 
@@ -133,6 +160,7 @@ public static class LevelUpRequests
     /// <summary>
     /// A player takes a level: requires the experience for it, validates every choice, applies it and
     /// runs the module's OnPlayerLevelUp (GetPCLevellingUp). Returns the broken rules (empty on success).
+    /// A henchman whose level its player chooses gets the whole hit die, as from LevelUpHenchman, and no event.
     /// </summary>
     public static List<RuleError> LevelUp(World w, Creature c, LevelChoice ch)
     {
@@ -141,11 +169,16 @@ public static class LevelUpRequests
         // (parity suite fx_poly_abilities: level.bear).
         if (c.PolymorphForm != null)
             return new List<RuleError> { new("polymorph", w.Resources.TlkString(112227) is { Length: > 0 } t ? t : "You cannot level up while polymorphed.") };
-        var plan = ProgressionRules.Plan(w, c, ch);
+        var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
         if (!plan.Ok) return plan.Errors;
         // The roll a summary showed for this level (none: rolled now).
         int? die = Pending.TryGetValue(c, out var roll) && roll.Class == ch.Class && roll.Level == plan.NewCharacterLevel ? roll.Die : null;
         Pending.Remove(c);
+        if (!c.IsPC)
+        {
+            LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, ch.Class));
+            return new List<RuleError>();
+        }
         LevelApplier.Apply(w, c, ch, plan, die);
         ForkLanguages.Offer(w, c);
         // The original writes nothing in the chat for a level taken (levelup scene).

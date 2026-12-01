@@ -59,7 +59,7 @@ public static class CharacterFactory
         int min = ProgressionRules.AbilityMin(w), max = ProgressionRules.AbilityMax(w);
         if (n.Abilities.Any(a => a < min || a > max)) errors.Add(new("abilities", $"Ability scores must be between {min} and {max} before racial adjustments."));
         // DND3R：开卡属性规则 0 = 30 buy、1 = 掷骰（选装 mod，见 Mods.CharGenRoll）、2 = 28 buy、3 = 32 buy
-        int rule = n.AbilityRule == 1 && !Mods.Enabled(Mods.CharGenRoll) ? 0 : n.AbilityRule;
+        int rule = n.AbilityRule == 1 && !w.CharGenRoll && !Mods.Enabled(Mods.CharGenRoll) ? 0 : n.AbilityRule;
         int budget = rule switch
         {
             2 => 28,
@@ -98,9 +98,14 @@ public static class CharacterFactory
         var c = w.Creatures.FromTemplate(BlankTemplate(w, n));
         var plan = ProgressionRules.Plan(w, c, n.Level, player: true);
         errors.AddRange(plan.Errors);
+        plan.Languages = ForkLanguages.ForNew(w, c, n.Level.Class);
+        int rules = errors.Count;
+        ForkLanguages.Check(plan.Languages, n.Level.Languages, errors);
+        plan.Errors.AddRange(errors.Skip(rules));
         if (!commit || errors.Count > 0) return new(null, plan, errors);
 
         LevelApplier.Apply(w, c, n.Level, plan);
+        ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;

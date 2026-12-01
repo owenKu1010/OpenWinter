@@ -221,7 +221,8 @@ public sealed partial class CreatureCombatRules
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
-        m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, Stats(a.Weapon));
+        m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
+            + KensaiRules.WarlordBonus(_w, a.Attacker);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown))
@@ -230,7 +231,7 @@ public sealed partial class CreatureCombatRules
             if (a.Ranged && t.MoveDirection != System.Numerics.Vector3.Zero) m -= Math.Abs(RI("MOVING_TARGET_PENALTY", 2));
         }
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
-        return m;
+        return m + ForkManeuvers.AttackModifier(_w, a);
     }
 
     /// <summary>The attack roll modifier of a special attack (knockdown, disarm, called shot, sap, stunning fist, smite).</summary>
@@ -256,8 +257,7 @@ public sealed partial class CreatureCombatRules
             case CombatK.SpecialSap: return RI("SAP_TO_HIT_MODIFIER", -4);
             case CombatK.SpecialStunningFist: return RI("STUNNING_FIST_TO_HIT_MODIFIER", -4);
         }
-        if (SmiteApplies(a)) return Math.Max(0, Mod(c, NwRules.AbilityCha));
-        return 0;
+        return (SmiteApplies(a) ? Math.Max(0, Mod(c, NwRules.AbilityCha)) : 0) + HunterOfTheDeadRules.SmiteAttack(a);
     }
 
     /// <summary>Smite Evil against an evil target, Smite Good against a good one.</summary>

@@ -53,11 +53,15 @@ public sealed class LevelPlan
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
     public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
+    /// <summary>Feats this level's slots could take if their prerequisites were met, with why not (the feat list's "show locked" switch).</summary>
+    public readonly List<(int Feat, bool Bonus, string Why)> LockedFeatChoices = new();
     public readonly List<int> BonusFeatChoices = new();
     public readonly List<SpellPick> Spells = new();
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
     /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
     public int BarredSchools;
+    /// <summary>The languages a new character has and may choose from (null: not asked).</summary>
+    public LanguagePick? Languages;
     public readonly List<RuleError> Errors = new();
     /// <summary>A copy of the creature after the level (not part of the world).</summary>
     public Creature After = new();
@@ -141,7 +145,7 @@ public static partial class ProgressionRules
         // capture; a cleric level of the same character doesn't).
         plan.PickFamiliar = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatSummonFamiliar);
         plan.PickCompanion = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatAnimalCompanion);
-        string familiarTable = FamiliarTables.Resolve(w, ch.PnpFamiliars);
+        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
         if (plan.PickCompanion && ch.Companion >= 0 && (ch.Companion >= w.Resources.TwoDA("hen_companion").RowCount || w.Resources.TwoDA("hen_companion").Get(ch.Companion, "BASERESREF").Length == 0))
@@ -226,6 +230,10 @@ public static partial class ProgressionRules
         var withChosen = new HashSet<int>(have);
         withChosen.UnionWith(chosen);
 
+        // A level that asks for one of a group (the incantatrix's prohibited school): once one is chosen the others aren't offered.
+        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        bool groupChosen = chosen.Any(group.Contains);
+
         // Options (prerequisites may be met by feats picked in the same level).
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
@@ -235,9 +243,16 @@ public static partial class ProgressionRules
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
+                if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
-                if (FeatPrerequisiteErrors(w, s, f, others, spellsFrom).Count > 0) continue;
+                var unmet = FeatPrerequisiteErrors(w, s, f, others, spellsFrom);
+                if (unmet.Count > 0)
+                {
+                    string prefix = FeatName(w, f) + ": ";
+                    plan.LockedFeatChoices.Add((f, !asGeneral, string.Join("\n", unmet.Select(e => e.Message.StartsWith(prefix, StringComparison.Ordinal) ? e.Message[prefix.Length..] : e.Message))));
+                    continue;
+                }
                 if (asGeneral) plan.GeneralFeatChoices.Add(f);
                 if (asBonus) plan.BonusFeatChoices.Add(f);
             }
@@ -258,8 +273,7 @@ public static partial class ProgressionRules
             else onlyBonus++;
             s.Feats.Add(f);
         }
-        // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
-        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;

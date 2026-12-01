@@ -136,7 +136,21 @@ public partial class Main : Node3D
             var v = sl.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             (Views.StaticObjectView.StaticLightRange, Views.StaticObjectView.StaticLightAttenuation, Views.StaticObjectView.StaticLightEnergy) = (v[0], v[1], v[2]);
         }
+        UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;   // the theme takes its sizes from it
+        void PlayerContent(Preferences.GameSettings s) =>
+            ResMan.UsePlayerContent(s.Gameplay.Workshop, s.Gameplay.PatchHaks);
+        PlayerContent(Settings.Current);
+        Settings.Changed += PlayerContent;
+        TreeExiting += () => Settings.Changed -= PlayerContent;
         UI.Kit.GameTheme.Install(GetTree());
+        Settings.Changed += FontSize;
+        TreeExiting += () => Settings.Changed -= FontSize;
+        void FontSize(Preferences.GameSettings s)
+        {
+            if (UI.Kit.Palette.FontScale == s.Interface.FontScale) return;
+            UI.Kit.Palette.FontScale = s.Interface.FontScale;
+            UI.Kit.GameTheme.Rebuild(GetTree());
+        }
         UI.HudParts.Cursors.InstallPointer();
         // A player's install has no config/local.json: find the game, and keep OpenWinter's writes in its own user folder.
         var cfg = LocalConfig.Find(ProjectSettings.GlobalizePath("res://")) ?? LocalConfig.Detect(System.IO.Path.Combine(OS.GetUserDataDir(), "userdata"));
@@ -162,6 +176,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-classic", out var classicDir))
             _ = UI.Classic.ClassicCapture.Run(this, classicDir, _args.GetValueOrDefault("classic-only"), _args.GetValueOrDefault("classic-models"),
                 async () => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame), () => GetTree().Quit());
+        else if (_args.TryGetValue("editor", out var editorModule)) ShowEditor(editorModule); // Editor/Main.Editor.cs
         else ShowMainMenu();
     }
 
@@ -207,6 +222,9 @@ public partial class Main : Node3D
             world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
             world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
+            world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
+            world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
+            world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -216,6 +234,9 @@ public partial class Main : Node3D
                     _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
                     _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
+                    _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
+                    _server.World.PnpOffChoice = s.Gameplay.PnpOff;
+                    _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -230,6 +251,7 @@ public partial class Main : Node3D
             world.Scripts!.Log = line => { GD.Print(line); VisualLog(line); };
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
+            if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -257,6 +279,7 @@ public partial class Main : Node3D
         _camera = new OrbitCamera { Current = true };
         AddChild(_camera);
         AddChild(new Rendering.HiliteGlow { Camera = _camera });
+        AddChild(new Rendering.Vignette { Session = _session });
         AddChild(new Rendering.Shaders.PostProcess { Session = _session, Camera = _camera });
         _input = new PlayerInput { Session = _session, Camera = _camera };
         AddChild(_input);
@@ -328,6 +351,7 @@ public partial class Main : Node3D
         AddChild(effects);
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
+        hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting }); // needs Casting
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
@@ -391,7 +415,11 @@ public partial class Main : Node3D
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
         hud.AddChild(saves);
-        var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
+        // Single player: the death panel can load a game. The HUD may be hidden (a cutscene); the save list lives in it.
+        if (_server != null) playerFx.LoadGame = () => { hud.Visible = true; saves.Open(SaveLoadPanel.Mode.Load); };
+        saves.VisibilityChanged += () => { if (!saves.Visible) playerFx.SavesClosed(); };
+        playerFx.ExitGame = ExitToMainMenu;
+        var select = CharacterSelectPanel.Create(_session, _paths.UserFolder("localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));
         if (_server != null)
@@ -405,6 +433,16 @@ public partial class Main : Node3D
                 },
                 () => !Settings.Current.Gameplay.HideRulesNotice,
                 () => Settings.Update(s => s.Gameplay.HideRulesNotice = true));
+        // Turn-based combat (unfinished), next to the rules choice: the host chooses, a module that sets it itself decides.
+        if (_server != null)
+            select.TurnBased = new CharacterSelectPanel.TurnBasedChooser(
+                () => _server.World.TurnBasedWanted,
+                () => _server.World.TurnBasedFixedByModule,
+                on =>
+                {
+                    _server.World.ChooseTurnBased(on);
+                    Settings.Update(s => s.Gameplay.TurnBased = on);
+                });
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);
@@ -421,6 +459,7 @@ public partial class Main : Node3D
         hud.OpenJournal = Journal.Toggle;
         hud.OpenMap = Map.Toggle;
         hud.Rest = () => _session.Request("rest");
+        if (Inventory.Radial != null) Inventory.Radial.LevelUpFor = id => levelUp.Open(id);
         hud.OpenLevelUp = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenMenu = () => GameMenu?.Toggle();
         if (_args.TryGetValue("capture-select", out var selectDir)) _ = CaptureSelect(selectDir, select);
@@ -429,6 +468,7 @@ public partial class Main : Node3D
         AddChild(worldFx);
         _session.NotifyReceived += worldFx.Handle;
         if (_args.TryGetValue("capture-chargen", out var chargenDir)) _ = CaptureChargen(chargenDir, select, chargen, levelUp);
+        if (_args.TryGetValue("capture-verify", out var verifyDir)) CaptureVerify(verifyDir, select, chargen, levelUp); // client/MainVerifyCapture.cs
         if (_args.TryGetValue("capture-classic-chargen", out var classicChargenDir)) _ = UI.Classic.Creation.CreationCapture.Run(classicChargenDir, select, _session, Shot, Wait, () => GetTree().Quit());
         // Chat entry and the Dungeon Master client (dormant unless the server says we are a DM: --dm [--dm-password pw]).
         var chatInput = new UI.DM.ChatInput { Session = _session };
@@ -982,13 +1022,63 @@ public partial class Main : Node3D
         return key;
     }
 
+    /// <summary>
+    /// --bench-compare "Style=Original|Style=Enhanced;Air=High": the graphics card's time with each set of graphics
+    /// options, taking turns in one session (runs differ too much from each other), over the same slow turn of the camera.
+    /// </summary>
+    async Task BenchCompare(string[] sets, double seconds)
+    {
+        var viewport = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        var times = sets.Select(_ => new List<double>()).ToArray();
+        var rounds = sets.Select(_ => new List<double>()).ToArray();
+        float yaw = _camera.Yaw;
+        await Wait(8.0); // the server's first steps, the loading screen's fade
+        // --look-weather works here too (the server's first steps set the area's own weather, so after them).
+        var weather = GetNodeOrNull<Views.WorldFx.WorldFxPlayer>("WorldFx")?.Weather;
+        if (int.TryParse(_args.GetValueOrDefault("look-weather"), out var shown)) { weather?.Set(shown, 0); await Wait(7.0); }
+        for (int round = 0; round < 6; round++)
+            for (int i = 0; i < sets.Length; i++)
+            {
+                GraphicsOverrides(sets[i]);
+                _camera.Yaw = yaw;
+                await Wait(1.2); // shadows fade in, shaders compile
+                var part = new List<double>();
+                double start = Time.GetTicksMsec() / 1000.0;
+                while (Time.GetTicksMsec() / 1000.0 - start < seconds)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    _camera.Yaw = yaw + (float)((Time.GetTicksMsec() / 1000.0 - start) / seconds * Mathf.Tau);
+                    part.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
+                }
+                if (round == 0) continue; // warming up
+                part.Sort();
+                rounds[i].Add(part[part.Count / 2]);
+                times[i].AddRange(part);
+            }
+        for (int i = 0; i < sets.Length; i++)
+        {
+            times[i].Sort();
+            rounds[i].Sort();
+            GD.Print($"[compare] {_session.Area?.Info.Name} | {sets[i]} | gpu {times[i][times[i].Count / 2]:0.000} ms, rounds {rounds[i][0]:0.000}-{rounds[i][^1]:0.000}, " +
+                $"draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, clock {_session.Area?.ClockMinutes:0.0}, weather {weather?.Current}");
+        }
+        GetTree().Quit();
+    }
+
     /// <summary>Frame-time benchmark: settles, then slowly orbits the camera and prints fps and render statistics.</summary>
     async Task Bench(double seconds)
     {
+        GraphicsOverrides();
         await Wait(3.0);
+        if (_args.TryGetValue("bench-compare", out var sets)) { await BenchCompare(sets.Split('|'), seconds); return; }
         var frames = new List<double>();
         double start = Time.GetTicksMsec() / 1000.0, last = start;
         long drawCalls = 0, primitives = 0, samples = 0;
+        // The graphics card's own time, which a busy CPU doesn't change.
+        var viewport = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        var gpu = new List<double>();
         while (Time.GetTicksMsec() / 1000.0 - start < seconds)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -999,10 +1089,13 @@ public partial class Main : Node3D
             drawCalls += (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             primitives += (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
             samples++;
+            if (samples > 10) gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
         }
         frames.Sort();
+        gpu.Sort();
         double avg = frames.Average(), p99 = frames[(int)(frames.Count * 0.99)];
         GD.Print($"[bench] {_session.Area?.Info.Name}: {frames.Count} frames, avg {1 / avg:0.0} fps ({avg * 1000:0.00} ms), 1% low {1 / p99:0.0} fps, " +
+            $"gpu {(gpu.Count == 0 ? 0 : gpu[gpu.Count / 2]):0.00} ms (95%: {(gpu.Count == 0 ? 0 : gpu[(int)(gpu.Count * 0.95)]):0.00}), " +
             $"draw calls {drawCalls / Math.Max(1, samples)}, primitives {primitives / Math.Max(1, samples)}, objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, " +
             $"nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, video mem {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB");
         GetTree().Quit();
@@ -1037,9 +1130,13 @@ public partial class Main : Node3D
     /// <summary>Screenshots from fixed viewpoints: "x,y,z,yaw,pitch,dist[;...]" in area coordinates, saved to --out.</summary>
     async Task Look(string spec)
     {
+        GraphicsOverrides();
         string dir = _args.GetValueOrDefault("out", "out/look");
         System.IO.Directory.CreateDirectory(dir);
         await Wait(1.0);
+        // --look-weather 1: rain (2 snow), shown once it has faded in; --look-strike: a lightning flash before each picture.
+        var weather = GetNodeOrNull<Views.WorldFx.WorldFxPlayer>("WorldFx")?.Weather;
+        if (int.TryParse(_args.GetValueOrDefault("look-weather"), out var shown)) { weather?.Set(shown, 0); await Wait(7.0); }
         int n = 0;
         foreach (var view in spec.Split(';'))
         {
@@ -1053,6 +1150,7 @@ public partial class Main : Node3D
             _camera.HeightOffset = 0;
             _camera.Snap();
             await Wait(0.5);
+            if (_args.ContainsKey("look-strike")) { weather?.Strike(); await Wait(0.05); }
             await Shot(dir, $"look_{n++:00}");
             anchor.QueueFree();
         }
@@ -1062,6 +1160,7 @@ public partial class Main : Node3D
     /// <summary>Scripted demo: idle, walk, gesture while walking, run, combat stance, attack, overview.</summary>
     async Task Capture(string dir)
     {
+        GraphicsOverrides();
         System.IO.Directory.CreateDirectory(dir);
         _camera.Distance = 5.5f;
         _camera.Pitch = Mathf.DegToRad(-12);

@@ -119,7 +119,7 @@ static partial class ObjectPlugin
 
     [NwnxFunc("Object", "GetAoEObjectDurationRemaining")]
     static void GetAoEDuration(NwnxCall n) =>
-        n.Push(n.PopObject() is AreaOfEffect a && a.ExpiresAt > 0 ? (float)Math.Max(0, a.ExpiresAt - n.World.Time) : 0f);
+        n.Push(n.PopObject() is AreaOfEffect a && a.ExpiresAt > 0 ? (float)Math.Max(0, a.ExpiresAt - n.World.RuleTime) : 0f);
 
     [NwnxFunc("Object", "GetAoEObjectRadius")]
     static void GetAoERadius(NwnxCall n) => n.Push(n.PopObject() is AreaOfEffect { Shape: 'C' } a ? a.Radius : 0f);

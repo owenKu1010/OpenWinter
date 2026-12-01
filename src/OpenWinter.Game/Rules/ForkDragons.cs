@@ -15,6 +15,8 @@ public static class ForkDragons
     public const int DragonClass = 18;
     /// <summary>A +1 weapon overcomes the "magic" of a dragon's damage reduction.</summary>
     const int MagicPower = 1;
+    /// <summary>On a dragon that isn't of a player race (a dragon companion): the race in fork_dragon.2da whose ages it grows through.</summary>
+    public const string KinLocal = "OW_DRAGON_KIN";
     static readonly string[] AbilityColumns = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
 
     /// <summary>Each race's rows, youngest first. Abilities are asked for constantly, so the table is read once.</summary>
@@ -27,7 +29,7 @@ public static class ForkDragons
         var byRace = Cache.GetValue(t, static t => Enumerable.Range(0, t.RowCount)
             .GroupBy(i => t.GetInt(i, "Race", -1))
             .ToDictionary(g => g.Key, g => g.Select(i => (t.GetInt(i, "HD", int.MaxValue), i)).Order().ToArray()));
-        return byRace.GetValueOrDefault(c.Race, []);
+        return byRace.GetValueOrDefault(c.Locals.Ints.GetValueOrDefault(KinLocal, c.Race), []);
     }
 
     /// <summary>Whether a creature is one of the true dragons the table knows.</summary>
@@ -60,7 +62,10 @@ public static class ForkDragons
 
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
 
-    public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
+    /// <summary>The natural armor of its age; what a creature's blueprint doesn't already give a wyrmling, for one that isn't of a player race.</summary>
+    public static int NaturalArmor(World w, Creature c) =>
+        Value(w, c, "Natural") - (c.Locals.Ints.ContainsKey(KinLocal) && Rows(w, c) is { Length: > 0 } rows && Row(w, c) >= 0
+            ? w.Resources.TwoDA("fork_dragon").GetInt(rows[0].Row, "Natural", 0) : 0);
 
     // Dragon Ascendant (Draconomicon p.91-92)
     public const int FeatLifewarding = 27362, FeatEpicReduction = 27363, FeatMoreReduction = 27364, FeatDeflection = 27365,

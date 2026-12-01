@@ -325,6 +325,17 @@ namespace OpenWinter.Game
 
         // ---- Path planning -------------------------------------------------------------------------------------
 
+        /// <summary>The creatures a path planned now takes into account (those it goes round and those it expects to push).</summary>
+        public static void Considered(World world, Creature c, HashSet<uint> ids)
+        {
+            ids.Clear();
+            if (c.Area == null || IsGhost(c)) return;
+            var near = NearBuffer();
+            c.Area.CreatureGrid.Near(c.Position, PlanRange, near);
+            foreach (var o in near)
+                if (Bumps(c, o) && Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) <= PlanRange * PlanRange) ids.Add(o.Id);
+        }
+
         /// <summary>
         /// Busy or non-friendly creatures near a mover that its path should go round: circles of the two personal
         /// spaces plus <see cref="PlanMargin"/>.

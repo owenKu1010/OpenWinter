@@ -18,6 +18,24 @@ public class PrestigeClassTests
 {
     const int Fighter = 4, Shadowdancer = 27;
 
+    /// <summary>This fork's rows (256 on) go by EpicLevel alone; a table-less row below stays a base class.</summary>
+    [DataTheory]
+    [InlineData(256, "10", true)]
+    [InlineData(256, "-1", false)]
+    [InlineData(256, "****", false)]
+    [InlineData(255, "10", false)]
+    public void ATablelessClassPastTheOriginalsRows(int row, string epicLevel, bool prestige)
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var source = new MemorySource("fork class rows");
+        var rows = Enumerable.Range(0, 257).Select(i => $"{i} Class{i} 1 **** {(i == row ? epicLevel : "****")}");
+        source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n Label Name PreReqTable EpicLevel\n" + string.Join("\n", rows) + "\n"));
+        rm.AddFirst(source);
+        Assert.Equal(prestige, ProgressionRules.IsPrestige(new World(rm), row));
+    }
+
     /// <summary>Stock data with the fighter row given a PRC-style table and the given EpicLevel.</summary>
     static World Make(string epicLevel)
     {
