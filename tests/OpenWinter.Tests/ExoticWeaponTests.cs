@@ -356,4 +356,76 @@ public class ExoticWeaponTests
         var loaded = w.Items.FromTemplate(saved);
         Assert.Contains(loaded.Properties, p => p.Tag == ForkClassRules.OtherEndTag);
     }
+
+    const int LightCrossbow = 7;
+
+    /// <summary>The light crossbow here is a hand crossbow: 1d4 for a medium wielder, dice by size, a 30 ft range increment.</summary>
+    static void HandCrossbow(World w)
+    {
+        var source = new MemorySource("fork hand crossbow");
+        source.Set(ResKey.Of("fork_weaponends", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\n",
+            "2DA V2.0", "", "   BaseItem Size End NumDice Die CritMult Type",
+            "0 7 1 0 1 2 2 1", "1 7 2 0 1 3 2 1", "2 7 3 0 1 4 2 1", "3 7 4 0 1 6 2 1", "4 7 5 0 1 8 2 1", "")));
+        source.Set(ResKey.Of("fork_weaponrange", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n   BaseItem Feet\n0 7 30\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();    // a table looked for before it was there is remembered as missing
+    }
+
+    static void Classic(World w, bool on) => w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = on ? 1 : 0;
+
+    [DataTheory]
+    [InlineData(1, 2)]
+    [InlineData(2, 3)]
+    [InlineData(3, 4)]
+    [InlineData(4, 6)]
+    [InlineData(5, 8)]
+    public void AWeaponThatIsNotDoubleHasDiceBySizeFromTheTable(int size, int die)
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        HandCrossbow(w);
+        pc.Size = size;
+        var weapon = Weapon(w, LightCrossbow);
+        weapon.Properties.Clear();
+        foreach (bool off in new[] { false, true })
+        {
+            var a = Ctx(w, pc, weapon, off);
+            a.Ranged = true;
+            Assert.Equal((1, die), rules.WeaponDiceOf(a, ForkWeaponEnds.Of(a, rules.Stats(weapon))));
+            Assert.Equal(2, rules.Critical(a).Multiplier);
+        }
+        Assert.Null(ForkWeaponEnds.Both(w, rules.Stats(weapon), size));
+        Assert.Contains($"1d{die}", System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc)));
+        Classic(w, true);
+        var plain = rules.Stats(weapon);
+        Assert.Same(plain, ForkWeaponEnds.Of(w, plain, size, false));
+        Assert.Contains("1d8", System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc)));
+    }
+
+    [DataTheory]
+    [InlineData(0f, 0)]
+    [InlineData(9f, 0)]
+    [InlineData(9.15f, -2)]
+    [InlineData(18.2f, -2)]
+    [InlineData(18.3f, -4)]
+    [InlineData(39f, -8)]
+    public void EachFullRangeIncrementIsMinusTwoUnderTabletopRulesOnly(float distance, int expected)
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var weapon = Weapon(w, LightCrossbow);
+        AttackContext Shot(Item? item, bool ranged = true)
+        {
+            var a = Ctx(w, pc, item, false);
+            (a.Ranged, a.Distance) = (ranged, distance);
+            return a;
+        }
+        int before = rules.AttackBonus(Shot(weapon));
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(weapon)));               // no table
+        HandCrossbow(w);
+        Assert.Equal(expected, rules.AttackBonus(Shot(weapon)) - before);
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(Weapon(w, Shuriken))));   // not named
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(weapon, ranged: false)));
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(null)));
+        Classic(w, true);
+        Assert.Equal(before, rules.AttackBonus(Shot(weapon)));
+    }
 }
