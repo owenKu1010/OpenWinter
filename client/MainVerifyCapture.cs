@@ -41,6 +41,25 @@ public partial class Main
         }
         await Wait(2.5);
         await Shot(dir, "00_select");
+        if (_args.GetValueOrDefault("verify-rules") is { } rules)
+        {
+            // The notice that offers the choice: close it with its OK button, then pick the rules the way the drop-down would.
+            var ok = GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Text is "确定" or "OK");
+            if (ok != null) { ok.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.8); }
+            else GD.PrintErr("[verify] no rules notice to close");
+            await Shot(dir, "00b_after_notice");
+            if (select.Rules == null) { GD.PrintErr("[verify] the select screen has no rules chooser"); return 7; }
+            // Through the drop-down itself, so what the player sees is what is tested.
+            var drop = select.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault(o => o.ItemCount == 2);
+            if (drop != null && !drop.Disabled) { drop.Select(rules == "classic" ? 1 : 0); drop.EmitSignal(OptionButton.SignalName.ItemSelected, rules == "classic" ? 1L : 0L); }
+            else { GD.PrintErr("[verify] no usable rules drop-down, choosing directly"); select.Rules.Choose(rules == "classic"); }
+            await Wait(0.5);
+            GD.Print($"[verify] drop-down shows: {drop?.GetItemText(drop.Selected)}");
+            GD.Print($"[verify] rules chosen {rules}: server says classic={select.Rules.Classic()}");
+            select.Reopen();
+            await Wait(1);
+            await Shot(dir, "00c_rules_" + rules);
+        }
         select.Visible = false;
         gen.Open();
         if (!await Until(() => gen.Model != null, 90, "creation data")) { await Shot(dir, "01_nodata"); return 2; }
@@ -166,12 +185,72 @@ public partial class Main
             await Wait(1.5);
             await Shot(dir, "23_sheet_feats");
         }
+        if (_args.ContainsKey("verify-save") && !await VerifySaveLoad(dir)) return 6;
         Character.Close();
         Spellbook.Toggle();
         await Wait(1.5);
         await Shot(dir, "30_spellbook");
         GD.Print("[verify] done");
         return 0;
+    }
+
+    /// <summary>
+    /// --verify-save: the sheet before, a save, a walk, a load of that save, the sheet after. The sheet JSON must match
+    /// apart from what the clock moves; differing top-level keys are printed and fail the run.
+    /// </summary>
+    async Task<bool> VerifySaveLoad(string dir)
+    {
+        async Task<System.Text.Json.JsonElement?> Sheet()
+        {
+            System.Text.Json.JsonElement? got = null;
+            void On(NotifyMessage n)
+            {
+                if (n.Kind == "character-sheet" && n.Subject == _session.ControlledId) got = System.Text.Json.JsonDocument.Parse(n.Json).RootElement.Clone();
+            }
+            _session.NotifyReceived += On;
+            _session.Request("character");
+            for (int i = 0; i < 100 && got == null; i++) await Wait(0.1);
+            _session.NotifyReceived -= On;
+            return got;
+        }
+        if (_server != null) GD.Print($"[verify] rules before the save: classic={_server.World.ClassicRules}");
+        var before = await Sheet();
+        if (before == null) { GD.PrintErr("[verify] no sheet before the save"); return false; }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "sheet_before.json"), before.Value.GetRawText());
+        _saves!.SaveAs("verify-save");
+        await Wait(3);
+        await Shot(dir, "40_saved");
+        var start = _session.Controlled?.Position;
+        _session.Send(new MoveInputMessage { Direction = new System.Numerics.Vector3(0, 1, 0) }.Write());
+        await Wait(2.5);
+        _session.Send(new MoveInputMessage { Direction = System.Numerics.Vector3.Zero }.Write());
+        await Wait(0.5);
+        GD.Print($"[verify] walked {start} -> {_session.Controlled?.Position}");
+        _saves.Open(SaveLoadPanel.Mode.Load);
+        await Wait(2);
+        await Shot(dir, "41_load_window");
+        if (!_saves.LoadNamed("verify-save")) { GD.PrintErr("[verify] the save is not in the load list"); await Shot(dir, "42_no_save"); return false; }
+        await Wait(10);
+        await Shot(dir, "43_loaded");
+        GD.Print($"[verify] after load at {_session.Controlled?.Position}");
+        if (_server != null) GD.Print($"[verify] rules after the load: classic={_server.World.ClassicRules}");
+        var after = await Sheet();
+        if (after == null) { GD.PrintErr("[verify] no sheet after the load"); return false; }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "sheet_after.json"), after.Value.GetRawText());
+        var diff = new List<string>();
+        foreach (var p in before.Value.EnumerateObject())
+            if (!after.Value.TryGetProperty(p.Name, out var q) || q.GetRawText() != p.Value.GetRawText()) diff.Add(p.Name);
+        foreach (var p in after.Value.EnumerateObject()) if (!before.Value.TryGetProperty(p.Name, out _)) diff.Add(p.Name);
+        GD.Print($"[verify] sheet before/after save-load: {(diff.Count == 0 ? "identical" : "DIFFERENT keys " + string.Join(',', diff))}");
+        if (!Character.Visible) Character.Toggle();
+        await Wait(1.5);
+        await Shot(dir, "44_sheet_after_load");
+        Character.Close();
+        Spellbook.Toggle();
+        await Wait(1.5);
+        await Shot(dir, "45_spellbook_after_load");
+        Spellbook.Toggle();
+        return diff.Count == 0;
     }
 
     /// <summary>Every race and class offered: id, name, whether the icon is there, the description's length and the description.</summary>
