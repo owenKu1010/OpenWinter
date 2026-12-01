@@ -464,6 +464,7 @@
             2,
             3,
             4,
+            18,
             5
           ]
         },
@@ -487,6 +488,29 @@
             15,
             16,
             17,
+            13
+          ]
+        },
+        {
+          "text": "调哪一项？",
+          "replies": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            13
+          ]
+        },
+        {
+          "text": "这项属性的基础值现在是 <CUSTOM9012>。最低 3。",
+          "replies": [
+            25,
+            26,
+            27,
+            28,
+            29,
             13
           ]
         }
@@ -610,6 +634,88 @@
           "script": "ow_ac_evil",
           "entries": [
             2
+          ]
+        },
+        {
+          "text": "调整我的六项属性。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "力量。",
+          "script": "ow_ac_ab0",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "敏捷。",
+          "script": "ow_ac_ab1",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "体质。",
+          "script": "ow_ac_ab2",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "智力。",
+          "script": "ow_ac_ab3",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "感知。",
+          "script": "ow_ac_ab4",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "魅力。",
+          "script": "ow_ac_ab5",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "加 1。",
+          "script": "ow_ac_abup1",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "加 5。",
+          "script": "ow_ac_abup5",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "减 1。",
+          "script": "ow_ac_abdn1",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "减 5。",
+          "script": "ow_ac_abdn5",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "换一项。",
+          "entries": [
+            3
           ]
         }
       ]

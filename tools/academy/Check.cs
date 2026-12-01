@@ -151,6 +151,26 @@ static class Check
             Talk("NPC_H_TRAINER", "调整我的阵营", word);
             Ok(right(), $"alignment {word}: law {Pc().LawfulChaotic}, good {Pc().GoodEvil}");
         }
+        foreach (var (word, ability) in new[] { ("力量", 0), ("敏捷", 1), ("体质", 2), ("智力", 3), ("感知", 4), ("魅力", 5) })
+        {
+            int was = Pc().Abilities[ability];
+            Use("NPC_H_TRAINER");
+            Sim(25);
+            Choose("NPC_H_TRAINER", "六项属性");
+            Choose("NPC_H_TRAINER", word);
+            bool ok = true;
+            foreach (var (step, by) in new[] { ("加 5", 5), ("加 1", 1), ("减 1", -1), ("减 5", -5), ("加 5", 5) })
+            {
+                int before = Pc().Abilities[ability];
+                Choose("NPC_H_TRAINER", step);
+                ok &= Pc().Abilities[ability] == before + by && dialogs.Last().Text.Contains($"现在是 {CreatureRules.AbilityScore(server.World, Pc(), ability, true)}");
+            }
+            Ok(ok && Pc().Abilities[ability] == was + 5, $"{word} moves from {was} to {Pc().Abilities[ability]}; \"{dialogs.Last().Text}\"");
+            if (ability == 5) { for (int i = 0; i < 8; i++) Choose("NPC_H_TRAINER", "减 5"); Ok(Pc().Abilities[5] == 3, $"and not below 3 ({Pc().Abilities[5]})"); }
+            Choose("NPC_H_TRAINER", "回上一页");
+            Choose("NPC_H_TRAINER", "再见");
+        }
+        Ok(CreatureRules.MaxHitPoints(server.World, Pc()) > full, "more constitution, more hit points");
         foreach (var (words, amount) in new[] { ("1 千", 1000), ("1 万", 10_000), ("10 万", 100_000), ("100 万", 1_000_000), ("1000 万", 10_000_000) })
         {
             int gold = Pc().Gold;
