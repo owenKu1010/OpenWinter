@@ -11,7 +11,8 @@ namespace OpenWinter.Game.Rules;
 /// OW_PLANE_ENERGY) has the trait. A trigger with the local int OW_PLANE_SHELTER (1) is a pocket of air, a lighter settled
 /// region and the like: neither touches who stands in it.
 ///
-/// Fire: 3d10 fire damage a round, twice that to creatures of the water subtype. Water: 1d10 a round to creatures of the
+/// Fire: 3d10 fire damage a round, twice that to creatures of the water subtype. Cold (a layer such as Baator's Cania):
+/// 3d10 cold damage a round. Random (raw Limbo): one of the four elements by the region, see <see cref="ForkPlaneHazards"/>. Water: 1d10 a round to creatures of the
 /// fire subtype; who can't breathe water holds its breath and then drowns as in deep water. Air and earth: nothing (earth
 /// is solid rock, which an area doesn't have). Minor positive: fast healing 2. Major positive: Fortitude DC 15 on coming
 /// in or blinded 10 rounds; fast healing 5; at full hit points 5 temporary hit points a round, which go 1d20 rounds after
@@ -69,8 +70,10 @@ public sealed class ForkPlaneEnergy(World world)
     public (int Element, int Energy) Traits(Creature c)
     {
         if (c.Area is not { } area || ForkTerrain.Marked(area, c.Position, ShelterLocal) > 0) return (0, 0);
-        return (ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitElement) ?? 0,
-            ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitEnergy) ?? 0);
+        int element = ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitElement) ?? 0;
+        if (element == ForkPlaneHazards.ElementRandom)   // raw Limbo, unless the spot is stable
+            element = ForkPlaneHazards.Stable(area, c.Position) ? 0 : ForkPlaneHazards.LimboElement(area, c.Position, (long)(world.Time / RoundSeconds));
+        return (element, ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitEnergy) ?? 0);
     }
 
     /// <summary>One round where the creature is; <paramref name="on"/> false only undoes what an earlier round left.</summary>
@@ -111,6 +114,10 @@ public sealed class ForkPlaneEnergy(World world)
                 int burn = Dice(10) + Dice(10) + Dice(10);
                 if (ForkRaceGaps.HasSubtype(world, c, "Water")) burn *= 2;
                 if (HitPoints.Damage(world, c, GameObject.InvalidId, burn, CombatK.DamageFire) > 0) Tell(c, "The plane's fire burns you.");
+                break;
+            case ForkPlaneHazards.ElementCold:   // Cania (DMG p.163): 3d10 cold a round outside shelter
+                int cold = Dice(10) + Dice(10) + Dice(10);
+                if (HitPoints.Damage(world, c, GameObject.InvalidId, cold, CombatK.DamageCold) > 0) Tell(c, "The plane's cold freezes you.");
                 break;
             case ElementWater:
                 if (ForkRaceGaps.HasSubtype(world, c, "Fire")

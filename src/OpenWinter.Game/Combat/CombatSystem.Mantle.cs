@@ -1,0 +1,55 @@
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// Three switches for scripts that a psionic mantle's powers set and clear (Complete Psionic; both rule sets):
+/// <list type="bullet">
+/// <item>request 237, "Subdual Strike": the local int <see cref="NonlethalWeaponLocal"/> = 1 on a weapon makes all the damage of its
+/// hits nonlethal, as a merciful weapon's; on a creature, the same for its natural weapons and bare hands;</item>
+/// <item>request 238, "Perfect Riposte": a creature with the local int <see cref="RiposteLocal"/> = 1, once a round, makes an attack of
+/// opportunity against one it threatens whose melee attack on it missed (within its attacks of opportunity; a creature that
+/// threatens nothing, no melee weapon in hand, makes none);</item>
+/// <item>request 243, "Living Arrow": with the local int <see cref="LivingArrowLocal"/> = 1 on a creature, the first ranged attack it
+/// makes each round ignores cover and concealment, walls and total concealment included.</item>
+/// </list>
+/// </summary>
+public sealed partial class CombatSystem
+{
+    public const string NonlethalWeaponLocal = "OW_NONLETHAL_WEAPON";
+    public const string RiposteLocal = "OW_RIPOSTE";
+    public const string LivingArrowLocal = "OW_LIVING_ARROW";
+
+    readonly Dictionary<uint, double> _perfectRiposte = new();
+    readonly Dictionary<uint, double> _livingArrow = new();
+
+    /// <summary>Whether this blow's damage is all nonlethal by <see cref="NonlethalWeaponLocal"/>.</summary>
+    public static bool NonlethalWeapon(AttackContext a) =>
+        a.Weapon != null && !a.CreatureWeapon
+            ? a.Weapon.Locals.Ints.GetValueOrDefault(NonlethalWeaponLocal) != 0
+            : a.Attacker.Locals.Ints.GetValueOrDefault(NonlethalWeaponLocal) != 0;
+
+    /// <summary>Once a round: true when <paramref name="id"/> has not been used in the last round, and marks it used.</summary>
+    bool OncePerRound(Dictionary<uint, double> used, uint id)
+    {
+        if (used.TryGetValue(id, out double last) && _world.Time - last < RoundSeconds) return false;
+        used[id] = _world.Time;
+        return true;
+    }
+
+    /// <summary>The first shot of a round of a creature with <see cref="LivingArrowLocal"/>.</summary>
+    bool TakeLivingArrow(Creature shooter) =>
+        shooter.Locals.Ints.GetValueOrDefault(LivingArrowLocal) != 0 && OncePerRound(_livingArrow, shooter.Id);
+
+    /// <summary>After a melee attack missed: the target's perfect riposte, if it has one left this round.</summary>
+    void PerfectRiposte(AttackOutcome o)
+    {
+        var a = o.Context;
+        if (o.Hit || a.Ranged || a.Kind == AttackKind.Touch || a.Target is not Creature t || t == a.Attacker) return;
+        if (t.Locals.Ints.GetValueOrDefault(RiposteLocal) == 0 || HitPoints.IsDead(t) || HitPoints.IsDead(a.Attacker)) return;
+        if (_perfectRiposte.TryGetValue(t.Id, out double last) && _world.Time - last < RoundSeconds) return;
+        if (!Threatens(t, a.Attacker)) return;
+        if (AttackOfOpportunity(t, a.Attacker) != null) _perfectRiposte[t.Id] = _world.Time;
+    }
+}

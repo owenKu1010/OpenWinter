@@ -11,6 +11,10 @@ namespace OpenWinter.Game.Rules;
 /// lets a script end its grants early (the power dispelled). Resting readies them as it readies every spell-like ability.
 /// Not saved: the engine reads spell-like abilities from the creature's template at load, so a grant ends with a load.
 /// Both rule sets.
+/// <para>接口 242 (a Complete Psionic power that lets one teleport as a swift action every round of its duration): <see cref="GiveEachRound"/> grants uses that come back ready at the start
+/// of every round (6 seconds from the grant) until the time is up, each used as a swift action (quickened: no casting
+/// time, it takes the round's swift action under the turn rules, and it doesn't provoke). Spell-like abilities cost no
+/// power points.</para>
 /// </summary>
 public sealed class ForkTempSpellLike : IWorldSystem
 {
@@ -18,7 +22,14 @@ public sealed class ForkTempSpellLike : IWorldSystem
     public const int Granted = 1, NotApplicable = 2;
     const float Interval = 0.5f;
 
-    sealed record Grant(SpellAbility Ability, double EndsAt, string Source);
+    sealed record Grant(SpellAbility Ability, double EndsAt, string Source)
+    {
+        /// <summary>A per-round grant (接口 242): when it is next made ready; 0 for a plain grant.</summary>
+        public double NextReady;
+    }
+
+    /// <summary>A round (seconds).</summary>
+    public const float Round = 6f;
 
     readonly World _world;
     readonly Dictionary<uint, List<Grant>> _grants = new();
@@ -30,7 +41,17 @@ public sealed class ForkTempSpellLike : IWorldSystem
     /// Gives <paramref name="c"/> <paramref name="uses"/> ready uses of <paramref name="spell"/> for
     /// <paramref name="seconds"/> at caster level <paramref name="casterLevel"/> (0 or less: its hit dice).
     /// </summary>
-    public static int Give(World w, Creature c, int spell, int uses, float seconds, int casterLevel = 0, string source = "")
+    public static int Give(World w, Creature c, int spell, int uses, float seconds, int casterLevel = 0, string source = "") =>
+        Give(w, c, spell, uses, seconds, casterLevel, source, false);
+
+    /// <summary>
+    /// 接口 242: <paramref name="usesPerRound"/> uses of <paramref name="spell"/> each round for <paramref name="seconds"/>,
+    /// ready again at the start of every round whether used or not, each a swift action.
+    /// </summary>
+    public static int GiveEachRound(World w, Creature c, int spell, int usesPerRound, float seconds, int casterLevel = 0, string source = "") =>
+        Give(w, c, spell, usesPerRound, seconds, casterLevel, source, true);
+
+    static int Give(World w, Creature c, int spell, int uses, float seconds, int casterLevel, string source, bool eachRound)
     {
         if (uses <= 0 || seconds <= 0 || !Spells.SpellTable.Exists(w, spell) || c.IsDestroyed) return NotApplicable;
         CreatureRules.EnsureInit(w, c);
@@ -40,9 +61,9 @@ public sealed class ForkTempSpellLike : IWorldSystem
         double ends = w.RuleTime + seconds;
         for (int i = 0; i < uses; i++)
         {
-            var a = new SpellAbility { Spell = spell, CasterLevel = level, Ready = true };
+            var a = new SpellAbility { Spell = spell, CasterLevel = level, Ready = true, Swift = eachRound };
             c.SpellAbilities.Add(a);
-            list.Add(new Grant(a, ends, source ?? ""));
+            list.Add(new Grant(a, ends, source ?? "") { NextReady = eachRound ? w.RuleTime + Round : 0 });
         }
         return Granted;
     }
@@ -80,6 +101,13 @@ public sealed class ForkTempSpellLike : IWorldSystem
             // A creature whose list was read again (a load) no longer holds the grant's entries: nothing to take back.
             _grants[id].RemoveAll(g => !c.SpellAbilities.Contains(g.Ability));
             Take(c, g => now >= g.EndsAt);
+            if (_grants.TryGetValue(id, out var still))
+                foreach (var g in still)
+                    if (g.NextReady > 0 && now >= g.NextReady)
+                    {
+                        g.Ability.Ready = true;
+                        while (g.NextReady <= now) g.NextReady += Round;
+                    }
             if (_grants.TryGetValue(id, out var left) && left.Count == 0) _grants.Remove(id);
         }
     }

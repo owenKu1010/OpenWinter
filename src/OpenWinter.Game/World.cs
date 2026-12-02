@@ -293,7 +293,11 @@ public sealed partial class World
         ObjectChanged?.Invoke(o);
         // Queued like the original's events: it runs after the current script.
         if (old != area && o is Creature && enterEvent)
+        {
+            // Only a move from another area: being made, copied or loaded into one is not coming in (no trace).
+            if (old != null) Rules.ForkTraces.Moved(this, (Creature)o, area, entered: true);
             After(0, () => { if (o.Area == area) RunEvent(area, "OnEnter", new EventContext().Set("Entering", o.Id)); });
+        }
     }
 
     readonly List<Creature> _spawnQueue = new();
@@ -341,7 +345,11 @@ public sealed partial class World
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
         o.Area = null;
-        if (o is Creature && exitEvent) After(0, () => RunEvent(area, "OnExit", new EventContext().Set("Exiting", o.Id)));
+        if (o is Creature leaver && exitEvent)
+        {
+            Rules.ForkTraces.Moved(this, leaver, area, entered: false);
+            After(0, () => RunEvent(area, "OnExit", new EventContext().Set("Exiting", o.Id)));
+        }
     }
 
     /// <summary>Destroys every object registered from <paramref name="firstId"/> on (a load that failed half way).</summary>
@@ -358,8 +366,12 @@ public sealed partial class World
         ObjectChanged?.Invoke(o);
     }
 
-    /// <summary>Moves an object to a location, possibly in another area (JumpToLocation).</summary>
-    public void Jump(GameObject o, Location loc)
+    /// <summary>
+    /// Moves an object to a location, possibly in another area (JumpToLocation). <paramref name="teleport"/> false: not a
+    /// teleport (a walk through a door or transition, a mover unstuck, a leap, a remote-viewing sensor, a DM's move), so
+    /// it leaves no teleport trace (<see cref="Rules.ForkTraces"/>).
+    /// </summary>
+    public void Jump(GameObject o, Location loc, bool teleport = true)
     {
         if (Get(loc.Area) is not Area area) return;
         // 临时诊断：谁把谁跳到哪里（排查「一动就被传送回去」这类问题）
@@ -391,7 +403,8 @@ public sealed partial class World
         if (o is Creature landed && landed.Area == area) SeedTriggers(area, landed);
         AreaTransition?.Invoke(o, area);
         if (o is Creature mover && from != null && from != area) CreatureLeftArea?.Invoke(mover, from);
-        Rules.ForkSenseSpells.Jumped(this, o, from, fromPos);
+        if (teleport) Rules.ForkSenseSpells.Jumped(this, o, from, fromPos);   // walking a door or transition is not a jump
+        if (teleport) Rules.ForkTraces.Teleported(this, o, from, fromPos, new Location(area.Id, pos, loc.FacingDegrees));
     }
 
     /// <summary>

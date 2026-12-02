@@ -1663,4 +1663,77 @@ public class ForkCombatApiTests
         Assert.Same(worm, s.Combat.SwallowedBy(s.Pc));
         Assert.False(s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(worm));                  // out of the grapple
     }
+    // ------------------------------------------------------------------ 237: nonlethal weapon; 238: perfect riposte; 243: living arrow
+
+    [DataFact]
+    public void AWeaponMarkedNonlethalDealsOnlyNonlethalDamageAndACreatureMarkedSoFightsBareHanded()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var sword = s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
+        int hp = s.Pc.CurrentHitPoints;
+        AttackOutcome Hit(Item? w) { s.Roll(Enumerable.Repeat(15, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, w, false, s.Combat.Dice)); }
+
+        sword.Locals.Ints[CombatSystem.NonlethalWeaponLocal] = 1;
+        Assert.True(Hit(sword).Hit);
+        Assert.Equal(hp, s.Pc.CurrentHitPoints);                                              // no lethal damage
+        int soft = Nonlethal.Of(s.Pc);
+        Assert.True(soft > 0);
+
+        sword.Locals.Ints.Remove(CombatSystem.NonlethalWeaponLocal);
+        foe.Locals.Ints[CombatSystem.NonlethalWeaponLocal] = 1;                              // the creature's: not for a made weapon
+        Assert.True(Hit(sword).Hit);
+        Assert.True(s.Pc.CurrentHitPoints < hp);
+        s.Pc.CurrentHitPoints = hp;
+        Assert.True(Hit(null).Hit);                                                          // bare hands: nonlethal
+        Assert.Equal(hp, s.Pc.CurrentHitPoints);
+        Assert.True(Nonlethal.Of(s.Pc) > soft);
+    }
+
+    [DataFact]
+    public void APerfectRiposteAnswersAMissedMeleeAttackOnceARound()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Pc.InCombat = foe.InCombat = true;
+        var answers = new List<AttackOutcome>();
+        s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc && o.Context.Kind == AttackKind.Opportunity) answers.Add(o); };
+        void Miss() { s.Roll(new[] { 1 }.Concat(Enumerable.Repeat(15, 20)).ToArray()); s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, foe.Equipment[EquipSlot.RightHand], false, s.Combat.Dice)); }
+
+        Miss();
+        Assert.Empty(answers);                                                               // unset: nothing
+        s.Pc.Locals.Ints[CombatSystem.RiposteLocal] = 1;
+        Miss();
+        Assert.Single(answers);
+        Assert.Same(foe, answers[0].Context.Target);
+        Miss();
+        Assert.Single(answers);                                                              // once a round
+        for (int i = 0; i < 65; i++) s.F.Server.Tick(.1f);
+        s.Pc.InCombat = foe.InCombat = true;
+        Miss();
+        Assert.Equal(2, answers.Count);
+    }
+
+    [DataFact]
+    public void ALivingArrowIgnoresCoverAndConcealmentWithTheFirstShotOfARound()
+    {
+        using var s = Archer(out var bow);
+        s.Give(s.Pc, EquipSlot.Arrows, s.Make(20)).StackSize = 50;
+        var foe = s.Foe(6f, 0);
+        s.Spawn(3f, 0);                                                                       // in the line of fire: soft cover
+        foe.Effects.Add(new Effect { Type = CombatK.EffectConcealment, Ints = { [0] = 20, [1] = CombatK.MissNormal } });
+        AttackOutcome Shoot() { s.Roll(Enumerable.Repeat(19, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, foe, bow, false, s.Combat.Dice)); }
+
+        var plain = Shoot();
+        Assert.Equal(20, plain.Concealment);
+        s.Pc.Locals.Ints[CombatSystem.LivingArrowLocal] = 1;
+        var living = Shoot();
+        Assert.Equal(0, living.Concealment);
+        Assert.Equal(plain.ArmorClass - 4, living.ArmorClass);                               // no cover
+        var second = Shoot();                                                                // the round's second shot: as usual
+        Assert.Equal(20, second.Concealment);
+        Assert.Equal(plain.ArmorClass, second.ArmorClass);
+    }
 }

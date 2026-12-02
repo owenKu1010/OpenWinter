@@ -453,7 +453,10 @@ public partial class LevelUpWindow : UiTheme.Window
         {
             var e = new PanelContainer();
             e.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Warning with { A = 0.08f }, Palette.RadiusSmall, Palette.Warning with { A = 0.4f }, 1, 12, 8));
-            var t = Ui.Text("Still to do:\n" + string.Join("\n", p.Errors.Select(x => "•  " + x.Message).Distinct().Take(6)), Ui.TextStyle.Small, Palette.Warning);
+            // 接口 265: the server's reasons come in English with names and numbers in them; ClassReasonText words them in Chinese.
+            string title = UiLanguage.T("Still to do:");
+            bool chinese = ClassReasonText.HasChinese(title);
+            var t = Ui.Text(title + "\n" + string.Join("\n", p.Errors.Select(x => "•  " + (chinese ? ClassReasonText.Line(x.Message, UiLanguage.T) : x.Message)).Distinct().Take(6)), Ui.TextStyle.Small, Palette.Warning);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(380, 0);
             e.AddChild(t);

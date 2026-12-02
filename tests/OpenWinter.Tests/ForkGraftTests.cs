@@ -353,4 +353,62 @@ public class ForkGraftTests
         Assert.True(ForkGraft.Skip(w, pc, force: true));
         Assert.Equal(0, ForkGraft.Spare(w, pc, Cheap));
     }
+
+    [DataFact]
+    public void The_panel_is_told_what_can_be_made_what_is_worn_and_how_the_work_stands()
+    {
+        var (w, pc) = Setup();
+        var status = w.System<OpenWinter.Game.Players.ForkStatus>();
+        w.Step(0.1f);
+        pc.Feats.Add(GraftFeat);
+        pc.Gold = 1500;
+        Assert.Empty(OpenWinter.Game.Players.ForkGraftPanel.Rows(w, pc));
+
+        // What the maker could make, with the price and why not now.
+        var offers = System.Text.Json.JsonSerializer.SerializeToElement(OpenWinter.Game.Players.ForkGraftPanel.Offers(w, pc, pc));
+        Assert.Equal(pc.Id, offers.GetProperty("bearer").GetUInt32());
+        Assert.Equal(-1, offers.GetProperty("job").GetInt32());
+        var list = offers.GetProperty("offers").EnumerateArray().ToList();
+        Assert.DoesNotContain(list, o => o.GetProperty("graft").GetInt32() == BoneArm);     // a kind it does not know
+        var cheap = list.Single(o => o.GetProperty("graft").GetInt32() == Cheap);
+        Assert.Equal(("Cheap", "SILTH", "SKIN", 1000, 80, 16, ForkGraft.Ok),
+            (cheap.GetProperty("label").GetString(), cheap.GetProperty("kind").GetString(), cheap.GetProperty("slot").GetString(),
+             cheap.GetProperty("gold").GetInt32(), cheap.GetProperty("xp").GetInt32(), cheap.GetProperty("hours").GetInt32(), cheap.GetProperty("code").GetInt32()));
+        Assert.Equal(ForkGraft.NoGold, list.Single(o => o.GetProperty("graft").GetInt32() == Bones).GetProperty("code").GetInt32());
+        var scales = list.Single(o => o.GetProperty("graft").GetInt32() == Scales);
+        Assert.Equal((ForkGraft.NoSpell, Spell), (scales.GetProperty("code").GetInt32(), scales.GetProperty("missingSpell").GetInt32()));
+
+        // The panel's own requests start the work; a graft it cannot make is refused as a script's call is.
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "graft-offers", "{}"));
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "graft-begin", "{\"graft\":" + Bones + "}"));
+        Assert.Null(ForkGraft.Job(w, pc));
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "graft-begin", "{\"graft\":" + Cheap + "}"));
+        Assert.Equal(Cheap, ForkGraft.Job(w, pc)!.Value.Graft);
+        Assert.Equal(500, pc.Gold);
+
+        // The work is a bar with its hours as an argument, and three buttons.
+        var rows = OpenWinter.Game.Players.ForkGraftPanel.Rows(w, pc).ToList();
+        var job = rows.Single(r => r.Id == "graft/job");
+        Assert.Equal((OpenWinter.Game.Players.StatusKind.Bar, "Cheap", "16", 16.0, true), (job.Kind, job.Title, job.ValueArgs[0], job.Max, job.On));
+        Assert.Equal([pc.Id], job.Objects);
+        Assert.Equal("Already at work", rows.Single(r => r.Id == "graft/job/resume").Disabled);
+        Assert.Contains(status.Rows(pc).Own, r => r.Id == "graft/job/cancel");
+
+        // Passing the time from the panel finishes it; the graft is then a row of its own.
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "status-act", "{\"act\":\"graft-skip\",\"id\":\"graft/job/skip\"}"));
+        Assert.Null(ForkGraft.Job(w, pc));
+        Assert.True(ForkGraft.Has(pc, Cheap));
+        var own = Assert.Single(OpenWinter.Game.Players.ForkGraftPanel.Rows(w, pc));
+        Assert.Equal(("graft/own/" + Cheap, "{0} hit points given up", "1"), (own.Id, own.Value, own.ValueArgs[0]));
+        var worn = System.Text.Json.JsonSerializer.SerializeToElement(OpenWinter.Game.Players.ForkGraftPanel.Offers(w, pc, pc)).GetProperty("worn");
+        Assert.Equal(Cheap, Assert.Single(worn.EnumerateArray()).GetProperty("graft").GetInt32());
+
+        // Taking it out, then giving the work up.
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "graft-remove", "{\"graft\":" + Cheap + "}"));
+        Assert.True(ForkGraft.Job(w, pc)!.Value.Removal);
+        Assert.Equal("Taking it out: {0} hours of work left", OpenWinter.Game.Players.ForkGraftPanel.Rows(w, pc).Single(r => r.Id == "graft/job").Value);
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "status-act", "{\"act\":\"graft-cancel\",\"id\":\"graft/job/cancel\"}"));
+        Assert.Null(ForkGraft.Job(w, pc));
+        Assert.True(ForkGraft.Has(pc, Cheap));
+    }
 }

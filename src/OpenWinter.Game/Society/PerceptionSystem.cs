@@ -270,12 +270,13 @@ public sealed class PerceptionSystem : IWorldSystem
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
         bool refreshed = false;
+        bool brightened = Rules.ForkAreaLight.Any(_world, area);   // 接口 262: a brighter zone is seen from farther
         var rooms = RoomVisibility.For(_world, area);
         var soundRooms = RoomVisibility.ForSound(_world, area);
         IEnumerable<GameObject> candidates = _areaCreatures is { } list && list.Count > 0 && list[0].Area == area ? list : area.Objects;
@@ -290,7 +291,7 @@ public sealed class PerceptionSystem : IWorldSystem
             // under the ground: a foe has no way to notice it (friends still know where it is)
             if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
             float dist = Vector3.Distance(c.Position, t.Position);
-            if (dist > sight && dist > hearing) continue;
+            if (dist > (brightened ? sight * 2 : sight) && dist > hearing) continue;
             // In an interior area a creature in a room sealed off from the observer's is neither seen nor heard;
             // sound still carries to the neighbouring tiles (SoundCarries).
             bool roomsAllow = rooms == null || rooms.AllowsPerception(area, c.Position, t.Position);
@@ -310,6 +311,7 @@ public sealed class PerceptionSystem : IWorldSystem
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             float see = Rules.ForkDimSight.Range(_world, c, t, dimSight, sight);   // poor light (tabletop rules)
+            if (brightened) see = Rules.ForkAreaLight.Sight(_world, c, t, see);    // 接口 262: the light where it stands
             bool inSight = c.HasPlayer ? dist < see : dist <= see;
             bool lookable = !blind && !invisible && ward == SanctuaryNone && inSight && roomsAllow;
             bool los = (lookable || wasSeen || wasHeard) && (c.HasPlayer ? PlayerSees(c, t) : NpcSees(c, t));
@@ -340,7 +342,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) is > 0 and var sense
+            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);

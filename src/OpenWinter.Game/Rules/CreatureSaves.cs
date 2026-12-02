@@ -120,7 +120,7 @@ public static partial class CreatureRules
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus, save: save) + PartySaveBonus(w, c, spell) + FeatSaveBonusFor(w, c, 0, spell)
         + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + Combat.OccultSlayerRules.SaveBonus(w, c, spell)
-        + ForkFamiliar.MasterSaveBonus(w, c, spell);
+        + ForkFamiliar.MasterSaveBonus(w, c, spell) + ForkMetaconcert.SaveBonus(w, c, spell);
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
@@ -290,6 +290,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
+        rank += ForkVersusCreature.SkillBonus(w, c, skill, versus);   // 接口 261
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;
         rank += ForkLuck.TakeLuck(w, c, ForkLuck.Skill);   // request 100

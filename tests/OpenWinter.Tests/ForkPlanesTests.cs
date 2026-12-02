@@ -114,6 +114,23 @@ public class ForkPlanesTests
     }
 
     [DataFact]
+    public void PlayersOfAnExtraplanarRaceHaveItsHomePlaneButPlayerOutsidersStayMaterial()
+    {
+        var w = Make();
+        var source = new MemorySource("races");
+        source.Set(ResKey.Of("racialtypes", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n Label\n0 Githzerai\n1 Human\n"));
+        w.Resources.AddFirst(source);
+        var gith = new Creature { Race = 0 };
+        gith.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc" };
+        Assert.True(gith.IsPC);
+        Assert.Equal("limbo", ForkPlanes.HomeOf(w, gith));
+        Assert.True(ForkPlanes.IsExtraplanar(w, gith, "material"));
+        var pcOutsider = new Creature { Race = Outsider };
+        pcOutsider.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc2" };
+        Assert.Equal("material", ForkPlanes.HomeOf(w, pcOutsider));
+    }
+
+    [DataFact]
     public void ACreatureIsExtraplanarOffItsHomePlaneAndNobodyIsOnATransitivePlane()
     {
         var w = Make();
@@ -194,6 +211,68 @@ public class ForkPlanesTests
     }
 
     [DataFact]
+    public void ThePlaneHaksOutlandsHasAGateToEachOuterPlaneAndAMerchant()
+    {
+        if (!File.Exists(PlaneHak)) return;
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        rm.AddFirst(new ErfSource(PlaneHak));
+        var w = new World(rm);
+        Add(w, "town");
+        var outlands = ForkPlanes.Ensure(w, "outlands")!;
+        var gates = outlands.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
+        Assert.Equal(18, gates.Count);                                   // sixteen outer planes, the Material and Sigil
+        Assert.All(gates, g => Assert.True(g.Useable));
+        Assert.Contains(gates, g => g.Locals.Strings[ForkPlanePortals.PortalLocal] == "baator");
+        var merchant = Assert.Single(outlands.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.StoreLocal));
+        Assert.Single(outlands.Objects.OfType<Store>(), s => s.Tag == merchant.Locals.Strings[ForkPlanePortals.StoreLocal]);
+
+        var limbo = ForkPlanes.Ensure(w, "limbo")!;
+        Assert.True(ForkPlaneHazards.Stable(limbo, new Vector3(40, 40, 0)));
+        Assert.False(ForkPlaneHazards.Stable(limbo, new Vector3(5, 5, 0)));
+        var back = Assert.Single(limbo.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal));
+        Assert.Equal("outlands", back.Locals.Strings[ForkPlanePortals.PortalLocal]);
+        var fire = ForkPlanes.Ensure(w, "fire")!;
+        Assert.Equal("zh_g8_m_fire", Assert.Single(fire.Objects.OfType<Store>()).Locals.Strings[ForkPlanePortals.StockLocal]);
+
+        // Sigil: only its gate leads there, and it is the Outlands with normal magic, no natives and a ring of keyed doors
+        var sigilGate = Assert.Single(gates, g => g.Locals.Strings.ContainsKey(ForkPlanePortals.AreaLocal));
+        var c = Put(w, outlands, new Creature { Race = 6 });
+        Assert.DoesNotContain(ForkPlanes.Entries(w, "outlands"), e => e.Area?.SourceResRef == "owp_sigil");
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, sigilGate, c);
+        var sigil = c.Area!;
+        Assert.Equal("owp_sigil", sigil.SourceResRef);
+        Assert.Equal("outlands", ForkPlanes.Of(w, sigil));
+        Assert.Equal(0, ForkPlaneHazards.SpireMiles(sigil));
+        Assert.Empty(w.System<ForkPlaneSystem>().Encounters.TablesOf(sigil));
+        Assert.DoesNotContain(ForkPlanes.Entries(w, "outlands"), e => e.Area == sigil);       // plane shift never lands in Sigil
+        var doors = sigil.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
+        Assert.Equal(23, doors.Count);                                   // 22, and the inn's door G8 added later
+        Assert.Equal(20, doors.Count(d => d.Locals.Strings.ContainsKey(ForkPlanePortals.KeyLocal)));
+        Assert.Equal(2, sigil.Objects.OfType<Store>().Count());
+        var toOutlands = Assert.Single(doors, d => d.Locals.Strings.GetValueOrDefault(ForkPlanePortals.AreaLocal) == "owp_outlands");
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, toOutlands, c);
+        Assert.Same(outlands, c.Area);
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, sigilGate, c);
+        Assert.Same(sigil, c.Area);                                                          // the same Sigil, not a second one
+    }
+
+    [DataFact]
+    public void AStoreGetsItsPlanarWaresOnce()
+    {
+        var w = Make();
+        var a = Add(w, "town");
+        var s = new Store();
+        s.Locals.Strings[ForkPlanePortals.StockLocal] = "nw_wswls001; nw_waxbt001";
+        w.Register(s);
+        w.AddToArea(s, a, new Vector3(2, 2, 0), 0);
+        ForkPlanePortals.Stock(w, s);
+        ForkPlanePortals.Stock(w, s);
+        Assert.Equal(["nw_wswls001", "nw_waxbt001"], s.Inventory.Select(i => i.ResRef));
+        Assert.All(s.Inventory, i => Assert.True(i.Infinite));
+    }
+
+    [DataFact]
     public void TravelGoesToTheEntryNotesTheWayBackAndIsBarredByAnAnchor()
     {
         var w = Make();
@@ -223,6 +302,30 @@ public class ForkPlanesTests
 
         Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, c, "", gate, PlaneTravelFlags.IgnoreAnchor));   // a named entry tells the plane
         Assert.Same(hell, c.Area);
+    }
+
+    [DataFact]
+    public void AGemDragonsPlanarTravelGoesOnlyBetweenTheMaterialAndTheInnerPlanes()
+    {
+        var w = Make();
+        var town = Add(w, "town");
+        var fire = Add(w, "fire01", "fire");
+        Entry(w, fire, new Vector3(3, 3, 0));
+        var heaven = Add(w, "heaven01", "celestia");
+        Entry(w, heaven, new Vector3(3, 3, 0));
+        var dragon = Put(w, town, new Creature { Race = Human });
+        const PlaneTravelFlags gem = PlaneTravelFlags.MaterialInner | PlaneTravelFlags.Precise;
+
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, dragon, "celestia", flags: gem));   // an Outer Plane
+        Assert.Same(town, dragon.Area);
+        Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, dragon, "fire", flags: gem));
+        Assert.Same(fire, dragon.Area);
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, dragon, "celestia", flags: gem));   // inner to outer
+        dragon.Locals.Ints["PRC_DimAnch"] = 1;
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, dragon, "material", flags: gem));   // supernatural: anchored
+        dragon.Locals.Ints.Remove("PRC_DimAnch");
+        Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, dragon, "material", flags: gem));
+        Assert.Same(town, dragon.Area);
     }
 
     [DataFact]

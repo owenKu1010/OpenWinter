@@ -275,7 +275,35 @@ public class ClassPrerequisiteTests
     [InlineData("Requires one of: 闪避, 盗贼 (class), 精灵 (race), 躲藏 4.", "需要以下任一项：闪避, 盗贼（职业）, 精灵（种族）, 躲藏 4")]
     [InlineData("Requires 2 of: 善良 (domain), 战争 (domain).", "需要以下其中 2 项：善良（领域）, 战争（领域）")]
     [InlineData("Cannot be taken by a 盗贼.", "盗贼不能选择")]
+    // 接口 265: the rest of the server's prerequisite reasons.
+    [InlineData("Requires the ability to manifest level 2 powers.", "需要能展现 2 级异能")]
+    [InlineData("Requires the ability to cast level 2 arcane spells.", "需要能施放 2 级奥术")]
+    [InlineData("战士 levels past 20 need an epic character (level 21 or higher).", "战士超过 20 级的部分要史诗角色（21 级以上）。")]
+    [InlineData("You have broken your oath and need an atonement before taking 剑圣 levels.", "你破了誓言，要先赎罪才能再升剑圣。")]
+    [InlineData("Requires a power point reserve of at least 1.", "需要至少 1 点灵能点")]
+    [InlineData("Requires having once lost a level or ability points to an undead's draining.", "需要曾被不死生物吸走等级或属性值")]
+    [InlineData("Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.", "需要曾只用匕首、反曲刀或拳刃单挑击败可敬的对手")]
+    [InlineData("Requires having slain an illithid, alone or in a party of no more than six.", "需要曾独自或在不超过六人的队伍中杀死一只夺心魔")]
+    [InlineData("Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.", "需要曾独自在地底探索、一周内赚到半级经验，或一年不见阳光")]
+    [InlineData("Requires the alignment: LG or NG.", "需要阵营：守序善良 或 中立善良")]
+    [InlineData("Requires damage reduction 5/magic.", "需要伤害减免 5/魔法")]
+    [InlineData("Requires damage reduction 10/+3.", "需要伤害减免 10/+3")]
+    [InlineData("Requires STR 13.", "需要力量 13")]
+    [InlineData("Requires a base Will save of 5.", "需要基础意志豁免 5")]
+    [InlineData("Requires sneak attack +2d6.", "需要偷袭 +2d6")]
+    [InlineData("That class is for another race.", "这是别的种族的职业。")]
+    [InlineData("The levels of your race's class must be finished first.", "要先升完你种族的职业等级。")]
+    [InlineData("A race's class is begun at first level.", "种族职业只能从 1 级开始。")]
+    [InlineData("Your race begins in its own class.", "你的种族要从自己的种族职业开始。")]
     public void TheNewRefusalsReadInChinese(string english, string chinese) => Assert.Equal(chinese, ClassReasonText.Chinese(english));
+
+    /// <summary>接口 265: a level-up error line is a class reason in Chinese, or else the UI's own translation.</summary>
+    [Fact]
+    public void ALevelUpErrorLineIsWordedInChinese()
+    {
+        Assert.Equal("需要能施放 2 级奥术", ClassReasonText.Line("Requires the ability to cast level 2 arcane spells.", s => "x"));
+        Assert.Equal("还有技能点", ClassReasonText.Line("Skill points left", s => s == "Skill points left" ? "还有技能点" : s));
+    }
 
     [DataFact]
     public void AFeatMakesAClassAFavouredOneWhileItsDeityIsKept()

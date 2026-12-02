@@ -62,6 +62,10 @@ public class ForkSenseSpellTests
             Assert.Equal(ForkSenseSpells.Jump, Assert.Single(felt).Item3);
             ForkSenseSpells.SpellUsed(w, dragon, Haste);                         // not its own
             Assert.Single(felt);
+            // Walking through a door or transition moves as far, but is not a jump.
+            felt.Clear();
+            w.Jump(mage, new Location(area.Id, new(46, 15, 0), 0), teleport: false);
+            Assert.Empty(felt);
         }
         finally { ForkSenseSpells.Felt -= Note; }
     }

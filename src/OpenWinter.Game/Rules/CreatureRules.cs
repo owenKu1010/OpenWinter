@@ -436,7 +436,7 @@ public static partial class CreatureRules
     public static int BaseAttackBonus(World w, Creature c)
     {
         if (c.Overrides is { BaseAttackBonus: > 0 } o) return o.BaseAttackBonus;
-        if (FamiliarStats.MasterOf(w, c) is { } master) return BaseAttackBonus(w, master);
+        if (FamiliarStats.BondMaster(w, c) is { } master) return BaseAttackBonus(w, master);
         var (pre, epic) = LevelSplit(c);
         int bab = 0;
         foreach (var (cls, lvl) in pre)
@@ -493,7 +493,7 @@ public static partial class CreatureRules
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) total += ClassTable(w, cls, "SavingThrowTable").GetInt(lvl - 1, SaveColumns[save]);
         total += epic / 2 + Combat.KensaiRules.Instilled(c, save);
-        return FamiliarStats.MasterOf(w, c) is { } master ? Math.Max(total, BaseSave(w, master, save)) : total;
+        return FamiliarStats.BondMaster(w, c) is { } master ? Math.Max(total, BaseSave(w, master, save)) : total;
     }
 
     /// <summary>
@@ -563,7 +563,7 @@ public static partial class CreatureRules
                 break;
             case NwRules.SaveTypeTrap:
                 if (Has(NwRules.FeatDeneirsEye)) b += R("DENEIRS_EYE_SAVE_BONUS", 2);
-                if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c);
+                if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);
                 break;
         }
         return b;
@@ -883,7 +883,7 @@ public static partial class CreatureRules
     public static int MaxHitPoints(World w, Creature c)
     {
         EnsureInit(w, c);
-        if (FamiliarStats.MasterOf(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
+        if (FamiliarStats.BondMaster(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
         return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp"));
     }
 
@@ -906,7 +906,7 @@ public static partial class CreatureRules
     public static void SyncHitPoints(World w, Creature c)
     {
         if (c.IsDead) return;
-        if (FamiliarStats.MasterOf(w, c) != null) { FamiliarStats.SyncHitPoints(w, c); return; }
+        if (FamiliarStats.BondMaster(w, c) != null) { FamiliarStats.SyncHitPoints(w, c); return; }
         int max = MaxHitPoints(w, c);
         if (max == c.MaxHitPoints) return;
         int delta = max - c.MaxHitPoints;
@@ -924,6 +924,7 @@ public static partial class CreatureRules
         }
         w.MarkChanged(c);
         if (FamiliarTables.IsPnp(w, c) && FamiliarStats.Of(w, c) is { } familiar) FamiliarStats.SyncHitPoints(w, familiar);
+        if (ForkPsicrystal.Of(w, c) is { } crystal) FamiliarStats.SyncHitPoints(w, crystal);
     }
 
     // ------------------------------------------------------------------ skills

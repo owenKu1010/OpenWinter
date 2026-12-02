@@ -65,7 +65,8 @@ public static partial class OpenWinterPlugin
     /// <summary>
     /// PlaneTravel (push the leader, the plane, the entry or an invalid object for the plane's own, the flags, the
     /// radius in metres; pops 1 gone, -1 no such plane, -2 blocked, -3 unwilling, -4 a bad argument). Flags: 1 arrive at
-    /// the entry exactly, 2 take the other players along, 4 a dimensional anchor doesn't hold.
+    /// the entry exactly, 2 take the other players along, 4 a dimensional anchor doesn't hold, 8 only between the Material
+    /// Plane and an Inner Plane (a gem dragon's planar travel; anywhere else -2).
     /// </summary>
     [NwnxFunc("OpenWinter", "PlaneTravel")]
     static void PlaneTravel(NwnxCall n)

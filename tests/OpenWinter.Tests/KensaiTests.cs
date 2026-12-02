@@ -24,7 +24,7 @@ public class KensaiTests
     const int Claw = 69, Fire = 256, Sonic = 2048;
     const int FocusUnarmed = 100;
 
-    static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int level, bool shared = false)
+    static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int level, bool shared = false, string sharedName = WeaponAbilities.Table)
     {
         var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Kensai");
@@ -56,7 +56,7 @@ public class KensaiTests
             + "18 KiFocus 1 1 0 0 **** **** **** **** 15 **** ****\n"
             + "19 SpellStoring 1 1 0 0 **** **** **** **** 16 **** ****\n");
         if (shared)                                                     // the same abilities in the shared table, rows moved, bits kept
-            Table(WeaponAbilities.Table, "2DA V2.0\n\n   Label Cost Kind Align Group Type SubType CostValue Param Flag OnHit Kensai Soulbow Element Die\n"
+            Table(sharedName, "2DA V2.0\n\n   Label Cost Kind Align Group Type SubType CostValue Param Flag OnHit Kensai Soulbow Element Die\n"
                 + "0 Seeking 1 5 0 0 **** **** **** **** 6 **** **** 0 **** ****\n"
                 + "1 Disruption 2 4 0 0 **** **** **** **** 4 **** 7 **** **** ****\n"
                 + "2 Wounding 2 1 0 0 **** **** **** **** 3 **** 6 **** **** ****\n"
@@ -434,6 +434,18 @@ public class KensaiTests
         Assert.Equal(new[] { 7, 5 }, new[] { set.Row(Flaming - 1), set.Row(FlamingBurst - 1) });
         var bow = WeaponAbilities.Of(w, "Soulbow");
         Assert.Equal(new[] { 0, 7, 5 }, new[] { bow.Row(0), bow.Row(1), bow.Row(2) });
+    }
+
+    [DataFact]
+    public void TheSharedTableIsStillFoundUnderItsLongNameOrThatNameCutTo16()
+    {
+        Assert.True(WeaponAbilities.Table.Length <= 16);                    // a V1.0 HAK keeps 16 characters
+        foreach (var name in new[] { WeaponAbilities.LongTable, "fork_weaponabili" })
+        {
+            var (f, _, w, _) = Setup(10, shared: true, sharedName: name); using var __ = f;
+            var set = WeaponAbilities.Of(w, KensaiRules.Column, KensaiRules.Table);
+            Assert.Equal(new[] { 7, 5 }, new[] { set.Row(Flaming - 1), set.Row(FlamingBurst - 1) });
+        }
     }
 
     [DataFact]

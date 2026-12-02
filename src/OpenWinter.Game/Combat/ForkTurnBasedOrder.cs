@@ -105,8 +105,11 @@ public sealed class ForkTurnOrder
         if (Current == id) EndTurn();
     }
 
-    /// <summary>Starts the next turn in order. Null while one is under way, or with nobody left.</summary>
-    public Entry? NextTurn()
+    /// <summary>
+    /// Starts the next turn in order. Null while one is under way, or with nobody left. When a new round begins, those
+    /// <paramref name="goesFirst"/> picks (接口 256) move to the head of the order (<see cref="MoveToFront"/>).
+    /// </summary>
+    public Entry? NextTurn(Func<uint, bool>? goesFirst = null)
     {
         if (Current != 0 || Entries.Count == 0) return null;
         for (int guard = 0; guard < 3; guard++)
@@ -118,8 +121,23 @@ public sealed class ForkTurnOrder
             }
             Round++;
             Cursor = 0;
+            if (goesFirst != null)
+                foreach (var e in Entries.Where(e => goesFirst(e.Id)).Reverse().ToList()) MoveToFront(e.Id);
         }
         return null;
+    }
+
+    /// <summary>
+    /// 接口 256: between rounds, a combatant's initiative becomes the highest (one above the head's), so it acts first in
+    /// the coming round; that stays its place, as after delaying.
+    /// </summary>
+    public bool MoveToFront(uint id)
+    {
+        if (Current != 0 || Find(id) is not { } e) return false;
+        Entries.Remove(e);
+        if (Entries.Count > 0) (e.Total, e.Modifier) = (Math.Max(e.Total, Entries[0].Total + 1), Entries[0].Modifier);
+        Place(e, 0);
+        return true;
     }
 
     Entry Take(Entry e)

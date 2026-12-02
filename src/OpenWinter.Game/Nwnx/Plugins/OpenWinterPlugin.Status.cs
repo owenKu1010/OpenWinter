@@ -28,6 +28,41 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 
+    static string[] StatusParts(string joined) => joined.Length == 0 ? [] : joined.Split('|');
+
+    /// <summary>
+    /// StatusArgs (request 247; push the creature, the id of a row told with StatusSet, what fills {0}, {1}… of its
+    /// title joined with "|", the same for its value; pops 1, 2 not a creature or no id, 3 no such row).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "StatusArgs")]
+    static void StatusArgs(NwnxCall n)
+    {
+        string value = n.PopString(), title = n.PopString(), id = n.PopString();
+        if (n.PopObject<Creature>() is not { } c || id.Length == 0) { n.Push(2); return; }
+        var status = n.World.System<ForkStatus>();
+        if (status.Told(c, id) is not { } row) { n.Push(3); return; }
+        status.Tell(c, row with { TitleArgs = StatusParts(title), ValueArgs = StatusParts(value) });
+        n.Push(1);
+    }
+
+    /// <summary>
+    /// StatusAim (request 247; push the creature, the id of a row told with StatusSet, the feat a press uses, its
+    /// sub-feat, the number handed to its script, the object it is aimed at or invalid for none; pops 1, 2 not a
+    /// creature or no id, 3 no such row). The row becomes a button.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "StatusAim")]
+    static void StatusAim(NwnxCall n)
+    {
+        var target = n.PopObject<GameObject>();
+        int arg = n.PopInt(), sub = n.PopInt(), feat = n.PopInt();
+        string id = n.PopString();
+        if (n.PopObject<Creature>() is not { } c || id.Length == 0) { n.Push(2); return; }
+        var status = n.World.System<ForkStatus>();
+        if (status.Told(c, id) is not { } row) { n.Push(3); return; }
+        status.Tell(c, row with { Kind = StatusKind.Action, Feat = feat, Sub = sub, Arg = arg, TargetId = target?.Id ?? 0, Target = target != null ? 1 : 0 });
+        n.Push(1);
+    }
+
     /// <summary>StatusClear (push the creature, the row's id or "" for every row scripts told; pops 1, or 2 not a creature).</summary>
     [NwnxFunc("OpenWinter", "StatusClear")]
     static void StatusClear(NwnxCall n)

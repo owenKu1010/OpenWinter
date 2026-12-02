@@ -225,6 +225,8 @@ public static class WalkmeshBuilder
         {
             switch (o)
             {
+                case Placeable p when Blocks(p) && ForkWall.AddFootprint(wm, p):
+                    break;
                 case Placeable p when Blocks(p) && world.Models.GetWalkmesh(placeables.Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk:
                     wm.SetPlaceableOwner((int)p.Id);
                     Add(wm, surfaces, pwk, Placement(p.Position, p.Facing), onlyWalkmeshNodes: false, owner: (int)p.Id);
@@ -259,7 +261,9 @@ public static class WalkmeshBuilder
             if (area.IsDestroyed) continue;
             var wm = area.Walkmesh;
             bool changed = wm.RemoveOwner((int)p.Id);
-            if (area == p.Area && !p.IsDestroyed && !p.Destroying && Blocks(p)
+            if (area == p.Area && !p.IsDestroyed && !p.Destroying && Blocks(p) && ForkWall.AddFootprint(wm, p))
+                changed = true;
+            else if (area == p.Area && !p.IsDestroyed && !p.Destroying && Blocks(p)
                 && world.Models.GetWalkmesh(world.Resources.TwoDA("placeables").Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk)
             {
                 wm.SetPlaceableOwner((int)p.Id);

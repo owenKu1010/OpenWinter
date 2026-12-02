@@ -422,7 +422,7 @@ public sealed class MoveAction : GameAction
         {
             Movement.Stop(c);
             if (!JumpOnTimeout) return ActionStatus.Failed;
-            world.Jump(c, new Location(c.Area.Id, goal, c.FacingDegrees));
+            world.Jump(c, new Location(c.Area.Id, goal, c.FacingDegrees), teleport: false);
             if (c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)) c.Actions.Insert(1, new WaitAction { Remaining = 0.75f });
             return ActionStatus.Done;
         }
