@@ -166,7 +166,17 @@ public static class ForkStack
     }
 
     static bool Offends(World w, Item item, int bit) => bit == EquipSlot.Chest
-        ? IsMetal(item, CreatureRules.ArmourItemAC(w, item)) : item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) > 0;
+        ? IsMetal(item, CreatureRules.ArmourItemAC(w, item)) : IsMetalShield(item);
+
+    /// <summary>baseitems.2da rows of the game's small and large shields: their cost and weight (9 gp 6 lb, 20 gp 15 lb)
+    /// are the PHB's light and heavy steel shields (p.123), while the tower shield is the PHB's great wooden shield.</summary>
+    public const int SmallShield = 14, LargeShield = 56;
+
+    /// <summary>The item's own word (OW_METAL 1, or -1 for a wooden one) first; otherwise the small and large shields are
+    /// steel and everything else in the left hand (the tower shield, a weapon) is not metal.</summary>
+    public static bool IsMetalShield(Item item) =>
+        item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) is not 0 and var said
+            ? said > 0 : item.BaseItem is SmallShield or LargeShield;
 
     /// <summary>Whether the armour takes this feat away: a feat with a spell that such a class grants, or one it stacks levels for.</summary>
     public static bool ArmourForbids(World w, Creature c, int feat)
@@ -232,6 +242,11 @@ public static class ForkStack
         if (level <= 0) return;
         companion.Abilities[NwRules.AbilityInt] = Math.Max(companion.Abilities[NwRules.AbilityInt], 5 + (level + 1) / 2);
         if (!companion.Feats.Contains(FeatImprovedEvasion)) companion.Feats.Add(FeatImprovedEvasion);
+        // Empathic link, speak with master, speak with animals of its kind (PHB p.53; request 176: the engine acts on
+        // these under the tabletop rules only, so they are set under both)
+        master.Locals.Ints[ForkFamiliarBond.LinkLocal] = 1;
+        companion.Locals.Ints[ForkFamiliarBond.MasterLocal] = 1;
+        companion.Locals.Ints[ForkFamiliarBond.KindLocal] = ForkFamiliarBond.AppearanceBase + companion.AppearanceType;
         if (companion.Race == RaceMagicalBeast) return;
         companion.Locals.Ints[RaceLocal] = companion.Race;
         companion.Race = RaceMagicalBeast;

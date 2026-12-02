@@ -244,14 +244,21 @@ public class ForkStackTests
     }
 
     [Fact]
-    public void AMetalShieldCountsToo()
+    public void SmallAndLargeShieldsAreSteelAndTheTowerShieldIsWood()
     {
         var w = Make();
         var c = Make(w, (Druid, 3), (Hierophant, 1));
         var shield = new Item { BaseItem = 14, Template = new GffStruct(0) };
         c.Equipment[EquipSlot.LeftHand] = shield;
-        Assert.False(ForkStack.ArmourForbidden(w, c));                      // shields carry no material of their own
-        shield.Locals.Ints[ForkWeatherSystem.MetalLocal] = 1;
+        Assert.True(ForkStack.ArmourForbidden(w, c));                       // small shield = light steel shield
+        shield.Locals.Ints[ForkWeatherSystem.MetalLocal] = -1;              // a blueprint marked wooden
+        Assert.False(ForkStack.ArmourForbidden(w, c));
+        c.Equipment[EquipSlot.LeftHand] = new Item { BaseItem = 56, Template = new GffStruct(0) };
+        Assert.True(ForkStack.ArmourForbidden(w, c));                       // large shield = heavy steel shield
+        var tower = new Item { BaseItem = 57, Template = new GffStruct(0) };
+        c.Equipment[EquipSlot.LeftHand] = tower;
+        Assert.False(ForkStack.ArmourForbidden(w, c));                      // the tower shield is wooden
+        tower.Locals.Ints[ForkWeatherSystem.MetalLocal] = 1;                // a steel tower shield (Races of Stone)
         Assert.True(ForkStack.ArmourForbidden(w, c));
     }
 
@@ -270,6 +277,10 @@ public class ForkStackTests
         Assert.Contains(212, beast.Feats);
         Assert.Equal(19, beast.Race);
         Assert.Equal(0, CreatureRules.SpellResistance(w, beast));           // from master level 11
+        // empathic link, speak with master, speak with animals of its kind (request 176)
+        Assert.Equal(1, master.Locals.Ints["OW_EMPATHIC_LINK"]);
+        Assert.Equal(1, beast.Locals.Ints["OW_SPEAK_MASTER"]);
+        Assert.Equal(1000 + beast.AppearanceType, beast.Locals.Ints["OW_SPEAK_KIND"]);
 
         master.Classes.First(x => x.Class == Hierophant).Level = 8;
         Assert.Equal(16, CreatureRules.SpellResistance(w, beast));
