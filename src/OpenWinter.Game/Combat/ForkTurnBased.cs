@@ -20,7 +20,6 @@ public sealed partial class ForkTurnBased : IWorldSystem
     public ForkTurnBased(World world)
     {
         _world = world;
-        world.RuleStep = RuleSeconds;
     }
 
     public static bool Enabled(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(Switch) == 1;
@@ -53,6 +52,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
         _order.Start(fighters.Select(x => (x.Creature.Id, combat.InitiativeModifier(x.Creature), x.Aware)), combat.Dice);
         foreach (var (c, _) in fighters) TurnEconomy.ResetForEncounter(c);
         _ruleStart = _world.RuleTime;
+        HoldRules(true);
         return true;
     }
 
@@ -76,6 +76,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
             if (_world.Get<Creature>(e.Id) is { } c) TurnEconomy.NewRound(c);
         _order = null;
         _area = 0;
+        HoldRules(false);
     }
 
     /// <summary>

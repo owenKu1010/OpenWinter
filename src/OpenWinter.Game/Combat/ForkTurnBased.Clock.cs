@@ -20,8 +20,22 @@ public sealed partial class ForkTurnBased
     /// <summary>The rule time of the turn under way; the rule clock as it is without an encounter.</summary>
     public double RuleTarget => _order == null ? _world.RuleTime : _ruleStart + _order.Elapsed;
 
-    /// <summary><see cref="World.RuleStep"/>: all of the step without an encounter; with one, only up to the turn under way.</summary>
-    float RuleSeconds(float dt) => _order == null ? dt : (float)Math.Max(0, RuleTarget - _world.RuleTime);
+    /// <summary><see cref="World.RuleStep"/>, set only while an encounter is on: the rule clock goes only up to the turn under way.</summary>
+    float RuleSeconds(float dt)
+    {
+        if (_order != null) return (float)Math.Max(0, RuleTarget - _world.RuleTime);
+        HoldRules(false);
+        return dt;
+    }
+
+    // The rule clock is held only during an encounter: without one World.RuleStep stays null, so that what keys on it
+    // (World.AfterAction, a script's short DelayCommand) is as it ever was.
+    void HoldRules(bool on)
+    {
+        bool mine = _world.RuleStep is { } f && ReferenceEquals(f.Target, this);
+        if (on && !mine) _world.RuleStep = RuleSeconds;
+        else if (!on && mine) _world.RuleStep = null;
+    }
 
     /// <summary>
     /// Who fights when <paramref name="a"/> turns on <paramref name="b"/>: the two of them, then, of the living creatures in the

@@ -85,6 +85,8 @@ public class ForkTurnEncounterTests
         WorldSnapshot.Apply(g.Server.World, snapshot);
         var restored = g.Server.World.System<ForkTurnBased>();
         Assert.Equal(turns.RuleTarget, restored.RuleTarget, 4);
+        // The rule clock is held again from the first step after loading (that one step may still run with time).
+        Run(g.Server.World, 0.05);
         double r = g.Server.World.RuleTime;
         // Still held after loading. (Nobody plays the loaded creatures here, so their turns would pass after IdleSeconds.)
         Run(g.Server.World, 0.4);
