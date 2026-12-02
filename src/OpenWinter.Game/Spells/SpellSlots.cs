@@ -31,6 +31,8 @@ public sealed class SpellSlot
     /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
     public int Augment2, Choice, Amount;
     public string? Script;
+    /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
+    public int Options, Overchannel;
 }
 
 /// <summary>

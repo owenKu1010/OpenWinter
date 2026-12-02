@@ -2642,6 +2642,9 @@ Hide stored	不显示已收起的
 Hold Ctrl and click a spell (or maneuver) to hide it.	按住 Ctrl 点一个法术（或招式）把它收起来
 Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 Ctrl 点一个法术（或招式）把它放回列表
 Your familiar is already with you.	你的魔宠已经在你身边了。
+You can't cast divine spells or use your nature powers in metal armor.	穿着金属护甲时，你不能施展神术，也不能使用自然能力。
+Your nature powers return 24 hours after you took off the metal.	脱下金属护甲 24 小时后，你才能再施展神术、使用自然能力。
+Your animal companion is your familiar now; you can't call another.	你的动物伙伴已经是你的魔宠，不能再召唤魔宠。
 Your weapon takes both hands: the other hand's item is put away.	你的武器要用双手：另一只手的东西收起来了。
 Shield bash: on	盾击：开
 Shield bash: off	盾击：关
@@ -2809,6 +2812,11 @@ The hours will pass once every player has rested.	等所有玩家都休息完成
 Damage reduction	伤害减免
 On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
 Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。
+# J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
+Spellcasting class this level raises	这一级提升的施法职业
+Arcane spellcasting class this level raises	这一级提升的奥术施法职业
+Divine spellcasting class this level raises	这一级提升的神术施法职业
+This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.	这一级给你已有的一个施法职业加一级施法能力（每日法术数、已知法术、施法者等级）。
 You need a Charisma of 10 to use this.	需要魅力至少 10 才能使用。
 That is out of range.	超出距离了。
 You have no wings to fly with.	你没有可以飞行的翅膀。
@@ -2819,8 +2827,3 @@ You become a whirlwind.	你化为旋风。
 You take your humanoid form.	你回到类人形态。
 Only in whirlwind form.	只有旋风形态能用。
 You have already chosen your fey'ri gift.	你已经选过费瑞天赋了。
-# J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
-Spellcasting class this level raises	这一级提升的施法职业
-Arcane spellcasting class this level raises	这一级提升的奥术施法职业
-Divine spellcasting class this level raises	这一级提升的神术施法职业
-This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.	这一级给你已有的一个施法职业加一级施法能力（每日法术数、已知法术、施法者等级）。

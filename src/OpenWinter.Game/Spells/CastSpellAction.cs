@@ -351,13 +351,19 @@ public sealed partial class CastSpellAction : GameAction
 
     ActionStatus Approach(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature || Target == owner.Id) return ActionStatus.Done;
+        if (owner is not Creature) return ActionStatus.Done;
+        if (Target == owner.Id)
+        {
+            if (!_emitterAsked && !Fake && !IsItem) { _emitterAsked = true; Combat.ForkStack.BeforeCast(world, owner, Spell, owner); }   // a held charge is lost
+            return ActionStatus.Done;
+        }
         var point = AimPoint(world);
         float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
             _emitterAsked = true;
+            Combat.ForkStack.BeforeCast(world, owner, Spell, TargetObject(world));   // companion familiar delivers touch spells
             var (emitter, refusal) = Rules.ForkSpellEmitter.Begin(world, owner, Spell, TargetObject(world), point, range);
             if (refusal != null) { Feedback(world, owner, refusal); return ActionStatus.Failed; }
             _emitter = emitter?.Id ?? GameObject.InvalidId;
@@ -800,7 +806,7 @@ public sealed partial class CastSpellAction : GameAction
                 if (prop != null) world.Inventory.UseItemProperty(caster, item, prop, Target, info.TargetLocation, DecrementCharges);
                 return;
             }
-            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
             if (IsPower) info.PowerPoints = _slot!.Points;
             string? script = IsPower ? _slot!.Script : null;
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
@@ -815,11 +821,15 @@ public sealed partial class CastSpellAction : GameAction
                     if (world.Get(Target) is { } touched && touched.Area == emitter.Area
                         && (touched == emitter || Vector3.Distance(touched.Position, emitter.Position) <= Rules.ForkSpellEmitter.Reach))
                         Rules.ForkSpellEmitter.Deliver(world, emitter, touched);
+                    else if (tag == Combat.ForkStack.DeliverTag) Combat.ForkStack.Delivering(world, emitter, world.Get(Target), Spell);
                     return;
                 }
             }
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
+            if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
+                world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
+            if (caster is Creature master) Combat.ForkStack.Share(world, master, info, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);
@@ -1006,6 +1016,14 @@ public sealed partial class CastSpellAction : GameAction
             if (applies) chance += e.Ints[0];
         }
         chance = Math.Clamp(chance, 0, 100);
+        // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
+        if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
+            && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
+            && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
+        {
+            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);
+            return true;
+        }
         return chance > 0 && Random.Shared.Next(100) < chance;
     }
 
