@@ -10,6 +10,8 @@ namespace OpenWinter.Game.Rules;
 public static partial class CreatureRules
 {
     public const float HumanSpeedFeet = 30f;
+    /// <summary>On a creature: feet added to its land speed while it stands on frozen land (<see cref="Terrain.Frozen"/>; request 124, Ice Skate).</summary>
+    public const string IceSpeedLocal = "OW_SPEED_ICE";
 
     /// <summary>The race's land speed in feet per round.</summary>
     public static int RaceSpeedFeet(World world, Creature c)
@@ -33,6 +35,7 @@ public static partial class CreatureRules
     {
         if (!Tabletop(world)) return RaceSpeedFeet(world, c);
         int feet = world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet;
+        if (c.Locals.Ints.GetValueOrDefault(IceSpeedLocal) is > 0 and var skates && ForkTerrain.Of(world, c) == Terrain.Frozen) feet += skates;
         int armour = ArmourBaseAC(world, c);
         bool byClass = world.Pnp(PnpRule.ClassSpeed);
         if (byClass && armour < HeavyArmour && c.LoadStage < 2 && HasFeat(world, c, FeatBarbarianSpeed, ignoreUses: true)) feet += 10;

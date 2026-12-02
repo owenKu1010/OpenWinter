@@ -9,8 +9,8 @@ public sealed partial class CreatureCombatRules
 {
     /// <summary>
     /// Damage of a hit by DAMAGE_TYPE_*. The weapon's dice, Strength, enhancement, specialisation, Power Attack,
-    /// favoured enemy, the weapon's (or ammunition's, or gloves') damage properties and damage effects are rolled
-    /// once per critical multiplier; sneak attack, massive criticals, overwhelming critical, Bane of Enemies and
+    /// favoured enemy, the weapon's (or ammunition's, or gloves') damage properties (under the tabletop rules only
+    /// their fixed amounts; their dice once) and damage effects are rolled once per critical multiplier; sneak attack, massive criticals, overwhelming critical, Bane of Enemies and
     /// Dirty Fighting are not multiplied. Penalties come off last and a hit always deals at least 1.
     /// </summary>
     public DamageRoll Damage(AttackContext a, bool critical)
@@ -33,12 +33,16 @@ public sealed partial class CreatureCombatRules
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
         int bonusTotal = 0;
+        bool pnp = ForkClassRules.Pnp(_w);
         for (int m = 0; m < mult; m++)
         {
             d.Add(baseType, DifficultyDice(a, s) + perRoll);
-            foreach (var (type, amount) in ItemDamageBonuses(source, a, baseType)) d.Add(type, amount);
+            // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
+            // its flat amounts still multiply. The classic rules roll them all again, as the original does.
+            bool flatOnly = pnp && m > 0;
+            foreach (var (type, amount) in ItemDamageBonuses(source, a, baseType, flatOnly)) d.Add(type, amount);
             if (KensaiRules.Launcher(a) is { } launcher)
-                foreach (var (type, amount) in ItemDamageBonuses(launcher, a, baseType)) d.Add(type, amount);
+                foreach (var (type, amount) in ItemDamageBonuses(launcher, a, baseType, flatOnly)) d.Add(type, amount);
             bonusTotal += EffectDamage(a, d, baseType, _w.Limits.DamageBonus - bonusTotal);
         }
 
@@ -181,6 +185,7 @@ public sealed partial class CreatureCombatRules
                 return (t.GetInt(pick.CostTableValue, "NumDice"), t.GetInt(pick.CostTableValue, "Die"));
             }
         }
+        if (s.Wield == ForkShieldBash.WieldShield && s.NumDice == 1) return ForkShieldBash.Dice(s.Die, c.Size);
         return (s.NumDice, s.Die);
     }
 
@@ -222,7 +227,7 @@ public sealed partial class CreatureCombatRules
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
-        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
+        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
         return str;
     }
 
@@ -249,7 +254,7 @@ public sealed partial class CreatureCombatRules
     bool UsesTwoHands(Creature c, WeaponStats s)
     {
         if (s.Unarmed || s.Creature) return false;
-        if (TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
+        if (TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
         if (s.Wield != WieldOneHandedItem) return false;
         var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         if (off == null) return true;
@@ -262,7 +267,7 @@ public sealed partial class CreatureCombatRules
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
-        if (a.Ranged || !c.IsPC) return 0;
+        if (a.Ranged || !c.HasPlayer) return 0;
         // DND3R：猛力攻击挡位 → 伤害 +N（双手 / 两用双手 +2N，轻型武器 +0）
         int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
         if (paStep > 0)
@@ -302,14 +307,18 @@ public sealed partial class CreatureCombatRules
         return n <= 0 ? die : dice.Roll(n, die);
     }
 
-    /// <summary>Damage bonus properties of an item that apply against the target, by type (the best of each type).</summary>
-    public Dictionary<int, int> ItemDamageBonuses(Item? item, AttackContext a, int baseType)
+    /// <summary>
+    /// Damage bonus properties of an item that apply against the target, by type (the best of each type). With
+    /// <paramref name="flatOnly"/>, only those of a fixed amount (iprp_damagecost NumDice 0).
+    /// </summary>
+    public Dictionary<int, int> ItemDamageBonuses(Item? item, AttackContext a, int baseType, bool flatOnly = false)
     {
         var result = new Dictionary<int, int>();
         void Take(int typeRow, int costRow)
         {
             int bits = ItemPropertyRules.DamageTypeBits(typeRow);
             if (bits == 0) return;
+            if (flatOnly && _w.Resources.TwoDA("iprp_damagecost").GetInt(costRow, "NumDice", 0) > 0) return;
             if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
             int amount = RollDamageCost(a.Dice, costRow);
             result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
@@ -341,7 +350,7 @@ public sealed partial class CreatureCombatRules
         int added = 0;
         foreach (var e in a.Attacker.Effects)
         {
-            if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target)) continue;
+            if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
             if (added >= limit) break;
             int type = e.Ints[1];
             bool physical = type == CombatK.DamageBaseWeapon || type == 0 || (type & CombatK.PhysicalDamage) != 0;

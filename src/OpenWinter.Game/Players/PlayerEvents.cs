@@ -24,6 +24,8 @@ public static class PlayerEvents
         world.RunEvent(world.Module, "Mod_OnPlrGuiEvt", new EventContext());
     }
 
+    public const string PickTooFar = "That is too far away.";
+
     /// <summary>
     /// Raises the module OnPlayerTarget after EnterTargetingMode. Pass the area
     /// as target for ground clicks, or InvalidId when the player cancelled.

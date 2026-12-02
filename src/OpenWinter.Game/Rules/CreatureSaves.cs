@@ -210,6 +210,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
+        rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         var skills = w.Resources.TwoDA("skills");

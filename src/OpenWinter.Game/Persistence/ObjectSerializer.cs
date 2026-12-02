@@ -99,6 +99,9 @@ public static partial class ObjectSerializer
         Sync(s, "Charges", GffType.Byte, it.Charges, 0);
         Sync(s, "Cost", GffType.DWord, it.Cost, 0);
         Sync(s, "AddCost", GffType.DWord, it.AddCost, 0);
+        // What NWNX_Item_SetWeight and SetBaseGoldPieceValue set stays with the item (a fork addition, request 190).
+        Sync(s, Item.WeightField, GffType.Int, it.WeightOverride, -1);
+        Sync(s, Item.BaseValueField, GffType.Int, it.BaseValueOverride ?? -1, -1);
         Sync(s, "Identified", GffType.Byte, it.Identified ? 1 : 0, 1);
         Sync(s, "Stolen", GffType.Byte, it.Stolen ? 1 : 0, 0);
         Sync(s, "Cursed", GffType.Byte, it.Cursed ? 1 : 0, 0);

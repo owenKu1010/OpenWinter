@@ -1,0 +1,74 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Skills;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// Feinting in combat (tabletop rules; PHB p.68, p.95): the feinter's Bluff check against the target's Sense Motive
+/// check plus its base attack bonus. On success the target loses its Dexterity bonus to AC against the feinter's next
+/// melee attack (local object OW_FEINT_BY on the target, as before). −4 against a nonhumanoid, −8 against a creature
+/// of animal Intelligence (1–2); a nonintelligent creature can't be feinted.
+///
+/// The game has no Sense Motive skill: the target rolls d20 + base attack bonus + its Wisdom modifier + the ranks of
+/// the skills.2da row named by the module int OW_SENSE_MOTIVE_SKILL (when one is set) + its local int
+/// OW_SENSE_MOTIVE (a bonus or penalty a script lends). The feinter adds its local int OW_FEINT_BONUS to its Bluff,
+/// and with local int OW_FEINT_TAKE10 = 1 takes 10 instead of rolling.
+/// A standard action, a move action with Improved Feint (fork_maneuver.2da Kind ImprovedFeint); the feinter's local
+/// int OW_FEINT_COST (a TurnEconomy number: 1 standard, 2 move, 3 swift, 5 free) overrides either.
+/// </summary>
+public sealed partial class CombatSystem
+{
+    public const string FeintBonusLocal = "OW_FEINT_BONUS", FeintTakeTenLocal = "OW_FEINT_TAKE10", FeintCostLocal = "OW_FEINT_COST",
+        SenseMotiveLocal = "OW_SENSE_MOTIVE", SenseMotiveSkillVariable = "OW_SENSE_MOTIVE_SKILL", MindlessLocal = "OW_MINDLESS";
+
+    /// <summary>The penalty to feint <paramref name="target"/>: 0, −4 or −8; null when it can't be feinted at all.</summary>
+    public int? FeintPenalty(Creature target)
+    {
+        int intel = CreatureRules.AbilityScore(_world, target, NwRules.AbilityInt, baseOnly: true);   // its wit, not drained below 3
+        if (intel <= 0 || target.Locals.Ints.GetValueOrDefault(MindlessLocal) == 1 || target.Race is CombatK.RaceConstruct or CombatK.RaceVermin or CombatK.RaceOoze)
+            return null;
+        if (intel <= 2) return -8;
+        return IsHumanoid(target) ? 0 : -4;
+    }
+
+    /// <summary>Humanoid races: the player races and the goblinoid, orc and reptilian humanoids.</summary>
+    static bool IsHumanoid(Creature c) => c.Race is <= 6 and >= 0 or CombatK.RaceGoblinoid or CombatK.RaceOrc or CombatK.RaceReptilian;
+
+    /// <summary>The target's side of the check, before the d20.</summary>
+    public int SenseMotive(Creature target)
+    {
+        int total = CreatureRules.BaseAttackBonus(_world, target) + CreatureRules.AbilityModifier(_world, target, NwRules.AbilityWis)
+            + target.Locals.Ints.GetValueOrDefault(SenseMotiveLocal);
+        int skill = _world.Module.Locals.Ints.GetValueOrDefault(SenseMotiveSkillVariable, -1);
+        if (skill >= 0) total += Math.Max(0, CreatureRules.SkillRank(_world, target, skill, baseOnly: true));
+        return total;
+    }
+
+    /// <summary>What a feint costs <paramref name="c"/> (TurnEconomy).</summary>
+    public int FeintCost(Creature c)
+    {
+        int cost = c.Locals.Ints.GetValueOrDefault(FeintCostLocal);
+        if (cost > 0) return cost;
+        return ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedFeint) ? TurnEconomy.Move : TurnEconomy.Standard;
+    }
+
+    /// <summary>
+    /// <paramref name="c"/> feints <paramref name="target"/>: rolls the checks, tells both, and on success marks the
+    /// target (OW_FEINT_BY). False when it fails or can't be done.
+    /// </summary>
+    public bool Feint(Creature c, Creature target, bool? takeTen = null)
+    {
+        if (FeintPenalty(target) is not { } penalty) { ForkManeuvers.Tell(_world, c, "The target can't be feinted."); return false; }
+        bool ten = takeTen ?? c.Locals.Ints.GetValueOrDefault(FeintTakeTenLocal) == 1;
+        int bluff = Math.Max(0, CreatureRules.SkillRank(_world, c, SkillIds.Bluff));
+        int die = ten ? 10 : Dice.Roll(20), mine = die + bluff + penalty + c.Locals.Ints.GetValueOrDefault(FeintBonusLocal);
+        int theirDie = Dice.Roll(20), theirs = theirDie + SenseMotive(target);
+        bool won = mine > theirs || (mine == theirs && bluff > SenseMotive(target));
+        if (won) target.Locals.Objects[ForkClassRules.FeintByLocal] = c.Id;
+        string text = $"Feint : {die} + {mine - die} = {mine} vs {theirDie} + {theirs - theirDie} = {theirs} : {(won ? "success" : "failure")}";
+        ForkManeuvers.Tell(_world, c, text);
+        ForkManeuvers.Tell(_world, target, text);
+        return won;
+    }
+}

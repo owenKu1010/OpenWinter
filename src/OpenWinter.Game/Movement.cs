@@ -41,7 +41,7 @@ public static class Movement
         // A walking speed cap (NWNX_Creature_SetWalkRateCap) holds walking creatures to it whatever their speed effects.
         if (walking && c.Overrides?.WalkRateCap is float cap) speed = MathF.Min(speed, cap);
         // After a 5-foot step a fighter moves no further that round.
-        if (rooted && Combat.FiveFootStep.Rooted(world, c)) return 0;
+        if (rooted && (Combat.FiveFootStep.Rooted(world, c) || Combat.CombatSystem.GrappleRoots(world, c))) return 0;
         return speed;
     }
 

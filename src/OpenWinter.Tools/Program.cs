@@ -493,7 +493,7 @@ switch (cmd)
             {
                 if (models.Get(name) is not { } m) continue;
                 foreach (var dp in m.Parts.Where(p => p.Mesh is { IsDangly: true }))
-                    Console.WriteLine($"{row} {name}: danglymesh {dp.Name}");
+                    Console.WriteLine($"{row} {name}: danglymesh {dp.Name} displacement={dp.Mesh!.DanglyDisplacement} tightness={dp.Mesh.DanglyTightness} period={dp.Mesh.DanglyPeriod} constraints={dp.Mesh.DanglyConstraints.Length}/{dp.Mesh.Vertices.Length} max={dp.Mesh.DanglyConstraints.DefaultIfEmpty(0).Max()}");
                 var anims = models.AllAnimations(m).ToList();
                 if (anims.Count == 0) continue;
                 string root = anims.Select(a => a.Animation.Root).FirstOrDefault() ?? "";

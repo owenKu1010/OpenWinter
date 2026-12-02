@@ -48,6 +48,8 @@ public sealed partial class InventorySystem
             Charges = src.Charges,
             Cost = src.Cost,
             AddCost = src.AddCost,
+            WeightOverride = src.WeightOverride,
+            BaseValueOverride = src.BaseValueOverride,
             Infinite = src.Infinite,
             HiddenWhenEquipped = src.HiddenWhenEquipped,
             UseableOnGround = src.UseableOnGround,

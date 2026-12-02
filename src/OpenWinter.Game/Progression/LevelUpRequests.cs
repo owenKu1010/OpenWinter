@@ -24,13 +24,13 @@ public static class LevelUpRequests
             LevelChoice? auto = null;
             if (r.Bool("auto") && ProgressionRules.ClassExists(w, ch.Class)) ch = auto = PackageBuilder.Complete(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
             var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
-            w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), r.Player);
-            if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), r.Player);
+            w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), Me(r));
+            if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), Me(r));
             return;
         }
-        if (c != r.Player)
+        if (c != Me(r))
         {
-            w.Output?.Notify("levelup-data", c, Summary(w, c), r.Player);
+            w.Output?.Notify("levelup-data", c, Summary(w, c), Me(r));
             return;
         }
         // Opening the level-up window: NWNX_ON_CLIENT_LEVEL_UP_BEGIN; a skip keeps it shut.
@@ -40,14 +40,20 @@ public static class LevelUpRequests
         ev?.After();
     }
 
+    /// <summary>
+    /// The player's own character: a companion she drives under party control is levelled as her henchman, never as
+    /// herself (the module's switch, the manual choice and henchmen only still decide).
+    /// </summary>
+    static Creature Me(Request r) => Players.FamiliarPossession.Own(r.Player);
+
     /// <summary>The creature a request is about: the player, or the henchman it names. Null, with the player told why, when it may not.</summary>
     static Creature? Target(Request r)
     {
-        if (r.Element("target") is null) return r.Player;
-        var c = r.Obj<Creature>("target");
-        if (c == r.Player) return c;
-        if (HenchmanChoice.Refusal(r.World, r.Player, c) is not { } no) return c;
-        Result(r, c ?? r.Player, [no]);
+        // Driving a companion, an unnamed target is that companion, and it is asked for as her henchman.
+        var c = r.Element("target") is null ? r.Player : r.Obj<Creature>("target");
+        if (c == Me(r)) return c;
+        if (HenchmanChoice.Refusal(r.World, Me(r), c) is not { } no) return c;
+        Result(r, c ?? Me(r), [no]);
         return null;
     }
 
@@ -56,25 +62,25 @@ public static class LevelUpRequests
         ok = errors.Count == 0,
         errors = errors.Select(e => new { code = e.Code, message = e.Message }).ToArray(),
         level = c.TotalLevel,
-    }, r.Player);
+    }, Me(r));
 
     [ClientRequest("levelup-apply")]
     static void Apply(Request r)
     {
         if (Target(r) is not { } c) return;
         var ch = r.Element("choice") is { ValueKind: JsonValueKind.Object } json ? LevelChoice.FromJson(json) : new LevelChoice();
-        if (c != r.Player)
+        if (c != Me(r))
         {
             Result(r, c, LevelUp(r.World, c, ch));
             return;
         }
         // NWNX_ON_LEVEL_UP around the player's level-up; a skip refuses it.
-        var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_LEVEL_UP", r.Player);
+        var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_LEVEL_UP", Me(r));
         if (ev?.Before() == true) { ev.After(); return; }
-        var errors = LevelUp(r.World, r.Player, ch);
+        var errors = LevelUp(r.World, Me(r), ch);
         ev?.After();
-        Result(r, r.Player, errors);
-        if (errors.Count == 0) r.World.Output?.Notify("character-sheet", r.Player, CharacterRequests.Sheet(r.World, r.Player), r.Player);
+        Result(r, Me(r), errors);
+        if (errors.Count == 0) r.World.Output?.Notify("character-sheet", Me(r), CharacterRequests.Sheet(r.World, Me(r)), Me(r));
     }
 
     sealed class PendingRoll { public int Class, Level, Die; }

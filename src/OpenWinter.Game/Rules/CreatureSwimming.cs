@@ -25,7 +25,7 @@ public static partial class CreatureRules
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
         LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN",
         LocalDryRound = "OW_DRY_ROUND", LocalDryCount = "OW_DRY_COUNT";
-    public const int SwimDc = 10, WaterBreathingFeat = 4793;
+    public const int SwimDc = 10, WaterBreathingFeat = 4793, WaterBreathingSpell = 3399;
     public const double SwimRoundSeconds = 6.0;
 
     /// <summary>May the creature go into deep water: a race with a swim speed, and under tabletop rules any player.</summary>
@@ -54,7 +54,7 @@ public static partial class CreatureRules
     {
         var skills = world.System<Skills.SkillSystem>();
         int skill = skills.Added("Swim");
-        int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c) + Combat.ForkClassRules.AbilityCheckPenalty(c);
+        int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c) + Combat.ForkClassRules.AbilityCheck(world, c, NwRules.AbilityStr);
         return bonus - (skill >= 0 ? ExtraArmourCheckPenalty(world, c) : 0) - LoadCheckPenalty(c);
     }
 
@@ -77,9 +77,10 @@ public static partial class CreatureRules
     public static int DryRounds(World world, Creature c) =>
         world.Pnp(PnpRule.WaterDependency) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
 
-    /// <summary>A creature that doesn't need to hold its breath under water.</summary>
+    /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
-        c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true);
+        c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
+        || EffectQueries.HasSpell(c, WaterBreathingSpell);
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>

@@ -79,7 +79,7 @@ static class ObjectFunctions
     [NwFunc("SetFacing")]
     static object? SetFacing(Call c)
     {
-        if (c.ObjOrSelf(1) is { } o and not (Areas.Area or Objects.Module)) { o.Facing = c.F(0) * (float)(Math.PI / 180) - o.BearingOffset; c.World.MarkChanged(o); }
+        if (c.ObjOrSelf(1) is { } o and not (Areas.Area or Objects.Module)) { o.Facing = c.F(0) * (float)(Math.PI / 180) - o.BearingOffset; c.World.MarkChanged(o); WorldObjects.WalkmeshBuilder.Refresh(c.World, o); }
         return null;
     }
     [NwFunc("SetFacingPoint")]
@@ -88,7 +88,7 @@ static class ObjectFunctions
         if (c.ObjOrSelf(1) is { } o and not (Areas.Area or Objects.Module))
         {
             var d = c.V(0) - o.Position;
-            if (d.X != 0 || d.Y != 0) { o.FacingDegrees = MathF.Atan2(d.Y, d.X) * 180f / MathF.PI; c.World.MarkChanged(o); }
+            if (d.X != 0 || d.Y != 0) { o.FacingDegrees = MathF.Atan2(d.Y, d.X) * 180f / MathF.PI; c.World.MarkChanged(o); WorldObjects.WalkmeshBuilder.Refresh(c.World, o); }
         }
         return null;
     }
@@ -361,6 +361,8 @@ static class ObjectFunctions
         if (o == null) return GameObject.InvalidId;
         if (o is Placeable)
         {
+            // A placeable made while the game runs stands in the way like one the area was made with.
+            WorldObjects.WalkmeshBuilder.Refresh(c.World, o);
             if (Spells.SpellSystem.Substituted(c.Self) is { } mark) Spells.SpellSystem.MarkSubstituted(o, mark.Caster, mark.Energy);
             else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) Spells.SpellSystem.MarkSubstituted(o, aoe.Creator, aoe.SwapEnergy); }
             else if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) Spells.SpellSystem.MarkSubstituted(o, swap.Item1, swap.Item2);

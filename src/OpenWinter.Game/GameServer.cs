@@ -787,7 +787,7 @@ public sealed partial class GameServer : IWorldOutput
             module = Admin.ModuleName ?? World.Module.Name.Resolve(World.Resources.Talk),
             players = _sessions.Count(x => x.Creature != null && !x.IsDM),
             maxPlayers = _options.MaxPlayers,
-            // Levels allowed (nwserver's default 1 - 40, more with NWNX_MAXLEVEL_MAX; NWNX_Administration_SetMinLevel / SetMaxLevel).
+            // Levels allowed (no highest one unless NWNX_MAXLEVEL_MAX sets it; NWNX_Administration_SetMinLevel / SetMaxLevel).
             minLevel = Admin.MinLevel,
             maxLevel = Admin.MaxLevel,
             password = Admin.PlayerPassword.Length > 0,
@@ -1538,7 +1538,7 @@ public sealed partial class GameServer : IWorldOutput
         string json = System.Text.Json.JsonSerializer.Serialize(data);
         var msg = new NotifyMessage { Kind = kind, Subject = subject?.Id ?? GameObject.InvalidId, Json = json }.Write();
         // Private player state (HUD/labels/targeting) remains deliverable during area transitions.
-        if (player != null && subject == player) { player.Player?.Send(msg); return; }
+        if (player != null && subject == player) { Players.FamiliarPossession.Told(player)?.Send(msg); return; }
         var area = subject as Area ?? subject?.Area;
         void Send(PlayerSession session, bool playerControl = false)
         {
@@ -1570,7 +1570,7 @@ public sealed partial class GameServer : IWorldOutput
         }
         if (player != null)
         {
-            if (player.Player is { } session)
+            if (Players.FamiliarPossession.Told(player) is { } session)
                 Send(session, playerControl: kind is "container-close" or "store-close" or "examine" or "dm-examine" or "item-identified");
             return;
         }

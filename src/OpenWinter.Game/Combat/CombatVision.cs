@@ -62,8 +62,12 @@ public static class CombatVision
     }
 
     /// <summary>Has any of the Uncanny Dodge feats (keeps Dexterity when flat-footed or against unseen attackers).</summary>
+    /// <summary>Creature local int: 1 = Uncanny Dodge, 2 = Improved Uncanny Dodge for as long as it is set (a power's or spell's script sets and clears it).</summary>
+    public const string UncannyLocal = "OW_UNCANNY";
+
     public static bool UncannyDodge(World w, Creature c)
     {
+        if (c.Locals.Ints.GetValueOrDefault(UncannyLocal) >= 1) return true;
         if (CreatureRules.HasFeat(w, c, CombatK.FeatUncannyDodge1, ignoreUses: true)) return true;
         for (int f = CombatK.FeatUncannyDodge2; f <= CombatK.FeatUncannyDodge6; f++)
             if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
@@ -73,6 +77,7 @@ public static class CombatVision
     /// <summary>Uncanny Dodge 2 or better: can't be flanked (except by much stronger rogues).</summary>
     public static bool ImprovedUncannyDodge(World w, Creature c)
     {
+        if (c.Locals.Ints.GetValueOrDefault(UncannyLocal) >= 2) return true;
         for (int f = CombatK.FeatUncannyDodge2; f <= CombatK.FeatUncannyDodge6; f++)
             if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
         // Tabletop rules: Uncanny Dodge from a second class turns it into the improved one.

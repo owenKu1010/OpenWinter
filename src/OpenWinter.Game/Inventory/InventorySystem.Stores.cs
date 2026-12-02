@@ -55,6 +55,7 @@ public sealed partial class InventorySystem
         }
         EnsureLoaded();
         Load(s);
+        ForkStock.Stock(_world, this, s);
         var previous = SessionOf(pc);
         // Opening another store closes the first (its OnStoreClosed runs) and measures from here (storeswitch).
         if (previous != null && previous.Store != s) { CloseStore(pc); previous = null; }

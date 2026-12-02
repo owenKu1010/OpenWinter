@@ -68,7 +68,7 @@ public static class ForkSunder
     {
         const int Medium = 3;
         var t = w.Resources.TwoDA("baseitems");
-        if (TwoHandedWeapons.NeedsBothHands(t, item.BaseItem, Medium)) return Grip.TwoHanded;
+        if (TwoHandedWeapons.NeedsBothHands(w, item.BaseItem, Medium)) return Grip.TwoHanded;
         return t.GetInt(item.BaseItem, "WeaponSize") >= Medium ? Grip.OneHanded : Grip.Light;
     }
 

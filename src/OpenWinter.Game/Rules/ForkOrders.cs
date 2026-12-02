@@ -42,7 +42,7 @@ public static class ForkOrders
     {
         string order = Order(asker);
         if (asker == member || order.Length == 0 || !ForkRaceGaps.Tabletop(w)) return NotOfTheOrder;
-        if (member.IsDead || member.HasPlayer || !string.Equals(order, Order(member), StringComparison.OrdinalIgnoreCase)) return NotOfTheOrder;
+        if (member.IsDead || member.IsControlled || !string.Equals(order, Order(member), StringComparison.OrdinalIgnoreCase)) return NotOfTheOrder;
         if (Rank(member) >= Rank(asker)) return NotLower;
         if (w.Factions.IsEnemyOf(member, asker) || w.Factions.IsEnemyOf(asker, member)) return Hostile;
         return Owes;

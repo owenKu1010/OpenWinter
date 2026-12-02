@@ -195,7 +195,8 @@ public partial class CharacterPanel : UiTheme.Window
 
         // Level medallion, experience bar and the Level Up call to action.
         int level = I(d, "level"), xp = I(d, "xp"), next = I(d, "xpNext"), start = I(d, "xpLevel");
-        _canLevelUp = xp >= next && level < 40;
+        bool last = next < 0;
+        _canLevelUp = !last && xp >= next;
         row.AddChild(new LevelMedallion { Level = level, Glow = _canLevelUp, CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = UiLanguage.F("Character level {0}", level) });
         var lvl = Ui.VBox(6);
         lvl.CustomMinimumSize = new Vector2(280, 0);
@@ -206,7 +207,7 @@ public partial class CharacterPanel : UiTheme.Window
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
-        top.AddChild(Ui.Text(level >= 40 ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
+        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
         lvl.AddChild(top);
         var bar = new Bar
         {
@@ -216,7 +217,7 @@ public partial class CharacterPanel : UiTheme.Window
         bar.Set(Math.Max(0, xp - start), Math.Max(1, next - start));
         lvl.AddChild(bar);
         var bottom = Ui.HBox(8);
-        var hint = level >= 40 ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
+        var hint = last ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
         var hl = Ui.Text(hint, Ui.TextStyle.Caption, _canLevelUp ? Palette.AccentBright : Palette.TextMuted);
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hl.SizeFlagsVertical = SizeFlags.ShrinkCenter;

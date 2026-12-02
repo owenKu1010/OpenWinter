@@ -167,6 +167,9 @@ public static class HitPoints
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
             : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+        // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
+        if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
+            dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -411,6 +414,7 @@ public static class HitPoints
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);
             var ctx = new EventContext().Set("Killer", killer);
+            Inventory.ForkStock.Drop(world, c);
             world.After(0, () =>
             {
                 world.RunEvent(c, "ScriptDeath", ctx);
@@ -429,6 +433,7 @@ public static class HitPoints
             // the killing blow's own log lines and after OnDeath (killxp3: GetXP in the victim's OnDeath still reads the
             // old value).
             world.System<KillRewards>().Died(c, killer);
+            Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

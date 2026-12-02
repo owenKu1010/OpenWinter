@@ -144,7 +144,12 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         if (holder.Id == 0) return;
         // Inventory grid: check stored positions once per holder, then give new arrivals a cell.
-        if (_gridChecked.Add(holder.Id)) ArrangeLoaded(holder);
+        if (_gridChecked.Add(holder.Id))
+        {
+            ArrangeLoaded(holder);
+            // Saved under other rules with something beside a weapon that now takes both hands: put away as it loads.
+            if (holder is Creature loaded) Combat.TwoHandedWeapons.FreeOffHand(_world, loaded);
+        }
         else if (InventoryList(holder) is { } items && items.Any(i => i.InvX < 0 && !i.IsDestroyed)) PlaceUnplaced(holder);
         if (holder is Store store) RecordStorePages(store);
         if (holder is Creature c)

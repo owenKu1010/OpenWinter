@@ -69,7 +69,7 @@ public sealed partial class ForkWeatherSystem
     }
 
     bool ConstitutionCheck(Creature c, int dc) =>
-        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= dc;
+        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) >= dc;
 
     void Altitude(Creature c, double seconds)
     {

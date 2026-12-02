@@ -231,7 +231,7 @@ public sealed partial class SkillSystem
                 Report(c, r, trapObject, label);
                 // A success opens the examine window: the trap's name and icon, "Difficulty Level: Effortless" and the
                 // original's line about cogs and gears (traprules b_set_trap).
-                if (r.Success && c.IsPC)
+                if (r.Success && c.HasPlayer)
                     _world.Output?.Notify("examine", trapObject, new
                     {
                         @object = trapObject.Id,
