@@ -13,6 +13,10 @@ public sealed class SettingsTests
         classic.Interface.Style = "classic";
         Assert.True(GameSettings.FromJson(classic.ToJson()).Interface.Classic);
         Assert.False(GameSettings.FromJson("{}").Interface.Classic);
+        // The armour bonus fix goes on once for settings from before it was the default, and then stays as chosen.
+        Assert.True(GameSettings.FromJson("{}").Gameplay.PnpArmorBonus);
+        Assert.True(GameSettings.FromJson("""{"Version":1,"Gameplay":{"PnpArmorBonus":false}}""").Gameplay.PnpArmorBonus);
+        Assert.False(GameSettings.FromJson("""{"Version":2,"Gameplay":{"PnpArmorBonus":false}}""").Gameplay.PnpArmorBonus);
         Assert.False(GameSettings.FromJson("""{"Interface":{"Style":"nonsense"}}""").Interface.Classic);
     }
 

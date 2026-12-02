@@ -146,7 +146,8 @@ public sealed class SwimmingSystem : IWorldSystem
         Drown(c, "You are suffocating!");
     }
 
-    void Drown(Creature c, string message = "You are drowning!")
+    /// <summary>A drowning check failed: 0 hit points, then -1, then death.</summary>
+    public void Drown(Creature c, string message = "You are drowning!")
     {
         var ints = c.Locals.Ints;
         int stage = ints.GetValueOrDefault(CreatureRules.LocalDrowning) + 1;

@@ -174,14 +174,17 @@ public sealed partial class SkillSystem
         var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease
             || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules)).ToList();
         bool injured = HitPoints.Current(target) < HitPoints.Maximum(target);
-        if (!injured && afflictions.Count == 0)
+        var weather = _world.System<ForkWeatherSystem>();
+        int chill = weather.TreatmentDc(target);
+        if (!injured && afflictions.Count == 0 && chill == 0)
         {
             Tell(healer, Tlk(SkillIds.StrInvalidHealTarget, "Invalid Target. Valid targets for Heal are any creature that is diseased, poisoned, or injured."));
             return false;
         }
         int kitBonus = kit != null && !kit.IsDestroyed ? ToolBonus(kit, SkillIds.IpHealersKit) : 0;
-        int hardest = afflictions.Count == 0 ? 0 : afflictions.Max(AfflictionDc);
+        int hardest = Math.Max(chill, afflictions.Count == 0 ? 0 : afflictions.Max(AfflictionDc));
         var r = Check(healer, SkillIds.Heal, hardest, kitBonus, versus: target);
+        weather.Treat(target, r.Total);
         HitPoints.Heal(_world, target, Math.Max(0, r.Total));
         var effects = _world.System<EffectSystem>();
         foreach (var e in afflictions)

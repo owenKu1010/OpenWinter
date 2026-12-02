@@ -49,6 +49,38 @@ public class PnpSubRuleTests
     }
 
     [Fact]
+    public void EveryPartHasItsOwnNumberWithinTheLimit()
+    {
+        var numbers = Enum.GetValues<PnpRule>().Select(r => (int)r).ToList();
+        Assert.Equal(numbers.Count, numbers.Distinct().Count());           // two lines may not share a switch
+        Assert.All(numbers, n => Assert.InRange(n, 0, World.PnpRuleLimit - 1));
+    }
+
+    [Fact]
+    public void PartsFromThirtyTwoOnLiveInTheSecondVariable()
+    {
+        var w = Make();
+        var high = (PnpRule)40;
+        Assert.True(w.Pnp(high));                                           // an older save has no second variable: all on
+        w.PnpOff2Choice = 1 << 8;
+        Assert.False(w.Pnp(high));
+        Assert.True(w.Pnp(PnpRule.RaceSpeed));                              // rule 8 of the first word is not touched
+        Assert.True(w.Pnp((PnpRule)32));
+        Assert.Equal(256, w.Module.Locals.Ints[World.PnpOff2Variable]);
+        Assert.False(w.Module.Locals.Ints.ContainsKey(World.PnpOffVariable));
+        w.PnpOffChoice = 1 << 31;                                           // rule 31, the last of the first word
+        Assert.False(w.Pnp((PnpRule)31));
+        Assert.True(w.Pnp((PnpRule)63));
+        Assert.Equal((0, 1 << 31), World.PnpWith(0, 0, (PnpRule)63, true));
+        Assert.Equal((5, 0), World.PnpWith(5, 1 << 31, (PnpRule)63, false));
+        Assert.Equal((1 << 3, 0), World.PnpWith(0, 0, PnpRule.FiveFootStep, true));
+        Assert.False(World.PnpLeftOut(-1, -1, (PnpRule)64));                // out of range: never left out
+        w.PnpOff2Choice = 0;
+        Assert.True(w.Pnp(high));
+        Assert.False(w.Module.Locals.Ints.ContainsKey(World.PnpOff2Variable));
+    }
+
+    [Fact]
     public void EachPartIsLeftOutByItselfAndAllUnderClassicRules()
     {
         var w = Make();
@@ -67,6 +99,9 @@ public class PnpSubRuleTests
         w.PnpOffChoice = null;
         w.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.Languages;        // the module's own
         Assert.False(w.Pnp(PnpRule.Languages));
+        w.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.PlaneTraits;      // bit 31, the sign bit
+        Assert.False(w.Pnp(PnpRule.PlaneTraits));
+        Assert.True(w.Pnp(PnpRule.Languages));
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         foreach (var rule in Enum.GetValues<PnpRule>()) Assert.False(w.Pnp(rule));
     }

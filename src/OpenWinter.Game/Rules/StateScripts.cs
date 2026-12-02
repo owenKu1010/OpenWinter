@@ -30,8 +30,10 @@ public static class StateScripts
     public static int Row(Creature c)
     {
         int row = -1;
+        bool pacified = ForkPacified.Is(c);   // fear and confusion held off (request 221)
         foreach (var e in c.Effects)
         {
+            if (pacified && ForkPacified.Suppresses(e.Type)) continue;
             int r = RowOf(e.Type);
             if (r > row) row = r;
         }

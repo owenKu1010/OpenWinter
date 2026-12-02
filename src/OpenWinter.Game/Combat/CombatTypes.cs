@@ -98,8 +98,14 @@ public sealed class AttackContext
     public int AttackNumber = 1;
     /// <summary>An insight bonus to this attack roll and its damage (Opportunistic Strike), 0 for none.</summary>
     public int Insight;
+    /// <summary>Extra damage on every damage roll of this attack (multiplied on a critical hit), 0 for none: a charge's
+    /// circumstance bonus (Lion's Charge).</summary>
+    public int ExtraDamage;
     /// <summary>Dice of extra damage (d6) a prepared Mighty Attack adds to this attack, 0 for none.</summary>
     public int Mighty;
+    /// <summary>Dice of extra damage this attack alone does (what a charge adds: <see cref="ForkBodyMods.Charge"/>), with a flat amount.</summary>
+    public List<(int Count, int Die)>? ExtraDice;
+    public int ExtraFlat;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>
     public bool ExtraAttack;
     /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
@@ -135,6 +141,8 @@ public sealed class DamageRoll
     /// <summary>The part of <see cref="ByType"/> that immunity and resistance don't touch (damage effects of other than physical types).</summary>
     public readonly Dictionary<int, int> Unresisted = new();
     public int Power;
+    /// <summary>What the blow counts as against damage reduction (null in the classic game: the power decides).</summary>
+    public Rules.BlowTraits? Traits;
     /// <summary>The amounts are final: they already got past the target's defences (a script set them).</summary>
     public bool Defended;
     /// <summary>For script-set damage, the rolled damage the target's defences met (their limits drain by it).</summary>

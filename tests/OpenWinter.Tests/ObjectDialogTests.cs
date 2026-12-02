@@ -123,4 +123,82 @@ public sealed class ObjectDialogTests
         Assert.Equal(1, plc.Locals.Ints["used"]);
         Assert.Equal(1, plc.Locals.Ints["count"]);
     }
+
+    /// <summary>
+    /// The engine keeps who last used a placeable on the placeable: its conversation's scripts read GetLastUsedBy()
+    /// long after the use (Swordflight's chapter start: "begin the module" jumps GetLastUsedBy()).
+    /// </summary>
+    [DataFact]
+    public void LastUsedByStaysOnThePlaceableAfterTheUse()
+    {
+        var f = new Fixture();
+        var plc = (Placeable)f.Target("PLC"); plc.Useable = true;
+        f.Script("later", "void main(){SetLocalObject(OBJECT_SELF,\"by\",GetLastUsedBy());}");
+        f.World.Scripts!.Run("later", plc.Id);
+        Assert.Equal(GameObject.InvalidId, plc.Locals.Objects.GetValueOrDefault("by", GameObject.InvalidId));
+        // Used with its conversation (no OnUsed script at all), then a conversation script asks.
+        new InteractAction { Target = plc.Id }.Step(f.World, f.Pc, 0.1f);
+        f.World.Scripts.Run("later", plc.Id);
+        Assert.Equal(f.Pc.Id, plc.Locals.Objects.GetValueOrDefault("by", GameObject.InvalidId));
+    }
+
+    /// <summary>
+    /// The default AI hands a perception to the user-defined event with SignalEvent; that script still asks
+    /// GetLastPerceived / GetLastPerceptionSeen, which the original keeps on the creature.
+    /// </summary>
+    [DataFact]
+    public void PerceptionAndSpeakerStayOnTheCreatureForItsUserDefinedEvent()
+    {
+        var f = new Fixture();
+        var plc = f.Target("PLC");
+        f.Script("ud", "void main(){SetLocalObject(OBJECT_SELF,\"seen\",GetLastPerceived());SetLocalInt(OBJECT_SELF,\"flag\",GetLastPerceptionSeen());"
+            + "SetLocalObject(OBJECT_SELF,\"spk\",GetLastSpeaker());SetLocalInt(OBJECT_SELF,\"pat\",GetListenPatternNumber());}");
+        f.Pc.Scripts["ScriptUserDefine"] = "ud";
+        f.Script("sig", "void main(){SignalEvent(OBJECT_SELF,EventUserDefined(1002));}");
+        f.World.Scripts!.Run("ud", f.Pc.Id);
+        Assert.Equal(GameObject.InvalidId, f.Pc.Locals.Objects.GetValueOrDefault("seen", GameObject.InvalidId));
+        Assert.Equal(-1, f.Pc.Locals.Ints.GetValueOrDefault("pat"));
+        f.Pc.Scripts["ScriptOnNotice"] = "sig";
+        f.World.RunEvent(f.Pc, "ScriptOnNotice", new EventContext().Set("Perceived", plc.Id).Set("PerceptionSeen", 1));
+        f.World.RunEvent(f.Pc, "ScriptDialogue", new EventContext().Set("Speaker", plc.Id).Set("ListenPatternNumber", 7));
+        f.World.Step(0.1f);
+        f.World.Scripts.Run("ud", f.Pc.Id);
+        Assert.Equal(plc.Id, f.Pc.Locals.Objects.GetValueOrDefault("seen", GameObject.InvalidId));
+        Assert.Equal(1, f.Pc.Locals.Ints.GetValueOrDefault("flag"));
+        Assert.Equal(plc.Id, f.Pc.Locals.Objects.GetValueOrDefault("spk", GameObject.InvalidId));
+        Assert.Equal(7, f.Pc.Locals.Ints.GetValueOrDefault("pat"));
+    }
+
+    /// <summary>
+    /// A door's click script may ask GetEnteringObject (nwscript: identical to GetClickingObject), and a delayed
+    /// command still gets the answer after the event is over. A used placeable answers GetClickingObject with its user.
+    /// </summary>
+    [DataFact]
+    public void ClickerEntererAndOpenerAnswerAfterTheEvent()
+    {
+        var f = new Fixture();
+        var door = f.Target("DOOR");
+        var plc = (Placeable)f.Target("PLC"); plc.Useable = true;
+        f.Script("click", "void Later(){SetLocalObject(OBJECT_SELF,\"late\",GetEnteringObject());}"
+            + "void main(){SetLocalObject(OBJECT_SELF,\"now\",GetEnteringObject());DelayCommand(0.2,Later());}");
+        door.Scripts["OnClick"] = "click";
+        f.World.RunEvent(door, "OnClick", new EventContext().Set("Clicking", f.Pc.Id));
+        Assert.Equal(f.Pc.Id, door.Locals.Objects.GetValueOrDefault("now", GameObject.InvalidId));
+        for (int i = 0; i < 5; i++) f.World.Step(0.1f);
+        Assert.Equal(f.Pc.Id, door.Locals.Objects.GetValueOrDefault("late", GameObject.InvalidId));
+
+        f.Script("used", "void main(){SetLocalObject(OBJECT_SELF,\"clk\",GetClickingObject());}");
+        plc.Scripts["OnUsed"] = "used";
+        f.World.RunEvent(plc, "OnUsed", new EventContext().Set("UsedBy", f.Pc.Id));
+        Assert.Equal(f.Pc.Id, plc.Locals.Objects.GetValueOrDefault("clk", GameObject.InvalidId));
+
+        // Opened once; a script on another object and the object's other events still learn who.
+        f.World.RunEvent(door, "OnOpen", new EventContext().Set("OpenedBy", f.Pc.Id));
+        f.Script("ask", "void main(){SetLocalObject(OBJECT_SELF,\"opener\",GetLastOpenedBy(GetObjectByTag(\"DOOR\")));"
+            + "SetLocalObject(OBJECT_SELF,\"act\",GetItemActivator());}");
+        f.World.RunEvent(f.World.Module, "Mod_OnActvtItem", new EventContext().Set("Activator", f.Pc.Id));
+        f.World.Scripts!.Run("ask", plc.Id);
+        Assert.Equal(f.Pc.Id, plc.Locals.Objects.GetValueOrDefault("opener", GameObject.InvalidId));
+        Assert.Equal(f.Pc.Id, plc.Locals.Objects.GetValueOrDefault("act", GameObject.InvalidId));
+    }
 }
