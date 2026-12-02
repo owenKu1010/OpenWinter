@@ -203,7 +203,7 @@ public sealed class ForkMoveAction : GameAction
             if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
             if (combat.ManeuverRefusal(c, Maneuver, target) is { } why) { ForkManeuvers.Tell(world, c, why); return ActionStatus.Failed; }
             _started = true;
-            if (c.IsPC) TurnEconomy.Note(world, c, TurnCost);
+            if (c.HasPlayer) TurnEconomy.Note(world, c, TurnCost);
             if (Charges) combat.BeginCharge(c);
         }
         if (target == null || target.IsDead || target.Area != c.Area) return ActionStatus.Failed;
@@ -224,7 +224,7 @@ public sealed class ForkMoveAction : GameAction
             default: combat.Overrun(c, target); break;
         }
         if (Maneuver != ForkManeuvers.Kind.Overrun && Maneuver != ForkManeuvers.Kind.Charge) combat.SpendRoundOf(c);
-        if (c is { IsPC: true, IsDead: false } && c.Actions.Count == 1 && !target.IsDead) c.Actions.Add(new AttackAction { Target = target.Id });
+        if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !target.IsDead) c.Actions.Add(new AttackAction { Target = target.Id });
         return ActionStatus.Done;
     }
 

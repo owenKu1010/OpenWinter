@@ -149,7 +149,7 @@ public sealed class SocietyService : IWorldSystem
                 break;
         }
         if (listed != null) foreach (var id in listed) if (_world.Get(id) is { } o) result.Add(o);
-        return result.Where(o => !o.IsDestroyed && (Scripting.Functions.ObjectFunctions.NwType(o) & typeFilter) != 0)
+        return result.Where(o => !o.IsDestroyed && !(persistent is AreaOfEffect && o is Creature { OutOfTime: true }) && (Scripting.Functions.ObjectFunctions.NwType(o) & typeFilter) != 0)
             .OrderBy(o => Vector3.DistanceSquared(o.Position, persistent.Position)).Select(o => o.Id).ToList();
     }
 

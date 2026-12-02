@@ -7,7 +7,7 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off and
+/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC, or the Flight sub-rule left out, turns it off and
 /// brings a flier down). <see cref="CreatureRules.FlyLocal"/> is only a height above the ground; this decides when a creature
 /// may take off, how high and fast it goes, and when it comes down. A script says what the creature can do and what it wants:
 /// <list type="bullet">
@@ -93,7 +93,7 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>Why the creature can't fly now (a message for its player), or null. Being in the air already is not asked.</summary>
     public static string? Hindrance(World w, Creature c)
     {
-        if (!ForkRaceGaps.Tabletop(w) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
+        if (!w.Pnp(PnpRule.Flight) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
         if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
         if (c.LoadStage > 0) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
@@ -123,7 +123,7 @@ public sealed class ForkFlight : IWorldSystem
     public static float? VerticalRate(Creature c, bool up)
     {
         if (!IsAloft(c)) return null;
-        if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FallRate;
+        if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FeatherFalls(c) ? FeatherRate : FallRate;
         float level = Int(c, SpeedLocal) * MetresPerFoot / (float)RoundSeconds;
         return Math.Max(0.25f, level * (up ? Maneuver(c) == Perfect ? 1f : 0.5f : 2f));
     }
@@ -153,8 +153,8 @@ public sealed class ForkFlight : IWorldSystem
 
         if (!_flights.TryGetValue(c.Id, out var f)) _flights[c.Id] = f = NewFlight(c);
         if (f.Falling) { if (c.FlightAltitude <= 0) HitGround(c, f); return; }
-        // A switch to classic rules, or another ability that took its height away: it just isn't flying any more.
-        if (!c.IsDead && (!ForkRaceGaps.Tabletop(_world) || !HasWings(c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
+        // A switch to classic rules or the Flight sub-rule off, or another ability that took its height away: it just isn't flying any more.
+        if (!c.IsDead && (!_world.Pnp(PnpRule.Flight) || !HasWings(c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
         {
             Settle(c);
             return;
@@ -318,8 +318,20 @@ public sealed class ForkFlight : IWorldSystem
         return wingsHold ? Math.Min(1, dice) : dice;
     }
 
+    /// <summary>An effect with this tag (feather fall, request 145): the creature comes down at 60 feet a round and takes no damage from the fall.</summary>
+    public const string FeatherTag = "OW_FEATHER_FALL";
+    const float FeatherRate = 60 / 10f / (float)RoundSeconds;   // heights are kept at a tenth of the feet (CruiseHeight)
+
+    public static bool FeatherFalls(Creature c) => c.Effects.Any(e => e.Tag == FeatherTag);
+
     void HitGround(Creature c, Flight f)
     {
+        if (FeatherFalls(c))
+        {
+            Settle(c);
+            if (!c.IsDead && f.FellFrom > 0) Say(c, "You float gently to the ground.");
+            return;
+        }
         int dice = FallDice(f.FellFrom, Int(c, GlideLocal) > 0 && !IsBound(c) && c.LoadStage <= 0);
         Settle(c);
         if (dice <= 0 || c.IsDead) return;

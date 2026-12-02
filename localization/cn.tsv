@@ -2441,6 +2441,8 @@ On: good clerics convert into cures, evil ones into inflict spells, druids into 
 On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
 Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
+Flight	飞行
+On: races and abilities with wings fly by the book: fly speed, maneuverability, tiring, gliding, falling and diving. Off: winged races leap instead, as under the classic rules. Spells and abilities that only lift you off the ground stay either way.	开：有翅膀的种族和能力照规则书飞行：飞行速度、机动性、疲劳、滑翔、坠落和俯冲。关：有翅膀的种族改为飞跃，与经典规则相同。只让你离地的法术和能力不受影响。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 
@@ -2536,6 +2538,7 @@ Work light	工作灯
 A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
+You are too tired to run.	你太累了，跑不动。
 You can't charge while caught in a net.	你被网缠住了，不能冲锋。
 You can't move.	你不能移动。
 You are too close to charge.	离得太近，不能冲锋。
@@ -2677,3 +2680,10 @@ This character knows fewer spells than its class gives. Choose the missing ones;
 Relearn spells  —  {0}	重新学习法术  —  {0}
 Learn	学习
 No spells are owed to this class.	这个职业没有需要补选的法术。
+You can't affect it while time is stopped.	时间停止期间你影响不到它。
+Rest takes eight hours	休息八小时
+On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
+Campaign calendar	战役日历延续
+On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Hours pass while you rest.	休息期间过了几个小时。
+The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。

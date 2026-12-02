@@ -22,6 +22,7 @@ static class CommandFunctions
     static ScriptSituation? Stored(Call c, int arg)
     {
         if (c.A(arg) is not { } s) return null;
+        s.Cast = Spells.SpellSystem.CastBehind(c);
         if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
         else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) s.Swap = (aoe.Creator, aoe.SwapEnergy); }
         else if (Spells.SpellSystem.Substituted(c.Self) is { } mark) s.Swap = mark;
@@ -165,7 +166,7 @@ static class CommandFunctions
     /// caught up waits until the leader is 3 m beyond the follow distance, runs when the leader runs, and comes to
     /// rest exactly at the follow distance.
     /// </summary>
-    sealed class FollowAction : GameAction
+    internal sealed class FollowAction : GameAction
     {
         public uint Leader;
         public float Distance;
@@ -322,7 +323,6 @@ static class CommandFunctions
                 // with OBJECT_SELF and GetLastSpellCaster is the aura's owner).
                 if (c.World.Get(ev.Caster) is AreaOfEffect signallingAoe)
                     ev = new ScriptEvent { Type = ev.Type, Caster = Society.SocietyService.AreaOfEffectCreator(signallingAoe), SpellId = ev.SpellId, Harmful = ev.Harmful };
-                ctx.Set("SpellCaster", ev.Caster).Set("SpellId", ev.SpellId).Set("SpellHarmful", ev.Harmful ? 1 : 0);
                 field = target is Creature ? "ScriptSpellAt" : "OnSpellCastAt";
                 break;
             case EventDialogue:
@@ -342,24 +342,8 @@ static class CommandFunctions
         // Events run after the current script, like the original's event queue.
         if (field.Length > 0)
         {
-            double requestedAt = c.World.Time;
-            var caster = c.World.Get(ev.Caster);
-            bool harmfulSpell = ev.Type == EventSpellCastAt && ev.Harmful;
-            c.World.After(0, () =>
-            {
-                if (ev.Type == EventSpellCastAt && !target.IsDestroyed)
-                {
-                    // The object keeps the event's caster and spell, and a harmful one makes the caster its last
-                    // hostile actor, with or without an OnSpellCastAt script (nwserver ai_queries).
-                    target.LastSpellCaster = ev.Caster;
-                    target.LastSpellCastAt = ev.SpellId;
-                    target.LastSpellHarmful = ev.Harmful;
-                    if (ev.Harmful) Society.SocietyService.SetLastHostileActor(c.World, target, c.World.Get(ev.Caster));
-                }
-                c.World.RunEvent(target, field, ctx);
-                // The native harmful-event callback still observes the prior combat flags.
-                if (harmfulSpell) c.World.System<CombatSystem>().RecordScriptHostility(caster, target, requestedAt);
-            });
+            if (ev.Type == EventSpellCastAt) SpellCastAt(c.World, target, ev.Caster, ev.SpellId, ev.Harmful);
+            else c.World.After(0, () => c.World.RunEvent(target, field, ctx));
         }
         return null;
     }
@@ -376,6 +360,27 @@ static class CommandFunctions
         if (c.KeptObj(other) is var alias && alias != GameObject.InvalidId) return alias;
         return c.Self is Placeable p && c.World.Get(p.LastUser) != null ? p.LastUser : GameObject.InvalidId;
     }
+    internal static void SpellCastAt(World w, GameObject target, uint by, int spell, bool harmful)
+    {
+        double requestedAt = w.Time;
+        var caster = w.Get(by);
+        w.After(0, () =>
+        {
+            if (!target.IsDestroyed)
+            {
+                // The object keeps the event's caster and spell, and a harmful one makes the caster its last
+                // hostile actor, with or without an OnSpellCastAt script (nwserver ai_queries).
+                target.LastSpellCaster = by;
+                target.LastSpellCastAt = spell;
+                target.LastSpellHarmful = harmful;
+                if (harmful) Society.SocietyService.SetLastHostileActor(w, target, w.Get(by));
+            }
+            w.RunEvent(target, target is Creature ? "ScriptSpellAt" : "OnSpellCastAt", new EventContext().Set("SpellCaster", by).Set("SpellId", spell).Set("SpellHarmful", harmful ? 1 : 0));
+            // The native harmful-event callback still observes the prior combat flags.
+            if (harmful) w.System<CombatSystem>().RecordScriptHostility(caster, target, requestedAt);
+        });
+    }
+
     /// <summary>The event's actor; in any other event, or none, the one the object remembers.</summary>
     static uint Ev(Call c, string key, uint? remembered) =>
         Ev(c, key) is var id && id != GameObject.InvalidId ? id : c.World.Get(remembered ?? GameObject.InvalidId)?.Id ?? GameObject.InvalidId;

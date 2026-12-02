@@ -6,5 +6,5 @@ namespace OpenWinter.Game.Combat;
 public sealed partial class CombatSystem
 {
     /// <summary>The older name of <see cref="Initiative"/>.</summary>
-    public int InitiativeModifier(Creature c) => Initiative(c);
+    public int InitiativeModifier(Creature c) => Initiative(c) + InitiativeOnce(c);
 }

@@ -56,6 +56,14 @@ public sealed partial class CombatSystem : IWorldSystem
 
     bool Driven(Creature c) => RoundDriver?.Invoke(c) == true;
 
+    /// <summary>
+    /// Asked before each swing of a driven creature's round of attacks (a fork addition for the turn budget), with the
+    /// swing's number in the round from 1. False: no more swings this round, and the attack order stays. While it is
+    /// set, starting the round of attacks does not note the standard action for a driven creature: whoever answers
+    /// does. Attacks of opportunity and other swings outside the round's own do not come here. Not saved.
+    /// </summary>
+    public Func<Creature, int, bool>? SwingGate;
+
     /// <summary>A driven creature's round begins: its actions and per-round allowances are renewed and it may start a round of attacks.</summary>
     public void BeginRound(Creature c)
     {
@@ -82,7 +90,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (s.SpellEorDue >= 0)
         {
             s.SpellEorDue = -1;
-            if (!c.IsPC && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
+            if (!c.HasPlayer && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
                 Requests.AbilityRequests.ApplyCombatMode(_world, c, CombatK.ModeDefensiveCast, false);
         }
         DropScriptedModes(c);
@@ -259,7 +267,7 @@ public sealed partial class CombatSystem : IWorldSystem
     {
         var s = State(c);
         if (!on) { s.PendingDefensiveCast = false; return true; }
-        if (c.IsPC || c.ActionModes.Contains(CombatK.ModeDefensiveCast) || !RoundRunning(c)) return true;
+        if (c.HasPlayer || c.ActionModes.Contains(CombatK.ModeDefensiveCast) || !RoundRunning(c)) return true;
         s.PendingDefensiveCast = true;
         return false;
     }
@@ -299,16 +307,34 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.ResetForEncounter(attacker);
         // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
-        if (attacker.IsPC) TellInitiative(attacker);
+        if (attacker.HasPlayer) TellInitiative(attacker);
         CombatEntered?.Invoke(attacker, foe);
     }
 
     /// <summary>A player going into combat sees an initiative roll, as in the original: d20 + Dexterity + initiative feats.</summary>
     void TellInitiative(Creature c)
     {
-        int bonus = Initiative(c);
+        int bonus = Initiative(c) + InitiativeOnce(c);
         int roll = Dice.Roll(20);
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
+    }
+
+    readonly Dictionary<uint, (int Bonus, double At)> _initiativeOnce = new();
+
+    /// <summary>
+    /// The one-time bonus armed for initiative (ForkOnceBonus), spent by the first roll that asks; another roll made
+    /// for the same entry into combat (the line the player reads, the turn order) gets the same number.
+    /// </summary>
+    public int InitiativeOnce(Creature c)
+    {
+        int n = ForkOnceBonus.TakeInitiative(_world, c);
+        if (n > 0) { _initiativeOnce[c.Id] = (n, _world.GameTime); return n; }
+        if (_initiativeOnce.TryGetValue(c.Id, out var had))
+        {
+            if (_world.GameTime - had.At < 1) return had.Bonus;
+            _initiativeOnce.Remove(c.Id);
+        }
+        return 0;
     }
 
     /// <summary>What a creature adds to its initiative roll: Dexterity, the initiative feats, and what scripts and the fork's rules add.</summary>
@@ -408,7 +434,7 @@ public sealed partial class CombatSystem : IWorldSystem
             if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         }
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
-        if (c.IsPC) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
+        if (c.HasPlayer && !(SwingGate != null && Driven(c))) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
         TwoHandedWeapons.FreeOffHand(_world, c);
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
@@ -579,7 +605,7 @@ public sealed partial class CombatSystem : IWorldSystem
                 s.SpellEorDue = -1;
                 // A non-player creature's Defensive Casting ends with a cast's round too (cast_provoke defidle: set
                 // before a cast, it reads off once that cast's round is over, and the next cast provokes).
-                if (!c.IsPC && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
+                if (!c.HasPlayer && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
                     Requests.AbilityRequests.ApplyCombatMode(_world, c, CombatK.ModeDefensiveCast, false);
                 RunEndRound(c);
                 if (_world.Get(s.Target) == null && c.InCombat) s.DefenceStart = now - RoundSeconds / 2;
@@ -684,7 +710,14 @@ public sealed partial class CombatSystem : IWorldSystem
             ExtraOpportunity(c, s, now, swing);
             while (s.NextAttack < s.Plan.Count && now >= s.RoundStart + times[s.NextAttack])
             {
-                var planned = s.Plan[s.NextAttack++];
+                var planned = s.Plan[s.NextAttack];
+                if (driven && SwingGate != null && planned.OpportunityTarget == GameObject.InvalidId
+                    && !SwingGate(c, 1 + s.Plan.Take(s.NextAttack).Count(p => p.OpportunityTarget == GameObject.InvalidId)))
+                {
+                    s.NextAttack = s.Plan.Count;
+                    break;
+                }
+                s.NextAttack++;
                 PerformPlanned(c, target, planned, swing);
                 if (HitPoints.IsDead(target) || _world.Get(s.Target) != target || c.IsDead) break;
             }
@@ -794,7 +827,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// </summary>
     void DropScriptedModes(Creature c)
     {
-        if (c.IsPC || c.ActionModes.Count == 0) return;
+        if (c.HasPlayer || c.ActionModes.Count == 0) return;
         bool changed = false;
         foreach (int m in AttackRoundModes) changed |= c.ActionModes.Remove(m);
         if (changed) _world.MarkChanged(c);
@@ -807,6 +840,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Makes one planned attack of the round, applying a queued special attack to the first main-hand attack.</summary>
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
+        if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c)) return;
         var s = State(c);
         var weapon = planned.Weapon;
         if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)
