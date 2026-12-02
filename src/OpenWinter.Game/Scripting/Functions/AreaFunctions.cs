@@ -342,7 +342,7 @@ static class AreaFunctions
     [NwFunc("NightToDay")] static object? NightToDay(Call c) => DayNight(c, false);
     static object? DayNight(Call c, bool night)
     {
-        if (c.Obj<Creature>(0) is { IsPC: true } pc) c.World.Output?.Notify("day-night", pc, new { night, transition = c.F(1) }, pc);
+        if (c.Obj<Creature>(0) is { HasPlayer: true } pc) c.World.Output?.Notify("day-night", pc, new { night, transition = c.F(1) }, pc);
         return null;
     }
 
@@ -577,7 +577,7 @@ static class AreaFunctions
     static object? TextureOverride(Call c)
     {
         var data = new { old = c.S(0), @new = c.S(1) };
-        if (c.Obj<Creature>(2) is { IsPC: true } pc) c.World.Output?.Notify("texture-override", pc, data, pc);
+        if (c.Obj<Creature>(2) is { HasPlayer: true } pc) c.World.Output?.Notify("texture-override", pc, data, pc);
         else if (c.O(2) == GameObject.InvalidId) c.World.Output?.Notify("texture-override", null, data); // all players
         return null;
     }

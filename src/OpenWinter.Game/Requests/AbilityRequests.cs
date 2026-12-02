@@ -387,7 +387,7 @@ public static class AbilityRequests
         if (on && !Qualifies(w, c, def)) return false;
         if (on == c.ActionModes.Contains(mode)) return true;
         // NWNX_ON_COMBAT_MODE_ON / _OFF for a player's own toggle; scripted modes raise neither (nwnx_events_creature).
-        if (c.IsPC && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
+        if (c.HasPlayer && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
             && ev.Add("COMBAT_MODE_ID", NwnxCombatMode(mode)).Fire()) return false;
         ApplyCombatMode(w, c, mode, on);
         return true;
@@ -906,7 +906,7 @@ public sealed class AbilitiesFeed : IWorldSystem
         if (_world.Output == null) return;
         foreach (var id in _sent.Keys.ToList())
         {
-            if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

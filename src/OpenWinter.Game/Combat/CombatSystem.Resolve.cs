@@ -269,7 +269,7 @@ public sealed partial class CombatSystem
         _world.System<KillRewards>().Flush(t);
         o.Killed = HitPoints.IsDead(t);
         // Floated over the attacker for its player, not written to the chat window (parity/visual scene coupdegrace).
-        if (att is { IsPC: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
+        if (att is { HasPlayer: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
         AttackResolved?.Invoke(o);
         return o;

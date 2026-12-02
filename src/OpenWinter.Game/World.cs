@@ -221,6 +221,16 @@ public sealed partial class World
         "ScriptSpellAt", "ScriptHeartbeat", "ScriptOnNotice", "ScriptAttacked", "ScriptDamaged", "ScriptEndRound", "ScriptOnBlocked",
     };
 
+    /// <summary>
+    /// The events a companion under party control does not run: the ones its AI answers by queueing actions, which
+    /// would fight the player driving it. Death, spawn and user-defined events still run.
+    /// </summary>
+    public static readonly HashSet<string> DrivenSkip = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ScriptHeartbeat", "ScriptOnNotice", "ScriptAttacked", "ScriptDamaged", "ScriptEndRound", "ScriptOnBlocked", "ScriptSpellAt",
+        "ScriptDialogue", "ScriptDisturbed", "ScriptRested",
+    };
+
     /// <summary>Runs an object's event script (the script named by one of its event fields).</summary>
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
@@ -230,6 +240,7 @@ public sealed partial class World
         // A dead creature runs none of its combat and awareness events (nwserver ai_caster: an aura signalling the
         // corpses of the creatures it killed runs no OnSpellCastAt; ai_melee: corpses fire no OnHeartbeat).
         if (o is Creature { IsDead: true } && DeadSkip.Contains(field)) return 0;
+        if (o is Creature { IsControlled: true, IsPC: false } && DrivenSkip.Contains(field)) return 0;
         if (field != "ScriptSpawn") SpawnIfPending(o);
         var script = o.Script(field);
         // A caller may reuse its context for several objects/events, including nested callbacks.
@@ -643,11 +654,11 @@ public sealed partial class World
     /// at once, and went back to 0 about 2 s after she left).
     /// </summary>
     public int EffectiveAILevel(Creature c) =>
-        EffectiveAILevel(c, c.IsPC || c.Area != null && c.Area.Objects.Any(x => x is Creature { IsPC: true }));
+        EffectiveAILevel(c, c.HasPlayer || c.Area != null && c.Area.Objects.Any(x => x is Creature { IsPC: true }));
 
     /// <summary><see cref="EffectiveAILevel(Creature)"/> when the caller already knows whether the area has players.</summary>
     public int EffectiveAILevel(Creature c, bool players) =>
-        c.AILevel >= 0 ? c.AILevel : c.IsPC ? 4 : Get<Creature>(c.Master) is { IsPC: true } ? 3 : c.InCombat ? 2
+        c.AILevel >= 0 ? c.AILevel : c.HasPlayer ? 4 : Get<Creature>(c.Master) is { IsPC: true } ? 3 : c.InCombat ? 2
         : players || c.Area != null && c.Society.PlayersAtPass == c.Area.Id ? 1 : 0;
 
     long _aiLevelJoins;

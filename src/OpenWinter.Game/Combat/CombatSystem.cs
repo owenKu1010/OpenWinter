@@ -82,7 +82,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (s.SpellEorDue >= 0)
         {
             s.SpellEorDue = -1;
-            if (!c.IsPC && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
+            if (!c.HasPlayer && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
                 Requests.AbilityRequests.ApplyCombatMode(_world, c, CombatK.ModeDefensiveCast, false);
         }
         DropScriptedModes(c);
@@ -255,7 +255,7 @@ public sealed partial class CombatSystem : IWorldSystem
     {
         var s = State(c);
         if (!on) { s.PendingDefensiveCast = false; return true; }
-        if (c.IsPC || c.ActionModes.Contains(CombatK.ModeDefensiveCast) || !RoundRunning(c)) return true;
+        if (c.HasPlayer || c.ActionModes.Contains(CombatK.ModeDefensiveCast) || !RoundRunning(c)) return true;
         s.PendingDefensiveCast = true;
         return false;
     }
@@ -295,7 +295,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.ResetForEncounter(attacker);
         // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
-        if (attacker.IsPC) TellInitiative(attacker);
+        if (attacker.HasPlayer) TellInitiative(attacker);
         CombatEntered?.Invoke(attacker, foe);
     }
 
@@ -404,7 +404,7 @@ public sealed partial class CombatSystem : IWorldSystem
             if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         }
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
-        if (c.IsPC) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
+        if (c.HasPlayer) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
@@ -574,7 +574,7 @@ public sealed partial class CombatSystem : IWorldSystem
                 s.SpellEorDue = -1;
                 // A non-player creature's Defensive Casting ends with a cast's round too (cast_provoke defidle: set
                 // before a cast, it reads off once that cast's round is over, and the next cast provokes).
-                if (!c.IsPC && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
+                if (!c.HasPlayer && c.ActionModes.Contains(CombatK.ModeDefensiveCast))
                     Requests.AbilityRequests.ApplyCombatMode(_world, c, CombatK.ModeDefensiveCast, false);
                 RunEndRound(c);
                 if (_world.Get(s.Target) == null && c.InCombat) s.DefenceStart = now - RoundSeconds / 2;
@@ -785,7 +785,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// </summary>
     void DropScriptedModes(Creature c)
     {
-        if (c.IsPC || c.ActionModes.Count == 0) return;
+        if (c.HasPlayer || c.ActionModes.Count == 0) return;
         bool changed = false;
         foreach (int m in AttackRoundModes) changed |= c.ActionModes.Remove(m);
         if (changed) _world.MarkChanged(c);

@@ -45,7 +45,7 @@ public sealed class AttackAction : GameAction
         // 1.4 m away her attack ended). An NPC's attack ends even with an enemy beside it (playerkill npc, npcp).
         if (Rules.HitPoints.IsDead(t))
         {
-            if (!c.IsPC || (NearestEnemyInReach(world, c, t) ?? DervishRules.NextFoe(world, c, t)) is not { } next) return ActionStatus.Done;
+            if (!c.HasPlayer || (NearestEnemyInReach(world, c, t) ?? DervishRules.NextFoe(world, c, t)) is not { } next) return ActionStatus.Done;
             Target = next.Id;
             Passive = true;
             world.System<CombatSystem>().Stop(c, leaveCombat: false);
@@ -62,7 +62,7 @@ public sealed class AttackAction : GameAction
             // attack_mate: within the standard Hostile faction, reputation 100, no attack and ACTION_INVALID; members of
             // a faction at 50 to each other, and a personal friend in another faction, are attacked). This is why a
             // confused creature whose nearest creature is such a faction mate does nothing (NW_G0_confuse, cond_confuse).
-            if (!c.IsPC && t is Creature mate && !mate.IsPC && world.Factions.FactionOf(mate) == world.Factions.FactionOf(c)
+            if (!c.HasPlayer && t is Creature mate && !mate.IsPC && world.Factions.FactionOf(mate) == world.Factions.FactionOf(c)
                 && world.Factions.IsFriendOf(c, mate)) return ActionStatus.Failed;
         }
         var combat = world.System<CombatSystem>();
@@ -88,7 +88,7 @@ public sealed class AttackAction : GameAction
         // within her reach, or ends (nwmain playerai: alone, her attack action ended in the update
         // after the target jumped away, and she stood still; with a second enemy 1.4 m away her target cleared at once
         // and she took that enemy up at her next swing).
-        if (c.IsPC && c.Area != null && targetArea != c.Area)
+        if (c.HasPlayer && c.Area != null && targetArea != c.Area)
         {
             if (NearestEnemyInReach(world, c, t) is not { } next) { combat.Stop(c, leaveCombat: false); return ActionStatus.Done; }
             Target = next.Id;
@@ -99,14 +99,14 @@ public sealed class AttackAction : GameAction
         // A passive attack whose target went to another area switches to the nearest enemy within the attacker's
         // reach, or ends (nwserver attack_leave: ended in the update after the jump; with a second enemy 1.5 m away it
         // went on against that one).
-        if (Passive && !c.IsPC && targetArea != c.Area)
+        if (Passive && !c.HasPlayer && targetArea != c.Area)
         {
             if (NearestEnemyInReach(world, c, t) is not { } next) { combat.Stop(c, leaveCombat: false); return ActionStatus.Done; }
             Target = next.Id;
             combat.Stop(c, leaveCombat: false);
             return ActionStatus.InProgress;
         }
-        if (!c.IsPC && c.Area != null && targetArea != null)
+        if (!c.HasPlayer && c.Area != null && targetArea != null)
         {
             if (targetArea != c.Area || _pursuit is { Transitioned: true })
             {

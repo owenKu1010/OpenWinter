@@ -199,7 +199,7 @@ public static class HitPoints
         if (target is Creature { IsPC: true } trader) world.System<Requests.BarterService>().Interrupt(trader);
         // A master hurt while its player controls the familiar takes control back first, so the player
         // character rules (dying, OnPlayerDying/Death, no corpse decay) apply to it.
-        if (target is Creature { FamiliarController: not null } possessedMaster)
+        if (target is Creature { FamiliarController: { PartyControl: false } } possessedMaster)
             world.System<Players.FamiliarPossession>().ReleaseControl(possessedMaster);
 
         // Temporary hit points go first, oldest effect first.

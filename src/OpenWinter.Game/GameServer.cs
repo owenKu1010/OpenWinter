@@ -19,6 +19,8 @@ public sealed class PlayerSession
     public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
     public Creature? Creature;
     public Creature? FamiliarMaster;
+    /// <summary>The creature being driven instead of <see cref="FamiliarMaster"/> is a companion under party control, not a possessed familiar.</summary>
+    public bool PartyControl;
     public Creature? PlayerCreature => FamiliarMaster ?? Creature;
     public Area? Area;
     public bool IsDM;
@@ -166,6 +168,7 @@ public sealed partial class GameServer : IWorldOutput
             s.Area = null;
             s.Creature = null;
             s.FamiliarMaster = null;
+            s.PartyControl = false;
             s.PendingEntry = null;
             s.IsAreaLoading = false;
             s.CommittingArea = false;

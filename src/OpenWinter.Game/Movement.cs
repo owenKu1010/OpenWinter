@@ -91,7 +91,7 @@ public static class Movement
                 {
                     var to = length >= dist ? new Vector3(goal.X, goal.Y, p.Z) : p;
                     var blocking = PersonalSpace.Step(world, c, to);
-                    if (blocking is { IsPC: true } && !c.IsPC)
+                    if (blocking is { HasPlayer: true } && !c.HasPlayer)
                     {
                         // Nobody pushes a player, and the original's creatures went round one that came their way
                         // (summondoor): plan again round where she is now rather than give the move up.

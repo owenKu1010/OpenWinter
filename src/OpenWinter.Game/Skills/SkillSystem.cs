@@ -132,7 +132,7 @@ public sealed partial class SkillSystem : IWorldSystem
             creature = c.Id, skill = r.Skill, roll = r.Take20 ? 20 : r.Roll, take20 = r.Take20, bonus = r.Bonus, total = r.Total,
             dc = r.Dc, success = r.Success, target = versus?.Id ?? GameObject.InvalidId, text,
         };
-        if (c.IsPC)
+        if (c.HasPlayer)
         {
             output.SendFeedback(c, text, FeedbackKind.UseSkill);
             output.Notify("skill-check", c, data, c);
@@ -147,7 +147,7 @@ public sealed partial class SkillSystem : IWorldSystem
     /// <summary>A line for a player's combat log.</summary>
     void Tell(Creature? pc, string text)
     {
-        if (pc is { IsPC: true }) _world.Output?.SendMessage(pc, text);
+        if (pc is { HasPlayer: true }) _world.Output?.SendMessage(pc, text);
     }
 
     // ------------------------------------------------------------------ text

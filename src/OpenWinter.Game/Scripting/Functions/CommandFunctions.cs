@@ -163,7 +163,7 @@ static class CommandFunctions
     /// caught up waits until the leader is 3 m beyond the follow distance, runs when the leader runs, and comes to
     /// rest exactly at the follow distance.
     /// </summary>
-    sealed class FollowAction : GameAction
+    internal sealed class FollowAction : GameAction
     {
         public uint Leader;
         public float Distance;
