@@ -112,6 +112,7 @@ public partial class ClientSession : Node3D
         if (Area != null && Controlled is { } controlled)
         {
             Area.UpdateFade(delta);
+            Rendering.FarCut.Hide(Objects.Values);
             var camera = GetViewport()?.GetCamera3D();
             foreach (var view in Objects.Values)
             {

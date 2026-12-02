@@ -38,7 +38,9 @@ public partial class EditorStage : Node3D
     public override void _Process(double delta)
     {
         // With the work light on the area is shown plainly: no fog or haze between the camera and the tiles.
-        if (_env != null && _work.Visible) _env.FogEnabled = false;
+        if (_env == null || !_work.Visible) return;
+        _env.FogEnabled = false;
+        Rendering.FarCut.Set(null, 0f);
     }
 
     /// <summary>A plain light from the camera, on top of the area's own lighting.</summary>
