@@ -244,10 +244,11 @@ public static partial class ProgressionRules
         return every > 0 && newCharacterLevel % every == 0 ? r.GetInt(race, "NumberNormalFeatsEveryNthLevel", 1) : 0;
     }
 
-    /// <summary>Class bonus feats at a class level (cls_bfeat_* Bonus).</summary>
+    /// <summary>Class bonus feats at a class level (cls_bfeat_* Bonus; under tabletop rules classes.2da ForkPnpBonusFeats if filled).</summary>
     public static int BonusFeatSlots(World w, int cls, int newClassLevel)
     {
-        var t = CreatureRules.ClassTable(w, cls, "BonusFeatsTable");
+        var table = Rules.ForkPnpClassTables.BonusFeatsTable(w, cls);
+        var t = table.Length == 0 ? TwoDA.Empty : w.Resources.TwoDA(table.ToLowerInvariant());
         if (newClassLevel < 1 || t.RowCount == 0) return 0;
         int At(int level) => Math.Max(0, t.GetInt(level - 1, "Bonus"));
         if (newClassLevel <= t.RowCount) return At(newClassLevel);
@@ -376,6 +377,9 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
         if (t.Get(feat, "MinFortSave").Length > 0 && CreatureRules.BaseSave(w, after, 1) < t.GetInt(feat, "MinFortSave")) Fail($"requires a base Fortitude save of {t.GetInt(feat, "MinFortSave")}.");
         if (t.GetInt(feat, "PreReqEpic") == 1 && after.TotalLevel < 21) Fail("requires an epic level.");
+        // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
+        if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Combat.ForkClassRules.Pnp(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
+            Fail($"requires manifester level {ml}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
@@ -463,7 +467,7 @@ public static partial class ProgressionRules
 
     // ------------------------------------------------------------------ names
 
-    static string Tlk(World w, string table, int row, string column) =>
+    internal static string Tlk(World w, string table, int row, string column) =>
         w.Resources.TwoDA(table).GetInt(row, column, -1) is var strref and >= 0 ? StripColors(w.Resources.TlkString(unchecked((uint)strref))) : "";
 
     static readonly System.Text.RegularExpressions.Regex ColorTokens = new(@"<c[\s\S]{3}>|</c>", System.Text.RegularExpressions.RegexOptions.Compiled);

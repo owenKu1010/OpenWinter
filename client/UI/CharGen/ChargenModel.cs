@@ -238,15 +238,22 @@ public sealed class LevelPlanView
         SkillAvailable - picks.Sum(k => k.Value * (Skills.Any(s => s.Id == k.Key) ? Skills.First(s => s.Id == k.Key).Cost : 2));
 
     public int GeneralSlots, BonusSlots;
+    /// <summary>Groups of picks of their own beside those (fork_pick): the name, the number and what can be taken.</summary>
+    public List<(string Name, int Slots, IReadOnlyCollection<int> Choices)> PickGroups = new();
+    /// <summary>Every feat pick of the level.</summary>
+    public int FeatSlots => GeneralSlots + BonusSlots + PickGroups.Sum(g => g.Slots);
+    /// <summary>The names of the groups that offer a feat ("" for none).</summary>
+    public string GroupsOf(int feat) => string.Join(" / ", PickGroups.Where(g => g.Choices.Contains(feat)).Select(g => g.Name));
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
     /// <summary>名额和职业都允许、但前置条件没满足的专长（置灰显示），附原因。</summary>
     public List<(int Feat, bool Bonus, string Why)> LockedChoices = new();
     /// <summary>Whether a feat still fits the general and bonus slots left beside the chosen ones.</summary>
     public bool FeatFits(int feat, IReadOnlyCollection<int> chosen) =>
-        OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots);
+        OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots,
+            PickGroups.Select(g => (g.Slots, g.Choices)).ToList());
 
     /// <summary>The feats that can be taken now: offered at this level, not chosen yet, and with a slot of their kind left.</summary>
-    public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Where(f => FeatFits(f, chosen));
+    public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Union(PickGroups.SelectMany(g => g.Choices)).Where(f => FeatFits(f, chosen));
 
     public List<SpellPickView> Spells = new();
     /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
@@ -349,6 +356,9 @@ public sealed class LevelPlanView
         v.Granted = Ints(f.GetProperty("granted"));
         v.GeneralChoices = Ints(f.GetProperty("generalChoices"));
         v.BonusChoices = Ints(f.GetProperty("bonusChoices"));
+        if (f.TryGetProperty("groups", out var gr) && gr.ValueKind == JsonValueKind.Array)
+            foreach (var g in gr.EnumerateArray())
+                v.PickGroups.Add((g.GetProperty("name").GetString() ?? "", g.GetProperty("slots").GetInt32(), Ints(g.GetProperty("choices"))));
         if (f.TryGetProperty("lockedChoices", out var lk) && lk.ValueKind == JsonValueKind.Array)
             foreach (var l in lk.EnumerateArray())
                 v.LockedChoices.Add((l.GetProperty("feat").GetInt32(), l.GetProperty("bonus").GetBoolean(), l.GetProperty("why").GetString() ?? ""));
