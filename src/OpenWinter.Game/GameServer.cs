@@ -461,6 +461,7 @@ public sealed partial class GameServer : IWorldOutput
             // Spoken aloud in a language (fork languages): each listener gets the words or foreign ones.
             if (chat.Lie) Rules.ForkLies.Mark(World, pc);
             SendSpoken(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, language);
+            SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text);
             Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
             return;
         }
@@ -482,6 +483,7 @@ public sealed partial class GameServer : IWorldOutput
         }
         else if (channel == ChatChannel.Shout) Broadcast(null, msg, split);
         else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM, split);
+        if (channel is ChatChannel.Talk or ChatChannel.Whisper && !s.IsDM) SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : 0, text);
         Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
     }
 
@@ -1520,6 +1522,7 @@ public sealed partial class GameServer : IWorldOutput
         if (Progression.ForkSpeech.Language(World, speaker) is >= 0 and var language)
         {
             SendSpoken(speaker, volume switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, _ => ChatChannel.Talk }, volume, text, language);
+            SendLinked(speaker, volume == 1 ? ChatChannel.Whisper : ChatChannel.Talk, volume, text);
             Society.SocietyService.OnSpeech(World, speaker, text, volume);
             return;
         }
@@ -1535,6 +1538,7 @@ public sealed partial class GameServer : IWorldOutput
         var split = Rules.ForkFamiliarBond.MasterOnly(World, speaker) is { } master ? (master, (Creature)speaker, Line(Rules.ForkFamiliarBond.Noise)) : ((Creature, Creature, byte[])?)null;
         if (volume == 2) Broadcast(null, msg, split);
         else BroadcastHeard(speaker, volume, msg, split: split);
+        SendLinked(speaker, volume == 1 ? ChatChannel.Whisper : ChatChannel.Talk, volume, text);
         Society.SocietyService.OnSpeech(World, speaker, text, volume);
     }
 
@@ -1572,6 +1576,22 @@ public sealed partial class GameServer : IWorldOutput
                 : Progression.ForkSpeech.For(World, speaker, listener, text, language);
             if (!s.IsDM && s.Creature is { } who && speaker is Creature liar && Rules.ForkLies.Hunch(World, who, liar)) said += "　*他好像在隐瞒什么*";
             s.Send(new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = name, Text = said }.Write());
+        }
+    }
+
+    /// <summary>
+    /// 接口 258: words spoken aloud also reach the player at the far end of the speaker's telepathic link
+    /// (<see cref="Rules.ForkTelepathyLink"/>), wherever it is, unless that player heard them already.
+    /// </summary>
+    void SendLinked(GameObject speaker, ChatChannel channel, int volume, string text)
+    {
+        if (volume is not (0 or 1) || Rules.ForkTelepathyLink.Partner(World, speaker) is not { } partner) return;
+        byte[]? msg = null;
+        foreach (var s in _sessions)
+        {
+            if (s.Creature != partner && s.PlayerCreature != partner || Hears(s, speaker, volume)) continue;
+            msg ??= new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = Rules.ForkTelepathyLink.Mark + speaker.Name.Resolve(World.Resources.Talk), Text = text }.Write();
+            s.Send(msg);
         }
     }
 

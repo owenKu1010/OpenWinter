@@ -309,6 +309,76 @@ public static partial class OpenWinterPlugin
         var taker = n.PopObject<Creature>();
         n.Push(taker != null && from != null && Rules.ForkConcentration.TakeOver(n.World, taker, from) ? 1 : 0);
     }
+    /// <summary>
+    /// CastAs (push the caster, spell, target object (invalid: the location), location, caster level, class (-1: none),
+    /// spell level (-1: the class list's, else innate); pops 1 when it goes off): a copy of the spell, cast at once for
+    /// nothing (Rules.ForkCastAs, 接口 259).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "CastAs")]
+    static void CastAs(NwnxCall n)
+    {
+        int level = n.PopInt(), cls = n.PopInt(), cl = n.PopInt();
+        var at = n.PopLocation();
+        var target = n.PopObject();
+        int spell = n.PopInt();
+        var caster = n.PopObject();
+        n.Push(caster != null && Rules.ForkCastAs.Cast(n.World, caster, spell, target is Areas.Area ? null : target, at, cl, cls, level) ? 1 : 0);
+    }
+
+    /// <summary>
+    /// TelepathyLink (push one creature, the other, the seconds (0 or less: end both their links); pops 1 when done):
+    /// what either says reaches the other wherever it is (Rules.ForkTelepathyLink, 接口 258).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TelepathyLink")]
+    static void TelepathyLink(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        var b = n.PopObject<Creature>();
+        var a = n.PopObject<Creature>();
+        n.Push(n.World.System<Rules.ForkTelepathyLink>().Link(a, b, seconds) ? 1 : 0);
+    }
+
+    /// <summary>TelepathyPartner (push the creature; pops the one at the other end of its telepathic link, or invalid).</summary>
+    [NwnxFunc("OpenWinter", "TelepathyPartner")]
+    static void TelepathyPartner(NwnxCall n) =>
+        n.PushObject(n.PopObject() is { } c && Rules.ForkTelepathyLink.Partner(n.World, c) is { } o ? o.Id : GameObject.InvalidId);
+
+    /// <summary>PsicrystalBond (push the psicrystal, its master (invalid: break the bond); pops 1 when done): Rules.ForkPsicrystal, 接口 257.</summary>
+    [NwnxFunc("OpenWinter", "PsicrystalBond")]
+    static void PsicrystalBond(NwnxCall n)
+    {
+        var master = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } crystal && Rules.ForkPsicrystal.Bond(n.World, crystal, master) ? 1 : 0);
+    }
+
+    /// <summary>PsicrystalOf (push a creature; pops its psicrystal if it is a master, its master if it is a psicrystal, else invalid).</summary>
+    [NwnxFunc("OpenWinter", "PsicrystalOf")]
+    static void PsicrystalOf(NwnxCall n) =>
+        n.PushObject(n.PopObject<Creature>() is { } c && (Rules.ForkPsicrystal.Of(n.World, c) ?? Rules.ForkPsicrystal.MasterOf(n.World, c)) is { } o ? o.Id : GameObject.InvalidId);
+
+    /// <summary>PsicrystalConcentrate (push the master; pops 1 when its psicrystal took over what it kept up).</summary>
+    [NwnxFunc("OpenWinter", "PsicrystalConcentrate")]
+    static void PsicrystalConcentrate(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } m && Rules.ForkPsicrystal.Concentrate(n.World, m) ? 1 : 0);
+
+    /// <summary>ActNext (push the creature, 1 or 0 to take it back; pops 1, or 0: no creature). It acts first next round (接口 256).</summary>
+    [NwnxFunc("OpenWinter", "ActNext")]
+    static void ActNext(NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        n.Push(n.PopObject<Creature>() is { } c && Combat.ForkTurnBased.ActNext(n.World, c, on) ? 1 : 0);
+    }
+
+    /// <summary>TimeRewind (push the area or an object in it; pops how many creatures went back a round). 接口 256.</summary>
+    [NwnxFunc("OpenWinter", "TimeRewind")]
+    static void TimeRewind(NwnxCall n) =>
+        n.Push(n.World.System<Rules.ForkTimeRewind>().Rewind(AreaOf(n.PopObject<GameObject>())));
+
+    /// <summary>TimeSnapshot (push the area or an object in it; pops 1, or 0: no area). Notes the area now, as each round does. 接口 256.</summary>
+    [NwnxFunc("OpenWinter", "TimeSnapshot")]
+    static void TimeSnapshot(NwnxCall n) =>
+        n.Push(n.World.System<Rules.ForkTimeRewind>().Snapshot(AreaOf(n.PopObject<GameObject>())) ? 1 : 0);
+
     /// <summary>RemoveTaggedEffects (push the object, the tag, the creator (invalid: anyone); pops how many effects went).</summary>
     [NwnxFunc("OpenWinter", "RemoveTaggedEffects")]
     static void RemoveTaggedEffects(NwnxCall n)

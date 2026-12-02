@@ -62,7 +62,7 @@ public static partial class CreatureRules
         if (caster is not Creature c) return 10 + innate;
         var manifest = info.ClassType != NwRules.ClassInvalid ? ForkPsionics.BookOf(w, info.ClassType) : null;
         int level = info.DomainLevel > 0 ? info.DomainLevel
-            : manifest != null ? info.SpellLevel
+            : manifest != null || info.Copied && info.SpellLevel >= 0 ? info.SpellLevel
             : info.ClassType != NwRules.ClassInvalid ? SpellLevelFor(w, c, info.ClassType, info.SpellId) : -1;
         if (level < 0) level = innate;
         int ability = manifest is { } book ? book.Ability
