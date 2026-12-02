@@ -42,7 +42,7 @@ public sealed partial class ForkWeatherSystem
         if ((s.Since += seconds) < Round) return;
         s.Since = 0;
         Nonlethal.Add(_world, c, Dice(3));
-        if (++s.Rounds > BreathInDust(c)) Choke(c, s);
+        if (!Combat.SavantForm.Shaped(c) && ++s.Rounds > BreathInDust(c)) Choke(c, s);
     }
 
     /// <summary>Rounds the creature goes without breathing in the dust.</summary>
@@ -73,7 +73,7 @@ public sealed partial class ForkWeatherSystem
 
     void Altitude(Creature c, double seconds)
     {
-        int height = Math.Min(Mark(c, AltitudeLocal), HighPeak);
+        int height = Combat.SavantForm.Shaped(c) ? 0 : Math.Min(Mark(c, AltitudeLocal), HighPeak);      // the thin air is nothing to it
         if (height == 0)
         {
             _air.Remove(c.Id);

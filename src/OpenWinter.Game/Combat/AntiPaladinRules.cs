@@ -39,6 +39,25 @@ public static class AntiPaladinRules
         !a.Ranged && a.Target is Creature t && t.TotalLevel < a.Attacker.TotalLevel && !ForkMetaMagic.Classic(a.World)
         && Has(a.World, a.Attacker, FeatSlaughter) ? 2 : 0;
 
+    // ------------------------------------------------------------------ Profane Weapon
+
+    /// <summary>On an item property the spell puts on a weapon (or a stack of arrows, bolts or bullets).</summary>
+    public const string ProfaneTag = "ZH_ProfaneWeapon";
+    const int OutsiderRace = 20, EveryReduction = 20;
+
+    /// <summary>A launcher under the spell lends nothing to what it shoots; ammunition under it carries it itself.</summary>
+    static Item? Struck(AttackContext a) => a.Ranged && !a.Thrown ? a.Ammo : a.Weapon;
+
+    public static bool Profane(AttackContext a) => Struck(a) is { } i && i.Properties.Any(p => p.Tag == ProfaneTag);
+
+    /// <summary>Profane Weapon: every threat against a good foe is a critical hit, unless the weapon is keen or vorpal anyway.</summary>
+    public static bool Confirms(AttackContext a) =>
+        Good(a.Target) && Profane(a) && !KensaiRules.IsVorpal(a) && !Struck(a)!.Properties.Any(p => p.Type == CombatK.IpKeen);
+
+    /// <summary>Against damage reduction the weapon counts as +1, and as evil: that of a good outsider doesn't stop it.</summary>
+    public static int ProfanePower(AttackContext a) =>
+        !Profane(a) ? 0 : Good(a.Target) && a.Target is Creature { Race: OutsiderRace } ? EveryReduction : 1;
+
     // ------------------------------------------------------------------ Aura of Fear
 
     static bool Conscious(Creature c) => !c.IsDead && !c.IsDying && !c.IsDestroyed;

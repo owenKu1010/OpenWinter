@@ -313,6 +313,8 @@ public static class KensaiRules
 
     public static bool Vorpal(AttackOutcome o) => o.Roll == 20 && o.Critical && !o.CriticalImmune && Flagged(o.Context, FlagVorpal);
 
+    public static bool IsVorpal(AttackContext a) => Flagged(a, FlagVorpal);
+
     public static bool Wounds(AttackContext a) => Flagged(a, FlagWounding);
 
     public static bool Disrupts(AttackContext a) => a.Target is Creature t && t.Race == NwRules.RacialTypeUndead && Flagged(a, FlagDisruption);

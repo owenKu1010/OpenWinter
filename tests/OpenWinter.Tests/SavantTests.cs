@@ -135,4 +135,100 @@ public class SavantTests
         Assert.Equal(1, SavantRules.SaveDcBonus(w, pc, FireSpell));
         Assert.Equal(0, SavantRules.Penetration(w, pc, FireSpell));
     }
+
+    [DataFact]
+    public void LevelTenMovesAsItsElementalUnderTabletopRules()
+    {
+        (int Feat, string Local, int Value)[] forms =
+        [
+            (SavantRules.FeatElectricity, ForkFlight.SpeedLocal, 100), (SavantRules.FeatCold, "OW_SWIM", 90),
+            (SavantRules.FeatFire, "OW_SPEED", 50), (SavantRules.FeatAcid, CreatureRules.BurrowSpeedLocal, 20),
+        ];
+        foreach (var (feat, local, value) in forms)
+        {
+            var (f, pc, w) = Setup(feat, 9); using var _ = f;
+            Classic(w, false);
+            SavantForm.Refresh(w, pc);
+            Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(local));
+            pc.Classes[0].Level = 10;
+            SavantForm.Refresh(w, pc);
+            Assert.True(SavantForm.Shaped(pc));
+            Assert.Equal(value, pc.Locals.Ints.GetValueOrDefault(local));
+            Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault("OW_WATERBREATH"));
+            Assert.Equal(feat == SavantRules.FeatAcid, SavantForm.Glides(pc));
+            Assert.Equal(feat == SavantRules.FeatAcid, SavantForm.Pushes(w, pc));
+            Classic(w, true);                                                              // and it goes with the rules
+            SavantForm.Refresh(w, pc);
+            Assert.False(SavantForm.Shaped(pc));
+            Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(local));
+            Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("OW_WATERBREATH"));
+        }
+    }
+
+    [DataFact]
+    public void AFasterMoverKeepsWhatItHad()
+    {
+        var (f, pc, w) = Setup(SavantRules.FeatCold, 10); using var _ = f;
+        Classic(w, false);
+        pc.Locals.Ints["OW_SWIM"] = 30;
+        SavantForm.Refresh(w, pc);
+        Assert.Equal(90, pc.Locals.Ints["OW_SWIM"]);
+        Classic(w, true);
+        SavantForm.Refresh(w, pc);
+        Assert.Equal(30, pc.Locals.Ints["OW_SWIM"]);
+        Classic(w, false);
+        pc.Locals.Ints["OW_SWIM"] = 120;
+        SavantForm.Refresh(w, pc);
+        Assert.Equal(120, pc.Locals.Ints["OW_SWIM"]);
+    }
+
+    static int Mastery(World w, Creature who, Creature at) =>
+        SavantForm.Mastery(new AttackContext { World = w, Attacker = who, Target = at, Dice = new ScriptedDice() });
+
+    static Creature Foe(World w, Creature pc)
+    {
+        var foe = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(foe, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0);
+        return foe;
+    }
+
+    [DataFact]
+    public void EarthMasteryDependsOnWhereBothStand()
+    {
+        var (f, pc, w) = Setup(SavantRules.FeatAcid, 10); using var _ = f;
+        Classic(w, false);
+        var foe = Foe(w, pc);
+        Assert.Equal(1, Mastery(w, pc, foe));                                              // both on the ground
+        Assert.Equal(0, Mastery(w, foe, pc));
+        Assert.Equal(1, SavantForm.Shove(w, pc, foe));
+        foe.Locals.Ints[CreatureRules.FlyLocal] = 20;
+        Assert.Equal(-4, Mastery(w, pc, foe));
+        Classic(w, true);
+        Assert.Equal(0, Mastery(w, pc, foe));
+    }
+
+    [DataFact]
+    public void AirMasteryHindersAirborneFoes()
+    {
+        var (f, pc, w) = Setup(SavantRules.FeatElectricity, 10); using var _ = f;
+        Classic(w, false);
+        var foe = Foe(w, pc);
+        Assert.Equal(0, Mastery(w, foe, pc));
+        foe.Locals.Ints[CreatureRules.FlyLocal] = 20;
+        Assert.Equal(-1, Mastery(w, foe, pc));
+        Assert.Equal(0, Mastery(w, pc, foe));
+        Classic(w, true);
+        Assert.Equal(0, Mastery(w, foe, pc));
+    }
+
+    [DataFact]
+    public void WaterMasteryIsAPenaltyOnDryLand()
+    {
+        var (f, pc, w) = Setup(SavantRules.FeatCold, 10); using var _ = f;
+        Classic(w, false);
+        var foe = Foe(w, pc);
+        Assert.Equal(-4, Mastery(w, pc, foe));
+        Classic(w, true);
+        Assert.Equal(0, Mastery(w, pc, foe));
+    }
 }

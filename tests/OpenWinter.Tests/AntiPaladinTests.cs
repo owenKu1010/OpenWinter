@@ -139,4 +139,28 @@ public class AntiPaladinTests
         Assert.Equal(1, AntiPaladinRules.KnellCasterLevel(pc));
         Assert.Equal(before + 1, SpellSlots.ClassCasterLevel(w, pc, AntiPaladin));
     }
+
+    [DataFact]
+    public void ProfaneWeaponConfirmsAgainstTheGoodAndCountsAsEvil()
+    {
+        var (f, pc, w, rules) = Setup(5); using var _ = f;
+        var foe = Foe(w, pc);
+        var sword = Wield(w, pc, Longsword);
+        foe.GoodEvil = 85;
+        Assert.False(AntiPaladinRules.Confirms(Attack(rules, pc, foe, sword)));
+        sword.Properties.Add(new ItemProperty { Type = 83, Tag = AntiPaladinRules.ProfaneTag });
+        Assert.True(AntiPaladinRules.Confirms(Attack(rules, pc, foe, sword)));
+        Assert.Equal(1, AntiPaladinRules.ProfanePower(Attack(rules, pc, foe, sword)));
+        foe.Race = 20;
+        Assert.Equal(20, AntiPaladinRules.ProfanePower(Attack(rules, pc, foe, sword)));    // a good outsider's reduction yields
+        foe.GoodEvil = 50;
+        Assert.False(AntiPaladinRules.Confirms(Attack(rules, pc, foe, sword)));
+        Assert.Equal(1, AntiPaladinRules.ProfanePower(Attack(rules, pc, foe, sword)));
+        foe.GoodEvil = 85;
+        sword.Properties.Add(new ItemProperty { Type = CombatK.IpKeen });
+        Assert.False(AntiPaladinRules.Confirms(Attack(rules, pc, foe, sword)));
+        var bow = Wield(w, pc, Longbow);
+        bow.Properties.Add(new ItemProperty { Type = 83, Tag = AntiPaladinRules.ProfaneTag });
+        Assert.False(AntiPaladinRules.Profane(Attack(rules, pc, foe, bow)));               // a launcher lends nothing to its arrows
+    }
 }

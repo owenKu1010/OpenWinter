@@ -113,13 +113,13 @@ public sealed partial class CombatSystem
     public bool BullRush(Creature c, Creature target, bool charging)
     {
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
-        bool provokes = !improved && Threatens(target, c);
+        bool provokes = !improved && !SavantForm.Pushes(_world, c) && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
-        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true) + (charging ? 2 : 0) + (improved ? 4 : 0);
-        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true);
+        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true) + (charging ? 2 : 0) + (improved ? 4 : 0) + SavantForm.Shove(_world, c, target);
+        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true) + SavantForm.Shove(_world, target, c);
         var way = Heading(c, target);
         if (mine > theirs)
         {
@@ -158,7 +158,8 @@ public sealed partial class CombatSystem
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        int mine = Dice.Roll(20) + BodyCheck(c, false) + (improved ? 4 : 0), theirs = Dice.Roll(20) + BodyCheck(target, true);
+        int mine = Dice.Roll(20) + BodyCheck(c, false) + (improved ? 4 : 0) + SavantForm.Shove(_world, c, target),
+            theirs = Dice.Roll(20) + BodyCheck(target, true) + SavantForm.Shove(_world, target, c);
         if (mine > theirs)
         {
             if (CanFall(target, c)) KnockProne(c, target);
