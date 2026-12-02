@@ -85,6 +85,7 @@ public static partial class ProgressionRules
         int max = Classes(w).GetInt(cls, "MaxLevel");
         if (max > 0 && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
         if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
+        if (Combat.KensaiRules.BarsLevel(w, c, cls)) errors.Add(new("alignment", $"You have broken your oath and need an atonement before taking {name} levels."));
         if (total > 0 || !IsPrestige(w, cls))
             foreach (var e in PrerequisiteErrors(w, c, cls, checkVariables)) errors.Add(e);
         return errors;

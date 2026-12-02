@@ -23,8 +23,10 @@ public static class CombatVision
         if (Has(observer, CombatK.EffectBlindness)) return false;
         // Nothing sees through the ground, either way.
         if (CreatureRules.IsBurrowing(t) || observer is Creature under && CreatureRules.IsBurrowing(under)) return false;
-        bool trueSeeing = Has(observer, CombatK.EffectTrueSeeing);
-        bool seeInvisible = trueSeeing || Has(observer, CombatK.EffectSeeInvisible);
+        // 接口 156: true seeing within a range (clear sight) counts as true seeing for what it reaches.
+        bool trueSeeing = Has(observer, CombatK.EffectTrueSeeing) || observer is Creature seer && t.Area == seer.Area
+            && OpenWinter.Game.Rules.ForkAuras.TrueSightReaches(seer, System.Numerics.Vector3.Distance(seer.Position, t.Position));
+        bool seeInvisible = trueSeeing || Has(observer, CombatK.EffectSeeInvisible) || OpenWinter.Game.Rules.ForkPsiSenses.SteadfastSight(observer);   // 接口 175
         bool ultravision = trueSeeing || Has(observer, CombatK.EffectUltravision);
         // Blindsight (a race's ForkBlindsight): invisible creatures and darkness don't hide a creature this close.
         if (CreatureRules.BlindsightFeet(world, observer) is > 0 and var blind

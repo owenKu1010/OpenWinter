@@ -12,6 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// may take off, how high and fast it goes, and when it comes down. A script says what the creature can do and what it wants:
 /// <list type="bullet">
 /// <item>OW_FLY_SPEED fly speed in feet; OW_FLY_MAN maneuverability, 1 clumsy to 5 perfect (3, average, without one);</item>
+/// <item>OW_FLY_LOAD the heaviest load it still flies under, 0 light (without one), 1 medium, 2 heavy; OW_FLY_SPEED_MEDIUM its fly
+/// speed under a medium or heavier load (without one, OW_FLY_SPEED) (接口 209);</item>
 /// <item>OW_FLY_HD hit dice needed to fly; OW_FLY_FREE_HD hit dice from which flying doesn't tire (without it, never tires);</item>
 /// <item>OW_GLIDE glide speed in feet (wings that hold when their owner can't beat them);</item>
 /// <item>OW_FLY_HEIGHT cruising height in decimetres (45 without one);</item>
@@ -24,7 +26,7 @@ public sealed class ForkFlight : IWorldSystem
 {
     public const string SpeedLocal = "OW_FLY_SPEED", ManeuverLocal = "OW_FLY_MAN", HitDiceLocal = "OW_FLY_HD", TirelessLocal = "OW_FLY_FREE_HD",
         GlideLocal = "OW_GLIDE", HeightLocal = "OW_FLY_HEIGHT", WantLocal = "OW_FLY_WANT", ExertLocal = "OW_FLY_EXERT",
-        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY";
+        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY", LoadLocal = "OW_FLY_LOAD", LoadedSpeedLocal = "OW_FLY_SPEED_MEDIUM";
     /// <summary>Kept by this system: 1 flying, 2 gliding, 3 coming down; and what the creature has flown today.</summary>
     public const string StateLocal = "OW_FLY_STATE", DayLocal = "OW_FLY_DAY", SecondsLocal = "OW_FLY_SECS";
     const string DiveTag = "OW_DIVE_AC";
@@ -80,9 +82,15 @@ public sealed class ForkFlight : IWorldSystem
 
     public static int SpeedFeet(World w, Creature c)
     {
-        int feet = Int(c, StateLocal) == Gliding && Int(c, GlideLocal) is > 0 and var glide ? glide : Int(c, SpeedLocal);
+        int feet = Int(c, StateLocal) == Gliding && Int(c, GlideLocal) is > 0 and var glide ? glide : WingSpeed(c);
         return SlowedByArmour(w, c) ? ArmouredSpeed(feet) : feet;
     }
+
+    /// <summary>Whether its load is light enough to fly (OW_FLY_LOAD: medium or heavy too; 3.5 loads are the load stages here).</summary>
+    public static bool CanCarry(Creature c) => c.LoadStage <= Math.Clamp(Int(c, LoadLocal), 0, 2);
+
+    /// <summary>Its fly speed in feet with its load: OW_FLY_SPEED_MEDIUM under a medium or heavier load, when it has one.</summary>
+    public static int WingSpeed(Creature c) => c.LoadStage > 0 && Int(c, LoadedSpeedLocal) is > 0 and var loaded ? loaded : Int(c, SpeedLocal);
 
     /// <summary>Grappled or entangled: wings can't beat.</summary>
     public static bool IsBound(Creature c) => Int(c, GrappleSystem.PrcLocal) != 0
@@ -95,7 +103,7 @@ public sealed class ForkFlight : IWorldSystem
     {
         if (!ForkRaceGaps.Tabletop(w) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
         if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
-        if (c.LoadStage > 0) return "You carry too much to fly.";
+        if (!CanCarry(c)) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
         return null;
@@ -124,7 +132,7 @@ public sealed class ForkFlight : IWorldSystem
     {
         if (!IsAloft(c)) return null;
         if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FallRate;
-        float level = Int(c, SpeedLocal) * MetresPerFoot / (float)RoundSeconds;
+        float level = WingSpeed(c) * MetresPerFoot / (float)RoundSeconds;
         return Math.Max(0.25f, level * (up ? Maneuver(c) == Perfect ? 1f : 0.5f : 2f));
     }
 
@@ -163,7 +171,7 @@ public sealed class ForkFlight : IWorldSystem
         if (IsOut(c) || IsBound(c) && !CanHover(c)) { Fall(c, f); return; }
         if (Int(c, StateLocal) == Sinking) { if (c.FlightAltitude <= 0) Settle(c); return; }
         if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
-        if (c.LoadStage > 0) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
+        if (!CanCarry(c)) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
         if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
 
         // What it has moved this round, along the ground and up or down.
@@ -320,7 +328,7 @@ public sealed class ForkFlight : IWorldSystem
 
     void HitGround(Creature c, Flight f)
     {
-        int dice = FallDice(f.FellFrom, Int(c, GlideLocal) > 0 && !IsBound(c) && c.LoadStage <= 0);
+        int dice = FallDice(f.FellFrom, Int(c, GlideLocal) > 0 && !IsBound(c) && CanCarry(c));
         Settle(c);
         if (dice <= 0 || c.IsDead) return;
         Say(c, "You fall to the ground.");

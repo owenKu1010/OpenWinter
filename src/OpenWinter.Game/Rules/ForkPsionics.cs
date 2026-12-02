@@ -161,8 +161,48 @@ public static class ForkPsionics
             int ml = ManifesterLevel(w, c, cls);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
         }
-        return total + InnatePoints(w, c);
+        total += InnatePoints(w, c);
+        foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
+        return Math.Max(0, total);
     }
+
+    /// <summary>The negative levels on the creature (EffectNegativeLevel amounts).</summary>
+    public static int NegativeLevels(Creature c)
+    {
+        int n = 0;
+        foreach (var e in c.Effects)
+            if (e.Type == NwRules.EffectNegativeLevel) n += Math.Max(0, e.Ints[0]);
+        return n;
+    }
+
+    /// <summary>
+    /// 接口 175 (XPH ch.4 Negative Levels; Mindwipe): for each negative level a manifester loses access to one
+    /// power from the highest level it can manifest, and power points equal to that power's cost; both come back when
+    /// the level goes. Tabletop rules. The powers lost: the highest levels first, the later spells.2da rows first
+    /// among the same level, over all its manifesting classes (learnt, given and lent powers).
+    /// </summary>
+    public static List<(int Class, int Spell, int Level)> LostPowers(World w, Creature c)
+    {
+        var lost = new List<(int Class, int Spell, int Level)>();
+        int n = NegativeLevels(c);
+        if (n <= 0 || !ForkClassRules.Pnp(w)) return lost;
+        var all = new List<(int Class, int Spell, int Level)>();
+        foreach (int cls in ClassesOf(w, c).ToList())
+        {
+            int max = MaxPowerLevel(w, c, cls);
+            if (c.Classes.FirstOrDefault(k => k.Class == cls) is { } own)
+                for (int level = 1; level <= Math.Min(max, own.KnownSpells.Length - 1); level++)
+                    foreach (int spell in own.KnownSpells[level]) all.Add((cls, spell, level));
+            foreach (var p in ExtraPowers(w, c, cls))
+                if (p.Level >= 1 && p.Level <= max) all.Add((cls, p.Spell, p.Level));
+        }
+        lost.AddRange(all.Distinct().OrderByDescending(p => p.Level).ThenByDescending(p => p.Spell).Take(n));
+        return lost;
+    }
+
+    /// <summary>Whether a negative level has taken the power (with that class) from the creature for now.</summary>
+    public static bool PowerLost(World w, Creature c, int cls, int spell) =>
+        NegativeLevels(c) > 0 && LostPowers(w, c).Any(p => p.Class == cls && p.Spell == spell);
 
     /// <summary>Extra power points a script gives the creature (a creature local int), counted with the innate ones.</summary>
     public const string LocalBonus = "OW_PSI_BONUS";
@@ -192,12 +232,19 @@ public static class ForkPsionics
         w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPsionic") == 1 || c.Locals.Ints.GetValueOrDefault(LocalPsionic) != 0
         || ForkClassRules.Pnp(w) && (ClassesOf(w, c).Any() || MaxPoints(w, c) > 0);
 
-    public static int PointsLeft(World w, Creature c) => Math.Max(0, MaxPoints(w, c) - c.Locals.Ints.GetValueOrDefault(LocalSpent));
+    /// <summary>The points left, temporary ones too (接口 215); a remote-viewing sensor's are its body's (ForkRemoteView.PoolOf, 接口 196).</summary>
+    public static int PointsLeft(World w, Creature c)
+    {
+        var pool = ForkRemoteView.PoolOf(c);
+        return Math.Max(0, MaxPoints(w, pool) - pool.Locals.Ints.GetValueOrDefault(LocalSpent)) + ForkPsiTemp.Left(w, pool);
+    }
 
     /// <summary>Takes the points, or none when there aren't enough.</summary>
     public static bool Spend(World w, Creature c, int points)
     {
         if (points < 0 || points > PointsLeft(w, c)) return false;
+        c = ForkRemoteView.PoolOf(c);
+        points = ForkPsiTemp.Spend(w, c, points);   // temporary points first (接口 215)
         c.Locals.Ints[LocalSpent] = c.Locals.Ints.GetValueOrDefault(LocalSpent) + points;
         c.Locals.Touch(LocalSpent);
         return true;
@@ -205,6 +252,7 @@ public static class ForkPsionics
 
     public static void GiveBack(Creature c, int points)
     {
+        c = ForkRemoteView.PoolOf(c);
         c.Locals.Ints[LocalSpent] = Math.Max(0, c.Locals.Ints.GetValueOrDefault(LocalSpent) - points);
         c.Locals.Touch(LocalSpent);
     }
@@ -222,6 +270,45 @@ public static class ForkPsionics
     public const string LocalAugment2 = "OW_PSI_AUGMENT2";
     /// <summary>The choice made for a power that asks for one: OW_PSI_PICK_&lt;spell&gt; = the chosen Value.</summary>
     public const string LocalPick = "OW_PSI_PICK_";
+
+    /// <summary>
+    /// 接口 197: a number the manifester enters for a power (XPH Psychofeedback: how much to raise a score). fork_powers.2da
+    /// AmountMin and AmountMax bound it (a number, or ML: the manifester level); a power without AmountMax asks for none.
+    /// The entered one is OW_PSI_AMOUNT_&lt;spell&gt; (request psi-amount, or a script); none entered = the least. The script
+    /// reads OW_PSI_AMOUNT.
+    /// </summary>
+    public const string LocalAmount = "OW_PSI_AMOUNT_";
+
+    /// <summary>The bounds of a power's amount at manifester level <paramref name="ml"/>; null for a power that asks for none.</summary>
+    public static (int Min, int Max)? AmountRange(World w, int spell, int ml)
+    {
+        int row = PowerRow(w, spell);
+        if (row < 0) return null;
+        var t = w.Resources.TwoDA("fork_powers");
+        int Bound(string column, int none)
+        {
+            string v = t.Get(row, column).Trim();
+            return v.Length == 0 ? none : v.Equals("ML", StringComparison.OrdinalIgnoreCase) ? ml : int.TryParse(v, out int n) ? n : none;
+        }
+        if (t.Get(row, "AmountMax").Trim().Length == 0) return null;
+        int min = Bound("AmountMin", 0), max = Bound("AmountMax", 0);
+        return (min, Math.Max(min, max));
+    }
+
+    /// <summary>The amount a power is manifested with: the entered one within the bounds, else the least; 0 for a power that asks for none.</summary>
+    public static int AmountOf(World w, Creature c, int spell, int ml) =>
+        AmountRange(w, spell, ml) is not { } r ? 0
+        : c.Locals.Ints.TryGetValue(LocalAmount + spell, out int v) ? Math.Clamp(v, r.Min, r.Max) : r.Min;
+
+    public static void SetAmount(Creature c, int spell, int value)
+    {
+        c.Locals.Ints[LocalAmount + spell] = value;
+        c.Locals.Touch(LocalAmount + spell);
+    }
+
+    /// <summary>The highest manifester level of any of the creature's manifesting classes; 0 for none (接口 197, XPH Bestow Power).</summary>
+    public static int HighestManifesterLevel(World w, Creature c) =>
+        ClassesOf(w, c).Select(k => ManifesterLevel(w, c, k)).DefaultIfEmpty(0).Max();
 
     public static void SetAugment2(Creature c, int points)
     {
@@ -311,6 +398,7 @@ public static class ForkPsionics
         }
         var power = why == null ? FindPowerOf(w, c, with, spell) : null;
         if (why == null && power == null) why = "You cannot manifest that power now.";
+        if (why == null && !ForkPsiSenses.PayStatic(w, c, power!)) why = StaticFailed;   // 接口 195
         if (why != null)
         {
             if (c.IsPC && why.Length > 0) w.Output?.SendMessage(c, why);
@@ -338,11 +426,14 @@ public static class ForkPsionics
     public static Spells.SpellSlot? FindPower(World w, Creature c, int classIndex, int spell) => FindPowerOf(w, c, c.Classes[classIndex].Class, spell);
 
     /// <summary>The same by class: also the powers a class gives outright and those of a creature treated as having the class.</summary>
+    /// <summary>What a manifester is told when a static field's surcharge stops its power (接口 195).</summary>
+    public const string StaticFailed = "抑能术的力场让你付不出这次显现要多花的灵能点，异能没有显现。";
+
     public static Spells.SpellSlot? FindPowerOf(World w, Creature c, int cls, int spell)
     {
         int classIndex = c.Classes.FindIndex(k => k.Class == cls);
         int level = PowerLevel(w, c, cls, spell);
-        if (level < 1 || level > MaxPowerLevel(w, c, cls) || NullField.Psionic(w, c)) return null;
+        if (level < 1 || level > MaxPowerLevel(w, c, cls) || NullField.Psionic(w, c) || PowerLost(w, c, cls, spell)) return null;
         var powers = w.Resources.TwoDA("fork_powers");
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
@@ -356,15 +447,15 @@ public static class ForkPsionics
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = cost + augment + augment2, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
-            Script = powers.Get(row, "Script"),
+            Amount = AmountOf(w, c, spell, ml), Script = powers.Get(row, "Script"),
         };
     }
 
-    /// <summary>Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED, OW_PSI_AUGMENT2_USED, OW_PSI_CHOICE.</summary>
+    /// <summary>Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED, OW_PSI_AUGMENT2_USED, OW_PSI_CHOICE, OW_PSI_AMOUNT.</summary>
     public static void Publish(Creature c, Spells.SpellSlot power)
     {
         foreach (var (name, value) in new[] { ("OW_PSI_ML", power.CasterLevel), ("OW_PSI_LEVEL", power.SpellLevel), ("OW_PSI_AUGMENT_USED", power.Augment),
-            ("OW_PSI_AUGMENT2_USED", power.Augment2), ("OW_PSI_CHOICE", power.Choice) })
+            ("OW_PSI_AUGMENT2_USED", power.Augment2), ("OW_PSI_CHOICE", power.Choice), ("OW_PSI_AMOUNT", power.Amount) })
         {
             c.Locals.Ints[name] = value;
             c.Locals.Touch(name);

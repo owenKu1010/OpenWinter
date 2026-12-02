@@ -376,7 +376,9 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
-            if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
+            // 接口 205: a soul held by Soul Bind can't come back.
+            if (target is Creature { IsDead: true } && ForkSoulBind.IsBound(_world, target)) ForkSoulBind.Refuse(_world, target, e.Creator);
+            else if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
                 HitPoints.Resurrect(_world, target);
         }
         else if (e.Type == k.VisualEffect)
@@ -456,6 +458,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         Removed(e, target);
+        ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);

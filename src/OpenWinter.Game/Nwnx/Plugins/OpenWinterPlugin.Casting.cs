@@ -149,16 +149,23 @@ public static partial class OpenWinterPlugin
 {
     /// <summary>
     /// PowerPointsOf (push the creature and what: 0 the points left, 1 the most it can have, 2 those that need no
-    /// manifesting class; pops the number and 1, or 2 for no creature): the fork's psionics (tabletop rules).
+    /// manifesting class, 3 its highest manifester level (接口 197); pops the number and 1, or 2 for no creature): the
+    /// fork's psionics (tabletop rules).
     /// </summary>
     [NwnxFunc("OpenWinter", "PowerPointsOf")]
     static void PowerPointsOf(NwnxCall n)
     {
         int what = n.PopInt();
         Answer(n, n.PopObject<Creature>() is { } c
-            ? what switch { 1 => Rules.ForkPsionics.MaxPoints(n.World, c), 2 => Rules.ForkPsionics.InnatePoints(n.World, c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
+            ? what switch { 1 => Rules.ForkPsionics.MaxPoints(n.World, c), 2 => Rules.ForkPsionics.InnatePoints(n.World, c),
+                3 => Rules.ForkPsionics.HighestManifesterLevel(n.World, c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
             : null);
     }
+
+    /// <summary>DeadRounds (push the creature; pops the whole rounds since it died, -1 alive, and 1; or 2 for no creature). 接口 197.</summary>
+    [NwnxFunc("OpenWinter", "DeadRounds")]
+    static void DeadRounds(NwnxCall n) =>
+        Answer(n, n.PopObject<Creature>() is { } c ? Rules.HitPoints.DeadRounds(n.World, c) : null);
 
     /// <summary>
     /// PowerPointsSpend (push the creature and the points; pops 1 when taken, 2 when it has too few and none were
@@ -666,5 +673,47 @@ public static partial class OpenWinterPlugin
         var c = n.PopObject<Creature>();
         n.Push(c != null ? Rules.ForkAboleth.GlyphCost(n.World, c, casterLevel, spellLevel, xp)
             : (int)Math.Ceiling(Rules.ForkAboleth.GlyphPrice(casterLevel, spellLevel) / (xp ? 25.0 : 2.0)));
+    }
+
+    // ---------------------------------------------------------------- 接口 156: auras, ranged true seeing, areas along a line
+
+    /// <summary>AuraAreaOfEffect (push the creature, the fork_aura row; pops the area of effect it keeps, or OBJECT_INVALID).</summary>
+    [NwnxFunc("OpenWinter", "AuraAreaOfEffect")]
+    static void AuraAreaOfEffect(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.PushObject(n.PopObject<Creature>() is { } c && Rules.ForkAuras.Aura(n.World, c, row) is { } a ? a.Id : GameObject.InvalidId);
+    }
+
+    /// <summary>AuraFeet (push the creature, the fork_aura row; pops the aura's radius in feet).</summary>
+    [NwnxFunc("OpenWinter", "AuraFeet")]
+    static void AuraFeet(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAuras.Feet(n.World, c, row) : 0);
+    }
+
+    /// <summary>TrueSightFeet (push the creature; pops the feet of its ranged true seeing, 0 none).</summary>
+    [NwnxFunc("OpenWinter", "TrueSightFeet")]
+    static void TrueSightFeet(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAuras.TrueSightFeet(c) : 0);
+
+    /// <summary>SeesTrueForm (push the observer, the target; pops 1 when true seeing reaches the target, 2 when not).</summary>
+    [NwnxFunc("OpenWinter", "SeesTrueForm")]
+    static void SeesTrueForm(NwnxCall n)
+    {
+        var target = n.PopObject();
+        n.Push(n.PopObject<Creature>() is { } c && target != null && Rules.ForkAuras.SeesTrueForm(c, target) ? 1 : 2);
+    }
+
+    /// <summary>AreaOfEffectBetween (push the area, from, to, the tag prefix, the index; pops that area of effect along the line, nearest first, or OBJECT_INVALID).</summary>
+    [NwnxFunc("OpenWinter", "AreaOfEffectBetween")]
+    static void AreaOfEffectBetween(NwnxCall n)
+    {
+        int index = n.PopInt();
+        string tag = n.PopString();
+        var to = n.PopVector();
+        var from = n.PopVector();
+        var list = n.PopObject() is Areas.Area area ? Rules.ForkAuras.Between(area, from, to, tag) : new();
+        n.PushObject(index >= 0 && index < list.Count ? list[index].Id : GameObject.InvalidId);
     }
 }

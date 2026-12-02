@@ -295,7 +295,9 @@ public sealed class PerceptionSystem : IWorldSystem
             if (!refreshed) { skills.RefreshDice(c); refreshed = true; }
             bool recheck = s.MustRecheck.Remove(t.Id);
             bool wasSeen = !recheck && s.Seen.Contains(t.Id), wasHeard = !recheck && s.Heard.Contains(t.Id);
-            bool invisible = InvisibleTo(c, t, trueSeeing);
+            // 接口 156: true seeing within a range (clear sight) for those it reaches.
+            bool trueHere = trueSeeing || Rules.ForkAuras.TrueSightReaches(c, dist);
+            bool invisible = InvisibleTo(c, t, trueHere);
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             bool inSight = c.IsPC ? dist < sight : dist <= sight;
@@ -315,7 +317,7 @@ public sealed class PerceptionSystem : IWorldSystem
             }
             else
             {
-                sees = lookable && los && (wasSeen || !t.StealthMode || trueSeeing || skills.AlwaysPerceives(c, t)
+                sees = lookable && los && (wasSeen || !t.StealthMode || trueHere || skills.AlwaysPerceives(c, t)
                     || skills.Rank(t, Skills.SkillIds.Hide) == 0 || skills.RevealedSeen(c, t) || Detection(skills, c, t, invisible, spot: true, dist));
                 // An invisible creature, or anything near a blind observer, is heard only at close range.
                 bool closeOnly = blind || invisible;
@@ -371,7 +373,7 @@ public sealed class PerceptionSystem : IWorldSystem
     /// </summary>
     static bool InvisibleTo(Creature c, Creature t, bool trueSeeing)
     {
-        bool seeInvisible = trueSeeing || Has(c, EffectSeeInvisible);
+        bool seeInvisible = trueSeeing || Has(c, EffectSeeInvisible) || Rules.ForkPsiSenses.SteadfastSight(c);   // 接口 175
         bool ultravision = trueSeeing || Has(c, EffectUltravision);
         foreach (var e in Effects(t))
         {
@@ -436,6 +438,8 @@ public sealed class PerceptionSystem : IWorldSystem
             if (seen.Contains(id)) events.Add((id, "PerceptionSeen"));
             listed.Add(id);
         }
+        // 接口 196: a player's character notes the creatures it comes to see (Rules.ForkKnownCreatures).
+        if (c.IsPC) foreach (var (target, key) in events) if (key == "PerceptionSeen" && _world.Get(target) is { } newlySeen) Rules.ForkKnownCreatures.Saw(_world, c, newlySeen);
         s.Seen.Clear(); s.Seen.UnionWith(seen);
         s.Heard.Clear(); s.Heard.UnionWith(heard);
         foreach (var (target, key) in events)

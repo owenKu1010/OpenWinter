@@ -575,6 +575,8 @@ public sealed partial class InventorySystem : IWorldSystem
         }
         if (oldOwner != newOwner)
         {
+            // 接口 160: a Kensai giving its signature weapon away, selling it or putting it away.
+            if (oldOwner is Creature giver && actor == giver) Combat.KensaiRules.LeftHands(_world, giver, result ?? item, newOwner);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             Disturb(newOwner, actor, result, DisturbAdded);
         }
@@ -602,6 +604,7 @@ public sealed partial class InventorySystem : IWorldSystem
             FireUnacquire(lost, item);
             foreach (var inner in item.Inventory) FireUnacquire(lost, inner);
         }
+        if (oldOwner is Creature dropper && actor == dropper) Combat.KensaiRules.LeftHands(_world, dropper, item, null);   // 接口 160
         Disturb(oldOwner, actor, item, DisturbRemoved);
         VoiceLoadChanged(oldOwner, loadBefore);
         return true;

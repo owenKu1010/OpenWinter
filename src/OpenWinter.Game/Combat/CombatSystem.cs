@@ -316,6 +316,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
+        bonus += ForkInitiative.Bonus(_world, c);   // 接口 202: initiative bonus effects
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheckPenalty(c);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c);
     }
@@ -689,9 +690,13 @@ public sealed partial class CombatSystem : IWorldSystem
         StepThreats();
     }
 
-    /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
-    public static bool CanAttack(Creature c)
+    /// <summary>
+    /// Creatures that are helpless, dazed, frightened, turned or knocked down don't attack; nor does a calmed one
+    /// (接口 156), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
+    /// </summary>
+    public static bool CanAttack(Creature c, bool defending = false)
     {
+        if (!defending && OpenWinter.Game.Rules.ForkConditions.Pacified(c)) return false;
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;

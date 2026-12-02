@@ -30,7 +30,7 @@ public sealed partial class SpellSystem : IWorldSystem
     public void Step(float dt)
     {
         // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
-        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); }
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); }
     }
     float _contingencyLook;
 
@@ -46,6 +46,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkTaggedEffects.Landed(_world, target, spell);
         Rules.ForkConditions.SpellLanded(_world, target, caster, spell, harmful);
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
+        Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
 

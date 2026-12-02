@@ -380,6 +380,16 @@ public static class HitPoints
     }
 
     /// <summary>EffectDeath: kills outright unless plot or immortal.</summary>
+    /// <summary>
+    /// 接口 197: the creature local float OW_DIED_AT, the game time it last died (seconds), so a spell can ask how long it
+    /// has been dead (XPH Psionic Revivify, PHB Revivify-like rules). <see cref="DeadRounds"/> reads it.
+    /// </summary>
+    public const string DiedAt = "OW_DIED_AT";
+
+    /// <summary>Whole rounds (6 seconds) since a dead creature died; -1 for one alive (or with no time of death).</summary>
+    public static int DeadRounds(World world, Creature c) =>
+        !c.IsDead || !c.Locals.Floats.TryGetValue(DiedAt, out float at) ? -1 : (int)Math.Max(0, Math.Floor((world.GameTime - at) / 6.0));
+
     public static void Kill(World world, GameObject target, uint killer, bool spectacular = false)
     {
         if (IsDead(target) || target.Plot || target is Creature { IsImmortal: true } or Creature { Player.IsAreaLoading: true }) return;
@@ -404,6 +414,8 @@ public static class HitPoints
         {
             c.IsDead = true;
             c.LastKiller = killer;
+            c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
+            c.Locals.Touch(DiedAt);
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);

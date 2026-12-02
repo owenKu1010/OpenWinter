@@ -28,8 +28,8 @@ public sealed class SpellSlot
     public int CasterLevel;
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
-    /// <summary>A power's second augmentation (points) and the choice it is manifested with.</summary>
-    public int Augment2, Choice;
+    /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
+    public int Augment2, Choice, Amount;
     public string? Script;
 }
 

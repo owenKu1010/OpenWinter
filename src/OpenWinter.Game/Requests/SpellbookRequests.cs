@@ -78,11 +78,47 @@ public static class SpellbookRequests
     }
 
     /// <summary>Picks what a power is manifested with ({spell, value}: a Value of the power's choices). Answers with the spellbook.</summary>
+    /// <summary>接口 196: the creatures the character knows of (Rules.ForkKnownCreatures): {pick} chooses one, {forget} drops one; answers known-creatures.</summary>
+    [ClientRequest("creature-pick")]
+    static void CreaturePick(Request r)
+    {
+        var c = Rules.ForkRemoteView.BodyOf(r.Player) ?? r.Player;
+        ForkKnownCreatures.NoteParty(r.World, c);
+        if (r.Element("forget") != null) ForkKnownCreatures.Remove(c, r.Int("forget", -1));
+        if (r.Element("pick") != null) ForkKnownCreatures.Pick(c, r.Int("pick", -1));
+        var party = Society.PartyService.Of(r.World).PartyOf(c).Select(m => m.Id).ToHashSet();
+        r.World.Output?.Notify("known-creatures", r.Player, new
+        {
+            picked = ForkKnownCreatures.Picked(c),
+            creatures = ForkKnownCreatures.List(c).Select((k, i) =>
+            {
+                var found = ForkKnownCreatures.Find(r.World, k);
+                return new { index = i, name = k.Name, area = found?.Area?.DisplayName(r.World.Resources.Talk) ?? "", here = found != null, party = found != null && party.Contains(found.Id) };
+            }).ToArray(),
+        }, r.Player);
+    }
+
+    /// <summary>接口 197: the amount a power is manifested with ({spell, value}; kept within fork_powers AmountMin..AmountMax as it is manifested).</summary>
+    [ClientRequest("psi-amount")]
+    static void PowerAmount(Request r)
+    {
+        int spell = r.Int("spell", -1);
+        if (spell >= 0 && ForkPsionics.AmountRange(r.World, spell, 99) != null) ForkPsionics.SetAmount(r.Player, spell, r.Int("value", 0));
+        SendBook(r);
+    }
+
     [ClientRequest("psi-choice")]
     static void PowerChoice(Request r)
     {
         ForkPsionics.Choose(r.World, r.Player, r.Int("spell", -1), r.Int("value", 0));
         SendBook(r);
+    }
+
+    /// <summary>A power's amount for the spellbook: {min, max, value} at the class's manifester level, or null when it asks for none.</summary>
+    static object? AmountEntry(World w, Creature c, int classIndex, int cls, int spell)
+    {
+        int ml = ForkPsionics.ManifesterLevel(w, c, cls);
+        return ForkPsionics.AmountRange(w, spell, ml) is { } r ? new { min = r.Min, max = r.Max, value = ForkPsionics.AmountOf(w, c, spell, ml) } : null;
     }
 
     static void SendBook(Request r)
@@ -600,12 +636,13 @@ public static class SpellbookRequests
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested
                         bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
-                        // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate
+                        // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate; amount: {min, max, value} of the number entered (psi-amount), null for none
                         entries.Add(new
                         {
                             spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell),
+                            amount = AmountEntry(w, c, ci, cl.Class, spell),
                         });
                     }
                 }
