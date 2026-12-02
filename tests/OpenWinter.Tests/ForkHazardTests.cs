@@ -186,6 +186,11 @@ public class ForkHazardTests
         Assert.Equal(0, skin.Locals.Ints["OW_WATER"]);
         Nonlethal.Clear(w, pc);
         weather.Pass(pc, 1);
+        Assert.Equal((1, true), (Nonlethal.Of(pc), ForkWeatherSystem.Dehydrated(pc)));   // dehydrated: water alone doesn't do it
+        pc.Locals.Ints["OW_REHYDRATE"] = 1;
+        weather.Pass(pc, 1);
+        Nonlethal.Clear(w, pc);
+        weather.Pass(pc, 1);
         Assert.Equal((0, 0), (Nonlethal.Of(pc), ForkFatigue.Level(w, pc)));
 
         area.Locals.Ints["OW_HEAT"] = 1;                                 // sooner in the heat
@@ -200,6 +205,91 @@ public class ForkHazardTests
         weather.Pass(pc, 1);
         Assert.Equal(3, skin.Locals.Ints["OW_WATER"]);                   // filled where there is water
         Assert.False(pc.Locals.Floats.ContainsKey("OW_DRY_HOURS"));
+    }
+
+    [DataFact]
+    public void DehydrationTakesADayOfCareWithWater()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        area.Locals.Ints["OW_DRY"] = 1;
+        weather.Pass(pc, Hours(w, 34));
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.True(ForkWeatherSystem.Dehydrated(pc));
+        Assert.Equal(15, weather.TreatmentDc(pc));
+        weather.Treat(pc, 14);
+        Assert.Equal(15, weather.TreatmentDc(pc));
+        area.Locals.Ints.Remove("OW_DRY");                                // where there is water
+        pc.CurrentHitPoints = HitPoints.Maximum(pc);
+        pc.Skills[SkillIds.Heal] = 100;
+        Assert.True(w.System<SkillSystem>().Heal(pc, pc, null));
+        Assert.Equal(0, weather.TreatmentDc(pc));                         // being treated
+        weather.Pass(pc, Hours(w, 23.9));
+        Assert.True(ForkWeatherSystem.Dehydrated(pc));
+        weather.Pass(pc, Hours(w, 0.2));
+        Assert.False(ForkWeatherSystem.Dehydrated(pc));
+        Nonlethal.Clear(w, pc);
+        weather.Pass(pc, 1);
+        Assert.Equal((0, 0), (Nonlethal.Of(pc), ForkFatigue.Level(w, pc)));
+    }
+
+    [DataFact]
+    public void HitPointsLostToThirstDontComeBackUntilTreated()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        int max = HitPoints.Maximum(pc);
+        pc.Locals.Ints["OW_THIRST_NL"] = 1;                              // dehydrated, and thirst has cost 3 hit points
+        pc.Locals.Ints["OW_THIRST_HP"] = 3;
+        pc.CurrentHitPoints = max - 3;
+        HitPoints.Heal(w, pc, 100);                                      // not even magic
+        weather.Pass(pc, 1);
+        Assert.Equal(max - 3, pc.CurrentHitPoints);
+        Assert.Equal(20, weather.TreatmentDc(pc));
+        pc.Locals.Ints["OW_REHYDRATE"] = 1;
+        weather.Pass(pc, 1);
+        HitPoints.Heal(w, pc, 100);
+        weather.Pass(pc, 1);
+        Assert.Equal((max, false), (pc.CurrentHitPoints, ForkWeatherSystem.Dehydrated(pc)));
+    }
+
+    [DataFact]
+    public void HeatThatCostsTheDehydratedHitPointsMakesItHarderToTreat()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        area.Locals.Ints["OW_DRY"] = 1;
+        weather.Pass(pc, Hours(w, 34));
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal(15, weather.TreatmentDc(pc));
+        area.Locals.Ints["OW_HEAT"] = 1;
+        pc.Locals.Ints["OW_DRINK"] = 1;
+        weather.Pass(pc, weather.Seconds(60) + 1);
+        Assert.Equal(20, weather.TreatmentDc(pc));
+        area.Locals.Ints.Clear();
+        weather.Treat(pc, 20);
+        weather.Pass(pc, Hours(w, 47.9));
+        Assert.True(ForkWeatherSystem.Dehydrated(pc));
+        weather.Pass(pc, Hours(w, 0.2));
+        Assert.False(ForkWeatherSystem.Dehydrated(pc));
+    }
+
+    [DataFact]
+    public void GearAndShelterProtectAgainstHeat()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Assert.Equal(0, weather.Protection(pc, cold: false));
+        Worn(pc, EquipSlot.Chest, "OW_COOL", 2);
+        Worn(pc, EquipSlot.Cloak, "OW_COOL");
+        Assert.Equal((3, 0), (weather.Protection(pc, cold: false), weather.Protection(pc, cold: true)));
+        pc.Area!.Locals.Ints["OW_SHADE"] = 1;
+        pc.Mode = OpenWinter.Net.MovementMode.Stand;
+        Assert.Equal(6, weather.Protection(pc, cold: false));
+        pc.Mode = OpenWinter.Net.MovementMode.Walk;
+        Assert.Equal(3, weather.Protection(pc, cold: false));
     }
 
     [DataFact]

@@ -27,18 +27,19 @@ namespace OpenWinter.Game.Rules;
 /// unearthly every 10 minutes); none helps in burning heat. Endure Elements is of level 3. The PRC8 feats Heat Endurance and its
 /// improved form are of level 1 and 3 against heat; Heat Endurance also spares the saves to 120 degrees, where the temperature is
 /// marked. Cold Endurance is of level 1 against cold, resistance of 5 to it 3; winter clothing or oiled armour (OW_OIL) adds 1, and
-/// furs (OW_FUR) 1 more. What either does to metal armour stays, and the feats' +2 on saves against fire and cold effects is none on
+/// furs (OW_FUR) 1 more. Against heat a worn item adds its local int OW_COOL (armorbright, a desert outfit or keepcool salve 1, a
+/// hydration suit 2), and shelter put up (OW_SHADE on a trigger or area) 3 to who stands still in it. What either does to metal armour stays, and the feats' +2 on saves against fire and cold effects is none on
 /// these. Where feat.2da has something else there, they don't count. Metal armour is a body armour of 4 or more; the item's local int
 /// OW_METAL (1, or -1 for none) decides first.
 /// </summary>
 public sealed partial class ForkWeatherSystem : IWorldSystem
 {
-    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", FurLocal = "OW_FUR", OilLocal = "OW_OIL", MetalLocal = "OW_METAL",
+    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", FurLocal = "OW_FUR", OilLocal = "OW_OIL", CoolLocal = "OW_COOL", ShadeLocal = "OW_SHADE", MetalLocal = "OW_METAL",
         ColdSaveLocal = "OW_COLD_SAVE", HeatSaveLocal = "OW_HEAT_SAVE", DamageLocal = "OW_WEATHER_NL";
     public const int EndureElements = 50, BaseDc = 15;
     public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318;
     const int Endures = 120, VeryHot = 90, SevereHeat = 110, ExtremeHeat = 140, UnearthlyHeat = 180, BurningHeat = 210;
-    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, HeatPenalty = -4, MetalArmour = 4;
+    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, ShadeLevel = 3, HeatPenalty = -4, MetalArmour = 4;
     const float Interval = 0.5f, Round = 6f, RealMinute = 60f, HelperRange = 10f;
     /// <summary>The d4 of Chill Metal and Heat Metal in each of their seven rounds.</summary>
     static readonly int[] MetalDice = [0, 1, 2, 2, 2, 1, 0];
@@ -111,7 +112,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         int level = EffectQueries.HasSpell(c, EndureElements) ? EndureLevel
             : cold ? Through(c, cold, Resistant) == 0 ? ResistanceLevel : Has(c, ColdEndurance, nameof(ColdEndurance)) ? 1 : 0
             : Has(c, ImprovedHeatEndurance, nameof(ImprovedHeatEndurance)) ? Extreme : Has(c, HeatEndurance, nameof(HeatEndurance)) ? 1 : 0;
-        return cold ? level + (Wears(c, WarmLocal) || Wears(c, OilLocal) ? 1 : 0) + (Wears(c, FurLocal) ? 1 : 0) : level;
+        return cold ? level + (Wears(c, WarmLocal) || Wears(c, OilLocal) ? 1 : 0) + (Wears(c, FurLocal) ? 1 : 0)
+            : level + c.Equipment.Values.Sum(i => Math.Max(0, i.Locals.Ints.GetValueOrDefault(CoolLocal)))
+                + (c.Mode == Net.MovementMode.Stand && Mark(c, ShadeLocal) > 0 ? ShadeLevel : 0);
     }
 
     /// <summary>Whether a level of protection keeps from the harm of such cold or heat.</summary>
@@ -134,7 +137,13 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     void Settle(Creature c, bool exposed, bool parched, bool starved)
     {
         (string Local, bool On)[] causes = [(DamageLocal, exposed), (ThirstDamageLocal, parched), (HungerDamageLocal, starved)];
-        if (causes.All(x => Hurt(c, x.Local) == 0)) return;
+        if (!causes.All(x => Hurt(c, x.Local) == 0)) Hold(c, causes);
+        ForkFatigue.SetCause(_world, c, ForkFatigue.Weather, Hurt(c, DamageLocal) > 0);
+        ForkFatigue.SetCause(_world, c, ForkFatigue.Thirst, Hurt(c, ThirstDamageLocal) + Hurt(c, HungerDamageLocal) > 0);
+    }
+
+    void Hold(Creature c, (string Local, bool On)[] causes)
+    {
         int held = causes.Where(x => x.On).Sum(x => Hurt(c, x.Local));
         if (Nonlethal.Of(c) < held) Nonlethal.Add(_world, c, held - Nonlethal.Of(c));
         int free = Nonlethal.Of(c) - held;
@@ -145,8 +154,6 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
             SetHurt(c, local, left);
             free -= left;
         }
-        ForkFatigue.SetCause(_world, c, ForkFatigue.Weather, Hurt(c, DamageLocal) > 0);
-        ForkFatigue.SetCause(_world, c, ForkFatigue.Thirst, Hurt(c, ThirstDamageLocal) + Hurt(c, HungerDamageLocal) > 0);
     }
 
     void Expose(Creature c, bool cold, int severity, int degrees, double seconds)
@@ -205,9 +212,10 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     /// <summary>Nonlethal damage of cold or heat, or what becomes of it.</summary>
     void Wear(Creature c, bool cold, int amount)
     {
-        if (Senseless(c) || !cold && Hurt(c, ThirstDamageLocal) > 0)
+        if (Senseless(c) || !cold && Dehydrated(c))
         {
             Harm(c, cold, amount);
+            if (!cold) Worsen(c);
             return;
         }
         amount = Through(c, cold, amount);
@@ -315,9 +323,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     {
         Drop(c.Id);
         Chill(c, 0);
-        foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal })
+        foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal, WorseLocal, ThirstWoundLocal })
             if (c.Locals.Ints.ContainsKey(local)) SetHurt(c, local, 0);
-        foreach (var local in new[] { DryLocal, HungerLocal })
+        foreach (var local in new[] { DryLocal, HungerLocal, CareLocal })
             if (c.Locals.Floats.Remove(local)) c.Locals.Touch(local);
         foreach (int cause in new[] { ForkFatigue.Weather, ForkFatigue.Thirst, ForkFatigue.Altitude }) ForkFatigue.SetCause(_world, c, cause, false);
     }

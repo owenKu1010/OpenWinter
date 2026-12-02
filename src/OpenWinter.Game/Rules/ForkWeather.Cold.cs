@@ -57,9 +57,13 @@ public sealed partial class ForkWeatherSystem
         return TreatDc + (Cold(c) > 0 ? TreatInCold : 0) + (Mark(c, FireLocal) > 0 ? TreatByFire : 0);
     }
 
-    /// <summary>A Heal check on the creature: hypothermia gets one step better.</summary>
+    /// <summary>The DC to treat what the surroundings did to the creature (hypothermia, dehydration); 0 for nothing.</summary>
+    public int TreatmentDc(Creature c) => Math.Max(HypothermiaDc(c), DehydrationDc(c));
+
+    /// <summary>A Heal check on the creature: hypothermia gets one step better, and the care of dehydration begins.</summary>
     public void Treat(Creature c, int total)
     {
+        Tend(c, total);
         if (HypothermiaDc(c) is not (> 0 and var dc) || total < dc) return;
         Chill(c, Hypothermia(c) - 1);
         Tell(c, "Warmth returns to your limbs.");

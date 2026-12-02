@@ -174,7 +174,7 @@ public sealed partial class SkillSystem
             || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules)).ToList();
         bool injured = HitPoints.Current(target) < HitPoints.Maximum(target);
         var weather = _world.System<ForkWeatherSystem>();
-        int chill = weather.HypothermiaDc(target);
+        int chill = weather.TreatmentDc(target);
         if (!injured && afflictions.Count == 0 && chill == 0)
         {
             Tell(healer, Tlk(SkillIds.StrInvalidHealTarget, "Invalid Target. Valid targets for Heal are any creature that is diseased, poisoned, or injured."));
