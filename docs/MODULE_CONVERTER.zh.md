@@ -26,16 +26,15 @@
 
 不管哪一种：不改你原有的 hak、tlk，不改存档；存完会把文件读回来逐个资源核对。
 
-**带 CEP 的模组**（文本表是 `cep` 开头的，例如 `cep23_v1`、`cep260`、`cep3`）会多做两件事，见下面「CEP 模组」。
+**带 CEP 或 Project Q 的模组**（文本表是 `cep` 开头的，例如 `cep23_v1`、`cep260`、`cep3`，或者 `projectQ`）会多做两件事，见下面「CEP 和 Project Q 模组」。
 
 **不做的**：
 
-- 文本表不是 CEP 的（模组作者自己做的 tlk）不合并，装不了 PRC8。
-- 别人已经做好的「PRC8 + CEP」模组（文本表是 `prc8_cep…` 这类）开拓展包时不替它重新合并，见「检查结果」。
+- 文本表不是 CEP 或 Project Q 的（模组作者自己做的 tlk）不合并，装不了 PRC8。
 - 没有「卸掉 PRC8」的选项。装错了就用备份还原。
 - 不设 PRC8 的各种开关变量（要调的话装完用 PRC8 自己的办法设）。
 
-## CEP 模组
+## CEP 和 Project Q 模组
 
 一个模组只能用一个文本表，而且同名的表游戏只认排在最前面的 hak 里那张。CEP 模组两样都和 PRC8 撞，所以工具替你合并出两个新文件，放进你的用户文件夹，模组改成用它们：
 
@@ -53,6 +52,21 @@
 - 之后开关拓展包，这两个文件会按拓展包的版本重新合并一次（文件名不同，旧的留在原处，不用可以自己删）。
 - 把模组给别人玩，要连这两个新文件一起给。
 - 合并只管表和文字。CEP 的模型、贴图、脚本原样用模组自己的 hak，不动。
+
+### Project Q
+
+做法和 CEP 一样，新文件叫 `owp_projectq.tlk`（开了拓展包是 `owx_projectq.tlk`）和 `owm_….hak`。区别只在文本表重叠的行：只有 0 号和 20400–20412 号（战斗风格名称）用 PRC8 的，20414 号起重叠的行用 Project Q 的（PRC8 自己做的合并表 `prc8_pq31_merge` 也是这样取的）。`projectQ.tlk` 和 `q_…` hak 装在创意工坊的话，命令行要加 `--game`。
+
+## 已经是 PRC8 版的模组开拓展包
+
+别人做好的 PRC8 版模组常带自己合并过的文本表（例如 PRC8 + CEP 的 `prc8_cep271_mrg`），hak 列表里规则 hak 前面也常有它自己的表（`prc8_cep271_mrg.hak`、`…_prc8_top.hak` 等）。开拓展包时工具也替它合并：
+
+| 新文件 | 放在 | 内容 |
+|---|---|---|
+| `owr_<文本表名去掉 prc8_>.tlk` | `tlk` | 拓展包的文本表打底，模组的文本表和 PRC8 原本的不一样的行用模组的（模组那行是空的不算）。拓展包也改了的行用拓展包的，工具会写出有几行 |
+| `owk_<一串字母数字>.hak` | `hak` | 规则 hak 前面那些 hak 带的、拓展包也改了的表：拿 PRC8 的表当底，游戏现在用的那张（排最前的）和拓展包的逐张合并，规则同上一节。排在 hak 列表最前面 |
+
+关拓展包时文本表换回原来那个，`owk_` hak 从列表拿掉。文本表名字去掉 `prc8_` 后超过 12 个字放不下，就不合并，照旧算「问题」。
 
 ## 在游戏主菜单里用
 
@@ -92,7 +106,7 @@
 - `<模组>` 可以是模组文件的路径、`modules` 文件夹里的模组名（不用写 `.mod`），或者一个文件夹（处理里面全部 `.mod`）。可以一次给很多个。
 - `--in-place` 和 `--out` 二选一；勾了转换选项就一定要给其中一个。
 - `--user <文件夹>`：用户数据文件夹，默认是「文档\Neverwinter Nights」。
-- `--game <文件夹>`：游戏安装文件夹。给了它，工具才找得到装在游戏目录和 Steam 创意工坊里的 hak（例如 CEP），也才读得到原版的表去合并 CEP 模组的表。
+- `--game <文件夹>`：游戏安装文件夹。给了它，工具才找得到装在游戏目录和 Steam 创意工坊里的 hak（例如 CEP、Project Q），也才读得到原版的表去合并 CEP 模组的表。
 - `--force`：有「问题」也照转，见下。
 
 建议先什么都不勾跑一次：它会按「两个都勾」的情况告诉你每个模组能不能转。
@@ -121,13 +135,14 @@
 |---|---|
 | 可以转换：装 PRC8、开启拓展包 | 直接转就行（列出的是会做的步骤） |
 | 已经是要的样子 | 不用转 |
-| 模组有自己的文本表 | （装 PRC8）一个模组只能用一个文本表。只有 CEP 的文本表（名字 `cep` 开头、你也装了）工具会合并，别的不做。**`--force` 也不行** |
-| 模组自己的 hak 带了 PRC8 也有的表 | （装 PRC8）PRC8 的 hak 排最前面，游戏会用 PRC8 的版本，模组在这些表里加的东西（外观、物品、专长等）可能不见或对不上。工具会列出是哪个 hak、哪几张表。CEP 模组给了游戏文件夹就会合并、不算问题；否则 `--force` 可以照装 |
-| 提示：文本表已和 CEP 的合并 | 写出新文本表的名字，见「CEP 模组」 |
-| 提示：某几张表已合并 | 写出新 hak 的名字、合并了哪几张表、有几格和几行让给了 PRC8，见「CEP 模组」 |
+| 模组有自己的文本表 | （装 PRC8）一个模组只能用一个文本表。只有 CEP（名字 `cep` 开头）和 Project Q（`projectQ`）的文本表、并且你也装了，工具才会合并，别的不做。**`--force` 也不行** |
+| 模组自己的 hak 带了 PRC8 也有的表 | （装 PRC8）PRC8 的 hak 排最前面，游戏会用 PRC8 的版本，模组在这些表里加的东西（外观、物品、专长等）可能不见或对不上。工具会列出是哪个 hak、哪几张表。CEP 和 Project Q 模组给了游戏文件夹就会合并、不算问题；否则 `--force` 可以照装 |
+| 提示：文本表已和 CEP（或 Project Q）的合并 | 写出新文本表的名字，见「CEP 和 Project Q 模组」 |
+| 提示：某几张表已合并 | 写出新 hak 的名字、合并了哪几张表、有几格和几行让给了 PRC8，见「CEP 和 Project Q 模组」 |
 | 这个模组没有用 PRC8 | 只勾了 `--pack`，而模组是原版规则的。加上 `--prc8` |
-| 文本表是模组自己合并过的 | （开拓展包）这个模组的 PRC8 版把自己的文字和 PRC8 的合成了一个 tlk。`--force` 照转只换 hak、不换文本表：拓展包的职业、种族、专长名称和说明会是空白或错字 |
-| 前面的 hak 自带拓展包改过的表 | （开拓展包）模组自己的 hak 排在规则 hak 前面，并且带了同名的表，游戏会用它的版本。`--force` 照转的话，拓展包在这些表里加的内容不会生效 |
+| 提示：文本表已垫上拓展包的 | （开拓展包）模组自己合并过的文本表合成了 `owr_…`，见「已经是 PRC8 版的模组开拓展包」 |
+| 文本表是模组自己合并过的 | （开拓展包）只在合并不了时出现（名字太长、文本表没装）。`--force` 照转只换 hak、不换文本表：拓展包的职业、种族、专长名称和说明会是空白或错字 |
+| 前面的 hak 自带拓展包改过的表 | （开拓展包）模组自己的 hak 排在规则 hak 前面，并且带了同名的表，游戏会用它的版本。通常会合并成 `owk_` hak、不算问题；合并不了时 `--force` 照转的话，拓展包在这些表里加的内容不会生效 |
 | 没有找到某个 hak / tlk / erf | PRC8 或拓展包没装好。照转的模组会开不了 |
 | 提示：某某 hak 没有找到 | 模组本来就需要的 hak 你没装（和转换无关）。装在游戏目录或创意工坊的要加 `--game` 才找得到 |
 
@@ -139,7 +154,7 @@
 - 拓展包开关：`src/OpenWinter.Editor/Conversion/PackSwap.cs`（`Inspect`、`Apply`）。
 - 存盘走 `ModuleFile.Save` / `SaveCopy`，见 `MODULE_EDITOR_STORAGE.md`。
 - 两个选项的先后与「整个转好或完全不动」：`src/OpenWinter.Editor/Conversion/ModuleConversion.cs`（`ModuleConversion.Run` 只在内存里做，调用方存盘；`ConversionText` 是给玩家看的中文，命令行和主菜单共用）。
-- CEP 合并：`src/OpenWinter.Editor/Conversion/CepMerge.cs`（`MergeTlk`、`MergeTable`、`BuildHak`；`ModuleConversion.Run` 把要写的新文件放在 `ConversionOutcome.Files`，调用方用 `ModuleConversion.WriteFiles` 写出去再存模组）。原版的表由调用方经 `InstalledFiles.BaseTable` 给。
+- CEP、Project Q 合并：`src/OpenWinter.Editor/Conversion/CepMerge.cs`（`MergeTlk`、`MergeTable`、`BuildHak`；PRC8 版模组开拓展包用 `MergeUnder`、`BuildTopHak`；`ModuleConversion.Run` 把要写的新文件放在 `ConversionOutcome.Files`，调用方用 `ModuleConversion.WriteFiles` 写出去再存模组）。原版的表由调用方经 `InstalledFiles.BaseTable` 给。
 - 命令：`src/OpenWinter.Editor.Tool/ConvertModule.cs`。
 - 主菜单画面：`client/UI/FrontEnd/ConvertScreen.cs`，入口在 `client/UI/MainMenu.cs`。开发截图：`--capture-menu <输出文件夹> --convert-folder <放模组副本的文件夹>`（会真的转换那个文件夹里的第一个模组）。
 - 测试：`tests/OpenWinter.Editor.Tests/Prc8InstallTests.cs`、`PackSwapTests.cs`、`CepMergeTests.cs`。

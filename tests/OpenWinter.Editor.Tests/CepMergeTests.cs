@@ -225,6 +225,7 @@ public sealed class CepMergeTests : IDisposable
         Assert.True(outcome.Ready);
         Assert.DoesNotContain(outcome.Notes, n => n.Finding.Blocks);
         Assert.Contains(outcome.Notes, n => n.Finding.Kind == FindingKind.MergedTlk && ConversionText.Line(n).StartsWith("提示："));
+        Assert.DoesNotContain(outcome.Notes, n => n.Finding.Kind == FindingKind.MergedUnder);
         var told = Assert.Single(outcome.Notes, n => n.Finding.Kind == FindingKind.MergedTables).Finding;
         Assert.Equal(["baseitems"], told.Tables);
 
@@ -278,6 +279,71 @@ public sealed class CepMergeTests : IDisposable
         Assert.Equal("owp_cep23_v1", TlkOf(module));
         Assert.DoesNotContain(Haks(module), CepMerge.IsMergedHak);
         Assert.Single(forced.Files);
+    }
+
+    [Fact]
+    public void A_talk_table_built_on_prc8s_keeps_what_it_changed_over_the_pack()
+    {
+        byte[] prc8 = Tlk(10, (5, "prc"), (6, "old"), (8, "eight"));
+        byte[] pack = Tlk(12, (5, "prc"), (6, "pack"), (8, "eight"), (11, "pack eleven"));
+        byte[] own = Tlk(10, (5, "prc"), (6, "mine"), (7, "cep"));
+        byte[] merged = CepMerge.MergeUnder(pack, own, prc8, out int lost);
+        Assert.Equal(12u, BinaryPrimitives.ReadUInt32LittleEndian(merged.AsSpan(12)));
+        Assert.Equal("prc", Line(merged, 5));
+        Assert.Equal("pack", Line(merged, 6));
+        Assert.Equal("cep", Line(merged, 7));
+        // A line the module's table left empty is not a change.
+        Assert.Equal("eight", Line(merged, 8));
+        Assert.Equal("pack eleven", Line(merged, 11));
+        Assert.Equal(1, lost);
+
+        Assert.Equal("owr_cep271_mrg", CepMerge.WithPackName("prc8_cep271_mrg"));
+        Assert.Null(CepMerge.WithPackName("prc8_a_very_long_name"));
+    }
+
+    [Fact]
+    public void A_module_made_with_prc8s_cep_merge_can_turn_the_pack_on_and_off()
+    {
+        InstallEverything();
+        File.WriteAllBytes(Path.Combine(_dir, "prc8_cep271_mrg.tlk"), Tlk(40001, (5, "prc"), (40000, "cep creature")));
+        Hak("prc8_cep271_mrg", ("baseitems", Table("Label Cost", "sword 12", "bow 30", "pick 8", "**** ****", "whip 5")));
+        using var module = ModuleFile.Open(Module("prc8_cep271_mrg", ["prc8_cep271_mrg", .. Prc8Install.Haks]));
+        var before = ModuleConversion.Run(module, prc8: false, pack: true, force: false, Installed());
+        Assert.True(before.Ready);
+        Assert.DoesNotContain(before.Notes, n => n.Finding.Blocks);
+        Assert.Contains(before.Notes, n => n.Finding.Kind == FindingKind.MergedUnder);
+        Assert.Equal("owr_cep271_mrg", TlkOf(module));
+        var haks = Haks(module);
+        Assert.True(CepMerge.IsTopHak(haks[0]));
+        Assert.Equal("prc8_cep271_mrg", haks[1]);
+        Assert.Contains(PackSwap.PackHak, haks);
+
+        ModuleConversion.WriteFiles(before, _ => _dir);
+        byte[] tlk = File.ReadAllBytes(Path.Combine(_dir, "owr_cep271_mrg.tlk"));
+        Assert.Equal("pack", Line(tlk, 6));
+        Assert.Equal("cep creature", Line(tlk, 40000));
+        using (var merged = ErfArchive.Open(Path.Combine(_dir, haks[0] + ".hak")))
+            Assert.Equal(["    Label Cost", "0 sword 12", "1 bow 30", "2 pick 8", "3 scythe 9", "4 whip 5"], Rows(merged.Read(merged.Items[0])));
+
+        var off = ModuleConversion.Run(module, prc8: false, pack: false, force: false, Installed());
+        Assert.True(off.Ready);
+        Assert.Empty(off.Files);
+        Assert.Equal("prc8_cep271_mrg", TlkOf(module));
+        Assert.Equal(["prc8_cep271_mrg", .. Prc8Install.Haks], Haks(module));
+    }
+
+    [Fact]
+    public void Project_qs_talk_table_merges_with_only_the_fighting_styles_left_to_prc8()
+    {
+        Assert.True(CepMerge.IsCepTlk("projectQ"));
+        Assert.Equal("owp_projectq", CepMerge.TlkName("projectQ", false));
+        Assert.Equal("projectq", CepMerge.CepOf("owx_projectq"));
+        byte[] ours = Tlk(30010, (20401, "prc style"), (20698, "stray"), (30005, "prc pick"));
+        byte[] pq = Tlk(30010, (20401, "pq style"), (20698, "maug"), (30005, "pq line"));
+        byte[] merged = CepMerge.MergeTlk(ours, pq, "projectQ");
+        Assert.Equal("prc style", Line(merged, 20401));
+        Assert.Equal("maug", Line(merged, 20698));
+        Assert.Equal("pq line", Line(merged, 30005));
     }
 
     [Fact]
