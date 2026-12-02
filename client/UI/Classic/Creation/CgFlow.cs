@@ -221,7 +221,7 @@ public abstract partial class CgFlow : Control
             LevelStep.Skills => true,
             LevelStep.Languages => p?.HasLanguages == true,
             // A level with no feat to choose has no feat screen (l06: a wizard 2 goes from skills to spells).
-            LevelStep.Feats => p == null || p.GeneralSlots + p.BonusSlots > 0,
+            LevelStep.Feats => p == null || p.FeatSlots > 0,
             LevelStep.School => p?.PickSchool == true,
             LevelStep.Barred => p?.BarredSchools > 0,
             // A prestige level's "+1 level of an existing spellcasting class", asked when it could go to more than one class.

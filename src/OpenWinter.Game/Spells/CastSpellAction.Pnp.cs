@@ -55,6 +55,7 @@ public sealed partial class CastSpellAction
     {
         var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
         if (slot is { Kind: SlotKind.Ability, Ability.Swift: true }) return true;     // a swift granted ability (接口 242)
+        if (slot is { Kind: SlotKind.Power }) return (slot.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0;   // Quicken Power
         if (slot == null || slot.Kind == SlotKind.Ability) return MetaMagic != SpellSlots.MetaAny && (MetaMagic & NwRules.MetaQuicken) != 0;
         int own = CreatureRules.SpellLevelFor(w, c, slot.Class, Spell);
         int free = QuickSpent(w, c) ? 0 : (slot.SpellLevel >= 0 ? ForkMetaMagic.AutoMeta(w, c, slot.SpellLevel) : 0)

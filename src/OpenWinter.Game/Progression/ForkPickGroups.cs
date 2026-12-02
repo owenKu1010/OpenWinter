@@ -1,0 +1,90 @@
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Progression;
+
+/// <summary>One group of feat picks a level asks for beside the general and bonus feats (fork_pick.2da).</summary>
+public sealed class PickGroup
+{
+    public string Key = "", Name = "";
+    /// <summary>The picks of the group at this level, and those the choice uses.</summary>
+    public int Slots, Used;
+    /// <summary>The group's feats that can be taken now.</summary>
+    public readonly List<int> Choices = new();
+    /// <summary>Every feat of the group, with the class level it is offered from (0 any).</summary>
+    public readonly Dictionary<int, int> Feats = new();
+
+    public bool Offers(int feat, int classLevel) => Slots > 0 && Feats.TryGetValue(feat, out int from) && classLevel >= from;
+}
+
+/// <summary>
+/// A class with several kinds of picks, each with its own number and list (request 271: a favoured enemy and a special
+/// ability beside the class's bonus feats). Tabletop rules only. fork_pick.2da, one row per class and schedule:
+/// Class (classes.2da row), Group (a label; rows of one class and label are one group), Name (strref shown to the player,
+/// or **** for the label), Start (the first class level with a pick), Every (the interval; **** once), Amount (picks each
+/// time, 1 if ****), Cap (the last class level; **** none), FeatsTable (a 2da with a FeatIndex column, and optionally
+/// GrantedOnLevel: the class level a feat is offered from). A feat listed in a group of the class is not offered by that
+/// class's bonus feat slots.
+/// </summary>
+public static class ForkPickGroups
+{
+    public const string Table = "fork_pick";
+    /// <summary>Internal: the legality replay sets it for a level taken before the class's groups.</summary>
+    internal const string OffLocal = "OW_PICK_OFF";
+    /// <summary>Level history entry: taken with pick groups.</summary>
+    public const string MarkField = "OW_PickGroups";
+
+    static bool On(World w, Creature c) =>
+        w.Resources.TwoDA(Table).RowCount > 0 && Rules.ForkRaceGaps.Tabletop(w) && c.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
+
+    /// <summary>The class's groups with their picks at a class level (0 for a level without); empty without rows.</summary>
+    public static List<PickGroup> For(World w, Creature c, int cls, int level)
+    {
+        var groups = new List<PickGroup>();
+        if (!On(w, c)) return groups;
+        var t = w.Resources.TwoDA(Table);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (t.GetInt(i, "Class", -1) != cls || t.GetInt(i, "Start", -1) is not (> 0 and var start)) continue;
+            string key = t.Get(i, "Group").Trim();
+            if (key.Length == 0) continue;
+            var g = groups.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+            if (g == null) groups.Add(g = new PickGroup { Key = key, Name = key });
+            if (ProgressionRules.Tlk(w, Table, i, "Name") is { Length: > 0 } name) g.Name = name;
+            int every = t.GetInt(i, "Every", 0), cap = t.GetInt(i, "Cap", 0);
+            if (level >= start && (cap <= 0 || level <= cap) && (level == start || (every > 0 && (level - start) % every == 0)))
+                g.Slots += Math.Max(0, t.GetInt(i, "Amount", 1));
+            if (t.Get(i, "FeatsTable").Trim() is not { Length: > 0 } list) continue;
+            var feats = w.Resources.TwoDA(list.ToLowerInvariant());
+            for (int r = 0; r < feats.RowCount; r++)
+                if (feats.GetInt(r, "FeatIndex", -1) is int f and >= 0 && ProgressionRules.FeatExists(w, f))
+                {
+                    int from = Math.Max(0, feats.GetInt(r, "GrantedOnLevel", 0));
+                    g.Feats[f] = g.Feats.TryGetValue(f, out int old) ? Math.Min(old, from) : from;
+                }
+        }
+        return groups;
+    }
+
+    /// <summary>The feats the class's groups keep to themselves (its bonus feat slots don't offer them).</summary>
+    public static HashSet<int> Reserved(IEnumerable<PickGroup> groups) => groups.SelectMany(g => g.Feats.Keys).ToHashSet();
+
+    /// <summary>
+    /// Fills the groups with the chosen feats they list (those no general slot takes first, and of those the ones with
+    /// the fewest groups). Returns the feats left without a group's pick.
+    /// </summary>
+    public static List<(int Feat, bool General)> Fill(IReadOnlyList<PickGroup> groups, int classLevel, IEnumerable<(int Feat, bool General)> chosen)
+    {
+        var left = new List<(int Feat, bool General)>();
+        foreach (var x in chosen.OrderBy(x => x.General).ThenBy(x => groups.Count(g => g.Offers(x.Feat, classLevel))))
+            if (groups.FirstOrDefault(g => g.Offers(x.Feat, classLevel) && g.Used < g.Slots) is { } g) g.Used++;
+            else left.Add(x);
+        return left;
+    }
+
+    /// <summary>Marks the level's history entry as taken with the class's groups (LevelApplier).</summary>
+    public static void Levelled(World w, Creature c, int cls, int level, GffStruct? entry)
+    {
+        if (entry != null && For(w, c, cls, level).Count > 0) entry.SetByte(MarkField, 1);
+    }
+}

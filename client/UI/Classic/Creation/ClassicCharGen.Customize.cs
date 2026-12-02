@@ -158,9 +158,10 @@ public partial class ClassicCharGen
         var content = Session.Content;
         if (content == null) return new List<int> { 1 };
         int appearance = _n.Appearance >= 0 ? _n.Appearance : Model?.Races.GetValueOrDefault(_n.Race)?.Int("appearance") ?? 6;
-        var race = content.Resources.TwoDA("appearance").Get(appearance, "RACE").ToLowerInvariant();
-        string prefix = $"p{(_n.Gender == 1 ? 'f' : 'm')}{race}{_n.Phenotype}_head";
-        string key = prefix + "/" + _n.Race;
+        var looks = content.Resources.TwoDA("appearance");
+        var race = looks.Get(appearance, "RACE").ToLowerInvariant();
+        string prefix = $"p{OpenWinter.Game.Rules.ForkRaceLooks.PartGender(looks, appearance, _n.Gender)}{race}{_n.Phenotype}_head";
+        string key = prefix + "/" + _n.Race + "/" + _n.Gender;
         if (_heads.TryGetValue(key, out var cached)) return cached;
         var heads = content.Resources.All(ResType.Mdl).Select(k => k.ResRef.ToLowerInvariant())
             .Where(r => r.StartsWith(prefix) && int.TryParse(r[prefix.Length..], out _)).Select(r => int.Parse(r[prefix.Length..])).Distinct().OrderBy(x => x).ToList();

@@ -323,8 +323,24 @@ public static class ForkStack
         public void Dispose() => _kind = outer;
     }
 
-    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/>.</summary>
-    public static int ScriptRace(Creature c) => _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
+    [ThreadStatic] static (uint Creature, int Race) _as;
+
+    /// <summary>While a spell cast on the partner instead of the caster runs, scripts see the partner as the caster's kind
+    /// (PHB p.53: shared even if the spell wouldn't affect its kind). Dispose to end.</summary>
+    public static IDisposable AsRaceScope(Creature c, int race)
+    {
+        var outer = _as;
+        _as = (c.Id, race);
+        return new RaceScope(outer);
+    }
+
+    sealed class RaceScope((uint, int) outer) : IDisposable
+    {
+        public void Dispose() => _as = outer;
+    }
+
+    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/> and <see cref="AsRaceScope"/>.</summary>
+    public static int ScriptRace(Creature c) => _as.Creature == c.Id && _as.Creature != 0 ? _as.Race : _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
         && c.Race == RaceMagicalBeast && c.Locals.Ints.TryGetValue(RaceLocal, out int before) ? before : c.Race;
 
     /// <summary>A companion familiar's spell resistance: master level + 5 from master level 11.</summary>
