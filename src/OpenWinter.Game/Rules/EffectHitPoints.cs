@@ -414,6 +414,7 @@ public static class HitPoints
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);
             var ctx = new EventContext().Set("Killer", killer);
+            Inventory.ForkStock.Drop(world, c);
             world.After(0, () =>
             {
                 world.RunEvent(c, "ScriptDeath", ctx);

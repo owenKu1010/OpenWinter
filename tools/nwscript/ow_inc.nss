@@ -233,6 +233,19 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
 // Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_GroundPatchRemove(object oArea, int nPatch = 0);
 
+// The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
+// "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
+string OW_GetTerrain(object oObject);
+
+// The same at a place in oArea (vPosition's z does not count).
+string OW_GetTerrainAt(object oArea, vector vPosition);
+
+// How far over the floor oArea's ceiling is, in metres (OW_CEILING_M, fork_ceiling.2da, else 3).
+float OW_GetCeilingHeight(object oArea);
+
+// Runs oCreature's fork_passive.2da rows again within a second (reason 9). OW_YES, or OW_NO not a creature.
+int OW_PassiveAgain(object oCreature);
+
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
 // nSeverity 0 normal, 1 warning, 2 danger; sDetail is the lines the pointer shows, joined with "|". Texts are English
@@ -666,6 +679,36 @@ int OW_GroundPatchRemove(object oArea, int nPatch = 0)
     NWNXPushObject(oArea);
     NWNXPushInt(nPatch);
     NWNXCall("NWNX_OpenWinter", "GroundPatchRemove");
+    return NWNXPopInt();
+}
+
+string OW_GetTerrain(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "TerrainOf");
+    return NWNXPopString();
+}
+
+string OW_GetTerrainAt(object oArea, vector vPosition)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vPosition.x);
+    NWNXPushFloat(vPosition.y);
+    NWNXCall("NWNX_OpenWinter", "TerrainAt");
+    return NWNXPopString();
+}
+
+float OW_GetCeilingHeight(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_OpenWinter", "CeilingHeight");
+    return NWNXPopFloat();
+}
+
+int OW_PassiveAgain(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PassiveAgain");
     return NWNXPopInt();
 }
 
