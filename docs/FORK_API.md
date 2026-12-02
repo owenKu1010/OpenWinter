@@ -151,6 +151,45 @@
 | `OpenWinter.ContingencyFire` | 生物、标签 | 1＝放出了，2＝没有、生物已死、或被脚本拦下 |
 | `OpenWinter.NullField` | 物件、种类（0 取消、1 魔法、2 灵能、3 两者）、半径（尺，0＝10） | 无。物件成为魔法或灵能失效的场（见“失效场”），取代原有的 |
 | `OpenWinter.InNullField` | 生物、种类（1 魔法、2 灵能） | 1＝它站的地方该种失效，2＝没有 |
+| `OpenWinter.NullCone` | 物件、种类（0 取消、1 魔法、2 灵能、3 两者）、长度（尺，0＝150） | 无。物件朝面前投出一个锥形的失效场（见“眼魔的眼”），两套规则都有 |
+| `OpenWinter.EyeRay` | 生物、第几道射线（0–9）、目标 | 1 射出、2 接触攻击没中、0 没有这道或没有目标、−1 这只眼已是法术柄、−2 本轮用过、−3 那个方向已有三只、−4 那里魔法无效、−5 太远、−6 现在不能行动、−7 还欠法术柄没选、−8 被脚本拦下 |
+| `OpenWinter.EyeRayState` | 生物、第几道 | 1＝本轮还能射，否则同上的 0、−1、−2、−7 |
+| `OpenWinter.EyeArcUsed` | 生物、方向（0 前、1 左、2 后、3 右） | 本轮已有几只眼（射线与法术柄合计）朝那边用过 |
+| `OpenWinter.Stalk` | 生物、第几只眼（0–9）、1＝改成法术柄、0＝改回射线 | 1＝好，2＝没有这只 |
+| `OpenWinter.IsStalk` | 生物、第几只眼 | 1＝是法术柄，2＝不是 |
+| `OpenWinter.StalkCount` | 生物 | 它有几只法术柄 |
+| `OpenWinter.StalksOwed` | 生物 | 它还欠几只眼没改成法术柄（每个能施的法术环数一只） |
+| `OpenWinter.StalkSang` | 生物 | 1＝本轮用法术柄唱过法术（不能咬、不能说话），2＝没有 |
+| `OpenWinter.CentralEye` | 生物、1 睁、0 闭、−1 反过来 | 1 好、0 它的种族没有主眼、−1 主眼已献出、−2 本轮已开关过、−6 现在不能行动 |
+| `OpenWinter.EyeOpen` | 生物 | 1＝反魔法锥开着，2＝没有 |
+| `OpenWinter.HandStrength` | 生物 | 它奥法之手的力量（有 ForkArcaneHands 的职业等级合计），0＝没有 |
+| `OpenWinter.HandsMayUse` | 生物、物品 | 1＝它的奥法之手拿得起、用得了这件物品，2＝不行 |
+| `OpenWinter.AbsorbSpell` | 生物 | 治疗了多少生命；−1＝没有发光，−2＝没有整轮动作可用（见“吸收型法术抗力”） |
+| `OpenWinter.ComponentCost` | 法术号、职业（−1＝不论）、1 问经验／0 问金币 | 这个职业施这个法术要付多少（ForkCompToXP 的职业不付金币、改付经验） |
+| `OpenWinter.GraftByLabel` | fork_graft 的 Label | 行号，−1＝没有 |
+| `OpenWinter.HasGraft` | 生物、移植体行号 | 1＝身上有，2＝没有 |
+| `OpenWinter.GraftCount` | 生物 | 身上有几件移植体 |
+| `OpenWinter.GraftAt` | 生物、第几件（0 起） | 行号，−1＝超出 |
+| `OpenWinter.GraftInSlot` | 生物、部位（Slot 的字） | 那个部位上的移植体行号，−1＝空 |
+| `OpenWinter.GraftFits` | 生物、移植体 | 1＝装得上；否则见“移植体”的代码 |
+| `OpenWinter.GraftInstall` | 生物、移植体、1＝不管部位／上限／种族 | 1 或代码；立刻装上、不付任何代价 |
+| `OpenWinter.GraftRemove` | 生物、移植体 | 1，−12＝身上没有；立刻拆掉 |
+| `OpenWinter.GraftCost` | 制造者、接受者、移植体、问什么（0 金币、1 经验合计、2 其中专用经验池付的、3 工作的游戏小时） | 那个数 |
+| `OpenWinter.GraftBegin` | 制造者、接受者、移植体、1＝只问不做 | 1 或代码；付钱付经验并开工 |
+| `OpenWinter.GraftBeginRemoval` | 动手的人、接受者、移植体 | 1 或代码；坐一次 8 小时后拆下 |
+| `OpenWinter.GraftWork` | 制造者 | 还剩几游戏小时的工；0＝没有工作或刚完成 |
+| `OpenWinter.GraftJob` | 制造者 | 正在做的移植体行号，−1＝没有 |
+| `OpenWinter.GraftSkip` | 制造者、1＝强制 | 1＝时间已快转并完工，2＝不行 |
+| `OpenWinter.GraftCancel` | 制造者 | 1＝放弃了进行中的工作（已付的不退），2＝本来就没有 |
+| `OpenWinter.GraftPool` | 制造者 | 专用经验池还剩多少 |
+| `OpenWinter.GraftResume` | 制造者 | 1＝坐下开工（或本来就在做），否则代码 |
+| `OpenWinter.GraftWorking` | 制造者 | 1＝正坐着做，2＝没有 |
+| `OpenWinter.GraftSuits` | 生物、移植体 | 1＝这个身体合适，2＝不合适 |
+| `OpenWinter.GraftWither` | 生物、移植体、几游戏小时（0＝取消） | 1，2＝身上没有；到时自己脱落 |
+| `OpenWinter.GraftWitherLeft` | 生物、移植体 | 还剩几游戏小时脱落，0＝不会脱落 |
+| `OpenWinter.GraftSpare` | 动手的人、移植体 | 拆下的备用移植体还能放几游戏小时，0＝没有 |
+| `OpenWinter.GraftGiveSpare` | 生物、移植体、几游戏小时（0＝收回） | 无 |
+| `OpenWinter.GraftMissingSpell` | 制造者、移植体 | 第一个没准备好的前置法术行号，−1＝都有 |
 | `OpenWinter.Place` | 生物、做什么（0 个数、1 以名字记下地点、2 删掉第几个、3 选第几个、4 问选了第几个）、第几个（0 起）、名字、地点 | 个数（或第几个）、该地点的名字、地点（区域已不在模块＝无效），再取 1；没有生物＝2（见“记住的地点”） |
 | `OpenWinter.SpellRange` | 生物、法术号、施法者等级（−1＝它最高的） | 浮点：它施这个法术的射程（米）（见“法术射程”） |
 | `OpenWinter.Concentrate` | 生物、标签、法术号、法术环数（−1＝内在环数）、每轮脚本（""＝无）、结束后再留几轮 | 1＝开始专注维持（见“专注维持”），0＝经典规则或没有标签 |
@@ -517,7 +556,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 
 - 时机：引导结束、反制与其他失败之后、花掉法术位之前；物品（卷轴、魔杖自带成分）与假施法不问。
 - 擒抱（本引擎的擒抱任一方，或 PRC8 的 IsGrappled；PHB 3.5 第 156 页）：有姿势成分的法术不能施放，除非加了法术定身；其余要专注检定 DC 20＋法术环级。失败＝失去法术。施法时间超过一个标准动作的限制还没做。
-- 昂贵成分（fork_spellcomp；PHB 3.5 第 174 页）：要有那么多金币与经验，经验不能扣到掉级；不够＝不施放、法术位留着。施放了就扣掉。
+- 昂贵成分（fork_spellcomp；PHB 3.5 第 174 页）：要有那么多金币与经验，经验不能扣到掉级；不够＝不施放、法术位留着。施放了就扣掉。classes.2da ForkCompToXP＝n 的职业（眼魔法师不带材料）不付金币，改付金额÷n（至少 1）的经验，法术自己的经验成分照付；OW_GetComponentCost 可问。
 - 《崇善之书》第六章的成分（fork_component）：亚空神族（ARCHON）、天界（CELESTIAL）、爱剌天族（ELADRIN）、盖丁天族（GUARDINAL）成分＝只有这种生物能施放；天界成分四种都算。生物算哪种：外观（fork_subtype 或外观名，同 ForkRaceGaps）、生物整数 OW_COMPONENT_ 加种类＝1、或 fork_compcaster 一列（Component Race Class Level Feat，填了的都要符合；天界秘奥师 2 级“如同亚空神族”、星之歌者“如同爱剌天族”、复活殉道者都这样填）。节制（ABSTINENCE）：身上有属性伤害、属性吸取或负向等级（包括先前圣化法术的牺牲）、或生物整数 OW_ABSTAIN_BROKEN 不为 0（模块脚本在破戒时设、满一周后清）就不能施放。不符合＝不施放、法术位留着。牺牲（SACRIFICE）：法术脚本跑完后，施法者受 Dice 个 Die 面骰的属性伤害（Ability 0～5，超自然、永久，像别的属性伤害一样治）、或生命伤害（Ability 6）；Death＝1 施法者死亡（可复活）。效果标签 OW_SACRIFICE。
 - 最后发事件 OW_ON_PRECAST，跳过＝失去法术（模块自己的检查）。
 - 通过检查的那次施法，法术脚本跑的时候施法者身上 OW_PRECAST_DONE＝法术号；ow_inc 的 OW_PreCastDone() 回 TRUE。PRC 的 X2PreSpellCastCode 可以据此跳过重复的擒抱专注等（要 PRC 那边改脚本）。
@@ -604,6 +643,57 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 种类：1 魔法、2 灵能、3 两者。模块变量 OW_NULLFIELD_SEPARATE 没设＝魔法与灵能互通（《扩展灵能手册》第 65 页默认），魔法场也挡灵能、灵能场也挡魔法；设 1＝各挡各的。
 - 场里施法（不含物品）会被拒绝：「这里魔法无效」；显现灵能同理。已有的效果、召唤生物这里还没处理，由脚本看 OW_ON_NULL_FIELD 自己做。
 - 生物进出时发事件 OW_ON_NULL_FIELD（KIND、WAS、ENTERED）。查询用 OW_InNullField。
+- 锥形的场（OW_NullCone）见“眼魔的眼”，两套规则都生效；圆形的场与整个区域的场仍只在 PnP。
+- 站在场里的生物不受法术影响：ResistSpell（MyResistSpell）对它回“免疫”。
+
+### 眼魔的眼（EyeRay、Stalk、CentralEye、NullCone）
+
+眼魔种族的十道眼射线、眼魔法师的法术柄、中央主眼的反魔法锥（《怪物图鉴》3.5 第 26 页、《疯狂领主》第 42 页）。两套规则都有。
+
+**眼射线**：fork_eyeray.2da 一行一道：Race（种族）、Ray（0–9）、Spell（射线用的法术，跑它的冲击脚本）、Save、DCAbility（难度看哪项属性，空＝魅力）、CL（施法者等级，空＝生命骰）、Name；另可加 Feet（射程，空＝150 尺）、Touch（空或 1＝先做远程接触攻击，0＝不用）、DC（直接指定难度；空＝10＋生命骰÷2＋属性调整值）。
+
+- OW_EyeRay(生物, 第几道, 目标)：自由动作，不占标准动作。每只眼每轮一次；同一个方向（以本轮第一次用眼时的面向分前、左、后、右四个 90 度）最多三只。接触攻击没中，这只眼本轮也算用过。
+- 射线是超自然能力：自己或目标站在魔法失效的地方（含自己睁着的主眼锥）就射不出去。
+- 射出前发事件 OW_ON_EYE_RAY（RAY、SPELL_ID、TARGET），可拦下。
+- 战斗外没有轮：第一次用眼后 6 秒算一轮过去。
+
+**法术柄**：OW_SetStalk(生物, 第几只眼) 把眼柄改成法术柄，那道射线就没了（记在生物身上、随存档）。classes.2da ForkStalkCast＝1 的职业（眼魔法师）用法术柄施法：
+
+- 自由动作、没有施法时间、不占标准动作、不转身；照样引发借机攻击。玩家点了当场放出（不排队、不走过去，够不着就拒绝）；脚本或 NPC 排进队列的，本轮放不了就等下一轮。
+- 每个法术环数每轮一个（一只法术柄管一个环数），加上“同方向最多三只”——跟射线合计。对自己放的法术不算方向。
+- 有言语成分（没用默发）的法术要唱出来：本轮 OW_GetStalkSang 为真，生物武器的啃咬不出手；说话由模块自己看这个值挡。
+- 有眼射线的种族每个能施的法术环数（0 环也算）要献一只眼：OW_GetStalksOwed 大于 0 时不能用法术柄施法，射线也不能射，要先 OW_SetStalk 选够。没有眼射线的种族不用献。
+- 施法者等级＝职业等级两倍用原有的 CLMultiplier；法术书照“法术书职业的自发施法”（ForkSpellbookSpont）；抄卷轴用原版的 LearnScroll。
+
+**主眼**：racialtypes.2da ForkNullCone（1 魔法、2 灵能、3 两者）与 ForkNullConeFeet（长度，空＝150 尺）＝这个种族有主眼。OW_CentralEye(生物, 睁或闭) 每轮一次、自由动作；睁着时面前 90 度的锥里魔法无效，跟着它转，它自己不在锥里。classes.2da ForkNoCentralEye＝1 的职业（或生物变量 OW_NO_CENTRAL_EYE）＝主眼已献出，开不了。任何物件也可以用 OW_NullCone(物件, 种类, 尺) 直接投一个锥。
+
+还没做：客户端的射线／法术柄按钮；锥里已有的法术效果与召唤物（同“失效场”，脚本看 OW_ON_NULL_FIELD）；唱法术时的禁言。
+
+### 奥法之手（ForkArcaneHands、fork_handitem）
+
+classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力量＝这类职业的等级合计（OW_GetHandStrength），徒手攻击的命中与伤害用这个力量。OW_GetHandsMayUse(生物, 物品)＝手拿不拿得了：fork_handitem.2da（BaseItem）列出的基础物品；没有这张表＝魔杖、法杖、权杖（baseitems 46、45、44）。靠穿戴生效的物品不要列。“没有手”那一半（ForkNoHands）在种族接口；C# 接点 `ForkNoHands.HandItem` 指到 `ForkBeholder.HandsMayUse`。
+
+### 吸收型法术抗力（fork_absorb_sr、AbsorbSpell）
+
+《疯狂领主》第 44 页眼魔法师 10 级。fork_absorb_sr.2da：Class 与 MinLevel（或 Feat）＝谁有；法术抗力＝生命骰＋Base（空＝5），最高 Max（空＝30）。这份抗力挡下一个法术后生物“发光”：OW_SR_GLOW＝1、OW_SR_ABSORB＝那个法术的环数，发事件 OW_ON_SR_GLOW（SPELL_LEVEL、CASTER；光效由脚本加），发光期间这份抗力不算。OW_AbsorbSpell(生物)：整轮动作、不引发借机攻击，治疗 Heal（空＝5）×环数的生命（多的浪费），发光结束、抗力恢复。两套规则都有。
+
+### 移植体（fork_graft、fork_grafttype、fork_graftpool）
+
+出处：《疯狂领主》第 208–216 页与“移植血肉”专长、《死灵之书》第 70 页、《魔物大全》第 207 页；部位、五件上限、生命代价、八小时拆除照《艾伯伦的魔法》第 127 页与《龙之族裔》第八章。两种规则都有效，全由表决定。
+
+- **fork_graft.2da**，一行一件：Label、Type（fork_grafttype 的 Label）、Slot（部位，自定的字，例如 HEAD、SKIN、FLESH、LEGS、ARMS；同一个 Slot 一个身体只能有一件；空＝不占部位）、Price（市价）、XP（制造经验；空＝Price÷25）、HP（装着时永久少掉的生命上限，不是伤害、治不回来，拆掉才还）、Feats（给的专长号，逗号分隔；身上本来就有的不算它给的）、Script（装上与拆下时在接受者身上跑，接受者的 OW_GRAFT_EVENT＝1 装上／2 拆下、OW_GRAFT_ROW＝行号）、RaceReq（接受者的种族，算亲族）、Spells（制造前置法术的行号，逗号分隔；每次坐下开工都要各有一发准备好或可施放的，开工时用掉，不另付材料与经验）。
+- **fork_grafttype.2da**，一行一类：Label、Feat（这一类的“移植血肉”专长）、CreatorRace（制造者种族；空＝不限）、Limit（一个身体最多几件这一类；0＝不限）、Exclusive（1＝身上有这一类就不能有别类）、OneDay（1＝不管市价只要一天工，经验等装上时才付；《艾伯伦的魔法》）、IdleDays（没做完的移植体搁着几天没人动就死掉，工作与已付的都没了；0＝不会；《艾伯伦的魔法》7）、Reuse（骰子，如 4d6：安全拆下的可在 24 小时内再装到别人身上，新接受者受这么多体质伤害；空＝不能再用）、WitherDays（骰子，如 1d4+1、2d4：装到不合适的身体上几天后脱落；空＝不合适的身体直接拒绝）、NotRaces（永远不合适的种族，逗号分隔，算亲族）、Host（1＝只有身上整数变量 OW_GRAFT_HOST_<Label>≠0 的身体才合适）、Lab（1＝制造与拆除只能在带整数变量 OW_GRAFT_LAB≠0 的区域做：安静、备好材料的地方）。制造者“会”一类＝有 Feat 且种族对；或身上整数变量 OW_GRAFT_KNOW_<Label>≠0（血肉编织者的“改造大师”，不看种族）。
+- **制造**：OW_GraftBegin(制造者, 接受者, 移植体)。开工时付市价一半的金币与全部经验（OneDay 的类别经验等装上才付）；工时＝每 1000 金币市价一天、一天做 8 小时（不足算一天），制造者在 classes.2da ForkGraftFast＝n 的职业有 n 级时改成每 1000 金币一小时。OW_GetGraftCost 的第 3 项是工作小时数。
+- **坐下开工**：工作一次一次坐着做。OW_GraftBegin 自动开始第一次；之后用 OW_GraftResume。一次是制造者行动队列里的一个动作，8 游戏小时（快手 1 小时），接受者要一直在 3 米内。下别的命令、进入战斗、接受者走开或死掉，这一次就白做（事件 EVENT＝3），钱与经验不退也不再扣，可以再坐下；日子不必连续，但普通制造者从上一次开工起 24 小时内只能做完一次（−14）。做完的时数记在制造者身上（OW_GRAFT_JOB、OW_GRAFT_JOB_ON、OW_GRAFT_JOB_LEFT 等），会进存档；正坐着的那一次不进存档，读档后要重新坐下。OW_GraftWork 问还剩几小时工，OW_GetGraftWorking 问现在是不是坐着。OW_GraftSkip 一次次快转模组时间到完工（脱战且只有一名玩家，或强制；中途法术不够等坐不下去就停在那里回 2）；OW_GraftCancel 放弃，已付的不退。
+- **前置法术**：fork_graft 的 Spells。少一个就回 −13，OW_GetGraftMissingSpell 问是哪一个。用备用移植体、拆除都不用法术。
+- **装错身体会脱落**：合不合适＝RaceReq、类别的 NotRaces 与 Host、身体自己的整数变量 OW_GRAFT_UNFIT≠0（模组标的，例如虚体；只对填了 NotRaces 或 Host 的类别算）。OW_GetGraftSuits 问。类别有 WitherDays 时不合适的身体照样装得上，掷骰得天数，到时自己脱落（事件 EVENT＝2、WITHERED＝1；要不要复原术由模组脚本接）。OW_GraftWither 可以自己指定几小时后脱落或取消，OW_GetGraftWitherLeft 问还剩几小时。
+- **拆下再用**：类别有 Reuse 时，OW_GraftBeginRemoval 做完后动手的人身上留一件备用的（OW_GRAFT_SPARE_<行号>，24 游戏小时）。期限内对别人 OW_GraftBegin 同一件：不付金币经验、不用法术，只要坐一次；装上时新接受者受 Reuse 骰出的体质伤害。OW_GraftRemove 硬拆的、死者身上的都不留备用。OW_GetGraftSpare 问还剩几小时，OW_GraftGiveSpare 让脚本给或收回。
+- **专用经验池**：fork_graftpool.2da（Class、Level、XP）：每个职业取已到的最高一行，相加。这些职业的等级一变，池子重新填满、上次剩的作废。给自己移植，经验先全部从池子出；给别人移植，池子最多出一半；其余扣自己的经验，不会扣到掉级。OW_GraftPool 问剩多少。
+- **拆除**：OW_GraftBeginRemoval 是会那一类的人坐一次 8 小时（被打断就重来）；OW_GraftRemove 立刻拆（硬扯、脚本用）。拆掉后它给的专长与生命代价一起消失。
+- **不付代价直接装**：OW_GraftInstall（生来就有的怪物、奖励）。
+- 代码：1 好、0 没有这件、−1 不会这一类、−2 制造者种族不对、−3 接受者种族不对、−4 部位已占、−5 这一类已到上限、−6 不能混类、−7 金币不够、−8 经验不够、−9 手上已有工作、−10 离太远、−11 已经有这件、−12 身上没有、−13 前置法术没准备、−14 今天已经做过一次、−15 战斗中、−16 这里不是能做的地方（类别 Lab）。
+- 事件 OW_ON_GRAFT：对象＝接受者时 GRAFT、EVENT（1 装上、2 拆下或脱落）、MAKER、WITHERED（1＝自己脱落的）；对象＝制造者时 EVENT 3＝这一次工作被打断、4＝没做完的移植体搁太久死了。
+- 引擎不管的：外观（移植体的样子由 Script 栏的脚本自己换，资料线做）；制造、拆除的专属画面（接口需求 227）。
 
 ### 记住的地点（Place）
 
@@ -1133,6 +1223,37 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_NULLFIELD` | 物件或区域：1 魔法、2 灵能、3 两者失效的场。由 `NullField` 写；区域上设＝整个区域 |
 | `OW_NULLFIELD_FEET` | 物件，浮点：场的半径（尺，没设为 10） |
 | `OW_NULLFIELD_SEPARATE` | 模块：1＝魔法场只挡魔法、灵能场只挡灵能 |
+| `OW_NULLCONE` | 物件：1 魔法、2 灵能、3 两者失效的锥形场，朝物件面前。由 `NullCone`、`CentralEye` 写 |
+| `OW_NULLCONE_FEET` | 物件，浮点：锥的长度（尺，没设为 150） |
+| `OW_NO_CENTRAL_EYE` | 生物：1＝主眼已献出，`CentralEye` 开不了 |
+| `OW_STALK_` | 生物，后面接眼的编号 0–9：1＝这只眼是法术柄。由 `Stalk` 写 |
+| `OW_STALK_SANG` | 生物：1＝本轮用法术柄唱过法术（只读；用 OW_GetStalkSang 问才会过期） |
+| `OW_ON_EYE_RAY` | NWNX 事件，对象＝生物：RAY、SPELL_ID、TARGET；跳过＝不射 |
+| `OW_SR_GLOW` | 生物：1＝吸收型法术抗力刚挡下法术、正在发光（见“吸收型法术抗力”） |
+| `OW_SR_ABSORB` | 生物：被挡下的法术环数 |
+| `OW_ON_SR_GLOW` | NWNX 事件，对象＝生物：SPELL_LEVEL、CASTER |
+| `OW_GRAFTS` | 生物，字符串：身上的移植体行号，逗号分隔（由 Graft 系列函数写；进存档） |
+| `OW_GRAFT_FEATS_` | 生物，字符串，后面接移植体行号：那件移植体给的专长（内部） |
+| `OW_GRAFT_KNOW_` | 生物，整数，后面接 fork_grafttype 的 Label（大写）：≠0＝会做这一类移植体，不看种族 |
+| `OW_GRAFT_XP` | 生物：专用经验池剩余（用 OW_GraftPool 读，才会在升级后重填） |
+| `OW_GRAFT_XP_LEVELS` | 生物：经验池上次填满时的职业等级记号（内部） |
+| `OW_GRAFT_JOB` | 制造者：进行中的工作（行号＋1；负数＝拆除） |
+| `OW_GRAFT_JOB_ON` | 制造者，对象变量：那件工作的接受者（没有＝自己） |
+| `OW_GRAFT_JOB_DUE` | 制造者，字符串：正坐着的这一次做完的日历毫秒（没坐着就没有） |
+| `OW_GRAFT_JOB_LEFT` | 制造者：还剩几游戏小时的工 |
+| `OW_GRAFT_JOB_NEXT` | 制造者，字符串：下一次最早能坐下的日历毫秒 |
+| `OW_GRAFT_JOB_IDLE` | 制造者，字符串：没做完的移植体死掉的日历毫秒（类别 IdleDays） |
+| `OW_GRAFT_JOB_XP` | 制造者：装上时才付的经验（类别 OneDay） |
+| `OW_GRAFT_JOB_SPARE` | 制造者：1＝这件工作用的是拆下的备用移植体 |
+| `OW_GRAFT_SPARE_` | 动手的人，字符串，后面接移植体行号：备用移植体的期限（日历毫秒） |
+| `OW_GRAFT_WITHER_` | 接受者，字符串，后面接移植体行号：脱落的日历毫秒 |
+| `OW_GRAFT_WITHERING` | 接受者：身上有几件正在脱落的（内部） |
+| `OW_GRAFT_HOST_` | 生物，整数，后面接 fork_grafttype 的 Label（大写）：≠0＝是这一类合适的身体（类别 Host＝1 时才看） |
+| `OW_GRAFT_LAB` | 区域，整数：≠0＝这里可以制造、拆除 Lab＝1 的类别 |
+| `OW_GRAFT_UNFIT` | 生物，整数：≠0＝任何有 NotRaces 或 Host 的类别都不合适（模组标，例如虚体） |
+| `OW_GRAFT_EVENT` | 接受者：移植体脚本跑的时候 1＝装上、2＝拆下 |
+| `OW_GRAFT_ROW` | 接受者：移植体脚本跑的时候＝行号 |
+| `OW_ON_GRAFT` | NWNX 事件：对象＝接受者 GRAFT、EVENT（1 装上、2 拆下或脱落）、MAKER、WITHERED；对象＝制造者 EVENT 3 工作被打断、4 没做完的死了 |
 | `OW_ON_NULL_FIELD` | NWNX 事件，对象＝生物：KIND（1 魔法、2 灵能）、WAS（之前在不在）、ENTERED（1 进入、0 离开） |
 | `OW_PLACES` | 生物：记住的地点个数 |
 | `OW_PLACE_` | 生物，字符串：后接序号（0 起）＝一个地点 `区域标签\|x\|y\|z\|朝向\|名字` |
@@ -1341,6 +1462,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 `OW_AIR_COUNT` `OW_AIR_ROUND` `OW_SWIM_BREATH` `OW_SWIM_DROWN` `OW_SWIM_OK` `OW_SWIM_ROUND` `OW_SWIM_UNDER`
 `OW_ExpertiseStep` `OW_PowerAttackStep` `OW_FullRoundActionUsed` `OW_ImmediateActionUsed` `OW_MoveActionUsed`
 `OW_StandardActionUsed` `OW_SwiftActionUsed`
+`OW_EYE_ROUND` `OW_EYE_FACING` `OW_EYE_USED` `OW_EYE_ARCS` `OW_EYE_TOGGLED` `OW_STALK_CAST`（眼魔本轮用过哪些眼、哪个方向几只、哪些环数的法术柄；Rules/ForkBeholder.cs）
 `OW_GOSSIP_` `OW_KNOW_` `OW_TRACK_AGAIN` `OW_WAGE_DAY` `OW_KNACK` `OW_SHARE_OFF` `OW_SHARED_BY` `OW_SHARED_SPELLS`
 `OW_GRAPPLE` `OW_GRAPPLE_MARK` `OW_NET` `OW_ROPE` `OW_NL_DOWN` `OW_NL_STAGGER` `OW_NL_TICKING`
 `OW_PLANE_PICK_ENTRY` `OW_PLANE_PICK_NAME` `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
@@ -1447,6 +1569,12 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
+| `fork_eyeray` | Race Ray Spell Save DCAbility CL Name（可加 Feet Touch DC） | 种族的眼射线，一行一道（Ray 0–9）：用的法术、豁免、难度属性（空＝CHA）、施法者等级（空＝生命骰）；Feet 射程（空＝150）、Touch（0＝不用远程接触攻击）、DC（直接指定）。见“眼魔的眼” |
+| `fork_handitem` | BaseItem | 奥法之手拿得了、用得了的基础物品；没有这张表＝魔杖、法杖、权杖 |
+| `fork_absorb_sr` | Class MinLevel Feat Base Max Heal | 吸收型法术抗力：谁有（职业到几级，或专长）、生命骰＋Base（5）、上限 Max（30）、吸收时每环治疗 Heal（5） |
+| `fork_graft` | Label Type Slot Price XP HP Feats Script RaceReq Spells | 移植体，一行一件（见“移植体”） |
+| `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体 |
+| `fork_graftpool` | Class Level XP | 移植专用经验池：职业到几级给多少，每个职业取已到的最高一行 |
 | `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
 | `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
 | `fork_wildempathy` | Feat Class Bonus | 野性共鸣：Class 的职业等级算进野性共鸣等级（Feat 空＝都算，填了要有该专长），Bonus 加到检定（只在 PnP 读） |
@@ -1471,6 +1599,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkPnpLA（PnP 的等级调整，见 Get2DAString 那节）、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、OW_RulesOnly（`PNP`／`CLASSIC`＝只有这套规则能选，见变量表）、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`appearance` 的 ForkIncorporeal（1＝虚体）；`classes` 的 ForkPnpPreReq、ForkPnpAlignRestrict、ForkPnpAlignRstrctType（PnP 的先决表与阵营限制，见「职业先决表与阵营分 PnP／经典」那节）。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。
 
 原版表里加的栏（需求 20，**客户端读**，两种规则都用）：`appearance` 的 ForkKeepBody（1＝部件式外观保留骨架模型自己的身体网格，再把部件装上去；没填＝照旧整个换成部件，适合半人马、蛇尾这类下半身是骨架自带的）、ForkHideParts（不画的部件，`;` 或空格分隔：head neck chest pelvis belt shor shol bicepr bicepl forer forel handr handl legr legl shinr shinl footr footl，另有组名 legs（大腿小腿四个）、feet、arms（肩、上臂、前臂六个）、hands；不认得的名字略过）。
+
+原版表里加的栏：`classes` 的 ForkGraftFast（到这一级起移植体每 1000 金币只要一小时）；`racialtypes` 的 ForkNullCone、ForkNullConeFeet（主眼的反魔法锥：种类与长度）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）、ForkDomainList（领域当法术表）、ForkSpellbookSpont（法术书职业自发施法）、ForkBookFirst（1 级法术书的 1 环数）、ForkCasterOthers（加上其他职业的施法者等级÷N）、ForkStalkCast（用法术柄施法）、ForkNoCentralEye（主眼已献出）、ForkArcaneHands（奥法之手）、ForkCompToXP（材料成分改付金额÷N 的经验）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
 
 ## 引擎代码接口（C#）
 

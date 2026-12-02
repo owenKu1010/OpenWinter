@@ -88,6 +88,10 @@ public sealed partial class CreatureCombatRules : ICombatRules
     static bool HasEffect(GameObject o, int type) => CombatVision.Has(o, type);
     int Mod(Creature c, int ability) => CreatureRules.AbilityModifier(_w, c, ability);
 
+    /// <summary>Strength behind a blow: an unarmed one by a creature with arcane hands is the hands' (Rules.ForkBeholder).</summary>
+    int StrMod(AttackContext a) => a.Weapon == null && !a.CreatureWeapon && !a.Ranged
+        && Rules.ForkBeholder.HandStrengthModifier(_w, a.Attacker) is int hands ? hands : Mod(a.Attacker, NwRules.AbilityStr);
+
     // ------------------------------------------------------------------ weapons
 
     static readonly WeaponStats UnarmedStats = new()
@@ -169,7 +173,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var creature = new List<Item>();
         if (main == null)
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
-                if (c.Equipment.TryGetValue(slot, out var cw)) creature.Add(cw);
+                // A creature that sang a spell this round can't bite (Rules.ForkBeholder).
+                if (c.Equipment.TryGetValue(slot, out var cw) && !(slot == EquipSlot.CreatureBite && Rules.ForkBeholder.Sang(_w, c))) creature.Add(cw);
         return (main, off, creature);
     }
 
