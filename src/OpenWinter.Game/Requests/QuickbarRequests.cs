@@ -121,7 +121,8 @@ public static class QuickbarRequests
         && (s.Paired ? s.Kind == "item" && s.Prop == -1 : s.SecondaryItem == 0)
         && s.ItemPowerKey is { Length: <= 64 } && s.ItemKey is { Length: <= 64 } && s.ItemIcons is { Length: <= 16 } && s.ItemIcons.All(i => i is { Length: <= 64 })
         && s.Id is >= 0 and <= ushort.MaxValue && s.Class is >= -1 and <= 255 && s.Meta is >= 0 and <= 255
-        && s.Sub is >= 0 and <= ushort.MaxValue && s.Prop is >= -1 and < 255 && s.Kind switch
+        // A feat's choice can be a large number (a stolen spell is kept as 0x38000000 + spell, a class panel's switches).
+        && s.Sub >= 0 && (s.Kind == "feat" || s.Sub <= ushort.MaxValue) && s.Prop is >= -1 and < 255 && s.Kind switch
         {
             "spell" or "item" or "feat" or "skill" => true,
             // A text macro: its label (Name) and the line it sends (Text), as the original's QBObjectType 18.

@@ -992,6 +992,7 @@ public partial class OptionsView : VBoxContainer
 /// <summary>Options in game: the <see cref="OptionsView"/> in a window.</summary>
 public partial class OptionsWindow : UiTheme.Window
 {
+    protected override bool CanZoom => false;   // the Esc menu's own screen, where the whole interface's size is set
     public OptionsView View = null!;
 
     public static OptionsWindow Create()

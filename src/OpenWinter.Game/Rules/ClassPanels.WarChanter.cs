@@ -72,9 +72,9 @@ public static partial class ClassPanels
                 // A number straight to the feat's script (stored + 1 as it keeps it); the plain button opens its own window.
                 int n = Math.Max(0, stored - 1);
                 rows.Add(Action(w, pc, FeatRecklessPoints, "Set your recklessness"));
-                if (n > 0) rows.Add(Action(w, pc, FeatRecklessPoints, "Recklessness -1") with { Arg = n });
-                if (n < most) rows.Add(Action(w, pc, FeatRecklessPoints, "Recklessness +1") with { Arg = n + 2 });
-                if (n < most) rows.Add(Action(w, pc, FeatRecklessPoints, "Recklessness to the most") with { Arg = most + 1 });
+                if (n > 0) rows.Add(Action(w, pc, FeatRecklessPoints, "Recklessness -1") with { Arg = n, NoDrag = true });
+                if (n < most) rows.Add(Action(w, pc, FeatRecklessPoints, "Recklessness +1") with { Arg = n + 2, NoDrag = true });
+                if (n < most) rows.Add(Action(w, pc, FeatRecklessPoints, "Recklessness to the most") with { Arg = most + 1, NoDrag = true });
                 if (n > 0) rows.Add(Action(w, pc, FeatRecklessPoints, "No recklessness") with { Arg = 1 });
             }
         }

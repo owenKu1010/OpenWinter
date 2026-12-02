@@ -14,6 +14,7 @@ namespace OpenWinter.Client.UI;
 /// </summary>
 public partial class QuickCastPanel : UiTheme.Window
 {
+    protected override bool CanZoom => false;   // it has its own size slider in the options
     public ClientSession Session = null!;
     public SpellCasting Casting = null!;
 
@@ -810,7 +811,9 @@ public partial class ResizeHandle : Control
         else if (e is InputEventMouseMotion mm && _down && Target != null)
         {
             // 按「起点 + 总位移」算，不做逐帧累加，鼠标走到哪尺寸就到哪
-            var size = _startSize + (mm.GlobalPosition - _startMouse);
+            var by = mm.GlobalPosition - _startMouse;
+            if (Target is UiTheme.Window zoomed) by /= zoomed.UiScale;   // a window drawn larger moves its corner further per pixel of size
+            var size = _startSize + by;
             if (Target is UiTheme.Window w)
                 size = new Vector2(
                     Math.Clamp(size.X, w.MinSize.X, w.MaxSize.X),

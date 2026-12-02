@@ -301,6 +301,11 @@ public sealed class BarSlot : OpenWinter.Content.QuickbarSlot
 {
     public BarSlot Clone() => (BarSlot)MemberwiseClone();
 
+    /// <summary>A feat slot's <c>Arg</c>: press the class panel's button for the feat (it asks which option, or turns off).</summary>
+    public const string PanelArg = "panel";
+    /// <summary>A feat slot's <c>Arg</c> prefix: use the feat with this number for its script ("arg:3").</summary>
+    public const string NumberArg = "arg:";
+
     public Godot.Collections.Dictionary ToDrag()
     {
         var d = new Godot.Collections.Dictionary { ["kind"] = Kind };
@@ -311,7 +316,11 @@ public sealed class BarSlot : OpenWinter.Content.QuickbarSlot
                 d["item"] = (long)Item; d["prop"] = Prop; d["name"] = Name;
                 d["paired"] = Paired; d["secondaryItem"] = (long)SecondaryItem;
                 d["itemKey"] = ItemKey; d["itemPowerKey"] = ItemPowerKey; d["itemIcons"] = ItemIcons; d["itemHasPower"] = ItemHasPower; break;
-            case "feat": d["feat"] = Id; d["sub"] = Sub; break;
+            case "feat":
+                d["feat"] = Id; d["sub"] = Sub;
+                if (Arg.Length > 0) d["arg"] = Arg;
+                if (Name.Length > 0) d["name"] = Name;
+                break;
             case "skill": d["skill"] = Id; d["sub"] = Sub; break;
             case "mode": d["mode"] = Id; break;
             case "emote": d["anim"] = Arg; d["name"] = Name; break;
@@ -348,7 +357,7 @@ public sealed class BarSlot : OpenWinter.Content.QuickbarSlot
                 s.SecondaryItem = d.ContainsKey("secondaryItem") ? (uint)d["secondaryItem"].AsInt64() : 0;
                 s.ItemKey = S("itemKey"); s.ItemPowerKey = S("itemPowerKey"); s.ItemHasPower = d.ContainsKey("itemHasPower") && d["itemHasPower"].AsBool();
                 s.ItemIcons = d.ContainsKey("itemIcons") ? d["itemIcons"].AsStringArray() : []; break;
-            case "feat": s.Id = I("feat", -1); s.Sub = I("sub"); break;
+            case "feat": s.Id = I("feat", -1); s.Sub = I("sub"); s.Arg = S("arg"); s.Name = S("name"); break;
             case "skill": s.Id = I("skill", -1); s.Sub = I("sub"); break;
             case "mode": s.Id = I("mode", -1); break;
             case "emote": s.Arg = S("anim"); s.Name = S("name"); break;
@@ -429,6 +438,9 @@ public sealed class AbilityUser
     public string? TargetingFor { get; private set; }
 
     /// <summary>Uses a slot; <paramref name="target"/> is the object already chosen (radial menu), else the player picks one if needed.</summary>
+    /// <summary>Presses the class panel's button for a <see cref="BarSlot.PanelArg"/> slot (set by whoever has the panel).</summary>
+    public Action<BarSlot>? PanelPress;
+
     public void Use(BarSlot slot, ObjectView? target = null, System.Numerics.Vector3? ground = null)
     {
         var s = slot;
@@ -460,6 +472,15 @@ public sealed class AbilityUser
                         else Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, form = s.Arg == "form" });
                     }, ground: ground);
                 }
+                break;
+            }
+            case "feat" when s.Arg == BarSlot.PanelArg && PanelPress != null:
+                PanelPress(s);
+                break;
+            case "feat" when s.Arg.StartsWith(BarSlot.NumberArg):
+            {
+                if (Book.Feat(s.Id) is { Ready: false } spent) { Feedback?.Invoke(UiLanguage.F("No uses of {0} left.", spent.Name)); return; }
+                if (int.TryParse(s.Arg.AsSpan(BarSlot.NumberArg.Length), out int number)) UseFeatArg(s.Id, s.Sub, number);
                 break;
             }
             case "feat" when StolenSlots.Is(s.Sub):
@@ -679,7 +700,7 @@ public sealed class AbilityUser
                 if (Book.Feat(s.Id) is { } f)
                 {
                     var sub = s.Sub != 0 ? f.Subs.FirstOrDefault(x => x.Id == s.Sub) : null;
-                    string name = sub != null ? $"{f.Name}: {sub.Name}" : f.Name;
+                    string name = sub != null ? $"{f.Name}: {sub.Name}" : s.Name.Length > 0 && s.Name != f.Name ? $"{f.Name}: {s.Name}" : f.Name;
                     string icon = sub?.Icon is { Length: > 0 } si ? si : f.Icon;
                     string uses = f.Unlimited ? "" : UiLanguage.F("{0} uses left today", f.Uses);
                     string state = f.State.Length > 0 ? UiLanguage.F(f.State, f.StateArgs) : "";
