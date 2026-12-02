@@ -106,6 +106,19 @@ object OW_RiderOf(object oMount);
 // How many were given (0 immune or dead).
 int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator = OBJECT_SELF);
 
+// Pacified (Serenity): while this effect is on a creature it can't attack or cast hostile spells, powers and abilities,
+// but moves and defends as usual; its fear and confusion are held off. Remove it when the creature is harmed.
+// (An effect tagged OW_PACIFIED: any effect given that tag with TagEffect does the same.)
+effect OW_EffectPacified();
+
+// oSwallower swallows oVictim whole at once, with no grapple check (Swallow Whole: the creature's local ints OW_SWALLOW,
+// OW_SWALLOW_DAMAGE, OW_SWALLOW_DAMAGE2, OW_SWALLOW_TYPE2, OW_SWALLOW_AC, OW_SWALLOW_CUT, OW_SWALLOW_HOLD say how).
+// The victim's local object OW_SWALLOWED_BY is its swallower while inside. 1 swallowed, 0 it can't.
+int OW_Swallow(object oSwallower, object oVictim);
+
+// Lets oVictim out of whoever swallowed it. 1 done, 0 it wasn't inside anyone.
+int OW_SwallowExpel(object oVictim);
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -196,6 +209,11 @@ int OW_MakeHomePlane(object oCreature, string sPlane);
 // Whether oCreature is away from its home plane: OW_YES, OW_NO or OW_OLD_ENGINE.
 int OW_IsExtraplanar(object oCreature);
 
+// e made to count only against creatures away from their home plane (tabletop rules; classic rules: against outsiders,
+// as PRC8). It is VersusRacialTypeEffect(e, RACIAL_TYPE_OUTSIDER) tagged "ZH_RACE:Extraplanar", so the tag is taken.
+// Works for anything versus a race (saves, attack, damage, AC, skills). On an engine without it: against outsiders.
+effect OW_VersusExtraplanarEffect(effect e);
+
 // What OW_Age tells.
 const int OW_AGE_YEARS = 0;
 const int OW_AGE_CATEGORY = 1;      // 0 adult or younger, 1 middle age, 2 old, 3 venerable; -1 age has no effect here
@@ -250,6 +268,60 @@ int OW_Dominate(object oPC, object oLord, string sTag = "");
 // The lord of a dominated player character, or OBJECT_INVALID.
 object OW_GetDominatedBy(object oPC);
 
+// Tabletop rules: oPossessor's soul takes oHost's body (magic jar, a ghost's malevolence; not domination). nDC above 0:
+// oHost rolls a Will save first (against nSpell when 0 or more; plus OW_POSSESSION_SAVE and fork_class_magic rows of
+// Kind POSSESSION), and a save keeps oPossessor out of it for nBarHours more hours. A player's possessor drives the
+// host as a familiar (her body lies still); a player character host fights for oPossessor as a dominated one; another
+// host goes over to oPossessor's faction. bLeaves: a creature possessor's body leaves the scene and comes back beside
+// the host at the end. sTag: an effect already on oHost it hangs on; "" lasts until OW_Unpossess. It ends when either
+// dies or is gone. OW_YES done, 2 classic rules, 3 not a pair that can be, 4 barred, 5 resisted, 6 immune,
+// -1 not creatures, OW_OLD_ENGINE.
+int OW_Possess(object oPossessor, object oHost, int nDC = 0, int nSpell = -1, string sTag = "", int bLeaves = TRUE, int nBarHours = 0);
+
+// Ends the possession oCreature is in, host or possessor (an exorcism), and keeps that possessor out of that host for
+// nBarHours hours. OW_YES ended, OW_NO it was in none, -1 not a creature, OW_OLD_ENGINE.
+int OW_Unpossess(object oCreature, int nBarHours = 0);
+
+// Who possesses oCreature, or OBJECT_INVALID.
+object OW_GetPossessor(object oCreature);
+
+// Whom oCreature possesses, or OBJECT_INVALID.
+object OW_GetPossessed(object oCreature);
+
+// oHost can't be possessed by oPossessor (OBJECT_INVALID: by anyone) for nHours hours of the calendar; 0 lifts it.
+// OW_YES, -1 not a creature, OW_OLD_ENGINE.
+int OW_SetPossessionBar(object oHost, object oPossessor, int nHours);
+
+// A passage through walls and closed doors (passwall, phase door): walkable ground from lFrom along its facing, fDepth
+// metres deep, fWidth wide, for fSeconds (0.0 until OW_PassageClose). oOnly: the one creature who may use it (more with
+// OW_PassageAllow); OBJECT_INVALID: everyone. One closed to others is there only while one who may use it is within
+// 2 m of it. Whoever is inside when it closes comes out at the nearer end. A save keeps it. Its number (above 0);
+// 0 bad sizes or OW_OLD_ENGINE; -1 lFrom not in an area.
+int OW_Passage(location lFrom, float fDepth, float fWidth = 1.5, float fSeconds = 0.0, object oOnly = OBJECT_INVALID);
+
+// Lets oCreature use passage nPassage too. OW_YES, OW_NO no such passage, -1 not a creature, OW_OLD_ENGINE.
+int OW_PassageAllow(int nPassage, object oCreature);
+
+// Closes passage nPassage. OW_YES, OW_NO no such passage, OW_OLD_ENGINE.
+int OW_PassageClose(int nPassage);
+
+// The passage lAt is in, or 0.
+int OW_PassageAt(location lAt);
+
+// Find the path: where oCreature should make for next on its way to lTarget (lTarget itself in its area, else the
+// door or trigger leading there through the fewest areas); an invalid location when no way leads there.
+location OW_PathNext(object oCreature, location lTarget);
+
+// How many doors or triggers lie between oCreature and lTarget, -1 no way.
+int OW_PathTransitions(object oCreature, location lTarget);
+
+// The facing (degrees) oCreature should walk now towards lTarget (the first bend of its path), -1.0 no way.
+float OW_PathDirection(object oCreature, location lTarget);
+
+// The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
+// doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
+object OW_PathTrap(object oCreature, location lTarget, int nNth = 0);
+
 // Fatigue by the tabletop rules, in place of PRC's EffectFatigue / EffectExhausted. nLevel: 0 cures what a rest would,
 // 1 tires oCreature (fatigued, or exhausted when it is fatigued already), 2 exhausts it. Returns the level it is at
 // afterwards (0-2); -1 under classic rules (nothing was done: apply the PRC effect instead), -2 not a creature,
@@ -270,7 +342,8 @@ object OW_PlaneEntry(string sPlane, int nIndex);
 
 // Takes oLeader and its party to sPlane, at oEntry or (OBJECT_INVALID) the plane's own entry; the plane's area is
 // created when the module has none. OW_YES gone, -1 no such plane, -2 blocked, -3 unwilling, -4 bad argument,
-// OW_OLD_ENGINE.
+// OW_OLD_ENGINE. nFlags: 1 arrive at the entry exactly, 2 take the other players within fRadius, 4 a dimensional anchor
+// doesn't hold, 8 only between the Material Plane and an Inner Plane (a gem dragon's planar travel, MM II; else -2).
 int OW_PlaneTravel(object oLeader, string sPlane, object oEntry = OBJECT_INVALID, int nFlags = 0, float fRadius = 9.0);
 
 // The "where to" list of oCreature for a destination panel: how many lines, and line nIndex (from 0). OW_PlaneDestination
@@ -1776,6 +1849,109 @@ effect OW_EffectInitiative(int nBonus, int nType = OW_BONUS_UNTYPED)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// one-time bonuses that last a while (ApiLevel 8)
+// 接口 219 (CPsi Soul of War). Both effects show nothing; apply them with a duration, on their own (not linked): once
+// used, the effect is removed. On the old engine: effects that do nothing.
+
+// Once while it lasts: nBonus on a saving throw. Used only on a save that failed and that nBonus turns into a success
+// (not on a natural 1), as if the creature had picked that save; of several, the smallest that is enough.
+effect OW_EffectSaveOnce(int nBonus)
+{
+    NWNXPushInt(nBonus);
+    NWNXCall("NWNX_OpenWinter", "EffectSaveOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// Once while it lasts: a critical threat confirmed without the confirmation roll. Used only when the roll failed and
+// the target can be critically hit.
+effect OW_EffectConfirmOnce()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectConfirmOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// more or fewer dice on the next energy ability (ApiLevel 8)
+// 接口 224 (CPsi Energy Manipulation). An effect that shows nothing: the next spell, power or breath dealing cold,
+// electricity, fire or sonic damage with dice gets nDice more (negative: fewer; 5 of 10 dice takes half off). With
+// fRange 0 it is the next one of the creature the effect is on; with a range (metres), of any creature that close to
+// the effect's bearer when the damage comes. The first such ability uses it up, on every target it hits. A creature
+// hostile to the bearer with spell resistance is first checked against the effect's caster level. Variable damage is
+// what the ability's script rolled (d2-d12); damage with no dice rolled for it is left alone. On the old engine: an
+// effect that does nothing.
+effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
+{
+    NWNXPushInt(nDice);
+    NWNXPushFloat(fRange);
+    NWNXCall("NWNX_OpenWinter", "EffectEnergyDice");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// items that exist for a while (ApiLevel 8)
+// 接口 225 (Minor/Major/True Creation, Summon Armor). Makes the item on oTarget as CreateItemOnObject does and puts on
+// it a hidden temporary magical effect for fDuration seconds: when the effect goes (time up, dispelled, removed) the
+// item is destroyed, wherever it is. Stores won't buy it. With fOffBody above 0 it also goes once it has been off its
+// holder's body that long (Summon Armor: 12.0, two rounds); equip it with ActionEquipItem. Returns the item, or
+// OBJECT_INVALID. On the old engine: a plain CreateItemOnObject that never goes.
+object OW_CreateTempItem(object oTarget, string sResRef, float fDuration, int nStack = 1, float fOffBody = 0.0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sResRef);
+    NWNXPushFloat(fDuration);
+    NWNXPushInt(nStack);
+    NWNXPushFloat(fOffBody);
+    NWNXCall("NWNX_OpenWinter", "CreateTempItem");
+    if (NWNXPopInt() != OW_YES) return CreateItemOnObject(sResRef, oTarget, nStack);
+    return NWNXPopObject();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// undead traits as an effect (ApiLevel 8)
+// 接口 222 (Stygian Veil and the like). An effect that shows nothing, giving a creature that isn't undead the parts of
+// the undead traits that EffectImmunity doesn't cover (link those beside it: mind, poison, sleep, paralysis, stun,
+// disease, death, critical hits, sneak attack, ability decrease, negative levels). nParts adds up the OW_UNDEAD_*
+// below (0: all). Inversion leaves a creature undead by race to the scripts. On the old engine: an effect that does nothing.
+const int OW_UNDEAD_FORTITUDE = 1;     // immune to whatever asks for a Fortitude save (the save comes back as 2, immune)
+const int OW_UNDEAD_FATIGUE = 2;       // can't be fatigued or exhausted
+const int OW_UNDEAD_NONLETHAL = 4;     // takes no nonlethal damage
+const int OW_UNDEAD_NO_CON = 8;        // no Constitution bonus or penalty to hit points
+const int OW_UNDEAD_INVERSION = 16;    // a spell's healing hurts (positive damage), negative damage heals
+const int OW_UNDEAD_NO_BREATH = 32;    // doesn't breathe
+const int OW_UNDEAD_ALL = 63;
+
+effect OW_EffectUndeadTraits(int nParts = 0)
+{
+    NWNXPushInt(nParts);
+    NWNXCall("NWNX_OpenWinter", "EffectUndeadTraits");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// TRUE if oCreature has nPart (an OW_UNDEAD_*, 0: any) of the undead traits: undead by race, or by such an effect.
+// On the old engine: undead by race only.
+int OW_HasUndeadTraits(object oCreature, int nPart = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPart);
+    NWNXCall("NWNX_OpenWinter", "UndeadTraits");
+    if (NWNXPopInt() != OW_YES) return GetRacialType(oCreature) == RACIAL_TYPE_UNDEAD;
+    return NWNXPopInt();
+}
+
+// 接口 229：这里能不能制造或召唤不死生物（祝圣术范围、未被亵渎压住的崇圣存在 20 尺内）。旧引擎回 FALSE。
+int OW_UndeadCreationBlocked(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "UndeadCreationBlocked");
+    if (NWNXPopInt() != OW_YES) return FALSE;
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // soul bind (ApiLevel 8)
 // 接口 205. A corpse with the local int OW_SOUL_BOUND 1 and the local object OW_SOUL_GEM (an item) can't be raised
 // (every EffectResurrection fails, the Respawn button refuses) until the gem is gone, or - when bound through
@@ -1867,6 +2043,11 @@ int OW_IsExtraplanar(object oCreature)
     return NWNXPopInt();
 }
 
+effect OW_VersusExtraplanarEffect(effect e)
+{
+    return TagEffect(VersusRacialTypeEffect(e, RACIAL_TYPE_OUTSIDER), "ZH_RACE:Extraplanar");
+}
+
 int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0)
 {
     NWNXPushObject(oCreature);
@@ -1948,6 +2129,116 @@ object OW_GetDominatedBy(object oPC)
 {
     NWNXPushObject(oPC);
     NWNXCall("NWNX_OpenWinter", "DominatedBy");
+    return NWNXPopObject();
+}
+
+int OW_Possess(object oPossessor, object oHost, int nDC = 0, int nSpell = -1, string sTag = "", int bLeaves = TRUE, int nBarHours = 0)
+{
+    NWNXPushObject(oPossessor);
+    NWNXPushObject(oHost);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nSpell);
+    NWNXPushString(sTag);
+    NWNXPushInt(bLeaves);
+    NWNXPushInt(nBarHours);
+    NWNXCall("NWNX_OpenWinter", "Possess");
+    return NWNXPopInt();
+}
+
+int OW_Unpossess(object oCreature, int nBarHours = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nBarHours);
+    NWNXCall("NWNX_OpenWinter", "Unpossess");
+    return NWNXPopInt();
+}
+
+object OW_GetPossessor(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PossessedBy");
+    return NWNXPopObject();
+}
+
+object OW_GetPossessed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "Possessing");
+    return NWNXPopObject();
+}
+
+int OW_SetPossessionBar(object oHost, object oPossessor, int nHours)
+{
+    NWNXPushObject(oHost);
+    NWNXPushObject(oPossessor);
+    NWNXPushInt(nHours);
+    NWNXCall("NWNX_OpenWinter", "PossessionBar");
+    return NWNXPopInt();
+}
+
+int OW_Passage(location lFrom, float fDepth, float fWidth = 1.5, float fSeconds = 0.0, object oOnly = OBJECT_INVALID)
+{
+    NWNXPushLocation(lFrom);
+    NWNXPushFloat(fDepth);
+    NWNXPushFloat(fWidth);
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oOnly);
+    NWNXCall("NWNX_OpenWinter", "Passage");
+    return NWNXPopInt();
+}
+
+int OW_PassageAllow(int nPassage, object oCreature)
+{
+    NWNXPushInt(nPassage);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PassageAllow");
+    return NWNXPopInt();
+}
+
+int OW_PassageClose(int nPassage)
+{
+    NWNXPushInt(nPassage);
+    NWNXCall("NWNX_OpenWinter", "PassageClose");
+    return NWNXPopInt();
+}
+
+int OW_PassageAt(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "PassageAt");
+    return NWNXPopInt();
+}
+
+location OW_PathNext(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathNext");
+    return NWNXPopLocation();
+}
+
+int OW_PathTransitions(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathTransitions");
+    return NWNXPopInt();
+}
+
+float OW_PathDirection(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathDirection");
+    return NWNXPopFloat();
+}
+
+object OW_PathTrap(object oCreature, location lTarget, int nNth = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "PathTrap");
     return NWNXPopObject();
 }
 
@@ -2215,6 +2506,26 @@ int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator =
     NWNXPushInt(nFortDc);
     NWNXPushObject(oCreator);
     NWNXCall("NWNX_OpenWinter", "NegativeLevel");
+    return NWNXPopInt();
+}
+
+effect OW_EffectPacified()
+{
+    return TagEffect(EffectVisualEffect(VFX_DUR_MIND_AFFECTING_POSITIVE), "OW_PACIFIED");
+}
+
+int OW_Swallow(object oSwallower, object oVictim)
+{
+    NWNXPushObject(oSwallower);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "Swallow");
+    return NWNXPopInt();
+}
+
+int OW_SwallowExpel(object oVictim)
+{
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "SwallowExpel");
     return NWNXPopInt();
 }
 

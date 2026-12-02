@@ -375,8 +375,10 @@ public static partial class CreatureRules
             o.MovementFactorRemovedAt = null;
         }
         float up = 1f, down = 1f;
+        bool ownSpeedOfThought = Combat.ForkClassRules.Pnp(w);         // the engine gives that feat's speed itself (ForkPsionics)
         foreach (var e in c.Effects)
         {
+            if (ownSpeedOfThought && e.SpellId == ForkPsionics.SpellSpeedOfThought) continue;
             if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
             else if (e.Type == NwRules.EffectMovementSpeedDecrease) down *= 1f - Math.Clamp(e.Ints[0], 0, 100) / 100f;
         }
@@ -573,7 +575,7 @@ public static partial class CreatureRules
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: true);
-        bool frightened = false, grace = HasUnearthlyGrace(w, c);
+        bool frightened = false, grace = HasUnearthlyGrace(w, c), pacified = Combat.ForkPacified.Is(c);
         bool Applies(int effSave, int effType) =>
             (effSave == NwRules.SaveAll || effSave == save) && (effType == NwRules.SaveTypeAll || (saveType != NwRules.SaveTypeAll && effType == saveType));
         foreach (var e in Effects(c))
@@ -584,7 +586,7 @@ public static partial class CreatureRules
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSavingThrowDecrease && Applies(e.Ints[0], e.Ints[2])) penalties.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectNegativeLevel) dec += e.Ints[0];
-            else if (e.Type is NwRules.EffectFrightened or NwRules.EffectTurned) frightened = true;
+            else if (e.Type == NwRules.EffectTurned || e.Type == NwRules.EffectFrightened && !pacified) frightened = true;   // pacified: fear held off
         }
         // Fear and turning: -2 on all saves. Slow: -2 on reflex.
         if (frightened) dec += 2;
@@ -862,7 +864,9 @@ public static partial class CreatureRules
     public static int HitPointBonus(World w, Creature c, bool effects = true, bool items = true)
     {
         int hd = c.TotalLevel;
-        int bonus = hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));
+        // 接口 222: an effect's undead traits take the Constitution away (3.5 undead have none).
+        int bonus = effects && ForkUndeadTraits.Has(c, ForkUndeadTraits.NoConstitution) ? 0
+            : hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));
         if (HasFeat(w, c, NwRules.FeatToughness, ignoreUses: true)) bonus += hd * Ruleset.Int(w, "FEAT_TOUGHNESS_HP_BONUS", 1);
         for (int f = NwRules.FeatEpicToughness10; f >= NwRules.FeatEpicToughness1; f--)
         {
@@ -872,7 +876,7 @@ public static partial class CreatureRules
             break;
         }
         if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c);
-        return bonus;
+        return bonus + ForkDragons.HitPoints(w, c);
     }
 
     /// <summary>GetMaxHitPoints for a creature: rolled hit dice + Constitution and feat bonuses (never below 1).</summary>
@@ -944,7 +948,8 @@ public static partial class CreatureRules
     {
         int b = 0;
         foreach (var f in SkillFeatTable.Of(w).ForSkill(skill))
-            if (owned.Contains(f.Feat) && SkillFeatTable.Applies(w, c, f)) b += f.Modifier + SkillFeatTable.ClassLevelBonus(c, f);
+            if ((owned.Contains(f.Feat) || f.Feat == NwRules.FeatAlertness && Combat.ForkStack.Alert(w, c)) && SkillFeatTable.Applies(w, c, f))
+                b += f.Modifier + SkillFeatTable.ClassLevelBonus(c, f);
         return b;
     }
 
@@ -1097,7 +1102,7 @@ public static partial class CreatureRules
             feat += Ruleset.Int(w, $"EPIC_SPELL_RESISTANCE_{rank}", 2 * rank);
             break;
         }
-        best = Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
+        best = Math.Max(Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), Combat.ForkStack.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)
@@ -1112,7 +1117,7 @@ public static partial class CreatureRules
     public static int ArcaneSpellFailure(World w, Creature c)
     {
         int asf = 0;
-        if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
+        if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ArmourItemAC(w, armour)))
             asf += w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ARCANEFAILURE%");
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
             asf += w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");

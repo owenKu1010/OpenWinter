@@ -428,6 +428,8 @@ public sealed class GameplaySettings
     public bool NeutralClericsInflict { get; set; }
     /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>
     public int PnpOff { get; set; }
+    /// <summary>The same for PnpRule 32–63 (bit 0 is rule 32); an older settings file has none (all on).</summary>
+    public int PnpOff2 { get; set; }
     /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>

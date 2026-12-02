@@ -41,7 +41,8 @@ public static class ForkFatigue
     public static bool BlocksCharge(World w, Creature c) => Level(w, c) > 0;
 
     /// <summary>The undead and constructs don't tire (nor feel the surroundings).</summary>
-    public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct;
+    public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct
+        || ForkUndeadTraits.Has(c, ForkUndeadTraits.Fatigue);   // 接口 222
 
     /// <summary>Who doesn't tire: the <see cref="Immune"/>, and living constructs (warforged), which still feel heat and cold.</summary>
     public static bool Tireless(World w, Creature c) => Immune(c) || LivingConstruct(w, c);

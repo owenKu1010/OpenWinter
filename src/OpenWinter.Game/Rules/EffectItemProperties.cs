@@ -147,7 +147,11 @@ public static class ItemPropertyRules
             {
                 if (ip.Type != prop || !Inventory.ItemPropertyEffects.Active(ip)) continue;
                 int amount = Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue);
-                if (blow.Tabletop && slot == EquipSlot.CreatureArmour && ForkReduction.Hide(w, c, amount) is { } own)
+                if (blow.Tabletop && ForkReduction.Of(ip) is { } written)
+                {
+                    if (blow.StoppedBy(written)) best = Math.Max(best, amount);
+                }
+                else if (blow.Tabletop && slot == EquipSlot.CreatureArmour && ForkReduction.Hide(w, c, amount) is { } own)
                 {
                     if (blow.StoppedBy(own.Bypass)) best = Math.Max(best, own.Amount > 0 ? own.Amount : amount);
                 }

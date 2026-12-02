@@ -497,8 +497,12 @@ public static class SpellbookRequests
         }
         // The form's abilities are in the payload: a new form is a new book.
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
+        // Spell-like abilities come and go (a timed grant, ForkTempSpellLike) and get spent: the special abilities tab follows.
+        sb.Append("abil:");
+        foreach (var a in c.SpellAbilities) sb.Append(a.Spell).Append(a.Ready ? '+' : '-');
+        sb.Append(';');
         // What a cleric converts into follows alignment and the host's setting; the domain marks follow preparing.
-        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append('/').Append(c.DomainSlots.Count).Append(';');
+        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append(',').Append(w.PnpOff2).Append('/').Append(c.DomainSlots.Count).Append(';');
         return sb.ToString();
     }
 
@@ -630,7 +634,7 @@ public static class SpellbookRequests
                 {
                     max = ForkPsionics.MaxPoints(w, c);
                     left = ForkPsionics.PointsLeft(w, c);
-                    foreach (var spell in cl.KnownSpells[level].Concat(ForkPsionics.ExtraPowers(w, c, cl.Class).Where(p => p.Level == level).Select(p => p.Spell)).Where(s => SpellTable.Exists(w, s)).ToList())
+                    foreach (var spell in cl.KnownSpells[level].SelectMany(s => ForkPsionics.Forms(w, s).Prepend(s)).Concat(ForkPsionics.ExtraPowers(w, c, cl.Class).Where(p => p.Level == level).Select(p => p.Spell)).Where(s => SpellTable.Exists(w, s)).ToList())
                     {
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested

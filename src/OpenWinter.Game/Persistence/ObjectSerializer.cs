@@ -138,6 +138,7 @@ public static partial class ObjectSerializer
                 if (e.Has("Tag")) Str(e, "Tag", GffType.ExoString, p.Tag);
                 else if (!e.Has("CustomTag")) e.Fields.Add(new GffField("CustomTag", GffType.ExoString, p.Tag));
                 else Str(e, "CustomTag", GffType.ExoString, p.Tag);
+                Str(e, ItemProperty.BypassField, GffType.ExoString, p.Bypass);
                 // Which spell put it there (ForkItemSpells); absent when not known.
                 Sync(e, "OwSpell", GffType.Int, p.SpellId, -1);
                 Sync(e, "OwCasterLevel", GffType.Int, p.CasterLevel, 0);

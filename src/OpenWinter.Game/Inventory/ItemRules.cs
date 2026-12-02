@@ -245,7 +245,7 @@ public sealed class ItemRules
     {
         var t = _world.Resources.TwoDA("encumbrance");
         int str = Math.Clamp(CarryStrength(c), 0, Math.Max(0, t.RowCount - 1));
-        int carried = CarriedTenths(c);
+        int carried = (int)(CarriedTenths(c) * global::OpenWinter.Game.Rules.ForkGravity.WeightFactor(_world, c));   // heavy gravity doubles it, light halves it (DMG p.148)
         int normal = t.GetInt(str, "Normal", int.MaxValue), heavy = t.GetInt(str, "Heavy", int.MaxValue);
         return carried > heavy ? 2 : carried > normal ? 1 : 0;
     }

@@ -47,15 +47,20 @@ public static class ForkShooting
     /// What an attack's range increment is multiplied by: 1, and every source adds what it has over 1 (PHB p.304: two
     /// doublings triple), so Far Shot and a Distance bow together give 2.5.
     /// </summary>
-    public static float RangeMultiplier(World w, AttackContext a)
+    public static float RangeMultiplier(World w, AttackContext a) =>
+        a.Ranged ? RangeMultiplier(w, a.Attacker, a.Weapon, a.Ammo, a.Thrown) : 1;
+
+    /// <summary>The same before any attack: what a shooter's range increment with this weapon (and ammunition) is multiplied by.</summary>
+    public static float RangeMultiplier(World w, Creature shooter, Item? weapon, Item? ammo, bool thrown)
     {
-        if (!a.Ranged || !ForkClassRules.Pnp(w)) return 1;
+        if (!ForkClassRules.Pnp(w)) return 1;
         float m = 1;
-        foreach (var o in Sources(a)) if (o.Locals.Ints.GetValueOrDefault(RangeLocal) is > 100 and var pct) m += (pct - 100) / 100f;
+        foreach (var o in new GameObject?[] { shooter, weapon, ammo })
+            if (o != null && o.Locals.Ints.GetValueOrDefault(RangeLocal) is > 100 and var pct) m += (pct - 100) / 100f;
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
-            if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, a.Attacker, feat, ignoreUses: true)
-                && t.GetInt(i, a.Thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
+            if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, shooter, feat, ignoreUses: true)
+                && t.GetInt(i, thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
         return m;
     }
 

@@ -180,8 +180,16 @@ public sealed partial class CombatSystem
     /// provoked it; archer_backoff: the passive targets of archers that stepped back out of their reach all took up
     /// the fight). The server orders no other counterattack.
     /// </summary>
+    /// <summary>Creature local object: the only creature it makes attacks of opportunity against (unset = anyone).</summary>
+    public const string AooOnlyLocal = "OW_AOO_ONLY";
+
     public AttackOutcome? AttackOfOpportunity(Creature c, Creature target)
     {
+        // A creature whose local object OW_AOO_ONLY is set makes attacks of opportunity only against that creature
+        // (request 220; Complete Psionic "Mind Shatter": only against the creature it is attacking). Unset: as usual.
+        if (c.Locals.Objects.TryGetValue(AooOnlyLocal, out uint only) && only != GameObject.InvalidId && only != 0
+            && only != target.Id)
+            return null;
         // NWNX_ON_COMBAT_ATTACK_OF_OPPORTUNITY around it (nwnx_events_combat); a skip makes none.
         var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_COMBAT_ATTACK_OF_OPPORTUNITY", c)?.Add("TARGET_OBJECT_ID", target);
         if (ev?.Before() == true) { ev.After(); return null; }

@@ -20,6 +20,7 @@ public static class ForkClassRules
     /// damage), RangedFeet (ranged damage only this close). Within a group only the best row counts (a feat series
     /// such as +2/+4/+6); different groups add up. An optional Appearance column (appearance.2da rows, comma separated)
     /// names the foe by looks instead of by race (the Illithid Slayer's mind flayers, who share Aberration with much else).
+    /// Optional GoodEvil and LawChaos columns narrow it by alignment (<see cref="Aligned"/>).
     /// </summary>
     static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted, string column = "Bonus")
     {
@@ -40,9 +41,21 @@ public static class ForkClassRules
     }
 
     static bool IsFoe(TwoDA table, int row, Creature t) =>
-        table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
+        (table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
             ? looks.Split(',').Any(x => int.TryParse(x, out int a) && a == t.AppearanceType)
-            : t.IsRace(table.GetInt(row, "Race", -1));
+            : t.IsRace(table.GetInt(row, "Race", -1)))
+        && Aligned(table.Get(row, "GoodEvil"), t.GoodEvil, 'G', 'E') && Aligned(table.Get(row, "LawChaos"), t.LawfulChaotic, 'L', 'C');
+
+    /// <summary>
+    /// 接口 227: the optional GoodEvil and LawChaos columns of fork_foe hold the alignments the foe must have, any of
+    /// the letters G/N/E (L/N/C), empty or **** for any (the Sacred Exorcist's evil outsiders: GoodEvil E).
+    /// </summary>
+    static bool Aligned(string wanted, int axis, char high, char low)
+    {
+        if (wanted.Length == 0 || wanted == "****") return true;
+        char at = axis >= 70 ? high : axis <= 30 ? low : 'N';
+        return wanted.ToUpperInvariant().Contains(at);
+    }
 
     /// <summary>The bonus on a skill check made about or against this creature.</summary>
     public static int FoeSkillBonus(World w, Creature c, GameObject? target, int skill)
@@ -284,16 +297,16 @@ public static class ForkClassRules
 
     /// <summary>
     /// Consecrated Presence: an undead creature within 20 feet of a Sacred Exorcist of level 5+ is under the consecrate
-    /// spell's curse: -1 on attack rolls, damage and saving throws. (The tabletop effect is cancelled in a desecrated
-    /// area; the game has no such areas, so that is not modelled.)
+    /// spell's curse: -1 on attack rolls, damage and saving throws. 接口 228: an exorcist who stands in desecrate (or was its
+    /// target) gives no -1, and there the two cancel out: an undead creature near only such exorcists loses desecrate's
+    /// bonus instead (the attack, damage and save part; its temporary hit points stay). See <see cref="Rules.ForkConsecration"/>.
     /// </summary>
     public static int ConsecratedPenalty(World w, GameObject? subject)
     {
         if (subject is not Creature c || c.Race != NwRules.RacialTypeUndead || c.Area == null) return 0;
-        foreach (var other in c.Area.Objects.OfType<Creature>())
-            if (!other.IsDead && other != c && Owns(w, other, FeatConsecratedPresence)
-                && System.Numerics.Vector3.Distance(other.Position, c.Position) <= 20 * MetresPerFoot) return -1;
-        return 0;
+        var (consecrating, suppressed) = Rules.ForkConsecration.PresenceNear(w, c.Area, c.Position, c);
+        if (consecrating) return -1;
+        return suppressed ? -Rules.ForkConsecration.DesecrateBonus(c) : 0;
     }
 
     // ------------------------------------------------------------------ Grapple (Improved Grab)
@@ -504,5 +517,5 @@ public static class ForkClassRules
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
-        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
+        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters) || SoulbowRules.NoShotProvocation(w, shooter, weapon);
 }

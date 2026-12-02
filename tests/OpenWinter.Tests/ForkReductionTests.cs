@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Inventory;
+using OpenWinter.Game.Nwnx;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -364,6 +365,95 @@ public class ForkReductionTests
         var better = Reduction(w, 8, 1, "adamantine");                          // the best that applies, no stacking
         t.Effects.Add(better);
         Assert.Equal(12, Through(w, t, 0, Slash | Magic));
+    }
+
+    static (NwnxValue Back, int Result) Bypass(World w, NwnxValue reduction, string text)
+    {
+        var registry = w.System<NwnxRegistry>();
+        registry.Stack.Push(NwnxValue.String(text));
+        registry.Stack.Push(reduction);
+        Assert.True(registry.Call("NWNX_OpenWinter", "ReductionBypass"));
+        int result = (int)registry.PopAs(NwnxType.Int)!;
+        return (registry.Stack.Pop()!.Value, result);
+    }
+
+    [DataFact]
+    public void AScriptSaysWhatOvercomesAReductionEffect()
+    {
+        var (w, area) = Make();
+        var t = Human(w, area, 6);
+        var made = Reduction(w, 5, 1);
+        var visual = new Effect { Type = EffectConstants.Of(w)["EFFECT_TYPE_VISUALEFFECT"], DurationType = 2 };
+        var link = new Effect { Type = made.Type, DurationType = 2 };
+        link.Linked.Add(made);
+        link.Linked.Add(visual);
+
+        var (back, result) = Bypass(w, new NwnxValue(NwnxType.Effect, link), "evil");
+        Assert.Equal(1, result);
+        var written = Assert.IsType<Effect>(back.Value);
+        Assert.Equal("", made.Strings[ForkReduction.BypassString]);             // a copy: the script's own effect is as it was
+        Assert.Equal("evil", written.Leaves.Single(l => l.Type == made.Type).Strings[ForkReduction.BypassString]);
+        Assert.Equal("", written.Leaves.Single(l => l.Type == visual.Type).Strings[ForkReduction.BypassString]);
+        w.System<EffectSystem>().Apply(written, 2, t, 0);
+        Assert.Equal(15, Through(w, t, 5, Slash | Magic));                      // +5 doesn't overcome 5/evil
+        Assert.Equal(20, Through(w, t, 0, Slash | BlowTraits.Evil));
+
+        Assert.Equal(1, Bypass(w, new NwnxValue(NwnxType.Effect, Reduction(w, 5, 1)), "coldiron|good+silver").Result);
+        Assert.Equal(1, Bypass(w, new NwnxValue(NwnxType.Effect, Reduction(w, 5, 1)), "-").Result);
+        var cleared = Bypass(w, new NwnxValue(NwnxType.Effect, Reduction(w, 5, 1, "good")), "");
+        Assert.Equal(1, cleared.Result);
+        Assert.True(ForkReduction.Of((Effect)cleared.Back.Value!).OvercomeBy(Magic));    // back to its power
+
+        var unread = Reduction(w, 5, 1);
+        var bad = Bypass(w, new NwnxValue(NwnxType.Effect, unread), "good+mithral");
+        Assert.Equal(ForkReduction.BypassUnreadable, bad.Result);
+        Assert.Same(unread, bad.Back.Value);
+        var notOne = Bypass(w, new NwnxValue(NwnxType.Effect, visual), "evil");
+        Assert.Equal(ForkReduction.BypassNotReduction, notOne.Result);
+        Assert.Same(visual, notOne.Back.Value);
+        Assert.Equal(ForkReduction.BypassNotReduction, Bypass(w, NwnxValue.Int(3), "evil").Result);
+    }
+
+    [DataFact]
+    public void AScriptSaysWhatOvercomesAReductionPropertyAndItIsSaved()
+    {
+        var (w, area) = Make();
+        var t = Human(w, area, 6);
+        var made = Ip(IpReduction, subType: 4, cost: 1);                         // 5 soak against +5
+        var (back, result) = Bypass(w, new NwnxValue(NwnxType.ItemProperty, made), "silver");
+        Assert.Equal(1, result);
+        var written = Assert.IsType<ItemProperty>(back.Value);
+        Assert.Equal("", made.Bypass);
+        Assert.NotEqual(made.Id, written.Id);
+        var skin = Give(w, t, CreatureHide, EquipSlot.CreatureArmour, written);
+        int Soak(BlowTraits traits, int power) => ItemPropertyRules.ItemDamageReduction(w, t, ForkReduction.Blow(w, power, traits, 0));
+        Assert.Equal(5, Soak(Slash | Magic | Epic, 20));
+        Assert.Equal(0, Soak(Slash | Silver, 0));
+
+        var copy = w.Items.FromTemplate(ObjectSerializer.Serialize(w, skin)!);
+        Assert.Equal("silver", copy.Properties.Single().Bypass);
+        written.Bypass = "";
+        Assert.Equal("", w.Items.FromTemplate(ObjectSerializer.Serialize(w, skin)!).Properties.Single().Bypass);
+
+        Assert.Equal(ForkReduction.BypassUnreadable, Bypass(w, new NwnxValue(NwnxType.ItemProperty, made), "silver,good").Result);
+        Assert.Equal(ForkReduction.BypassNotReduction, Bypass(w, new NwnxValue(NwnxType.ItemProperty, Ip(IpEnhancement, cost: 1)), "silver").Result);
+    }
+
+    [DataFact]
+    public void AWrittenConditionIsIgnoredInTheClassicGame()
+    {
+        var (w, area) = Make(classic: true);
+        var t = Human(w, area, 6);
+        var (back, result) = Bypass(w, new NwnxValue(NwnxType.Effect, Reduction(w, 5, 1)), "adamantine");
+        Assert.Equal(1, result);
+        t.Effects.Add((Effect)back.Value!);
+        Assert.Equal(20, Through(w, t, 1, null));                               // +1 still overcomes it
+        Assert.Equal(15, Through(w, t, 0, Adamantine));
+        var (prop, _) = Bypass(w, new NwnxValue(NwnxType.ItemProperty, Ip(IpReduction, subType: 0, cost: 1)), "adamantine");
+        t.Effects.Clear();
+        Give(w, t, CreatureHide, EquipSlot.CreatureArmour, (ItemProperty)prop.Value!);
+        Assert.Equal(0, ItemPropertyRules.ItemDamageReduction(w, t, 1));
+        Assert.Equal(5, ItemPropertyRules.ItemDamageReduction(w, t, 0));
     }
 
     [DataFact]
