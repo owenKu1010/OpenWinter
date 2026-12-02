@@ -374,6 +374,7 @@ static class CommandFunctions
                 target.LastSpellCastAt = spell;
                 target.LastSpellHarmful = harmful;
                 if (harmful) Society.SocietyService.SetLastHostileActor(w, target, w.Get(by));
+                w.System<Spells.SpellSystem>().Landed(target, by, spell, harmful);
             }
             w.RunEvent(target, target is Creature ? "ScriptSpellAt" : "OnSpellCastAt", new EventContext().Set("SpellCaster", by).Set("SpellId", spell).Set("SpellHarmful", harmful ? 1 : 0));
             // The native harmful-event callback still observes the prior combat flags.

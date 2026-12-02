@@ -303,8 +303,11 @@ public sealed partial class EffectSystem : IWorldSystem
                     duration = durationType == k.Temporary ? duration : durationType == k.Permanent ? -1f : 0f, id = 0L,
                 });
             else if (leaf.Type == k.AreaOfEffect && durationType != k.Instant)
-                CreateAreaOfEffect(leaf, area, location.Position, location.FacingDegrees * MathF.PI / 180f, null,
-                    durationType == k.Temporary ? _world.RuleTime + Math.Max(0, duration) : 0);
+            {
+                if (CreateAreaOfEffect(leaf, area, location.Position, location.FacingDegrees * MathF.PI / 180f, null,
+                    durationType == k.Temporary ? _world.RuleTime + Math.Max(0, duration) : 0) is { } placed)
+                    placed.PlacedBy = leaf;   // saved with the area (AuroraSaveResources), placed again on load (AreaLoader)
+            }
             else if (leaf.Type == k.SummonCreature)
                 Summon(leaf, location, _world.Get<Creature>(leaf.Creator), durationType, duration);
             else if (leaf.Type == k.DispelAll || leaf.Type == k.DispelBest)
@@ -390,7 +393,9 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
-            if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
+            // 接口 205: a soul held by Soul Bind can't come back.
+            if (target is Creature { IsDead: true } && ForkSoulBind.IsBound(_world, target)) ForkSoulBind.Refuse(_world, target, e.Creator);
+            else if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
                 HitPoints.Resurrect(_world, target);
         }
         else if (e.Type == k.VisualEffect)
@@ -476,6 +481,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         Removed(e, target);
+        ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -925,6 +931,7 @@ public sealed partial class EffectSystem : IWorldSystem
         }
 
         foreach (var aoe in _aoes.ToList()) StepAreaOfEffect(aoe, now);
+        ForkHiddenAreas.Search(_world, _aoes);
         StepSwarms();
     }
 
@@ -978,6 +985,9 @@ public sealed partial class EffectSystem : IWorldSystem
         aoe.Scripts["OnHeartbeat"] = e.Strings[1].Length > 0 ? e.Strings[1] : table.Get(row, "HEARTBEAT");
         aoe.Scripts["OnObjExit"] = e.Strings[2].Length > 0 ? e.Strings[2] : table.Get(row, "ONEXIT");
         aoe.Scripts["OnUserDefined"] = "";
+        ForkAreaShapes.Apply(_world, e, aoe);   // 接口 140: a size the script gave
+        ForkHiddenAreas.Apply(_world, e, aoe);  // 接口 142: found only by searching
+        ForkAreaShields.Apply(e, aoe);          // 接口 153: a shared pool against damage from outside
         _world.AddToArea(aoe, area, position, facing);
         if (aoe.LastSpell is { } context)
         {
@@ -990,11 +1000,12 @@ public sealed partial class EffectSystem : IWorldSystem
         }
         aoe.NextHeartbeat = _world.RuleTime + World.HeartbeatInterval;
         _aoes.Add(aoe);
-        Notify("aoe-created", area, new
+        aoe.CreatedData = new
         {
             id = aoe.Id, aoe = row, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
-        });
+        };
+        ForkHiddenAreas.Notify(_world, "aoe-created", aoe, area, aoe.CreatedData);
         // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
         _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
@@ -1016,7 +1027,7 @@ public sealed partial class EffectSystem : IWorldSystem
                     aoe.Position = host.Position;
                     aoe.Facing = host.Facing;
                     _world.MarkChanged(aoe);
-                    Notify("aoe-moved", aoe.Area, new { id = aoe.Id, pos = Vec(aoe.Position), facing = aoe.FacingDegrees });
+                    ForkHiddenAreas.Notify(_world, "aoe-moved", aoe, aoe.Area, new { id = aoe.Id, pos = Vec(aoe.Position), facing = aoe.FacingDegrees });
                 }
             }
         }
@@ -1089,7 +1100,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Every destruction path, including script DestroyObject, ends the lasting client visual.</summary>
     internal void AreaObjectDestroyed(AreaOfEffect aoe, Area? previousArea)
     {
-        if (previousArea != null) Notify("aoe-removed", previousArea, new { id = aoe.Id });
+        if (previousArea != null) ForkHiddenAreas.Notify(_world, "aoe-removed", aoe, previousArea, new { id = aoe.Id });
         Forget(aoe);
     }
 

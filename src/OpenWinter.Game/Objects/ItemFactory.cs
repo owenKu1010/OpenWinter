@@ -79,6 +79,9 @@ public sealed class ItemFactory
                 Bypass = p.GetString(Scripting.ItemProperty.BypassField),
                 DurationType = 2, // permanent
                 OnItem = true,
+                SpellId = (int)p.GetInt("OwSpell", -1),
+                CasterLevel = (int)p.GetInt("OwCasterLevel"),
+                CreatorName = p.GetString("OwCasterName"),
             });
         // An item without properties has nothing to identify.
         if (item.Properties.Count == 0) item.Identified = true;

@@ -139,6 +139,10 @@ public static partial class ObjectSerializer
                 else if (!e.Has("CustomTag")) e.Fields.Add(new GffField("CustomTag", GffType.ExoString, p.Tag));
                 else Str(e, "CustomTag", GffType.ExoString, p.Tag);
                 Str(e, ItemProperty.BypassField, GffType.ExoString, p.Bypass);
+                // Which spell put it there (ForkItemSpells); absent when not known.
+                Sync(e, "OwSpell", GffType.Int, p.SpellId, -1);
+                Sync(e, "OwCasterLevel", GffType.Int, p.CasterLevel, 0);
+                if (p.CreatorName.Length > 0 || e.Has("OwCasterName")) Str(e, "OwCasterName", GffType.ExoString, p.CreatorName);
                 list.Add(e);
             }
             s.SetList("PropertiesList", list);

@@ -83,8 +83,10 @@ public sealed partial class CreatureCombatRules
         if (KensaiRules.Seeks(a)) return 0;
         int kind = a.Ranged ? CombatK.MissVsRanged : CombatK.MissVsMelee;
         int best = 0;
+        bool steadfast = ForkPsiSenses.SteadfastSight(a.Attacker);           // 接口 175: illusions don't mislead it
         foreach (var e in a.Target.Effects)
-            if (e.Type == CombatK.EffectConcealment && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Attacker))
+            if (e.Type == CombatK.EffectConcealment && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Attacker)
+                && !(steadfast && ForkPsiSenses.IllusionConcealment(_w, e)))
                 best = Math.Max(best, e.Ints[0]);
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)

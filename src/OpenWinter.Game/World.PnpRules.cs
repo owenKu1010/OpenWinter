@@ -27,6 +27,7 @@ public enum PnpRule
     Environment = 19,
     /// <summary>Hunger, thirst and fatigue.</summary>
     Survival = 20,
+    SpellRange = 32,
 }
 
 public sealed partial class World

@@ -95,6 +95,10 @@ public sealed class ItemProperty
     /// </summary>
     public string Bypass = "";
     public const string BypassField = "OW_Bypass";
+    /// <summary>The caster level of the spell that made it (0: not known), who cast it by name, and which cast (ForkCasts; 0: none).</summary>
+    public int CasterLevel;
+    public string CreatorName = "";
+    public int CastId;
     /// <summary>Stored on an item (loaded with it or added by AddItemProperty), not just a script's value.</summary>
     public bool OnItem;
     /// <summary>
