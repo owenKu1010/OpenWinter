@@ -269,7 +269,10 @@ public sealed partial class CastSpellAction : GameAction
 
         var target = world.Get(Target);
         if (Target != GameObject.InvalidId && target == null) return false;
-        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || SpellTable.IsPersonal(world, Spell))
+        // A personal spell goes to the caster, except at one of the caster's own items: crafting catches it there (Find
+        // Traps is personal with self and items as its targets, so it can be put on a blank scroll, wand or staff).
+        if ((target == null && TargetLocation.Area == GameObject.InvalidId)
+            || (SpellTable.IsPersonal(world, Spell) && !(target is Item own && world.Inventory.Owner(own) == owner)))
         {
             target = owner;
             Target = owner.Id;
