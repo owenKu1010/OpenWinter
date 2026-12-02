@@ -21,7 +21,7 @@ public static class ForkClassRules
     /// such as +2/+4/+6); different groups add up. An optional Appearance column (appearance.2da rows, comma separated)
     /// names the foe by looks instead of by race (the Illithid Slayer's mind flayers, who share Aberration with much else).
     /// </summary>
-    static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted)
+    static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted, string column = "Bonus")
     {
         if (target is not Creature t) return 0;
         var table = w.Resources.TwoDA("fork_foe");
@@ -29,7 +29,7 @@ public static class ForkClassRules
         Dictionary<string, int>? best = null;
         for (int i = 0; i < table.RowCount; i++)
         {
-            int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, "Bonus", 0);
+            int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, column, 0);
             if (feat < 0 || bonus == 0 || !wanted(table, i) || !IsFoe(table, i, t)
                 || !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             best ??= new();
@@ -51,6 +51,13 @@ public static class ForkClassRules
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
         return FoeTotal(w, c, target, (t, i) => t.Get(i, "Skills").Split(',').Contains(label, StringComparer.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    /// The bonus on caster level checks to beat this creature's spell resistance: the SpellPen column of fork_foe (the
+    /// sacred exorcist's and the like; best row per group, groups add up). Both rule sets.
+    /// </summary>
+    public static int FoeSpellPenBonus(World w, Creature c, GameObject? target) =>
+        FoeTotal(w, c, target, (_, _) => true, "SpellPen");
 
     /// <summary>The weapon damage bonus against this creature; the caller has ruled out targets immune to criticals.</summary>
     public static int FoeDamageBonus(World w, Creature c, GameObject target, bool ranged, float distance) =>

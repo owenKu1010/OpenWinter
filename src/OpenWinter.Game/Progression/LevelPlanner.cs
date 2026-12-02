@@ -325,12 +325,15 @@ public static partial class ProgressionRules
         if (HasKnownTable(w, cls))
         {
             int knownLevel = CreatureRules.KnownSpellLevel(w, s, cls);
+            // Innate caster levels (a true dragon's sorcery: ForkExtraCasterLevels) grow without levels in the class, so
+            // such a caster fills up to the table's total instead of learning one row's difference.
+            bool fill = !player || ForkExtraCasterLevels.For(w, s, cls) > 0;
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 // A player learns the row difference, whatever else it was granted. A creature levelled by its
                 // package fills up to the table's total (LevelUpHenchman from a blueprint with none known learns the
                 // whole row: parity suite package_spell_picks).
-                int need = player
+                int need = !fill
                     ? KnownCount(w, cls, knownLevel, lvl) - KnownCount(w, cls, knownLevel - 1, lvl)
                     : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;

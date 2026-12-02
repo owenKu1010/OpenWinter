@@ -127,8 +127,13 @@ public sealed partial class SpellSystem : IWorldSystem
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
         PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full));
+        bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try { _world.Scripts.Run(script, caster.Id, ctx); }
-        finally { ImpactMeta = outer; ImpactEmitter = outerEmitter; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
+        finally
+        {
+            ImpactMeta = outer; ImpactEmitter = outerEmitter; shown?.Dispose(); locals?.ForEach(l => l.Dispose());
+            if (preDone) caster.Locals.Ints.Remove(Rules.ForkPreCast.DoneLocal);
+        }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.

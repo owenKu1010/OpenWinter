@@ -148,4 +148,36 @@ public class ForkDragonTests
         Assert.Equal(0, ForkDragons.NaturalArmor(w, pc));
         Assert.Equal(0, ItemPropertyRules.ItemDamageReduction(w, pc, 0));
     }
+
+    [DataFact]
+    public void ADragonCastsAsASorcererOfItsAgeOrAsItsPriestAfterTheTransformation()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 18);                            // a young adult: casts as a 1st-level sorcerer
+        Assert.Equal(1, ForkDragons.InnateCasterLevel(w, pc));
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer));   // no sorcerer level to hold the spellbook
+        pc.Classes.Add(new CreatureClass { Class = NwRules.ClassSorcerer, Level = 2 });
+        CreatureRules.EnsureInit(w, pc);
+        Assert.Equal(3, CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer));   // it stacks with levels taken
+        Assert.Equal(3, CreatureRules.KnownSpellLevel(w, pc, NwRules.ClassSorcerer));
+        Assert.Contains(CreatureRules.CasterLevelSources(w, pc, NwRules.ClassSorcerer), s => s.Levels == 1);
+
+        // the divine transformation of a dragon priesthood: the levels go to its divine class instead
+        const int Transformation = 2900;
+        var source = new MemorySource("fork castshift");
+        source.Set(ResKey.Of(ForkExtraCasterLevels.ShiftTable, ResType.TwoDA), Table($"2DA V2.0||   Feat|0 {Transformation}|"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        pc.Classes.Add(new CreatureClass { Class = NwRules.ClassCleric, Level = 1 });
+        CreatureRules.EnsureInit(w, pc);
+        Assert.Equal(3, CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer));
+        pc.Feats.Add(Transformation);
+        Assert.Equal(NwRules.ClassCleric, ForkExtraCasterLevels.DragonClass(w, pc));
+        Assert.Equal((2, 2), (CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer), CreatureRules.CasterLevel(w, pc, NwRules.ClassCleric)));
+
+        // other systems add theirs
+        Func<World, Creature, int, int> more = (_, _, cls) => cls == NwRules.ClassCleric ? 5 : 0;
+        ForkExtraCasterLevels.Providers.Add(more);
+        try { Assert.Equal(7, CreatureRules.CasterLevel(w, pc, NwRules.ClassCleric)); }
+        finally { ForkExtraCasterLevels.Providers.Remove(more); }
+    }
 }

@@ -41,6 +41,8 @@ public sealed partial class CastSpellAction : GameAction
     public bool FromPlayer;
     /// <summary>One of the polymorphed player's form abilities (polymorph.2da SPELL1-3) from the radial: no slot.</summary>
     public bool FormAbility;
+    /// <summary>Targets the caster picked beyond the first (<see cref="Rules.ForkCastTargets"/>); null: none named.</summary>
+    public List<uint>? ExtraTargets;
     /// <summary>Caster level for slotless casts (feat spells), or -1 to work it out.</summary>
     public int CasterLevel = -1;
     /// <summary>Item whose cast-spell property is being used (ActionUseItemOnObject/AtLocation).</summary>
@@ -526,6 +528,7 @@ public sealed partial class CastSpellAction : GameAction
             CastItem = IsItem ? ItemId : GameObject.InvalidId,
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,
+            ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
         };
 
         _timedSpell = UsesCadence(owner);
@@ -657,6 +660,18 @@ public sealed partial class CastSpellAction : GameAction
             return Lose(world, owner, "failure");
         if (!Fake && owner is Creature deaf && DeafFailure(world, deaf))
             return Lose(world, owner, "deaf");
+        // An aura near the caster that disturbs casting (Rules.ForkInterference; PnP only).
+        if (!Fake && !IsItem && owner is Creature disturbed && Rules.ForkInterference.Check(world, disturbed, Rules.ForkInterference.KindSpell, Spell, _info?.SpellLevel ?? 0))
+            return Lose(world, owner, "interfered");
+        // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
+        if (!Fake && !IsItem && owner is Creature pre && _info != null
+            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
+            return Lose(world, owner, preWhy, spend: preWhy != "components");
+        if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
+        {
+            Rules.ForkPreCast.Pay(world, payer, Spell);
+            _info.PreCastDone = true;
+        }
         Spend(world, owner);
 
         var row = SpellTable.Table(world);
@@ -799,6 +814,8 @@ public sealed partial class CastSpellAction : GameAction
             {
                 "failure" or "deaf" => "Spell failed!",
                 "countered" => "Your spell was countered.",
+                "grappled" => "You cannot cast this spell while grappling.",
+                "components" => "You lack the costly components (gold or experience) this spell needs.",
                 "defensive-casting" => world.Resources.TlkString(1768),
                 _ => "Spell interrupted.",
             });

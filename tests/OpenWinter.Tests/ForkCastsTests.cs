@@ -234,4 +234,63 @@ public class ForkCastsTests
         Assert.Null(casts.Find(1));
         Assert.NotNull(casts.Find(casts.Last));
     }
+
+    [DataFact]
+    public void TheCasterCanPickTheFurtherTargetsAndTheRestHitTheFirst()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        Creature Near(float x) { var o = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 }; w.AddToArea(o, c.Area!, new(x, 15, 0), 0, exact: true, enterEvent: false); return o; }
+        var first = Near(47); var second = Near(50); var far = Near(70);   // 3 m and 23 m from the first
+        Script(w, "ow_note", Note);
+
+        // the list kept with the cast (a cast action checks it first: PnpCastingTests)
+        var info = Spell(c, MagicMissile, 5); info.Target = first.Id; info.ExtraTargets = [second.Id, far.Id];
+        w.System<SpellSystem>().RunImpact(c, info, null, "ow_note");
+        var casts = w.System<ForkCasts>();
+        var cast = casts.Find(casts.Last)!;
+        Assert.Equal(second.Id, ForkCastTargets.Pick(w, cast, 0, 30));
+        Assert.Equal(first.Id, ForkCastTargets.Pick(w, cast, 1, 30));     // more than 30 ft from the first
+        Assert.Equal(far.Id, ForkCastTargets.Pick(w, cast, 1));
+        Assert.Equal(first.Id, ForkCastTargets.Pick(w, cast, 2));         // the list ran out (Esc): the first
+
+        // a script names them before the cast; the impact script reads them back
+        Script(w, "ow_pick", """
+            void main()
+            {
+                object o = GetModule(); int n = OW_CurrentCast();
+                SetLocalInt(o, "count", OW_CastTargetCount(n));
+                SetLocalObject(o, "t0", OW_CastTarget(n, 0, 30.0));
+                SetLocalObject(o, "t1", OW_CastTarget(n, 1, 30.0));
+            }
+            """);
+        Script(w, "ow_queue", "void main(){ OW_QueueCastTarget(OBJECT_SELF, GetLocalObject(OBJECT_SELF, \"a\")); OW_QueueCastTarget(OBJECT_SELF, GetLocalObject(OBJECT_SELF, \"b\")); }");
+        c.Locals.Objects["a"] = far.Id; c.Locals.Objects["b"] = second.Id;
+        w.Scripts!.Run("ow_queue", c.Id);
+        Assert.Equal($"{far.Id}|{second.Id}", c.Locals.Strings[ForkCastTargets.LocalNext]);
+        Assert.Equal(new uint[] { far.Id, second.Id }, ForkCastTargets.TakeQueued(c));
+        Assert.False(c.Locals.Strings.ContainsKey(ForkCastTargets.LocalNext));
+        info = Spell(c, MagicMissile, 5); info.Target = first.Id; info.ExtraTargets = [far.Id, second.Id];
+        w.System<SpellSystem>().RunImpact(c, info, null, "ow_pick");
+        var m = w.Module.Locals;
+        Assert.Equal((2, first.Id, second.Id), (m.Ints["count"], m.Objects["t0"], m.Objects["t1"]));
+
+        // without a list the script picks as before
+        info = Spell(c, MagicMissile, 5);
+        w.System<SpellSystem>().RunImpact(c, info, null, "ow_pick");
+        Assert.Equal((-1, GameObject.InvalidId), (m.Ints["count"], m.Objects["t0"]));
+    }
+
+    [DataFact]
+    public void TheImpactScriptKnowsTheEngineAskedThePreCastChecks()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        Script(w, "ow_done", "void main(){ SetLocalInt(GetModule(), \"done\", OW_PreCastDone()); }");
+        var info = Spell(c, MagicMissile, 5);
+        w.System<SpellSystem>().RunImpact(c, info, null, "ow_done");
+        Assert.Equal(0, w.Module.Locals.Ints["done"]);
+        info = Spell(c, MagicMissile, 5); info.PreCastDone = true;
+        w.System<SpellSystem>().RunImpact(c, info, null, "ow_done");
+        Assert.Equal(1, w.Module.Locals.Ints["done"]);
+        Assert.False(c.Locals.Ints.ContainsKey(ForkPreCast.DoneLocal));    // only while it runs
+    }
 }

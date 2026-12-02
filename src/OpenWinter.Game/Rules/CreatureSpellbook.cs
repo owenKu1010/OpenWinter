@@ -91,7 +91,7 @@ public static partial class CreatureRules
         bool first = IsFirstCasterOfKind(w, c, cls);
         foreach (var other in c.Classes)
             if (other.Class != cls) lvl += LevelsFrom(w, c, other, cls, arcane, first);
-        return lvl;
+        return lvl + ForkExtraCasterLevels.For(w, c, cls);
     }
 
     /// <summary>The levels one of the creature's other classes adds to <paramref name="cls"/>'s spell progression.</summary>
@@ -213,7 +213,7 @@ public static partial class CreatureRules
     /// gave it by choice (those learn spells as they are taken; levels added the old way never did).
     /// </summary>
     public static int KnownSpellLevel(World w, Creature c, int cls) =>
-        ClassLevel(c, cls) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
+        ClassLevel(c, cls) + (ClassLevel(c, cls) > 0 ? ForkExtraCasterLevels.For(w, c, cls) : 0) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
 
     /// <summary>
     /// <see cref="CasterLevel"/> 的来源明细：本职职业多少级、每个进阶职业各按 Arc/DivCastProg 表加了几级。
@@ -234,6 +234,8 @@ public static partial class CreatureRules
             int add = LevelsFrom(w, c, other, cls, arcane, first);
             if (add > 0) list.Add((Progression.ProgressionRules.ClassName(w, other.Class), add));
         }
+        int innate = ForkExtraCasterLevels.For(w, c, cls);
+        if (innate > 0) list.Add((ForkDragons.InnateCasterLevel(w, c) > 0 ? "Dragon" : "Innate", innate));
         return list;
     }
 
@@ -264,7 +266,7 @@ public static partial class CreatureRules
     public static IDisposable? PrcCasterLevelAdjustment(World w, GameObject caster, int cls)
     {
         if (caster is not Creature c) return null;
-        int extra = NewClassCasterLevels(w, c, cls);
+        int extra = NewClassCasterLevels(w, c, cls) + ForkExtraCasterLevels.For(w, c, cls);
         return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
     }
 

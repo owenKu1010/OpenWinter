@@ -663,3 +663,88 @@ int OW_SpellComponent(int nSpell, int nWhat = OW_SPELLCOMP_GOLD)
     NWNXCall("NWNX_OpenWinter", "SpellComponent");
     return NWNXPopInt();
 }
+
+const int OW_INTERFERE_SPELL = 1;       // spells and spell-like abilities (the engine checks these itself)
+const int OW_INTERFERE_PERFORM = 2;     // performances (their scripts call OW_InterferenceCheck)
+const int OW_INTERFERE_ALL = 0;         // every other creature
+const int OW_INTERFERE_ENEMIES = 1;     // the owner's enemies
+const int OW_INTERFERE_EVIL = 2;        // evil creatures
+
+// Give oOwner an aura (PnP rules only) that makes others within fFeet pass a check to cast or perform: they roll
+// nSkill against nDC (+ the spell level with bAddLevel; + oOwner's roll of nOpposedSkill unless it is -1). With bHearing
+// only creatures that can hear are disturbed. Same tag replaces; fFeet 0 removes it ("" tag: all of them).
+int OW_Interfere(object oOwner, string sTag, float fFeet, int nKinds = OW_INTERFERE_SPELL, int nWho = OW_INTERFERE_ALL,
+    int nSkill = SKILL_CONCENTRATION, int nDC = 15, int bAddLevel = FALSE, int nOpposedSkill = -1, int bHearing = FALSE)
+{
+    NWNXPushObject(oOwner);
+    NWNXPushString(sTag);
+    NWNXPushFloat(fFeet);
+    NWNXPushInt(nKinds);
+    NWNXPushInt(nWho);
+    NWNXPushInt(nSkill);
+    NWNXPushInt(nDC);
+    NWNXPushInt(bAddLevel);
+    NWNXPushInt(nOpposedSkill);
+    NWNXPushInt(bHearing);
+    NWNXCall("NWNX_OpenWinter", "Interfere");
+    return NWNXPopInt();
+}
+
+// TRUE when an aura near oCreature disrupts what it is doing (a performance script calls this with OW_INTERFERE_PERFORM).
+int OW_InterferenceCheck(object oCreature, int nKind = OW_INTERFERE_PERFORM, int nSpell = -1, int nSpellLevel = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "InterferenceCheck");
+    return NWNXPopInt();
+}
+
+// Targets the caster picks beyond the first (PnP rules only): scorching ray's rays, split ray, chain spell.
+// A script names them before ordering the cast; OBJECT_INVALID clears what it named.
+void OW_QueueCastTarget(object oCaster, object oTarget)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "QueueCastTarget");
+}
+
+// How many targets the cast's caster picked beyond the first; -1 when it named none (pick as before).
+int OW_CastTargetCount(int nCast)
+{
+    NWNXPushInt(nCast);
+    NWNXCall("NWNX_OpenWinter", "CastTargetCount");
+    return NWNXPopInt();
+}
+
+// The target of the cast's n-th extra ray or secondary target (from 0): the picked one, else the first target when
+// the list ran out, it is gone or dead, or it lies more than fFeet from the first target (0.0: no limit).
+// OBJECT_INVALID when the caster named no list.
+object OW_CastTarget(int nCast, int nIndex, float fFeet = 0.0)
+{
+    NWNXPushInt(nCast);
+    NWNXPushInt(nIndex);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "CastTarget");
+    return NWNXPopObject();
+}
+
+// TRUE while the impact script runs of a spell that already passed the engine's own pre-cast checks (grappling,
+// costly components, OW_ON_PRECAST; PnP rules only). PRC's X2PreSpellCastCode can skip those it would ask again.
+// The module int OW_PRECAST_OFF = 1 turns the engine's checks off.
+int OW_PreCastDone()
+{
+    int nSpell = GetLocalInt(OBJECT_SELF, "OW_PRECAST_DONE");
+    return nSpell != 0 && nSpell == GetSpellId();
+}
+
+// Smiting Spell and the like: the creature's next spell that deals damage deals nAmount more to each target it hits
+// (once per target, same damage type). Gone after nRounds (0: until used); nAmount 0 clears it.
+void OW_NextSpellDamage(object oCreature, int nAmount, int nRounds = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAmount);
+    NWNXPushInt(nRounds);
+    NWNXCall("NWNX_OpenWinter", "NextSpellDamage");
+}

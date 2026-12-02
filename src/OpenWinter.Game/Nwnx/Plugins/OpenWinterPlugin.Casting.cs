@@ -318,4 +318,62 @@ public static partial class OpenWinterPlugin
         int what = n.PopInt(), spell = n.PopInt();
         n.Push(what == 2 ? Spells.SpellTable.ComponentXp(n.World, spell) : what == 1 ? Spells.SpellTable.ComponentGold(n.World, spell) : 0);
     }
+    /// <summary>
+    /// Interfere (push the object, tag, radius in feet (0 removes the aura; "" tag with 0 removes all), kinds, who, skill,
+    /// DC, add the spell level, opposed skill (-1 none), only those who hear; pops 1 when done).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Interfere")]
+    static void Interfere(NwnxCall n)
+    {
+        bool hearing = n.PopInt() != 0;
+        int opposed = n.PopInt();
+        bool addLevel = n.PopInt() != 0;
+        int dc = n.PopInt(), skill = n.PopInt(), who = n.PopInt(), kinds = n.PopInt();
+        float feet = n.PopFloat();
+        string tag = n.PopString();
+        if (n.PopObject<GameObject>() is not { } o) { n.Push(0); return; }
+        if (feet <= 0) { n.Push(Rules.ForkInterference.Remove(o, tag) ? 1 : 0); return; }
+        n.Push(Rules.ForkInterference.Add(o, new Rules.ForkInterference.Aura
+        {
+            Tag = tag, Feet = feet, Kinds = kinds, Who = who, Skill = skill, Dc = dc, AddLevel = addLevel, Opposed = opposed, Hearing = hearing,
+        }) ? 1 : 0);
+    }
+
+    /// <summary>InterferenceCheck (push the creature, kind (1 spell, 2 performance), spell, spell level; pops 1 when an aura disrupts it, else 0).</summary>
+    [NwnxFunc("OpenWinter", "InterferenceCheck")]
+    static void InterferenceCheck(NwnxCall n)
+    {
+        int level = n.PopInt(), spell = n.PopInt(), kind = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkInterference.Check(n.World, c, kind, spell, level) ? 1 : 0);
+    }
+
+    /// <summary>QueueCastTarget (push the caster, then a target; InvalidId clears): names one more target for its next cast.</summary>
+    [NwnxFunc("OpenWinter", "QueueCastTarget")]
+    static void QueueCastTarget(NwnxCall n)
+    {
+        uint target = n.PopObject()?.Id ?? GameObject.InvalidId;
+        if (n.PopObject() is { } caster) Rules.ForkCastTargets.Queue(caster, target);
+    }
+
+    /// <summary>CastTargetCount (push the cast's number; pops how many targets the caster picked beyond the first, -1 none named).</summary>
+    [NwnxFunc("OpenWinter", "CastTargetCount")]
+    static void CastTargetCount(NwnxCall n) =>
+        n.Push(n.World.System<Spells.ForkCasts>().Find(n.PopInt())?.Targets?.Length ?? -1);
+
+    /// <summary>CastTarget (push the cast's number, the index from 0, then the spacing in feet; pops the target: see ForkCastTargets.Pick).</summary>
+    [NwnxFunc("OpenWinter", "CastTarget")]
+    static void CastTarget(NwnxCall n)
+    {
+        float feet = n.PopFloat();
+        int index = n.PopInt();
+        n.PushObject(Rules.ForkCastTargets.Pick(n.World, n.World.System<Spells.ForkCasts>().Find(n.PopInt()), index, feet));
+    }
+
+    /// <summary>NextSpellDamage (push the creature, the amount, then rounds, 0 until used): more damage on its next damaging spell, once on each target.</summary>
+    [NwnxFunc("OpenWinter", "NextSpellDamage")]
+    static void NextSpellDamage(NwnxCall n)
+    {
+        int rounds = n.PopInt(), amount = n.PopInt();
+        if (n.PopObject() is Creature c) Rules.ForkNextSpellDamage.Arm(n.World, c, amount, rounds);
+    }
 }
