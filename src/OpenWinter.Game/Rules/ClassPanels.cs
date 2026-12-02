@@ -79,7 +79,7 @@ public static partial class ClassPanels
     public static readonly List<Source> Sources =
     [
         Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, DragonAscendant, Hierophant, StackedLevels,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, Hierophant, StackedLevels,
     ];
 
     public static List<PanelGroup> Describe(World w, Creature pc)

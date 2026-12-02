@@ -2865,6 +2865,12 @@ Your bare hands, +{0}	你的双手，+{0}
 Not in your hand	不在手上
 None chosen yet	还没选定
 Signature weapon: choose or imbue	独门兵器：选定或附魔
+Signature weapon: the main-hand weapon	独门兵器：主手武器
+Signature weapon: the off-hand weapon	独门兵器：副手武器
+Signature weapon: bare hands	独门兵器：徒手
+Signature weapon: natural weapon 1	独门兵器：天生武器 1
+Signature weapon: natural weapon 2	独门兵器：天生武器 2
+Signature weapon: natural weapon 3	独门兵器：天生武器 3
 Your oath is broken.	你的誓约已破。
 Power Surge (+8 Strength) ends in	劲力澎湃（力量 +8）结束于
 Power Surge check	劲力澎湃检定
@@ -3246,3 +3252,23 @@ Too far away	太远，无效
 Summon animal companion	召唤动物伙伴
 Replaced by the companion	由动物伙伴取代
 May be called as well	照常可以召唤
+# ---- 职业面板：法师杀手 ----
+Occult Slayer	法师杀手
+Magical Defense	魔法防御
++{0} on saves against spells and spell-like abilities	对抗法术与类法术能力的豁免 +{0}
+Weapon Bond	人剑合一
+Bonds the weapon in your hand at once	手上的武器可以立刻相连
+Bonding the weapon in your hand takes a day of practice per level	手上的武器要练习才能相连（每个角色等级一天）
+Only a weapon of the same kind can take the old one's place	只能改连与原来同一种的武器
+The bonded weapon is still with you, just not in your hand	相连的武器还在身上，只是没拿在手上
+The weapon in your hand isn't masterwork	手上的武器不是精制品
+Hold a weapon to bond it	要拿着一件武器才能相连
+Bond the weapon in hand	与手上的武器相连
+Vicious Strike	憎恶攻击
+Readied: the next spell this round is struck	已准备：这一轮对方施法就打他
+Ready a Vicious Strike	准备憎恶攻击
+Auravision: count the magic auras	灵光视线：数魔法灵光
+Nondetection Cloak	隐匿之袍
+Divinations on you need a caster level check, DC {0}	以你为目标的预言法术要过施法者等级检定，难度 {0}
+Blank Thoughts	冥想
+On: immune to mind-affecting effects, helpful ones too	开启：免疫影响心灵的效果（有益的也算）

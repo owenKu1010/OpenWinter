@@ -378,6 +378,23 @@ public class ClassPanelTests
     }
 
     [DataFact]
+    public void TheOccultSlayerPanelReadsItsState()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Slayer");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.OccultSlayer(w, pc));
+        pc.Feats.Add(OccultSlayerRules.FeatBond); pc.Feats.Add(OccultSlayerRules.FeatVicious); pc.Feats.Add(ClassPanels.FeatOccultBlank);
+        pc.Equipment.Remove(EquipSlot.RightHand);
+        var g = ClassPanels.OccultSlayer(w, pc)!;
+        Assert.Equal("Hold a weapon to bond it", Row(g, "Weapon Bond").Value);
+        Assert.Equal(OccultSlayerRules.FeatVicious, Row(g, "Ready a Vicious Strike").Feat);
+        Assert.False(Row(g, "Blank Thoughts").On);
+        pc.Effects.Add(new Effect { Tag = OccultSlayerRules.BlankTag, DurationType = 2 });
+        Assert.True(Row(ClassPanels.OccultSlayer(w, pc)!, "Blank Thoughts").On);
+    }
+
+    [DataFact]
     public void TheBearWarriorElocaterAndKensaiPanelsReadTheirState()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -403,6 +420,12 @@ public class ClassPanelTests
         g = ClassPanels.Kensai(w, pc)!;
         Assert.True(HasRow(g, "Oath"));
         Assert.Equal("25", Row(g, "Power Surge check").Args[0]);
+        if (Row(g, "Oath").Value == "Kept")
+        {
+            Assert.Equal(3, Row(g, "Signature weapon: bare hands").Arg);           // empty hands: only the bare-hands pick
+            Assert.False(HasRow(g, "Signature weapon: the main-hand weapon"));
+        }
+        else Assert.False(HasRow(g, "Signature weapon: bare hands"));
         pc.Locals.Ints["ZH_KS_SURGE_AT"] = hours - 25;     // a day later the script starts over
         Assert.Equal("15", Row(ClassPanels.Kensai(w, pc)!, "Power Surge check").Args[0]);
         pc.Effects.Add(new Effect { Tag = "ZH_KS_SURGE", DurationType = 1, ExpiresAt = w.Time + 12 });
