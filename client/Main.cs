@@ -891,6 +891,10 @@ public partial class Main : Node3D
         gen.SetRace(1);
         await Wait(0.4);
         await Shot(dir, "02_race");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "02b_race_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Portrait);
         await Wait(1.5);
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
@@ -900,6 +904,10 @@ public partial class Main : Node3D
         gen.SetClass(10);
         await Wait(0.6);
         await Shot(dir, "04_class");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "04b_class_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Alignment);
         gen.SetAlignment(50, 85);
         await Wait(0.4);

@@ -2589,3 +2589,30 @@ Install PRC8	装 PRC8
 Class and race expansion pack	职业和种族拓展包
 Convert even with problems	有问题也照转
 No modules found	没有找到模组
+Advanced Learning: add a spell of level {0} from the wider list to the spells you know.	高阶学习：从扩展名单里选一个 {0} 级法术，加入已知法术。
+Exchange a known spell:	换掉一个已知法术：
+(no exchange)	（不换）
+(choose the new spell)	（选新法术）
+Exchange a known spell	换掉一个已知法术
+Forget {0} → learn {1}	忘掉 {0} → 学会 {1}
+Spell exchange	换法术
+On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells.	开：术士、吟游诗人、天佑者等只在职业规定的等级换一个已知法术（术士 4 级起每个偶数级），换成同环的，且要比能施放的最高环低至少 2 环。关：每个学到新法术的等级都能换一个同环的。
+Spells known: every spell on the class list is learnt as soon as its spell level opens. Advanced Learning: at the class levels in the class table, pick one extra spell from the wider list in the level-up screen, no higher than the highest spell level you know.	已知法术：职业法术表上的法术，开放到哪一环就整环学会。高阶学习：到职业表列出的等级时，在升级界面从扩展名单多选一个法术，环位不超过已知的最高环。
+Rules switch	规则开关
+PnP (default): prestige classes that raise this class's caster level open new spell levels too.	PnP（默认）：推高本职施法者等级的进阶职业，也会开放新的法术环。
+Classic: spell levels open by class level only; prestige classes add spell slots, not spells known.	经典：法术环只按本职等级开放；进阶职业只加法术位，不加已知法术。
+Spells known: choose every new spell known yourself in the level-up screen; no PRC window opens.	已知法术：每个新的已知法术都在升级界面亲自挑选，不会弹出 PRC 窗口。
+PnP (default): at class level {0} and every {1} levels after, up to level {2}, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级、最高到 {2} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：不能换法术。推高本职施法者等级的进阶职业也会加已知法术。
+Classic (or the PnP option "Spell exchange" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known.	经典（或关掉 PnP 选项「换法术」）：每个学到新法术的等级都能把一个已知法术换成同环的另一个。经典规则下进阶职业只加法术位，不加已知法术。
+# C 线 2026-12-02：建角「已完善」分页与金框标签
+Refined classes	已完善职业
+All races	全部种族
+Refined races	已完善种族
+Fully restored	完全还原
+Mostly restored	大部分还原
+Every rule of the 3.5 book is in.	3.5 原书的规则全部做进游戏了。
+Most rules of the 3.5 book are in; a few differ or wait for a system.	3.5 原书的规则大部分做进游戏了；少数有差异或等系统。
+Classes we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的职业：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Races we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的种族：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。

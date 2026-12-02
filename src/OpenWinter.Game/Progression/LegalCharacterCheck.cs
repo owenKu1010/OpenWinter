@@ -71,6 +71,7 @@ public static class LegalCharacterCheck
                 var learnt = e.GetList($"KnownList{lvl}").Select(k => (int)k.GetInt("Spell")).Where(sp => !granted.Contains((lvl, sp))).ToList();
                 if (learnt.Count > 0) ch.Spells[lvl] = learnt;
             }
+            if (e.Has("OwSpSwapForget")) { ch.SpellSwapForget = (int)e.GetInt("OwSpSwapForget"); ch.SpellSwapLearn = (int)e.GetInt("OwSpSwapLearn", -1); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             // Alignment may have shifted in play since the level was taken.
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment")) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });

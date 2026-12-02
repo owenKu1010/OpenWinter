@@ -41,6 +41,9 @@ public static class ArchvSpellbook
     /// <summary>PRC 升级窗口的 id（`prc_nui_consts.nss` 的 `NUI_LEVEL_UP_WINDOW_ID`）。</summary>
     public const string PrcLevelUpWindowId = "prcLevelUpNui";
 
+    /// <summary>PRC 升级窗口要开给哪个职业（`NUI_LEVEL_UP_SELECTED_CLASS_VAR`）。</summary>
+    public const string NuiLevelUpClassVar = "NUILevelUpSelectedClass";
+
     /// <summary>PRC 卷宗准备法术窗口的 id（`PRC_ARCHIVIST_PREP_NUI_WINDOW_ID`）。</summary>
     public const string PrcPrepWindowId = "prc_archivist_prep";
 
@@ -62,6 +65,9 @@ public static class ArchvSpellbook
         bool maneuverReady = string.Equals(windowId, PrcManeuverReadyWindowId, StringComparison.OrdinalIgnoreCase);
         // 武术（ToB）职业：招式学习已进原生升级界面；准配备在法书面板里做，PRC 的招式准备窗口也不再弹。
         if ((levelUp || maneuverReady) && HasManeuverClass(w, c)) return true;
+        // 自发施法职业（术士、天佑者、战法师……）：学法术、换法术、高阶学习都在 OW 的升级界面里做（SpontaneousLearning）。
+        // PRC 开窗前把职业写进 NUILevelUpSelectedClass（prc_nui_lv_inc.nss OpenNUILevelUpWindow）。
+        if (levelUp && SpontaneousLearning.Handles(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
         if (ClassIndex(c) < 0) return false;
         return levelUp || string.Equals(windowId, PrcPrepWindowId, StringComparison.OrdinalIgnoreCase);
     }

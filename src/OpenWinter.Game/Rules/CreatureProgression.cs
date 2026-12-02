@@ -193,10 +193,15 @@ public static partial class CreatureRules
             int ab = (int)entry.GetInt("LvlStatAbility");
             if (ab >= 0 && ab < 6) c.Abilities[ab]--;
         }
-        if (cc.Level > 0)
+        // 进阶职业推高本职时学的法术记在本职（OwLearnInto）
+        var learntInto = entry.Has("OwLearnInto") ? c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt("OwLearnInto")) : cc.Level > 0 ? cc : null;
+        if (learntInto != null)
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
-                    cc.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+                    learntInto.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        if (entry.Has("OwSpSwapClass"))
+            SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
+                (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
         history.RemoveAt(history.Count - 1);
         return true;
     }

@@ -312,6 +312,8 @@ public sealed class InterfaceSettings
     public bool AutoCheckUpdates { get; set; } = true;
     /// <summary>The release the start-up prompt last asked about, so it asks once per version.</summary>
     public string LastPromptedUpdate { get; set; } = "";
+    /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
+    public bool HideAssetPackPrompt { get; set; }
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
