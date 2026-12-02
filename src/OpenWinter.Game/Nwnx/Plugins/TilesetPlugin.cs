@@ -83,7 +83,7 @@ static class TilesetPlugin
     static void Minimap(NwnxCall n) { if (Tile(n) is var (set, s)) n.Push(set?.Get(s, "ImageMap2D") ?? ""); }
 
     [NwnxFunc(P, "GetTileNumDoors")]
-    static void NumDoors(NwnxCall n) { if (Tile(n) is var (set, s)) n.Push(set?.GetInt(s, "Doors") ?? 0); }
+    static void NumDoors(NwnxCall n) { if (Tile(n) is var (set, s)) n.Push(set == null ? 0 : TilesetTile.DoorCount(set, int.Parse(s[4..]))); }
 
     [NwnxFunc(P, "GetTileEdgesAndCorners")]
     static void Edges(NwnxCall n)

@@ -78,6 +78,18 @@ public static class ForkClassExtend
         return rows.Sum(r => r.Steps(level) * r.Amount);
     }
 
+    /// <summary>
+    /// The class level a save DC worked out from it counts (request 249; CAr, epic prestige classes): under the tabletop
+    /// rules a prestige class's levels past 10 count half, rounded down (14th level counts 12); base classes, classes not
+    /// past 10 and the classic rules count every level. Only a ten-level prestige class can go past 10 (shorter ones stop
+    /// at classes.2da MaxLevel), so that is all it takes. Needs no fork_classextend.2da.
+    /// </summary>
+    public static int DCLevel(World w, Creature c, int cls)
+    {
+        int level = Rules.CreatureRules.ClassLevel(c, cls);
+        return level > 10 && !Rules.ForkMetaMagic.Classic(w) && ProgressionRules.IsPrestige(w, cls) ? 10 + (level - 10) / 2 : level;
+    }
+
     static string Owed(int cls, string effect) => OwedLocal + cls + "_" + effect.ToUpperInvariant();
 
     /// <summary>The picks of an Effect the creature still owes for the class.</summary>

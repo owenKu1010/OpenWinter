@@ -71,6 +71,65 @@ public class ForkClassExtendTests
         Assert.Null(ForkClassExtend.Value(w, Pc(w, (Rogue, 30)), Rogue, "rage_per_day"));
     }
 
+    /// <summary>Request 249 (CAr): a prestige class's levels past 10 count half for its save DCs, under the tabletop rules only.</summary>
+    [Fact]
+    public void PrestigeLevelsPastTenCountHalfForSaveDCs()
+    {
+        const int Prestige = 300;
+        World Build(bool classic)
+        {
+            var rm = new ResMan(new GamePaths("", ""));
+            var src = new MemorySource("dc level");
+            src.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label EpicLevel\n4   Fighter -1\n300 Kensai 10\n"));
+            rm.Add(src);
+            var w = new World(rm);
+            if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            return w;
+        }
+        var pnp = Build(false);
+        Assert.Equal(10, ForkClassExtend.DCLevel(pnp, Pc(pnp, (Prestige, 10)), Prestige));
+        Assert.Equal(10, ForkClassExtend.DCLevel(pnp, Pc(pnp, (Prestige, 11)), Prestige));
+        Assert.Equal(12, ForkClassExtend.DCLevel(pnp, Pc(pnp, (Prestige, 14)), Prestige));
+        Assert.Equal(15, ForkClassExtend.DCLevel(pnp, Pc(pnp, (Prestige, 20)), Prestige));
+        Assert.Equal(20, ForkClassExtend.DCLevel(pnp, Pc(pnp, (Fighter, 20)), Fighter));    // base classes count every level
+        Assert.Equal(0, ForkClassExtend.DCLevel(pnp, Pc(pnp, (Fighter, 20)), Prestige));
+        var classic = Build(true);
+        Assert.Equal(14, ForkClassExtend.DCLevel(classic, Pc(classic, (Prestige, 14)), Prestige));
+    }
+
+    /// <summary>Request 252 (DMG ch.6, CAr): a ten-level prestige class goes on past 10 for an epic character, under the tabletop rules only.</summary>
+    [Fact]
+    public void TenLevelPrestigeClassesGoOnForEpicCharacters()
+    {
+        const int Prestige = 300, Short = 301;
+        World Build(bool classic)
+        {
+            var rm = new ResMan(new GamePaths("", ""));
+            var src = new MemorySource("epic prestige");
+            src.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.UTF8.GetBytes(
+                "2DA V2.0\n\n    Label Name EpicLevel MaxLevel PlayerClass\n4   Fighter 1 -1 0 1\n300 Kensai 2 10 10 1\n301 Short 3 5 5 1\n"));
+            rm.Add(src);
+            var w = new World(rm);
+            if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            return w;
+        }
+        ClassPrerequisite Max(World w, int cls, params (int Class, int Level)[] classes) =>
+            ProgressionRules.Prerequisites(w, Pc(w, classes), cls).Single(p => p.Type == "CLASSMAX");
+
+        var pnp = Build(false);
+        Assert.True(Max(pnp, Prestige, (Fighter, 5), (Prestige, 9)).Met);                   // below 10: as before
+        var notEpic = Max(pnp, Prestige, (Fighter, 9), (Prestige, 10));                       // level 20 after the level-up
+        Assert.Equal((21, 20, false), (notEpic.Need, notEpic.Have, notEpic.Met));
+        Assert.True(notEpic.Blocks);
+        var epic = Max(pnp, Prestige, (Fighter, 10), (Prestige, 10));
+        Assert.Equal((21, 21, true), (epic.Need, epic.Have, epic.Met));
+        Assert.True(Max(pnp, Prestige, (Fighter, 10), (Prestige, 25)).Met);
+        Assert.False(Max(pnp, Short, (Fighter, 20), (Short, 5)).Met);                          // a five-level class stays capped
+        var classic = Build(true);
+        var capped = Max(classic, Prestige, (Fighter, 20), (Prestige, 10));
+        Assert.Equal((10, 10, false), (capped.Need, capped.Have, capped.Met));
+    }
+
     [Fact]
     public void ClassicRulesAndNoTableKeepTheTables()
     {

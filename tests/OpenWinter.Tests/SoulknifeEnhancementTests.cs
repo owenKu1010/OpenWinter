@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
-/// <summary>Mind Blade Enhancement (Expanded Psionics Handbook 27): the abilities a soulknife puts on the blade, from fork_weaponability.2da's Soulknife column.</summary>
+/// <summary>Mind Blade Enhancement (Expanded Psionics Handbook 27): the abilities a soulknife puts on the blade, from fork_weapability.2da's Soulknife column.</summary>
 public class SoulknifeEnhancementTests
 {
     const int ShortSword = 0, Rogue = 8, Keen = 43;

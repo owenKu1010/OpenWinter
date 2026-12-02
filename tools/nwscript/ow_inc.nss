@@ -245,6 +245,10 @@ int OW_ClassExtendOwed(object oCreature, int nClass, string sEffect);
 int OW_ClassExtendPick(object oCreature, int nClass, int nFeat);
 // Settles one owed pick of sEffect once the script has given it. OW_YES, -1 nothing owed, -2 not a creature, OW_OLD_ENGINE.
 int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect);
+// The level of nClass to work a save DC out from ("DC 10 + class level + ..."): under the tabletop rules a prestige
+// class's levels past 10 count half, rounded down (14 counts 12; CAr epic prestige classes). Base classes and the
+// classic rules: GetLevelByClass, as on an old engine. Needs no fork_classextend.2da.
+int OW_ClassDCLevel(object oCreature, int nClass);
 
 // Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
 // while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
@@ -2782,6 +2786,16 @@ int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect)
     NWNXPushString(sEffect);
     NWNXCall("NWNX_OpenWinter", "ClassExtendPaid");
     return NWNXPopInt();
+}
+
+int OW_ClassDCLevel(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ClassDCLevel");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : GetLevelByClass(nClass, oCreature);
 }
 
 int OW_SendAway(object oCreature, float fSeconds)

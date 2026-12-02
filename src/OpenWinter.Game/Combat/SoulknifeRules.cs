@@ -130,7 +130,7 @@ public static class SoulknifeRules
     /// <summary>
     /// Mind Blade Enhancement (6th level; Expanded Psionics Handbook 27): weapon special abilities worth +1 in all, +2 at
     /// 10th level, +3 at 14th, +4 at 18th, the same on every blade until the soulknife spends 8 hours choosing again.
-    /// fork_weaponability.2da's Soulknife column gives each ability's bit in the choice, which is kept on the creature and its
+    /// fork_weapability.2da's Soulknife column gives each ability's bit in the choice, which is kept on the creature and its
     /// skin (<see cref="AbilLocal"/>).
     /// </summary>
     public const string AbilLocal = "ZH_SK_ABIL", Column = "Soulknife";

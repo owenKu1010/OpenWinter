@@ -44,4 +44,12 @@ public static partial class OpenWinterPlugin
         int cls = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c ? ForkClassExtend.Paid(n.World, c, cls, effect) : -2);
     }
+
+    /// <summary>ClassDCLevel (push the creature, the class row; pops the status, then the level): status 2 for not a creature.</summary>
+    [NwnxFunc("OpenWinter", "ClassDCLevel")]
+    static void ClassDCLevel(NwnxCall n)
+    {
+        int cls = n.PopInt();
+        Answer(n, n.PopObject<Creature>() is { } c ? ForkClassExtend.DCLevel(n.World, c, cls) : null);
+    }
 }

@@ -165,7 +165,13 @@ public static partial class ProgressionRules
         int max = Classes(w).GetInt(cls, "MaxLevel");
         // A class open to the original's highest character level has no limit of its own.
         bool capped = max is > 0 and < CreatureRules.StandardMaxLevel;
-        Rule("CLASSMAX", capped ? max : 0, current, !(capped && current >= max), $"{name} has a maximum of {max} levels.", waived: !capped);
+        // Request 252 (DMG ch.6, CAr): under the tabletop rules a ten-level prestige class goes on past 10 once the
+        // character is epic: the level taken must bring it to 21 or more.
+        const int FirstEpicLevel = 21;
+        if (capped && max == 10 && current >= max && prestige && !Rules.ForkMetaMagic.Classic(w))
+            Rule("CLASSMAX", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {max} need an epic character (level {FirstEpicLevel} or higher).");
+        else
+            Rule("CLASSMAX", capped ? max : 0, current, !(capped && current >= max), $"{name} has a maximum of {max} levels.", waived: !capped);
         string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
