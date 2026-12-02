@@ -825,6 +825,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - 生物：自己做的与别人对它做的——传送、进出区域、跟谁打（双方都记）、用了什么法术或异能、拿到与失去的物品。
 - 物品：经手的人——每个拿到它、失去它的生物，从谁那里拿到、在哪里。物品带着自己的纪录转手。
 - 种类（位元）：1 传送（走门与区域转换、卡住被挪、跳跃落地、遥视感应器、DM 移动都不算；同区域 10 尺以内也不算；地点＝出发处，去处＝目的地）、2 进入区域、4 离开区域、8 攻击（另一方＝被攻击的；同一对 30 秒内只记一次）、16 法术（数值＝spells.2da 列，另一方＝目标物件）、32 拿到物品（物品上：另一方＝从谁或哪个容器来，无效＝新做出来；生物上：另一方＝物品；数值＝叠数）、64 失去物品（另一方＝物品）、128 脚本自己记的（`AddTrace`：数值、文字由脚本定）。
+- 生成、复制、读档、反序列化、玩家登入时身上带的物品与第一次放进区域都不记（不算拿到、不算进入），所以读进来再存回去不会多出变量。
 - 名字、种族、性别、年龄记的是当时的；物件之后可能已经不在。时间用游戏时钟，秒数是游戏时间的秒（一小时＝模组的每小时分钟数）。
 - 记在各物件的字符串变量 OW_TRACE，随存档；旧存档没有＝空的。每个物件最多留 OW_TRACE_MAX 条（模块，默认 100），超过 OW_TRACE_HOURS 游戏小时（模块，默认 24）的丢掉；模块 OW_TRACE_OFF＝1 什么都不记。
 - 脚本：OW_TraceCount、OW_RecentTeleports（＝区域的传送条数）、OW_Trace（读一条，回种类，之后用 OW_TraceAge、OW_TraceActor、OW_TraceActorName、OW_TraceActorRace、OW_TraceActorGender、OW_TraceActorAge、OW_TraceOther、OW_TraceOtherName、OW_TraceValue、OW_TraceFrom、OW_TraceTo、OW_TraceText 取各栏）、OW_AddTrace。追踪传送：读区域最近一条传送的 OW_TraceTo，再 JumpToLocation 跟过去。

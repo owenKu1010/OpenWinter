@@ -99,6 +99,26 @@ public class ForkTracesTests
     }
 
     [DataFact]
+    public void BeingMadeCopiedOrLoadedWithAnItemIsNotAHandOver()
+    {
+        var (w, a, _, c) = Make();
+        var inv = w.System<InventorySystem>();
+        var item = w.Items.FromTemplate(new GffStruct().SetInt("BaseItem", 1));
+        w.Register(item);
+        c.Inventory.Add(item);
+        item.Possessor = c.Id;
+        inv.FireSpawnAcquires(c);
+        inv.FireLoginAcquires(c);
+        inv.Acquired(c, item);
+        Assert.Empty(ForkTraces.Of(w, item));
+        Assert.Empty(ForkTraces.Of(w, c, ForkTraceKind.Acquire));
+        Assert.False(item.Locals.Strings.ContainsKey(ForkTraces.Local));
+        // Put into its first area (made or loaded): nothing either, on it or on the area.
+        Assert.False(c.Locals.Strings.ContainsKey(ForkTraces.Local));
+        Assert.Empty(ForkTraces.Of(w, a));
+    }
+
+    [DataFact]
     public void FightsSpellsAndAScriptsOwnAreKeptWithinTheLimits()
     {
         var (w, a, _, c) = Make();
