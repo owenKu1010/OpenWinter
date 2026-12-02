@@ -34,7 +34,7 @@ public sealed partial class ForkWeatherSystem
     const string RestedLocal = "OW_UNTIL_REST_DRY";
     /// <summary>The hours beside the Constitution score, by the severity of the heat.</summary>
     static readonly int[] DryHours = [Day, 12, 6, 3, 0, 0];
-    const int CareDc = 15, WorseDc = 5, Day = 24, FoodLimit = 3 * Day, NeedDc = 10, ForageDc = 10, ForagePer = 2, SizeSmall = 2, SizeLarge = 4, Whole = 2;
+    const int RaceElemental = 16, RaceOutsider = 20, CareDc = 15, WorseDc = 5, Day = 24, FoodLimit = 3 * Day, NeedDc = 10, ForageDc = 10, ForagePer = 2, SizeSmall = 2, SizeLarge = 4, Whole = 2;
     const float Foot = 0.3048f;
 
     /// <summary>One of the two needs: where it goes unmet, what counts it, what meets it.</summary>
@@ -58,6 +58,15 @@ public sealed partial class ForkWeatherSystem
     public int DryLimit(Creature c, int heat = 0) => DryHours[heat] + CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon) / (heat >= Burning ? 2 : 1)
         + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDryDays", 0));
 
+    /// <summary>
+    /// Whether the creature needs food and drink: not elementals and outsiders (they needn't eat), nor warforged (they needn't eat,
+    /// Eberron Campaign Setting p. 20). The books' "needn't eat" is taken as needing no sustenance at all, water included.
+    /// </summary>
+    public bool NeedsFood(Creature c) => c.Race is not (RaceElemental or RaceOutsider) && !ForkFatigue.LivingConstruct(_world, c);
+
+    /// <summary>Whether the creature needs water: the same as <see cref="NeedsFood"/>.</summary>
+    public bool NeedsWater(Creature c) => NeedsFood(c);
+
     /// <summary>Time without food and water: whether the creature has gone without either for too long.</summary>
     (bool Parched, bool Starved) Needs(Creature c, double seconds, int heat)
     {
@@ -66,7 +75,8 @@ public sealed partial class ForkWeatherSystem
         bool without = c.Locals.Floats.ContainsKey(DryLocal) || c.Locals.Floats.ContainsKey(HungerLocal);
         bool fed = without && !ints.ContainsKey(RestedLocal) && Forages(c);
         bool caring = c.Locals.Floats.ContainsKey(CareLocal);
-        bool parched = Go(c, _thirst, seconds, (1 + heat) * (caring ? 2 : 1), DryLimit(c, heat), fed), starved = Go(c, _hunger, seconds, 1, FoodLimit, fed);
+        bool parched = NeedsWater(c) && Go(c, _thirst, seconds, (1 + heat) * (caring ? 2 : 1), DryLimit(c, heat), fed),
+            starved = NeedsFood(c) && Go(c, _hunger, seconds, 1, FoodLimit, fed);
         Recover(c, seconds, parched);
         KeepWounds(c);
         parched |= Hurt(c, ThirstDamageLocal) > 0;

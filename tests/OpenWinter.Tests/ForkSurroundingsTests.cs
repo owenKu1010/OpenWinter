@@ -363,4 +363,67 @@ public class ForkSurroundingsTests
         Assert.Equal((16, 22, 28), (ForkGravity.ChangeDown(0), ForkGravity.ChangeDown(1), ForkGravity.ChangeDown(2)));
         Assert.Equal((150, 300), (ForkGravity.SubjectiveFall(true), ForkGravity.SubjectiveFall(false)));
     }
+
+    [Theory]
+    [InlineData(2, null, 1)]
+    [InlineData(1, null, 0)]
+    [InlineData(2, 0, 2)]
+    [InlineData(2, 1, 1)]
+    [InlineData(2, 8, 1)]
+    [InlineData(2, 9, 0)]
+    [InlineData(1, 7, 1)]
+    [InlineData(1, 8, 0)]
+    public void RestingAnHourEasesExhaustionAndEightEndFatigue(int level, int? hours, int after) =>
+        Assert.Equal(after, ForkFatigue.Rested(level, hours));
+
+    [DataFact]
+    public void TheEnginesRestLengthDecidesWhatARestTakesOff()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        ForkFatigue.Exhaust(w, pc);
+        pc.Locals.Ints[ForkFatigue.RestLengthLocal] = 1;
+        CreatureRules.Rest(w, pc);
+        weather.Pass(pc, 1);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
+        pc.Locals.Ints[ForkFatigue.RestLengthLocal] = 4;
+        CreatureRules.Rest(w, pc);
+        weather.Pass(pc, 1);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
+        pc.Locals.Ints[ForkFatigue.RestLengthLocal] = 8;
+        CreatureRules.Rest(w, pc);
+        weather.Pass(pc, 1);
+        Assert.Equal(0, ForkFatigue.Level(w, pc));
+    }
+
+    [DataFact]
+    public void WarforgedNeitherTireNorEatNorDrinkAndElementalsAndOutsidersNeitherEatNorDrink()
+    {
+        var rm = new OpenWinter.Aurora.Resources.ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var source = new OpenWinter.Game.Persistence.MemorySource("races");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of("racialtypes", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n Label\n0 Dwarf\n1 WarforgedScout\n2 Warforged\n"));
+        rm.AddFirst(source);
+        var w = new World(rm);
+        var weather = w.System<ForkWeatherSystem>();
+        var dwarf = new Creature { Race = 0 };
+        var scout = new Creature { Race = 1 };
+        var forged = new Creature { Race = 2 };
+        Assert.False(ForkFatigue.LivingConstruct(w, dwarf));
+        Assert.True(ForkFatigue.LivingConstruct(w, scout) && ForkFatigue.LivingConstruct(w, forged));
+        Assert.True(weather.NeedsFood(dwarf) && weather.NeedsWater(dwarf));
+        Assert.False(weather.NeedsFood(forged) || weather.NeedsWater(forged));
+        ForkFatigue.Tire(w, dwarf);
+        ForkFatigue.Tire(w, forged);
+        ForkFatigue.Exhaust(w, scout);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, dwarf));
+        Assert.Equal(0, ForkFatigue.Level(w, forged));
+        Assert.Equal(0, ForkFatigue.Level(w, scout));
+        Assert.False(ForkFatigue.Immune(forged));                                    // heat and cold still reach them
+
+        var elemental = new Creature { Race = 16 };
+        var outsider = new Creature { Race = 20 };
+        Assert.False(weather.NeedsFood(elemental) || weather.NeedsFood(outsider) || weather.NeedsWater(elemental) || weather.NeedsWater(outsider));
+    }
 }

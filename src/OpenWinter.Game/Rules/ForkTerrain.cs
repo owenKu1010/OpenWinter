@@ -19,11 +19,11 @@ public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plai
 /// Difficult terrain is never guessed, so a module that marks nothing plays as before: the local int OW_DIFFICULT of a
 /// trigger, or else of the area, is 1 (a square costs 2, half speed) or 2 (it costs 4, a quarter: deep bog, heavy
 /// undergrowth, heavy snow), and -1 on a trigger is a path through difficult land. Overlapping triggers: the worst counts,
-/// over any path. Fliers, burrowers, swimmers and who floats aren't hampered.
+/// over any path. Fliers, burrowers, swimmers and who floats aren't hampered, nor by undergrowth who has woodland stride.
 /// </summary>
 public static class ForkTerrain
 {
-    public const string TerrainLocal = "OW_TERRAIN", DifficultLocal = "OW_DIFFICULT", Table = "fork_terrain";
+    public const string TerrainLocal = "OW_TERRAIN", DifficultLocal = "OW_DIFFICULT", UndergrowthLocal = "OW_UNDERGROWTH", Table = "fork_terrain", StrideFeat = "WoodlandStride";
     const int Heavy = 2;
     const float Sample = 0.5f;
 
@@ -96,7 +96,21 @@ public static class ForkTerrain
 
     /// <summary>How difficult the ground of its area is for the creature at a place.</summary>
     public static int Difficulty(World w, Creature c, Vector3 at) =>
-        c.Area is { } area && Difficulty(w, area, at) is > 0 and var d && !Unhampered(w, c) ? d : 0;
+        c.Area is { } area && Difficulty(w, area, at) is > 0 and var d && !Unhampered(w, c) && !(Strides(w, c) && Undergrowth(w, area, at)) ? d : 0;
+
+    /// <summary>
+    /// Woodland stride (the feat WoodlandStride: druid 2nd, ranger 7th): undergrowth doesn't slow the creature. Undergrowth is where
+    /// the local int OW_UNDERGROWTH of a trigger, or else of the area, is 1, or in a forest unless it is -1 there (bog, snow, rubble).
+    /// </summary>
+    public static bool Strides(World w, Creature c)
+    {
+        int feat = w.Resources.TwoDA("feat").Find("LABEL", StrideFeat);
+        return feat >= 0 && CreatureRules.OwnsFeat(w, c, feat);
+    }
+
+    /// <summary>Whether the difficult ground at a place is undergrowth (see <see cref="Strides"/>).</summary>
+    public static bool Undergrowth(World w, Area area, Vector3 at) =>
+        Marked(area, at, UndergrowthLocal) is var u && (u > 0 || u == 0 && Of(w, area, at) == Terrain.Forest);
 
     /// <summary>
     /// Whether the straight way to a place goes into ground that hampers the creature, so that it can't charge or take a

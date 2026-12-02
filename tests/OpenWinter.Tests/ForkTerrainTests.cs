@@ -137,4 +137,28 @@ public class ForkTerrainTests
         Assert.False(ForkTerrain.Crosses(w, pc, start + new Vector3(6, 0, 0)));
         Assert.True(FiveFootStep.Take(w, pc, start + new Vector3(3, 0, 0)));          // classic rules know no such ground
     }
+
+    [DataFact]
+    public void WoodlandStrideWalksThroughUndergrowthButNotBogOrSnow()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Druid");
+        var w = f.Server.World; var pc = session.Creature!;
+        float open = Movement.MaxSpeed(w, pc, out _);
+        var area = pc.Area!;
+        area.Locals.Strings["OW_TERRAIN"] = "forest";
+        area.Locals.Ints["OW_DIFFICULT"] = 1;
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);
+        int stride = w.Resources.TwoDA("feat").Find("LABEL", ForkTerrain.StrideFeat);
+        Assert.True(stride >= 0);
+        pc.Feats.Add(stride);
+        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);                      // undergrowth in a forest
+        area.Locals.Ints["OW_UNDERGROWTH"] = -1;
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);                  // a bog in the forest
+        area.Locals.Strings["OW_TERRAIN"] = "plains";
+        area.Locals.Ints["OW_UNDERGROWTH"] = 1;
+        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);                      // marked undergrowth anywhere
+        area.Locals.Ints.Remove("OW_UNDERGROWTH");
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);                  // plains: not undergrowth
+    }
 }

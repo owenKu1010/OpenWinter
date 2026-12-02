@@ -15,7 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// (2d6, and -2 on saves against heat until that damage is healed); twice as long for dark skin (the local int OW_DARK_SKIN, or the
 /// racialtypes.2da column ForkPnpSunburn). The hours begin again each night.
 /// Glare: OW_GLARE 1 (white sand, salt) by day dazzles who has no item with OW_EYES on (-1 on attacks, Spot and Search; -2 for the
-/// light-sensitive, OW_LIGHT_SENSITIVE or the column ForkPnpLightSensitive), for 1d4 hours after it leaves, 1 in shade or indoors.
+/// light-sensitive, see <see cref="LightSensitive"/>), for 1d4 hours after it leaves, 1 in shade or indoors.
 /// OW_GLARE 2 (snowfield, ice) in clear weather: who has travelled an hour unprotected makes a Fortitude save each hour (DC 10, 1
 /// more for each one before) or is snow-blind: -2 to its armour class, half speed, -4 on Spot, Search and the Dexterity skills, and
 /// 20% of its attacks miss; for 1d4 hours, 1 in shade or indoors.
@@ -159,11 +159,18 @@ public sealed partial class ForkWeatherSystem
         Tell(c, "Your eyes have recovered from the glare.");
     }
 
+    /// <summary>
+    /// Light sensitivity: the local int OW_LIGHT_SENSITIVE, the racialtypes.2da column ForkPnpLightSensitive, or the race's feat
+    /// Light_Sensitivity or Light_Blindness (drow, duergar, orcs, kobolds and the like).
+    /// </summary>
+    public bool LightSensitive(Creature c) => c.Locals.Ints.GetValueOrDefault(LightSensitiveLocal) != 0
+        || _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpLightSensitive", 0) != 0
+        || Has(c, LightSensitivityFeat, "Light_Sensitivity") || Has(c, LightBlindnessFeat, "Light_Blindness");
+
     void Dazzle(Creature c)
     {
         if (c.Effects.Any(e => e.Tag is GlareTag or SnowBlindTag)) return;
-        int amount = c.Locals.Ints.GetValueOrDefault(LightSensitiveLocal) != 0
-            || _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpLightSensitive", 0) != 0 ? 2 : 1;
+        int amount = LightSensitive(c) ? 2 : 1;
         var k = EffectConstants.Of(_world);
         Apply(c, k, GlareTag, "EFFECT_TYPE_ATTACK_DECREASE", amount, 0);
         foreach (int skill in new[] { Skills.SkillIds.Spot, Skills.SkillIds.Search }) Apply(c, k, GlareTag, "EFFECT_TYPE_SKILL_DECREASE", skill, amount);

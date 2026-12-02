@@ -514,6 +514,20 @@ public class ForkHazardTests
         Assert.Equal(hurt > 0 && value is 3 or > 180, HitPoints.Current(pc) < hp); // what extreme heat does besides
     }
 
+    [DataTheory]
+    [InlineData(0, false)]
+    [InlineData(ForkWeatherSystem.LightSensitivityFeat, true)]
+    [InlineData(ForkWeatherSystem.LightBlindnessFeat, true)]
+    public void TheRacesLightSensitivityFeatsCountAsLightSensitive(int feat, bool sensitive)
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        Table(w, "feat", ForkWeatherSystem.LightSensitivityFeat, ("LABEL", "Light_Sensitivity"));
+        Table(w, "feat", ForkWeatherSystem.LightBlindnessFeat, ("LABEL", "Light_Blindness"));
+        if (feat > 0) pc.Feats.Add(feat);
+        Assert.Equal(sensitive, weather.LightSensitive(pc));
+    }
+
     /// <summary>Frostburn: what each level of protection does in each kind of cold, and how often the rest hurts (minutes).</summary>
     [DataTheory]
     [InlineData(1, 0, 60)]

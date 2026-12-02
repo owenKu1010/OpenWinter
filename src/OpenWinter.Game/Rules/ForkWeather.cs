@@ -42,7 +42,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", FurLocal = "OW_FUR", OilLocal = "OW_OIL", CoolLocal = "OW_COOL", ShadeLocal = "OW_SHADE", ShelterLocal = "OW_SHELTER", NativeLocal = "OW_NATIVE", MetalLocal = "OW_METAL",
         ColdSaveLocal = "OW_COLD_SAVE", HeatSaveLocal = "OW_HEAT_SAVE", DamageLocal = "OW_WEATHER_NL";
     public const int EndureElements = 50, BaseDc = 15;
-    public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318;
+    public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318, LightSensitivityFeat = 4700, LightBlindnessFeat = 4701;
     const int Endures = 120, VeryHot = 90, SevereHeat = 110, ExtremeHeat = 140, UnearthlyHeat = 180, BurningHeat = 210;
     const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, ShadeLevel = 3, HeatPenalty = -4, MetalArmour = 4;
     const float Interval = 0.5f, Round = 6f, RealMinute = 60f, HelperRange = 10f;

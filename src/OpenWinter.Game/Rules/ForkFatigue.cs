@@ -21,6 +21,9 @@ public static class ForkFatigue
     const string LevelLocal = "OW_FATIGUE", WeatherLocal = "OW_FATIGUE_WEATHER", AppliedLocal = "OW_FATIGUE_APPLIED";
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
     const string RestLocal = "OW_UNTIL_REST_FATIGUE";
+    /// <summary>Hours of the last rest, written by the engine's rest (J, interface 177).</summary>
+    public const string RestLengthLocal = "OW_REST_LENGTH";
+    public const int FatigueRestHours = 8;
     public const int Fatigued = 1, Exhausted = 2;
     internal const int Weather = 1, Thirst = 2, Altitude = 4, Hypothermia = 8;   // moderate hypothermia and worse exhaust on its own
     const int IconFatigue = 8;      // EFFECT_ICON_FATIGUE
@@ -37,20 +40,27 @@ public static class ForkFatigue
     /// <summary>The creature is too tired to run or charge.</summary>
     public static bool BlocksCharge(World w, Creature c) => Level(w, c) > 0;
 
-    /// <summary>The undead and constructs don't tire.</summary>
+    /// <summary>The undead and constructs don't tire (nor feel the surroundings).</summary>
     public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct;
+
+    /// <summary>Who doesn't tire: the <see cref="Immune"/>, and living constructs (warforged), which still feel heat and cold.</summary>
+    public static bool Tireless(World w, Creature c) => Immune(c) || LivingConstruct(w, c);
+
+    /// <summary>A warforged (Eberron living construct, by its racialtypes.2da label; Eberron Campaign Setting p. 20): immune to fatigue and exhaustion, needs neither food, sleep nor air.</summary>
+    public static bool LivingConstruct(World w, Creature c) =>
+        w.Resources.TwoDA("racialtypes").Get(c.Race, "Label").StartsWith("Warforged", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Something tiring: fatigues the creature, or exhausts it when it is fatigued already.</summary>
     public static void Tire(World w, Creature c)
     {
-        if (!ForkRaceGaps.Tabletop(w) || c.IsDead || Immune(c)) return;
+        if (!ForkRaceGaps.Tabletop(w) || c.IsDead || Tireless(w, c)) return;
         Set(w, c, Math.Min(Exhausted, Math.Max(Prc(c), c.Locals.Ints.GetValueOrDefault(LevelLocal)) + 1));
     }
 
     /// <summary>Exhausts the creature outright.</summary>
     public static void Exhaust(World w, Creature c)
     {
-        if (ForkRaceGaps.Tabletop(w) && !c.IsDead && !Immune(c)) Set(w, c, Exhausted);
+        if (ForkRaceGaps.Tabletop(w) && !c.IsDead && !Tireless(w, c)) Set(w, c, Exhausted);
     }
 
     /// <summary>Takes away the fatigue a rest would (not that of the surroundings).</summary>
@@ -60,7 +70,7 @@ public static class ForkFatigue
     internal static void SetCause(World w, Creature c, int cause, bool on)
     {
         int now = c.Locals.Ints.GetValueOrDefault(WeatherLocal);
-        if (on == ((now & cause) != 0) || on && Immune(c)) return;
+        if (on == ((now & cause) != 0) || on && Tireless(w, c)) return;
         int before = Level(w, c);
         Put(c, WeatherLocal, on ? now | cause : now & ~cause);
         Refresh(w, c, before);
@@ -89,8 +99,9 @@ public static class ForkFatigue
         int before = Level(w, c);
         if (own > 0 && !ints.ContainsKey(RestLocal))                                        // rested
         {
-            Put(c, LevelLocal, own - 1);
-            Put(c, RestLocal, own - 1);
+            int after = Rested(own, ints.TryGetValue(RestLengthLocal, out int hours) ? hours : null);
+            Put(c, LevelLocal, after);
+            Put(c, RestLocal, after > 0 ? 1 : 0);
         }
         else if (ints.ContainsKey(AppliedLocal) && !c.Effects.Any(e => e.Tag == Tag))       // something removed it
         {
@@ -100,6 +111,18 @@ public static class ForkFatigue
         }
         Refresh(w, c, before);
     }
+
+    /// <summary>
+    /// The level after a rest of so many hours (the engine's OW_REST_LENGTH): exhausted becomes fatigued after an hour, fatigued
+    /// goes after eight (an exhausted creature needs nine). Without a length, a rest takes one step off.
+    /// </summary>
+    public static int Rested(int level, int? hours) => hours switch
+    {
+        null => Math.Max(0, level - 1),
+        < 1 => level,
+        var h when level >= Exhausted => h >= 1 + FatigueRestHours ? 0 : Fatigued,
+        var h => h >= FatigueRestHours ? 0 : level,
+    };
 
     static int Prc(Creature c)
     {
