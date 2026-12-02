@@ -2656,3 +2656,38 @@ Storm Bolt	风暴闪电
 Winter's Blast	冬日冲击
 Clap of Thunder	雷鸣
 Divination Power	预言威能
+Item creation costs XP	制作魔法物品消耗经验
+On: making a magic item costs experience, 1/25 of its market price. Off: no experience.	开：制作魔法物品要花经验值，为其市价的 1/25。关：不花经验。
+Item creation needs caster level	制作魔法物品需要施法者等级
+On: each creation feat asks a caster level (potions 3rd, wands 5th, staves and rings 12th), and the item's caster level must let you cast the spell. Off: no caster level asked.	开：每种制作专长都有施法者等级前置（药水 3、魔杖 5、长杖和戒指 12），且物品的施法者等级要够你施放该法术。关：不查施法者等级。
+Item creation needs the feat	制作魔法物品需要对应专长
+On: Brew Potion, Scribe Scroll, Craft Wand and the others are needed. Off: anyone can make items.	开：需要酿造药水、抄写卷轴、制作魔杖等专长。关：人人都能制作。
+Item creation gold at half price	制作魔法物品金币半价
+On: the raw materials cost half the market price. Off: the whole price.	开：原料费为市价的一半。关：付全价。
+Item creation takes time	制作魔法物品需要时间
+On: a day of work for each 1000 gp of market price. Off: done at once.	开：每 1000 gp 市价需要一天工时。关：立即完成。
+Potion	药水
+Scroll	卷轴
+Wand	魔杖
+Wondrous item	奇物
+Arms and armor	武器护甲
+Rod	法杖
+Staff	长杖
+Ring	戒指
+Making a magic item	制作魔法物品
+The item is finished.	物品制作完成。
+Spell level {0}, caster level {1}	法术环级 {0}，施法者等级 {1}
+Market price {0} gp	市价 {0} gp
+Cost: {0} gold, {1} experience	花费：{0} 金币，{1} 经验值
+Work takes {0} days	工时 {0} 天
+Done at once	立即完成
+Work begun.	已开工。
+Item created.	物品已制成。
+You don't have the feat to make this.	你没有制作它所需的专长。
+Craft Construct needs Craft Magic Arms and Armor and Craft Wondrous Item.	制作魔像需要「制作魔法武器与护甲」与「制作奇物」专长。
+A {0} takes a spell of level {1} or lower.	{0}只能装 {1} 环以下的法术。
+This needs caster level {0}.	这需要施法者等级 {0}。
+The spell needs at least caster level {0}.	这个法术至少需要施法者等级 {0}。
+The item can't have a higher caster level than yours.	物品的施法者等级不能高于你的。
+You need {0} gold.	你需要 {0} 金币。
+You would lose a level; making it takes {0} XP.	制作要花 {0} 经验值，你会掉级。

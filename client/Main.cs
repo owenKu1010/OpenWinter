@@ -370,6 +370,7 @@ public partial class Main : Node3D
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
+        hud.AddChild(new CraftWindow { Session = _session });
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
