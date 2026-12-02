@@ -19,7 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
-| 6 | `ItemSpellInfo`、`ItemSpellCaster`、`ItemSpellRemove`；`DetectBlocked`、`DetectBlockedAt`；`CastAdvance`；升级换已知法术与进阶职业选施法职业（`classes` 的 ForkSpellSwap、ForkCastAdvance）；PRC 认不得的职业的豁免难度 |
+| 8 | `ItemSpellInfo`、`ItemSpellCaster`、`ItemSpellRemove`；`DetectBlocked`、`DetectBlockedAt`；`CastAdvance`；升级换已知法术与进阶职业选施法职业（`classes` 的 ForkSpellSwap、ForkCastAdvance）；PRC 认不得的职业的豁免难度 |
 | 5 | `CurrentCast`、`CastInfo`、`CastDC` |
 | 4 | `Grant` 的期限可加条件 |
 | 3 | `Grant`、`Revoke`、`Granted` |
@@ -87,6 +87,9 @@
 | `OpenWinter.Ward` | 拥有者、标签、半径（尺，0＝拿掉；标签 "" 且 0＝全拿掉）、种族（−1 任何）、生命骰少于几（0 不限）、阵营（0 任何、1 邪恶、2 非善良、3 善良、4 非邪恶）、只挡召唤生物、脚本 | 1＝好了（见“不能自愿进入的范围”） |
 | `OpenWinter.WardBars` | 拥有者、标签、生物 | 1＝这个范围挡它 |
 | `OpenWinter.SensedDirection` | 生物 | 它最后感知到的法术或跳跃在哪个方向（东、西北……；这＝就在身上） |
+| `OpenWinter.MarkCondition` | 效果、状态名、难度、豁免种类 | 1，然后是标好的效果（每个连结的效果都标上这个状态；见“着迷与不适”）。ow_inc 的 `OW_EffectSickened`、`OW_EffectFascinated` 用它 |
+| `OpenWinter.HasCondition` | 生物、状态名 | 1＝有，2＝没有 |
+| `OpenWinter.EndCondition` | 生物、状态名、谁解除的 | 1＝有拿掉，2＝本来没有。盟友用标准动作把着迷的人摇醒就用这个 |
 | `OpenWinter.QueueCastTarget` | 施法者、目标（无效物件＝清掉） | 无。给它下一次施法多指定一个目标（见“多目标施法”） |
 | `OpenWinter.CastTargetCount` | 施法号 | 施法者在第一个目标之外挑了几个；−1＝没给清单（照旧由脚本挑） |
 | `OpenWinter.CastTarget` | 施法号、第几个（从 0 起）、彼此距离上限（尺，0＝不限） | 这一道射线或次要目标打谁：挑的那个；清单不够、那个不在或死了、离第一个目标超过上限＝第一个目标；没给清单＝无效物件 |
@@ -117,7 +120,7 @@
 | Swimming、Burrowing、SpiderClimb、BreathesWater | 1 是，0 否 |
 | Nonlethal | 累计的非致命伤害 |
 
-`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。另有 PnP 子规则「法术射程」（SpellRange，第 16 位）。其他 PnP 子规则单独关掉的状态还没开放给脚本。
+`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。另有 PnP 子规则「法术射程」（SpellRange，第 19 位）。其他 PnP 子规则单独关掉的状态还没开放给脚本。
 
 ### 施放（CurrentCast）
 
@@ -228,6 +231,16 @@ PHB 3.5：侦测魔法、侦测邪恶、侦测死灵之类穿得过薄墙，被 
 - PnP：被挡的生物从范围外走进范围内的那一步不会发生；脚本移动（寻路）就此失败，算被拥有者挡住（OnBlocked），AI 可以改走别处。已经在里面的可以在里面走动、走出去。寻路本身还不把范围当成不可走（会走到边上才停）。
 - 两套规则：每秒检查一次，被挡的生物新出现在范围里（拥有者走过去把它包进来、被召唤或传送到里面；经典规则下也包括自己走进来）时，对它发事件 OW_ON_WARD_INSIDE（TAG、OWNER），并以它为 OBJECT_SELF 跑登记的脚本，脚本里它身上的字符串 OW_WARD_TAG 与物件 OW_WARD_OWNER 是哪个范围（例如驱散被带进来的召唤生物）。经典规则不挡路，只有这个事件。
 - 存在拥有者的局部变量里（OW_WARD_TAGS、OW_WARD_ 接标签），随存档保留；拥有者要活着。
+
+### 着迷与不适（Condition）
+
+PHB 3.5 词汇表的着迷（fascinated）与不适（sickened），用游戏原有效果组成，引擎认得出来：
+
+- OW_EffectSickened()：攻击、武器伤害、豁免、技能 −2（攻击减值、DAMAGE_TYPE_BASE_WEAPON 伤害减值、全豁免减值、全技能减值连在一起）；PnP 下属性检定也 −2（对抗力量、擒抱、先攻、游泳、溺水）。
+- OW_EffectFascinated(难度, 豁免)：不能行动（目眩）、聆听与侦察 −4。PnP 下明显威胁立刻结束：被攻击（命中与否）、受到伤害、被着迷法术以外的敌意法术指向；可能的威胁：每秒检查，敌对生物新进入 30 尺内，给一次新的豁免（有给难度才有；天然 20 必过、1 必失败）。结束时发 OW_ON_FASCINATION_END。盟友摇醒：脚本用 OW_EndCondition。
+- 法术、施法者等级、创造者照法术脚本的效果；整个连结一起拿掉。免疫目眩（心灵效果）就免疫着迷。
+- 经典规则：只有游戏原有效果（目眩、各项减值），引擎不另外结束着迷、属性检定不另扣。旧引擎上 OW_MarkCondition 原样传回效果。
+- 其他状态也可以用 OW_MarkCondition 自己组、OW_HasCondition 查，但引擎只认 FASCINATED、SICKENED 的规则。
 
 ### 多目标施法（CastTarget）
 
@@ -534,6 +547,8 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `OW_SENSE_JUMP_FT` | 模块，整数：同区域跳跃超过几尺才算（没设＝10） |
 | `OW_SENSED_BY` `OW_SENSED_SPELL` `OW_SENSED_AT` | 生物：引擎写，最后感知到的施法者或被移动者（物件）、法术号（−1＝跳跃）、地点 |
 | `OW_ON_SENSE_SPELL` | NWNX 事件（无 BEFORE／AFTER），对象＝感知到的生物：CASTER、SPELL_ID（−1 跳跃）。不能跳过 |
+| `OW_COND` | 效果的第 4 个字符串：`OW_COND:状态名\|难度\|豁免`，引擎标的状态（着迷、不适）。脚本不要改 |
+| `OW_ON_FASCINATION_END` | NWNX 事件（无 BEFORE／AFTER），对象＝着迷结束的生物：REASON（DAMAGE、ATTACK、SPELL、THREAT、SCRIPT）、BY。不能跳过 |
 | `OW_ON_INTERFERE` | NWNX 事件（无 BEFORE／AFTER），对象＝被干扰的生物：TAG、SOURCE、KIND（1 施法、2 表演）、SPELL_ID、DC。跳过＝这次不干扰 |
 | `OW_CAST_TARGETS` | 施法者，字符串：脚本给下一次施法指定的目标（物件号用 `\|` 隔开），施法开始时引擎取走。用 `QueueCastTarget` 写 |
 | `OW_PRECAST_OFF` | 模块：1＝关掉引擎自己的施法前检查（见“施法前检查”） |
@@ -642,7 +657,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `fork_component` | Spell Component Ability Dice Die Death | 《崇善之书》法术的特殊成分（一个法术可多列）：ARCHON、CELESTIAL、ELADRIN、GUARDINAL＝只有这种生物能施放；ABSTINENCE 节制；SACRIFICE 牺牲（Ability 0～5 属性、6 生命，Dice 个 Die 面骰；Death 1＝死亡）。只有 PnP（C# `ForkSpellRites`） |
 | `fork_compcaster` | Component Race Class Level Feat | 谁在施法成分上算哪种天界生物：填了的栏都要符合（Class 的等级至少 Level） |
 | `fork_sensespell` | Group Spell | 感知法术的分组：哪些法术（法术脚本生效时，施法者在范围内）算这组；Spell −1＝这组也感知跳跃（JumpToLocation、传送） |
-| `fork_casttime` | Spell Feat Seconds Skip | 施法时间比一轮长的法术与专长（只在 PnP 读）。Spell＝spells.2da 行号，或 Feat＝专长号（该专长放的法术）；Seconds＝施法时间（秒，10 分钟＝600）；Skip＝1 可在安全处快转 |
+| `fork_casttime` | Spell Feat Seconds Skip Local | 施法时间比一轮长的法术与专长（只在 PnP 读）。Spell＝spells.2da 行号，或 Feat＝专长号（该专长放的法术）；Seconds＝施法时间（秒，10 分钟＝600）；Skip＝1 可在安全处快转；Local（可选，字符串）＝填了的列只在施法者这个整数局部变量不为 0 时才算，否则当没这列（例如召回失去的动物伙伴要 24 小时：`Local` 填 OW_COMPANION_LOST） |
 
 原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）、ForkDomainList（领域当法术表）、ForkSpellbookSpont（法术书职业自发施法）、ForkBookFirst（1 级法术书的 1 环数）、ForkCasterOthers（加上其他职业的施法者等级÷N）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
 

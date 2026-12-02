@@ -516,4 +516,32 @@ public static partial class OpenWinterPlugin
     static void SensedDirection(NwnxCall n) =>
         n.Push(n.PopObject() is Creature c && c.Locals.Locations.TryGetValue(Rules.ForkSenseSpells.AtLocal, out var at)
             ? Rules.ForkSenseSpells.Direction(c, at.Position) : "");
+
+    /// <summary>MarkCondition (push the effect, the kind, the DC, the save; pops OW_YES, then the marked effect).</summary>
+    [NwnxFunc("OpenWinter", "MarkCondition")]
+    static void MarkCondition(NwnxCall n)
+    {
+        int save = n.PopInt(), dc = n.PopInt();
+        string kind = n.PopString();
+        var e = n.PopEffect() ?? new Scripting.Effect();
+        n.Push(new NwnxValue(NwnxType.Effect, Rules.ForkConditions.MarkEffect(e, kind, dc, save)));
+        n.Push(1);
+    }
+
+    /// <summary>HasCondition (push the creature, the kind; pops OW_YES or OW_NO).</summary>
+    [NwnxFunc("OpenWinter", "HasCondition")]
+    static void HasCondition(NwnxCall n)
+    {
+        string kind = n.PopString();
+        n.Push(n.PopObject() is { } o && Rules.ForkConditions.Has(o, kind) ? 1 : 2);
+    }
+
+    /// <summary>EndCondition (push the creature, the kind, who ends it; pops OW_YES when one went, else OW_NO).</summary>
+    [NwnxFunc("OpenWinter", "EndCondition")]
+    static void EndCondition(NwnxCall n)
+    {
+        var by = n.PopObject();
+        string kind = n.PopString();
+        n.Push(n.PopObject() is { } o && Rules.ForkConditions.End(n.World, o, kind, "SCRIPT", by) ? 1 : 2);
+    }
 }

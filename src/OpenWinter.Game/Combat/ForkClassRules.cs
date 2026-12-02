@@ -481,7 +481,7 @@ public static class ForkClassRules
     }
 
     /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
-    public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
+    public static int AbilityCheckPenalty(Creature c) => (c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0) + Rules.ForkConditions.AbilityCheckPenalty(c);
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>
     public static bool DropsWeaponToAvoidFall(Creature tripper) =>

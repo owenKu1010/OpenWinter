@@ -179,7 +179,7 @@ float OW_JumpArc(object oCreature, location lTarget)
     return NWNXPopFloat();
 }
 
-// ---- Spells lying on an item (ApiLevel 6) ----
+// ---- Spells lying on an item (ApiLevel 8) ----
 // A property a spell's script adds to an item remembers the spell, its caster level and who cast it.
 
 // A number about the nSpell-th spell on oItem (from 0), or nDefault when the engine can't say: "Spell", "CasterLevel",
@@ -232,7 +232,7 @@ int OW_ItemSpellRemove(object oItem, int nSpell)
 
 // Whether a detection spell (detect magic, detect evil, detect undead...) cast by oCaster is stopped before it
 // reaches oTarget: thick walls, doors and placeables marked OW_DETECT_BLOCK. Under the classic rules, plain line of
-// sight. TRUE when stopped; on the old engine, the answer of LineOfSightObject. ApiLevel 6.
+// sight. TRUE when stopped; on the old engine, the answer of LineOfSightObject. ApiLevel 8.
 int OW_DetectBlocked(object oCaster, object oTarget)
 {
     NWNXPushObject(oCaster);
@@ -254,7 +254,7 @@ int OW_DetectBlockedAt(object oArea, vector vFrom, vector vTo)
 }
 
 // The levels of nPrestigeClass that raised oCreature's nCasterClass by the player's choice (classes.2da
-// ForkCastAdvance, tabletop rules); 0 when none or on the old engine. ApiLevel 6.
+// ForkCastAdvance, tabletop rules); 0 when none or on the old engine. ApiLevel 8.
 int OW_CastAdvance(object oCreature, int nPrestigeClass, int nCasterClass)
 {
     NWNXPushObject(oCreature);
@@ -267,7 +267,7 @@ int OW_CastAdvance(object oCreature, int nPrestigeClass, int nCasterClass)
 
 // Spell turning (PHB 3.5): oCreature turns back nLevels spell levels of spells aimed at it alone (not touch spells,
 // not areas), in place of any turning it had. sTag names the source; bOneSpell ends it with the first spell it takes;
-// fSeconds 0.0 lasts until used up. 0 levels ends it. FALSE on the old engine. ApiLevel 6.
+// fSeconds 0.0 lasts until used up. 0 levels ends it. FALSE on the old engine. ApiLevel 8.
 int OW_SpellTurning(object oCreature, int nLevels, int nCasterLevel, string sTag = "", int bOneSpell = FALSE, float fSeconds = 0.0)
 {
     NWNXPushObject(oCreature);
@@ -302,7 +302,7 @@ int OW_SpellTurningEnd(object oCreature, string sTag = "")
 // casts come out of oEmitter (a creature or a placeable) instead: range, the line to the target, the projectile and
 // cones and lines are the emitter's, and a touch spell is held by it until it hits (a creature) or is touched (an
 // object). bEmitterSenses: the emitter must see the target, else the caster must. fSeconds 0.0: no time limit.
-// Replaces any emitter oCaster had. Not saved. FALSE on the old engine. ApiLevel 6.
+// Replaces any emitter oCaster had. Not saved. FALSE on the old engine. ApiLevel 8.
 int OW_SpellEmitter(object oCaster, object oEmitter, int nUses = 1, float fSeconds = 0.0, int bEmitterSenses = TRUE, string sTag = "")
 {
     NWNXPushObject(oCaster);
@@ -368,7 +368,7 @@ int OW_HeldChargeEnd(object oHolder, object oTarget = OBJECT_INVALID)
     return NWNXPopInt() == OW_YES;
 }
 
-// Seconds oCaster's long casting (fork_casttime.2da) still takes; 0 with none or on the old engine. ApiLevel 6.
+// Seconds oCaster's long casting (fork_casttime.2da) still takes; 0 with none or on the old engine. ApiLevel 8.
 int OW_LongCastLeft(object oCaster)
 {
     NWNXPushObject(oCaster);
@@ -400,7 +400,7 @@ const int OW_CONTINGENCY_MANUAL = 8;         // only by OW_ContingencyFire
 // Stores nSpell on oCreature under sTag (one per tag: the new one replaces the old): the engine lets it off at once,
 // as oCreature's own, when nCondition comes true: no action, no slot. Call it once the spell has been paid for.
 // fSeconds 0.0 keeps it until used. nCasterLevel and nDC 0: worked out as for a script cast. lTarget: where it goes;
-// an invalid location is the creature itself. Saved with the creature. FALSE on the old engine. ApiLevel 6.
+// an invalid location is the creature itself. Saved with the creature. FALSE on the old engine. ApiLevel 8.
 int OW_ContingencyStore(object oCreature, string sTag, int nSpell, int nCondition, int nValue = 0, float fSeconds = 0.0,
     int nCasterLevel = 0, int nDC = 0, int nMetaMagic = 0, int nClass = -1, int nSpellLevel = -1, object oArea = OBJECT_INVALID, vector vPoint = [0.0, 0.0, 0.0])
 {
@@ -925,4 +925,59 @@ string OW_SensedDirection(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "SensedDirection");
     return NWNXPopString();
+}
+
+// 3.5 conditions (PHB glossary). On an old engine these are the game's own effects without the engine's extras.
+const string OW_CONDITION_FASCINATED = "FASCINATED";
+const string OW_CONDITION_SICKENED = "SICKENED";
+
+// Marks every effect of eEffect as the condition sKind (nDC, nSave: a fascination's new save against a potential
+// threat; 0 none). On an old engine eEffect comes back as it was.
+effect OW_MarkCondition(effect eEffect, string sKind, int nDC = 0, int nSave = SAVING_THROW_WILL)
+{
+    NWNXPushEffect(eEffect);
+    NWNXPushString(sKind);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nSave);
+    NWNXCall("NWNX_OpenWinter", "MarkCondition");
+    if (NWNXPopInt() != OW_YES) return eEffect;
+    return NWNXPopEffect();
+}
+
+// Sickened: -2 on attack rolls, weapon damage, saving throws, skill checks and (PnP rules) ability checks.
+effect OW_EffectSickened()
+{
+    effect e = EffectLinkEffects(EffectAttackDecrease(2), EffectDamageDecrease(2, DAMAGE_TYPE_BASE_WEAPON));
+    e = EffectLinkEffects(e, EffectSavingThrowDecrease(SAVING_THROW_ALL, 2));
+    e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_ALL_SKILLS, 2));
+    return OW_MarkCondition(e, OW_CONDITION_SICKENED);
+}
+
+// Fascinated: no actions (dazed), -4 Listen and Spot. PnP rules: being attacked, damaged, or the target of another
+// hostile spell ends it; a hostile creature newly within 30 ft. gives a new nSave against nDC (0: none). The engine
+// fires OW_ON_FASCINATION_END (REASON, BY) when it ends.
+effect OW_EffectFascinated(int nDC = 0, int nSave = SAVING_THROW_WILL)
+{
+    effect e = EffectLinkEffects(EffectDazed(), EffectSkillDecrease(SKILL_LISTEN, 4));
+    e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_SPOT, 4));
+    return OW_MarkCondition(e, OW_CONDITION_FASCINATED, nDC, nSave);
+}
+
+// Whether oCreature has the condition sKind: OW_YES, OW_NO, OW_OLD_ENGINE.
+int OW_HasCondition(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "HasCondition");
+    return NWNXPopInt();
+}
+
+// Ends the condition sKind on oCreature (an ally shaking a fascinated one free: oBy); OW_YES when it had one.
+int OW_EndCondition(object oCreature, string sKind, object oBy = OBJECT_INVALID)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXPushObject(oBy);
+    NWNXCall("NWNX_OpenWinter", "EndCondition");
+    return NWNXPopInt();
 }
