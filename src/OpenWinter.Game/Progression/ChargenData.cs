@@ -163,7 +163,8 @@ public static class ChargenData
             pnpFamiliars = Associates(w, FamiliarTables.Pnp),
             pnpFamiliarsAvailable = FamiliarTables.PnpAvailable(w),
             pnpFamiliarsDefault = !native && FamiliarTables.ForNew(w),
-            companions = Associates(w, "hen_companion"),
+            companions = Associates(w, ForkCompanionTables.For(w)),
+            companionTable = ForkCompanionTables.For(w),
             phenotypes = Enumerable.Range(0, Math.Min(31, phenotypes.RowCount)).Where(p => (mask & (1 << p)) != 0)
                 .Select(p => new { id = p, name = Tlk(w, "phenotype", p, "Name") is { Length: > 0 } n ? n : phenotypes.Get(p, "Label") }).ToArray(),
             soundsets = Enumerable.Range(0, soundsets.RowCount).Where(s => soundsets.GetInt(s, "TYPE", -1) == 0 && soundsets.Get(s, "RESREF").Length > 0)
@@ -202,6 +203,7 @@ public static class ChargenData
                 name = Tlk(w, table, r, "STRREF") is { Length: > 0 } n ? n : t.Get(r, "NAME"),
                 description = Tlk(w, table, r, "DESCRIPTION"),
                 benefit = AssociateBenefit(w, table, r),
+                levelAdj = table == ForkCompanionTables.Table ? ForkCompanionTables.LevelAdj(w, r) : 0,
                 appearance = AssociateAppearance(w, t.Get(r, "BASERESREF")),
             }).ToArray();
     }
@@ -342,7 +344,7 @@ public static class ChargenData
             // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
             extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
             domainCount = p.DomainCount,
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

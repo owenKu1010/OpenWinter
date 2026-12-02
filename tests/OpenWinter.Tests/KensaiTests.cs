@@ -341,6 +341,29 @@ public class KensaiTests
         }
     }
 
+    /// <summary>Request 278: a creature that saw through a projecting Kensai's bluff has +10 against its social checks.</summary>
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhoSawThroughTheKensaiIsHarderToSwayUnderTabletopRulesOnly(bool classic)
+    {
+        var (f, pc, w, _) = Setup(8); using var __ = f;
+        if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        var doubter = Foe(w, pc, new(2, 0, 0));
+        var other = Foe(w, pc, new(-2, 0, 0));
+        int lost = classic ? 0 : -KensaiRules.Doubted;
+        ForkLies.SawThrough(pc, doubter);
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Bluff));       // no Ki Projection yet
+        pc.Feats.Add(KensaiRules.FeatProjection);
+        Assert.Equal(lost, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Bluff));
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, other, SkillIds.Bluff));
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, null, SkillIds.Bluff));
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Lore));
+        Assert.Equal(ForkFavoredQueries.SkillRank(w, pc, SkillIds.Bluff, other) + lost, ForkFavoredQueries.SkillRank(w, pc, SkillIds.Bluff, doubter));
+        ForkLies.Trust(pc, doubter);
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Bluff));
+    }
+
     [DataFact]
     public void AWarlordInspiresTheAlliesAroundButNotItself()
     {

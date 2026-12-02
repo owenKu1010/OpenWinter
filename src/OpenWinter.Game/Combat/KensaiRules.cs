@@ -604,10 +604,25 @@ public static class KensaiRules
     {
         if (skill == SkillIds.Concentration) return WarlordBonus(w, c);
         if (!CreatureRules.HasFeat(w, c, FeatProjection, ignoreUses: true)
-            || w.Resources.TwoDA("skills").Get(skill, "Label") is not ("Bluff" or "Persuade" or "GatherInformation" or "Intimidate")) return 0;
+            || !Projects(w, skill)) return 0;
         int level = Level(w, c, FeatProjection);
         return level >= 8 ? level : level / 2;
     }
+
+    /// <summary>What <see cref="DoubtPenalty"/> takes off.</summary>
+    public const int Doubted = 10;
+
+    /// <summary>
+    /// Request 278 (PnP): a creature that saw through a Ki Projection speaker's bluff (<see cref="ForkLies.Doubts"/>) has +10
+    /// against its Bluff, Diplomacy, Gather Information and Intimidate until trust is won back. Returned as what the speaker's
+    /// check loses (0 or -10), for a check or a contest against <paramref name="listener"/>.
+    /// </summary>
+    public static int DoubtPenalty(World w, Creature speaker, GameObject? listener, int skill) =>
+        listener is Creature other && other != speaker && ForkRaceGaps.Tabletop(w) && ForkLies.Doubts(speaker, other)
+        && CreatureRules.HasFeat(w, speaker, FeatProjection, ignoreUses: true) && Projects(w, skill) ? -Doubted : 0;
+
+    static bool Projects(World w, int skill) =>
+        w.Resources.TwoDA("skills").Get(skill, "Label") is "Bluff" or "Persuade" or "GatherInformation" or "Intimidate";
 
     /// <summary>
     /// Ki Warlord: where there is fighting, allies within 30 feet of one have a +1 morale bonus on attack rolls, Will saves and

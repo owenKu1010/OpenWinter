@@ -60,6 +60,8 @@ public sealed class ExtraSlotPick
 public sealed class LevelPlan
 {
     public int Class = -1, NewCharacterLevel, NewClassLevel;
+    /// <summary>When a companion is picked: the master's companion level after this level, nothing taken off (request 280).</summary>
+    public int CompanionLevel;
     public int HitDie;
     public bool AbilityIncrease;
     public int SkillPointsCarried, SkillPointsGained, SkillPointsSpent;
@@ -236,8 +238,11 @@ public static partial class ProgressionRules
         string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
-        if (plan.PickCompanion && ch.Companion >= 0 && (ch.Companion >= w.Resources.TwoDA("hen_companion").RowCount || w.Resources.TwoDA("hen_companion").Get(ch.Companion, "BASERESREF").Length == 0))
+        if (plan.PickCompanion) plan.CompanionLevel = Rules.CreatureRules.MasterLevel(w, s, NwRules.AssociateCompanion);
+        if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Valid(w, ch.Companion))
             plan.Errors.Add(new("companion", "That animal companion is not available."));
+        else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel))
+            plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         return plan;
     }
 

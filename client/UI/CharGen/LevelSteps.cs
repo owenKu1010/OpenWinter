@@ -630,7 +630,13 @@ public sealed class LevelSteps
             string familiarSource = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? "prc_familiar" : "hen_familiar";
             AssociateRow(box, "Familiar", familiarSource, familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
         }
-        if (plan.PickCompanion) AssociateRow(box, "Animal companion", "hen_companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        if (plan.PickCompanion)
+        {
+            // request 280: a stronger companion only once the master's level is above what it takes off
+            var companions = Model.Companions.Where(e => LevelAdj(e.Value) is var adj && (adj == 0 || plan.CompanionLevel - adj >= 1))
+                .ToDictionary(e => e.Key, e => e.Value);
+            AssociateRow(box, "Animal companion", Model.CompanionTable, companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        }
         if (plan.PickCastAdvance)
         {
             bool two = plan.CastAdvanceDivineChoices.Count > 0;
@@ -644,6 +650,8 @@ public sealed class LevelSteps
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
     }
+
+    static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;
 
     /// <summary>What a tabletop familiar gives its master, as the server read it from the module's table; null when nothing.</summary>
     static string? AssociateBenefit(ChargenEntry e)
@@ -717,7 +725,8 @@ public sealed class LevelSteps
         // 属性：服务器按主人这一级的蓝图算（同经典界面 CgFlow），回来前显示“读取中”。
         if (chosen != null && Request != null)
         {
-            var (loaded, sheet) = AssociateSheet(source, chosen.Id, Math.Max(1, Plan()?.NewClassLevel ?? 1));
+            var (loaded, sheet) = AssociateSheet(source, chosen.Id, Math.Max(1, source == "fork_companion"
+                ? (Plan()?.CompanionLevel ?? 1) - LevelAdj(chosen) : Plan()?.NewClassLevel ?? 1));
             if (!loaded || sheet != null) right.AddChild(AssociateStats(sheet));
         }
         var stage = PreviewStage.Create(Content);
