@@ -296,6 +296,7 @@ public static partial class ProgressionRules
                     break;
                 case "DOMAIN": Yes(HasDomain(c, i1), NeedsDomain(w, i1), DomainName(w, i1)); break;
                 case "FEATOR": Yes(HasPrerequisiteFeat(w, c, i1), "", FeatName(w, i1)); In(type); break;
+                case "SPELLOR": Yes(ForkSummoning.CanCast(w, c, i1), "", SpellName(w, i1)); In(type); break;
                 case "RACE": Yes(c.IsRace(i1), "", RaceName(w, i1)); In(type); break; // an elf subrace counts as an elf
                 case "CLASSOR": Yes(CreatureRules.ClassLevel(c, i1) > 0, "", ClassName(w, i1)); In(type); break;
                 case "GENDER": Yes(c.Gender == i1, "", GenderName(i1)); In(type); break;
@@ -332,6 +333,7 @@ public static partial class ProgressionRules
             string text = group switch
             {
                 "FEATOR" or "RACE" or "CLASSOR" => NeedsOne(group, names),
+                "SPELLOR" => NeedsOne(group, names.Distinct().ToList()),
                 "GENDER" => NeedsGender(names.Distinct()),
                 "DEITY" => NeedsDeity(names.Distinct()),
                 _ => NeedsSome(need, names),

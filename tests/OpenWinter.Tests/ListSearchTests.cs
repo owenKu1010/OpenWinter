@@ -44,6 +44,8 @@ public class ListSearchTests
     [InlineData("Requires a base Will save of 4.", "需要基础意志豁免 4")]
     [InlineData("A character can have at most 8 classes.", "一个角色最多只能兼 8 个职业。")]
     [InlineData("Requires the feat 武器专攻（徒手击打）.", "需要专长：武器专攻（徒手击打）")]
+    [InlineData("Requires the ability to cast 次级异界盟友 or 异界盟友.", "需要能施放：次级异界盟友 或 异界盟友")]
+    [InlineData("Requires the ability to cast level 3 arcane spells.", "需要能施放 3 级奥术")]
     [InlineData("Requires the language 龙语.", "需要语言：龙语")]
     [InlineData("Requires 2 of these languages: 龙语, 精灵语.", "需要会以下语言中的 2 种：龙语, 精灵语")]
     [InlineData("Cannot have given up that school of magic.", "不能放弃该学派")]

@@ -52,6 +52,7 @@ public static partial class ProgressionRules
     static string NeedsOne(string type, IReadOnlyCollection<string> names) => type switch
     {
         "FEATOR" => $"Requires one of the feats: {string.Join(", ", names.Take(6))}{(names.Count > 6 ? ", ..." : "")}.",
+        "SPELLOR" => $"Requires the ability to cast {string.Join(" or ", names)}.",
         "RACE" => $"Requires the race: {string.Join(" or ", names)}.",
         _ => $"Requires a level in: {string.Join(" or ", names)}.",
     };
@@ -109,12 +110,12 @@ public static partial class ProgressionRules
                 case "ALIGNMENT": Add("alignment", "", AlignmentCells(p1), NeedsAlignment(AlignmentCells(p1))); break;
                 case "DR": Add("reduction", $"{i2}", i1, NeedsReduction(i1, i2)); break;
                 case "ABILITY" when i1 is >= 0 and <= 5: Add("ability", $"{i1}", i2, NeedsAbility(i1, i2)); break;
-                case "FEATOR" or "RACE" or "CLASSOR" or "GENDER" or "DEITY":
+                case "FEATOR" or "SPELLOR" or "RACE" or "CLASSOR" or "GENDER" or "DEITY":
                 {
                     var names = groups.TryGetValue(type, out var found) ? found : groups[type] = [];
                     string what = type switch
                     {
-                        "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), "GENDER" => GenderName(i1),
+                        "FEATOR" => FeatName(w, i1), "SPELLOR" => SpellName(w, i1), "RACE" => RaceName(w, i1), "GENDER" => GenderName(i1),
                         "DEITY" => string.Join(" or ", DeityNames(p1)), _ => ClassName(w, i1),
                     };
                     if (!names.Contains(what)) names.Add(what);
