@@ -304,7 +304,7 @@ Take the selected feat	选取这个专长
 Give back the selected chosen feat	退回选中的专长
 Double-click to remove	双击移除
 Select a feat to read about it; double-click to add or remove it.	选中专长可查看说明；双击添加或移除。
-Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.	选中专长可查看说明；双击添加或移除。不符合条件的专长不会列出。
+Select a feat to read about it; double-click to add or remove it. The switch shows those whose requirements you don't meet yet, in grey.	选中专长可查看说明；双击添加或移除。打开「显示不符合条件的专长」开关，还不能选的会用灰色列出，选中可看缺什么。
 Spells	法术
 Choose the spells your character starts with.	选择角色的初始法术。
 Click spells to learn them; their descriptions show here.	点击法术即可学习；说明会显示在这里。
@@ -2074,6 +2074,8 @@ You break free of the grapple.	你挣脱了擒抱。
 Your opponent lets you go.	对方放开了你。
 Your opponent breaks free of your grapple.	对方挣脱了你的擒抱。
 You let your opponent go.	你放开了对方。
+Your weapon can't reach an enemy this close.	你的武器打不到这么近的敌人。
+You load your weapon (a full-round action).	你装填武器（整轮动作）。
 There is nothing to imitate.	没有可以模仿的对象。
 Only a humanoid creature can be imitated.	只能扮成人形的生物。
 The size difference is too great to pass for it.	体型相差太多，扮不像。
@@ -2494,6 +2496,10 @@ Low: darker roots, light through the blades, and grass that bends away from crea
 Colour grade	调色
 A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
 Weather detail	天气细节
+Sky	天空
+Soft particles	柔和粒子
+Smoke, fire and mist fade out where they meet the ground and walls instead of ending in a hard line.	烟、火、雾碰到地面和墙壁时逐渐淡出，不再被硬切出一条线。
+The sky changes gradually at dawn and dusk, and stars come out on clear nights.	黎明、黄昏时天空逐渐变化，晴朗的夜晚会有星星。
 Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
 
 # ---- 模组编辑器（N 线） ----
@@ -2534,6 +2540,8 @@ Work light	工作灯
 A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
+You are too tired to run.	你太累了，跑不动。
+You can't charge while caught in a net.	你被网缠住了，不能冲锋。
 You can't move.	你不能移动。
 You are too close to charge.	离得太近，不能冲锋。
 Your target is too far away to charge.	目标太远，冲锋够不到。
@@ -2576,3 +2584,130 @@ The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
 Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
+Your weapon takes both hands: the other hand's item is put away.	你的武器要用双手：另一只手的东西收起来了。
+Shield bash: on	盾击：开
+Shield bash: off	盾击：关
+Shield bash: it takes a light or heavy shield.	盾击：要拿着轻盾或重盾。
+Grapple failed ({0} vs. {1}).	擒抱失败（{0} 对 {1}）。
+Grapple: grabbed ({0} vs. {1}).	擒抱：抓住了（{0} 对 {1}）。
+Grapple: no damage ({0} vs. {1}).	擒抱：没有造成伤害（{0} 对 {1}）。
+Grapple: {0} damage ({1} vs. {2}).	擒抱：造成 {0} 点伤害（{1} 对 {2}）。
+Grapple: no pin ({0} vs. {1}).	擒抱：没压制住（{0} 对 {1}）。
+Grapple: pinned ({0} vs. {1}).	擒抱：压制住了（{0} 对 {1}）。
+Grapple: still pinned ({0} vs. {1}).	擒抱：仍被压制（{0} 对 {1}）。
+Grapple: the pin holds ({0} vs. {1}).	擒抱：压制没被解开（{0} 对 {1}）。
+Grapple: the pin is broken ({0} vs. {1}).	擒抱：压制被挣开了（{0} 对 {1}）。
+Grapple: the attack of opportunity spoils the attempt.	擒抱：被借机攻击打伤，没抓成。
+Grapple: the touch misses.	擒抱：接触攻击没碰到。
+Grapple: the weapon stays put ({0} vs. {1}).	擒抱：没能用上对方的武器（{0} 对 {1}）。
+Grapple: weapon drawn ({0} vs. {1}).	擒抱：拔出了武器（{0} 对 {1}）。
+Grapple: you can't get at your weapon ({0} vs. {1}).	擒抱：够不到自己的武器（{0} 对 {1}）。
+Grapple: you can't move the grapple ({0} vs. {1}).	擒抱：拖不动（{0} 对 {1}）。
+Grapple: choose a spot to move to.	擒抱：先选一个要拖去的地点。
+Grapple: you will hurt your opponent.	擒抱：接下来伤害对手。
+Grapple: you will attack with a light weapon.	擒抱：接下来用轻型武器攻击。
+Grapple: you will struggle free.	擒抱：接下来挣脱。
+Grapple: you will pin your opponent.	擒抱：接下来压制对手。
+Grapple: you will break your ally's pin.	擒抱：接下来替同伴解开压制。
+Grapple: you will drag the grapple along.	擒抱：接下来拖着对手移动。
+Grapple: you will turn your opponent's weapon on them.	擒抱：接下来用对手的武器打对手。
+Grapple: you will draw a light weapon.	擒抱：接下来拔出轻型武器。
+Grapple: you will act as seems best.	擒抱：接下来自动选择。
+You aren't grappling.	你不在擒抱中。
+You break free of the grapple ({0} vs. {1}).	你挣脱了擒抱（{0} 对 {1}）。
+You fail to break free ({0} vs. {1}).	你没能挣脱（{0} 对 {1}）。
+Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1}）。
+You carry no light weapon to draw.	你身上没有可拔的轻型武器。
+Smite Undead	破亡斩
+Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.	需要曾只用匕首、库克力弯刀或拳刃，单独打败一名旗鼓相当的对手。
+Requires having slain an illithid, alone or in a party of no more than six.	需要曾杀死一只灵吸怪（独自，或在不超过六人的队伍里）。
+Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.	需要曾独自在地下探索、一周内赚到半级所需的经验，或一整年不见阳光。
+Requires a power point reserve of at least 1.	需要至少 1 点灵能点。
+Requires the ability to manifest level {level} powers.	需要能够显现 {level} 级异能。
+You sense an illithid within 60 feet.	你感应到 60 尺内有灵吸怪。
+You no longer sense an illithid.	你不再感应到灵吸怪。
+Stand Tough	屹立不倒
+New incarnum (not finished yet)	新魂能系统（还没做完）
+Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，仍然用 PRC8 原有的魂能。默认关闭。已有的存档照原来的。模组自己设定了就以模组为准；经典规则下无效。
+This module sets the incarnum system itself.	这个模组自己设定了魂能系统，不能更改。
+The new incarnum has no effect under the classic rules.	经典规则下新魂能系统无效。
+Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
+Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
+Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
+
+# ---- 模组转换（主菜单） ----
+Modules	模组
+Convert modules	模组转换
+Install PRC8 into your modules and turn the class and race expansion pack on or off	给你的模组装上 PRC8，开启或关闭职业和种族拓展包
+Install PRC8	装 PRC8
+Class and race expansion pack	职业和种族拓展包
+Convert even with problems	有问题也照转
+No modules found	没有找到模组
+Advanced Learning: add a spell of level {0} from the wider list to the spells you know.	高阶学习：从扩展名单里选一个 {0} 级法术，加入已知法术。
+Exchange a known spell:	换掉一个已知法术：
+(no exchange)	（不换）
+(choose the new spell)	（选新法术）
+Exchange a known spell	换掉一个已知法术
+Forget {0} → learn {1}	忘掉 {0} → 学会 {1}
+Spell exchange	换法术
+On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells.	开：术士、吟游诗人、天佑者等只在职业规定的等级换一个已知法术（术士 4 级起每个偶数级），换成同环的，且要比能施放的最高环低至少 2 环。关：每个学到新法术的等级都能换一个同环的。
+Spells known: every spell on the class list is learnt as soon as its spell level opens. Advanced Learning: at the class levels in the class table, pick one extra spell from the wider list in the level-up screen, no higher than the highest spell level you know.	已知法术：职业法术表上的法术，开放到哪一环就整环学会。高阶学习：到职业表列出的等级时，在升级界面从扩展名单多选一个法术，环位不超过已知的最高环。
+Rules switch	规则开关
+PnP (default): prestige classes that raise this class's caster level open new spell levels too.	PnP（默认）：推高本职施法者等级的进阶职业，也会开放新的法术环。
+Classic: spell levels open by class level only; prestige classes add spell slots, not spells known.	经典：法术环只按本职等级开放；进阶职业只加法术位，不加已知法术。
+Spells known: choose every new spell known yourself in the level-up screen; no PRC window opens.	已知法术：每个新的已知法术都在升级界面亲自挑选，不会弹出 PRC 窗口。
+PnP (default): at class level {0} and every {1} levels after, up to level {2}, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级、最高到 {2} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：不能换法术。推高本职施法者等级的进阶职业也会加已知法术。
+Classic (or the PnP option "Spell exchange" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known.	经典（或关掉 PnP 选项「换法术」）：每个学到新法术的等级都能把一个已知法术换成同环的另一个。经典规则下进阶职业只加法术位，不加已知法术。
+# C 线 2026-12-02：建角「已完善」分页与金框标签
+Refined classes	已完善职业
+All races	全部种族
+Refined races	已完善种族
+Fully restored	完全还原
+Mostly restored	大部分还原
+Every rule of the 3.5 book is in.	3.5 原书的规则全部做进游戏了。
+Most rules of the 3.5 book are in; a few differ or wait for a system.	3.5 原书的规则大部分做进游戏了；少数有差异或等系统。
+Classes we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的职业：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Races we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的种族：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Half of the other {0} levels {1}	其余 {0} 级的一半 {1}
+Practiced Spellcaster {0}	熟练施法者 {0}
+Archmage Spell Power {0}	大法师法术威能 {0}
+Draconic Power {0}	龙族威能 {0}
+Mystic Phoenix stance {0}	秘凤仪式 {0}
+Druid, cleric and half ranger levels {0}	德鲁伊、牧师及一半游侠等级 {0}
+Druid levels {0}	德鲁伊等级 {0}
+Only for some spells (not in the total): {0}	仅对部分法术生效（不计入总数）：{0}
+Shadow Weave	暗影织网
+Fire Adept	火焰专精
+Bloodline of Fire	火焰血脉
+Fire Mephling	火焰魔灵
+Air Mephling	风之魔灵
+Water Mephling	水之魔灵
+Earth Mephling	土之魔灵
+Drift Magic	漂移魔法
+Gnome Domain Power	侏儒领域威能
+Illusion Domain Power	幻术领域威能
+Chaos Domain Power	混乱领域威能
+Law Domain Power	守序领域威能
+Storm Magic	风暴魔法
+Frozen Magic	冰冻魔法
+Cormanthyran Moon Magic	科曼瑟月光魔法
+Shield Dwarf Warder	盾矮人守护者
+Acidic Splatter	酸液飞溅
+Fiery Burst	火焰迸发
+Storm Bolt	风暴闪电
+Winter's Blast	冬日冲击
+Clap of Thunder	雷鸣
+Divination Power	预言威能
+The spell is stored in your weapon.	法术存进了你的武器。
+The spell is stored in the weapon.	法术存进了那把武器。
+Your weapon lets its stored spell go.	武器里储存的法术释放了出来。
+You can't affect it while time is stopped.	时间停止期间你影响不到它。
+Rest takes eight hours	休息八小时
+On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
+Campaign calendar	战役日历延续
+On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Hours pass while you rest.	休息期间过了几个小时。
+The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。

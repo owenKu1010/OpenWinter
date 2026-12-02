@@ -69,8 +69,8 @@ public sealed class MaterialFactory
         var tex = _textures.Get(texName);
         if (tex != null)
         {
-            m.AlbedoTexture = tex.Texture;
-            m.EmissionTexture = tex.Texture;
+            m.AlbedoTexture = tex.Cycle ?? tex.Texture;
+            m.EmissionTexture = m.AlbedoTexture;
             m.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
             m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             if (tex.FlipV)

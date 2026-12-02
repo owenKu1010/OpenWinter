@@ -53,7 +53,7 @@ public static class RulesToggles
         // 与 CreatureCombatRules.UsesTwoHands 同一口径：双手 / 双头 / 比体型大的武器（含 PRC 表拍平的原版兜底），
         // 以及单手武器而另一手空着（两用武器两手握）。弓弩不算（猛力攻击本来就只对近战）。
         bool two = main != null && bi.Get(main.BaseItem, "RangedWeapon").Length == 0
-            && TwoHandedWeapons.NeedsBothHands(bi, main.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(w, c));
+            && TwoHandedWeapons.NeedsBothHands(w, main.BaseItem, c.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(w, c));
         if (!two && wield == WieldOneHandedItem && OffHandFree(c, bi)) two = true;
         int dmg = light ? 0 : step * (two ? 2 : 1);
         return (step, dmg, two);

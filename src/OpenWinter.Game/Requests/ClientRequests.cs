@@ -68,10 +68,37 @@ public static class ClientRequests
 
     public static IEnumerable<string> Kinds => Handlers.Keys;
 
+    /// <summary>What a player whose creature is stopped altogether is told when a request is refused.</summary>
+    public const string StoppedMessage = "You cannot act: time has stopped for you.";
+
+    /// <summary>The requests that do something in the world for the player's creature (the others only look things up or arrange the client).</summary>
+    public static readonly HashSet<string> ActsAtOnce = new(StringComparer.Ordinal)
+    {
+        "action-mode", "associate-command", "attack", "barter-accept", "barter-answer", "barter-gold", "barter-lock", "barter-offer",
+        "barter-request", "barter-withdraw", "cancel-polymorph", "cast-buff-set", "cast-spell", "container-equip", "container-put",
+        "container-take", "container-take-all", "container-unequip", "counterspell", "craft", "drop", "drop-gold", "equip", "equip-ground",
+        "equip-pair", "expertise", "ground-item-carry", "henchman-manual", "item-move", "item-split", "item-use", "levelup-apply",
+        "lock-object", "party-invite", "party-kick", "party-leader", "pickup", "possess-familiar", "power-attack", "psi-augment",
+        "ready-maneuvers", "recover-maneuver", "rest", "scribe-scroll", "spell-memorize", "status-act", "store-buy", "store-identify",
+        "store-sell", "tile-action", "unequip", "unpossess-familiar", "use-feat", "use-item", "use-skill", "voice-chat",
+    };
+
     /// <summary>Runs the handler for a request. Unknown kinds and malformed data are ignored (clients are untrusted).</summary>
     public static bool Handle(World world, Creature player, string kind, string json)
     {
         if (!Handlers.TryGetValue(kind, out var handler)) return false;
+        // A creature stopped altogether (ActHold.Requests: time stop) does nothing at once either; looking things up still works.
+        if (ActsAtOnce.Contains(kind) && world.ActGates.HoldsRequests(player))
+        {
+            world.Output?.SendMessage(player, StoppedMessage);
+            return false;
+        }
+        // A dominated player character takes no orders from its player (request 151).
+        if (ActsAtOnce.Contains(kind) && Players.ForkDomination.Is(player))
+        {
+            world.Output?.SendMessage(player, Players.ForkDomination.RefusedMessage);
+            return false;
+        }
         JsonElement data;
         try { data = json.Length == 0 ? default : JsonDocument.Parse(json).RootElement; }
         catch (JsonException) { return false; }

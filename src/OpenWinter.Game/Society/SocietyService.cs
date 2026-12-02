@@ -69,6 +69,7 @@ public sealed class SocietyService : IWorldSystem
         if (actor.Type == ObjectType.AreaOfEffect) actor = world.Get(AreaOfEffectCreator(actor));
         if (actor is not Creature a || IsDead(a)) return;
         v.Society.LastHostileActor = a.Id;
+        Rules.ForkRacePact.Harmed(world, a, v);
     }
 
     /// <summary>Chairs: ActionSit should call this when a creature sits down (and with null when it stands up).</summary>
@@ -149,7 +150,7 @@ public sealed class SocietyService : IWorldSystem
                 break;
         }
         if (listed != null) foreach (var id in listed) if (_world.Get(id) is { } o) result.Add(o);
-        return result.Where(o => !o.IsDestroyed && (Scripting.Functions.ObjectFunctions.NwType(o) & typeFilter) != 0)
+        return result.Where(o => !o.IsDestroyed && !(persistent is AreaOfEffect && o is Creature { OutOfTime: true }) && (Scripting.Functions.ObjectFunctions.NwType(o) & typeFilter) != 0)
             .OrderBy(o => Vector3.DistanceSquared(o.Position, persistent.Position)).Select(o => o.Id).ToList();
     }
 

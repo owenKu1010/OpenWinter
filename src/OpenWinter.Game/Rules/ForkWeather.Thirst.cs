@@ -44,7 +44,7 @@ public sealed partial class ForkWeatherSystem
 
     /// <summary>Hours the creature can go without water.</summary>
     public int DryLimit(Creature c) => Day + CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)
-        + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDryDays", 0));
+        + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDryDays", 0));
 
     /// <summary>Time without food and water: whether the creature has gone without either for too long.</summary>
     (bool Parched, bool Starved) Needs(Creature c, double seconds, bool hot)

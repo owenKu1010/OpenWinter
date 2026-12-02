@@ -136,8 +136,11 @@ static class SpellRequests
     static void Rest(Request r)
     {
         // Not while the player may not act (dying, dazed, a script's SetCommandable).
-        if (!ActionQueues.Accepts(r.Player) || r.Player.IsDying) return;
-        ActionQueues.Clear(r.World, r.Player);
-        r.Player.Actions.Add(new RestAction());
+        // Driving a companion, the button rests her own character: the companion would rest as creatures do, at
+        // once and past the module's rest script, the no-rest areas and the hours between rests.
+        var who = OpenWinter.Game.Players.FamiliarPossession.Own(r.Player);
+        if (!ActionQueues.Accepts(who) || who.IsDying) return;
+        ActionQueues.Clear(r.World, who);
+        who.Actions.Add(new RestAction());
     }
 }

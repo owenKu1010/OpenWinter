@@ -33,7 +33,7 @@ public static partial class CreatureRules
         if (!HasForkAbility(w, c, LocalReroll) || (c.Locals.Ints[LocalReroll] == RerollAttack) != (kind == RerollAttack)) return false;
         c.Locals.Ints.Remove(LocalReroll);
         c.Locals.Touch(LocalReroll);
-        if (c.IsPC) w.Output?.SendMessage(c, "The power of chaos rewrites the result; roll again.");
+        if (c.HasPlayer) w.Output?.SendMessage(c, "The power of chaos rewrites the result; roll again.");
         return true;
     }
 
@@ -57,7 +57,7 @@ public static partial class CreatureRules
 
     /// <summary>Whether a resurrection effect from this spell fails on the creature.</summary>
     public static bool ResurrectionRefused(World w, GameObject target, int spell) =>
-        spell >= 0 && HasForkAbility(w, target, LocalHellbound)
+        Combat.HunterOfTheDeadRules.Destroyed(target, spell) || spell >= 0 && HasForkAbility(w, target, LocalHellbound)
         && w.Resources.TwoDA("spells").Get(spell, "Label").Replace("_", "").Equals("RaiseDead", StringComparison.OrdinalIgnoreCase);
 
     const float SmiteReach = 5f;
