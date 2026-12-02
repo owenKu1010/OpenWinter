@@ -629,7 +629,7 @@ public sealed partial class CastSpellAction : GameAction
         _timedSpell = UsesCadence(owner);
         // Correlate release with its preparation even if a later action starts first.
         if (_timedSpell) _presentationId = world.NextEventSequence(0);
-        bool quick = Instant || _stalk || (!_timedSpell && (meta & NwRules.MetaQuicken) != 0);
+        bool quick = Instant || _stalk || (!_timedSpell && ((meta & NwRules.MetaQuicken) != 0 || _bonus));
         // Native potion_times/potionpc: drinking ignores spell-table times. The first
         // second is cancellable; release is at 1.75s and the action ends at 2.5s, even in combat.
         float conjure = _timedSpell ? ConjureSeconds(world, owner, meta) : _potion ? 1f : _scroll ? 2f : quick || IsItem ? 0f : SpellTable.ConjureSeconds(world, Spell);
@@ -644,7 +644,7 @@ public sealed partial class CastSpellAction : GameAction
         if (_timedSpell)
         {
             var c = (Creature)owner;
-            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || CreatureRules.IsHasted(c));
+            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || _bonus || CreatureRules.IsHasted(c));
             float length = fast ? Ruleset.Float(world, "FAST_SPELLCAST_ROUND", 3000) / 1000f : Combat.CombatSystem.RoundSeconds;
             // A cast longer than its round stretches the round to its end (nwserver queue_cadence: ConjTime 1500 +
             // CastTime 5000 ends its rounds 7 s apart, and the next cast starts then).

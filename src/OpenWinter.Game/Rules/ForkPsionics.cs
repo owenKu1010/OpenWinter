@@ -604,6 +604,27 @@ public static class ForkPsionics
         PowerRow(w, spell) is int row and >= 0 && w.Resources.TwoDA("fork_powers").GetInt(row, "Cost", 0) is int stated and > 0 ? stated : 2 * level - 1;
 
     /// <summary>
+    /// 接口 282: <see cref="BonusManifest"/> is set by a script (PnP): the next power of this round that takes no longer
+    /// than a standard action costs no action, as long as no power was manifested earlier in the round
+    /// (<see cref="ManifestedThisRound"/>). The round's end clears both.
+    /// </summary>
+    public const string BonusManifest = "OW_BONUS_MANIFEST", ManifestedThisRound = "OW_POWER_THIS_ROUND";
+
+    /// <summary>Whether a power taking <paramref name="cost"/> (TurnEconomy) would ride the bonus action now.</summary>
+    public static bool BonusReady(World w, Creature c, int cost) =>
+        cost is not (TurnEconomy.FullRound or TurnEconomy.Free) && c.Locals.Ints.GetValueOrDefault(BonusManifest) > 0
+        && c.Locals.Ints.GetValueOrDefault(ManifestedThisRound) == 0 && ForkClassRules.Pnp(w);
+
+    /// <summary>A power is manifested for this action cost: the round has had its power. True when it rides the bonus: no action is to be noted.</summary>
+    public static bool NoteManifest(World w, Creature c, int cost)
+    {
+        bool bonus = BonusReady(w, c, cost);
+        if (bonus) c.Locals.Ints.Remove(BonusManifest);
+        c.Locals.Ints[ManifestedThisRound] = 1;
+        return bonus;
+    }
+
+    /// <summary>
     /// Manifests a swift or immediate power at once (XPH manifesting time): it is not queued, draws no attack of
     /// opportunity and needs no concentration; the action and the points are taken and its script runs. True when the
     /// power is such a one (manifested or refused); false for any other spell, which the caller casts as ever.
@@ -621,7 +642,7 @@ public static class ForkPsionics
         }
         string? why = c.IsDead || c.Area == null ? ""
             : cost != TurnEconomy.Immediate && w.ActGates.Ask(c).HasFlag(ActHold.Hold) ? "It is not your turn: only an immediate action can be taken now."
-            : TurnEconomy.Check(w, c, cost, pnp: true);
+            : BonusReady(w, c, cost) ? null : TurnEconomy.Check(w, c, cost, pnp: true);
         var on = w.Get(target);
         if (why == null && on != null && on != c)
         {
@@ -639,7 +660,7 @@ public static class ForkPsionics
             return true;
         }
         Spend(w, c, power!.Points);
-        TurnEconomy.Note(w, c, cost);
+        if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
         if ((power.Options & (int)Option.Quicken) != 0) c.LastQuickCastAt = w.Time;
         Publish(w, c, power);
         var info = new SpellCastInfo

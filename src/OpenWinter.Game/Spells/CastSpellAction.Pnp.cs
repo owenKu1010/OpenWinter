@@ -48,6 +48,22 @@ public sealed partial class CastSpellAction
     /// <summary>Whether casting a quickened spell draws attacks of opportunity (only the original's hasted casters do).</summary>
     public static bool QuickenedProvokes(World w, bool hasted) => hasted && !w.Pnp(PnpRule.Metamagic);
 
+    /// <summary>接口 282: this manifestation rides the round's bonus action.</summary>
+    bool _bonus;
+
+    /// <summary>Whether this cast, as asked, manifests a psionic power of the creature's own.</summary>
+    bool WouldManifest(World w, Creature c) => !Fake && !IsItem && !Cheat && !FormAbility && FeatId < 0
+        && SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer) is { Kind: SlotKind.Power };
+
+    /// <summary>A power that takes the whole round is no business of the bonus action, unless it is quickened (<paramref name="cost"/> swift).</summary>
+    int ManifestCost(World w, int cost) => cost == Combat.TurnEconomy.Standard && Rules.ForkPsionics.TakesRound(w, Spell) ? Combat.TurnEconomy.FullRound : cost;
+
+    /// <summary>接口 282: whether this cast would take the bonus action instead of <paramref name="cost"/>.</summary>
+    public bool RidesBonus(World w, Creature c, int cost) => WouldManifest(w, c) && Rules.ForkPsionics.BonusReady(w, c, ManifestCost(w, cost));
+
+    /// <summary>The cast starts: a power counts as the round's; true when it rides the bonus action.</summary>
+    public bool StartsManifest(World w, Creature c, int cost) => _bonus = WouldManifest(w, c) && Rules.ForkPsionics.NoteManifest(w, c, ManifestCost(w, cost));
+
     /// <summary>
     /// Whether this cast would be quickened, by its slot or for free: the turn-rules option counts it as a swift action.
     /// </summary>
