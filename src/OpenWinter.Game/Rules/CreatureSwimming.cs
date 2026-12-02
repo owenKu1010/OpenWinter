@@ -75,7 +75,7 @@ public static partial class CreatureRules
     /// its Constitution; 0 for creatures that breathe air.
     /// </summary>
     public static int DryRounds(World world, Creature c) =>
-        world.Pnp(PnpRule.WaterDependency) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
+        world.Pnp(PnpRule.WaterDependency) && !Combat.SavantForm.Shaped(c) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
 
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>

@@ -44,7 +44,7 @@ public sealed partial class ForkWeatherSystem
         if ((s.Since += seconds) < Round) return;
         s.Since = 0;
         Nonlethal.Add(_world, c, Dice(3));
-        if (CreatureRules.NeedsBreath(_world, c))
+        if (CreatureRules.NeedsBreath(_world, c) && !Combat.SavantForm.Shaped(c))
         {
             s.Rounds += _world.System<Skills.SkillSystem>().InCombat(c) ? 2 : 1;
             if (s.Rounds > BreathInDust(c)) Choke(c, s);
@@ -82,7 +82,7 @@ public sealed partial class ForkWeatherSystem
     {
         Mend(c, seconds);
         int height = Math.Min(Mark(c, AltitudeLocal), HighPeak);
-        if (height == 0 || !CreatureRules.NeedsBreath(_world, c))
+        if (height == 0 || !CreatureRules.NeedsBreath(_world, c) || Combat.SavantForm.Shaped(c))   // the thin air is nothing to an elemental form
         {
             _air.Remove(c.Id);
             ForkFatigue.SetCause(_world, c, ForkFatigue.Altitude, false);

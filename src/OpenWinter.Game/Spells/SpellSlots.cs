@@ -76,6 +76,7 @@ public static partial class SpellSlots
         if (cl > 0 && w.Resources.TwoDA("classes").GetInt(cls, "ForkCasterOthers") is int div and > 0)
             cl += c.Classes.Where(k => k.Class != cls && k.Level > 0 && CreatureRules.IsSpellCaster(w, k.Class))
                 .Sum(k => CreatureRules.CasterLevel(w, c, k.Class)) / div;
+        cl += Combat.AntiPaladinRules.KnellCasterLevel(c);
         // Script adjustments (NWNX_Creature caster level): an override replaces it, a modifier adds to it.
         if (c.Overrides is { } o)
         {

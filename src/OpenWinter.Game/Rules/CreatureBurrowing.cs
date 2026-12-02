@@ -36,7 +36,7 @@ public static partial class CreatureRules
     /// <summary>Earth or rock to dig into: a natural or underground area, not on a floor of wood, metal or carpet.</summary>
     public static bool CanDigHere(World world, Creature c)
     {
-        if (c.Area is not { } area || !(area.IsNatural || area.IsUnderground)) return false;
+        if (c.Area is not { } area || !(area.IsNatural || area.IsUnderground || Combat.SavantForm.Glides(c))) return false;
         if (area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null) return false;
         return area.Walkmesh.SurfaceAt(c.Position) is not (5 or 9 or 10 or 22);      // wood, carpet, metal, a stone bridge
     }
@@ -80,7 +80,7 @@ public static partial class CreatureRules
         }
         else
         {
-            bool mayStay = c.Area is { } a && (a.IsNatural || a.IsUnderground);
+            bool mayStay = c.Area is { } a && (a.IsNatural || a.IsUnderground || Combat.SavantForm.Glides(c));
             if (want && mayStay && !ForkBurrow.Forced(c)) return;
             var walk = c.Area?.Walkmesh;
             if (walk == null) return;
