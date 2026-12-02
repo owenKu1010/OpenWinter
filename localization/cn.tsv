@@ -2720,3 +2720,5 @@ Campaign calendar	战役日历延续
 On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
+This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
+This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。

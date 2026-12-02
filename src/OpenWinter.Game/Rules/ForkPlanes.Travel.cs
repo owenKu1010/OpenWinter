@@ -21,6 +21,11 @@ public enum PlaneTravelFlags
     WithPlayers = 2,
     /// <summary>Nothing that bars dimensional travel holds anybody back.</summary>
     IgnoreAnchor = 4,
+    /// <summary>
+    /// Only between the Material Plane and an Inner Plane, as a gem dragon's planar travel goes (MM II p.79: "pass
+    /// instantly between the Material Plane and the Inner Planes"). A supernatural ability, so an anchor still holds.
+    /// </summary>
+    MaterialInner = 8,
 }
 
 /// <summary>
@@ -76,6 +81,10 @@ public static partial class ForkPlanes
     public static bool Anchored(Creature c) =>
         c.Locals.Ints.GetValueOrDefault(AnchorLocal) > 0 || c.Locals.Ints.GetValueOrDefault(AnchorSpellLocal) != 0;
 
+    /// <summary>Whether one of two planes is the Material Plane and the other an Inner Plane (elemental or energy).</summary>
+    public static bool MaterialAndInner(World w, string from, string to) =>
+        (Info(w, from).Kind, Info(w, to).Kind) is (PlaneKind.Material, PlaneKind.Inner) or (PlaneKind.Inner, PlaneKind.Material);
+
     /// <summary>Where on a plane a journey without a named entry ends, or null when the module has no place there.</summary>
     static Location? Arrival(World w, Creature leader, string plane, PlaneTravelFlags flags)
     {
@@ -117,6 +126,7 @@ public static partial class ForkPlanes
         if (entry == null && Of(w, from) == id) return PlaneTravelResult.Arrived;   // already there: nothing to do
         bool free = (flags & PlaneTravelFlags.IgnoreAnchor) != 0;
         if (!free && (Anchored(leader) || (from.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarOut) != 0)) return PlaneTravelResult.Blocked;
+        if ((flags & PlaneTravelFlags.MaterialInner) != 0 && !MaterialAndInner(w, Of(w, from), id)) return PlaneTravelResult.Blocked;
         if ((entry?.Area != null ? entry.Location : Arrival(w, leader, id, flags)) is not { } to || w.Get(to.Area) is not Area target)
             return PlaneTravelResult.NoSuchPlace;
         if (!free && (target.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarIn) != 0) return PlaneTravelResult.Blocked;

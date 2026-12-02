@@ -113,6 +113,11 @@ public sealed class ForkPlaneMagic(World world)
     /// </summary>
     public Outcome Check(Creature caster, SpellCastInfo info, bool item)
     {
+        if (ForkPlaneTraits.Shielded(world, caster, world.Get<GameObject>(info.Target)))
+        {
+            Tell(caster, "This plane is static: your spell cannot touch those who belong here.");
+            return Outcome.Lost;
+        }
         int trait = TraitHere(caster);
         if (trait == Normal && Column(caster, "Impeded").Length == 0) return Outcome.Go;
         int spell = info.SpellId, level = Math.Max(0, info.SpellLevel);

@@ -121,7 +121,7 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
     public int Travel(Creature leader, string plane, GameObject? entry, int flags, float radius)
     {
         if (string.IsNullOrWhiteSpace(plane) && entry?.Area == null) return ForkPlaneRules.BadArgument;
-        return (int)ForkPlanes.Travel(world, leader, plane, entry, (PlaneTravelFlags)(flags & 7), Math.Max(0, radius));
+        return (int)ForkPlanes.Travel(world, leader, plane, entry, (PlaneTravelFlags)(flags & 15), Math.Max(0, radius));
     }
 
     /// <summary>

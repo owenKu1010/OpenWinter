@@ -50,6 +50,18 @@ public sealed partial class ForkWeatherSystem
     (bool Parched, bool Starved) Needs(Creature c, double seconds, bool hot)
     {
         var ints = c.Locals.Ints;
+        // Where time doesn't pass, neither need grows; what it would have grown comes all at once on leaving.
+        if (ForkPlaneTraits.Timeless(_world, c))
+        {
+            c.Locals.Floats[ForkPlaneTraits.OwedLocal] = c.Locals.Floats.GetValueOrDefault(ForkPlaneTraits.OwedLocal) + (float)seconds;
+            c.Locals.Touch(ForkPlaneTraits.OwedLocal);
+            return (Hurt(c, _thirst.Damage) > 0, Hurt(c, _hunger.Damage) > 0);
+        }
+        if (c.Locals.Floats.Remove(ForkPlaneTraits.OwedLocal, out float owed))
+        {
+            c.Locals.Touch(ForkPlaneTraits.OwedLocal);
+            seconds += owed;
+        }
         Serve(c);
         bool without = c.Locals.Floats.ContainsKey(DryLocal) || c.Locals.Floats.ContainsKey(HungerLocal);
         bool fed = without && !ints.ContainsKey(RestedLocal) && Forages(c);

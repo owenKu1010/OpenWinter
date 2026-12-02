@@ -114,6 +114,23 @@ public class ForkPlanesTests
     }
 
     [DataFact]
+    public void PlayersOfAnExtraplanarRaceHaveItsHomePlaneButPlayerOutsidersStayMaterial()
+    {
+        var w = Make();
+        var source = new MemorySource("races");
+        source.Set(ResKey.Of("racialtypes", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n Label\n0 Githzerai\n1 Human\n"));
+        w.Resources.AddFirst(source);
+        var gith = new Creature { Race = 0 };
+        gith.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc" };
+        Assert.True(gith.IsPC);
+        Assert.Equal("limbo", ForkPlanes.HomeOf(w, gith));
+        Assert.True(ForkPlanes.IsExtraplanar(w, gith, "material"));
+        var pcOutsider = new Creature { Race = Outsider };
+        pcOutsider.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc2" };
+        Assert.Equal("material", ForkPlanes.HomeOf(w, pcOutsider));
+    }
+
+    [DataFact]
     public void ACreatureIsExtraplanarOffItsHomePlaneAndNobodyIsOnATransitivePlane()
     {
         var w = Make();
@@ -223,6 +240,30 @@ public class ForkPlanesTests
 
         Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, c, "", gate, PlaneTravelFlags.IgnoreAnchor));   // a named entry tells the plane
         Assert.Same(hell, c.Area);
+    }
+
+    [DataFact]
+    public void AGemDragonsPlanarTravelGoesOnlyBetweenTheMaterialAndTheInnerPlanes()
+    {
+        var w = Make();
+        var town = Add(w, "town");
+        var fire = Add(w, "fire01", "fire");
+        Entry(w, fire, new Vector3(3, 3, 0));
+        var heaven = Add(w, "heaven01", "celestia");
+        Entry(w, heaven, new Vector3(3, 3, 0));
+        var dragon = Put(w, town, new Creature { Race = Human });
+        const PlaneTravelFlags gem = PlaneTravelFlags.MaterialInner | PlaneTravelFlags.Precise;
+
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, dragon, "celestia", flags: gem));   // an Outer Plane
+        Assert.Same(town, dragon.Area);
+        Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, dragon, "fire", flags: gem));
+        Assert.Same(fire, dragon.Area);
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, dragon, "celestia", flags: gem));   // inner to outer
+        dragon.Locals.Ints["PRC_DimAnch"] = 1;
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, dragon, "material", flags: gem));   // supernatural: anchored
+        dragon.Locals.Ints.Remove("PRC_DimAnch");
+        Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, dragon, "material", flags: gem));
+        Assert.Same(town, dragon.Area);
     }
 
     [DataFact]

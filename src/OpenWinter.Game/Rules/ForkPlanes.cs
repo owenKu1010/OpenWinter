@@ -45,9 +45,9 @@ public static partial class ForkPlanes
     /// <summary>
     /// Races (racialtypes Label, lowercase) the Monster Manual 3.5 marks extraplanar, and their home plane: hound archon
     /// (MM p.16, Celestia), azer (MM p.21, the Plane of Fire), bralani (eladrin: Arborea), githyanki (Astral), githzerai
-    /// (Limbo). For creatures that aren't players; a player of such a race stays native to the Material Plane unless
-    /// OW_HOME_PLANE says otherwise (being banished would end its game). Natives (tiefling, aasimar, genasi, rakshasa) need
-    /// nothing: material is the default.
+    /// (Limbo). Players of these races too (the user, 2026-12-02): banishment now sends a creature home rather than
+    /// killing it. Natives (tiefling, aasimar, genasi, rakshasa) need nothing: material is the default. A player outsider
+    /// with no Native subtype still stays material, since "outer" names no plane it could be sent to.
     /// </summary>
     static readonly Dictionary<string, string> RaceHomes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -199,7 +199,7 @@ public static partial class ForkPlanes
             foreach (string id in Known(w))
                 if (Info(w, id)["Subtype"] is { Length: > 0 } subtype && ForkRaceGaps.HasSubtype(w, c, subtype)) return id;
         if (c.Race == RaceOutsider && !c.IsPC && !ForkRaceGaps.HasSubtype(w, c, "Native")) return Outer;
-        if (!c.IsPC && RaceHomes.TryGetValue(w.Resources.TwoDA("racialtypes").Get(c.Race, "Label"), out var home)) return home;
+        if (RaceHomes.TryGetValue(w.Resources.TwoDA("racialtypes").Get(c.Race, "Label"), out var home)) return home;
         return Material;
     }
 

@@ -214,9 +214,14 @@ public static partial class CreatureRules
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
         SyncHitPoints(w, c);
-        Nonlethal.Clear(w, c);
-        // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
-        c.CurrentHitPoints = c.MaxHitPoints;
+        // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).
+        if (ForkPlaneTraits.Timeless(w, c)) c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, c.MaxHitPoints);
+        else
+        {
+            Nonlethal.Clear(w, c);
+            // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
+            c.CurrentHitPoints = c.MaxHitPoints;
+        }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).

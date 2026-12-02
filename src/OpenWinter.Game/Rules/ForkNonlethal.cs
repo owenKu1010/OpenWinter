@@ -74,7 +74,7 @@ public static class Nonlethal
         {
             if (w.Get<Creature>(id) is { } who)
             {
-                Reduce(w, who, Math.Max(1, who.TotalLevel));
+                if (!ForkPlaneTraits.Timeless(w, who)) Reduce(w, who, Math.Max(1, who.TotalLevel));
                 who.Locals.Ints.Remove(Ticking);
                 if (Of(who) > 0) Tick(w, id);
             }
