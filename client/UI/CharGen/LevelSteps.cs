@@ -236,8 +236,9 @@ public sealed class LevelSteps
         var plan = Plan();
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
-        int slots = plan.GeneralSlots + plan.BonusSlots;
+        int slots = plan.FeatSlots;
         string note = UiLanguage.F("{0} general", plan.GeneralSlots) + (plan.BonusSlots > 0 ? UiLanguage.F("  ·  {0} {1} bonus", plan.BonusSlots, Model.ClassName(plan.Class)) : "");
+        foreach (var g in plan.PickGroups) note += $"  ·  {g.Slots} {g.Name}";
         box.AddChild(Budget("Feats to choose", slots - ch.Feats.Count, slots, note, slots == 0 || ch.Feats.Count >= slots));
         if (plan.Granted.Count > 0)
         {
@@ -320,8 +321,9 @@ public sealed class LevelSteps
             foreach (var f in options.Where(Visible))
             {
                 var name = Model.FeatName(f);
-                bool bonusOnly = !plan.GeneralChoices.Contains(f);
-                int i = available.AddItem(name + (bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
+                var groups = plan.GroupsOf(f);
+                bool bonusOnly = !plan.GeneralChoices.Contains(f) && groups.Length == 0;
+                int i = available.AddItem(name + (groups.Length > 0 ? "  · " + groups : bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
                 if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
                 available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
                 shown.Add(f);

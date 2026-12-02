@@ -45,13 +45,13 @@ public sealed partial class SpellSystem
     bool _laterRay, _rayCritical;
 
     /// <summary>The spell takes effect once: a ray spell of <see cref="ForkRays"/> fires its rays (and <paramref name="extra"/> more), any other runs its script.</summary>
-    void Volley(GameObject caster, SpellCastInfo info, Item? item, int extra)
+    void Volley(GameObject caster, SpellCastInfo info, Item? item, int extra, string? own = null)
     {
-        var rays = caster is Creature ? ForkRays.Of(_world, info.SpellId, info.CasterLevel) : null;
+        var rays = caster is Creature && own == null ? ForkRays.Of(_world, info.SpellId, info.CasterLevel) : null;
         if (rays == null || caster is not Creature c || _world.Get(info.Target) is not { } aimed)
         {
-            RunImpactOnce(caster, info, item);
-            if (extra > 0 && caster is Creature again) RunImpactOnce(again, Retarget(again, info, OtherTarget(again, info)), item);
+            RunImpactOnce(caster, info, item, own);
+            if (extra > 0 && caster is Creature again) RunImpactOnce(again, Retarget(again, info, OtherTarget(again, info)), item, own);
             return;
         }
         string? script = rays.Script != null && _world.Scripts?.Exists(rays.Script) == true ? rays.Script : null;

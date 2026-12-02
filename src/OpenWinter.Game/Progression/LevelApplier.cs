@@ -158,6 +158,8 @@ public static class LevelApplier
             // 学进别的职业（进阶职业推高本职）：降级时要从那个职业拿掉
             if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.LearnInto >= 0) is { } learnPick && learnt.Count > 0)
                 e.SetInt("OwLearnInto", learnPick.LearnInto);
+            if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.Expanded > 0) is { } wider && learnt.Count > 0)
+                e.SetInt(Rules.ForkPsionics.ExpandedField, wider.Expanded);
             // 换法术：原版的 KnownRemoveList 记忘掉的；换进来的单独记，不进 KnownList（合法性检查重放时不当新学的）
             if (swapLevel >= 0)
             {
@@ -178,6 +180,7 @@ public static class LevelApplier
 
         int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
         ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
+        ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
         w.MarkChanged(c);

@@ -34,6 +34,14 @@ public static class ForkRaceLooks
         ["hands"] = new[] { "handr", "handl" },
     };
 
+    /// <summary>appearance.2da (request 275): "m" or "f" makes a part-based appearance wear that gender's models
+    /// whatever the creature's gender (a pack that only has male parts). Only the look: the gender itself is unchanged.</summary>
+    public const string PartGenderColumn = "ForkPartGender";
+
+    /// <summary>The letter the part models of this row and gender are named with: p&lt;letter&gt;&lt;race&gt;&lt;phenotype&gt;.</summary>
+    public static char PartGender(TwoDA appearance, int row, int gender) =>
+        appearance.Get(row, PartGenderColumn).Trim().ToLowerInvariant() switch { "m" => 'm', "f" => 'f', _ => gender == 1 ? 'f' : 'm' };
+
     /// <summary>The appearance row keeps its skeleton's own meshes (request 20).</summary>
     public static bool KeepsBody(TwoDA appearance, int row) => appearance.GetInt(row, KeepBodyColumn, 0) != 0;
 

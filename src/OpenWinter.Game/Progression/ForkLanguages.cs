@@ -183,6 +183,8 @@ public static class ForkLanguages
         if (!Tabletop(w)) return AllLanguages;
         int own = c.Locals.Ints.GetValueOrDefault(Local);
         if (c.IsPC) return own;
+        // A psicrystal speaks its master's (接口 268), so its telepathic speech has a language to go with.
+        if (Rules.ForkPsicrystal.MasterOf(w, c) is { } master && Rules.ForkPsicrystal.MasterOf(w, master) == null) return own | Known(w, master);
         if (c.Locals.Strings.GetValueOrDefault(NpcLocal) is { Length: > 0 } said) return own | Mask(said);
         if (c.Locals.Ints.GetValueOrDefault(NpcLocal) is not 0 and var bits) return own | bits;
         var t = w.Resources.TwoDA(CreatureTable);
