@@ -12,7 +12,8 @@ public sealed partial class CombatSystem
     {
         var a = o.Context;
         if (a.Target is not Creature t || t.IsDead || Creature is not { } r) return;
-        if (KensaiRules.Vorpal(o)
+        // tabletop: a creature without a head can't lose it (classic: only immunity to critical hits, as NWN)
+        if (KensaiRules.Vorpal(o) && (!ForkRaceGaps.Tabletop(_world) || ForkRaceGaps.HasHead(_world, t))
             || KensaiRules.Disrupts(a) && SavingThrow(t, NwRules.SaveWill, DisruptionDc, NwRules.SaveTypeAll, a.Attacker) == 0)
         {
             ApplyEffect(MakeEffect("DEATH", a.Attacker, 1, 1), t, 0);

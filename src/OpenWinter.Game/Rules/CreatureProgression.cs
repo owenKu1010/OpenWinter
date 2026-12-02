@@ -7,37 +7,47 @@ namespace OpenWinter.Game.Rules;
 public static partial class CreatureRules
 {
     /// <summary>
-    /// The highest character level: 40, or 41-60 from NWNX_MAXLEVEL_MAX as the NWNX_MaxLevel plugin reads it (the
-    /// levels' XP then comes from exptable.2da rows beyond 40, and feats and ability increases follow their usual
-    /// progression).
+    /// The highest character level. The original's cap of 40 is lifted: without one set, the levels end where their
+    /// experience no longer fits (<see cref="NoLevelCap"/>). NWNX_MAXLEVEL_MAX sets a cap of 40 or more.
     /// </summary>
     public static readonly int MaxLevel = MaxLevelFrom(Environment.GetEnvironmentVariable("NWNX_MAXLEVEL_MAX"));
 
     public const int StandardMaxLevel = 40;
 
-    /// <summary>The level cap a NWNX_MAXLEVEL_MAX value gives: 41 to 60 raise it; anything else leaves 40.</summary>
-    public static int MaxLevelFrom(string? value) =>
-        int.TryParse(value?.Trim(), out int n) && n > StandardMaxLevel && n <= 60 ? n : StandardMaxLevel;
+    /// <summary>The last level whose experience is a 32-bit number: what "no cap" comes to.</summary>
+    public const int NoLevelCap = 2072;
 
-    /// <summary>XP needed to reach a character level (exptable.2da); a level the table has no row for can't be reached.</summary>
+    /// <summary>The last level exptable.2da decides; the ones after it go by the Epic Level Handbook's formula.</summary>
+    public const int LastTableLevel = 20;
+
+    /// <summary>The level cap a NWNX_MAXLEVEL_MAX value gives: 40 or more; without a usable one there is none.</summary>
+    public static int MaxLevelFrom(string? value) =>
+        int.TryParse(value?.Trim(), out int n) && n is >= StandardMaxLevel and <= NoLevelCap ? n : NoLevelCap;
+
+    /// <summary>
+    /// XP needed to reach a character level: exptable.2da up to level 20 (a level it has no experience for can't be
+    /// reached), then level x (level - 1) / 2 x 1000 (Epic Level Handbook, table 1-2).
+    /// </summary>
     public static int XPForLevel(World w, int level)
     {
         if (level <= 1) return 0;
+        if (level > LastTableLevel) return level > NoLevelCap ? int.MaxValue : level * (level - 1) / 2 * 1000;
         var t = w.Resources.TwoDA("exptable");
         int row = level - 1;
-        return row >= t.RowCount ? int.MaxValue : t.GetInt(row, "XP", int.MaxValue);
+        // 0xFFFFFFFF, the original's mark for a level that isn't there, reads as -1.
+        return row < t.RowCount && t.GetInt(row, "XP", -1) is >= 0 and var xp ? xp : int.MaxValue;
     }
 
     /// <summary>The highest level an amount of XP allows.</summary>
     public static int LevelForXP(World w, int xp)
     {
         int level = 1;
-        while (level < MaxLevel && XPForLevel(w, level + 1) <= xp) level++;
+        while (level < MaxLevel && XPForLevel(w, level + 1) is var need and < int.MaxValue && need <= xp) level++;
         return level;
     }
 
     /// <summary>True when the creature has enough XP for its next level (the level-up itself is the player's choice).</summary>
-    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && c.Experience >= XPForLevel(w, c.TotalLevel + 1);
+    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && XPForLevel(w, c.TotalLevel + 1) is var need and < int.MaxValue && c.Experience >= need;
 
     /// <summary>
     /// SetXP: sets experience. Raising it only makes level-ups available; lowering it below the
@@ -119,16 +129,43 @@ public static partial class CreatureRules
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var races = w.Resources.TwoDA("racialtypes");
-        int favored = c.Race < races.RowCount ? ForkRacePnp.RaceInt(w, c.Race, "Favored", "ForkPnpFavored", -1) : -1;
-        var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        var (favored, highest) = FavoredClasses(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
-        if (favored < 0 && counted.Count > 0) counted.RemoveAt(0);
+        if (highest && counted.Count > 0) counted.RemoveAt(0);
         if (counted.Count < 2) return 1m;
-        int highest = counted[0];
-        int behind = counted.Count(l => highest - l > 1);
+        int top = counted[0];
+        int behind = counted.Count(l => top - l > 1);
         return Math.Max(0m, 1m - 0.2m * behind);
+    }
+
+    /// <summary>
+    /// A race's second favoured class (a fork addition, tabletop rules): racialtypes.2da ForkPnpFavored2, a classes.2da row;
+    /// -1 without one and under classic rules. Both count (a reborn dragonborn keeps its race's and gains fighter).
+    /// </summary>
+    public static int SecondFavoredClass(World w, int race) =>
+        ForkRaceGaps.Tabletop(w) ? w.Resources.TwoDA("racialtypes").GetInt(race, "ForkPnpFavored2", -1) : -1;
+
+    /// <summary>
+    /// The creature's favoured classes: its race's (Favored or ForkPnpFavored, and ForkPnpFavored2) and those of a race laid
+    /// over it (<see cref="ForkRaceOverlay"/>), which add to its own. Highest: one of them is "any", the highest class.
+    /// </summary>
+    public static (HashSet<int> Fixed, bool Highest) FavoredClasses(World w, Creature c)
+    {
+        var races = w.Resources.TwoDA("racialtypes");
+        var set = new HashSet<int>();
+        bool highest = false;
+        void Add(int race)
+        {
+            int favored = race < races.RowCount ? ForkRacePnp.RaceInt(w, race, "Favored", "ForkPnpFavored", -1) : -1;
+            if (favored < 0) highest = true;
+            else set.Add(favored);
+            if (race < races.RowCount && SecondFavoredClass(w, race) is >= 0 and var second) set.Add(second);
+        }
+        Add(c.Race);
+        if (ForkRaceGaps.Tabletop(w) && ForkRaceOverlay.Of(c) is >= 0 and var over && over != c.Race) Add(over);
+        return (set, highest);
     }
 
     /// <summary>Loses the most recent level between NWNX_ON_LEVEL_DOWN_BEFORE and _AFTER.</summary>
@@ -209,6 +246,8 @@ public static partial class CreatureRules
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
+        ForkRestTime.Mark(w, c);
         // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
         foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(name);
@@ -258,7 +297,7 @@ public static partial class CreatureRules
         int oldLc = c.LawfulChaotic, oldGe = c.GoodEvil;
         c.LawfulChaotic = lc;
         c.GoodEvil = ge;
-        if (!c.IsPC || w.Output == null) return;
+        if (!c.HasPlayer || w.Output == null) return;
         if (ge != oldGe) w.Output.SendMessage(c, $"Your alignment has shifted towards {(ge > oldGe ? "Good" : "Evil")}.");
         if (lc != oldLc) w.Output.SendMessage(c, $"Your alignment has shifted towards {(lc > oldLc ? "Law" : "Chaos")}.");
         if (GoodEvil(ge) != GoodEvil(oldGe) || LawChaos(lc) != LawChaos(oldLc))

@@ -144,7 +144,12 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         if (holder.Id == 0) return;
         // Inventory grid: check stored positions once per holder, then give new arrivals a cell.
-        if (_gridChecked.Add(holder.Id)) ArrangeLoaded(holder);
+        if (_gridChecked.Add(holder.Id))
+        {
+            ArrangeLoaded(holder);
+            // Saved under other rules with something beside a weapon that now takes both hands: put away as it loads.
+            if (holder is Creature loaded) Combat.TwoHandedWeapons.FreeOffHand(_world, loaded);
+        }
         else if (InventoryList(holder) is { } items && items.Any(i => i.InvX < 0 && !i.IsDestroyed)) PlaceUnplaced(holder);
         if (holder is Store store) RecordStorePages(store);
         if (holder is Creature c)
@@ -490,7 +495,7 @@ public sealed partial class InventorySystem : IWorldSystem
             string sound = Rules.InventorySound(item);
             _world.Destroy(item);
             AddGold(gc, stack);
-            if (gc.IsPC && oldOwner != newOwner) _world.Output?.Notify("item-acquired", gc, new { item = item.Id, sound }, gc);
+            if (gc.HasPlayer && oldOwner != newOwner) _world.Output?.Notify("item-acquired", gc, new { item = item.Id, sound }, gc);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             arrival.After(true);
             return null;
@@ -689,7 +694,7 @@ public sealed partial class InventorySystem : IWorldSystem
 
     /// <summary>The item is of a size the creature can wield; a mind arrow is always its maker's.</summary>
     bool Fits(Creature c, Item item) =>
-        Rules.FitsWielder(item.BaseItem, c.Size) || Combat.SoulbowRules.IsBow(_world, c, item);
+        Rules.FitsWielder(item.BaseItem, c.WieldSize) || Combat.SoulbowRules.IsBow(_world, c, item);
 
     public bool Equip(Creature c, Item item, int slot)
     {
@@ -712,7 +717,8 @@ public sealed partial class InventorySystem : IWorldSystem
             : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Fits(c, item); // too big or too small to wield
+              && Fits(c, item) // too big or too small to wield
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -740,7 +746,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public bool CanWield(Creature c, Item item) =>
         !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-        && Fits(c, item);
+        && Fits(c, item) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
 
     int ArmorProficiency(Item item)
     {
@@ -836,7 +842,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (amount == 0) return;
         c.Gold = (int)Math.Clamp((long)c.Gold + amount, 0, int.MaxValue);
         Changed(c);
-        if (c.IsPC) _world.Output?.Notify("gold-changed", c, new { gold = c.Gold, delta = amount }, c);
+        if (c.HasPlayer) _world.Output?.Notify("gold-changed", c, new { gold = c.Gold, delta = amount }, c);
     }
 
     // ------------------------------------------------------------------ events

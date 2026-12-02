@@ -98,11 +98,14 @@ public static partial class ProgressionRules
         cc.Level++;
         plan.NewClassLevel = cc.Level;
         plan.NewCharacterLevel = s.TotalLevel;
-        plan.HitDie = HitDie(w, cls);
+        plan.HitDie = HitDie(w, cls, cc.Level);
+        // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
+        bool empty = plan.HitDie == 0;
+        int dice = Rules.ForkMonsterClass.HitDice(w, s);
         bool firstClassLevel = cc.Level == 1;
 
         // Ability increase every fourth character level.
-        plan.AbilityIncrease = s.TotalLevel % 4 == 0;
+        plan.AbilityIncrease = !empty && dice % 4 == 0;
         if (plan.AbilityIncrease)
         {
             if (ch.Ability is >= 0 and <= 5) s.Abilities[ch.Ability]++;
@@ -119,6 +122,7 @@ public static partial class ProgressionRules
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
             if (!Valid(ch.Domain1) || !Valid(ch.Domain2)) plan.Errors.Add(new("domains", "Choose two domains."));
             else if (ch.Domain1 == ch.Domain2) plan.Errors.Add(new("domains", "Choose two different domains."));
+            else if (!ch.AnyDomains && Rules.ForkRaceDomain.Error(w, s, ch.Domain1, ch.Domain2) is { } wrong) plan.Errors.Add(new("domains", wrong));
             cc.Domain1 = ch.Domain1;
             cc.Domain2 = ch.Domain2;
         }
@@ -178,7 +182,7 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;
@@ -211,7 +215,7 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
-        plan.GeneralFeatSlots = GeneralFeatSlots(w, s.Race, s.TotalLevel);
+        plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 
         var feats = FeatTable(w);
@@ -230,15 +234,20 @@ public static partial class ProgressionRules
         var withChosen = new HashSet<int>(have);
         withChosen.UnionWith(chosen);
 
+        // A level that asks for one of a group (the incantatrix's prohibited school): once one is chosen the others aren't offered.
+        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        bool groupChosen = chosen.Any(group.Contains);
+
         // Options (prerequisites may be met by feats picked in the same level).
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
+                if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
                 var unmet = FeatPrerequisiteErrors(w, s, f, others, spellsFrom);
@@ -268,8 +277,7 @@ public static partial class ProgressionRules
             else onlyBonus++;
             s.Feats.Add(f);
         }
-        // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
-        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
@@ -430,6 +438,7 @@ public static partial class ProgressionRules
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
         };
         Array.Copy(c.Abilities, s.Abilities, 6);
+        if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };

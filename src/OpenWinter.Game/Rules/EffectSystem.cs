@@ -199,6 +199,14 @@ public sealed partial class EffectSystem : IWorldSystem
             leaf.AppliedAt = now;
             leaf.ExpiresAt = durationType == k.Temporary ? now + leaf.Duration : 0;
             leaf.Hidden = hidden;
+            if (durationType == k.Permanent && !hidden && Combat.HunterOfTheDeadRules.DrainSeconds(_world, target, leaf) is { } drained)
+            {
+                // Sealed Life: goes after a day, without taking its link with it.
+                leaf.DurationType = k.Temporary;
+                leaf.Duration = drained;
+                leaf.ExpiresAt = now + drained;
+                leaf.LinkId = NewLinkId();
+            }
             if (durationType == k.Temporary) PersistLanding(leaf);
             if (!Admit(k, leaf, target)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
@@ -210,6 +218,7 @@ public sealed partial class EffectSystem : IWorldSystem
             target.Effects.Insert(EffectOrder.InsertAt(target.Effects, leaf.Type), leaf);
             _tracked.Add(target);
             added.Add(leaf);
+            Combat.HunterOfTheDeadRules.Landed(_world, target, leaf);
         }
         // Clients show some conditions on the body (GameServer.ConditionFlags).
         if (added.Count > 0) _world.MarkChanged(target);
@@ -223,7 +232,7 @@ public sealed partial class EffectSystem : IWorldSystem
         // poison.2da Script_1 runs on the poisoned creature as the poison lands.
         foreach (var (script, poison) in scripts)
             if (target is Creature { IsDestroyed: false, IsDead: false })
-                WhileApplying(poison, () => _world.Scripts?.Run(script, target.Id));
+                WhileApplying(poison, () => RunPoisonScript(script, target));
         if (extra.Count > 0) Land(extra, target, durationType, duration, hidden);
     }
 
@@ -366,6 +375,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void ApplyInstant(Effect e, GameObject target, int durationType, float duration)
     {
         var k = K;
+        bool alive = !HitPoints.IsDead(target);
         if (e.Type == k.Heal) ApplyHeal(_world.System<Spells.SpellSystem>().AdjustHeal(e, target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
@@ -388,6 +398,7 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.DisappearAppear) DisappearAppear(target, e);
         else if (e.Type == k.Appear) Notify("appear", target, new { animation = e.Ints[0] });
         // Other effect types do nothing when applied instantly, like the original.
+        if (alive && (e.Type == k.Damage || e.Type == k.Death)) Combat.HunterOfTheDeadRules.SpellDealt(_world, target, e);
     }
 
     void OnApplied(Effect e, GameObject target)
@@ -421,7 +432,8 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Appear) Notify("appear", target, new { animation = e.Ints[0] });
         bool underHigherState = target is Creature sc && StateScripts.RowOf(e.Type) is > 0 and var row
             && sc.Effects.Any(o => o != e && StateScripts.RowOf(o.Type) >= row);
-        if (!underHigherState) Lock(k, e, target);
+        // Under a domination its player has lifted by driving it, a stun or the like still has to hold it (request 191).
+        if (!underHigherState || DrivenThrall(target) != null) Lock(k, e, target);
         if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature pc && !e.Hidden) StartPolymorph(k, e, pc);
         // Hit points follow a Constitution change at once (a curse's a moment later, like its Constitution loss).
         if (target is Creature hc && AffectsHitPoints(k, e))
@@ -441,6 +453,10 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature slave && !slave.IsDead
             && _world.Get<Creature>(e.Creator) is { IsPC: true } lord && lord != slave)
             Society.AssociateService.Add(_world, lord, slave, Society.AssociateService.Dominated);
+        // Tabletop rules: a dominated player character is taken from its player for as long as the effect lasts (request 151).
+        if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature { IsPC: true } thrall
+            && _world.Get<Creature>(e.Creator) is { } will && will != thrall)
+            _world.System<Players.ForkDomination>().Begin(thrall, will, Players.ForkDomination.ByEffect);
         // Charm, confusion, fear and the other states bring the creature's next heartbeat forward, so its
         // statescripts.2da script runs at once (StateScripts; nwserver state_scripts).
         // A state applied under an equal or higher one (confusion on a dazed creature) does nothing visible until that
@@ -462,12 +478,15 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Disappear && e.DurationType == k.Temporary && !target.IsDestroyed)
             Notify("appear", target, new { animation = e.Ints[0] });
         Unlock(k, e, target);
+        // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
+        if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master
             && !freed.Effects.Any(o => o != e && o.Type == e.Type && o.Creator == master.Id))
             Society.AssociateService.EndDomination(_world, master, freed);
         if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature pc) EndPolymorph(pc, e);
+        if (target is Creature { IsDestroyed: false } sized) ForkSizeChange.Removed(_world, sized, e);
         // When one ends, hit points follow on the next update.
         if (target is Creature hc && AffectsHitPoints(k, e) && _hpPending.Add(hc.Id))
             _world.After(0, () => { _hpPending.Remove(hc.Id); if (!hc.IsDestroyed) CreatureRules.SyncHitPoints(_world, hc); });
@@ -615,9 +634,49 @@ public sealed partial class EffectSystem : IWorldSystem
     static readonly string[] LockLater = { "FRIGHTENED", "CHARMED", "TURNED" };
     const double LockDelay = 0;
 
+    static readonly string[] Dominations = { "DOMINATED" };
+
+    /// <summary>
+    /// The only thing keeping <paramref name="target"/> from taking orders is a domination (a fork addition, request
+    /// 191): it has one, none of the other locking states, and it is commandable or was locked by its states rather
+    /// than by a script before them. A SetCommandable(FALSE) made after the domination landed cannot be told apart.
+    /// </summary>
+    public bool HeldOnlyByDomination(GameObject target)
+    {
+        var k = K;
+        return target.Effects.Any(e => Is(k, e.Type, Dominations))
+            && !target.Effects.Any(e => Is(k, e.Type, LockNow) && !Is(k, e.Type, Dominations))
+            && (target.Commandable || _locked.Contains(target.Id));
+    }
+
+    /// <summary>
+    /// Its dominator's player takes it over (party control): the domination no longer keeps it from her orders. The
+    /// other states, and a script's SetCommandable, still do. <see cref="DriveRelock"/> when she lets go.
+    /// </summary>
+    public void DriveUnlock(Creature c)
+    {
+        if (!c.Commandable && !c.IsDying && HeldOnlyByDomination(c)) c.Commandable = true;
+    }
+
+    /// <summary>Nobody drives it any more: a domination it still has locks it again.</summary>
+    public void DriveRelock(Creature c)
+    {
+        var k = K;
+        if (!c.IsDestroyed && c.Effects.Any(e => Is(k, e.Type, Dominations))) LockNowOn(c);
+    }
+
+    Creature? DrivenThrall(GameObject target) =>
+        target is Creature c && Players.FamiliarPossession.Driven(c) && Players.FamiliarPossession.Dominates(_world, c.Player!, c) ? c : null;
+
     void LockNowOn(GameObject target)
     {
         if (!target.Commandable) return;
+        // Driven by its dominator's player, a state ending under the domination does not hand the lock back to it.
+        if (DrivenThrall(target) is { } c && HeldOnlyByDomination(c))
+        {
+            _locked.Add(c.Id);
+            return;
+        }
         target.Commandable = false;
         _locked.Add(target.Id);
     }
@@ -863,6 +922,7 @@ public sealed partial class EffectSystem : IWorldSystem
             EffectId = e.UniqueId,
             SpellId = e.SpellId,
             CasterLevel = e.CasterLevel,
+            SwapEnergy = Math.Max(0, e.SwapEnergy),
             ExpiresAt = expiresAt,
         };
         aoe.Scripts["OnObjEnter"] = e.Strings[0].Length > 0 ? e.Strings[0] : table.Get(row, "ONENTER");
@@ -886,7 +946,8 @@ public sealed partial class EffectSystem : IWorldSystem
             id = aoe.Id, aoe = row, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         });
-        StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false);
+        // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
+        _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
     }
 

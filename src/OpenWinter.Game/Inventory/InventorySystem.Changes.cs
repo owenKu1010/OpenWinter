@@ -11,7 +11,7 @@ public sealed partial class InventorySystem
     public void Changed(GameObject? holderOrItem)
     {
         var owner = holderOrItem is Item item ? Owner(item) : holderOrItem;
-        if (owner is Creature { IsPC: true } or Placeable or Store)
+        if (owner is Creature { HasPlayer: true } or Placeable or Store)
             _changedInventories.Add(owner.Id);
     }
 
@@ -22,7 +22,7 @@ public sealed partial class InventorySystem
         _changedInventories.Clear();
         foreach (uint id in changed)
         {
-            if (_world.Get(id) is Creature { IsPC: true, IsDestroyed: false } pc)
+            if (_world.Get(id) is Creature { HasPlayer: true, IsDestroyed: false } pc)
             {
                 _world.Output?.Notify("inventory-open", pc, InventoryView(pc), pc);
                 _world.System<AbilitiesFeed>().Soon(pc);

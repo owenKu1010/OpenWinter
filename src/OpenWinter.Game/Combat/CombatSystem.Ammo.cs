@@ -62,7 +62,7 @@ public sealed partial class CombatSystem
     /// <summary>Out of ammunition: the attack ends ("You have run out of ammunition").</summary>
     void OutOfAmmo(Creature c)
     {
-        if (c.IsPC) _world.Output?.SendMessage(c, "You have run out of ammunition.");
+        if (c.HasPlayer) _world.Output?.SendMessage(c, "You have run out of ammunition.");
         _world.Output?.Notify("combat-feedback", c, new { creature = c.Id, message = "out-of-ammo" });
         var s = State(c);
         s.Target = Objects.GameObject.InvalidId;

@@ -71,7 +71,7 @@ public static class AppearancePlugin
         {
             Type = look.Type, GenericDoorType = look.GenericDoorType, Gender = look.Gender, Phenotype = look.Phenotype,
             BodyParts = (ushort[])look.BodyParts.Clone(), Colors = (byte[])look.Colors.Clone(), Tail = look.Tail, Wings = look.Wings,
-            Scale = look.Scale, Equipment = look.Equipment,
+            Scale = look.Scale, Motion = look.Motion, Equipment = look.Equipment,
         };
         if (values[Appearance] >= 0) a.Type = values[Appearance];
         if (values[Gender] >= 0) a.Gender = (byte)values[Gender];

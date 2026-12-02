@@ -23,6 +23,8 @@ static class CommandFunctions
     {
         if (c.A(arg) is not { } s) return null;
         if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
+        else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) s.Swap = (aoe.Creator, aoe.SwapEnergy); }
+        else if (Spells.SpellSystem.Substituted(c.Self) is { } mark) s.Swap = mark;
         else if (c.Event.Values.ContainsKey("SpellId") && c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, c.Event.Int("SpellId")) is not 0 and var energy)
             s.Swap = (c.SelfId, energy);
         return s;
@@ -95,7 +97,11 @@ static class CommandFunctions
     {
         if (c.Self is { } o) ActionQueues.Clear(c.World, o);
         // bClearCombatState: out of combat at once (nwscript.nss; not measurable in a player-less parity area).
-        if (c.I(0) != 0 && c.Self is Creature cr) cr.InCombat = false;
+        if (c.I(0) != 0 && c.Self is Creature { InCombat: true } cr)
+        {
+            cr.InCombat = false;
+            c.World.Systems.OfType<CombatSystem>().FirstOrDefault()?.TellLeft(cr);
+        }
         return null;
     }
     [NwFunc("SetCommandable")]
@@ -159,7 +165,7 @@ static class CommandFunctions
     /// caught up waits until the leader is 3 m beyond the follow distance, runs when the leader runs, and comes to
     /// rest exactly at the follow distance.
     /// </summary>
-    sealed class FollowAction : GameAction
+    internal sealed class FollowAction : GameAction
     {
         public uint Leader;
         public float Distance;
@@ -367,7 +373,9 @@ static class CommandFunctions
     [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy", c.Self?.LastUser);
     [NwFunc("GetClickingObject")] static object? Clicking(Call c) => Ev(c, "Clicking");
     [NwFunc("GetLastSpeaker")] static object? Speaker(Call c) => Ev(c, "Speaker");
-    [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) => ConversationFunctions.Speaker(c)?.Id ?? GameObject.InvalidId;
+    [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) =>
+        // A companion a player drives talks for her: scripts keep the story on her own character.
+        ConversationFunctions.Speaker(c) is { } s ? OpenWinter.Game.Players.FamiliarPossession.Own(s).Id : GameObject.InvalidId;
     [NwFunc("GetLastOpenedBy")] static object? OpenedBy(Call c) => Ev(c, "OpenedBy", c.Self?.LastOpener);
     [NwFunc("GetLastClosedBy")] static object? ClosedBy(Call c) => Ev(c, "ClosedBy", c.Self?.LastCloser);
     [NwFunc("GetLastLocked")] static object? Locked(Call c) => Ev(c, "LockedBy");
