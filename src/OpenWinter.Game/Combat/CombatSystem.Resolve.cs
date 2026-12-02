@@ -250,6 +250,7 @@ public sealed partial class CombatSystem
                 else if (!a.Ranged && o.Dealt > 0 && tc != null && !tc.IsDead && GrappleReplaced) ImprovedGrab(att, tc, a.Weapon, GrabHitKind(att, a.Weapon, false));
                 HitScripts(o);
                 DamageShields(o);
+                ForkTwoWeapon.Landed(_world, o);                       // request 272
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
