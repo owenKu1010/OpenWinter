@@ -250,6 +250,11 @@ public class SoulknifeTests
         Assert.True(a.Thrown);
         Assert.True(SoulknifeRules.IsStrike(a));
         Assert.True(SoulknifeRules.KeptWhenThrown(a));
+        Assert.True(SoulknifeRules.GoneWhenThrown(a));                     // tabletop: it dissipates once thrown
+        Assert.Equal(30 * 0.3048f, ForkWeaponRange.Increment(w, pc, thrown), 3);   // range increment 30 feet, not a throwing axe's
+        pc.Feats.Add(SoulknifeRules.FeatMultipleThrow);
+        Assert.False(SoulknifeRules.GoneWhenThrown(Hit(rules, pc, foe, thrown)));
+        pc.Feats.Remove(SoulknifeRules.FeatMultipleThrow);
         Assert.Equal(1, rules.Enhancement(a));
         var d = ForkWeaponEnds.Of(a, rules.Stats(thrown));
         Assert.Equal((1, 6, 2), (d.NumDice, d.Die, d.CritThreat));
@@ -259,6 +264,8 @@ public class SoulknifeTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         d = ForkWeaponEnds.Of(Hit(rules, pc, foe, thrown), rules.Stats(thrown));
         Assert.Equal((1, 6, 2), (d.NumDice, d.Die, d.CritThreat));
+        Assert.False(SoulknifeRules.GoneWhenThrown(Hit(rules, pc, foe, thrown)));   // classic: it stays in the hand
+        Assert.Equal(0f, ForkWeaponRange.Increment(w, pc, thrown));
         // someone else's throwing axe is used up as ever
         pc.Feats.Remove(SoulknifeRules.FeatMindBlade);
         Assert.False(SoulknifeRules.KeptWhenThrown(Hit(rules, pc, foe, thrown)));
@@ -336,6 +343,23 @@ public class SoulknifeTests
         var results = w.System<CombatSystem>().Whirlwind(pc, false, false);
         Assert.Equal(2, results.Count);
         Assert.All(results, o => Assert.True(SoulknifeRules.IsStrike(o.Context)));
+    }
+
+    [DataFact]
+    public void AThrownBladeIsGoneOnceItsThrowIsDone()
+    {
+        var (f, pc, w, rules) = Setup(5); using var _ = f;
+        var thrown = Wield(w, pc, SoulknifeRules.ThrownBlade, SoulknifeRules.BladeTag);
+        var foe = Foe(w, pc);
+        w.System<CombatSystem>().Resolve(Hit(rules, pc, foe, thrown));
+        Assert.True(thrown.IsDestroyed);
+        Assert.Null(pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
+        Assert.DoesNotContain(thrown, w.Inventory.AllItems(pc));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        var kept = Wield(w, pc, SoulknifeRules.ThrownBlade, SoulknifeRules.BladeTag);
+        w.System<CombatSystem>().Resolve(Hit(rules, pc, foe, kept));
+        Assert.False(kept.IsDestroyed);
+        Assert.Same(kept, pc.Equipment[EquipSlot.RightHand]);
     }
 
     [DataFact]
