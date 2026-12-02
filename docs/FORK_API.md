@@ -1976,7 +1976,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 盗法者（ClassPanels.Spellthief.cs，盗法者脚本写）：`OW_STH_MODE` `OW_STH_WANT` `OW_STH_ENERGY`（偷取方式、想偷的法术、先偷的能量） `OW_STH_FUEL` `OW_STH_IMMEDIATE`（20 级：直觉动作用窃得的能量） `OW_STH_NOABSORB` `OW_STH_FX_END` `OW_STH_FX_SPELL`（偷来的法术效果到期时间与法术） `OW_STH_RES_END` `OW_STH_RES_TYPE` `OW_STH_RES_AMOUNT`（偷来的抗力） `OW_STH_SR_END` `OW_STH_SR_AMOUNT`（偷来的法术抗力） `OW_STH_SIGHT_END`（秘法视觉到期） `OW_STH_N` `OW_STH_`（窃得法术几份，各份 `OW_STH_<i>_<栏>`）
 `OW_TURNED` `OW_COWER` `OW_COMMANDED`（效果标签：被驱散、畏缩、被控制，`Combat/ForkTurning.cs`） `OW_FORECAST_AT`（上次预测天气的游戏时间，浮点）
 NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（生存的用途）；区域天气 `AreaEnvironment.Forecast`（预报好的天气，`WeatherSystem.Roll` 依序取用）
-开关总览（ClassPanels.Switches.cs，职业开关脚本写）：`OW_SHARE_ONTO`（射程“自身”的法术改施在伙伴身上，`zh_cl_ah_onto`）；其余开关读各规则自己的变量。
+开关总览（ClassPanels.Switches.cs，职业开关脚本写）：OW_SHARE_ONTO（射程“自身”的法术改施在伙伴身上，`zh_cl_ah_onto`；变量登记见“复制异能、心灵传话、灵晶”）；其余开关读各规则自己的变量。
 
 ## 资料表
 
