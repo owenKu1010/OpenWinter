@@ -140,6 +140,9 @@ public partial class ModuleBrowser : VBoxContainer
     string? AssetPath(string rel) =>
         rel.Length == 0 ? null : System.IO.Path.Combine(Paths.Paths.GameRoot, "data", "nwm", rel.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
+    static bool IsTutorial(FrontEndContent.ModuleInfo m) =>
+        m.FileName.Equals("OW_Academy", StringComparison.OrdinalIgnoreCase);
+
     void BuildCards()
     {
         var (normal, hover, selected) = FrontEndUi.CardStyles(8);
@@ -175,11 +178,13 @@ public partial class ModuleBrowser : VBoxContainer
             var name = Ui.Text(cardName, Ui.TextStyle.Strong, Palette.Text, Palette.FontBody + 1);
             name.ClipText = true;
             text.AddChild(name);
+            bool tutor = !m.Official && IsTutorial(m);
             var caption = Ui.Text(
-                m.Synthetic ? "Campaign · all chapters"
+                tutor ? "Tutorial module (OW_Academy)"
+                : m.Synthetic ? "Campaign · all chapters"
                 : m.Official ? "Official chapter"
                 : System.IO.Directory.Exists(m.Path) ? "Module folder" : "Module file",
-                Ui.TextStyle.Caption, Palette.TextMuted);
+                Ui.TextStyle.Caption, tutor ? Palette.AccentBright : Palette.TextMuted);
             caption.ClipText = true;
             text.AddChild(caption);
             row.AddChild(text);
@@ -242,6 +247,20 @@ public partial class ModuleBrowser : VBoxContainer
 
         var official = _modules.Where(m => m.Official).ToList();
         var custom = _modules.Where(m => !m.Official).ToList();
+
+        // The tutorial module sits above everything, outside the folded "Local modules", with a line pointing at
+        // it. Its file and module name stay plain ASCII (other names have failed to save), so the title is ours.
+        var tutorial = custom.FirstOrDefault(IsTutorial);
+        if (tutorial != null)
+        {
+            custom.Remove(tutorial);
+            tutorial.DisplayTitle = UiLanguage.T("★ Start here: tutorial and test grounds");
+            tutorial.DisplayDesc = UiLanguage.T("New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.");
+            var hint = Ui.Text(UiLanguage.T("▼ First time playing? Click this one first!"), Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontBody + 4);
+            _list.AddChild(hint);
+            AddCard(tutorial, _list);
+            _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+        }
 
         // 折叠标题
         Button Fold(string key, string title, VBoxContainer body, int fontSize, bool framed = false, bool openByDefault = false)
@@ -469,7 +488,7 @@ public partial class ModuleBrowser : VBoxContainer
             }
         }
 
-        if (_modules.Count > 0) Select(official.Count > 0 ? official[0] : _modules[0]);
+        if (_modules.Count > 0) Select(tutorial ?? (official.Count > 0 ? official[0] : _modules[0]));
     }
 
     /// <summary>Rebuilds the list after the player starred or regrouped something.</summary>

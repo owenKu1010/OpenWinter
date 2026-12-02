@@ -22,6 +22,11 @@ public partial class NewsScroll : VBoxContainer
     /// <summary>Newest first: (version, date, highlights). Older releases are on the GitHub releases page.</summary>
     public static readonly (string Version, string Date, string[] Items)[] Changelog =
     {
+        ("v0.2.0-zh.9", "2026-12-03", new[]
+        {
+            "临时更新：建角的「已完善职业」「已完善种族」分页补齐，魂之弓、盗法者和新增种族现在都列得到。",
+            "训练场模组加了中文提示卡，提醒进场先点它。",
+        }),
         ("v0.2.0-zh.8", "2026-12-03", new[]
         {
             "队友操作：可直接操作跟班、动物伙伴、魔宠和召唤生物（默认关，预览）。",
