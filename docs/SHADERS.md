@@ -28,9 +28,9 @@ parameter float tint 1.0 0.5 0.25 1.0
 - Each `parameter` sets the shader uniform of that name (`float` with one to four values, `int`).
 - An MTR without custom shaders still gives the mesh its `texture0`.
 - A mesh that has a `materialname` is drawn with that MTR, whatever its bitmap.
-- An MTR without custom shaders gives creatures (and what they wear and hold) its `texture1` as their normal map, when
+- An MTR without custom shaders gives the mesh its `texture1` as its normal map, when
   the mesh was made for one (compiled with tangents, or a `renderhint` starting with "Normal"). BC5 ("ATI2") DDS files are read.
-  Tiles, placeables and items on the ground have no normal mapping yet, and `texture2` (specular) and `texture3` (roughness) are not used.
+  `texture2` (specular) and `texture3` (roughness) are not used.
 - A body or armour part with a palette texture (PLT) uses the MTR named after its PLT. Its `texture0` is the part's
   tinted texture, which keeps the palette's alpha (`texture0.a`, the environment-map mask), so a shader can
   recognise texels by the palette row a colour index picked.
