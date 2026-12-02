@@ -148,6 +148,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (info.PreCastDone && caster is Creature sacrificer) Rules.ForkSpellRites.AfterImpact(_world, sacrificer, info.SpellId);
         Rules.ForkSenseSpells.SpellUsed(_world, caster, info.SpellId);
+        Rules.ForkTraces.SpellUsed(_world, caster, info.SpellId, _world.Get(info.Target));
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)

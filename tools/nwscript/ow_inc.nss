@@ -3185,3 +3185,90 @@ int OW_GetGraftMissingSpell(object oMaker, int nGraft)
     NWNXCall("NWNX_OpenWinter", "GraftMissingSpell");
     return NWNXPopInt();
 }
+
+// ---------------------------------------------------------------- recent deeds (requests 253, 254, 255)
+// The engine records who did what, where and when. An area keeps what happened in it, a creature what it did and what
+// was done to it, an item every creature that got it and lost it (it carries them as it changes hands). Kept per
+// object: the newest OW_TRACE_MAX (module int, default 100) no older than OW_TRACE_HOURS game hours (default 24).
+// Module int OW_TRACE_OFF = 1 records nothing. Old saves and old engines: none.
+const int OW_TRACE_ALL = 0;
+const int OW_TRACE_TELEPORT = 1;    // a teleport (not a walk through a door or transition); From: left, To: went
+const int OW_TRACE_ENTER = 2;       // came into an area
+const int OW_TRACE_LEAVE = 4;       // left an area
+const int OW_TRACE_ATTACK = 8;      // attacked Other (once per pair per 30 seconds)
+const int OW_TRACE_SPELL = 16;      // a spell or power took effect: Value the spells.2da row, Other its target
+const int OW_TRACE_ACQUIRE = 32;    // got an item: Other whom or what from (invalid: made); on a creature, Other the item
+const int OW_TRACE_LOSE = 64;       // lost an item (Other the item)
+const int OW_TRACE_CUSTOM = 128;    // a script's own (OW_AddTrace): Value its number, Text its words
+
+// How many entries oObject (an area, creature or item) keeps of the kinds nKinds (bits, OW_TRACE_ALL any), no older than
+// fSeconds (0.0: all kept).
+int OW_TraceCount(object oObject, int nKinds = OW_TRACE_ALL, float fSeconds = 0.0)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nKinds);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "TraceCount");
+    return NWNXPopInt();
+}
+
+// The teleports from or to oArea in the last fSeconds (detect teleportation). Read each with OW_Trace.
+int OW_RecentTeleports(object oArea, float fSeconds)
+{
+    return OW_TraceCount(oArea, OW_TRACE_TELEPORT, fSeconds);
+}
+
+// Reads entry nIndex (0 the newest) of those OW_TraceCount counts with the same arguments, and returns its kind
+// (0: none). Its parts are then in OW_TraceAge() ... OW_TraceText() until the next OW_Trace.
+int OW_Trace(object oObject, int nIndex, int nKinds = OW_TRACE_ALL, float fSeconds = 0.0)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nIndex);
+    NWNXPushInt(nKinds);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Trace");
+    object oM = GetModule();
+    int nKind = NWNXPopInt();
+    SetLocalFloat(oM, "OW_TRACE_PICK_AGE", NWNXPopFloat());
+    SetLocalObject(oM, "OW_TRACE_PICK_ACTOR", NWNXPopObject());
+    SetLocalString(oM, "OW_TRACE_PICK_ACTOR_NAME", NWNXPopString());
+    SetLocalInt(oM, "OW_TRACE_PICK_RACE", NWNXPopInt());
+    SetLocalInt(oM, "OW_TRACE_PICK_GENDER", NWNXPopInt());
+    SetLocalInt(oM, "OW_TRACE_PICK_YEARS", NWNXPopInt());
+    SetLocalObject(oM, "OW_TRACE_PICK_OTHER", NWNXPopObject());
+    SetLocalString(oM, "OW_TRACE_PICK_OTHER_NAME", NWNXPopString());
+    SetLocalInt(oM, "OW_TRACE_PICK_VALUE", NWNXPopInt());
+    SetLocalLocation(oM, "OW_TRACE_PICK_FROM", NWNXPopLocation());
+    SetLocalLocation(oM, "OW_TRACE_PICK_TO", NWNXPopLocation());
+    SetLocalString(oM, "OW_TRACE_PICK_TEXT", NWNXPopString());
+    return nKind;
+}
+
+// How long ago, in seconds (game time; an hour is the module's minutes per hour).
+float OW_TraceAge() { return GetLocalFloat(GetModule(), "OW_TRACE_PICK_AGE"); }
+// Who did it, and its name, racialtypes row, gender and age in years then (-1: not a creature). The object may be gone.
+object OW_TraceActor() { return GetLocalObject(GetModule(), "OW_TRACE_PICK_ACTOR"); }
+string OW_TraceActorName() { return GetLocalString(GetModule(), "OW_TRACE_PICK_ACTOR_NAME"); }
+int OW_TraceActorRace() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_RACE"); }
+int OW_TraceActorGender() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_GENDER"); }
+int OW_TraceActorAge() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_YEARS"); }
+// The other one (see the kinds above) and its name then.
+object OW_TraceOther() { return GetLocalObject(GetModule(), "OW_TRACE_PICK_OTHER"); }
+string OW_TraceOtherName() { return GetLocalString(GetModule(), "OW_TRACE_PICK_OTHER_NAME"); }
+int OW_TraceValue() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_VALUE"); }
+// Where it happened (a teleport: where it left from), and a teleport's destination (trace teleport: jump there).
+location OW_TraceFrom() { return GetLocalLocation(GetModule(), "OW_TRACE_PICK_FROM"); }
+location OW_TraceTo() { return GetLocalLocation(GetModule(), "OW_TRACE_PICK_TO"); }
+string OW_TraceText() { return GetLocalString(GetModule(), "OW_TRACE_PICK_TEXT"); }
+
+// Records a deed of the module's own (OW_TRACE_CUSTOM) on oActor, its area and oOther: a conversation, a death, a
+// promise... OW_YES kept, OW_NO not (no actor, or OW_TRACE_OFF), OW_OLD_ENGINE.
+int OW_AddTrace(object oActor, int nNumber, string sText = "", object oOther = OBJECT_INVALID)
+{
+    NWNXPushObject(oActor);
+    NWNXPushInt(nNumber);
+    NWNXPushString(sText);
+    NWNXPushObject(oOther);
+    NWNXCall("NWNX_OpenWinter", "AddTrace");
+    return NWNXPopInt();
+}

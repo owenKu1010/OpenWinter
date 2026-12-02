@@ -61,7 +61,7 @@ public static partial class OpenWinterPlugin
         w.After(duration, () =>
         {
             // Gone, dead or taken elsewhere in flight: it does not land.
-            if (w.Get(id) is Creature { IsDead: false } flyer && flyer.Area == area) w.Jump(flyer, landing);
+            if (w.Get(id) is Creature { IsDead: false } flyer && flyer.Area == area) w.Jump(flyer, landing, teleport: false);
         });
         n.Push(duration);
     }
