@@ -78,6 +78,7 @@ public sealed class AreaLoader
         foreach (var s in git.GetList("StoreList")) AddStore(area, s);
         foreach (var s in git.GetList("Creature List")) AddCreature(area, s);
         foreach (var s in git.GetList("List")) AddItem(area, s);
+        foreach (var s in git.GetList("AreaEffectList")) AddAreaEffect(area, s);
         return area;
     }
 
@@ -193,6 +194,26 @@ public sealed class AreaLoader
             AddWalkmesh(area.Walkmesh, pwk, Placement(position, bearing), onlyWalkmeshNodes: false, owner: (int)p.Id);
         }
         return p;
+    }
+
+    /// <summary>
+    /// An area of effect placed at a location, from a saved GIT: placed again by its own effect for the time it had
+    /// left, a shield with what it still soaks up. Attached ones (no saved effect) come back with their host's effects.
+    /// </summary>
+    void AddAreaEffect(Area area, GffStruct s)
+    {
+        if (s.GetStruct(SaveGames.AuroraSaveResources.PlacedEffectField) is not { } saved) return;
+        if (Persistence.NativeEffects.Read(_world, saved, out _) is not { } e) return;
+        float duration = s.GetFloat("Duration");
+        var pos = new Vector3(s.GetFloat("XPosition"), s.GetFloat("YPosition"), s.GetFloat("ZPosition"));
+        float facing = MathF.Atan2(s.GetFloat("YOrientation"), s.GetFloat("XOrientation"));
+        var aoe = _world.System<Rules.EffectSystem>().CreateAreaOfEffect(e, area, pos, facing, null,
+            duration > 0 ? _world.RuleTime + duration : 0);
+        if (aoe == null) return;
+        aoe.PlacedBy = e;
+        if (s.Has(SaveGames.AuroraSaveResources.AbsorbLeftField))
+            aoe.AbsorbLeft = (int)s.GetInt(SaveGames.AuroraSaveResources.AbsorbLeftField);
+        Loaded?.Invoke(aoe, s);
     }
 
     void AddPlaceable(Area area, GffStruct s) =>

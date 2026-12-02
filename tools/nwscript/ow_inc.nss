@@ -981,3 +981,183 @@ int OW_EndCondition(object oCreature, string sKind, object oBy = OBJECT_INVALID)
     NWNXCall("NWNX_OpenWinter", "EndCondition");
     return NWNXPopInt();
 }
+
+// ---------------------------------------------------------------- sized areas of effect (ApiLevel 8)
+
+const int OW_AOE_SHAPE_CIRCLE    = 1;
+const int OW_AOE_SHAPE_RECTANGLE = 2;
+const int OW_AOE_SHAPE_CELLS     = 3;
+
+// Gives an EffectAreaOfEffect its own size instead of the fixed vfx_persistent.2da one (PnP rules; the classic
+// rules keep the table's size). Metres (FeetToMeters for the book's feet).
+//   OW_AOE_SHAPE_CIRCLE:    fSize = radius.
+//   OW_AOE_SHAPE_RECTANGLE: fSize = length along the facing, fWidth = width across it.
+//   OW_AOE_SHAPE_CELLS:     fSize = a square's side; sCells = "x,y;x,y" in squares from the centre, x along the
+//                           facing and y across it ("0,0;1,0;2,0": three squares in a row ahead).
+// The engine still draws the table's visual effect. On an old engine, or a size of 0, eAoE comes back as it was.
+effect OW_ShapeAreaOfEffect(effect eAoE, int nShape, float fSize, float fWidth = 0.0, string sCells = "")
+{
+    NWNXPushEffect(eAoE);
+    NWNXPushInt(nShape);
+    NWNXPushFloat(fSize);
+    NWNXPushFloat(fWidth);
+    NWNXPushString(sCells);
+    NWNXCall("NWNX_OpenWinter", "ShapeAreaOfEffect");
+    if (NWNXPopInt() != OW_YES) return eAoE;
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------- hidden areas of effect (ApiLevel 8)
+
+// Hides an EffectAreaOfEffect until a Search check against nDC finds it (PnP rules; the classic rules: always seen).
+// Its creator and the creator's party know it from the start; other players' sides search it like a trap (every
+// round within reach, half the skill outside detect mode). What it does to those inside is unchanged. Works with
+// OW_ShapeAreaOfEffect in either order. On an old engine, or nDC 0, eAoE comes back as it was.
+effect OW_HideAreaOfEffect(effect eAoE, int nDC)
+{
+    NWNXPushEffect(eAoE);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "HideAreaOfEffect");
+    if (NWNXPopInt() != OW_YES) return eAoE;
+    return NWNXPopEffect();
+}
+
+// Whether oCreature's side knows oAoE is there: OW_YES, OW_NO, OW_OLD_ENGINE. An area of effect in plain sight: OW_YES.
+int OW_AreaOfEffectKnown(object oAoE, object oCreature)
+{
+    NWNXPushObject(oAoE);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "AreaOfEffectKnown");
+    return NWNXPopInt();
+}
+
+// Shows a hidden oAoE to oCreature, its player and their associates (a detect magic, a rogue's find told by
+// script); OW_YES when they didn't know it before.
+int OW_RevealAreaOfEffect(object oAoE, object oCreature)
+{
+    NWNXPushObject(oAoE);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RevealAreaOfEffect");
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------- shielding areas of effect (ApiLevel 8)
+
+// Gives an EffectAreaOfEffect a shared pool of nPoints that soaks up damage from outside it for everyone inside
+// (the holy guardian's area holy shield, Draconomicon p.97: 10 per class level). Only damage whose source stands
+// outside the area is taken, after the target's own resistances and reduction; those inside can strike out, and harm
+// from inside or with no source passes. Applied at a location it stays put; applied to a willing creature or an
+// object it follows it. When the pool runs dry, or the time runs out, the area ends. Works with
+// OW_ShapeAreaOfEffect and OW_HideAreaOfEffect. On an old engine, or nPoints 0, eAoE comes back as it was.
+effect OW_ShieldAreaOfEffect(effect eAoE, int nPoints)
+{
+    NWNXPushEffect(eAoE);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "ShieldAreaOfEffect");
+    if (NWNXPopInt() != OW_YES) return eAoE;
+    return NWNXPopEffect();
+}
+
+// The points oAoE's shared pool still soaks up (0: none, or not a shield).
+int OW_AreaOfEffectAbsorbLeft(object oAoE)
+{
+    NWNXPushObject(oAoE);
+    NWNXCall("NWNX_OpenWinter", "AreaOfEffectAbsorbLeft");
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------- familiar bond (ApiLevel 8)
+
+// PHB 3.5 p.52-53 familiar abilities, also the arcane hierophant's companion (PnP rules; data sets the locals):
+//   OW_EMPATHIC_LINK = 1 on the master: the engine tells the master when the familiar or companion drops below half
+//     its hit points, is charmed, dominated or frightened, or gets out of range (another area or over a mile). NWNX
+//     event OW_ON_EMPATHIC_LINK on the associate: MASTER, REASON (HURT, CHARMED, DOMINATED, FRIGHTENED, FAR); skip it
+//     to drop the default line.
+//   OW_SPEAK_MASTER = 1 on the associate: what it says only its master understands; others hear an animal.
+//   OW_SPEAK_KIND on a creature: whom it can talk with, a RACIAL_TYPE_* or OW_SPEAK_KIND_APPEARANCE + an appearance
+//     (a speak with animals spell sets RACIAL_TYPE_ANIMAL).
+const int OW_SPEAK_KIND_APPEARANCE = 1000;
+
+// Whether oTalker can talk with oTarget (either one's OW_SPEAK_KIND fits the other, or one is the other's associate):
+// OW_YES, OW_NO, OW_OLD_ENGINE.
+int OW_CanSpeakWith(object oTalker, object oTarget)
+{
+    NWNXPushObject(oTalker);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "CanSpeakWith");
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------- aboleth: ability focus, slime, glyph cost (ApiLevel 8)
+
+// Ability Focus on a special ability (MM 3.5 p.303) and the feats that add to one (Quickslime +2 to SLIME): table
+// fork_abilityfocus (Feat Ability Bonus) plus the creature's local OW_ABILITY_DC_<ABILITY>. Slime (MM 3.5 p.8-9, PnP
+// rules): a failed Fortitude save transforms the target over 1d4+1 minutes (rounds when quick); then natural armor -1
+// (not below 0) and 1d12 damage every 10 minutes out of water (swimming, or OW_SLIME_MOIST = 1 on the creature or its
+// area, keeps it moist). Remove disease cures it before the change completes, heal and mass heal at any time. NWNX
+// event OW_ON_ABOLETH_SLIME on the creature: STAGE (AFFLICTED, TRANSFORMED, DRY, CURED), BY; skip DRY to drop the damage.
+// Item-creation cost by feat: table fork_craftcost (Feat Kind Percent) plus the local OW_CRAFT_COST_<KIND> (a percent).
+const string OW_ABILITY_SLIME = "SLIME";
+const string OW_CRAFT_ABOLETH_GLYPH = "ABOLETH_GLYPH";
+const int OW_SLIME_NONE = 0;
+const int OW_SLIME_TRANSFORMING = 1;
+const int OW_SLIME_TRANSFORMED = 2;
+
+// What oCreature's feats (fork_abilityfocus) and local OW_ABILITY_DC_<sAbility> add to that special ability's DC.
+int OW_AbilityDcBonus(object oCreature, string sAbility)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sAbility);
+    NWNXCall("NWNX_OpenWinter", "AbilityDcBonus");
+    return NWNXPopInt();
+}
+
+// A slime blow: oTarget saves (Fortitude, nDC plus oSource's OW_AbilityDcBonus for SLIME) or starts to transform
+// (bQuick: Quickslime's rounds instead of minutes). Returns 1 afflicted, 0 saved, -1 no effect (classic rules, already slimed).
+int OW_AbolethSlime(object oTarget, object oSource, int nDC, int bQuick = FALSE)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oSource);
+    NWNXPushInt(nDC);
+    NWNXPushInt(bQuick);
+    NWNXCall("NWNX_OpenWinter", "AbolethSlime");
+    return NWNXPopInt();
+}
+
+// Cures oCreature's slime: bComplete (heal, mass heal) at any stage, otherwise only before the change completes. OW_YES when cured.
+int OW_CureAbolethSlime(object oCreature, int bComplete = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bComplete);
+    NWNXCall("NWNX_OpenWinter", "CureAbolethSlime");
+    return NWNXPopInt();
+}
+
+// OW_SLIME_NONE, OW_SLIME_TRANSFORMING or OW_SLIME_TRANSFORMED.
+int OW_AbolethSlimeStage(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "AbolethSlimeStage");
+    return NWNXPopInt();
+}
+
+// The percent of the usual gold and XP oCreature pays to craft sKind (100: the usual; Glyph Mastery: 75).
+int OW_CraftCostPercent(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "CraftCostPercent");
+    return NWNXPopInt();
+}
+
+// What crafting an aboleth glyph (base price caster level x spell level x 1,000 gp) costs oCrafter: gold (half), or
+// with bXp the XP (1/25), times its OW_CraftCostPercent for OW_CRAFT_ABOLETH_GLYPH.
+int OW_AbolethGlyphCost(object oCrafter, int nCasterLevel, int nSpellLevel, int bXp = FALSE)
+{
+    NWNXPushObject(oCrafter);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSpellLevel);
+    NWNXPushInt(bXp);
+    NWNXCall("NWNX_OpenWinter", "AbolethGlyphCost");
+    return NWNXPopInt();
+}

@@ -528,6 +528,80 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 
+    /// <summary>ShapeAreaOfEffect (push the effect, the shape, two sizes in metres, the cells; pops OW_YES then the sized effect, or OW_NO).</summary>
+    [NwnxFunc("OpenWinter", "ShapeAreaOfEffect")]
+    static void ShapeAreaOfEffect(NwnxCall n)
+    {
+        string cells = n.PopString();
+        float b = n.PopFloat(), a = n.PopFloat();
+        int shape = n.PopInt();
+        var e = n.PopEffect();
+        if (e != null && Rules.ForkAreaShapes.Shape(e, shape, a, b, cells) is { } sized)
+        {
+            n.Push(new NwnxValue(NwnxType.Effect, sized));
+            n.Push(1);
+        }
+        else n.Push(2);
+    }
+
+    /// <summary>HideAreaOfEffect (push the effect, the Search DC; pops OW_YES then the marked effect, or OW_NO).</summary>
+    [NwnxFunc("OpenWinter", "HideAreaOfEffect")]
+    static void HideAreaOfEffect(NwnxCall n)
+    {
+        int dc = n.PopInt();
+        var e = n.PopEffect();
+        if (e != null && Rules.ForkHiddenAreas.Hide(e, dc) is { } hidden)
+        {
+            n.Push(new NwnxValue(NwnxType.Effect, hidden));
+            n.Push(1);
+        }
+        else n.Push(2);
+    }
+
+    /// <summary>AreaOfEffectKnown (push the area of effect, the creature; pops OW_YES when its side knows it is there).</summary>
+    [NwnxFunc("OpenWinter", "AreaOfEffectKnown")]
+    static void AreaOfEffectKnown(NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(n.PopObject() is AreaOfEffect a && c != null && Rules.ForkHiddenAreas.Known(n.World, a, c) ? 1 : 2);
+    }
+
+    /// <summary>RevealAreaOfEffect (push the area of effect, the creature; pops OW_YES when it didn't know it before).</summary>
+    [NwnxFunc("OpenWinter", "RevealAreaOfEffect")]
+    static void RevealAreaOfEffect(NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(n.PopObject() is AreaOfEffect a && c != null && Rules.ForkHiddenAreas.Found(n.World, a, c) ? 1 : 2);
+    }
+
+    /// <summary>ShieldAreaOfEffect (push the effect, the shared points; pops OW_YES then the marked effect, or OW_NO).</summary>
+    [NwnxFunc("OpenWinter", "ShieldAreaOfEffect")]
+    static void ShieldAreaOfEffect(NwnxCall n)
+    {
+        int points = n.PopInt();
+        var e = n.PopEffect();
+        if (e != null && Rules.ForkAreaShields.Shield(e, points) is { } shield)
+        {
+            n.Push(new NwnxValue(NwnxType.Effect, shield));
+            n.Push(1);
+        }
+        else n.Push(2);
+    }
+
+    /// <summary>AreaOfEffectAbsorbLeft (push the area of effect; pops the points its shared pool still soaks up, 0 for none).</summary>
+    [NwnxFunc("OpenWinter", "AreaOfEffectAbsorbLeft")]
+    static void AreaOfEffectAbsorbLeft(NwnxCall n) =>
+        n.Push(n.PopObject() is AreaOfEffect a && !a.IsDestroyed ? a.AbsorbLeft : 0);
+
+    /// <summary>CanSpeakWith (push the talker, the target; pops OW_YES when they can talk through OW_SPEAK_KIND or the bond).</summary>
+    [NwnxFunc("OpenWinter", "CanSpeakWith")]
+    static void CanSpeakWith(NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var talker = n.PopObject<Creature>();
+        n.Push(talker != null && target != null && Rules.ForkFamiliarBond.CanSpeakWith(talker, target) ? 1 : 2);
+    }
+
     /// <summary>HasCondition (push the creature, the kind; pops OW_YES or OW_NO).</summary>
     [NwnxFunc("OpenWinter", "HasCondition")]
     static void HasCondition(NwnxCall n)
@@ -543,5 +617,54 @@ public static partial class OpenWinterPlugin
         var by = n.PopObject();
         string kind = n.PopString();
         n.Push(n.PopObject() is { } o && Rules.ForkConditions.End(n.World, o, kind, "SCRIPT", by) ? 1 : 2);
+    }
+
+    /// <summary>AbilityDcBonus (push the creature, the special ability's name; pops what fork_abilityfocus and OW_ABILITY_DC_ add to its DC).</summary>
+    [NwnxFunc("OpenWinter", "AbilityDcBonus")]
+    static void AbilityDcBonus(NwnxCall n)
+    {
+        string ability = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAboleth.DcBonus(n.World, c, ability) : 0);
+    }
+
+    /// <summary>AbolethSlime (push the target, the source, the DC, quick; pops 1 afflicted, 0 saved, -1 no effect).</summary>
+    [NwnxFunc("OpenWinter", "AbolethSlime")]
+    static void AbolethSlime(NwnxCall n)
+    {
+        bool quick = n.PopInt() != 0;
+        int dc = n.PopInt();
+        var source = n.PopObject();
+        n.Push(n.PopObject<Creature>() is { } t ? Rules.ForkAboleth.Afflict(n.World, t, source, dc, quick) : -1);
+    }
+
+    /// <summary>CureAbolethSlime (push the creature, complete; pops OW_YES when cured).</summary>
+    [NwnxFunc("OpenWinter", "CureAbolethSlime")]
+    static void CureAbolethSlime(NwnxCall n)
+    {
+        bool complete = n.PopInt() != 0;
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkAboleth.Cure(n.World, c, complete) ? 1 : 2);
+    }
+
+    /// <summary>AbolethSlimeStage (push the creature; pops 0 none, 1 transforming, 2 transformed).</summary>
+    [NwnxFunc("OpenWinter", "AbolethSlimeStage")]
+    static void AbolethSlimeStage(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAboleth.SlimeStage(c) : 0);
+
+    /// <summary>CraftCostPercent (push the creature, the kind; pops the percent of the usual gold and XP it pays).</summary>
+    [NwnxFunc("OpenWinter", "CraftCostPercent")]
+    static void CraftCostPercent(NwnxCall n)
+    {
+        string kind = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAboleth.CostPercent(n.World, c, kind) : 100);
+    }
+
+    /// <summary>AbolethGlyphCost (push the crafter, caster level, spell level, xp; pops the gold, or with xp the XP, it costs).</summary>
+    [NwnxFunc("OpenWinter", "AbolethGlyphCost")]
+    static void AbolethGlyphCost(NwnxCall n)
+    {
+        bool xp = n.PopInt() != 0;
+        int spellLevel = n.PopInt(), casterLevel = n.PopInt();
+        var c = n.PopObject<Creature>();
+        n.Push(c != null ? Rules.ForkAboleth.GlyphCost(n.World, c, casterLevel, spellLevel, xp)
+            : (int)Math.Ceiling(Rules.ForkAboleth.GlyphPrice(casterLevel, spellLevel) / (xp ? 25.0 : 2.0)));
     }
 }
