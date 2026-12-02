@@ -199,6 +199,8 @@ public partial class EditorScreen : Control
         _view.AddChild(ScriptPanel()); // over the area while a script is edited
         _view.AddChild(DialogPanel()); // or a conversation
         _view.AddChild(JournalPanel()); // or the journal
+        _view.AddChild(StorePanel()); // or a store's goods
+        _view.AddChild(EncounterPanel()); // or an encounter's creatures
         return _view;
     }
 

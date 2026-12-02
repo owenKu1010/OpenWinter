@@ -144,6 +144,8 @@ public partial class EditorScreen
         _entryRow = null;
         ClearEdit();
         RefreshObjectTools();
+        RefreshStoreTools();
+        RefreshEncounterTools();
         _propertyTitle.Text = title;
         _propertyTitle.TooltipText = title;
         return _properties.CreateItem();
@@ -163,6 +165,8 @@ public partial class EditorScreen
         _shownTitle = title;
         _shownNode = node;
         AddFields(root, node);
+        RefreshStoreTools();
+        RefreshEncounterTools();
     }
 
     void AddFields(TreeItem parent, GffStruct node)
@@ -471,6 +475,8 @@ public partial class EditorScreen
         SyncArea(); // the shown area changed size, or is gone
         SyncScripts(); // a script's stored text changed, or the script is gone
         SyncDialogs(); // a conversation's lines changed, or the conversation is gone
+        SyncStore();
+        SyncEncounter();
         SyncJournal(); // quests or entries came or went, or the journal itself
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();

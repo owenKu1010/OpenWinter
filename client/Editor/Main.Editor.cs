@@ -105,6 +105,7 @@ public partial class Main
         if (_args.ContainsKey("editor-dialogs")) await CaptureEditorDialogs(dir, editor, stage);
         if (_args.ContainsKey("editor-journal")) await CaptureEditorJournal(dir, editor, stage);
         if (_args.ContainsKey("editor-rename")) await CaptureEditorRename(dir, editor, stage);
+        if (_args.ContainsKey("editor-store")) await CaptureEditorStore(dir, editor, stage);
 
         if (_args.ContainsKey("editor-save"))
         {
@@ -129,7 +130,7 @@ public partial class Main
                 await Shot(dir, "editor_5b_saved_again");
             }
             if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs")
-                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename"))
+                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
@@ -437,6 +438,64 @@ public partial class Main
         _editorStage?.QueueFree();
         _editor = null;
         _editorStage = null;
-        ShowMainMenu();
+        if (_toolset) ShowEditorChooser();
+        else ShowMainMenu();
+    }
+
+    // ---- the editor on its own (--toolset) ----
+
+    bool _toolset;
+    Control? _chooser;
+
+    /// <summary>
+    /// The editor as a program of its own, without the game's main menu: --toolset shows the
+    /// modules to choose from, --toolset with a path or a module's name opens that module.
+    /// Closing the editor comes back to the modules; Quit there ends the program.
+    /// </summary>
+    void ShowToolset(string module)
+    {
+        _toolset = true;
+        GetWindow().Title = UI.Kit.UiLanguage.T("OpenWinter module editor");
+        if (module != "true") ShowEditor(module);
+        else ShowEditorChooser();
+        if (_args.TryGetValue("toolset-capture", out var dir)) _ = CaptureToolset(dir);
+    }
+
+    void ShowEditorChooser()
+    {
+        _chooser?.QueueFree();
+        var chooser = _chooser = new Control { Name = "EditorChooser", Theme = UI.Kit.GameTheme.Theme };
+        chooser.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        chooser.AddChild(new ColorRect { Color = UI.Kit.Palette.Bg1, AnchorRight = 1, AnchorBottom = 1 });
+        var margin = new MarginContainer { AnchorRight = 1, AnchorBottom = 1 };
+        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride("margin_" + side, 48);
+        foreach (string side in new[] { "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 32);
+        chooser.AddChild(margin);
+        var col = UI.Kit.Ui.VBox(UI.Kit.Palette.Space3);
+        margin.AddChild(col);
+        var browser = new UI.FrontEnd.ModuleBrowser
+        {
+            Paths = new UI.FrontEnd.GamePathsHolder { Paths = _paths, Config = _cfg }, PlayText = "Edit", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Heading = ("Module editor", "Choose a module to edit", "The game's own modules open to look at only; yours can be changed and saved"),
+            Play = m => { chooser.QueueFree(); if (_chooser == chooser) _chooser = null; ShowEditor(m.Path); },
+        };
+        col.AddChild(browser);
+        var row = UI.Kit.Ui.HBox(UI.Kit.Palette.Space2);
+        row.Alignment = BoxContainer.AlignmentMode.End;
+        var quit = UI.Kit.Ui.Button("Quit", () => GetTree().Quit());
+        quit.CustomMinimumSize = new Vector2(120, 38);
+        row.AddChild(quit);
+        col.AddChild(row);
+        _frontLayer.AddChild(chooser);
+    }
+
+    /// <summary>Development (--toolset-capture dir): the modules to choose from, then the program ends.</summary>
+    async Task CaptureToolset(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        await Wait(4);
+        await Shot(dir, "toolset_1_modules");
+        GD.Print($"[editor] toolset: title '{GetWindow().Title}', modules shown {_chooser != null}, editor open {_editor != null}");
+        GetTree().Quit();
     }
 }

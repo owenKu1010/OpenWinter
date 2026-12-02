@@ -136,12 +136,29 @@ public static class JournalEdit
     public static (List<IEditCommand> Commands, int Lines, int Dialogs) Retag(ModuleFile module, byte[] from, byte[] to, string label)
     {
         var parts = new List<IEditCommand>();
-        int lines = 0, dialogs = 0;
-        if (from.Length == 0) return (parts, 0, 0);
-        byte[] lower = from.Select(Lower).ToArray();
-        foreach (var item in module.Archive.Items.ToList())
+        var dialogs = new HashSet<ErfItem>();
+        foreach (var (item, _, _, line) in Calling(module, from))
         {
-            if (item.Type != DialogEdit.Dlg) continue;
+            parts.Add(new SetFieldCommand(line, LineQuest, GffType.String, to, label));
+            dialogs.Add(item);
+        }
+        return (parts, parts.Count, dialogs.Count);
+    }
+
+    static byte Lower(byte b) => b is >= (byte)'A' and <= (byte)'Z' ? (byte)(b | 0x20) : b;
+
+    /// <summary>
+    /// Every conversation line of the module whose Quest is the tag (capitals and small
+    /// letters alike): its conversation, whether it is an answer of the player, its place in
+    /// the list of such lines, and the line. Only conversations whose bytes have the tag
+    /// are opened as trees.
+    /// </summary>
+    static IEnumerable<(ErfItem Item, bool Reply, int Index, GffStruct Line)> Calling(ModuleFile module, byte[] tag)
+    {
+        if (tag.Length == 0) yield break;
+        byte[] lower = tag.Select(Lower).ToArray();
+        foreach (var item in module.Archive.Items.Where(i => i.Type == DialogEdit.Dlg).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList())
+        {
             var doc = module.Opened(item);
             if (doc == null)
             {
@@ -150,18 +167,52 @@ public static class JournalEdit
                 try { doc = module.Gff(item); }
                 catch (GffFormatException) { continue; }
             }
-            int before = lines;
             foreach (string list in new[] { DialogEdit.Entries, DialogEdit.Replies })
-                foreach (var line in doc.Root.GetList(list))
-                {
-                    if (line.GetRaw(LineQuest) is not { } held || held.Length != lower.Length || !held.Select(Lower).SequenceEqual(lower)) continue;
-                    parts.Add(new SetFieldCommand(line, LineQuest, GffType.String, to, label));
-                    lines++;
-                }
-            if (lines > before) dialogs++;
+            {
+                var lines = doc.Root.GetList(list);
+                for (int i = 0; i < lines.Count; i++)
+                    if (lines[i].GetRaw(LineQuest) is { } held && held.Length == lower.Length && held.Select(Lower).SequenceEqual(lower))
+                        yield return (item, list == DialogEdit.Replies, i, lines[i]);
+            }
         }
-        return (parts, lines, dialogs);
+    }
 
-        static byte Lower(byte b) => b is >= (byte)'A' and <= (byte)'Z' ? (byte)(b | 0x20) : b;
+    /// <summary>
+    /// One place that calls a quest: a conversation line (<c>Node</c> is the line, <c>Place</c>
+    /// its number among the creature's lines or the answers, <c>Entry</c> the entry it sets), or
+    /// a line of a script's source (<c>Place</c> is the line's number from 1, <c>Text</c> the line).
+    /// </summary>
+    public sealed record QuestUse(string File, bool Script, bool Reply, int Place, uint Entry, string Text, GffStruct? Node);
+
+    /// <summary>
+    /// Where the module calls a quest: the conversation lines whose Quest is its tag, then the
+    /// lines of script sources that have the tag between quotes, as AddJournalQuestEntry("tag", …)
+    /// has it. Capitals and small letters count alike, as the game looks a quest up.
+    /// </summary>
+    /// <param name="typed">A script's source as typed and not stored yet, by its name; null where there is none.</param>
+    /// <param name="talk">The talk table, for lines whose text is there.</param>
+    public static List<QuestUse> Uses(ModuleFile module, byte[] tag, Func<string, string?>? typed = null, Func<uint, string?>? talk = null)
+    {
+        var uses = new List<QuestUse>();
+        if (tag.Length == 0) return uses;
+        foreach (var (item, reply, index, line) in Calling(module, tag))
+            uses.Add(new QuestUse(item.Name, false, reply, index, line.GetUInt(LineEntry), module.Text(line.Find("Text")?.Value as GffLocString, talk), line));
+        string quoted = "\"" + module.Text(tag) + "\"";
+        byte[] lower = tag.Select(Lower).ToArray();
+        foreach (var item in module.Archive.Items.Where(i => i.Type == ScriptEdit.Nss).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            string? text = typed?.Invoke(item.Name);
+            if (text == null)
+            {
+                byte[] raw;
+                try { raw = module.Archive.Read(item); }
+                catch (IOException) { continue; }
+                if (!ScriptEdit.HasName(raw, lower)) continue;
+                text = ScriptEdit.Read(module, raw).Text;
+            }
+            foreach (var (at, shown) in ScriptEdit.Find(text, quoted, false))
+                uses.Add(new QuestUse(item.Name, true, false, at, 0, shown, null));
+        }
+        return uses;
     }
 }

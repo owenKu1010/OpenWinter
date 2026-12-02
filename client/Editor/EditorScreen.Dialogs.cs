@@ -157,6 +157,8 @@ public partial class EditorScreen
             if (e is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.Enter or Key.KpEnter }) { _lineText.AcceptEvent(); ApplyLine(); }
         };
         strip.AddChild(_lineText);
+        strip.AddChild(LinePreviewRow());
+        _lineText.TextChanged += RefreshLinePreview;
 
         var row = Ui.HBox(8);
         _lineRow = row;
@@ -335,6 +337,8 @@ public partial class EditorScreen
     void HideDialog()
     {
         HideJournal(); // whatever puts a conversation away puts the journal away too
+        HideStore();
+        HideEncounter();
         if (!_dialogPanel.Visible) return;
         _dialogPanel.Visible = false;
         _dialog = null;
@@ -460,7 +464,23 @@ public partial class EditorScreen
         string title = _dialog + ".dlg";
         if (line == null) ShowStruct(title + "  ·  " + T("the whole conversation"), _dialogDoc.Root);
         else ShowStruct(title + "  ·  " + (line.Entry ? F("creature's line {0}", line.Index) : F("answer {0}", line.Index)), line.Node);
+        RefreshLinePreview();
         RefreshDialogTools();
+    }
+
+    /// <summary>Chooses the row where a line has its own place (not a link to it). False when the tree shows no such row.</summary>
+    bool ChooseLineNode(GffStruct node)
+    {
+        foreach (var item in _lineOrder)
+        {
+            if (!_lineRows.TryGetValue(item.GetInstanceId(), out var line) || line.Link || !ReferenceEquals(line.Node, node)) continue;
+            for (var up = item.GetParent(); up != null; up = up.GetParent()) up.Collapsed = false;
+            item.Select(0);
+            _lines.ScrollToItem(item);
+            LineChosen();
+            return true;
+        }
+        return false;
     }
 
     void LinesKey(InputEvent e)

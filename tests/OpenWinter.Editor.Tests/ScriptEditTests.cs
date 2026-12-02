@@ -263,4 +263,28 @@ public sealed class ScriptEditTests : IDisposable
         Assert.Equal(A("Q_Rats"), entries[0].GetRaw(JournalEdit.LineQuest));
         Assert.Empty(JournalEdit.Retag(module, [], A("x"), "Change journal").Commands);
     }
+
+    [Fact]
+    public void The_places_that_call_a_quest_are_its_conversation_lines_and_the_script_lines_that_quote_it()
+    {
+        var talk = DialogEdit.New();
+        var stack = new CommandStack();
+        stack.Do(DialogEdit.Add(talk, DialogOwner.Start, 0, new GffLocString { Texts = [new GffLocText { Id = 0, Raw = A("Kill the rats.") }] }, "Add line")!.Value.Command);
+        var entry = talk.Root.GetList(DialogEdit.Entries)[0];
+        entry.Set(JournalEdit.LineQuest, GffType.String, A("Q_Rats"));
+        entry.Set(JournalEdit.LineEntry, GffType.Dword, 10u);
+        stack.Do(DialogEdit.Add(talk, DialogOwner.Entry, 0, new GffLocString(), "Add line")!.Value.Command);
+        talk.Root.GetList(DialogEdit.Replies)[0].Set(JournalEdit.LineQuest, GffType.String, A("q_rats2"));
+        string path = Module(("b_talk", DialogEdit.Dlg, talk.ToBytes()), ("a_talk", DialogEdit.Dlg, DialogEdit.New().ToBytes()),
+            ("s2", Nss, A("void main()\n{\n    // q_rats without quotes\n    AddJournalQuestEntry(\"Q_RATS\", 20, GetFirstPC());\n    SetLocalInt(OBJECT_SELF, \"q_rats_done\", 1);\n}")),
+            ("s1", Nss, A("void main() {}")), ("s3", Nss, A("void main() { }")));
+        using var module = ModuleFile.Open(path);
+        var uses = JournalEdit.Uses(module, A("q_rats"), name => name == "s3" ? "int x; // typed\nstring s = \"q_rats\";" : null);
+        Assert.Equal(["b_talk False 0 10 Kill the rats.", "s2 True 4 0 AddJournalQuestEntry(\"Q_RATS\", 20, GetFirstPC());", "s3 True 2 0 string s = \"q_rats\";"],
+            uses.Select(u => $"{u.File} {u.Script} {u.Place} {u.Entry} {u.Text}"));
+        Assert.Same(module.Gff(module.Archive.Find("b_talk", DialogEdit.Dlg)!).Root.GetList(DialogEdit.Entries)[0], uses[0].Node);
+        Assert.Null(module.Opened(module.Archive.Find("a_talk", DialogEdit.Dlg)!)); // never read as a tree
+        Assert.Empty(JournalEdit.Uses(module, []));
+        Assert.Empty(JournalEdit.Uses(module, A("q_none")));
+    }
 }

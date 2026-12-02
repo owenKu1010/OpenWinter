@@ -33,6 +33,13 @@ public partial class EditorScreen
     /// <summary>The row to choose when the tree is built anew: a quest's place, and an entry's under it or -1.</summary>
     (int Quest, int Entry) _journalAt = (-1, -1);
     bool _fillingJournal;
+    Button _whereUsed = null!;
+    ItemList _journalUses = null!;
+    /// <summary>The places last listed that call a quest, and the quest's place in the journal.</summary>
+    readonly List<JournalEdit.QuestUse> _questUses = [];
+    int _usesOfQuest = -1;
+    /// <summary>More places than this are not listed.</summary>
+    const int UseLimit = 500;
 
     // ---- layout ----
 
@@ -71,7 +78,9 @@ public partial class EditorScreen
         _journalUp.TooltipText = "Alt+Up.";
         _journalDown = Ui.Ghost("Move down", () => MoveJournalRow(1));
         _journalDown.TooltipText = "Alt+Down.";
-        foreach (var b in new[] { _addQuest, _addEntry, _deleteJournalRow, _journalUp, _journalDown }) Small(b, tools);
+        _whereUsed = Ui.Ghost("Where used", ListQuestUses);
+        _whereUsed.TooltipText = "Lists the conversation lines that move the chosen quest on and the script lines that name its tag. A click on one shows it.";
+        foreach (var b in new[] { _addQuest, _addEntry, _deleteJournalRow, _journalUp, _journalDown, _whereUsed }) Small(b, tools);
 
         _journal = MakeTree(2);
         _journal.SetColumnExpandRatio(0, 5);
@@ -88,6 +97,12 @@ public partial class EditorScreen
             else if (key.Keycode == Key.Insert) { AddJournalEntry(); _journal.AcceptEvent(); }
         };
         col.AddChild(_journal);
+
+        _journalUses = new ItemList { Visible = false, CustomMinimumSize = new Vector2(0, 112), AutoTranslateMode = AutoTranslateModeEnum.Disabled, FocusMode = FocusModeEnum.None };
+        _journalUses.AddThemeStyleboxOverride("panel", Styles.Inset(4));
+        _journalUses.AddThemeFontSizeOverride("font_size", 14);
+        _journalUses.ItemSelected += at => GoToQuestUse((int)at);
+        col.AddChild(_journalUses);
 
         var strip = Ui.VBox(6);
         col.AddChild(strip);
@@ -152,6 +167,7 @@ public partial class EditorScreen
         _addQuest.Disabled = !open;
         _addEntry.Disabled = !open || row == null;
         _deleteJournalRow.Disabled = !open || row == null;
+        _whereUsed.Disabled = _module == null || !_journalPanel.Visible || row == null;
         int siblings = row is not { } r || _journalDoc == null ? 0
             : r.Entry < 0 ? _journalDoc.Root.GetList(JournalEdit.Quests).Count : _journalDoc.Root.GetList(JournalEdit.Quests)[r.Quest].GetList(JournalEdit.Entries).Count;
         int at = row is { } rr ? (rr.Entry < 0 ? rr.Quest : rr.Entry) : 0;
@@ -260,6 +276,7 @@ public partial class EditorScreen
     {
         if (_module == null) return;
         var row = ChosenJournalRow();
+        if (row?.Quest != _usesOfQuest) ShowQuestUses([], -1); // the list is of another quest
         if (row is { } r)
         {
             _journalAt = (r.Quest, r.Entry);
@@ -420,6 +437,53 @@ public partial class EditorScreen
             : T(quest ? "Quest changed. Not saved yet." : "Entry changed. Not saved yet.");
     }
 
+    // ---- where a quest is called ----
+
+    void ShowQuestUses(IReadOnlyList<JournalEdit.QuestUse> uses, int quest)
+    {
+        _questUses.Clear();
+        _questUses.AddRange(uses.Take(UseLimit));
+        _usesOfQuest = quest;
+        _journalUses.Clear();
+        foreach (var u in _questUses)
+        {
+            string text = u.Text.ReplaceLineEndings(" ");
+            _journalUses.AddItem(u.Script ? $"{u.File}.nss({u.Place}):  {text}"
+                : $"{u.File}.dlg  ·  " + F("entry {0}", u.Entry) + "  ·  " + T(u.Reply ? "Player" : "NPC") + ":  " + (text.Length > 0 ? text : T("(no text)")));
+        }
+        _journalUses.Visible = _questUses.Count > 0;
+    }
+
+    /// <summary>Lists, under the tree, every conversation line and script line of the module that calls the chosen quest.</summary>
+    void ListQuestUses()
+    {
+        if (_module == null || _journalDoc == null || ChosenJournalRow() is not { } row) return;
+        byte[] tag = _journalDoc.Root.GetList(JournalEdit.Quests)[row.Quest].GetRaw("Tag") ?? [];
+        string name = _module.Text(tag);
+        if (tag.Length == 0) { ShowQuestUses([], -1); _status.Text = T("This quest has no tag, so nothing can call it."); return; }
+        var uses = JournalEdit.Uses(_module, tag, script => _drafts.TryGetValue(script, out var draft) ? draft.Text : null, id => Stage.Read(rm => rm.TlkString(id)));
+        ShowQuestUses(uses, row.Quest);
+        int lines = uses.Count(u => !u.Script), scripts = uses.Count - lines;
+        _status.Text = uses.Count == 0 ? F("Nothing in the module calls the quest {0}: no conversation line, and no script has \"{0}\".", name)
+            : F("The quest {0} is called by {1} conversation lines and on {2} script lines.", name, lines, scripts) + (uses.Count > UseLimit ? " " + F("The first {0} are listed.", UseLimit) : "");
+    }
+
+    /// <summary>Shows a listed place: the line in its conversation, or the script at its line.</summary>
+    void GoToQuestUse(int at)
+    {
+        if (at < 0 || at >= _questUses.Count) return;
+        var use = _questUses[at];
+        if (use.Script)
+        {
+            if (!OpenScript(use.File, use.Place)) return;
+            GoToLine(use.Place);
+            return;
+        }
+        HideJournal();
+        if (!OpenDialog(use.File)) return;
+        if (use.Node == null || !ChooseLineNode(use.Node)) _status.Text = F("The line is no longer in {0}.", use.File + ".dlg");
+    }
+
     // ---- after a change of the history ----
 
     /// <summary>The file's tree may be another one now, or the journal gone: the rows are built anew.</summary>
@@ -460,6 +524,12 @@ public partial class EditorScreen
         }
         return false;
     }
+    public string DevQuestUses()
+    {
+        ListQuestUses();
+        return $"{_questUses.Count} listed: " + string.Join(" | ", Enumerable.Range(0, Math.Min(_journalUses.ItemCount, 6)).Select(i => _journalUses.GetItemText(i)));
+    }
+    public bool DevGoToQuestUse(int at) { if (at >= _questUses.Count) return false; GoToQuestUse(at); return true; }
     public void DevAddQuest() => AddQuest();
     public void DevAddJournalEntry() => AddJournalEntry();
     public void DevDeleteJournalRow() => DeleteJournalRow();

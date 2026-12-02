@@ -32,6 +32,8 @@ public partial class EditorScreen
         DialogTool(second);
         var third = Ui.HBox(6);
         JournalTool(third);
+        StoreTool(third);
+        EncounterTool(third);
         var both = Ui.VBox(4);
         both.AddChild(row);
         both.AddChild(second);
@@ -49,6 +51,8 @@ public partial class EditorScreen
         RefreshScriptTools();
         RefreshDialogTools();
         RefreshJournalTools();
+        RefreshStoreTools();
+        RefreshEncounterTools();
     }
 
     /// <summary>The tilesets the game and the module's hak files have, by the names they show.</summary>

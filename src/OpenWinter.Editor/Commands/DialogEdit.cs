@@ -393,6 +393,28 @@ public static class DialogEdit
         Number(root);
     }
 
+    /// <summary>
+    /// The &lt;…&gt; tokens still in a text after the game's tokens were put in: ones the game
+    /// does not know and so shows as written, each once, in the order met. Colour tokens
+    /// (&lt;cRGB&gt; and &lt;/c&gt;) are not counted.
+    /// </summary>
+    public static List<string> TokensLeft(string shown)
+    {
+        var left = new List<string>();
+        for (int at = shown.IndexOf('<'); at >= 0; at = shown.IndexOf('<', at + 1))
+        {
+            int end = shown.IndexOfAny(['<', '>'], at + 1);
+            if (end < 0) break;
+            if (shown[end] == '<' || end == at + 1) continue;
+            string inner = shown[(at + 1)..end];
+            if (inner == "/c" || inner.Length == 4 && inner[0] == 'c') continue;
+            if (inner.Any(char.IsWhiteSpace)) continue; // "3 < 4 and 5 > 2" is no token
+            string token = "<" + inner + ">";
+            if (!left.Contains(token)) left.Add(token);
+        }
+        return left;
+    }
+
     /// <summary>Struct numbers as the original files have them: a line's is its place in its list, a pointer's its place among its owner's.</summary>
     static void Number(GffStruct root)
     {

@@ -2647,3 +2647,162 @@ When it is broken off	中断时
 When the line is said or chosen, the player's journal gets this quest at the entry beside it. The quests are those of the module's journal.	说出或选中这句时，玩家日志会把这个任务设到旁边的条目。任务来自模组的任务日志。
 {0} (not in the journal)	{0}（日志里没有）
 journal {0} {1}	日志 {0} {1}
+# ---- 模组编辑器：第 10 期（任务用到哪里、对话标记预览、商店货物） ----
+Where used	哪里用到
+Lists the conversation lines that move the chosen quest on and the script lines that name its tag. A click on one shows it.	列出推进所选任务的对话句子，以及写有它标签的脚本行。点一下就显示那一处。
+Nothing in the module calls the quest {0}: no conversation line, and no script has "{0}".	模组里没有地方用到任务 {0}：没有对话句子，也没有脚本写着 "{0}"。
+The quest {0} is called by {1} conversation lines and on {2} script lines.	任务 {0} 被 {1} 句对话和 {2} 行脚本用到。
+This quest has no tag, so nothing can call it.	这个任务没有标签，所以没有东西能用到它。
+The line is no longer in {0}.	这句已经不在 {0} 里了。
+entry {0}	条目 {0}
+In the game	游戏里显示
+As a woman	当作女性
+Shows the line as said to a woman: <he/she>, <sir/madam> and the like take their second word.	显示对女性角色说这句的样子：<he/she>、<sir/madam> 这类标记取第二个词。
+The line with its tokens put in for a made-up player character. <CUSTOM…> tokens are set by scripts, so they show as they are.	把标记换成一个虚构玩家角色后的句子。<CUSTOM…> 标记由脚本设定，所以照原样显示。
+The game does not know {0} and shows it as written.	游戏不认识 {0}，会照写的样子显示。
+STORE	商店
+Store goods…	商店货物…
+Shows what the chosen store sells, page by page, and its prices. Choose a store in the area or a store blueprint first.	逐页显示所选商店卖的东西和它的价格。先在区域里选一间商店，或选一个商店蓝图。
+Add goods…	添加货物…
+Add goods	添加货物
+Remove goods	移除货物
+Change goods	修改货物
+Change store	修改商店
+Insert. Puts an item into the store by the name of its blueprint, from the module or from the game.	Insert。按蓝图名把一件物品放进商店，蓝图可以是模组的或游戏的。
+Delete. Takes the chosen item out of the store.	Delete。把选中的物品从商店拿掉。
+Never runs out	永不售罄
+never runs out	永不售罄
+The store keeps the chosen item however often it is bought; pressed again, it sells the one it has.	选中的物品不管被买多少次商店都还有；再按一次，就只卖现有的那一件。
+Armor	护甲
+Potions and scrolls	药水与卷轴
+Rings and amulets	戒指与护身符
+Page	页面
+Page {0}	第 {0} 页
+Item blueprint	物品蓝图
+the blueprint's name, as in the list of items	蓝图名，就是物品列表里的名字
+By the item's kind	按物品种类
+Stock	存货
+(no such item blueprint)	（没有这个物品蓝图）
+goods by the name of their blueprint	货物按蓝图名记录
+goods held as whole items	货物以完整物品记录
+Sells at %	卖价 %
+Buys at %	收购价 %
+Pays at most	最高收购价
+Identifies for	鉴定费
+Stolen at %	赃物收购价 %
+Black market	黑市
+What the store asks for an item, in percent of its worth.	商店卖一件物品的要价，占物品价值的百分比。
+What the store pays for an item, in percent of its worth.	商店收购一件物品的出价，占物品价值的百分比。
+The gold the store has to buy with; -1: it never runs out.	商店用来收购的金币；-1 表示用不完。
+The most the store pays for one item; -1: no limit.	商店收购一件物品最多付多少；-1 表示不设上限。
+What the store asks to identify an item; -1: it does not identify.	商店鉴定一件物品的收费；-1 表示不提供鉴定。
+What a black market pays for stolen items, in percent of their worth.	黑市收购赃物的出价，占物品价值的百分比。
+The store buys stolen items.	这间商店收购赃物。
+Type the name of an item blueprint of the module or of the game.	输入模组或游戏里一个物品蓝图的名字。
+{0}: goes on the page {1}.	{0}：会放到「{1}」页。
+Neither the module nor the game has an item blueprint named {0}.	模组和游戏里都没有名叫 {0} 的物品蓝图。
+The store is no longer shown.	商店已经不在显示中。
+{0} added to the page {1}. Not saved yet.	{0} 已加到「{1}」页。尚未保存。
+Item taken out of the store. Not saved yet.	物品已从商店拿掉。尚未保存。
+The store never runs out of this item. Not saved yet.	这件物品在商店里永不售罄。尚未保存。
+The store sells the one it has of this item. Not saved yet.	这件物品商店只卖现有的一件。尚未保存。
+{0}: type a whole number, or -1.	{0}：请输入整数，或 -1。
+Nothing to apply: the store already holds this.	没有要应用的：商店已经是这些数值。
+Store changed. Not saved yet.	商店已修改。尚未保存。
+# ---- 模组编辑器：第 11 期（从清单挑蓝图、商店收购种类、遭遇） ----
+The blueprints of the module and of the game whose name has what is typed. A click takes one.	名称里含有所输入文字的模组与游戏蓝图。点一下即选用。
+… more: type more of the name	……还有更多：请多输入几个字
+module	模组
+type a name, or choose below	输入名称，或在下方挑选
+Will not buy…	不收购…
+Will only buy…	只收购…
+Will not buy ({0})…	不收购（{0}）…
+Will only buy ({0})…	只收购（{0}）…
+Will not buy	不收购
+Will only buy	只收购
+The kinds of item the store does not buy from the player.	商店不向玩家收购的物品种类。
+When this list has kinds of item, the store buys no others.	这份清单里有物品种类时，商店不收购其他种类。
+Kinds of item	物品种类
+{0} kinds ticked. With none ticked the store buys every kind.	已勾选 {0} 种。一种都不勾时商店什么都收。
+{0} kinds ticked: the store does not buy these.	已勾选 {0} 种：商店不收购这些。
+{0} more that the game's table does not name are kept.	另有 {0} 种游戏表格里没有名称的，予以保留。
+The store buys only {0} kinds of item now. Not saved yet.	商店现在只收购 {0} 种物品。尚未保存。
+The store does not buy {0} kinds of item now. Not saved yet.	商店现在不收购 {0} 种物品。尚未保存。
+ENCOUNTER	遭遇
+Encounter…	遭遇…
+Shows the creatures the chosen encounter makes, and its numbers. Choose an encounter in the area or an encounter blueprint first.	显示所选遭遇会生成的生物及其数值。请先在区域里选一个遭遇，或选一个遭遇蓝图。
+Add creature…	添加生物…
+Add creature	添加生物
+Remove creature	移除生物
+Change creature	修改生物
+Change encounter	修改遭遇
+Insert. Adds a creature blueprint, of the module or of the game, to those the encounter makes its creatures from.	Insert。把模组或游戏里的一个生物蓝图加入遭遇用来生成生物的清单。
+Delete. Takes the chosen creature out of the encounter.	Delete。把所选生物从遭遇里拿掉。
+One only	只生成一只
+one only	只一只
+The encounter makes at most one of the chosen creature each time; pressed again, as many as it needs.	遭遇每次最多只生成一只所选生物；再按一次则按需要生成。
+Very easy	非常简单
+Hard	困难
+Impossible	不可能
+How hard the encounter is for the party that sets it off: it makes stronger or more creatures for a higher difficulty.	遭遇对触发它的队伍有多难：难度越高，生成的生物越强或越多。
+Fewest	最少
+Most	最多
+Respawns	重生次数
+Resets after (s)	重置时间（秒）
+Resets	会重置
+Players only	仅玩家触发
+Keeps filled	持续补满
+The fewest creatures the encounter makes at a time.	遭遇一次最少生成的生物数。
+The most creatures the encounter makes at a time.	遭遇一次最多生成的生物数。
+How often the encounter makes its creatures again; -1: always.	遭遇可以再次生成生物的次数；-1 表示不限。
+Seconds until the encounter can be set off again.	遭遇可以再次被触发前的秒数。
+The encounter makes creatures. An inactive one waits for a script to set it going.	遭遇会生成生物。未启用的遭遇要等脚本把它启动。
+After its time the encounter can be set off again.	过了重置时间，遭遇可以再次被触发。
+Only player characters set the encounter off.	只有玩家角色会触发遭遇。
+The encounter makes a new creature for each one killed; unticked, it makes its creatures once each time it is set off.	每杀死一只，遭遇就补上一只；不勾选则每次触发只生成一批。
+(no such creature blueprint)	（没有这个生物蓝图）
+challenge {0}	挑战等级 {0}
+creature {0}	生物 {0}
+{0} creatures	{0} 种生物
+{0} without a blueprint	{0} 种没有蓝图
+an encounter without creatures makes nothing	没有生物的遭遇什么都不会生成
+Creature blueprint	生物蓝图
+Type the name of a creature blueprint of the module or of the game, or choose one from the list.	请输入模组或游戏里的生物蓝图名称，或从清单里挑一个。
+{0}, challenge {1}.	{0}，挑战等级 {1}。
+Neither the module nor the game has a creature blueprint named {0}.	模组和游戏里都没有名为 {0} 的生物蓝图。
+The encounter is no longer shown.	遭遇已不再显示。
+{0} added to the encounter. Not saved yet.	{0} 已加入遭遇。尚未保存。
+Creature taken out of the encounter. Not saved yet.	生物已从遭遇里拿掉。尚未保存。
+The encounter makes at most one of this creature. Not saved yet.	遭遇最多只生成一只这种生物。尚未保存。
+The encounter makes as many of this creature as it needs. Not saved yet.	遭遇会按需要生成这种生物。尚未保存。
+{0}: type a whole number.	{0}：请输入整数。
+There is no such difficulty.	没有这个难度。
+An encounter makes at least one creature.	遭遇至少要生成一只生物。
+The most creatures cannot be fewer than the fewest.	最多数量不能少于最少数量。
+Respawns: a whole number, or -1 for always.	重生次数：请输入整数，-1 表示不限。
+The reset time cannot be negative.	重置时间不能是负数。
+Nothing to apply: the encounter already holds this.	没有要应用的：遭遇已经是这些数值。
+Encounter changed. Not saved yet.	遭遇已修改。尚未保存。
+Limit	上限
+# ---- 模组编辑器：第 12 期（遭遇生物与商店货物的顺序） ----
+Puts the chosen creature one place earlier in the list.	把所选生物在清单里往前移一位。
+Puts the chosen creature one place later in the list.	把所选生物在清单里往后移一位。
+Challenge…	挑战等级…
+Gives the chosen creature another challenge rating in this encounter: the number the encounter reckons with when it chooses what to make.	给所选生物在这个遭遇里换一个挑战等级：遭遇挑选要生成什么时用的就是这个数。
+Move creature	移动生物
+Creature moved. Not saved yet.	生物已移动。尚未保存。
+Challenge rating	挑战等级
+The blueprint has {0}.	蓝图上是 {0}。
+Type a number that is not negative, such as 0.5 or 3.	请输入不小于零的数，例如 0.5 或 3。
+Challenge rating {0} now. Not saved yet.	挑战等级现在是 {0}。尚未保存。
+Puts the chosen item one place earlier on its page.	把所选物品在所在页里往前移一位。
+Puts the chosen item one place later on its page.	把所选物品在所在页里往后移一位。
+To page…	换页…
+Puts the chosen item at the end of another page of the store.	把所选物品放到商店另一页的末尾。
+Move goods	移动货物
+Item moved. Not saved yet.	物品已移动。尚未保存。
+Move to a page	移到另一页
+Now on the page {0}. It goes to the end of the page chosen.	现在在「{0}」页。会放到所选页的末尾。
+The item is no longer on its page.	物品已不在原来那一页。
+Item moved to the page {0}. Not saved yet.	物品已移到「{0}」页。尚未保存。
+OpenWinter module editor	OpenWinter 模组编辑器

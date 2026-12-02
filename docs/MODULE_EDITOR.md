@@ -751,8 +751,8 @@ other, and "In all scripts" finds it.
 
 **Small.** A quest that Undo brings back is chosen again in the journal.
 
-**Limits.** A changed entry number is not followed in conversations or scripts. No list
-of the lines and scripts that use a quest.
+**Limits.** A changed entry number is not followed in conversations or scripts. (The list
+of the lines and scripts that use a quest came in stage 10.)
 
 Core: `JournalEdit.Retag` (tested in `ScriptEditTests`, which has the module helper).
 Client: `EditorScreen.Dialogs.cs` (`FillQuests`, `ApplyWhole`), `EditorScreen.Journal.cs`.
@@ -770,6 +770,220 @@ back by Undo was chosen again. The saved copy differs from the original in the n
 `ow_dlg_test.dlg` and `module.jrl` only.
 Not checked: by hand; the lists clicked with the mouse (the run sets them as a click
 does); the journal moving on in the game when the line is said.
+
+## Stage 10: where a quest is used, a line as the game shows it, a store's goods
+
+**Where a quest is used.** In the journal, "Where used" lists under the tree every place
+of the module that calls the chosen quest: the conversation lines whose `Quest` is its tag
+(file, entry number, who speaks, the start of the text) and the script lines that have the
+tag in double quotes (file, line number, the line), capitals and small letters alike.
+Conversations come first, by name, then scripts. A click on a row goes there: the
+conversation opens with the line chosen, or the script opens at the line. Script text that
+is typed and not stored yet counts as typed. Only files whose bytes have the tag are
+read. The list shows at most 500 places and says so when there are more; it empties when
+another quest is chosen.
+
+**A line as the game shows it.** Under the text box of a conversation line, a row "In the
+game" appears as soon as the text has a `<…>` token. It shows the text with the game's
+tokens put in for a made-up player character (Aldric Vane, or Mira Vane with "As a woman"
+ticked; a human fighter of level 5), using the game's own token code
+(`TextTokens.Replace`), and `<StartAction>` and the like in the style the game's
+conversation panel gives them. It follows the typing. `<CUSTOM…>` tokens are set by
+scripts while the game runs, so they show as written. Tokens the game does not know stay
+as written too, and a line under the preview names them, so a misspelled token is seen
+before the game shows it. `<cRGB>` colour tokens and a `<` with blanks after it ("3 < 4")
+are not taken for tokens. The preview changes nothing in the module. The token words are
+the English ones whatever the interface language, as the made-up character is.
+
+**A store's goods.** "Store goods…" under the list of areas is on while the property
+panel shows a store: a store chosen in an area, or a store blueprint (`.utm`) chosen in
+the list of resources. It puts a panel over the view:
+
+- a tree of the store's pages (Armor, Miscellaneous, Potions and scrolls, Rings and
+  amulets, Weapons: `StoreList` structs 0 to 4, as the game reads them) with the items of
+  each: name, blueprint name, and "never runs out" for `Infinite`. A page the file does
+  not have shows empty. Choosing an item shows its fields in the property panel, where
+  they are changed as everywhere; choosing a page shows the store's.
+- "Add goods…" (Insert): a form takes the name of an item blueprint, of the module or of
+  the game, and says the item's name and the page it will go on, or that there is none
+  of this name. The page is "By the item's kind" (the page the game itself shows the
+  item on: `baseitems.2da`, column `StorePanel`) or one chosen from the list. A store
+  placed in an area gets the item whole, as the blueprint's fields (without `Comment` and
+  `PaletteID`); a store blueprint gets the blueprint's name (`InventoryRes`). Which of
+  the two a store holds is seen from the goods it has, and said in the head line. The
+  item goes to the end of its page with the next place in the page's grid
+  (`Repos_PosX`, `Repos_Posy`, ten to a row); a page the store lacks is made.
+- "Remove" (Delete) takes the chosen item out; "Never runs out" sets or clears its mark.
+- below, the store's numbers: "Sells at %" (`MarkUp`), "Buys at %" (`MarkDown`), "Gold"
+  (`StoreGold`), "Pays at most" (`MaxBuyPrice`), "Identifies for" (`IdentifyPrice`),
+  "Stolen at %" (`BM_MarkDown`) and "Black market". Apply, or Enter in a box, stores what
+  differs as one change. -1 is allowed where the game takes it (no limit, never runs
+  out, does not identify); anything that is no whole number, or less than -1, is refused.
+  An empty box leaves a number the store does not have out of the file.
+
+Every change is one step for Undo. The panel goes away when another object or resource is
+chosen, and when Undo takes the store itself away.
+
+**Limits.** No new store blueprint from here: a store is placed with the blueprint
+palette. (Picking the item from a list, and the kinds a store buys, came with stage 11;
+putting items in order and on another page with stage 12.)
+
+Core: `StoreEdit`, `JournalEdit.Uses`, `DialogEdit.TokensLeft` (tests: `StoreEditTests`,
+`ScriptEditTests`). Client: `EditorScreen.Stores.cs`, `EditorScreen.DialogPreview.cs`,
+`EditorScreen.Journal.cs` (`ShowQuestUses`).
+
+### What was run
+
+Unit tests of the editor core for stores, tokens, scripts, conversations and the journal:
+28 passed.
+
+On a copy of Honor Among Thieves CN with `--editor-store --editor-save`, English and
+Chinese interface: the first quest (Calabar) is used by 3 conversation lines and on 6
+script lines, and the first row went to its line in `dariush.dlg`. The test line showed
+as "Well met, Aldric. [He bows.] A human fighter such as him is welcome, sir.", with "her"
+and "madam" as a woman, `<CUSTOM1001>` as written and `<NoSuchToken>` named as unknown; a
+line without tokens shows no preview, and nothing was changed in the module. The store
+StoreZerga of the first area opened with 74 items on five pages (whole items); a name
+that is no blueprint was refused; `nw_wswls001` (Longsword) went to Weapons as item 25;
+"never runs out" was set on it; a price "x" was refused; 175 and no black market were
+stored; the item was removed; four Undos gave the store as it was (no unsaved changes)
+and three Redos the changed one, which was saved. The saved copy differs from the
+original in `hoppinghobgobinn.git` only;
+opened again, the store has 75 items, sells at 175 and is no black market.
+Not checked: by hand; a store blueprint (`.utm`), which neither test module has (the
+blueprint way is covered by the unit tests only); the changed store opened in the game.
+
+## Stage 11: blueprints picked from a list, the kinds a store buys, an encounter's creatures
+
+**A blueprint picked from a list.** Where a form takes the name of a blueprint ("Add
+goods…" of a store, "Add creature…" of an encounter) a list under the box shows the
+blueprints of that kind whose name or resource name has what is typed: the module's
+first (marked "module"), then the game's by the name they show, then those the game's
+palette leaves out. A click puts the blueprint's resource name into the box; the name can
+still be typed whole. The list shows 80 at most and says when there are more.
+
+**The kinds of item a store buys.** The store panel has "Will not buy (n)…" and "Will
+only buy (n)…". Each opens a list of the kinds of item (`baseitems.2da`, by name) to
+tick. Apply stores the ticked kinds in `WillNotBuy` or `WillOnlyBuy` (entries of struct
+0x17E4 with `BaseItem`) as one change: entries that stay are not touched, others are
+taken out, new ones go to the end. Kinds the file names that the game's table does not
+are kept. With nothing ticked in "Will only buy" the store buys every kind.
+
+**An encounter's creatures.** "Encounter…" under the list of areas is live when the
+property panel shows an encounter: one chosen in an area, or an encounter blueprint
+(`.ute`). It puts a panel over the view:
+
+- the creatures the encounter makes its spawns from (`CreatureList`): name and blueprint
+  name, challenge rating (`CR`), and "one only" for `SingleSpawn`. A creature whose
+  blueprint neither the module nor the game has is shown in the warning colour. Choosing
+  a row shows the entry's fields in the property panel.
+- "Add creature…" (Insert): a form takes a creature blueprint, typed or picked from the
+  list, says its name and challenge rating, and has "One only". The entry gets the
+  blueprint's `ChallengeRating` and `Appearance_Type` as `CR` and `Appearance`.
+- "Remove" (Delete); "One only" sets or clears the chosen creature's mark.
+- below: Difficulty (`DifficultyIndex`: very easy to impossible), Fewest
+  (`RecCreatures`), Most (`MaxCreatures`), Respawns (-1: always), "Resets after (s)"
+  (`ResetTime`), and Active, Resets, "Players only" and "Keeps filled" (`SpawnOption` 0;
+  unticked is 1, once each time it is set off). Apply, or Enter in a box, stores what
+  differs as one change. Refused: fewer than one creature, a most below the fewest,
+  respawns below -1, a negative time, anything that is no whole number.
+
+Every change is one step for Undo. The panel goes away when another object or resource is
+chosen, and when Undo takes the encounter itself away. The outline and the spawn points
+of a placed encounter are changed in the view as before.
+
+**Limits.** The faction and the scripts of an encounter stay in the property panel. No
+new encounter blueprint from here. (Putting the creatures in order, and another challenge
+rating for an entry, came with stage 12.)
+
+Core: `EncounterEdit`, `StoreEdit.SetBuying` (tests: `EncounterEditTests`,
+`StoreEditTests`). Client: `EditorScreen.Encounters.cs`, `EditorScreen.Pick.cs`,
+`EditorScreen.Stores.cs` (`ChooseBuying`).
+
+### What was run
+
+Unit tests of the editor core for stores and encounters (`StoreEditTests`,
+`EncounterEditTests`): 11 passed.
+
+On copies of Honor Among Thieves CN (English and Chinese interface) and of Doom of
+Icewind Dale (English) with `--editor-store`: in the store, "wswdg" typed into "Add
+goods…" left the daggers in the list, a click on `nw_wswdg001` put it into the box, and
+the dagger went to Weapons; Undo gave the goods as before. "Will not buy…" with two
+kinds ticked stored base items 20 and 22; opened again with one unticked it stored 20
+alone; two Undos took the list out of the file again, one Redo brought both back. An
+encounter was found in each module (`NW_AniAmbWild` with a boar; `AbominableYetiBremen`
+with a yeti marked "one only"): a name that is no blueprint was refused; "goblin" typed
+and `nw_goblina` clicked added the goblin at challenge 0.25; "One only" marked it; fewest
+0 and a most of "x" were refused; fewest 2, most 5, hard, once per setting off were
+stored as one change; the goblin was removed; four Undos gave the encounter as it was
+and three Redos the changed one. The English copies were saved: they differ from the
+originals in the two area files with the store and the encounter only
+(`hoppinghobgobinn.git` and `valleyof4corners.git`; `di_brynnogate.git` and
+`di_bremen.git`).
+Not checked: by hand; the saved copies opened again or in the game; an encounter
+blueprint (`.ute`) or a store blueprint opened from the list of resources ("Will only
+buy" and the blueprint way are covered by the unit tests and the shared code only).
+
+## Stage 12: the order of an encounter's creatures and of a store's goods
+
+**An encounter's creatures.** The encounter panel has three more buttons for the chosen
+creature:
+
+- "Move up" and "Move down" put it one place earlier or later in `CreatureList`. Each is
+  one step for Undo; the choice stays on the creature moved.
+- "Challenge…" opens a form with the entry's challenge rating (`CR`) and says what the
+  creature's blueprint has. A number that is not negative is taken (0.5, 3); anything
+  else is refused. The blueprint itself is not changed.
+
+**A store's goods.** The store panel has three more buttons for the chosen item:
+
+- "Move up" and "Move down" put it one place earlier or later on its page. The two items
+  change places in the page's `ItemList` and take each other's `Repos_PosX` and
+  `Repos_Posy`, so the place the game shows them in follows the list.
+- "To page…" opens a form with the other pages (armor, miscellaneous, potions and
+  scrolls, rings and amulets, weapons). The item is taken off its page and put at the end
+  of the page chosen, with the place after that page's last item; a page the store does
+  not have yet is made. One step for Undo.
+
+**Limits.** No dragging with the mouse. An item put on another page does not get the
+places of the items left behind closed up. Several items are not moved at once.
+
+Core: `EncounterEdit.Move`, `EncounterEdit.SetCr`, `StoreEdit.Move`,
+`StoreEdit.MoveToPage` (tests: `EncounterEditTests`, `StoreEditTests`). Client:
+`EditorScreen.Encounters.cs` (`MoveFoe`, `ChangeFoeCr`), `EditorScreen.Stores.cs`
+(`MoveGoods`, `MoveGoodsToPage`).
+
+### What was run
+
+- Unit tests `EncounterEditTests` and `StoreEditTests`: 13 passed.
+- A copy of Honor Among Thieves, Chinese interface, `--editor-store --editor-save`: the
+  first item of a store's page moved down; then moved to another page (form, status
+  line); two undos gave the goods as before. The encounter's last creature (the goblin
+  just added) moved up; challenge rating -1 refused, 2.5 taken and shown; two undos gave
+  the list as before; redone and saved. The saved copy differs from the original in
+  `hoppinghobgobinn.git` and `valleyof4corners.git` only.
+- `--toolset --toolset-capture`: the window is titled "OpenWinter 模组编辑器" and shows
+  the modules to choose from with Edit and Quit.
+- Not checked: by hand with the mouse; the saved copy opened again or played; "Move up"
+  and "Move down" on a store blueprint (`.utm`) from the resource list; `--toolset` with
+  a module's path, and coming back to the modules after closing the editor;
+  `OpenWinter-Editor.cmd` beside an exported `OpenWinter.exe` (no export was made).
+
+## The editor on its own, outside the game
+
+`OpenWinter.exe -- --toolset` starts the editor without the game's main menu: the window
+is titled "OpenWinter module editor" and shows the modules to choose from (the same list
+as the main menu's "Module editor"), with Edit and Quit. `--toolset <module>` (a path, or
+a name in the user's modules folder) opens that module at once. Closing the editor comes
+back to the modules; Quit ends the program.
+
+`build/release/OpenWinter-Editor.cmd` does this for the packaged game: `build/package.py`
+copies it beside `OpenWinter.exe`. Double-click it, or drop a `.mod` on it. From the
+source tree: `tools/godot.sh -- --toolset`.
+
+It is the same program as the game, started another way: it needs the same Neverwinter
+Nights installation and reads the same settings. The main menu's "Module editor" entry
+stays.
 
 ## Which encoding a module's text is in
 
@@ -850,6 +1064,18 @@ conversation's end script, and changes quest tags to see the lines follow.
 `--editor-rename` looks for a word in all scripts (`--editor-find <text>`, default
 `GetFirstPC`), then renames a script (`--editor-script <name>`, else the first) to
 `ow_renamed`, undoes and does it again.
+
+`--editor-store` lists where the first quest that is used anywhere is used and goes to
+the first place, shows a line with tokens as the game shows it (as a man and as a woman),
+then finds a store in the module's areas, adds an item to it (`--editor-item <blueprint>`,
+default `nw_wswls001`), marks it as never running out, changes a price, removes the item,
+and undoes and redoes; adds an item picked from the list and undoes; ticks two kinds the
+store does not buy, unticks one, undoes and redoes. Then it finds an encounter in the
+module's areas, adds a creature picked from the list, marks it "one only", changes the
+numbers (after two refused tries), removes the creature, and undoes and redoes. Since
+stage 12 it also moves a store's first item down and to another page, moves the
+encounter's last creature up and gives it another challenge rating (after a refused try),
+and undoes both each time.
 
 More switches for the cases that do not come up by themselves:
 

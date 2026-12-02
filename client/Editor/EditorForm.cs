@@ -59,7 +59,7 @@ public partial class EditorForm : Control
     {
         _rows.AddChild(Ui.Text(label, Ui.TextStyle.Secondary));
         field.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        field.CustomMinimumSize = new Vector2(280, 0);
+        field.CustomMinimumSize = new Vector2(Math.Max(280, field.CustomMinimumSize.X), field.CustomMinimumSize.Y); // a list keeps the height it asks for
         _rows.AddChild(field);
         return field;
     }
@@ -103,10 +103,20 @@ public partial class EditorForm : Control
         switch (_rows.GetChildOrNull<Control>(row * 2 + 1))
         {
             case SpinBox box: box.Value = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); return true;
-            case LineEdit line: line.Text = value; return true;
+            case LineEdit line: line.Text = value; line.EmitSignal(LineEdit.SignalName.TextChanged, value); return true; // as typing does
             case OptionButton list:
                 for (int i = 0; i < list.ItemCount; i++)
                     if (list.GetItemText(i).EndsWith(value, StringComparison.OrdinalIgnoreCase)) { list.Selected = i; return true; }
+                return false;
+            case ItemList items: // a list to tick or click: the entry whose text has the value
+                for (int i = 0; i < items.ItemCount; i++)
+                    if (items.GetItemText(i).Contains(value, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (items.SelectMode == ItemList.SelectModeEnum.Toggle && items.IsSelected(i)) items.Deselect(i); else items.Select(i, false);
+                        if (items.SelectMode == ItemList.SelectModeEnum.Toggle) items.EmitSignal(ItemList.SignalName.MultiSelected, i, items.IsSelected(i));
+                        else items.EmitSignal(ItemList.SignalName.ItemSelected, i);
+                        return true;
+                    }
                 return false;
             default: return false;
         }
