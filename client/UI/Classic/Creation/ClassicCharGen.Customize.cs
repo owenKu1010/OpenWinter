@@ -350,7 +350,7 @@ public partial class CgPortraitGrid : Control
         foreach (var c in _clip.GetChildren()) c.QueueFree();
         foreach (var (id, resref) in _items)
         {
-            var t = new Thumb { Grid = this, Id = id, Texture_ = ChargenModel.Portrait(Assets.Content, resref, "m"), Size = new Vector2(W, H) };
+            var t = new Thumb { Grid = this, Id = id, ResRef = resref, Size = new Vector2(W, H) };
             _clip.AddChild(t);
         }
         _topRow = 0;
@@ -365,6 +365,8 @@ public partial class CgPortraitGrid : Control
             int row = i / Columns, col = i % Columns;
             t.Position = _first + new Vector2(col * Dx, (row - _topRow) * Dy);
             t.Visible = row >= _topRow - 1 && row <= _topRow + 4;
+            // Pictures load as their rows come into view: a Workshop pack can add over a thousand.
+            if (t.Visible && !t.Loaded) { t.Loaded = true; t.Texture_ = ChargenModel.Portrait(Assets.Content, t.ResRef, "m"); t.QueueRedraw(); }
             i++;
         }
         int rows = (_items.Count + Columns - 1) / Columns;
@@ -390,6 +392,8 @@ public partial class CgPortraitGrid : Control
     {
         public CgPortraitGrid Grid = null!;
         public int Id;
+        public string ResRef = "";
+        public bool Loaded;
         public Texture2D? Texture_;
 
         public override void _Ready() { MouseFilter = MouseFilterEnum.Stop; }

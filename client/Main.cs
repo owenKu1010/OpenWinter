@@ -952,6 +952,7 @@ public partial class Main : Node3D
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
         await Wait(0.5);
         await Shot(dir, "03_portrait");
+        if (gen.ShowCustomPortraits()) { await Wait(1.5); await Shot(dir, "03b_portrait_custom"); }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Class);
         gen.SetClass(10);
         await Wait(0.6);
@@ -960,6 +961,14 @@ public partial class Main : Node3D
         await Wait(0.5);
         await Shot(dir, "04b_class_refined");
         gen.ShowRefined(false);
+        if (gen.FindChild("PlannerButton", true, false) is Button plannerButton)
+        {
+            plannerButton.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(1.5);
+            await Shot(dir, "04c_planner");
+            foreach (var w in gen.GetChildren().OfType<UI.CharGen.ClassPlannerWindow>()) w.QueueFree();
+            await Wait(0.3);
+        }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Alignment);
         gen.SetAlignment(50, 85);
         await Wait(0.4);
