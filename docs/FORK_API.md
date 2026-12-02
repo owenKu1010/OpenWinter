@@ -147,7 +147,7 @@
 | LiedThisRound | 1＝这一轮说过谎（`OpenWinter.Bluff` 或聊天时勾“当谎话说”） |
 | Desiccation | 现在身上的干枯伤害（普通治疗也会治掉，记的量不超过少掉的生命值） |
 
-`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。 另外，PnP 子规则（PnpRule）的每个名字都能问（需求 173）：Tumble、Spellcraft、Vision、FiveFootStep、WaterDependency、Languages、Grapple、Metamagic、RaceSpeed、ClassSpeed、ArmourSpeed、DomainSlot、Conversion、AdamantineFists、Swimming、Familiars、RestHours、CampaignTime——回这一项现在算不算（经典规则下永远 0；OW_PNP_OFF 关掉的回 0）。以后 PnpRule 新增的名字（例如位面线的 PlaneTraits）自动能问，不用再改这里；引擎还没有那个名字时 OW_Rule(名字, 默认) 回默认值。Familiars 这个名字沿用原来的回答（新魔宠用不用 PnP 表）。
+`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。 另外，PnP 子规则（PnpRule）的每个名字都能问（需求 173）：Tumble、Spellcraft、Vision、FiveFootStep、WaterDependency、Languages、Grapple、Metamagic、RaceSpeed、ClassSpeed、ArmourSpeed、DomainSlot、Conversion、AdamantineFists、Swimming、Familiars、RestHours、CampaignTime、SpellSwap（自发施法者 PnP 换法术，第 18 位）——回这一项现在算不算（经典规则下永远 0；OW_PNP_OFF 关掉的回 0）。以后 PnpRule 新增的名字（例如位面线的 PlaneTraits）自动能问，不用再改这里；引擎还没有那个名字时 OW_Rule(名字, 默认) 回默认值。Familiars 这个名字沿用原来的回答（新魔宠用不用 PnP 表）。
 
 ### 施放（CurrentCast）
 
@@ -249,6 +249,7 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_RULES_30` | 模块：1＝已做好 3.0 版的规则用 3.0，没设＝3.5（默认）；`OW_RULES_CLASSIC` 为 1 时不看。目前读它的：法术专攻系列专长的 DC（3.5＝+1／+2／+3，3.0＝+2／+4／+6） |
 | `OW_TURN_BASED` | 模块：1＝允许回合制战斗（经典规则下无效；只有核心，还没接上战斗）。主机可在选角画面（规则选择旁）开关；模块自己设了就以模块为准 |
 | `OW_PRC_MANEUVERS` | 模块：1＝PRC8 原有的战斗动作照跑 PRC 脚本，没设＝用引擎的 |
+| `OW_INCARNUM` | 模块：1＝用引擎的魂能（经典规则下无效；新系统还没做，目前没有作用）。主机可在选角画面（规则选择旁）开关；模块自己设了就以模块为准 |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
@@ -310,6 +311,8 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_ON_GRAPPLE_END` | **事件**：两个生物之间的擒抱结束。`REASON`＝`escape` 挣脱、`release` 放开、`apart` 被分开、`dead` 一方死亡或消失。HOLDER 是离开的那一方 |
 | `OW_ON_GRAPPLE_PIN` | **事件**：HOLDER 压制了 HELD |
 | `OW_ON_GRAPPLE_ESCAPE` | **事件**：HELD 靠自己的检定挣脱 HOLDER；`PIN_ONLY` 1＝只挣开压制、仍在擒抱中 |
+| `OW_SUNDER` | 生物：每轮第一击改成击破的机率（1–100；-1＝不做）。没设：有精通击破武器 30，其余看模组的 `OW_NPC_SUNDER`（没设 5，-1＝不做）；玩家的同伴、智力 3 以下的没设就不做；最重一击过不了硬度时不尝试。只在 PnP 且 `fork_maneuver` 有 `SunderWeapon` 列时 |
+| `OW_NPC_SUNDER` | 模块（整数）：NPC 没设 `OW_SUNDER` 时每轮第一击改成击破的机率（没设 5，-1＝不做；见 `OW_SUNDER`，Combat/ForkManeuvers.Strikes.cs）。 |
 | `OW_GRAPPLE_REQ` | 物件：要擒抱的目标 |
 | `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
 | `OW_DROP_WEAPON` | 立刻放下手中武器 |
@@ -395,7 +398,7 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 
 引擎自己记账，或给客户端、诊断用。
 
-`OW_PNP_OFF`（模块：关掉的 PnP 子规则，World.PnpRules.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
+`OW_PNP_OFF`（模块：关掉的 PnP 子规则，World.PnpRules.cs） `OW_SPK_F_`（生物：自发施法者换掉的法术 `OW_SPK_F_<职业>_<法术>`=1，Rules/SpontaneousLearning.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
 `OW_Barred1` `OW_Barred2` `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_DECIPHER_RANKS_` `OW_DISG_APP` `OW_DISG_BODY` `OW_DISG_CHECK` `OW_DISG_COLORS` `OW_DISG_GENDER` `OW_DISG_MODEL`
 `OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS`
@@ -418,6 +421,7 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 |---|---|---|
 | `fork_optional` | ModelHak TableHak Table From To | 有装别的包时借用它的模型 |
 | `fork_magic` `fork_class_magic` | Race Feat Local Kind Descriptor Subschool School Caster CasterRace CapToLevel Bonus（选填 Save、PerLevels） | 按描述子加减施法者等级与豁免；Save（只对 SAVE 行）1 强韧、2 反射、3 意志：只加在这一种豁免上，空＝全部（卓尔对法术的意志 +2）。PerLevels：每满这么多角色等级，加值再 +1（元素裔每 5 级 +1） |
+| `fork_rays` | Spell Count From Every Max Touch Script Interval | 射线法术：几道射线、谁掷触碰攻击、打一道的脚本（F1） |
 | `fork_metamagic` | Meta Feat Cost Name | 新增的超魔（Meta 从 64 起） |
 | `fork_metacut` | Feat Meta Cut | 专长减少的超魔升阶 |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
@@ -548,7 +552,8 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 |---|---|
 | zh-rel | `OW_BLINDSIGHT_30` `OW_DEVIL_FAVOR` `OW_FLATFOOTED` `OW_MED_COUNTERS` `OW_MED_COUNTERS_LEFT` `OW_MED_DONE` `OW_MED_LEFT` `OW_MED_META` `OW_MED_USES` `OW_SIGILS_OUT` `OW_TURN_BONUS` `OW_WORDS` `OW_WORD_ARMED` `OW_WORD_EMPTY` `OW_WORD_KEPT` `OW_WORD_LEVEL` `OW_WORD_META` `OW_WORD_REQ` `OW_WORD_SPENT_` `fork_devil` |
 | zh-classes-systems2 | `OW_BURROW_HUNTS` `OW_ODOUR` `OW_TREMOR` `OW_CEILING` `OW_CLINGING` `OW_DRAGON_KIN` |
-| zh-classes-kensai | `OpenWinter.KensaiQuote` `OpenWinter.KensaiImbue` `OpenWinter.KensaiBaseSave` `OpenWinter.KensaiLawful` `fork_kensai` |
+| zh-classes-kensai | `OpenWinter.KensaiQuote` `OpenWinter.KensaiImbue` `OpenWinter.KensaiBaseSave` `OpenWinter.KensaiLawful` `OpenWinter.KensaiFlag` `fork_kensai` |
 | zh-classes-occult | `OpenWinter.OccultBondQuote` `OpenWinter.OccultBond` `OpenWinter.OccultReady` `fork_sla` |
 | zh-classes-martial2 | `OpenWinter.HunterLingering` |
+| zh-classes-book | `OpenWinter.DimensionSpring` `OW_CEREBRAL_OPEN` `OW_MASTER_SKILL_` `OW_STAND_TOUGH` |
 | zh-classes-loremaster | `fork_extrafeat` `fork_featbonus` `fork_skillfeat` `fork_slotfeat` |

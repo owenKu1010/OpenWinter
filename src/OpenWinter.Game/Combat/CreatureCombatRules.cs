@@ -427,7 +427,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
-        return best - penalty;
+        // Defending: what the Kensai moved to AC comes off.
+        return best - penalty - KensaiRules.Defended(a, best - penalty);
     }
 
     /// <summary>Highest arcane archer Enchant Arrow bonus (applies to arrows from bows).</summary>

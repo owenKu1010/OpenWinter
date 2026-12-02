@@ -62,13 +62,13 @@ public static class Prc8Install
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     static string Text(byte[]? raw) => raw == null ? "" : Encoding.Latin1.GetString(raw).TrimEnd('\0', ' ');
 
-    static GffStruct Root(ModuleFile module)
+    internal static GffStruct Root(ModuleFile module)
     {
         var item = module.Archive.Find("module", Ifo) ?? throw new InvalidDataException("the file has no module.ifo");
         return module.Gff(item).Root;
     }
 
-    static List<string> HakNames(GffStruct root)
+    internal static List<string> HakNames(GffStruct root)
     {
         var haks = root.GetList("Mod_HakList").Select(e => Text(e.GetRaw("Mod_Hak"))).Where(h => h.Length > 0).ToList();
         if (haks.Count == 0 && Text(root.GetRaw("Mod_Hak")) is { Length: > 0 } single) haks.Add(single);

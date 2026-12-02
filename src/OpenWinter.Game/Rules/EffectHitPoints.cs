@@ -142,7 +142,7 @@ public static class HitPoints
         bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
-        if (Indestructible(target)) return 0;
+        if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -196,6 +196,7 @@ public static class HitPoints
 
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
+        Combat.ForkDeeds.Hurt(world, target, damager, combat);
         // 九剑：冥想恢复被打断（规则上「一旦被打断，这次恢复就作废」）
         if (target is Creature { IsPC: true } meditating && PrcManeuvers.InterruptMeditation(meditating))
             world.Output?.FloatingText(meditating, "The meditation was interrupted; the recovery failed", false);
@@ -437,6 +438,7 @@ public static class HitPoints
             // old value).
             world.System<KillRewards>().Died(c, killer);
             Combat.HunterOfTheDeadRules.LeaveAura(world, c);
+            Combat.ForkDeeds.Died(world, c, killer);
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

@@ -558,6 +558,7 @@ public static partial class CreatureRules
                 break;
             case NwRules.SaveTypeTrap:
                 if (Has(NwRules.FeatDeneirsEye)) b += R("DENEIRS_EYE_SAVE_BONUS", 2);
+                if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c);
                 break;
         }
         return b;
@@ -830,7 +831,7 @@ public static partial class CreatureRules
         }
         if (ForkClimb.Climbing(w, c)) p.Shield = p.ShieldEnchant = 0;     // both hands on the wall
         p.Deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
-        p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
+        p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty + Combat.ForkRogueClassRules.DodgeBonus(w, c);
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
     }
@@ -988,7 +989,8 @@ public static partial class CreatureRules
         int total = SkillRankBase(c, skill);
         int ability = NwRules.AbilityFromLabel(skills.Get(skill, "KeyAbility"));
         total += SkillAbilityModifier(w, c, skill, ability, owned);
-        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill);
+        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill)
+            + Combat.ForkRogueClassRules.SkillBonus(w, c, skill);
         total += ForkRaceSkill.Bonus(w, c, skill);
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {

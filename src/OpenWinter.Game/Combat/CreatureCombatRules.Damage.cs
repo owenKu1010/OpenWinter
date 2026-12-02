@@ -19,6 +19,7 @@ public sealed partial class CreatureCombatRules
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
+        if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
         int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0);
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
@@ -60,6 +61,7 @@ public sealed partial class CreatureCombatRules
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
+        KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
         // Penalties.
         int penalty = 0;
@@ -425,7 +427,7 @@ public sealed partial class CreatureCombatRules
     public int DamagePower(AttackContext a, WeaponStats s)
     {
         int e = Math.Max(Enhancement(a), EnchantArrow(a));
-        if (s.Unarmed)
+        if (s.Unarmed || KensaiRules.KiFocused(a))
         {
             var c = a.Attacker;
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3
