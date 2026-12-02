@@ -41,7 +41,7 @@ public static class ForkPickGroups
     public static List<PickGroup> For(World w, Creature c, int cls, int level)
     {
         var groups = new List<PickGroup>();
-        if (!On(w, c)) return groups;
+        if (!On(w, c) || !Rules.ForkSystems.ClassOn(w, cls)) return groups;
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
         {

@@ -34,6 +34,19 @@ public class ForkRaceLooksTests
     }
 
     [Fact]
+    public void APartialPackFallsBackToTheCreaturesOwnBodyParts()
+    {
+        var appearance = Table("LABEL RACE MODELTYPE ForkPartGender\n0 Human h P ****\n1 Lizard 9 P m\n");
+        Assert.False(ForkRaceLooks.HasPartialParts(appearance, 0));
+        Assert.True(ForkRaceLooks.HasPartialParts(appearance, 1));
+        Assert.Equal(new[] { 2, 1 }, ForkRaceLooks.PartNumbers(false, 2, 235));      // other rows: as before
+        Assert.Equal(new[] { 2, 235, 1 }, ForkRaceLooks.PartNumbers(true, 2, 235));
+        Assert.Equal(new[] { 1, 235 }, ForkRaceLooks.PartNumbers(true, 1, 235));
+        Assert.Equal(new[] { 7, 1 }, ForkRaceLooks.PartNumbers(true, 7, 0));         // no body part there (belt)
+        Assert.Equal(new[] { 235, 1 }, ForkRaceLooks.PartNumbers(true, 235, 235));
+    }
+
+    [Fact]
     public void ARaceChoosesAmongItsOwnHeads()
     {
         var t = Table("LABEL Race Gender Heads Head Skin Wings Tail Scale\n" +

@@ -76,7 +76,11 @@ public static partial class ProgressionRules
     {
         // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
         bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
-        return Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
+        var errors = Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
+        // 接口 285: the class of a replaced system.
+        if (ClassExists(w, cls) && !Rules.ForkSystems.Offers(w, "classes", cls)) errors.Add(new("class", "Not in the version of its system this game plays."));
+        if (Rules.ForkSystems.Refusal(w, c, cls) is { } why) errors.Add(new("class", why));
+        return errors;
     }
 
     /// <summary>
@@ -283,7 +287,7 @@ public static partial class ProgressionRules
         var domains = w.Resources.TwoDA("domains");
         foreach (var d in new[] { domain1, domain2 })
             if (d >= 0 && domains.GetInt(d, "GrantedFeat", -1) is int f and >= 0 && FeatExists(w, f)) list.Add(f);
-        return list.Distinct().OrderBy(f => f).ToList();
+        return list.Where(f => Rules.ForkSystems.Offers(w, "feat", f)).Distinct().OrderBy(f => f).ToList();
     }
 
     /// <summary>The feats a race gives a new character (its FeatsTable, as fork_race_pnp.2da changes it).</summary>
@@ -294,7 +298,7 @@ public static partial class ProgressionRules
         for (int r = 0; r < rt.RowCount; r++)
             if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0) own.Add(f);
         Rules.ForkRacePnp.AdjustRaceFeats(w, race, own);
-        return own.Where(f => FeatExists(w, f)).ToList();
+        return own.Where(f => FeatExists(w, f) && Rules.ForkSystems.Offers(w, "feat", f)).ToList();
     }
 
     /// <summary>
@@ -347,6 +351,7 @@ public static partial class ProgressionRules
         void Fail(string why) => errors.Add(new("feat-prereq", $"{name}: {why}", Feat: feat));
         // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
         if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
+        if (!Rules.ForkSystems.Offers(w, "feat", feat)) Fail("not in the version of its system this game plays.");
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
@@ -383,7 +388,7 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MinFortSave").Length > 0 && CreatureRules.BaseSave(w, after, 1) < t.GetInt(feat, "MinFortSave")) Fail($"requires a base Fortitude save of {t.GetInt(feat, "MinFortSave")}.");
         if (t.GetInt(feat, "PreReqEpic") == 1 && after.TotalLevel < 21) Fail("requires an epic level.");
         // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
-        if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Combat.ForkClassRules.Pnp(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
+        if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
             Fail($"requires manifester level {ml}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
@@ -432,7 +437,10 @@ public static partial class ProgressionRules
     }
 
     /// <summary>Spells of a level on a class's list (spells.2da class column), minus the opposition school of a specialist.</summary>
-    public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1)
+    public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1) =>
+        ListedSpells(w, cls, level, school).Where(s => Rules.ForkSystems.Offers(w, "spells", s));
+
+    static IEnumerable<int> ListedSpells(World w, int cls, int level, int school)
     {
         var col = CreatureRules.SpellColumn(w, cls);
         if (col.Length == 0)

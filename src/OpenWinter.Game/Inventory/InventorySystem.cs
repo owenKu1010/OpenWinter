@@ -427,6 +427,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (!a.ResRef.Equals(b.ResRef, StringComparison.OrdinalIgnoreCase) || !a.Tag.Equals(b.Tag, StringComparison.Ordinal)) return false;
         if (a.Identified != b.Identified || a.Stolen != b.Stolen || a.Plot != b.Plot || a.Charges != b.Charges || a.Infinite != b.Infinite) return false;
         if (Nwnx.Plugins.NwnxTweaks.Of(_world).CompareVariablesWhenMerging && !SameLocals(a.Locals, b.Locals)) return false;
+        if (!global::OpenWinter.Game.Rules.ForkTempItems.SameLife(a, b)) return false;     // 接口 276
         return PropertyKeys(a).SequenceEqual(PropertyKeys(b));
     }
 
@@ -657,7 +658,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// even when the backpack or bag is full (they wait for room); one the target can't hold at all (a bag
     /// in a bag) is created but left nowhere.
     /// </summary>
-    public Item? CreateOn(string resref, GameObject target, int stackSize, string newTag)
+    public Item? CreateOn(string resref, GameObject target, int stackSize, string newTag, Action<Item>? prepare = null)
     {
         EnsureLoaded();
         if (!HasInventory(target) || stackSize < 1) return null;
@@ -670,6 +671,7 @@ public sealed partial class InventorySystem : IWorldSystem
         Normalize(item);
         if (newTag.Length > 0) _world.SetTag(item, newTag);
         item.StackSize = Math.Min(stackSize, Rules.MaxStack(item.BaseItem));
+        prepare?.Invoke(item);                     // before it goes in: what it may stack with can depend on it
         if (!CanHold(target, item)) return item;
         var result = MoveTo(item, target, force: true);
         // An item whose acquisition a subscriber refused stays, held by nothing (nwnx_events_items).

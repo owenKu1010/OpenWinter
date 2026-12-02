@@ -9,8 +9,9 @@ namespace OpenWinter.Aurora.Resources;
 /// semicolons; all must be there), TableHak (haks that may hold the table, newest first, separated by semicolons),
 /// Table (a 2da name) and From, To (the rows to take from it). With the haks found, those rows fill the module's blank
 /// rows of that table and the model haks are searched after everything else, so they only add names and never replace
-/// any. A row without a Table only adds its haks. PartRename (request 275) "y:q" serves the haks' part models and
-/// textures p?y&lt;digit&gt;… under p?q&lt;digit&gt;… instead (<see cref="RenamedParts"/>). Nothing of the pack ships with the module.
+/// any. A row without a Table only adds its haks. PartRename (requests 275, 284) "y:q" serves the haks' part models and
+/// textures p?y&lt;digit&gt;… under p?q&lt;digit&gt;… instead, "e:+200" or "footl016&gt;footl216" moves their part numbers
+/// (<see cref="RenamedParts"/>). Nothing of the pack ships with the module.
 /// </summary>
 public sealed partial class ResMan
 {

@@ -59,7 +59,6 @@ public sealed partial class GameServer
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
                 TurnBasedChoice = old.TurnBasedFixedByModule ? old.TurnBasedChoice : old.TurnBasedWanted,
-                IncarnumChoice = old.IncarnumFixedByModule ? old.IncarnumChoice : old.IncarnumWanted,
                 BuffInstant = old.BuffInstant,
                 NeutralClericsInflict = old.NeutralClericsInflict,
                 PnpOffChoice = old.PnpOffChoice,
@@ -67,6 +66,7 @@ public sealed partial class GameServer
                 CharGenRoll = old.CharGenRoll,
                 CampaignFrom = (old.Clock.DayNumber, old.Clock.HourOfDay, old.CampaignHours),
             };
+            old.CarrySystems(next);
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)
             {

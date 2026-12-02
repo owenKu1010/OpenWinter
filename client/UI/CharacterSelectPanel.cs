@@ -33,9 +33,13 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
     public TurnBasedChooser? PartyControl;
     CheckBox _partyControl = null!;
-    /// <summary>The engine's incarnum instead of PRC8's (unfinished), offered the same way.</summary>
-    public TurnBasedChooser? Incarnum;
-    CheckBox _incarnum = null!;
+    /// <summary>One replaced system as the list shows it.</summary>
+    public sealed record SystemEntry(string Code, string Name, string Description, bool New, bool Fixed);
+    /// <summary>PRC8's or the new version of each replaced system, offered beside the rules choice when this player hosts the game (else null).</summary>
+    public sealed record SystemsChooser(Func<IReadOnlyList<SystemEntry>> List, Func<bool> Locked, Action<string, bool> Choose);
+    public SystemsChooser? Systems;
+    Button _systems = null!;
+    PopupMenu _systemList = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -173,9 +177,13 @@ public partial class CharacterSelectPanel : Control
         _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
         Bottom(_partyControl);
-        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
-        Bottom(_incarnum);
+        _systems = Ui.Button(UiLanguage.T("Replaced systems"), OpenSystems);
+        _systems.FocusMode = FocusModeEnum.None;
+        _systems.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Bottom(_systems);
+        _systemList = new PopupMenu { HideOnCheckableItemSelection = false };
+        _systemList.IndexPressed += index => ToggleSystem((int)index);
+        AddChild(_systemList);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -213,7 +221,7 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
-        RefreshIncarnum();
+        RefreshSystems();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
         bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
@@ -237,16 +245,49 @@ public partial class CharacterSelectPanel : Control
             : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
     }
 
-    void RefreshIncarnum()
+    /// <summary>The list of replaced systems follows the game: greyed under the classic rules (which play PRC8's), once a
+    /// character has entered, and system by system where the module sets it.</summary>
+    void RefreshSystems()
     {
-        _incarnum.Visible = Incarnum != null;
-        if (Incarnum == null) return;
-        bool fixedByModule = Incarnum.FixedByModule(), classic = Rules?.Classic() ?? false;
-        _incarnum.SetPressedNoSignal(Incarnum.On());
-        _incarnum.Disabled = fixedByModule || classic;
-        _incarnum.TooltipText = UiLanguage.T(fixedByModule ? "This module sets the incarnum system itself."
-            : classic ? "The new incarnum has no effect under the classic rules."
-            : "Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.");
+        _systems.Visible = Systems != null;
+        if (Systems == null) return;
+        _systems.TooltipText = UiLanguage.T((Rules?.Classic() ?? false) ? "The classic rules always play PRC8's systems."
+            : Systems.Locked() ? "A character has entered this game: the versions stay as they are."
+            : "PRC8's version or the new one, system by system. Choose before you enter; saved games and the campaign's later chapters keep the choice.");
+    }
+
+    void OpenSystems()
+    {
+        if (Systems == null) return;
+        FillSystems();
+        var at = _systems.GetScreenPosition();
+        _systemList.ResetSize();
+        _systemList.Position = new Vector2I((int)at.X, (int)at.Y - _systemList.Size.Y - 4);
+        _systemList.Popup();
+    }
+
+    void FillSystems()
+    {
+        if (Systems == null) return;
+        bool classic = Rules?.Classic() ?? false, locked = Systems.Locked();
+        _systemList.Clear();
+        foreach (var s in Systems.List())
+        {
+            _systemList.AddCheckItem(UiLanguage.T(s.Name));
+            int i = _systemList.ItemCount - 1;
+            _systemList.SetItemChecked(i, !classic && s.New);
+            _systemList.SetItemDisabled(i, classic || locked || s.Fixed);
+            _systemList.SetItemTooltip(i, s.Fixed ? UiLanguage.T("This module sets this system itself.") : UiLanguage.T(s.Description));
+        }
+    }
+
+    void ToggleSystem(int index)
+    {
+        if (Systems == null) return;
+        var list = Systems.List();
+        if (index < 0 || index >= list.Count || _systemList.IsItemDisabled(index)) return;
+        Systems.Choose(list[index].Code, !list[index].New);
+        FillSystems();
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>

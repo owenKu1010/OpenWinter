@@ -64,7 +64,7 @@ public static class ForkPsiSenses
     /// </summary>
     public static bool PayStatic(World w, Creature c, Spells.SpellSlot slot, Func<int, int>? random = null)
     {
-        if (slot.Kind != Spells.SlotKind.Power || !ForkClassRules.Pnp(w)) return true;
+        if (slot.Kind != Spells.SlotKind.Power || !ForkPsionics.On(w)) return true;
         int dc = c.Locals.Ints.GetValueOrDefault(StaticDcName);
         if (dc <= 0) return true;
         uint by = c.Locals.Objects.GetValueOrDefault(StaticByName, GameObject.InvalidId);
