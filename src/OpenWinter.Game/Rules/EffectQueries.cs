@@ -67,10 +67,11 @@ public static class EffectQueries
     public static bool AppliesVersus(Effect e, GameObject? versus, bool versusTrap = false)
     {
         if (e.VersusTraps) return versusTrap;
+        if (e.VersusCreature != GameObject.InvalidId && versus?.Id != e.VersusCreature) return false;   // 接口 261: only that one
         bool race = e.VersusRace >= 0, align = e.VersusLawChaos != 0 || e.VersusGoodEvil != 0;
         if (!race && !align) return true;
         if (versus is not Creature c) return false;
-        if (race && !(c.FitsSubtype?.Invoke(c, e.Tag) ?? c.IsRace(e.VersusRace))) return false;
+        if (race && !(c.FitsSubtype?.Invoke(c, e.Tag) ?? c.CountsAsRace(e.VersusRace))) return false;
         return Axis(e.VersusLawChaos, c.LawfulChaotic) && Axis(e.VersusGoodEvil, c.GoodEvil);
     }
 
@@ -112,7 +113,7 @@ public static class EffectImmunity
         if (target is Creature c)
             foreach (var item in c.Equipment.Values)
                 foreach (var ip in item.Properties)
-                    if (ItemPropertyRules.GrantsImmunity(k, ip, immunityType)) return true;
+                    if (Inventory.ItemPropertyEffects.Active(ip) && ItemPropertyRules.GrantsImmunity(k, ip, immunityType)) return true;
         return false;
     }
 

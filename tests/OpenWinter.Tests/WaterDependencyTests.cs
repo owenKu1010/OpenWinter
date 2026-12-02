@@ -19,6 +19,15 @@ public class WaterDependencyTests
     public void TheDailyCheckIsAgainstTenPlusTheDaysOver(int roll, int modifier, int over, bool loses) =>
         Assert.Equal(loses, WaterDependency.LosesAPoint(roll, modifier, over));
 
+    [Theory]
+    [InlineData(8, false, WaterDependency.Failure.LosePoint)]
+    [InlineData(2, false, WaterDependency.Failure.LosePoint)]
+    [InlineData(1, false, WaterDependency.Failure.Collapse)]   // the last point stays: the creature collapses
+    [InlineData(1, true, WaterDependency.Failure.Die)]         // and the failure after that kills
+    [InlineData(2, true, WaterDependency.Failure.LosePoint)]
+    public void TheLastPointBringsACollapseAndThenDeath(int left, bool collapsed, WaterDependency.Failure what) =>
+        Assert.Equal(what, WaterDependency.OnFailure(left, collapsed));
+
     [DataFact]
     public void OnlyARaceWithTheColumnDependsOnWater()
     {

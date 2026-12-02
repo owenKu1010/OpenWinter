@@ -72,6 +72,7 @@ static class SpellFunctions
         if (c.Obj(1) == null) return null;
         // A path type above PROJECTILE_PATH_TYPE_ACCELERATING (4) makes the command do nothing (projectile_paths).
         if (c.I(5) > SpellTable.MaxScriptProjectilePath) return null;
+        if (c.I(3) == 0 && c.Self is Creature mind && Rules.ForkPsionics.ManifestAtOnce(c.World, mind, c.I(0), c.I(7, -1), c.O(1), Location.Invalid)) return null;
         Enqueue(c, new CastSpellAction
         {
             Spell = c.I(0), Target = c.O(1), MetaMagic = c.I(2, SpellSlots.MetaAny), Cheat = c.I(3) != 0, DomainLevel = c.I(4),
@@ -97,6 +98,7 @@ static class SpellFunctions
         var loc = c.L(1);
         if (c.World.Get(loc.Area) == null) return null;
         if (c.I(4) > SpellTable.MaxScriptProjectilePath) return null;
+        if (c.I(3) == 0 && c.Self is Creature mind && Rules.ForkPsionics.ManifestAtOnce(c.World, mind, c.I(0), c.I(6, -1), GameObject.InvalidId, loc)) return null;
         Enqueue(c, new CastSpellAction
         {
             Spell = c.I(0), TargetLocation = loc, MetaMagic = c.I(2, SpellSlots.MetaAny), Cheat = c.I(3) != 0,
@@ -214,7 +216,9 @@ static class SpellFunctions
         var info = SpellDefense.InfoFor(c.Self, caster);
         int level = c.I(3, -1);
         if (level < 0) level = info?.CasterLevel ?? (caster is Creature cr ? SpellSlots.CheatCasterLevel(c.World, cr, SpellArg(c, caster, 2)) : 0);
-        return SpellDefense.ResistanceRoll(c.World, target, caster, level, c.I(4, -1), c.I(5, 1) != 0) ? 1 : 0;
+        level += Combat.SavantRules.Penetration(c.World, caster is AreaOfEffect cloud ? c.World.Get(cloud.Creator) : caster, SpellArg(c, caster, 2));   // Energy Penetration
+        return SpellDefense.ResistanceRoll(c.World, target, caster, level, c.I(4, -1), c.I(5, 1) != 0,
+            spellLevel: SpellArg(c, caster, 2) is >= 0 and var sp ? SpellDefense.LevelOf(c.World, info, sp) : -1) ? 1 : 0;
     }
 
     [NwFunc("SpellImmunityCheck")]
@@ -254,6 +258,7 @@ static class SpellFunctions
     {
         // nDamage, oTarget, nDC, nSaveType, oSaveVersus
         if (c.Obj(1) is not { } target) return c.I(0);
-        return SpellDefense.ReflexAdjustedDamage(c.World, c.I(0), target, c.I(2), c.I(3), c.Obj(4), CurrentSpell(c));
+        return SpellDefense.ReflexAdjustedDamage(c.World, c.I(0), target, c.I(2), c.I(3), c.Obj(4), CurrentSpell(c),
+            c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo);
     }
 }

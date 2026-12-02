@@ -26,10 +26,13 @@ static class EffectFunctions
         if (Spells.SpellSystem.Substituted(c.Self) is { } mark) e.SwapEnergy = mark.Energy;
         else if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
         else if (hasSpell) e.SwapEnergy = c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, e.SpellId);
+        if (Spells.SpellSystem.CastBehind(c) is { } cast && (cast.Creator == c.SelfId || c.Self is not Creature)) e.Cast = cast;
         e.CasterLevel = c.Event.Int("CasterLevel");
+        e.SpellCast = c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo;
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)
         {
+            e.OfArea = true;
             e.Creator = aoe.Creator;
             e.SwapEnergy = aoe.SwapEnergy != 0 ? aoe.SwapEnergy : -1;
             if (!hasSpell) e.SpellId = aoe.SpellId;
@@ -67,8 +70,10 @@ static class EffectFunctions
 
     // ------------------------------------------------------------------ constructors
 
-    [NwFunc("EffectHeal")] static object? Heal(Call c) => c.I(0) <= 0 ? Invalid(c) : New(c, "HEAL", c.I(0));
-    [NwFunc("EffectDamage")] static object? Damage(Call c) => New(c, "DAMAGE", c.I(0), c.I(1), c.I(2));
+    [NwFunc("EffectHeal")] static object? Heal(Call c) => c.I(0) <= 0 ? Invalid(c) : Rolled(c, New(c, "HEAL", c.I(0)));
+    [NwFunc("EffectDamage")] static object? Damage(Call c) => Rolled(c, New(c, "DAMAGE", c.I(0), c.I(1), c.I(2)));
+    /// <summary>接口 236: damage or healing takes along what the script's dice came to above their minimum.</summary>
+    static Effect Rolled(Call c, Effect e) { e.DiceExcess = Rules.ForkMinimizeNext.Take(c.World, c.SelfId); return e; }
     [NwFunc("EffectAbilityIncrease")] static object? AbilityInc(Call c) => New(c, "ABILITY_INCREASE", Ability(c.I(0)), c.I(1));
     [NwFunc("EffectAbilityDecrease")] static object? AbilityDec(Call c) => New(c, "ABILITY_DECREASE", Ability(c.I(0)), c.I(1));
     [NwFunc("EffectDamageResistance")] static object? DamageResist(Call c) => New(c, "DAMAGE_RESISTANCE", c.I(0), c.I(1), c.I(2), c.I(3));
@@ -102,7 +107,7 @@ static class EffectFunctions
     [NwFunc("EffectRegenerate")] static object? Regenerate(Call c) => WithFloats(New(c, "REGENERATE", c.I(0)), c.F(1));
     [NwFunc("EffectMovementSpeedIncrease")] static object? SpeedInc(Call c) => New(c, "MOVEMENT_SPEED_INCREASE", c.I(0));
     [NwFunc("EffectMovementSpeedDecrease")] static object? SpeedDec(Call c) => New(c, "MOVEMENT_SPEED_DECREASE", c.I(0));
-    [NwFunc("EffectAreaOfEffect")] static object? AreaOfEffect(Call c) => WithStrings(New(c, "AREA_OF_EFFECT", c.I(0)), c.S(1), c.S(2), c.S(3));
+    [NwFunc("EffectAreaOfEffect")] static object? AreaOfEffect(Call c) => Rules.ForkTimeStop.IsPrcAura(c.World, c.I(0)) ? New(c, "TIMESTOP") : WithStrings(New(c, "AREA_OF_EFFECT", c.I(0)), c.S(1), c.S(2), c.S(3));
     [NwFunc("EffectVisualEffect")]
     static object? VisualEffect(Call c) =>
         WithVectors(WithFloats(New(c, "VISUALEFFECT", c.I(0), c.I(1)), c.F(2, 1f)), c.V(3), c.V(4));
@@ -228,7 +233,7 @@ static class EffectFunctions
     /// Effect types that take versus filters. The original keeps a race and alignment in these effects'
     /// integers; on any other type VersusAlignmentEffect and VersusRacialTypeEffect change nothing.
     /// </summary>
-    static bool TakesVersus(Effect e) => e.Type is 15 or 40 or 41 or 42 or 43 or 46 or 47 or 50 or 51 or 54 or 55 or 56 or 57 or 63 or 72 or 81;
+    internal static bool TakesVersus(Effect e) => e.Type is 15 or 40 or 41 or 42 or 43 or 46 or 47 or 50 or 51 or 54 or 55 or 56 or 57 or 63 or 72 or 81;
 
     [NwFunc("VersusAlignmentEffect")]
     static object? VersusAlignment(Call c)

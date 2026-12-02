@@ -77,6 +77,7 @@ public static partial class CreatureRules
         bool couldLevel = CanLevelUp(w, c);
         int before = c.Experience;
         c.Experience = xp;
+        Combat.ForkDeeds.Gained(w, c, before, xp);
         int allowed = LevelForXP(w, xp);
         bool lost = false;
         while (c.TotalLevel > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
@@ -125,20 +126,50 @@ public static partial class CreatureRules
     /// classes with classes.2da XPPenalty (not prestige classes) and leaving out the race's favoured class
     /// (racialtypes.2da Favored; "****" means the highest class). Measured once: an elf wizard 1 / rogue 1 /
     /// fighter 3 gets 80% (killxp, killxp2).
+    /// A class a feat makes favoured (fork_favored.2da) is left out as well; the race keeps its own.
     /// </summary>
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var races = w.Resources.TwoDA("racialtypes");
-        int favored = c.Race < races.RowCount ? ForkRacePnp.RaceInt(w, c.Race, "Favored", "ForkPnpFavored", -1) : -1;
-        var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        var (favored, highest) = FavoredClasses(w, c);
+        // A feat may make a class a favoured one besides the race's (fork_favored.2da).
+        var byFeat = ForkFavored.Classes(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && !byFeat.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
-        if (favored < 0 && counted.Count > 0) counted.RemoveAt(0);
+        if (highest && counted.Count > 0) counted.RemoveAt(0);
         if (counted.Count < 2) return 1m;
-        int highest = counted[0];
-        int behind = counted.Count(l => highest - l > 1);
+        int top = counted[0];
+        int behind = counted.Count(l => top - l > 1);
         return Math.Max(0m, 1m - 0.2m * behind);
+    }
+
+    /// <summary>
+    /// A race's second favoured class (a fork addition, tabletop rules): racialtypes.2da ForkPnpFavored2, a classes.2da row;
+    /// -1 without one and under classic rules. Both count (a reborn dragonborn keeps its race's and gains fighter).
+    /// </summary>
+    public static int SecondFavoredClass(World w, int race) =>
+        ForkRaceGaps.Tabletop(w) ? w.Resources.TwoDA("racialtypes").GetInt(race, "ForkPnpFavored2", -1) : -1;
+
+    /// <summary>
+    /// The creature's favoured classes: its race's (Favored or ForkPnpFavored, and ForkPnpFavored2) and those of a race laid
+    /// over it (<see cref="ForkRaceOverlay"/>), which add to its own. Highest: one of them is "any", the highest class.
+    /// </summary>
+    public static (HashSet<int> Fixed, bool Highest) FavoredClasses(World w, Creature c)
+    {
+        var races = w.Resources.TwoDA("racialtypes");
+        var set = new HashSet<int>();
+        bool highest = false;
+        void Add(int race)
+        {
+            int favored = race < races.RowCount ? ForkRacePnp.RaceInt(w, race, "Favored", "ForkPnpFavored", -1) : -1;
+            if (favored < 0) highest = true;
+            else set.Add(favored);
+            if (race < races.RowCount && SecondFavoredClass(w, race) is >= 0 and var second) set.Add(second);
+        }
+        Add(c.Race);
+        if (ForkRaceGaps.Tabletop(w) && ForkRaceOverlay.Of(c) is >= 0 and var over && over != c.Race) Add(over);
+        return (set, highest);
     }
 
     /// <summary>Loses the most recent level between NWNX_ON_LEVEL_DOWN_BEFORE and _AFTER.</summary>
@@ -175,6 +206,7 @@ public static partial class CreatureRules
         int ci = ClassIndex(c, cls);
         if (ci < 0) return false;
 
+        Progression.GreatAbilities.Migrate(w, c);
         var cc = c.Classes[ci];
         cc.Level--;
         if (cc.Level <= 0) c.Classes.RemoveAt(ci);
@@ -185,7 +217,7 @@ public static partial class CreatureRules
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
-            c.Feats.Remove(feat);
+            if (c.Feats.Remove(feat) && Progression.GreatAbilities.Ability(feat) is >= 0 and var great) c.Abilities[great]--;
             c.FeatUses.Remove(feat);
         }
         if (entry.Has("LvlStatAbility"))
@@ -193,10 +225,23 @@ public static partial class CreatureRules
             int ab = (int)entry.GetInt("LvlStatAbility");
             if (ab >= 0 && ab < 6) c.Abilities[ab]--;
         }
-        if (cc.Level > 0)
+        // 进阶职业推高本职时学的法术记在本职（OwLearnInto）
+        var learntInto = entry.Has("OwLearnInto") ? c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt("OwLearnInto")) : cc.Level > 0 ? cc : null;
+        if (learntInto != null)
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
-                    cc.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+                    learntInto.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        // The class this level raised by choice learnt the level's spells (a level recorded without OwLearnInto).
+        var raisedClasses = entry.Has("OwLearnInto") ? new List<CreatureClass>() : new[] { CastAdvanceField, CastAdvanceDivineField }.Where(entry.Has)
+            .Select(f => c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(f))).OfType<CreatureClass>().ToList();
+        if (raisedClasses.Count > 0)
+            for (int lvl = 0; lvl < 10; lvl++)
+                foreach (var k in entry.GetList($"KnownList{lvl}"))
+                    raisedClasses.FirstOrDefault(r => r.KnownSpells[lvl].Contains((int)k.GetInt("Spell")))?.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        foreach (var k in c.Classes) k.CastAdvance = null;
+        if (entry.Has("OwSpSwapClass"))
+            SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
+                (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
         history.RemoveAt(history.Count - 1);
         return true;
     }
@@ -214,11 +259,18 @@ public static partial class CreatureRules
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
         SyncHitPoints(w, c);
-        Nonlethal.Clear(w, c);
-        // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
-        c.CurrentHitPoints = c.MaxHitPoints;
+        // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).
+        if (ForkPlaneTraits.Timeless(w, c)) c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, c.MaxHitPoints);
+        else
+        {
+            Nonlethal.Clear(w, c);
+            // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
+            c.CurrentHitPoints = c.MaxHitPoints;
+        }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
+        ForkRestTime.Mark(w, c);
         // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
         foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(name);
@@ -268,7 +320,8 @@ public static partial class CreatureRules
         int oldLc = c.LawfulChaotic, oldGe = c.GoodEvil;
         c.LawfulChaotic = lc;
         c.GoodEvil = ge;
-        if (!c.IsPC || w.Output == null) return;
+        Combat.KensaiRules.Wielded(w, c);
+        if (!c.HasPlayer || w.Output == null) return;
         if (ge != oldGe) w.Output.SendMessage(c, $"Your alignment has shifted towards {(ge > oldGe ? "Good" : "Evil")}.");
         if (lc != oldLc) w.Output.SendMessage(c, $"Your alignment has shifted towards {(lc > oldLc ? "Law" : "Chaos")}.");
         if (GoodEvil(ge) != GoodEvil(oldGe) || LawChaos(lc) != LawChaos(oldLc))

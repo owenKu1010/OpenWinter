@@ -119,7 +119,7 @@ public static class DMActions
     {
         if (s.Creature is not { } me || target.Area == null) return false;
         ActionQueues.Clear(w, me);
-        w.Jump(me, new Location(target.Area.Id, target.Position + Offset(target), target.FacingDegrees));
+        w.Jump(me, new Location(target.Area.Id, target.Position + Offset(target), target.FacingDegrees), teleport: false);
         return true;
     });
 
@@ -133,7 +133,7 @@ public static class DMActions
         return Single(w, s, "JUMP_TARGET_TO_POINT", data, () =>
         {
             ActionQueues.Clear(w, target);
-            w.Jump(target, new Location(area.Id, me.Position + new Vector3(1.2f, 0, 0), me.FacingDegrees));
+            w.Jump(target, new Location(area.Id, me.Position + new Vector3(1.2f, 0, 0), me.FacingDegrees), teleport: false);
             return true;
         });
     }
@@ -149,7 +149,7 @@ public static class DMActions
         return Single(w, s, "JUMP_TO_POINT", data, () =>
         {
             ActionQueues.Clear(w, me);
-            w.Jump(me, new Location(area.Id, pos, me.FacingDegrees));
+            w.Jump(me, new Location(area.Id, pos, me.FacingDegrees), teleport: false);
             return true;
         });
     }
@@ -166,7 +166,7 @@ public static class DMActions
             foreach (var pc in w.ConnectedPCs.Where(p => !p.IsDMAvatar && p.Player?.IsDM != true).ToList())
             {
                 ActionQueues.Clear(w, pc);
-                w.Jump(pc, new Location(area.Id, pos, pc.FacingDegrees));
+                w.Jump(pc, new Location(area.Id, pos, pc.FacingDegrees), teleport: false);
             }
             return true;
         });

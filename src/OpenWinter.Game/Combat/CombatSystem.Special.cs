@@ -14,7 +14,7 @@ public sealed partial class CombatSystem
     {
         CombatK.FeatKnockdown, CombatK.FeatImprovedKnockdown, CombatK.FeatDisarm, CombatK.FeatImprovedDisarm,
         CombatK.FeatCalledShot, CombatK.FeatSap, CombatK.FeatStunningFist, NwRules.FeatSmiteEvil, NwRules.FeatSmiteGood,
-        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite,
+        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite, AntiPaladinRules.FeatSmite, AlagharRules.FeatStrike,
     };
 
     public static bool IsAttackFeat(int feat) => AttackFeats.Contains(feat);
@@ -26,6 +26,7 @@ public sealed partial class CombatSystem
     public static bool TryUseCombatFeat(World world, Creature c, int feat, int subFeat, uint target)
     {
         if (!IsAttackFeat(feat)) return false;
+        if (AlagharRules.Refused(world, c, feat)) return true;
         var combat = world.System<CombatSystem>();
         var t = world.Get(target) ?? world.Get(combat.TargetOf(c));
         if (t == null || t == c || t.Area != c.Area) return true;
@@ -60,17 +61,19 @@ public sealed partial class CombatSystem
             ForkClassRules.FeatExoticRangedDisarm => CombatK.SpecialDisarm,
             _ => 0,
         };
-        if (feat == CombatK.FeatStunningFist && !ForkClassRules.StunningFistAllowed(_world, a.Attacker, a.Weapon)) { a.SpecialFeat = -1; return; }
+        if (feat == CombatK.FeatStunningFist && !ForkClassRules.StunningFistAllowed(_world, a.Attacker, a.Weapon) && !KensaiRules.KiFocused(a)) { a.SpecialFeat = -1; return; }
         // Exotic Weapon Master: a trip with a melee exotic weapon, a disarm with a ranged one.
         if (feat == ForkClassRules.FeatExoticTrip && (a.Ranged || !ForkClassRules.CanTripWith(_world, a.Weapon))) { a.SpecialFeat = -1; return; }
         if (feat == ForkClassRules.FeatExoticRangedDisarm) { if (!a.Ranged || !ForkClassRules.CanDisarmFrom(_world, a.Weapon)) a.SpecialFeat = -1; else a.SpecialAttack = special; return; }
         if (a.Ranged && special != 0) { a.SpecialFeat = -1; return; }
-        if (feat == CombatK.FeatQuiveringPalm && !a.Unarmed) { a.SpecialFeat = -1; return; }
+        if (feat == CombatK.FeatQuiveringPalm && !a.Unarmed && !KensaiRules.KiFocused(a)) { a.SpecialFeat = -1; return; }
         if (feat == HunterOfTheDeadRules.FeatSmite)
         {
             if (a.Ranged) { a.SpecialFeat = -1; return; }
             a.SmiteUndead = true;
         }
+        // Clangeddin's Strike: the battleaxe put away since it was ordered; the use is spent.
+        if (feat == AlagharRules.FeatStrike && (a.Ranged || a.Weapon?.BaseItem != AlagharRules.Battleaxe)){ a.SpecialFeat = -1; return; }
         a.SpecialAttack = special;
     }
 
@@ -87,8 +90,9 @@ public sealed partial class CombatSystem
         _ => a.SpecialFeat switch
         {
             NwRules.FeatSmiteEvil => "Smite Evil",
-            NwRules.FeatSmiteGood => "Smite Good",
+            NwRules.FeatSmiteGood or AntiPaladinRules.FeatSmite => "Smite Good",
             CombatK.FeatQuiveringPalm => "Quivering Palm",
+            AlagharRules.FeatStrike => "Clangeddin's Strike",
             HunterOfTheDeadRules.FeatSmite => "Smite Undead",
             _ => null,
         },
@@ -214,9 +218,12 @@ public sealed partial class CombatSystem
         var main = r.Weapons(c).Main;
         if (main != null && r.Stats(main).Ranged) return results;
         float range = RF(improved ? "IMPROVED_WHIRLWIND_ATTACK_RANGE" : "WHIRLWIND_ATTACK_RANGE", improved ? 4f : 2f);
+        // Bladewind (Expanded Psionics Handbook 27) strikes every foe within the soulknife's reach, long reach too.
+        bool bladewind = main != null && SoulknifeRules.IsBlade(_world, c, main)
+            && OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, SoulknifeRules.FeatBladewind, ignoreUses: true);
         var targets = c.Area.Objects.OfType<Creature>()
             .Where(o => o != c && !o.IsDead && !o.IsDestroyed && (_world.Factions.IsEnemyOf(c, o) || TargetOf(c) == o.Id)
-                && Distance2(c, o) <= range + Radius(c) + Radius(o))
+                && Distance2(c, o) <= (bladewind ? MeleeReach(c, o) : range + Radius(c) + Radius(o)))
             .OrderBy(o => Distance2(c, o)).ToList();
         float swing = RoundSeconds / Math.Max(1, targets.Count);
         bool first = true;

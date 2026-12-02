@@ -45,8 +45,21 @@ public static class TurnEconomy
         }
         string key = Key(cost);
         if (key.Length == 0) return;
+        // A second swift action of the round is the extra one a script gave (request 76).
+        if (cost == Swift && Used(c, Swift) && c.Locals.Ints.GetValueOrDefault(ExtraSwift) > 0)
+        {
+            if (--c.Locals.Ints[ExtraSwift] <= 0) c.Locals.Ints.Remove(ExtraSwift);
+            c.Locals.Ints[ExtraSwiftUsed] = 1;
+            return;
+        }
         c.Locals.Ints[key] = 1;
     }
+
+    /// <summary>
+    /// Set by a script: this many more swift actions this round (request 76). The round's end clears it. When one
+    /// is used <see cref="ExtraSwiftUsed"/> is 1 until the round ends, for the script that must know.
+    /// </summary>
+    public const string ExtraSwift = "OW_EXTRA_SWIFT", ExtraSwiftUsed = "OW_EXTRA_SWIFT_USED";
 
     /// <summary>本轮是否已经用过这类动作。</summary>
     public static bool Used(Creature c, int cost) =>
@@ -58,6 +71,13 @@ public static class TurnEconomy
         foreach (int cost in new[] { Standard, Move, Swift, Immediate, FullRound })
             if (Key(cost) is { Length: > 0 } k) c.Locals.Ints.Remove(k);
         foreach (string m in PrcMarkers) c.Locals.Ints.Remove(m);
+        // 接口 217: the feats used at once this round (fork_feataction PerRound).
+        foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(Rules.ForkFeatActions.RoundPrefix, StringComparison.Ordinal)).ToList())
+            c.Locals.Ints.Remove(key);
+        c.Locals.Ints.Remove(ExtraSwift);
+        c.Locals.Ints.Remove(ExtraSwiftUsed);
+        Rules.ForkBeholder.NewRound(c);
+        SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
     }
 
     /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>
@@ -86,6 +106,7 @@ public static class TurnEconomy
                 return "A full-round action needs both the standard and the move action of the round to be unused.";
             return null;
         }
+        if (cost == Swift && Used(c, Swift) && c.Locals.Ints.GetValueOrDefault(ExtraSwift) > 0) return null;
         if (Used(c, cost)) return cost switch
         {
             Standard => "This round's standard action is already used.",

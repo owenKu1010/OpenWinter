@@ -95,7 +95,13 @@ public partial class ClientSession
         _presentationLoading = false;
         UpdateSpaceProcess();
         _audio?.Configure(area);
-        while (!_presentationLoading && _presentationMessages.TryDequeue(out var message)) Handle(message);
+        // One message failing must not keep back "area-ready": the server holds the player between areas until it
+        // comes (a player using the ring of teleportation was left on a black screen).
+        while (!_presentationLoading && _presentationMessages.TryDequeue(out var message))
+        {
+            try { Handle(message); }
+            catch (Exception e) { GD.PushError($"Message held through the area load failed: {e}"); }
+        }
         if (token != 0) Request("area-ready", new { token });
         AreaLoadTiming.End();
         AreaPresented?.Invoke();

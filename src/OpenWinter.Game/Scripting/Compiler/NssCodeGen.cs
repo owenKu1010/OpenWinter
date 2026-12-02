@@ -49,7 +49,7 @@ public sealed class NssCodeGen
 {
     sealed class Label { public int Pos = -1; public readonly List<int> Uses = new(); }
 
-    sealed class Var { public required CType Type; public required int Pos; public bool Global; }
+    sealed class Var { public required CType Type; public required int Pos; public bool Global; public NcsDebugVariable? Dbg; }
 
     sealed class Function
     {
@@ -85,13 +85,101 @@ public sealed class NssCodeGen
     NssCodeGen(NssDefinitions defs) { _defs = defs; }
 
     /// <summary>Compiles a parsed program into a complete NCS file.</summary>
-    public static byte[] Generate(NssDefinitions defs, List<Node> decls, string file, bool mainOnly = false)
+    public static byte[] Generate(NssDefinitions defs, List<Node> decls, string file, bool mainOnly = false) =>
+        Generate(defs, decls, file, mainOnly, null);
+
+    /// <summary>As above; with <paramref name="debug"/> given, also fills it with lines, functions and variables (request 234).</summary>
+    public static byte[] Generate(NssDefinitions defs, List<Node> decls, string file, bool mainOnly, NcsDebugInfo? debug)
     {
-        var g = new NssCodeGen(defs);
+        var g = new NssCodeGen(defs) { _dbg = debug };
+        if (debug != null) debug.Script = file;
         return g.Program(decls, file, mainOnly);
     }
 
-    static NssCompileException Error(Node at, string message) => new(at.File, at.Line, message);
+    // ---- debug information (request 234; nothing here runs without it) ----
+
+    NcsDebugInfo? _dbg;
+
+    void DbgLine(Node at) => DbgLine(at.File, at.Line);
+    void DbgLine(string file, int line) { if (_dbg != null && line > 0) _dbg.AddLine(Here, file, line); }
+
+    string DbgType(CType t)
+    {
+        if (_dbg != null && t.IsStruct && !_dbg.Structs.ContainsKey(t.Struct!.Name))
+        {
+            _dbg.Structs[t.Struct.Name] = t.Struct.Fields.Select(f => new NcsDebugField(f.Name, DbgType(f.Type), f.Offset)).ToList();
+        }
+        return t.Name;
+    }
+
+    NcsDebugVariable? DbgVar(string name, CType t, int pos, NcsDebugVariableKind kind, int start, int end = -1)
+    {
+        if (_dbg == null) return null;
+        var v = new NcsDebugVariable { Name = name, Type = DbgType(t), Kind = kind, Pos = pos, Start = start, End = end, Function = kind == NcsDebugVariableKind.Global ? "" : _fn!.Name };
+        _dbg.Variables.Add(v);
+        return v;
+    }
+
+    /// <summary>A scope closes here: its variables stop being alive.</summary>
+    void DbgEnd(Dictionary<string, Var> scope)
+    {
+        if (_dbg == null) return;
+        foreach (var v in scope.Values) if (v.Dbg is { End: < 0 } d) d.End = Here;
+    }
+
+    NcsDebugFunction? DbgFunction(string name, int start, CType returns, int paramsSize)
+    {
+        if (_dbg == null) return null;
+        var f = new NcsDebugFunction { Name = name, Start = start, End = start, Returns = DbgType(returns), ParamsSize = paramsSize };
+        _dbg.Functions.Add(f);
+        return f;
+    }
+
+    /// <summary>
+    /// Checks a parsed program as <see cref="Generate"/> would, but every function that has a body (not only those
+    /// main reaches), and a file without an entry point is checked all the same. False when it has no entry point.
+    /// </summary>
+    public static bool Check(NssDefinitions defs, List<Node> decls, string file, bool mainOnly = false)
+    {
+        var g = new NssCodeGen(defs) { _check = true };
+        g.Program(decls, file, mainOnly);
+        return g._hasMain;
+    }
+
+    /// <summary>
+    /// Checks as above without stopping at the first error: each declaration and each function body is checked on its
+    /// own and adds its first error to <paramref name="errors"/>. Declarations it marks unchecked are taken as
+    /// declared but their bodies and initialisers are left alone.
+    /// </summary>
+    internal static bool Check(NssDefinitions defs, List<Node> decls, string file, bool mainOnly, NssErrors errors)
+    {
+        var g = new NssCodeGen(defs) { _check = true, _errors = errors };
+        g.Program(decls, file, mainOnly);
+        return g._hasMain;
+    }
+
+    bool _check, _hasMain;
+    NssErrors? _errors;
+    /// <summary>Functions whose declaration was in error: a call of one is not an error of the caller's.</summary>
+    readonly HashSet<string> _badFunctions = new(StringComparer.Ordinal);
+    /// <summary>Thrown to give up on a function without adding an error (it follows from one already noted).</summary>
+    static readonly NssCompileException Quiet = new("", 0, "");
+
+    /// <summary>Runs one piece of the check; with an error list its error is noted and the check goes on.</summary>
+    bool Try(Action piece)
+    {
+        if (_errors == null) { piece(); return true; }
+        try { piece(); return true; }
+        catch (NssCompileException e)
+        {
+            if (!ReferenceEquals(e, Quiet)) _errors.Add(e);
+            return false;
+        }
+    }
+
+    bool Unchecked(Node? d) => d != null && _errors != null && _errors.Unchecked.Contains(d);
+
+    static NssCompileException Error(Node at, string message) => new(at.File, at.Line, message, at.Column);
 
     // ---- types ----
 
@@ -171,18 +259,23 @@ public sealed class NssCodeGen
         foreach (var d in decls.OfType<StructDecl>())
         {
             var s = new StructLayout { Name = d.Name };
-            int off = 0;
-            foreach (var (ft, fn) in d.Fields)
+            // A structure in error still stands with the fields that were right, so that its uses are not errors too.
+            if (!Try(() =>
             {
-                var t = Resolve(ft, d);
-                if (s.Fields.Any(f => f.Name == fn)) throw Error(d, "VARIABLE ALREADY USED WITHIN SCOPE");
-                s.Fields.Add((fn, t, off));
-                off += t.Size;
-            }
-            if (!_structs.TryAdd(d.Name, s)) throw Error(d, "STRUCTURE REDEFINED");
+                int off = 0;
+                foreach (var (ft, fn) in d.Fields)
+                {
+                    var t = Resolve(ft, d);
+                    if (s.Fields.Any(f => f.Name == fn)) throw Error(d, "VARIABLE ALREADY USED WITHIN SCOPE");
+                    s.Fields.Add((fn, t, off));
+                    off += t.Size;
+                }
+                if (!_structs.TryAdd(d.Name, s)) throw Error(d, "STRUCTURE REDEFINED");
+            })) _structs.TryAdd(d.Name, s);
         }
         foreach (var d in decls.OfType<FunctionDecl>())
-        {
+          if (!Try(() =>
+          {
             var ps = d.Params.Select(p => (Resolve(p.Type, d), p.Name, p.Default)).ToList();
             var ret = Resolve(d.Returns, d);
             if (_defs.ByName.ContainsKey(d.Name)) throw Error(d, $"FUNCTION IMPLEMENTATION AND DEFINITION DIFFER ({d.Name})");
@@ -197,52 +290,74 @@ public sealed class NssCodeGen
                     // The implementation's parameter names count; defaults may be given on either.
                     for (int i = 0; i < ps.Count; i++) f.Params[i] = (f.Params[i].Type, ps[i].Name, ps[i].Default ?? f.Params[i].Default);
                 }
-                continue;
+                return;
             }
             _functions[d.Name] = new Function { Name = d.Name, Returns = ret, Params = ps, Body = d.Body != null ? d : null };
-        }
+          })) _badFunctions.Add(d.Name);
         var main = _functions.GetValueOrDefault("main") is { Body: not null } m && m.Returns == CType.Void && m.Params.Count == 0 ? m
             : !mainOnly && _functions.GetValueOrDefault("StartingConditional") is { Body: not null } sc && sc.Returns == CType.Int && sc.Params.Count == 0 ? sc
             : null;
-        if (main == null) throw new NssCompileException(file, 0, "NO FUNCTION MAIN() IN SCRIPT");
+        _hasMain = main != null;
+        if (main == null)
+        {
+            if (!_check) throw new NssCompileException(file, 0, "NO FUNCTION MAIN() IN SCRIPT");
+            main = new Function { Name = "#none", Returns = CType.Void, Params = new() };
+        }
         bool conditional = main.Name == "StartingConditional";
 
         var globals = decls.OfType<GlobalDecl>().ToList();
         foreach (var g in globals)
         {
-            var t = Resolve(g.Decl.Type, g);
+            // A global of a type that is not there is left undeclared; its uses then give up quietly (see Name).
+            CType t = CType.Void;
+            bool typed = Try(() => t = Resolve(g.Decl.Type, g));
             foreach (var v in g.Decl.Vars)
             {
-                if (_globals.ContainsKey(v.Name)) throw Error(g, "VARIABLE ALREADY USED WITHIN SCOPE");
+                if (!typed) { _badGlobals.Add(v.Name); continue; }
+                if (_globals.ContainsKey(v.Name))
+                {
+                    Try(() => throw new NssCompileException(g.File, v.Line, "VARIABLE ALREADY USED WITHIN SCOPE", v.Column));
+                    continue;
+                }
                 _globals[v.Name] = new Var { Type = t, Pos = _globalsSize, Global = true };
+                DbgVar(v.Name, t, _globalsSize, NcsDebugVariableKind.Global, 0, int.MaxValue);
                 if (g.Decl.Const && v.Init != null) _constGlobals[v.Name] = v.Init;
                 _globalsSize += t.Size;
             }
         }
 
+        if (_dbg != null) _dbg.GlobalsSize = _globalsSize;
         // Entry stub.
         _fn = new Function { Name = "#entry", Returns = CType.Void, Params = new() };
+        var dbgEntry = DbgFunction("#entry", 0, CType.Void, 0);
         if (conditional) Op(0x02, 3);
         var globalsRoutine = new Label();
         Jump(0x1E, globals.Count > 0 ? globalsRoutine : main.Entry);
         Op(0x20, 0);
+        if (dbgEntry != null) dbgEntry.End = Here;
         if (globals.Count > 0)
         {
             Mark(globalsRoutine);
             _fn = new Function { Name = "#globals", Returns = CType.Void, Params = new() };
+            var dbgGlobals = DbgFunction("#globals", Here, CType.Void, 0);
             _sp = 0;
             _scopes.Clear();
             _inGlobals = true;
             foreach (var g in globals)
                 foreach (var v in g.Decl.Vars)
                 {
-                    var gv = _globals[v.Name];
+                    if (!_globals.TryGetValue(v.Name, out var gv)) continue;
+                    DbgLine(g.File, v.Line);
                     RsAdd(gv.Type);
-                    if (v.Init != null)
+                    if (v.Init != null && !Unchecked(g))
                     {
-                        Convert(Expression(v.Init), gv.Type, v.Init);
-                        CpDownSp(gv.Pos, gv.Type.Size);
-                        MovSp(gv.Type.Size);
+                        int at = _sp;
+                        if (!Try(() =>
+                        {
+                            Convert(Expression(v.Init), gv.Type, v.Init);
+                            CpDownSp(gv.Pos, gv.Type.Size);
+                            MovSp(gv.Type.Size);
+                        })) _sp = at;
                     }
                 }
             _inGlobals = false;
@@ -258,12 +373,20 @@ public sealed class NssCodeGen
             Op(0x2B, 0); // RESTOREBP
             Op(0x1B, 0); I32(-_globalsSize);
             Op(0x20, 0);
+            if (dbgGlobals != null) dbgGlobals.End = Here;
         }
 
         // Only functions reachable from main are generated (a prototype without a body is fine while unused).
-        _pending.Enqueue(main);
+        if (_hasMain) _pending.Enqueue(main);
         _queued.Add(main);
-        while (_pending.TryDequeue(out var next)) FunctionBody(next);
+        while (_pending.TryDequeue(out var next)) Body(next);
+        if (_check)
+            foreach (var f in _functions.Values)
+            {
+                if (f.Body?.Body == null || !_queued.Add(f)) continue;
+                _pending.Enqueue(f);
+                while (_pending.TryDequeue(out var more)) Body(more);
+            }
 
         var file2 = new List<byte>(System.Text.Encoding.ASCII.GetBytes("NCS V1.0")) { 0x42 };
         Span<byte> size = stackalloc byte[4];
@@ -273,6 +396,13 @@ public sealed class NssCodeGen
         return file2.ToArray();
     }
 
+    readonly HashSet<string> _badGlobals = new(StringComparer.Ordinal);
+
+    void Body(Function f)
+    {
+        if (!Unchecked(f.Body)) Try(() => FunctionBody(f));
+    }
+
     void FunctionBody(Function f)
     {
         _fn = f;
@@ -280,12 +410,14 @@ public sealed class NssCodeGen
         _scopes.Clear();
         _loops.Clear();
         Mark(f.Entry);
+        var dbgFn = DbgFunction(f.Name, Here, f.Returns, f.ParamsSize);
         var scope = new Dictionary<string, Var>(StringComparer.Ordinal);
         int pos = 0;
         foreach (var p in f.Params)
         {
             pos -= p.Type.Size;
-            if (!scope.TryAdd(p.Name, new Var { Type = p.Type, Pos = pos })) throw Error(f.Body!, "VARIABLE ALREADY USED WITHIN SCOPE");
+            if (!scope.TryAdd(p.Name, new Var { Type = p.Type, Pos = pos, Dbg = DbgVar(p.Name, p.Type, pos, NcsDebugVariableKind.Param, Here) }))
+                throw Error(f.Body!, "VARIABLE ALREADY USED WITHIN SCOPE");
         }
         _scopes.Add(scope);
         var body = f.Body!.Body!;
@@ -295,6 +427,8 @@ public sealed class NssCodeGen
         Mark(f.Exit);
         PopFor(f.ParamsSize);
         Op(0x20, 0);
+        DbgEnd(scope);
+        if (dbgFn != null) dbgFn.End = Here;
     }
 
     static bool AlwaysReturns(Stmt s) => s switch
@@ -312,12 +446,13 @@ public sealed class NssCodeGen
         int start = _sp;
         if (newScope) _scopes.Add(new Dictionary<string, Var>(StringComparer.Ordinal));
         foreach (var s in body) Statement(s);
-        if (newScope) _scopes.RemoveAt(_scopes.Count - 1);
+        if (newScope) { DbgEnd(_scopes[^1]); _scopes.RemoveAt(_scopes.Count - 1); }
         MovSp(_sp - start);
     }
 
     void Statement(Stmt s)
     {
+        if (s is not BlockStmt and not EmptyStmt) DbgLine(s);
         switch (s)
         {
             case BlockStmt b: Block(b.Body, newScope: true); break;
@@ -326,13 +461,14 @@ public sealed class NssCodeGen
             {
                 var t = Resolve(d.Type, d);
                 if (t == CType.Void || t == CType.Action) throw Error(d, "VARIABLE DEFINED WITHOUT TYPE");
-                foreach (var (name, init, line) in d.Vars)
+                foreach (var (name, init, line, column) in d.Vars)
                 {
                     var scope = _scopes[^1];
-                    if (scope.ContainsKey(name)) throw new NssCompileException(d.File, line, "VARIABLE ALREADY USED WITHIN SCOPE");
+                    if (scope.ContainsKey(name)) throw new NssCompileException(d.File, line, "VARIABLE ALREADY USED WITHIN SCOPE", column);
                     int at = _sp;
+                    if (_dbg != null && line > 0) DbgLine(d.File, line);
                     RsAdd(t);
-                    scope[name] = new Var { Type = t, Pos = at }; // visible in its own initialiser, as in the original
+                    scope[name] = new Var { Type = t, Pos = at, Dbg = DbgVar(name, t, at, NcsDebugVariableKind.Local, Here) }; // visible in its own initialiser, as in the original
                     if (init != null)
                     {
                         Convert(Expression(init), t, init);
@@ -386,6 +522,7 @@ public sealed class NssCodeGen
                 Statement(d.Body);
                 _loops.RemoveAt(_loops.Count - 1);
                 Mark(cont);
+                DbgLine(d.Cond);
                 Condition(d.Cond);
                 Jump(0x1F, end);
                 _sp -= 4;
@@ -400,6 +537,7 @@ public sealed class NssCodeGen
                 var cont = new Label();
                 var end = new Label();
                 Mark(top);
+                DbgLine(f);
                 if (f.Cond != null)
                 {
                     Condition(f.Cond);
@@ -410,6 +548,7 @@ public sealed class NssCodeGen
                 Statement(f.Body);
                 _loops.RemoveAt(_loops.Count - 1);
                 Mark(cont);
+                DbgLine(f);
                 if (f.Step != null) MovSp(Expression(f.Step).Size);
                 Jump(0x1D, top);
                 Mark(end);
@@ -493,6 +632,7 @@ public sealed class NssCodeGen
             Statement(s);
         }
         MovSp(_sp - start);
+        DbgEnd(_scopes[^1]);
         _scopes.RemoveAt(_scopes.Count - 1);
         _loops.RemoveAt(_loops.Count - 1);
         Mark(end);
@@ -662,7 +802,7 @@ public sealed class NssCodeGen
             case float f: ConstFloat(f); return CType.Float;
             case string str: ConstString(str); return CType.String;
         }
-        throw Error(n, $"UNDEFINED IDENTIFIER ({n.Name})");
+        throw _badGlobals.Contains(n.Name) ? Quiet : Error(n, $"UNDEFINED IDENTIFIER ({n.Name})");
     }
 
     /// <summary>The variable and byte offset an lvalue expression (a variable or its fields) names, or null.</summary>
@@ -851,7 +991,8 @@ public sealed class NssCodeGen
                 var arg = i < c.Args.Count ? c.Args[i] : f.Params[i].Default ?? throw Error(c, "DECLARATION DOES NOT MATCH PARAMETERS");
                 Argument(arg, f.Params[i].Type, c);
             }
-            if (f.Body?.Body == null) throw Error(c, $"FUNCTION DEFINITION MISSING ({f.Name})");
+            // Past a syntax error the implementation may be among what was skipped.
+            if (f.Body?.Body == null && _errors?.AnySyntax != true) throw Error(c, $"FUNCTION DEFINITION MISSING ({f.Name})");
             if (_queued.Add(f)) _pending.Enqueue(f);
             Jump(0x1E, f.Entry);
             _sp = before + f.Returns.Size;
@@ -864,14 +1005,17 @@ public sealed class NssCodeGen
             for (int i = nf.Params.Length - 1; i >= 0; i--)
             {
                 var arg = i < c.Args.Count ? c.Args[i] : EngineDefault(nf, i) ?? throw Error(c, "DECLARATION DOES NOT MATCH PARAMETERS");
-                Argument(arg, FromNss(nf.Params[i].Type), c);
+                // nwscript.nss gives one object parameter an integer for its default (SpeakOneLinerConversation's
+                // oTokenTarget = OBJECT_TYPE_INVALID). The original compiler takes it and pushes OBJECT_INVALID's id.
+                if (i >= c.Args.Count && arg is NameExpr or IntLit && FromNss(nf.Params[i].Type) == CType.Object) ConstObject(0x7F000000);
+                else Argument(arg, FromNss(nf.Params[i].Type), c);
             }
             Op(0x05, 0); I16(nf.Index); _code.Add((byte)nf.Params.Length);
             var ret = FromNss(nf.Returns);
             _sp = before + ret.Size;
             return ret;
         }
-        throw Error(c, $"UNDEFINED IDENTIFIER ({c.Name})");
+        throw _badFunctions.Contains(c.Name) ? Quiet : Error(c, $"UNDEFINED IDENTIFIER ({c.Name})");
     }
 
     Expr? EngineDefault(NssFunction f, int i)

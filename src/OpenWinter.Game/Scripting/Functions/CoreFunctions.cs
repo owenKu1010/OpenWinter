@@ -226,21 +226,32 @@ public static class CoreFunctions
     /// <summary>Degrees to radians the way the original does it: a float factor, multiplied in double precision.</summary>
     public static double Radians(float degrees) => degrees * (double)(float)(Math.PI / 180);
 
-    static int Dice(int sides, int n)
+    /// <summary>A script's dice, noted as the dice of what its creature does next (接口 224, Energy Manipulation).</summary>
+    static int Dice(Call c, int sides)
+    {
+        int n = c.I(0, 1);
+        if (sides <= 12) Rules.ForkEnergyDice.NoteDice(c.World, c.SelfId, sides, n);   // d20 and d100 are checks, not damage
+        // Request 100, Lucky Magic: a caster's spell dice, some rolled again.
+        int total = sides <= 12 && Rules.ForkLuck.SpellCaster(c.World, c.Self, c.Event.Values.ContainsKey("SpellId")) is { } caster && Rules.ForkLuck.Rerolls(c.World, caster, n) > 0
+            ? Rules.ForkLuck.RollSpellDice(c.World, caster, sides, n) : Roll(sides, n);
+        if (sides <= 12) Rules.ForkMinimizeNext.NoteRoll(c.World, c.SelfId, n, total);   // 接口 236: what it came to above the minimum
+        return total;
+    }
+    static int Roll(int sides, int n)
     {
         int total = 0;
         for (int i = 0; i < Math.Max(1, n); i++) total += System.Random.Shared.Next(sides) + 1;
         return total;
     }
-    [NwFunc("d2")] static object? D2(Call c) => Dice(2, c.I(0, 1));
-    [NwFunc("d3")] static object? D3(Call c) => Dice(3, c.I(0, 1));
-    [NwFunc("d4")] static object? D4(Call c) => Dice(4, c.I(0, 1));
-    [NwFunc("d6")] static object? D6(Call c) => Dice(6, c.I(0, 1));
-    [NwFunc("d8")] static object? D8(Call c) => Dice(8, c.I(0, 1));
-    [NwFunc("d10")] static object? D10(Call c) => Dice(10, c.I(0, 1));
-    [NwFunc("d12")] static object? D12(Call c) => Dice(12, c.I(0, 1));
-    [NwFunc("d20")] static object? D20(Call c) => Dice(20, c.I(0, 1));
-    [NwFunc("d100")] static object? D100(Call c) => Dice(100, c.I(0, 1));
+    [NwFunc("d2")] static object? D2(Call c) => Dice(c, 2);
+    [NwFunc("d3")] static object? D3(Call c) => Dice(c, 3);
+    [NwFunc("d4")] static object? D4(Call c) => Dice(c, 4);
+    [NwFunc("d6")] static object? D6(Call c) => Dice(c, 6);
+    [NwFunc("d8")] static object? D8(Call c) => Dice(c, 8);
+    [NwFunc("d10")] static object? D10(Call c) => Dice(c, 10);
+    [NwFunc("d12")] static object? D12(Call c) => Dice(c, 12);
+    [NwFunc("d20")] static object? D20(Call c) => Dice(c, 20);
+    [NwFunc("d100")] static object? D100(Call c) => Dice(c, 100);
 
     [NwFunc("Vector")] static object? Vector(Call c) => new Vector3(c.F(0), c.F(1), c.F(2));
     [NwFunc("VectorMagnitude")] static object? Magnitude(Call c) => MathF.Sqrt(LengthSquaredFtz(c.V(0)));

@@ -401,6 +401,7 @@ public sealed partial class InventorySystem : IWorldSystem
             {
                 c.Equipment.Remove(EquipSlot.Bit(slot));
                 PropertyEffects(c, item, slot, applied: false);
+                if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
                 if (slot == 4) RemoveDefaultAmmo(c);
                 EquipmentChanged(c, item, -1);
                 FireUnequip(c, item, slot);
@@ -495,7 +496,7 @@ public sealed partial class InventorySystem : IWorldSystem
             string sound = Rules.InventorySound(item);
             _world.Destroy(item);
             AddGold(gc, stack);
-            if (gc.IsPC && oldOwner != newOwner) _world.Output?.Notify("item-acquired", gc, new { item = item.Id, sound }, gc);
+            if (gc.HasPlayer && oldOwner != newOwner) _world.Output?.Notify("item-acquired", gc, new { item = item.Id, sound }, gc);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             arrival.After(true);
             return null;
@@ -580,6 +581,8 @@ public sealed partial class InventorySystem : IWorldSystem
         }
         if (oldOwner != newOwner)
         {
+            // 接口 160: a Kensai giving its signature weapon away, selling it or putting it away.
+            if (oldOwner is Creature giver && actor == giver) Combat.KensaiRules.LeftHands(_world, giver, result ?? item, newOwner);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             Disturb(newOwner, actor, result, DisturbAdded);
         }
@@ -607,6 +610,7 @@ public sealed partial class InventorySystem : IWorldSystem
             FireUnacquire(lost, item);
             foreach (var inner in item.Inventory) FireUnacquire(lost, inner);
         }
+        if (oldOwner is Creature dropper && actor == dropper) Combat.KensaiRules.LeftHands(_world, dropper, item, null);   // 接口 160
         Disturb(oldOwner, actor, item, DisturbRemoved);
         VoiceLoadChanged(oldOwner, loadBefore);
         return true;
@@ -688,6 +692,14 @@ public sealed partial class InventorySystem : IWorldSystem
         _world.Output?.SendMessage(c, "Changing equipment: Power Attack is turned off.");
     }
 
+    /// <summary>The creature needs both hands for the item; a soulbow's mind arrows need only one, a mind blade is its wielder's size.</summary>
+    bool TakesBothHands(Creature c, Item item) =>
+        Combat.SoulknifeRules.TwoHanded(_world, c, item) ?? (Rules.IsTwoHanded(item.BaseItem, c) && !Combat.SoulbowRules.OneHanded(_world, c, item));
+
+    /// <summary>The item is of a size the creature can wield; a mind arrow is always its maker's.</summary>
+    bool Fits(Creature c, Item item) =>
+        Rules.FitsWielder(item.BaseItem, c.WieldSize) || Combat.SoulbowRules.IsBow(_world, c, item);
+
     public bool Equip(Creature c, Item item, int slot)
     {
         EnsureLoaded();
@@ -709,7 +721,9 @@ public sealed partial class InventorySystem : IWorldSystem
             : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Rules.FitsWielder(item.BaseItem, c.Size); // too big or too small to wield
+              && Fits(c, item) // too big or too small to wield
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
+              && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -717,15 +731,17 @@ public sealed partial class InventorySystem : IWorldSystem
         (int X, int Y)? freed = Holder(item) == c && c.Inventory.Contains(item) && item.InvX >= 0 ? (item.InvX, item.InvY) : null;
         Detach(item); // out of its bag, inventory or other slot (unequipping fires its event)
         if (c.Equipment.TryGetValue(bit, out var occupant)) Unequip(c, occupant, freed, force: true);
-        if (bit == EquipSlot.RightHand && Rules.IsTwoHanded(item.BaseItem, c)
+        if (bit == EquipSlot.RightHand && TakesBothHands(c, item)
             && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var left)) Unequip(c, left, freed, force: true);
         if (bit == EquipSlot.LeftHand && c.Equipment.TryGetValue(EquipSlot.RightHand, out var right)
-            && Rules.IsTwoHanded(right.BaseItem, c)) Unequip(c, right, freed, force: true);
+            && TakesBothHands(c, right)) Unequip(c, right, freed, force: true);
 
         c.Equipment[bit] = item;
         item.Possessor = c.Id;
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
+        Combat.ForkStack.Equipped(_world, c, item, bit);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
             _world.RunEvent(_world.Module, "Mod_OnPlrEqItm",
@@ -737,7 +753,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public bool CanWield(Creature c, Item item) =>
         !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-        && Rules.FitsWielder(item.BaseItem, c.Size);
+        && Fits(c, item) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
 
     int ArmorProficiency(Item item)
     {
@@ -756,6 +772,8 @@ public sealed partial class InventorySystem : IWorldSystem
             int feat = ArmorProficiency(item);
             return feat < 0 || global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, feat, ignoreUses: true);
         }
+        if (global::OpenWinter.Game.Combat.SoulbowRules.IsBow(_world, c, item)) return true;   // its maker shapes and shoots it untaught
+        if (global::OpenWinter.Game.Combat.SoulknifeRules.Proficient(_world, c, item)) return true;
         var bi = _world.Resources.TwoDA("baseitems");
         bool any = false;
         for (int i = 0; i < 5; i++)
@@ -781,12 +799,16 @@ public sealed partial class InventorySystem : IWorldSystem
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));
         PropertyEffects(c, item, slot, applied: false);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         if (slot == 4) RemoveDefaultAmmo(c);
         c.Inventory.Add(item);
         item.Possessor = c.Id;
         (item.InvX, item.InvY) = place ?? (-1, -1);
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
+        Combat.ForkStack.Unequipped(_world, c, item, EquipSlot.Bit(slot));   // druid's vows: 24 hours more
+        OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
+        if (Combat.SoulknifeRules.Dissipates(item) || Combat.SoulbowRules.Dissipates(item)) _world.Destroy(item);   // a mind blade or bow let go of is gone
         return true;
     }
 
@@ -830,14 +852,16 @@ public sealed partial class InventorySystem : IWorldSystem
         if (amount == 0) return;
         c.Gold = (int)Math.Clamp((long)c.Gold + amount, 0, int.MaxValue);
         Changed(c);
-        if (c.IsPC) _world.Output?.Notify("gold-changed", c, new { gold = c.Gold, delta = amount }, c);
+        if (c.HasPlayer) _world.Output?.Notify("gold-changed", c, new { gold = c.Gold, delta = amount }, c);
     }
 
     // ------------------------------------------------------------------ events
 
-    void FireAcquire(Creature by, Item item, GameObject? from, int stack)
+    /// <param name="trace">False when the creature is only made, copied, loaded or logs in with the item: not a hand-over, so no trace (requests 253-255).</param>
+    void FireAcquire(Creature by, Item item, GameObject? from, int stack, bool trace = true)
     {
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
+        if (trace) OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.
         var ctx = new EventContext().Set("AcquiredItem", item.Id).Set("AcquiredBy", by.Id)
             .Set("AcquiredFrom", from?.Id ?? GameObject.InvalidId).Set("AcquiredStack", stack);
@@ -847,6 +871,7 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireUnacquire(Creature lostBy, Item item)
     {
         Requests.QuickbarRequests.LostPairItem(_world, lostBy, item);
+        OpenWinter.Game.Rules.ForkTraces.Lost(_world, lostBy, item);
         var ctx = new EventContext().Set("LostItem", item.Id).Set("LostBy", lostBy.Id);
         _world.After(0, () => _world.RunEvent(_world.Module, "Mod_OnUnAqreItem", ctx));
     }
@@ -951,11 +976,11 @@ public sealed partial class InventorySystem : IWorldSystem
     public void FireSpawnAcquires(Creature c)
     {
         _world.Register(c);
-        foreach (var kv in c.Equipment.OrderBy(kv => kv.Key).ToList()) FireAcquire(c, kv.Value, null, 0);
+        foreach (var kv in c.Equipment.OrderBy(kv => kv.Key).ToList()) FireAcquire(c, kv.Value, null, 0, trace: false);
         foreach (var item in c.Inventory.ToList())
         {
-            FireAcquire(c, item, null, 0);
-            foreach (var inner in item.Inventory) FireAcquire(c, inner, null, 0);
+            FireAcquire(c, item, null, 0, trace: false);
+            foreach (var inner in item.Inventory) FireAcquire(c, inner, null, 0, trace: false);
         }
     }
 
@@ -970,8 +995,8 @@ public sealed partial class InventorySystem : IWorldSystem
         ReportAcquired(owner, item);
         if (owner is Creature by)
         {
-            FireAcquire(by, item, null, holder is Item ? 0 : item.StackSize);
-            foreach (var inner in item.Inventory) FireAcquire(by, inner, null, inner.StackSize);
+            FireAcquire(by, item, null, holder is Item ? 0 : item.StackSize, trace: false);
+            foreach (var inner in item.Inventory) FireAcquire(by, inner, null, inner.StackSize, trace: false);
         }
     }
 
@@ -979,7 +1004,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public void FireLoginAcquires(Creature pc)
     {
         KeepPlayerItemFlags(pc);
-        foreach (var item in AllItems(pc).ToList()) FireAcquire(pc, item, null, item.StackSize);
+        foreach (var item in AllItems(pc).ToList()) FireAcquire(pc, item, null, item.StackSize, trace: false);
     }
 
     /// <summary>

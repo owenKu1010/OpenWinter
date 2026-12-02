@@ -24,6 +24,8 @@ public static class Water
     static NoiseTexture2D? _ripples, _foam;
     static float _rain;
     static Color _sky = new(0.3f, 0.35f, 0.4f);
+    /// <summary>The colour of the sky that surfaces reflect.</summary>
+    public static Color Sky => _sky;
 
     /// <summary>The tilesets also animate lava, molten metal and fog this way: those keep their own look.</summary>
     public static bool IsWater(string name, TextureFactory.Entry tex) =>
@@ -122,6 +124,7 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear, repeat_disable;
 #endif
 
+""" + FarCut.ShaderCode + """
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -190,6 +193,7 @@ vec3 trace(vec3 from, vec3 dir, float jitter, sampler2D depths, mat4 projection,
 #endif
 
 void fragment() {
+	if (past_fog(VERTEX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD)) discard;
 	// Ripples run over the world, so they join up across tiles; a steep surface (a fall) uses its own texture space.
 	bool flat_water = abs(normalize(world_normal).y) > 0.5;
 	vec2 at = flat_water ? world_pos.xz : UV * 4.0;

@@ -1,0 +1,191 @@
+using System.Runtime.CompilerServices;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Growing old (a fork addition; Player's Handbook p.109). fork_age.2da (Race, Adult, Dice1..Dice3, Middle, Old,
+/// Venerable, MaxDice) has a race's ages; a race without a row doesn't age. At middle age, old age and venerable age a
+/// character loses 1, 2 and 3 points of Strength, Dexterity and Constitution and gains 1 point of Intelligence, Wisdom
+/// and Charisma, each on top of the last. What has come of it is kept on the character, not worked out from its age
+/// each time: some who stop aging keep what they had, and nothing is given back when a threshold moves.
+/// Player characters only, and only under the tabletop rules; a character from before this (no OW_AgeVer in its file)
+/// has an age nobody chose by these rules, and doesn't age until its player has set one.
+/// </summary>
+public static class ForkAging
+{
+    public const int Adult = 0, MiddleAge = 1, Old = 2, Venerable = 3;
+    /// <summary>What is written into a character's file once its age counts.</summary>
+    public const int Version = 1;
+    /// <summary>The bodily abilities' loss by stage: 1, then 2 more, then 3 more.</summary>
+    static readonly int[] Loss = { 0, 1, 3, 6 };
+    static readonly string[] DiceColumns = { "Dice1", "Dice2", "Dice3" };
+
+    /// <summary>A race's row; -1 without one.</summary>
+    static readonly ConditionalWeakTable<TwoDA, Dictionary<int, int>> Cache = new();
+
+    static int Row(World w, int race)
+    {
+        var t = w.Resources.TwoDA("fork_age");
+        if (t.RowCount == 0) return -1;
+        var rows = Cache.GetValue(t, static t =>
+        {
+            var map = new Dictionary<int, int>();
+            for (int i = 0; i < t.RowCount; i++)
+                if (t.GetInt(i, "Race", -1) is int race and >= 0) map.TryAdd(race, i);
+            return map;
+        });
+        return rows.GetValueOrDefault(race, -1);
+    }
+
+    static int Value(World w, int race, string column) =>
+        Row(w, race) is int r and >= 0 ? w.Resources.TwoDA("fork_age").GetInt(r, column, 0) : 0;
+
+    /// <summary>Whether the race grows old at all.</summary>
+    public static bool Ages(World w, int race) => Row(w, race) >= 0;
+
+    /// <summary>Whether these rules are played and the creature is one they hold for.</summary>
+    public static bool Applies(World w, Creature c) => c.IsPC && c.AgeRules > 0 && w.Pnp(PnpRule.Aging) && Ages(w, c.Race);
+
+    /// <summary>The stage an age is at for a race: 0 adult, 1 middle age, 2 old, 3 venerable.</summary>
+    public static int StageAt(World w, int race, int age)
+    {
+        int r = Row(w, race);
+        if (r < 0) return Adult;
+        var t = w.Resources.TwoDA("fork_age");
+        int stage = Adult;
+        if (t.GetInt(r, "Middle", 0) is int middle and > 0 && age >= middle) stage = MiddleAge;
+        if (t.GetInt(r, "Old", 0) is int old and > 0 && age >= old) stage = Old;
+        if (t.GetInt(r, "Venerable", 0) is int venerable and > 0 && age >= venerable) stage = Venerable;
+        return stage;
+    }
+
+    /// <summary>The stage of the creature's years (which may be further than what has come of them).</summary>
+    public static int Stage(World w, Creature c) => StageAt(w, c.Race, c.Age);
+
+    /// <summary>What an age does to an ability at these stages: the body's loss, the mind's gain.</summary>
+    public static int Adjustment(int ability, int physical, int mental) =>
+        ability is NwRules.AbilityStr or NwRules.AbilityDex or NwRules.AbilityCon
+            ? -Loss[Math.Clamp(physical, Adult, Venerable)] : Math.Clamp(mental, Adult, Venerable);
+
+    /// <summary>A score with the creature's age in it. Age never takes a score below 1.</summary>
+    public static int Adjust(World w, Creature c, int ability, int score)
+    {
+        if ((c.AgePhysical | c.AgeMental) == 0 || !Applies(w, c)) return score;
+        int by = Adjustment(ability, c.AgePhysical, c.AgeMental);
+        return by >= 0 ? score + by : Math.Max(Math.Min(score, 1), score + by);
+    }
+
+    /// <summary>
+    /// Brings what the creature's years have come to up to its age: a stage it has reached and hasn't yet felt. Nothing
+    /// is taken back by this. True when something changed.
+    /// </summary>
+    public static bool Settle(World w, Creature c)
+    {
+        if (!c.IsPC || c.AgeRules <= 0 || !Ages(w, c.Race)) return false;
+        int stage = Stage(w, c);
+        int physical = (Ageless(w, c) & NoBodilyLoss) != 0 ? c.AgePhysical : Math.Max(c.AgePhysical, stage);
+        if (physical == c.AgePhysical && stage <= c.AgeMental) return false;
+        c.AgePhysical = physical;
+        c.AgeMental = Math.Max(c.AgeMental, stage);
+        Changed(w, c);
+        return true;
+    }
+
+    /// <summary>
+    /// Makes the creature this old (a script's SetAge, or the player of an older character choosing): what its years have
+    /// come to is that age's, younger or older. From then on its age counts.
+    /// </summary>
+    public static void SetAge(World w, Creature c, int age)
+    {
+        c.Age = Math.Max(0, age);
+        if (!c.IsPC) return;
+        int stage = Ages(w, c.Race) ? Stage(w, c) : Adult;
+        if (c.AgeRules > 0 && stage == c.AgePhysical && stage == c.AgeMental) return;
+        c.AgeRules = Version;
+        c.AgePhysical = c.AgeMental = stage;
+        Changed(w, c);
+    }
+
+    /// <summary>What a creature's agelessness covers (bits, as OW_AGELESS has them).</summary>
+    public const int NoBodilyLoss = 1, NoOldAgeDeath = 2, NoMagicalAging = 4;
+
+    /// <summary>
+    /// What the creature's classes make it ageless in (fork_ageless.2da: Class, Level, Mode): Timeless Body (monk 17,
+    /// druid 15, soulborn 19) and the like is mode 5: no more bodily loss from age, penalties already taken stay, the
+    /// mind's gains still come, and magical aging does nothing; death still comes when its time is up.
+    /// </summary>
+    public static int Ageless(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA("fork_ageless");
+        int mode = 0;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Class", -1) is int cls and >= 0 && CreatureRules.ClassLevel(c, cls) is int level and > 0
+                && level >= t.GetInt(i, "Level", 1))
+                mode |= t.GetInt(i, "Mode", 0);
+        return mode;
+    }
+
+    /// <summary>Constitution carries hit points with it.</summary>
+    static void Changed(World w, Creature c)
+    {
+        if (c.RulesInitialised) CreatureRules.SyncHitPoints(w, c);
+    }
+
+    /// <summary>
+    /// Which of the three columns of starting ages a class has (fork_age_class.2da: Class, Group): 1 for those who need
+    /// little schooling (barbarian, rogue, sorcerer), 2 (bard, fighter, paladin, ranger), 3 for the long-schooled
+    /// (cleric, druid, monk, wizard). A class the table doesn't have counts as 2.
+    /// </summary>
+    public static int ClassGroup(World w, int cls)
+    {
+        var t = w.Resources.TwoDA("fork_age_class");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Class", -1) == cls) return Math.Clamp(t.GetInt(i, "Group", 2), 1, 3);
+        return 2;
+    }
+
+    /// <summary>A cell such as 2d6 or 4d100: how many dice of how many faces. Null for anything else.</summary>
+    public static (int Count, int Faces)? Dice(string cell)
+    {
+        int d = cell.IndexOf('d', StringComparison.OrdinalIgnoreCase);
+        return d > 0 && int.TryParse(cell.AsSpan(0, d), out int count) && int.TryParse(cell.AsSpan(d + 1), out int faces) && count > 0 && faces > 0
+            ? (count, faces) : null;
+    }
+
+    /// <summary>The dice a race adds to its adulthood for a starting age of that class.</summary>
+    public static (int Count, int Faces)? StartingDice(World w, int race, int cls) =>
+        Row(w, race) is int r and >= 0 ? Dice(w.Resources.TwoDA("fork_age").Get(r, DiceColumns[ClassGroup(w, cls) - 1])) : null;
+
+    /// <summary>
+    /// The ages a new character of that race and class may be given, or null for a race that doesn't age: no younger
+    /// than adulthood and one year for each of its starting dice (the book's least), no older than the first year of
+    /// venerable age (the book sets no upper end; past that the years left are no longer the player's to know).
+    /// </summary>
+    public static (int Min, int Max)? StartingRange(World w, int race, int cls) =>
+        Row(w, race) < 0 ? null : GroupRange(w, race, ClassGroup(w, cls));
+
+    static (int Min, int Max) GroupRange(World w, int race, int group)
+    {
+        int r = Row(w, race);
+        int min = Value(w, race, "Adult") + (Dice(w.Resources.TwoDA("fork_age").Get(r, DiceColumns[Math.Clamp(group, 1, 3) - 1]))?.Count ?? 0);
+        return (min, Math.Max(min, Value(w, race, "Venerable")));
+    }
+
+    /// <summary>
+    /// What character creation shows for a race while these rules are played (null otherwise): the least age for each
+    /// of the three class groups, the most, and where middle, old and venerable age begin.
+    /// </summary>
+    public static object? ChargenInfo(World w, int race) =>
+        !w.Pnp(PnpRule.Aging) || Row(w, race) < 0 ? null : new
+        {
+            min = new[] { 1, 2, 3 }.Select(g => GroupRange(w, race, g).Min).ToArray(),
+            max = GroupRange(w, race, 2).Max,
+            stages = new[] { Value(w, race, "Middle"), Value(w, race, "Old"), Value(w, race, "Venerable") },
+        };
+
+    /// <summary>A new character's age: what its player chose, kept within <see cref="StartingRange"/> while these rules are played.</summary>
+    public static int Starting(World w, int race, int cls, int chosen) =>
+        w.Pnp(PnpRule.Aging) && StartingRange(w, race, cls) is var (min, max) ? Math.Clamp(chosen, min, max) : chosen;
+}

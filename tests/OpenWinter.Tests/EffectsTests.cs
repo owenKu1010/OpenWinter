@@ -507,6 +507,34 @@ public class EffectsTests
         Assert.Empty(fx.PortraitIcons(pc));
     }
 
+    /// <summary>接口 246: the master's OW_SUMMON_KEEP when the summon is applied keeps the summons it has.</summary>
+    [DataFact]
+    public void AKeptSummonJoinsTheOthers()
+    {
+        var s = Make();
+        var master = s.Spawn("summoner", new Vector3(10, 10, 0));
+        var fx = s.World.System<EffectSystem>();
+        Effect Summon() => new()
+        {
+            Type = s.K.SummonCreature, SubType = s.K.Magical, Creator = master.Id,
+            ScriptId = fx.NextId(), Strings = { [0] = "nw_s_badgerdire" },
+            Floats = { [0] = 0f }, Ints = { [0] = -1, [2] = -1 },
+        };
+        fx.ApplyAtLocation(Summon(), s.K.Temporary, master.Location, 30);
+        s.Step(.25f);
+        var first = Assert.IsType<Creature>(s.World.Get(master.Effects[0].SummonedObject));
+        master.Locals.Ints[EffectSystem.SummonKeepLocal] = 1;
+        fx.ApplyAtLocation(Summon(), s.K.Temporary, master.Location, 30);
+        master.Locals.Ints.Remove(EffectSystem.SummonKeepLocal);                 // read when applied, not on arrival
+        s.Step(.25f);
+        Assert.False(first.IsDestroyed);
+        Assert.Equal(2, s.Area.Objects.OfType<Creature>().Count(c => c.Master == master.Id && !c.IsDestroyed));
+        fx.ApplyAtLocation(Summon(), s.K.Temporary, master.Location, 30);       // a plain one sends both away
+        s.Step(.25f);
+        Assert.True(first.IsDestroyed);
+        Assert.Single(s.Area.Objects.OfType<Creature>(), c => c.Master == master.Id && !c.IsDestroyed);
+    }
+
     [DataFact]
     public void SummonEffectsCancelArrivalAndKeepReplacementIdentity()
     {

@@ -55,7 +55,7 @@ public sealed class TransitionService : IWorldSystem
     /// </summary>
     void OnTriggerEntered(Trigger t, Creature c)
     {
-        if (t.TriggerType != Trigger.TypeTransition || !c.IsPC) return;
+        if (t.TriggerType != Trigger.TypeTransition || !c.HasPlayer) return;
         if (c.Actions.Count > 0 && c.Actions[0] is MoveAction { PassClosedDoors: true }) return;
         if (_arrivedInside.Remove((c.Id, t.Id))) return;
         Transition(c, t);
@@ -70,7 +70,7 @@ public sealed class TransitionService : IWorldSystem
     /// </summary>
     void OnMoved(Creature c, Vector3 before)
     {
-        if (!c.IsPC || c.Area is not { } area || c.Actions.Count > 0 || c.MoveGoal != null || c.MoveDirection == Vector3.Zero) return;
+        if (!c.HasPlayer || c.Area is not { } area || c.Actions.Count > 0 || c.MoveGoal != null || c.MoveDirection == Vector3.Zero) return;
         foreach (var d in area.Doors)
         {
             if (d.IsDestroyed || !d.IsOpen || !(d.IsTransition || d.Script("OnClick").Length > 0)) continue;
@@ -135,12 +135,12 @@ public sealed class TransitionService : IWorldSystem
         if (ResolveTarget(_world, transition) is not { } target) return;
         // An NPC lands where a creature following a route through the transition does (doormove: 0.2 m from the
         // player's spot).
-        var destination = c.IsPC ? Destination(_world, target) : NpcDestination(_world, target);
+        var destination = c.HasPlayer ? Destination(_world, target) : NpcDestination(_world, target);
         if (destination.Area == GameObject.InvalidId) return;
         ActionQueues.Clear(_world, c);
         c.MoveDirection = Vector3.Zero;
         var from = c.Area;
-        _world.Jump(c, destination);
+        _world.Jump(c, destination, teleport: false);
         if (from != null) BringAssociates(_world, c, from);
     }
 
@@ -169,7 +169,7 @@ public sealed class TransitionService : IWorldSystem
             if (a.Area != from || a.IsDead || a.IsDestroyed) continue;
             ActionQueues.Clear(world, a);
             Movement.Stop(a);
-            world.Jump(a, new Location(area.Id, at, master.FacingDegrees));
+            world.Jump(a, new Location(area.Id, at, master.FacingDegrees), teleport: false);
         }
     }
 

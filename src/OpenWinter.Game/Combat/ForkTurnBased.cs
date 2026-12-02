@@ -4,10 +4,11 @@ namespace OpenWinter.Game.Combat;
 
 /// <summary>
 /// Turn-based combat (a fork addition, off unless the module variable <see cref="Switch"/> is 1; never under the classic rules).
-/// So far only the scheduling core: it keeps one encounter's <see cref="ForkTurnOrder"/> and the combatants' budgets and saves
-/// them with the game. Nothing in the engine starts an encounter or asks it anything yet, so the world runs as without it.
+/// It keeps one encounter's <see cref="ForkTurnOrder"/> and the combatants' budgets, saves them with the game, and holds the
+/// rule clock to the turn under way (ForkTurnBased.Clock.cs). Nothing in the engine starts an encounter yet, so the world
+/// runs as without it.
 /// </summary>
-public sealed class ForkTurnBased : IWorldSystem
+public sealed partial class ForkTurnBased : IWorldSystem
 {
     /// <summary>The module variable (docs/FORK_API.md); the host sets it on the character selection screen (<see cref="World.ChooseTurnBased"/>).</summary>
     public const string Switch = "OW_TURN_BASED";
@@ -16,7 +17,10 @@ public sealed class ForkTurnBased : IWorldSystem
     ForkTurnOrder? _order;
     uint _area;
 
-    public ForkTurnBased(World world) => _world = world;
+    public ForkTurnBased(World world)
+    {
+        _world = world;
+    }
 
     public static bool Enabled(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(Switch) == 1;
 
@@ -24,7 +28,7 @@ public sealed class ForkTurnBased : IWorldSystem
     public ForkTurnOrder? Order => _order;
     public bool InEncounter(Creature c) => _order?.Find(c.Id) != null;
 
-    public void Step(float dt) { }
+
 
     /// <summary>A creature's used actions, as <see cref="TurnEconomy"/> keeps them.</summary>
     sealed class Flags(World w, Creature c) : ITurnFlags
@@ -47,6 +51,8 @@ public sealed class ForkTurnBased : IWorldSystem
         _order = new ForkTurnOrder();
         _order.Start(fighters.Select(x => (x.Creature.Id, combat.InitiativeModifier(x.Creature), x.Aware)), combat.Dice);
         foreach (var (c, _) in fighters) TurnEconomy.ResetForEncounter(c);
+        _ruleStart = _world.RuleTime;
+        HoldRules(true);
         return true;
     }
 
@@ -70,6 +76,7 @@ public sealed class ForkTurnBased : IWorldSystem
             if (_world.Get<Creature>(e.Id) is { } c) TurnEconomy.NewRound(c);
         _order = null;
         _area = 0;
+        HoldRules(false);
     }
 
     /// <summary>
@@ -90,8 +97,25 @@ public sealed class ForkTurnBased : IWorldSystem
         }
         if (!Enabled(_world) || _order.Entries.Count < 2) { End(); return null; }
         if (_world.Get<Creature>(_order.Current) is { } resumed) return resumed;   // the turn a readied action interrupted
-        return Open(_order.NextTurn());
+        return Open(_order.NextTurn(TakeActNext));
     }
+
+    /// <summary>
+    /// 接口 256: the creature acts first in the next round (its initiative becomes the highest, and stays so). Kept as the
+    /// local <see cref="ActNextLocal"/> until a new round of a turn-based encounter begins; in real time, where the
+    /// initiative only shows, it does nothing else.
+    /// </summary>
+    public const string ActNextLocal = "OW_ACT_NEXT";
+
+    public static bool ActNext(World w, Creature c, bool on = true)
+    {
+        if (c.IsDestroyed) return false;
+        if (on) c.Locals.Ints[ActNextLocal] = 1; else c.Locals.Ints.Remove(ActNextLocal);
+        return true;
+    }
+
+    bool TakeActNext(uint id) =>
+        _world.Get<Creature>(id) is { } c && c.Locals.Ints.Remove(ActNextLocal, out int v) && v != 0;
 
     /// <summary>Between turns (after <see cref="Delay"/>, before <see cref="Advance"/>): one that delayed acts now.</summary>
     public Creature? ActDelayed(Creature c) => Open(_order?.ActDelayed(c.Id));

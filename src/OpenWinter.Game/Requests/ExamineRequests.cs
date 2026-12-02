@@ -40,7 +40,7 @@ public static class Examine
         public uint Target;
         public override ActionStatus Step(World world, GameObject owner, float dt)
         {
-            if (owner is Creature { IsPC: true } pc && world.Get(Target) is { } o) Send(world, pc, o);
+            if (owner is Creature { HasPlayer: true } pc && world.Get(Target) is { } o) Send(world, pc, o);
             return ActionStatus.Done;
         }
     }
@@ -67,6 +67,7 @@ public static class Examine
         string kind = o.Type.ToString().ToLowerInvariant();
         string subtitle = "";
         object? info = null;
+        object? sheet = null;
         switch (o)
         {
             case Item item:
@@ -90,6 +91,8 @@ public static class Examine
                 subtitle = CreatureSubtitle(w, c);
                 if (viewer != null && w.System<Skills.SkillSystem>().KnowledgeNotes(viewer, c) is { Length: > 0 } known)
                     description = description.Length > 0 ? known + "\n\n" + description : known;
+                // 自己的召唤物、动物伙伴、魔宠、佣兵（含它们再召唤的）：附上属性面板（同原版检视自己的同伴看得到人物纪录）。
+                if (viewer != null && OwnAssociate(w, viewer, c)) sheet = CharacterRequests.Sheet(w, c);
                 break;
             default:
                 if (description.Length == 0 && o is Placeable p) description = p.Template.GetLocString("Description").Resolve(talk);
@@ -107,7 +110,21 @@ public static class Examine
             subtitle,
             info,
             identified = o is not Item { Identified: false },
+            sheet,
         };
+    }
+
+    /// <summary>The creature is the viewer's associate, or an associate of one (a companion's summon), up a few masters.</summary>
+    public static bool OwnAssociate(World w, Creature viewer, Creature c)
+    {
+        var at = c;
+        for (int i = 0; i < 4; i++)
+        {
+            if (w.Get<Creature>(at.Master) is not { } master || master == at) return false;
+            if (master == viewer) return true;
+            at = master;
+        }
+        return false;
     }
 
     /// <summary>"Female Elf · Wizard 3 / Rogue 1" for the examine card of a creature.</summary>

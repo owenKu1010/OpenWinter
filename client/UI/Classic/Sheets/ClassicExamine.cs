@@ -61,6 +61,12 @@ public partial class ClassicExamine : ClassicWindow
             _text.Clear();
             string subtitle = d.TryGetProperty("subtitle", out var st) ? NwnText.Strip(st.GetString() ?? "") : "";
             if (subtitle.Length > 0) _text.AddText(subtitle, font: SheetKit.Body, color: SheetKit.Caption, wrap: true);
+            // The player's own associate: its stats before the description.
+            foreach (var (head, text) in ExamineStats.Lines(d))
+            {
+                _text.AddText(head, font: SheetKit.Body, color: SheetKit.Caption, wrap: true);
+                _text.AddText(text, font: SheetKit.Body, wrap: true);
+            }
             string description = d.TryGetProperty("description", out var de) ? NwnText.Strip(de.GetString() ?? "").Trim() : "";
             _text.AddText(description, font: SheetKit.Body, wrap: true);
         }

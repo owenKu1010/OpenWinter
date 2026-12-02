@@ -163,6 +163,8 @@ public partial class AreaView : Node3D
             : new Color(Mathf.Min(1, ambient.R + lift), Mathf.Min(1, ambient.G + lift), Mathf.Min(1, ambient.B + lift), ambient.A);
     }
 
+    public override void _ExitTree() => Rendering.FarCut.Set(null, 0f);
+
     public override void _Process(double delta)
     {
         if (_env == null || _sun == null) return;
@@ -182,6 +184,9 @@ public partial class AreaView : Node3D
             ? cam.GlobalPosition.DistanceTo(t.GlobalPosition + Vector3.Up * cam.HeightOffset)
             : camera != null && FogCentre is { } centre ? camera.GlobalPosition.DistanceTo(centre) : 0f;
         ApplyFog(_env, f > 0.5f ? Info.SunFogAmount : Info.MoonFogAmount, fog, Info.FogClipDistance, cameraDistance);
+        // Past solid fog there is nothing to see but a sky, if the area has one.
+        Rendering.FarCut.Set(camera, _sky != null && _env.FogEnabled && _env.FogDensity >= 1f ? _env.FogDepthEnd : 0f,
+            Preferences.GraphicsApply.Current.Style == Preferences.VisualStyle.Enhanced);
         _sun.LightColor = Mix(Info.MoonDiffuse, Info.SunDiffuse);
         bool shadows = f > 0.5f ? Info.SunShadows : Info.MoonShadows;
         if (!_sun.HasMeta(Preferences.GraphicsApply.AreaShadowsMeta) || _sun.GetMeta(Preferences.GraphicsApply.AreaShadowsMeta).AsBool() != shadows)

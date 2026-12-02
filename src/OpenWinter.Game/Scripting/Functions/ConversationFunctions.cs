@@ -45,14 +45,14 @@ static class ConversationFunctions
             // A partner in combat or dead refuses, with the original's message to the player (ConversationService.Refuses).
             if (target == null || convo.Refuses(owner, target)) return ActionStatus.Done;
             // Either side can be the player: the non-player owns the dialogue.
-            if (owner is Creature { IsPC: true } pc)
+            if (owner is Creature { HasPlayer: true } pc)
             {
                 if (convo.RunObjectDialog(target, pc, ResRef)) return ActionStatus.Done;
                 if (ResRef.Length == 0 && target is Creature npc && npc != pc && npc.Script("ScriptDialogue").Length > 0)
                     world.RunEvent(npc, "ScriptDialogue", new EventContext().Set("Speaker", pc.Id).Set("PCSpeaker", pc.Id).Set("ListenPatternNumber", -1));
                 else convo.Start(target, pc, ResRef, Private);
             }
-            else if (target is Creature { IsPC: true } tpc) convo.Start(owner, tpc, ResRef, Private);
+            else if (target is Creature { HasPlayer: true } tpc) convo.Start(owner, tpc, ResRef, Private);
             // Between two creatures the original only asks the partner: its OnConversation runs with the talker as the
             // last speaker, whatever dialog was named (parity suite convo_busy). The conversation the partner's script
             // may then begin between two creatures is not implemented (docs/CONVERSATION_ENDINGS.md).
@@ -79,7 +79,7 @@ static class ConversationFunctions
     {
         var self = c.Self;
         var other = c.Obj(1) ?? c.World.Get(c.Event.Obj("DialogInitiator")) ?? c.World.Get(c.Event.Obj("Speaker")) ?? c.World.Get(c.Event.Obj("PCSpeaker"));
-        if (self == null || other is not Creature { IsPC: true } pc) return 0;
+        if (self == null || other is not Creature { HasPlayer: true } pc) return 0;
         string resref = c.S(0);
         if (resref.Length == 0) resref = c.Event.Str("DialogResRef");
         return Convo(c).Start(self, pc, resref) ? 1 : 0;

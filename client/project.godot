@@ -41,3 +41,11 @@ keyhole_floor={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+fog_cut={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ground_wet={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -53,6 +53,65 @@ public static class AreaInstancing
         return area;
     }
 
+    /// <summary>The source resref of an area painted from terrain (<see cref="CreateTerrain"/>): no ARE or GIT stands behind it.</summary>
+    public const string TerrainSource = "ow_terrain";
+    /// <summary>The most tiles a painted area has on a side. Toolset areas stop at 32; nothing in the engine or the wire does.</summary>
+    public const int MaxTerrainSize = 64;
+
+    /// <summary>
+    /// An empty area of a tileset, its tiles picked from the terrain a script painted (request 167): no ARE or GIT of the
+    /// module is behind it. <paramref name="terrain"/> is <see cref="TerrainPainter.Paint"/>'s commands over the set's
+    /// default terrain. Null when the tileset is unknown, the size is outside 1-32, the commands cannot be read or the
+    /// set has no tiles for it.
+    /// </summary>
+    public static Area? CreateTerrain(World world, string tileset, int width, int height, string terrain, string newTag, string newName)
+    {
+        if (width is < 1 or > MaxTerrainSize || height is < 1 or > MaxTerrainSize || world.Resources.Tileset(tileset) is not { } set) return null;
+        var grid = new TerrainGrid(width, height, new TileCorner(TerrainPainter.Default(set), 0));
+        if (!TerrainPainter.Paint(set, grid, terrain, out _) || TerrainPainter.Solve(set, grid) is not { } tiles) return null;
+        var are = new GffStruct();
+        are.SetString("Tag", newTag);
+        are.SetLocString("Name", new LocString(newName));
+        are.SetResRef("Tileset", tileset.ToLowerInvariant());
+        are.SetInt("Width", width);
+        are.SetInt("Height", height);
+        are.SetList("Tile_List", tiles.Select(t => new GffStruct(1).SetInt("Tile_ID", t.Id).SetInt("Tile_Orientation", t.Orientation)
+            .SetInt("Tile_Height", t.Height)).ToList());
+        var area = Loader(world).Load(TerrainSource, are, new GffStruct());
+        area.SourceResRef = TerrainSource;
+        area.ResRef = NextResRef(world);
+        Finish(world, area, newTag, newName);
+        return area;
+    }
+
+    /// <summary>
+    /// Repaints part of an area's terrain (<see cref="TerrainPainter.Paint"/>'s commands over the corners its tiles show
+    /// now), picks the tiles again, rebuilds the walkmesh and tells the clients. 1 done (also when nothing changed),
+    /// -1 the area's tileset is unknown, -2 the commands cannot be read, -3 the set has no tiles for it (nothing changed).
+    /// </summary>
+    public static int PaintTerrain(World world, Area area, string terrain)
+    {
+        if (world.Resources.Tileset(area.Tileset) is not { } set) return -1;
+        var grid = TerrainPainter.Read(set, area.Width, area.Height, i => i < area.Tiles.Length
+            ? new TerrainTile(area.Tiles[i].Id, area.Tiles[i].Orientation, area.Tiles[i].Height) : new TerrainTile(-1, 0, 0));
+        if (!TerrainPainter.Paint(set, grid, terrain, out _)) return -2;
+        if (TerrainPainter.Solve(set, grid) is not { } tiles || tiles.Length != area.Tiles.Length) return -3;
+        var changed = new List<int>();
+        for (int i = 0; i < tiles.Length; i++)
+        {
+            ref var t = ref area.Tiles[i];
+            // A tile already of the right shape stays as it is (features and hand-set tiles are not reshuffled).
+            if (set.Tile(t.Id) is { } now && set.Tile(tiles[i].Id) is { } want && t.Height == tiles[i].Height
+                && now.Rotated(t.Orientation).Corners.Matches(want.Rotated(tiles[i].Orientation).Corners)) continue;
+            t.Id = tiles[i].Id; t.Orientation = (byte)tiles[i].Orientation; t.Height = (sbyte)tiles[i].Height;
+            changed.Add(i);
+        }
+        if (changed.Count == 0) return 1;
+        Scripting.Functions.AreaFunctions.TilesChanged(world, area, changed, 4, geometry: true);
+        area.ResetPathfinders();
+        return 1;
+    }
+
     /// <summary>
     /// Makes an area built from data (JsonToObject of the combined area format) a run-time instance with the next
     /// "nw_N" resref. Its objects come with their saved state; no spawn scripts run.
@@ -137,6 +196,8 @@ public static class AreaInstancing
     {
         int result = CanDestroy(world, o);
         if (result != 1 || o is not Area area) return result;
+        // The whole walkmesh goes: its placeables need not take their footprints out one by one.
+        area.Walkmesh.Clear();
         foreach (var obj in area.Objects.ToList()) world.Destroy(obj);
         world.Areas = world.Areas.Where(a => a != area).ToList();
         world.Destroy(area);
@@ -153,10 +214,10 @@ public static class WalkmeshBuilder
         var surfaces = rm.TwoDA("surfacemat");
         var wm = area.Walkmesh;
         wm.Clear();
-        var set = Ini.Parse(rm.Read(area.Tileset, ResType.Set) ?? Array.Empty<byte>());
+        var set = rm.Tileset(area.Tileset);
         for (int i = 0; i < area.Tiles.Length; i++)
         {
-            var model = world.Models.Get(set.Get($"TILE{area.Tiles[i].Id}", "Model"));
+            var model = world.Models.Get(set?.ModelOf(area.Tiles[i].Id) ?? "");
             if (model != null) Add(wm, surfaces, model, AreaLoader.TileTransform(area, i, area.Tiles[i]), onlyWalkmeshNodes: true, owner: 0);
         }
         var placeables = rm.TwoDA("placeables");
@@ -164,7 +225,9 @@ public static class WalkmeshBuilder
         {
             switch (o)
             {
-                case Placeable p when world.Models.GetWalkmesh(placeables.Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk:
+                case Placeable p when Blocks(p) && ForkWall.AddFootprint(wm, p):
+                    break;
+                case Placeable p when Blocks(p) && world.Models.GetWalkmesh(placeables.Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk:
                     wm.SetPlaceableOwner((int)p.Id);
                     Add(wm, surfaces, pwk, Placement(p.Position, p.Facing), onlyWalkmeshNodes: false, owner: (int)p.Id);
                     break;
@@ -175,6 +238,40 @@ public static class WalkmeshBuilder
             }
         }
         DoorService.SyncWalkmesh(area);
+    }
+
+    /// <summary>
+    /// A placeable with this local int set leaves the ground under it alone (a fork addition, request 190): a preview
+    /// copy that nobody should bump into. OW_PlaceableBlocks sets it and refreshes the footprint.
+    /// </summary>
+    public const string NoWalkmesh = "OW_NO_WALKMESH";
+
+    public static bool Blocks(Placeable p) => p.Locals.Ints.GetValueOrDefault(NoWalkmesh) == 0;
+
+    /// <summary>
+    /// One placeable was made, taken away, moved, turned or given another appearance while the game runs (a fork
+    /// addition, request 190): its footprint leaves <paramref name="was"/> and the area it is in, and goes back where it
+    /// stands now. The rest of the area's walkmesh is not built again.
+    /// </summary>
+    public static void Refresh(World world, GameObject? o, Area? was = null)
+    {
+        if (o is not Placeable p) return;
+        foreach (var area in new[] { was, p.Area }.OfType<Area>().Distinct())
+        {
+            if (area.IsDestroyed) continue;
+            var wm = area.Walkmesh;
+            bool changed = wm.RemoveOwner((int)p.Id);
+            if (area == p.Area && !p.IsDestroyed && !p.Destroying && Blocks(p) && ForkWall.AddFootprint(wm, p))
+                changed = true;
+            else if (area == p.Area && !p.IsDestroyed && !p.Destroying && Blocks(p)
+                && world.Models.GetWalkmesh(world.Resources.TwoDA("placeables").Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk)
+            {
+                wm.SetPlaceableOwner((int)p.Id);
+                Add(wm, world.Resources.TwoDA("surfacemat"), pwk, Placement(p.Position, p.Facing), onlyWalkmeshNodes: false, owner: (int)p.Id);
+                changed = true;
+            }
+            if (changed) area.ResetPathfinders();
+        }
     }
 
     static string DoorModel(World world, Door d) => world.Loader?.DoorModel(d) ?? (d.Appearance > 0

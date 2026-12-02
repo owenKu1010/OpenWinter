@@ -28,7 +28,17 @@ public sealed class SpellSlot
     public int CasterLevel;
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
+    /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
+    public int Augment2, Choice, Amount;
     public string? Script;
+    /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
+    public int Options, Overchannel;
+    /// <summary>A power: the wild surge forced on this manifestation (接口 240), its manifester levels.</summary>
+    public int Surge;
+    /// <summary>A power an OW_POWER_LENT effect lends (接口 239): the power, whose effect goes when it is manifested; -1 otherwise.</summary>
+    public int LentPower = -1;
+    /// <summary>A Spellthief pays for this spell with the energy of a stolen one instead of a slot.</summary>
+    public Rules.ForkSpellthief.Stolen? Stolen;
 }
 
 /// <summary>
@@ -68,6 +78,12 @@ public static partial class SpellSlots
         int cl = CreatureRules.CasterLevel(w, c, cls);
         float mult = w.Resources.TwoDA("classes").GetFloat(cls, "CLMultiplier", 1f);
         if (mult > 0 && Math.Abs(mult - 1f) > 1e-4f) cl = Math.Max(1, (int)(cl * mult));
+        // classes.2da ForkCasterOthers N: adds 1/N of the creature's other casting classes' caster levels (Apostle of Peace: half).
+        if (cl > 0 && w.Resources.TwoDA("classes").GetInt(cls, "ForkCasterOthers") is int div and > 0)
+            cl += c.Classes.Where(k => k.Class != cls && k.Level > 0 && CreatureRules.IsSpellCaster(w, k.Class))
+                .Sum(k => CreatureRules.CasterLevel(w, c, k.Class)) / div;
+        cl += CreatureRules.PracticedSpellcaster(w, c, cls, cl, out _);
+        cl += Combat.AntiPaladinRules.KnellCasterLevel(c);
         // Script adjustments (NWNX_Creature caster level): an override replaces it, a modifier adds to it.
         if (c.Overrides is { } o)
         {
@@ -104,10 +120,13 @@ public static partial class SpellSlots
                 : FindKnown(w, c, ci, spell, meta);
             if (slot != null)
             {
-                slot.CasterLevel = ClassCasterLevel(w, c, cc.Class);
+                slot.CasterLevel = Math.Max(1, ClassCasterLevel(w, c, cc.Class) + ForkLevelBoost.Caster(c));
                 return slot;
             }
         }
+        // A creature treated as having a manifesting class it has no levels in (gem dragons).
+        if (Rules.ForkPsionics.AsClass(w, c) is int lent && lent != NwRules.ClassInvalid && (cls < 0 || cls == lent) && meta is MetaAny or NwRules.MetaNone
+            && CreatureRules.ClassIndex(c, lent) < 0 && Rules.ForkPsionics.FindPowerOf(w, c, lent, spell) is { } lentPower) return lentPower;
         return cls < 0 ? FindAbility(c, spell) : null;
     }
 
@@ -176,9 +195,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            var domains = w.Resources.TwoDA("domains");
-            if (!new[] { cc.Domain1, cc.Domain2 }.Any(d => d >= 0
-                && domains.GetInt(d, $"Level_{domainLevel}", -1) == spell)) return null;
+            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;
@@ -245,8 +262,12 @@ public static partial class SpellSlots
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
         if (slotLevel > 9) return null;
         // 无限戏法：自发型的 0 环池用完也能继续放
-        if (CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0 && !FreeCantrip(w, c, level, m)) return null;
-        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m };
+        if (Rules.ForkSpellthief.KnownSpellLocked(w, c, spell)) return null;   // stolen from it within the last minute
+        bool free = FreeCantrip(w, c, level, m), empty = CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0;
+        // A Spellthief may burn a stolen spell of that level or higher instead of a slot.
+        var fuel = free ? null : Rules.ForkSpellthief.Fuel(w, c, cc.Class, slotLevel, empty);
+        if (empty && !free && fuel == null) return null;
+        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, Stolen = fuel };
     }
 
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>
@@ -275,6 +296,8 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.Stolen != null && Rules.ForkSpellthief.Take(w, c, slot.Stolen.Id) != null) break;
+                slot.Stolen = null;
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
@@ -306,6 +329,7 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.Stolen != null) { Rules.ForkSpellthief.GiveBack(w, c, slot.Stolen); break; }
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = left + 1;
                 break;
@@ -328,7 +352,7 @@ public static partial class SpellSlots
             foreach (var cc in c.Classes)
             {
                 if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
-                int cl = ClassCasterLevel(w, c, cc.Class);
+                int cl = Math.Max(1, ClassCasterLevel(w, c, cc.Class) + ForkLevelBoost.Caster(c));
                 any = Math.Max(any, cl);
                 if (CreatureRules.SpellLevelFor(w, c, cc.Class, spell) >= 0) best = Math.Max(best, cl);
             }

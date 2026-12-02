@@ -81,8 +81,8 @@ public static class ArchvRequests
         if (pc.IsDead || !pc.Commandable || item == null) return;
         if (w.Inventory.Owner(item) != pc) return;
         int classId = r.Int("class", ArchvSpellbook.ClassArchivist);
-        // 服务端再判一次：客户端只能从「这个职业现在能抄」的菜单里点
-        if (ScrollScribing.Candidates(w, pc, item).All(c => c.Class != classId)) return;
+        // 只认轮盘给过的职业；学不了的照原版回提示（已会、等级不够、对立学派……）
+        if (ScrollScribing.Offers(w, pc, item).All(c => c.Class != classId)) return;
         var (ok, message) = ScrollScribing.Scribe(w, pc, item, classId);
         if (message.Length > 0) w.Output?.SendMessage(pc, message);
         if (ok) w.System<AbilitiesFeed>().Soon(pc);

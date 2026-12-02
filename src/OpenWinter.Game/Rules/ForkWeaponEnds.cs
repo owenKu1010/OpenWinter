@@ -16,7 +16,7 @@ public static class ForkWeaponEnds
     public const string Table = "fork_weaponends";
 
     /// <summary>The statistics of the end this attack strikes with.</summary>
-    public static WeaponStats Of(AttackContext a, WeaponStats s) => Of(a.World, s, a.Attacker.Size, OtherEnd(a.Attacker, a.OffHand, a.ExtraAttack));
+    public static WeaponStats Of(AttackContext a, WeaponStats s) => Of(a.World, SoulknifeRules.Sized(a, SoulbowRules.Sized(a, s)), a.Attacker.WieldSize, OtherEnd(a.Attacker, a.OffHand, a.ExtraAttack));
 
     /// <summary>The same for a wielder of some size and one end of its weapon.</summary>
     public static WeaponStats Of(World w, WeaponStats s, int size, bool otherEnd)

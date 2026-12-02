@@ -198,7 +198,7 @@ public sealed class InterAreaMoveAction : GameAction
         if (JumpOnTimeout && _elapsed > Timeout)
         {
             Movement.Stop(c);
-            world.Jump(c, new Location(area.Id, position, c.FacingDegrees));
+            world.Jump(c, new Location(area.Id, position, c.FacingDegrees), teleport: false);
             if (c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)) c.Actions.Insert(1, new WaitAction { Remaining = 0.75f });
             return ActionStatus.Done;
         }
@@ -416,7 +416,7 @@ public sealed class InterAreaMoveAction : GameAction
         var destination = TransitionService.NpcDestination(world, target);
         Movement.Stop(c);
         _leg = null;
-        world.Jump(c, destination);
+        world.Jump(c, destination, teleport: false);
         if (c.Area == fromArea && c.Player?.IsAreaLoading != true) return ActionStatus.InProgress;
         // A closed destination door opens itself as the creature arrives (nwserver, door_bashed: DS_0_R, whose source
         // DestroyObject had opened without it).

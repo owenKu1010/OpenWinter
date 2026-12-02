@@ -66,7 +66,7 @@ public sealed class NuiService : IWorldSystem
     /// <summary>NuiCreate / NuiCreateFromResRef. Returns the token, or 0.</summary>
     public int Create(Creature player, JsonNode? definition, string resref, string id, string eventScript)
     {
-        if (!player.IsPC || player.IsDestroyed) return 0;
+        if (!player.HasPlayer || player.IsDestroyed) return 0;
         if (definition == null && resref.Length == 0) return 0;
         if (definition != null && definition is not JsonObject) return 0;
         if (Find(player, id) is { } old) Destroy(player, old.Token);
@@ -175,7 +175,10 @@ public sealed class NuiService : IWorldSystem
     public void HandleEvent(Creature player, int token, string eventType, string element, int arrayIndex, JsonValue? payload)
     {
         if (Get(player, token) is not { } w) return;
-        RunEvent(w, eventType, element, arrayIndex, payload?.Node);
+        if (w.Id == Combat.ForkFavoredEnemy.WindowId) Combat.ForkFavoredEnemy.Clicked(_world, player, eventType, element);
+        if (w.Id == Combat.ForkTurning.WindowId) Combat.ForkTurning.Clicked(_world, player, eventType, element);
+        if (w.Id == Skills.ForkSurvival.WindowId) Skills.ForkSurvival.Clicked(_world, player, eventType, element);
+        else RunEvent(w, eventType, element, arrayIndex, payload?.Node);
         if (eventType == "close" && Get(player, token) is { } still) _windows[player.Id].Remove(still);
     }
 

@@ -41,6 +41,9 @@ public static class ForkBonuses
     static readonly string[] Abilities = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
     static readonly string[] Saves = { "AllSaves", "Fortitude", "Reflex", "Will" };
     const string AllSkills = "AllSkills", SkillPrefix = "Skill:", Enhancement = "enhancement";
+    /// <summary>Ability checks (request 64): "Check:Str" … "Check:Cha", and "Check:All" for every one of them.</summary>
+    const string CheckPrefix = "Check:", AllChecks = "Check:All";
+    static readonly string[] Checks = Abilities.Select(a => CheckPrefix + a).ToArray();
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -101,7 +104,7 @@ public static class ForkBonuses
     /// <summary>The proper spelling of what a bonus is to, or null.</summary>
     static string? ItemName(World w, string item)
     {
-        if (Abilities.Concat(Saves).Append(AllSkills).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
+        if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(SkillPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int skill)
             && skill < w.Resources.TwoDA("skills").RowCount ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
@@ -187,13 +190,18 @@ public static class ForkBonuses
     {
         if (ItemName(w, item) is not { } name) return null;
         return Sum(w, c, name,
-            name.StartsWith(SkillPrefix, StringComparison.Ordinal) ? AllSkills : Array.IndexOf(Saves, name) > 0 ? Saves[0] : null);
+            name.StartsWith(SkillPrefix, StringComparison.Ordinal) ? AllSkills : Array.IndexOf(Saves, name) > 0 ? Saves[0]
+            : Array.IndexOf(Checks, name) >= 0 ? AllChecks : null);
     }
 
     public static int ToSave(World w, Creature c, int save) => HasAny(c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0]) : 0;
 
     public static int ToSkill(World w, Creature c, int skill) =>
         HasAny(c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills) : 0;
+
+    /// <summary>What is granted to a check of one ability (0 Strength … 5 Charisma), "Check:All" included.</summary>
+    public static int ToCheck(World w, Creature c, int ability) =>
+        HasAny(c) && ability is >= 0 and <= 5 ? Sum(w, c, Checks[ability], AllChecks) : 0;
 
     public static int ToAbility(World w, Creature c, int ability)
     {
