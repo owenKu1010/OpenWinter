@@ -294,7 +294,8 @@ public sealed partial class World
         // Queued like the original's events: it runs after the current script.
         if (old != area && o is Creature && enterEvent)
         {
-            Rules.ForkTraces.Moved(this, (Creature)o, area, entered: true);
+            // Only a move from another area: being made, copied or loaded into one is not coming in (no trace).
+            if (old != null) Rules.ForkTraces.Moved(this, (Creature)o, area, entered: true);
             After(0, () => { if (o.Area == area) RunEvent(area, "OnEnter", new EventContext().Set("Entering", o.Id)); });
         }
     }
