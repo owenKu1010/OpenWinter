@@ -40,9 +40,9 @@ public class ClimbTests
         var area = pc.Area!;
         area.Locals.Ints[ForkClimb.DcLocal] = 20;                         // the area's face (a trigger's would come first)
         Assert.Equal(20, ForkClimb.Dc(w, pc));
-        ForkClimb.GravityDc = (_, _) => 2;                                // heavy gravity, once ForkGravity is in
-        Assert.Equal(22, ForkClimb.Dc(w, pc));
-        ForkClimb.GravityDc = (_, _) => 0;
+        ForkClimb.GravityDc = (_, _) => 2;                                // what gravity adds
+        try { Assert.Equal(22, ForkClimb.Dc(w, pc)); }
+        finally { ForkClimb.GravityDc = ForkGravity.ClimbDc; }
         Assert.True(ForkClimb.Check(w, pc, 20 - bonus));
         pc.Locals.Ints[ForkClimb.FastLocal] = 1;                          // accelerated: -5
         Assert.False(ForkClimb.Check(w, pc, 21 - bonus));

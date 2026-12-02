@@ -426,6 +426,23 @@ public static partial class ProgressionRules
     /// <summary>The MinLevel feat.2da marks feats with that no level-up gives (the DM and player tools, the horse menu).</summary>
     public const int NeverLevel = 99;
 
+    /// <summary>feat.2da OW_RulesOnly: 'P' (PNP), 'C' (CLASSIC) or ' ' (blank or anything else: both). Taken feats stay.</summary>
+    public const string RulesOnlyColumn = "OW_RulesOnly";
+    public static char RulesOnly(World w, int feat) => FeatTable(w).Get(feat, RulesOnlyColumn).Trim().ToUpperInvariant() switch
+    {
+        "PNP" => 'P',
+        "CLASSIC" => 'C',
+        _ => ' ',
+    };
+
+    /// <summary>Whether the rule set in force lets the feat be picked (OW_RulesOnly).</summary>
+    public static bool RulesAllow(World w, int feat) => RulesOnly(w, feat) switch
+    {
+        'P' => !Rules.ForkMetaMagic.Classic(w),
+        'C' => Rules.ForkMetaMagic.Classic(w),
+        _ => true,
+    };
+
     public static bool NeverTaken(World w, int feat) => FeatTable(w).GetInt(feat, "MinLevel") >= NeverLevel;
 
     /// <summary>
@@ -441,6 +458,8 @@ public static partial class ProgressionRules
         var t = FeatTable(w);
         string name = FeatName(w, feat);
         void Fail(string why) => errors.Add(new("feat-prereq", $"{name}: {why}", Feat: feat));
+        // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
+        if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)

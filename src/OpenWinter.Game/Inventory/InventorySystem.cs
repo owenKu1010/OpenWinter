@@ -795,6 +795,7 @@ public sealed partial class InventorySystem : IWorldSystem
         (item.InvX, item.InvY) = place ?? (-1, -1);
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
+        OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
         return true;
     }
 

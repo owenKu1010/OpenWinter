@@ -196,6 +196,11 @@ int OW_MakeHomePlane(object oCreature, string sPlane);
 // Whether oCreature is away from its home plane: OW_YES, OW_NO or OW_OLD_ENGINE.
 int OW_IsExtraplanar(object oCreature);
 
+// e made to count only against creatures away from their home plane (tabletop rules; classic rules: against outsiders,
+// as PRC8). It is VersusRacialTypeEffect(e, RACIAL_TYPE_OUTSIDER) tagged "ZH_RACE:Extraplanar", so the tag is taken.
+// Works for anything versus a race (saves, attack, damage, AC, skills). On an engine without it: against outsiders.
+effect OW_VersusExtraplanarEffect(effect e);
+
 // What OW_Age tells.
 const int OW_AGE_YEARS = 0;
 const int OW_AGE_CATEGORY = 1;      // 0 adult or younger, 1 middle age, 2 old, 3 venerable; -1 age has no effect here
@@ -1830,6 +1835,109 @@ effect OW_EffectInitiative(int nBonus, int nType = OW_BONUS_UNTYPED)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// one-time bonuses that last a while (ApiLevel 8)
+// 接口 219 (CPsi Soul of War). Both effects show nothing; apply them with a duration, on their own (not linked): once
+// used, the effect is removed. On the old engine: effects that do nothing.
+
+// Once while it lasts: nBonus on a saving throw. Used only on a save that failed and that nBonus turns into a success
+// (not on a natural 1), as if the creature had picked that save; of several, the smallest that is enough.
+effect OW_EffectSaveOnce(int nBonus)
+{
+    NWNXPushInt(nBonus);
+    NWNXCall("NWNX_OpenWinter", "EffectSaveOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// Once while it lasts: a critical threat confirmed without the confirmation roll. Used only when the roll failed and
+// the target can be critically hit.
+effect OW_EffectConfirmOnce()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectConfirmOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// more or fewer dice on the next energy ability (ApiLevel 8)
+// 接口 224 (CPsi Energy Manipulation). An effect that shows nothing: the next spell, power or breath dealing cold,
+// electricity, fire or sonic damage with dice gets nDice more (negative: fewer; 5 of 10 dice takes half off). With
+// fRange 0 it is the next one of the creature the effect is on; with a range (metres), of any creature that close to
+// the effect's bearer when the damage comes. The first such ability uses it up, on every target it hits. A creature
+// hostile to the bearer with spell resistance is first checked against the effect's caster level. Variable damage is
+// what the ability's script rolled (d2-d12); damage with no dice rolled for it is left alone. On the old engine: an
+// effect that does nothing.
+effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
+{
+    NWNXPushInt(nDice);
+    NWNXPushFloat(fRange);
+    NWNXCall("NWNX_OpenWinter", "EffectEnergyDice");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// items that exist for a while (ApiLevel 8)
+// 接口 225 (Minor/Major/True Creation, Summon Armor). Makes the item on oTarget as CreateItemOnObject does and puts on
+// it a hidden temporary magical effect for fDuration seconds: when the effect goes (time up, dispelled, removed) the
+// item is destroyed, wherever it is. Stores won't buy it. With fOffBody above 0 it also goes once it has been off its
+// holder's body that long (Summon Armor: 12.0, two rounds); equip it with ActionEquipItem. Returns the item, or
+// OBJECT_INVALID. On the old engine: a plain CreateItemOnObject that never goes.
+object OW_CreateTempItem(object oTarget, string sResRef, float fDuration, int nStack = 1, float fOffBody = 0.0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sResRef);
+    NWNXPushFloat(fDuration);
+    NWNXPushInt(nStack);
+    NWNXPushFloat(fOffBody);
+    NWNXCall("NWNX_OpenWinter", "CreateTempItem");
+    if (NWNXPopInt() != OW_YES) return CreateItemOnObject(sResRef, oTarget, nStack);
+    return NWNXPopObject();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// undead traits as an effect (ApiLevel 8)
+// 接口 222 (Stygian Veil and the like). An effect that shows nothing, giving a creature that isn't undead the parts of
+// the undead traits that EffectImmunity doesn't cover (link those beside it: mind, poison, sleep, paralysis, stun,
+// disease, death, critical hits, sneak attack, ability decrease, negative levels). nParts adds up the OW_UNDEAD_*
+// below (0: all). Inversion leaves a creature undead by race to the scripts. On the old engine: an effect that does nothing.
+const int OW_UNDEAD_FORTITUDE = 1;     // immune to whatever asks for a Fortitude save (the save comes back as 2, immune)
+const int OW_UNDEAD_FATIGUE = 2;       // can't be fatigued or exhausted
+const int OW_UNDEAD_NONLETHAL = 4;     // takes no nonlethal damage
+const int OW_UNDEAD_NO_CON = 8;        // no Constitution bonus or penalty to hit points
+const int OW_UNDEAD_INVERSION = 16;    // a spell's healing hurts (positive damage), negative damage heals
+const int OW_UNDEAD_NO_BREATH = 32;    // doesn't breathe
+const int OW_UNDEAD_ALL = 63;
+
+effect OW_EffectUndeadTraits(int nParts = 0)
+{
+    NWNXPushInt(nParts);
+    NWNXCall("NWNX_OpenWinter", "EffectUndeadTraits");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// TRUE if oCreature has nPart (an OW_UNDEAD_*, 0: any) of the undead traits: undead by race, or by such an effect.
+// On the old engine: undead by race only.
+int OW_HasUndeadTraits(object oCreature, int nPart = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPart);
+    NWNXCall("NWNX_OpenWinter", "UndeadTraits");
+    if (NWNXPopInt() != OW_YES) return GetRacialType(oCreature) == RACIAL_TYPE_UNDEAD;
+    return NWNXPopInt();
+}
+
+// 接口 229：这里能不能制造或召唤不死生物（祝圣术范围、未被亵渎压住的崇圣存在 20 尺内）。旧引擎回 FALSE。
+int OW_UndeadCreationBlocked(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "UndeadCreationBlocked");
+    if (NWNXPopInt() != OW_YES) return FALSE;
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // soul bind (ApiLevel 8)
 // 接口 205. A corpse with the local int OW_SOUL_BOUND 1 and the local object OW_SOUL_GEM (an item) can't be raised
 // (every EffectResurrection fails, the Respawn button refuses) until the gem is gone, or - when bound through
@@ -1919,6 +2027,11 @@ int OW_IsExtraplanar(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "IsExtraplanar");
     return NWNXPopInt();
+}
+
+effect OW_VersusExtraplanarEffect(effect e)
+{
+    return TagEffect(VersusRacialTypeEffect(e, RACIAL_TYPE_OUTSIDER), "ZH_RACE:Extraplanar");
 }
 
 int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0)

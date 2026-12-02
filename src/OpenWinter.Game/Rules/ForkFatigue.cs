@@ -41,14 +41,15 @@ public static class ForkFatigue
     public static bool BlocksCharge(World w, Creature c) => Level(w, c) > 0;
 
     /// <summary>The undead and constructs don't tire (nor feel the surroundings).</summary>
-    public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct;
+    public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct
+        || ForkUndeadTraits.Has(c, ForkUndeadTraits.Fatigue);   // 接口 222
 
     /// <summary>Who doesn't tire: the <see cref="Immune"/>, and living constructs (warforged), which still feel heat and cold.</summary>
     public static bool Tireless(World w, Creature c) => Immune(c) || LivingConstruct(w, c);
 
     /// <summary>A warforged (Eberron living construct, by its racialtypes.2da label; Eberron Campaign Setting p. 20): immune to fatigue and exhaustion, needs neither food, sleep nor air.</summary>
     public static bool LivingConstruct(World w, Creature c) =>
-        w.Resources.TwoDA("racialtypes").Get(c.Race, "Label").StartsWith("Warforged", StringComparison.OrdinalIgnoreCase);
+        w.Resources.TwoDA("racialtypes").Get(ForkRaceOverlay.TraitRace(c), "Label").StartsWith("Warforged", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Something tiring: fatigues the creature, or exhausts it when it is fatigued already.</summary>
     public static void Tire(World w, Creature c)

@@ -44,8 +44,11 @@ public sealed partial class ForkWeatherSystem
         if ((s.Since += seconds) < Round) return;
         s.Since = 0;
         Nonlethal.Add(_world, c, Dice(3));
-        s.Rounds += _world.System<Skills.SkillSystem>().InCombat(c) ? 2 : 1;
-        if (CreatureRules.NeedsBreath(_world, c) && s.Rounds > BreathInDust(c)) Choke(c, s);
+        if (CreatureRules.NeedsBreath(_world, c))
+        {
+            s.Rounds += _world.System<Skills.SkillSystem>().InCombat(c) ? 2 : 1;
+            if (s.Rounds > BreathInDust(c)) Choke(c, s);
+        }
     }
 
     /// <summary>Rounds the creature goes without breathing in the dust.</summary>

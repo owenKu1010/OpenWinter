@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// degrees), OW_DUST (1), OW_ALTITUDE (1, 2), OW_DRY (1) and OW_BARREN (1); -1 on a trigger is shelter from it. They touch every
 /// creature in an area where a player is, but neither undead nor constructs; thirst and hunger only players and their followers (the
 /// others are taken to have their own). A creature's local int OW_NATIVE, or for those not of a player's band the area's, is the
-/// protection the land's own creatures have (Frostburn: 1 for those of cold lands, 2 for those of the frostfell).
+/// protection the land's own creatures have (Frostburn: 1 for those of cold lands, 2 for those of the frostfell); a race's ForkPnpColdProt or ForkPnpHeatProt, or the creature's OW_COLD_PROT or OW_HEAT_PROT, is the same protection, and the higher counts.
 ///
 /// Cold, after Frostburn: Fortitude saves, DC 15 and 1 more for each one before, or 1d6 nonlethal damage, every hour (severe every 10
 /// minutes); extreme cold takes 1d6 hit points and a save against 1d4 every 10 minutes; unearthly cold 1d6 and 1d4 nonlethal a minute
@@ -93,9 +93,6 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (!environment || !survival) Forget(c, !environment, !survival);
         if (c.Area == null) return;
         int degrees = 0, cold = environment ? Cold(c) : 0, heat = environment ? Heat(c, out degrees) : 0;
-        // a race's own protection (ForkPnpColdProt, ForkPnpHeatProt): cold or heat up to that level is nothing to it
-        if (cold > 0 && cold <= CreatureRules.NaturalProtection(_world, c, cold: true)) cold = 0;
-        if (heat > 0 && heat <= CreatureRules.NaturalProtection(_world, c, cold: false)) heat = 0;
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
         bool exposed = cold > 0 || heat > 0;
         var (parched, starved) = survival && Cared(c) ? Needs(c, seconds, heat) : (false, false);
@@ -136,7 +133,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         int level = EffectQueries.HasSpell(c, EndureElements) ? EndureLevel
             : cold ? Through(c, cold, Resistant) == 0 ? ResistanceLevel : Has(c, ColdEndurance, nameof(ColdEndurance)) ? 1 : 0
             : Has(c, ImprovedHeatEndurance, nameof(ImprovedHeatEndurance)) ? Extreme : Has(c, HeatEndurance, nameof(HeatEndurance)) ? 1 : 0;
-        level += Math.Max(c.Locals.Ints.GetValueOrDefault(NativeLocal), Cared(c) ? 0 : Math.Max(0, c.Area?.Locals.Ints.GetValueOrDefault(NativeLocal) ?? 0));
+        // the land's own creatures (OW_NATIVE) and a race's own protection (ForkPnpColdProt, ForkPnpHeatProt) are the same thing
+        level += Math.Max(CreatureRules.NaturalProtection(_world, c, cold),
+            Math.Max(c.Locals.Ints.GetValueOrDefault(NativeLocal), Cared(c) ? 0 : Math.Max(0, c.Area?.Locals.Ints.GetValueOrDefault(NativeLocal) ?? 0)));
         level += Sheltered(c, ShelterLocal) || !cold && Sheltered(c, ShadeLocal) ? ShadeLevel : 0;
         return cold ? level + (Wears(c, WarmLocal) || Wears(c, OilLocal) ? 1 : 0) + (Wears(c, FurLocal) ? 1 : 0)
             : level + c.Equipment.Values.Sum(i => Math.Max(0, i.Locals.Ints.GetValueOrDefault(CoolLocal)));
