@@ -893,6 +893,8 @@ public sealed partial class EffectSystem : IWorldSystem
                 else if (e.Type == k["EFFECT_TYPE_DISEASE"]) DiseaseTick(k, e, o);
                 else if (e.Type == k["EFFECT_TYPE_POISON"])
                 {
+                    // Where time doesn't pass the poison doesn't work on: its secondary damage waits.
+                    if (o is Creature waits && ForkPlaneTraits.Timeless(_world, waits)) { e.NextTick = now + 6; continue; }
                     e.NextTick = 0;
                     PoisonSecondary(k, e, o);
                 }

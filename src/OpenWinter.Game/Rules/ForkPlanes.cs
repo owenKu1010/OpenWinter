@@ -45,9 +45,9 @@ public static partial class ForkPlanes
     /// <summary>
     /// Races (racialtypes Label, lowercase) the Monster Manual 3.5 marks extraplanar, and their home plane: hound archon
     /// (MM p.16, Celestia), azer (MM p.21, the Plane of Fire), bralani (eladrin: Arborea), githyanki (Astral), githzerai
-    /// (Limbo). For creatures that aren't players; a player of such a race stays native to the Material Plane unless
-    /// OW_HOME_PLANE says otherwise (being banished would end its game). Natives (tiefling, aasimar, genasi, rakshasa) need
-    /// nothing: material is the default.
+    /// (Limbo). Players of these races too (the user, 2026-12-02): banishment now sends a creature home rather than
+    /// killing it. Natives (tiefling, aasimar, genasi, rakshasa) need nothing: material is the default. A player outsider
+    /// with no Native subtype still stays material, since "outer" names no plane it could be sent to.
     /// </summary>
     static readonly Dictionary<string, string> RaceHomes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -108,8 +108,9 @@ public static partial class ForkPlanes
         Plane("ysgard", PlaneKind.Outer, ("Name", "Ysgard"), ("Morphic", "divine"), ("Energy", "positive-minor"), ("LawChaos", "chaos-mild"),
             ("Special", "revive")),
         Plane("limbo", PlaneKind.Outer, ("Name", "Ever-Changing Chaos of Limbo"), ("Gravity", "subjective"), ("Morphic", "highly"), ("Element", "random"),
-            ("LawChaos", "chaos-strong"), ("Magic", "wild")),
-        Plane("pandemonium", PlaneKind.Outer, ("Name", "Pandemonium"), ("Gravity", "objective"), ("Morphic", "divine"), ("LawChaos", "chaos-mild")),
+            ("LawChaos", "chaos-strong"), ("Magic", "wild"), ("Special", "wild20")),
+        Plane("pandemonium", PlaneKind.Outer, ("Name", "Pandemonium"), ("Gravity", "objective"), ("Morphic", "divine"), ("LawChaos", "chaos-mild"),
+            ("Special", "wind")),
         Plane("abyss", PlaneKind.Outer, ("Name", "Abyss"), ("Morphic", "divine"), ("Element", "mixed"), ("Energy", "mixed"),
             ("GoodEvil", "evil-mild"), ("LawChaos", "chaos-mild")),
         Plane("carceri", PlaneKind.Outer, ("Name", "Carceri"), ("Morphic", "divine"), ("GoodEvil", "evil-mild")),
@@ -128,6 +129,37 @@ public static partial class ForkPlanes
         Plane("outlands", PlaneKind.Outer, ("Name", "Outlands"), ("Morphic", "divine"), ("GoodEvil", "neutral-mild"), ("LawChaos", "neutral-mild"),
             ("Magic", "limited")),
     }.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Layers whose traits differ from their plane's (DMG 3.5): Baator's Phlegethos is fire-dominant and Cania cold
+    /// (3d10 cold a round, p.163); Pandemonium's Phlegethon has normal gravity (p.159). The key is "plane/layer".
+    /// </summary>
+    static readonly Dictionary<string, Dictionary<string, string>> BuiltInLayers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["baator/phlegethos"] = new(StringComparer.OrdinalIgnoreCase) { ["Element"] = "fire" },
+        ["baator/cania"] = new(StringComparer.OrdinalIgnoreCase) { ["Element"] = "cold" },
+        ["pandemonium/phlegethon"] = new(StringComparer.OrdinalIgnoreCase) { ["Gravity"] = "normal" },
+    };
+
+    /// <summary>Area local string: the layer of its plane the area lies on (Avernus, Cania, Pluton …).</summary>
+    public const string LayerLocal = "OW_PLANE_LAYER", LayerTable = "fork_plane_layers";
+
+    /// <summary>The layer an area lies on, lowercase; "" for none.</summary>
+    public static string LayerOf(Area area) => Name(area.Locals.Strings.GetValueOrDefault(LayerLocal)) ?? "";
+
+    /// <summary>
+    /// A layer's own value for a trait column, or null when the layer doesn't change it: fork_plane_layers.2da (columns
+    /// Plane, Layer and any of the trait columns) first, then the built-in layers.
+    /// </summary>
+    public static string? LayerTrait(World w, string plane, string layer, string column)
+    {
+        if (layer.Length == 0) return null;
+        var table = w.Resources.TwoDA(LayerTable);
+        for (int r = 0; r < table.RowCount; r++)
+            if (table.Get(r, "Plane").Equals(plane, StringComparison.OrdinalIgnoreCase) && table.Get(r, "Layer").Equals(layer, StringComparison.OrdinalIgnoreCase))
+                return table.Get(r, column) is { Length: > 0 } cell && cell != "****" ? cell.Trim().ToLowerInvariant() : null;
+        return BuiltInLayers.TryGetValue(plane + "/" + layer, out var own) && own.TryGetValue(column, out var value) ? value : null;
+    }
 
     static string? Name(string? text) => text is { Length: > 0 } && text != "****" ? text.Trim().ToLowerInvariant() : null;
 
@@ -182,11 +214,16 @@ public static partial class ForkPlanes
         return all;
     }
 
-    /// <summary>A trait of an area as data spells it: the area's own (OW_PLANE_GRAVITY and so on), else its plane's; "" for none.</summary>
-    public static string Trait(World w, Area area, string trait) =>
-        area.Locals.Strings.GetValueOrDefault(TraitLocalPrefix + trait.ToUpperInvariant()) is { Length: > 0 } own
-            ? own.Trim().ToLowerInvariant()
-            : Info(w, Of(w, area))[trait].ToLowerInvariant();
+    /// <summary>
+    /// A trait of an area as data spells it: the area's own (OW_PLANE_GRAVITY and so on), else its layer's
+    /// (<see cref="LayerTrait"/>), else its plane's; "" for none.
+    /// </summary>
+    public static string Trait(World w, Area area, string trait)
+    {
+        if (area.Locals.Strings.GetValueOrDefault(TraitLocalPrefix + trait.ToUpperInvariant()) is { Length: > 0 } own) return own.Trim().ToLowerInvariant();
+        string plane = Of(w, area);
+        return LayerTrait(w, plane, LayerOf(area), trait) ?? Info(w, plane)[trait].ToLowerInvariant();
+    }
 
     /// <summary>Gravity where an area is, by number (0 normal, 1 heavy, 2 light, 3 none, 4 objective, 5 subjective).</summary>
     public static int GravityCode(World w, Area area) => ForkPlaneSystem.GravityCode(w, area);
@@ -199,7 +236,7 @@ public static partial class ForkPlanes
             foreach (string id in Known(w))
                 if (Info(w, id)["Subtype"] is { Length: > 0 } subtype && ForkRaceGaps.HasSubtype(w, c, subtype)) return id;
         if (c.Race == RaceOutsider && !c.IsPC && !ForkRaceGaps.HasSubtype(w, c, "Native")) return Outer;
-        if (!c.IsPC && RaceHomes.TryGetValue(w.Resources.TwoDA("racialtypes").Get(c.Race, "Label"), out var home)) return home;
+        if (RaceHomes.TryGetValue(w.Resources.TwoDA("racialtypes").Get(c.Race, "Label"), out var home)) return home;
         return Material;
     }
 

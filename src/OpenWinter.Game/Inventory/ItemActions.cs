@@ -124,6 +124,11 @@ public sealed class PickUpItemAction : ItemAction, IGroundReach
             _notice.Update(world, creature, item.Id, duration - _elapsed);
             if ((_elapsed += dt) < duration) return ActionStatus.InProgress;
         }
+        if (owner is Creature mover && !Rules.ForkPlaneTraits.CanMove(world, mover))
+        {
+            if (mover.IsPC) world.Output?.SendMessage(mover, "This plane is static: the item will not budge.");
+            return Fail(world, "ActionPickUpItem");
+        }
         if (Cell is { } cell)
         {
             bool moved = world.Inventory.MoveToCell(item, owner, cell.X, cell.Y, actor: owner);
