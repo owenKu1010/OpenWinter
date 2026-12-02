@@ -55,6 +55,7 @@ public sealed partial class CreatureCombatRules
             foreach (var p in Props(a, WeaponItem(a)))
                 if (p.Type == CombatK.IpMassiveCriticals) d.Add(baseType, RollDamageCost(a.Dice, p.CostTableValue));
             SoulbowRules.BurstDamage(a, d);
+            SoulknifeRules.BurstDamage(a, d);
             if (HasWeaponFeat(c, s, WeaponFeat.OverwhelmingCritical)) d.Add(baseType, a.Dice.Roll(Math.Max(1, mult - 1), 6));
         }
         if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, a.Target))

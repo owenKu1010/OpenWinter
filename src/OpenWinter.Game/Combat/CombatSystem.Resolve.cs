@@ -65,6 +65,7 @@ public sealed partial class CombatSystem
         bool hit = RollToHit();
         if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
         if (!hit && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
+        if (!hit && SoulknifeRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Blade"); }
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
         if (!hit && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
@@ -440,7 +441,7 @@ public sealed partial class CombatSystem
         bool great = HasFeat(att, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(att, CombatK.FeatCleave)) return;
         var s = State(att);
-        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1)) return;
+        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, att)) return;
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.Cleaves++;

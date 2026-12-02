@@ -81,7 +81,7 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r || SunderedItem(target, shield) is not { } item) return false;
         var how = TakeScripted();
-        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder);
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder) || SoulknifeRules.Sundering(_world, c);
         // Judged before the sunder itself puts the target in combat: one taken unawares makes none.
         bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
         BeginHostility(c, target);

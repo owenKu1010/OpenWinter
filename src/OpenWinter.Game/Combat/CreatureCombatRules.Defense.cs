@@ -44,7 +44,9 @@ public sealed partial class CreatureCombatRules
             parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
         // A phase arrow passes through armour and shield.
         if (SoulbowRules.PhaseShot(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
-        if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight;
+        // A defending mind blade's bonus stacks with every other (Dungeon Master's Guide 225).
+        int defending = SoulknifeRules.Defending(_w, t);
+        if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight + defending;
         int dodge = parts.Dodge;
         if (a.TargetDeniedDex)
         {
@@ -68,7 +70,7 @@ public sealed partial class CreatureCombatRules
         else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
         else if (InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise)) ac += RI("EXPERTISE_AC_BONUS", 5);
         if (a.Attacker.CountsAsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
-        return ac + ForkManeuvers.ArmorModifier(_w, a) + ForkShooting.CoverArmor(_w, a);
+        return ac + defending + ForkManeuvers.ArmorModifier(_w, a) + ForkShooting.CoverArmor(_w, a);
     }
 
     /// <summary>

@@ -24,13 +24,7 @@ public sealed partial class CombatSystem
         if (SoulbowRules.TakeSuppression(a))
         {
             o.Feedback.Add("Suppression");
-            var fx = _world.System<EffectSystem>();
-            var powers = t.Effects.Where(e => SoulbowRules.Suppressible(_world, e))
-                .GroupBy(e => e.LinkId.Length > 0 ? e.LinkId : "spell " + e.SpellId)
-                .Select(g => (Level: g.Max(e => e.CasterLevel), Effects: g.ToHashSet()))
-                .ToList();
-            foreach (var p in powers)
-                if (a.Dice.Roll(20) + SoulbowRules.SuppressionCheck >= 11 + p.Level) fx.RemoveWhere(t, p.Effects.Contains);
+            Suppress(a, t);
         }
         if (dislocate)
         {
@@ -50,5 +44,20 @@ public sealed partial class CombatSystem
                 });
             }
         }
+    }
+
+    /// <summary>
+    /// A targeted dispel psionics from a suppression weapon (Expanded Psionics Handbook 167): each power on the target goes on
+    /// 1d20 + 15 against 11 + its manifester level; spells are left alone.
+    /// </summary>
+    void Suppress(AttackContext a, Creature t)
+    {
+        var fx = _world.System<EffectSystem>();
+        var powers = t.Effects.Where(e => SoulbowRules.Suppressible(_world, e))
+            .GroupBy(e => e.LinkId.Length > 0 ? e.LinkId : "spell " + e.SpellId)
+            .Select(g => (Level: g.Max(e => e.CasterLevel), Effects: g.ToHashSet()))
+            .ToList();
+        foreach (var p in powers)
+            if (a.Dice.Roll(20) + SoulbowRules.SuppressionCheck >= 11 + p.Level) fx.RemoveWhere(t, p.Effects.Contains);
     }
 }
