@@ -398,16 +398,22 @@ public sealed partial class CastSpellAction : GameAction
         if (owner is not Creature) return ActionStatus.Done;
         if (Target == owner.Id)
         {
-            if (!_emitterAsked && !Fake && !IsItem) { _emitterAsked = true; Combat.ForkStack.BeforeCast(world, owner, Spell, owner); }   // a held charge is lost
+            if (!_emitterAsked && !Fake && !IsItem)
+            {
+                _emitterAsked = true;
+                Combat.ForkStack.BeforeCast(world, owner, Spell, owner);                                      // a held charge is lost
+                if (IsPower) Rules.ForkPsicrystal.BeforeCast(world, owner, Spell, owner);
+            }
             return ActionStatus.Done;
         }
         var point = AimPoint(world);
-        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
+        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
             _emitterAsked = true;
             Combat.ForkStack.BeforeCast(world, owner, Spell, TargetObject(world));   // companion familiar delivers touch spells
+            if (IsPower) Rules.ForkPsicrystal.BeforeCast(world, owner, Spell, TargetObject(world));   // psicrystal, touch powers
             var (emitter, refusal) = Rules.ForkSpellEmitter.Begin(world, owner, Spell, TargetObject(world), point, range);
             if (refusal != null) { Feedback(world, owner, refusal); return ActionStatus.Failed; }
             _emitter = emitter?.Id ?? GameObject.InvalidId;
@@ -576,6 +582,11 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         if (_slot is { Kind: SlotKind.Ability, Ability.Swift: true }) meta |= NwRules.MetaQuicken;   // 接口 242: no casting time
+        if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0)            // Quicken Power: no casting time, once a round
+        {
+            meta |= NwRules.MetaQuicken;
+            if (!Fake && owner is Creature mind) mind.LastQuickCastAt = world.Time;
+        }
         int cls = _slot?.Class ?? (Copy ? CopyClass : Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
         int level = _slot?.SpellLevel ?? (Copy ? CopyLevel : -1);
         if (level >= 0) level = Math.Min(9, level + Rules.ForkMetaMagic.HeightenBy(word));
@@ -857,7 +868,7 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
-            if (IsPower) info.PowerPoints = _slot!.Points;
+            if (IsPower) { info.PowerPoints = _slot!.Points; info.MetaMagic |= Rules.ForkPsionics.MetaWord(_slot.Options); }   // widened, chained, split
             string? script = IsPower ? _slot!.Script : null;
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
             {
@@ -867,7 +878,7 @@ public sealed partial class CastSpellAction : GameAction
                 // A touch spell is the emitter's to deliver: at once to a target it can reach, else it holds the charge.
                 if (SpellTable.Table(world).Get(Spell, "Range").Trim().Equals("T", StringComparison.OrdinalIgnoreCase))
                 {
-                    Rules.ForkSpellEmitter.Hold(world, emitter, caster, info, script, tag);
+                    Rules.ForkSpellEmitter.Hold(world, emitter, caster, info, script, tag, IsPower);
                     if (world.Get(Target) is { } touched && touched.Area == emitter.Area
                         && (touched == emitter || Vector3.Distance(touched.Position, emitter.Position) <= Rules.ForkSpellEmitter.Reach))
                         Rules.ForkSpellEmitter.Deliver(world, emitter, touched);
@@ -875,11 +886,16 @@ public sealed partial class CastSpellAction : GameAction
                     return;
                 }
             }
-            world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
+            // Share Spells' other half: a spell on "you" put on the partner instead
+            using var onto = caster is Creature giver ? Combat.ForkCompanion.Onto(world, giver, info, FeatId, IsPower) : null;
+            var cast = onto?.Info ?? info;
+            var shared = IsPower && caster is Creature own ? Rules.ForkPsicrystal.Sharing(world, own, cast) : null;
+            world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
-                world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
-            if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
-            if (caster is Creature master) Combat.ForkStack.Share(world, master, info, Spell, FeatId);
+                world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
+            shared?.Invoke();
+            if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, cast, Spell, FeatId);
+            if (caster is Creature master) Combat.ForkStack.Share(world, master, cast, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);

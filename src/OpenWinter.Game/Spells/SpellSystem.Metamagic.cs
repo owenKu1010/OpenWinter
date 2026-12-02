@@ -151,10 +151,12 @@ public sealed partial class SpellSystem
     /// everything, a Repeat does it all again next round; each time, Twin fires twice, Split Ray fires one more ray (<see cref="ForkRays"/>) at another target and Chain arcs
     /// from the first target; Energy Substitution changes the damage throughout.
     /// </summary>
-    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    /// <param name="power">The script is a psionic power's own (<paramref name="impactScript"/>): its metapsionics are staged like a spell's.</param>
+    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null, bool power = false)
     {
         int meta = info.MetaMagic;
-        if (item != null || impactScript != null || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
+        string? own = power ? impactScript : null;
+        if (item != null || impactScript != null && !power || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
         {
             if (impactScript != null) RunImpactOnce(caster, info, item, impactScript);
             else Volley(caster, info, item, 0);
@@ -171,10 +173,10 @@ public sealed partial class SpellSystem
             {
                 DamageSeen = false;
                 int extra = (flags & ForkMetaMagic.SplitRay) != 0 ? 1 : 0;
-                Volley(c, info.Copy(), null, extra);
+                Volley(c, info.Copy(), null, extra, own);
                 bool damaging = DamageSeen;
-                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), null, extra);
-                if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging);
+                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), null, extra, own);
+                if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging, own);
             }
             finally { EnergyOverride = outerEnergy; }
         }
@@ -232,7 +234,7 @@ public sealed partial class SpellSystem
     }
 
     /// <summary>The creatures a chained spell arcs to: within 30 feet of the first target, up to the caster's level (20 at most), enemies for a harmful spell and the rest for a helpful one. The arcs follow a moment later, once the first target's damage has landed (a missile takes time), so it is known whether the spell does damage.</summary>
-    void Chain(Creature caster, SpellCastInfo info, bool damagingNow)
+    void Chain(Creature caster, SpellCastInfo info, bool damagingNow, string? script = null)
     {
         if (_world.Get(info.Target) is not Creature primary || primary.Area == null) return;
         bool hostile = SpellTable.Hostile(_world, info.SpellId);
@@ -254,7 +256,7 @@ public sealed partial class SpellSystem
                 copy.SaveDC = damaging ? dc : dc - 4;        // without damage the arcs are harder to resist by four less
                 ChainSecondary = true; ChainDc = copy.SaveDC; ChainTarget = target.Id;
                 EnergyOverride = energy;
-                try { RunImpactOnce(c, copy, null, null); }
+                try { RunImpactOnce(c, copy, null, script); }
                 finally { ChainSecondary = false; ChainDc = 0; ChainTarget = 0; EnergyOverride = 0; }
             }
         });

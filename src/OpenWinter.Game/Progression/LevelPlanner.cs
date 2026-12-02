@@ -14,6 +14,8 @@ public sealed class SpellPick
     public readonly Dictionary<int, int> PerLevel = new();
     /// <summary>Spells to pick from any level up to <see cref="MaxLevel"/> (a wizard's later levels).</summary>
     public int AnyLevel;
+    /// <summary>Of those, how many Expanded Knowledge gives: these may come from another list, below the highest power level.</summary>
+    public int Expanded;
     /// <summary>The class that learns the picks, when it isn't the one levelling (a prestige class raising a manifester); -1 for the levelling class.</summary>
     public int LearnInto = -1;
     public int MaxLevel = -1;
@@ -599,11 +601,13 @@ public static partial class ProgressionRules
             RejectSpells(w, ch, plan);
             return true;
         }
-        var pick = new SpellPick { Class = ch.Class, LearnInto = powers.Target, AnyLevel = powers.Count, MaxLevel = powers.Choices.Keys.Max() };
+        int extra = Math.Min(Rules.ForkPsionics.ExpandedUnused(w, s), powers.Count);
+        var pick = new SpellPick { Class = ch.Class, LearnInto = powers.Target, AnyLevel = powers.Count, MaxLevel = powers.Choices.Keys.Max(), Expanded = extra };
         foreach (var (lvl, list) in powers.Choices) pick.Choices[lvl] = list;
         plan.Spells.Add(pick);
         var into = s.Classes.First(k => k.Class == powers.Target);
         var seen = new HashSet<int>();
+        var chosen = new List<(int Spell, int Level)>();
         int picked = 0;
         foreach (var (lvl, list) in ch.Spells)
         {
@@ -613,9 +617,12 @@ public static partial class ProgressionRules
                 if (!seen.Add(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} chosen twice.")); continue; }
                 if (!options.Contains(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} can't be learnt as a level {lvl} power now.")); continue; }
                 picked++;
-                into.KnownSpells[lvl].Add(sp);
+                chosen.Add((sp, lvl));
             }
         }
+        if (extra > 0 && !Rules.ForkPsionics.PicksFit(w, s, powers.Target, powers.Count, extra, chosen))
+            plan.Errors.Add(new("spells", $"Expanded Knowledge gives {extra} of these powers: only they may come from another list, and they must be below your highest power level."));
+        foreach (var (sp, lvl) in chosen) into.KnownSpells[lvl].Add(sp);
         if (picked != powers.Count)
             plan.Errors.Add(new("spells", picked < powers.Count ? $"Choose {powers.Count - picked} more power(s)." : $"Only {powers.Count} new powers can be learnt."));
         return true;
