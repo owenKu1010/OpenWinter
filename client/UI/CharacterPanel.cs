@@ -246,7 +246,7 @@ public partial class CharacterPanel : UiTheme.Window
         foreach (var a in d.GetProperty("abilities").EnumerateArray())
         {
             int index = i++;
-            int score = I(a, "score"), bas = I(a, "base"), mod = I(a, "mod");
+            int score = I(a, "score"), bas = I(a, "base"), plain = I(a, "plain"), mod = I(a, "mod");
             var card = new TipPanel { CustomMinimumSize = new Vector2(122, 84), MouseFilter = MouseFilterEnum.Stop };
             card.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.Radius, Palette.Line, 1, 10, 8));
             Hover(card, Styles.Box(Palette.Bg2, Palette.Radius, Palette.Line, 1, 10, 8), Styles.Box(Palette.Bg3, Palette.Radius, Palette.AccentDim, 1, 10, 8));
@@ -258,7 +258,7 @@ public partial class CharacterPanel : UiTheme.Window
             v.AddChild(label);
             var nums = Ui.HBox(8);
             nums.MouseFilter = MouseFilterEnum.Ignore;
-            var color = score > bas ? Palette.Success : score < bas ? Palette.Danger : Palette.Text;
+            var color = score > plain ? Palette.Success : score < plain ? Palette.Danger : Palette.Text;
             var big = Ui.Text(score.ToString(), Ui.TextStyle.Display, color, 32);
             nums.AddChild(big);
             nums.AddChild(Ui.Spacer());
@@ -266,7 +266,8 @@ public partial class CharacterPanel : UiTheme.Window
             nums.AddChild(modChip);
             v.AddChild(nums);
             var rows = new List<(string, string, Color?)> { ("Modifier", Signed(mod), null), ("Base score", bas.ToString(), null) };
-            if (score != bas) rows.Add(("From effects and items", Signed(score - bas), score > bas ? Palette.Success : Palette.Danger));
+            if (plain != bas) rows.Add(("From the creature skin", Signed(plain - bas), null));
+            if (score != plain) rows.Add(("From effects and items", Signed(score - plain), score > plain ? Palette.Success : Palette.Danger));
             card.Tooltip = () => Tip.Card(AbilityFull[index], $"Score {score}", AbilityAffects[index], rows: rows);
             grid.AddChild(card);
         }

@@ -367,6 +367,7 @@ Total	合计
 Class and racial	职业与种族
 Class base	职业基础
 From effects and items	来自效果与物品
+From the creature skin	来自模板、种族与职业
 Feats, items and effects	专长、物品与效果
 Penalties	减值
 Temporary	临时
@@ -1451,6 +1452,7 @@ Paralysis	麻痹
 {0} : {1} : *failure* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 失败（{2}+{3}={4}，DC {5}）
 This module has no model for it.	这个模组没有对应的模型。
 Saving Throw	豁免检定
+Save (saving throw)	豁免
 Someone	某人
 Armour Class	护甲等级
 Critical 	重击 

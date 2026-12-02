@@ -441,13 +441,12 @@ public static partial class CreatureRules
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
         if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return none;
         // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
-        int ability = PrcCastingAbility.Slots(w, cls);
+        int ability = PrcCastingAbility.Slots(w, cls), required = PrcCastingAbility.Required(w, cls);
+        if (required >= 0 && AbilityScore(w, c, required) < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
         int bonus = 0;
         if (ability >= 0)
         {
-            int score = AbilityScore(w, c, ability);
-            if (score < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
-            int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(score));
+            int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(AbilityScore(w, c, ability)));
             if (level > 0 && mod >= level) bonus = (mod - level) / 4 + 1;
         }
         int specialist = ForkSchools.SpecialistSlots(w, c, cls);

@@ -316,6 +316,7 @@ public static partial class ProgressionRules
 
         var feats = FeatTable(w);
         var have = new HashSet<int>(s.Feats);
+        have.UnionWith(SkinFeats(w, before));   // the copy wears no skin, so read it off the character
         // Spell-level requirements look at the character before a later level (prog_feats: a fighter's first wizard
         // level takes no Combat Casting), at a new character as it will be (a first-level wizard can: menu capture c27).
         var spellsFrom = before.TotalLevel > 0 ? before : null;
