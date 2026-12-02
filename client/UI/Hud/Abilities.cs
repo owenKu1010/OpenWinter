@@ -256,7 +256,11 @@ public sealed class AbilityBook
             {
                 int lv = level.GetProperty("level").GetInt32();
                 foreach (var s in level.GetProperty("spells").EnumerateArray())
-                    list.Add(new BookSpell(s.GetProperty("spell").GetInt32(), classId, lv, s.GetProperty("meta").GetInt32(), s.GetProperty("ready").GetInt32(), s.GetProperty("total").GetInt32()));
+                    list.Add(new BookSpell(s.GetProperty("spell").GetInt32(), classId, lv, s.GetProperty("meta").GetInt32(), s.GetProperty("ready").GetInt32(), s.GetProperty("total").GetInt32())
+                    {
+                        PsiFeat = s.TryGetProperty("psiFeat", out var pf) ? pf.GetInt32() : 0,
+                        PsiSub = s.TryGetProperty("psiSub", out var ps) ? ps.GetInt32() : 0,
+                    });
             }
         }
         if (d.TryGetProperty("abilities", out var abilities))
@@ -299,6 +303,10 @@ public sealed class AbilityBook
 /// </summary>
 public sealed class BarSlot : OpenWinter.Content.QuickbarSlot
 {
+    public static BarSlot ForSpell(BookSpell s) => s.PsiFeat > 0
+        ? new() { Kind = "feat", Id = s.PsiFeat, Sub = s.PsiSub }
+        : new() { Kind = "spell", Id = s.Spell, Class = s.Class, Meta = s.Meta };
+
     public BarSlot Clone() => (BarSlot)MemberwiseClone();
 
     public Godot.Collections.Dictionary ToDrag()

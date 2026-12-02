@@ -506,6 +506,7 @@ public partial class Main : Node3D
         hud.AddChild(levelUp);
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
+        UI.PackMissingNotice.Watch(_session, hud);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;

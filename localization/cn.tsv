@@ -5069,3 +5069,69 @@ Use the class and race expansion pack	使用拓展包（3版职业和种族）
 A module folder can't take the expansion pack: pack it into a .mod file first.	文件夹形式的模组不能直接用拓展包：请先打包成 .mod 文件。
 Preparing the expansion pack edition. The first time takes a while…	正在生成拓展包版，第一次需要一点时间……
 The expansion pack edition is ready. Read this, then press Play again.	拓展包版已经生成。看完下面的提示后，再按一次「开始游戏」。
+# 进场提示：模组没挂拓展包
+This module doesn't use the expansion pack	本模组没有使用拓展包
+Not available in this module:	本模组里用不了的内容：
+The pack's new classes and races, and the redone abilities of old classes	拓展包的新职业、新种族，以及重做过的旧职业能力
+New psionics (PRC8's psionics are played instead)	新版灵能（改用 PRC8 的灵能）
+Race data and race abilities by the 3.5 books	按 3.5 原书的种族数值和种族能力
+Spell levels and domain spells by the 3.5 books	按 3.5 原书的法术环级和领域法术
+The added metamagic feats	新增的超魔专长
+The added combat actions and the engine's own grapple, trip, disarm and charge	新增的战斗动作，以及引擎自带的擒抱、绊摔、缴械和冲锋
+The special grabs of races and monsters	种族和怪物的特殊擒抱
+Dragon player races growing through their age categories	龙族玩家种族按年龄段成长
+PRC8's spells set to work by the books	PRC8 法术按原书规则生效
+This character's powers of {0} are not shown here. Don't choose them again with PRC8's psionics, and don't save over your original character.	本角色在{0}学过的能力在这里不会显示。不要用 PRC8 的灵能重选，也不要覆盖原来的角色存档。
+This character has {0} levels in classes this module doesn't have.	本角色有 {0} 级属于本模组没有的职业。
+This module doesn't have this character's race.	本模组没有本角色的种族。
+To use them: start a new game with "Use the class and race expansion pack" ticked, or turn the pack on for the module under "Convert modules" in the main menu.	要使用：开新游戏时勾选「使用拓展包（3版职业和种族）」，或在主菜单「模组转换」里给模组开启拓展包。
+# ---- PRC8 灵能（书式界面） ----
+Psionics	灵能
+Psionic focus	灵能专注
+Focused	已专注
+Not focused	未专注
+Gain focus	获得专注
+You have no Power Points and cannot gain Psionic Focus.	你没有灵能点，无法获得灵能专注。
+You are already Psionically Focused.	你已经处于灵能专注状态。
+Augmentation	增幅
+Quick {0}: {1}	快捷组 {0}：{1}
+Current augmentation: Off	当前增幅：关
+Current augmentation: Profile {0} [{1}]	当前增幅：配置 {0} [{1}]
+Current augmentation: Quick {0} [{1}]	当前增幅：快捷组 {0} [{1}]
+Augmentation settings	增幅设置
+Hide augmentation settings	收起增幅设置
+Metapsionics	超灵能
+{0} is on: click to turn it off	{0}已开启：点击关闭
+{0} is off: click to turn it on	{0}已关闭：点击开启
+Wild Surge	狂野冲动
+Turn Overchannel off first.	请先关闭过载导能。
+Turn Wild Surge off first.	请先关闭狂野冲动。
+Overchannel	过载导能
+Your level is too low for this.	你的等级还不够。
+Profiles	配置
+Quick sets	快捷组
+Back ten	后退十个
+Forward ten	前进十个
+Quick {0}	快捷组 {0}
+Profile {0}	配置 {0}
+Use this	使用这组
+Option {0}	选项 {0}
+Hold Shift to change by five	按住 Shift 一次增减 5
+Values mean	数值含义
+Uses	次数
+Each option value is the number of times to apply that augmentation.	每个选项的数值是该增幅应用的次数。
+Each option value is a PP budget divided by that option's PP cost.	每个选项的数值是灵能点预算，除以该选项的灵能点费用得出次数。
+Autometa: On	自动超灵能：开
+Autometa: Off	自动超灵能：关
+When on, eligible metapsionics other than Quicken are skipped if they would exceed the manifester-level PP cap.	开启时，除瞬发以外的超灵能若会超出显能等级的灵能点上限就自动跳过。
+Max augment: On	最大增幅：开
+Max augment: Off	最大增幅：关
+Auto-distribute remaining legal PP across available augmentation options.	把还能合法投入的灵能点自动分配到可用的增幅选项。
+Simple defaults...	简单默认值…
+Simple defaults	简单默认值
+Profiles 1-49 will become 1/0/0/0/0 through 49/0/0/0/0. Quick sets are unchanged. This cannot be undone.	配置 1–49 会变成 1/0/0/0/0 到 49/0/0/0/0。快捷组不变。此操作无法撤销。
+Set profiles 1-49 to the original PRC simple progression.	把配置 1–49 设为 PRC 原来的简单递增值。
+PRC8's augmentation conversation	PRC8 增幅对话
+Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description	点击异能即可显能  ·  拖到快捷栏  ·  右键查看说明
+No powers known. They are learned in PRC8's level-up window.	还没有习得异能。异能在 PRC8 的升级窗口里学习。
+Focus and augmentation… ({0}/{1} PP)	专注与增幅…（灵能点 {0}/{1}）

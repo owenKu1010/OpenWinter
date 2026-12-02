@@ -955,6 +955,8 @@ public sealed class AbilitiesFeed : IWorldSystem
             if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             // Spells lost to an earlier version are offered again once the player's interface is up.
             Progression.SpellRelearn.Offer(_world, pc);
+            // A module without the expansion pack: say what doesn't work in it.
+            Progression.ForkPackNotice.Offer(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

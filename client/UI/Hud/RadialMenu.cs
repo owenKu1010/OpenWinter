@@ -1458,14 +1458,17 @@ public partial class RadialMenu : Control
         spells.GroupBy(s => (s.Spell, s.Meta)).Select(g =>
         {
             var s = g.First();
-            var slot = new BarSlot { Kind = "spell", Id = s.Spell, Class = s.Class, Meta = s.Meta };
+            var slot = BarSlot.ForSpell(s);
             int types = Casting.Info.GetValueOrDefault(s.Spell)?.TargetType ?? AbilityUser.TargetSelf;
             var e = SlotEntry(slot, t == null ? null : Given(types, t));
             if (t == null && _inventoryItem is { } owned)
             {
                 uint targetId = owned.Id;
-                e.Act = () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
+                e.Act = s.PsiFeat > 0
+                    ? () => Session.Request("use-feat", new { feat = s.PsiFeat, sub = s.PsiSub, target = targetId })
+                    : () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
             }
+            if (s.PsiFeat > 0) return e;
             int ready = g.Sum(x => x.Ready), total = g.Sum(x => x.Total);
             e.Look = e.Look! with { Uses = ready };
             e.Detail = UiLanguage.F("{0} of {1} ready", ready, total);
