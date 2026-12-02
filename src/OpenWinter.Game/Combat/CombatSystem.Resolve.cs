@@ -90,6 +90,7 @@ public sealed partial class CombatSystem
             }
         }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
+        if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 

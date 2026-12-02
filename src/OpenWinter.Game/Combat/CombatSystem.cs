@@ -883,6 +883,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Makes one planned attack of the round, applying a queued special attack to the first main-hand attack.</summary>
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
+        if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c)) return;
         var s = State(c);
         var weapon = planned.Weapon;
         if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)

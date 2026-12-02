@@ -430,6 +430,8 @@ public sealed class GameplaySettings
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
+    /// <summary>The incarnum a new game starts with: 0 = PRC8's (the default), 1 = the engine's (World.IncarnumChoice); chosen on the character selection screen. Unfinished: it changes nothing yet.</summary>
+    public int IncarnumRules { get; set; }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -439,6 +441,7 @@ public sealed class GameplaySettings
         CameraKeySpeed = GameSettings.Clamp(CameraKeySpeed, 0.25f, 3f);
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
+        if (IncarnumRules is < 0 or > 1) IncarnumRules = 0;
     }
 }
 

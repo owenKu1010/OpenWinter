@@ -142,7 +142,7 @@ public static class HitPoints
         bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
-        if (Indestructible(target)) return 0;
+        if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();

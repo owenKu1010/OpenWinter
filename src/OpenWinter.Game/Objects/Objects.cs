@@ -92,6 +92,8 @@ public sealed partial class Creature : GameObject
 
 public sealed partial class Placeable : GameObject
 {
+    /// <summary>The spell cast that put it down (a glyph), when that cast changes what it does later.</summary>
+    internal Spells.SpellSystem.ImpactCtx? Cast;
     public readonly List<Item> Inventory = new();
     public int TrapFlag, TrapType, TrapDetectDC, TrapDisarmDC, KeyRequired;
     public string KeyName = "";

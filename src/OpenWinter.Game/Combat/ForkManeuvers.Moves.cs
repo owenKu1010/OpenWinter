@@ -33,6 +33,7 @@ public sealed partial class CombatSystem
     public string? ChargeHindrance(Creature c, Creature t)
     {
         if (ForkFatigue.BlocksCharge(_world, c)) return "You are too tired to charge.";
+        if (NetWeapon.Hampers(_world, c)) return "You can't charge while caught in a net.";
         if (CreatureRules.IsHelpless(c) || Movement.MaxSpeed(_world, c, out _, rooted: false) <= 0) return "You can't move.";
         float run = RunUp(c, t);
         if (run < 10 * Foot) return "You are too close to charge.";

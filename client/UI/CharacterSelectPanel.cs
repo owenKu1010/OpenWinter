@@ -33,6 +33,9 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
     public TurnBasedChooser? PartyControl;
     CheckBox _partyControl = null!;
+    /// <summary>The engine's incarnum instead of PRC8's (unfinished), offered the same way.</summary>
+    public TurnBasedChooser? Incarnum;
+    CheckBox _incarnum = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -170,6 +173,9 @@ public partial class CharacterSelectPanel : Control
         _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
         Bottom(_partyControl);
+        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
+        Bottom(_incarnum);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -207,6 +213,7 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
+        RefreshIncarnum();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
         bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
@@ -228,6 +235,18 @@ public partial class CharacterSelectPanel : Control
         _partyControl.Disabled = fixedByModule;
         _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
             : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
+    }
+
+    void RefreshIncarnum()
+    {
+        _incarnum.Visible = Incarnum != null;
+        if (Incarnum == null) return;
+        bool fixedByModule = Incarnum.FixedByModule(), classic = Rules?.Classic() ?? false;
+        _incarnum.SetPressedNoSignal(Incarnum.On());
+        _incarnum.Disabled = fixedByModule || classic;
+        _incarnum.TooltipText = UiLanguage.T(fixedByModule ? "This module sets the incarnum system itself."
+            : classic ? "The new incarnum has no effect under the classic rules."
+            : "Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.");
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>

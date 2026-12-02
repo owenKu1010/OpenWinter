@@ -347,6 +347,70 @@ public class SkillTests
         f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         Assert.True(NetWeapon.Entangle(f.World, thrower, target));
         Assert.Equal(0f, CreatureRules.MovementSpeedFactor(f.World, target));
+        Assert.False(NetWeapon.Hampers(f.World, target));
+    }
+
+    [DataTheory]
+    [InlineData(1, true, true)]
+    [InlineData(2, false, false)]
+    [InlineData(-1, true, true)]
+    [InlineData(-2, false, true)]      // classic rules only mind the larger
+    public void ANetOnlyTakesThoseWithinOneSizeOfItsThrower(int larger, bool tabletop, bool classic)
+    {
+        foreach (bool pnp in new[] { true, false })
+        {
+            var f = FlatArea();
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = pnp ? 0 : 1;
+            var thrower = f.Spawn("thrower", 10, 10, Hostile);
+            var target = f.Spawn("target", 12, 10, Commoner);
+            CreatureRules.CreatureSize(f.World, thrower);      // set from the appearance the first time
+            CreatureRules.CreatureSize(f.World, target);
+            thrower.Size = 3;
+            target.Size = 3 + larger;
+            Assert.Equal(pnp ? tabletop : classic, NetWeapon.Entangle(f.World, thrower, target));
+        }
+    }
+
+    [DataTheory]
+    [InlineData(true, true, -100, false)]
+    [InlineData(true, true, 100, true)]
+    [InlineData(true, false, -100, true)]    // no net
+    [InlineData(false, true, -100, false)]   // classic rules: the entangle effect asks for the check
+    public void ANettedCasterChecksConcentration(bool tabletop, bool netted, int concentration, bool casts)
+    {
+        const int wizard = 10, magicMissile = 107;
+        var f = FlatArea();
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = tabletop ? 0 : 1;
+        var caster = f.Spawn("caster", 10, 10, Hostile);
+        var target = f.Spawn("target", 15, 10, Commoner);
+        CreatureRules.EnsureInit(f.World, caster);
+        var cc = new CreatureClass { Class = wizard, Level = 1 };
+        caster.Classes.Add(cc);
+        cc.Memorized[1].Add((magicMissile, 0, true));
+        caster.Abilities[NwRules.AbilityInt] = 18;
+        caster.Skills[SkillIds.Concentration] = concentration;
+        caster.Society.Seen.Add(target.Id);
+        if (netted) Assert.True(NetWeapon.Entangle(f.World, target, caster));
+        var action = new OpenWinter.Game.Spells.CastSpellAction { Spell = magicMissile, Target = target.Id, Class = wizard, MetaMagic = 0 };
+        Assert.Equal(ActionStatus.InProgress, action.Step(f.World, caster, 0.1f));
+        Assert.True(cc.Memorized[1][0].Ready);
+        var after = action.Step(f.World, caster, 2f);
+        Assert.Equal(casts, after != ActionStatus.Failed);
+        Assert.False(cc.Memorized[1][0].Ready);          // a failed check loses the spell
+    }
+
+    [DataFact]
+    public void ANettedCreatureCannotCharge()
+    {
+        var f = FlatArea();
+        var charger = f.Spawn("charger", 10, 10, Hostile);
+        var target = f.Spawn("target", 15, 10, Commoner);
+        var moves = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        string caught = "You can't charge while caught in a net.";
+        Assert.NotEqual(caught, moves.ChargeHindrance(charger, target));
+        Assert.True(NetWeapon.Entangle(f.World, target, charger));
+        Assert.True(NetWeapon.Hampers(f.World, charger));
+        Assert.Equal(caught, moves.ChargeHindrance(charger, target));
     }
 
     [Theory]
