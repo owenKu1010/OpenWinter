@@ -59,7 +59,7 @@ static class SpellRequests
         action.TurnCostOverride = castCost;
         bool queued = false;
         string? why = null;
-        if (Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
+        if (!action.RidesBonus(r.World, r.Player, castCost) && Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
         {
             // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）
             if (!pnp) { r.World.Output?.SendMessage(r.Player, blocked); return; }

@@ -30,7 +30,8 @@ public sealed partial class CreatureCombatRules
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
-            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
+            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
+            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a));
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -163,11 +164,15 @@ public sealed partial class CreatureCombatRules
         return a.Attacker.SizeShift == 0 ? (count, die) : ForkSizeChange.Dice(count, die, a.Attacker.SizeShift);
     }
 
+    /// <summary>Creature local string such as 1d8: the dice of its unarmed strike, in place of the usual or the monk's (a size change still moves them).</summary>
+    public const string UnarmedDiceLocal = "OW_UNARMED_DICE";
+
     (int Count, int Die) OwnWeaponDiceOf(AttackContext a, WeaponStats s)
     {
         var c = a.Attacker;
         if (s.Unarmed)
         {
+            if (c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } cell && ForkAging.Dice(cell) is { } given) return (given.Count, given.Faces);
             bool small = c.WieldSize <= 2;
             int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
             if (monk > 0)
@@ -283,6 +288,18 @@ public sealed partial class CreatureCombatRules
         return leftStats == null || leftStats.Unarmed || leftStats.Type == 0;
     }
 
+    /// <summary>What Power Attack takes off this melee attack roll (0 when it isn't on); Focused Strike reads it.</summary>
+    int PowerAttackPenalty(AttackContext a)
+    {
+        var c = a.Attacker;
+        if (a.Ranged || !c.HasPlayer) return 0;
+        int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
+        if (paStep > 0) return paStep;
+        if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return -RI("IMPROVED_POWER_ATTACK_TO_HIT_MODIFIER", -10);
+        if (InMode(c, CombatK.ModePowerAttack) && Has(c, CombatK.FeatPowerAttack)) return -RI("POWER_ATTACK_TO_HIT_MODIFIER", -5);
+        return 0;
+    }
+
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
@@ -303,12 +320,15 @@ public sealed partial class CreatureCombatRules
     /// <summary>Favoured enemy: +1, and +1 more per five ranger levels; by the book each enemy has its own.</summary>
     public int FavoredEnemyBonus(Creature attacker, GameObject target)
     {
-        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, attacker, target);
-        if (!FavoredEnemy(attacker, target)) return 0;
-        return 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5;
+        int ranger = ForkClassRules.Pnp(_w) ? ForkFavoredEnemy.Bonus(_w, attacker, target)
+            : FavoredEnemy(attacker, target) ? 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5 : 0;
+        // the Ultimate Ranger's own bonus, the same under both rules, where it is the better one
+        return ranger > 0 ? Math.Max(ranger, UltimateRangerRules.FoeBonus(_w, attacker)) : 0;
     }
 
-    int FavoredEnemyDamage(AttackContext a) => FavoredEnemyBonus(a.Attacker, a.Target);
+    /// <summary>The favoured enemy bonus on a weapon hit, with Improved Favored Enemy and Favored Power Attack.</summary>
+    int FavoredEnemyDamage(AttackContext a) =>
+        FavoredEnemyBonus(a.Attacker, a.Target) is > 0 and var bonus ? UltimateRangerRules.FoeDamage(a, bonus, PowerAttackPenalty(a)) : 0;
 
     /// <summary>Smite: paladin (evil) or blackguard (good) levels, multiplied by Epic Great Smiting.</summary>
     int SmiteDamage(AttackContext a)

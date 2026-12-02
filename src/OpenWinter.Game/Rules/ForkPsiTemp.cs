@@ -72,7 +72,7 @@ public static class ForkPsiTemp
     {
         if (points <= 0 || c.IsDestroyed) return false;
         tag ??= "";
-        bool classic = !Combat.ForkClassRules.Pnp(w);
+        bool classic = !ForkPsionics.On(w);
         var fx = w.System<EffectSystem>();
         foreach (var (old, g) in Gifts(w, c).Where(x => x.Gift.Tag == tag && x.Gift.Classic == classic).ToList())
         {

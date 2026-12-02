@@ -94,13 +94,21 @@ public static class CastingLines
 
     /// <summary>The players in the caster's area within a range of it (the caster's own player wherever she stands).</summary>
     static IEnumerable<Creature> Players(World w, GameObject caster, float range) =>
-        w.ConnectedPCs.Where(pc => pc.Player?.FamiliarMaster == null && pc.Player != null
-            && (pc == caster || pc.Area == caster.Area && Vector3.Distance(pc.Position, caster.Position) <= range)).ToList();
+        w.ConnectedPCs.Select(Listener).OfType<Creature>()
+            .Where(pc => Hers(pc, caster) || pc.Area == caster.Area && Vector3.Distance(pc.Position, caster.Position) <= range).ToList();
+
+    /// <summary>The creature a player listens through: her character, or under party control the companion she drives.
+    /// None while she possesses her familiar, as before.</summary>
+    static Creature? Listener(Creature pc) =>
+        pc.Player is { } own ? own.FamiliarMaster == null ? pc : null
+        : pc.FamiliarController is { PartyControl: true, Creature: { } driven } ? driven : null;
+
+    static bool Hers(Creature listener, GameObject caster) => caster == listener || caster == OpenWinter.Game.Players.FamiliarPossession.Own(listener);
 
     /// <summary>Whether a player reads the spell's name: her own casts always; anyone else's on a Spellcraft roll.</summary>
     public static bool Identifies(World w, Creature pc, GameObject caster, int spell, Func<int, int>? random = null)
     {
-        if (pc == caster) return true;
+        if (Hers(pc, caster)) return true;
         int rank = CreatureRules.SkillRank(w, pc, Skills.SkillIds.Spellcraft);
         if (rank < 0 || !CreatureRules.HasSkill(w, pc, Skills.SkillIds.Spellcraft)) return false;
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;

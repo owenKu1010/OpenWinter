@@ -271,11 +271,11 @@ public static partial class ProgressionRules
                 // psionics of the fork's own, which the classic rules don't have
                 case "PSIPOINT":
                     Amount(1, ForkPsionics.MaxPoints(w, c), NeedsPsiPoint);
-                    p.Waived = !Combat.ForkClassRules.Pnp(w);
+                    p.Waived = !ForkPsionics.On(w);
                     break;
                 case "PSILEVEL":
                     Amount(i1, c.Classes.Count == 0 ? -1 : c.Classes.Max(k => ForkPsionics.MaxPowerLevel(w, c, k.Class)), NeedsPowers(i1));
-                    p.Waived = !Combat.ForkClassRules.Pnp(w);
+                    p.Waived = !ForkPsionics.On(w);
                     break;
                 // fork additions: ALIGNMENT (ReqParam1 the alignments allowed, "LG;NG" or bits LG LN LE NG N NE CG CN CE),
                 // DR (ReqParam1 the amount, ReqParam2 the power it must hold against: 0 "/magic"), ABILITY (ReqParam1 0-5, ReqParam2 the base score).

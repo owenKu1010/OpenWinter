@@ -323,8 +323,24 @@ public static class ForkStack
         public void Dispose() => _kind = outer;
     }
 
-    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/>.</summary>
-    public static int ScriptRace(Creature c) => _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
+    [ThreadStatic] static (uint Creature, int Race) _as;
+
+    /// <summary>While a spell cast on the partner instead of the caster runs, scripts see the partner as the caster's kind
+    /// (PHB p.53: shared even if the spell wouldn't affect its kind). Dispose to end.</summary>
+    public static IDisposable AsRaceScope(Creature c, int race)
+    {
+        var outer = _as;
+        _as = (c.Id, race);
+        return new RaceScope(outer);
+    }
+
+    sealed class RaceScope((uint, int) outer) : IDisposable
+    {
+        public void Dispose() => _as = outer;
+    }
+
+    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/> and <see cref="AsRaceScope"/>.</summary>
+    public static int ScriptRace(Creature c) => _as.Creature == c.Id && _as.Creature != 0 ? _as.Race : _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
         && c.Race == RaceMagicalBeast && c.Locals.Ints.TryGetValue(RaceLocal, out int before) ? before : c.Race;
 
     /// <summary>A companion familiar's spell resistance: master level + 5 from master level 11.</summary>
@@ -346,13 +362,20 @@ public static class ForkStack
     /// </summary>
     public static void Share(World w, Creature caster, SpellCastInfo info, int spell, int feat)
     {
-        if (info.Target != caster.Id || feat >= 0 || FamiliarPowerLevel(w, caster) <= 0) return;
+        if (info.Target != caster.Id || feat >= 0) return;
+        bool familiar = FamiliarPowerLevel(w, caster) > 0;
+        // 280: a druid's or ranger's companion under the PnP table: spells only, and the master may turn it off
+        if (!familiar && !(ForkCompanionTables.Active(w) && SpellTable.UserType(w, spell) == 1)) return;
+        if (ForkClassRules.Pnp(w) && caster.Locals.Ints.GetValueOrDefault(ForkCompanion.ShareOffLocal) != 0) return;
         if (CompanionOf(w, caster) is not { } other || other.Area == null || other.Area != caster.Area
+            || caster.Locals.Objects.GetValueOrDefault(ForkCompanion.DragonLocal, GameObject.InvalidId) == other.Id
             || Vector3.Distance(caster.Position, other.Position) > ForkCompanion.Touch) return;
         var again = info.Copy();
         again.Target = other.Id;
         again.TargetLocation = other.Location;
-        w.System<SpellSystem>().RunImpact(caster, again);
+        // PHB p.36: shared even if the spell wouldn't affect its kind
+        using (ForkClassRules.Pnp(w) ? AsRaceScope(other, caster.Race) : null)
+            w.System<SpellSystem>().RunImpact(caster, again);
         ForkCompanion.MarkShared(other, caster, spell);
     }
 
@@ -361,7 +384,7 @@ public static class ForkStack
     /// 5 feet by the tabletop rules, never under the classic ones.
     /// </summary>
     public static float? SharedReach(World w, Creature companion) =>
-        MasterOf(w, companion) is { } master && FamiliarPowerLevel(w, master) > 0
+        MasterOf(w, companion) is { } master && (FamiliarPowerLevel(w, master) > 0 || ForkCompanionTables.Active(w))
             ? ForkClassRules.Pnp(w) ? ForkCompanion.Touch : float.MaxValue : null;
 
     // ------------------------------------------------------------------ deliver touch spells (PHB p.53)

@@ -19,7 +19,7 @@ public class CastAdvanceTests
     const int Sorcerer = 9, Wizard = 10, PaleMaster = 34;
 
     /// <summary>The Prelude's rules with the column written for the pale master (it raises arcane casting at levels 1, 3, 5...).</summary>
-    static (World, Creature) Make(bool classic = false)
+    static (World, Creature) Make(bool classic = false, int main = Sorcerer, int other = Wizard)
     {
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var lines = Encoding.UTF8.GetString(rm.Read("classes", ResType.TwoDA)!).Replace("\r", "").Split('\n').ToList();
@@ -35,14 +35,14 @@ public class CastAdvanceTests
         if (classic) w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal("1", w.Resources.TwoDA("classes").Get(PaleMaster, CreatureRules.CastAdvanceColumn));
 
-        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, 6, Sorcerer));
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, 6, main));
         Assert.True(result.Ok, string.Join("; ", result.Errors));
         var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
         w.Register(c);
         c.LawfulChaotic = c.GoodEvil = 50;
         c.Experience = CreatureRules.XPForLevel(w, 30);
-        for (int i = 1; i < 6; i++) Level(w, c, Sorcerer);
-        Level(w, c, Wizard);
+        for (int i = 1; i < 6; i++) Level(w, c, main);
+        Level(w, c, other);
         return (w, c);
     }
 
@@ -115,6 +115,21 @@ public class CastAdvanceTests
         Assert.True(CreatureRules.LevelDown(w, c));
         Assert.Equal(6, CreatureRules.CasterLevel(w, c, Sorcerer));
         Assert.Equal(known, Known(c, Sorcerer));
+    }
+
+    [DataFact]
+    public void RecommendFillsForTheClassTheLevelWasToldToRaise()
+    {
+        // Request 269: the wizard is the default (higher caster level); the player switched to the sorcerer, who
+        // learns the new spells known of its next level
+        var (w, c) = Make(main: Wizard, other: Sorcerer);
+        Assert.Equal(Wizard, ProgressionRules.Plan(w, c, new LevelChoice { Class = PaleMaster }, player: true).CastAdvance);
+        var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = PaleMaster, CastAdvance = Sorcerer });
+        Assert.Equal(Sorcerer, ch.CastAdvance);
+        var plan = ProgressionRules.Plan(w, c, ch, player: true);
+        Assert.Equal(Sorcerer, plan.CastAdvance);
+        Assert.NotEmpty(ch.Spells.Values.SelectMany(l => l));
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "spells");
     }
 
     [DataFact]

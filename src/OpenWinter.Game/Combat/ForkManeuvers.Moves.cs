@@ -83,7 +83,7 @@ public sealed partial class CombatSystem
     /// so against a target it could charge now.
     /// </summary>
     public bool NpcCharges(Creature c, Creature target) =>
-        !c.IsPC && c.Player == null && ForkManeuvers.On(_world) && !Charged(c) && !InGrapple(c)
+        !c.IsPC && c.Player == null && ForkManeuvers.On(_world, ForkManeuvers.Kind.Charge) && !Charged(c) && !InGrapple(c)
         && ManeuverRefusal(c, ForkManeuvers.Kind.Charge, target) == null && ChargeOf(c, target).Npc;
 
     /// <summary>A charge begins: -2 AC until the next round (more for a reckless one), and no 5-foot step.</summary>
@@ -200,6 +200,7 @@ public sealed partial class CombatSystem
         var way = Heading(c, target);
         if (mine > theirs)
         {
+            if (!MayBeMoved(target, c)) return false;
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
@@ -281,7 +282,7 @@ public sealed class ForkMoveAction : GameAction
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature c || !ForkManeuvers.On(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        if (owner is not Creature c || !ForkManeuvers.On(world, Maneuver) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
         var combat = world.System<CombatSystem>();
         var target = world.Get(Target) as Creature;
         if (!_started)

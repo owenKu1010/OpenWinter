@@ -13,6 +13,12 @@ public static class LegalCharacterCheck
 {
     public static List<RuleError> Check(World w, GffStruct bic)
     {
+        try { return Replay(w, bic); }
+        finally { w.SystemReplay = null; }
+    }
+
+    static List<RuleError> Replay(World w, GffStruct bic)
+    {
         var errors = new List<RuleError>();
         // Load without the inventory so nothing is registered in the world.
         var template = bic.DeepClone();
@@ -20,6 +26,7 @@ public static class LegalCharacterCheck
         template.Remove("ItemList");
         var c = w.Creatures.FromTemplate(template);
         CreatureRules.EnsureInit(w, c);
+        w.SystemReplay = Rules.ForkSystems.Records(c);        // its levels are judged by the versions they were taken under
         var history = template.GetList("LvlStatList");
         var races = w.Resources.TwoDA("racialtypes");
         if (c.Race >= races.RowCount || races.GetInt(c.Race, "PlayerRace") != 1) errors.Add(new("race", "The race is not playable."));
@@ -57,6 +64,7 @@ public static class LegalCharacterCheck
             s.Locals.Ints[ForkClassExtend.OffLocal] = e.GetInt(ForkClassExtend.MarkField) != 0 ? 0 : 1;
             foreach (var k in s.Locals.Ints.Keys.Where(k => k.StartsWith(ForkClassExtend.OwedLocal, StringComparison.Ordinal)).ToList()) s.Locals.Ints.Remove(k);
             if (e.GetInt(ForkClassExtend.OwedField) is > 0 and var owed) s.Locals.Ints[ForkClassExtend.OwedLocal + cls + "_" + ForkClassExtend.BonusFeat] = (int)owed;
+            s.Locals.Ints[ForkPickGroups.OffLocal] = e.GetInt(ForkPickGroups.MarkField) != 0 ? 0 : 1;
             var probe = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             var gainedFeats = e.GetList("FeatList").Select(f => (int)f.GetInt("Feat")).ToList();
             // A level lists the class's feats again when the character had them already; those weren't chosen.

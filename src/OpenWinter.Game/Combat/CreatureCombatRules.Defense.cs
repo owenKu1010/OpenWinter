@@ -38,7 +38,7 @@ public sealed partial class CreatureCombatRules
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(ForkWeaponEnds.Of(a, Stats(a.Weapon))), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
         int insight = ForkRaceWords.ArmorClass(_w, t);
         // An insight bonus from an effect (Defensive Precognition) is lost with the Dexterity bonus; insight bonuses don't stack.
-        if (!a.TargetDeniedDex) insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker));
+        insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker, a.TargetDeniedDex));
         // Defending stacks with every other bonus, also against touch attacks.
         insight += KensaiRules.DefendingBonus(_w, t);
         // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.
@@ -119,7 +119,8 @@ public sealed partial class CreatureCombatRules
         bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
         // Tabletop: a keen arrow, bolt or bullet widens the shot's range as a keen weapon does (Psionic Keen Edge on ammunition).
         keen |= a.Ranged && !a.Thrown && ForkClassRules.Pnp(_w) && Props(a.Ammo).Any(p => p.Type == CombatK.IpKeen);
-        bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical);
+        bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical)
+            || ManAtArmsRules.MasterCritical(_w, c, HasWeaponFeat(c, s, WeaponFeat.Focus));   // Man-at-Arms: Master Critical
         if (RulesToggles.PnpCritNoStack)
         {
             // 3.5：锐锋 / 冲击武器 / 精通重击都是「范围翻倍」，彼此不叠加，只保留一次

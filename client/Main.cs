@@ -259,7 +259,8 @@ public partial class Main : Node3D
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
-            if (!_args.ContainsKey("load")) world.IncarnumChoice = Settings.Current.Gameplay.IncarnumRules == 1;
+            if (!_args.ContainsKey("load"))
+                foreach (var (code, newVersion) in Settings.Current.Gameplay.SystemChoices()) world.SystemChoices[code] = newVersion;
             world.LoadModule();
             // Party control: a new game starts with the player's choice (a saved game keeps its own, a module variable decides).
             if (!_args.ContainsKey("load") && !OpenWinter.Game.Players.ForkPartyControl.FixedByModule(world))
@@ -387,6 +388,7 @@ public partial class Main : Node3D
         (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
         ClassPanel.SelectObject = id => _hudState?.Select(id);
         ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
+        ClassPanel.User!.PanelPress = ClassPanel.PressSlot;   // a panel button kept on the quickbar
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
@@ -481,15 +483,17 @@ public partial class Main : Node3D
                     OpenWinter.Game.Players.ForkPartyControl.Choose(_server.World, on);
                     Settings.Update(s => s.Gameplay.PartyControl = on);
                 });
-        // The engine's incarnum (unfinished), next to the rules choice, the same way.
+        // The replaced systems, next to the rules choice, the same way.
         if (_server != null)
-            select.Incarnum = new CharacterSelectPanel.TurnBasedChooser(
-                () => _server.World.IncarnumWanted,
-                () => _server.World.IncarnumFixedByModule,
-                on =>
+            select.Systems = new CharacterSelectPanel.SystemsChooser(
+                () => OpenWinter.Game.Rules.ForkSystems.All(_server.World)
+                    .Select(s => new CharacterSelectPanel.SystemEntry(s.Code, s.Name, s.Description, _server.World.SystemWanted(s.Code), _server.World.SystemFixedByModule(s.Code)))
+                    .ToList(),
+                () => _server.World.SystemsLocked,
+                (code, newVersion) =>
                 {
-                    _server.World.ChooseIncarnum(on);
-                    Settings.Update(s => s.Gameplay.IncarnumRules = on ? 1 : 0);
+                    _server.World.ChooseSystem(code, newVersion);
+                    Settings.Update(s => s.Gameplay.ChooseSystem(code, newVersion));
                 });
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
@@ -503,6 +507,7 @@ public partial class Main : Node3D
         hud.AddChild(levelUp);
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
+        UI.PackMissingNotice.Watch(_session, hud);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;

@@ -1,9 +1,11 @@
+using System.Text.Json;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Conversations;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Society;
+using OpenWinter.Game.WorldObjects;
 
 namespace OpenWinter.Game.Players;
 
@@ -24,6 +26,8 @@ public sealed class ForkPartyControl : IWorldSystem
     public const string HostChoice = "OW_PARTY_CONTROL_HOST";
     /// <summary>An area variable: nonzero forbids party control in that area.</summary>
     public const string AreaVeto = "OW_NO_PARTY_CONTROL";
+    /// <summary>Variables on a player's character, saved with it: nonzero, the stand-in waits where it is, or doesn't fight back.</summary>
+    public const string StandInStay = "OW_PARTY_STANDIN_STAY", StandInHoldFire = "OW_PARTY_STANDIN_NO_ATTACK";
 
     readonly World _world;
     /// <summary>Characters this system gave a stand-in, so that it takes away only its own.</summary>
@@ -132,9 +136,44 @@ public sealed class ForkPartyControl : IWorldSystem
         Hook();
         if (Refusal(_world, session, target) != null || session.PlayerCreature is not { } owner) return false;
         if (!_world.System<FamiliarPossession>().ControlCompanion(session, target)) return false;
-        _world.System<ForkStandIn>().Set(owner, target, StandInMode.Follow, attack: true);
+        ApplyStandIn(owner, target);
         _standIns.Add(owner);
+        ShowTraps(target);
         return true;
+    }
+
+    void ApplyStandIn(Creature owner, Creature leader) =>
+        _world.System<ForkStandIn>().Set(owner, leader, Flag(owner, StandInStay) ? StandInMode.Stay : StandInMode.Follow,
+            attack: !Flag(owner, StandInHoldFire));
+
+    public static bool Flag(Creature c, string name) => c.Locals.Ints.GetValueOrDefault(name) != 0;
+
+    static void SetFlag(Creature c, string name, bool on)
+    {
+        if (on) c.Locals.Ints[name] = 1;
+        else c.Locals.Ints.Remove(name);
+        c.Locals.Touch(name);
+    }
+
+    /// <summary>What the character left behind does: follows or waits, fights back or not. Null leaves that one as it is.</summary>
+    public bool SetStandIn(PlayerSession session, bool? stay, bool? attack)
+    {
+        if (session.PlayerCreature is not { } owner || !Enabled(_world, owner.Area)) return false;
+        if (stay is { } wait) SetFlag(owner, StandInStay, wait);
+        if (attack is { } fight) SetFlag(owner, StandInHoldFire, !fight);
+        if (!_standIns.Contains(owner) || !session.PartyControl || session.Creature is not { } driven) return true;
+        if (attack == false) ActionQueues.Clear(_world, owner);   // an attack the stand-in began stops too
+        ApplyStandIn(owner, driven);
+        return true;
+    }
+
+    /// <summary>The traps the creature now being played sees, sent again: the client was told them for the one before.</summary>
+    void ShowTraps(Creature viewer)
+    {
+        if (_world.Output == null || viewer.Area == null) return;
+        foreach (var o in viewer.Area.Objects.ToList())
+            if (TrapSystem.Shows(_world, o, viewer))
+                _world.Output.Notify("trap-detected", o, TrapSystem.DetectedData(_world, o, viewer, true), viewer);
     }
 
     /// <summary>Gives the player her own character back. False when she wasn't controlling a companion.</summary>
@@ -143,6 +182,7 @@ public sealed class ForkPartyControl : IWorldSystem
         if (!session.PartyControl || session.FamiliarMaster is not { } owner) return false;
         _world.System<FamiliarPossession>().Release(session);
         DropStandIn(owner);
+        ShowTraps(owner);
         return true;
     }
 
@@ -158,7 +198,7 @@ public sealed class ForkPartyControl : IWorldSystem
         foreach (var owner in _standIns.ToArray())
         {
             // Control given back some other way (disconnect, the original unpossess, a script): the stand-in goes too.
-            if (owner.FamiliarController is not { PartyControl: true } session) { DropStandIn(owner); continue; }
+            if (owner.FamiliarController is not { PartyControl: true } session) { DropStandIn(owner); ShowTraps(owner); continue; }
             if (Lost(owner, session.Creature) is not { } why) continue;
             Release(session);
             _world.Output?.SendMessage(owner, why);
@@ -188,6 +228,13 @@ public sealed class ForkPartyControl : IWorldSystem
         if (target != null && target == session.FamiliarMaster && session.PartyControl) { system.Release(session); return; }
         if (Refusal(r.World, session, target) is { } no) { r.World.Output?.SendMessage(r.Player, no.Message); return; }
         system.Take(session, target!);
+    }
+
+    [ClientRequest("party-control-standin")]
+    static void RequestStandIn(Request r)
+    {
+        bool? Wish(string name) => r.Element(name) is { ValueKind: JsonValueKind.True or JsonValueKind.False } e ? e.GetBoolean() : null;
+        if (r.Player.Player is { } session) r.World.System<ForkPartyControl>().SetStandIn(session, Wish("stay"), Wish("attack"));
     }
 
     [ClientRequest("party-control-release")]

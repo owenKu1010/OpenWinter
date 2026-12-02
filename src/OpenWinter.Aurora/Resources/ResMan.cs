@@ -7,6 +7,12 @@ namespace OpenWinter.Aurora.Resources;
 public sealed record GamePaths(string GameRoot, string UserRoot, string Language = "en")
 {
     /// <summary>
+    /// The folder under "modules" that holds the copies made to play with the class and race expansion pack.
+    /// They keep their originals' names, so a chapter among them looks for the next one beside itself first.
+    /// </summary>
+    public const string PackEditionFolder = "owpack";
+
+    /// <summary>
     /// One of the user's data folders ("modules", "hak", "override", ...): where nwn.ini's [Alias] moved it, as the
     /// original reads it, otherwise the folder of that name under <see cref="UserRoot"/>.
     /// </summary>

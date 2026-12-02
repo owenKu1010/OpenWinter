@@ -57,6 +57,23 @@ public sealed class GameSettings
 
     public GameSettings Clone() => FromJson(ToJson());
 
+    /// <summary>
+    /// Every "don't remind me again" holds for one release: when the program running is another one than at the last
+    /// start, the notices come back, so that nobody misses a new one for having ticked an old one. False when it is the
+    /// same release (nothing changed). Options the player set on purpose, such as the update check itself, stay.
+    /// </summary>
+    public bool RearmNotices(string release)
+    {
+        if (Interface.LastRunRelease == release) return false;
+        Interface.LastRunRelease = release;
+        Interface.HideAssetPackPrompt = false;
+        Interface.LastPromptedUpdate = "";
+        Interface.HideNotesRelease = "";
+        Gameplay.HideRulesNotice = false;
+        Gameplay.HideClassPanelNotice = false;
+        return true;
+    }
+
     /// <summary>Fills missing sections and clamps every value into range.</summary>
     public void Normalize()
     {
@@ -318,6 +335,10 @@ public sealed class InterfaceSettings
     public string LastPromptedUpdate { get; set; } = "";
     /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
     public bool HideAssetPackPrompt { get; set; }
+    /// <summary>The release whose highlights, shown after an update, were ticked "don't remind me again".</summary>
+    public string HideNotesRelease { get; set; } = "";
+    /// <summary>The release that ran at the last start; see <see cref="GameSettings.RearmNotices"/>.</summary>
+    public string LastRunRelease { get; set; } = "";
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
@@ -418,6 +439,8 @@ public sealed class GameplaySettings
     public bool HideRulesNotice { get; set; }
     /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>
     public bool HideClassPanelNotice { get; set; }
+    /// <summary>"Don't remind me again" on the warning that a module doesn't use the expansion pack.</summary>
+    public bool HidePackNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
     public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>
@@ -445,8 +468,29 @@ public sealed class GameplaySettings
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
-    /// <summary>The incarnum a new game starts with: 0 = PRC8's (the default), 1 = the engine's (World.IncarnumChoice); chosen on the character selection screen. Unfinished: it changes nothing yet.</summary>
+    /// <summary>The replaced systems' versions a new game starts with, as "CODE=1;CODE=2" (1 new, 2 PRC8's); a system not named
+    /// has its own default. Chosen on the character selection screen or in the options (World.SystemChoices).</summary>
+    public string Systems { get; set; } = "";
+    /// <summary>What <see cref="Systems"/> replaces: 1 = the new incarnum. Read from older settings files only.</summary>
     public int IncarnumRules { get; set; }
+
+    public Dictionary<string, bool> SystemChoices()
+    {
+        var map = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in (Systems ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=');
+            if (pair.Length == 2 && pair[0].Trim().Length > 0 && pair[1].Trim() is "1" or "2") map[pair[0].Trim().ToUpperInvariant()] = pair[1].Trim() == "1";
+        }
+        return map;
+    }
+
+    public void ChooseSystem(string code, bool newVersion)
+    {
+        var map = SystemChoices();
+        map[code.ToUpperInvariant()] = newVersion;
+        Systems = string.Join(";", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + (p.Value ? "1" : "2")));
+    }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -456,7 +500,9 @@ public sealed class GameplaySettings
         CameraKeySpeed = GameSettings.Clamp(CameraKeySpeed, 0.25f, 3f);
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
-        if (IncarnumRules is < 0 or > 1) IncarnumRules = 0;
+        Systems ??= "";
+        if (IncarnumRules == 1 && !SystemChoices().ContainsKey("INCARNUM")) ChooseSystem("INCARNUM", true);
+        IncarnumRules = 0;
     }
 }
 

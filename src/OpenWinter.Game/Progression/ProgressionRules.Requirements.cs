@@ -111,8 +111,8 @@ public static partial class ProgressionRules
                 case "BLADEDUEL": Add("duel", "", 0, NeedsDuel); break;
                 case "ILLITHIDSLAIN": Add("illithid", "", 0, NeedsIllithid); break;
                 case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
-                case "PSIPOINT": if (Combat.ForkClassRules.Pnp(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
-                case "PSILEVEL": if (Combat.ForkClassRules.Pnp(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
+                case "PSIPOINT": if (Rules.ForkPsionics.On(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
+                case "PSILEVEL": if (Rules.ForkPsionics.On(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
                 case "LANG": Add("language", $"{i1}", 0, NeedsLanguage(w, i1)); break;
                 case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;

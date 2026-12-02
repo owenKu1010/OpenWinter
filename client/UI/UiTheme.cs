@@ -66,6 +66,11 @@ public static partial class UiTheme
         Vector2 _resizeFrom, _resizeStart;
         bool _showGrip;
         double _gripLog;
+        bool _zoomable;
+        HBoxContainer _zoomSlot = null!;
+        /// <summary>False for a window that has its own scale control (quick cast) or belongs to the Esc menu (options).</summary>
+        protected virtual bool CanZoom => true;
+        const float ZoomMin = 0.7f, ZoomMax = 1.6f, ZoomStep = 0.1f;
         TextureRect _icon = null!;
         Button _close = null!;
         bool _drag;
@@ -96,6 +101,9 @@ public static partial class UiTheme
             bar.AddChild(w.TitleLabel);
             w.HeaderExtras = Ui.HBox(6);
             bar.AddChild(w.HeaderExtras);
+            // －／＋ sit by the close button, after whatever tabs and filters the window adds.
+            w._zoomSlot = Ui.HBox(2);
+            bar.AddChild(w._zoomSlot);
             w._close = IconButton.Create("close", "Close (Esc)", 30, 12, () => w.Close());
             bar.AddChild(w._close);
             var header = Ui.Pad(bar, 18, 12, 10, 10);
@@ -112,6 +120,7 @@ public static partial class UiTheme
             outer.AddChild(body);
             w.Visible = false;
             w.VisibilityChanged += w.OnVisibility;
+            if (w.CanZoom) w.AddZoomButtons();
             return w;
         }
 
@@ -140,10 +149,12 @@ public static partial class UiTheme
                             Math.Clamp(saved.Y, MinSize.Y, MaxSize.Y));
                         Size = size; CustomMinimumSize = size;
                     }
+                    if (_zoomable) UiScale = Fit(UiLayout.Get(LayoutKey + ":zoom")?.X ?? 1f);
                     var pos = (Closable ? UiLayout.Get(LayoutKey) : null) ?? GlobalPosition;
-                    var clamped = new Vector2(Math.Clamp(pos.X, 0, Math.Max(0, view.X - Size.X)), Math.Clamp(pos.Y, 0, Math.Max(0, view.Y - Size.Y)));
+                    // A zoomed window grows from its top-left corner, so its position stays what the player sees.
+                    PivotOffset = UiScale == 1f ? Size / 2 : Vector2.Zero;
+                    var clamped = OnScreen(pos);
                     if (clamped != GlobalPosition) GlobalPosition = clamped;
-                    PivotOffset = Size / 2;
                     var target = new Vector2(UiScale, UiScale);
                     Scale = target * 0.97f;
                     Modulate = Modulate with { A = 0 };
@@ -158,6 +169,74 @@ public static partial class UiTheme
         public override void _Notification(int what)
         {
             if (what == NotificationMouseExit && _showGrip) { _showGrip = false; QueueRedraw(); }
+        }
+
+        Vector2 OnScreen(Vector2 pos)
+        {
+            var room = GetViewportRect().Size - Size * UiScale;
+            return new Vector2(Math.Clamp(pos.X, 0, Math.Max(0, room.X)), Math.Clamp(pos.Y, 0, Math.Max(0, room.Y)));
+        }
+
+        /// <summary>The size asked for, kept in range and, when enlarging, small enough that the title bar's buttons stay on screen.</summary>
+        float Fit(float scale)
+        {
+            scale = Math.Clamp(scale, ZoomMin, ZoomMax);
+            if (scale <= 1f || Size.X < 1 || Size.Y < 1) return scale;
+            var view = GetViewportRect().Size;
+            return Math.Min(scale, Math.Max(1f, Math.Min(view.X / Size.X, view.Y / Size.Y)));
+        }
+
+        /// <summary>Adds the －／＋ buttons to the title bar: the whole window, text and all, drawn smaller or larger (remembered).</summary>
+        void AddZoomButtons()
+        {
+            _zoomable = true;
+            Button Small(string text, string tip, float by)
+            {
+                var b = new Button
+                {
+                    Text = text, TooltipText = UiLanguage.T(tip), FocusMode = FocusModeEnum.None,
+                    ThemeTypeVariation = "GhostButton", CustomMinimumSize = new Vector2(26, 30),
+                };
+                b.Pressed += () => Zoom(UiScale + by);
+                return b;
+            }
+            _zoomSlot.AddChild(Small("－", "Make smaller", -ZoomStep));
+            _zoomSlot.AddChild(Small("＋", "Make larger", ZoomStep));
+        }
+
+        /// <summary>Sets how large the window is drawn (1 is as built), keeping its top-left corner where it is when there is room.</summary>
+        public void Zoom(float to)
+        {
+            float next = Fit(MathF.Round(to * 10) / 10);
+            Draw(next);
+            UiLayout.Set(LayoutKey + ":zoom", new Vector2(next, next));
+        }
+
+        /// <summary>Back to the built size at once, without remembering (the arrange mode's "Reset all").</summary>
+        public void ResetZoom() { if (_zoomable && UiScale != 1f) Draw(1f); }
+
+        void Draw(float scale)
+        {
+            var at = GlobalPosition;
+            PivotOffset = Vector2.Zero;
+            UiScale = scale;
+            Scale = new Vector2(scale, scale);
+            GlobalPosition = OnScreen(at);
+        }
+
+        /// <summary>Sets the window's size, as the corner handle does.</summary>
+        public void ResizeTo(Vector2 size) { CustomMinimumSize = size; Size = size; }
+
+        /// <summary>Makes the window resizable by a handle in its bottom-right corner (the size is remembered).</summary>
+        public void AddResizeHandle()
+        {
+            Resizable = true;
+            AddChild(new ResizeHandle
+            {
+                Target = this, CustomMinimumSize = new Vector2(22, 22), MouseDefaultCursorShape = CursorShape.Fdiagsize,
+                SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkEnd,
+                Done = () => UiLayout.Set(LayoutKey + ":size", Size),
+            });
         }
 
         public virtual void Close()
