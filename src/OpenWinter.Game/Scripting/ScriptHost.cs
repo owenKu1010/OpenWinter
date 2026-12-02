@@ -90,6 +90,8 @@ public sealed partial class ScriptHost : IScriptEngine
     int _depth;
     /// <summary>The event value that carries <see cref="ScriptSituation.Swap"/> to the effects a delayed command makes and the commands it delays in turn.</summary>
     public const string SwapKey = "EnergySwap";
+    /// <summary>The event value that carries <see cref="ScriptSituation.Cast"/> the same way.</summary>
+    public const string CastKey = "SpellCastChange";
 
     public World World { get; }
     public NssDefinitions Definitions { get; }
@@ -174,6 +176,12 @@ public sealed partial class ScriptHost : IScriptEngine
         // Scripts nest at most 8 deep (recursion levels 0-7); deeper ExecuteScripts quietly do nothing.
         if (_depth >= MaxRecursion) return 0;
         _events.Push(ev ?? CurrentEvent.Clone());
+        // What an energy-substituted spell left behind runs with the swap (its descriptor).
+        switch (World.Get(self))
+        {
+            case AreaOfEffect { SwapEnergy: not 0 } aoe: CurrentEvent.Set(SwapKey, (aoe.Creator, aoe.SwapEnergy)); break;
+            case Placeable p when Spells.SpellSystem.Substituted(p) is { } mark: CurrentEvent.Set(SwapKey, mark); break;
+        }
         _depth++;
         try
         {
@@ -198,8 +206,9 @@ public sealed partial class ScriptHost : IScriptEngine
     public void Run(ScriptSituation s, uint self, EventContext? ev = null)
     {
         _events.Push(ev ?? CurrentEvent.Clone());
-        // Only the energy swap goes with it: a delayed command is in no spell event (GetSpellId, the effects' spell ids).
+        // Only the energy swap and the cast's other changes go with it: a delayed command is in no spell event (GetSpellId, the effects' spell ids).
         if (s.Swap is { } swap) CurrentEvent.Set(SwapKey, swap);
+        if (s.Cast is { } cast) CurrentEvent.Set(CastKey, cast);
         _depth++;
         try { VM.Run(s, self); }
         catch (ScriptException e)

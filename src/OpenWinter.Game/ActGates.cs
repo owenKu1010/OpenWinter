@@ -40,6 +40,8 @@ public sealed class ActGates
 
     public bool Remove(Func<GameObject, ActHold> gate) => _gates.Remove(gate);
 
+    public bool Asks(Func<GameObject, ActHold> gate) => _gates.Contains(gate);
+
     /// <summary>What the gates say of an object right now (theirs combined).</summary>
     public ActHold Ask(GameObject o)
     {

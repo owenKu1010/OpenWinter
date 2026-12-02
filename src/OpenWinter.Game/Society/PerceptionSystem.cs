@@ -256,7 +256,7 @@ public sealed class PerceptionSystem : IWorldSystem
     {
         var s = c.Society;
         var area = c.Area;
-        if (area == null || c.IsDestroyed) return;
+        if (area == null || c.IsDestroyed || c.OutOfTime) return;
         if (SocietyService.IsDead(c)) return; // the dead perceive nothing new
         if (c.IsPC) RefreshDoors(PlayerSightFor(area));
         var skills = _world.System<Skills.SkillSystem>();
