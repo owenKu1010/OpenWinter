@@ -40,7 +40,7 @@ public static class Examine
         public uint Target;
         public override ActionStatus Step(World world, GameObject owner, float dt)
         {
-            if (owner is Creature { IsPC: true } pc && world.Get(Target) is { } o) Send(world, pc, o);
+            if (owner is Creature { HasPlayer: true } pc && world.Get(Target) is { } o) Send(world, pc, o);
             return ActionStatus.Done;
         }
     }

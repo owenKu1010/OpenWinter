@@ -171,7 +171,7 @@ static class ItemFunctions
         {
             bool added = Inv(c).ChangeGold(cr, c.I(1));
             // "Acquired 925GP" (dialog.tlk 62489; dying scene chat log).
-            if (added && cr.IsPC) c.World.Output?.SendMessage(cr, c.World.TlkStringOverridden(62489).Replace("<CUSTOM0>", c.I(1).ToString()));
+            if (added && cr.HasPlayer) c.World.Output?.SendMessage(cr, c.World.TlkStringOverridden(62489).Replace("<CUSTOM0>", c.I(1).ToString()));
         }
         return null;
     }
@@ -188,7 +188,7 @@ static class ItemFunctions
         if (c.Self is not Creature) inv.AddGold(from, -taken);
         else if (!inv.ChangeGold(from, -taken)) return null;
         // "Lost 100GP" (dialog.tlk 62490): the stock respawn's 10% penalty (dyingfx chat log).
-        if (taken > 0 && from.IsPC) c.World.Output?.SendMessage(from, c.World.TlkStringOverridden(62490).Replace("<CUSTOM0>", taken.ToString()));
+        if (taken > 0 && from.HasPlayer) c.World.Output?.SendMessage(from, c.World.TlkStringOverridden(62490).Replace("<CUSTOM0>", taken.ToString()));
         if (c.I(2) == 0 && c.Self is Creature taker && taker != from) inv.ChangeGold(taker, taken);
         return null;
     }
@@ -345,7 +345,7 @@ static class ItemFunctions
     [NwFunc("StoreCameraFacing")]
     static object? StoreCamera(Call c)
     {
-        if (c.Self is Creature { IsPC: true } pc) c.World.Output?.Notify("camera-store", pc, new { }, pc);
+        if (c.Self is Creature { HasPlayer: true } pc) c.World.Output?.Notify("camera-store", pc, new { }, pc);
         return null;
     }
 }
