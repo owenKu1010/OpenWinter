@@ -51,7 +51,7 @@ public static class Movement
         // Held by a gate (World.ActGates): it stays where it is and keeps its path.
         if (world.ActGates.Holds(c)) return;
         using var acting = world.Acting(c);
-        if (Rules.CreatureRules.StepAltitude(c, dt)) world.MarkChanged(c);
+        if (Rules.CreatureRules.StepAltitude(c, dt, world)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
             if (!c.IsDead && c.Commandable && world.Time <= c.DriveExpires && c.Actions.Count == 0)

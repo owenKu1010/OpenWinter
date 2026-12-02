@@ -152,7 +152,7 @@ public sealed class ForkFlight : IWorldSystem
         }
 
         if (!_flights.TryGetValue(c.Id, out var f)) _flights[c.Id] = f = NewFlight(c);
-        if (f.Falling) { if (c.FlightAltitude <= 0) HitGround(c, f); return; }
+        if (f.Falling) { if (Down(c)) HitGround(c, f); return; }
         // A switch to classic rules, or another ability that took its height away: it just isn't flying any more.
         if (!c.IsDead && (!ForkRaceGaps.Tabletop(_world) || !HasWings(c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
         {
@@ -161,7 +161,7 @@ public sealed class ForkFlight : IWorldSystem
         }
         // Helpless in the air, or wings held fast: a creature that can't hover drops.
         if (IsOut(c) || IsBound(c) && !CanHover(c)) { Fall(c, f); return; }
-        if (Int(c, StateLocal) == Sinking) { if (c.FlightAltitude <= 0) Settle(c); return; }
+        if (Int(c, StateLocal) == Sinking) { if (Down(c)) Settle(c); return; }
         if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
         if (c.LoadStage > 0) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
         if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
@@ -287,7 +287,7 @@ public sealed class ForkFlight : IWorldSystem
         ReachFooting(c);
         c.Locals.Ints.Remove(CreatureRules.FlyLocal);
         c.Locals.Ints[StateLocal] = Sinking;
-        if (c.FlightAltitude <= 0) Settle(c);
+        if (Down(c)) Settle(c);
     }
 
     void ReachFooting(Creature c)
@@ -308,8 +308,12 @@ public sealed class ForkFlight : IWorldSystem
         ReachFooting(c);
         c.Locals.Ints[StateLocal] = Sinking;
         c.Locals.Ints[CreatureRules.FlyLocal] = -1;         // no height, and no time taken over it
-        if (c.FlightAltitude <= 0) HitGround(c, f);
+        if (Combat.ForkPsiClassRules.Sinks(_world, c)) f.FellFrom = 0;      // Scorn Earth lets its owner down gently
+        if (Down(c)) HitGround(c, f);
     }
+
+    /// <summary>On the ground, or the foot above it that Scorn Earth keeps.</summary>
+    static bool Down(Creature c) => c.FlightAltitude <= CreatureRules.StandingHeight(c);
 
     /// <summary>Falling damage dice (d6) for a height: one for each 10 feet, at most 20; wings that glide by themselves leave one.</summary>
     public static int FallDice(float metres, bool wingsHold)
@@ -332,7 +336,7 @@ public sealed class ForkFlight : IWorldSystem
             if (!c.IsDead && f.FellFrom > 0) Say(c, "You float gently to the ground.");
             return;
         }
-        int dice = FallDice(f.FellFrom, Int(c, GlideLocal) > 0 && !IsBound(c) && c.LoadStage <= 0);
+        int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Int(c, GlideLocal) > 0 && !IsBound(c) && c.LoadStage <= 0);
         Settle(c);
         if (dice <= 0 || c.IsDead) return;
         Say(c, "You fall to the ground.");

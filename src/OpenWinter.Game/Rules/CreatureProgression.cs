@@ -77,6 +77,7 @@ public static partial class CreatureRules
         bool couldLevel = CanLevelUp(w, c);
         int before = c.Experience;
         c.Experience = xp;
+        Combat.ForkDeeds.Gained(w, c, before, xp);
         int allowed = LevelForXP(w, xp);
         bool lost = false;
         while (c.TotalLevel > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
@@ -193,10 +194,15 @@ public static partial class CreatureRules
             int ab = (int)entry.GetInt("LvlStatAbility");
             if (ab >= 0 && ab < 6) c.Abilities[ab]--;
         }
-        if (cc.Level > 0)
+        // 进阶职业推高本职时学的法术记在本职（OwLearnInto）
+        var learntInto = entry.Has("OwLearnInto") ? c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt("OwLearnInto")) : cc.Level > 0 ? cc : null;
+        if (learntInto != null)
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
-                    cc.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+                    learntInto.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        if (entry.Has("OwSpSwapClass"))
+            SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
+                (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
         history.RemoveAt(history.Count - 1);
         return true;
     }
@@ -270,6 +276,7 @@ public static partial class CreatureRules
         int oldLc = c.LawfulChaotic, oldGe = c.GoodEvil;
         c.LawfulChaotic = lc;
         c.GoodEvil = ge;
+        Combat.KensaiRules.Wielded(w, c);
         if (!c.HasPlayer || w.Output == null) return;
         if (ge != oldGe) w.Output.SendMessage(c, $"Your alignment has shifted towards {(ge > oldGe ? "Good" : "Evil")}.");
         if (lc != oldLc) w.Output.SendMessage(c, $"Your alignment has shifted towards {(lc > oldLc ? "Law" : "Chaos")}.");

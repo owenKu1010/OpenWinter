@@ -83,6 +83,10 @@ public static class LevelApplier
             foreach (var (lvl, list) in pick.Granted) Learn(into, lvl, list);
             foreach (var (lvl, list) in ch.Spells) Learn(into, lvl, list.Where(sp => pick.Choices.GetValueOrDefault(lvl)?.Contains(sp) == true));
         }
+        // 自发施法换法术（术士等）：忘掉一个、学会同环的另一个；忘掉的记账，免得 PRC 的旧数据合并回来
+        int swapLevel = -1;
+        if (plan.CanSwapSpells && ch.SpellSwapForget >= 0 && ch.SpellSwapLearn >= 0)
+            swapLevel = Rules.SpontaneousLearning.ApplySwap(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn);
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
@@ -95,6 +99,7 @@ public static class LevelApplier
             {
                 if (cc.KnownSpells[lvl].Contains(sp)) continue;
                 cc.KnownSpells[lvl].Add(sp);
+                Rules.SpontaneousLearning.ClearForgotten(c, cc.Class, sp);
                 (learnt.TryGetValue(lvl, out var l) ? l : learnt[lvl] = new List<int>()).Add(sp);
             }
         }
@@ -139,6 +144,18 @@ public static class LevelApplier
             e.SetByte("EpicLevel", level > 20 ? 1 : 0);
             foreach (var (lvl, list) in learnt.OrderBy(k => k.Key))
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
+            // 学进别的职业（进阶职业推高本职）：降级时要从那个职业拿掉
+            if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.LearnInto >= 0) is { } learnPick && learnt.Count > 0)
+                e.SetInt("OwLearnInto", learnPick.LearnInto);
+            // 换法术：原版的 KnownRemoveList 记忘掉的；换进来的单独记，不进 KnownList（合法性检查重放时不当新学的）
+            if (swapLevel >= 0)
+            {
+                e.SetList($"KnownRemoveList{swapLevel}", new List<GffStruct> { new GffStruct().SetWord("Spell", ch.SpellSwapForget) });
+                e.SetInt("OwSpSwapClass", plan.SpellSwapClass);
+                e.SetInt("OwSpSwapLevel", swapLevel);
+                e.SetInt("OwSpSwapForget", ch.SpellSwapForget);
+                e.SetInt("OwSpSwapLearn", ch.SpellSwapLearn);
+            }
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());

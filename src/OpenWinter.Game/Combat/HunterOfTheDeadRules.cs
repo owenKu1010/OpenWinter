@@ -30,7 +30,7 @@ public static class HunterOfTheDeadRules
 
     // ------------------------------------------------------------------ the Scar of Unlife
 
-    static Item? Skin(Creature c) => c.Equipment.GetValueOrDefault(EquipSlot.CreatureArmour);
+    internal static Item? Skin(Creature c) => c.Equipment.GetValueOrDefault(EquipSlot.CreatureArmour);
 
     /// <summary>
     /// An undead's drain: a negative level, or a lasting loss of ability points that isn't a spell's penalty.
