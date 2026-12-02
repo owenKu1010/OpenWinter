@@ -173,6 +173,7 @@ public static class LevelApplier
         }
 
         CreatureRules.SyncHitPoints(w, c);
+        Combat.ForkStack.LevelGained(w, c);
         w.MarkChanged(c);
         return hd;
     }

@@ -277,6 +277,13 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
+        if (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount > 0)
+            foreach (int f in Combat.ForkStack.DueFeats(w, s, cls))      // wild shape by druid + hierophant level
+            {
+                plan.AllGrantedFeats.Add(f);
+                plan.GrantedFeats.Add(f);
+                s.Feats.Add(f);
+            }
         plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 

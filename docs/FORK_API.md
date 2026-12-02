@@ -19,9 +19,9 @@
 
 | ApiLevel | 内容 |
 |---|---|
-| 8 | `ItemSpellInfo`、`ItemSpellCaster`、`ItemSpellRemove`；`DetectBlocked`、`DetectBlockedAt`；`CastAdvance`；进阶职业选施法职业（`classes` 的 ForkCastAdvance）；PRC 认不得的职业的豁免难度 |
 | 6 | 位面：`AreaPlane`、`PlaneTrait`、`PlaneTraitOf`、`HomePlane`、`MakeHomePlane`、`IsExtraplanar`、`PlaneEntryCount`、`PlaneEntry`、`PlaneTravel`、`PlaneDestinationCount`、`PlaneDestination` |
 | 7 | 地形区域：`TerrainArea`、`PaintTerrain`；区域的圆形可走界线 `AreaBounds`；没有空气的区域 `OW_NO_AIR` |
+| 8 | `ItemSpellInfo`、`ItemSpellCaster`、`ItemSpellRemove`；`DetectBlocked`、`DetectBlockedAt`；`CastAdvance`；升级换已知法术与进阶职业选施法职业（`classes` 的 ForkSpellSwap、ForkCastAdvance）；PRC 认不得的职业的豁免难度 |
 | 5 | `CurrentCast`、`CastInfo`、`CastDC` |
 | 4 | `Grant` 的期限可加条件 |
 | 3 | `Grant`、`Revoke`、`Granted` |
@@ -105,6 +105,13 @@
 | `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分、3 最高的显能者等级） | 点数（或等级，没有显能职业＝0）；没有生物＝2 |
 | `OpenWinter.DeadRounds` | 生物 | 死了几个整轮（6 秒一轮；活着或没有死亡时间＝−1），再取 1；没有生物＝2。ow_inc 的 `OW_DeadRounds`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.EffectInitiative` | 加值、类型 | 先攻加值效果（负数＝减值），再取 1。ow_inc 的 `OW_EffectInitiative`（见“先攻加值效果”） |
+| `OpenWinter.EffectSaveOnce` | 加值 | 持续期间用一次的豁免加值效果，再取 1。ow_inc 的 `OW_EffectSaveOnce`（见“持续期间用一次的加值”） |
+| `OpenWinter.EffectConfirmOnce` | （无） | 持续期间用一次的重击自动确认效果，再取 1。ow_inc 的 `OW_EffectConfirmOnce` |
+| `OpenWinter.EffectEnergyDice` | 骰数、距离（米） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
+| `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
+| `OpenWinter.EffectUndeadTraits` | 部分（相加，0＝全部） | 给非不死生物不死特性的效果，再取 1。ow_inc 的 `OW_EffectUndeadTraits`（见“不死特性效果”） |
+| `OpenWinter.UndeadTraits` | 生物、部分（0＝任一） | 生物有没有这部分不死特性（种族是不死生物，或带这效果），再取 1 或 0；之后 1。ow_inc 的 `OW_HasUndeadTraits` |
+| `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
 | `OpenWinter.SoulBind` | 尸体、宝石、效果 | 把尸体的灵魂困进宝石（效果只取它的施法者等级与法术），再取 1 困住或 0；之后 1。ow_inc 的 `OW_SoulBind`（见“困魂”） |
 | `OpenWinter.SoulBound` | 尸体 | 灵魂还困着＝1、否则 0（放出时清掉变量），再取 1。ow_inc 的 `OW_SoulBound` |
 | `OpenWinter.PsiTempPoints` | 生物、点数、秒数、标签 | 给暂时灵能点，再取 1 给了或 0（同标签留着的不少于它），之后 1。ow_inc 的 `OW_PsiTempPoints`（见“灵能点、灵能集中、显现选项”） |
@@ -593,6 +600,53 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 类型：OW_BONUS_UNTYPED 0 无类型、MORALE 1 士气、INSIGHT 2 洞察、LUCK 3 幸运、COMPETENCE 4 熟练、ENHANCEMENT 5 增强、CIRCUMSTANCE 6 环境、SACRED 7 神圣、PROFANE 8 邪恶。同类型只算最高的；无类型、环境与所有减值都相加。
 - 记在效果的第四个字符串：OW_INITIATIVE| 接 `加值|类型`。旧引擎没有这个接口时给一个什么都不做的效果。
 
+### 持续期间用一次的加值（EffectSaveOnce、EffectConfirmOnce）
+
+接口 219（CPsi 战争之魂：持续期间一次 +10 洞察豁免、一次重击威胁自动确认；两套规则都有）。
+
+- OW_EffectSaveOnce（加值）：不显示图示的效果。持续期间第一次「失败、而加上这个数就会成功」的豁免（自然骰 1 不算）自动加上去并成功，效果随即移除；等于让受术者挑在要紧的那一次用。身上有好几个时，用够用的最小那个。
+- OW_EffectConfirmOnce（）：不显示图示的效果。持续期间第一次重击威胁的确认骰没过、而目标不免疫重击时，直接确认，效果随即移除。
+- 两个都要单独套用（不要连结别的效果），给期限就到期消失；会被驱散、移除、存档。效果第四个字符串：OW_ONCE_FX| 接 `save|加值` 或 `confirm`。旧引擎给一个什么都不做的效果。
+- 跟需求 76 的生物变量 OW_AFTER_BONUS 分开算，变量先用。
+
+### 能量伤害骰增减（EffectEnergyDice）
+
+接口 224（CPsi 能量操控：一个寒冷、闪电、火焰或音波伤害的法术、异能或喷吐多或少 5 个伤害骰；两套规则都有）。
+
+- OW_EffectEnergyDice（骰数、距离＝0）：不显示图示的效果。距离 0：效果所在生物的下一个这类能力；给距离（米）：伤害落下时离带效果者这么近的任何生物（含自己）的下一个这类能力，几个都在范围内时用最近的。
+- 第一个碰到的能力把它用掉（效果移除），那个能力在 12 秒内打到的每个目标都改。对带效果者敌对、又有法术抗力的生物，先掷 d20＋效果的施法者等级对抗法术抗力，没过也算用掉。
+- 「可变伤害」＝能力的脚本掷的骰：引擎记下生物的脚本最后一次掷的 d2–d12（骰面与骰数），伤害前没掷骰的不动。多的骰另外掷了加上；少的照比例扣（10 骰少 5 骰＝减半），最少到 0 骰。只看这四种伤害类型。
+- 效果第四个字符串：OW_ENERGY_DICE| 接 `骰数|距离`。旧引擎给一个什么都不做的效果。
+
+### 暂时存在的物品（CreateTempItem）
+
+接口 225（《灵能全书》次级／高级／真实造物术、召唤护甲；两套规则都有）。
+
+- OW_CreateTempItem（目标、蓝图、期限、数量＝1、离身秒数＝0）：照 CreateItemOnObject 做出物品，物品上放一个不显示的暂时魔法效果，期限就是效果的期限；效果没了（到期、被驱散、被移除）物品就销毁，不管在哪。回物品，做不出来回无效物件。
+- 商店不收（卖不掉）。
+- 离身秒数大于 0：从身上脱下（不在任何装备栏）满这么久也消失，中途穿回去重算（召唤护甲：12.0，两轮）。要直接穿上就接着用 ActionEquipItem。
+- 期限依材质由脚本自己算（造物术的材质表照原书）；挑物品的对话或面板、鬼斧神工的「照制作技能完成」不在这个接口，等 K2 打造物品。
+- 效果第四个字符串：OW_TEMP_ITEM| 接离身秒数；物品变量 OW_TEMP_OFF 是引擎记脱下次数用的。旧引擎就是普通的 CreateItemOnObject，不会消失。
+
+### 不死特性效果（EffectUndeadTraits）
+
+接口 222（冥河帷幕之类：让不是不死生物的生物得到不死特性；两套规则都有）。
+
+- OW_EffectUndeadTraits（部分＝0）：不显示图示的效果，部分是下面几项相加，0＝全部。效果移除、到期、被驱散就没了。
+- 1 强韧：要过强韧豁免的东西都免疫（豁免回 2，免疫）。2 疲劳：不会疲乏、力竭。4 非致命：不受非致命伤害。8 无体质：体质不加也不减生命值（3.5 不死生物没有体质）。16 正负能量反转：法术的治疗变成同量的正能量伤害，负能量伤害变成治疗；种族本来就是不死生物的不改，留给脚本照旧处理。32 不呼吸：不会淹死、窒息。
+- 心灵、毒、睡眠、麻痹、震慑、疾病、死亡、重击、偷袭、属性减值、负等级用原版的 EffectImmunity，跟这个效果连结在一起。
+- OW_HasUndeadTraits（生物、部分＝0）：种族是不死生物，或带这效果的那部分，就是 TRUE。旧引擎只看种族。ow_inc 有常数 OW_UNDEAD_FORTITUDE、OW_UNDEAD_FATIGUE、OW_UNDEAD_NONLETHAL、OW_UNDEAD_NO_CON、OW_UNDEAD_INVERSION、OW_UNDEAD_NO_BREATH、OW_UNDEAD_ALL。
+- 效果第四个字符串：OW_UNDEAD_TRAITS| 接部分的数字。旧引擎给一个什么都不做的效果。
+
+### 祝圣与亵渎（UndeadCreationBlocked）
+
+接口 228、229（PH 3.5 p.212 祝圣术、《完美神力》p.58 神圣驱魔师崇圣存在，专长 27050；两套规则都有）。
+
+- 亵渎：生物身上有 PRC 亵渎术的效果（法术列 2342、3987、3988，或标签 EFFECT_DESECRATE_AURA），就算站在亵渎范围里或被亵渎术指定，两者不分。
+- 崇圣存在：20 尺内的不死生物攻击、伤害、豁免 −1。驱魔师自己被亵渎时不给这 −1；只有这种被压住的驱魔师在 20 尺内时两边抵消，不死生物身上亵渎术给的攻击、伤害、豁免加值也不算（亵渎给的暂时生命值不收回）。
+- OW_UndeadCreationBlocked（地点）：地点在祝圣术（法术列 2167）的范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 TRUE。用 CreateObject 之类自己做出不死生物的脚本先问它；旧引擎回 FALSE。
+- 引擎自己挡召唤：EffectSummonCreature 召出的生物种族是不死生物、出现点被挡时，不出现，召唤效果拿掉，原本的召唤物留着，召唤者收到「这里被祝圣了，不死生物无法出现。」。
+
 ### 困魂（SoulBind）
 
 接口 205（PHB 困魂术；两套规则都有）。
@@ -602,6 +656,14 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - OW_SoulBind（尸体、宝石、效果）：设好两个变量，并在宝石上放一个永久、魔法、不显示图示的效果（施法者等级与法术号取自给的效果，给法术脚本里做出来的任一效果即可），宝石记 OW_SOUL_WARD＝1；驱散魔法对宝石用就能驱掉。效果第四个字符串：OW_SOUL_BIND| 接尸体物件号。只设两个变量不呼叫它也行，那样只有摧毁宝石能放出。
 - OW_SoulBound（尸体）问还困不困；脚本直接读变量可能读到宝石已毁但还没清的旧值。
 - 宝石上的效果跟物品一起存档。
+
+### 对异界生物的效果（OW_VersusExtraplanarEffect）
+
+接口 210（魂融位面护卫“对抗异界生物”的豁免加值这类）。
+
+- OW_VersusExtraplanarEffect（效果）＝`VersusRacialTypeEffect(效果, RACIAL_TYPE_OUTSIDER)` 再加标签 `ZH_RACE:Extraplanar`。所有吃种族限定的效果（豁免、攻击、伤害、防御、技能、免疫）都适用；效果的标签被占用。
+- 桌面规则：只对不在母位面的生物生效（OpenWinter.IsExtraplanar 的判定：区域的 OW_PLANE 与生物的 OW_HOME_PLANE 不同，星界、以太、阴影位面上不算），不管种族；在自己位面上的外来者不算。经典规则：照 PRC8 对外来者。
+- 跟 `ZH_RACE:亚种` 同一套：标签以 `ZH_RACE:` 开头的种族效果改按标签判定。旧引擎没有这个判定时就是对外来者。
 
 ### 法术射程（fork_spellrange）
 
@@ -924,6 +986,9 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_FORCE_RESIST` | 对力场法术的豁免加值 |
 | `OW_RECHARGE_AT` | 浮点，伙伴龙：吐息恢复的世界时间 |
 | `OW_CON_DMG` | 引擎写：离水造成的体质损失 |
+| `OW_COMPANION_RACE` | 引擎写在动物伙伴身上：兼魔宠（魔法兽）之前的种族（racialtypes 列号），供无害法术判定，脚本只读 |
+| `OW_DRUIDARMOR_UNTIL` | 引擎写在生物身上：PnP 受 `fork_stack` DRUIDARMOR 限制的人脱下金属甲或金属盾时设为 `GameClock.TotalHours`＋24；到那个游戏小时前仍失去神术与自然能力（PHB p.35）。脚本可读，设 0 立刻恢复 |
+| `OW_DELIVER_TOUCH` | 主人身上（脚本设）：1＝COMPFAMILIAR 的动物伙伴代送接触法术（PHB p.53）。主人对别的生物施射程 T 的法术、伙伴在 2.5 米内时，伙伴成为发出者（标签 `OW_DELIVER_TOUCH`）握住电荷：敌对法术就去攻击目标，其他走到目标身边送出；送出前主人再施任何法术电荷消失。两套规则相同 |
 | `OW_NONLETHAL` | 累计的非致命伤害；同名**效果标签**＝这份伤害算非致命 |
 | `OW_NONLETHAL_SUB` | 非致命替换开关 |
 | `OW_SUDDEN_META` `OW_INSTANT_META` | 等着套到下一个法术的超魔 |
@@ -940,6 +1005,11 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_SOUL_GEM` | 尸体：困住灵魂的宝石（局部物件） |
 | `OW_SOUL_WARD` | 宝石：1＝用 OW_SoulBind 困的，宝石上的效果没了就放出 |
 | `OW_SOUL_BIND` | 困魂放在宝石上的效果第四个字符串的开头（接竖线、尸体物件号） |
+| `OW_ENERGY_DICE` | 能量伤害骰增减效果第四个字符串的开头（接竖线、骰数、竖线、距离；接口 224） |
+| `OW_TEMP_ITEM` | 暂时存在的物品身上效果第四个字符串的开头（接竖线、离身秒数；接口 225） |
+| `OW_TEMP_OFF` | 暂时存在的物品：引擎记脱下次数（离身计时用） |
+| `OW_UNDEAD_TRAITS` | 不死特性效果第四个字符串的开头（接竖线、部分的数字；接口 222） |
+| `OW_ONCE_FX` | 持续期间用一次的加值效果第四个字符串的开头（接竖线、`save`、竖线、加值，或 `confirm`；接口 219） |
 | `OW_PSI_TEMP` | 暂时灵能点效果第四个字符串的开头（接竖线、规则 p 或 c、剩余点数、给时的 PRC 点数池、标签） |
 | `PRC_PowerPoints` | PRC 的灵能点（经典规则；暂时灵能点加进这里） |
 | `OW_PSI_PICK_` | 后接灵能的法术号：该灵能选定的 Value |
@@ -1149,10 +1219,12 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
 | `fork_levelUses` | Feat Class Mult Add Div | 每日次数随职业等级 |
+| `fork_stack` | Class What Base Match | 职业等级叠到别的职业给的东西：COMPANION 动物伙伴等级、FAMILIAR 魔宠等级、COMPFAMILIAR 动物伙伴兼魔宠、FEATS（Base 职业按等级给、Label 含 Match 的专长，按两者等级和发放）、DRUIDARMOR（PnP 穿金属甲或拿金属盾失去神术与自然能力；金属盾＝物品 `OW_METAL`＝1，没设时小盾、大盾算（原书的轻钢盾、重钢盾），塔盾与 `OW_METAL`＝-1 不算；脱下后再 24 游戏小时（生物局部整数 `OW_DRUIDARMOR_UNTIL`＝到哪个 `GameClock.TotalHours`）；Base 填职业就只挡那个职业的法术，`****` 挡全部神术；玩家穿上违规的身甲或盾时提示）。COMPFAMILIAR 的动物伙伴算魔法兽，主人对它施无害法术（HostileSetting 不是 1）时 `GetRacialType` 回原本的种类；主人升级时在场的动物伙伴立刻更新，PnP 在场的魔宠离开；主人设 `OW_DELIVER_TOUCH` 时伙伴代送接触法术。另：PnP 动物伙伴等级＝德鲁伊等级＋巡林客等级的一半（PHB p.48），经典取两者较高（原版） |
+| `fork_asf` | Feat MaxAC Metal | 专长免除身甲的奥术失败率（AC 至多 MaxAC；Metal 1 才含金属甲） |
 | `fork_classfeat` | Feat Class | 专长强度看哪个职业的等级 |
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
 | `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
-| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加） |
+| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen GoodEvil LawChaos | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加）；GoodEvil／LawChaos（可省）＝目标要是哪种阵营，写字母 G、N、E（L、N、C），可写几个，空或 `****` 不限（神圣驱魔师的邪恶异界生物：GoodEvil 写 E；接口 227） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
 | `fork_weaponrange` | BaseItem Feet Increments OneHand SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（PnP）；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |

@@ -859,7 +859,9 @@ public static partial class CreatureRules
     public static int HitPointBonus(World w, Creature c, bool effects = true, bool items = true)
     {
         int hd = c.TotalLevel;
-        int bonus = hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));
+        // 接口 222: an effect's undead traits take the Constitution away (3.5 undead have none).
+        int bonus = effects && ForkUndeadTraits.Has(c, ForkUndeadTraits.NoConstitution) ? 0
+            : hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));
         if (HasFeat(w, c, NwRules.FeatToughness, ignoreUses: true)) bonus += hd * Ruleset.Int(w, "FEAT_TOUGHNESS_HP_BONUS", 1);
         for (int f = NwRules.FeatEpicToughness10; f >= NwRules.FeatEpicToughness1; f--)
         {
@@ -938,7 +940,8 @@ public static partial class CreatureRules
     {
         int b = 0;
         foreach (var f in SkillFeatTable.Of(w).ForSkill(skill))
-            if (owned.Contains(f.Feat) && SkillFeatTable.Applies(w, c, f)) b += f.Modifier + SkillFeatTable.ClassLevelBonus(c, f);
+            if ((owned.Contains(f.Feat) || f.Feat == NwRules.FeatAlertness && Combat.ForkStack.Alert(w, c)) && SkillFeatTable.Applies(w, c, f))
+                b += f.Modifier + SkillFeatTable.ClassLevelBonus(c, f);
         return b;
     }
 
@@ -1090,7 +1093,7 @@ public static partial class CreatureRules
             feat += Ruleset.Int(w, $"EPIC_SPELL_RESISTANCE_{rank}", 2 * rank);
             break;
         }
-        best = Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
+        best = Math.Max(Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), Combat.ForkStack.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)
@@ -1105,7 +1108,7 @@ public static partial class CreatureRules
     public static int ArcaneSpellFailure(World w, Creature c)
     {
         int asf = 0;
-        if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
+        if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ArmourItemAC(w, armour)))
             asf += w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ARCANEFAILURE%");
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
             asf += w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");

@@ -16,10 +16,15 @@ namespace OpenWinter.Game.Rules;
 /// ("Fire" or "Fire;Cold") or whose race's racialtypes.2da column ForkSubtype names it.
 /// Effects versus a race tagged "ZH_RACE:Subtype" or "ZH_RACE:Subtype:Size" (CREATURE_SIZE_* at least) count against
 /// creatures of the subtype instead; under classic rules they stay effects versus the race.
+/// "ZH_RACE:Extraplanar" (request 210, OW_VersusExtraplanarEffect: versus outsiders plus the tag) counts against
+/// creatures away from their home plane (<see cref="IPlaneRules.IsExtraplanar"/>) whatever their race; under classic
+/// rules it stays versus outsiders, as PRC8 has it.
 /// </summary>
 public static class ForkRaceGaps
 {
     public const string SubtypeTag = "ZH_RACE:";
+    /// <summary>The tag of an effect versus creatures away from their home plane.</summary>
+    public const string ExtraplanarTag = SubtypeTag + "Extraplanar";
     /// <summary>A creature's own subtypes, as a local string ("Fire;Cold").</summary>
     public const string SubtypeLocal = "OW_SUBTYPE";
     /// <summary>A local int on the creature: 1 it has no head, -1 it has one whatever its kind.</summary>
@@ -89,6 +94,7 @@ public static class ForkRaceGaps
     public static bool? Fits(World w, Creature c, string tag)
     {
         if (!tag.StartsWith(SubtypeTag, StringComparison.Ordinal) || !Tabletop(w)) return null;
+        if (tag.Equals(ExtraplanarTag, StringComparison.OrdinalIgnoreCase)) return ForkPlaneRules.Of(w).IsExtraplanar(c);
         var parts = tag[SubtypeTag.Length..].Split(':');
         return HasSubtype(w, c, parts[0]) && (parts.Length < 2 || !int.TryParse(parts[1], out int size) || c.Size >= size);
     }

@@ -587,6 +587,16 @@ public sealed class LevelSteps
             AssociateRow(box, "Familiar", familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
         }
         if (plan.PickCompanion) AssociateRow(box, "Animal companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        if (plan.PickCastAdvance)
+        {
+            bool two = plan.CastAdvanceDivineChoices.Count > 0;
+            if (plan.CastAdvanceChoices.Count > 1)
+                CastAdvanceRow(box, two ? "Arcane spellcasting class this level raises" : "Spellcasting class this level raises",
+                    plan.CastAdvanceChoices, ch.CastAdvance >= 0 ? ch.CastAdvance : plan.CastAdvanceChosen, v => ch.CastAdvance = v);
+            if (plan.CastAdvanceDivineChoices.Count > 1)
+                CastAdvanceRow(box, "Divine spellcasting class this level raises",
+                    plan.CastAdvanceDivineChoices, ch.CastAdvanceDivine >= 0 ? ch.CastAdvanceDivine : plan.CastAdvanceDivineChosen, v => ch.CastAdvanceDivine = v);
+        }
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
     }
@@ -657,6 +667,33 @@ public sealed class LevelSteps
             center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             center.AddChild(hint);
             stage.AddChild(center);
+        }
+    }
+
+    /// <summary>
+    /// The spellcasting class a prestige level adds a caster level to (tabletop "+1 level of an existing spellcasting class"):
+    /// one card per class it could raise, highest caster level first as the server sends them; the server's pick is shown
+    /// selected until the player chooses.
+    /// </summary>
+    void CastAdvanceRow(VBoxContainer box, string title, List<int> choices, int value, Action<int> set)
+    {
+        box.AddChild(Ui.Section(title));
+        var hint = Ui.Text("This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.", Ui.TextStyle.Secondary);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(hint);
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 8);
+        grid.AddThemeConstantOverride("v_separation", 8);
+        box.AddChild(grid);
+        foreach (int k in choices)
+        {
+            var e = Model.Classes.GetValueOrDefault(k);
+            var card = SelectCard.Create(Model.ClassName(k), null, ChargenModel.Icon(Content, e?.Icon ?? ""), 28, pad: 10);
+            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            card.Selected = k == value;
+            int cls = k;
+            card.Pressed += () => { set(cls); Changed?.Invoke(); };
+            grid.AddChild(card);
         }
     }
 

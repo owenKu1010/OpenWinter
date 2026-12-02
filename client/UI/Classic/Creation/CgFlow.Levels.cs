@@ -463,6 +463,51 @@ public abstract partial class CgFlow
         Validate();
     }
 
+    /// <summary>
+    /// The spellcasting class a prestige level adds a caster level to (tabletop "+1 level of an existing spellcasting class",
+    /// ForkCastAdvance), on the school screen's buttons: one per class it could raise, highest caster level first, the rest
+    /// hidden. The server's pick is selected until the player chooses. <paramref name="divine"/>: the divine half of a class
+    /// raising one of each kind.
+    /// </summary>
+    void OpenCastAdvance(bool divine)
+    {
+        var plan = Plan;
+        var choices = (divine ? plan?.CastAdvanceDivineChoices : plan?.CastAdvanceChoices) ?? new List<int>();
+        bool two = plan?.CastAdvanceDivineChoices.Count > 0;
+        string title = divine ? "Divine spellcasting class this level raises" : two ? "Arcane spellcasting class this level raises" : "Spellcasting class this level raises";
+        if (ShowScreen("cg_school", Title(title)) is not { } p) return;
+        SetHelp(title, "This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.");
+        int Chosen() => divine ? (Choice.CastAdvanceDivine >= 0 ? Choice.CastAdvanceDivine : plan?.CastAdvanceDivineChosen ?? -1)
+                               : (Choice.CastAdvance >= 0 ? Choice.CastAdvance : plan?.CastAdvanceChosen ?? -1);
+        WireStepButtons(() => choices.Contains(Chosen()));
+        On("RecommendButton", () =>
+        {
+            if (divine) Choice.CastAdvanceDivine = -1; else Choice.CastAdvance = -1;
+            Validate();
+            RefreshScreen?.Invoke();
+        });
+        var buttons = new Dictionary<int, CgButton>();
+        for (int i = 0; i < SchoolTags.Length; i++)
+        {
+            if (p.Get<GuiButton>(SchoolTags[i]) is not { } b) continue;
+            if (i >= choices.Count) { b.Visible = false; continue; }
+            int cls = choices[i];
+            var c = CgButton.From(b);
+            c.Caption = Model?.ClassName(cls) ?? "";
+            c.Pressed += () =>
+            {
+                if (divine) Choice.CastAdvanceDivine = cls; else Choice.CastAdvance = cls;
+                if (Model?.Classes.GetValueOrDefault(cls) is { } e) SetHelp(e.Name, e.Description);
+                Validate();
+                RefreshScreen?.Invoke();
+            };
+            buttons[cls] = c;
+        }
+        RefreshScreen = () => { foreach (var (id, b) in buttons) b.Selected = id == Chosen(); Enable("OkButton", choices.Contains(Chosen())); };
+        RefreshScreen();
+        Validate();
+    }
+
     /// <summary>The schools a specialist gives up (tabletop rules), on the school screen's own buttons.</summary>
     void OpenBarredSchools()
     {
