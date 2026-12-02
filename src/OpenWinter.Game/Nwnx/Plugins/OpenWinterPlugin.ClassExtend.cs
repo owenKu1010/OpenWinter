@@ -52,4 +52,12 @@ public static partial class OpenWinterPlugin
         int cls = n.PopInt();
         Answer(n, n.PopObject<Creature>() is { } c ? ForkClassExtend.DCLevel(n.World, c, cls) : null);
     }
+
+    /// <summary>LanguageOwed (push the creature; pops the bonus languages its classes still owe it, -2 not a creature).</summary>
+    [NwnxFunc("OpenWinter", "LanguageOwed")]
+    static void LanguageOwed(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkClassCounts.LanguagesOwed(n.World, c) : -2);
+
+    /// <summary>LanguagePaid (push the creature; one owed language was given: pops 1 done, -1 none was owed, -2 not a creature).</summary>
+    [NwnxFunc("OpenWinter", "LanguagePaid")]
+    static void LanguagePaid(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkClassCounts.LanguagePaid(n.World, c) : -2);
 }

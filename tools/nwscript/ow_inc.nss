@@ -249,6 +249,11 @@ int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect);
 // class's levels past 10 count half, rounded down (14 counts 12; CAr epic prestige classes). Base classes and the
 // classic rules: GetLevelByClass, as on an old engine. Needs no fork_classextend.2da.
 int OW_ClassDCLevel(object oCreature, int nClass);
+// The bonus languages oCreature's classes still owe it (fork_classextend BONUS_LANGUAGE rows with Pick 1; request 251).
+// 0 none (also under the classic rules and on an engine from before this).
+int OW_LanguageOwed(object oCreature);
+// The script gave oCreature one of those languages: OW_YES one less is owed, -1 none was owed, OW_OLD_ENGINE.
+int OW_LanguagePaid(object oCreature);
 
 // Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
 // while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
@@ -453,6 +458,35 @@ int OW_FamiliarOption(object oMaster, int nIndex);
 
 // How many rows of group nGroup oMaster may pick for its familiar; with nGroup 0, the level its familiar is summoned at.
 int OW_FamiliarPicks(object oMaster, int nGroup = 0);
+// The nIndex-th (from 0) feat oCreature has of the kinds named (fork_featkind.2da Kind; several joined with "|"),
+// lowest feat number first, -1 past the last. Feats an OW_FEAT_LOSS effect has taken are left out.
+int OW_FeatOfKind(object oCreature, string sKinds, int nIndex);
+
+// The nIndex-th (from 0) power oCreature learnt with its manifesting classes, lowest levels first; -1 past the last.
+int OW_PowerKnown(object oCreature, int nIndex);
+
+// The power level at which oCreature learnt nPower; -1 when it didn't.
+int OW_PowerLevelOf(object oCreature, int nPower);
+
+// Takes nCount powers oCreature learnt from it FOR GOOD, picked at random among those of power level nLevel (0: any).
+// Returns how many it lost.
+int OW_PowerForget(object oCreature, int nLevel, int nCount = 1);
+
+// Metaconcert (tabletop rules): oMember pours nPoints power points into oConductor's pool for fSeconds (0: until it
+// leaves). oMember may be oConductor. 1 joined, 2 classic rules, 3 not psionic or dead, 4 more than 20 feet apart,
+// 5 ten members already, 6 too few points, 7 one of them is in another concert, -1 not a creature.
+int OW_MetaconcertJoin(object oConductor, object oMember, int nPoints, float fSeconds);
+
+// oCreature leaves its metaconcert early with pool / members; a conductor ends it (what is left is divided, the
+// conductor taking the remainder). TRUE when it was in one.
+int OW_MetaconcertLeave(object oCreature);
+
+// Of the metaconcert oCreature is in: nWhat 0 the points in the pool, 1 the members, 2 whether it conducts. 0 for none.
+int OW_MetaconcertPool(object oCreature, int nWhat = 0);
+
+// The personality parasite in oCreature (an effect tagged OW_PSI_PARASITE) manifests now; the engine does so once a
+// round by itself. Returns the power, -1 for none.
+int OW_ParasiteAct(object oCreature);
 
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
@@ -2632,6 +2666,72 @@ int OW_FamiliarPicks(object oMaster, int nGroup = 0)
     return NWNXPopInt();
 }
 
+int OW_FeatOfKind(object oCreature, string sKinds, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKinds);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "FeatOfKind");
+    return NWNXPopInt();
+}
+
+int OW_PowerKnown(object oCreature, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "PowerKnown");
+    return NWNXPopInt();
+}
+
+int OW_PowerLevelOf(object oCreature, int nPower)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPower);
+    NWNXCall("NWNX_OpenWinter", "PowerLevelOf");
+    return NWNXPopInt();
+}
+
+int OW_PowerForget(object oCreature, int nLevel, int nCount = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevel);
+    NWNXPushInt(nCount);
+    NWNXCall("NWNX_OpenWinter", "PowerForget");
+    return NWNXPopInt();
+}
+
+int OW_MetaconcertJoin(object oConductor, object oMember, int nPoints, float fSeconds)
+{
+    NWNXPushObject(oConductor);
+    NWNXPushObject(oMember);
+    NWNXPushInt(nPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertJoin");
+    return NWNXPopInt();
+}
+
+int OW_MetaconcertLeave(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertLeave");
+    return NWNXPopInt();
+}
+
+int OW_MetaconcertPool(object oCreature, int nWhat = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertPool");
+    return NWNXPopInt();
+}
+
+int OW_ParasiteAct(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ParasiteAct");
+    return NWNXPopInt();
+}
+
 int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0)
 {
     NWNXPushObject(oCreature);
@@ -2907,6 +3007,20 @@ int OW_ClassDCLevel(object oCreature, int nClass)
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : GetLevelByClass(nClass, oCreature);
+}
+
+int OW_LanguageOwed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LanguageOwed");
+    return NWNXPopInt();
+}
+
+int OW_LanguagePaid(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LanguagePaid");
+    return NWNXPopInt();
 }
 
 int OW_SendAway(object oCreature, float fSeconds)

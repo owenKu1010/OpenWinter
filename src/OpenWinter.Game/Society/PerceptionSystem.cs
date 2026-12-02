@@ -270,7 +270,7 @@ public sealed class PerceptionSystem : IWorldSystem
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
@@ -340,7 +340,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) is > 0 and var sense
+            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);

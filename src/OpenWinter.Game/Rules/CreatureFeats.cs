@@ -46,7 +46,7 @@ public static partial class CreatureRules
     /// <summary>GetHasFeat: owns the feat and, unless <paramref name="ignoreUses"/>, has a use left.</summary>
     public static bool HasFeat(World w, Creature c, int feat, bool ignoreUses = false)
     {
-        if (ForkRacePact.Lost(w, c, feat)) return false;
+        if (ForkRacePact.Lost(w, c, feat) || ForkPowerTheft.FeatLost(c, feat)) return false;
         // NWNX_ON_HAS_FEAT (whitelisted by feat, on by default). The original checks once, and when the creature has
         // it twice more while counting its uses; a skip's result stands for the check (nwnx_events_creature).
         if (HasFeatEvent(w, c, feat, out bool skipped) is bool has)
@@ -121,6 +121,7 @@ public static partial class CreatureRules
                 uses += ForkSongs.BardSongBonus(w, c);   // fork_songpool: other singing classes' levels (PnP)
                 break;
         }
+        if (uses > 0) uses = ForkClassCounts.Uses(w, c, feat, uses);   // smite, remove disease, fork_extenduses (request 251)
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
         if (uses > 0) uses = Combat.ForkClassRules.LevelUses(w, c, feat, uses);
         if (uses > 0) uses += ForkFeatLevels.ExtraUses(w, c, feat);
@@ -138,6 +139,7 @@ public static partial class CreatureRules
         int max = MaxFeatUses(w, c, feat);
         if (max < 0) return int.MaxValue;
         int rank = HighestOwnedFeat(w, c, feat);
+        if (ForkClassCounts.Weekly(w, c, rank)) return Math.Max(0, max - ForkClassCounts.WeekUsed(w, c, rank));   // comes back by the week, not at rest
         return c.FeatUses.TryGetValue(rank, out int left) ? Math.Clamp(left, 0, max) : max;
     }
 
@@ -151,12 +153,15 @@ public static partial class CreatureRules
         if (delta > 0 && !c.Feats.Contains(feat) && !BonusFeats(w, c).Contains(feat)) return;
         int max = MaxFeatUses(w, c, feat);
         if (max < 0) return;
-        int left = c.FeatUses.TryGetValue(rank, out int l) ? Math.Clamp(l, 0, max) : max;
+        bool weekly = ForkClassCounts.Weekly(w, c, rank);
+        int left = weekly ? Math.Max(0, max - ForkClassCounts.WeekUsed(w, c, rank)) : c.FeatUses.TryGetValue(rank, out int l) ? Math.Clamp(l, 0, max) : max;
         // NWNX_ON_DECREMENT_REMAINING_FEAT_USES: REMAINING_USES before, one less after; a skip keeps the use.
         var ev = delta < 0 ? Nwnx.NwnxEvent.Begin(w, "NWNX_ON_DECREMENT_REMAINING_FEAT_USES", c)?.Add("FEAT_ID", feat).Add("REMAINING_USES", left) : null;
         if (ev?.Before() == true) { ev.After(); return; }
-        c.FeatUses[rank] = Math.Clamp(left + delta, 0, max);
-        ev?.Add("REMAINING_USES", c.FeatUses[rank]).After();
+        int now = Math.Clamp(left + delta, 0, max);
+        if (weekly) ForkClassCounts.WeekAdjust(w, c, rank, now - left, max);
+        else c.FeatUses[rank] = now;
+        ev?.Add("REMAINING_USES", now).After();
     }
 
     /// <summary>Restores every limited feat to its maximum uses.</summary>

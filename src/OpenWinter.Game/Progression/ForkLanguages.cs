@@ -134,7 +134,8 @@ public static class ForkLanguages
     {
         if (!c.IsPC || !Tabletop(w)) return;
         if (entering) GrantRaceAuto(w, c);
-        if (entering && c.Locals.Ints.GetValueOrDefault(InitLocal) != 0 && c.Locals.Ints.GetValueOrDefault(FreeLocal) <= 0) return;
+        if (entering && c.Locals.Ints.GetValueOrDefault(InitLocal) != 0 && c.Locals.Ints.GetValueOrDefault(FreeLocal) <= 0
+            && ForkClassCounts.LanguagesOwed(w, c) <= 0) return;   // a class's bonus language still to choose (request 251)
         w.Scripts?.Run(PickScript, c.Id);
     }
 

@@ -487,6 +487,7 @@ public sealed partial class EffectSystem : IWorldSystem
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
         ForkTempItems.Removed(_world, e, target);   // 接口 225: a temporary item goes with its effect
+        ForkMetaconcert.Removed(_world, e, target);   // 接口 244: a member leaves its metaconcert with its share
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
