@@ -16,32 +16,6 @@ public sealed partial class World
 
     public bool ClassicRules => Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0;
 
-    /// <summary>The host's choice of incarnum for the module being loaded (true: the engine's, false: PRC8's); null leaves
-    /// the module as it is. Set before <see cref="LoadModule"/>; a module that sets <see cref="Rules.ForkIncarnum.Switch"/> decides.</summary>
-    public bool? IncarnumChoice;
-
-    /// <summary>The module sets the incarnum variable itself.</summary>
-    public bool IncarnumFixedByModule { get; private set; }
-
-    /// <summary>The incarnum variable is 1 (whether or not the rules allow it to do anything).</summary>
-    public bool IncarnumWanted => Module.Locals.Ints.GetValueOrDefault(Rules.ForkIncarnum.Switch) == 1;
-
-    public void ChooseIncarnum(bool engine)
-    {
-        if (IncarnumFixedByModule) return;
-        IncarnumChoice = engine;
-        ApplyIncarnumChoice();
-    }
-
-    void ApplyIncarnumChoice()
-    {
-        if (IncarnumFixedByModule || IncarnumChoice is not { } engine) return;
-        const string name = Rules.ForkIncarnum.Switch;
-        if (engine) Module.Locals.Ints[name] = 1;
-        else Module.Locals.Ints.Remove(name);
-        Module.Locals.Touch(name);
-    }
-
     public void ChooseRules(bool classic)
     {
         if (RulesFixedByModule) return;
@@ -62,8 +36,7 @@ public sealed partial class World
     void LoadRulesChoice()
     {
         RulesFixedByModule = Module.Locals.Ints.ContainsKey(Skills.SkillSystem.ClassicRulesVariable);
-        IncarnumFixedByModule = Module.Locals.Ints.ContainsKey(Rules.ForkIncarnum.Switch);
-        ApplyIncarnumChoice();
+        LoadSystemChoices();
         ApplyRulesChoice();
         ApplyPnpOff();
     }

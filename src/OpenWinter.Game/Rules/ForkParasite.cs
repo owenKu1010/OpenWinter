@@ -47,7 +47,7 @@ public sealed class ForkParasite : IWorldSystem
         float passed = _since;
         _since = 0;
         _wait = Every;
-        if (!Combat.ForkClassRules.Pnp(_world)) { _due.Clear(); return; }
+        if (!ForkPsionics.On(_world)) { _due.Clear(); return; }
         var seen = new HashSet<uint>();
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
         {
@@ -66,7 +66,7 @@ public sealed class ForkParasite : IWorldSystem
     /// </summary>
     public static int Act(World w, Creature c)
     {
-        if (!Combat.ForkClassRules.Pnp(w) || c.IsDead || c.Area == null || Of(c) is not { } e) return -1;
+        if (!ForkPsionics.On(w) || c.IsDead || c.Area == null || Of(c) is not { } e) return -1;
         int below = BelowOf(e);
         var maker = w.Get(e.Creator) as Creature;
         var spells = w.Resources.TwoDA("spells");

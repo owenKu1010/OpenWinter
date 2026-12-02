@@ -70,7 +70,7 @@ public static class ForkMetaconcert
     /// </summary>
     public static int Join(World w, Creature conductor, Creature member, int points, float seconds)
     {
-        if (!Combat.ForkClassRules.Pnp(w)) return Classic;
+        if (!ForkPsionics.On(w)) return Classic;
         if (!ForkPsionics.IsPsionic(w, member) || !ForkPsionics.IsPsionic(w, conductor) || member.IsDead || conductor.IsDead) return NotPsionic;
         if (member.Area != conductor.Area || Vector3.Distance(member.Position, conductor.Position) > Reach + 0.01f) return TooFar;
         if (ConductorOf(w, conductor) is { } above && above != conductor) return Elsewhere;

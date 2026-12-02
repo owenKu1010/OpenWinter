@@ -117,7 +117,7 @@ public static class LevelUpRequests
     public static object Summary(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) > 0)
+        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) && Rules.ForkSystems.Offers(w, "classes", cls) || CreatureRules.ClassLevel(c, cls) > 0)
             .Select(cls =>
             {
                 var errors = ProgressionRules.ClassErrors(w, c, cls, HenchmanChoice.PlayerRules(w, c, cls));

@@ -17,14 +17,17 @@ public static class ForkPnpClassTables
 
     static string Cell(World w, int cls, string column) => cls < 0 ? "" : w.Resources.TwoDA("classes").Get(cls, column).Trim();
 
+    /// <summary>Tabletop play, and the class not of a replaced system whose PRC8 version is played (request 285).</summary>
+    static bool Tabletop(World w, int cls) => ForkRaceGaps.Tabletop(w) && ForkSystems.ClassOn(w, cls);
+
     /// <summary>The tabletop prerequisite table, if this is tabletop play and the row fills ForkPnpPreReq.</summary>
     static string? PnpTable(World w, int cls) =>
-        ForkRaceGaps.Tabletop(w) && Cell(w, cls, PreReqColumn) is { Length: > 0 } t ? t : null;
+        Tabletop(w, cls) && Cell(w, cls, PreReqColumn) is { Length: > 0 } t ? t : null;
 
     /// <summary>The tabletop alignment pair, if this is tabletop play and the row fills ForkPnpAlignRestrict.</summary>
     static (int Restrict, int Type)? PnpAlign(World w, int cls)
     {
-        if (!ForkRaceGaps.Tabletop(w) || !TryInt(Cell(w, cls, AlignColumn), out int restrict)) return null;
+        if (!Tabletop(w, cls) || !TryInt(Cell(w, cls, AlignColumn), out int restrict)) return null;
         return (restrict, TryInt(Cell(w, cls, AlignTypeColumn), out int type) ? type : 0);
     }
 
@@ -40,7 +43,7 @@ public static class ForkPnpClassTables
     public static string PreReqTable(World w, int cls) => PnpTable(w, cls) ?? Cell(w, cls, "PreReqTable");
 
     static string? PnpBonus(World w, int cls) =>
-        ForkRaceGaps.Tabletop(w) && Cell(w, cls, BonusColumn) is { Length: > 0 } t ? t : null;
+        Tabletop(w, cls) && Cell(w, cls, BonusColumn) is { Length: > 0 } t ? t : null;
 
     /// <summary>
     /// The class's bonus feat table (cls_bfeat_*: the feats the player picks at each class level) under the rules in play

@@ -198,6 +198,10 @@ public static partial class OpenWinterPlugin
     static void Rule(NwnxCall n) =>
         Answer(n, RuleAnswer(n.World, n.PopString()) is { } on ? on ? 1 : 0 : null);
 
+    /// <summary>SystemOn (push a replaced system's code; pops 1 when its new version is played, else 0).</summary>
+    [NwnxFunc("OpenWinter", "SystemOn")]
+    static void SystemOn(NwnxCall n) => n.Push(Rules.ForkSystems.On(n.World, n.PopString().Trim().ToUpperInvariant()) ? 1 : 0);
+
     /// <summary>CurrentCast (pops the number of the spell whose impact script or area of effect is running, -1 none).</summary>
     [NwnxFunc("OpenWinter", "CurrentCast")]
     static void CurrentCast(NwnxCall n) =>
