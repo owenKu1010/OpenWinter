@@ -295,8 +295,10 @@ public sealed partial class CastSpellAction : GameAction
 
         var target = world.Get(Target);
         if (Target != GameObject.InvalidId && target == null) return false;
-        // A personal-range spell cast by a creature always lands on that creature; a placeable (PRC's rod trick) keeps the target it was given.
-        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || (owner is Creature && SpellTable.IsPersonal(world, Spell)))
+        // A personal-range spell cast by a creature always lands on that creature, except at one of its own items: crafting
+        // catches it there (Find Traps is personal with self and items as targets). A placeable (PRC's rod trick) keeps its target.
+        if ((target == null && TargetLocation.Area == GameObject.InvalidId)
+            || (owner is Creature && SpellTable.IsPersonal(world, Spell) && !(target is Item own && world.Inventory.Owner(own) == owner)))
         {
             target = owner;
             Target = owner.Id;

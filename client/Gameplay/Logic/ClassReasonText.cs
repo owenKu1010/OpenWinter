@@ -31,6 +31,7 @@ public static class ClassReasonText
         R(@"^The levels of your race's class must be finished first\.$", "要先升完你种族的职业等级。"),
         R(@"^A race's class is begun at first level\.$", "种族职业只能从 1 级开始。"),
         R(@"^Your race begins in its own class\.$", "你的种族要从自己的种族职业开始。"),
+        R(@"^(.+) levels past (\d+) are epic: they need character level 21\.$", "{0}超过 {1} 级属于传奇等级，角色要到 21 级才能继续。"),
         R(@"^Your alignment does not allow (.+) levels\.$", "你的阵营不能选择{0}。"),
         R(@"^Requires the feat (.+)\.$", "需要专长：{0}"),
         R(@"^Requires (\d+) ranks in (.+)\.$", "需要技能{1} {0} 级"),

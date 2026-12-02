@@ -172,6 +172,11 @@ public static partial class ProgressionRules
             Rule("CLASSMAX", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {max} need an epic character (level {FirstEpicLevel} or higher).");
         else
             Rule("CLASSMAX", capped ? max : 0, current, !(capped && current >= max), $"{name} has a maximum of {max} levels.", waived: !capped);
+        // classes.2da EpicLevel: a class whose table goes past it (the blade prestige classes: MaxLevel above 10) opens
+        // those levels only to a character past level 20.
+        int epic = Classes(w).GetInt(cls, "EpicLevel", -1);
+        if (epic > 0 && current >= epic && !(capped && max == 10))
+            Rule("CLASSEPIC", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {epic} need an epic character (level {FirstEpicLevel} or higher).");
         string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
@@ -220,7 +225,8 @@ public static partial class ProgressionRules
                 case "VAR":
                 {
                     int have = c.Locals.Ints.GetValueOrDefault(p1);
-                    p.Need = i2; p.Have = have; p.Met = have == i2; p.Name = p1;
+                    // Blade prestige classes: PRC8 counts maneuvers it taught itself, so the ones known here answer too.
+                    p.Need = i2; p.Have = have; p.Met = have == i2 || MartialPrestige.Met(w, c, p1); p.Name = p1;
                     p.Text = $"This class is not allowed here ({p1}).";
                     p.Check = PrerequisiteCheck.Script; p.Source = "character";
                     // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.

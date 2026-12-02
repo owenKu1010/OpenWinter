@@ -140,6 +140,7 @@ public partial class CharGenWindow : UiTheme.Window
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
                     Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = part => Recommend(part),
+                    Request = (kind, data) => Session.Request(kind, data),
                 };
                 if (_n.Race < 0) Defaults();
                 Render();
@@ -193,6 +194,9 @@ public partial class CharGenWindow : UiTheme.Window
                 if (_describing == key) ShowDescription(key.Item1, key.Item2);
                 break;
             }
+            case "chargen-associate":
+                if (_steps?.TakeAssociate(m.Json) == true) Render();
+                break;
             case "chargen-result":
             {
                 using var doc = JsonDocument.Parse(m.Json);

@@ -498,6 +498,7 @@ public partial class Main : Node3D
         // The classic interface's creation and level-up (client/UI/Classic/Creation) take over in classic mode.
         UI.Classic.Creation.ClassicCreation.Wire(hud, _session, select, chargen, _server != null);
         var levelUp = UI.CharGen.LevelUpWindow.Create(_session);
+        levelUp.SinglePlayer = _server != null;
         hud.AddChild(levelUp);
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));

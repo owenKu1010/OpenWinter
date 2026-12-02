@@ -226,11 +226,15 @@ public static partial class CreatureRules
         // NWNX_NoStack's rule for this kind of bonus, when one is set.
         readonly Nwnx.Plugins.NoStackPlugin.Rules? _rules;
         readonly List<(int SpellId, uint Creator, int Value)>? _entries;
+        // 3.5：装备的属性加值都是增强加值，同类只取最高（RulesToggles.PnpItemNoStack）。
+        readonly bool _bestItem;
+        int _item;
 
-        public SpellBonuses(World w, Nwnx.Plugins.NoStackPlugin.Category category, bool penalty)
+        public SpellBonuses(World w, Nwnx.Plugins.NoStackPlugin.Category category, bool penalty, bool bestItem = false)
         {
             _rules = Nwnx.Plugins.NoStackPlugin.For(w, category, penalty);
             if (_rules != null) _entries = new();
+            _bestItem = bestItem;
         }
 
         public void Add(Effect e, int value)
@@ -242,13 +246,15 @@ public static partial class CreatureRules
         }
 
         /// <summary>An equipped item's property: these all add up, unless a NoStack rule says otherwise.</summary>
-        public void AddItem(Item item, int value)
+        /// <param name="slot">装备栏位；生物栏位（PRC 皮肤、生物武器）上的是种族/职业的固有加值，开关下照旧相加。</param>
+        public void AddItem(Item item, int value, int slot = 0)
         {
             if (_entries != null) _entries.Add((-1, item.Id, value));
+            else if (_bestItem && slot < EquipSlot.CreatureLeft) _item = Math.Max(_item, value);
             else _loose += value;
         }
 
-        public int Total => _rules != null ? _rules.Total(_entries!) : _loose + (_bySpell?.Values.Sum() ?? 0);
+        public int Total => _rules != null ? _rules.Total(_entries!) : _loose + _item + (_bySpell?.Values.Sum() ?? 0);
     }
 
     /// <summary>Total item and effect adjustments to an ability: (bonus, penalty), both positive.</summary>
@@ -266,7 +272,7 @@ public static partial class CreatureRules
     {
         int dec = 0;
         bool formAdds = effects && ability is NwRules.AbilityStr or NwRules.AbilityCon && AddingForm(w, c);
-        var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: false);
+        var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: true);
         foreach (var e in effects ? Effects(c) : Enumerable.Empty<Effect>())
         {
@@ -283,10 +289,10 @@ public static partial class CreatureRules
                     dec += e.Ints[ability]; break;
             }
         }
-        foreach (var (item, _, p) in items ? EquippedProperties(c) : Enumerable.Empty<(Item, int, ItemProperty)>())
+        foreach (var (item, slot, p) in items ? EquippedProperties(c) : Enumerable.Empty<(Item, int, ItemProperty)>())
         {
             if (p.SubType != ability) continue;
-            if (p.Type == NwRules.IpAbilityBonus) bonuses.AddItem(item, PropertyValue(w, p));
+            if (p.Type == NwRules.IpAbilityBonus) bonuses.AddItem(item, PropertyValue(w, p), slot);
             else if (p.Type == NwRules.IpDecreasedAbility) penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
         }
         int inc = bonuses.Total;
@@ -573,7 +579,7 @@ public static partial class CreatureRules
     internal static (int Bonus, int Penalty) SaveAdjustments(World w, Creature c, int save, int saveType, GameObject? versus)
     {
         int dec = 0;
-        var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false);
+        var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: true);
         bool frightened = false, grace = HasUnearthlyGrace(w, c), pacified = Combat.ForkPacified.Is(c);
         bool Applies(int effSave, int effType) =>
@@ -591,7 +597,7 @@ public static partial class CreatureRules
         // Fear and turning: -2 on all saves. Slow: -2 on reflex.
         if (frightened) dec += 2;
         if (save == NwRules.SaveReflex && Speed(c).Slowed) dec += 2;
-        foreach (var (item, _, p) in EquippedProperties(c))
+        foreach (var (item, slot, p) in EquippedProperties(c))
         {
             switch (p.Type)
             {
@@ -599,7 +605,7 @@ public static partial class CreatureRules
                 {
                     int type = p.SubType >= 0 && p.SubType < SaveVsToType.Length ? SaveVsToType[p.SubType] : -1;
                     if (type < 0 || !Applies(NwRules.SaveAll, type)) continue;
-                    if (p.Type == NwRules.IpSaveBonus) bonuses.AddItem(item, PropertyValue(w, p)); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
+                    if (p.Type == NwRules.IpSaveBonus) bonuses.AddItem(item, PropertyValue(w, p), slot); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
                     break;
                 }
                 case NwRules.IpSaveBonusSpecific or NwRules.IpDecreasedSavesSpecific:
@@ -607,7 +613,7 @@ public static partial class CreatureRules
                     // IP_CONST_SAVEBASETYPE: 1 fortitude, 2 will, 3 reflex.
                     int s = p.SubType switch { 1 => NwRules.SaveFort, 2 => NwRules.SaveWill, 3 => NwRules.SaveReflex, 0 => NwRules.SaveAll, _ => -1 };
                     if (s < 0 || !Applies(s, NwRules.SaveTypeAll)) continue;
-                    if (p.Type == NwRules.IpSaveBonusSpecific) bonuses.AddItem(item, PropertyValue(w, p)); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
+                    if (p.Type == NwRules.IpSaveBonusSpecific) bonuses.AddItem(item, PropertyValue(w, p), slot); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
                     break;
                 }
             }
@@ -1053,7 +1059,7 @@ public static partial class CreatureRules
         if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill) + ForkPlaneAlignment.Penalty(w, c, ability);
 
         int dec = 0;
-        var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Skill, penalty: false);
+        var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Skill, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Skill, penalty: true);
         bool blind = false;
         foreach (var e in Effects(c))
@@ -1068,10 +1074,10 @@ public static partial class CreatureRules
         }
         // Blind: a penalty (4 unless a module changed it) on Dexterity skills; Discipline keeps its rank (nwnx_skillranks).
         if (blind && ability == NwRules.AbilityDex) dec += table.BlindnessPenalty;
-        foreach (var (item, _, p) in EquippedProperties(c))
+        foreach (var (item, slot, p) in EquippedProperties(c))
         {
             if (p.SubType != skill && p.SubType != NwRules.SkillAll) continue;
-            if (p.Type == NwRules.IpSkillBonus) bonuses.AddItem(item, PropertyValue(w, p));
+            if (p.Type == NwRules.IpSkillBonus) bonuses.AddItem(item, PropertyValue(w, p), slot);
             else if (p.Type == NwRules.IpDecreasedSkill) penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
         }
         int inc = bonuses.Total;

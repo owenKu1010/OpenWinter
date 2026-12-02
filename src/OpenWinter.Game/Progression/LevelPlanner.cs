@@ -415,6 +415,7 @@ public static partial class ProgressionRules
         if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0) plan.Errors.Add(new("spell-swap", "No known spell can be exchanged at this level."));
         // The class that learns: the one levelling, or the one this level raises by choice (3.5: the raised class
         // gains spells known as if it had gained the level). A spellbook isn't added to that way.
+        if (ManeuverPlanner.PlanPrestige(w, s, ch, plan, cls)) return;
         var levelling = cc;
         // A dragon's Hit Dice raise its innate casting (ForkExtraCasterLevels): its sorcerer or divine class learns
         // the new spells known at once, as the age comes, not at its next level in that class.

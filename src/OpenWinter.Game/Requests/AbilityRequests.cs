@@ -125,6 +125,7 @@ public static class AbilityRequests
         Combat.TurnEconomy.PnpMode = pnp;
         Combat.RulesToggles.PnpTurnRules = pnp;
         Combat.RulesToggles.PnpArmorBonus = r.Bool("armor");
+        Combat.RulesToggles.PnpItemNoStack = r.Bool("itemNoStack");
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");

@@ -88,7 +88,7 @@ public partial class TurnBar : Control
         t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     /// <summary>把「回合动作规则」同步给服务端（服务端按 PnP 模式决定轮边界重置借机攻击）。</summary>
-    bool _sentArmor, _sentPa, _sentEa, _sentCrit;
+    bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentFamiliar, _sentItemNoStack;
 
     void SyncRules()
     {
@@ -97,17 +97,21 @@ public partial class TurnBar : Control
         var game = Settings.Current.Gameplay;
         bool pnp = iface.TurnRules == 1;
         bool armor = game.PnpArmorBonus;
+        bool itemNoStack = game.PnpItemNoStack;
         bool pa = game.PnpPowerAttack;
         bool ea = game.PnpExpertise;
         bool crit = game.PnpCritNoStack;
-        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit) return;
+        bool familiar = game.PnpFamiliars;
+        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && familiar == _sentFamiliar && itemNoStack == _sentItemNoStack) return;
         _sentRules = true;
         _sentPnp = pnp;
         _sentArmor = armor;
         _sentPa = pa;
         _sentEa = ea;
         _sentCrit = crit;
-        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup });
+        _sentFamiliar = familiar;
+        _sentItemNoStack = itemNoStack;
+        Session.Request("turn-rules", new { pnp, armor, itemNoStack, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
     }
 
     public override void _Process(double delta)

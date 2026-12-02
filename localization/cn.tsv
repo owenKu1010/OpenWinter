@@ -1661,6 +1661,7 @@ Only maneuvers written to the prepared list can be used; writing it back starts 
 Confirm preparation	确定准备
 Prepared list submitted, waiting for the server	已提交准备名单，等服务器确认
 Preparation cooldown: {0} min {1} s left	准备冷却中：还需 {0} 分 {1} 秒
+Adaptive Style: you can change your readied maneuvers at any time, even in combat, as a full-round action.	适应风格：随时都能以一个全回合动作更换已准备的招式，战斗中也可以。
 Slots left	剩余法术位
 Prepared and ready	已准备可用
 Cantrips (level 0) are unlimited: slots only decide how many kinds can be prepared or learned	戏法（0 环）不限次数：法术位只决定能准备/学会几种
@@ -4915,3 +4916,5 @@ The spell needs at least caster level {0}.	这个法术至少需要施法者等�
 The item can't have a higher caster level than yours.	物品的施法者等级不能高于你的。
 You need {0} gold.	你需要 {0} 金币。
 You would lose a level; making it takes {0} XP.	制作要花 {0} 经验值，你会掉级。
+Item bonuses do not stack	装备加值不叠加
+3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap.	3.5 规则：装备上的属性、豁免、技能加值，同一项只算最高的一件。例如 +6 敏捷腰带加 +6 敏捷护腕只得 +6，不是 +12；两件 +3 抗力披风只得 +3。法术不受影响。关闭时同原版：各件相加，再受上限限制。
