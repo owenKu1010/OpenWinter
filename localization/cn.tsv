@@ -5180,3 +5180,6 @@ Drag its buttons onto the quickbar	面板上的按钮可以拖到快捷栏
 Its buttons can be dragged onto the quickbar.	面板上的按钮可以拖到快捷栏。
 Open it with the {0} key, or the Class button beside the quickbar.	按 {0} 键，或点快捷栏旁的「职业」按钮打开。
 Open it with the Class button beside the quickbar. No key opens it yet.	点快捷栏旁的「职业」按钮打开。目前没有绑定按键。
+You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
+You begin a long casting: {0} minute(s). Doing anything else loses the spell.	开始长时间施法：{0} 分钟。期间做别的事，该法术就会失去。
+You begin a long casting: {0} seconds. Doing anything else loses the spell.	开始长时间施法：{0} 秒。期间做别的事，该法术就会失去。
