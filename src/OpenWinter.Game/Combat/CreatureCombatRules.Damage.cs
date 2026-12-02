@@ -303,7 +303,7 @@ public sealed partial class CreatureCombatRules
     /// <summary>Favoured enemy: +1, and +1 more per five ranger levels; by the book each enemy has its own.</summary>
     int FavoredEnemyDamage(AttackContext a)
     {
-        if (ForkClassRules.Pnp(_w)) return ForkFavored.Bonus(_w, a.Attacker, a.Target);
+        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, a.Attacker, a.Target);
         if (!FavoredEnemy(a.Attacker, a.Target)) return 0;
         return 1 + CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRanger) / 5;
     }

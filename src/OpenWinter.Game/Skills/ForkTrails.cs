@@ -153,7 +153,7 @@ public sealed class ForkTrails : IWorldSystem
         Weigh(area, g);
         var p = new Print
         {
-            At = c.Position, Time = _world.Clock.TotalMs, Creature = c.Id, Name = Skills.NameOf(c), Size = SizeOf(c), Faction = c.Faction, Race = c.Race, Kinds = ForkFavored.KindsOf(_world, c),
+            At = c.Position, Time = _world.Clock.TotalMs, Creature = c.Id, Name = Skills.NameOf(c), Size = SizeOf(c), Faction = c.Faction, Race = c.Race, Kinds = ForkFavoredEnemy.KindsOf(_world, c),
             Hidden = c.StealthMode, Water = CreatureRules.IsSwimming(_world, c) || ForkTerrain.Of(_world, area, c.Position) == Terrain.Aquatic,
             InSnow = g.Weather == 2, Rain = g.Rain, Snow = g.Snow,
         };
@@ -409,7 +409,7 @@ public sealed class ForkTrails : IWorldSystem
     public int TrailBonus(Creature c, int skill, Print p) => c.Area is { } area ? Bonus(c, skill, area, ForkClassRules.HasScent(_world, c), p) : 0;
 
     int Favored(Creature c, int skill, Print p) =>
-        (ForkFavored.Helps(_world, skill) ? ForkFavored.Bonus(_world, c, p.Race, p.Kinds) : 0)
+        (ForkFavoredEnemy.Helps(_world, skill) ? ForkFavoredEnemy.Bonus(_world, c, p.Race, p.Kinds) : 0)
         + ForkClassRules.TableSkillBonus(_world, c, _world.Get(p.Creature) as Creature, _world.Resources.TwoDA("skills").Get(skill, "Label"));
 
     int Bonus(Creature c, int skill, Area area, bool scent, Print? p = null) =>

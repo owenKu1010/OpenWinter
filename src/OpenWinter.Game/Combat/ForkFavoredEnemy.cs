@@ -16,12 +16,12 @@ public enum FoeKind { None = 0, Air = 1, Earth = 2, Fire = 4, Water = 8, Good = 
 /// fifth ranger level raises one of the ranger's choice by 2. Bonuses of several that fit don't add up. OW_RULES_CLASSIC
 /// keeps the original game's own rule (1 + ranger level / 5 damage against them all).
 /// </summary>
-public static class ForkFavored
+public static class ForkFavoredEnemy
 {
     /// <summary>On a creature: the feat chosen at each fifth ranger level, in order; the subtype of the feat for all outsiders.</summary>
     public const string StepsLocal = "OW_FAVORED", KindLocal = "OW_FAVORED_KIND";
     public const string WindowId = "ow_favored";
-    const string Table = "fork_favored";
+    const string Table = "fork_favored_enemy";
     public const int FeatOutsider = 281, Step = 2, LevelsPerStep = 5;
     const int RaceElf = 1, RaceHalfElf = 4, RaceHalfOrc = 5, RaceBeast = 9, RaceMonstrous = 13, RaceOrc = 14, RaceMagicalBeast = 19,
         RaceOutsider = 20, RaceOoze = 29;

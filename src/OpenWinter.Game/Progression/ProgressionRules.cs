@@ -297,12 +297,12 @@ public static partial class ProgressionRules
     /// List 1 level 3: menu capture c27; a wizard 4 takes no Craft Wand, level 5, with a general feat: prog_feats).
     /// </summary>
     public static bool IsGeneralFeat(World w, Creature after, int feat) =>
-        !Combat.ForkFavored.Hidden(w, feat) && (FeatTable(w).GetInt(feat, "ALLCLASSESCANUSE") == 1
+        !Combat.ForkFavoredEnemy.Hidden(w, feat) && (FeatTable(w).GetInt(feat, "ALLCLASSESCANUSE") == 1
         || after.Classes.Any(cc => ClassFeats(w, cc.Class).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b011) != 0 && (e.Granted <= 0 || cc.Level >= e.Granted)));
 
     /// <summary>A feat can be picked with a class bonus feat slot: List 1/2 in the class's feat table, from its GrantedOnLevel.</summary>
     public static bool IsBonusFeat(World w, int cls, int feat, int classLevel = int.MaxValue) =>
-        !Combat.ForkFavored.Hidden(w, feat) && ClassFeats(w, cls).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b110) != 0 && (e.Granted <= 0 || classLevel >= e.Granted);
+        !Combat.ForkFavoredEnemy.Hidden(w, feat) && ClassFeats(w, cls).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b110) != 0 && (e.Granted <= 0 || classLevel >= e.Granted);
 
     /// <summary>The MinLevel feat.2da marks feats with that no level-up gives (the DM and player tools, the horse menu).</summary>
     public const int NeverLevel = 99;

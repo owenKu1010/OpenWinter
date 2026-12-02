@@ -62,7 +62,7 @@ public static class ForkClassRules
     {
         if (target is not Creature || skill < 0) return 0;
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
-        return ForkFavored.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
+        return ForkFavoredEnemy.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
     }
 
     /// <summary>

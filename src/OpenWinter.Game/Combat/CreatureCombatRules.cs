@@ -460,7 +460,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// <summary>The target is a favoured enemy of the attacker (ranger favoured enemy feats).</summary>
     public bool FavoredEnemy(Creature attacker, GameObject target)
     {
-        if (ForkClassRules.Pnp(_w)) return ForkFavored.Bonus(_w, attacker, target) > 0;
+        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, attacker, target) > 0;
         // One whose type a class changed (ForkCreatureType) is the enemy of those who hunt what it became.
         return target is Creature t && FavoredEnemy(attacker, ForkCreatureType.Of(_w, t) is >= 0 and var now ? now : t.Race);
     }
