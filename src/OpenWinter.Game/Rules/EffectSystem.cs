@@ -487,6 +487,7 @@ public sealed partial class EffectSystem : IWorldSystem
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
         ForkTempItems.Removed(_world, e, target);   // 接口 225: a temporary item goes with its effect
+        ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -994,6 +995,8 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkAreaShapes.Apply(_world, e, aoe);   // 接口 140: a size the script gave
         ForkHiddenAreas.Apply(_world, e, aoe);  // 接口 142: found only by searching
         ForkAreaShields.Apply(e, aoe);          // 接口 153: a shared pool against damage from outside
+        ForkTruthZones.Apply(e, aoe);           // 接口 260: those who come in save or can't lie
+        ForkAreaLight.Apply(_world, e, aoe);    // 接口 262: brighter or darker inside
         _world.AddToArea(aoe, area, position, facing);
         if (aoe.LastSpell is { } context)
         {
@@ -1070,12 +1073,14 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
+            ForkTruthZones.Left(aoe, id);
             _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
             if (aoe.IsDestroyed) return;
         }
         foreach (var id in inside.Where(id => !aoe.Inside.Contains(id)))
         {
             aoe.Inside.Add(id);
+            ForkTruthZones.Entered(_world, aoe, id);
             _world.RunEvent(aoe, "OnObjEnter", new EventContext().Set("Entering", id));
             if (aoe.IsDestroyed) return;
         }
@@ -1099,6 +1104,7 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);
+            ForkTruthZones.Left(aoe, id);
             _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
         }
     }

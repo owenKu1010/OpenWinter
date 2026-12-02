@@ -178,4 +178,17 @@ public static partial class OpenWinterPlugin
         int graft = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c && ForkGraft.Valid(n.World, graft) ? ForkGraft.MissingSpell(n.World, c, graft) : -1);
     }
+
+    /// <summary>
+    /// GraftPanel (request 234; push the player's creature, the body or invalid for itself; pops 1 when the client
+    /// was told to open the graft panel on that body, else 2).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "GraftPanel")]
+    static void GraftPanel(NwnxCall n)
+    {
+        var body = n.PopObject<Creature>();
+        if (n.PopObject<Creature>() is not { HasPlayer: true } pc) { n.Push(2); return; }
+        OpenWinter.Game.Players.ForkGraftPanel.Open(n.World, pc, body ?? pc);
+        n.Push(1);
+    }
 }
