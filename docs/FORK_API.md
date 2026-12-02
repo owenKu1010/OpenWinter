@@ -1303,6 +1303,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_GRAPPLE_REQ` | 物件：要擒抱的目标（PnP 新擒抱时带上要求者自己的 `fork_grab` 列：缠勒、体型限制、加值） |
 | `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
 | `OW_DROP_WEAPON` | 立刻放下手中武器 |
+| `OW_DISARM_WEAPON` | 物件：被缴械打掉的武器，引擎立刻让它掉落（PRC8 的 DoDisarm） |
+| `OW_HELD_PIN` | 物件：PRC8 擒抱中被抓的玩家选了反压制而不是挣脱时，记下抓住它的人；prc_grapple 读 |
 | `OW_TRIP_DROP` | 1＝绊摔失败时可丢下武器 |
 | `OW_OVERRUN_AVOID` | 玩家生物：1＝被冲越时闪开而不是挡（有精通冲越则无效） |
 | `OW_END` | 1＝额外攻击与投掷用双头武器的另一端 |
@@ -1633,7 +1635,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 `OW_Bypass`（物品属性栏位，不是局部变量：伤害减免属性的穿透条件，`ReductionBypass` 写的；EngineTypes.cs `ItemProperty.Bypass`） `OW_Barred1` `OW_Barred2` `OW_AgePhys` `OW_AgeMent` `OW_AgeVer`（角色档：年龄已带来的身体、心智阶段 0–3，与年龄是否已按年龄规则选定；ForkAging.cs） `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_GreatAbility`（升级记录条目：该级的超凡属性专长已计入属性） `OW_EPIC_SEEN_`（生物：`OW_EPIC_SEEN_<职业列>`＝fork_classextend 已结算到的职业等级） `OW_EPIC_OFF`（合法性检查重放旧等级时设） `OW_EpicExt` `OW_EpicOwed`（升级记录条目：该级照 fork_classextend 升、用掉几个欠的奖励专长） `OW_EpicGranted`（角色档清单：登入补上与脚本给的外推专长；ForkClassExtend.cs） `OW_AWAY_PLOT`（生物：送走前的 plot，1 关 2 开，回来时还原；ForkSendAway.cs） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_DECIPHER_RANKS_` `OW_DISG_APP` `OW_DISG_BODY` `OW_DISG_CHECK` `OW_DISG_COLORS` `OW_DISG_GENDER` `OW_DISG_MODEL`
 `OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS` `OW_BURIED_AREA`（被埋时所在区域）
-`OW_DRY_CHECK` `OW_DRY_COUNT` `OW_DRY_ROUND` `OW_SEA_AT` `OW_SOAK_AT` `OW_WET_AT` `OW_NATURAL_STR`
+`OW_DRY_CHECK` `OW_DRY_COUNT` `OW_DRY_ROUND` `OW_DRY_DOWN`（离水倒下，WaterDependency.cs） `OW_SEA_AT` `OW_SOAK_AT` `OW_WET_AT` `OW_NATURAL_STR`
 `OW_AIR_COUNT` `OW_AIR_ROUND` `OW_SWIM_BREATH` `OW_SWIM_DROWN` `OW_SWIM_OK` `OW_SWIM_ROUND` `OW_SWIM_UNDER`
 `OW_ExpertiseStep` `OW_PowerAttackStep` `OW_FullRoundActionUsed` `OW_ImmediateActionUsed` `OW_MoveActionUsed`
 `OW_StandardActionUsed` `OW_SwiftActionUsed`
