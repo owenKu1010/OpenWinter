@@ -45,7 +45,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
     {
         if (_order != null || !Enabled(_world)) return false;
         var fighters = combatants.Where(x => Fights(x.Creature)).DistinctBy(x => x.Creature.Id).ToList();
-        if (fighters.Count < 2 || fighters.Any(x => x.Creature.Area != fighters[0].Creature.Area)) return false;
+        if (fighters.Count < 2 || fighters.Any(x => x.Creature.Area != fighters[0].Creature.Area) || Barred(fighters[0].Creature.Area)) return false;
         var combat = _world.System<CombatSystem>();
         _area = fighters[0].Creature.Area!.Id;
         _order = new ForkTurnOrder();
@@ -53,6 +53,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
         foreach (var (c, _) in fighters) TurnEconomy.ResetForEncounter(c);
         _ruleStart = _world.RuleTime;
         HoldRules(true);
+        Raise(BeginScript, _area);
         return true;
     }
 
@@ -72,6 +73,8 @@ public sealed partial class ForkTurnBased : IWorldSystem
     public void End()
     {
         if (_order == null) return;
+        TurnOver();
+        Raise(EndScript, _area);
         foreach (var e in _order.Entries)
             if (_world.Get<Creature>(e.Id) is { } c) TurnEconomy.NewRound(c);
         _order = null;
@@ -86,6 +89,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
     public Creature? Advance()
     {
         if (_order == null) return null;
+        TurnOver();
         _order.Find(_order.Current)?.Budget.End();
         _order.EndTurn();
         foreach (var e in _order.Entries.ToList())
@@ -124,6 +128,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
     public void Pass()
     {
         if (_order == null) return;
+        TurnOver();
         _order.Find(_order.Current)?.Budget.End();
         _order.EndTurn();
     }
@@ -134,6 +139,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
         if (_order?.Find(_order.Current) is not { } e || _world.Get<Creature>(e.Id) is not { } c
             || !e.Budget.Untouched(FlagsOf(c)) || !_order.Delay()) return false;
         e.Budget.End();
+        Raise(TurnEndScript, e.Id);
         return true;
     }
 
@@ -159,6 +165,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
     {
         if (e == null || _world.Get<Creature>(e.Id) is not { } c) return null;
         e.Budget.Begin(FlagsOf(c), oneAction: _order!.SurpriseRound);
+        Raise(TurnBeginScript, c.Id);
         return c;
     }
 }
