@@ -249,6 +249,9 @@ public sealed partial class EffectSystem : IWorldSystem
         // under the tabletop rules it works (ForkTimeStop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
         if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
+            && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form)) return false;
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)
@@ -493,9 +496,9 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Disappear && e.DurationType == k.Temporary && !target.IsDestroyed)
             Notify("appear", target, new { animation = e.Ints[0] });
         Unlock(k, e, target);
-        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
         if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
+        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master

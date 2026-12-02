@@ -33,7 +33,7 @@ public sealed partial class CombatSystem
         if (!ForkClassRules.Pnp(_world)) return ThrowOldRules;
         if (target == null || target == c || target.IsDestroyed || target.Area != c.Area || c.Area == null || HitPoints.IsDead(target)) return ThrowNoTarget;
         if (Creature is not { } r || r.Weapons(c).Main is not { } weapon || r.Stats(weapon).Ranged || r.Stats(weapon).Creature) return ThrowNoWeapon;
-        float increment = ImprovisedIncrementFeet * CreatureRules.FeetToMeters;
+        float increment = ImprovisedIncrementFeet * CreatureRules.FeetToMeters * ForkGravity.RangeFactor(_world, c);   // request 168
         float distance = Distance2(c, target);
         if (distance > increment * ImprovisedIncrements + Radius(c) + (target is Creature tc ? Radius(tc) : 0)) return ThrowTooFar;
         TurnEconomy.Note(_world, c, TurnEconomy.Standard);

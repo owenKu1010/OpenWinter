@@ -216,6 +216,7 @@ public partial class CharGenWindow : UiTheme.Window
         _n.SoundSet = DefaultSoundSet();
         _n.BodyParts = OpenWinter.Game.Progression.CharacterFactory.DefaultBodyParts();
         _n.Colors = new[] { 0, 0, 0, 0 };
+        RaceLooks();
     }
 
     int DefaultSoundSet() => _model?.SoundSets.Values.Where(s => s.Int("gender") == _n.Gender).Select(s => s.Id).DefaultIfEmpty(-1).First() ?? -1;
@@ -505,6 +506,7 @@ public partial class CharGenWindow : UiTheme.Window
             _n.Portrait = "";
             _n.SoundSet = DefaultSoundSet();
             _n.BodyParts[0] = 1;
+            RaceLooks();
         }
         Render();
     }
@@ -571,6 +573,8 @@ public partial class CharGenWindow : UiTheme.Window
             _n.PortraitId = -1;
             _n.Portrait = "";
             _n.BodyParts[0] = 1;
+            _n.Wings = _n.Tail = 0;
+            RaceLooks();
             _n.Level = new LevelChoice { Class = _n.Level.Class, Package = _n.Level.Package };
         }
         if (_model!.Races.TryGetValue(race, out var r)) ShowRace(r);
@@ -1206,11 +1210,23 @@ public partial class CharGenWindow : UiTheme.Window
         if (content == null) return new List<int> { 1 };
         var race = content.Resources.TwoDA("appearance").Get(AppearanceRow(), "RACE").ToLowerInvariant();
         string prefix = $"p{(_n.Gender == 1 ? 'f' : 'm')}{race}{_n.Phenotype}_head";
-        if (_headCache.TryGetValue(prefix, out var cached)) return cached;
+        string key = prefix + "/" + _n.Race;
+        if (_headCache.TryGetValue(key, out var cached)) return cached;
         var heads = content.Resources.All(ResType.Mdl).Select(k => k.ResRef.ToLowerInvariant())
             .Where(r => r.StartsWith(prefix) && int.TryParse(r[prefix.Length..], out _)).Select(r => int.Parse(r[prefix.Length..])).Distinct().OrderBy(x => x).ToList();
         if (heads.Count == 0) heads.Add(1);
-        return _headCache[prefix] = heads;
+        // Request 21: a race may keep some heads to itself (fork_race_heads.2da)
+        heads = OpenWinter.Game.Rules.ForkRaceLooks.Heads(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table), _n.Race, _n.Gender, heads);
+        return _headCache[key] = heads;
+    }
+
+    /// <summary>The race's starting head, skin, wings and tail (request 21, fork_race_heads.2da), after a race or gender pick.</summary>
+    void RaceLooks()
+    {
+        if (Session.Content is not { } content || _n.Race < 0) return;
+        if (_n.BodyParts.Length == 0) _n.BodyParts = OpenWinter.Game.Progression.CharacterFactory.DefaultBodyParts();
+        OpenWinter.Game.Rules.ForkRaceLooks.ApplyDefaults(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table),
+            _n.Race, _n.Gender, Heads(), _n.BodyParts, _n.Colors, ref _n.Wings, ref _n.Tail);
     }
 
     int AppearanceRow() => _n.Appearance >= 0 ? _n.Appearance : _model?.Races.GetValueOrDefault(_n.Race)?.Int("appearance") ?? 6;

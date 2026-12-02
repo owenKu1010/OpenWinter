@@ -989,9 +989,10 @@ public sealed partial class GameServer : IWorldOutput
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
-        Combat.SoulknifeRules.Migrate(World, creature);
         Progression.GreatAbilities.Migrate(World, creature);
         Rules.ForkAging.Settle(World, creature);
+        Combat.SoulknifeRules.Migrate(World, creature);
+        Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature, entering: true);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
@@ -1151,6 +1152,7 @@ public sealed partial class GameServer : IWorldOutput
         // Script overrides (NWNX_Visibility) come first; a player always sees their own character.
         if (Visibility.Any && s.Creature != o && Visibility.Hidden(s.Creature?.Id ?? GameObject.InvalidId, s.IsDM, o.Id) is { } forced) return forced;
         if (o is not Creature c) return false;
+        if (c.SentAway) return !s.IsDM && s.Creature != o;   // sent away (ForkSendAway): only DMs and the player see it
         if (c.IsDMUndetectable) return !s.IsDM && c.DMOwner != s;
         return ConcealedFrom(s, c);
     }
@@ -1305,6 +1307,8 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
+                    // 需求 21：建角时种族表给的模型缩放（只是外观）
+                    Scale = c.Locals.Floats.TryGetValue(Rules.ForkRaceLooks.ScaleLocal, out float lookScale) && lookScale > 0 ? lookScale : 1f,
                     // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
                     MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
                     Motion = Rules.CreatureRules.Motion(World, c),

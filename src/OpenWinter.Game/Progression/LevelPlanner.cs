@@ -65,6 +65,8 @@ public sealed class LevelPlan
     public int SkillPointsLeft => SkillPointsAvailable - SkillPointsSpent;
     public readonly List<SkillOption> Skills = new();
     public int GeneralFeatSlots, BonusFeatSlots;
+    /// <summary>Of <see cref="BonusFeatSlots"/>, those owed from levels before (fork_classextend), and the bonus slots the choice uses.</summary>
+    public int OwedBonusFeats, BonusFeatsUsed;
     public readonly List<int> GrantedFeats = new();
     /// <summary>Every feat the class grants at the level, with those the creature already has.</summary>
     public readonly List<int> AllGrantedFeats = new();
@@ -278,8 +280,23 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
+        if (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount > 0)
+            foreach (int f in Combat.ForkStack.DueFeats(w, s, cls))      // wild shape by druid + hierophant level
+            {
+                plan.AllGrantedFeats.Add(f);
+                plan.GrantedFeats.Add(f);
+                s.Feats.Add(f);
+            }
         plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
-        plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
+        foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
+        {
+            plan.AllGrantedFeats.Add(f);
+            plan.GrantedFeats.Add(f);
+            s.Feats.Add(f);
+        }
+        plan.BonusFeatSlots = ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level);
+        plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
+        plan.BonusFeatSlots += plan.OwedBonusFeats;
 
         var feats = FeatTable(w);
         var have = new HashSet<int>(s.Feats);
@@ -309,7 +326,7 @@ public static partial class ProgressionRules
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
-                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
+                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) continue;
                 if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
@@ -330,7 +347,7 @@ public static partial class ProgressionRules
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
             bool isGeneral = IsGeneralFeat(w, s, f), isBonus = IsBonusFeat(w, cls, f, cc.Level);
-            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
+            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
             if (!isGeneral && !isBonus) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
@@ -343,6 +360,11 @@ public static partial class ProgressionRules
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
+        // A psion (the fork's own psionics) takes one discipline with its first level, and never a second.
+        var disciplines = Rules.ForkPsionics.Disciplines(w, cls);
+        if (chosen.Count(disciplines.Contains) > 1) plan.Errors.Add(new("feats", "Only one discipline can be chosen."));
+        else if (cc.Level == 1 && disciplines.Count > 0 && !chosen.Any(disciplines.Contains) && !have.Any(disciplines.Contains))
+            plan.Errors.Add(new("feats", "Choose a discipline."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
         if (onlyGeneral > general) plan.Errors.Add(new("feats", $"Only {general} general feat(s) can be chosen at this level."));
         if (onlyBonus > bonusSlots) plan.Errors.Add(new("feats", $"Only {bonusSlots} {ClassName(w, cls)} bonus feat(s) can be chosen at this level."));
@@ -354,6 +376,7 @@ public static partial class ProgressionRules
         {
             // Unused slots are only allowed when nothing is left to pick for them.
             int bonusUsed = onlyBonus + Math.Min(either, Math.Max(0, bonusSlots - onlyBonus));
+            plan.BonusFeatsUsed = bonusUsed;
             int generalUsed = onlyGeneral + (either - Math.Min(either, Math.Max(0, bonusSlots - onlyBonus)));
             bool generalLeft = plan.GeneralFeatChoices.Any(f => !withChosen.Contains(f));
             bool bonusLeft = plan.BonusFeatChoices.Any(f => !withChosen.Contains(f));
