@@ -21,18 +21,21 @@ public sealed record MergedHak(string Name, byte[] Data, IReadOnlyList<string> T
 /// </summary>
 public static class CepMerge
 {
-    const string TlkPlain = "owp_", TlkPack = "owx_", HakPrefix = "owm_";
+    const string TlkPlain = "owp_", TlkPack = "owx_", HakPrefix = "owm_", TlkWithPack = "owr_", TopPrefix = "owk_";
     const ushort TwoDa = 2017;
     /// <summary>The lines CEP's table has text on but PRC8 owns: the first, and the weapon descriptions the two projects share.</summary>
     const int SharedFrom = 30000, SharedTo = 30070;
+    /// <summary>The same for Project Q's table: the fighting style names both carry. PRC8's own merge takes Project Q's everywhere else.</summary>
+    const int PqSharedFrom = 20400, PqSharedTo = 20412;
+    const string PqTlk = "projectq";
 
     /// <summary>The hak of CEP's tables PRC8's own merge hak stands in for.</summary>
     static readonly (string CepHak, string ReadyHak)[] Ready = [("cep2_top_2_71", "prc8_cep271_mrg")];
 
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A talk table of CEP's, by its name; the merged table's name has room for twelve characters of it.</summary>
-    public static bool IsCepTlk(string name) => name.StartsWith("cep", StringComparison.OrdinalIgnoreCase) && name.Length <= 12;
+    /// <summary>A talk table of CEP's or Project Q's, by its name; the merged table's name has room for twelve characters of it.</summary>
+    public static bool IsCepTlk(string name) => Same(name, PqTlk) || (name.StartsWith("cep", StringComparison.OrdinalIgnoreCase) && name.Length <= 12);
 
     /// <summary>The name of the merged talk table for a CEP table, with or without the class and race pack.</summary>
     public static string TlkName(string cepTlk, bool pack) => (pack ? TlkPack : TlkPlain) + cepTlk.ToLowerInvariant();
@@ -45,7 +48,72 @@ public static class CepMerge
         return null;
     }
 
-    public static bool IsMergedHak(string name) => name.StartsWith(HakPrefix, StringComparison.OrdinalIgnoreCase);
+    /// <summary>A hak the converter made: merged tables of a CEP module (owm_), or the pack under a PRC8 module's own tables (owk_).</summary>
+    public static bool IsMergedHak(string name) =>
+        name.StartsWith(HakPrefix, StringComparison.OrdinalIgnoreCase) || IsTopHak(name);
+
+    /// <summary>The hak <see cref="BuildTopHak"/> makes.</summary>
+    public static bool IsTopHak(string name) => name.StartsWith(TopPrefix, StringComparison.OrdinalIgnoreCase);
+
+    // ---- a PRC8 module's own talk table, with the pack under it ----
+
+    /// <summary>The name the module's own talk table takes with the pack under it, or null when the name has no room.</summary>
+    public static string? WithPackName(string tlk)
+    {
+        string core = tlk.StartsWith("prc8_", StringComparison.OrdinalIgnoreCase) ? tlk[5..] : tlk;
+        return core.Length is > 0 and <= 12 ? TlkWithPack + core.ToLowerInvariant() : null;
+    }
+
+    public static bool IsWithPack(string tlk) => tlk.StartsWith(TlkWithPack, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The talk table one of <see cref="WithPackName"/> was made from, if it is installed.</summary>
+    public static string? WithPackOf(string tlk, Func<string, string?> findTlk)
+    {
+        if (!IsWithPack(tlk)) return null;
+        string core = tlk[TlkWithPack.Length..];
+        return new[] { "prc8_" + core, core }.FirstOrDefault(n => findTlk(n) != null);
+    }
+
+    /// <summary>
+    /// The pack's talk table with every line a module's own table (<paramref name="own"/>, built on PRC8's) changed
+    /// from <paramref name="prc8"/>. Where the pack changed the line too, the pack's stays (<paramref name="lost"/>).
+    /// </summary>
+    public static byte[] MergeUnder(byte[] pack, byte[] own, byte[] prc8, out int lost)
+    {
+        if (!IsTlk(pack) || !IsTlk(own) || !IsTlk(prc8)) throw new InvalidDataException("not a talk table");
+        long nPack = Count(pack), nOwn = Count(own), nPrc8 = Count(prc8);
+        int dropped = 0;
+        var result = Build(pack, Math.Max(nPack, nOwn), i =>
+        {
+            bool packChanged = !SameLine(pack, nPack, prc8, nPrc8, i);
+            bool ownChanged = i < nOwn && Used(own, i) && !SameLine(own, nOwn, prc8, nPrc8, i);
+            if (packChanged && ownChanged && !SameLine(own, nOwn, pack, nPack, i)) dropped++;
+            return ownChanged && !packChanged ? own : i < nPack ? pack : null;
+        });
+        lost = dropped;
+        return result;
+    }
+
+    static long Count(byte[] t) => Math.Min(U32(t, 12), (t.Length - TlkHeader) / TlkEntry);
+
+    /// <summary>The line's text and sound, empty past the end.</summary>
+    static (ReadOnlyMemory<byte> Sound, ReadOnlyMemory<byte> Text) Line(byte[] t, long count, long i)
+    {
+        if (i >= count) return (default, default);
+        long e = TlkHeader + i * TlkEntry;
+        long at = U32(t, 16) + U32(t, e + 28), size = U32(t, e + 32);
+        if (at + size > t.Length) size = 0;
+        var sound = t.AsMemory((int)e + 4, 16);
+        int end = sound.Span.IndexOf((byte)0);
+        return (end < 0 ? sound : sound[..end], t.AsMemory((int)at, (int)size));
+    }
+
+    static bool SameLine(byte[] a, long na, byte[] b, long nb, long i)
+    {
+        var (sa, ta) = Line(a, na, i);
+        var (sb, tb) = Line(b, nb, i);
+        return sa.Span.SequenceEqual(sb.Span) && ta.Span.SequenceEqual(tb.Span);
+    }
 
     // ---- talk table ----
 
@@ -55,23 +123,28 @@ public static class CepMerge
     static uint U32(byte[] b, long at) => BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan((int)at, 4));
 
     /// <summary>
-    /// <paramref name="ours"/> (PRC8's table, or the pack's) with every line CEP's table has text or a sound on,
+    /// <paramref name="ours"/> (PRC8's table, or the pack's) with every line CEP's (or, by <paramref name="name"/>, Project Q's) table has text or a sound on,
     /// except the lines PRC8 owns. Entries are copied as they are, bytes and all.
     /// </summary>
-    public static byte[] MergeTlk(byte[] ours, byte[] cep)
+    public static byte[] MergeTlk(byte[] ours, byte[] cep, string name = "cep")
     {
+        var (from, to) = Same(name, PqTlk) ? (PqSharedFrom, PqSharedTo) : (SharedFrom, SharedTo);
         if (!IsTlk(ours) || !IsTlk(cep)) throw new InvalidDataException("not a talk table");
-        long oursCount = Math.Min(U32(ours, 12), (ours.Length - TlkHeader) / TlkEntry);
-        long cepCount = Math.Min(U32(cep, 12), (cep.Length - TlkHeader) / TlkEntry);
-        long count = Math.Max(oursCount, cepCount);
+        long oursCount = Count(ours), cepCount = Count(cep);
+        return Build(ours, Math.Max(oursCount, cepCount), i =>
+            i < cepCount && i != 0 && (i < from || i > to) && Used(cep, i) ? cep
+            : i < oursCount ? ours
+            : i < cepCount && Used(cep, i) ? cep : null);
+    }
+
+    /// <summary>A talk table of <paramref name="count"/> lines, each copied whole from the table <paramref name="pick"/> gives (null: empty).</summary>
+    static byte[] Build(byte[] header, long count, Func<long, byte[]?> pick)
+    {
         var entries = new byte[count * TlkEntry];
-        using var strings = new MemoryStream(ours.Length + cep.Length / 4);
+        using var strings = new MemoryStream(header.Length);
         for (long i = 0; i < count; i++)
         {
-            byte[]? from = null;
-            if (i < cepCount && i != 0 && (i < SharedFrom || i > SharedTo) && Used(cep, i)) from = cep;
-            else if (i < oursCount) from = ours;
-            else if (i < cepCount && Used(cep, i)) from = cep;
+            byte[]? from = pick(i);
             if (from == null) continue;
             var entry = entries.AsSpan((int)(i * TlkEntry), TlkEntry);
             from.AsSpan((int)(TlkHeader + i * TlkEntry), TlkEntry).CopyTo(entry);
@@ -82,7 +155,7 @@ public static class CepMerge
             if (size > 0) strings.Write(from, (int)at, (int)size);
         }
         var result = new byte[TlkHeader + entries.Length + strings.Length];
-        ours.AsSpan(0, 12).CopyTo(result);
+        header.AsSpan(0, 12).CopyTo(result);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), (uint)count);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(16), (uint)(TlkHeader + entries.Length));
         entries.CopyTo(result, TlkHeader);
@@ -416,6 +489,66 @@ public static class CepMerge
             result.WriteTo(bytes, rebuild: true);
             string key = (pack ? "pack|" : "prc8|") + string.Join("|", ownHaks.Select(h => h.ToLowerInvariant()));
             string name = HakPrefix + System.Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(key)), 0, 6).ToLowerInvariant();
+            return new MergedHak(name, bytes.ToArray(), tables, conflicts, lost);
+        }
+        finally
+        {
+            foreach (var hak in open.Values) hak?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Turning the pack on in a PRC8 module whose haks <paramref name="above"/> its rules hak carry tables the pack
+    /// changed: each such table as the game shows it now (from the first of those haks) merged with the pack's,
+    /// PRC8's own table being where both started. Null when none of them carries such a table.
+    /// </summary>
+    public static MergedHak? BuildTopHak(IReadOnlyList<string> above, Func<string, string?> findHak)
+    {
+        var open = new Dictionary<string, ErfArchive?>(StringComparer.OrdinalIgnoreCase);
+        ErfArchive? Hak(string name)
+        {
+            if (!open.TryGetValue(name, out var hak)) open[name] = hak = findHak(name) is { } path ? ErfArchive.Open(path) : null;
+            return hak;
+        }
+        byte[]? From(IEnumerable<string> haks, string table)
+        {
+            foreach (var h in haks)
+                if (Hak(h) is { } hak && hak.Find(table, TwoDa) is { } item) return hak.Read(item);
+            return null;
+        }
+        try
+        {
+            var plain = Prc8Install.Haks;
+            var rules = plain.Select(h => Same(h, PackSwap.BaseHak) ? PackSwap.PackHak : h).ToArray();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = ErfArchive.FromBytes(EmptyHak());
+            var tables = new List<string>();
+            int conflicts = 0, lost = 0;
+            foreach (var h in above)
+            {
+                if (Hak(h) is not { } hak) continue;
+                foreach (var item in hak.Items.Where(i => i.Type == TwoDa).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    string table = item.Name.ToLowerInvariant();
+                    if (!seen.Add(table) || From(rules, table) is not { } rule) continue;
+                    byte[]? start = From(plain, table);
+                    if (start != null && start.AsSpan().SequenceEqual(rule)) continue;
+                    byte[] now = hak.Read(item);
+                    if (now.AsSpan().SequenceEqual(rule)) continue;
+                    int c, l = 0;
+                    if (IsList(table) && start != null) result.Add(table, TwoDa, MergeList(start, now, rule, out c));
+                    else result.Add(table, TwoDa, MergeTable(start, now, rule, out c, out l));
+                    tables.Add(table);
+                    conflicts += c;
+                    lost += l;
+                }
+            }
+            if (tables.Count == 0) return null;
+            using var bytes = new MemoryStream();
+            result.WriteTo(bytes, rebuild: true);
+            string key = "top|" + string.Join("|", above.Select(h => h.ToLowerInvariant()));
+            string name = TopPrefix + System.Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(key)), 0, 6).ToLowerInvariant();
+            tables.Sort(StringComparer.Ordinal);
             return new MergedHak(name, bytes.ToArray(), tables, conflicts, lost);
         }
         finally

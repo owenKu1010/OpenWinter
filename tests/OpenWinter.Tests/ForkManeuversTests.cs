@@ -1188,6 +1188,161 @@ public class ForkManeuversTests
         Assert.False(Marked(foe));
     }
 
+    // ------------------------------------------------------------------ the feats that better the maneuvers (PRC8's, the engine's rules)
+
+    const int WardFeat = 3253, ShieldChargeFeat = 3256, SlamFeat = 3257, AwesomeFeat = 5370, EmbraceFeat = 5177, ScorpionFeat = 5178;
+
+    static Scene Feats()
+    {
+        var s = Grapples();
+        var source = new MemorySource("fork maneuver feats");
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Spell Kind\n0  **** 3475 Grapple\n1  **** 19470 GrapplePin\n2  2822 3478 Trip\n3  27565 **** ShieldBash\n"
+            + "4  3253 **** ShieldWard\n5  3256 2345 ShieldCharge\n6  3257 2346 ShieldSlam\n7  5370 2340 AwesomeBlow\n8  5177 **** EarthsEmbrace\n9  5178 2338 ScorpionsGrasp\n"));
+        source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   BaseItem Trip Disarm Drop TwoHand Bash BashLight\n0  14 0 0 0 **** 3 1\n1  56 0 0 0 **** 4 0\n"));
+        source.Set(ResKey.Of("fork_grab", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Race Class Level Appearance HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip Hit Local\n"
+            + "0  5178 **** **** **** **** 2 -1 0 **** **** **** 14 OW_SCORPION_GRASP\n"));
+        s.W.Resources.AddFirst(source);
+        return s;
+    }
+
+    static ScriptedDice Then(params int[] first) => new(1, first.Concat(Enumerable.Repeat(1, 60)).ToArray());
+
+    [DataFact]
+    public void ShieldWardAddsTheShieldToTouchAcAndToResistingTheManeuvers()
+    {
+        using var s = Feats();
+        var foe = s.Foe(1.2f, 0);
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        int Touch() => s.Combat.TouchArmor(s.Combat.Rules.Context(foe, s.Pc, null, false, s.Combat.Dice));
+        int touch = Touch(), held = s.Combat.BodyCheck(s.Pc, true), push = s.Combat.BodyCheck(s.Pc, false), resist = s.Combat.GrappleBonus(s.Pc, resisting: true), grab = s.Combat.GrappleBonus(s.Pc);
+        int shield = CreatureRules.ShieldBaseAC(s.W, s.Pc), rush = s.Combat.BodyCheck(s.Pc, true, strengthOnly: true, move: ForkBodyMods.BullRush);
+        Assert.True(shield > 0);
+
+        s.Pc.Feats.Add(WardFeat);
+        Assert.Equal(shield, s.Combat.ShieldWard(s.Pc));
+        Assert.Equal(touch + shield, Touch());
+        Assert.Equal(held + shield, s.Combat.BodyCheck(s.Pc, true));
+        Assert.Equal(rush + shield, s.Combat.BodyCheck(s.Pc, true, strengthOnly: true, move: ForkBodyMods.BullRush));
+        Assert.Equal(push, s.Combat.BodyCheck(s.Pc, false));                               // making the check: nothing
+        Assert.Equal(resist + shield, s.Combat.GrappleBonus(s.Pc, resisting: true));
+        Assert.Equal(grab, s.Combat.GrappleBonus(s.Pc));
+
+        s.Pc.Equipment.Remove(EquipSlot.LeftHand);
+        Assert.Equal(0, s.Combat.ShieldWard(s.Pc));                                       // no shield, no ward
+        s.Classic();
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        Assert.Equal(0, s.Combat.ShieldWard(s.Pc));
+    }
+
+    [DataFact]
+    public void AShieldChargeTripsOnAHitAndAShieldSlamDazes()
+    {
+        using var s = Feats();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.Equal("You need a light or heavy shield for that.", s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.ShieldCharge, foe));
+        Assert.NotNull(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.ShieldSlam, foe));
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        Assert.Null(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.ShieldSlam, foe));
+
+        // The shield hits (18), then the free trip, no touch: the same rolls, and the weaker one falls.
+        foe.Abilities[NwRules.AbilityStr] = foe.Abilities[NwRules.AbilityDex] = 3;
+        foe.InCombat = false;
+        s.Combat.Dice = Then(18);
+        Assert.True(s.Combat.ShieldChargeAttack(s.Pc, foe, slam: false));
+        Assert.True(Down(foe));
+        Assert.True(foe.CurrentHitPoints < 500);
+        foe.Effects.Clear();
+        foe.InCombat = false;
+        s.Combat.Dice = Then(2);
+        Assert.False(s.Combat.ShieldChargeAttack(s.Pc, foe, slam: false));                // a miss: no trip
+        Assert.False(Down(foe));
+
+        // Shield Slam, the full-round action: dazed on a failed Fortitude save, and no trip.
+        int effects = foe.Effects.Count;
+        foe.InCombat = false;
+        s.Combat.Dice = Then(18);
+        Assert.True(s.Combat.ShieldChargeAttack(s.Pc, foe, slam: true, charging: false));
+        Assert.True(foe.Effects.Count > effects);
+        Assert.False(Down(foe));
+        Assert.Equal(10 + s.Pc.TotalLevel / 2 + CreatureRules.AbilityModifier(s.W, s.Pc, NwRules.AbilityStr), s.Combat.ShieldSlamDc(s.Pc));
+        foe.Race = CombatK.RaceUndead;
+        Assert.True(s.Combat.SlamImmune(foe, s.Pc));
+    }
+
+    [DataFact]
+    public void AnAwesomeBlowKnocksASmallerCreatureAwayAndDown()
+    {
+        using var s = Feats();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.NotNull(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.AwesomeBlow, foe)); // the same size
+        foe.Size = s.Pc.Size - 1;
+        Assert.Null(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.AwesomeBlow, foe));
+        foe.InCombat = false;
+        s.Combat.Dice = Then(19);
+        Assert.True(s.Combat.AwesomeBlow(s.Pc, foe));
+        Assert.True(Down(foe));
+        Assert.True(foe.CurrentHitPoints < 500);
+        foe.Effects.Clear();
+        foe.InCombat = false;
+        s.Combat.Dice = new ScriptedDice(1, new[] { 15 }.Concat(Enumerable.Repeat(20, 60)).ToArray());   // it saves: stays on its feet
+        Assert.False(s.Combat.AwesomeBlow(s.Pc, foe));
+        Assert.False(Down(foe));
+    }
+
+    [DataFact]
+    public void EarthsEmbraceLeavesThePinnerOpenToOthers()
+    {
+        using var s = Feats();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var third = s.Spawn(0, 1.2f);
+        s.Enemies(third, s.Pc);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        Assert.True(s.Combat.ChooseGrapple(s.Pc, GrappleOption.Pin));
+        s.Roll(20, 1);
+        Assert.True(s.Combat.GrappleAct(s.Pc));
+        Assert.Same(s.Pc, s.Combat.PinnedBy(foe));
+        Assert.Equal(0, s.Combat.GrappleArmor(s.Pc, third));
+        s.Pc.Feats.Add(EmbraceFeat);
+        Assert.Equal(-4, s.Combat.GrappleArmor(s.Pc, third));
+        Assert.Equal(0, s.Combat.GrappleArmor(s.Pc, foe));                                 // not against the one it holds
+    }
+
+    [DataFact]
+    public void ScorpionsGraspGrabsWithABlowAndLetsAOneHandedWeaponGo()
+    {
+        using var s = Feats();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        s.Pc.Feats.Add(ScorpionFeat);
+        var dagger = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Dagger));
+        Assert.Equal(GrappleHitLight, s.Combat.GrabHitKind(s.Pc, dagger, false));
+        s.Roll(20, 1);
+        Assert.False(s.Combat.ImprovedGrab(s.Pc, foe, dagger, GrappleHitLight));          // off: no grab
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, ScorpionFeat, GameObject.InvalidId));
+        Assert.Equal(1, s.Pc.Locals.Ints.GetValueOrDefault(CombatSystem.ScorpionLocal));
+        s.Roll(20, 1, 1, 1, 1);
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, dagger, GrappleHitLight));
+        Assert.True(s.Combat.IsGrappling(s.Pc));
+        Assert.Same(dagger, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));         // a light weapon stays in hand
+        s.W.System<GrappleSystem>().Release(s.Pc);
+
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Roll(20, 1, 1, 1, 1);
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, sword, GrappleHitOneHanded));
+        Assert.False(s.Pc.Equipment.ContainsKey(EquipSlot.RightHand));                      // the hand that grabs lets go
+        s.W.System<GrappleSystem>().Release(s.Pc);
+
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, ScorpionFeat, GameObject.InvalidId));
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(CombatSystem.ScorpionLocal));
+    }
+
+    const int GrappleHitLight = 4, GrappleHitOneHanded = 8;
+
     // ------------------------------------------------------------------ what race, feats and form add (fork_bodymod, fork_charge)
 
     const int BuildFeat = 9200, TripperFeat = 9201, RhinoFeat = 9202, RecklessFeat = 9203, PounceFeat = 9204, LightPounceFeat = 9205, PairFeat = 9206, PowerfulFeat = 9207;

@@ -59,7 +59,7 @@ public class SoulknifeTests
         rules.Context(c, target, weapon, false, new ScriptedDice(1, 10));
 
     [DataFact]
-    public void TheBladeGainsOnePerFourLevelsUpToFive()
+    public void TheBladeGainsOnePerFourLevelsAndOnePerFiveInEpic()
     {
         var (f, pc, w, rules) = Setup(3); using var _ = f;
         var blade = Blade(w, pc);
@@ -71,7 +71,7 @@ public class SoulknifeTests
         pc.Classes[0].Level = 20;
         Assert.Equal(5, rules.Enhancement(Hit(rules, pc, foe, blade)));
         pc.Classes[0].Level = 30;
-        Assert.Equal(5, SoulknifeRules.Bonus(w, pc));
+        Assert.Equal(7, rules.Enhancement(Hit(rules, pc, foe, blade)));
     }
 
     [DataFact]

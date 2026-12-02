@@ -23,7 +23,7 @@ public static class SoulknifeRules
     /// <summary>The blade's tag. It begins as PRC8's mind blade does, so PRC8's throw and psychic strike still take it until the fork's own are made.</summary>
     public const string BladeTag = "prc_sk_mblade_zhsk";
     public const string PowerTag = "ZH_SOULKNIFE";
-    public const int BladeHardness = 10, BladeHitPoints = 10, MaxBonus = 5;
+    public const int BladeHardness = 10, BladeHitPoints = 10;
     const int Permanent = 2, ShortSword = 0, Longsword = 1, BastardSword = 3;
     /// <summary>The base item a thrown mind blade takes (throwing axe): the script turns the blade in the hand into it and back.</summary>
     public const int ThrownBlade = 63;
@@ -36,6 +36,7 @@ public static class SoulknifeRules
         (3619, FeatEpicSpecialization), (3621, 0), (3622, FeatWeaponOfChoice),
         (3604, FeatThrow), (3605, FeatPsychicStrike), (3610, FeatKnifeToTheSoul), (3620, FeatMultipleThrow), (3607, FeatShape), (3609, FeatBladewind),
         (3606, FeatFreeDraw), (3608, FeatEnhancement),
+        (3613, 0),   // PRC8's Epic Soulknife marker: the epic progression is the engine's own
     ];
 
     /// <summary>PRC8 feats that go once the fork's feat beside them is made: Knife to the Soul's two die radials.</summary>
@@ -48,8 +49,13 @@ public static class SoulknifeRules
     /// <summary>Soulknife levels (fork_classfeat.2da by the Mind Blade feat).</summary>
     public static int Level(World w, Creature c) => DervishRules.Level(w, c, FeatMindBlade);
 
-    /// <summary>The mind blade's enhancement bonus: +1 at 4th level and each four levels after, +5 at most.</summary>
-    public static int Bonus(World w, Creature c) => Math.Min(MaxBonus, Level(w, c) / 4);
+    /// <summary>
+    /// The mind blade's enhancement bonus: +1 at 4th level and each four levels after, up to +5 at 20th; an epic soulknife
+    /// gains +1 more at 25th and each five levels after (Expanded Psionics Handbook, epic soulknife).
+    /// </summary>
+    public static int Bonus(World w, Creature c) => BonusAt(Level(w, c));
+
+    public static int BonusAt(int level) => level <= 20 ? level / 4 : 5 + (level - 20) / 5;
 
     /// <summary>The item is a mind blade (whoever holds it).</summary>
     public static bool IsBladeItem(Item? item) => item != null && item.Tag.Equals(BladeTag, StringComparison.OrdinalIgnoreCase);
@@ -167,8 +173,10 @@ public static class SoulknifeRules
         c.Locals.Ints.TryGetValue(name, out int v) ? v : Skin(c)?.Locals.Ints.GetValueOrDefault(name) ?? 0;
 
     /// <summary>What the abilities may be worth in all: nothing without the feat.</summary>
-    public static int Budget(World w, Creature c) => !Owns(w, c, FeatEnhancement) ? 0
-        : Level(w, c) switch { >= 18 => 4, >= 14 => 3, >= 10 => 2, >= 6 => 1, _ => 0 };
+    public static int Budget(World w, Creature c) => !Owns(w, c, FeatEnhancement) ? 0 : BudgetAt(Level(w, c));
+
+    /// <summary>+1 at 6th, 10th, 14th and 18th level; an epic soulknife gains +1 more at 22nd and each four levels after.</summary>
+    public static int BudgetAt(int level) => level < 6 ? 0 : (level - 2) / 4;
 
     /// <summary>The abilities in force: those chosen, as far as the level still pays for them (bits from the first on).</summary>
     public static int Chosen(World w, Creature c)

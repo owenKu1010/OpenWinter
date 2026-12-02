@@ -141,7 +141,7 @@ public sealed partial class CombatSystem
         if (a.Target is not Creature t) return 10;
         var p = CreatureRules.ArmorClass(_world, t, a.Attacker);
         int dex = a.TargetDeniedDex ? Math.Min(0, p.Dex) : p.Dex, dodge = a.TargetDeniedDex ? 0 : p.Dodge;
-        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + ForkManeuvers.ArmorModifier(_world, a);
+        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + ForkManeuvers.ArmorModifier(_world, a) + ShieldWard(t);
     }
 
     /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
@@ -156,7 +156,8 @@ public sealed partial class CombatSystem
                 (ability, which) = (dexterity, NwRules.AbilityDex);
         }
         return ability + 4 * (ManeuverSize(c, move) - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0)
-            + ForkClassRules.AbilityCheck(_world, c, which, rolled: true) + ForkBodyMods.Bonus(_world, c, move, defending);
+            + ForkClassRules.AbilityCheck(_world, c, which, rolled: true) + ForkBodyMods.Bonus(_world, c, move, defending)
+            + (defending ? ShieldWard(c) : 0);
     }
 
     /// <summary>The creature's size for a maneuver's checks and limits: a size larger with a powerful build (fork_bodymod.2da, Size).</summary>
@@ -284,7 +285,7 @@ public sealed partial class CombatSystem
         int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, false) + (how?.Bonus ?? 0);
         // Something that isn't a melee weapon is defended bare-handed, at -4 more.
         var held = melee ? item : null;
-        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true);
+        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
         bool won = roll + bonus > theirs;
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");

@@ -23,14 +23,15 @@ $docs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Neverwinter Nig
 $box = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Temp\ow-verify'
 $user = "$box\user"
 if (-not $Out) { $Out = "$repo\out\verify\$Name-$(Get-Date -Format 'MMdd-HHmmss')" }
-# One client at a time: a windowed Godot, the released client or the original game stops us.
+# One client at a time: a windowed Godot (the bare project manager, no arguments, does not count), the released client or the original game stops us.
 $busy = Get-CimInstance Win32_Process | Where-Object {
-    ($_.Name -like 'Godot_v4*' -and $_.CommandLine -notmatch '--headless') -or $_.Name -in 'OpenWinter.exe', 'nwmain.exe' }
+    ($_.Name -like 'Godot_v4*' -and $_.CommandLine -notmatch '--headless' -and $_.CommandLine -notmatch '^\s*"[^"]*"\s*$') -or $_.Name -in 'OpenWinter.exe', 'nwmain.exe' }
 if ($busy) { Write-Output "GUARD: another client is running: $($busy.ProcessId -join ', ')"; exit 97 }
 
 New-Item -ItemType Directory -Force $Out, "$box\config", "$box\appdata", "$box\localappdata", "$box\userdata", "$user\modules", "$user\localvault", "$user\saves" | Out-Null
 
 Add-Type -Namespace OwVerify -Name Native -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool CreateHardLink(string link, string target, IntPtr sa);'
+if (-not (Test-Path "$user\hak\.copies")) { Remove-Item "$user\hak" -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force "$user\hak" | Out-Null; New-Item "$user\hak\.copies" -ItemType File | Out-Null }   # one-time: drop old hard links
 foreach ($sub in 'hak', 'tlk', 'override', 'development', 'portraits') {
     $src = "$docs\$sub"
     if (-not (Test-Path $src)) { continue }
@@ -40,7 +41,8 @@ foreach ($sub in 'hak', 'tlk', 'override', 'development', 'portraits') {
         if ($cur -and $cur.Length -eq $f.Length -and $cur.LastWriteTimeUtc -eq $f.LastWriteTimeUtc) { continue }
         if ($cur) { [IO.File]::Delete($dst) }
         [IO.Directory]::CreateDirectory((Split-Path $dst -Parent)) | Out-Null
-        if (-not [OwVerify.Native]::CreateHardLink($dst, $f.FullName, [IntPtr]::Zero)) { Copy-Item -LiteralPath $f.FullName $dst }
+        # hak files are real copies: a hard link would hold the real hak open and block the build that rewrites it
+        if ($sub -eq 'hak' -or -not [OwVerify.Native]::CreateHardLink($dst, $f.FullName, [IntPtr]::Zero)) { Copy-Item -LiteralPath $f.FullName $dst }
     }
 }
 Copy-Item "$docs\modules\$Module" "$user\modules\$Module" -Force   # a real copy

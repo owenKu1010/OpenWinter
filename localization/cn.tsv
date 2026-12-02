@@ -4968,3 +4968,44 @@ PRC8's version or the new one, system by system. Choose before you enter; saved 
 This module sets this system itself.	本模组自行设定了这套系统。
 Where a new system replaces one of PRC8's, choose which of the two a new game plays.	新系统替换了 PRC8 的某套系统时，选择新游戏用哪一个。
 These apply to a new game while the rules on the character selection screen are PnP; the classic rules always play PRC8's. A saved game keeps its own. In multiplayer the host's settings decide.	仅当角色选择画面的规则为 PnP 时对新游戏生效；经典规则一律用 PRC8 版。存档保留自己的选择。联机时以主机设置为准。
+# 职业规划器（client/UI/CharGen/ClassPlannerWindow.cs）
+Class planner	职业规划器
+Class planner  —  new character	职业规划器  —  新角色
+Class planner  —  {0}	职业规划器  —  {0}
+Plan	计划
+Plan name	计划名称
+Start over	重新开始
+Save plan	保存计划
+Load plan	读取计划
+No saved plans yet.	还没有保存的计划。
+The plan can't be read.	这个计划文件读不了。
+Working it out…	正在计算…
+Targets	目标职业
+Lv {0}	{0} 级
+Built on a refused level	建立在不合规定的等级上
+Not allowed yet	还不符合规定
++  Add a level	+  加一级
+Choose its class	选择这一级的职业
+Repeat	再来一级
+Add another level of this class after this one, with the same skills.	在这一级后面再加一级同职业，技能照抄。
+The character is level {0} now; this plan was made at level {1}.	角色现在是 {0} 级，这个计划是在 {1} 级时做的。
+Recommend	推荐
+Fill this level from the class package.	按职业套组把这一级填满。
+Fix the levels before this one first.	先把前面的等级改到合规定。
+Pin	钉选
+Pinned	已钉选
+Pin as a target: see what it still needs and the earliest level.	钉选为目标：显示还缺什么、最早第几级能进。
+Pin a class from the class list to see what it still needs and from which level it can be taken.	在职业清单里钉选一个职业，就能看到还缺什么、从第几级起能进。
+The class table changed since this plan was saved (was {0}). Pin the class again.	保存计划后职业表改过了（原来是 {0}）。请重新钉选。
+Earliest: level {0}	最早：{0} 级
+Not reached in this plan	这个计划内进不了
+No sooner than level {0} (rough lower bound)	最快也要 {0} 级（粗估下限）
+(check yourself)	（需自行确认）
+Script conditions: not checked by the planner; read the class's description.	脚本条件：规划器不检查，请看职业说明。
+A new character has no script variables yet, so script conditions may be stricter in play.	新角色还没有脚本变量，实际游戏中的脚本条件可能更严。
+At the end of the plan	计划排完时
+Level {0}: {1}	{0} 级：{1}
+BAB {0}   Fort {1}   Ref {2}   Will {3}	基本攻击 {0}   强韧 {1}   反射 {2}   意志 {3}
+PRC8 scripts may take a level back when it is gained (for example too many choices); the planner can't foresee that.	PRC8 的脚本可能在升级时撤回某一级（例如选项选太多），规划器无法预知。
+Plan levels	规划等级
+Lay out your next levels and see when a prestige class can be taken.	预先排好接下来的等级，看看进阶职业第几级能进。

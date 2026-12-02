@@ -50,6 +50,7 @@ public partial class Main : Node3D
         var a = OS.GetCmdlineUserArgs();
         for (int i = 0; i < a.Length; i++)
             if (a[i].StartsWith("--")) _args[a[i][2..]] = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : "true";
+        OpenWinter.Client.Rendering.ForkShaderGlobals.Ensure(); // before any material compiles
 
         if (_args.TryGetValue("verify-module-content", out var moduleProbeDir))
         {

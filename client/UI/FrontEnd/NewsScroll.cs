@@ -22,6 +22,10 @@ public partial class NewsScroll : VBoxContainer
     /// <summary>Newest first: (version, date, highlights). Older releases are on the GitHub releases page.</summary>
     public static readonly (string Version, string Date, string[] Items)[] Changelog =
     {
+        ("v0.2.0-zh.10", "2026-12-03", new[]
+        {
+            "修正：进游戏后地面出现大片绿色色块（zh.8、zh.9 都有）。",
+        }),
         ("v0.2.0-zh.9", "2026-12-03", new[]
         {
             "临时更新：建角的「已完善职业」「已完善种族」分页补齐，魂之弓、盗法者和新增种族现在都列得到。",
