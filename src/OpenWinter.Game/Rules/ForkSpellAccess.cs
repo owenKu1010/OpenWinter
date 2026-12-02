@@ -36,13 +36,22 @@ public static partial class CreatureRules
     public static int SpellLevelFor(World w, Creature c, int cls, int spell)
     {
         int own = SpellLevelForClass(w, cls, spell);
-        return own >= 0 ? own : AccessLevel(w, c, cls, spell);
+        if (own >= 0) return own;
+        int access = AccessLevel(w, c, cls, spell);
+        return access >= 0 ? access : ForkSpellLists.ExtraLevel(w, c, cls, spell);
     }
 
     /// <summary>The spells of a level the class can learn: its own list, then what the creature's feats open to it.</summary>
     public static IEnumerable<int> ClassSpellsFor(World w, Creature c, int cls, int level, int school = -1)
     {
         var own = Progression.ProgressionRules.ClassSpells(w, cls, level, school);
+        // Chosen domains, fork_spelllist and spells picked off the list (ForkSpellLists).
+        var extra = ForkSpellLists.ExtraSpells(w, c, cls, level);
+        if (extra.Count > 0)
+        {
+            var mine = own.ToList();
+            own = mine.Concat(extra.Where(s => !mine.Contains(s)));
+        }
         if (!TakesAccess(w, cls) || !AccessColumns(w, c).Any()) return own;
         var other = new List<int>();
         int rows = w.Resources.TwoDA("spells").RowCount;

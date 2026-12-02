@@ -49,6 +49,9 @@ public static class ForkDragons
     static int Value(World w, Creature c, string column) =>
         Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, column, 0) : 0;
 
+    /// <summary>The sorcerer caster level of its age (the Caster column; 0 none): see <see cref="ForkExtraCasterLevels"/>.</summary>
+    public static int InnateCasterLevel(World w, Creature c) => Value(w, c, "Caster");
+
     /// <summary>The age category, 0 wyrmling to 11 great wyrm, or -1 for anything but a true dragon.</summary>
     public static int Age(World w, Creature c) => Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, "Age", 0) : -1;
 

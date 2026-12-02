@@ -82,6 +82,28 @@
 | `OpenWinter.TakeOverConcentration` | 接手的生物、原来维持的生物 | 1＝接过来了（法术的效果不动），0＝原来的没在维持或接手的已死 |
 | `OpenWinter.RemoveTaggedEffects` | 物件、标签、施加者（无效＝不限） | 移除了几个效果（连同链接的）。两套规则都有 |
 | `OpenWinter.SpellComponent` | 法术号、要什么（1 昂贵材料成分的金额、2 经验成分） | 金额或经验，0＝没有（读 fork_spellcomp） |
+| `OpenWinter.Interfere` | 物件、标签、半径（尺，0＝拿掉；标签 "" 且 0＝全拿掉）、干扰什么（1 施法、2 表演、3 两者）、对谁（0 其他所有生物、1 它的敌人、2 邪恶生物）、被干扰者掷的技能、难度、加不加法术环数、拥有者对抗掷的技能（−1＝无）、只干扰听得见的 | 1＝好了，0＝不行（见“施法干扰”） |
+| `OpenWinter.InterferenceCheck` | 生物、种类（1 施法、2 表演）、法术号、法术环数 | 1＝被附近的光环干扰（失败），0＝没事。表演脚本自己问 |
+| `OpenWinter.Ward` | 拥有者、标签、半径（尺，0＝拿掉；标签 "" 且 0＝全拿掉）、种族（−1 任何）、生命骰少于几（0 不限）、阵营（0 任何、1 邪恶、2 非善良、3 善良、4 非邪恶）、只挡召唤生物、脚本 | 1＝好了（见“不能自愿进入的范围”） |
+| `OpenWinter.WardBars` | 拥有者、标签、生物 | 1＝这个范围挡它 |
+| `OpenWinter.SensedDirection` | 生物 | 它最后感知到的法术或跳跃在哪个方向（东、西北……；这＝就在身上） |
+| `OpenWinter.QueueCastTarget` | 施法者、目标（无效物件＝清掉） | 无。给它下一次施法多指定一个目标（见“多目标施法”） |
+| `OpenWinter.CastTargetCount` | 施法号 | 施法者在第一个目标之外挑了几个；−1＝没给清单（照旧由脚本挑） |
+| `OpenWinter.CastTarget` | 施法号、第几个（从 0 起）、彼此距离上限（尺，0＝不限） | 这一道射线或次要目标打谁：挑的那个；清单不够、那个不在或死了、离第一个目标超过上限＝第一个目标；没给清单＝无效物件 |
+| `OpenWinter.NextSpellDamage` | 生物、数值（0＝清掉）、轮数（0＝用掉为止） | 无。它下一个造成伤害的法术，对每个目标多这么多伤害（见“下个法术加伤”） |
+| `OpenWinter.DetectAlignment` | 看的人、目标、轴（0 守序／混乱，1 善良／邪恶） | 侦测阵营看到的 ALIGNMENT_*（面具等，见“侦测看到的阵营与狡诈魔法”）；不是生物＝−1 |
+| `OpenWinter.CanDivine` | 预言的施法者、目标、施法者等级（0＝他正施的法术）、法术的施法者（无效对象＝看目标本身） | 1 预言有效，0 被挡 |
+| `OpenWinter.WildEmpathy` | 用的人、目标、是否赶时间（TRUE＝整轮动作，−10） | 3.5 野性共鸣：成功后目标的态度（1 敌对～5 乐于帮忙）；0 不能对它用（或经典规则），−1 今天已对它试过（见“野性共鸣与跟动植物说话”） |
+| `OpenWinter.NatureTalk` | 说话的人、动物或植物、问题（1 附近的生物，2 危险，3 水，4 陷阱） | 它的回答（简体中文）；不能说话＝空字串 |
+| `OpenWinter.StartSong` | 歌者、歌（fork_song 列） | 1 开始；0 没这首歌；−1 没有次数；−2 不会唱（专长、歌唱等级、表演级数）；−3 被沉默；−4 耳聋失败（次数已花）；−5 已在唱（见“吟唱”） |
+| `OpenWinter.StopSong` | 歌者、歌（−1＝全部） | 1 停了，0 没在唱 |
+| `OpenWinter.SongRefrain` | 歌者、歌 | 副歌：迅捷动作＋再花一次；结果同 StartSong |
+| `OpenWinter.SongList` | 歌者 | 正在唱的歌，旧的在前，“列,列”；没有＝空字串 |
+| `OpenWinter.SongHears` | 歌者、听的人、歌 | 1 听得到（范围内、同区域、两边都没被沉默、听的人不聋） |
+| `OpenWinter.SongUses` | 歌者、次数池（空＝BARDIC） | 今天剩几次 |
+| `OpenWinter.SongLevel` | 歌者、次数池（空＝BARDIC） | 歌唱等级（池里各职业等级相加） |
+| `OpenWinter.SpellRite` | 施法者、法术号 | 0 能施放，1 不是这个法术要的天界生物，2 破了节制（读 fork_component，只有 PnP） |
+| `OpenWinter.CountsAsCelestial` | 生物、种类（ARCHON、CELESTIAL、ELADRIN、GUARDINAL） | 1＝施法成分上算这种天界生物 |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -188,6 +210,90 @@ PHB 3.5：侦测魔法、侦测邪恶、侦测死灵之类穿得过薄墙，被 
 - 存在生物的局部变量里，随存档、换区、换服保留；休息、死亡都不清（书上只给持续时间）。死掉的生物不会触发。要清由脚本用 OW_ContingencyEnd。
 - 限制：被指定的那个法术照常生效（触发的法术先生效）；记住的地点用区域物件号，读档后区域号变了就改放在自己身上。
 
+### 施法干扰（Interfere）
+
+《完全奥术》乐之追寻者的死咒咏赞、死亡挽歌，《崇善之书》星之歌者的神圣之音一类。只在 PnP 规则下有。
+
+- 脚本用 OW_Interfere 在物件身上登记光环（按标签，同标签取代）：半径、干扰施法还是表演、对谁、被干扰者掷什么技能、难度、加不加法术环数、拥有者掷什么技能来对抗（掷出来的加进难度）、是不是只干扰听得见的（聋或被沉默的不受影响）。
+- 施法（含类法术能力、灵能，不含物品、假施法）在引导结束、反制之后、生效之前，引擎对每个够得到的光环问一次；失败就失去法术（照常花掉），施法者收到讯息。
+- 表演（吟唱、诗歌）由它自己的脚本调用 OW_InterferenceCheck(生物, OW_INTERFERE_PERFORM)。
+- 检定前发事件 OW_ON_INTERFERE，跳过＝这次不干扰。
+- 存在拥有者的局部变量里（OW_INTERF_TAGS、OW_INTERF_ 接标签），随存档保留；拥有者要活着、在同一区域的半径内。
+
+### 不能自愿进入的范围（Ward）
+
+《崇善之书》天界秘奥师 10 级的光环（少于 10 生命骰的不死生物不能进入，第 56 页）、PHB 3.5 防护邪恶法阵挡非善良召唤生物（第 249 页）一类。
+
+- 脚本用 OW_Ward 在物件身上登记（按标签，同标签取代）：半径（尺）、挡谁（种族、生命骰少于几、阵营、是否只挡召唤生物）、进入脚本。拥有者自己与它的跟班不挡。范围跟着拥有者走。
+- PnP：被挡的生物从范围外走进范围内的那一步不会发生；脚本移动（寻路）就此失败，算被拥有者挡住（OnBlocked），AI 可以改走别处。已经在里面的可以在里面走动、走出去。寻路本身还不把范围当成不可走（会走到边上才停）。
+- 两套规则：每秒检查一次，被挡的生物新出现在范围里（拥有者走过去把它包进来、被召唤或传送到里面；经典规则下也包括自己走进来）时，对它发事件 OW_ON_WARD_INSIDE（TAG、OWNER），并以它为 OBJECT_SELF 跑登记的脚本，脚本里它身上的字符串 OW_WARD_TAG 与物件 OW_WARD_OWNER 是哪个范围（例如驱散被带进来的召唤生物）。经典规则不挡路，只有这个事件。
+- 存在拥有者的局部变量里（OW_WARD_TAGS、OW_WARD_ 接标签），随存档保留；拥有者要活着。
+
+### 多目标施法（CastTarget）
+
+灼热射线的几道射线分给 30 尺内不同目标（PHB 3.5 第 274 页），《完全奥术》分裂射线多出的那道、连锁法术的次要目标，由施法者自己挑。只在 PnP 规则下有。
+
+- 玩家的施法请求（客户端 `cast-spell`）可带 `targets`：第一个目标之外的物件号清单。脚本在下令施法前用 OW_QueueCastTarget 逐个指定，这次施法开始时取走。
+- 施法开始时检查：要跟施法者在同一区域、不能是物品，最多 16 个；跟这次施法一起记下（施法号）。
+- 法术脚本用 OW_CastTarget(施法号, n, 尺) 取第 n 道射线或次要目标：清单里第 n 个；清单不够（玩家按 Esc＝其余都打第一个）、那个不在或死了、离第一个目标超过给的尺数，就是第一个目标。空清单也算有给。
+- 没给清单：OW_CastTarget 回无效物件、OW_CastTargetCount 回 −1，脚本照旧自己挑（首要目标，死了换 30 尺内下一个敌人）。经典规则一律不记清单。
+- 还没做：客户端选完第一个目标后继续点选的介面；目前只有请求字段与脚本指定。
+
+### 施法前检查（PreCast）
+
+引擎自己做 3.5 的施法前检查，不 include PRC（x2_inc_spellhook 的 X2PreSpellCastCode）的新法术脚本也照样有。只在 PnP 规则下有；模块整数 OW_PRECAST_OFF = 1 关掉（保留 PRC 那份的模块用）。
+
+- 时机：引导结束、反制与其他失败之后、花掉法术位之前；物品（卷轴、魔杖自带成分）与假施法不问。
+- 擒抱（本引擎的擒抱任一方，或 PRC8 的 IsGrappled；PHB 3.5 第 156 页）：有姿势成分的法术不能施放，除非加了法术定身；其余要专注检定 DC 20＋法术环级。失败＝失去法术。施法时间超过一个标准动作的限制还没做。
+- 昂贵成分（fork_spellcomp；PHB 3.5 第 174 页）：要有那么多金币与经验，经验不能扣到掉级；不够＝不施放、法术位留着。施放了就扣掉。
+- 《崇善之书》第六章的成分（fork_component）：亚空神族（ARCHON）、天界（CELESTIAL）、爱剌天族（ELADRIN）、盖丁天族（GUARDINAL）成分＝只有这种生物能施放；天界成分四种都算。生物算哪种：外观（fork_subtype 或外观名，同 ForkRaceGaps）、生物整数 OW_COMPONENT_ 加种类＝1、或 fork_compcaster 一列（Component Race Class Level Feat，填了的都要符合；天界秘奥师 2 级“如同亚空神族”、星之歌者“如同爱剌天族”、复活殉道者都这样填）。节制（ABSTINENCE）：身上有属性伤害、属性吸取或负向等级（包括先前圣化法术的牺牲）、或生物整数 OW_ABSTAIN_BROKEN 不为 0（模块脚本在破戒时设、满一周后清）就不能施放。不符合＝不施放、法术位留着。牺牲（SACRIFICE）：法术脚本跑完后，施法者受 Dice 个 Die 面骰的属性伤害（Ability 0～5，超自然、永久，像别的属性伤害一样治）、或生命伤害（Ability 6）；Death＝1 施法者死亡（可复活）。效果标签 OW_SACRIFICE。
+- 最后发事件 OW_ON_PRECAST，跳过＝失去法术（模块自己的检查）。
+- 通过检查的那次施法，法术脚本跑的时候施法者身上 OW_PRECAST_DONE＝法术号；ow_inc 的 OW_PreCastDone() 回 TRUE。PRC 的 X2PreSpellCastCode 可以据此跳过重复的擒抱专注等（要 PRC 那边改脚本）。
+
+### 下个法术加伤（NextSpellDamage）
+
+炼狱后裔的“打击法术”（《惊骇英雄》第 102–103 页：自由动作，下一个法术多“职业等级＋魅力调整值”伤害）一类。两套规则都有。
+
+- 施法者身上整数 OW_NEXT_SPELL_DAMAGE＝多几点；OW_NEXT_SPELL_DAMAGE_UNTIL（有的话）＝规则时间第几秒后作废。脚本可以直接写前者，或用 OW_NextSpellDamage(生物, 数值, 轮数) 两个一起写。
+- 施法者第一个有伤害经过引擎的法术（效果带法术号）把它用掉；之后 12 秒内，这个法术对每个目标的第一笔伤害多这么多，伤害类型跟那一笔一样（火焰就是火焰）。每个目标只加一次。
+- 没有法术号的伤害（武器、脚本延后下的命令）与治疗不会用掉它。
+
+### 侦测看到的阵营与狡诈魔法（DetectAlignment、CanDivine）
+
+只在 PnP 生效（经典规则照原版）。
+
+- 侦测阵营看到的阵营：生物整数 OW_SHOWN_LC（ALIGNMENT_LAWFUL、_NEUTRAL、_CHAOTIC）、OW_SHOWN_GE（ALIGNMENT_GOOD、_NEUTRAL、_EVIL）＝侦测阵营类法术看到的阵营；0 或填错轴＝真实阵营。只影响侦测：至圣斩、防护邪恶等照旧看真实阵营。摩登大圣的角色面具（《完美恶徒》第 52 页，戴上时由面具脚本写、拿下时清掉）、隐匿阵营（两轴都写 NEUTRAL）、误导术都用它。脚本用 OW_DetectAlignment(看的人, 目标, 轴) 问。
+- 狡诈魔法（《完美恶徒》第 118 页，窃运者）：有 fork_subtlemagic 的专长（Base 空＝15）、或生物整数 OW_SUBTLE_MAGIC（1＝15，大于 1＝该数值）的生物，它施的法术被预言法术作用时，预言的施法者要过 1d20＋施法者等级 对 Base＋那个法术的施法者等级。只保护它施的法术（效果的施法者是它、或它造的效果区），不保护它本人与它的魔法物品；它自己的预言不受影响。
+- 预言作用于生物本身（不给法术的施法者）时看防侦测（接口 70）：引擎内 C# `ForkDivination.CreatureDifficulty`。
+- 脚本用 OW_CanDivine(预言的施法者, 目标, 施法者等级, 法术的施法者)：目标是效果区＝看造它的人；给了法术的施法者＝看目标身上那人施的效果（可传 GetEffectCreator）；都没有＝看目标本人。同一次施法对同一目标、同一施法者只掷一次。引擎内另有 `ForkDivination.SeesEffect`。
+- 限制：侦测类法术脚本要自己改成先问这两个函数（PRC 的侦测邪恶、侦测魔法等还没改）；真知术、识破隐形看穿狡诈魔法者施的隐形还没接；物品施放的效果只认得出效果区的。
+
+### 野性共鸣与跟动植物说话（WildEmpathy、NatureTalk）
+
+只在 PnP 生效（经典规则照原版的动物共鸣技能）。
+
+- 野性共鸣（《玩家手册》德鲁伊、游侠）：1d20＋野性共鸣等级＋魅力调整值，照外交的态度表（《玩家手册》第 72 页）改变动物的态度；智力 1～2 的魔兽、野兽也行但 −4。原书要一分钟；赶时间可用整轮动作，−10。同一个人对同一目标一天只能试一次。等级＝德鲁伊等级＋游侠等级＋fork_wildempathy 每列的职业等级（Feat 空＝该职业都有，填了要有该专长），再加各适用列的 Bonus。德鲁伊、游侠或表中职业用动物共鸣技能时，就改掷这个检定。
+- 态度存在目标的整数 OW_ATTITUDE（1 敌对、2 不友善、3 漠不关心、4 友善、5 乐于帮忙）；没写时：敌人＝敌对，朋友＝友善，有 OW_DOMESTIC＝漠不关心，其余＝不友善。成功后目标对用的人的声望跟着态度走（0／30／50／80／90）；原本敌对、现在不敌对就停手不打。
+- 跟动植物说话：说话的人有整数 OW_TALK_ANIMALS（与动物交谈）、OW_TALK_PLANTS（与植物交谈），或有 fork_naturetalk 的专长（Kind 1 动物、2 植物、3 都可）。动物＝动物与野兽类生物；植物＝种族标签含 Plant 的生物、或有整数 OW_PLANT 的任何物件（树等可放置物）。
+- 回答从世界取：附近 30 米的生物（名字×数量、方向）、危险（附近的敌人）、水（区域有 OW_DRY＝没有水）、陷阱（附近设了陷阱的门、可放置物、触发区的方向）。目标或区域的字串 OW_TALK_ 加问题编号（例如 OW_TALK_3）可改写那个回答。敌对、不友善的不回答（“它不理你。”）。
+- 脚本用 OW_WildEmpathy(用的人, 目标, 赶时间)、OW_NatureTalk(说话的人, 目标, 问题)。
+- 限制：一分钟的施行时间不由引擎卡（技能照原本动作）；驯养动物的协同加值没加；动植物只知道现在附近的东西，不记得“谁什么时候经过”；没有对话介面，要模组用对话或脚本问。
+
+### 吟唱（StartSong、StopSong、SongRefrain 等）
+
+两种规则都生效（原版吟游诗人的吟唱专长照旧；这里是给新吟唱职业与它们的歌用的共用框架）。依据：《玩家手册》吟唱（第 29–30 页）、《完美奥术》乐之追寻者（第 56–60 页）、《崇善之书》星之歌者（第 78–80 页）。
+
+- fork_song：一列一首歌。Pool 次数池（空＝BARDIC）、Feat 要的专长、Level 要的歌唱等级、Perform 要的表演级数、Concentrate（1＝每轮花标准动作，受伤要过专注检定 DC 10＋伤害）、Rounds 最多几轮（0 不限，−1＝歌唱等级轮）、Linger 停了以后效果再留几轮、Range 英尺（0＝30）、Refrain（1＝有副歌）、Script 脚本。
+- fork_songpool：Pool、Class、Feat、Uses。有 Class 的列：该职业等级加进这个池的歌唱等级，每级加 Uses（空＝1）次；只有 Feat 的列：有该专长加 Uses 次（例：额外吟唱）。没有列时 BARDIC＝吟游诗人等级。有原版吟唱专长的生物，BARDIC 池就是那个专长的次数（PnP 下其他职业列的等级也加进去，乐之追寻者、星之歌者的“等级与吟游诗人叠加”就是填这里）；其他池记在整数 OW_UNTIL_REST_SONG_ 加池名，休息清掉。
+- fork_songfeat：Feat、Kind、Bonus。Kind 1 乐之结合（同时唱两首，一个标准动作同时维持）；2 快步前奏（没在唱别的时，用迅捷动作起唱）；3 延长余韵（Linger 多 Bonus 轮）。
+- 起唱花一次与一个标准动作（快步前奏＝迅捷）；耳聋的歌者五分之一会失败（次数照花）；被沉默不能唱。超过能同时唱的数量时，最旧的那首停。
+- 停止：歌者从法术位施法（唱歌时不能施法）、被沉默、失去行动能力或死亡、专注歌受伤检定失败、到了轮数、或脚本 OW_StopSong。停止时发事件 OW_ON_SONG_STOP；余韵过后移除歌者做出、标签 OW_SONG_ 加列号的所有效果与效果区。
+- 副歌：那首歌正在唱时，迅捷动作（每轮一次）再花一次次数，跑脚本（事件 4）。
+- 脚本以歌者为 OBJECT_SELF 跑，先写生物整数 OW_SONG_EVENT（1 开始、2 每轮、3 停止、4 副歌、5 余韵结束）、OW_SONG_ROW、OW_SONG_LEVEL（起唱时的歌唱等级）、OW_SONG_ROUND（第几轮）。效果加成、伤害、对谁有效都由脚本做；对象要“听得到”就用 OW_SongHears。演奏中才有的加值（例：欢乐之歌）在每轮脚本给、或用 OW_SongList 判断。
+- 不存档：读档后没有在唱的歌（余韵效果照原本的存档效果留着，标签相同的下次停止才清）。
+- 引擎内 C#：`ForkSongs.Changed` 事件（开始、停止时），给状态显示（接口 38／50，在 zh-api 还没并进来）接；`ForkSongs.Songs(w, c)`。
+- 限制：歌声不进聆听／隐匿的声音判定（只有 OW_SongHears 的距离与沉默、耳聋）；“表演检定对抗”（死亡挽歌等）由歌的脚本自己掷；状态列显示要等接口 38 并进来再接。
+
 ### 专注维持（Concentration）
 
 3.5《玩家手册》p.69–70「持续时间：专注」、p.170。只在 PnP 规则下有；经典规则下 OW_Concentrate 回 0，法术照脚本给的持续时间。
@@ -257,6 +363,19 @@ PHB 3.5 术士 4 级起每逢偶数级、吟游诗人 5 级起每 3 级，可把
 - `OW_CastAdvance(生物, 进阶职业, 施法职业)`＝照选择加了几级。引擎内另有 `CreatureRules.LastCastAdvance`（该进阶职业最近一级加给谁，额外法术位之类跟着它）、`CastAdvanceTargets`、`CasterLevelSources`。
 - 奥术、神术各加一个（秘术神使、奥法圣职者）：栏写 `2`，两套规则都照此办。升级请求另有 `castAdvanceDivine`（神术那一个），计划回 `castAdvanceDivine.choices`、`castAdvanceDivine.chosen`；等级记录多 `OwCastAdvanceDiv`。没给就各选施法者等级最高的。
 - 限制：客户端升级画面还没有选项，目前都是引擎自动选；“要先会某个法术”的条件没有做。
+
+### 职业自己表以外的法术、额外已知法术与额外法术位（fork_spelllist、fork_spellpick、fork_extraslot）
+
+两套规则都生效。一个法术在某职业的哪一环：先看职业自己的表（SpellTableColumn），再看 fork_spellaccess，最后看下面这些；施法、学法术、准备法术都认。
+
+- 加进法术表：fork_spelllist 一行＝有 Feat（可空）且 Class 到 MinLevel 级（可空）时，Spell 以 SpellLevel 环进到 ToClass 的表。ToClass＝classes.2da 行号、`ARCANE`、`DIVINE`、`ADVANCED`（Class 那一行加施法等级的职业）或空（任何施法职业，显能职业除外）。同一法术有多行取最低环。
+- 领域当法术表：classes.2da 的 ForkDomainList 写 `1` 或 `2`＝这职业的法术表就是所选领域的法术（domains.2da 的 Level_1～Level_9，按领域里的环），PickDomains 只选这么多个领域（写 `1` 时 Domain2＝−1）。神圣十字军一类。
+- 额外已知法术：fork_spellpick 一行＝升 Class 到 Level 级（Level 空＝每级），有 Feat（可空）时，多学 Count 个法术。学进 ToClass（写法同上；空＝这一级 CastAdvance 选的，否则 Class 加施法等级的，否则施法者等级最高的）。从 Lists 里挑：spells.2da 的栏名用空格或逗号隔开，`OWN` 或空＝学的职业自己的表，`*`＝所有职业的表；不超过 MaxLevel（可空）与能施展的最高环。School（学派字母，可多个）、Descriptor（prc_spells.2da 描述子，十六进制位）写了就只能挑符合其一的。职业表外的法术按它在各表里最低的环学，之后一直算在这个职业的表里（生物字符串变量 OW_SPELLPICK_ 接职业行号，`法术号:环 …`）。地狱裔、崇高秘法师一类。
+- 额外法术位：fork_extraslot 一行＝升 Class 到 Level 级时，给一个能施展 MinSpellLevel 环的施法职业 Count 个额外法术位（奥术职业有填 CountArcane 就用它），每个位放哪一环由玩家选，不超过能施展的最高环；HighestOnce＝`1` 时最高环只能放一个。第一次选定哪个职业之后就固定（整数变量 OW_EXTRASLOT_FOR_ 接 Class 行号）；选的环记在字符串变量 OW_EXTRASLOT_ 接职业行号（`环 环 …`）。法术位明细（Breakdown）多一个 `chosen`。奇术师一类。
+- 法术书职业的自发施法：classes.2da 的 ForkSpellbookSpont＝`1`、没有已知法术表、MemorizesSpells＝0 的职业像法师一样有法术书、升级抄法术，但像术士一样不用准备、用法术位直接施展。ForkBookFirst 填了＝1 级时法术书里的 1 环法术数（不填＝3＋属性调整值）。眼魔法师一类；施法者等级加倍照旧用 CLMultiplier。
+- 加上其他职业的施法者等级：classes.2da 的 ForkCasterOthers＝N（大于 0）时，这职业的施法者等级（已有等级时）再加上其他施法职业施法者等级总和÷N。和平使徒一类（写 `2`）。
+- 升级请求多 `extraSpells`（每个 fork_spellpick 选项一组法术号，依计划顺序）、`extraSlotClass`（拿额外法术位的职业）、`extraSlots`（每个位的环）。升级计划回 `extraSpells`（learnInto、count、maxLevel、choices＝各环可选）、`extraSlots`（target、targets、fixed、count、maxLevel、highestOnce）、`domainCount`。错误代码 `extra-spells`、`extra-slots`。
+- 限制：降级时不收回额外已知法术与额外法术位，等级记录（LvlStatList）也不记；奇术师的额外灵能点、崇高秘法师 5 级“视为已知”的圣化法术没有做；客户端升级画面还没有这几页，NPC 自动升级不选。
 
 ### PRC 脚本的豁免难度（PRC_DC_BASE_OVERRIDE）
 
@@ -355,6 +474,9 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `OW_PSI_AS_CLASS` | 生物变量：视为哪个显能职业（classes.2da 行号＋1） |
 | `OW_PSI_AS_LEVEL` | 生物变量：视为该职业几级 |
 | `OW_PSI_AS_POWERS` | 生物变量，字符串：视为该职业时会的灵能，`法术号[:位阶]` 用逗号隔开 |
+| `OW_SPELLPICK_` | 生物，字符串：后接职业行号＝从表外学到、算进这个职业表的法术，`法术号:环` 用空格隔开（引擎写） |
+| `OW_EXTRASLOT_` | 生物，字符串：后接职业行号＝选给这个职业的额外法术位的环，用空格隔开（引擎写） |
+| `OW_EXTRASLOT_FOR_` | 生物：后接给额外法术位的职业行号＝固定给哪个职业（引擎写） |
 | `OW_NULLFIELD` | 物件或区域：1 魔法、2 灵能、3 两者失效的场。由 `NullField` 写；区域上设＝整个区域 |
 | `OW_NULLFIELD_FEET` | 物件，浮点：场的半径（尺，没设为 10） |
 | `OW_NULLFIELD_SEPARATE` | 模块：1＝魔法场只挡魔法、灵能场只挡灵能 |
@@ -402,6 +524,37 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `OW_CONC` | 生物，字符串：正专注维持的法术（引擎写，脚本只读，用 `ConcentrationTag`、`ConcentrationSpell` 查） |
 | `OW_CONC_ROUND` | 生物：专注维持到第几轮，每轮脚本跑之前由引擎写 |
 | `OW_ON_CONCENTRATION_END` | NWNX 事件（无 BEFORE／AFTER），对象＝维持的生物：TAG、SPELL_ID、REASON（1 脚本结束、2 专注检定失败、3 失去行动能力、4 被新的取代、5 死亡）。不能跳过 |
+| `OW_INTERF_TAGS` `OW_INTERF_` | 物件，字符串：身上的施法干扰光环标签（用 `\|` 隔开），每个标签另有一个字符串存内容。引擎写，脚本只读 |
+| `OW_WARD_TAGS` `OW_WARD_` | 物件，字符串：身上的不能进入范围标签（用 `\|` 隔开），每个标签另有一个字符串存内容。引擎写，脚本只读 |
+| `OW_WARD_TAG` `OW_WARD_OWNER` | 生物：范围的进入脚本跑的时候，引擎写的范围标签（字符串）与拥有者（物件） |
+| `OW_ON_WARD_INSIDE` | NWNX 事件（无 BEFORE／AFTER），对象＝被挡的生物新出现在范围里：TAG、OWNER。不能跳过 |
+| `OW_SENSE_SPELLS` | 生物，整数：感知范围（尺）。范围内有人用了它那组法术（fork_sensespell）或被跳跃移动时它会感知到，不需视线（蓝宝石龙“感知传送”）。两套规则都有 |
+| `OW_SENSE_GROUP` | 生物，字符串：感知 fork_sensespell 的哪一组；空＝TELEPORT |
+| `OW_SENSE_EVENT` | 生物，整数：感知到时跑它 OnUserDefined 的事件号；没设＝7310 |
+| `OW_SENSE_JUMP_FT` | 模块，整数：同区域跳跃超过几尺才算（没设＝10） |
+| `OW_SENSED_BY` `OW_SENSED_SPELL` `OW_SENSED_AT` | 生物：引擎写，最后感知到的施法者或被移动者（物件）、法术号（−1＝跳跃）、地点 |
+| `OW_ON_SENSE_SPELL` | NWNX 事件（无 BEFORE／AFTER），对象＝感知到的生物：CASTER、SPELL_ID（−1 跳跃）。不能跳过 |
+| `OW_ON_INTERFERE` | NWNX 事件（无 BEFORE／AFTER），对象＝被干扰的生物：TAG、SOURCE、KIND（1 施法、2 表演）、SPELL_ID、DC。跳过＝这次不干扰 |
+| `OW_CAST_TARGETS` | 施法者，字符串：脚本给下一次施法指定的目标（物件号用 `\|` 隔开），施法开始时引擎取走。用 `QueueCastTarget` 写 |
+| `OW_PRECAST_OFF` | 模块：1＝关掉引擎自己的施法前检查（见“施法前检查”） |
+| `OW_PRECAST_DONE` | 施法者：通过引擎施法前检查的那次施法，法术脚本跑的时候＝法术号，跑完拿掉。用 `OW_PreCastDone()` 问 |
+| `OW_ON_PRECAST` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：SPELL_ID、CLASS、LEVEL、TARGET。跳过＝失去法术 |
+| `OW_NEXT_SPELL_DAMAGE` `OW_NEXT_SPELL_DAMAGE_UNTIL` | 施法者，整数：下一个造成伤害的法术对每个目标多几点；到期的规则时间（秒，0 或没有＝用掉为止）。第一个造成伤害的法术用掉。用 `NextSpellDamage` 写（见“下个法术加伤”） |
+| `OW_SHOWN_LC` `OW_SHOWN_GE` | 生物：侦测阵营看到的阵营（ALIGNMENT_* 常数；0＝真实阵营）。只在 PnP（见“侦测看到的阵营与狡诈魔法”） |
+| `OW_SUBTLE_MAGIC` | 生物：狡诈魔法，1＝难度 15＋法术的施法者等级，大于 1＝以该数值代替 15 |
+| `OW_ATTITUDE` | 生物：对野性共鸣的态度，1 敌对～5 乐于帮忙（见“野性共鸣与跟动植物说话”） |
+| `OW_DOMESTIC` | 生物：家养动物，没写态度时算漠不关心 |
+| `OW_TALK_ANIMALS` `OW_TALK_PLANTS` | 生物：能跟动物、植物说话（与动物交谈、与植物交谈） |
+| `OW_PLANT` | 任何物件：算植物，能被与植物交谈问话 |
+| `OW_TALK_` | 动植物或区域：字串 OW_TALK_ 加问题编号（1～4），改写跟动植物说话的那个回答 |
+| `OW_EMPATHY_` | 生物：OW_EMPATHY_ 加用的人的物件编号，那人最后一次对它野性共鸣的游戏日＋1（内部用，一天一次） |
+| `OW_SONG_EVENT` `OW_SONG_ROW` `OW_SONG_LEVEL` `OW_SONG_ROUND` | 生物：歌的脚本跑之前由引擎写（见“吟唱”） |
+| `OW_SONG_` | 效果标签前缀：OW_SONG_ 加歌的列号，余韵结束时移除 |
+| `OW_UNTIL_REST_SONG_` | 生物：OW_UNTIL_REST_SONG_ 加次数池名，今天用掉几次（休息清掉） |
+| `OW_ON_SONG_STOP` | NWNX 事件（无 BEFORE／AFTER），对象＝歌者：ROW、REASON（1 脚本、2 被新的取代、3 施法、4 被沉默、5 失去行动能力、6 专注检定失败、7 到了轮数、8 死亡）。不能跳过 |
+| `OW_COMPONENT_` | 生物：OW_COMPONENT_ 加种类（ARCHON、CELESTIAL、ELADRIN、GUARDINAL）＝1，施法成分上算这种天界生物（见“施法前检查”） |
+| `OW_ABSTAIN_BROKEN` | 生物：不为 0＝破了节制，带节制成分的法术不能施放（模块脚本设、清） |
+| `OW_SACRIFICE` | 效果标签：圣化法术牺牲造成的属性伤害 |
 | `OW_HEALABLE` | 效果标签（TagEffect）：治疗法术（spells.2da 标签 Cure_*、Heal、Mass_Heal，以及 fork_healspells 列的）落在物件上（EventSpellCastAt 送到）时，引擎移除它身上带这个标签的效果。两套规则都有（尖石术、刺藤术的减速一类） |
 | `OW_ON_PSIONIC_FOCUS` | NWNX 事件（无 BEFORE／AFTER），对象＝该生物：CHANGE（gain、expend、lose）。跳过 gain＝不给；跳过 expend＝算已付、集中留着 |
 
@@ -436,6 +589,9 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `fork_metaquick` | Feat Meta | 有这个专长时，自发施法加上 Meta 里的超魔不再变成整轮动作（PnP 子规则「超魔」开着时；Meta 可多位相加） |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
 | `fork_spellaccess` | Feat Column | 可学另一张法术表的法术 |
+| `fork_spelllist` | Feat Class MinLevel Spell SpellLevel ToClass | 把法术以某环加进施法职业的表（见“职业自己表以外的法术”） |
+| `fork_spellpick` | Class Level Feat Count ToClass School Descriptor Lists MaxLevel | 升级时多学的已知法术，可从别的表挑 |
+| `fork_extraslot` | Class Level Count CountArcane MinSpellLevel HighestOnce | 升级时给一个施法职业的额外法术位，环由玩家选 |
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
@@ -445,7 +601,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `fork_classfeat` | Feat Class | 专长强度看哪个职业的等级 |
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
 | `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
-| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet | 天敌类加值 |
+| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型） |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |
@@ -476,9 +632,19 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `fork_spellrange` | Spell Base PerLevel Div Class | 法术自己的射程（尺）：Base＋PerLevel×（等级÷Div）；Class 空＝施法者等级（只在 PnP、子规则「法术射程」开着时读） |
 | `fork_healspells` | Spell | 另外算作治疗法术的法术号（落地时清掉 OW_HEALABLE 效果）；原有的 Cure_*、Heal、Mass_Heal 不必列 |
 | `fork_spellcomp` | Spell Gold XP | 法术的昂贵材料成分（金额，法器不算）与经验成分；打造卷轴、药水、魔杖的价格要加上（C# `SpellTable.ComponentGold`、`ComponentXp`）。没列的法术＝0 |
+| `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
+| `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
+| `fork_wildempathy` | Feat Class Bonus | 野性共鸣：Class 的职业等级算进野性共鸣等级（Feat 空＝都算，填了要有该专长），Bonus 加到检定（只在 PnP 读） |
+| `fork_naturetalk` | Feat Kind | 有该专长就能跟动物（Kind 1）、植物（2）或两者（3）说话 |
+| `fork_song` | Label Pool Feat Level Perform Concentrate Rounds Linger Range Refrain Script | 吟唱：一列一首歌（见“吟唱”） |
+| `fork_songpool` | Pool Class Feat Uses | 吟唱次数池：职业等级相加成歌唱等级与每日次数，专长加次数 |
+| `fork_songfeat` | Feat Kind Bonus | 吟唱专长：1 同时唱两首，2 迅捷起唱，3 余韵多 Bonus 轮 |
+| `fork_component` | Spell Component Ability Dice Die Death | 《崇善之书》法术的特殊成分（一个法术可多列）：ARCHON、CELESTIAL、ELADRIN、GUARDINAL＝只有这种生物能施放；ABSTINENCE 节制；SACRIFICE 牺牲（Ability 0～5 属性、6 生命，Dice 个 Die 面骰；Death 1＝死亡）。只有 PnP（C# `ForkSpellRites`） |
+| `fork_compcaster` | Component Race Class Level Feat | 谁在施法成分上算哪种天界生物：填了的栏都要符合（Class 的等级至少 Level） |
+| `fork_sensespell` | Group Spell | 感知法术的分组：哪些法术（法术脚本生效时，施法者在范围内）算这组；Spell −1＝这组也感知跳跃（JumpToLocation、传送） |
 | `fork_casttime` | Spell Feat Seconds Skip | 施法时间比一轮长的法术与专长（只在 PnP 读）。Spell＝spells.2da 行号，或 Feat＝专长号（该专长放的法术）；Seconds＝施法时间（秒，10 分钟＝600）；Skip＝1 可在安全处快转 |
 
-原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
+原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）、ForkDomainList（领域当法术表）、ForkSpellbookSpont（法术书职业自发施法）、ForkBookFirst（1 级法术书的 1 环数）、ForkCasterOthers（加上其他职业的施法者等级÷N）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
 
 ## 引擎代码接口（C#）
 
@@ -494,6 +660,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `CombatSystem.CombatEntered(who, foe)` / `CombatLeft(who)` | 事件：生物进入战斗（`GetIsInCombat` 变真）与脱离战斗。`foe` 是已知的对手：攻击目标、打它的人、有害法术或脚本伤害的另一方；不知道时为 null。已在战斗中的生物换了新对手不会再发（要逐次的用 `AttackResolved`）。 |
 | `CombatSystem.RoundDriver`、`BeginRound(c)`、`EndRound(c)` | 轮边界交给外部：`RoundDriver` 是 `Func<Creature, bool>`，回 true 的生物不再由 6 秒时钟结束、重开轮；每轮次数（借机、招架、顺势斩等）与 `TurnEconomy.NewRound` 只在 `BeginRound` 刷新，`OnEndCombatRound` 只在 `EndRound` 执行（同时丢掉没打完的攻击、结束施法轮）。有攻击指令时，进入触及范围仍会排一轮攻击并打完，下一次 `BeginRound` 之前不会再排第二轮；轮间绕步不走。null 或回 false：照原来的计时。 |
 | `SpellSystem.SpellLanded`（`event Action<GameObject, uint, int, bool>`：目标、施法者、法术号、有害） | 法术的 EventSpellCastAt 送到目标时发一次（目标的 OnSpellCastAt 脚本之前，`GetLastSpellCastAt` 已设好）；不论有没有脚本。PRC 脚本不用改就能让引擎系统知道某法术落在谁身上（医疗术解脱水等）。 |
+| `ForkExtraCasterLevels.Providers`（`List<Func<World, Creature, int, int>>`：世界、生物、职业 → 加几级） | 职业等级与进阶职业之外的施法者等级（真龙按年龄的术士施法由引擎自己加，见 fork_castshift）。算进 `CreatureRules.CasterLevel`（每日法术位、法术的施法者等级）、已知法术表的那一列、法术脚本执行中 PRC 的施法者等级；有这种等级的玩家升级时已知法术补到表上的总数。生物要有那个职业至少 1 级（放法术书；纯龙用第 18 列）。 |
 | `CombatSystem.Initiative(c)` | 先攻加值：敏捷调整、先攻专长、脚本设的修正、fork 规则加的（属性检定减值、Dervish）。玩家进战斗时显示的先攻骰用的就是它。`InitiativeModifier` 是旧名，结果相同。 |
 | `NssCompiler.Analyze(source, name, defs, include, mainOnly = false)` → `NssAnalysis`；`NssCompiler.EngineSymbols(defs)` | 只检查脚本、不产生 NCS（给编辑器用）。`Diagnostics`：`NssDiagnostic(File, Line, Column, Severity, Message)`，行列从 1 起、不知道时为 0，`Message` 与 `Compile` 的英文字样相同；**目前只回第一个错误**；词法、语法错误有列，类型检查阶段的错误只有行（列为 0）。没有 `main`（或 `StartingConditional`）的文件不算错，只给一条 `Warning`，而且文件里每个有函数体的函数都检查（`Compile` 只检查 `main` 用得到的）。`Symbols`：`NssSymbol(Name, Kind, Type, Signature, File, Line, Column, Engine, Container)`，`Kind` 为 `Function`／`Global`／`Constant`／`Struct`／`Field`／`Parameter`／`Local`；含 `#include` 进来的文件里声明的；函数有原型又有实现时位置取实现；`Container` 是参数、局部变量所属的函数或字段所属的结构；语法出错之前看到的仍会回。`Includes`：`NssInclude(Name, FromFile, Line, Found)`，每条 `#include` 一笔，找不到的 `Found = false`（同时是一条错误）。`EngineSymbols` 是 `nwscript.nss` 的函数与常量（`Engine = true`，文件名 `nwscript`，有行无列），每份 `defs` 只建一次，`Analyze` 的 `Symbols` 不重复带。可在任何线程调用。`Compile` 的行为与输出不变。 |
 | `Tileset.Load(rm, name)` → `Tileset?`；`Tileset.Parse(bytes, resRef)`；`rm.Tileset(name)`（`OpenWinter.Aurora.Formats`） | 把地块集 `.set` 读成有类型的数据，不依赖 NWNX 与 `Game`。`Load` 每个 `ResMan` 只解析一次（`ClearCaches`、`Dispose`、对 `.set` 设 `SetOverride` 时丢弃），没有这个文件回 `null`。`Tileset`：`ResRef`、`Name`、`Version`、`UnlocalizedName`、`DisplayNameStrRef`（没写为 -1）、`Interior`、`HasHeightTransition`、`Transition`（没写为 5）、`EnvMap`、`Border`、`Default`、`Floor`、`Grass`、`Terrains`／`Crossers`（`TilesetTerrain(Name, StrRef)`）、`PrimaryRules`（`TilesetRule(Placed, Adjacent, Changed)`，各为 `TileCorner(Terrain, Height)`）、`Tiles`（下标就是地块编号，共 `[TILES] Count` 个；`Tile(id)` 越界回 `null`）、`Groups`（`TilesetGroup(Name, StrRef, Rows, Columns, Tiles)`，空格为 -1）、`TerrainIndex(name)`／`CrosserIndex(name)`、`Raw`（原 `Ini`，模型没带的键从这里取）。`TilesetTile`：`Id`、`Model`、`WalkMesh`、`ImageMap2D`、`Corners`（`TopLeft`／`TopRight`／`BottomLeft`／`BottomRight`）、`Edges`（`Top`／`Right`／`Bottom`／`Left`，没有为 `""`）、`Doors`（`TileDoor(Type, X, Y, Z, Orientation)`，文件算了数却没写的那扇 `Type = -1`）、`MainLight1/2`、`SourceLight1/2`、`AnimLoop1/2/3`、`Sounds`、`PathNode`、`Orientation`、`VisibilityNode`、`VisibilityOrientation`、`DoorVisibilityNode`、`DoorVisibilityOrientation`；`Rotated(orientation)` 回地块按区域的 `Tile_Orientation` 转过之后四角四边的实际位置（逆时针，每次 90°：原来在右边的转到上边，与区域加载器转模型的方向相同；上＝区域 +Y，右＝+X）。地形、过道名在文件里大小写不一致，比较请用 `Tileset.Names` 或 `TileCorner.Matches`／`TileCorners.Matches`／`TileEdges.Matches`（不分大小写）；`TileCorner.Label` 是 NWNX_Tileset 的写法（每级高度一个 `+`）。读法照 `Ini`（节名键名不分大小写、重复时取最后一个）。**现有读 `.set` 的地方（`TilesetPlugin`、`AreaLoader`、`AreaInstancing`、工具）还没改用它，行为不变。** |

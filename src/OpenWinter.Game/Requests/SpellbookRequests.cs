@@ -167,7 +167,7 @@ public static class SpellbookRequests
     {
         var cc = c.Classes[classIndex];
         if (domainSlot) return DomainSpells(w, cc, level).ToList();
-        IEnumerable<int> spells = ProgressionRules.HasSpellbook(w, cc.Class) ? cc.KnownSpells[level] : ProgressionRules.ClassSpells(w, cc.Class, level, cc.School);
+        IEnumerable<int> spells = ProgressionRules.HasSpellbook(w, cc.Class) ? cc.KnownSpells[level] : CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School);
         return spells.Where(s => SpellTable.Exists(w, s)).Distinct().ToList();
     }
 
@@ -542,7 +542,7 @@ public static class SpellbookRequests
         {
             var b = CreatureRules.SpellSlotBreakdown(w, c, cls, level);
             if (b.Total <= 0) continue;
-            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script });
+            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script, chosen = b.Chosen });
         }
         return new
         {

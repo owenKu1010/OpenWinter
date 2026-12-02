@@ -318,4 +318,202 @@ public static partial class OpenWinterPlugin
         int what = n.PopInt(), spell = n.PopInt();
         n.Push(what == 2 ? Spells.SpellTable.ComponentXp(n.World, spell) : what == 1 ? Spells.SpellTable.ComponentGold(n.World, spell) : 0);
     }
+    /// <summary>
+    /// Interfere (push the object, tag, radius in feet (0 removes the aura; "" tag with 0 removes all), kinds, who, skill,
+    /// DC, add the spell level, opposed skill (-1 none), only those who hear; pops 1 when done).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Interfere")]
+    static void Interfere(NwnxCall n)
+    {
+        bool hearing = n.PopInt() != 0;
+        int opposed = n.PopInt();
+        bool addLevel = n.PopInt() != 0;
+        int dc = n.PopInt(), skill = n.PopInt(), who = n.PopInt(), kinds = n.PopInt();
+        float feet = n.PopFloat();
+        string tag = n.PopString();
+        if (n.PopObject<GameObject>() is not { } o) { n.Push(0); return; }
+        if (feet <= 0) { n.Push(Rules.ForkInterference.Remove(o, tag) ? 1 : 0); return; }
+        n.Push(Rules.ForkInterference.Add(o, new Rules.ForkInterference.Aura
+        {
+            Tag = tag, Feet = feet, Kinds = kinds, Who = who, Skill = skill, Dc = dc, AddLevel = addLevel, Opposed = opposed, Hearing = hearing,
+        }) ? 1 : 0);
+    }
+
+    /// <summary>InterferenceCheck (push the creature, kind (1 spell, 2 performance), spell, spell level; pops 1 when an aura disrupts it, else 0).</summary>
+    [NwnxFunc("OpenWinter", "InterferenceCheck")]
+    static void InterferenceCheck(NwnxCall n)
+    {
+        int level = n.PopInt(), spell = n.PopInt(), kind = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkInterference.Check(n.World, c, kind, spell, level) ? 1 : 0);
+    }
+
+    /// <summary>QueueCastTarget (push the caster, then a target; InvalidId clears): names one more target for its next cast.</summary>
+    [NwnxFunc("OpenWinter", "QueueCastTarget")]
+    static void QueueCastTarget(NwnxCall n)
+    {
+        uint target = n.PopObject()?.Id ?? GameObject.InvalidId;
+        if (n.PopObject() is { } caster) Rules.ForkCastTargets.Queue(caster, target);
+    }
+
+    /// <summary>CastTargetCount (push the cast's number; pops how many targets the caster picked beyond the first, -1 none named).</summary>
+    [NwnxFunc("OpenWinter", "CastTargetCount")]
+    static void CastTargetCount(NwnxCall n) =>
+        n.Push(n.World.System<Spells.ForkCasts>().Find(n.PopInt())?.Targets?.Length ?? -1);
+
+    /// <summary>CastTarget (push the cast's number, the index from 0, then the spacing in feet; pops the target: see ForkCastTargets.Pick).</summary>
+    [NwnxFunc("OpenWinter", "CastTarget")]
+    static void CastTarget(NwnxCall n)
+    {
+        float feet = n.PopFloat();
+        int index = n.PopInt();
+        n.PushObject(Rules.ForkCastTargets.Pick(n.World, n.World.System<Spells.ForkCasts>().Find(n.PopInt()), index, feet));
+    }
+
+    /// <summary>NextSpellDamage (push the creature, the amount, then rounds, 0 until used): more damage on its next damaging spell, once on each target.</summary>
+    [NwnxFunc("OpenWinter", "NextSpellDamage")]
+    static void NextSpellDamage(NwnxCall n)
+    {
+        int rounds = n.PopInt(), amount = n.PopInt();
+        if (n.PopObject() is Creature c) Rules.ForkNextSpellDamage.Arm(n.World, c, amount, rounds);
+    }
+
+    /// <summary>DetectAlignment (push the viewer, the target, the axis 0 law/chaos 1 good/evil; pops the ALIGNMENT_* it sees, -1 for no creature).</summary>
+    [NwnxFunc("OpenWinter", "DetectAlignment")]
+    static void DetectAlignment(NwnxCall n)
+    {
+        int axis = n.PopInt();
+        var target = n.PopObject();
+        var viewer = n.PopObject();
+        n.Push(target is Creature c ? Rules.ForkDivination.ShownAlignment(n.World, viewer, c, axis == 0 ? 0 : 1) : -1);
+    }
+
+    /// <summary>CanDivine (push the diviner, the target, the caster level, the spell caster; pops 1 when the divination works).</summary>
+    [NwnxFunc("OpenWinter", "CanDivine")]
+    static void CanDivine(NwnxCall n)
+    {
+        var spellCaster = n.PopObject();
+        int level = n.PopInt();
+        var target = n.PopObject();
+        var diviner = n.PopObject();
+        n.Push(target == null || Rules.ForkDivination.CanDivine(n.World, diviner, target, level, spellCaster) ? 1 : 0);
+    }
+
+    /// <summary>WildEmpathy (push the user, the target, 1 rushed; pops the new attitude 1-5, 0 not possible, -1 tried today).</summary>
+    [NwnxFunc("OpenWinter", "WildEmpathy")]
+    static void WildEmpathy(NwnxCall n)
+    {
+        bool rushed = n.PopInt() != 0;
+        var target = n.PopObject();
+        var user = n.PopObject();
+        if (user is not Creature u || target is not Creature t) { n.Push(0); return; }
+        var r = Rules.ForkNature.WildEmpathy(n.World, u, t, rushed);
+        n.Push(r.Code == 1 ? r.To : r.Code);
+    }
+
+    /// <summary>NatureTalk (push the speaker, the target, the topic; pops the answer, "" when the speaker can't talk with it).</summary>
+    [NwnxFunc("OpenWinter", "NatureTalk")]
+    static void NatureTalk(NwnxCall n)
+    {
+        int topic = n.PopInt();
+        var target = n.PopObject();
+        var speaker = n.PopObject();
+        n.Push(speaker is Creature s && target != null ? Rules.ForkNature.Answer(n.World, s, target, topic) : "");
+    }
+
+    // 接口 109: songs (fork_song, fork_songpool, fork_songfeat).
+    [NwnxFunc("OpenWinter", "StartSong")]
+    static void StartSong(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.Push(n.PopObject() is Creature c ? Rules.ForkSongs.Start(n.World, c, row) : Rules.ForkSongs.NoSong);
+    }
+
+    [NwnxFunc("OpenWinter", "StopSong")]
+    static void StopSong(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.Push(n.PopObject() is Creature c && Rules.ForkSongs.Stop(n.World, c, row) ? 1 : 0);
+    }
+
+    [NwnxFunc("OpenWinter", "SongRefrain")]
+    static void SongRefrain(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.Push(n.PopObject() is Creature c ? Rules.ForkSongs.Refrain(n.World, c, row) : Rules.ForkSongs.NoSong);
+    }
+
+    [NwnxFunc("OpenWinter", "SongList")]
+    static void SongList(NwnxCall n) =>
+        n.Push(n.PopObject() is Creature c ? string.Join(",", Rules.ForkSongs.Songs(n.World, c).Select(s => s.Row)) : "");
+
+    [NwnxFunc("OpenWinter", "SongHears")]
+    static void SongHears(NwnxCall n)
+    {
+        int row = n.PopInt();
+        var listener = n.PopObject();
+        n.Push(n.PopObject() is Creature c && listener != null && Rules.ForkSongs.Hears(n.World, c, listener, row) ? 1 : 0);
+    }
+
+    [NwnxFunc("OpenWinter", "SongUses")]
+    static void SongUses(NwnxCall n)
+    {
+        string pool = n.PopString();
+        n.Push(n.PopObject() is Creature c ? Rules.ForkSongs.Uses(n.World, c, pool.Length == 0 ? Rules.ForkSongs.Bardic : pool) : 0);
+    }
+
+    [NwnxFunc("OpenWinter", "SongLevel")]
+    static void SongLevel(NwnxCall n)
+    {
+        string pool = n.PopString();
+        n.Push(n.PopObject() is Creature c ? Rules.ForkSongs.Level(n.World, c, pool.Length == 0 ? Rules.ForkSongs.Bardic : pool) : 0);
+    }
+
+    [NwnxFunc("OpenWinter", "SpellRite")]
+    static void SpellRite(NwnxCall n)
+    {
+        int spell = n.PopInt();
+        n.Push(n.PopObject() is Creature c ? Rules.ForkSpellRites.Check(n.World, c, spell) switch { null => 0, "celestial" => 1, _ => 2 } : 0);
+    }
+
+    [NwnxFunc("OpenWinter", "CountsAsCelestial")]
+    static void CountsAsCelestial(NwnxCall n)
+    {
+        string kind = n.PopString();
+        n.Push(n.PopObject() is Creature c && kind.Length > 0 && Rules.ForkSpellRites.Is(n.World, c, kind) ? 1 : 0);
+    }
+
+    /// <summary>
+    /// Ward (push the owner, tag, radius in feet (0 removes it; "" tag with 0 removes all), race (-1 any), fewer than
+    /// this many HD (0 any), alignment, summoned only, script; pops 1 when done).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Ward")]
+    static void Ward(NwnxCall n)
+    {
+        string script = n.PopString();
+        bool summoned = n.PopInt() != 0;
+        int align = n.PopInt(), maxHd = n.PopInt(), race = n.PopInt();
+        float feet = n.PopFloat();
+        string tag = n.PopString();
+        if (n.PopObject<GameObject>() is not { } o) { n.Push(0); return; }
+        if (feet <= 0) { n.Push(Rules.ForkWards.Remove(n.World, o, tag) ? 1 : 0); return; }
+        n.Push(Rules.ForkWards.Add(n.World, o, new Rules.ForkWards.Ward
+        {
+            Tag = tag, Feet = feet, Race = race, MaxHD = maxHd, Align = align, SummonedOnly = summoned, Script = script,
+        }) ? 1 : 0);
+    }
+
+    /// <summary>WardBars (push the owner, tag, a creature; pops 1 when that ward keeps it out).</summary>
+    [NwnxFunc("OpenWinter", "WardBars")]
+    static void WardBars(NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        string tag = n.PopString();
+        n.Push(n.PopObject<GameObject>() is { } o && c != null && Rules.ForkWards.Get(o, tag) is { } w && w.Bars(o, c) ? 1 : 0);
+    }
+
+    /// <summary>SensedDirection (push the creature; pops where the last spell or jump it felt was, as a compass word).</summary>
+    [NwnxFunc("OpenWinter", "SensedDirection")]
+    static void SensedDirection(NwnxCall n) =>
+        n.Push(n.PopObject() is Creature c && c.Locals.Locations.TryGetValue(Rules.ForkSenseSpells.AtLocal, out var at)
+            ? Rules.ForkSenseSpells.Direction(c, at.Position) : "");
 }

@@ -663,3 +663,266 @@ int OW_SpellComponent(int nSpell, int nWhat = OW_SPELLCOMP_GOLD)
     NWNXCall("NWNX_OpenWinter", "SpellComponent");
     return NWNXPopInt();
 }
+
+const int OW_INTERFERE_SPELL = 1;       // spells and spell-like abilities (the engine checks these itself)
+const int OW_INTERFERE_PERFORM = 2;     // performances (their scripts call OW_InterferenceCheck)
+const int OW_INTERFERE_ALL = 0;         // every other creature
+const int OW_INTERFERE_ENEMIES = 1;     // the owner's enemies
+const int OW_INTERFERE_EVIL = 2;        // evil creatures
+
+// Give oOwner an aura (PnP rules only) that makes others within fFeet pass a check to cast or perform: they roll
+// nSkill against nDC (+ the spell level with bAddLevel; + oOwner's roll of nOpposedSkill unless it is -1). With bHearing
+// only creatures that can hear are disturbed. Same tag replaces; fFeet 0 removes it ("" tag: all of them).
+int OW_Interfere(object oOwner, string sTag, float fFeet, int nKinds = OW_INTERFERE_SPELL, int nWho = OW_INTERFERE_ALL,
+    int nSkill = SKILL_CONCENTRATION, int nDC = 15, int bAddLevel = FALSE, int nOpposedSkill = -1, int bHearing = FALSE)
+{
+    NWNXPushObject(oOwner);
+    NWNXPushString(sTag);
+    NWNXPushFloat(fFeet);
+    NWNXPushInt(nKinds);
+    NWNXPushInt(nWho);
+    NWNXPushInt(nSkill);
+    NWNXPushInt(nDC);
+    NWNXPushInt(bAddLevel);
+    NWNXPushInt(nOpposedSkill);
+    NWNXPushInt(bHearing);
+    NWNXCall("NWNX_OpenWinter", "Interfere");
+    return NWNXPopInt();
+}
+
+// TRUE when an aura near oCreature disrupts what it is doing (a performance script calls this with OW_INTERFERE_PERFORM).
+int OW_InterferenceCheck(object oCreature, int nKind = OW_INTERFERE_PERFORM, int nSpell = -1, int nSpellLevel = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "InterferenceCheck");
+    return NWNXPopInt();
+}
+
+// Targets the caster picks beyond the first (PnP rules only): scorching ray's rays, split ray, chain spell.
+// A script names them before ordering the cast; OBJECT_INVALID clears what it named.
+void OW_QueueCastTarget(object oCaster, object oTarget)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "QueueCastTarget");
+}
+
+// How many targets the cast's caster picked beyond the first; -1 when it named none (pick as before).
+int OW_CastTargetCount(int nCast)
+{
+    NWNXPushInt(nCast);
+    NWNXCall("NWNX_OpenWinter", "CastTargetCount");
+    return NWNXPopInt();
+}
+
+// The target of the cast's n-th extra ray or secondary target (from 0): the picked one, else the first target when
+// the list ran out, it is gone or dead, or it lies more than fFeet from the first target (0.0: no limit).
+// OBJECT_INVALID when the caster named no list.
+object OW_CastTarget(int nCast, int nIndex, float fFeet = 0.0)
+{
+    NWNXPushInt(nCast);
+    NWNXPushInt(nIndex);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "CastTarget");
+    return NWNXPopObject();
+}
+
+// TRUE while the impact script runs of a spell that already passed the engine's own pre-cast checks (grappling,
+// costly components, OW_ON_PRECAST; PnP rules only). PRC's X2PreSpellCastCode can skip those it would ask again.
+// The module int OW_PRECAST_OFF = 1 turns the engine's checks off.
+int OW_PreCastDone()
+{
+    int nSpell = GetLocalInt(OBJECT_SELF, "OW_PRECAST_DONE");
+    return nSpell != 0 && nSpell == GetSpellId();
+}
+
+// Smiting Spell and the like: the creature's next spell that deals damage deals nAmount more to each target it hits
+// (once per target, same damage type). Gone after nRounds (0: until used); nAmount 0 clears it.
+void OW_NextSpellDamage(object oCreature, int nAmount, int nRounds = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAmount);
+    NWNXPushInt(nRounds);
+    NWNXCall("NWNX_OpenWinter", "NextSpellDamage");
+}
+
+// The alignment that alignment detection sees on oTarget (masks, undetectable alignment; tabletop rules only).
+// nAxis 0: ALIGNMENT_LAWFUL / _NEUTRAL / _CHAOTIC; 1: ALIGNMENT_GOOD / _NEUTRAL / _EVIL. -1: not a creature.
+// Smite and the like keep using the true alignment. Ask OW_CanDivine first.
+int OW_DetectAlignment(object oViewer, object oTarget, int nAxis)
+{
+    NWNXPushObject(oViewer);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nAxis);
+    NWNXCall("NWNX_OpenWinter", "DetectAlignment");
+    return NWNXPopInt();
+}
+
+// Whether a divination by oDiviner (caster level nCasterLevel, 0: its current spell's) works on oTarget: an area of
+// effect (its creator's subtle magic), the spells oSpellCaster put on oTarget (e.g. GetEffectCreator), or with no
+// oSpellCaster the creature itself (nondetection). Rolled once for each cast, target and spell caster.
+int OW_CanDivine(object oDiviner, object oTarget, int nCasterLevel = 0, object oSpellCaster = OBJECT_INVALID)
+{
+    NWNXPushObject(oDiviner);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushObject(oSpellCaster);
+    NWNXCall("NWNX_OpenWinter", "CanDivine");
+    return NWNXPopInt();
+}
+
+// Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
+// animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
+// Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
+// OW_ATTITUDE), 0 not possible, -1 already tried today.
+int OW_WildEmpathy(object oUser, object oTarget, int bRushed = FALSE)
+{
+    NWNXPushObject(oUser);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(bRushed);
+    NWNXCall("NWNX_OpenWinter", "WildEmpathy");
+    return NWNXPopInt();
+}
+
+// What an animal or plant tells oSpeaker (speak with animals / plants: OW_TALK_ANIMALS, OW_TALK_PLANTS or
+// fork_naturetalk). nTopic 1 creatures nearby, 2 danger, 3 water, 4 traps. "" when oSpeaker can't talk with it.
+string OW_NatureTalk(object oSpeaker, object oTarget, int nTopic)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nTopic);
+    NWNXCall("NWNX_OpenWinter", "NatureTalk");
+    return NWNXPopString();
+}
+
+// Songs (fork_song rows). Starts oSinger's song: 1 started, 0 no such song, -1 no uses left, -2 can't sing it
+// (feat, song level, Perform ranks), -3 silenced, -4 deaf and failed (the use is spent), -5 already playing.
+int OW_StartSong(object oSinger, int nSong)
+{
+    NWNXPushObject(oSinger);
+    NWNXPushInt(nSong);
+    NWNXCall("NWNX_OpenWinter", "StartSong");
+    return NWNXPopInt();
+}
+
+// Stops oSinger's song (nSong -1: all). TRUE when one stopped.
+int OW_StopSong(object oSinger, int nSong = -1)
+{
+    NWNXPushObject(oSinger);
+    NWNXPushInt(nSong);
+    NWNXCall("NWNX_OpenWinter", "StopSong");
+    return NWNXPopInt();
+}
+
+// The refrain of a song oSinger plays (a swift action and one more use; the script runs with OW_SONG_EVENT 4).
+// Same results as OW_StartSong.
+int OW_SongRefrain(object oSinger, int nSong)
+{
+    NWNXPushObject(oSinger);
+    NWNXPushInt(nSong);
+    NWNXCall("NWNX_OpenWinter", "SongRefrain");
+    return NWNXPopInt();
+}
+
+// The songs oSinger plays now, oldest first, as "row,row" ("" none).
+string OW_SongList(object oSinger)
+{
+    NWNXPushObject(oSinger);
+    NWNXCall("NWNX_OpenWinter", "SongList");
+    return NWNXPopString();
+}
+
+// TRUE when oListener hears oSinger's song nSong (in range, the same area, neither silenced, not deaf).
+int OW_SongHears(object oSinger, object oListener, int nSong)
+{
+    NWNXPushObject(oSinger);
+    NWNXPushObject(oListener);
+    NWNXPushInt(nSong);
+    NWNXCall("NWNX_OpenWinter", "SongHears");
+    return NWNXPopInt();
+}
+
+// The uses of sPool ("" = BARDIC) oSinger has left today.
+int OW_SongUses(object oSinger, string sPool = "")
+{
+    NWNXPushObject(oSinger);
+    NWNXPushString(sPool);
+    NWNXCall("NWNX_OpenWinter", "SongUses");
+    return NWNXPopInt();
+}
+
+// oSinger's song level in sPool ("" = BARDIC): the levels of its classes added up.
+int OW_SongLevel(object oSinger, string sPool = "")
+{
+    NWNXPushObject(oSinger);
+    NWNXPushString(sPool);
+    NWNXCall("NWNX_OpenWinter", "SongLevel");
+    return NWNXPopInt();
+}
+
+// The Book of Exalted Deeds' components of nSpell for oCaster (fork_component, PnP): 0 it may cast it,
+// 1 it isn't the celestial the spell needs, 2 it breaks the spell's abstinence.
+int OW_SpellRite(object oCaster, int nSpell)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SpellRite");
+    return NWNXPopInt();
+}
+
+// Whether oCreature counts as sKind ("ARCHON", "CELESTIAL", "ELADRIN", "GUARDINAL") for a spell's component.
+int OW_CountsAsCelestial(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "CountsAsCelestial");
+    return NWNXPopInt();
+}
+
+const int OW_WARD_ANY = 0;              // any alignment
+const int OW_WARD_EVIL = 1;             // evil creatures
+const int OW_WARD_NOT_GOOD = 2;         // creatures that aren't good
+const int OW_WARD_GOOD = 3;             // good creatures
+const int OW_WARD_NOT_EVIL = 4;         // creatures that aren't evil
+
+// Give oOwner a circle of fFeet that some creatures can't enter of their own will: of nRace (-1 any), with fewer than
+// nMaxHD hit dice (0 any), of nAlign, only summoned ones with bSummoned. Under PnP rules their steps into it don't happen;
+// under both, one found newly inside (oOwner walked onto it, it was summoned there) fires OW_ON_WARD_INSIDE and runs
+// sScript on it (GetLocalString OW_WARD_TAG, GetLocalObject OW_WARD_OWNER). Same tag replaces; fFeet 0 removes it.
+int OW_Ward(object oOwner, string sTag, float fFeet, int nRace = -1, int nMaxHD = 0, int nAlign = OW_WARD_ANY,
+    int bSummoned = FALSE, string sScript = "")
+{
+    NWNXPushObject(oOwner);
+    NWNXPushString(sTag);
+    NWNXPushFloat(fFeet);
+    NWNXPushInt(nRace);
+    NWNXPushInt(nMaxHD);
+    NWNXPushInt(nAlign);
+    NWNXPushInt(bSummoned);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "Ward");
+    return NWNXPopInt();
+}
+
+// TRUE when oOwner's ward sTag keeps oCreature out.
+int OW_WardBars(object oOwner, string sTag, object oCreature)
+{
+    NWNXPushObject(oOwner);
+    NWNXPushString(sTag);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "WardBars");
+    return NWNXPopInt();
+}
+
+// Where the last spell or jump oCreature felt (OW_SENSE_SPELLS) was, as a compass word ("东", "西北" ...; "这" on top).
+// Its OnUserDefined script (event OW_SENSE_EVENT, default 7310) reads GetLocalObject OW_SENSED_BY and
+// GetLocalInt OW_SENSED_SPELL (-1 a jump).
+string OW_SensedDirection(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SensedDirection");
+    return NWNXPopString();
+}

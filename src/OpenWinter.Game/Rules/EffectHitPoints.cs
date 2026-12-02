@@ -230,6 +230,7 @@ public static class HitPoints
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
         // So does a spell kept up by concentration (ForkConcentration).
         if (target is Creature keeper && keeper.Locals.Strings.ContainsKey(ForkConcentration.Local)) ForkConcentration.TookDamage(world, keeper, total);
+        if (target is Creature singer) ForkSongs.TookDamage(world, singer, total);
         world.MarkChanged(target);
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))

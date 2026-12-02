@@ -202,7 +202,9 @@ public sealed partial class SkillSystem
     /// </summary>
     public bool AnimalEmpathy(Creature user, Creature target)
     {
-        if (target == user || target.IsDead || target.IsDestroyed || !CanUse(user, SkillIds.AnimalEmpathy)) return false;
+        if (target == user || target.IsDead || target.IsDestroyed) return false;
+        if (ForkNature.Tabletop(_world) && ForkNature.Empathy(_world, user).Level > 0) return WildEmpathy(user, target);
+        if (!CanUse(user, SkillIds.AnimalEmpathy)) return false;
         int baseDc = target.Race switch
         {
             SkillIds.RaceAnimal => Rule("ANIMAL_EMPATHY_ANIMAL_DC", 15),
@@ -230,6 +232,16 @@ public sealed partial class SkillSystem
         AssociateService.Add(_world, user, target, AssociateService.Dominated);
         _dominated[target.Id] = (user.Id, applied.UniqueId);
         return true;
+    }
+
+    /// <summary>Wild empathy (tabletop rules, ForkNature): the 3.5 check against the attitude table instead of the Animal Empathy skill.</summary>
+    bool WildEmpathy(Creature user, Creature target)
+    {
+        var r = ForkNature.WildEmpathy(_world, user, target, rushed: false);
+        if (r.Code == 0) { Tell(user, "理解自然只对动物有效（智力 1–2 的魔兽也行，但较难）。"); return false; }
+        if (r.Code < 0) { Tell(user, "你今天已经试过安抚它了。"); return false; }
+        Tell(user, $"理解自然：{r.Roll} → {r.Total}。{Name(target)}的态度：{ForkNature.AttitudeName(r.From)} → {ForkNature.AttitudeName(r.To)}。");
+        return r.To > r.From;
     }
 
     /// <summary>Releases Animal Empathy dominations whose effect ended.</summary>

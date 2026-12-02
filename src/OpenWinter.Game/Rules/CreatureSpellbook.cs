@@ -82,8 +82,8 @@ public static partial class CreatureRules
     /// <summary>Caster level of a class for spell progression: class level plus prestige class levels that advance it.</summary>
     public static int CasterLevel(World w, Creature c, int cls)
     {
-        int lvl = ClassLevel(c, cls);
-        if (lvl <= 0) return 0;
+        if (ClassLevel(c, cls) <= 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return 0;
+        int lvl = ForkExtraCasterLevels.OwnLevels(c, cls);
         var classes = w.Resources.TwoDA("classes");
         // A prestige class that made the player pick which class it advances (PRC's ..._SPELLCASTING_... feats)
         // advances that one; without such a feat its levels go to the first spellcasting class of the matching kind.
@@ -91,7 +91,7 @@ public static partial class CreatureRules
         bool first = IsFirstCasterOfKind(w, c, cls);
         foreach (var other in c.Classes)
             if (other.Class != cls) lvl += LevelsFrom(w, c, other, cls, arcane, first);
-        return lvl;
+        return lvl + ForkExtraCasterLevels.For(w, c, cls);
     }
 
     /// <summary>The levels one of the creature's other classes adds to <paramref name="cls"/>'s spell progression.</summary>
@@ -213,7 +213,7 @@ public static partial class CreatureRules
     /// gave it by choice (those learn spells as they are taken; levels added the old way never did).
     /// </summary>
     public static int KnownSpellLevel(World w, Creature c, int cls) =>
-        ClassLevel(c, cls) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
+        ForkExtraCasterLevels.OwnLevels(c, cls) + (ClassLevel(c, cls) > 0 ? ForkExtraCasterLevels.For(w, c, cls) : 0) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
 
     /// <summary>
     /// <see cref="CasterLevel"/> 的来源明细：本职职业多少级、每个进阶职业各按 Arc/DivCastProg 表加了几级。
@@ -222,9 +222,9 @@ public static partial class CreatureRules
     public static List<(string Source, int Levels)> CasterLevelSources(World w, Creature c, int cls)
     {
         var list = new List<(string, int)>();
-        int own = ClassLevel(c, cls);
-        if (own <= 0) return list;
-        list.Add((Progression.ProgressionRules.ClassName(w, cls), own));
+        int own = ForkExtraCasterLevels.OwnLevels(c, cls);
+        if (ClassLevel(c, cls) <= 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return list;
+        if (own > 0) list.Add((Progression.ProgressionRules.ClassName(w, cls), own));
         var classes = w.Resources.TwoDA("classes");
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
         bool first = IsFirstCasterOfKind(w, c, cls);
@@ -234,6 +234,8 @@ public static partial class CreatureRules
             int add = LevelsFrom(w, c, other, cls, arcane, first);
             if (add > 0) list.Add((Progression.ProgressionRules.ClassName(w, other.Class), add));
         }
+        int innate = ForkExtraCasterLevels.For(w, c, cls);
+        if (innate > 0) list.Add((ForkDragons.InnateCasterLevel(w, c) > 0 ? "Dragon" : "Innate", innate));
         return list;
     }
 
@@ -246,7 +248,7 @@ public static partial class CreatureRules
         if (ClassIndex(c, cls) < 0 || !IsSpellCaster(w, cls)) return 0;
         var classes = w.Resources.TwoDA("classes");
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
-        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
+        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && ForkExtraCasterLevels.Casts(w, c, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
         bool isFirst = first != null && first.Class == cls;
         int lvl = 0;
         foreach (var other in c.Classes.Where(x => x.Class >= FirstNewClassRow && x.Class != cls))
@@ -264,7 +266,7 @@ public static partial class CreatureRules
     public static IDisposable? PrcCasterLevelAdjustment(World w, GameObject caster, int cls)
     {
         if (caster is not Creature c) return null;
-        int extra = NewClassCasterLevels(w, c, cls);
+        int extra = NewClassCasterLevels(w, c, cls) + ForkExtraCasterLevels.For(w, c, cls);
         return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
     }
 
@@ -369,7 +371,7 @@ public static partial class CreatureRules
     {
         var classes = w.Resources.TwoDA("classes");
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
-        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
+        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && ForkExtraCasterLevels.Casts(w, c, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
         return first != null && first.Class == cls;
     }
 
@@ -384,9 +386,9 @@ public static partial class CreatureRules
     }
 
     /// <summary>一个环位的法术位从哪儿来，求和就是 <see cref="SpellSlots"/>。</summary>
-    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script)
+    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0)
     {
-        public int Total => Table + Ability + Specialist + Items + Script;
+        public int Total => Table + Ability + Specialist + Items + Script + Chosen;
     }
 
     /// <summary>
@@ -418,7 +420,9 @@ public static partial class CreatureRules
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) items++;
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
-        return new SlotBreakdown(slots, bonus, specialist, items, script);
+        // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
+        int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen);
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>

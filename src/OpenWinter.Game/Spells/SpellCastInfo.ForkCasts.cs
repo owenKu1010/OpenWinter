@@ -10,4 +10,8 @@ public sealed partial class SpellCastInfo
     public bool Turned;
     /// <summary>The creature or object the spell came out of instead of its caster (<see cref="Rules.ForkSpellEmitter"/>).</summary>
     public uint Emitter = GameObject.InvalidId;
+    /// <summary>Targets the caster picked beyond the first (<see cref="Rules.ForkCastTargets"/>); null: none named.</summary>
+    public List<uint>? ExtraTargets;
+    /// <summary>The engine's own pre-cast checks were asked and passed (<see cref="Rules.ForkPreCast"/>).</summary>
+    public bool PreCastDone;
 }

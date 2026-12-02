@@ -23,6 +23,9 @@ static class SpellRequests
             DomainLevel = r.Int("domain", 0), Spontaneous = r.Bool("spontaneous"), FromPlayer = true,
             FormAbility = r.Bool("form"),
         };
+        // 玩家多挑的目标（灼热射线各道、分裂射线、连锁法术次要目标）；有带清单才算，空清单 = 其余都打第一个
+        if (r.Element("targets") is { ValueKind: System.Text.Json.JsonValueKind.Array } extra)
+            action.ExtraTargets = extra.EnumerateArray().Take(Rules.ForkCastTargets.Max).Select(e => e.TryGetUInt32(out uint u) ? u : GameObject.InvalidId).ToList();
         // Current classic/modern HUD requests omit the domain argument. Resolve
         // that UI choice against the player's own prepared slots only; script
         // ActionCastSpell and an explicit domain=0 retain native exact semantics.

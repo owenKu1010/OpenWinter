@@ -50,7 +50,8 @@ public static class LevelApplier
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
-        if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = ch.Domain2; }
+        Rules.ForkExtraCasterLevels.MoveToSorcerer(w, c);
+        if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = plan.DomainCount == 1 ? -1 : ch.Domain2; }
         if (cc.Level == 1 && plan.PickSchool)
         {
             cc.School = ch.School;
@@ -86,6 +87,9 @@ public static class LevelApplier
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
+
+        // Extra spells known from a filtered list and extra slots at chosen levels (fork_spellpick, fork_extraslot).
+        ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
 
         SpellSwapPlanner.Apply(cc, ch, plan);
 
