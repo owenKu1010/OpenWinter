@@ -117,6 +117,16 @@ public class ArchvSpellbookTests
         Assert.True(rows[4].AdvancedLearning);  // 树肤
     }
 
+    [Fact]
+    public void ArchivistStillCountsAsASpellbookClass()
+    {
+        var world = SyntheticWorld();
+
+        // 修复牧师误判时不能把卷宗一起修掉：卷宗没有 SpellbookRestricted=1，
+        // 靠自己的 cls_spell_archv + 逐个学，仍然必须是法术书职业。
+        Assert.True(ProgressionRules.HasSpellbook(world, ArchvSpellbook.ClassArchivist));
+    }
+
     /// <summary>升级路径（ProgressionRules.ClassSpells）不能再从 AL=1 池里取候选。</summary>
     [Fact]
     public void LevelUpChoicesComeFromTheNormalTable()

@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Progression;
+using OpenWinter.Game.Rules;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -16,6 +17,24 @@ namespace OpenWinter.Tests;
 public class PrestigeClassTests
 {
     const int Fighter = 4, Shadowdancer = 27;
+
+    /// <summary>This fork's rows (256 on) go by EpicLevel alone; a table-less row below stays a base class.</summary>
+    [DataTheory]
+    [InlineData(256, "10", true)]
+    [InlineData(256, "-1", false)]
+    [InlineData(256, "****", false)]
+    [InlineData(255, "10", false)]
+    public void ATablelessClassPastTheOriginalsRows(int row, string epicLevel, bool prestige)
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var source = new MemorySource("fork class rows");
+        var rows = Enumerable.Range(0, 257).Select(i => $"{i} Class{i} 1 **** {(i == row ? epicLevel : "****")}");
+        source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n Label Name PreReqTable EpicLevel\n" + string.Join("\n", rows) + "\n"));
+        rm.AddFirst(source);
+        Assert.Equal(prestige, ProgressionRules.IsPrestige(new World(rm), row));
+    }
 
     /// <summary>Stock data with the fighter row given a PRC-style table and the given EpicLevel.</summary>
     static World Make(string epicLevel)
@@ -61,4 +80,43 @@ public class PrestigeClassTests
     [InlineData("****")] // without the column's value, a prerequisite table still means prestige
     public void OtherClassesWithATableStayPrestige(string epicLevel) =>
         Assert.True(ProgressionRules.IsPrestige(Make(epicLevel), Fighter));
+
+    /// <summary>
+    /// FEAT and FEATOR rows count a player's creature skin (PRC8's class feats); a worn item, an NPC's skin and a
+    /// server enforcing legal characters don't.
+    /// </summary>
+    [DataFact]
+    public void FeatRowsCountThePlayersSkin()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        var source = new MemorySource("prestige feat rows");
+        source.Set(ResKey.Of(w.Resources.TwoDA("classes").Get(Shadowdancer, "PreReqTable").ToLowerInvariant(), ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n LABEL ReqType ReqParam1 ReqParam2\n0 Focus FEAT 100 ****\n1 Dodge FEATOR 10 ****\n2 Other FEATOR 8885 ****\n"));
+        source.Set(ResKey.Of("iprp_feats", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n Name Label Cost FeatIndex\n0 1 Focus 1 100\n1 1 Dodge 1 10\n"));
+        rm.AddFirst(source);
+        var c = new Creature { Race = 6, RulesInitialised = true };
+        var player = new PlayerSession { Connection = null!, PlayerName = "pc" };
+        c.Player = player;
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 8 });
+        var skin = new Item();
+        skin.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = NwRules.IpBonusFeat, SubType = 0 });
+        skin.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = NwRules.IpBonusFeat, SubType = 1 });
+        int Missing() => ProgressionRules.PrerequisiteErrors(w, c, Shadowdancer).Count;
+        Assert.Equal(2, Missing());
+        c.Equipment[EquipSlot.CreatureArmour] = skin;
+        Assert.Equal(0, Missing());
+        c.Player = null;
+        Assert.Equal(2, Missing());
+        c.Player = player;
+        var progression = w.System<ProgressionSystem>();
+        progression.EnforceLegalCharacters = true;
+        Assert.Equal(2, Missing());
+        progression.EnforceLegalCharacters = false;
+        c.Equipment.Remove(EquipSlot.CreatureArmour);
+        c.Equipment[EquipSlot.Chest] = skin;
+        Assert.Equal(2, Missing());
+    }
 }

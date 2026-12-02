@@ -11,6 +11,9 @@ public sealed class LocalConfig
     public string Language { get; set; } = "en";
     /// <summary>Let the engine write campaign databases and character exports into the real user folder.</summary>
     public bool LiveUserData { get; set; }
+    /// <summary>A dedicated server reads Steam Workshop content / the patch haks of userpatch.ini (the client has its own options).</summary>
+    public bool Workshop { get; set; } = true;
+    public bool PatchHaks { get; set; } = true;
     /// <summary>The monitor dev windows open on (e.g. "DISPLAY2"), so test runs leave the main one free.</summary>
     public string? DevDisplay { get; set; }
     /// <summary>Optional folder holding the neverwinter.nim tools (nwn_gff, nwn_erf); tests that cross-check against them skip without it.</summary>

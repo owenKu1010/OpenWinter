@@ -8,7 +8,7 @@ public sealed record NetworkVersion(int Protocol, string Engine, string Build)
 {
     // Keep this envelope readable when the gameplay protocol changes. Legacy openwinter/1 peers fail closed.
     public const string HandshakeKey = "openwinter/handshake/1";
-    public const int CurrentProtocol = 3;
+    public const int CurrentProtocol = 4;
     public static NetworkVersion Current { get; } = new(CurrentProtocol, Metadata("OpenWinterVersion"), Metadata("OpenWinterBuild"));
 
     static string Metadata(string key) => typeof(NetworkVersion).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()

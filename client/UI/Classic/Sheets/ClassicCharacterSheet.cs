@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Net;
@@ -196,17 +197,12 @@ public partial class ClassicCharacterSheet : ClassicWindow
         else FillList(d, _tab == 1 ? "skills" : "feats");
     }
 
-    /// <summary>One class a line up to two; more (MULTICLASS_LIMIT) share lines two by two: a third own line crowds the abilities.</summary>
-    internal static IEnumerable<string> ClassLines(IReadOnlyList<string> classes) =>
-        classes.Count <= 2 ? classes : classes.Chunk(2).Select(pair => string.Join(" / ", pair));
-
     void FillCharacter(JsonElement d)
     {
         var a = Assets;
         _charView.Portrait = ChargenModel.Portrait(Ctx.Session.Content, S(d, "portrait"), "l");
-        var lines = new List<string> { $"{S(d, "race")}, {S(d, "alignment")}" };
-        lines.AddRange(ClassLines(d.GetProperty("classes").EnumerateArray().Select(c => $"{S(c, "name")} ({I(c, "level")})").ToList()));
-        _labels["Identity"].Text = string.Join("\n", lines);
+        var classes = d.GetProperty("classes").EnumerateArray().Select(c => $"{S(c, "name")} ({I(c, "level")})").ToList();
+        _labels["Identity"].Text = string.Join("\n", IdentityText.Lines(S(d, "race"), S(d, "alignment"), classes, UiLanguage.T));
         int i = 0;
         foreach (var ab in d.GetProperty("abilities").EnumerateArray())
         {
@@ -222,10 +218,10 @@ public partial class ClassicCharacterSheet : ClassicWindow
         // Current hit points with temporary ones, like GetCurrentHitPoints: a polymorphed Rakshasa with its 30 bonus hit
         // points reads 35/6 on the original's sheet (visual scene polymorphpc). Other temporary hit points: not measured.
         _labels["HP"].Text = $"{I(d, "hp") + I(d, "tempHp")}/{I(d, "maxHp")}";
-        int level = I(d, "level"), xp = I(d, "xp"), next = I(d, "xpNext");
+        int xp = I(d, "xp"), next = I(d, "xpNext");
         _labels["XP"].Text = $"{a.Tlk(314)}: {xp}";
-        _labels["Next"].Text = level >= 40 ? "" : $"{a.Tlk(315)}: {next}";
-        bool canLevel = xp >= next && level < 40;
+        _labels["Next"].Text = next < 0 ? "" : $"{a.Tlk(315)}: {next}";
+        bool canLevel = next >= 0 && xp >= next;
         _levelUp.Visible = canLevel;
         _levelUp.ForcedState = canLevel ? "encouraged" : null;
         _labels["XP"].Visible = _labels["Next"].Visible = !canLevel;

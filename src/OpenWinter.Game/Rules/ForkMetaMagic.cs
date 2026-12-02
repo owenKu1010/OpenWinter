@@ -45,11 +45,11 @@ public static partial class ForkMetaMagic
 
     public static int Base(int meta) => meta & ~ArgMask;
     public static int DelayMeta(int rounds) => Delay | (rounds << DelayShift);
-    public static int DelayBy(int meta) => Base(meta) == Delay ? (meta >> DelayShift) & 7 : 0;
+    public static int DelayBy(int meta) => (meta & Delay) != 0 ? (meta >> DelayShift) & 7 : 0;
     public static int EnergyMeta(int type) => EnergySub | (type << EnergyShift);
     /// <summary>1 acid, 2 cold, 3 electricity, 4 fire, 5 sonic (0 when it isn't Energy Substitution).</summary>
-    public static int EnergyOf(int meta) => Base(meta) == EnergySub ? (meta >> EnergyShift) & 7 : 0;
-    static readonly int[] EnergyDamage = { 0, 32, 64, 128, 256, 512 };   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
+    public static int EnergyOf(int meta) => (meta & EnergySub) != 0 ? (meta >> EnergyShift) & 7 : 0;
+    static readonly int[] EnergyDamage = { 0, Combat.CombatK.DamageAcid, Combat.CombatK.DamageCold, Combat.CombatK.DamageElectrical, Combat.CombatK.DamageFire, Combat.CombatK.DamageSonic };
     public static int EnergyDamageType(int energy) => EnergyDamage[energy];
     // PRC8's DESCRIPTOR_ACID, COLD, ELECTRICITY, FIRE and SONIC, in the same order.
     static readonly int[] EnergyDescriptor = { 0, 0x1, 0x8, 0x80, 0x400, 0x20000 };
@@ -135,7 +135,7 @@ public static partial class ForkMetaMagic
     public static bool EngineExtends(int meta) => (meta & 2) != 0 && (ScriptMeta(meta) & 2) == 0;
     public static bool EngineEmpowers(int meta) => (meta & 1) != 0 && (ScriptMeta(meta) & 1) == 0;
     public static bool IsHeighten(int meta) => Base(meta) == Heighten;
-    public static int HeightenBy(int meta) => IsHeighten(meta) ? (meta >> HeightenShift) & 15 : 0;
+    public static int HeightenBy(int meta) => (Base(meta) & Heighten) != 0 ? (meta >> HeightenShift) & 15 : 0;
     public static int HeightenMeta(int levels) => Heighten | (levels << HeightenShift);
 
     /// <summary>The size of a visual effect put on the ground while a Widen Spell's impact script runs: twice as big (0 stands for the default size).</summary>
@@ -185,6 +185,20 @@ public static partial class ForkMetaMagic
         int bits = 0;
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "MaxLevel", -1) >= spellLevel && t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+                bits |= t.GetInt(r, "Meta", 0);
+        return bits;
+    }
+
+    /// <summary>
+    /// The metamagic a spontaneous caster adds without taking the full round (PHB p.88; Book of Exalted Deeds exalted
+    /// arcanist Quick Consecrate and Quick Purify): fork_metaquick.2da (Feat, Meta). Tabletop rules only. Returns METAMAGIC bits.
+    /// </summary>
+    public static int QuickSpontaneous(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA("fork_metaquick");
+        int bits = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
                 bits |= t.GetInt(r, "Meta", 0);
         return bits;
     }

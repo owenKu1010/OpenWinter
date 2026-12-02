@@ -54,6 +54,8 @@ public sealed class ItemFactory
         item.Charges = (int)s.GetInt("Charges");
         item.Cost = (int)s.GetInt("Cost");
         item.AddCost = (int)s.GetInt("AddCost");
+        item.WeightOverride = (int)s.GetInt(Item.WeightField, -1);
+        item.BaseValueOverride = s.GetInt(Item.BaseValueField, -1) is >= 0 and var worth ? (int)worth : null;
         // An item that doesn't say is neither: the toolset writes Dropable/Pickpocketable only when they are ticked, and
         // the original reads 0 for blueprint and area-instance items without them and for an item made on the ground
         // (nwserver corpse_drops; its own save games write both fields on every item). CreateItemOnObject, CopyItem
@@ -76,6 +78,9 @@ public sealed class ItemFactory
                 Tag = p.Has("Tag") ? p.GetString("Tag") : p.GetString("CustomTag"),
                 DurationType = 2, // permanent
                 OnItem = true,
+                SpellId = (int)p.GetInt("OwSpell", -1),
+                CasterLevel = (int)p.GetInt("OwCasterLevel"),
+                CreatorName = p.GetString("OwCasterName"),
             });
         // An item without properties has nothing to identify.
         if (item.Properties.Count == 0) item.Identified = true;

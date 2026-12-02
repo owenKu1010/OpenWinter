@@ -72,14 +72,11 @@ public sealed class ItemRules
     public bool FitsWielder(int baseItem, int creatureSize) =>
         !IsWeapon(baseItem) || (WeaponSize(baseItem) <= creatureSize + 1 && WeaponSize(baseItem) >= creatureSize - 2);
 
-    /// <summary>Needs both hands for a creature of this size (bows, crossbows, polearms, double weapons, or too big).</summary>
-    public bool IsTwoHanded(int baseItem, int creatureSize)
-    {
-        if (!IsWeapon(baseItem)) return false;
-        int wield = WeaponWield(baseItem);
-        if (wield is 4 or 5 or 6 or 8) return true;
-        return WeaponSize(baseItem) > Math.Max(1, creatureSize);
-    }
+    /// <summary>Needs both hands for this creature (bows, crossbows, polearms, double weapons, or too big).
+    /// 猴爪让这类「太大才双手」的武器不占副手；副手真的拿了东西才按单手结算（UsesMonkeyGrip）。</summary>
+    public bool IsTwoHanded(int baseItem, Creature c) =>
+        IsWeapon(baseItem) && !global::OpenWinter.Game.Rules.ForkWeaponRange.OneHanded(_world, baseItem) && Combat.TwoHandedWeapons.NeedsBothHands(_world, baseItem, c.WieldSize,
+            Combat.TwoHandedWeapons.HasMonkeyGrip(_world, c));
 
     /// <summary>Average damage of one hit with the base weapon, plus enhancement and damage bonus properties (for ActionEquipMostDamaging*).</summary>
     public float AverageDamage(Item item)
@@ -199,7 +196,7 @@ public sealed class ItemRules
     {
         float unit = item.BaseItem == BaseItemArmor
             ? _world.Resources.TwoDA("armor").GetInt(BaseAC(item), "WEIGHT", 0)
-            : Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") : 0;
+            : Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature) : 0;
         float containerReduction = 0, reduced = 1;
         foreach (var p in item.Properties)
         {
@@ -301,7 +298,7 @@ public sealed class ItemRules
             ? removed.Concat(item.Properties) : item.Properties;
         foreach (var p in props)
         {
-            if (p.DurationType != DurationPermanent) continue;
+            if (p.DurationType != DurationPermanent || Combat.KensaiRules.IsPower(p)) continue;   // worth nothing to anyone else
             float cost = PropertyCost(p);
             if (p.Type == PropCastSpell)
             {

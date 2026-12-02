@@ -9,9 +9,10 @@ namespace OpenWinter.Game.Rules;
 /// A module without the table is unaffected, and the module local <c>OW_RULES_CLASSIC</c> switches it off.
 ///
 /// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE or RESONANCE),
-/// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: text the appearance
-/// label of an elemental or outsider caster must hold, e.g. Water), CapToLevel (1: a caster level bonus never takes
-/// the caster level past the character's hit dice), CasterRace (saves only: RACIAL_TYPE_* the caster must have), Bonus (0 with a Local: the local's value). **** means "any"; a row must name who
+/// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: the elemental
+/// subtype the caster must have, e.g. Water; see <see cref="ForkRaceGaps"/>), CapToLevel (1: a caster level bonus never takes
+/// the caster level past the character's hit dice), CasterRace (saves only: RACIAL_TYPE_* the caster must have), Save (saves only:
+/// 1 Fortitude, 2 Reflex, 3 Will: the one saving throw the row is for; a drow's +2 is on Will saves against spells), Bonus (0 with a Local: the local's value), PerLevels (the bonus grows by one for every so many character levels). **** means "any"; a row must name who
 /// it is for (Race, Feat or Local) and may narrow the spells (School, else Descriptor, else Subschool). Matching rows
 /// add up.
 /// </summary>
@@ -24,19 +25,24 @@ public static partial class CreatureRules
 
     /// <param name="versus">For saves, who cast the spell.</param>
     /// <param name="casterLevel">For caster levels, the level before the bonus, or 0 when unknown.</param>
-    public static int ForkMagicBonus(World w, Creature c, string kind, int spell, GameObject? versus = null, int casterLevel = 0)
+    /// <param name="save">For saves, which one is rolled (1-3), or 0 when unknown: rows for one save then don't count.</param>
+    public static int ForkMagicBonus(World w, Creature c, string kind, int spell, GameObject? versus = null, int casterLevel = 0, int save = 0)
     {
         int total = 0;
         foreach (var (t, r) in ForkMagicRows(w, c, kind, spell))
         {
             if (t.Get(r, "Caster") is { Length: > 0 } needed && !CasterLooksLike(w, versus, needed)) continue;
             if (t.GetInt(r, "CasterRace", -1) is >= 0 and var casterRace && CasterOf(w, versus)?.Race != casterRace) continue;
+            if (t.GetInt(r, "Save", 0) is > 0 and var only && only != save) continue;
             if (!SpellMatches(w, kind == MagicCasterLevel ? c : null, t, r, spell)) continue;
             int bonus = t.GetInt(r, "Bonus", 0);
             if (bonus == 0 && t.Get(r, "Local") is { Length: > 0 } local) bonus = c.Locals.Ints.GetValueOrDefault(local);
+            // PerLevels: one more for every so many levels of the character (an elemental-blooded race's +1 per five)
+            if (bonus != 0 && t.GetInt(r, "PerLevels", 0) is > 0 and var per) bonus += Math.Sign(bonus) * (c.TotalLevel / per);
             if (t.GetInt(r, "CapToLevel", 0) != 0 && casterLevel > 0) bonus = Math.Min(bonus, Math.Max(0, c.TotalLevel - casterLevel));
             total += bonus;
         }
+        if (kind == MagicCasterLevel) total -= ForkRacePact.CasterPenalty(w, c);
         return total;
     }
 
@@ -52,19 +58,16 @@ public static partial class CreatureRules
             int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
             string local = t.Get(r, "Local");
             if (race < 0 && feat < 0 && local.Length == 0) continue;
-            if (race >= 0 && c.Race != race) continue;
+            if (race >= 0 && ForkRaceOverlay.TraitRace(c) != race) continue;
+            if (feat == FeatLucidBuffer) continue;                                 // in RollSave, under both rules
             if (feat >= 0 && !HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (local.Length > 0 && c.Locals.Ints.GetValueOrDefault(local) == 0) continue;
             yield return (t, r);
         }
     }
 
-    const int RaceElemental = 16, RaceOutsider = 20;
-
-    /// <summary>The nearest thing the game has to a creature's elemental subtype: what an elemental or outsider looks like.</summary>
     static bool CasterLooksLike(World w, GameObject? versus, string needed) =>
-        CasterOf(w, versus) is { Race: RaceElemental or RaceOutsider } by
-        && w.Resources.TwoDA("appearance").Get(by.AppearanceType, "LABEL").Contains(needed, StringComparison.OrdinalIgnoreCase);
+        CasterOf(w, versus) is { } by && ForkRaceGaps.HasSubtype(w, by, needed);
 
     static Creature? CasterOf(World w, GameObject? versus) =>
         (versus is AreaOfEffect area ? w.Get(area.Creator) : versus) as Creature;
@@ -101,7 +104,7 @@ public static partial class CreatureRules
             // A script may name the descriptors of what it is casting itself (PRC8's SetDescriptor).
             int has = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
             if (has == 0 && spell < spells.RowCount) has = Hex(spells.Get(spell, "Descriptor"));
-            has = ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyOverride);
+            has = ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyInForce);
             return (has & descriptor) != 0;
         }
         int subschool = Hex(t.Get(row, "Subschool"));
@@ -109,7 +112,7 @@ public static partial class CreatureRules
         return true; // no spell column filled in: every spell
     }
 
-    static int Hex(string value)
+    internal static int Hex(string value)
     {
         var s = value.AsSpan().Trim();
         if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s[2..];

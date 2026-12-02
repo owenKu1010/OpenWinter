@@ -19,15 +19,17 @@ public static partial class CreatureRules
     const float WalkerFeet = 30f;
 
     /// <summary>Swim speed in feet; 0 for creatures that can't swim (every race without the column).</summary>
-    public static int SwimSpeed(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSwim", 0));
+    public static int SwimSpeed(World world, Creature c) => Math.Max(c.Locals.Ints.GetValueOrDefault("OW_SWIM"),      // its own
+        Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim"))) is > 0 and var feet ? feet + ForkFeatGifts.Swim(world, c) : 0;
 
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
-        LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN";
-    public const int SwimDc = 10, WaterBreathingFeat = 4793;
+        LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN",
+        LocalDryRound = "OW_DRY_ROUND", LocalDryCount = "OW_DRY_COUNT";
+    public const int SwimDc = 10, WaterBreathingFeat = 4793, WaterBreathingSpell = 3399;
     public const double SwimRoundSeconds = 6.0;
 
     /// <summary>May the creature go into deep water: a race with a swim speed, and under tabletop rules any player.</summary>
-    public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && Tabletop(world));
+    public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && world.Pnp(PnpRule.Swimming));
 
     /// <summary>The Swim check against <see cref="SwimDc"/>.</summary>
     public static bool SwimPasses(int roll, int bonus) => roll + bonus >= SwimDc;
@@ -52,7 +54,7 @@ public static partial class CreatureRules
     {
         var skills = world.System<Skills.SkillSystem>();
         int skill = skills.Added("Swim");
-        int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c);
+        int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c) + Combat.ForkClassRules.AbilityCheck(world, c, NwRules.AbilityStr);
         return bonus - (skill >= 0 ? ExtraArmourCheckPenalty(world, c) : 0) - LoadCheckPenalty(c);
     }
 
@@ -64,11 +66,42 @@ public static partial class CreatureRules
         return ints.GetValueOrDefault(LocalSwimRound, -1) != round || ints.GetValueOrDefault(LocalSwimPass, 1) != 0;
     }
 
-    /// <summary>A creature that doesn't need to hold its breath under water.</summary>
-    public static bool BreathesWater(World world, Creature c) => HasFeat(world, c, WaterBreathingFeat, ignoreUses: true) || ForkDragons.NeedsNoBreath(world, c);
+    /// <summary>Rounds a creature holds its breath: twice its Constitution (with what its race, items and effects add; request 179), or the race's ForkPnpBreath times it (8: sea-kin, darfellan).</summary>
+    public static int BreathRounds(World world, Creature c) =>
+        Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpBreath", 2)) * Math.Max(1, AbilityScore(world, c, NwRules.AbilityCon));
+
+    /// <summary>
+    /// Rounds a water breather that can't breathe air lives out of the water (tabletop rules): the race's ForkPnpDry times
+    /// its Constitution; 0 for creatures that breathe air.
+    /// </summary>
+    public static int DryRounds(World world, Creature c) =>
+        world.Pnp(PnpRule.WaterDependency) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
+
+    /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
+    public static bool BreathesWater(World world, Creature c) =>
+        c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
+        || WaterBreathFromASpell(world, c) || ForkDragons.NeedsNoBreath(world, c);
+
+    /// <summary>
+    /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and
+    /// every Spell of fork_waterbreath.2da.
+    /// </summary>
+    public const string WaterBreathTable = "fork_waterbreath";
+    static readonly int[] WaterBreathSpells = { WaterBreathingSpell, 1956, 18072 };
+
+    static bool WaterBreathFromASpell(World world, Creature c)
+    {
+        if (c.Effects.Count == 0) return false;
+        foreach (int spell in WaterBreathSpells) if (EffectQueries.HasSpell(c, spell)) return true;
+        var table = world.Resources.TwoDA(WaterBreathTable);
+        for (int r = 0; r < table.RowCount; r++)
+            if (table.GetInt(r, "Spell", -1) is >= 0 and var spell && EffectQueries.HasSpell(c, spell)) return true;
+        return false;
+    }
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
+        IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
         IsFlying(c) ? c.Area!.Walkmesh.Flying : CanSwim(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 
     /// <summary>The creature is a swimmer and has deep water, not walkable ground, under it.</summary>

@@ -245,7 +245,7 @@ public static class FrontEndContent
     public static List<ModuleInfo> FindModules(GamePaths paths)
     {
         var list = new List<ModuleInfo>();
-        var userModules = System.IO.Path.Combine(paths.UserRoot, "modules");
+        var userModules = paths.UserFolder("modules");
         if (Directory.Exists(userModules))
         {
             // 模块文件夹：最多两层子目录（对应浏览器里的二级/三级菜单）

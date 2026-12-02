@@ -9,15 +9,18 @@ namespace OpenWinter.Game.Rules;
 /// <c>cls_move_&lt;职业&gt;.2da</c> 做招式目录、<c>cls_mvkn_&lt;职业&gt;.2da</c> 做每个职业等级的名额曲线。
 ///
 /// 关键事实（来自 PRC 脚本，见 `仿无冬2施法ui\OpenWinter适配\PRC武术职业招式-诊断报告.md`）：
-/// - 「已学会」= 角色的专长里有没有这一行的 <c>FeatID</c>（PRC 的 <c>GetHasManeuver()</c> 就是查这个专长）；
+/// - 「已学会」= 职业法术书里有没有这一行的 <c>SpellID</c>；PRC 的 <c>GetHasManeuver()</c> 查 <c>FeatID</c> 专长，
+///   由 <see cref="ManeuverFeats"/> 按法术书回答；
 /// - 「准备/消耗」是 PRC 脚本自己的局部变量，不需要我们管；
 /// - 用一次招式 = 引擎施放 <c>feat.2da.SPELLID</c>（派发 spell）→ <c>tob_*_generic</c> → 真正的效果。
-/// 所以在这里把 feat 学会，PRC 现成的准备窗口和状态机就都能用了。
 /// </summary>
 public readonly record struct PrcManeuver(int Feat, int Marker, int Dispatch, int Spell, int Level, int Discipline, int Type, int Prereq, string Label);
 
 public static class PrcManeuvers
 {
+    /// <summary>Crusader, swordsage and warblade.</summary>
+    public static readonly int[] Classes = [234, 235, 236];
+
     public const int TypeStance = 1, TypeStrike = 2, TypeCounter = 3, TypeBoost = 4, TypeOther = 5;
 
     /// <summary>PRC 硬编码的流派限制（`tob_inc_tobfunc.nss:467-481`，位掩码）。</summary>
@@ -90,13 +93,12 @@ public static class PrcManeuvers
     /// <summary>
     /// 已学会的招式（返回**专长 id**，因为书页/准配备那边都按专长认条目）。
     ///
-    /// 来源有两处：OW 原生学的（职业法术书 <c>cc.KnownSpells</c> 里存的是招式的派发法术 id，
-    /// 术士式「已知法术」）和 PRC 老存档直接塞在皮肤上的专长。两处都认，老存档不会丢。
+    /// 唯一来源是职业法术书 <c>cc.KnownSpells</c>（招式的派发法术 id，术士式「已知法术」）。
+    /// 老存档里的招式专长由 <see cref="ManeuverFeats.Migrate"/> 搬进书里。
     /// </summary>
     public static HashSet<int> Known(World w, Creature c, int cls)
     {
         var catalog = Catalog(w, cls);
-        var owned = CreatureRules.AllFeats(w, c).ToHashSet();
         var known = new HashSet<int>();
         int ci = c.Classes.FindIndex(x => x.Class == cls);
         if (ci >= 0)
@@ -107,8 +109,6 @@ public static class PrcManeuvers
                     foreach (var m in catalog)
                         if (m.Spell == sp) known.Add(m.Feat);
         }
-        foreach (var m in catalog)
-            if (owned.Contains(m.Feat) || (m.Marker >= 0 && owned.Contains(m.Marker))) known.Add(m.Feat);
         return known;
     }
 
@@ -145,7 +145,7 @@ public static class PrcManeuvers
     /// 武术家等级（Initiator Level，ToB p39）：本职等级 + 剑术进阶等级 + 其余等级的一半。
     /// 对应 PRC 的 <c>GetInitiatorLevel()</c>；进阶职业名单同 <c>GetBladeMagicPRCLevels()</c>。
     /// </summary>
-    static readonly int[] BladeMagicPrcClasses =
+    public static readonly int[] BladeMagicPrcClasses =
     [
         191, // Deepstone Sentinel
         192, // Jade Phoenix Mage
@@ -252,6 +252,7 @@ public static class PrcManeuvers
             var m = Catalog(w, cc.Class).FirstOrDefault(x => x.Feat == feat);
             if (m.Feat != feat) continue;
             int cls = cc.Class;
+            if (!ManeuverFeats.Known(w, c, feat)) { why = "You have not learned this maneuver."; return false; }
             if (m.Type == TypeStance) return true;                     // 架势随时可用，不消耗
             if (cls == 236 && Recovering(c)) { why = "You are recovering maneuvers this round and cannot use one."; return false; }
             if (cls == 234)
@@ -372,11 +373,11 @@ public static class PrcManeuvers
     /// </summary>
     public static void RefreshOnEncounterStart(World w, Creature c)
     {
-        foreach (int cls in new[] { 234, 235, 236 })
+        ManeuverFeats.Migrate(w, c);
+        foreach (int cls in Classes)
         {
             if (TableName(w, cls).Length == 0) continue;
             if (CreatureRules.ClassLevel(c, cls) <= 0) continue;
-            ManeuverLearning.SyncFeats(w, c, cls);   // 法术书里的招式 → 招式专长（施放用）
             Sanitize(w, c, cls);          // 先剔掉已失效的准备/已消耗条目（老存档、降级残留）
             ClearExpended(c, cls);
         }

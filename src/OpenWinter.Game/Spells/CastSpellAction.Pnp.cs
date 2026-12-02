@@ -33,19 +33,20 @@ public sealed partial class CastSpellAction
     bool IsPower => _slot?.Kind == SlotKind.Power;
 
     static bool QuickSpent(World w, GameObject owner) =>
-        ForkClassRules.Pnp(w) && owner is Creature c && w.Time - c.LastQuickCastAt < QuickRound;
+        w.Pnp(PnpRule.Metamagic) && owner is Creature c && w.Time - c.LastQuickCastAt < QuickRound;
 
     /// <summary>A prepared quickened spell can't go off yet: the caster's quickened spell this round is used.</summary>
     bool QuickMustWait(World w, GameObject owner) =>
         _slot != null && FeatId < 0 && !IsItem && !Fake && (_slot.Meta & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
-    bool FullRoundSpontaneous(World w) =>
-        _slot != null && FeatId < 0 && !IsItem && ForkClassRules.Pnp(w)
-        && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone;
+    bool FullRoundSpontaneous(World w, GameObject owner) =>
+        _slot != null && FeatId < 0 && !IsItem && (IsPower ? Rules.ForkPsionics.TakesRound(w, Spell)
+            : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone
+              && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0);
 
     /// <summary>Whether casting a quickened spell draws attacks of opportunity (only the original's hasted casters do).</summary>
-    public static bool QuickenedProvokes(World w, bool hasted) => hasted && !ForkClassRules.Pnp(w);
+    public static bool QuickenedProvokes(World w, bool hasted) => hasted && !w.Pnp(PnpRule.Metamagic);
 
     /// <summary>
     /// Whether this cast would be quickened, by its slot or for free: the turn-rules option counts it as a swift action.

@@ -23,6 +23,11 @@ static class LocalFunctions
     {
         if (NwnxPop(c, Nwnx.NwnxType.Int, out var n)) return n;
         int value = Vars(c, 0)?.Ints.GetValueOrDefault(c.S(1)) ?? 0;
+        // By the book the engine works out race and armour speed (CreatureSpeed): PRC's switches for them read as off, so
+        // that prc_speed doesn't take them off again and gives only what it alone knows (legacy items, melds, vestiges).
+        if (value != 0 && !c.World.ClassicRules && c.S(1) is "PRC_PNP_RACIAL_SPEED" or "PRC_PNP_ARMOR_SPEED" && Vars(c, 0) == c.World.Module.Locals) return 0;
+        // PRC's by-the-book switches (fork_prcsw_pnp): under the tabletop rules a read of the module's gives the book's value.
+        if (c.Args.Length > 1 && c.Args[0] is uint module && module == c.World.Module.Id && Rules.ForkPrcSwitches.TryRead(c.World, c.S(1), out int byTheBook)) return byTheBook;
         // Compiled PRC8 spell scripts all ask for this while working out a caster level: the one place a bonus that
         // depends on the spell can reach them.
         if (c.S(1) == Rules.CreatureRules.CasterLevelAdjustment && c.Obj(0) is Objects.Creature caster)

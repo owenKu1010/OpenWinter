@@ -294,6 +294,15 @@ public sealed class NwnxRegistry : IWorldSystem
     }
 
     public static bool HasHandler(string plugin, string function) => Handlers.ContainsKey((PluginKey(plugin), function.ToLowerInvariant()));
+    /// <summary>A function with a handler that isn't marked as missing its engine behaviour.</summary>
+    public static bool IsImplemented(string plugin, string function) =>
+        Handlers.TryGetValue((PluginKey(plugin), function.ToLowerInvariant()), out var h) && h.UnsupportedReason == null;
+    /// <summary>The names (lower case) of a plugin's functions.</summary>
+    public static IEnumerable<string> Functions(string plugin)
+    {
+        var key = PluginKey(plugin);
+        return Handlers.Keys.Where(k => k.Item1 == key).Select(k => k.Item2);
+    }
     public static bool HasPlugin(string plugin)
     {
         var key = PluginKey(plugin);

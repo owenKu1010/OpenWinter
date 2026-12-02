@@ -5,11 +5,34 @@ namespace OpenWinter.Client.UI.Kit;
 /// <summary>A small rounded tag ("Class skill", "x2", "Armour check").</summary>
 public static class Chip
 {
-    public static PanelContainer Create(string text, Color color, bool solid = false, string? tooltip = null, int fontSize = Palette.FontCaption)
+    public static PanelContainer Create(string text, Color color, bool solid = false, string? tooltip = null, int fontSize = 0)
     {
+        if (fontSize <= 0) fontSize = Palette.FontCaption;
         var p = new PanelContainer { MouseFilter = tooltip != null ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore, TooltipText = tooltip ?? "" };
         p.AddThemeStyleboxOverride("panel", Styles.Box(solid ? color : color with { A = 0.13f }, 4, solid ? null : color with { A = 0.45f }, 1, 6, 1));
         var l = Ui.Text(text, Ui.TextStyle.Caption, solid ? Palette.TextOnAccent : color.Lightened(0.15f), fontSize);
+        l.AddThemeFontOverride("font", Fonts.UiBold);
+        l.HorizontalAlignment = HorizontalAlignment.Center;
+        p.AddChild(l);
+        p.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        return p;
+    }
+
+    /// <summary>
+    /// The gold-framed tag for a class or race that follows its 3.5 book: 2 "Fully restored", 1 "Mostly restored";
+    /// null for 0. A fork addition.
+    /// </summary>
+    public static PanelContainer? Restored(int level)
+    {
+        if (level <= 0) return null;
+        var gold = Palette.AccentBright;
+        var p = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = UiLanguage.T(level >= 2 ? "Every rule of the 3.5 book is in." : "Most rules of the 3.5 book are in; a few differ or wait for a system."),
+        };
+        p.AddThemeStyleboxOverride("panel", Styles.Box(gold with { A = level >= 2 ? 0.22f : 0.10f }, 4, gold, 2, 7, 1));
+        var l = Ui.Text(UiLanguage.T(level >= 2 ? "Fully restored" : "Mostly restored"), Ui.TextStyle.Caption, gold.Lightened(level >= 2 ? 0.25f : 0.1f));
         l.AddThemeFontOverride("font", Fonts.UiBold);
         l.HorizontalAlignment = HorizontalAlignment.Center;
         p.AddChild(l);

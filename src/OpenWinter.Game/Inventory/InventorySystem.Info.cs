@@ -1,4 +1,6 @@
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Inventory;
@@ -59,6 +61,19 @@ public sealed partial class InventorySystem
                 };
                 int threat = Math.Max(1, bi.GetInt(item.BaseItem, "CritThreat", 1)), mult = Math.Max(2, bi.GetInt(item.BaseItem, "CritHitMult", 2));
                 critical = (threat > 1 ? $"{21 - threat}–20" : "20") + $" / ×{mult}";
+                // A double weapon whose ends differ shows both, for the viewer's size; another weapon its dice for that size.
+                if (_world.System<CombatSystem>().Rules is CreatureCombatRules rules)
+                {
+                    int size = viewer?.WieldSize ?? 3;
+                    var stats = rules.Stats(item);
+                    if (ForkWeaponEnds.Both(_world, stats, size) is var (first, other))
+                    {
+                        damage = $"{first.NumDice}d{first.Die} / {other.NumDice}d{other.Die}" + (enh > 0 ? $" +{enh}" : "");
+                        if (first.CritMult != other.CritMult) critical += $" / ×{other.CritMult}";
+                    }
+                    else if (ForkWeaponEnds.Of(_world, stats, size, false) is var sized && !ReferenceEquals(sized, stats))
+                        damage = $"{sized.NumDice}d{sized.Die}" + (enh > 0 ? $" +{enh}" : "");
+                }
             }
         }
 

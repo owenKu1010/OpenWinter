@@ -125,7 +125,8 @@ How long a body lasts:
 - A killing blow that leaves -11 hit points or fewer ends the body in three seconds, as a spectacular death does;
   one that leaves -1 to -10 gives the usual five.
 
-What drops (the bag holds exactly the droppable, non-plot items, equipped or carried):
+What drops (the bag holds exactly the droppable items, equipped or carried; plot items too when they are marked
+droppable, as the official campaigns mark their quest keys, heads and letters):
 - Items in a creature's blueprint lists (`Equip_ItemList` `EquippedRes`, `ItemList` `InventoryRes`) are droppable
   only when the entry has the toolset's `Dropable` 1, and pickpocketable only with `Pickpocketable` 1. An entry
   without them is neither. The same for items embedded in a creature placed in an area (the GIT), for its copies

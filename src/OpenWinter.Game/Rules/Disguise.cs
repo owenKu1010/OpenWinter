@@ -27,11 +27,11 @@ public static class Disguise
     public static bool CanImitate(World w, Creature c, Creature model, out string why)
     {
         why = "";
-        if (model == c || model.IsDead) { why = "没有可以模仿的对象。"; return false; }
+        if (model == c || model.IsDead) { why = "There is nothing to imitate."; return false; }
         if (!Humanoid(w, IsDisguised(c) ? c.Locals.Ints[App] : c.AppearanceType, c.Race) || !Humanoid(w, model.AppearanceType, model.Race))
-        { why = "只能扮成人形的生物。"; return false; }
+        { why = "Only a humanoid creature can be imitated."; return false; }
         int mine = CreatureRules.AppearanceSize(w, IsDisguised(c) ? c.Locals.Ints[App] : c.AppearanceType);
-        if (Math.Abs(CreatureRules.AppearanceSize(w, model.AppearanceType) - mine) > 1) { why = "体型相差太多，扮不像。"; return false; }
+        if (Math.Abs(CreatureRules.AppearanceSize(w, model.AppearanceType) - mine) > 1) { why = "The size difference is too great to pass for it."; return false; }
         return true;
     }
 
@@ -49,7 +49,7 @@ public static class Disguise
             c.Locals.Touch(Body); c.Locals.Touch(Colors);
         }
         c.AppearanceType = model.AppearanceType;
-        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType);
+        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType) + c.SizeShift;
         c.Gender = model.Gender; c.Phenotype = model.Phenotype; c.Tail = model.Tail; c.Wings = model.Wings;
         Array.Copy(model.BodyParts, c.BodyParts, Math.Min(model.BodyParts.Length, c.BodyParts.Length));
         Array.Copy(model.Colors, c.Colors, Math.Min(model.Colors.Length, c.Colors.Length));
@@ -64,7 +64,7 @@ public static class Disguise
         if (!IsDisguised(c)) return;
         var ints = c.Locals.Ints;
         c.AppearanceType = ints[App];
-        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType);
+        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType) + c.SizeShift;
         c.Gender = (byte)ints[Gender]; c.Phenotype = (byte)ints[Pheno]; c.Tail = ints[Tail]; c.Wings = ints[Wings];
         if (c.Locals.Strings.TryGetValue(Body, out var body))
         {

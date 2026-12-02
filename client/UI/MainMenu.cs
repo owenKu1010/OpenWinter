@@ -36,6 +36,7 @@ public partial class MainMenu : Control
     MenuEntry? _continue;
     SaveEntry? _latest;
     Label _sceneCaption = null!;
+    NewsScroll _news = null!;
 
     const string ForkTitle = "OpenWinter Community Chinese Edition";
     /// <summary>This fork's name and release tag. The engine version (multiplayer compatibility) stays NetworkVersion's.</summary>
@@ -54,6 +55,9 @@ public partial class MainMenu : Control
         AddChild(_atmosphere);
         StartStage();
         FrontEnd.UpdateInstaller.PromptOnce(this);
+        var userArgs = OS.GetCmdlineUserArgs();   // --show-pack-prompt(-missing): show it anyway, for screenshots
+        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
+            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
 
         // Left column: title, menu, footer.
         var column = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 92, OffsetRight = 92 + 470, OffsetTop = 0, OffsetBottom = 0 };
@@ -102,6 +106,7 @@ public partial class MainMenu : Control
             // 水平居中，垂直在 30% 处（偏上）
             title.OffsetLeft = -w / 2; title.OffsetRight = w / 2;
             title.OffsetTop = -h / 2; title.OffsetBottom = h / 2;
+            FitNews();
         }
         Resized += Fit;
         Callable.From(Fit).CallDeferred();
@@ -128,6 +133,7 @@ public partial class MainMenu : Control
         Entry("new", "New game", null, () => Open("new"), group);
         Entry("load", "Load game", null, () => Open("load"), group);
         Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("convert", "Convert modules", null, () => Open("convert"), group);
         Entry("options", "Options", null, () => Open("options"), group);
         Entry("credits", "Credits", null, () => Open("credits"), group);
         Entry("quit", "Quit", null, () => GetTree().Quit(), null);
@@ -178,6 +184,11 @@ public partial class MainMenu : Control
         _sceneCaption.OffsetLeft = 18; _sceneCaption.OffsetTop = -30; _sceneCaption.OffsetBottom = -10;
         AddChild(_sceneCaption);
 
+        // 左侧：更新日志与联系方式（可收合，每次启动默认打开）
+        _news = new NewsScroll { AnchorTop = 0.08f, AnchorBottom = 1, OffsetLeft = 24, OffsetRight = 24 + 400, OffsetBottom = -44 };
+        AddChild(_news);
+        FitNews();
+
 
 
         // Fade in from black; the menu entries appear one after another.
@@ -195,6 +206,18 @@ public partial class MainMenu : Control
         }
         Callable.From(() => (_continue is { Visible: true } ? _continue : _entries["new"]).GrabFocus()).CallDeferred();
     }
+
+    /// <summary>The changelog scroll takes the room left of the menu, and hides when there is too little or a screen is open.</summary>
+    void FitNews()
+    {
+        if (_news == null) return;
+        float room = GetViewportRect().Size.X / 2 - 300 - 24 - 16;
+        _news.OffsetRight = _news.OffsetLeft + Math.Min(400, room);
+        _news.Visible = room >= 220 && _screen == null;
+    }
+
+    /// <summary>The changelog and contact scroll (captures, tests).</summary>
+    public NewsScroll News => _news;
 
     static Control Tracked(Label l, int spacing)
     {
@@ -311,7 +334,23 @@ public partial class MainMenu : Control
             Dialogs.Confirm(this, "Module not found", $"The module this game was saved in ({(s.Module.Length > 0 ? s.Module : "unknown")}) is not in your modules folder or the campaign.", "OK", () => { }, cancel: "Close");
             return;
         }
-        Start?.Invoke(new() { ["module"] = module, ["load"] = s.Folder });
+        StartModule(new() { ["module"] = module, ["load"] = s.Folder });
+    }
+
+    /// <summary>
+    /// Starts a module or save, asking first when haks or the TLK the module needs aren't installed: without them
+    /// creatures, items and areas look wrong and their numbers (size, armour class, ...) come out wrong too.
+    /// </summary>
+    void StartModule(Dictionary<string, string> choice)
+    {
+        var missing = ResMan.MissingContent(Paths, choice["module"]);
+        if (missing.Count == 0) { Start?.Invoke(choice); return; }
+        const int shown = 8;
+        string names = string.Join(", ", missing.Take(shown));
+        if (missing.Count > shown) names = UiLanguage.F("{0} and {1} more", names, missing.Count - shown);
+        Dialogs.Confirm(this, UiLanguage.T("Missing files"),
+            UiLanguage.F("This module needs {0} hak or tlk files that aren't installed:\n{1}\n\nWithout them, creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.", missing.Count, names),
+            UiLanguage.T("Play anyway"), () => Start?.Invoke(choice), danger: true);
     }
 
     /// <summary>The module a save belongs to: the stored path when it is in a module folder, else a module whose name matches.</summary>
@@ -353,9 +392,10 @@ public partial class MainMenu : Control
         _screen = null;
         Control screen = id switch
         {
-            "new" => new ModuleBrowser { Paths = _paths, Play = m => Start?.Invoke(new() { ["module"] = m.Path }) },
+            "new" => new ModuleBrowser { Paths = _paths, Play = m => StartModule(new() { ["module"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },
+            "convert" => new ConvertScreen { Paths = _paths },
             "options" => OptionsScreen(),
             "credits" => CreditsScreen(),
             _ => new Control(),
@@ -371,6 +411,7 @@ public partial class MainMenu : Control
         else FrontEndUi.FadeIn(screen, 0.2);
         foreach (var (key, e) in _entries) e.SetActive(key == id);
         _menuColumn.Visible = false;               // the screen takes the right side
+        _news.Visible = false;
         _closeButton.Visible = true;
     }
 
@@ -412,7 +453,7 @@ public partial class MainMenu : Control
         tw.TweenCallback(Callable.From(() =>
         {
             screen.QueueFree();
-            if (_screen == null) { _host.Visible = false; _menuColumn.Visible = true; _closeButton.Visible = false; }
+            if (_screen == null) { _host.Visible = false; _menuColumn.Visible = true; _closeButton.Visible = false; FitNews(); }
             _host.Modulate = Colors.White;
         }));
         (_entries.GetValueOrDefault(id) ?? _entries["new"]).GrabFocus();

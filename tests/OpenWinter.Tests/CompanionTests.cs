@@ -96,11 +96,11 @@ public class CompanionTests
         source.Set(ResKey.Of("fork_knacklist", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
             $"2DA V2.0\r\n\r\n   Color Spell\r\n0  {Red - 1} {Fireball}\r\n1  {White - 1} {MageArmor}\r\n"));
         source.Set(ResKey.Of("fork_resist", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0\r\n\r\n   Feat Class Type MinLevel Amount Companion\r\n0  27060 4 64 1 5 1\r\n"));
+            "2DA V2.0\r\n\r\n   Feat Class Type MinLevel Amount Companion\r\n0  27060 4 16 1 5 1\r\n"));
         w.Resources.AddFirst(source);
         pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = 4, Level = 6 });
         pc.Feats.Add(27060);                                                                // picked "acid"
-        const int Acid = 64, Cold = 128, Fire = 1024;
+        const int Acid = 16, Cold = 32, Fire = 256;                                         // DAMAGE_TYPE_*
 
         pc.Locals.Ints[ForkCompanion.ColorLocal] = Red;
         Assert.Contains("doesn't know", ForkCompanion.KnackRefusal(w, pc, MageArmor));
@@ -109,6 +109,14 @@ public class CompanionTests
         Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Acid));
         pc.Locals.Ints[ForkCompanion.ColorLocal] = White;
         Assert.Equal(5, ForkClassRules.FeatResistance(w, pc, Cold));
+        pc.Locals.Ints[ForkCompanion.TrialLocal] = 1;                                       // not accepted yet
+        Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Cold));
+        Assert.Contains("accepted", ForkCompanion.KnackRefusal(w, pc, Fireball));
+        pc.Locals.Ints.Remove(ForkCompanion.TrialLocal);
+        pc.Locals.Ints[ForkCompanion.ColorLocal] = 14;                                      // sapphire: sonic
+        Assert.Equal(2048, ForkCompanion.BreathType(pc));
+        pc.Locals.Ints[ForkCompanion.ColorLocal] = 12;                                      // crystal: light, no energy type
+        Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Cold));
         pc.Locals.Ints.Remove(ForkCompanion.ColorLocal);
         Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Cold));                        // no dragon, no resistance
 
@@ -149,9 +157,119 @@ public class CompanionTests
         Assert.False(Has(dragon));                                                          // turned off
         pc.Locals.Ints.Remove(ForkCompanion.ShareOffLocal);
         Clear();
+        pc.Locals.Ints[ForkCompanion.ColdLocal] = 1;
+        OnSelf(pc);
+        Assert.False(Has(dragon));                                                          // a cold dragon takes no share
+        pc.Locals.Ints.Remove(ForkCompanion.ColdLocal);
+        Clear();
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         OnSelf(dragon);
         Assert.False(Has(pc));                                                              // classic: one way only
+    }
+
+    [DataFact]
+    public void ABondedDragonsBreathComesBackAfterAFewRoundsAtTheTable()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(3, 0, 0), 0);
+        CreatureRules.EnsureInit(w, dragon);                                                // abilities load on first use
+        var ability = dragon.SpellAbilities[0];
+        void Spend() { foreach (var a in dragon.SpellAbilities) a.Ready = false; ForkCompanion.BreathSpent(w, dragon); }
+        void Run(float seconds) { for (int i = 0; i < seconds * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate); }
+
+        Spend();                                                                            // not bonded: nothing changes
+        Run(25);
+        Assert.False(ability.Ready);
+        dragon.Locals.Objects[ForkCompanion.OwnerLocal] = pc.Id;
+        Spend();
+        Run(5);                                                                             // less than one round
+        Assert.False(ability.Ready);
+        Run(20);                                                                            // past four rounds
+        Assert.True(ability.Ready);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Spend();
+        Run(25);
+        Assert.False(ability.Ready);                                                        // classic: uses a day
+    }
+
+    [DataFact]
+    public void BlindsensePinpointsAHiddenCreatureWithoutSeeingIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(5, 0, 0), 0);
+        CreatureRules.EnsureInit(w, pc);
+        pc.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = CombatK.EffectInvisibility });
+        void Look() { dragon.Society.MustRecheck.Add(pc.Id); for (int i = 0; i < 6 * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate); }
+        dragon.Locals.Ints["OW_BLINDSENSE"] = 60;
+        Look();
+        Assert.Contains(pc.Id, dragon.Society.Heard);                                       // it knows where
+        Assert.False(CombatVision.CanSee(w, dragon, pc));                                   // but still can't see
+    }
+
+    [DataFact]
+    public void NobodyCanReachACreatureUnderTheGround()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        w.EnableScripts();
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(1, 0, 0), 0);
+        CreatureRules.EnsureInit(w, dragon);
+        dragon.Locals.Ints[CreatureRules.BurrowingLocal] = 1;
+        var attack = new AttackAction { Target = dragon.Id };
+        Assert.Equal(ActionStatus.Failed, attack.Step(w, pc, 0.05f));
+        dragon.Locals.Ints.Remove(CreatureRules.BurrowingLocal);
+        Assert.NotEqual(ActionStatus.Failed, new AttackAction { Target = dragon.Id }.Step(w, pc, 0.05f));
+    }
+
+    [DataFact]
+    public void ACastBreathStartsItsOwnRecharge()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        w.EnableScripts();
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(3, 0, 0), 0);
+        dragon.Locals.Objects[ForkCompanion.OwnerLocal] = pc.Id;
+        CreatureRules.EnsureInit(w, dragon);
+        int breath = dragon.SpellAbilities[0].Spell;
+        dragon.Actions.Clear();
+        // at a spot: a creature only casts at someone it has already seen
+        dragon.Actions.Add(new CastSpellAction { Spell = breath, Instant = true, TargetLocation = pc.Location });
+        for (int i = 0; i < 60; i++) f.Server.Tick(1f / GameServer.TickRate);                // two seconds
+        Assert.Contains(dragon.SpellAbilities, a => !a.Ready);                               // the cast spent a use
+        Assert.True(dragon.Locals.Floats.ContainsKey(ForkCompanion.RechargeLocal));          // and started the wait
+    }
+
+    [DataFact]
+    public void ACreaturesOwnSensesAndSpeedsOverrideItsRace()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World;
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        dragon.Locals.Ints["OW_DARKVISION"] = 600;
+        dragon.Locals.Ints["OW_FORCE_RESIST"] = 4;
+        dragon.Locals.Ints["OW_SPEED"] = 40;
+        dragon.Locals.Ints["OW_SWIM"] = 60;
+        dragon.Locals.Ints["OW_WATERBREATH"] = 1;
+        Assert.Equal(600, CreatureRules.DarkvisionFeetOf(w, dragon));
+        Assert.Equal(4, ForkCompanion.ForceSaveBonus(w, dragon, MagicMissile));           // a force spell
+        Assert.Equal(0, ForkCompanion.ForceSaveBonus(w, dragon, Fireball));
+        Assert.True(ForkCompanion.IsForceSpell("Bigbys_Crushing_Hand"));
+        Assert.True(ForkCompanion.IsForceSpell("Isaacs_Greater_Missile_Storm"));
+        Assert.False(ForkCompanion.IsForceSpell("Flame_Arrow"));
+        Assert.Equal(40, CreatureRules.RaceSpeedFeet(w, dragon));
+        Assert.Equal(60, CreatureRules.SwimSpeed(w, dragon));
+        Assert.True(CreatureRules.BreathesWater(w, dragon));
     }
 
     [DataFact]

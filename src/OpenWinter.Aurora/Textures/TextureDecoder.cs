@@ -132,6 +132,10 @@ public static class TextureDecoder
             // The extended header: DXGI_FORMAT_BC4_UNORM (80) or BC4_TYPELESS (79), data after 20 more bytes.
             if (fourcc == "DX10" && b.Length > 148 && BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(128)) is 79 or 80)
                 return SingleChannel(b.AsSpan(148), w, h);
+            // Two-channel normal maps: "ATI2", or BC5_TYPELESS (82) or BC5_UNORM (83) in the extended header.
+            if (fourcc is "ATI2" or "BC5U") return Compressed(b.AsSpan(128), w, h, TextureFormat.Bc5, mips, false);
+            if (fourcc == "DX10" && b.Length > 148 && BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(128)) is 82 or 83)
+                return Compressed(b.AsSpan(148), w, h, TextureFormat.Bc5, mips, false);
             var fmt = fourcc switch { "DXT1" => TextureFormat.Dxt1, "DXT3" => TextureFormat.Dxt3, "DXT5" => TextureFormat.Dxt5, _ => (TextureFormat?)null };
             return fmt == null ? null : Compressed(b.AsSpan(128), w, h, fmt.Value, mips, fmt != TextureFormat.Dxt1);
         }
@@ -232,9 +236,44 @@ public static class TextureDecoder
         return new TextureData
         {
             Width = w, Height = h, Format = format, MipCount = levels, Data = bytes,
-            HasAlpha = maybeAlpha && format != TextureFormat.Dxt1 && Dxt5HasAlpha(bytes, w, h, format),
+            HasAlpha = maybeAlpha && format is not (TextureFormat.Dxt1 or TextureFormat.Bc5) && Dxt5HasAlpha(bytes, w, h, format),
             FlipV = true,
         };
+    }
+
+    /// <summary>
+    /// A BC5 texture with its rows in the opposite order (and <see cref="TextureData.FlipV"/> toggled), without
+    /// recompressing it: blocks change rows and the texels' rows swap inside them. Null for other formats, and for
+    /// a level taller than a block whose height isn't a multiple of four.
+    /// </summary>
+    public static TextureData? FlipBc5(TextureData t)
+    {
+        if (t.Format != TextureFormat.Bc5) return null;
+        var outp = new byte[t.Data.Length];
+        int at = 0, w = t.Width, h = t.Height;
+        for (int mip = 0; mip < t.MipCount; mip++)
+        {
+            if (h > 4 && h % 4 != 0) return null;
+            int bw = Math.Max(1, (w + 3) / 4), bh = Math.Max(1, (h + 3) / 4), rows = Math.Min(h, 4);
+            if (at + bw * bh * 16 > t.Data.Length) return null;
+            for (int y = 0; y < bh; y++)
+                for (int x = 0; x < bw * 2; x++)
+                {
+                    // Eight bytes a channel: two end points, then sixteen 3-bit codes, twelve bits a row.
+                    int src = at + y * bw * 16 + x * 8, dst = at + (bh - 1 - y) * bw * 16 + x * 8;
+                    ulong codes = 0, swapped = 0;
+                    for (int i = 0; i < 6; i++) codes |= (ulong)t.Data[src + 2 + i] << (8 * i);
+                    for (int row = 0; row < 4; row++)
+                        swapped |= ((codes >> (12 * row)) & 0xFFF) << (12 * (row < rows ? rows - 1 - row : row));
+                    outp[dst] = t.Data[src];
+                    outp[dst + 1] = t.Data[src + 1];
+                    for (int i = 0; i < 6; i++) outp[dst + 2 + i] = (byte)(swapped >> (8 * i));
+                }
+            at += bw * bh * 16;
+            w = Math.Max(1, w / 2);
+            h = Math.Max(1, h / 2);
+        }
+        return new TextureData { Width = t.Width, Height = t.Height, Format = t.Format, MipCount = t.MipCount, Data = outp, FlipV = !t.FlipV, Info = t.Info };
     }
 
     /// <summary>True if any DXT3/5 block in level 0 has alpha below 255.</summary>

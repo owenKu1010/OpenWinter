@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using OpenWinter.Game.Rules;
 using OpenWinter.Net.Nwn.Messages;
 
 namespace OpenWinter.Net.Nwn.Bridge;
@@ -123,7 +124,7 @@ public sealed partial class NwnAbilities
                 ["icon"] = Lower(data.TwoDA("classes", cl.Class, "Icon")),
                 ["level"] = cl.Level,
                 ["casterLevel"] = cl.Level,
-                ["ability"] = data.TwoDA("classes", cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                ["ability"] = ShownAbility(cl.Class),
                 ["memorizes"] = memorizes,
                 ["spellbook"] = HasSpellbook(cl.Class),
                 ["levels"] = levels,
@@ -138,7 +139,7 @@ public sealed partial class NwnAbilities
         foreach (var s in _formSpells.Where(SpellExists)) used.Add(s);
         var metamagic = new JsonArray();
         foreach (var m in AllMetaFeats().Where(m => _feats.ContainsKey(m.Feat)))
-            metamagic.Add(new JsonObject { ["meta"] = m.Meta, ["name"] = m.Name, ["levels"] = MetaCost(m.Meta), ["icon"] = Lower(data.TwoDA("feat", m.Feat, "ICON")) });
+            metamagic.Add(new JsonObject { ["meta"] = m.Meta, ["name"] = m.Name, ["levels"] = MetaCost(m.Meta), ["flags"] = (m.Meta & 1023) == 512 ? 512 : (m.Meta & 262144) != 0 ? 262144 : m.Meta, ["icon"] = Lower(data.TwoDA("feat", m.Feat, "ICON")) });
         var info = new JsonArray();
         foreach (var spell in used) info.Add(SpellInfo(spell));
         Notify("spellbook", new JsonObject
@@ -199,6 +200,13 @@ public sealed partial class NwnAbilities
             if (d >= 0 && Cell("domains", d, $"Level_{level}") is var spell and >= 0 && SpellExists(spell)) yield return spell;
     }
 
+    /// <summary>The abilities a class's spells depend on (the official server's rules: no tabletop changes).</summary>
+    string ShownAbility(int cls)
+    {
+        string column = data.TwoDA("classes", cls, "SpellcastingAbil");
+        return PrcCastingAbility.Shown(PrcCastingAbility.SlotsOf(column, cls), PrcCastingAbility.DCOf(column, cls));
+    }
+
     /// <summary>
     /// A spontaneous caster's casts per day at a level: the class's spell gain table, plus bonus spells from its
     /// casting ability (one more at each level up to the modifier, and another every four levels beyond it).
@@ -207,7 +215,7 @@ public sealed partial class NwnAbilities
     {
         var table = data.TwoDA("classes", cl.Class, "SpellGainTable");
         if (table.Length == 0 || !int.TryParse(data.TwoDA(table, cl.Level - 1, $"SpellLevel{level}"), out var n)) return 0;
-        int ability = Array.IndexOf(["STR", "DEX", "CON", "INT", "WIS", "CHA"], data.TwoDA("classes", cl.Class, "SpellcastingAbil").ToUpperInvariant());
+        int ability = PrcCastingAbility.SlotsOf(data.TwoDA("classes", cl.Class, "SpellcastingAbil"), cl.Class);
         int mod = ability < 0 ? 0 : (int)Math.Floor((_abilityFinal[ability] - 10) / 2.0);
         if (level > 0 && n > 0 && mod >= level) n += (mod - level) / 4 + 1;
         return n;

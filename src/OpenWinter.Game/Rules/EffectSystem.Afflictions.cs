@@ -54,13 +54,13 @@ public sealed partial class EffectSystem
         }
 
         int first = NwRules.AbilityFromLabel(table.Get(row, "Default_1"));
-        if (first >= 0) extra.Add(PoisonDamage(k, e, first, Roll(table, row, 1)));
+        if (first >= 0 && ForkPoison.Reduce(_world, c, Roll(table, row, 1)) is > 0 and var firstAmount) extra.Add(PoisonDamage(k, e, first, firstAmount));
         int second = NwRules.AbilityFromLabel(table.Get(row, "Default_2"));
         // A secondary that is only a script reads 2 here on the original (Blue Whinnis, Pit Fiend Ichor; cond_poison).
         e.Ints[1] = second >= 0 ? second : table.Get(row, "Script_2").Length > 0 ? 2 : 0;
         e.Ints[2] = second >= 0 ? Roll(table, row, 2) : 0;
         e.Ints[3] = dc;
-        e.NextTick = _world.Time + PoisonSecondaryDelay;
+        e.NextTick = _world.RuleTime + PoisonSecondaryDelay;
         // Script_1 runs on the poisoned creature as the poison lands (Sassone Leaf: 2d12 acid; Carrion Crawler:
         // paralysis whose creator is the creature itself). A death it causes leaves the poison on the corpse
         // (death_keeps), so Land runs it while the poison is being applied.
@@ -99,13 +99,13 @@ public sealed partial class EffectSystem
         long dayMs = 24 * _world.Clock.HourMs;
         e.Ints[3] = (int)(totalMs / dayMs);
         e.Ints[4] = (int)(totalMs % dayMs);
-        e.NextTick = _world.Time + DiseasePoll;
+        e.NextTick = _world.RuleTime + DiseasePoll;
     }
 
     /// <summary>Polled while a disease lasts: once the module clock reaches its next check, the creature saves or suffers.</summary>
     void DiseaseTick(EffectConstants k, Effect e, GameObject target)
     {
-        e.NextTick = _world.Time + DiseasePoll;
+        e.NextTick = _world.RuleTime + DiseasePoll;
         var clock = _world.Clock;
         if (clock.TotalMs < e.Ints[3] * 24 * clock.HourMs + e.Ints[4]) return;
         if (target is not Creature c || c.IsDead) return;
@@ -153,7 +153,7 @@ public sealed partial class EffectSystem
             if (tolerated) return;
         }
         else if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, e.Ints[3], NwRules.SaveTypePoison, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed) return;
-        if (damage) Land(new List<Effect> { PoisonDamage(k, e, e.Ints[1], e.Ints[2]) }, target, k.Permanent, 0, hidden: false);
+        if (damage && ForkPoison.Reduce(_world, c, e.Ints[2]) is > 0 and var amount) Land(new List<Effect> { PoisonDamage(k, e, e.Ints[1], amount) }, target, k.Permanent, 0, hidden: false);
         PoisonScript(script, c);
     }
 
@@ -162,6 +162,16 @@ public sealed partial class EffectSystem
     {
         if (script.Length == 0) return;
         string name = script.ToLowerInvariant();
-        _world.After(0, () => { if (!c.IsDestroyed && !c.IsDead) _world.Scripts?.Run(name, c.Id); });
+        _world.After(0, () => { if (!c.IsDestroyed && !c.IsDead) RunPoisonScript(name, c); });
+    }
+
+    /// <summary>Ids of the creatures a poison's script is running on: damage they take meanwhile is the poison's (ForkPoison).</summary>
+    internal readonly HashSet<uint> PoisonScripting = new();
+
+    void RunPoisonScript(string name, GameObject target)
+    {
+        bool added = PoisonScripting.Add(target.Id);
+        try { _world.Scripts?.Run(name, target.Id); }
+        finally { if (added) PoisonScripting.Remove(target.Id); }
     }
 }

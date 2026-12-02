@@ -13,6 +13,12 @@ public sealed partial class Effect
     public float Duration;
     public uint Creator = GameObject.InvalidId;
     public int SpellId = -1;
+    /// <summary>The energy type Energy Substitution gives the damage, when a delayed command of the spell made the effect (0: none).</summary>
+    public int SwapEnergy;
+    /// <summary>The spell cast that made it, when that cast changes what it does (null: none known).</summary>
+    internal Spells.SpellSystem.ImpactCtx? Cast;
+    /// <summary>Made by a script of an area of effect.</summary>
+    internal bool OfArea;
     public int CasterLevel;
     public string Tag = "";
     public int[] Ints = new int[8];
@@ -83,6 +89,10 @@ public sealed class ItemProperty
     public uint Creator = GameObject.InvalidId;
     /// <summary>The spell that made the property (NWNX_ItemProperty), or -1.</summary>
     public int SpellId = -1;
+    /// <summary>The caster level of the spell that made it (0: not known), who cast it by name, and which cast (ForkCasts; 0: none).</summary>
+    public int CasterLevel;
+    public string CreatorName = "";
+    public int CastId;
     /// <summary>Stored on an item (loaded with it or added by AddItemProperty), not just a script's value.</summary>
     public bool OnItem;
     /// <summary>

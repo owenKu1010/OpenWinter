@@ -83,6 +83,10 @@ public sealed class MeshData
     /// PLT): materials (MTR) are still found by it, as in the original (scene handbitmapmtr).
     /// </summary>
     public string Bitmap = "";
+    /// <summary>The mesh's "materialname": the material file (MTR) it is drawn with, whatever its bitmap; empty when it names none.</summary>
+    public string MaterialName = "";
+    /// <summary>The mesh was made for normal mapping ("renderhint NormalAndSpecMapped" / "NormalTangents"; compiled models carry its tangents).</summary>
+    public bool NormalMapped;
     public bool Render = true;
     public int TransparencyHint;
     public Vector3 Diffuse = Vector3.One;
@@ -96,6 +100,10 @@ public sealed class MeshData
     public bool Shadow = true;
     public bool IsWalkmesh;
     public bool IsDangly;
+    /// <summary>Danglymesh: how free each vertex is to move, 0 (held) to 255 (free). Empty when the mesh has none.</summary>
+    public float[] DanglyConstraints = Array.Empty<float>();
+    /// <summary>Danglymesh: how far a free vertex may move (metres), how stiffly it is held, and how fast it sways.</summary>
+    public float DanglyDisplacement, DanglyTightness, DanglyPeriod;
     /// <summary>Four influences per vertex: part indices (or -1) and weights. Empty for rigid meshes.</summary>
     public int[] BoneParts = Array.Empty<int>();
     public float[] BoneWeights = Array.Empty<float>();

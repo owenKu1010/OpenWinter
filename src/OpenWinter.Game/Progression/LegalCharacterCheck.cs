@@ -55,7 +55,7 @@ public static class LegalCharacterCheck
                 Class = cls,
                 Ability = e.Has("LvlStatAbility") ? (int)e.GetInt("LvlStatAbility") : -1,
                 Domain1 = final?.Domain1 ?? -1, Domain2 = final?.Domain2 ?? -1, School = final?.School ?? -1,
-                Barred = new(final?.Barred ?? []), NoBarred = final == null || final.Barred.Count == 0,
+                Barred = new(final?.Barred ?? []), NoBarred = final == null || final.Barred.Count == 0, AnyDomains = true,
             };
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;
@@ -71,10 +71,14 @@ public static class LegalCharacterCheck
                 var learnt = e.GetList($"KnownList{lvl}").Select(k => (int)k.GetInt("Spell")).Where(sp => !granted.Contains((lvl, sp))).ToList();
                 if (learnt.Count > 0) ch.Spells[lvl] = learnt;
             }
+            ch.CastAdvance = e.Has(CreatureRules.CastAdvanceField) ? (int)e.GetInt(CreatureRules.CastAdvanceField)
+                : e.Has(CreatureRules.CastAdvanceDivineField) ? -1 : LevelChoice.CastAdvanceOldWay;
+            ch.CastAdvanceDivine = e.Has(CreatureRules.CastAdvanceDivineField) ? (int)e.GetInt(CreatureRules.CastAdvanceDivineField) : -1;
+            if (e.Has("OwSpSwapForget")) { ch.SpellSwapForget = (int)e.GetInt("OwSpSwapForget"); ch.SpellSwapLearn = (int)e.GetInt("OwSpSwapLearn", -1); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             // Alignment may have shifted in play since the level was taken.
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment")) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });
-            if (e.GetInt("LvlStatHitDie") > ProgressionRules.HitDie(w, cls)) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{ProgressionRules.HitDie(w, cls)}.", i + 1));
+            if (e.GetInt("LvlStatHitDie") > plan.HitDie) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
             carried = Math.Max(0, plan.SkillPointsLeft);
             s = plan.After;
             s.RulesInitialised = true;
@@ -89,7 +93,7 @@ public static class LegalCharacterCheck
             if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0))
                 errors.Add(new("skills", $"{ProgressionRules.SkillName(w, sk)} has {c.Skills[sk]} ranks; the level history gives {(sk < s.Skills.Length ? s.Skills[sk] : 0)}.", Skill: sk));
         foreach (var f in c.Feats.Distinct())
-            if (!s.Feats.Contains(f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
+            if (!s.Feats.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
         foreach (var cc in c.Classes)
         {
             var replayed = s.Classes.FirstOrDefault(x => x.Class == cc.Class);

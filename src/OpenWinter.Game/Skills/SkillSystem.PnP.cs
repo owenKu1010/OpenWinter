@@ -100,7 +100,7 @@ public sealed partial class SkillSystem
     /// </summary>
     public string KnowledgeNotes(Creature viewer, Creature target)
     {
-        if (viewer == target || target.IsPC || !viewer.IsPC) return "";
+        if (viewer == target || target.IsPC || !viewer.HasPlayer) return "";
         var (label, type) = KnowledgeFor(target.Race);
         int skill = Added(label);
         if (!Trained(viewer, skill)) return "";
@@ -161,7 +161,8 @@ public sealed partial class SkillSystem
         if (grapple.IsHolding(c)) { grapple.Release(c); return true; }
         if (grapple.HolderOf(c) != null) return grapple.TryEscape(c, Bonus(c, skill));
         var held = c.Effects.Where(e => e.Type == NwRules.EffectEntangle).ToList();
-        if (held.Count == 0) { Tell(c, "你没有被缠住。"); return false; }
+        if (held.Count == 0 && NetWeapon.IsNetted(c)) return NetWeapon.TryFree(_world, c, Bonus(c, skill));
+        if (held.Count == 0) { Tell(c, "You are not held by anything."); return false; }
         var spells = _world.Resources.TwoDA("spells");
         bool web = held.Any(e => e.SpellId >= 0 && e.SpellId < spells.RowCount && spells.Get(e.SpellId, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase));
         // Rope: the DC is 10 + the binder's Use Rope check.
@@ -169,7 +170,7 @@ public sealed partial class SkillSystem
         if (dc <= 0) dc = web ? 25 : 20;
         if (!Check(c, skill, dc).Success) return false;
         _world.System<EffectSystem>().RemoveWhere(c, e => e.Type == NwRules.EffectEntangle);
-        Tell(c, "你挣脱了束缚。");
+        Tell(c, "You break free of your bonds.");
         return true;
     }
 
@@ -181,9 +182,9 @@ public sealed partial class SkillSystem
     {
         if (model == c || (Disguise.IsDisguised(c) && c.Locals.Ints.GetValueOrDefault(Disguise.ModelLocal) == (int)model.Id))
         {
-            if (!Disguise.IsDisguised(c)) { Tell(c, "你没有易容。"); return false; }
+            if (!Disguise.IsDisguised(c)) { Tell(c, "You are not disguised."); return false; }
             Disguise.Remove(_world, c);
-            Tell(c, "你卸下了易容。");
+            Tell(c, "You drop your disguise.");
             return true;
         }
         if (!Disguise.CanImitate(_world, c, model, out var why)) { Tell(c, why); return false; }
@@ -204,8 +205,8 @@ public sealed partial class SkillSystem
         var grapple = _world.System<GrappleSystem>();
         if (target == c || target.IsDead) return false;
         bool held = grapple.HolderOf(target) == c;
-        if (!held && !Combat.CombatVision.Helpless(target)) { Tell(c, "对方既没被你抓住，也不是无助的，绑不住。"); return false; }
-        if (target.Effects.Any(e => e.Tag == RopeTag)) { Tell(c, "对方已经被绑住了。"); return false; }
+        if (!held && !Combat.CombatVision.Helpless(target)) { Tell(c, "Your target is neither held by you nor helpless, so it cannot be bound."); return false; }
+        if (target.Effects.Any(e => e.Tag == RopeTag)) { Tell(c, "Your target is already bound."); return false; }
         var roll = Check(c, skill, 0, feedback: false);
         int dc = 10 + roll.Total;
         _world.System<EffectSystem>().Apply(new Scripting.Effect { Type = NwRules.EffectEntangle, Tag = RopeTag, Creator = c.Id, Ints = new[] { dc } },
@@ -222,7 +223,7 @@ public sealed partial class SkillSystem
 
     /// <summary>
     /// Follows the tracks of creatures nearby. The ground sets the DC (soft natural ground 15, hard floors 20), one less
-    /// for every three creatures of a kind; without Track only DC 10 or lower can be followed. A failed search can't be
+    /// for every three creatures of a kind; a creature with Scent needs DC 10 anywhere; without Track only DC 10 or lower can be followed. A failed search can't be
     /// repeated for an hour outdoors, ten minutes indoors.
     /// </summary>
     bool Track(Creature c, int skill)
@@ -233,23 +234,26 @@ public sealed partial class SkillSystem
         // Kept as game seconds; an int holds the original calendar's seconds for any module year.
         int nowSeconds = unchecked((int)(now / 1000));
         string key = $"{retry}_{area.ResRef}";
-        if (c.Locals.Ints.TryGetValue(key, out int until) && nowSeconds < until) { Tell(c, "这一带你刚刚找过了，过一阵子再试。"); return false; }
-        int ground = area.IsNatural ? 15 : 20;
+        if (c.Locals.Ints.TryGetValue(key, out int until) && nowSeconds < until) { Tell(c, "You searched this area just now; try again later."); return false; }
+        // Scent (Monster Manual): follows tracks by smell on any ground, DC 10, without the Track feat, by Wisdom if that is better.
+        bool scent = Combat.ForkClassRules.HasScent(_world, c);
+        int ground = scent ? 10 : area.IsNatural ? 15 : 20;
         var groups = area.Objects.OfType<Creature>()
             .Where(o => o != c && !o.IsDead && o.Master != c.Id && !o.IsPC && Distance2D(o, c) <= TrackRange)
             .GroupBy(o => Name(o))
             .Select(g => (Name: g.Key, Count: g.Count(), Nearest: g.MinBy(o => Distance2D(o, c))!))
             .OrderBy(g => Distance2D(g.Nearest, c)).ToList();
-        if (groups.Count == 0) { Tell(c, "附近没有找到任何踪迹。"); return true; }
-        var roll = Check(c, skill, ground);
-        bool tracker = HasTrack(c);
-        var found = groups.Where(g => ground - g.Count / 3 is var dc && (tracker || dc <= 10) && roll.Total >= dc).Take(5).ToList();
+        if (groups.Count == 0) { Tell(c, "No tracks are found nearby."); return true; }
+        int byWisdom = scent ? Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Bonus(c, skill)) : 0;
+        var roll = Check(c, skill, ground, byWisdom);
+        bool tracker = scent || HasTrack(c);
+        var found = groups.Where(g => TrackDc(ground, g.Count, g.Nearest.Size, scent, PoorLight(area)) is var dc && (tracker || dc <= 10) && roll.Total >= dc).Take(5).ToList();
         if (found.Count == 0)
         {
             int wait = (int)((area.IsInterior ? _world.Clock.HourMs / 6 : _world.Clock.HourMs) / 1000);
             c.Locals.Ints[key] = nowSeconds + wait;
             c.Locals.Touch(key);
-            Tell(c, tracker ? "你没能辨认出踪迹。" : "地面太硬了：没有「追踪」专长（游侠）只能跟随很明显的踪迹。");
+            Tell(c, tracker ? "You fail to make out the tracks." : "The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.");
             return false;
         }
         foreach (var g in found)
@@ -259,6 +263,16 @@ public sealed partial class SkillSystem
         }
         return true;
     }
+
+    /// <summary>
+    /// The DC to follow a group's tracks (Player's Handbook, Survival): the ground's, one less for every three creatures, and by size
+    /// (tiny +2, small +1, large -1, huge -2); outdoors at night +3 (moonlight; the game has no moonless nights) when it is seen, not smelled.
+    /// </summary>
+    public static int TrackDc(int ground, int count, int size, bool scent, bool poorLight) =>
+        ground - count / 3 + (size switch { SkillIds.SizeTiny => 2, SkillIds.SizeSmall => 1, SkillIds.SizeLarge => -1, >= SkillIds.SizeHuge => -2, _ => 0 })
+        + (poorLight && !scent ? 3 : 0);
+
+    bool PoorLight(OpenWinter.Game.Areas.Area area) => !area.IsInterior && _world.Clock.IsNight;
 
     /// <summary>The eight-point direction of an offset (+X is east, +Y north).</summary>
     public static string Compass(System.Numerics.Vector3 d)
@@ -280,20 +294,20 @@ public sealed partial class SkillSystem
         if (who.IsPC || who.IsDead || _world.Factions.IsEnemyOf(who, c) || InCombat(c) || InCombat(who)
             || who.Race is SkillIds.RaceAnimal or SkillIds.RaceBeast or 10 or 25 or 29)
         {
-            Tell(c, "对方没法跟你打听消息。");
+            Tell(c, "That one has no news for you.");
             return false;
         }
         string key = $"OW_GOSSIP_{area.ResRef}";
         int today = unchecked((int)_world.Clock.DayNumber);
-        if (c.Locals.Ints.GetValueOrDefault(key) == today) { Tell(c, "今天在这里能打听到的都打听过了。"); return false; }
+        if (c.Locals.Ints.GetValueOrDefault(key) == today) { Tell(c, "You have already heard everything there is to hear here today."); return false; }
         int price = Dice(4);
-        if (c.Gold < price) { Tell(c, "你身上的钱连请人喝一杯都不够。"); return false; }
+        if (c.Gold < price) { Tell(c, "You do not have enough coin even to buy someone a drink."); return false; }
         _world.Inventory.AddGold(c, -price);
         c.Locals.Ints[key] = today;
         c.Locals.Touch(key);
         var r = Check(c, skill, 10, versus: who);
         Tell(c, $"你花了 {price} 金币打听消息。");
-        if (!r.Success) { Tell(c, "没打听到有用的消息。"); return false; }
+        if (!r.Success) { Tell(c, "You hear nothing useful."); return false; }
         var names = area.Objects.OfType<Creature>()
             .Where(o => o != c && o != who && !o.IsPC && !o.IsDead && o.Master == GameObject.InvalidId && !_world.Factions.IsEnemyOf(o, c) && o.Race < 7)
             .Select(Name).Where(n => n.Length > 0).Distinct().Take(5).ToList();
@@ -301,7 +315,7 @@ public sealed partial class SkillSystem
         if (r.Total >= 15)
         {
             Scripting.Functions.AreaFunctions.RevealArea(_world, area, c);
-            Tell(c, "你问清了这里的道路，地图已经补全。");
+            Tell(c, "You learn the roads around here; the map is filled in.");
         }
         return true;
     }

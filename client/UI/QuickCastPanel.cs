@@ -1,5 +1,7 @@
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.Preferences;
+using OpenWinter.Client.UI.HudParts;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Net;
 using Godot;
@@ -22,6 +24,20 @@ public partial class QuickCastPanel : UiTheme.Window
     ScrollContainer _scroll = null!;
     VBoxContainer _rows = null!;
     Label _hint = null!;
+    /// <summary>「快速增益」按钮 + 点开后横向展开的目标行。</summary>
+    Button? _buffButton;
+    HFlowContainer? _buffTargetsRow;
+    bool _buffTargetsOpen;
+    /// <summary>队伍成员来源，由 Main 接上 HUD 状态。</summary>
+    public Func<IReadOnlyList<Vitals>>? PartySource;
+    /// <summary>玩家自己的名字（「自己」那条要显示成 名字（自己）），由 Main 接上。</summary>
+    public Func<string?>? SelfNameSource;
+    /// <summary>（保留）打开法术书编辑某个目标的方案，由 Main 接上。</summary>
+    public Action<string>? EditBuffPlan;
+    /// <summary>当前底图透明度，快速增益 按钮跟着它走。</summary>
+    float _alpha = 1f;
+    /// <summary>设置变更订阅（退出时要摘掉）。</summary>
+    Action<GameSettings>? _onSettings;
     /// <summary>法术资料（tooltip 用）。</summary>
     public sealed record SpellMeta(string Name, string Icon, string School, string Range, string Components, int Innate, int Metamagic, int TargetType);
 
@@ -108,6 +124,30 @@ public partial class QuickCastPanel : UiTheme.Window
         ApplyOpacity(Settings.Current.Interface.QuickCastOpacity);   // 透明度由选项控制
         _classRow = Ui.HBox(6);
         Body.AddChild(_classRow);
+        // 快速增益：一个按钮 + 点开后横向展开的目标行（自己 + 每个队友）。
+        // 方案在法术书里编；这里只管施放。
+        {
+            var buffRow = Ui.HBox(6);
+            _buffButton = Ui.Button(UiLanguage.T("Quick buff"), () =>
+            {
+                _buffTargetsOpen = !_buffTargetsOpen;
+                UpdateBuffLabel();
+            });
+            _buffButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _buffButton.MouseDefaultCursorShape = CursorShape.PointingHand;
+            _buffButton.TooltipText = UiLanguage.T("Cast a plan: open it and pick yourself or a party member. Every spell is cast normally: it takes a real slot, uses that slot's caster level and metamagic, and spends the slot when the cast ends.");
+            // 这个按钮和下面的目标行不能被当成"穿透界面"，否则点它会把角色走位
+            OpenWinter.Client.UI.UiPointer.MarkBlocks(_buffButton);
+            buffRow.AddChild(_buffButton);
+            Body.AddChild(buffRow);
+
+            _buffTargetsRow = new HFlowContainer { Visible = false };
+            _buffTargetsRow.AddThemeConstantOverride("h_separation", 6);
+            _buffTargetsRow.AddThemeConstantOverride("v_separation", 4);
+            Body.AddChild(_buffTargetsRow);
+            StyleBuffButton();
+            UpdateBuffLabel();
+        }
         var well = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         well.AddThemeStyleboxOverride("panel", new StyleBoxEmpty
         {
@@ -131,10 +171,23 @@ public partial class QuickCastPanel : UiTheme.Window
         _handle.Done = () => UiLayout.Set("window:QuickCastPanel:size", Size);
 
         Session.NotifyReceived += OnNotify;
+        _onSettings = OnSettingsChanged;
+        Settings.Changed += _onSettings;
         Refresh();
     }
 
-    public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
+    public override void _ExitTree()
+    {
+        Session.NotifyReceived -= OnNotify;
+        if (_onSettings != null) Settings.Changed -= _onSettings;
+    }
+
+    /// <summary>设置一变就刷按钮：拖放增删清单后计数要立刻反映出来。</summary>
+    void OnSettingsChanged(GameSettings s)
+    {
+        UpdateBuffLabel();
+        StyleBuffButton();
+    }
 
     ResizeHandle? _handle;
 
@@ -171,8 +224,113 @@ public partial class QuickCastPanel : UiTheme.Window
     public void ApplyOpacity(float alpha)
     {
         alpha = Math.Clamp(alpha, 0f, 1f);
+        _alpha = alpha;
         AddThemeStyleboxOverride("panel",
             Styles.Box(new Color(0.06f, 0.06f, 0.08f, alpha), 6, Palette.AccentDim with { A = 0.45f * alpha }, 1, 0));
+        StyleBuffButton();
+    }
+
+    /// <summary>
+    /// 快速增益 按钮：平时跟底图一样暗、透明度一起变；只有悬停和按下才高亮。
+    /// 不这样处理的话，底图调透明时它会变成一个突兀的亮块。
+    /// </summary>
+    void StyleBuffButton()
+    {
+        if (_buffButton != null) StyleOneBuffButton(_buffButton);
+        if (_buffTargetsRow != null)
+            foreach (var c in _buffTargetsRow.GetChildren())
+                if (c is Button b) StyleOneBuffButton(b);
+    }
+
+    /// <summary>按钮平时跟底图一样暗、透明度一起变；只有悬停和按下才高亮。</summary>
+    void StyleOneBuffButton(Button b)
+    {
+        float a = Math.Max(_alpha, 0.12f);          // 底图全透明时仍留一点，否则按钮像消失了
+        var normal = Styles.Box(new Color(0.06f, 0.06f, 0.08f, a), 6, Palette.AccentDim with { A = 0.45f * a }, 1, 0);
+        var hover = Styles.Box(Palette.Accent with { A = Math.Min(1f, 0.30f * a + 0.10f) }, 6, Palette.AccentBright with { A = 0.85f }, 1, 0);
+        var pressed = Styles.Box(Palette.Accent with { A = Math.Min(1f, 0.45f * a + 0.20f) }, 6, Palette.AccentBright, 1, 0);
+        var disabled = Styles.Box(new Color(0.06f, 0.06f, 0.08f, a * 0.55f), 6, Palette.Line with { A = 0.25f * a }, 1, 0);
+        b.AddThemeStyleboxOverride("normal", normal);
+        b.AddThemeStyleboxOverride("hover", hover);
+        b.AddThemeStyleboxOverride("pressed", pressed);
+        b.AddThemeStyleboxOverride("disabled", disabled);
+        b.AddThemeColorOverride("font_color", Palette.TextSecondary with { A = 0.35f + 0.65f * a });
+        b.AddThemeColorOverride("font_hover_color", Palette.AccentBright);
+        b.AddThemeColorOverride("font_pressed_color", Palette.AccentBright);
+        b.AddThemeColorOverride("font_disabled_color", Palette.TextMuted with { A = 0.30f * a + 0.20f });
+    }
+    /// <summary>按钮只写「快速增益」，不带数字。</summary>
+    void UpdateBuffLabel()
+    {
+        if (_buffButton != null) _buffButton.Text = UiLanguage.T("Quick buff");
+        RefreshBuffTargets();
+    }
+
+    /// <summary>
+    /// 点开后的目标行：自己 + 每个队友横向排列。
+    /// 默认显示全名（自己那条是「名字（自己）」）；放不下时才统一缩成两个字（自己 / 洛米 / 沙尔…）。
+    /// </summary>
+    void RefreshBuffTargets()
+    {
+        if (_buffTargetsRow == null) return;
+        foreach (var c in _buffTargetsRow.GetChildren()) { _buffTargetsRow.RemoveChild(c); c.QueueFree(); }
+        _buffTargetsRow.Visible = _buffTargetsOpen;
+        if (!_buffTargetsOpen) return;
+
+        var party = (PartySource?.Invoke() ?? Array.Empty<Vitals>()).Where(p => !p.Dead).ToList();
+        string selfName = SelfNameSource?.Invoke() ?? "";
+        string selfFull = selfName.Length > 0 ? UiLanguage.F("{0} (self)", selfName) : UiLanguage.T("Myself");
+
+        var items = new List<(string Label, string Tooltip, int Count, Action Act)>
+        {
+            (selfFull, selfFull, BuffSet.Plan(BuffSet.Self).Count, () => { BuffSet.Cast(Session, BuffSet.Self); CloseAfter(QuickCastAutoClose.Click.Buff); }),
+        };
+        foreach (var v in party)
+        {
+            var who = v;
+            items.Add((who.Name, who.Name, BuffSet.Plan(who.Name).Count,
+                () => { BuffSet.Cast(Session, who.Name, who.Id); CloseAfter(QuickCastAutoClose.Click.Buff); }));
+        }
+
+        // 量一下放不放得下：放不下就统一缩写
+        if (items.Count > 1 && NeedsShortLabels(items.ConvertAll(i => i.Label)))
+        {
+            items[0] = (UiLanguage.T("Myself"), selfFull, items[0].Count, items[0].Act);
+            for (int i = 1; i < items.Count; i++)
+                items[i] = (items[i].Label.Length > 2 ? items[i].Label[..2] : items[i].Label, items[i].Tooltip, items[i].Count, items[i].Act);
+        }
+
+        foreach (var it in items)
+        {
+            var b = Ui.Button(it.Label, it.Act);
+            b.Disabled = it.Count == 0;
+            b.CustomMinimumSize = new Vector2(64, 0);     // 按钮稍长一点，别挤成一团
+            b.MouseDefaultCursorShape = CursorShape.PointingHand;
+            b.TooltipText = it.Count > 0 ? UiLanguage.F("{0} ({1} spells)", it.Tooltip, it.Count) : UiLanguage.F("{0}: no plan yet", it.Tooltip);
+            OpenWinter.Client.UI.UiPointer.MarkBlocks(b);
+            StyleOneBuffButton(b);
+            _buffTargetsRow!.AddChild(b);
+        }
+    }
+
+    /// <summary>这一排按当前宽度放不放得下；放不下才缩写。</summary>
+    bool NeedsShortLabels(List<string> labels)
+    {
+        float avail = _buffTargetsRow!.Size.X;
+        if (avail <= 1f) avail = _buffButton?.Size.X ?? 300f;   // 还没排版时用按钮宽度兜底
+        var probe = new Button();
+        var font = probe.GetThemeFont("font");
+        int fs = probe.GetThemeFontSize("font_size");
+        probe.QueueFree();
+        float total = 0;
+        foreach (var s in labels)
+            total += font.GetStringSize(s, HorizontalAlignment.Left, -1, fs).X + 32f + 6f;   // 文字 + 内边距 + 间距
+        return total > avail;
+    }
+    /// <summary>Closes the bar after a cast when the option is on (see <see cref="QuickCastAutoClose"/>).</summary>
+    void CloseAfter(QuickCastAutoClose.Click click)
+    {
+        if (QuickCastAutoClose.ShouldClose(Settings.Current.Interface.QuickCastAutoClose, click)) Visible = false;
     }
 
     public void Toggle()
@@ -285,6 +443,7 @@ public partial class QuickCastPanel : UiTheme.Window
 
     void Refresh()
     {
+        UpdateBuffLabel();
         if (_doc == null) return;
         foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
         var classes = _doc.RootElement.GetProperty("classes").EnumerateArray().ToList();
@@ -292,7 +451,7 @@ public partial class QuickCastPanel : UiTheme.Window
         int classId = I(classes[Math.Clamp(_classIndex, 0, classes.Count - 1)], "class");
         bool martialClass = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("maneuvers", out var manEl)
                             && manEl.ValueKind == JsonValueKind.Object;
-        foreach (var c in classes) _classCasterLevel[I(c, "class")] = I(c, "casterLevel");
+        foreach (var c in classes) _classCasterLevel[I(c, "class")] = c.TryGetProperty("engineCasterLevel", out _) ? I(c, "engineCasterLevel") : I(c, "casterLevel");
         Casting.SetCasterLevel(_classCasterLevel.GetValueOrDefault(classId));
 
         var items = new List<(int Level, int Spell, int Meta, int Ready, int Total, int Feat, bool Active)>();
@@ -317,8 +476,9 @@ public partial class QuickCastPanel : UiTheme.Window
         }
         items = items.OrderBy(x => x.Level).ThenBy(x => _info.TryGetValue(x.Spell, out var mm) ? mm.Name : "").ToList();
         // 只在没法术时给一句提示；正常情况下不占这一行
-        _hint.Visible = items.Count == 0;
-        if (items.Count == 0)
+        var conversions = Conversions();
+        _hint.Visible = items.Count == 0 && conversions.Count == 0;
+        if (_hint.Visible)
             _hint.Text = martialClass
                 ? UiLanguage.T("No maneuvers prepared yet: pick some on the Prepare page of the spellbook (B); they appear here once written back.")
                 : UiLanguage.T("No spells available to cast today.");
@@ -349,6 +509,24 @@ public partial class QuickCastPanel : UiTheme.Window
             _rows.AddChild(row);
         }
 
+        // Spontaneous conversion, after the levels: the server picks the prepared spell that goes.
+        if (conversions.Count > 0)
+        {
+            var row = Ui.HBox(8);
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            var chip = new PanelContainer { CustomMinimumSize = new Vector2(44, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            chip.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0f, 0f, 0f, 0.65f), 4, Palette.Plot with { A = 0.55f }, 1, 7, 2));
+            chip.AddChild(Ui.Text(UiLanguage.T("Convert"), Ui.TextStyle.Caption, Palette.Plot.Lightened(0.25f), 12));
+            row.AddChild(chip);
+            var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+            flow.AddThemeConstantOverride("h_separation", 6);
+            flow.AddThemeConstantOverride("v_separation", 6);
+            row.AddChild(flow);
+            foreach (var (spell, uses) in conversions)
+                flow.AddChild(Tile(classId, -1, spell, 0, uses, uses, spontaneous: true));   // -1: never an unlimited cantrip
+            _rows.AddChild(row);
+        }
+
         // 武术职业：「恢复招式」摆在最后一环下面那一行（那一行只是功能位，不是真的 N+1 环）
         // 贤者之剑（235）：恢复是「点已消耗的招式 → 6 秒冥想恢复那一招」，不需要额外的恢复按钮
         if (martialClass && classId != 235 && manEl.TryGetProperty("recoverFeat", out var rf) && rf.TryGetInt32(out int recoverFeat) && recoverFeat > 0)
@@ -374,6 +552,15 @@ public partial class QuickCastPanel : UiTheme.Window
             fnRow.AddChild(btn);
             _rows.AddChild(Ui.Pad(fnRow, 0, 6, 0, 0));
         }
+    }
+
+    /// <summary>What the chosen class can convert its prepared spells into (spell, how many could go).</summary>
+    List<(int Spell, int Uses)> Conversions()
+    {
+        var classes = _doc!.RootElement.GetProperty("classes").EnumerateArray().ToList();
+        if (classes.Count == 0) return [];
+        return classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("spontaneous", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(s => (I(s, "spell"), I(s, "ready"))).ToList() : [];
     }
 
     /// <summary>说明文本来自服务器的 chargen-describe（游戏内也有效）；打开时预取整本书，悬停即命中。</summary>
@@ -459,7 +646,7 @@ public partial class QuickCastPanel : UiTheme.Window
         return Tip.Card(m.Name, sub, body, GameIcon(m.Icon), rows, width: 320);
     }
 
-    Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false)
+    Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false, bool spontaneous = false)
     {
         var meta0 = _info.GetValueOrDefault(spell) ?? new SpellMeta(UiLanguage.F("Spell {0}", spell), "", "", "", "", 0, 0, 0);
         string name = meta0.Name, icon = meta0.Icon;
@@ -546,7 +733,12 @@ public partial class QuickCastPanel : UiTheme.Window
         // 点击：能用就施放；已消耗的招式（贤者之剑/战刃）点一下开始恢复这一招
         b.Clicked = () =>
         {
-            if (usable) { if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta); return; }
+            if (usable)
+            {
+                if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta, spontaneous);
+                CloseAfter(feat > 0 ? QuickCastAutoClose.Click.Feat : QuickCastAutoClose.Click.Spell);
+                return;
+            }
             if (feat > 0 && total > 0) Session.Request("recover-maneuver", new { @class = classId, spell });
         };
 

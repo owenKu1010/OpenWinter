@@ -47,7 +47,7 @@ public static class MostDamagingWeapon
         var main = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
         if (main != null && rules.IsRangedWeapon(main.BaseItem)) main = null;
         var candidates = Loose(world, c).Where(i => rules.IsWeapon(i.BaseItem) && !rules.IsRangedWeapon(i.BaseItem) && inv.CanWield(c, i)
-            && (!offHand || (!rules.IsTwoHanded(i.BaseItem, c.Size) && rules.WeaponSize(i.BaseItem) <= c.Size))).ToList();
+            && (!offHand || (!rules.IsTwoHanded(i.BaseItem, c) && rules.WeaponSize(i.BaseItem) <= c.WieldSize))).ToList();
         if (candidates.Count == 0)
             return fallback && !monk ? Ranged(world, c, versus, fallback: false) : new();
         Item? best = null;
@@ -116,7 +116,7 @@ public static class MostDamagingWeapon
     public static int MeleeScore(World world, CreatureCombatRules combat, Creature c, Item? weapon, GameObject? versus, bool offHand)
     {
         var a = Context(world, c, weapon, versus, offHand, ranged: false);
-        var s = combat.Stats(weapon);
+        var s = ForkWeaponEnds.Of(a, combat.Stats(weapon));
         int baseType = versus != null ? combat.PhysicalType(a, s) : PhysicalBits(s.Type);
         int damage = combat.WeaponDice(a, s) + combat.StrengthDamage(a, s) + Math.Max(0, combat.Enhancement(a));
         foreach (var (bits, amount) in combat.ItemDamageBonuses(combat.WeaponItem(a), a, baseType))
@@ -165,6 +165,6 @@ public static class MostDamagingWeapon
         int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
         foreach (var e in EffectQueries.Active(target, k.DamageReduction, attacker))
             if (power < e.Ints[1] && e.Ints[3] == 0) soak = Math.Max(soak, e.Ints[0]);
-        return Math.Max(0, amount - soak);
+        return Math.Max(0, amount - soak - ForkFeatGifts.StackedReduction(world, target));
     }
 }

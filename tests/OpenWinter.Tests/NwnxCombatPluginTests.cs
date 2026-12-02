@@ -105,12 +105,14 @@ public class NwnxCombatPluginTests
     [Fact]
     public void MaxLevelComesFromTheEnvironmentWithinItsRange()
     {
-        Assert.Equal(40, CreatureRules.MaxLevelFrom(null));
+        Assert.Equal(CreatureRules.NoLevelCap, CreatureRules.MaxLevelFrom(null));
         Assert.Equal(40, CreatureRules.MaxLevelFrom("40"));
         Assert.Equal(45, CreatureRules.MaxLevelFrom(" 45 "));
         Assert.Equal(60, CreatureRules.MaxLevelFrom("60"));
-        Assert.Equal(40, CreatureRules.MaxLevelFrom("61"));
-        Assert.Equal(40, CreatureRules.MaxLevelFrom("fifty"));
+        Assert.Equal(61, CreatureRules.MaxLevelFrom("61"));
+        Assert.Equal(CreatureRules.NoLevelCap, CreatureRules.MaxLevelFrom("39"));
+        Assert.Equal(CreatureRules.NoLevelCap, CreatureRules.MaxLevelFrom("9999"));
+        Assert.Equal(CreatureRules.NoLevelCap, CreatureRules.MaxLevelFrom("fifty"));
     }
 
     [DataFact]

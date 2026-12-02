@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Society;
 /// </summary>
 public static class HenchmanLevels
 {
-    public const int ClassInvalid = 255, MaxLevel = 40;
+    public const int ClassInvalid = 255;
 
     /// <summary>Returns the creature's new total level, or 0 on failure.</summary>
     public static int LevelUp(World world, Creature c, int cls, bool readyAllSpells, int package)
@@ -25,13 +25,11 @@ public static class HenchmanLevels
     static int LevelUpNow(World world, Creature c, int cls, bool readyAllSpells, int package)
     {
         int level = c.TotalLevel;
-        if (level >= MaxLevel) return 0;
-        var exp = world.Resources.TwoDA("exptable");
-        if (exp.RowCount > level)
-        {
-            int needed = exp.GetInt(level, "XP", -1);
-            if (needed >= 0 && c.Experience < needed) return 0;
-        }
+        if (Progression.HenchmanChoice.Answer(world, c) is { } answer) return answer;
+        if (level >= Rules.CreatureRules.MaxLevel) return 0;
+        // A table without the level's row asks for nothing.
+        if ((level >= Rules.CreatureRules.LastTableLevel || world.Resources.TwoDA("exptable").RowCount > level)
+            && c.Experience < Rules.CreatureRules.XPForLevel(world, level + 1)) return 0;
         if (cls != ClassInvalid && cls >= 0 && c.Classes.All(k => k.Class != cls) && c.Classes.Count >= Progression.ProgressionRules.MaxClasses(world)) return 0;
         // Feats, skills, spells and hit points follow the class package (Progression rules).
         int before = c.TotalLevel;

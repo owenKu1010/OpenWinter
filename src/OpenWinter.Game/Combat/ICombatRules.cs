@@ -59,6 +59,7 @@ public static class CombatHooks
         if (script.Length == 0 || world.Scripts == null) return;
         caster.LastSpell = new SpellCastInfo { SpellId = spell, CasterLevel = casterLevel, CastItem = item.Id };
         world.Scripts.Run(script, caster.Id, new Scripting.EventContext()
+            .Set(Spells.ForkCasts.EventKey, world.System<Spells.ForkCasts>().Record(caster, caster.LastSpell, 0))
             .Set("SpellCastItem", item.Id).Set("SpellId", spell).Set("SpellCaster", caster.Id)
             .Set("SpellTargetObject", target.Id).Set("SpellTarget", target.Id)
             .Set("SpellTargetLocation", target.Location).Set("CasterLevel", casterLevel));

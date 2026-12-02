@@ -48,8 +48,8 @@ public sealed class WaitAction : GameAction
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         if (Remaining < 0) return ActionStatus.InProgress;
-        if (double.IsNaN(_until)) _until = world.GameTime + Remaining;
-        return world.GameTime >= _until - 1e-4 ? ActionStatus.Done : ActionStatus.InProgress;
+        if (double.IsNaN(_until)) _until = world.ActionGameTime + Remaining;
+        return world.ActionGameTime >= _until - 1e-4 ? ActionStatus.Done : ActionStatus.InProgress;
     }
 }
 
@@ -76,7 +76,7 @@ public sealed class ManeuverMeditationAction : GameAction
         if (double.IsNaN(_until))
         {
             _startedInCombat = c.InCombat;
-            _until = world.GameTime + Duration;
+            _until = world.ActionGameTime + Duration;
             world.Output?.FloatingText(c, _startedInCombat ? "Meditating to recover…" : "Resting to recover…", false);
             return ActionStatus.InProgress;
         }
@@ -84,7 +84,7 @@ public sealed class ManeuverMeditationAction : GameAction
         if (c.IsDead) return ActionStatus.Done;
         if (_startedInCombat && !c.InCombat) return ActionStatus.Done;
         if (!_startedInCombat && c.InCombat) { world.Output?.FloatingText(c, "The recovery was interrupted.", false); return ActionStatus.Done; }
-        if (world.GameTime < _until - 1e-4) return ActionStatus.InProgress;
+        if (world.ActionGameTime < _until - 1e-4) return ActionStatus.InProgress;
         if (_recovered) return ActionStatus.Done;
         _recovered = true;
         Rules.PrcManeuvers.BeginRecover(world, c, Class, Spell);
@@ -157,6 +157,7 @@ public sealed class AnimationAction : GameAction
         {
             _started = true;
             _length = BlockingTime(Animation, Speed, Duration);
+            WorldObjects.PlaceableAnimations.Apply(world, owner, Animation);
             world.Output?.PlayAnimation(owner, Animation, Speed, Duration);
             return ActionStatus.InProgress;
         }
@@ -242,6 +243,12 @@ public sealed class MoveAction : GameAction
     (Vector3 Point, float MinRange)? _usePoint;
     const float AwayDelay = 0.3f;
     List<Vector3>? _path;
+    /// <summary>The creatures <see cref="_path"/> was planned with (near enough and perceived then).</summary>
+    readonly HashSet<uint> _considered = new();
+    /// <summary>The creature being planned round after walking into it.</summary>
+    uint _replanFor = GameObject.InvalidId;
+    int _detours;
+    const int MaxDetours = 4;
     bool _noPath;
     Vector3 _pathGoal;
     /// <summary>The planned stopping point, for feedback on player-issued moves (including object approaches).</summary>
@@ -275,32 +282,43 @@ public sealed class MoveAction : GameAction
 
     static float Flat(Vector3 v) => new Vector2(v.X, v.Y).Length();
 
+    /// <summary>Walked into a busy creature or closed door: the move fails and OnBlocked runs.</summary>
+    ActionStatus Blocked(World world, Creature c)
+    {
+        uint blocker = c.MoveBlockedBy;
+        c.MoveBlockedBy = GameObject.InvalidId;
+        Movement.Stop(c);
+        // Off the queue before OnBlocked runs (GetCurrentAction there reports the next action).
+        if (c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)) c.Actions.RemoveAt(0);
+        c.LastBlockedAt = world.ActionGameTime;
+        if (world.Get<Door>(blocker) is { } door) WorldObjects.DoorService.ReportBlocked(world, c, door);
+        else
+        {
+            c.LastBlockingDoor = blocker;
+            world.RunEvent(c, "ScriptOnBlocked", new EventContext().Set("BlockingDoor", blocker));
+        }
+        return ActionStatus.Failed;
+    }
+
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         if (owner is not Creature c || c.Area == null) return ActionStatus.Failed;
         // A creature that can't move at all (held, asleep, stunned, entangled, immobilised) gives the move up at
         // once rather than waiting for the condition to end (nwserver, parity suite condition_actions: premove, queued).
         if (Rules.CreatureRules.MovementSpeedFactor(world, c) <= 0) { Movement.Stop(c); return ActionStatus.Failed; }
-        if (c.MoveBlockedBy != GameObject.InvalidId)
+        // Walked into a creature that was too far off, or not perceived yet, when the path was planned: plan again with
+        // it, a few times a move (a line of creatures longer than the planning range would send it up and down).
+        if (c.MoveBlockedBy != GameObject.InvalidId && !Away && _path != null && world.Get<Creature>(c.MoveBlockedBy) is not null
+            && !_considered.Contains(c.MoveBlockedBy) && ++_detours <= MaxDetours)
         {
-            // Walked into a busy creature or closed door: the move fails and OnBlocked runs.
-            uint blocker = c.MoveBlockedBy;
+            _replanFor = c.MoveBlockedBy;
             c.MoveBlockedBy = GameObject.InvalidId;
-            Movement.Stop(c);
-            // Off the queue before OnBlocked runs (GetCurrentAction there reports the next action).
-            if (c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)) c.Actions.RemoveAt(0);
-            c.LastBlockedAt = world.GameTime;
-            if (world.Get<Door>(blocker) is { } door) WorldObjects.DoorService.ReportBlocked(world, c, door);
-            else
-            {
-                c.LastBlockingDoor = blocker;
-                world.RunEvent(c, "ScriptOnBlocked", new EventContext().Set("BlockingDoor", blocker));
-            }
-            return ActionStatus.Failed;
+            _path = null;
         }
+        if (c.MoveBlockedBy != GameObject.InvalidId) return Blocked(world, c);
         // A move inside another action (closing in to attack) waits a moment after a block before trying again,
         // as the original's attackers do (they bump about once a second while crowding round a target).
-        if (!_started && RetryWait && world.GameTime - c.LastBlockedAt < RetryDelay && !(c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)))
+        if (!_started && RetryWait && world.ActionGameTime - c.LastBlockedAt < RetryDelay && !(c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)))
             return ActionStatus.InProgress;
         _started = true;
         GameObject? target = null;
@@ -415,6 +433,7 @@ public sealed class MoveAction : GameAction
         if (_path == null || Flat(_pathGoal - goal) > 1.5f)
         {
             var obstacles = Away ? null : Game.PersonalSpace.Obstacles(world, c, target);
+            if (!Away) Game.PersonalSpace.Considered(world, c, _considered);
             // Closing in on an object (a creature, a door's or placeable's use point) whose near side is taken by
             // busy creatures: go round to a free side.
             if (target != null && obstacles != null && Taken(goal, obstacles) && FreeSide(c, obstacles) is { } side)
@@ -426,9 +445,14 @@ public sealed class MoveAction : GameAction
             // stops straight out from it at the personal space distance, without OnBlocked (parity suite coll_goal).
             if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
-            _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.CreatureRules.CanSwim(world, c), Rules.CreatureRules.IsFlying(c))
+            _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.CreatureRules.CanSwim(world, c), Rules.CreatureRules.IsFlying(c),
+                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c))
                 .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
             _noPath = _path == null;
+            // No way round the creature it walked into: the move ends there after all.
+            uint blocker = _replanFor;
+            _replanFor = GameObject.InvalidId;
+            if (_noPath && blocker != GameObject.InvalidId) { c.MoveBlockedBy = blocker; return Blocked(world, c); }
             _path ??= new List<Vector3> { Reachable(_ground, c, goal) };
             _pathGoal = goal;
         }
@@ -673,15 +697,18 @@ public static class ActionQueues
         if (queue.Count == 0) return;
         // Dying empties the queue; a broken door does nothing by itself (nwserver, door_bashed: AC_0 closing itself).
         if (o is Creature { IsDead: true } or Door { Broken: true }) { Clear(world, o); return; }
+        // Held by a gate (World.ActGates): the queue waits as it is.
+        if (world.ActGates.Holds(o)) return;
+        using var acting = world.Acting(o);
         // Instantaneous actions (commands, speech) all complete in the same tick, like the original.
         for (int guard = 0; guard < 256 && queue.Count > 0; guard++)
         {
             var current = queue[0];
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
-            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature acting && acting.IsPC)
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { HasPlayer: true } noted)
             {
                 current.TurnNoted = true;
-                Combat.TurnEconomy.Note(world, acting, current.TurnCost);
+                Combat.TurnEconomy.Note(world, noted, current.TurnCost);
             }
             var status = current.Step(world, o, dt);
             if (status == ActionStatus.InProgress) return;

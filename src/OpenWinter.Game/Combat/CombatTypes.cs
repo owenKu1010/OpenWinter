@@ -51,6 +51,8 @@ public sealed class PlannedAttack
     public int Penalty;
     /// <summary>An extra attack (haste, rapid shot, flurry, EffectModifyAttacks).</summary>
     public bool Extra;
+    /// <summary>A Dervish's second cut: it needs no step of its own (<see cref="DervishRules.StepToStrike"/>).</summary>
+    public bool NoStep;
     /// <summary>An attack of opportunity at this creature, made as the round's first swing (<see cref="CombatSystem"/>).</summary>
     public uint OpportunityTarget = GameObject.InvalidId;
     public override string ToString() => $"{(OffHand ? "off" : "main")} {(Weapon == null ? "unarmed" : Weapon.BaseItem.ToString())} -{Penalty}{(Extra ? " extra" : "")}";
@@ -84,6 +86,8 @@ public sealed class AttackContext
     public int SpecialAttack;
     /// <summary>FEAT_* used for a special attack (smite, stunning fist, quivering palm...), or -1.</summary>
     public int SpecialFeat = -1;
+    /// <summary>The attack is (also) a Hunter of the Dead's Smite Undead.</summary>
+    public bool SmiteUndead;
     /// <summary>Touch attack: armour, shield and natural armour don't count.</summary>
     public bool Touch;
     /// <summary>Swing animation to send instead of the weapon's ("" = none).</summary>
@@ -98,6 +102,14 @@ public sealed class AttackContext
     public int Mighty;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>
     public bool ExtraAttack;
+    /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
+    public bool ViciousStrike;
+    /// <summary>The natural attack roll to use instead of rolling (a Manyshot's arrows share one roll), 0 to roll.</summary>
+    public int FixedRoll;
+    /// <summary>No precision damage (sneak and death attacks) and no critical hit: a Manyshot's arrows after the first.</summary>
+    public bool NoPrecision, NoCritical;
+    /// <summary>A thrown attack that uses up nothing (a melee weapon thrown, request 165).</summary>
+    public bool NoAmmo;
 
     // ---- situation (rules fill these in Prepare)
     /// <summary>The target can't use its Dexterity bonus (flat-footed, helpless, can't see the attacker).</summary>

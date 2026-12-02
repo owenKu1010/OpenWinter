@@ -24,14 +24,50 @@ public static class ClassReasonText
         R(@"^This class is not allowed here \((.+)\)\.$", "需满足脚本条件，见职业说明（{0}）"),
         R(@"^Requires the ability to cast level (\d+) arcane spells\.$", "需要能施放 {0} 级奥术"),
         R(@"^Requires the ability to cast level (\d+) spells\.$", "需要能施放 {0} 级法术"),
+        R(@"^Requires the ability to cast level (\d+) divine spells\.$", "需要能施放 {0} 级神术"),
+        R(@"^Requires the ability to manifest level (\d+) powers\.$", "需要能展现 {0} 级异能"),
+        R(@"^Requires sneak attack \+(\d+)d6\.$", "需要偷袭 +{0}d6"),
+        R(@"^Has more conditions of its own: see the class's description\.$", "另有脚本条件，见职业说明"),
         R(@"^Cannot be taken by a (.+)\.$", "{0}不能选择"),
         R(@"^Requires a base (Fortitude|Reflex|Will) save of (\d+)\.$", "需要基础{0}豁免 {1}"),
         R(@"^Requires one of the feats: (.+)\.$", "需要以下任一专长：{0}"),
         R(@"^Requires the race: (.+)\.$", "需要种族：{0}"),
         R(@"^Requires a level in: (.+)\.$", "需要以下任一职业等级：{0}"),
+        R(@"^Requires the language (.+)\.$", "需要语言：{0}"),
+        R(@"^Requires (\d+) of these languages: (.+)\.$", "需要会以下语言中的 {0} 种：{1}"),
+        R(@"^Cannot have given up that school of magic\.$", "不能放弃该学派"),
     ];
 
     static (Regex, string) R(string pattern, string chinese) => (new Regex(pattern, RegexOptions.CultureInvariant), chinese);
+
+    /// <summary>Feat prerequisite wording (ProgressionRules.FeatPrerequisiteErrors, without the leading feat name); the generic "requires X." is a feat.</summary>
+    static readonly (Regex Pattern, string Chinese)[] FeatTable =
+    [
+        R(@"^requires base attack bonus \+(\d+)\.$", "需要基本攻击加值 +{0}"),
+        R(@"^requires (STR|DEX|CON|INT|WIS|CHA) (\d+)\.$", "需要{0} {1}"),
+        R(@"^requires the ability to cast level (\d+) spells\.$", "需要能施放 {0} 级法术"),
+        R(@"^requires one of (.+)\.$", "需要以下任一专长：{0}"),
+        R(@"^requires (\d+) ranks in (.+)\.$", "需要技能{1} {0} 级"),
+        R(@"^requires access to (.+)\.$", "需要能学习技能：{0}"),
+        R(@"^requires character level (\d+)\.$", "需要角色等级 {0}"),
+        R(@"^requires (.+) level (\d+)\.$", "需要{0} {1} 级"),
+        R(@"^only available up to level (\d+)\.$", "只有 {0} 级以下才能选"),
+        R(@"^requires a base Fortitude save of (\d+)\.$", "需要基础强韧豁免 {0}"),
+        R(@"^requires an epic level\.$", "需要史诗等级"),
+        R(@"^requires (.+)\.$", "需要专长：{0}"),
+    ];
+
+    /// <summary>The reasons a feat is locked, one per line, in Chinese (a line with no pattern stays as it came).</summary>
+    public static string FeatChinese(string reasons) =>
+        string.Join("\n", reasons.Split('\n').Select(line =>
+        {
+            foreach (var (pattern, chinese) in FeatTable)
+            {
+                var m = pattern.Match(line);
+                if (m.Success) return string.Format(chinese, m.Groups.Cast<Group>().Skip(1).Select(g => (object)g.Value).ToArray());
+            }
+            return line;
+        }));
 
     public static string Chinese(string reason)
     {

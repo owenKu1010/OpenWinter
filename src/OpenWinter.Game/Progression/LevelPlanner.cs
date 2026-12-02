@@ -17,10 +17,38 @@ public sealed class SpellPick
     /// <summary>The class that learns the picks, when it isn't the one levelling (a prestige class raising a manifester); -1 for the levelling class.</summary>
     public int LearnInto = -1;
     public int MaxLevel = -1;
+    /// <summary>The any-level picks are Advanced Learning (warmage, beguiler, dread necromancer), not a spellbook.</summary>
+    public bool AdvancedLearning;
     /// <summary>Learnable spells per level (not yet known, on the class list, not of an opposed school).</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
     /// <summary>Spells learnt automatically (a wizard's cantrips).</summary>
     public readonly Dictionary<int, List<int>> Granted = new();
+}
+
+/// <summary>Extra spells known a level grants from a filtered list (fork_spellpick.2da row <see cref="Row"/>).</summary>
+public sealed class ExtraSpellPick
+{
+    public int Row;
+    /// <summary>The casting class that learns them.</summary>
+    public int LearnInto;
+    public int Count;
+    public int MaxLevel;
+    /// <summary>Learnable spells by the level they are learnt at.</summary>
+    public readonly Dictionary<int, List<int>> Choices = new();
+}
+
+/// <summary>Extra spell slots a level grants, placed at levels the player picks (fork_extraslot.2da).</summary>
+public sealed class ExtraSlotPick
+{
+    /// <summary>The casting class that gets them (-1: not chosen yet); <see cref="Targets"/> the ones it could be.</summary>
+    public int Target = -1;
+    public readonly List<int> Targets = new();
+    /// <summary>The target was fixed by an earlier level of the class.</summary>
+    public bool Fixed;
+    public int Count;
+    public int MaxLevel = -1;
+    /// <summary>At most one extra slot at the target's highest spell level.</summary>
+    public bool HighestOnce;
 }
 
 /// <summary>
@@ -50,14 +78,37 @@ public sealed class LevelPlan
     public readonly List<(int Spell, int Level, bool Stance)> KnownManeuvers = new();
     /// <summary>这个职业这一级能不能换招式（军道 236 / 剑圣 235）。</summary>
     public bool CanSwapManeuvers;
+    /// <summary>The spellcasting class this level raises by choice (-1 none), and the classes it could raise.</summary>
+    public int CastAdvance = -1;
+    public readonly List<int> CastAdvanceChoices = new();
+    /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
+    public int CastAdvanceDivine = -1;
+    public readonly List<int> CastAdvanceDivineChoices = new();
+    /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
+    public bool CanSwapSpells;
+    public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
+    /// <summary>可被换掉的已知法术（法术 id、环）。</summary>
+    public readonly List<(int Spell, int Level)> SwappableSpells = new();
+    /// <summary>换进来的候选：每环还没学会的职业法术。</summary>
+    public readonly Dictionary<int, List<int>> SwapChoices = new();
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
     public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
+    /// <summary>Feats this level's slots could take if their prerequisites were met, with why not (the feat list's "show locked" switch).</summary>
+    public readonly List<(int Feat, bool Bonus, string Why)> LockedFeatChoices = new();
     public readonly List<int> BonusFeatChoices = new();
     public readonly List<SpellPick> Spells = new();
+    /// <summary>Extra spells known chosen from a filtered list (fork_spellpick), in <see cref="LevelChoice.ExtraSpells"/>'s order.</summary>
+    public readonly List<ExtraSpellPick> ExtraSpellPicks = new();
+    /// <summary>Extra spell slots placed at chosen levels (fork_extraslot), or null.</summary>
+    public ExtraSlotPick? ExtraSlots;
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    /// <summary>How many domains <see cref="PickDomains"/> asks for: 2, or 1 for a class whose list is one domain.</summary>
+    public int DomainCount = 2;
     /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
     public int BarredSchools;
+    /// <summary>The languages a new character has and may choose from (null: not asked).</summary>
+    public LanguagePick? Languages;
     public readonly List<RuleError> Errors = new();
     /// <summary>A copy of the creature after the level (not part of the world).</summary>
     public Creature After = new();
@@ -92,13 +143,17 @@ public static partial class ProgressionRules
         var cc = s.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) s.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
+        ForkExtraCasterLevels.MoveToSorcerer(w, s);
         plan.NewClassLevel = cc.Level;
         plan.NewCharacterLevel = s.TotalLevel;
-        plan.HitDie = HitDie(w, cls);
+        plan.HitDie = HitDie(w, cls, cc.Level);
+        // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
+        bool empty = plan.HitDie == 0;
+        int dice = Rules.ForkMonsterClass.HitDice(w, s);
         bool firstClassLevel = cc.Level == 1;
 
         // Ability increase every fourth character level.
-        plan.AbilityIncrease = s.TotalLevel % 4 == 0;
+        plan.AbilityIncrease = !empty && dice % 4 == 0;
         if (plan.AbilityIncrease)
         {
             if (ch.Ability is >= 0 and <= 5) s.Abilities[ch.Ability]++;
@@ -113,10 +168,22 @@ public static partial class ProgressionRules
         {
             plan.PickDomains = true;
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
-            if (!Valid(ch.Domain1) || !Valid(ch.Domain2)) plan.Errors.Add(new("domains", "Choose two domains."));
-            else if (ch.Domain1 == ch.Domain2) plan.Errors.Add(new("domains", "Choose two different domains."));
-            cc.Domain1 = ch.Domain1;
-            cc.Domain2 = ch.Domain2;
+            // A class whose spell list is one domain (classes.2da ForkDomainList 1: the Divine Crusader) picks one.
+            if (ForkSpellLists.DomainCount(w, cls) == 1)
+            {
+                plan.DomainCount = 1;
+                if (!Valid(ch.Domain1)) plan.Errors.Add(new("domains", "Choose a domain."));
+                cc.Domain1 = ch.Domain1;
+                cc.Domain2 = -1;
+            }
+            else
+            {
+                if (!Valid(ch.Domain1) || !Valid(ch.Domain2)) plan.Errors.Add(new("domains", "Choose two domains."));
+                else if (ch.Domain1 == ch.Domain2) plan.Errors.Add(new("domains", "Choose two different domains."));
+                else if (!ch.AnyDomains && Rules.ForkRaceDomain.Error(w, s, ch.Domain1, ch.Domain2) is { } wrong) plan.Errors.Add(new("domains", wrong));
+                cc.Domain1 = ch.Domain1;
+                cc.Domain2 = ch.Domain2;
+            }
         }
         if (firstClassLevel && Classes(w).GetInt(cls, "PickSchool") == 1)
         {
@@ -134,14 +201,17 @@ public static partial class ProgressionRules
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
-        PlanSpells(w, s, ch, plan, cc, player);
+        PlanCastAdvance(w, c, s, ch, plan, cc);
+        PlanSpells(w, c, s, ch, plan, cc, player);
+        PlanExtraSpells(w, s, ch, plan, cc);
+        PlanExtraSlots(w, s, ch, plan, cc);
 
         // Familiar and animal companion types come with the feats that summon them, and can be chosen again at every
         // level of a class that grants the feat (the original's level-up offers a wizard 2 the familiar again: menu
         // capture; a cleric level of the same character doesn't).
         plan.PickFamiliar = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatSummonFamiliar);
         plan.PickCompanion = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatAnimalCompanion);
-        string familiarTable = FamiliarTables.Resolve(w, ch.PnpFamiliars);
+        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
         if (plan.PickCompanion && ch.Companion >= 0 && (ch.Companion >= w.Resources.TwoDA("hen_companion").RowCount || w.Resources.TwoDA("hen_companion").Get(ch.Companion, "BASERESREF").Length == 0))
@@ -174,12 +244,12 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;
-            bool canBuy = CanBuySkill(w, cls, sk);
-            bool classSkill = IsClassSkill(w, cls, sk);
+            bool classSkill = IsClassSkill(w, s, cls, sk);
+            bool canBuy = classSkill || CanBuySkill(w, cls, sk);
             if (canBuy) plan.Skills.Add(new SkillOption(sk, classSkill ? 1 : 2, MaxRanks(w, s, sk), s.Skills[sk], classSkill));
         }
         int spent = 0;
@@ -207,7 +277,7 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
-        plan.GeneralFeatSlots = GeneralFeatSlots(w, s.Race, s.TotalLevel);
+        plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 
         var feats = FeatTable(w);
@@ -226,18 +296,29 @@ public static partial class ProgressionRules
         var withChosen = new HashSet<int>(have);
         withChosen.UnionWith(chosen);
 
+        // A level that asks for one of a group (the incantatrix's prohibited school): once one is chosen the others aren't offered.
+        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        bool groupChosen = chosen.Any(group.Contains);
+
         // Options (prerequisites may be met by feats picked in the same level).
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) continue;
+                if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
-                if (FeatPrerequisiteErrors(w, s, f, others, spellsFrom).Count > 0) continue;
+                var unmet = FeatPrerequisiteErrors(w, s, f, others, spellsFrom);
+                if (unmet.Count > 0)
+                {
+                    string prefix = FeatName(w, f) + ": ";
+                    plan.LockedFeatChoices.Add((f, !asGeneral, string.Join("\n", unmet.Select(e => e.Message.StartsWith(prefix, StringComparison.Ordinal) ? e.Message[prefix.Length..] : e.Message))));
+                    continue;
+                }
                 if (asGeneral) plan.GeneralFeatChoices.Add(f);
                 if (asBonus) plan.BonusFeatChoices.Add(f);
             }
@@ -258,8 +339,7 @@ public static partial class ProgressionRules
             else onlyBonus++;
             s.Feats.Add(f);
         }
-        // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
-        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
         // A psion (the fork's own psionics) takes one discipline with its first level, and never a second.
@@ -286,24 +366,49 @@ public static partial class ProgressionRules
         }
     }
 
-    static void PlanSpells(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
+    static void PlanSpells(World w, Creature before, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
     {
         int cls = ch.Class;
         if (PlanPowers(w, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
-        if (!CreatureRules.IsSpellCaster(w, cls)) { RejectSpells(w, ch, plan); return; }
-        var pick = new SpellPick { Class = cls };
+        // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
+        if (player && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
+        if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0) plan.Errors.Add(new("spell-swap", "No known spell can be exchanged at this level."));
+        // The class that learns: the one levelling, or the one this level raises by choice (3.5: the raised class
+        // gains spells known as if it had gained the level). A spellbook isn't added to that way.
+        var levelling = cc;
+        // A dragon's Hit Dice raise its innate casting (ForkExtraCasterLevels): its sorcerer or divine class learns
+        // the new spells known at once, as the age comes, not at its next level in that class.
+        if (cls == ForkExtraCasterLevels.DragonRow && ForkExtraCasterLevels.DragonClass(w, s) is var innate && innate != cls
+            && CreatureRules.ClassLevel(s, innate) > 0 && HasKnownTable(w, innate) && ForkExtraCasterLevels.For(w, s, innate) > 0)
+        {
+            cls = innate;
+            cc = s.Classes.First(k => k.Class == cls);
+        }
+        else if (!CreatureRules.IsSpellCaster(w, cls))
+        {
+            // Of two raised classes, the first with a spells-known table learns (ponytail: not both).
+            int learner = new[] { plan.CastAdvance, plan.CastAdvanceDivine }.FirstOrDefault(k => k >= 0 && HasKnownTable(w, k), -1);
+            if (learner < 0) { RejectSpells(w, ch, plan); return; }
+            cls = learner;
+            cc = s.Classes.First(k => k.Class == cls);
+        }
+        var pick = new SpellPick { Class = ch.Class, LearnInto = cc == levelling ? -1 : cls };
         if (HasKnownTable(w, cls))
         {
+            int knownLevel = CreatureRules.KnownSpellLevel(w, s, cls);
+            // Innate caster levels (a true dragon's sorcery: ForkExtraCasterLevels) grow without levels in the class, so
+            // such a caster fills up to the table's total instead of learning one row's difference.
+            bool fill = !player || ForkExtraCasterLevels.For(w, s, cls) > 0;
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 // A player learns the row difference, whatever else it was granted. A creature levelled by its
                 // package fills up to the table's total (LevelUpHenchman from a blueprint with none known learns the
                 // whole row: parity suite package_spell_picks).
-                int need = player
-                    ? KnownCount(w, cls, cc.Level, lvl) - KnownCount(w, cls, cc.Level - 1, lvl)
-                    : KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
+                int need = !fill
+                    ? KnownCount(w, cls, knownLevel, lvl) - KnownCount(w, cls, knownLevel - 1, lvl)
+                    : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
@@ -331,7 +436,9 @@ public static partial class ProgressionRules
                 int ability = archivist ? NwRules.AbilityInt : NwRules.AbilityFromLabel(Classes(w).Get(cls, "SpellcastingAbil"));
                 int mod = ability >= 0 ? CreatureRules.Modifier(CreatureRules.AbilityScore(w, s, ability, baseOnly: true)) : 0;
                 var options = ClassSpells(w, cls, 1, school).Where(sp => !cc.KnownSpells[1].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
-                pick.PerLevel[1] = Math.Min(Math.Max(0, 3 + mod), options.Count);
+                // classes.2da ForkBookFirst: a set number of first-level spells (Beholder Mage: 2) instead of 3 + the ability modifier.
+                int first = Classes(w).Get(cls, "ForkBookFirst").Length > 0 ? Classes(w).GetInt(cls, "ForkBookFirst") : 3 + mod;
+                pick.PerLevel[1] = Math.Min(Math.Max(0, first), options.Count);
                 pick.Choices[1] = options;
             }
             else
@@ -374,6 +481,72 @@ public static partial class ProgressionRules
         if (pick.AnyLevel > 0 && anyPicked != pick.AnyLevel)
             plan.Errors.Add(new("spells", anyPicked < pick.AnyLevel ? $"Choose {pick.AnyLevel - anyPicked} more spell(s) for your spellbook." : $"Only {pick.AnyLevel} new spells can be learnt."));
         foreach (var (lvl, list) in pick.Granted) cc.KnownSpells[lvl].AddRange(list);
+    }
+
+    /// <summary>
+    /// A level of a class that raises one existing spellcasting class (CreatureRules.AdvancesOneClass): which one. The
+    /// planned copy counts it from here on, so the slots and the spells learnt below follow.
+    /// </summary>
+    static void PlanCastAdvance(World w, Creature c, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
+    {
+        // The copy carries what each class was given so far.
+        foreach (var k in s.Classes)
+            k.CastAdvance = c.Classes.FirstOrDefault(o => o.Class == k.Class) is { } o ? new(CreatureRules.CastAdvances(c, o)) : new();
+        int cls = ch.Class;
+        if (CreatureRules.AdvancesTwoKinds(w, cls)) { PlanCastAdvanceTwo(w, s, ch, plan, cc); return; }
+        bool advances = CreatureRules.AdvancesOneClass(w, cls)
+            && CreatureRules.AdvancingLevels(w, cls, cc.Level) > CreatureRules.AdvancingLevels(w, cls, cc.Level - 1);
+        if (!advances || ch.CastAdvance == LevelChoice.CastAdvanceOldWay)
+        {
+            if (ch.CastAdvance >= 0) plan.Errors.Add(new("cast-advance", "This level raises no spellcasting class of your choice."));
+            return;
+        }
+        plan.CastAdvanceChoices.AddRange(CreatureRules.CastAdvanceTargets(w, s, cls));
+        if (plan.CastAdvanceChoices.Count == 0)
+        {
+            if (ch.CastAdvance >= 0) plan.Errors.Add(new("cast-advance", "You have no spellcasting class this level can raise."));
+            return;
+        }
+        if (ch.CastAdvance >= 0 && !plan.CastAdvanceChoices.Contains(ch.CastAdvance))
+        {
+            plan.Errors.Add(new("cast-advance", $"{ClassName(w, ch.CastAdvance)} can't be raised by this level."));
+            return;
+        }
+        // ponytail: with nothing chosen the highest caster level gets it (the list's order), so levelling works before
+        // the level-up screen asks; 3.5 leaves it to the player.
+        plan.CastAdvance = ch.CastAdvance >= 0 ? ch.CastAdvance : plan.CastAdvanceChoices[0];
+        cc.CastAdvance![plan.CastAdvance] = cc.CastAdvance.GetValueOrDefault(plan.CastAdvance) + 1;
+    }
+
+    /// <summary>A level of a class raising one arcane and one divine class: each kind chosen apiece, where the level raises it.</summary>
+    static void PlanCastAdvanceTwo(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
+    {
+        if (ch.CastAdvance == LevelChoice.CastAdvanceOldWay) return;
+        int cls = ch.Class;
+        foreach (bool arcane in new[] { true, false })
+        {
+            int chosen = arcane ? ch.CastAdvance : ch.CastAdvanceDivine;
+            bool raises = CreatureRules.CastLevels(w, cls, cc.Level, arcane) > CreatureRules.CastLevels(w, cls, cc.Level - 1, arcane);
+            // Ordered by caster level before this level: counted with it, the level not yet given would go the old way.
+            cc.Level--;
+            var choices = raises ? CreatureRules.CastAdvanceTargets(w, s, cls, arcane) : new List<int>();
+            cc.Level++;
+            (arcane ? plan.CastAdvanceChoices : plan.CastAdvanceDivineChoices).AddRange(choices);
+            string kind = arcane ? "arcane" : "divine";
+            if (choices.Count == 0)
+            {
+                if (chosen >= 0) plan.Errors.Add(new("cast-advance", $"This level raises no {kind} spellcasting class of yours."));
+                continue;
+            }
+            if (chosen >= 0 && !choices.Contains(chosen))
+            {
+                plan.Errors.Add(new("cast-advance", $"{ClassName(w, chosen)} can't be raised by this level."));
+                continue;
+            }
+            int pick = chosen >= 0 ? chosen : choices[0];
+            if (arcane) plan.CastAdvance = pick; else plan.CastAdvanceDivine = pick;
+            cc.CastAdvance![pick] = cc.CastAdvance.GetValueOrDefault(pick) + 1;
+        }
     }
 
     /// <summary>
@@ -425,6 +598,7 @@ public static partial class ProgressionRules
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
         };
         Array.Copy(c.Abilities, s.Abilities, 6);
+        if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };
@@ -437,6 +611,7 @@ public static partial class ProgressionRules
             if (name.StartsWith(Rules.ForkPsionics.LocalAdvance, StringComparison.Ordinal)) s.Locals.Ints[name] = value;
         s.Skills = (int[])c.Skills.Clone();
         foreach (var (k, v) in c.Locals.Ints) s.Locals.Ints[k] = v;
+        foreach (var (k, v) in c.Locals.Strings) s.Locals.Strings[k] = v;
         return s;
     }
 }

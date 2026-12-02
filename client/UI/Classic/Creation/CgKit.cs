@@ -420,6 +420,18 @@ public partial class CgList : Control
         return row;
     }
 
+    /// <summary>Adds many rows and lays them out once (the feats a character can't take yet run to hundreds).</summary>
+    public void AddAll(IEnumerable<Control> rows)
+    {
+        foreach (var row in rows)
+        {
+            _all.Add(row);
+            _rows.Add(row);
+            _clip.AddChild(row);
+        }
+        Layout();
+    }
+
     /// <summary>Shows only the rows <paramref name="keep"/> accepts (all of them for null), from the top.</summary>
     public void Filter(Func<Control, bool>? keep)
     {
@@ -488,6 +500,71 @@ public partial class CgList : Control
 }
 
 /// <summary>
+/// The feat screen's tabs, in place of the available list's title, and the switch for feats whose prerequisites aren't
+/// met, beside the added list's title. Not part of the original interface.
+/// </summary>
+public sealed class CgFeatTabs
+{
+    /// <summary>The tab shown and whether locked feats are, kept while the screens come and go.</summary>
+    public sealed class State
+    {
+        public string Tab = "all";
+        public bool Locked;
+    }
+
+    readonly ClassicAssets _a;
+    readonly State _state;
+    readonly Action _changed;
+    readonly HBoxContainer _row;
+
+    public CgFeatTabs(ClassicAssets a, GuiPanel panel, CgList available, CgList known, State state, Action changed)
+    {
+        (_a, _state, _changed) = (a, state, changed);
+        if (panel.Get<GuiLabel>("AvailTitle") is { } title) title.Visible = false;
+        // The strip above the available list's rows (both lists have their title there, side by side).
+        float height = Math.Max(18, (available.Frame.Node("text0")?.Y ?? 24) - 4);
+        _row = new HBoxContainer { Position = available.Position + new Vector2(5, 3), Size = new Vector2(available.Size.X - 10, height), Name = "FeatTabs", ClipContents = true };
+        _row.AddThemeConstantOverride("separation", 3);
+        panel.AddChild(_row);
+        var right = new HBoxContainer { Position = known.Position + new Vector2(95, 3), Size = new Vector2(known.Size.X - 100, height), Name = "FeatLocked", Alignment = BoxContainer.AlignmentMode.End, ClipContents = true };
+        panel.AddChild(right);
+        var locked = Toggle(UiLanguage.T("Show feats you do not qualify for"), state.Locked);
+        locked.Name = "ShowLockedFeats";
+        locked.Toggled += on => { _state.Locked = on; _changed(); };
+        right.AddChild(locked);
+    }
+
+    /// <summary>Only the tabs something is on (and the one shown).</summary>
+    public void Show(IReadOnlySet<string> used)
+    {
+        foreach (var c in _row.GetChildren()) { _row.RemoveChild(c); c.QueueFree(); }
+        foreach (var (key, label) in OpenWinter.Client.Gameplay.FeatPicking.Tabs)
+        {
+            if (key != "all" && key != _state.Tab && !used.Contains(key)) continue;
+            var b = Toggle(UiLanguage.T(label), key == _state.Tab);
+            b.Name = "FeatTab_" + key;
+            b.Pressed += () => { _state.Tab = key; _changed(); };
+            _row.AddChild(b);
+        }
+    }
+
+    Button Toggle(string text, bool on)
+    {
+        var b = new Button { Text = text, ToggleMode = true, ButtonPressed = on, FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.Fill };
+        var font = ClassicText.For(_a, ClassicText.NameFont, 14);
+        b.AddThemeFontOverride("font", font.Font);
+        b.AddThemeFontSizeOverride("font_size", font.Size);
+        var box = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.85f), BorderColor = new Color(0.62f, 0.5f, 0.28f), ContentMarginLeft = 4, ContentMarginRight = 4 };
+        box.SetBorderWidthAll(1);
+        var pressed = (StyleBoxFlat)box.Duplicate();
+        pressed.BgColor = new Color(0.4f, 0.3f, 0.1f, 0.95f);
+        foreach (var style in new[] { "normal", "hover" }) b.AddThemeStyleboxOverride(style, box);
+        foreach (var style in new[] { "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(style, pressed);
+        return b;
+    }
+}
+
+/// <summary>
 /// A search box for a long CgList (the class screens: PRC and translated class tables run to hundreds of rows), set in
 /// the free space to the right of <paramref name="beside"/> up to the list's right edge. Not part of the original
 /// interface. Typing filters the rows with <see cref="OpenWinter.Client.Gameplay.ListSearch"/>; the toggle beside it
@@ -503,7 +580,7 @@ public static class CgSearch
         var edit = new LineEdit
         {
             Position = new Vector2(x, b.Position.Y + 2), Size = new Vector2(Math.Max(60, right - x - toggle - 4), b.Size.Y - 4),
-            PlaceholderText = "搜索 / Search", ClearButtonEnabled = true, ContextMenuEnabled = false, CaretBlink = true,
+            PlaceholderText = UiLanguage.T("Search"), ClearButtonEnabled = true, ContextMenuEnabled = false, CaretBlink = true,
             Name = "ClassSearch",
         };
         var font = ClassicText.For(a, ClassicText.NameFont, 16);
@@ -518,7 +595,7 @@ public static class CgSearch
         var only = new Button
         {
             Position = new Vector2(edit.Position.X + edit.Size.X + 4, edit.Position.Y), Size = new Vector2(toggle, edit.Size.Y),
-            Text = "可选", TooltipText = "只显示现在可以选的职业 / Only classes you can take now", ToggleMode = true,
+            Text = UiLanguage.T("Available"), TooltipText = UiLanguage.T("Only classes you can take now"), ToggleMode = true,
             FocusMode = Control.FocusModeEnum.None, Name = "ClassAvailableOnly",
         };
         only.AddThemeFontOverride("font", font.Font);

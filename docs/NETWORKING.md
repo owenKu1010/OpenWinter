@@ -9,7 +9,7 @@ implemented.
 
 Remote connections require an exact match of:
 
-- `NetworkVersion.CurrentProtocol`: the gameplay wire protocol revision (currently 3).
+- `NetworkVersion.CurrentProtocol`: the gameplay wire protocol revision (currently 4).
 - The engine version from the OpenWinter.Net assembly's build metadata.
 - A SHA-256 fingerprint of the engine's runtime source and build files.
 

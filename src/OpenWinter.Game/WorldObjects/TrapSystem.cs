@@ -197,7 +197,7 @@ public sealed class TrapSystem : IWorldSystem
         trappable.Trap.LastTriggeredBy = victim.Id;
         string script = trapObject.Script("OnTrapTriggered");
         if (script.Length == 0) script = world.Resources.TwoDA("traps").Get(trappable.TrapBaseType, "TrapScript");
-        if (victim.IsPC) world.Output?.SendMessage(victim, TriggeredMessage);
+        if (victim.HasPlayer) world.Output?.SendMessage(victim, TriggeredMessage);
         world.Output?.Notify("trap-triggered", trapObject, new { victim = victim.Id, type = trappable.TrapBaseType });
         var ctx = new EventContext().Set("Entering", victim.Id).Set("Clicking", victim.Id);
         if (script.Length > 0 && world.Scripts != null) world.Scripts.Run(script, trapObject.Id, ctx);
@@ -234,7 +234,7 @@ public sealed class TrapSystem : IWorldSystem
             if (found) by.LastTrapDetected = trapObject.Id;
         }
         else if (!t.Trap.DetectedBy.Remove(by.Id)) return false;
-        if (by.IsPC && t.IsTrapped && world.Output != null)
+        if (by.HasPlayer && t.IsTrapped && world.Output != null)
             world.Output.Notify("trap-detected", trapObject, DetectedData(world, trapObject, by, detected || Shows(world, trapObject, by)), by);
         return true;
     }
@@ -246,7 +246,8 @@ public sealed class TrapSystem : IWorldSystem
     public static bool Shows(World world, GameObject trapObject, Creature pc)
     {
         if (trapObject is not ITrappable { IsTrapped: true } t || trapObject.IsDestroyed) return false;
-        return t.Trap.DetectedBy.Contains(pc.Id) || t.Trap.Flagged || IsOwnTrap(world, trapObject, pc);
+        return t.Trap.DetectedBy.Contains(pc.Id) || t.Trap.DetectedBy.Contains(OpenWinter.Game.Players.FamiliarPossession.Own(pc).Id)
+            || t.Trap.Flagged || IsOwnTrap(world, trapObject, pc);
     }
 
     /// <summary>A trap of the player's own side (set by the player or a party member).</summary>
@@ -273,7 +274,7 @@ public sealed class TrapSystem : IWorldSystem
     public static void Publish(World world, GameObject trapObject)
     {
         if (trapObject.Area == null || world.Output == null) return;
-        foreach (var pc in trapObject.Area.Objects.OfType<Creature>().Where(x => x.IsPC).ToList())
+        foreach (var pc in trapObject.Area.Objects.OfType<Creature>().Where(x => x.IsControlled).ToList())
             if (Shows(world, trapObject, pc)) world.Output.Notify("trap-detected", trapObject, DetectedData(world, trapObject, pc, true), pc);
     }
 

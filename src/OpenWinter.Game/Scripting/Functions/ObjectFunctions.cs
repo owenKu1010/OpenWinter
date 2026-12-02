@@ -79,7 +79,7 @@ static class ObjectFunctions
     [NwFunc("SetFacing")]
     static object? SetFacing(Call c)
     {
-        if (c.ObjOrSelf(1) is { } o and not (Areas.Area or Objects.Module)) { o.Facing = c.F(0) * (float)(Math.PI / 180) - o.BearingOffset; c.World.MarkChanged(o); }
+        if (c.ObjOrSelf(1) is { } o and not (Areas.Area or Objects.Module)) { o.Facing = c.F(0) * (float)(Math.PI / 180) - o.BearingOffset; c.World.MarkChanged(o); WorldObjects.WalkmeshBuilder.Refresh(c.World, o); }
         return null;
     }
     [NwFunc("SetFacingPoint")]
@@ -88,7 +88,7 @@ static class ObjectFunctions
         if (c.ObjOrSelf(1) is { } o and not (Areas.Area or Objects.Module))
         {
             var d = c.V(0) - o.Position;
-            if (d.X != 0 || d.Y != 0) { o.FacingDegrees = MathF.Atan2(d.Y, d.X) * 180f / MathF.PI; c.World.MarkChanged(o); }
+            if (d.X != 0 || d.Y != 0) { o.FacingDegrees = MathF.Atan2(d.Y, d.X) * 180f / MathF.PI; c.World.MarkChanged(o); WorldObjects.WalkmeshBuilder.Refresh(c.World, o); }
         }
         return null;
     }
@@ -221,11 +221,19 @@ static class ObjectFunctions
             if (c.Self is { } from) origin = from.Position;
         }
         size *= (impact & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f;   // Widen Spell
-        var test = ShapeTest(shape, size, aim, origin, c.Self);
+        // A spell that came out of another creature or object: shapes that start at the caster start there.
+        var apex = c.Self;
+        if (c.World.Get(c.World.System<Spells.SpellSystem>().ImpactEmitter) is { } emitter && c.Self is { } self && emitter.Area == self.Area)
+        {
+            if (origin == self.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
+            apex = emitter;
+        }
+        var test = ShapeTest(shape, size, aim, origin, apex);
         var list = new List<uint>();
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))
-                if (Matches(o, filter) && test(o.Position)) list.Add(o.Id);
+                // total cover: no shape reaches a creature under the ground (but its own)
+                if (Matches(o, filter) && test(o.Position) && !(o is Creature under && under != c.Self && Rules.CreatureRules.IsBurrowing(under))) list.Add(o.Id);
         _shapeCursors.GetValue(c.Thread, _ => new()).Value = (list, 0);
         return list.Count > 0 ? list[0] : GameObject.InvalidId;
     }
@@ -324,7 +332,7 @@ static class ObjectFunctions
     // A DM avatar is a DM; a creature it possesses is not (GetIsDMPossessed), though both are PCs.
     [NwFunc("GetIsDM")] static object? IsDM(Call c) => c.Obj<Creature>(0)?.IsDMAvatar == true ? 1 : 0;
     [NwFunc("GetIsDMPossessed")] static object? IsDMPossessed(Call c) => c.Obj<Creature>(0)?.IsDMPossessed == true ? 1 : 0;
-    [NwFunc("GetIsPossessedFamiliar")] static object? IsPossessedFamiliar(Call c) => c.Obj<Creature>(0)?.Player?.FamiliarMaster != null ? 1 : 0;
+    [NwFunc("GetIsPossessedFamiliar")] static object? IsPossessedFamiliar(Call c) => c.Obj<Creature>(0)?.Player is { FamiliarMaster: not null, PartyControl: false } ? 1 : 0;
     [NwFunc("GetPCPlayerName")] static object? PlayerName(Call c) => Session(c)?.PlayerName ?? "";
     [NwFunc("GetPCPublicCDKey")] static object? CdKey(Call c) => Session(c)?.PublicKey ?? "";
     [NwFunc("GetPCIPAddress")] static object? Ip(Call c) => Session(c)?.Address ?? "";
@@ -358,6 +366,17 @@ static class ObjectFunctions
         if (c.World.Get(loc.Area) is not Area area) return GameObject.InvalidId;
         var o = Spawn(c.World, type, c.S(1), area, loc.Position, loc.FacingDegrees * MathF.PI / 180f);
         if (o == null) return GameObject.InvalidId;
+        if (o is Placeable thing)
+        {
+            // A placeable made while the game runs stands in the way like one the area was made with.
+            WorldObjects.WalkmeshBuilder.Refresh(c.World, o);
+            thing.Cast = Spells.SpellSystem.CastBehind(c);
+            if (Spells.SpellSystem.Substituted(c.Self) is { } mark) Spells.SpellSystem.MarkSubstituted(o, mark.Caster, mark.Energy);
+            else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) Spells.SpellSystem.MarkSubstituted(o, aoe.Creator, aoe.SwapEnergy); }
+            else if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) Spells.SpellSystem.MarkSubstituted(o, swap.Item1, swap.Item2);
+            else if (c.Event.Values.ContainsKey("SpellId") && c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, c.Event.Int("SpellId")) is not 0 and var energy)
+                Spells.SpellSystem.MarkSubstituted(o, c.SelfId, energy);
+        }
         // A new tag is cleaned like SetTag's, except a waypoint's.
         if (c.S(4).Length > 0) c.World.SetTag(o, o is Waypoint ? c.S(4) : CleanTag(c.S(4)));
         return o.Id;

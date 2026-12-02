@@ -36,13 +36,26 @@ public static partial class CreatureRules
     public static int SpellLevelFor(World w, Creature c, int cls, int spell)
     {
         int own = SpellLevelForClass(w, cls, spell);
-        return own >= 0 ? own : AccessLevel(w, c, cls, spell);
+        if (own >= 0) return own;
+        // A spell the tabletop list no longer has stays usable where the character already holds it.
+        if (Spells.ForkSpellLevels.Override(w, cls, spell) == -1 && ClassIndex(c, cls) is >= 0 and var index)
+            for (int level = 0; level <= 9; level++)
+                if (c.Classes[index].KnownSpells[level].Contains(spell) || c.Classes[index].Memorized[level].Any(m => m.Spell == spell)) return level;
+        int access = AccessLevel(w, c, cls, spell);
+        return access >= 0 ? access : ForkSpellLists.ExtraLevel(w, c, cls, spell);
     }
 
     /// <summary>The spells of a level the class can learn: its own list, then what the creature's feats open to it.</summary>
     public static IEnumerable<int> ClassSpellsFor(World w, Creature c, int cls, int level, int school = -1)
     {
         var own = Progression.ProgressionRules.ClassSpells(w, cls, level, school);
+        // Chosen domains, fork_spelllist and spells picked off the list (ForkSpellLists).
+        var extra = ForkSpellLists.ExtraSpells(w, c, cls, level);
+        if (extra.Count > 0)
+        {
+            var mine = own.ToList();
+            own = mine.Concat(extra.Where(s => !mine.Contains(s)));
+        }
         if (!TakesAccess(w, cls) || !AccessColumns(w, c).Any()) return own;
         var other = new List<int>();
         int rows = w.Resources.TwoDA("spells").RowCount;
@@ -57,8 +70,7 @@ public static partial class CreatureRules
     public static bool ChanneledAsDivine(World w, Creature c, int cls, int spell)
     {
         if (SpellLevelForClass(w, cls, spell) >= 0 || AccessLevel(w, c, cls, spell) < 0) return false;
-        var spells = w.Resources.TwoDA("spells");
-        return spells.Get(spell, "Wiz_Sorc").Length == 0 && spells.Get(spell, "Bard").Length == 0;
+        return Spells.ForkSpellLevels.ColumnLevel(w, spell, "Wiz_Sorc") < 0 && Spells.ForkSpellLevels.ColumnLevel(w, spell, "Bard") < 0;
     }
 
     /// <summary>A scroll, wand or staff whose spells are all on a list open to one of the creature's classes.</summary>

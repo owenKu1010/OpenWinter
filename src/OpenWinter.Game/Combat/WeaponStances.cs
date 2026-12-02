@@ -12,7 +12,11 @@ namespace OpenWinter.Game.Combat;
 /// <item>WeaponWield 4 (halberd, scythe, spear, quarterstaff, magic staff) and 8 (two-bladed sword, dire mace,
 /// double axe): pl, the polearm set, ready stance and swings alike.</item>
 /// <item>A weapon larger than the creature (WeaponSize above its size: greatsword, greataxe, heavy flail and trident
-/// for a human, a club or a morning star for a halfling): 2h. Otherwise 1h (bastard sword for a human).</item>
+/// for a human, a club or a morning star for a halfling): 2h. Otherwise 1h (bastard sword for a human). PRC8's
+/// baseitems.2da flattens those four to size 3; <see cref="TwoHandedWeapons"/> keeps them 2h when the row carries no
+/// WeaponWield.</item>
+/// <item>Monkey Grip (PRC's MonkeyGrip feat) holds such an oversized two-handed weapon in one hand: 1h, but polearms,
+/// double weapons and bows keep their stance.</item>
 /// <item>Bows bowrdy/bowshot, crossbows xbowrdy/xbowshot; slings and thrown weapons stand in 1hreadyr and throw
 /// (throwr: the sling model animates throwr and 1hready).</item>
 /// <item>Arm clips: a one-handed weapon in the right hand (thrown ones too) walk_swordr / run_swordr; a weapon in the
@@ -39,8 +43,11 @@ public static class WeaponStances
     /// The stance for a creature of <paramref name="creatureSize"/> (CREATURE_SIZE_*, appearance.2da SIZECATEGORY)
     /// holding <paramref name="right"/> and <paramref name="left"/> (base item rows, -1 for an empty hand).
     /// <paramref name="chainAnimated"/> tells whether a base item's model animates itself (the flails' chain).
+    /// <paramref name="oneHandShooter"/> tells a crossbow shot from one hand: with something in the other hand it is
+    /// held out like a one-handed weapon, else it keeps the crossbow stance.
     /// </summary>
-    public static Stance For(TwoDA baseItems, int creatureSize, int right, int left, Func<int, bool>? chainAnimated = null)
+    public static Stance For(TwoDA baseItems, int creatureSize, int right, int left, Func<int, bool>? chainAnimated = null,
+        bool monkeyGrip = false, Func<int, bool>? oneHandShooter = null)
     {
         bool Valid(int row) => row >= 0 && row < baseItems.RowCount;
         int Wield(int row) => Valid(row) ? baseItems.GetInt(row, "WeaponWield", 0) : 0;
@@ -68,6 +75,13 @@ public static class WeaponStances
             shot = "bowshot";
             walk.Add("walk_bowl"); run.Add("run_bowl");
         }
+        else if (wield == CombatK.WieldCrossbow && left >= 0 && oneHandShooter?.Invoke(right) == true)
+        {
+            prefix = Weapon(left) ? Dual : OneHanded;
+            ready = prefix + "readyr";
+            shot = prefix + "stab";
+            walk.Add("walk_swordr"); run.Add("run_swordr");
+        }
         else if (wield == CombatK.WieldCrossbow)
         {
             prefix = "";
@@ -84,10 +98,11 @@ public static class WeaponStances
         }
         else
         {
-            bool large = baseItems.GetInt(right, "WeaponSize", 0) > creatureSize;
+            // 猴爪（PnP）在判定里把「太大才双手」的武器改成单手，姿态跟着走；长杆 / 双头武器不在此列。
+            bool twoHanded = TwoHandedWeapons.NeedsBothHands(baseItems, right, creatureSize, monkeyGrip);
             prefix = Weapon(left) ? Dual
                 : wield is CombatK.WieldTwoHanded or CombatK.WieldDouble ? Polearm
-                : large ? TwoHanded : OneHanded;
+                : twoHanded ? TwoHanded : OneHanded;
             ready = prefix + "readyr";
             if (prefix is Polearm or TwoHanded)
             {

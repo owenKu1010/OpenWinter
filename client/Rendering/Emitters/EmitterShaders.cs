@@ -33,9 +33,11 @@ public static class EmitterShaders
     /// for m_isTinted particles, which the scene's lights shade (parity/visual, scene emitcal: a white tinted
     /// particle is moonlit blue at night and full white by day, an untinted one always white).
     /// </summary>
-    public static Shader DrawShader(string blend, bool lit = false, bool twoSided = true)
+    /// <paramref name="soft"/> (enhanced style, not for Punch-Through): the particle fades out as it nears whatever is behind it.
+    public static Shader DrawShader(string blend, bool lit = false, bool twoSided = true, bool soft = false)
     {
-        string key = blend + (lit ? "|lit" : "") + (twoSided ? "" : "|one-sided");
+        soft &= blend != "cut";
+        string key = blend + (lit ? "|lit" : "") + (twoSided ? "" : "|one-sided") + (soft ? "|soft" : "");
         if (Draw.TryGetValue(key, out var s)) return s;
         string modes = blend switch
         {
@@ -55,6 +57,8 @@ public static class EmitterShaders
             Code = DrawCode.Replace("/*SOURCE_COLOR*/", blend == "add" ? "" : "source_color,")
             .Replace("/*MODES*/", modes).Replace("/*CULL*/", twoSided ? "cull_disabled" : "cull_back")
             .Replace("/*CUT*/", cut).Replace("/*LIGHT*/", light)
+            .Replace("/*SOFT_UNIFORM*/", soft ? "uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;" : "")
+            .Replace("/*SOFT*/", soft ? SoftCode : "")
         };
         Draw[key] = s;
         return s;
@@ -150,6 +154,8 @@ void start() {
 			vec3 dir = vec3(sn * cos(phi), sn * sin(phi), c);
 			float speed = velocity + (rnd(s) * 2.0 - 1.0) * randvel;
 			VELOCITY = normalize(mat3(birth_transform) * dir) * speed;
+			// Motion_Blur streaks stretch by the speed the particle was thrown at (see process).
+			USERDATA2 = vec4(abs(speed), 0.0, 0.0, 0.0);
 		}
 		if (mode == 4) {
 			// Native aligned cards use the emitter X/Z plane at birth. Keeping
@@ -225,7 +231,11 @@ void process() {
 	} else if (mode == 5) {
 		// A streak along the velocity, as long as the distance covered in the blur time.
 		float speed = length(VELOCITY);
-		by = (speed > 1e-4 ? VELOCITY / speed : vec3(0.0, 1.0, 0.0)) * (sz.y + speed * blur);
+		// A particle thrown out with a speed streaks by that speed: smoke that only drifts up on its mass (psi_shadbody:
+		// velocity 0.01, mass -0.15, blurlength 60) stays a puff, not a thread as long as it has fallen. One thrown
+		// with no speed of its own (rain driven by its mass) streaks by its current speed.
+		float streak = USERDATA2.x > 1e-4 ? USERDATA2.x : speed;
+		by = (speed > 1e-4 ? VELOCITY / speed : vec3(0.0, 1.0, 0.0)) * (sz.y + streak * blur);
 	} else if (mode == 6) {
 		uint s = hash_u(NUMBER * 2654435761u + 7u);
 		vec3 axis = normalize(vec3(rnd(s), rnd(s), rnd(s)) * 2.0 - 1.0 + vec3(1e-3));
@@ -245,6 +255,17 @@ void process() {
 }
 """;
 
+    // Only particles that face the camera (flat and model-aligned ones lie on surfaces and would vanish). The fade is
+    // over at most a third of a metre and never more than half the particle, so sparks near the ground stay.
+    const string SoftCode = """
+	if (mode == 0 || mode == 1 || mode == 4) {
+		float depth = texture(depth_tex, SCREEN_UV).r;
+		vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+		ALPHA *= clamp((VERTEX.z - behind.z / behind.w) / soft_range, 0.0, 1.0);
+	}
+
+""";
+
     const string DrawCode = """
 shader_type spatial;
 render_mode /*CULL*/, skip_vertex_transform, /*MODES*/;
@@ -257,12 +278,15 @@ uniform bool flip_v = false;
 uniform float tex_gamma = 1.0;
 uniform float pull = 1.0;
 uniform float alpha_gamma = 1.0;
+/*SOFT_UNIFORM*/
+varying float soft_range;
 
 void vertex() {
 	vec3 center = MODEL_MATRIX[3].xyz;
 	vec3 ax = MODEL_MATRIX[0].xyz;
 	vec3 ay = MODEL_MATRIX[1].xyz;
 	float sx = length(ax), sy = length(ay);
+	soft_range = clamp(0.5 * min(sx, sy), 0.03, 0.35);
 	float ca = cos(INSTANCE_CUSTOM.x), sa = sin(INSTANCE_CUSTOM.x);
 	vec2 v = vec2(VERTEX.x * sx, VERTEX.y * sy);
 	vec3 world;
@@ -299,7 +323,7 @@ void fragment() {
 	vec4 t = has_tex ? texture(tex, UV) : vec4(1.0);
 	ALBEDO = pow(t.rgb, vec3(tex_gamma)) * COLOR.rgb;
 	ALPHA = pow(t.a * COLOR.a, alpha_gamma);
-/*CUT*/}
+/*SOFT*//*CUT*/}
 /*LIGHT*/
 """;
 }

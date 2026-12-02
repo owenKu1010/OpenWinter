@@ -26,9 +26,10 @@ public static class FiveFootStep
     /// <summary>Why the creature can't take a step now, or null when it can.</summary>
     public static string? Refusal(World w, Creature c)
     {
-        bool pnp = ForkClassRules.Pnp(w), capricious = CreatureRules.HasFeat(w, c, CapriciousStep, ignoreUses: true);
+        bool pnp = w.Pnp(PnpRule.FiveFootStep), capricious = CreatureRules.HasFeat(w, c, CapriciousStep, ignoreUses: true);
         if (!pnp && !capricious) return "The classic rules have no 5-foot step.";
         if (c.IsDead || !c.Commandable || c.Area == null || Movement.MaxSpeed(w, c, out _, rooted: false) <= 0) return "You can't move.";
+        if (pnp && w.System<CombatSystem>().Charged(c)) return "You can't take a 5-foot step in the round of a charge.";
         int taken = w.Time - c.StepRoundStart < Round ? c.StepsThisRound : 0;
         if (taken >= (pnp && capricious ? 2 : 1)) return "You have already taken your 5-foot step this round.";
         if (pnp && c.InCombat && w.Time - c.LastWalkAt < Round) return "You have already moved this round.";
@@ -46,16 +47,18 @@ public static class FiveFootStep
         {
             var delta = new Vector2(to.X - c.Position.X, to.Y - c.Position.Y);
             float length = delta.Length();
-            if (length < TooShort || !Movement.StepTo(w, c, delta / length * MathF.Min(length, Reach))) why = "You can't step there.";
+            var step = length < TooShort ? Vector2.Zero : delta / length * MathF.Min(length, Reach);
+            if (ForkTerrain.Crosses(w, c, c.Position + new Vector3(step, 0))) why = "You can't take a 5-foot step into difficult terrain.";
+            else if (length < TooShort || !Movement.StepTo(w, c, step)) why = "You can't step there.";
         }
         if (why != null)
         {
-            if (c.IsPC) w.Output?.SendMessage(c, why);
+            if (c.HasPlayer) w.Output?.SendMessage(c, why);
             return false;
         }
         if (w.Time - c.StepRoundStart >= Round) { c.StepRoundStart = w.Time; c.StepsThisRound = 0; }
         c.StepsThisRound++;
-        if (ForkClassRules.Pnp(w)) c.StepRootUntil = c.StepRoundStart + Round;
+        if (w.Pnp(PnpRule.FiveFootStep)) c.StepRootUntil = c.StepRoundStart + Round;
         return true;
     }
 }

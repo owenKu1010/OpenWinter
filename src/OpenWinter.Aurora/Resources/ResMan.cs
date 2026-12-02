@@ -7,16 +7,47 @@ namespace OpenWinter.Aurora.Resources;
 public sealed record GamePaths(string GameRoot, string UserRoot, string Language = "en")
 {
     /// <summary>
+    /// One of the user's data folders ("modules", "hak", "override", ...): where nwn.ini's [Alias] moved it, as the
+    /// original reads it, otherwise the folder of that name under <see cref="UserRoot"/>.
+    /// </summary>
+    public string UserFolder(string name) => UserFolders.Alias(UserRoot, name) ?? Path.Combine(UserRoot, name);
+
+    /// <summary>
     /// The hak's file. Names come from modules and servers, so one that is not a plain file name (a path, a drive,
     /// "..") resolves to nothing: the returned path is empty and does not exist.
     /// </summary>
     public string Hak(string name) => !IsPlainName(name) ? "" :
-        Find(Path.Combine(UserRoot, "hak"), name + ".hak")
+        Find(UserFolder("hak"), name + ".hak")
         ?? Find(Path.Combine(GameRoot, "data", "hak"), name + ".hak")
+        ?? Find(Path.Combine(GameRoot, "data", "hk"), name + ".hak") // where the install keeps the premium modules' haks
+        ?? Workshop("hak", name + ".hak")
         ?? Path.Combine(GameRoot, "data", "hak", name + ".hak");
 
     public string? Tlk(string name) => !IsPlainName(name) ? null :
-        Find(Path.Combine(UserRoot, "tlk"), name + ".tlk") ?? Find(Path.Combine(GameRoot, "data", "tlk"), name + ".tlk");
+        Find(UserFolder("tlk"), name + ".tlk") ?? Find(Path.Combine(GameRoot, "data", "tlk"), name + ".tlk")
+        ?? Workshop("tlk", name + ".tlk");
+
+    /// <summary>
+    /// A file in that folder of a Steam Workshop subscription (CEP and the like), which the game loads in place;
+    /// null without one, or when the game isn't a Steam install.
+    /// </summary>
+    string? Workshop(string folder, string file)
+    {
+        return UseWorkshop ? WorkshopItems().Select(item => Find(Path.Combine(item, folder), file)).FirstOrDefault(f => f != null) : null;
+    }
+
+    const string SteamApp = "704450";
+
+    /// <summary>Whether haks and TLKs that aren't in the usual folders are looked for in the Workshop (the player's option).</summary>
+    public static bool UseWorkshop = true;
+
+    /// <summary>The folders of the Steam Workshop subscriptions, in a stable order.</summary>
+    internal IEnumerable<string> WorkshopItems()
+    {
+        if (GameRoot.Length == 0) return [];
+        var items = Path.GetFullPath(Path.Combine(GameRoot, "..", "..", "workshop", "content", SteamApp));
+        return Directory.Exists(items) ? Directory.GetDirectories(items).Order(StringComparer.Ordinal) : [];
+    }
 
     /// <summary>
     /// A file in a folder, matched without regard to case as modules name haks, TLKs and modules by resref
@@ -71,7 +102,7 @@ public sealed record GamePaths(string GameRoot, string UserRoot, string Language
         string full;
         try { full = Path.GetFullPath(path); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
-        var folders = new[] { Path.Combine(UserRoot, "modules"), Path.Combine(GameRoot, "data", "nwm"), Path.Combine(GameRoot, "data", "mod"), extraFolder };
+        var folders = new[] { UserFolder("modules"), Path.Combine(UserRoot, "modules"), Path.Combine(GameRoot, "data", "nwm"), Path.Combine(GameRoot, "data", "mod"), extraFolder };
         foreach (var folder in folders)
         {
             if (string.IsNullOrEmpty(folder)) continue;
@@ -90,6 +121,7 @@ public sealed partial class ResMan : IDisposable
 {
     readonly List<IResourceSource> _sources = new();
     readonly ConcurrentDictionary<string, TwoDA?> _twoDAs = new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string, Tileset?> _tilesets = new(StringComparer.OrdinalIgnoreCase);
 
     public GamePaths Paths { get; }
     public IReadOnlyList<IResourceSource> Sources => _sources;
@@ -114,7 +146,11 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Base game sources, lowest priority: user override, EE texture packs, KEY/BIFs.</summary>
     public void AddBaseGame(bool includeUserOverride = true)
     {
-        if (includeUserOverride) Add(new DirectorySource(Path.Combine(Paths.UserRoot, "override")));
+        if (includeUserOverride)
+        {
+            Add(new DirectorySource(Paths.UserFolder("override")));
+            AddWorkshopOverrides();
+        }
         // nwn_retail.key (data/ovr.bif) patches the base data: newer classes/spells/skills/ruleset 2DAs, damagetypes.2da, ...
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
@@ -124,7 +160,7 @@ public sealed partial class ResMan : IDisposable
         if (Directory.Exists(langOvr)) Add(new DirectorySource(langOvr));
         Add(new DirectorySource(Path.Combine(Paths.GameRoot, "ovr")));
         // Loose content folders: user music and portraits, then the install's music, ambient and portraits.
-        foreach (var dir in new[] { Path.Combine(Paths.UserRoot, "music"), Path.Combine(Paths.UserRoot, "portraits"),
+        foreach (var dir in new[] { Paths.UserFolder("music"), Paths.UserFolder("portraits"),
                      Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") })
             if (Directory.Exists(dir)) Add(new DirectorySource(dir));
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
@@ -143,16 +179,23 @@ public sealed partial class ResMan : IDisposable
     /// Full server-side lookup order for a module: development folder, haks
     /// (in module order, first wins), the module itself, then the base game.
     /// </summary>
-    public static ResMan ForModule(GamePaths paths, string modulePath)
+    public static ResMan ForModule(GamePaths paths, string modulePath) =>
+        ForModule(paths, Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath));
+
+    /// <summary>
+    /// The same lookup order around a module held by any source: one kept in memory (the toolset trying out what is
+    /// being edited), a folder, an archive. The source belongs to the manager from here on: it is disposed with it,
+    /// and when this throws (no module.ifo in it).
+    /// </summary>
+    public static ResMan ForModule(GamePaths paths, IResourceSource module)
     {
         var rm = new ResMan(paths);
-        IResourceSource? module = null;
         try
         {
-            var dev = Path.Combine(paths.UserRoot, "development");
+            var dev = paths.UserFolder("development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
-            module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
-            var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
+            rm.AddPatchHaks();
+            var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", module.Description));
             foreach (var hak in ModuleHaks(ifo))
             {
                 var path = paths.Hak(hak);
@@ -181,6 +224,7 @@ public sealed partial class ResMan : IDisposable
     public static ResMan ForClient(GamePaths paths, IEnumerable<string> haks, string customTlk, IReadOnlyDictionary<string, string>? downloaded = null, IEnumerable<string>? modulePackages = null)
     {
         var rm = new ResMan(paths);
+        rm.AddPatchHaks();
         foreach (var hak in haks)
         {
             var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);
@@ -208,12 +252,33 @@ public sealed partial class ResMan : IDisposable
             yield return single;
     }
 
+    /// <summary>
+    /// The haks and the custom TLK (as "name.tlk") a module (a .mod/.nwm file or a module folder) asks for that aren't
+    /// installed; empty when there are none or the module can't be read.
+    /// </summary>
+    public static IReadOnlyList<string> MissingContent(GamePaths paths, string modulePath)
+    {
+        try
+        {
+            IResourceSource module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
+            using var close = module as IDisposable;
+            if (module.Read(ResKey.Of("module", ResType.Ifo)) is not { } bytes) return [];
+            var ifo = Gff.Read(bytes);
+            var missing = ModuleHaks(ifo).Where(h => h.Length > 0 && !File.Exists(paths.Hak(h))).ToList();
+            if (ifo.GetString("Mod_CustomTlk") is { Length: > 0 } tlk && paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
+            return missing;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return []; }
+    }
+
     /// <summary>Release this manager's archive handles when its owner unloads it.</summary>
     public void Dispose()
     {
         foreach (var source in _sources.OfType<IDisposable>().Distinct()) source.Dispose();
         _sources.Clear();
+        _replaced.Clear();
         _twoDAs.Clear();
+        _tilesets.Clear();
     }
 
     public readonly List<string> MissingHaks = new();
@@ -230,6 +295,7 @@ public sealed partial class ResMan : IDisposable
         if (newName.Length == 0) _overrides.TryRemove(key, out _);
         else _overrides[key] = newName.ToLowerInvariant();
         if (type == ResType.TwoDA) _twoDAs.TryRemove(oldName, out _);
+        if (type == ResType.Set) _tilesets.TryRemove(oldName, out _);
     }
 
     /// <summary>The name a lookup of <paramref name="name"/> is redirected to, or null.</summary>
@@ -238,13 +304,14 @@ public sealed partial class ResMan : IDisposable
     ResKey Redirect(ResKey key) => !_overrides.IsEmpty && _overrides.TryGetValue(key, out var to) ? new ResKey(to, key.Type) : key;
 
     /// <summary>Forgets cached tables, so they are read again from the sources.</summary>
-    public void ClearCaches() => _twoDAs.Clear();
+    public void ClearCaches() { _twoDAs.Clear(); _tilesets.Clear(); }
 
     public bool Contains(string resref, ushort type) => Contains(ResKey.Of(resref, type));
 
     public bool Contains(ResKey key)
     {
         key = Redirect(key);
+        if (_replaced.ContainsKey(key)) return true;
         foreach (var s in _sources)
             if (s.Contains(key)) return true;
         return false;
@@ -255,6 +322,7 @@ public sealed partial class ResMan : IDisposable
     public byte[]? Read(ResKey key)
     {
         key = Redirect(key);
+        if (_replaced.TryGetValue(key, out var replaced)) return replaced;
         foreach (var s in _sources)
             if (s.Contains(key)) return s.Read(key);
         return null;
@@ -265,12 +333,18 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Cached 2DA lookup. Returns an empty table when missing.</summary>
     public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n => Read(n, ResType.TwoDA) is { } b ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
 
+    /// <summary>A tileset's .set file as typed data, parsed once; null when there is none of that name.</summary>
+    public Tileset? Tileset(string name) =>
+        name.Length == 0 ? null : _tilesets.GetOrAdd(name, n => Read(n, ResType.Set) is { } b ? Formats.Tileset.Parse(b, n.ToLowerInvariant()) : null);
+
     public string TlkString(uint strref) => Talk.Get(strref);
 
     /// <summary>All resources of a type across sources, highest priority wins per resref.</summary>
     public IEnumerable<ResKey> All(ushort type)
     {
         var seen = new HashSet<ResKey>();
+        foreach (var k in _replaced.Keys)
+            if (k.Type == type && seen.Add(k)) yield return k;
         foreach (var s in _sources)
             foreach (var k in s.Keys)
                 if (k.Type == type && seen.Add(k)) yield return k;

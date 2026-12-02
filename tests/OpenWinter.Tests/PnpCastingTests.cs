@@ -113,6 +113,49 @@ public class PnpCastingTests
     }
 
     [DataFact]
+    public void AFeatCanLetOneMetamagicBeAddedWithoutTheWholeRound()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new OpenWinter.Game.Persistence.MemorySource("fork metaquick");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_metaquick", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\r\n\r\n  Feat Meta\r\n0 {ExtendFeat} {NwRules.MetaExtend}\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Sorc(w, pc);
+        Run(f, 7f);
+        pc.Actions.Clear(); Cast(w, pc, NwRules.MetaExtend); Run(f, 4f);
+        Assert.Contains(pc.Effects, e => e.SpellId == MageArmor);  // extended, and out as fast as an ordinary spell
+    }
+
+    [DataFact]
+    public void AnAuraNearbyCanDisruptACastAndOnlyByTheBook()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var singer = f.Join("Mind").Session.Creature!;
+        singer.Position = pc.Position + new System.Numerics.Vector3(3, 0, 0);
+        Assert.True(ForkInterference.Add(singer, new ForkInterference.Aura { Tag = "voice", Feet = 30, Dc = 200, AddLevel = true }));
+        bool Lands()
+        {
+            Sorc(w, pc);
+            Run(f, 7f);
+            pc.Effects.RemoveAll(e => e.SpellId == MageArmor);
+            pc.Actions.Clear(); Cast(w, pc, 0); Run(f, 7f);
+            return pc.Effects.Any(e => e.SpellId == MageArmor);
+        }
+        Assert.False(Lands());
+        Assert.Equal(new[] { "voice" }, ForkInterference.Tags(singer));
+
+        singer.Position = pc.Position + new System.Numerics.Vector3(20, 0, 0);    // beyond 30 feet
+        Assert.True(Lands());
+        singer.Position = pc.Position + new System.Numerics.Vector3(3, 0, 0);
+        Classic(w);
+        Assert.True(Lands());
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.True(ForkInterference.Remove(singer, ""));
+        Assert.True(Lands());
+    }
+
+    [DataFact]
     public void ABardCannotSilenceABardSpellByTheBook()
     {
         var (f, w, pc) = Setup(); using var _ = f;
@@ -152,6 +195,66 @@ public class PnpCastingTests
         Assert.Equal(45, spells.AdjustDamage(classic, pc).Ints[0]);
     }
 
+    static Effect Fire(World w, Creature by, int spell, int amount)
+    {
+        var e = new Effect { Type = EffectConstants.Of(w).Damage, Creator = by.Id, SpellId = spell };
+        e.Ints[0] = amount; e.Ints[1] = 256;                      // DAMAGE_TYPE_FIRE
+        return e;
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThePlainSpellCastNextHasNothingOfTheLastOnesMetamagic(bool classic)
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        if (classic) Classic(w);
+        var spells = w.System<SpellSystem>();
+        SpellCastInfo Info(int meta) => new() { SpellId = MageArmor, CasterLevel = 5, MetaMagic = meta, Target = pc.Id, SpellLevel = 1, ClassType = Wizard, TargetLocation = spells.TargetLocationOf(pc) };
+        (int Amount, int Type) Hit() => spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc) is var e ? (e.Ints[0], e.Ints[1]) : default;
+
+        // Empower on top of Maximize: damage that comes a moment later is still empowered, the next cast's is not.
+        spells.RunImpact(pc, Info(NwRules.MetaEmpower | NwRules.MetaMaximize));
+        Run(f, 1);
+        Assert.InRange(Hit().Amount, 31, 45);
+        spells.RunImpact(pc, Info(NwRules.MetaMaximize));
+        Assert.Equal((30, 256), Hit());
+
+        // Energy Substitution, as the cast sets it up.
+        spells.EnergyOverride = 32;                               // DAMAGE_TYPE_COLD
+        spells.RunImpact(pc, Info(0));
+        spells.EnergyOverride = 0;
+        Assert.Equal((30, 32), Hit());
+        spells.RunImpact(pc, Info(0));
+        Assert.Equal((30, 256), Hit());
+
+        // A creature a chained spell arced to takes half; the plain spell aimed at it next does all its damage.
+        spells.ChainSecondary = true; spells.ChainTarget = pc.Id;
+        spells.PushContext(pc.Id, MageArmor, empower: false);
+        spells.ChainSecondary = false; spells.ChainTarget = 0;
+        Assert.InRange(Hit().Amount, 7, 15);
+        spells.RunImpact(pc, Info(0));
+        Assert.Equal((30, 256), Hit());
+    }
+
+    [DataFact]
+    public void TheArcsOfAChainedSpellLeaveItsFirstTargetsMetamagicAlone()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var spells = w.System<SpellSystem>();
+        spells.EnergyOverride = 32;
+        spells.PushContext(pc.Id, MageArmor, empower: false);
+        spells.EnergyOverride = 0;
+        spells.ChainSecondary = true; spells.ChainTarget = pc.Id + 1;
+        spells.PushContext(pc.Id, MageArmor, empower: false);
+        spells.ChainSecondary = false; spells.ChainTarget = 0;
+        var hit = spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc);
+        Assert.Equal((30, 32), (hit.Ints[0], hit.Ints[1]));
+        // Another spell's plain cast does not touch it either.
+        spells.PushContext(pc.Id, MageArmor + 1, empower: false);
+        Assert.Equal(32, spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc).Ints[1]);
+    }
+
     [DataFact]
     public void AQuickenedSpellNeverProvokesByTheBookEvenHasted()
     {
@@ -161,5 +264,118 @@ public class PnpCastingTests
         Classic(w);
         Assert.True(CastSpellAction.QuickenedProvokes(w, hasted: true));     // as in the original game
         Assert.False(CastSpellAction.QuickenedProvokes(w, hasted: false));
+    }
+
+    [DataFact]
+    public void ACastKeepsTheFurtherTargetsTheCasterPickedByTheBook()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var other = f.Join("Mind").Session.Creature!;
+        uint[]? Kept(List<uint>? extra, bool queued = false)
+        {
+            if (queued) { ForkCastTargets.Queue(pc, other.Id); ForkCastTargets.Queue(pc, 999999); }
+            int before = w.System<ForkCasts>().Last;
+            pc.Actions.Clear();
+            pc.Actions.Add(new CastSpellAction { Spell = MageArmor, Cheat = true, Instant = true, Target = pc.Id, ExtraTargets = extra });
+            Run(f, 3f);
+            Assert.True(w.System<ForkCasts>().Last > before);
+            return w.System<ForkCasts>().Find(w.System<ForkCasts>().Last)!.Targets;
+        }
+        Assert.Equal(new[] { other.Id }, Kept([other.Id, 999999]));     // what is not there is dropped
+        Assert.Empty(Kept([]));                                          // an empty list: every further one hits the first
+        Assert.Null(Kept(null));                                         // no list: the script picks as before
+        Assert.Equal(new[] { other.Id }, Kept(null, queued: true));      // a script named them before the cast
+        Assert.False(pc.Locals.Strings.ContainsKey(ForkCastTargets.LocalNext));
+        Classic(w);
+        Assert.Null(Kept([other.Id]));
+    }
+
+    [DataFact]
+    public void TheEngineAsksTheBooksPreCastChecksItself()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Assert.True(SpellTable.Somatic(w, MageArmor));
+        bool Lands(int meta, out int left)
+        {
+            Wiz(w, pc, meta);
+            pc.Effects.RemoveAll(e => e.SpellId == MageArmor);
+            pc.Actions.Clear(); Cast(w, pc, meta); Run(f, 8f);
+            left = Ready(pc, meta);
+            return pc.Effects.Any(e => e.SpellId == MageArmor);
+        }
+
+        // grappling: a somatic spell can't be cast unless stilled, and a stilled one needs Concentration DC 20 + level
+        pc.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        Assert.True(ForkPreCast.Grappling(w, pc));
+        Assert.False(Lands(0, out int left)); Assert.Equal(0, left);
+        pc.Skills[1] = 0; pc.Abilities[NwRules.AbilityCon] = 1;
+        Assert.False(Lands(NwRules.MetaStill, out left));
+        pc.Skills[1] = 60;
+        Assert.True(Lands(NwRules.MetaStill, out left));
+        w.Module.Locals.Ints[ForkPreCast.OffLocal] = 1;                // a module that keeps PRC's checks
+        Assert.True(Lands(0, out left));
+        w.Module.Locals.Ints.Remove(ForkPreCast.OffLocal);
+        Classic(w);
+        Assert.True(Lands(0, out left));
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        pc.Locals.Ints.Remove(GrappleSystem.PrcLocal);
+
+        // costly components: without the gold the spell isn't cast and the slot is kept; cast, it is paid
+        var src = new OpenWinter.Game.Persistence.MemorySource("precast");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(SpellTable.ComponentTable, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\n\n  Spell Gold XP\n0 {MageArmor} 100 0\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Gold = 50;
+        Assert.False(Lands(0, out left)); Assert.Equal(1, left);
+        Assert.Equal(50, pc.Gold);
+        pc.Gold = 250;
+        Assert.True(Lands(0, out left));
+        Assert.Equal(150, pc.Gold);
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheNextDamagingSpellHitsEachTargetOnceHarderAndAFoeSpellPenetrates(bool classic)
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        if (classic) Classic(w);
+        var spells = w.System<SpellSystem>();
+        var a = w.Creatures.FromBlueprint("nw_goblina")!;
+        var b = w.Creatures.FromBlueprint("nw_goblina")!; w.AddToArea(a, pc.Area!, pc.Position + new System.Numerics.Vector3(2, 0, 0), 0); w.AddToArea(b, pc.Area!, pc.Position + new System.Numerics.Vector3(0, 2, 0), 0);
+        int Hit(GameObject t, int spell) => spells.AdjustDamage(Fire(w, pc, spell, 30), t).Ints[0];
+
+        // Smiting Spell: the first damaging spell takes it, once on each target; the next spell has none.
+        ForkNextSpellDamage.Arm(w, pc, 7, 0);
+        Assert.Equal(30, spells.AdjustDamage(Fire(w, pc, -1, 30), a).Ints[0]);   // damage without a spell keeps it
+        Assert.Equal(7, ForkNextSpellDamage.Waiting(w, pc));
+        Assert.Equal(37, Hit(a, MageArmor));
+        Assert.Equal(30, Hit(a, MageArmor));
+        Assert.Equal(37, Hit(b, MageArmor));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkNextSpellDamage.Local));
+        Assert.Equal(30, Hit(b, 103));
+        // Gone after its rounds.
+        ForkNextSpellDamage.Arm(w, pc, 5, 1);
+        Run(f, 7);
+        Assert.Equal(0, ForkNextSpellDamage.Waiting(w, pc));
+        Assert.Equal(30, Hit(a, 104));
+        // A script may just set the local.
+        pc.Locals.Ints[ForkNextSpellDamage.Local] = 3;
+        Assert.Equal(33, Hit(a, 105));
+
+        // A foe's SpellPen: a caster level check of 1 + 10 against 14 fails, + 4 beats it; other kinds don't count.
+        var source = new OpenWinter.Game.Persistence.MemorySource("fork foe spellpen");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_foe", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   Feat Group Race Bonus Skills Damage SpellPen\r\n0 27071 exorcist 12 0 **** 0 4\r\n"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        a.Race = 12; b.Race = 7;
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.FoeSpellPenBonus(w, pc, a));
+        Assert.True(SpellDefense.ResistanceRoll(w, a, pc, 10, 14, false, _ => 0));
+        pc.Feats.Add(27071);
+        Assert.Equal(4, OpenWinter.Game.Combat.ForkClassRules.FoeSpellPenBonus(w, pc, a));
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.FoeSpellPenBonus(w, pc, b));
+        Assert.False(SpellDefense.ResistanceRoll(w, a, pc, 10, 14, false, _ => 0));
+        Assert.True(SpellDefense.ResistanceRoll(w, b, pc, 10, 14, false, _ => 0));
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.FoeSkillBonus(w, pc, a, 1));   // a SpellPen row gives no skill bonus
     }
 }

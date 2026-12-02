@@ -23,10 +23,12 @@ public sealed class CreatureVisibilityFeed(World world) : IWorldSystem
         // Missing snapshots and unmeasured categories retain their existing presentation.
         // In particular a dead observer or corpse must not disappear because perception skipped it.
         if (viewer.Area == null || viewer.Area != target.Area || viewer.Society.PerceptionArea != viewer.Area.Id
-            || !viewer.IsPC || viewer.IsDMAvatar || viewer.InCutscene || SocietyService.IsDead(viewer)
+            || !viewer.HasPlayer || viewer.IsDMAvatar || viewer.InCutscene || SocietyService.IsDead(viewer)
             || target.IsPC || target.IsDMAvatar || SocietyService.IsDead(target)
             || world.System<Skills.SkillSystem>().AlwaysPerceives(viewer, target)) return null;
-        return new(viewer.Society.Seen.Contains(target.Id), viewer.Society.Heard.Contains(target.Id));
+        // a creature whose eyes the player shares (OW_SEES_WITH) adds what it perceives
+        var (seen, heard) = ForkSeesWith.Perceives(world, viewer, target);
+        return new(viewer.Society.Seen.Contains(target.Id) || seen, viewer.Society.Heard.Contains(target.Id) || heard);
     }
 
     public void Step(float dt)

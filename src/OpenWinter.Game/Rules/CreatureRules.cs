@@ -98,6 +98,7 @@ public static partial class CreatureRules
         // creature says otherwise, as a saved one does (nwserver corpse_drops: lootf, lootfi).
         c.SelectableWhenDead = t.Has("DeadSelectable") ? t.GetInt("DeadSelectable") != 0 : t.GetInt("Lootable") != 0;
         if (!t.Has("CreatureSize")) c.Size = AppearanceSize(w, c.AppearanceType);
+        ForkSizeChange.Sync(w, c);                                       // a loaded creature still under a size change
         // OverrideBAB holds the SetBaseAttackBonus attack count (0 = none).
         c.BaseAttackOverride = t.GetInt("OverrideBAB") > 0 ? (int)t.GetInt("OverrideBAB") : -1;
         if (c.StealthMode) c.ActionModes.Add(ActionModeStealth);
@@ -293,9 +294,6 @@ public static partial class CreatureRules
         return (Math.Max(0, inc), Math.Max(0, dec));
     }
 
-    /// <summary>GetAbilityScore: base score plus item and effect adjustments within the bonus/penalty limits (never below 3).</summary>
-    static readonly string[] RacialAdjustColumns = { "StrAdjust", "DexAdjust", "ConAdjust", "IntAdjust", "WisAdjust", "ChaAdjust" };
-
     /// <summary>
     /// Base ability score: the stored score plus the racial adjustment (racialtypes.2da). Character
     /// and creature files store scores before racial adjustments; the engine applies them at runtime.
@@ -304,7 +302,7 @@ public static partial class CreatureRules
     {
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
-        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability);
+        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability) + ForkMonsterClass.AbilityGrowth(w, c, ability);
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
@@ -312,12 +310,13 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        return score + w.Resources.TwoDA("racialtypes").GetInt(c.Race, RacialAdjustColumns[ability]);
+        return score + Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability) + ForkRaceOverlay.Adjustment(w, c, ability);
     }
 
     /// <summary>The polymorph a creature is under (EffectPolymorph), or null.</summary>
     public static PolymorphState? Polymorph(World w, Creature c) => c.PolymorphForm;
 
+    /// <summary>GetAbilityScore: base score plus item and effect adjustments within the bonus/penalty limits (never below 3).</summary>
     /// <param name="helpless">Whether a helpless creature's Dexterity counts as 3 (combat leaves that to entanglement).</param>
     public static int AbilityScore(World w, Creature c, int ability, bool baseOnly = false, bool effects = true, bool helpless = true, bool items = true)
     {
@@ -329,6 +328,7 @@ public static partial class CreatureRules
         if (effects && helpless && ability == NwRules.AbilityDex && IsHelpless(c) && !Nwnx.Plugins.NwnxTweaks.Of(w).AlwaysReturnFullDexStat) return 3;
         var (inc, dec) = AbilityAdjustments(w, c, ability, effects, items);
         int total = b + Clamp(inc, dec, w.Limits.AbilityBonus, w.Limits.AbilityPenalty);
+        if (effects) total += ForkBonuses.ToAbility(w, c, ability);
         return Math.Max(3, total);
     }
 
@@ -384,6 +384,7 @@ public static partial class CreatureRules
         var (hasted, slowed) = Speed(c);
         if (hasted) up *= 1.5f;
         if (slowed) down *= 0.5f;
+        up *= ClassicClassSpeed(w, c);
         up = Math.Min(up, MovementRateFactorCap(w, c));
         return Math.Max(up * down, Ruleset.Float(w, "MOVEMENT_SPEED_PENALTY_CAP", 0.125f));
     }
@@ -438,7 +439,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
-        return Math.Max(bab + (epic + 1) / 2, BabFloor(c));
+        return Math.Max(bab + (epic + 1) / 2, BabFloor(c)) + Combat.KensaiRules.Instilled(c, 0);
     }
 
     /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression; the nwn2-epic-attacks mod counts epic BAB and drops the monk progression).</summary>
@@ -457,7 +458,7 @@ public static partial class CreatureRules
         if (nwn2) bab += (epic + 1) / 2;
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
-        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
+        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20)) + Combat.KensaiRules.Instilled(c, 0);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
         if (!nwn2 && monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
@@ -489,7 +490,7 @@ public static partial class CreatureRules
         int total = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) total += ClassTable(w, cls, "SavingThrowTable").GetInt(lvl - 1, SaveColumns[save]);
-        return total + epic / 2;
+        return total + epic / 2 + Combat.KensaiRules.Instilled(c, save);
     }
 
     /// <summary>
@@ -559,6 +560,7 @@ public static partial class CreatureRules
                 break;
             case NwRules.SaveTypeTrap:
                 if (Has(NwRules.FeatDeneirsEye)) b += R("DENEIRS_EYE_SAVE_BONUS", 2);
+                if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c);
                 break;
         }
         return b;
@@ -570,13 +572,14 @@ public static partial class CreatureRules
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: true);
-        bool frightened = false;
+        bool frightened = false, grace = HasUnearthlyGrace(w, c);
         bool Applies(int effSave, int effType) =>
             (effSave == NwRules.SaveAll || effSave == save) && (effType == NwRules.SaveTypeAll || (saveType != NwRules.SaveTypeAll && effType == saveType));
         foreach (var e in Effects(c))
         {
             // Saves versus a race or alignment count only against a matching object (WillSave's oSaveVersus).
             if (e.Type is NwRules.EffectSavingThrowIncrease or NwRules.EffectSavingThrowDecrease && !EffectQueries.AppliesVersus(e, versus)) continue;
+            if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSavingThrowDecrease && Applies(e.Ints[0], e.Ints[2])) penalties.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectNegativeLevel) dec += e.Ints[0];
@@ -623,10 +626,11 @@ public static partial class CreatureRules
         EnsureInit(w, c);
         int total = BaseSave(w, c, save) + AbilityModifier(w, c, SaveAbility[save]);
         total += save switch { NwRules.SaveFort => c.FortBonus, NwRules.SaveReflex => c.RefBonus, _ => c.WillBonus };
-        total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll);
+        total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
+        if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
-        return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus);
+        return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save);
     }
 
     static readonly string[] StaticSaveFields = { "", "Fort", "Ref", "Will" };
@@ -685,12 +689,49 @@ public static partial class CreatureRules
     };
 
     /// <summary>
+    /// Tumble's AC bonus: the classic rules give +1 dodge AC per 5 base ranks, as NWN does; by the book
+    /// (the default rules) Tumble gives no passive AC.
+    /// </summary>
+    public static int TumbleAcBonus(World w, Creature c)
+    {
+        if (w.Pnp(PnpRule.Tumble)) return 0;
+        return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
+    }
+
+    /// <summary>
+    /// Ranks per +1 for a skill bonus. PRC8's ruleset.2da writes 99 into these keys as its way of turning the bonus
+    /// off (prc8_2das.hak: TUMBLE_NUM_RANKS_PER_AC_BONUS / SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS = 99). That choice now
+    /// belongs to the classic/PnP rules, so PRC's "pretend it's off" value is intercepted and read as the NWN 5; a
+    /// module's other deliberate values (e.g. 10) still count.
+    /// </summary>
+    public static int SkillBonusStep(World w, string key)
+    {
+        int step = Ruleset.Int(w, key, 5);
+        return step is <= 0 or >= 50 ? 5 : step;
+    }
+
+    /// <summary>
     /// Armour class parts. Without <paramref name="versus"/> only unconditional bonuses count (GetAC);
     /// combat passes the attacker and its weapon's DAMAGE_TYPE_* bits so versus-alignment/race effects and
     /// item properties and AC-versus-damage-type bonuses apply.
     /// </summary>
     /// <param name="helplessDex">Whether a helpless creature's Dexterity of 3 counts (GetAC); combat passes false.</param>
     public static ArmorClassParts ArmorClass(World w, Creature c, GameObject? versus = null, int damageType = 0, bool helplessDex = true)
+        => ArmorClassCore(w, c, versus, damageType, helplessDex);
+
+    /// <summary>The effect tag (TagEffect on EffectACIncrease) of an insight bonus to AC: the best one counts, and not while denied Dexterity.</summary>
+    public const string InsightArmorTag = "OW_AC_INSIGHT";
+
+    /// <summary>The best insight bonus to AC from effects (<see cref="InsightArmorTag"/>) that applies against <paramref name="versus"/>.</summary>
+    public static int InsightArmor(World w, Creature c, GameObject? versus)
+    {
+        int best = 0;
+        foreach (var e in Effects(c))
+            if (e.Type == NwRules.EffectAcIncrease && e.Tag == InsightArmorTag && EffectQueries.AppliesVersus(e, versus)) best = Math.Max(best, e.Ints[0]);
+        return best;
+    }
+
+    static ArmorClassParts ArmorClassCore(World w, Creature c, GameObject? versus, int damageType, bool helplessDex)
     {
         EnsureInit(w, c);
         var p = new ArmorClassParts();
@@ -698,7 +739,8 @@ public static partial class CreatureRules
         var poly = Polymorph(w, c);
         var armour = c.Equipment.GetValueOrDefault(EquipSlot.Chest);
         p.Armour = armour != null ? ArmourItemAC(w, armour) : 0;
-        p.Shield = ShieldBaseAC(w, c);
+        bool bashed = Combat.ForkShieldBash.Lowered(w, c);
+        p.Shield = bashed ? 0 : ShieldBaseAC(w, c);
         if (p.Shield == 0) p.Shield = Combat.ForkClassRules.DoubleWeaponDefense(w, c);
 
         int dex = Modifier(AbilityScore(w, c, NwRules.AbilityDex, helpless: helplessDex));
@@ -713,11 +755,14 @@ public static partial class CreatureRules
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
         int[] best = new int[5], worst = new int[5];
         int dodge = 0, dodgePenalty = 0;
+        bool grace = HasUnearthlyGrace(w, c);
         foreach (var e in Effects(c))
         {
             if (e.Type != NwRules.EffectAcIncrease && e.Type != NwRules.EffectAcDecrease) continue;
             if (e.Ints[2] != 0 && e.Ints[2] != NwRules.AcVsDamageTypeAll && (e.Ints[2] & damageType) == 0) continue; // only versus some damage types
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
+            if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
+            if (e.Type == NwRules.EffectAcIncrease && e.Tag == InsightArmorTag) continue;   // counted by the attack (InsightArmor)
             int type = Math.Clamp(e.Ints[1], 0, 4);
             if (e.Type == NwRules.EffectAcDecrease)
             {
@@ -735,6 +780,7 @@ public static partial class CreatureRules
             if (ip.Type == NwRules.IpAcBonus)
             {
                 int type = ItemAcType(w, item, slot), v = PropertyValue(w, ip);
+                if (bashed && slot == EquipSlot.LeftHand && type == NwRules.AcShield) continue;   // the shield is out of the way
                 // DND3R：装备自身的基础 AC 和它的附魔是**同一个**护甲（盾牌）加值。
                 // 比如 +1 全身甲 = 8 基础 + 1 附魔 = 护甲加值 9（而不是 8 和 1 两个池子）。
                 if (Combat.RulesToggles.PnpArmorBonus && slot == EquipSlot.Chest && type == NwRules.AcArmour) { if (item == armour) { p.Armour += v; continue; } }
@@ -760,14 +806,14 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
-        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c);
+        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkMonsterClass.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
+        natural = ForkAboleth.NaturalArmor(c, natural);
 
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);
         // The Dodge feat only counts against the creature's current opponent; combat rounds apply it.
-        int tumbleStep = Ruleset.Int(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS", 5);
-        if (tumbleStep > 0) dodge += SkillRankBase(c, NwRules.SkillTumble) / tumbleStep;
+        dodge += TumbleAcBonus(w, c);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
@@ -786,8 +832,9 @@ public static partial class CreatureRules
             p.ArmourEnchant = best[NwRules.AcArmour];
             p.ShieldEnchant = best[NwRules.AcShield];
         }
-        p.Deflection = Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)) - worst[NwRules.AcDeflection];
-        p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
+        if (ForkClimb.Climbing(w, c)) p.Shield = p.ShieldEnchant = 0;     // both hands on the wall
+        p.Deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
+        p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty + Combat.ForkRogueClassRules.DodgeBonus(w, c);
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
     }
@@ -821,6 +868,7 @@ public static partial class CreatureRules
             bonus += Ruleset.Int(w, $"FEAT_EPIC_TOUGHNESS_HP_BONUS_{rank}", 20 * rank);
             break;
         }
+        if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c);
         return bonus + ForkDragons.HitPoints(w, c);
     }
 
@@ -933,7 +981,44 @@ public static partial class CreatureRules
     /// GetSkillRank: ranks + key ability + feats + capped item/effect adjustments - armour check
     /// penalty (for skills that take it) - negative levels. -1 when the creature can't use the skill.
     /// </summary>
-    public static int SkillRank(World w, Creature c, int skill, bool baseOnly = false)
+    public static int SkillRank(World w, Creature c, int skill, bool baseOnly = false) => SkillRank(w, c, skill, baseOnly, null);
+
+    /// <summary>
+    /// The rank for a check made for <paramref name="purpose"/> (request 113): skill effects tagged
+    /// <see cref="VersusTag"/>+purpose count only in such a check, and are left out of every other.
+    /// </summary>
+    public static int SkillRank(World w, Creature c, int skill, string? purpose) => SkillRank(w, c, skill, false, purpose);
+
+    /// <summary>Effect tag prefix of a skill bonus or penalty that counts only in checks made for the purposes after it (comma-separated).</summary>
+    public const string VersusTag = "OW_VS:";
+
+    /// <summary>Whether a skill effect counts in a check made for <paramref name="purpose"/> (null: an ordinary check).</summary>
+    public static bool CountsFor(Effect e, string? purpose)
+    {
+        if (!e.Tag.StartsWith(VersusTag, StringComparison.Ordinal)) return true;
+        if (string.IsNullOrEmpty(purpose)) return false;
+        foreach (var p in e.Tag.AsSpan(VersusTag.Length).ToString().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            if (string.Equals(p, purpose, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Only the skill effects tagged for <paramref name="purpose"/> on <paramref name="skill"/> (or all skills), bonuses less
+    /// penalties: for a check the engine has no skill row for (Sense Motive).
+    /// </summary>
+    public static int PurposeSkillBonus(World w, Creature c, int skill, string purpose)
+    {
+        int total = 0;
+        foreach (var e in Effects(c))
+        {
+            if (e.Type is not (NwRules.EffectSkillIncrease or NwRules.EffectSkillDecrease) || !e.Tag.StartsWith(VersusTag, StringComparison.Ordinal)
+                || !CountsFor(e, purpose) || (e.Ints[0] != skill && e.Ints[0] != NwRules.SkillAll)) continue;
+            total += e.Type == NwRules.EffectSkillIncrease ? e.Ints[1] : -e.Ints[1];
+        }
+        return total;
+    }
+
+    static int SkillRank(World w, Creature c, int skill, bool baseOnly, string? purpose)
     {
         EnsureInit(w, c);
         if (baseOnly) return HasSkill(w, c, skill) || SkillRankBase(c, skill) > 0 ? SkillRankBase(c, skill) : 0;
@@ -944,7 +1029,9 @@ public static partial class CreatureRules
         int total = SkillRankBase(c, skill);
         int ability = NwRules.AbilityFromLabel(skills.Get(skill, "KeyAbility"));
         total += SkillAbilityModifier(w, c, skill, ability, owned);
-        total += FeatSkillBonus(w, c, skill, owned);
+        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill)
+            + Combat.ForkRogueClassRules.SkillBonus(w, c, skill);
+        total += ForkRaceSkill.Bonus(w, c, skill);
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;
@@ -960,7 +1047,7 @@ public static partial class CreatureRules
         foreach (var e in Effects(c))
         {
             // Skill effects versus a race or alignment don't count in the plain rank.
-            if (e.Type is NwRules.EffectSkillIncrease or NwRules.EffectSkillDecrease && !EffectQueries.AppliesVersus(e, null)) continue;
+            if (e.Type is NwRules.EffectSkillIncrease or NwRules.EffectSkillDecrease && (!EffectQueries.AppliesVersus(e, null) || !CountsFor(e, purpose))) continue;
             if (e.Type == NwRules.EffectSkillIncrease && (e.Ints[0] == skill || e.Ints[0] == NwRules.SkillAll)) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSkillDecrease && (e.Ints[0] == skill || e.Ints[0] == NwRules.SkillAll)) penalties.Add(e, e.Ints[1]);
             // Each negative level costs two points on skills.
@@ -977,7 +1064,7 @@ public static partial class CreatureRules
         }
         int inc = bonuses.Total;
         dec += penalties.Total;
-        return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus);
+        return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus) + ForkBonuses.ToSkill(w, c, skill);
     }
 
     // ------------------------------------------------------------------ spell resistance, spell failure
@@ -1003,7 +1090,7 @@ public static partial class CreatureRules
             feat += Ruleset.Int(w, $"EPIC_SPELL_RESISTANCE_{rank}", 2 * rank);
             break;
         }
-        best = Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c));
+        best = Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)

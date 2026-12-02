@@ -16,15 +16,23 @@ namespace OpenWinter.Client.UI;
 public static class UiPointer
 {
     public const string PassThroughGroup = "ui_world_passthrough";
+    /// <summary>显式屏蔽穿透：标了这个的子树即使祖先允许穿透，也不穿透（比如快捷施法栏里的按钮）。</summary>
+    public const string BlockGroup = "ui_world_block";
 
     /// <summary>标记这个控件（及其整棵子树）允许点击穿透到地面。</summary>
     public static void MarkPassThrough(Control c) => c.AddToGroup(PassThroughGroup);
 
-    /// <summary>鼠标下的控件是否允许穿透（自己或任一祖先带了标记）。</summary>
+    /// <summary>标记这个控件（及其子树）不许穿透，优先于祖先的 <see cref="PassThroughGroup"/>。</summary>
+    public static void MarkBlocks(Control c) => c.AddToGroup(BlockGroup);
+
+    /// <summary>鼠标下的控件是否允许穿透（就近的标记优先：屏蔽 &gt; 穿透 &gt; 祖先）。</summary>
     public static bool IsPassThrough(Control? c)
     {
         for (var n = c; n != null; n = n.GetParent() as Control)
+        {
+            if (n.IsInGroup(BlockGroup)) return false;
             if (n.IsInGroup(PassThroughGroup)) return true;
+        }
         return false;
     }
 
