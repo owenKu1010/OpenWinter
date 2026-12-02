@@ -163,7 +163,7 @@ public class ForkReductionTests
             var (w, area) = Make(classic);
             var source = new MemorySource("fork reduction");
             source.Set(ResKey.Of(ForkReduction.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-                "2DA V2.0\r\n\r\n   Kind Id Amount Bypass\r\n0 spell 172 **** adamantine\r\n1 appearance 89 15 adamantine\r\n2 appearance 58 **** -\r\n3 spell 1 **** steel\r\n"));
+                "2DA V2.0\r\n\r\n   Kind Id Amount Bypass\r\n0 spell 172 **** adamantine\r\n1 appearance 89 15 adamantine\r\n2 appearance 58 **** -\r\n3 spell 1 **** steel\r\n4 race 226 10 coldiron\r\n5 feat 2 2 adamantine\r\n"));
             w.Resources.AddFirst(source);
             w.Resources.ClearCaches();
             var t = Human(w, area, 6);
@@ -202,6 +202,30 @@ public class ForkReductionTests
             t.Equipment.Remove(EquipSlot.CreatureArmour);
             Give(w, t, 52, EquipSlot.LeftRing, Ip(IpReduction, subType: 2, cost: 6));
             Assert.Equal(classic ? 30 : 0, Soak(Magic, 2));
+
+            // What a race has by birth is on the character's skin as 10/+1; by the book cold iron overcomes a pixie's.
+            // Another reduction on the same skin (a class's) isn't the race's, and what it looks like comes first.
+            t.Equipment.Remove(EquipSlot.LeftRing);
+            t.AppearanceType = 6;
+            t.Race = 226;
+            Give(w, t, CreatureHide, EquipSlot.CreatureArmour, Ip(IpReduction, subType: 0, cost: 2));
+            Assert.Equal(classic ? 0 : 10, Soak(Magic, 1));
+            Assert.Equal(classic ? 10 : 0, Soak(BlowTraits.ColdIron, 0));
+            t.Equipment[EquipSlot.CreatureArmour].Properties.Add(Ip(IpReduction, subType: 2, cost: 3));
+            Assert.Equal(classic ? 15 : 10, Soak(Magic, 1));
+            Assert.Equal(15, Soak(BlowTraits.ColdIron, 0));
+            t.AppearanceType = IronGolem;
+            Assert.Equal(classic ? 15 : 0, Soak(Adamantine, 0));
+            t.Race = 6;
+
+            // A feat that gives a reduction of itself (the warforged's Adamantine Body: 2/adamantine), by the book only.
+            t.Equipment.Remove(EquipSlot.CreatureArmour);
+            t.AppearanceType = 6;
+            Assert.Equal(0, Soak(Magic, 1));
+            t.Feats.Add(2);
+            Assert.Equal(classic ? 0 : 2, Soak(Magic, 1));
+            Assert.Equal(0, Soak(Adamantine, 0));
+            t.Feats.Remove(2);
         }
     }
 
@@ -213,7 +237,7 @@ public class ForkReductionTests
         Assert.True(t.RowCount > 60);
         for (int i = 0; i < t.RowCount; i++)
         {
-            Assert.Contains(t.Get(i, "Kind"), new[] { "spell", "appearance" });
+            Assert.Contains(t.Get(i, "Kind"), new[] { "spell", "appearance", "race", "feat" });
             Assert.NotNull(ReductionBypass.Parse(t.Get(i, "Bypass")));
             Assert.NotEqual("", t.Get(i, "Check"));
             Assert.True(seen.Add((t.Get(i, "Kind"), t.GetInt(i, "Id", -1))), $"line {i} twice");

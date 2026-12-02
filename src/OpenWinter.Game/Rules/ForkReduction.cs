@@ -101,36 +101,52 @@ public static partial class ForkReduction
     /// <summary>
     /// fork_reduction.2da (Kind, Id, Amount, Bypass): what the book says overcomes a spell's reduction (Kind "spell", Id
     /// its spells.2da row) or a monster's own (Kind "appearance", Id its appearance.2da row), where the game's data
-    /// says only "+N". Amount, when given, replaces the game's. Check, when given, is what the row's label (spells.2da
-    /// Label, appearance.2da LABEL) must contain, "+" for all of the words and "|" for either: another set of haks may
-    /// have something else in that row. Without the file the engine's own table (<see cref="BuiltInText"/>) is used.
+    /// says only "+N". Amount, when given, replaces the game's. Kind "race" (Id a racialtypes.2da row) is the reduction a
+    /// race has by birth, which the game puts on the character's skin: there Amount says which of the skin's reductions
+    /// is the race's (the others are a class's or a feat's and stay as they are), and a row for what the creature looks
+    /// like comes first. Kind "feat" (Id a feat.2da row) is a reduction the feat gives of itself, which the game's
+    /// data doesn't: Amount and Bypass are all of it. Check, when given, is what the row's label (spells.2da Label, appearance.2da LABEL,
+    /// racialtypes.2da Label, feat.2da LABEL) must contain, "+" for all of the words and "|" for either: another set of haks may have
+    /// something else in that row. Without the file the engine's own table (<see cref="BuiltInText"/>) is used.
     /// Tabletop rules only.
     /// </summary>
     public const string Table = "fork_reduction";
-    static readonly ConditionalWeakTable<TwoDA, Dictionary<(bool Spell, int Id), (int Amount, string Text, ReductionBypass Bypass, string Check)>> Lists = new();
+    static readonly ConditionalWeakTable<TwoDA, Dictionary<(int Kind, int Id), (int Amount, string Text, ReductionBypass Bypass, string Check)>> Lists = new();
     static readonly TwoDA BuiltIn = TwoDA.Parse(System.Text.Encoding.ASCII.GetBytes(BuiltInText));
 
-    static (int Amount, string Text, ReductionBypass Bypass)? Listed(World w, bool spell, int id)
+    const int KindSpell = 0, KindAppearance = 1, KindRace = 2, KindFeat = 3;
+    static readonly string[] KindNames = ["spell", "appearance", "race", "feat"];
+
+    static Dictionary<(int Kind, int Id), (int Amount, string Text, ReductionBypass Bypass, string Check)> List(World w)
     {
         var t = w.Resources.TwoDA(Table);
         if (t.RowCount == 0) t = BuiltIn;
-        var list = Lists.GetValue(t, static t =>
+        return Lists.GetValue(t, static t =>
         {
-            var d = new Dictionary<(bool, int), (int, string, ReductionBypass, string)>();
+            var d = new Dictionary<(int, int), (int, string, ReductionBypass, string)>();
             for (int i = 0; i < t.RowCount; i++)
             {
-                string kind = t.Get(i, "Kind") ?? "", text = t.Get(i, "Bypass") ?? "";
-                bool spell = kind.Equals("spell", StringComparison.OrdinalIgnoreCase);
-                if ((spell || kind.Equals("appearance", StringComparison.OrdinalIgnoreCase)) && t.GetInt(i, "Id", -1) is >= 0 and var id
-                    && ReductionBypass.Parse(text) is { } bypass)
-                    d[(spell, id)] = (t.GetInt(i, "Amount", 0), text, bypass, t.Get(i, "Check") ?? "");
+                string text = t.Get(i, "Bypass") ?? "";
+                int kind = Array.FindIndex(KindNames, name => name.Equals(t.Get(i, "Kind"), StringComparison.OrdinalIgnoreCase));
+                if (kind >= 0 && t.GetInt(i, "Id", -1) is >= 0 and var id && ReductionBypass.Parse(text) is { } bypass)
+                    d[(kind, id)] = (t.GetInt(i, "Amount", 0), text, bypass, t.Get(i, "Check") ?? "");
             }
             return d;
         });
-        if (!list.TryGetValue((spell, id), out var found)) return null;
+    }
+
+    static (int Amount, string Text, ReductionBypass Bypass)? Listed(World w, int kind, int id)
+    {
+        if (!List(w).TryGetValue((kind, id), out var found)) return null;
         if (found.Check.Length > 0)
         {
-            string label = (spell ? w.Resources.TwoDA("spells").Get(id, "Label") : w.Resources.TwoDA("appearance").Get(id, "LABEL")) ?? "";
+            string label = (kind switch
+            {
+                KindSpell => w.Resources.TwoDA("spells").Get(id, "Label"),
+                KindAppearance => w.Resources.TwoDA("appearance").Get(id, "LABEL"),
+                KindFeat => w.Resources.TwoDA("feat").Get(id, "LABEL"),
+                _ => w.Resources.TwoDA("racialtypes").Get(id, "Label"),
+            }) ?? "";
             if (!found.Check.Split('|').Any(words => words.Split('+').All(word => label.Contains(word, StringComparison.OrdinalIgnoreCase)))) return null;
         }
         return (found.Amount, found.Text, found.Bypass);
@@ -140,14 +156,21 @@ public static partial class ForkReduction
     public static void Stamp(World w, Effect e)
     {
         if (e.SpellId < 0 || e.Type != EffectConstants.Of(w).DamageReduction || e.Strings[BypassString].Length > 0 || !Pnp(w)) return;
-        if (Listed(w, true, e.SpellId) is not { } listed) return;
+        if (Listed(w, KindSpell, e.SpellId) is not { } listed) return;
         e.Strings[BypassString] = listed.Text;
         if (listed.Amount > 0) e.Ints[0] = listed.Amount;
     }
 
     /// <summary>What the book says of the reduction of a creature that looks like this one (its hide's), or null.</summary>
     public static (int Amount, ReductionBypass Bypass)? Hide(World w, Creature c) =>
-        Listed(w, false, c.AppearanceType) is { } listed ? (listed.Amount, listed.Bypass) : null;
+        Listed(w, KindAppearance, c.AppearanceType) is { } listed ? (listed.Amount, listed.Bypass) : null;
+
+    /// <summary>
+    /// The same for one reduction of <paramref name="amount"/> on its skin: what it looks like, or else what its race
+    /// has by birth when the amount is the race's.
+    /// </summary>
+    public static (int Amount, ReductionBypass Bypass)? Hide(World w, Creature c, int amount) =>
+        Hide(w, c) ?? (Listed(w, KindRace, c.Race) is { } born && (born.Amount <= 0 || born.Amount == amount) ? (born.Amount, born.Bypass) : null);
 
     /// <summary>The traits a blow has by its damage power alone (EffectDamage, NWNX DealDamage).</summary>
     public static BlowTraits TraitsOfPower(int power) =>
@@ -239,7 +262,8 @@ public static partial class ForkReduction
         }
         if (c.Equipment.TryGetValue(EquipSlot.CreatureArmour, out var hide))
             foreach (var p in hide.Properties)
-                if (p.Valid && p.Type == IpReduction) Add(Hide(w, c)?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
+                if (p.Valid && p.Type == IpReduction)
+                    Add(Hide(w, c, w.Resources.TwoDA("iprp_soakcost").GetInt(p.CostTableValue, "Amount", 0))?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }
@@ -253,6 +277,7 @@ public static partial class ForkReduction
     /// and three more every four, of which the better counts; the epic feat's 3, 6 or 9 adds to it; Perfect Self is
     /// 10/magic. In the classic game the feats decide as in the original: the barbarian's 1 to 4 at levels 11 to 20 and
     /// one more every three past 20, the defender's the same as by the book, Perfect Self 20/+1, and all of them add up.
+    /// By the book the feats of fork_reduction.2da (Kind "feat") give theirs too.
     /// </summary>
     public static int OfClass(World w, GameObject o, ReductionBlow blow)
     {
@@ -264,7 +289,10 @@ public static partial class ForkReduction
         if (blow.Tabletop)
         {
             int always = Math.Max(barbarian >= 7 ? (barbarian - 4) / 3 : 0, ofDefender) + epic;
-            return Math.Max(always, Has(FeatPerfectSelf) && blow.StoppedBy(ReductionBypass.Magic) ? 10 : 0);
+            int best = Math.Max(always, Has(FeatPerfectSelf) && blow.StoppedBy(ReductionBypass.Magic) ? 10 : 0);
+            foreach (var ((kind, feat), _) in List(w))
+                if (kind == KindFeat && Has(feat) && Listed(w, KindFeat, feat) is { Amount: > 0 } given && given.Amount > best && blow.StoppedBy(given.Bypass)) best = given.Amount;
+            return best;
         }
         int ofBarbarian = Has(FeatBarbarianEpic) ? 4 + Math.Max(0, (barbarian - 20) / 3) : Has(FeatBarbarian4) ? 4 : Has(FeatBarbarian3) ? 3 : Has(FeatBarbarian2) ? 2 : Has(FeatBarbarian1) ? 1 : 0;
         return Math.Max(ofBarbarian + ofDefender + epic, Has(FeatPerfectSelf) && blow.Power < 1 ? 20 : 0);
