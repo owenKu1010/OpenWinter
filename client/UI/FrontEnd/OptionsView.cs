@@ -568,6 +568,8 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.SpellSwap, "Spell exchange", "On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
         (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
+        (Game.PnpRule.Environment, "Terrain and weather", "On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these."),
+        (Game.PnpRule.Survival, "Hunger, thirst and fatigue", "On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither."),
     ];
 
     void BuildPnpRules()
@@ -578,6 +580,7 @@ public partial class OptionsView : VBoxContainer
         _content.AddChild(note);
         foreach (var (rule, name, text) in PnpRules)
         {
+            if ((int)rule >= 32) continue;   // no bit for it in PnpOff until zh-api's second variable comes over
             int bit = 1 << (int)rule;
             Toggle(UiLanguage.T(name), UiLanguage.T(text), (g.PnpOff & bit) == 0, on => g.PnpOff = on ? g.PnpOff & ~bit : g.PnpOff | bit);
         }
@@ -618,7 +621,7 @@ public partial class OptionsView : VBoxContainer
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
-            g.PnpOff = Of("pnpOff", g.PnpOff, (1 << PnpRules.Length) - 1);
+            g.PnpOff = Of("pnpOff", g.PnpOff, PnpRules.Where(r => (int)r.Rule < 32).Aggregate(0, (m, r) => m | 1 << (int)r.Rule));   // the bits in use, not the first Length
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);

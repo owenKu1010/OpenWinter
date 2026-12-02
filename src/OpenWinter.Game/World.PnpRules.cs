@@ -14,7 +14,12 @@ public enum PnpRule
     /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
     CampaignTime = 17,
     SpellSwap = 18,
-    SpellRange = 19,
+    /// <summary>Terrain and weather: difficult ground, gravity, cold and heat, sun, cold water, dust and altitude.</summary>
+    Environment = 19,
+    /// <summary>Hunger, thirst and fatigue.</summary>
+    Survival = 20,
+    /// <summary>Spell ranges by caster level. 32 as on zh-api (19 and 20 went to Environment and Survival).</summary>
+    SpellRange = 32,
 }
 
 public sealed partial class World
@@ -38,7 +43,8 @@ public sealed partial class World
     public int PnpOff => Module.Locals.Ints.GetValueOrDefault(PnpOffVariable);
 
     /// <summary>Whether that part of the tabletop rules is played: never under classic rules.</summary>
-    public bool Pnp(PnpRule rule) => !ClassicRules && (PnpOff & (1 << (int)rule)) == 0;
+    /// <remarks>Rules from 32 on have no bit here yet (zh-api adds a second variable for them): they are always played.</remarks>
+    public bool Pnp(PnpRule rule) => !ClassicRules && ((int)rule >= 32 || (PnpOff & (1 << (int)rule)) == 0);
 
     void ApplyPnpOff()
     {
