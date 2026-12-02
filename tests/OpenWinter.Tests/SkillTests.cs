@@ -433,6 +433,9 @@ public class SkillTests
         Assert.Equal(0, ints[CreatureRules.LocalBreath]);
         Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == CreatureRules.WaterBreathingSpell));
         Assert.False(CreatureRules.BreathesWater(f.World, player));
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_SPELL_IMMUNITY"], Ints = { [0] = 3182 }, SpellId = 18072 }, k.Temporary, player, 600);   // Swimming the Styx (request 203)
+        Assert.True(CreatureRules.BreathesWater(f.World, player));
+        Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == 18072));
         swimming.Round(player, 1, 1);                                    // still under: the count starts at one
         Assert.Equal(1, ints[CreatureRules.LocalBreath]);
     }

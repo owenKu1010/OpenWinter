@@ -80,7 +80,24 @@ public static partial class CreatureRules
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
         c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
-        || EffectQueries.HasSpell(c, WaterBreathingSpell);
+        || WaterBreathFromASpell(world, c);
+
+    /// <summary>
+    /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and
+    /// every Spell of fork_waterbreath.2da.
+    /// </summary>
+    public const string WaterBreathTable = "fork_waterbreath";
+    static readonly int[] WaterBreathSpells = { WaterBreathingSpell, 1956, 18072 };
+
+    static bool WaterBreathFromASpell(World world, Creature c)
+    {
+        if (c.Effects.Count == 0) return false;
+        foreach (int spell in WaterBreathSpells) if (EffectQueries.HasSpell(c, spell)) return true;
+        var table = world.Resources.TwoDA(WaterBreathTable);
+        for (int r = 0; r < table.RowCount; r++)
+            if (table.GetInt(r, "Spell", -1) is >= 0 and var spell && EffectQueries.HasSpell(c, spell)) return true;
+        return false;
+    }
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
