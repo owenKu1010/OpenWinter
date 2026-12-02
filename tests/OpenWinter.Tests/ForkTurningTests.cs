@@ -1,0 +1,141 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Players;
+using OpenWinter.Game.Rules;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Turning and rebuking undead by the book (PH p.159), done by the engine under the tabletop rules.</summary>
+public class ForkTurningTests
+{
+    const int Cleric = 2, Undead = 24;
+
+    sealed class Mid : IDice { public int Roll(int sides) => (sides + 1) / 2; }   // d20 10, d6 3
+
+    sealed class Scene : IDisposable
+    {
+        public readonly ModuleTransitionTests.Fixture F = new();
+        public readonly World W;
+        public readonly Creature Pc;
+
+        public Scene(int goodEvil, int level = 6)
+        {
+            var (session, _) = F.Join("Cleric");
+            W = F.Server.World;
+            Pc = session.Creature!;
+            Pc.Classes.Clear();
+            Pc.Classes.Add(new CreatureClass { Class = Cleric, Level = level });
+            Pc.Abilities[NwRules.AbilityCha] = 10;
+            Pc.GoodEvil = (byte)goodEvil;
+            W.System<CombatSystem>().Dice = new Mid();
+        }
+
+        public Creature Dead(float x, int hd)
+        {
+            var c = W.Creatures.FromTemplate(new GffStruct());
+            W.Register(c);
+            c.MaxHitPoints = c.CurrentHitPoints = 50;
+            c.Race = Undead;
+            c.Classes.Clear();
+            c.Classes.Add(new CreatureClass { Class = 0, Level = hd });
+            W.AddToArea(c, Pc.Area!, Pc.Position + new Vector3(x, 0, 0), 0, exact: true);
+            W.Factions.SetPersonal(c, Pc, 0); W.Factions.SetPersonal(Pc, c, 0);
+            return c;
+        }
+
+        public void Turn() => W.System<ForkTurning>().Turn(Pc);
+
+        public void Dispose() => F.Dispose();
+    }
+
+    static bool Has(Creature c, string tag) => c.Effects.Any(e => e.Tag == tag);
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(3, 3)]
+    [InlineData(9, 5)]
+    [InlineData(12, 6)]
+    [InlineData(13, 7)]
+    [InlineData(21, 9)]
+    [InlineData(30, 10)]
+    public void TheTableGivesTheMostHitDice(int check, int max) => Assert.Equal(max, ForkTurning.MaxHitDice(6, check));
+
+    [DataFact]
+    public void AGoodClericDestroysTheWeakAndTurnsTheRestWithinSixtyFeet()
+    {
+        using var s = new Scene(goodEvil: 100);
+        // Check 10 → up to 6 HD; damage 3 + 3 + 6 = 12 HD in all.
+        var weak = s.Dead(4, 3);
+        var strong = s.Dead(6, 5);
+        var far = s.Dead(25, 1);
+        var tooStrong = s.Dead(5, 7);
+        s.Turn();
+        Assert.True(weak.IsDead || weak.IsDestroyed);
+        Assert.True(Has(strong, ForkTurning.TurnedTag));
+        Assert.False(Has(far, ForkTurning.TurnedTag) || far.IsDead);
+        Assert.False(Has(tooStrong, ForkTurning.TurnedTag) || tooStrong.IsDead);
+    }
+
+    [DataFact]
+    public void TheTurnerSteppingCloserWithinTenFeetEndsIt()
+    {
+        using var s = new Scene(goodEvil: 100);
+        var zombie = s.Dead(2.5f, 5);
+        s.Turn();
+        Assert.True(Has(zombie, ForkTurning.TurnedTag));
+        var turning = s.W.System<ForkTurning>();
+        turning.Step(1);                                                    // standing there is fine
+        Assert.True(Has(zombie, ForkTurning.TurnedTag));
+        s.Pc.Position += new Vector3(1, 0, 0);
+        turning.Step(1);
+        Assert.False(Has(zombie, ForkTurning.TurnedTag));
+    }
+
+    [DataFact]
+    public void AnEvilClericCommandsTheWeakAndTheRestCowerWithoutDexterity()
+    {
+        using var s = new Scene(goodEvil: 0);
+        var weak = s.Dead(4, 3);
+        var strong = s.Dead(6, 5);
+        s.Turn();
+        Assert.True(Has(weak, ForkTurning.CommandTag));
+        Assert.True(Has(strong, ForkTurning.CowerTag));
+        Assert.True(ForkTurning.Cowering(strong));
+        Assert.True(new CreatureCombatRules(s.W).DeniedDex(strong, false, false));
+    }
+
+    [DataFact]
+    public void ANeutralClericChoosesOnceAndKeepsTheUse()
+    {
+        using var s = new Scene(goodEvil: 50);
+        var zombie = s.Dead(5, 5);
+        if (!s.Pc.Feats.Contains(NwRules.FeatTurnUndead)) s.Pc.Feats.Add(NwRules.FeatTurnUndead);
+        CreatureRules.AdjustFeatUses(s.W, s.Pc, NwRules.FeatTurnUndead, -1);   // the use the feat just spent
+        int uses = CreatureRules.RemainingFeatUses(s.W, s.Pc, NwRules.FeatTurnUndead);
+        s.Turn();
+        Assert.False(Has(zombie, ForkTurning.TurnedTag));
+        Assert.Equal(uses + 1, CreatureRules.RemainingFeatUses(s.W, s.Pc, NwRules.FeatTurnUndead));
+        var nui = s.W.System<NuiService>();
+        nui.HandleEvent(s.Pc, nui.Find(s.Pc, ForkTurning.WindowId)!.Token, "click", $"rebuke_{s.Pc.Id}", -1, null);
+        Assert.Equal(1, s.Pc.Locals.Ints[ForkTurning.RebukesLocal]);
+        s.Turn();
+        Assert.True(Has(zombie, ForkTurning.CowerTag));
+    }
+
+    [DataFact]
+    public void ClassicRulesAndPrcTurnersKeepTheScript()
+    {
+        using var s = new Scene(goodEvil: 100);
+        var info = new SpellCastInfo { FeatId = NwRules.FeatTurnUndead };
+        Assert.True(ForkTurning.Handles(s.W, s.Pc, info));
+        s.Pc.Classes.Add(new CreatureClass { Class = 187, Level = 1 });     // dread necromancer
+        Assert.False(ForkTurning.Handles(s.W, s.Pc, info));
+        s.Pc.Classes.RemoveAt(1);
+        s.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.False(ForkTurning.Handles(s.W, s.Pc, info));
+    }
+}

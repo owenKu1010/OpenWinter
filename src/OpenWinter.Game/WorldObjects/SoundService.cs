@@ -94,8 +94,20 @@ public sealed class WeatherSystem : IWorldSystem
 
     public static void Roll(AreaEnvironment env)
     {
+        if (env.Forecast.Count > 0)
+        {
+            env.RolledWeather = env.Forecast[0];
+            env.Forecast.RemoveAt(0);
+            return;
+        }
+        env.RolledWeather = Draw(env);
+    }
+
+    /// <summary>One roll of the area's chances (WEATHER_*).</summary>
+    public static int Draw(AreaEnvironment env)
+    {
         int r = Random.Shared.Next(100);
-        env.RolledWeather = r < env.ChanceSnow ? 2 : r < env.ChanceSnow + env.ChanceRain ? 1 : 0;
+        return r < env.ChanceSnow ? 2 : r < env.ChanceSnow + env.ChanceRain ? 1 : 0;
     }
 
     /// <summary>The weather notify payload: WEATHER_* and the area's ChanceLightning (percent) for storms.</summary>

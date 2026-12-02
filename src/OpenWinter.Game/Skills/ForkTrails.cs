@@ -28,7 +28,7 @@ public readonly record struct TrailConditions(int Ground, int Count = 1, int Siz
 /// Trails (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off): creatures that walk leave prints,
 /// and Survival finds and follows them. Nothing is left in flight, underground (burrowing), by the incorporeal, by a creature with
 /// Trackless Step in a natural area, nor by one under <see cref="NoTrace"/>. A creature that moves in stealth mode (half speed)
-/// hides its trail. Saved games keep them; old ones are dropped first when there are too many.
+/// hides its trail. Saved games keep them; the oldest are dropped when there are too many.
 /// </summary>
 public sealed class ForkTrails : IWorldSystem
 {
@@ -49,9 +49,11 @@ public sealed class ForkTrails : IWorldSystem
     public const string SizeLocal = "OW_TRACK_SIZE";
     public const int FeatTrack = 2569, FeatSwiftTracker = 5254, RangerClass = 7, SwiftTrackerLevel = 8;
 
-    const float Stride = 3f, Reach = 4f, HintEvery = 10f, CrossReach = 2f, GroupReach = 10f, Mile = 1609.344f, SearchRange = 60f, MovedWhileSearching = 0.5f;
+    const float Stride = 3f, Reach = 4f, BacktrackReach = 2f, HintEvery = 10f, CrossReach = 2f, GroupReach = 10f, Mile = 1609.344f, SearchRange = 60f, MovedWhileSearching = 0.5f;
     const double Round = 6;
-    const int PerCreature = 150, PerArea = 1500, Everywhere = 20000, KeepDays = 14, AheadLimit = 10, SynergyRanks = 5;
+    const int PerCreature = 600, PerArea = 6000, Everywhere = 40000, AheadLimit = 10, SynergyRanks = 5;
+    // Each strides 3 m apart, 600 are more than a mile of trail.
+    /// <summary>On a creature, by area: the seconds of searching a failed try there still asks for.</summary>
     const string RetryLocal = "OW_TRACK_AGAIN";
 
     public sealed class Print
@@ -60,7 +62,8 @@ public sealed class ForkTrails : IWorldSystem
         public required long Time;
         public required uint Creature;
         public required string Name;
-        public required int Size, Faction;
+        public required int Size, Faction, Race;
+        public FoeKind Kinds;
         public required bool Hidden, Water, InSnow;
         public required double Rain, Snow;
         /// <summary>Where the creature went when it left the area here.</summary>
@@ -89,11 +92,12 @@ public sealed class ForkTrails : IWorldSystem
         public int Dc;
         internal float Distance, SinceHint;
         internal int Pace;
+        internal bool Doubled;
         internal string Toward = "";
         internal readonly HashSet<uint> Crossed = new();
     }
 
-    sealed record Search(int Skill, double Until, Area Area, Vector3 At);
+    sealed record Search(int Skill, double Until, Area Area, Vector3 At, bool Long);
 
     sealed record Found(Print Nearest, HashSet<uint> Quarry, TrailConditions Conditions)
     {
@@ -125,6 +129,9 @@ public sealed class ForkTrails : IWorldSystem
 
     public bool IsSearching(Creature c) => _searches.ContainsKey(c.Id);
 
+    /// <summary>The seconds of searching left, or 0.</summary>
+    public double SearchLeft(Creature c) => _searches.TryGetValue(c.Id, out var s) ? Math.Max(0, s.Until - _world.RuleTime) : 0;
+
     public IReadOnlyList<Print> Prints(Area area) => _areas.TryGetValue(area, out var g) ? g.Prints : Array.Empty<Print>();
 
     // ------------------------------------------------------------------ leaving a trail
@@ -146,7 +153,7 @@ public sealed class ForkTrails : IWorldSystem
         Weigh(area, g);
         var p = new Print
         {
-            At = c.Position, Time = _world.Clock.TotalMs, Creature = c.Id, Name = Skills.NameOf(c), Size = SizeOf(c), Faction = c.Faction,
+            At = c.Position, Time = _world.Clock.TotalMs, Creature = c.Id, Name = Skills.NameOf(c), Size = SizeOf(c), Faction = c.Faction, Race = c.Race, Kinds = ForkFavored.KindsOf(_world, c),
             Hidden = c.StealthMode, Water = CreatureRules.IsSwimming(_world, c) || ForkTerrain.Of(_world, area, c.Position) == Terrain.Aquatic,
             InSnow = g.Weather == 2, Rain = g.Rain, Snow = g.Snow,
         };
@@ -213,25 +220,23 @@ public sealed class ForkTrails : IWorldSystem
         foreach (var (id, s) in _searches.ToArray())
         {
             if (_world.Get(id) is not Creature c || c.IsDead) { _searches.Remove(id); continue; }
-            if (c.Area != s.Area || Vector3.Distance(c.Position, s.At) > MovedWhileSearching)
+            // The long search after a failure is a search of the surroundings, so it may walk about there.
+            if (c.Area != s.Area || Vector3.Distance(c.Position, s.At) > (s.Long ? SearchRange : MovedWhileSearching))
             {
                 _searches.Remove(id);
+                if (s.Long) Wait(c, s.Area, (int)Math.Ceiling(s.Until - _world.RuleTime));
                 Tell(c, "You stop searching for tracks.");
             }
             else if (_world.RuleTime >= s.Until)
             {
                 _searches.Remove(id);
+                if (s.Long) Wait(c, s.Area, 0);
                 Resolve(c, s.Skill);
             }
         }
         if (_world.Time < _nextWeather) return;
         _nextWeather = _world.Time + 1;
-        long old = _world.Clock.TotalMs - KeepDays * 24 * _world.Clock.HourMs;
-        foreach (var (area, g) in _areas)
-        {
-            Weigh(area, g);
-            while (g.Prints.Count > 0 && g.Prints[0].Time < old) Drop(g, 0);
-        }
+        foreach (var (area, g) in _areas) Weigh(area, g);
         for (int over = _areas.Values.Sum(g => g.Prints.Count) - Everywhere; over > 0; over--) Drop(_areas.Values.MaxBy(g => g.Prints.Count)!, 0);
         foreach (uint id in _following.Keys.ToArray())
             if (_world.Get(id) is not Creature) _following.Remove(id);
@@ -246,25 +251,25 @@ public sealed class ForkTrails : IWorldSystem
     public bool HasSwiftTracker(Creature c) =>
         c.Classes.Any(x => x.Class == RangerClass && x.Level >= SwiftTrackerLevel) || CreatureRules.HasFeat(_world, c, FeatSwiftTracker, ignoreUses: true);
 
-    /// <summary>Starts looking for tracks; it takes a full round, standing still.</summary>
+    /// <summary>Starts looking for tracks; it takes a full round, standing still, and after a failure an hour (ten minutes indoors).</summary>
     public bool Begin(Creature c, int skill)
     {
         if (c.Area is not { } area || _searches.ContainsKey(c.Id)) return false;
-        if (Waiting(c, area)) { Tell(c, "You searched this area just now; try again later."); return false; }
-        _searches[c.Id] = new Search(skill, _world.RuleTime + Round, area, c.Position);
-        Tell(c, "You search the ground for tracks.");
+        int left = Math.Min(c.Locals.Ints.GetValueOrDefault($"{RetryLocal}_{area.ResRef}"), RetrySeconds(area));
+        _searches[c.Id] = new Search(skill, _world.RuleTime + Math.Max(Round, left), area, c.Position, left > 0);
+        Tell(c, left > 0 ? "You search this area again; after a failure it takes far longer. Don't go far." : "You search the ground for tracks.");
         return true;
     }
 
-    // Kept as game seconds; an int holds the original calendar's seconds for any module year.
-    int NowSeconds => unchecked((int)(_world.Clock.TotalMs / 1000));
+    /// <summary>A failed try asks for an hour of searching before the next, ten minutes indoors.</summary>
+    int RetrySeconds(Area area) => (int)((area.IsInterior ? _world.Clock.HourMs / 6 : _world.Clock.HourMs) / 1000);
 
-    bool Waiting(Creature c, Area area) => c.Locals.Ints.TryGetValue($"{RetryLocal}_{area.ResRef}", out int until) && NowSeconds < until;
-
-    void Wait(Creature c, Area area)
+    void Wait(Creature c, Area area, int? seconds = null)
     {
         string key = $"{RetryLocal}_{area.ResRef}";
-        c.Locals.Ints[key] = NowSeconds + (int)((area.IsInterior ? _world.Clock.HourMs / 6 : _world.Clock.HourMs) / 1000);
+        int left = seconds ?? RetrySeconds(area);
+        if (left > 0) c.Locals.Ints[key] = left;
+        else c.Locals.Ints.Remove(key);
         c.Locals.Touch(key);
     }
 
@@ -281,8 +286,12 @@ public sealed class ForkTrails : IWorldSystem
         // Without Track any tracks can be found, by Survival or Search, but only plain ones followed, and only by Survival.
         bool search = !tracker && Bonus(c, SkillIds.Search, area, scent) > Bonus(c, skill, area, scent);
         int use = search ? SkillIds.Search : skill;
-        var roll = Skills.Check(c, use, groups.Min(g => g.Dc), Extra(c, use, area, scent));
-        var found = groups.Where(g => roll.Total >= g.Dc).Take(5).ToList();
+        var easiest = groups.MinBy(g => g.Dc - Extra(c, use, area, scent, g.Nearest))!;
+        var roll = Skills.Check(c, use, easiest.Dc, Extra(c, use, area, scent, easiest.Nearest));
+        // One roll for every trail, with each skill's own bonus against each.
+        int die = roll.Total - Bonus(c, use, area, scent, easiest.Nearest);
+        bool Makes(int s, Found g) => die + Bonus(c, s, area, scent, g.Nearest) >= g.Dc;
+        var found = groups.Where(g => Makes(use, g)).Take(5).ToList();
         if (found.Count == 0)
         {
             Wait(c, area);
@@ -294,7 +303,7 @@ public sealed class ForkTrails : IWorldSystem
         {
             var p = g.Nearest;
             string what = $"踪迹：{p.Name}{(g.Quarry.Count > 1 ? $" 等 {g.Quarry.Count} 个" : "")}，{SkillSystem.Compass(p.At - c.Position)}方约 {Metres(p.At, c)} 米，{Age(p)}";
-            if (!tracker && (search || g.Dc > 10)) { Tell(c, what + "。没有「追踪」专长，跟不下去。"); continue; }
+            if (!tracker && (g.Dc > 10 || !Makes(skill, g))) { Tell(c, what + "。没有「追踪」专长，跟不下去。"); continue; }
             string way = Toward(area, p) is { Length: > 0 } t ? $"，往{t}去" : "";
             Tell(c, what + way + "。");
             if (_following.ContainsKey(c.Id)) continue;
@@ -380,8 +389,11 @@ public sealed class ForkTrails : IWorldSystem
         return falls ? 3 : worst;
     }
 
-    /// <summary>Scent by Wisdom if that is better than Survival, and 2 for each field of study that helps (Player's Handbook, Survival).</summary>
-    int Extra(Creature c, int skill, Area area, bool scent)
+    /// <summary>
+    /// Scent by Wisdom if that is better than Survival, and 2 for each field of study that helps (Player's Handbook, Survival)
+    /// and for a favoured enemy's trail (Ranger).
+    /// </summary>
+    int Extra(Creature c, int skill, Area area, bool scent, Print? p = null)
     {
         if (skill == SkillIds.Search) return 0;
         bool Knows(string label) => Skills.Added(label) is var row and >= 0 && SkillSystem.Ranks(c, row) >= SynergyRanks;
@@ -389,20 +401,36 @@ public sealed class ForkTrails : IWorldSystem
         if (area.Locals.Ints.GetValueOrDefault(PlaneLocal) > 0) { if (Knows("KnowPlanes")) extra += 2; }
         else if (area.IsUnderground) { if (Knows("KnowDungeon")) extra += 2; }
         else if (area.IsNatural && Knows("KnowNature")) extra += 2;
+        if (p != null) extra += Favored(c, skill, p);
         return scent ? Math.Max(extra, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Skills.Bonus(c, skill)) : extra;
     }
 
-    int Bonus(Creature c, int skill, Area area, bool scent) => Skills.CanUse(c, skill) ? Skills.Bonus(c, skill) + Extra(c, skill, area, scent) : -100;
+    /// <summary>What a check on this trail adds to the roll.</summary>
+    public int TrailBonus(Creature c, int skill, Print p) => c.Area is { } area ? Bonus(c, skill, area, ForkClassRules.HasScent(_world, c), p) : 0;
+
+    int Favored(Creature c, int skill, Print p) =>
+        (ForkFavored.Helps(_world, skill) ? ForkFavored.Bonus(_world, c, p.Race, p.Kinds) : 0)
+        + ForkClassRules.TableSkillBonus(_world, c, _world.Get(p.Creature) as Creature, _world.Resources.TwoDA("skills").Get(skill, "Label"));
+
+    int Bonus(Creature c, int skill, Area area, bool scent, Print? p = null) =>
+        Skills.CanUse(c, skill) ? Skills.Bonus(c, skill) + Extra(c, skill, area, scent, p) : -100;
 
     // ------------------------------------------------------------------ following it
 
     /// <summary>
     /// What the pace costs: nothing up to half speed (walking, or a mode that halves it), 5 at the normal speed (running, as the
-    /// game's detect mode counts it) and 20 above that (hasted). A swift tracker loses nothing at the normal speed and 10 above.
+    /// game's detect mode counts it) and 20 up to twice that (hasted); no trail can be followed faster. A swift tracker loses
+    /// nothing at the normal speed and 10 above.
     /// </summary>
-    public static int PacePenalty(float ratio, bool swift) => ratio <= 0.51f ? 0 : ratio <= 1.01f ? swift ? 0 : 5 : swift ? 10 : 20;
+    public static int? PacePenalty(float ratio, bool swift) => ratio switch
+    {
+        <= 0.51f => 0,
+        <= 1.01f => swift ? 0 : 5,
+        <= 2.01f => swift ? 10 : 20,
+        _ => null,
+    };
 
-    int PacePenalty(Creature c)
+    int? PacePenalty(Creature c)
     {
         float normal = c.RunRate * CreatureRules.RaceSpeedFactor(_world, c) * DervishRules.SpeedFactor(_world, c);
         return normal <= 0 ? 0 : PacePenalty(Movement.MaxSpeed(_world, c, out _, rooted: false) / normal, HasSwiftTracker(c));
@@ -412,7 +440,8 @@ public sealed class ForkTrails : IWorldSystem
     {
         if (c.Area is not { } area || c.IsDead) return;
         var g = Of(area);
-        f.Pace = Math.Max(f.Pace, PacePenalty(c));
+        if (PacePenalty(c) is not { } pace) { Lose(c, "You move too fast to follow the trail.", retry: false); return; }
+        f.Pace = Math.Max(f.Pace, pace);
         if (area != f.Area)
         {
             // A new area: the trail goes on where the quarry came in, or it didn't come this way.
@@ -436,7 +465,10 @@ public sealed class ForkTrails : IWorldSystem
             foreach (var p in g.Prints)
                 if (p.Time >= f.At.Time && !f.Quarry.Contains(p.Creature) && p.Creature != c.Id && Flat(p.At, f.At.At) <= CrossReach
                     && !f.Crossed.Contains(p.Creature) && !Ours(c, p.Creature)) { f.Crossed.Add(p.Creature); crossed = true; }
-            if ((crossed || f.Distance >= Mile) && !Again(c, f, g, area)) return;
+            bool doubled = Doubled(g, f.At), turned = doubled && !f.Doubled;
+            f.Doubled = doubled;
+            bool split = Split(g, f);
+            if ((crossed || turned || split || f.Distance >= Mile) && !Again(c, f, g, area)) return;
             ahead = Ahead(c, f, g);
         }
         if (Flat(f.At.At, c.Position) > Reach) return;
@@ -455,6 +487,41 @@ public sealed class ForkTrails : IWorldSystem
         f.Toward = toward;
         f.SinceHint = 0;
         Tell(c, $"{f.Name}的踪迹往{toward}去，{Age(f.At)}。");
+    }
+
+    /// <summary>The trail doubles back on itself here: prints of the same creature from another time lie beside this one.</summary>
+    static bool Doubled(Ground g, Print at)
+    {
+        var own = g.Prints.Where(p => p.Creature == at.Creature).ToList();
+        int i = own.IndexOf(at);
+        bool Along(int step)
+        {
+            // A long way walked, and yet beside where it was.
+            float walked = 0;
+            for (int k = i + step; k >= 0 && k < own.Count; k += step)
+            {
+                walked += Flat(own[k].At, own[k - step].At);
+                if (walked > 2 * BacktrackReach && Flat(own[k].At, at.At) <= BacktrackReach) return true;
+            }
+            return false;
+        }
+        return i >= 0 && (Along(1) || Along(-1));
+    }
+
+    /// <summary>The trails part: those of the group whose prints of this time lie elsewhere are no longer followed.</summary>
+    static bool Split(Ground g, Following f)
+    {
+        bool split = false;
+        foreach (uint id in f.Quarry.ToArray())
+        {
+            if (id == f.Lead) continue;
+            var then = g.Prints.Where(p => p.Creature == id && Math.Abs(p.Time - f.At.Time) <= 60_000)
+                .MinBy(p => Math.Abs(p.Time - f.At.Time));
+            if (then == null || Flat(then.At, f.At.At) <= GroupReach) continue;
+            f.Quarry.Remove(id);
+            split = true;
+        }
+        return split;
     }
 
     /// <summary>The next prints of the trail.</summary>
@@ -479,7 +546,7 @@ public sealed class ForkTrails : IWorldSystem
         f.Pace = 0;
         f.Distance = 0;
         bool able = f.Scent || HasTrack(c) || f.Dc <= 10;
-        if (able && Skills.Check(c, skill, f.Dc, Extra(c, skill, area, f.Scent) - pace).Success) return true;
+        if (able && Skills.Check(c, skill, f.Dc, Extra(c, skill, area, f.Scent, f.At) - pace).Success) return true;
         Lose(c, able ? "You lose the trail." : "The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.");
         return false;
     }

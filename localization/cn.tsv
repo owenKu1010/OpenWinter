@@ -2111,7 +2111,8 @@ You are not disguised.	你没有易容。
 You drop your disguise.	你卸下了易容。
 Your target is neither held by you nor helpless, so it cannot be bound.	对方既没被你抓住，也不是无助的，绑不住。
 Your target is already bound.	对方已经被绑住了。
-You searched this area just now; try again later.	这一带你刚刚找过了，过一阵子再试。
+You search this area again; after a failure it takes far longer. Don't go far.	你重新搜寻这一带：失败过要搜得久得多（室外一小时，室内十分钟）。可以在附近走动，别走远。
+You move too fast to follow the trail.	你走得太快，没法跟着踪迹。
 No tracks are found nearby.	附近没有找到任何踪迹。
 You can't do that while burrowing.	掘地时不能这样做。
 You can't reach it under the ground.	它在地下，你碰不到它。

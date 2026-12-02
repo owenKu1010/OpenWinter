@@ -318,6 +318,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// </summary>
     public bool DeniedDex(Creature t, bool attackerUnseen, bool flatFooted)
     {
+        if (ForkTurning.Cowering(t)) return true;   // rebuked undead cower (PH p.159), Uncanny Dodge or not
         if (!attackerUnseen && !flatFooted) return false;
         return !CombatVision.UncannyDodge(_w, t);
     }
@@ -391,13 +392,19 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// <summary>The target is a favoured enemy of the attacker (ranger favoured enemy feats).</summary>
     public bool FavoredEnemy(Creature attacker, GameObject target)
     {
-        if (target is not Creature t) return false;
+        if (ForkClassRules.Pnp(_w)) return ForkFavored.Bonus(_w, attacker, target) > 0;
+        return target is Creature t && FavoredEnemy(attacker, t.Race);
+    }
+
+    /// <summary>The race is a favoured enemy of the creature.</summary>
+    public bool FavoredEnemy(Creature attacker, int targetRace)
+    {
         // A race with a parent race (NWNX_Race) counts as either; races can have their own favoured enemy feat.
-        int parent = Nwnx.Plugins.RulesModifiers.ParentRace(_w, t.Race);
+        int parent = Nwnx.Plugins.RulesModifiers.ParentRace(_w, targetRace);
         foreach (var (feat, race) in CombatK.FavoredEnemies)
-            if ((race == t.Race || race == parent) && Has(attacker, feat)) return true;
-        if (Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, t.Race) is >= 0 and var own && Has(attacker, own)) return true;
-        return parent != t.Race && Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, parent) is >= 0 and var inherited && Has(attacker, inherited);
+            if ((race == targetRace || race == parent) && Has(attacker, feat)) return true;
+        if (Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, targetRace) is >= 0 and var own && Has(attacker, own)) return true;
+        return parent != targetRace && Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, parent) is >= 0 and var inherited && Has(attacker, inherited);
     }
 
     /// <summary>The weapon of choice (weapon master) is this weapon.</summary>

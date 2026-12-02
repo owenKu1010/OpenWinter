@@ -1,6 +1,7 @@
 using System.Numerics;
 using OpenWinter.Game;
 using OpenWinter.Game.Areas;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.SaveGames;
@@ -52,7 +53,10 @@ public class ForkTrackTests
     [InlineData(1.5f, false, 20)]
     [InlineData(1f, true, 0)]
     [InlineData(1.5f, true, 10)]
-    public void HasteCosts(float ratio, bool swift, int penalty) => Assert.Equal(penalty, ForkTrails.PacePenalty(ratio, swift));
+    [InlineData(2f, false, 20)]
+    [InlineData(2.2f, false, null)]
+    [InlineData(2.2f, true, null)]
+    public void HasteCosts(float ratio, bool swift, int? penalty) => Assert.Equal(penalty, ForkTrails.PacePenalty(ratio, swift));
 
     // ------------------------------------------------------------------ in the world
 
@@ -179,16 +183,134 @@ public class ForkTrackTests
     }
 
     [DataFact]
-    public void AFailedSearchCantBeRepeatedAtOnce()
+    public void AFailedSearchAsksForAnHourOfSearching()
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (w, pc, t) = Start(f);
-        Goblin(w, pc);
+        var goblin = Goblin(w, pc);
+        t.Mark(goblin);
+        w.Destroy(goblin);                                           // or it fights
         pc.Area!.Locals.Ints[ForkTrails.GroundLocal] = 200;
         Assert.False(t.Resolve(pc, SkillIds.Search));
-        Assert.False(t.Begin(pc, SkillIds.Search));
-        w.Clock.AddHours(1);
+        w.Clock.AddHours(24);                                        // time alone doesn't help
         Assert.True(t.Begin(pc, SkillIds.Search));
+        double hour = (pc.Area!.IsInterior ? w.Clock.HourMs / 6 : w.Clock.HourMs) / 1000;
+        Assert.Equal(hour, t.SearchLeft(pc), 1);
+        for (int i = 0; i < 70; i++) w.Step(.1f);
+        pc.Position += new Vector3(5, 0, 0);                         // walking about in it is fine
+        w.Step(.1f);
+        Assert.True(t.IsSearching(pc));
+        var at = pc.Position;
+        pc.Position += new Vector3(100, 0, 0);
+        w.Step(.1f);
+        Assert.False(t.IsSearching(pc));
+        pc.Position = at;
+        Assert.True(t.Begin(pc, SkillIds.Search));
+        Assert.InRange(t.SearchLeft(pc), 1, hour - 6);               // what was searched counts
+        pc.Area!.Locals.Ints[ForkTrails.GroundLocal] = 5;
+        pc.Skills[SkillIds.Search] = 60;
+        for (int i = 0; i < hour * 10 + 20 && t.IsSearching(pc); i++) w.Step(.1f);
+        Assert.False(t.IsSearching(pc));
+        Assert.True(t.Begin(pc, SkillIds.Search));
+        Assert.Equal(6, t.SearchLeft(pc), 1);                        // it succeeded: a round again
+    }
+
+    [DataFact]
+    public void RangersTrackTheirFavouredEnemiesBetter()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, t) = Start(f);
+        var goblin = Goblin(w, pc);
+        var favored = CombatK.FavoredEnemies.First(x => x.Race == goblin.Race).Feat;
+        int skill = w.System<SkillSystem>().Added(SkillSystem.SkillSurvival);
+        if (skill < 0) return;
+        var print = t.Mark(goblin)!;
+        Assert.Equal(goblin.Race, print.Race);
+        int plain = t.TrailBonus(pc, skill, print);
+        pc.Feats.Add(favored);
+        Assert.Equal(plain + 2, t.TrailBonus(pc, skill, print));
+    }
+
+    [DataFact]
+    public void WithoutTrackAGoodSearcherStillFollowsPlainTracksBySurvival()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, t) = Start(f);
+        int skill = w.System<SkillSystem>().Added(SkillSystem.SkillSurvival);
+        if (skill < 0) return;
+        pc.Classes.RemoveAll(x => x.Class == ForkTrails.RangerClass);
+        pc.Skills[skill] = 40;
+        pc.Skills[SkillIds.Search] = 100;
+        Goblin(w, pc);
+        pc.Area!.Locals.Ints[ForkTrails.GroundLocal] = 5;
+        Assert.True(t.Resolve(pc, skill));
+        Assert.NotNull(t.FollowedBy(pc));
+    }
+
+    [DataFact]
+    public void ATrailThatTurnsBackOrPartsIsCheckedAgain()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, t) = Start(f);
+        int skill = w.System<SkillSystem>().Added(SkillSystem.SkillSurvival);
+        if (skill < 0) return;
+        pc.Skills[SkillIds.Search] = pc.Skills[skill] = 100;
+        pc.Classes.Add(new CreatureClass { Class = ForkTrails.RangerClass, Level = 1 });
+        pc.Area!.Locals.Ints[ForkTrails.GroundLocal] = 15;
+        var a = Goblin(w, pc, 1);
+        var b = Goblin(w, pc, 2);
+        for (int i = 0; i < 8; i++)
+        {
+            Walk(t, a, new Vector3(0, 3, 0), 1);
+            Walk(t, b, new Vector3(6, 0, 0), 1);
+        }
+        Assert.True(t.Resolve(pc, skill));
+        var follow = t.FollowedBy(pc)!;
+        bool two = follow.Quarry.Count == 2;
+        Assert.True(two);
+        pc.Area.Locals.Ints[ForkTrails.GroundLocal] = 300;           // the next check fails
+        var lead = follow.Lead == a.Id ? a : b;
+        foreach (var print in t.Prints(pc.Area).Where(p => p.Creature == lead.Id).ToList())
+        {
+            if (t.FollowedBy(pc) == null) break;
+            var before = pc.Position;
+            pc.Position = print.At;
+            t.Moved(pc, before);
+        }
+        Assert.Null(t.FollowedBy(pc));
+
+        // A trail that doubles back.
+        pc.Area.Locals.Ints[ForkTrails.GroundLocal] = 15;
+        pc.Position += new Vector3(0, 70, 0);
+        var c = Goblin(w, pc, 1);
+        t.Mark(c);
+        Walk(t, c, new Vector3(0, 3, 0), 6);
+        Walk(t, c, new Vector3(0, -3, 0), 4);
+        Walk(t, c, new Vector3(30, 0, 0), 1);
+        Assert.True(t.Resolve(pc, skill));
+        Assert.Equal(c.Id, t.FollowedBy(pc)!.Lead);
+        pc.Area.Locals.Ints[ForkTrails.GroundLocal] = 300;
+        foreach (var print in t.Prints(pc.Area).Where(p => p.Creature == c.Id).ToList())
+        {
+            if (t.FollowedBy(pc) == null) break;
+            var before = pc.Position;
+            pc.Position = print.At;
+            t.Moved(pc, before);
+        }
+        Assert.Null(t.FollowedBy(pc));
+    }
+
+    [DataFact]
+    public void AMileOfTrailIsKept()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, t) = Start(f);
+        var goblin = Goblin(w, pc);
+        Walk(t, goblin, new Vector3(0, 3, 0), 560);                  // more than 1609 m
+        Assert.True(t.Prints(pc.Area!).Count(p => p.Creature == goblin.Id) >= 560);
+        w.Clock.AddHours(24 * 30);
+        for (int i = 0; i < 30; i++) w.Step(.1f);
+        Assert.True(t.Prints(pc.Area!).Count(p => p.Creature == goblin.Id) >= 560);
     }
 
     [DataFact]

@@ -81,7 +81,12 @@ public sealed partial class SpellSystem : IWorldSystem
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
         PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full));
-        try { _world.Scripts.Run(script, caster.Id, ctx); }
+        try
+        {
+            // Turn Undead under the tabletop rules: the engine turns, the PRC script stays for what it doesn't cover.
+            if (Combat.ForkTurning.Handles(_world, caster, info)) _world.System<Combat.ForkTurning>().Turn((Creature)caster);
+            else _world.Scripts.Run(script, caster.Id, ctx);
+        }
         finally { ImpactMeta = outer; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize

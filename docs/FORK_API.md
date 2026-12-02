@@ -191,6 +191,9 @@
 | `OW_PLANE` | 区域：1＝异位面，位面知识 5 级帮助生存检定（PnP） |
 | `OW_NO_TRACE` | 生物变量或效果标签：不留足迹也不留气味（无迹可寻法术一类）（PnP） |
 | `OW_TRACK_SIZE` | 生物：追踪用的体型，1 超微型到 9 超巨型，5 中型（PnP） |
+| `OW_FAVORED` | 游侠（字符串）：每五级一次的宿敌加值给了哪些专长，逗号分隔，依次排列（PnP） |
+| `OW_FAVORED_KIND` | 游侠：外界异类宿敌（专长 281）的亚种，1 气 2 土 4 火 8 水 16 善良 32 邪恶 64 守序 128 混乱 256 本土（PnP） |
+| `OW_REBUKES` | 中立牧师：1＝震慑不死，2＝驱散不死；没设时玩家第一次用会弹窗口选，设了就不再问（PnP） |
 | `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
 
 ## 变量：内部
@@ -212,6 +215,8 @@
 `OW_DRY_HOURS` `OW_HUNGER_HOURS` `OW_THIRST_NL` `OW_HUNGER_NL` `OW_WEATHER_NL`
 `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
+`OW_TURNED` `OW_COWER` `OW_COMMANDED`（效果标签：被驱散、畏缩、被控制，`Combat/ForkTurning.cs`） `OW_FORECAST_AT`（上次预测天气的游戏时间，浮点）
+NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（生存的用途）；区域天气 `AreaEnvironment.Forecast`（预报好的天气，`WeatherSystem.Roll` 依序取用）
 
 ## 资料表
 
@@ -231,6 +236,7 @@
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
 | `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
 | `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet | 天敌类加值 |
+| `fork_favored` | Feat Race Kind | 另加的宿敌专长：种族（-1 不限）与亚种（Air Earth Fire Water Good Evil Lawful Chaotic Native Aquatic Gnoll，空＝不限）（PnP） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型） |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |

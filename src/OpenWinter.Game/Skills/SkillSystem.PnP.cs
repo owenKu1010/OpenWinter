@@ -50,7 +50,7 @@ public sealed partial class SkillSystem
         if (use.Label == null || !CanUse(c, skill)) return false;
         return use.Label switch
         {
-            SkillSurvival => Track(c, skill),
+            SkillSurvival => ForkSurvival.Offer(_world, c, skill),
             SkillEscapeArtist => EscapeBonds(c, skill),
             SkillUseRope => target is Creature bound && BindWithRope(c, bound, skill),
             SkillDisguise => target is Creature model && DisguiseAs(c, model, skill),
