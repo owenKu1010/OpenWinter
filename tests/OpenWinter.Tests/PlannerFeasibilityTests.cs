@@ -83,7 +83,7 @@ public class PlannerFeasibilityTests(ITestOutputHelper output)
     }
 
     /// <summary>Levels a fresh character along <paramref name="path"/> both ways; returns the choices made.</summary>
-    List<LevelChoice> Walk(World w, string name, (string Label, int Levels)[] path, bool strict = true)
+    List<LevelChoice> Walk(World w, string name, (string Label, int Levels)[] path)
     {
         var classes = path.SelectMany(p => Enumerable.Repeat(ClassId(w, p.Label), p.Levels)).ToList();
         var (real, plan) = Start(w, classes[0]);
@@ -105,7 +105,7 @@ public class PlannerFeasibilityTests(ITestOutputHelper output)
         }
         output.WriteLine($"{name}: {classes.Count} levels, {illegal} levels the package couldn't make legal, {problems.Count} differences");
         foreach (var x in problems.Take(40)) output.WriteLine("  " + x);
-        if (strict) Assert.True(problems.Count == 0, $"{name}: {problems.Count} differences, first: {problems.FirstOrDefault()}");
+        Assert.True(problems.Count == 0, $"{name}: {problems.Count} differences, first: {problems.FirstOrDefault()}");
         return choices;
     }
 
@@ -118,14 +118,14 @@ public class PlannerFeasibilityTests(ITestOutputHelper output)
     [DataFact]
     public void SorcererIntoDragonDisciple() => Walk(new World(TestData.Module), "sorcerer+dragon disciple", [("Sorcerer", 10), ("DragonDisciple", 10)]);
 
-    [DataFact(Skip = "Plan adds a repeatable feat (Extra Turning) again, Apply doesn't: interface request 198")]
+    [DataFact]
     public void ClericWithDomains() => Walk(new World(TestData.Module), "cleric", [("Cleric", 20)]);
 
     [DataFact]
     public void FortyLevelReplanIsQuick()
     {
         var w = new World(TestData.Module);
-        var choices = Walk(w, "sorcerer 40", [("Sorcerer", 10), ("DragonDisciple", 10), ("Sorcerer", 20)], strict: false);
+        var choices = Walk(w, "sorcerer 40", [("Sorcerer", 10), ("DragonDisciple", 10), ("Sorcerer", 20)]);
         var (_, start) = Start(w, ClassId(w, "Sorcerer"));
         var times = new List<double>();
         for (int run = 0; run < 5; run++)

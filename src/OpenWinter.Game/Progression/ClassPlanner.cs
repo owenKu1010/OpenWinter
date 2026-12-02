@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -93,7 +94,7 @@ public sealed class TargetStatus
     public readonly List<RuleError> MissingAtEnd = new();
     /// <summary>Script-variable (VAR) conditions the class has that fail with the start's variables: the player must check them.</summary>
     public readonly List<RuleError> ScriptConditions = new();
-    /// <summary>Every condition of the class, checked against the end of the plan, with the figures where there are any.</summary>
+    /// <summary>The class's conditions at the end of the plan, with the figures where there are any.</summary>
     public readonly List<RequirementStatus> Requirements = new();
     /// <summary>
     /// A lower bound on the character level the class can be taken at, from single conditions alone (skill ranks at
@@ -103,9 +104,10 @@ public sealed class TargetStatus
 }
 
 /// <summary>
-/// One condition of a class (<see cref="ProgressionRules.Requirements"/>) at a state: <see cref="Have"/> the figure the
-/// state has where the condition is a number (skill ranks, base attack, base save, spell level), <see cref="Met"/> null
-/// when the game can't tell (script conditions, PRC's divine-spell / power / sneak attack variables).
+/// One condition of a class (<see cref="ProgressionRules.Prerequisites"/>) at a state: <see cref="Have"/> the figure the
+/// state has where the condition is a number (skill ranks, base attack, base save, spell level, a group's count),
+/// <see cref="Met"/> null when the planner can't tell (script variables; things only a player has done or learnt that the
+/// copy doesn't show).
 /// </summary>
 public readonly record struct RequirementStatus(string Kind, string Key, int Need, int? Have, bool? Met, string Text);
 
@@ -121,10 +123,10 @@ public sealed class ClassPlanResult
 
 /// <summary>
 /// Works out a class plan level by level on detached copies (<see cref="ProgressionRules.Plan"/> chained on its own
-/// <see cref="LevelPlan.After"/>), never touching the world. Step 0 (职业规划器规格.md §5, PlannerFeasibilityTests) showed
-/// the chain lands where the real level-up does up to level 20; past 20 it waits on interface request 198.
+/// <see cref="LevelPlan.After"/>), never touching the world. PlannerFeasibilityTests checks that the chain lands where
+/// the real level-up does (职业规划器规格.md §5).
 /// </summary>
-public static class ClassPlanner
+public static partial class ClassPlanner
 {
     public const int MaxLevels = 60;
 
@@ -196,41 +198,91 @@ public static class ClassPlanner
                 }
             }
             s.MissingAtEnd.AddRange(ProgressionRules.ClassErrors(w, cur, t.Row, player, checkVariables: false));
-            s.Requirements.AddRange(Requirements(w, cur, t.Row, s.MissingAtEnd));
+            s.Requirements.AddRange(Requirements(w, cur, t.Row, player));
             s.MinimumLevel = MinimumLevel(w, t.Row);
-            // VAR conditions: the ones that only fail when variables are checked (start's variables; a new character has none).
-            var loose = ProgressionRules.ClassErrors(w, start, t.Row, player, checkVariables: false);
-            foreach (var e in ProgressionRules.ClassErrors(w, start, t.Row, player, checkVariables: true))
-                if (!loose.Contains(e)) s.ScriptConditions.Add(e);
+            // Script variables that keep the class away now (the start's variables; a new character has none).
+            s.ScriptConditions.AddRange(ProgressionRules.Prerequisites(w, start, t.Row, player, checkVariables: true)
+                .Where(p => p.Check == PrerequisiteCheck.Script && p.Blocks)
+                .Select(p => new RuleError(p.Code, p.Text)));
         }
         return result;
     }
 
     /// <summary>
-    /// The class's conditions at a state. Numbers are read off the state the way the prerequisite check reads them;
-    /// the rest are met unless the check's refusals (<paramref name="errors"/>, same words) name them.
+    /// The class's conditions at a state, as the engine's check measures them: every row of its prerequisite table (a
+    /// group as one line), and the rules of the class itself only while they keep the level away.
     /// </summary>
-    public static List<RequirementStatus> Requirements(World w, Creature c, int cls, IReadOnlyList<RuleError> errors)
+    public static List<RequirementStatus> Requirements(World w, Creature c, int cls, bool player = true)
     {
         var list = new List<RequirementStatus>();
-        foreach (var r in ProgressionRules.Requirements(w, cls))
+        foreach (var p in ProgressionRules.Prerequisites(w, c, cls, player, checkVariables: false))
         {
-            int? have = r.Kind switch
+            RequirementStatus status;
+            if (p.Row < 0)
             {
-                "skill" when int.TryParse(r.Key, out int skill) => CreatureRules.SkillRankBase(c, skill),
-                "bab" => Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)),
-                "save" when int.TryParse(r.Key, out int save) => CreatureRules.PrerequisiteSave(w, c, save),
-                "arcane" => ProgressionRules.HighestSpellLevel(w, c, arcaneOnly: true),
-                "spell" => ProgressionRules.HighestSpellLevel(w, c, arcaneOnly: false),
-                _ => null,
-            };
-            bool? met = have is { } h ? h >= r.Value
-                : r.Kind is "script" or "divine" or "power" or "sneak" ? null
-                : !errors.Any(e => e.Message == r.Text);
-            list.Add(new(r.Kind, r.Key, r.Value, have, met, r.Text));
+                if (!p.Blocks) continue;
+                status = new(p.Type.ToLowerInvariant(), "", p.Need, null, false, p.Text);
+            }
+            else if (p.Check == PrerequisiteCheck.None) continue;
+            else if (p.Type == "VAR")
+            {
+                if (ScriptRow(w, c, p) is not { } v) continue;
+                status = v;
+            }
+            else if (p.Group.Length > 0)
+                status = new("group", p.Group, p.GroupNeed, p.GroupNeed > 1 ? p.GroupHave : null, p.GroupMet, p.Text);
+            else
+            {
+                bool? met = p.Met;
+                // A copy is not a player, so what is only asked of players is waived on it: met if the copy shows it, else unknown.
+                if (p.Waived && p.Check == PrerequisiteCheck.Engine)
+                {
+                    if (!player || !PlayersOnly.Contains(p.Type)) continue;
+                    if (!p.Met) met = null;
+                }
+                string kind = p.Type switch { "ARCSPELL" => "arcane", "DIVSPELL" => "divine", _ => p.Type.ToLowerInvariant() };
+                status = new(kind, p.Param1, p.Need, Counted.Contains(p.Type) ? p.Have : null, met, p.Text);
+            }
+            if (!list.Any(x => x.Text == status.Text)) list.Add(status);
         }
         return list;
     }
+
+    /// <summary>The ReqTypes whose figures are worth showing as "have / need".</summary>
+    static readonly HashSet<string> Counted = new()
+        { "SKILL", "BAB", "SAVE", "ARCSPELL", "SPELL", "DIVSPELL", "SPELLDESC", "SCHOOLSPELLS", "PSILEVEL", "ABILITY", "DR", "LANGPICK" };
+
+    static readonly HashSet<string> PlayersOnly = new() { "LANG", "LANGPICK", "UNLIFESCAR", "BLADEDUEL", "ILLITHIDSLAIN", "UNDERGROUND" };
+
+    /// <summary>
+    /// A VAR row on a copy, where no script runs. PRC's spell-level variables are worked out from the copy; its power and
+    /// sneak attack ones and a class's own scripted conditions are left to the player; other variables get no line here
+    /// (<see cref="TargetStatus.ScriptConditions"/> reports the ones in the way).
+    /// </summary>
+    static RequirementStatus? ScriptRow(World w, Creature c, ClassPrerequisite p)
+    {
+        if (!p.Param1.StartsWith("PRC_", StringComparison.OrdinalIgnoreCase) || p.Param1.StartsWith("PRC_Allow", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var m = PrcVariable().Match(p.Param1);
+        if (!m.Success) return new("script", p.Param1, 0, null, null, "Has more conditions of its own: see the class's description.");
+        int level = int.Parse(m.Groups[2].Value);
+        RequirementStatus Spell(string kind, bool arcane, bool divine, string text)
+        {
+            int have = ProgressionRules.HighestSpellLevel(w, c, arcane, divine);
+            return new(kind, "", level, have, have >= level, text);
+        }
+        return m.Groups[1].Value.ToUpperInvariant() switch
+        {
+            "ARCSPELL" => Spell("arcane", true, false, $"Requires the ability to cast level {level} arcane spells."),
+            "DIVSPELL" => Spell("divine", false, true, $"Requires the ability to cast level {level} divine spells."),
+            "ALLSPELL" => Spell("spell", false, false, $"Requires the ability to cast level {level} spells."),
+            "PSIPOWER" => new("power", "", level, null, null, $"Requires the ability to manifest level {level} powers."),
+            _ => new("sneak", "", level, null, null, $"Requires sneak attack +{level}d6."),
+        };
+    }
+
+    [GeneratedRegex(@"^PRC_(ArcSpell|DivSpell|AllSpell|PsiPower|SneakLevel)(\d)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PrcVariable();
 
     /// <summary>See <see cref="TargetStatus.MinimumLevel"/>. Saves aren't counted (feats raise them by any amount).</summary>
     public static int MinimumLevel(World w, int cls)

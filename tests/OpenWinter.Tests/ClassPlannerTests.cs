@@ -26,6 +26,14 @@ public class ClassPlannerTests
         return c;
     }
 
+    /// <summary>Gives the character the single feats the class asks for (the package doesn't aim for them).</summary>
+    static Creature WithFeatsFor(World w, Creature c, int cls)
+    {
+        foreach (var p in ProgressionRules.Prerequisites(w, c, cls).Where(p => p.Type == "FEAT" && !p.Met))
+            c.Feats.Add(int.Parse(p.Param1));
+        return c;
+    }
+
     /// <summary>Package choices for a run of classes, laid out on copies (the way a player would fill a plan).</summary>
     static List<LevelChoice> Choices(World w, Creature start, params int[] classes)
     {
@@ -48,7 +56,7 @@ public class ClassPlannerTests
     public void AWizardPlanFindsTheFirstPaleMasterLevelAndLeavesTheCharacterAlone()
     {
         var w = new World(TestData.Module);
-        var pc = Existing(w, Wizard);
+        var pc = WithFeatsFor(w, Existing(w, Wizard), PaleMaster);
         int xp = pc.Experience, feats = pc.Feats.Count;
         var (start, points) = ClassPlanner.FromExisting(pc);
         var levels = Choices(w, start, Run((Wizard, 4), (PaleMaster, 3)));
@@ -162,7 +170,7 @@ public class ClassPlannerTests
         r = ClassPlanner.Run(w, start, points, Choices(w, start, Run((Wizard, 4))), [Ref(w, PaleMaster)], player: false);
         Assert.True(Assert.Single(r.Targets[0].Requirements, q => q.Kind == "arcane").Met);
 
-        // A fighter at level 1 aiming for weapon master: base attack +1 of +5, feats by the check's refusals.
+        // A fighter at level 1 aiming for weapon master: base attack +1 of +5, and feats it doesn't have yet.
         var (f, fp) = ClassPlanner.FromExisting(Existing(w, Fighter));
         var wm = ClassPlanner.Run(w, f, fp, [], [Ref(w, WeaponMaster)], player: false).Targets[0];
         var bab = Assert.Single(wm.Requirements, q => q.Kind == "bab");
@@ -170,7 +178,31 @@ public class ClassPlannerTests
         Assert.Contains(wm.Requirements, q => q.Kind == "skill" && q.Have is not null);
         Assert.Contains(wm.Requirements, q => q.Kind == "feat" && q.Met == false);
         Assert.Equal(6, wm.MinimumLevel);
-        Assert.All(wm.Requirements.Where(q => q.Met == false), q => Assert.True(q.Have is not null || wm.MissingAtEnd.Any(e => e.Message == q.Text), q.Text));
+        // The list and the refusals come from the same check.
+        Assert.Equal(wm.MissingAtEnd.Select(e => e.Message).Order(), wm.Requirements.Where(q => q.Met == false).Select(q => q.Text).Order());
+    }
+
+    /// <summary>For every player class, what the list marks unmet is what the engine refuses (variables left out).</summary>
+    [DataFact]
+    public void EveryClassListsWhatTheEngineRefuses()
+    {
+        var w = new World(TestData.Module);
+        var (start, _) = ClassPlanner.FromExisting(Existing(w, Wizard));
+        var wrong = new List<string>();
+        int seen = 0;
+        for (int cls = 0; cls < w.Resources.TwoDA("classes").RowCount; cls++)
+        {
+            if (!ProgressionRules.IsPlayerClass(w, cls)) continue;
+            seen++;
+            var list = ClassPlanner.Requirements(w, start, cls);
+            var refused = ProgressionRules.ClassErrors(w, start, cls, true, checkVariables: false).Select(e => e.Message).ToList();
+            var missing = refused.Except(list.Where(q => q.Met == false).Select(q => q.Text)).ToList();
+            // PRC's spell-level variables are listed from the copy though the refusals leave variables out.
+            var extra = list.Where(q => q.Met == false && !refused.Contains(q.Text) && q.Kind is not ("arcane" or "divine" or "spell")).Select(q => q.Text).ToList();
+            if (missing.Count + extra.Count > 0) wrong.Add($"{cls}: missing [{string.Join(" | ", missing)}] extra [{string.Join(" | ", extra)}]");
+        }
+        Assert.True(seen > 10);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {seen}: " + string.Join("\n", wrong.Take(10)));
     }
 
     sealed class Output : IWorldOutput
@@ -194,7 +226,7 @@ public class ClassPlannerTests
         var w = new World(TestData.Module);
         var o = new Output();
         w.Output = o;
-        var pc = Existing(w, Wizard);
+        var pc = WithFeatsFor(w, Existing(w, Wizard), PaleMaster);
         var (start, _) = ClassPlanner.FromExisting(pc);
         var plan = new ClassPlanFile
         {
