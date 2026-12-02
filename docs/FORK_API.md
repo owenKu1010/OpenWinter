@@ -1349,6 +1349,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 `OW_RUN_SECS` `OW_RUN_CHECKS` `OW_RUN_LAST` `OW_RUN_REST` `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
 `OW_LIED`（生物上次说谎的时间，一轮内算“这一轮说了谎”） `OW_DESICCATION`（生物身上的干枯伤害） `OW_SEEN_THROUGH`（说谎者身上：识破过他唬骗的生物编号）
+职业面板（`ClassPanels.*.cs`）只读、由 A 线职业脚本写的变量：`OW_DET`（侦测类法术的结果：`OW_DET<法术>N`＝几项＋1，`OW_DET<法术>_<i>` 各项名称；ClassPanels.Divine.cs） `OW_WC_RECK`（战之歌者无反顾点数＋1，`zh_cl_wc_rview`） `OW_UNTIL_REST_DK`（龙之邻经典规则今天已休息） `OW_UNTIL_REST_DKCHAT` `OW_UNTIL_REST_DKTASK` `OW_UNTIL_REST_DKGIFT` `OW_UNTIL_REST_DKPLANE`（龙之邻今天已交谈、领差事、送礼、问位面；ClassPanels.Dragonkith.cs）
+盗法者（ClassPanels.Spellthief.cs，盗法者脚本写）：`OW_STH_MODE` `OW_STH_WANT` `OW_STH_ENERGY`（偷取方式、想偷的法术、先偷的能量） `OW_STH_FUEL` `OW_STH_NOABSORB` `OW_STH_FX_END` `OW_STH_FX_SPELL`（偷来的法术效果到期时间与法术） `OW_STH_RES_END` `OW_STH_RES_TYPE` `OW_STH_RES_AMOUNT`（偷来的抗力） `OW_STH_SR_END` `OW_STH_SR_AMOUNT`（偷来的法术抗力） `OW_STH_SIGHT_END`（秘法视觉到期） `OW_STH_N` `OW_STH_`（窃得法术几份，各份 `OW_STH_<i>_<栏>`）
 
 ## 资料表
 
