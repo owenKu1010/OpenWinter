@@ -331,6 +331,9 @@ public sealed partial class CastSpellAction : GameAction
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
+        // Pacified (request 221): nothing hostile.
+        if (!Fake && owner is Creature calm && Combat.ForkPacified.Is(calm) && SpellTable.Hostile(world, Spell))
+            return Feedback(world, owner, "You cannot do that while pacified.");
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
         return true;
@@ -511,6 +514,9 @@ public sealed partial class CastSpellAction : GameAction
         }
         int word = _slot is { Kind: not SlotKind.Ability } && FeatId < 0 && !IsItem && owner is Creature wc ? Rules.ForkRaceWords.TakeMeta(world, wc, Spell, meta | held) : 0;   // Naenhoon
         meta |= word;
+        // An enhanced plane's free metamagic (G8 planes): scripts see it, as a slot's own; quicken still once a round.
+        if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
+            meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
@@ -680,6 +686,13 @@ public sealed partial class CastSpellAction : GameAction
             return Lose(world, owner, "failure");
         if (!Fake && owner is Creature deaf && DeafFailure(world, deaf))
             return Lose(world, owner, "deaf");
+        // The plane's magic traits (G8 planes): dead, limited, impeded and wild magic.
+        var aimedAt = (_info?.Target, _info?.TargetLocation);
+        var planar = !Fake && FeatId < 0 && _info != null && owner is Creature pc
+            ? world.System<Rules.ForkPlaneSystem>().Magic.Check(pc, _info, IsItem) : Rules.ForkPlaneMagic.Outcome.Go;
+        if (planar == Rules.ForkPlaneMagic.Outcome.Lost) return Lose(world, owner, "failure");
+        if (planar == Rules.ForkPlaneMagic.Outcome.Kept) return Lose(world, owner, "failure", spend: false);
+        if (_info != null && aimedAt != (_info.Target, _info.TargetLocation)) (Target, TargetLocation) = (_info.Target, _info.TargetLocation);
         // An aura near the caster that disturbs casting (Rules.ForkInterference; PnP only).
         if (!Fake && !IsItem && owner is Creature disturbed && Rules.ForkInterference.Check(world, disturbed, Rules.ForkInterference.KindSpell, Spell, _info?.SpellLevel ?? 0))
             return Lose(world, owner, "interfered");
@@ -695,6 +708,12 @@ public sealed partial class CastSpellAction : GameAction
             _info.PreCastDone = true;
         }
         Spend(world, owner);
+        if (planar == Rules.ForkPlaneMagic.Outcome.Free)
+        {
+            Refund(world, owner);
+            _spent = true;   // nothing more to spend for this cast
+            DecrementCharges = false;
+        }
 
         var row = SpellTable.Table(world);
         int anim = SpellTable.CastAnimation(row.Get(Spell, "CastAnim"));

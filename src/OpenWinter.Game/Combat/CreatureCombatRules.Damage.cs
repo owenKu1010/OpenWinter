@@ -27,7 +27,7 @@ public sealed partial class CreatureCombatRules
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c)
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
             + HunterOfTheDeadRules.SmiteDamage(a);
@@ -66,6 +66,8 @@ public sealed partial class CreatureCombatRules
         SneakAttack(a, d, baseType);
         SoulknifeRules.StrikeDamage(a, d);
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
+        if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
+        if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
@@ -82,6 +84,7 @@ public sealed partial class CreatureCombatRules
         if (d.Total <= 0) { d.ByType.Clear(); d.ByType[baseType] = 1; }
         foreach (var k in d.Unresisted.Keys.ToList()) d.Unresisted[k] = Math.Min(d.Unresisted[k], d.ByType.GetValueOrDefault(k));
         d.Power = DamagePower(a, s);
+        d.Traits = ForkReduction.Traits(_w, this, a, s);
         return d;
     }
 

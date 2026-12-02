@@ -58,7 +58,7 @@ public sealed partial class CombatSystem
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
         // A ward on the target stops the attack before the roll (request 213).
-        bool warded = tc != null && Warded(o, tc);
+        bool warded = tc != null && (SwallowBlocks(o, tc) || Warded(o, tc));   // a gut's wall (request 231)
         bool RollToHit()
         {
             o.Roll = a.FixedRoll is >= 1 and <= 20 ? a.FixedRoll : Dice.Roll(20);
@@ -112,6 +112,8 @@ public sealed partial class CombatSystem
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
                 bool confirmed = o.ConfirmRoll == 20 || o.ConfirmRoll + o.AttackBonus >= o.ArmorClass;
+                // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
+                if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical
                 // Hits." (visual scene difficultypc). Below D&D Hardcore a player isn't critically hit: the threat is
                 // rolled and shown, and the blow is an ordinary hit (visual scenes difficulty and difficultyhits).
@@ -204,7 +206,7 @@ public sealed partial class CombatSystem
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
                 if (o.Damage.Defended && o.Damage.Met is { } met)
-                    HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
+                    HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true, met.Traits);
                 ForkDeeds.Blow(a);
                 // A merciful mind arrow or weapon: the damage lands on a cushion of hit points that is taken away again, and
                 // what got through counts as nonlethal.
@@ -213,7 +215,7 @@ public sealed partial class CombatSystem
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
-                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
+                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits);
                 if (soft != null)
                 {
                     int through = Math.Max(0, before + MercyCushion - soft.CurrentHitPoints);
@@ -272,6 +274,7 @@ public sealed partial class CombatSystem
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         SpendSmiteOnce(att);
+        SwallowCut(o);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }

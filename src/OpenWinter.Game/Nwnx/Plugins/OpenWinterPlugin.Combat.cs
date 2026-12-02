@@ -74,6 +74,24 @@ public static partial class OpenWinterPlugin
         n.Push(target != null ? n.World.System<Combat.ForkNegativeLevelSystem>().Give(target, levels, dc, creator) : 0);
     }
 
+    /// <summary>Swallow (push the swallower, the victim; pops 1 swallowed, 0 it can't): Swallow Whole with no check.</summary>
+    [NwnxFunc("OpenWinter", "Swallow")]
+    static void Swallow(NwnxCall n)
+    {
+        var victim = n.PopObject<Creature>();
+        var by = n.PopObject<Creature>();
+        n.Push(by != null && victim != null && n.World.System<Combat.CombatSystem>().Swallow(by, victim) ? 1 : 0);
+    }
+
+    /// <summary>SwallowExpel (push the victim; pops 1 let out, 0 it wasn't inside anyone).</summary>
+    [NwnxFunc("OpenWinter", "SwallowExpel")]
+    static void SwallowExpel(NwnxCall n)
+    {
+        var combat = n.World.System<Combat.CombatSystem>();
+        if (n.PopObject<Creature>() is { } v && combat.SwallowedBy(v) != null) { combat.Expel(v); n.Push(1); }
+        else n.Push(0);
+    }
+
     /// <summary>Encase (push the creature, the hardness, the shell's hit points, the seconds, 0 = until broken; pops 1 done, 0 it can't).</summary>
     [NwnxFunc("OpenWinter", "Encase")]
     static void Encase(NwnxCall n)

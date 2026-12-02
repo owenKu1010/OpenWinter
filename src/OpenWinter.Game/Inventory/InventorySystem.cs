@@ -722,8 +722,8 @@ public sealed partial class InventorySystem : IWorldSystem
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
               && Fits(c, item) // too big or too small to wield
-              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
-              && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
+              && !Combat.ForkSunder.Ruined(item) // broken to pieces, kept for repair (request 161)
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -806,6 +806,7 @@ public sealed partial class InventorySystem : IWorldSystem
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
         if (Combat.SoulknifeRules.Dissipates(item)) _world.Destroy(item);   // a mind blade let go of is gone
+        OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
         return true;
     }
 
