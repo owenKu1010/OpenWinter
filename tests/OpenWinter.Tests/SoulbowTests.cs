@@ -19,7 +19,7 @@ public class SoulbowTests
     const int Longsword = 1, Longbow = 8, Arrow = 20, Fighter = 4, Rogue = 8, Goblinoid = 12;
     // rows of the table below, as bits
     const int Bane = 1 << 0, Flaming = 1 << 1, Seeking = 1 << 2, FlamingBurst = 1 << 3, Collision = 1 << 4, Wounding = 1 << 5, Speed = 1 << 6,
-        Lucky = 1 << 7, Merciful = 1 << 8, Psibane = 1 << 9, Suppression = 1 << 10, Dislocator = 1 << 11;
+        Lucky = 1 << 7, Merciful = 1 << 8, Psibane = 1 << 9, Suppression = 1 << 10, Dislocator = 1 << 11, Anarchic = 1 << 12;
     const int Fire = 256, Magical = 8;
 
     const int Power = 2000;
@@ -45,7 +45,8 @@ public class SoulbowTests
             + "8 Merciful 1 0 16 1 7 **** 9\n"
             + "9 Psibane 2 0 **** **** **** **** 12\n"
             + "10 Suppression 2 0 **** **** **** **** 13\n"
-            + "11 Dislocator 3 0 **** **** **** **** 14\n");
+            + "11 Dislocator 3 0 **** **** **** **** 14\n"
+            + "12 Anarchic 2 0 17 2 10 8 0\n");
         // Class 250 manifests: spell 2000 is a power, and nobody here is a manifester.
         Table("fork_psionics", "2DA V2.0\n\n  Class Book Powers Ability\n0 250 t_sbbook t_sbpowers INT\n");
         Table("t_sbpowers", $"2DA V2.0\n\n  Label Level FeatID RealSpellID\n0 power 1 100 {Power}\n");
@@ -139,7 +140,7 @@ public class SoulbowTests
         Assert.Equal(SoulbowRules.SameGroup, SoulbowRules.Plan(w, pc, Flaming | FlamingBurst));
         Assert.Equal(0, SoulbowRules.Plan(w, pc, Speed));
         Assert.Equal(0, SoulbowRules.Plan(w, pc, Flaming | Wounding));
-        Assert.Equal(SoulbowRules.NoSuchAbility, SoulbowRules.Plan(w, pc, 1 << 12));
+        Assert.Equal(SoulbowRules.NoSuchAbility, SoulbowRules.Plan(w, pc, 1 << 13));
         pc.Feats.Remove(SoulbowRules.FeatMindArrow);
         Assert.Equal(SoulbowRules.NotSoulbow, SoulbowRules.Plan(w, pc, Flaming));
     }
@@ -383,6 +384,38 @@ public class SoulbowTests
         foe.Feats.Add(SoulbowRules.FeatThrowMindBlade);
         Assert.True(SoulbowRules.IsPsionic(w, foe));
         Assert.Equal(3, rules.Enhancement(Shot(rules, pc, foe, bow)));
+        // a creature with psi-like abilities only, marked by the engine's OW_PSIONIC local (接口 18)
+        var mind = Foe(w, pc);
+        Assert.False(SoulbowRules.IsPsionic(w, mind));
+        mind.Locals.Ints[ForkPsionics.LocalPsionic] = 1;
+        Assert.True(SoulbowRules.IsPsionic(w, mind));
+        Assert.Equal(3, rules.Enhancement(Shot(rules, pc, mind, bow)));
+    }
+
+    [DataFact]
+    public void PsibaneAndAnarchicArrowsLayANegativeLevelOnTheirArcherWhileTheBowIsInHand()
+    {
+        var (f, pc, w, rules) = Setup(6, 4); using var _ = f;
+        var sys = w.System<SoulbowWieldingSystem>();
+        int Levels() => pc.Effects.Where(e => e.Tag == SoulbowWieldingSystem.Tag).Sum(e => e.Ints[0]);
+        var bow = Bow(w, pc);
+        pc.LawfulChaotic = 50;
+        SoulbowRules.Choose(w, pc, Psibane, -1);
+        sys.Sync(pc);
+        Assert.Equal(1, Levels());                                      // every Soulbow is psionic
+        SoulbowRules.Choose(w, pc, Anarchic, -1);
+        sys.Sync(pc);
+        Assert.Equal(0, Levels());                                      // a neutral archer holds anarchic arrows freely
+        pc.LawfulChaotic = 100;
+        sys.Sync(pc);
+        Assert.Equal(1, Levels());                                      // a lawful one doesn't
+        Assert.False(pc.Effects.Any(e => e.Tag.StartsWith(ForkNegativeLevelSystem.Tag + ":")));   // never a level lost
+        pc.Equipment.Remove(EquipSlot.RightHand);
+        sys.Sync(pc);
+        Assert.Equal(0, Levels());                                      // gone with the bow
+        Assert.Equal(0, SoulbowRules.WieldPenalty(w, pc));
+        Bow(w, pc);
+        Assert.Equal(1, SoulbowRules.WieldPenalty(w, pc));
     }
 
     [DataFact]
@@ -551,6 +584,9 @@ public class SoulbowTests
         Assert.True(w.Inventory.Equip(pc, shield, 5));
         Assert.Same(bow, pc.Equipment[EquipSlot.RightHand]);                // a shield beside it, put on after
         Assert.True(w.Inventory.Unequip(pc, bow));
+        Assert.True(bow.IsDestroyed);                                       // let go of, it is gone
+        Assert.DoesNotContain(bow, pc.Inventory);
+        bow = Give(Longbow, SoulbowRules.BowTag);
         Assert.True(w.Inventory.Equip(pc, bow, 4));
         Assert.Same(shield, pc.Equipment[EquipSlot.LeftHand]);              // or before
         // feats for the mind blade go for its arrows, and for no other bow
@@ -565,8 +601,11 @@ public class SoulbowTests
         Assert.True(w.Inventory.Equip(pc, longbow, 4));
         Assert.False(pc.Equipment.ContainsKey(EquipSlot.LeftHand));
         Assert.False(rules.HasWeaponFeat(pc, rules.Stats(longbow), WeaponFeat.Focus));
+        Assert.True(bow.IsDestroyed);                                       // swapped for the longbow: gone too
+        Assert.False(longbow.IsDestroyed);
         // the arrow is its maker's size
         pc.Size = 2;
+        bow = Give(Longbow, SoulbowRules.BowTag);
         Assert.True(w.Inventory.Equip(pc, bow, 4));
         var shot = Shot(rules, pc, Foe(w, pc), bow);
         (int, int) Dice() { var d = ForkWeaponEnds.Of(shot, rules.Stats(bow)); return (d.NumDice, d.Die); }

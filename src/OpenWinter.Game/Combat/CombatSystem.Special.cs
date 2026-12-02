@@ -214,9 +214,12 @@ public sealed partial class CombatSystem
         var main = r.Weapons(c).Main;
         if (main != null && r.Stats(main).Ranged) return results;
         float range = RF(improved ? "IMPROVED_WHIRLWIND_ATTACK_RANGE" : "WHIRLWIND_ATTACK_RANGE", improved ? 4f : 2f);
+        // Bladewind (Expanded Psionics Handbook 27) strikes every foe within the soulknife's reach, long reach too.
+        bool bladewind = main != null && SoulknifeRules.IsBlade(_world, c, main)
+            && OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, SoulknifeRules.FeatBladewind, ignoreUses: true);
         var targets = c.Area.Objects.OfType<Creature>()
             .Where(o => o != c && !o.IsDead && !o.IsDestroyed && (_world.Factions.IsEnemyOf(c, o) || TargetOf(c) == o.Id)
-                && Distance2(c, o) <= range + Radius(c) + Radius(o))
+                && Distance2(c, o) <= (bladewind ? MeleeReach(c, o) : range + Radius(c) + Radius(o)))
             .OrderBy(o => Distance2(c, o)).ToList();
         float swing = RoundSeconds / Math.Max(1, targets.Count);
         bool first = true;

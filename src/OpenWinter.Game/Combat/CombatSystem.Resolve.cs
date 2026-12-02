@@ -275,6 +275,7 @@ public sealed partial class CombatSystem
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         SpendSmiteOnce(att);
         SwallowCut(o);
+        ThrownBladeGone(a);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
@@ -323,6 +324,7 @@ public sealed partial class CombatSystem
         if (att is { HasPlayer: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
         AttackResolved?.Invoke(o);
+        ThrownBladeGone(a);
         return o;
     }
 
