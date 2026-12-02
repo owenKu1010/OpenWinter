@@ -713,6 +713,21 @@ public static partial class CreatureRules
     /// </summary>
     /// <param name="helplessDex">Whether a helpless creature's Dexterity of 3 counts (GetAC); combat passes false.</param>
     public static ArmorClassParts ArmorClass(World w, Creature c, GameObject? versus = null, int damageType = 0, bool helplessDex = true)
+        => ArmorClassCore(w, c, versus, damageType, helplessDex);
+
+    /// <summary>The effect tag (TagEffect on EffectACIncrease) of an insight bonus to AC: the best one counts, and not while denied Dexterity.</summary>
+    public const string InsightArmorTag = "OW_AC_INSIGHT";
+
+    /// <summary>The best insight bonus to AC from effects (<see cref="InsightArmorTag"/>) that applies against <paramref name="versus"/>.</summary>
+    public static int InsightArmor(World w, Creature c, GameObject? versus)
+    {
+        int best = 0;
+        foreach (var e in Effects(c))
+            if (e.Type == NwRules.EffectAcIncrease && e.Tag == InsightArmorTag && EffectQueries.AppliesVersus(e, versus)) best = Math.Max(best, e.Ints[0]);
+        return best;
+    }
+
+    static ArmorClassParts ArmorClassCore(World w, Creature c, GameObject? versus, int damageType, bool helplessDex)
     {
         EnsureInit(w, c);
         var p = new ArmorClassParts();
@@ -743,6 +758,7 @@ public static partial class CreatureRules
             if (e.Ints[2] != 0 && e.Ints[2] != NwRules.AcVsDamageTypeAll && (e.Ints[2] & damageType) == 0) continue; // only versus some damage types
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
+            if (e.Type == NwRules.EffectAcIncrease && e.Tag == InsightArmorTag) continue;   // counted by the attack (InsightArmor)
             int type = Math.Clamp(e.Ints[1], 0, 4);
             if (e.Type == NwRules.EffectAcDecrease)
             {

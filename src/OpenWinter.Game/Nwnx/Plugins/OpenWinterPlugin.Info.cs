@@ -76,6 +76,56 @@ public static partial class OpenWinterPlugin
         n.Push(value != null ? 1 : 2);
     }
 
+    /// <summary>
+    /// CombatManeuver (push the action, the attacker, the target, the bonus, the options; pops what
+    /// <see cref="CombatSystem.Maneuver"/> answers): 0 the old engine's ways are in use, 1 done, 2 failed, negative not tried.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "CombatManeuver")]
+    static void CombatManeuver(NwnxCall n)
+    {
+        string options = n.PopString();
+        int bonus = n.PopInt();
+        var target = n.PopObject<Creature>();
+        var attacker = n.PopObject<Creature>();
+        n.Push(n.World.System<CombatSystem>().Maneuver(n.PopString(), attacker, target, bonus, options));
+    }
+
+    /// <summary>ProvokeAoO (push the creature; pops how many take an attack of opportunity at it, -1 classic rules).</summary>
+    [NwnxFunc("OpenWinter", "ProvokeAoO")]
+    static void ProvokeAoO(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().ProvokeByScript(c) : -2);
+
+    /// <summary>FeatLevel (push the creature, then the feat; pops the levels fork_featlevel.2da counts for it).</summary>
+    [NwnxFunc("OpenWinter", "FeatLevel")]
+    static void FeatLevel(NwnxCall n)
+    {
+        int feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkFeatLevels.Level(n.World, c, feat) : 0);
+    }
+
+    /// <summary>GrappleState (push the creature; pops 0 the old engine's grapple, 1 in none, 2 grappling, 3 pinning someone, 4 pinned).</summary>
+    [NwnxFunc("OpenWinter", "GrappleState")]
+    static void GrappleState(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().GrappleStateOf(c) : 1);
+
+    /// <summary>
+    /// GrapplePartner (push the creature, then which, from 0; pops the object): those it grapples with, the one that
+    /// pins it or that it pins first; OBJECT_INVALID past the last.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "GrapplePartner")]
+    static void GrapplePartner(NwnxCall n)
+    {
+        int index = n.PopInt();
+        var combat = n.World.System<CombatSystem>();
+        Creature? found = null;
+        if (n.PopObject<Creature>() is { } c && index >= 0 && combat.GrappleReplaced)
+        {
+            var first = combat.PinnedBy(c) ?? combat.Pinning(c);
+            found = combat.GrapplePartners(c).OrderBy(p => p == first ? 0 : 1).Skip(index).FirstOrDefault();
+        }
+        n.PushObject(found?.Id ?? GameObject.InvalidId);
+    }
+
     /// <summary>CreatureInfo (push the creature, then the name; pops the status, then the number).</summary>
     [NwnxFunc("OpenWinter", "CreatureInfo")]
     static void CreatureInfo(NwnxCall n)

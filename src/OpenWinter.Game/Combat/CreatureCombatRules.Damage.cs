@@ -9,8 +9,8 @@ public sealed partial class CreatureCombatRules
 {
     /// <summary>
     /// Damage of a hit by DAMAGE_TYPE_*. The weapon's dice, Strength, enhancement, specialisation, Power Attack,
-    /// favoured enemy, the weapon's (or ammunition's, or gloves') damage properties and damage effects are rolled
-    /// once per critical multiplier; sneak attack, massive criticals, overwhelming critical, Bane of Enemies and
+    /// favoured enemy, the weapon's (or ammunition's, or gloves') damage properties (under the tabletop rules only
+    /// their fixed amounts; their dice once) and damage effects are rolled once per critical multiplier; sneak attack, massive criticals, overwhelming critical, Bane of Enemies and
     /// Dirty Fighting are not multiplied. Penalties come off last and a hit always deals at least 1.
     /// </summary>
     public DamageRoll Damage(AttackContext a, bool critical)
@@ -33,12 +33,16 @@ public sealed partial class CreatureCombatRules
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
         int bonusTotal = 0;
+        bool pnp = ForkClassRules.Pnp(_w);
         for (int m = 0; m < mult; m++)
         {
             d.Add(baseType, DifficultyDice(a, s) + perRoll);
-            foreach (var (type, amount) in ItemDamageBonuses(source, a, baseType)) d.Add(type, amount);
+            // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
+            // its flat amounts still multiply. The classic rules roll them all again, as the original does.
+            bool flatOnly = pnp && m > 0;
+            foreach (var (type, amount) in ItemDamageBonuses(source, a, baseType, flatOnly)) d.Add(type, amount);
             if (KensaiRules.Launcher(a) is { } launcher)
-                foreach (var (type, amount) in ItemDamageBonuses(launcher, a, baseType)) d.Add(type, amount);
+                foreach (var (type, amount) in ItemDamageBonuses(launcher, a, baseType, flatOnly)) d.Add(type, amount);
             bonusTotal += EffectDamage(a, d, baseType, _w.Limits.DamageBonus - bonusTotal);
         }
 
@@ -303,14 +307,18 @@ public sealed partial class CreatureCombatRules
         return n <= 0 ? die : dice.Roll(n, die);
     }
 
-    /// <summary>Damage bonus properties of an item that apply against the target, by type (the best of each type).</summary>
-    public Dictionary<int, int> ItemDamageBonuses(Item? item, AttackContext a, int baseType)
+    /// <summary>
+    /// Damage bonus properties of an item that apply against the target, by type (the best of each type). With
+    /// <paramref name="flatOnly"/>, only those of a fixed amount (iprp_damagecost NumDice 0).
+    /// </summary>
+    public Dictionary<int, int> ItemDamageBonuses(Item? item, AttackContext a, int baseType, bool flatOnly = false)
     {
         var result = new Dictionary<int, int>();
         void Take(int typeRow, int costRow)
         {
             int bits = ItemPropertyRules.DamageTypeBits(typeRow);
             if (bits == 0) return;
+            if (flatOnly && _w.Resources.TwoDA("iprp_damagecost").GetInt(costRow, "NumDice", 0) > 0) return;
             if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
             int amount = RollDamageCost(a.Dice, costRow);
             result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
@@ -342,7 +350,7 @@ public sealed partial class CreatureCombatRules
         int added = 0;
         foreach (var e in a.Attacker.Effects)
         {
-            if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target)) continue;
+            if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
             if (added >= limit) break;
             int type = e.Ints[1];
             bool physical = type == CombatK.DamageBaseWeapon || type == 0 || (type & CombatK.PhysicalDamage) != 0;

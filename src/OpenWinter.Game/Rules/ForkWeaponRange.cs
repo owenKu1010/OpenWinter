@@ -41,7 +41,7 @@ public static class ForkWeaponRange
     public static int AttackModifier(World w, AttackContext a)
     {
         if (!a.Ranged || a.Weapon is not { } weapon) return 0;
-        float increment = Increment(w, weapon.BaseItem);
+        float increment = Increment(w, weapon.BaseItem) * ForkShooting.RangeMultiplier(w, a);
         return increment <= 0 ? 0 : -PenaltyPerIncrement * (int)(a.Distance / increment);
     }
 

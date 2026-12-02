@@ -194,6 +194,10 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
                 if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice, a.Weapon);
+                // A grab that a weapon's or a bare hand's blow starts (fork_grab Hit; tabletop grapple only).
+                else if (!a.Ranged && o.Dealt > 0 && tc != null && !tc.IsDead && GrappleReplaced) ImprovedGrab(att, tc, a.Weapon, GrabHitKind(att, a.Weapon, false));
+                HitScripts(o);
+                DamageShields(o);
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
@@ -229,6 +233,7 @@ public sealed partial class CombatSystem
         o.Landed = true;
         Report(o);
         AttackResolved?.Invoke(o);
+        ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
@@ -394,8 +399,8 @@ public sealed partial class CombatSystem
     void Riposte(Creature defender, Creature attacker)
     {
         if (Distance2(defender, attacker) > MeleeReach(defender, attacker) || Creature is not { } r) return;
-        var main = r.Weapons(defender).Main;
-        if (main != null && r.Stats(main).Ranged) return;
+        var main = ForkWeapons.MeleeInHand(_world, r, defender, out bool armed);
+        if (!armed || InsideReach(defender, attacker, main)) return;
         var a = Rules.Context(defender, attacker, main, false, Dice);
         a.Kind = AttackKind.Riposte;
         Resolve(a);

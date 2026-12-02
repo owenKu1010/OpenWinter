@@ -47,6 +47,33 @@ int OW_Revoke(object oCreature, string sSource);
 // What the granted bonuses to one thing come to, or nDefault when the engine can't say.
 int OW_Granted(object oCreature, string sTo, int nDefault = 0);
 
+// A combat maneuver by the 3.5 rules, at once: sAction "trip", "disarm", "bullrush", "overrun", "grapple", "sunder",
+// "sundershield"; nBonus is added to the maneuver's check. sOptions, separated by semicolons:
+//   "no-aoo" draws no attack of opportunity; "no-touch" (or "hit") needs no touch attack; "no-counter" nothing is tried
+//   in return when it fails; "follow" a bull rusher goes along (and so may push farther than 5 feet);
+//   "not-grappled" a grapple held with one limb: -20 on its checks, and the holder isn't grappled itself
+// OW_OLD_ENGINE (0): do it the old way (classic rules, or the module keeps PRC's maneuvers). OW_YES done, OW_NO failed,
+// below 0 it couldn't be tried: -1 no such action, -2 not creatures, -3 not possible now, -4 no such option.
+int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "");
+
+// Every enemy threatening oTarget takes its attack of opportunity at it (tabletop rules: Otto's irresistible dance...).
+// Returns how many do; 0 none (or the old engine), -1 classic rules (nothing happens), -2 not a creature.
+int OW_ProvokeAoO(object oTarget);
+
+// The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
+// damage and the like. 0 when none is listed, or the old engine.
+int OW_FeatLevel(object oCreature, int nFeat);
+
+// 0 the old engine's grapple is in use (ask it), 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.
+const int OW_GRAPPLE_NONE = 1;
+const int OW_GRAPPLE_GRAPPLING = 2;
+const int OW_GRAPPLE_PINNING = 3;
+const int OW_GRAPPLE_PINNED = 4;
+int OW_GrappleState(object oCreature);
+
+// Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
+object OW_GrapplePartner(object oCreature, int nNth = 0);
+
 // The number of the spell that is taking effect, to ask about with OW_CastInfo and OW_CastDC, later too: in a delayed
 // command GetCasterLevel and GetSpellSaveDC may answer for another spell cast since. Take it at the start of the impact
 // script into a variable and pass that on: DelayCommand works its arguments out when the delay is over, and in a delayed
@@ -177,4 +204,46 @@ float OW_JumpArc(object oCreature, location lTarget)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "JumpArc");
     return NWNXPopFloat();
+}
+
+
+int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "")
+{
+    NWNXPushString(sAction);
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nBonus);
+    NWNXPushString(sOptions);
+    NWNXCall("NWNX_OpenWinter", "CombatManeuver");
+    return NWNXPopInt();
+}
+
+int OW_ProvokeAoO(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ProvokeAoO");
+    return NWNXPopInt();
+}
+
+int OW_FeatLevel(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "FeatLevel");
+    return NWNXPopInt();
+}
+
+int OW_GrappleState(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GrappleState");
+    return NWNXPopInt();
+}
+
+object OW_GrapplePartner(object oCreature, int nNth = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "GrapplePartner");
+    return NWNXPopObject();
 }

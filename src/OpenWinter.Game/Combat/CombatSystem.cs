@@ -108,6 +108,11 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>Where it was when it last stood still with <see cref="StandFacing"/> (combat steps move it from there).</summary>
         public Vector3 StandPos, StandOrigin;
         public MoveAction? Approach;
+        /// <summary>The round a player was last told its reach weapon can't strike so close.</summary>
+        public double ReachToldRound = -2;
+        /// <summary>The shooter that has to be loaded again before its next shot (fork_weaponuse Reload), and the round a full-round loading took.</summary>
+        public uint Unloaded = GameObject.InvalidId;
+        public double ReloadRound = -2;
         // Sideways steps between rounds of melee (CombatSystem.Steps).
         public bool StepsPlanned;
         public readonly List<double> StepTimes = new();
@@ -314,7 +319,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
-            s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? NaturalWeapons.Single(_world, rules, c) : null, OpportunityTarget = owed.Id });
+            s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? OpportunityWeapon(rules, c) : null, OpportunityTarget = owed.Id });
         s.OpportunityNextRound = GameObject.InvalidId;
         s.NextAttack = 0;
         s.OpportunitySwings = 0;
@@ -618,8 +623,10 @@ public sealed partial class CombatSystem : IWorldSystem
     public float MeleeDistance(Creature c, GameObject target)
     {
         float pref = PreferredAttackDistance(c);
-        if (Creature is { } r && r.Weapons(c).Main is { } w && !r.Stats(w).Ranged)
-            pref = r.Stats(w).PreferredDistance * (c.Size <= 2 ? 0.8f : 1f);
+        // The weapon it strikes with: beside a shooter held in one hand, the off hand's (tabletop rules); a reach weapon
+        // is used from farther away (fork_weaponuse ReachFeet).
+        if (Creature is { } r && ForkWeapons.MeleeInHand(_world, r, c, out _) is { } w && !r.Stats(w).Ranged)
+            pref = r.Stats(w).PreferredDistance * (c.Size <= 2 ? 0.8f : 1f) + ForkWeapons.ExtraReach(_world, c, w);
         // Placeables have no creature HITDIST: native combat_placeables stops at the weapon's preferred distance.
         float hit = target is Creature t ? HitDistance(t) : target is Placeable ? 0f : 0.5f;
         return pref + hit;
@@ -664,6 +671,42 @@ public sealed partial class CombatSystem : IWorldSystem
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
     public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f;
+
+    /// <summary>
+    /// Inside the reach of a weapon that only strikes at a distance (a longspear: fork_weaponuse ReachFeet without
+    /// Adjacent): nearer than the creature would reach without it. Such a target is neither attacked nor threatened.
+    /// </summary>
+    public bool InsideReach(Creature c, GameObject target, Item? weapon = null)
+    {
+        if (Creature is not { } r) return false;
+        weapon ??= ForkWeapons.MeleeInHand(_world, r, c, out _);
+        return ForkWeapons.ReachOnly(_world, weapon) && Distance2(c, target) <= MeleeReach(c, target) - ForkWeapons.ExtraReach(_world, c, weapon);
+    }
+
+    /// <summary>The weapon of an attack of opportunity or riposte: the melee weapon to hand (<see cref="ForkWeapons.MeleeInHand"/>), else as before.</summary>
+    Item? OpportunityWeapon(CreatureCombatRules r, Creature c) =>
+        ForkWeapons.MeleeInHand(_world, r, c, out bool armed) is { } w && armed ? w : NaturalWeapons.Single(_world, r, c);
+
+    /// <summary>
+    /// A reach-only weapon and a target too close: no attack. A creature that isn't a player takes its 5-foot step back
+    /// (once a round, as the step allows); a player is told, and steps back herself.
+    /// </summary>
+    bool TooCloseToStrike(Creature c, GameObject target, Item? weapon)
+    {
+        if (weapon == null || !InsideReach(c, target, weapon)) return false;
+        var s = State(c);
+        if (c.IsPC)
+        {
+            if (s.ReachToldRound != s.RoundStart) ForkManeuvers.Tell(_world, c, "Your weapon can't reach an enemy this close.");
+            s.ReachToldRound = s.RoundStart;
+            return true;
+        }
+        var away = new Vector2(c.Position.X - target.Position.X, c.Position.Y - target.Position.Y);
+        if (away.LengthSquared() < 1e-4f) away = new Vector2(MathF.Cos(c.Facing + MathF.PI), MathF.Sin(c.Facing + MathF.PI));
+        away = Vector2.Normalize(away) * FiveFootStep.Reach;
+        FiveFootStep.Take(_world, c, c.Position + new Vector3(away, 0));
+        return InsideReach(c, target, weapon);
+    }
 
     /// <summary>
     /// The target GetAttackTarget reports. A creature that can't move (cutscene immobilised, held, ...) and whose target
@@ -724,6 +767,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (planned.OffHand && weapon != null && Creature is { } hands && !hands.Stats(weapon).Ranged
             && hands.Weapons(c).Main is { } shooter && hands.Stats(shooter).Ranged && Distance2(c, target) > MeleeReach(c, target)) return;
         if (TakeStrike(c, target, planned, swing)) return;   // a maneuver in place of this attack
+        if (TooCloseToStrike(c, target, weapon)) return;
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
@@ -748,12 +792,14 @@ public sealed partial class CombatSystem : IWorldSystem
         // shot itself puts its target in combat.
         var broadcast = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_BROADCAST_ATTACK_OF_OPPORTUNITY", c)?.Add("TARGET_OBJECT_ID", target).Add("MOVEMENT", false);
         bool provoke = broadcast?.Before() != true;
-        if (provoke && a.Ranged && a.Kind == AttackKind.Normal) ProvokeShot(c);
+        if (provoke && (a.Ranged || ForkWeapons.ProvokesLikeAShot(_world, a.Weapon)) && a.Kind == AttackKind.Normal) ProvokeShot(c);
         broadcast?.After();
         if (c.IsDead) return;
+        if (a.Ranged && a.Weapon is { } bow && !ReloadBeforeShot(c, s, bow)) return;
         s.SwingTarget = target.Id;
         s.LastSwingAt = _world.Time;
         Resolve(a, swing, a.Ranged ? RangedImpactDelay(a.Distance) : ImpactDelay);
+        if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone) s.Unloaded = shot.Id;
     }
 }
 

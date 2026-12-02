@@ -240,7 +240,7 @@ public sealed partial class SkillSystem
             + (int)(observer.Area?.Are.GetInt("ModSpotCheck") ?? 0)
             - DiceOf(hider).Hide - Rank(hider, SkillIds.Hide);
         total += Situation(observer, hider);
-        total += SpotSizeModifier(CreatureRules.CreatureSize(_world, hider) - CreatureRules.CreatureSize(_world, observer));
+        total += SpotSizeBetween(CreatureRules.CreatureSize(_world, hider), CreatureRules.CreatureSize(_world, observer));
         return total + NightModifier(observer, hider);
     }
 
@@ -269,8 +269,15 @@ public sealed partial class SkillSystem
     /// <summary>Spot by the hider's size category minus the observer's: -2/-1/+1/+2 steps give -8/-4/+4/+8, anything else 0.</summary>
     public static int SpotSizeModifier(int difference) => difference switch { -2 => -8, -1 => -4, 1 => 4, 2 => 8, _ => 0 };
 
-    /// <summary>Listen by the hider's own size category: tiny -8, small -4, medium 0, large +4, huge +8.</summary>
-    public static int ListenSizeModifier(int size) => size switch { 1 => -8, 2 => -4, 4 => 4, 5 => 8, _ => 0 };
+    /// <summary>
+    /// The same by the two size categories. A gargantuan (6) or colossal (7) creature on either side, which the game itself
+    /// never had, counts 4 a step whatever the difference (PHB p.76: Hide -12 and -16), up to 16.
+    /// </summary>
+    public static int SpotSizeBetween(int hiderSize, int observerSize) =>
+        Math.Max(hiderSize, observerSize) >= 6 ? Math.Clamp(4 * (hiderSize - observerSize), -16, 16) : SpotSizeModifier(hiderSize - observerSize);
+
+    /// <summary>Listen by the hider's own size category: tiny -8, small -4, medium 0, large +4, huge +8, gargantuan +12, colossal +16.</summary>
+    public static int ListenSizeModifier(int size) => size switch { 1 => -8, 2 => -4, 4 => 4, 5 => 8, 6 => 12, >= 7 => 16, _ => 0 };
 
     /// <summary>
     /// At night by the module clock: ruleset.2da SPOT_NO_LIGHT_MODIFIER off for an observer with neither a light

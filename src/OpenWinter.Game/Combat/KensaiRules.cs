@@ -20,8 +20,13 @@ public static class KensaiRules
 {
     public const int FeatSignature = 27290, FeatProjection = 27292, FeatWithstand = 27293, FeatWarlord = 27295;
     public const string PowerTag = "ZH_KENSAI", InstillTag = "ZH_Instill:";
-    const string OwnerLocal = "ZH_KS_OWNER", EnhLocal = "ZH_KS_ENH", AbilLocal = "ZH_KS_ABIL", ItemLocal = "ZH_KS_ITEM", Other = "2";
-    const string Fists = "fists", Table = "fork_kensai";
+    const string OwnerLocal = "ZH_KS_OWNER", EnhLocal = "ZH_KS_ENH", ItemLocal = "ZH_KS_ITEM", Other = "2";
+    const string Fists = "fists";
+    /// <summary>The Kensai's table before the shared one; still read while fork_weaponability.2da has no Kensai column.</summary>
+    public const string Table = "fork_kensai";
+    /// <summary>The local (on the weapon, or the creature for fists) that keeps the chosen abilities as a mask of bits.</summary>
+    public const string MaskLocal = "ZH_KS_ABIL";
+    const string AbilLocal = MaskLocal;
     const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40;
     public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5;
 
@@ -73,9 +78,12 @@ public static class KensaiRules
         Unarmed(a) && FistsChosen(a.World, a.Attacker)
             ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), 2) : [];
 
-    static TwoDA Abilities(World w) => w.Resources.TwoDA(Table);
+    /// <summary>The Kensai's column of fork_weaponability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
+    public const string Column = "Kensai";
 
-    static bool HasRow(int mask, int row) => (mask & (1 << row)) != 0;
+    static WeaponAbilities.Set Abilities(World w) => WeaponAbilities.Of(w, Column, Table);
+
+    static bool HasRow(int mask, int row) => row is >= 0 and < WeaponAbilities.MaxBits && (mask & (1 << row)) != 0;
 
     static IEnumerable<ItemProperty> Powers(World w, int enhancement, int mask, int critMultiplier)
     {
@@ -149,11 +157,7 @@ public static class KensaiRules
         return item == null || Rules(w).IsWeapon(item) && item.StackSize <= 1;
     }
 
-    static bool Fits(WeaponStats s, int kind)
-    {
-        bool cuts = s.Type is 3 or 4, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5;
-        return kind == 0 || !s.Ranged && kind switch { 1 => true, 2 => cuts || pierces, 3 => cuts, 4 => bludgeons, _ => false };
-    }
+    static bool Fits(WeaponStats s, int kind) => WeaponAbilities.Fits(s, kind);
 
     /// <summary>
     /// The state a choice leads to, and its price in experience (or why it isn't possible). Choice 0 raises the enhancement
@@ -185,7 +189,7 @@ public static class KensaiRules
         {
             var t = Abilities(w);
             int row = choice - 1;
-            if (row < 0 || row >= t.RowCount) return WrongWeapon;
+            if (!t.Has(row)) return WrongWeapon;
             if (HasRow(mask, row)) return HasIt;
             if (Math.Max(enhancement, nativeEnhancement) < 1) return NeedsEnhancement;
             if (!Fits(stats, t.GetInt(row, "Kind", 0))) return WrongWeapon;
@@ -283,7 +287,10 @@ public static class KensaiRules
     }
 
     /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
-    static bool Flagged(AttackContext a, int flag)
+    static bool Flagged(AttackContext a, int flag) => HasFlag(a.World, Mask(a), flag);
+
+    /// <summary>The abilities on what this attack strikes with: the signature weapon's end, or the fists.</summary>
+    static int Mask(AttackContext a)
     {
         var w = a.World;
         int mask = 0;
@@ -293,8 +300,11 @@ public static class KensaiRules
             if (!ForkClassRules.Pnp(w)) mask |= Int(a.Weapon!, AbilLocal + Other);
         }
         else if (Unarmed(a) && FistsChosen(w, a.Attacker)) mask = FistInt(a.Attacker, AbilLocal);
-        return HasFlag(w, mask, flag);
+        return mask;
     }
+
+    /// <summary>The OnHit scripts (fork_weaponability.2da) of the abilities on what this attack strikes with.</summary>
+    public static IEnumerable<string> HitScripts(AttackContext a) => Mask(a) is not 0 and var mask ? Abilities(a.World).HitScripts(mask) : Array.Empty<string>();
 
     static bool HasFlag(World w, int mask, int flag)
     {

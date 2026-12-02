@@ -232,7 +232,7 @@ public sealed partial class EffectSystem : IWorldSystem
         // poison.2da Script_1 runs on the poisoned creature as the poison lands.
         foreach (var (script, poison) in scripts)
             if (target is Creature { IsDestroyed: false, IsDead: false })
-                WhileApplying(poison, () => _world.Scripts?.Run(script, target.Id));
+                WhileApplying(poison, () => RunPoisonScript(script, target));
         if (extra.Count > 0) Land(extra, target, durationType, duration, hidden);
     }
 

@@ -167,6 +167,9 @@ public static class HitPoints
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
             : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+        // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
+        if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
+            dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.

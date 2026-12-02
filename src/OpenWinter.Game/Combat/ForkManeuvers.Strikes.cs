@@ -131,23 +131,24 @@ public sealed partial class CombatSystem
     public bool Trip(Creature c, Creature target, int penalty = 0, float swing = 1f)
     {
         if (Creature is not { } r) return false;
+        var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedTrip);
         var main = r.Weapons(c).Main;
         var weapon = ForkWeapons.Trips(_world, main) ? main : null;
-        bool provokes = weapon == null && !improved && !HasFeat(c, CombatK.FeatImprovedUnarmedStrike) && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && weapon == null && !improved && !HasFeat(c, CombatK.FeatImprovedUnarmedStrike) && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Penalty = penalty;
-        int bonus = Rules.AttackBonus(a), armor = TouchArmor(a), roll = Dice.Roll(20);
-        bool touched = roll == 20 || roll != 1 && roll + bonus >= armor;
-        if (touched && Rules.Concealment(a) is var pct and > 0 && Dice.Roll(100) <= pct) touched = false;
-        ShowStrike(a, touched, roll, bonus, armor, swing);
+        int bonus = Rules.AttackBonus(a), armor = TouchArmor(a), roll = how?.NoTouch == true ? 20 : Dice.Roll(20);
+        bool touched = how?.NoTouch == true || roll == 20 || roll != 1 && roll + bonus >= armor;
+        if (touched && how?.NoTouch != true && Rules.Concealment(a) is var pct and > 0 && Dice.Roll(100) <= pct) touched = false;
+        if (how?.NoTouch != true) ShowStrike(a, touched, roll, bonus, armor, swing);
         if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
 
-        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0), BodyCheck(target, defending: true), out int mine, out int theirs))
+        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, defending: true), out int mine, out int theirs))
         {
             if (!CanFall(target, c)) { TellBoth(c, target, "Trip: the target can't be knocked down."); return false; }
             KnockProne(c, target);
@@ -161,7 +162,7 @@ public sealed partial class CombatSystem
             return true;
         }
         TellBoth(c, target, $"Trip failed ({mine} vs. {theirs}).");
-        if (!CanAttack(target) || c.Size > target.Size + 1 || !CanFall(c, target)) return false;
+        if (how?.NoCounter == true || !CanAttack(target) || c.Size > target.Size + 1 || !CanFall(c, target)) return false;
         if (WinsOpposed(BodyCheck(c, defending: true), BodyCheck(target, defending: false), out mine, out theirs)) return false;
         if (weapon is { Plot: false, Cursed: false } && ForkWeapons.DropsToStayUp(_world, weapon) && ForkClassRules.DropsWeaponToAvoidFall(c))
         {
@@ -192,8 +193,9 @@ public sealed partial class CombatSystem
     public bool DisarmAttempt(Creature c, Creature target, int penalty = 0, float swing = 1f)
     {
         if (Creature is not { } r || DisarmedItem(target) is not { } item) return false;
+        var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedDisarm);
-        bool provokes = !improved && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes && AttackOfOpportunity(target, c) is { Dealt: > 0 })
         {
@@ -206,7 +208,7 @@ public sealed partial class CombatSystem
         bool melee = ForkWeapons.IsMelee(_world, item);
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Penalty = penalty;
-        int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0);
+        int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0) + (how?.Bonus ?? 0);
         // Something that isn't a melee weapon is defended bare-handed, at -4 more.
         var held = melee ? item : null;
         int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4);
@@ -214,7 +216,7 @@ public sealed partial class CombatSystem
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
         if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null);
-        if (improved || !melee || weapon == null || !CanAttack(target)) return false;
+        if (how?.NoCounter == true || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
         int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c);
         int keep = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(c, target, weapon, false, Dice)) + DisarmModifier(c, weapon, target);
