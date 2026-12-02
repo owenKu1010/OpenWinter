@@ -69,6 +69,8 @@ public sealed partial class CombatSystem
         }
         bool hit = !warded && RollToHit();
         if (!hit && !warded && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
+        if (!hit && !warded && a.FixedRoll == 0 && SoulknifeRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Blade"); }
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
         if (!hit && !warded && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
@@ -193,6 +195,7 @@ public sealed partial class CombatSystem
         var att = a.Attacker;
         var t = a.Target;
         var tc = t as Creature;
+        SoulbowRules.Loosed(a, hit);
         if (hit)
         {
             if (o.Damage != null)
@@ -205,8 +208,10 @@ public sealed partial class CombatSystem
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true, met.Traits);
                 ForkDeeds.Blow(a);
-                // A merciful weapon's blow lands on a cushion of hit points, and what got through counts as nonlethal.
-                var soft = tc != null && KensaiRules.Merciful(a) ? tc : null;
+                // A merciful mind arrow or weapon: the damage lands on a cushion of hit points that is taken away again, and
+                // what got through counts as nonlethal.
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
@@ -237,6 +242,8 @@ public sealed partial class CombatSystem
                     Engage(att, t);
                 }
             }
+            SoulknifeHit(o);
+            SoulbowHit(o);
             if (!o.Killed && tc != null && !IsNetThrow(a))
             {
                 SpecialAttackHit(o);
@@ -451,7 +458,7 @@ public sealed partial class CombatSystem
         bool great = HasFeat(att, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(att, CombatK.FeatCleave)) return;
         var s = State(att);
-        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + KensaiRules.ExtraCleaves(_world, att)) return;
+        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, att) + KensaiRules.ExtraCleaves(_world, att)) return;
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.Cleaves++;

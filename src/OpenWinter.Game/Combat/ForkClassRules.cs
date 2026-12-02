@@ -517,5 +517,5 @@ public static class ForkClassRules
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
-        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
+        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters) || SoulbowRules.NoShotProvocation(w, shooter, weapon);
 }
