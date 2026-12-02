@@ -206,9 +206,9 @@ public class ProgressionTests
         return Path.Combine(dir!.FullName, "tests", "scripts");
     }
 
-    static Fixture LevelFixture(int race = 6, int cls = 4)
+    static Fixture LevelFixture(int race = 6, int cls = 4, string? module = null)
     {
-        var rm = ResMan.ForModule(TestData.Paths, TestData.Config!.Module);
+        var rm = ResMan.ForModule(TestData.Paths, module ?? TestData.Config!.Module);
         rm.Add(new DirectorySource(ScriptsDir()));
         var w = new World(rm);
         w.EnableScripts();
@@ -730,8 +730,8 @@ public class ProgressionTests
     [DataFact]
     public void ALevelLostForGoodIsRecordedAndCanBeGivenBack()
     {
-        // 接口 308
-        var f = LevelFixture();
+        // 接口 308（用游戏自带的 Prelude，不需要设定模组）
+        var f = LevelFixture(module: Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var w = f.World;
         var c = f.Pc;
         c.Experience = CreatureRules.XPForLevel(w, 2);
