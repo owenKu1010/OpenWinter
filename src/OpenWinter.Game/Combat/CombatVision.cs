@@ -55,9 +55,10 @@ public static class CombatVision
     /// <summary>A helpless creature: paralysed, stunned, asleep, petrified, frozen in time.</summary>
     public static bool Helpless(GameObject o)
     {
+        if (o is Creature { OutOfTime: true }) return true;
         foreach (var e in o.Effects)
             if (e.Type is CombatK.EffectParalyze or CombatK.EffectStunned or CombatK.EffectSleep or CombatK.EffectPetrify
-                or CombatK.EffectTimeStop or CombatK.EffectCutsceneParalyze) return true;
+                or CombatK.EffectCutsceneParalyze) return true;
         return false;
     }
 

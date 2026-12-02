@@ -77,6 +77,7 @@ public static partial class CreatureRules
         bool couldLevel = CanLevelUp(w, c);
         int before = c.Experience;
         c.Experience = xp;
+        Combat.ForkDeeds.Gained(w, c, before, xp);
         int allowed = LevelForXP(w, xp);
         bool lost = false;
         while (c.TotalLevel > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
@@ -224,6 +225,8 @@ public static partial class CreatureRules
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
+        ForkRestTime.Mark(w, c);
         // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
         foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(name);
@@ -273,7 +276,8 @@ public static partial class CreatureRules
         int oldLc = c.LawfulChaotic, oldGe = c.GoodEvil;
         c.LawfulChaotic = lc;
         c.GoodEvil = ge;
-        if (!c.IsPC || w.Output == null) return;
+        Combat.KensaiRules.Wielded(w, c);
+        if (!c.HasPlayer || w.Output == null) return;
         if (ge != oldGe) w.Output.SendMessage(c, $"Your alignment has shifted towards {(ge > oldGe ? "Good" : "Evil")}.");
         if (lc != oldLc) w.Output.SendMessage(c, $"Your alignment has shifted towards {(lc > oldLc ? "Law" : "Chaos")}.");
         if (GoodEvil(ge) != GoodEvil(oldGe) || LawChaos(lc) != LawChaos(oldLc))

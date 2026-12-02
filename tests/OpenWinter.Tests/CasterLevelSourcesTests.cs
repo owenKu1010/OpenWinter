@@ -41,6 +41,7 @@ public class CasterLevelSourcesTests
         foreach (var table in new[] { "cls_spgn_pal", "cls_spgn_wiz" })
             src.Set(ResKey.Of(table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 0 0\n1   3 2 0 0\n2   3 2 1 0\n3   3 3 2 1\n"));
         src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Innate Cleric Wiz_Sorc \n0   **** **** 0 **** ****\n"));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label FEAT\n2960 ShadowWeave 1\n3009 SpellPowerIII 1\n3125 PracticedWizard 1\n"));
         rm.Add(src);
         return new World(rm);
     }
@@ -87,5 +88,32 @@ public class CasterLevelSourcesTests
         Assert.Equal("class", paladinLines[0].GetProperty("kind").GetString());
         Assert.Equal(4, paladinLines[0].GetProperty("amount").GetInt32());
         Assert.Equal(Paladin, paladin.GetProperty("class").GetInt32());
+    }
+
+    [Fact]
+    public void PrcAlwaysOnBonusesAreListedAndCounted()
+    {
+        var w = Make();
+        var c = Make(w, (Wizard, 3), (Fighter, 7));
+        c.Feats.Add(3125);   // Practiced Spellcaster: Wizard
+        c.Feats.Add(3009);   // Archmage Spell Power III
+        c.Feats.Add(2960);   // Shadow Weave: only some spells
+        var book = JsonSerializer.SerializeToElement(SpellbookRequests.Describe(w, c));
+        var cls = book.GetProperty("classes").EnumerateArray().Single();
+        var lines = cls.GetProperty("casterLevelSources").EnumerateArray().ToDictionary(x => x.GetProperty("kind").GetString()!, x => x.GetProperty("amount").GetInt32());
+        Assert.Equal(4, lines["practiced"]);          // total level 10 − 3, capped at 4
+        Assert.Equal(3, lines["spellpower"]);
+        Assert.Equal(3 + 4 + 3, cls.GetProperty("casterLevel").GetInt32());
+        Assert.Equal(3, cls.GetProperty("engineCasterLevel").GetInt32());
+        Assert.Contains("Shadow Weave", cls.GetProperty("casterLevelConditional").EnumerateArray().Select(x => x.GetString()));
+    }
+
+    [Fact]
+    public void InitiatorLevelSplitsOwnMartialPrestigeAndHalfTheRest()
+    {
+        var w = Make();
+        var c = Make(w, (235, 3), (192, 2), (Fighter, 5));
+        // the engine side of the rule: class + martial prestige in full, half of the rest
+        Assert.Equal(5 + (10 - 5) / 2, PrcManeuvers.InitiatorLevel(w, c, 235));
     }
 }

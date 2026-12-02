@@ -30,6 +30,9 @@ public partial class CharacterSelectPanel : Control
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
+    /// <summary>The engine's incarnum instead of PRC8's (unfinished), offered the same way.</summary>
+    public TurnBasedChooser? Incarnum;
+    CheckBox _incarnum = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -164,6 +167,9 @@ public partial class CharacterSelectPanel : Control
         _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
         Bottom(_turnBased);
+        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
+        Bottom(_incarnum);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -201,6 +207,7 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
+        RefreshIncarnum();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
         bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
@@ -209,6 +216,18 @@ public partial class CharacterSelectPanel : Control
         _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
             : classic ? "Turn-based combat has no effect under the classic rules."
             : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
+    }
+
+    void RefreshIncarnum()
+    {
+        _incarnum.Visible = Incarnum != null;
+        if (Incarnum == null) return;
+        bool fixedByModule = Incarnum.FixedByModule(), classic = Rules?.Classic() ?? false;
+        _incarnum.SetPressedNoSignal(Incarnum.On());
+        _incarnum.Disabled = fixedByModule || classic;
+        _incarnum.TooltipText = UiLanguage.T(fixedByModule ? "This module sets the incarnum system itself."
+            : classic ? "The new incarnum has no effect under the classic rules."
+            : "Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.");
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>

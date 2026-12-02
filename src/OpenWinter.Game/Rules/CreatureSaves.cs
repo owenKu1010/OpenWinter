@@ -104,6 +104,17 @@ public static partial class CreatureRules
         spell >= 0 && HasFeat(w, c, FeatHardinessIllusions, ignoreUses: true) && w.Resources.TwoDA("spells").Get(spell, "School") == "I"
             ? Ruleset.Int(w, "HARDINESS_SAVE_BONUS", 2) : 0;
 
+    public const int FeatLucidBuffer = 27070;
+
+    /// <summary>The Illithid Slayer's Lucid Buffer: +4 against whatever compels or affects the mind, spell or not, under both rules.</summary>
+    static int LucidBuffer(World w, GameObject target, bool mind) => mind && target is Creature c && HasFeat(w, c, FeatLucidBuffer, ignoreUses: true) ? 4 : 0;
+
+    static bool AffectsMind(World w, int spell)
+    {
+        var t = w.Resources.TwoDA("prc_spells");
+        return spell >= 0 && spell < t.RowCount && (Hex(t.Get(spell, "Descriptor")) & 0x10000) != 0;
+    }
+
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell)
@@ -147,9 +158,12 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
-        int extra = SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0);
+        int extra = SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
+            + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell));
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
-        return RollSave(w, target, save, dc, saveType, versus, extra: extra);
+        int result = RollSave(w, target, save, dc, saveType, versus, extra: extra);
+        if (result == SaveSucceeded) Combat.ForkPsiClassRules.Withstood(w, c, save, dc, versus, spell);
+        return result;
     }
 
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
@@ -182,7 +196,7 @@ public static partial class CreatureRules
         }
         dc = Math.Clamp(dc, 1, 255);
         int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target)
-            + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus);
+            + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus) + LucidBuffer(w, target, saveType == NwRules.SaveTypeMind);
         if (target is Creature saver) bonus += ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
@@ -192,6 +206,12 @@ public static partial class CreatureRules
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} 重掷 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        }
+        if (!ok && roll != 1 && target is Creature insight && ForkOnceBonus.TakeAfter(w, insight, ForkOnceBonus.Save, dc - roll - bonus) is var after and > 0)
+        {
+            bonus += after;
+            ok = true;
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         return ok ? SaveSucceeded : SaveFailed;
@@ -204,6 +224,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
+        rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         var skills = w.Resources.TwoDA("skills");
@@ -218,7 +239,7 @@ public static partial class CreatureRules
     static void Feedback(World w, GameObject target, GameObject? versus, string text)
     {
         if (w.Output == null) return;
-        if (target is Creature { IsPC: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SavingThrow);
-        if (versus is Creature { IsPC: true } other && other != target) w.Output.SendFeedback(other, text, FeedbackKind.SavingThrow);
+        if (target is Creature { HasPlayer: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SavingThrow);
+        if (versus is Creature { HasPlayer: true } other && other != target) w.Output.SendFeedback(other, text, FeedbackKind.SavingThrow);
     }
 }

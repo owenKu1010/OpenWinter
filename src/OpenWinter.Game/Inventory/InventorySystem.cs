@@ -144,7 +144,12 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         if (holder.Id == 0) return;
         // Inventory grid: check stored positions once per holder, then give new arrivals a cell.
-        if (_gridChecked.Add(holder.Id)) ArrangeLoaded(holder);
+        if (_gridChecked.Add(holder.Id))
+        {
+            ArrangeLoaded(holder);
+            // Saved under other rules with something beside a weapon that now takes both hands: put away as it loads.
+            if (holder is Creature loaded) Combat.TwoHandedWeapons.FreeOffHand(_world, loaded);
+        }
         else if (InventoryList(holder) is { } items && items.Any(i => i.InvX < 0 && !i.IsDestroyed)) PlaceUnplaced(holder);
         if (holder is Store store) RecordStorePages(store);
         if (holder is Creature c)
@@ -396,6 +401,7 @@ public sealed partial class InventorySystem : IWorldSystem
             {
                 c.Equipment.Remove(EquipSlot.Bit(slot));
                 PropertyEffects(c, item, slot, applied: false);
+                if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
                 if (slot == 4) RemoveDefaultAmmo(c);
                 EquipmentChanged(c, item, -1);
                 FireUnequip(c, item, slot);
@@ -490,7 +496,7 @@ public sealed partial class InventorySystem : IWorldSystem
             string sound = Rules.InventorySound(item);
             _world.Destroy(item);
             AddGold(gc, stack);
-            if (gc.IsPC && oldOwner != newOwner) _world.Output?.Notify("item-acquired", gc, new { item = item.Id, sound }, gc);
+            if (gc.HasPlayer && oldOwner != newOwner) _world.Output?.Notify("item-acquired", gc, new { item = item.Id, sound }, gc);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             arrival.After(true);
             return null;
@@ -721,6 +727,7 @@ public sealed partial class InventorySystem : IWorldSystem
         item.Possessor = c.Id;
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
             _world.RunEvent(_world.Module, "Mod_OnPlrEqItm",
@@ -776,6 +783,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));
         PropertyEffects(c, item, slot, applied: false);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         if (slot == 4) RemoveDefaultAmmo(c);
         c.Inventory.Add(item);
         item.Possessor = c.Id;
@@ -825,7 +833,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (amount == 0) return;
         c.Gold = (int)Math.Clamp((long)c.Gold + amount, 0, int.MaxValue);
         Changed(c);
-        if (c.IsPC) _world.Output?.Notify("gold-changed", c, new { gold = c.Gold, delta = amount }, c);
+        if (c.HasPlayer) _world.Output?.Notify("gold-changed", c, new { gold = c.Gold, delta = amount }, c);
     }
 
     // ------------------------------------------------------------------ events

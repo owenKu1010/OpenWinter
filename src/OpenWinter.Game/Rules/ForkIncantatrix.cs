@@ -78,7 +78,7 @@ public static class ForkIncantatrix
 
     static void Say(World w, Creature c, string text)
     {
-        if (c.IsPC) w.Output?.SendMessage(c, text);
+        if (c.HasPlayer) w.Output?.SendMessage(c, text);
     }
 
     // ------------------------------------------------------------------ instant metamagic

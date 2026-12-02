@@ -12,8 +12,10 @@ namespace OpenWinter.Game.Combat;
 /// The Kensai (Complete Warrior 49-52; a fork addition). A signature weapon carries its powers as item properties tagged
 /// <see cref="PowerTag"/>, which work only in its owner's hands; bare hands keep theirs on the creature. The abilities a
 /// weapon can be given are rows of fork_kensai.2da: Cost (as an enhancement bonus), Kind (0 any weapon, 1 melee, 2 melee that cuts
-/// or pierces, 3 melee that cuts, 4 melee that bludgeons), Align (1 not for evil owners, 2 not for good ones), Group (abilities of
-/// a group replace one another), Type/SubType/CostValue/Param (an item property, Type -1 for none) and Flag (what the engine does itself).
+/// or pierces, 3 melee that cuts, 4 melee that bludgeons, 5 ranged), Align (the wielder it gives a negative level to: 1 evil, 2 good,
+/// 3 chaotic, 4 lawful), Group (abilities of a group replace one another), Type/SubType/CostValue/Param (an item property, Type -1
+/// for none), Flag (what the engine does itself) and Element/Die (the dice a burst or thundering weapon adds to a critical).
+/// Natural weapons (fists, or one kind of creature weapon) keep their powers on the creature.
 /// Every ability works only while the Kensai is lawful (an alignment that has changed breaks the oath).
 /// </summary>
 public static class KensaiRules
@@ -21,13 +23,32 @@ public static class KensaiRules
     public const int FeatSignature = 27290, FeatProjection = 27292, FeatWithstand = 27293, FeatWarlord = 27295;
     public const string PowerTag = "ZH_KENSAI", InstillTag = "ZH_Instill:";
     const string OwnerLocal = "ZH_KS_OWNER", EnhLocal = "ZH_KS_ENH", AbilLocal = "ZH_KS_ABIL", ItemLocal = "ZH_KS_ITEM", Other = "2";
-    const string Fists = "fists", Table = "fork_kensai";
-    const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40;
-    public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5;
+    /// <summary>Bane's creature type (racial type + 1), on the weapon or the creature like the other powers.</summary>
+    const string BaneLocal = "ZH_KS_BANE";
+    /// <summary>What the script asks about: the natural weapon to imbue (its base item; 0 for the main hand or fists) and bane's type (+1).</summary>
+    public const string TargetLocal = "ZH_KS_TARGET", BanePickLocal = "ZH_KS_BANE_PICK";
+    /// <summary>The player's choices: 1 suppresses merciful; Withstand 0 takes the likelier, 1 always Concentration, 2 never.</summary>
+    public const string MercyOffLocal = "ZH_KS_MERCY_OFF", WithstandLocal = "ZH_KS_WITHSTAND";
+    public const string MisalignedTag = "ZH_KS_MISALIGNED";
+    const string Fists = "fists", Natural = "nat:", Table = "fork_kensai";
+    const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40, BaneBonus = 2, PhysicalRow = 4, TwoD6 = 10;
+    public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5, FlagThundering = 6, FlagVicious = 7,
+        FlagMerciful = 8, FlagDistance = 9, FlagSeeking = 10, FlagBane = 11, FlagDefending = 12, FlagBrilliant = 13, FlagMightyCleaving = 14,
+        FlagKiFocus = 15, FlagSpellStoring = 16;
+    /// <summary>
+    /// The player's choices for the newer abilities: how much enhancement defending moves to AC; 1 to catch the next spell cast at the
+    /// Kensai in a spell storing weapon; 1 to hold the stored spell instead of letting it go on the next hit.
+    /// </summary>
+    public const string DefendLocal = "ZH_KS_DEFEND", StoringLocal = "ZH_KS_STORING", HoldLocal = "ZH_KS_STORE_HOLD";
+    /// <summary>The stored spell (its row + 1, 0 for none), on the weapon or, for fists or natural weapons, the creature.</summary>
+    public const string StoredLocal = "ZH_KS_SP_ID";
+    const string StoredLevel = "ZH_KS_SP_CL", StoredMeta = "ZH_KS_SP_META", StoredClass = "ZH_KS_SP_CLASS", StoredSpellLevel = "ZH_KS_SP_LVL",
+        StoredDc = "ZH_KS_SP_DC";
+    const int MaxStoredLevel = 3;
 
     /// <summary>Why a weapon can't be given a power, as a negative price (the script's message number).</summary>
     public const int NotKensai = -1, NoFocus = -2, WrongWeapon = -3, LevelLimit = -4, HasIt = -5, NeedsEnhancement = -6, EnhancementLimit = -7,
-        NoExperience = -8, WrongAlignment = -9;
+        NoExperience = -8, WrongAlignment = -9, NotMasterwork = -10, NoBaneType = -11;
 
     static bool Lawful(Creature c) => CreatureRules.LawChaos(c.LawfulChaotic) == NwRules.AlignLawful;
 
@@ -61,23 +82,33 @@ public static class KensaiRules
         weapon != null && weapon.Locals.Strings.GetValueOrDefault(OwnerLocal) is { Length: > 0 } owner && Has(w, c, FeatSignature)
         && owner == Uuid(w, c) && (Chosen(c) is not { Length: > 0 } chosen || chosen == Uuid(w, weapon));
 
-    static bool FistsChosen(World w, Creature c) => Chosen(c) == Fists && Has(w, c, FeatSignature);
+    /// <summary>Fists or a kind of natural weapon is the signature weapon (its powers sit on the creature).</summary>
+    static bool BodyChosen(World w, Creature c) => (Chosen(c) == Fists || Chosen(c).StartsWith(Natural, StringComparison.Ordinal)) && Has(w, c, FeatSignature);
+
+    static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
+        || i.Template.GetString("TemplateResRef").StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>An unarmed strike, also as PRC8 makes one (a creature weapon it puts on the character).</summary>
-    static bool Unarmed(AttackContext a) => a.Weapon == null ? !a.Ranged
-        : a.CreatureWeapon && (a.Weapon.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
-            || a.Weapon.Template.GetString("TemplateResRef").StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase));
+    static bool Unarmed(AttackContext a) => a.Weapon == null ? !a.Ranged : a.CreatureWeapon && PrcUnarmed(a.Weapon);
 
-    /// <summary>What the fists' powers add to an unarmed strike.</summary>
+    /// <summary>The natural weapon an attack strikes with, as the signature weapon names it ("" for a manufactured one).</summary>
+    static string BodyId(AttackContext a) => Unarmed(a) ? Fists : a.CreatureWeapon && a.Weapon != null ? Natural + a.Weapon.BaseItem : "";
+
+    static bool BodyStrikes(AttackContext a) => BodyId(a) is { Length: > 0 } id && Chosen(a.Attacker) == id && Has(a.World, a.Attacker, FeatSignature);
+
+    /// <summary>What the powers of fists or natural weapons add to a blow with them.</summary>
     public static IEnumerable<ItemProperty> FistProperties(AttackContext a) =>
-        Unarmed(a) && FistsChosen(a.World, a.Attacker)
-            ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), 2) : [];
+        BodyStrikes(a) ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), FistInt(a.Attacker, BaneLocal), FistInt(a.Attacker, EnhLocal)) : [];
 
     static TwoDA Abilities(World w) => w.Resources.TwoDA(Table);
 
     static bool HasRow(int mask, int row) => (mask & (1 << row)) != 0;
 
-    static IEnumerable<ItemProperty> Powers(World w, int enhancement, int mask, int critMultiplier)
+    /// <summary>
+    /// The item properties of the powers. Bane (<paramref name="bane"/> a racial type + 1) is an enhancement bonus two higher than
+    /// <paramref name="weaponEnhancement"/> (the weapon's best) and 2d6 more damage against that type.
+    /// </summary>
+    static IEnumerable<ItemProperty> Powers(World w, int enhancement, int mask, int bane, int weaponEnhancement)
     {
         if (enhancement > 0) yield return Property(w, CombatK.IpEnhancement, -1, enhancement, -1);
         var t = Abilities(w);
@@ -86,9 +117,11 @@ public static class KensaiRules
             if (!HasRow(mask, i)) continue;
             if (t.GetInt(i, "Type", -1) is >= 0 and var type)
                 yield return Property(w, type, t.GetInt(i, "SubType", -1), t.GetInt(i, "CostValue", -1), t.GetInt(i, "Param", -1));
-            // A burst adds dice to a critical: one ten-sided die, and one more for each step of the multiplier above x2.
-            if (t.GetInt(i, "Flag", 0) == FlagBurst)
-                yield return Property(w, CombatK.IpMassiveCriticals, -1, critMultiplier >= 4 ? 55 : critMultiplier == 3 ? 13 : 9, -1);
+            if (t.GetInt(i, "Flag", 0) == FlagBane && bane > 0)
+            {
+                yield return Property(w, CombatK.IpEnhancementVsRace, bane - 1, Math.Max(enhancement, weaponEnhancement) + BaneBonus, -1);
+                yield return Property(w, CombatK.IpDamageVsRace, bane - 1, TwoD6, PhysicalRow);
+            }
         }
     }
 
@@ -142,9 +175,23 @@ public static class KensaiRules
     /// The weapon a ritual works on: the one in the main hand, or bare hands. False for what can't be a signature weapon
     /// (a shield or tool in the main hand, a stack of throwing weapons).
     /// </summary>
-    static bool Weapon(World w, Creature c, out Item? item, out WeaponStats stats)
+    static bool Weapon(World w, Creature c, out Item? item, out WeaponStats stats) => Weapon(w, c, out item, out stats, out _);
+
+    /// <summary>
+    /// Also the natural weapons the script asked about (<see cref="TargetLocal"/>, with the main hand empty): the first of them in
+    /// <paramref name="item"/> and how many the creature has in <paramref name="natural"/> (0 for a manufactured weapon or fists).
+    /// </summary>
+    static bool Weapon(World w, Creature c, out Item? item, out WeaponStats stats, out int natural)
     {
         item = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
+        natural = 0;
+        if (item == null && Int(c, TargetLocal) is > 0 and var baseItem)
+        {
+            foreach (int slot in new[] { EquipSlot.CreatureLeft, EquipSlot.CreatureRight, EquipSlot.CreatureBite })
+                if (c.Equipment.GetValueOrDefault(slot) is { } n && n.BaseItem == baseItem && !PrcUnarmed(n)) { item ??= n; natural++; }
+            stats = Rules(w).Stats(item);
+            return item != null;
+        }
         stats = Rules(w).Stats(item);
         return item == null || Rules(w).IsWeapon(item) && item.StackSize <= 1;
     }
@@ -152,26 +199,37 @@ public static class KensaiRules
     static bool Fits(WeaponStats s, int kind)
     {
         bool cuts = s.Type is 3 or 4, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5;
+        if (kind == 5) return s.Ranged;
         return kind == 0 || !s.Ranged && kind switch { 1 => true, 2 => cuts || pierces, 3 => cuts, 4 => bludgeons, _ => false };
     }
+
+    /// <summary>The name the signature weapon goes by: fists, a kind of natural weapon, or the item.</summary>
+    static string Id(World w, Item? item, int natural) => item == null ? Fists : natural > 0 ? Natural + item.BaseItem : Uuid(w, item);
 
     /// <summary>
     /// The state a choice leads to, and its price in experience (or why it isn't possible). Choice 0 raises the enhancement
     /// bonus by one, n adds row n-1 of the table.
     /// </summary>
-    static int Plan(World w, Creature c, int choice, out Item? item, out int enhancement, out int mask)
+    static int Plan(World w, Creature c, int choice, out Item? item, out int enhancement, out int mask) =>
+        Plan(w, c, choice, out item, out enhancement, out mask, out _, out _);
+
+    static int Plan(World w, Creature c, int choice, out Item? item, out int enhancement, out int mask, out int bane, out int natural)
     {
-        enhancement = mask = 0;
-        bool usable = Weapon(w, c, out item, out var stats);
+        enhancement = mask = bane = 0;
+        bool usable = Weapon(w, c, out item, out var stats, out natural);
         int level = Level(w, c, FeatSignature);
         if (level <= 0) return NotKensai;
         if (!usable) return WrongWeapon;
         if (!Rules(w).HasWeaponFeat(c, stats, WeaponFeat.Focus)) return NoFocus;
+        // A manufactured weapon has to be masterwork at least (a magic one is).
+        if (item != null && natural == 0 && ForkClassRules.Pnp(w) && !OccultSlayerRules.IsMasterwork(w, item)) return NotMasterwork;
         var weapon = item;
-        if (item == null ? Chosen(c) == Fists : IsSignature(w, c, item))
+        bool body = item == null || natural > 0;
+        if (body ? Chosen(c) == Id(w, item, natural) : IsSignature(w, c, item))
         {
-            enhancement = item == null ? FistInt(c, EnhLocal) : Int(item, EnhLocal);
-            mask = item == null ? FistInt(c, AbilLocal) : Int(item, AbilLocal);
+            enhancement = body ? FistInt(c, EnhLocal) : Int(item!, EnhLocal);
+            mask = body ? FistInt(c, AbilLocal) : Int(item!, AbilLocal);
+            bane = body ? FistInt(c, BaneLocal) : Int(item!, BaneLocal);
         }
         int nativeEnhancement = Native(w, weapon, 0).Enhancement;
         int Total(int e, int m) => Math.Max(e, nativeEnhancement) + MaskCost(w, m) + Native(w, weapon, m).Abilities;
@@ -189,8 +247,11 @@ public static class KensaiRules
             if (HasRow(mask, row)) return HasIt;
             if (Math.Max(enhancement, nativeEnhancement) < 1) return NeedsEnhancement;
             if (!Fits(stats, t.GetInt(row, "Kind", 0))) return WrongWeapon;
-            int side = CreatureRules.GoodEvil(c.GoodEvil), barred = t.GetInt(row, "Align", 0);
-            if (barred == 1 && side == NwRules.AlignEvil || barred == 2 && side == NwRules.AlignGood) return WrongAlignment;
+            if (t.GetInt(row, "Flag", 0) == FlagBane)
+            {
+                bane = Int(c, BanePickLocal);
+                if (bane <= 0) return NoBaneType;
+            }
             int group = t.GetInt(row, "Group", 0);
             for (int i = 0; i < t.RowCount; i++)
             {
@@ -204,8 +265,9 @@ public static class KensaiRules
         int after = Total(enhancement, mask);
         if (after > level) return LevelLimit;
         int price = XpPerSquare * (after * after - before * before);
-        // Both hands are imbued, and each natural weapon costs a tenth more.
+        // Every natural weapon of the kind is imbued, each a tenth more: both hands, two claws, one bite.
         if (item == null) price = price * 12 / 10;
+        else if (natural > 0) price = price * (10 + natural) / 10;
         return c.Experience - price < CreatureRules.XPForLevel(w, c.TotalLevel) ? NoExperience : price;
     }
 
@@ -215,16 +277,18 @@ public static class KensaiRules
     /// <summary>The end of the ritual: pays the price and gives the power. The old signature weapon, if another, loses its own.</summary>
     public static int Imbue(World w, Creature c, int choice)
     {
-        int price = Plan(w, c, choice, out var item, out int enhancement, out int mask);
+        int price = Plan(w, c, choice, out var item, out int enhancement, out int mask, out int bane, out int natural);
         if (price < 0) return price;
         CreatureRules.SetXP(w, c, c.Experience - price);
-        string id = item == null ? Fists : Uuid(w, item);
+        string id = Id(w, item, natural);
         if (Chosen(c) is { Length: > 0 } old && old != id) Forsake(w, c, old);
         Remember(c, ItemLocal, id);
-        if (item == null)
+        if (item == null || natural > 0)
         {
             Remember(c, EnhLocal, enhancement);
             Remember(c, AbilLocal, mask);
+            Remember(c, BaneLocal, bane);
+            Wielded(w, c);
             return price;
         }
         // Another Kensai's weapon, or one this Kensai has left: what it had is gone.
@@ -232,10 +296,12 @@ public static class KensaiRules
         item.Locals.Strings[OwnerLocal] = Uuid(w, c);
         item.Locals.Ints[EnhLocal] = enhancement;
         item.Locals.Ints[AbilLocal] = mask;
+        item.Locals.Ints[BaneLocal] = bane;
         item.Properties.RemoveAll(p => IsPower(p) && !ForkClassRules.OnOtherEnd(p));
-        item.Properties.AddRange(Powers(w, enhancement, mask, Rules(w).Stats(item).CritMult));
+        item.Properties.AddRange(Powers(w, enhancement, mask, bane, Native(w, item, 0).Enhancement));
         item.Reprice();
         w.MarkChanged(item);
+        Wielded(w, c);
         return price;
     }
 
@@ -253,10 +319,12 @@ public static class KensaiRules
 
     static void Forsake(World w, Creature c, string old)
     {
-        if (old == Fists)
+        if (old == Fists || old.StartsWith(Natural, StringComparison.Ordinal))
         {
             Remember(c, EnhLocal, 0);
             Remember(c, AbilLocal, 0);
+            Remember(c, BaneLocal, 0);
+            Remember(c, StoredLocal, 0);
         }
         else if (w.System<PersistenceSystem>().ByUuid(old) is Item item) Clear(w, item);
     }
@@ -265,7 +333,7 @@ public static class KensaiRules
     {
         item.Properties.RemoveAll(IsPower);
         item.Locals.Strings.Remove(OwnerLocal);
-        foreach (var name in new[] { EnhLocal, AbilLocal, EnhLocal + Other, AbilLocal + Other }) item.Locals.Ints.Remove(name);
+        foreach (var name in new[] { EnhLocal, AbilLocal, BaneLocal, EnhLocal + Other, AbilLocal + Other, StoredLocal }) item.Locals.Ints.Remove(name);
         item.Reprice();
         w.MarkChanged(item);
     }
@@ -282,8 +350,8 @@ public static class KensaiRules
         }
     }
 
-    /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
-    static bool Flagged(AttackContext a, int flag)
+    /// <summary>The abilities (table rows) of what this attack strikes with.</summary>
+    static int Mask(AttackContext a)
     {
         var w = a.World;
         int mask = 0;
@@ -292,9 +360,12 @@ public static class KensaiRules
             mask = Int(a.Weapon!, ForkClassRules.OtherEndStrikes(w, a.Attacker, a.Weapon!, a.OffHand, a.ExtraAttack) ? AbilLocal + Other : AbilLocal);
             if (!ForkClassRules.Pnp(w)) mask |= Int(a.Weapon!, AbilLocal + Other);
         }
-        else if (Unarmed(a) && FistsChosen(w, a.Attacker)) mask = FistInt(a.Attacker, AbilLocal);
-        return HasFlag(w, mask, flag);
+        else if (BodyStrikes(a)) mask = FistInt(a.Attacker, AbilLocal);
+        return mask;
     }
+
+    /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
+    static bool Flagged(AttackContext a, int flag) => HasFlag(a.World, Mask(a), flag);
 
     static bool HasFlag(World w, int mask, int flag)
     {
@@ -307,13 +378,183 @@ public static class KensaiRules
     /// <summary>Speed: one more attack with the weapon in a round; it doesn't add to haste.</summary>
     public static bool Speed(World w, Creature c, Item? main)
     {
-        if (main == null) return FistsChosen(w, c) && HasFlag(w, FistInt(c, AbilLocal), FlagSpeed);
+        if (main == null) return BodyChosen(w, c) && HasFlag(w, FistInt(c, AbilLocal), FlagSpeed);
         return IsSignature(w, c, main) && HasFlag(w, Int(main, AbilLocal), FlagSpeed);
     }
 
     public static bool Vorpal(AttackOutcome o) => o.Roll == 20 && o.Critical && !o.CriticalImmune && Flagged(o.Context, FlagVorpal);
 
     public static bool Wounds(AttackContext a) => Flagged(a, FlagWounding);
+
+    /// <summary>Seeking (DMG 225): a ranged attack's miss chances don't apply.</summary>
+    public static bool Seeks(AttackContext a) => a.Ranged && Flagged(a, FlagSeeking);
+
+    /// <summary>Distance (DMG 224): the range increment is doubled.</summary>
+    public static bool Distant(AttackContext a) => a.Ranged && Flagged(a, FlagDistance);
+
+    /// <summary>Merciful (DMG 225): the blow's damage is nonlethal, unless the Kensai has suppressed it.</summary>
+    public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && Int(a.Attacker, MercyOffLocal) == 0;
+
+    /// <summary>Vicious (DMG 226): a melee hit also deals 1d6 to the wielder.</summary>
+    public static bool Vicious(AttackContext a) => !a.Ranged && Flagged(a, FlagVicious);
+
+    /// <summary>Thundering (DMG 226): a critical deafens for good unless the target makes a DC 14 Fortitude save.</summary>
+    public static bool Thunders(AttackContext a) => Flagged(a, FlagThundering);
+
+    /// <summary>The signature weapon the creature holds in its main hand, or fists or natural weapons (null item) when that is it, if it has the ability.</summary>
+    static bool Holds(World w, Creature c, int flag, out Item? item)
+    {
+        item = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
+        if (item != null) return IsSignature(w, c, item) && HasFlag(w, Int(item, AbilLocal) | (ForkClassRules.Pnp(w) ? 0 : Int(item, AbilLocal + Other)), flag);
+        return BodyChosen(w, c) && HasFlag(w, FistInt(c, AbilLocal), flag);
+    }
+
+    /// <summary>
+    /// Defending (DMG 225): the enhancement the Kensai has moved to AC (<see cref="DefendLocal"/>), no more than the weapon has. It
+    /// comes off this attack's enhancement bonus.
+    /// </summary>
+    public static int Defended(AttackContext a, int enhancement) =>
+        !a.Ranged && enhancement > 0 && Flagged(a, FlagDefending) ? Math.Min(enhancement, Math.Max(0, Int(a.Attacker, DefendLocal))) : 0;
+
+    /// <summary>The AC a defending signature weapon in hand gives its wielder: a bonus that stacks with all others.</summary>
+    public static int DefendingBonus(World w, Creature c)
+    {
+        int want = Int(c, DefendLocal);
+        if (want <= 0 || !Holds(w, c, FlagDefending, out var item)) return 0;
+        int enhancement = item == null ? FistInt(c, EnhLocal) : Math.Max(Int(item, EnhLocal), Native(w, item, 0).Enhancement);
+        return Math.Min(want, enhancement);
+    }
+
+    /// <summary>Brilliant energy (DMG 224): armour and shield bonuses don't count against it.</summary>
+    public static bool Brilliant(AttackContext a) => Flagged(a, FlagBrilliant);
+
+    /// <summary>A brilliant energy weapon can't harm undead, constructs or objects.</summary>
+    public static bool HarmsNothing(AttackContext a) =>
+        Brilliant(a) && (a.Target is not Creature t || t.Race is NwRules.RacialTypeUndead or CombatK.RaceConstruct);
+
+    /// <summary>Mighty cleaving (DMG 225): one more Cleave a round.</summary>
+    public static int ExtraCleaves(World w, Creature c) => Holds(w, c, FlagMightyCleaving, out _) ? 1 : 0;
+
+    /// <summary>Ki focus (DMG 225): ki attacks (Stunning Fist, Quivering Palm, ki strike) go through the weapon as through a fist.</summary>
+    public static bool KiFocused(AttackContext a) => !a.Ranged && Flagged(a, FlagKiFocus);
+
+    static int StoreInt(Creature c, Item? item, string name) => item != null ? Int(item, name) : FistInt(c, name);
+
+    static void StoreSet(World w, Creature c, Item? item, string name, int value)
+    {
+        if (item == null) { Remember(c, name, value); return; }
+        item.Locals.Ints[name] = value;
+        w.MarkChanged(item);
+    }
+
+    /// <summary>A spell anyone can aim at a creature (not personal, not only a spot).</summary>
+    static bool AimsAtCreatures(World w, int spell)
+    {
+        var t = w.Resources.TwoDA("spells");
+        if (t.Get(spell, "Range") == "P") return false;
+        var target = t.Get(spell, "TargetType");
+        return target.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(target.AsSpan(2), System.Globalization.NumberStyles.HexNumber, null, out int bits) && (bits & 2) != 0;
+    }
+
+    /// <summary>
+    /// Spell storing (DMG 225): with <see cref="StoringLocal"/> set, a spell of 3rd level or lower that can target a creature, cast at a
+    /// Kensai holding an empty spell storing weapon, goes into the weapon instead of taking effect: its caster level, metamagic and
+    /// DC are the caster's. True when it was caught (the impact script doesn't run).
+    /// </summary>
+    public static bool Stores(World w, GameObject caster, SpellCastInfo info)
+    {
+        if (info.FeatId >= 0 || w.Get(info.Target) is not Creature c || Int(c, StoringLocal) == 0) return false;
+        if (!Holds(w, c, FlagSpellStoring, out var item) || StoreInt(c, item, StoredLocal) > 0) return false;
+        int level = info.SpellLevel >= 0 ? info.SpellLevel : w.Resources.TwoDA("spells").GetInt(info.SpellId, "Innate");
+        if (level > MaxStoredLevel || !AimsAtCreatures(w, info.SpellId)) return false;
+        StoreSet(w, c, item, StoredLocal, info.SpellId + 1);
+        StoreSet(w, c, item, StoredLevel, info.CasterLevel);
+        StoreSet(w, c, item, StoredMeta, info.MetaMagicCast);
+        StoreSet(w, c, item, StoredClass, info.ClassType);
+        StoreSet(w, c, item, StoredSpellLevel, level);
+        StoreSet(w, c, item, StoredDc, CreatureRules.SpellSaveDC(w, caster));
+        c.Locals.Ints.Remove(StoringLocal);
+        ForkManeuvers.Tell(w, c, "The spell is stored in your weapon.");
+        if (caster != c && caster is Creature other) ForkManeuvers.Tell(w, other, "The spell is stored in the weapon.");
+        return true;
+    }
+
+    /// <summary>
+    /// A melee hit with a spell storing weapon lets its spell go at the creature struck, unless the Kensai holds it
+    /// (<see cref="HoldLocal"/>): the cast, or null.
+    /// </summary>
+    public static SpellCastInfo? Release(AttackContext a)
+    {
+        var w = a.World;
+        if (a.Ranged || a.Target is not Creature t || !Flagged(a, FlagSpellStoring) || Int(a.Attacker, HoldLocal) != 0) return null;
+        var item = IsSignature(w, a.Attacker, a.Weapon) ? a.Weapon : null;
+        int spell = StoreInt(a.Attacker, item, StoredLocal) - 1;
+        if (spell < 0) return null;
+        var info = new SpellCastInfo
+        {
+            SpellId = spell, CasterLevel = StoreInt(a.Attacker, item, StoredLevel), MetaMagic = StoreInt(a.Attacker, item, StoredMeta),
+            ClassType = StoreInt(a.Attacker, item, StoredClass), SpellLevel = StoreInt(a.Attacker, item, StoredSpellLevel),
+            SaveDC = StoreInt(a.Attacker, item, StoredDc), Target = t.Id, TargetLocation = t.Location,
+        };
+        StoreSet(w, a.Attacker, item, StoredLocal, 0);
+        ForkManeuvers.Tell(w, a.Attacker, "Your weapon lets its stored spell go.");
+        return info;
+    }
+
+    /// <summary>
+    /// The dice of the powers that aren't multiplied: merciful 1d6, vicious 2d6 (both like the weapon's own damage), and on a
+    /// critical a burst's or thundering weapon's dice of its element, one die for x2, two for x3, three for x4 (DMG 224-226).
+    /// </summary>
+    public static void ExtraDamage(AttackContext a, DamageRoll d, int baseType, bool critical, int multiplier)
+    {
+        int mask = Mask(a);
+        if (mask == 0) return;
+        var w = a.World;
+        if (HasFlag(w, mask, FlagMerciful) && Int(a.Attacker, MercyOffLocal) == 0) d.Add(baseType, a.Dice.Roll(1, 6));
+        if (!a.Ranged && HasFlag(w, mask, FlagVicious)) d.Add(baseType, a.Dice.Roll(2, 6));
+        if (!critical || multiplier < 2) return;
+        var t = Abilities(w);
+        for (int i = 0; i < t.RowCount; i++)
+            if (HasRow(mask, i) && t.GetInt(i, "Flag", 0) is FlagBurst or FlagThundering && t.GetInt(i, "Element", 0) is > 0 and var element)
+                d.Add(element, a.Dice.Roll(multiplier - 1, Math.Max(1, t.GetInt(i, "Die", 10))));
+    }
+
+    /// <summary>
+    /// A holy, unholy, axiomatic or anarchic signature weapon gives its wielder a negative level while held when the wielder is of
+    /// the alignment it opposes (DMG 225): an effect tagged <see cref="MisalignedTag"/>, renewed when the hands change.
+    /// </summary>
+    public static void Wielded(World w, Creature c)
+    {
+        if (Chosen(c).Length == 0 && !c.Effects.Any(e => e.Tag == MisalignedTag)) return;
+        int levels = 0;
+        var t = Abilities(w);
+        void Count(int mask)
+        {
+            for (int i = 0; i < t.RowCount; i++)
+                if (HasRow(mask, i) && t.GetInt(i, "Align", 0) switch
+                    {
+                        1 => CreatureRules.GoodEvil(c.GoodEvil) == NwRules.AlignEvil,
+                        2 => CreatureRules.GoodEvil(c.GoodEvil) == NwRules.AlignGood,
+                        3 => CreatureRules.LawChaos(c.LawfulChaotic) == NwRules.AlignChaotic,
+                        4 => CreatureRules.LawChaos(c.LawfulChaotic) == NwRules.AlignLawful,
+                        _ => false,
+                    }) { levels++; return; }
+        }
+        foreach (int slot in new[] { EquipSlot.RightHand, EquipSlot.LeftHand })
+            if (c.Equipment.GetValueOrDefault(slot) is { } item && IsSignature(w, c, item))
+                Count(Int(item, AbilLocal) | Int(item, AbilLocal + Other));
+        if (BodyChosen(w, c)) Count(FistInt(c, AbilLocal));
+        var effects = w.System<EffectSystem>();
+        int now = c.Effects.Where(e => e.Tag == MisalignedTag).Sum(e => e.Ints[0]);
+        if (now == levels) return;
+        effects.RemoveWhere(c, e => e.Tag == MisalignedTag);
+        if (levels == 0) return;
+        var k = EffectConstants.Of(w);
+        var drain = new Effect { Type = k["EFFECT_TYPE_NEGATIVELEVEL"], SubType = k.Supernatural, Creator = c.Id, Tag = MisalignedTag };
+        drain.Ints[0] = levels;
+        effects.Apply(drain, k.Permanent, c, 0);
+    }
 
     public static bool Disrupts(AttackContext a) => a.Target is Creature t && t.Race == NwRules.RacialTypeUndead && Flagged(a, FlagDisruption);
 
@@ -353,17 +594,18 @@ public static class KensaiRules
     }
 
     /// <summary>
-    /// Withstand: against a spell that fills an area the Kensai may make a Concentration check for the Reflex save, and
-    /// does when that is the likelier to succeed. Null when the save is rolled as usual.
+    /// Withstand: against a spell that fills an area the Kensai may make a Concentration check for the Reflex save. The player
+    /// chooses (<see cref="WithstandLocal"/>): always, never, or whichever is the likelier to succeed. Null when the save is rolled as usual.
     /// </summary>
     public static int? Withstand(World w, Creature c, int save, int dc, int saveType, GameObject? versus, int spell, int extra)
     {
-        if (save != NwRules.SaveReflex || spell < 0 || !Has(w, c, FeatWithstand) || !AreaSpell(w, spell)) return null;
+        int mode = Int(c, WithstandLocal);
+        if (mode == 2 || save != NwRules.SaveReflex || spell < 0 || !Has(w, c, FeatWithstand) || !AreaSpell(w, spell)) return null;
         if (CreatureRules.ImmunityForSaveType(saveType) is > 0 and var immune && CreatureRules.IsImmune(w, c, immune, versus)) return null;
         var skills = w.System<SkillSystem>();
         int check = Math.Clamp(21 + skills.Bonus(c, SkillIds.Concentration) - dc, 0, 20);
         int reflex = Math.Clamp(21 + CreatureRules.SavingThrow(w, c, save, saveType, versus) + extra - dc, 1, 19);
-        if (check <= reflex) return null;
+        if (mode == 0 && check <= reflex) return null;
         return skills.Check(c, SkillIds.Concentration, dc, versus: versus).Success ? CreatureRules.SaveSucceeded : CreatureRules.SaveFailed;
     }
 
@@ -418,6 +660,18 @@ public static class KensaiRules
     {
         int save = n.PopInt();
         n.Push(n.PopObject() is Creature c ? CreatureRules.BaseSave(n.World, c, save) : 0);
+    }
+
+    /// <summary>KensaiFlag (push the Kensai, then a Flag): 1 when what the ritual works on (the main hand, or the natural weapons asked about) has that power.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "KensaiFlag")]
+    static void FlagCall(Nwnx.NwnxCall n)
+    {
+        int flag = n.PopInt();
+        if (n.PopObject() is not Creature c || !Weapon(n.World, c, out var item, out _, out int natural)) { n.Push(0); return; }
+        bool body = item == null || natural > 0;
+        int mask = body ? (Chosen(c) == Id(n.World, item, natural) ? FistInt(c, AbilLocal) : 0)
+            : IsSignature(n.World, c, item) ? Int(item!, AbilLocal) | Int(item!, AbilLocal + Other) : 0;
+        n.Push(HasFlag(n.World, mask, flag) ? 1 : 0);
     }
 
     /// <summary>KensaiLawful (push the creature): 1 when it still keeps its oath, 2 when not.</summary>

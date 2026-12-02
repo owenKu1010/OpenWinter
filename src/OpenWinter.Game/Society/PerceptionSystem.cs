@@ -27,7 +27,7 @@ namespace OpenWinter.Game.Society;
 /// </summary>
 public sealed class PerceptionSystem : IWorldSystem
 {
-    const string BlindsenseLocal = "OW_BLINDSENSE";
+    public const string BlindsenseLocal = "OW_BLINDSENSE";
 
     public const float Interval = 4f;
     // Native creaturevispc callbacks change within 0.061-0.212s of door commands.
@@ -199,7 +199,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (_creatures.Count == 0) continue;
             _areaCreatures = _creatures;
             bool players = false;
-            foreach (var c in _creatures) if (c.IsPC) { players = true; break; }
+            foreach (var c in _creatures) if (c.HasPlayer) { players = true; break; }
             _due.Clear();
             foreach (var c in _creatures)
             {
@@ -207,7 +207,7 @@ public sealed class PerceptionSystem : IWorldSystem
                 var s = c.Society;
                 int level = _world.EffectiveAILevel(c, players);
                 _world.NoteAILevel(c, level);
-                if (!c.IsPC)
+                if (!c.HasPlayer)
                 {
                     // An NPC's update is due an interval after its last one, by its AI level at the time (a creature
                     // attacked at very low AI is in combat at the normal level, and perceives at the normal pace).
@@ -229,7 +229,7 @@ public sealed class PerceptionSystem : IWorldSystem
             // the order they joined their level (nwserver sched_percept).
             if (_due.Count > 1) _due.Sort(static (a, b) =>
             {
-                int la = a.IsPC ? 4 : a.AILevelNow, lb = b.IsPC ? 4 : b.AILevelNow;
+                int la = a.HasPlayer ? 4 : a.AILevelNow, lb = b.HasPlayer ? 4 : b.AILevelNow;
                 return la != lb ? lb.CompareTo(la) : a.AILevelJoin.CompareTo(b.AILevelJoin);
             });
             // What one update queued with no delay runs before the next one (World.RunEventsBeforeUpdate).
@@ -256,16 +256,21 @@ public sealed class PerceptionSystem : IWorldSystem
     {
         var s = c.Society;
         var area = c.Area;
-        if (area == null || c.IsDestroyed) return;
+        if (area == null || c.IsDestroyed || c.OutOfTime) return;
         if (SocietyService.IsDead(c)) return; // the dead perceive nothing new
-        if (c.IsPC) RefreshDoors(PlayerSightFor(area));
+        if (c.HasPlayer)
+        {
+            RefreshDoors(PlayerSightFor(area));
+            Combat.ForkDeeds.Tick(_world, c);
+            Combat.ForkPsiClassRules.Tick(_world, c);
+        }
         var skills = _world.System<Skills.SkillSystem>();
         if (c.DetectAlertPending) { c.DetectAlertPending = false; c.DetectAlert = true; }
 
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Combat.ForkRogueClassRules.Blindsense(c) * Rules.CreatureRules.FeetToMeters);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -298,9 +303,9 @@ public sealed class PerceptionSystem : IWorldSystem
             bool invisible = InvisibleTo(c, t, trueSeeing);
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
-            bool inSight = c.IsPC ? dist < sight : dist <= sight;
+            bool inSight = c.HasPlayer ? dist < sight : dist <= sight;
             bool lookable = !blind && !invisible && ward == SanctuaryNone && inSight && roomsAllow;
-            bool los = (lookable || wasSeen || wasHeard) && (c.IsPC ? PlayerSees(c, t) : NpcSees(c, t));
+            bool los = (lookable || wasSeen || wasHeard) && (c.HasPlayer ? PlayerSees(c, t) : NpcSees(c, t));
             // Interior and underground areas: behind an obstruction it is heard only along a sound path.
             bool audible = soundAllowed || los;
             bool silenced = Has(t, EffectSilence);
@@ -325,10 +330,10 @@ public sealed class PerceptionSystem : IWorldSystem
             }
             // A player's character doesn't hear an invisible creature, whatever its Move Silently (visual scenes
             // stealthview and stealthself).
-            if (hears && c.IsPC && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
+            if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) is > 0 and var sense
+            if (!hears && roomsAllow && Combat.ForkRogueClassRules.Blindsense(c) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);
@@ -617,8 +622,8 @@ public sealed class PerceptionSystem : IWorldSystem
     public void Ranges(Creature c, out float sight, out float hearing)
     {
         var s = c.Society;
-        int row = c.IsPC ? RangesPlayer : c.PerceptionRange;
-        bool combat = !c.IsPC && c.InCombat;
+        int row = c.HasPlayer ? RangesPlayer : c.PerceptionRange;
+        bool combat = !c.HasPlayer && c.InCombat;
         int key = (row & 0xFF) | ((c.AppearanceType & 0x3FFFFF) << 8) | (combat ? 1 << 30 : 0);
         if (s.RangesRow != key || float.IsNaN(s.SightRange))
         {

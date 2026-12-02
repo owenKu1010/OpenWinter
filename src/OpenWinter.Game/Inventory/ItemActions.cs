@@ -120,7 +120,7 @@ public sealed class PickUpItemAction : ItemAction, IGroundReach
         }
         if (owner is Creature creature)
         {
-            float duration = creature.IsPC ? PlayerDuration : Duration;
+            float duration = creature.HasPlayer ? PlayerDuration : Duration;
             _notice.Update(world, creature, item.Id, duration - _elapsed);
             if ((_elapsed += dt) < duration) return ActionStatus.InProgress;
         }
@@ -157,6 +157,13 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
     bool _started;
     float _elapsed;
     readonly GroundReachNotice _notice = new();
+    /// <summary>
+    /// A script's put-down that was cut short, per creature: ordered again for the same item within the time it takes, it
+    /// goes on from there. PRC8's ForcePutDown (a disarm, a dropped weapon) clears the queue and orders it again every
+    /// second at most, which is less than a put-down takes, so begun anew each time it would never be done.
+    /// </summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameObject, Begun> Interrupted = new();
+    sealed record Begun(uint Item, float Elapsed, double At);
     public override int ActionType => 2; // ACTION_DROPITEM
 
     public bool ReachesWhereItStands(World world, GameObject owner) => GroundReachNotice.Near(owner, Destination);
@@ -190,17 +197,22 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
                 }
             }
             _started = true;
+            if (Destination == null && Interrupted.TryGetValue(owner, out var begun))
+            {
+                Interrupted.Remove(owner);
+                if (begun.Item == ItemId && world.Time - begun.At <= PlayerDuration) _elapsed = begun.Elapsed;
+            }
         }
         if (owner is Creature creature)
         {
-            float duration = creature.IsPC ? PlayerDuration : Duration;
+            float duration = creature.HasPlayer ? PlayerDuration : Duration;
             _notice.Update(world, creature, item.Id, duration - _elapsed);
             if ((_elapsed += dt) < duration) return ActionStatus.InProgress;
         }
         // The original lays a put-down item at facing 0 (east), whichever way its dropper faces (parity/visual,
         // scene grounddrop: dropped facing north, GetFacing 0 and the blade pointing east).
         if (!world.Inventory.Drop(item, Destination ?? owner.Location with { FacingDegrees = 0 }, owner)) return Fail(world, "ActionPutDownItem");
-        if (owner is Creature { IsPC: true } player)
+        if (owner is Creature { HasPlayer: true } player)
         {
             world.Output?.Notify("item-placed", player, new { item = item.Id, sound = world.Inventory.Rules.InventorySound(item) }, player);
             world.Output?.Notify("inventory-open", player, world.Inventory.InventoryView(player), player);
@@ -210,6 +222,7 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
 
     public override void Cancel(World world, GameObject owner)
     {
+        if (_started && Destination == null && _elapsed > 0) Interrupted.AddOrUpdate(owner, new Begun(ItemId, _elapsed, world.Time));
         _walk?.Cancel(world, owner);
         _notice.Cancel(world, owner);
         base.Cancel(world, owner);
