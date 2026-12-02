@@ -304,7 +304,7 @@ public static partial class ProgressionRules
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || NeverTaken(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
