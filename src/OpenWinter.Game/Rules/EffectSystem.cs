@@ -74,6 +74,7 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
+        foreach (var leaf in leaves) ForkReduction.Stamp(_world, leaf);
 
         if (durationType == k.Instant)
         {
@@ -248,6 +249,9 @@ public sealed partial class EffectSystem : IWorldSystem
         // under the tabletop rules it works (ForkTimeStop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
         if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
+            && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form)) return false;
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)
@@ -335,7 +339,10 @@ public sealed partial class EffectSystem : IWorldSystem
         var soft = e.Tag == Nonlethal.DamageTag && !noDamage ? target as Creature : null;
         int before = soft?.CurrentHitPoints ?? 0;
         if (soft != null) soft.CurrentHitPoints = before + 10000;
-        HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId);
+        HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId,
+            // By the book a spell's damage ignores damage reduction (SRD, Damage Reduction), but not immunity or resistance;
+            // the classic game reduces it.
+            traits: e.SpellId >= 0 ? BlowTraits.Spell : null);
         if (soft != null)
         {
             int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);
@@ -491,6 +498,7 @@ public sealed partial class EffectSystem : IWorldSystem
         Unlock(k, e, target);
         // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
         if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
+        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master
@@ -771,6 +779,27 @@ public sealed partial class EffectSystem : IWorldSystem
         OnRemoved(e, target);
         _world.MarkChanged(target);
     }
+
+    /// <summary>
+    /// After loading a save: earlier versions kept a knockdown applied as instant for good and out of the effect
+    /// list, leaving the creature down. Those go; knockdowns a script applied as permanent are listed and stay.
+    /// </summary>
+    public int ClearStuckKnockdowns()
+    {
+        var k = K;
+        int cleared = 0;
+        foreach (var o in _world.AllObjects.ToList())
+            foreach (var e in o.Effects.Where(e => IsStuckKnockdown(k, e)).ToList())
+            {
+                RemoveOnly(o, e);
+                cleared++;
+            }
+        return cleared;
+    }
+
+    /// <summary>A knockdown left by an instant application before those became three-second knockdowns.</summary>
+    public static bool IsStuckKnockdown(EffectConstants k, Effect e) =>
+        e.Type == k.Knockdown && e.Hidden && !e.Innate && e.DurationType == k.Permanent;
 
     /// <summary>Removes every listed effect matching <paramref name="match"/> (with their links). Returns how many effects went.</summary>
     public int RemoveWhere(GameObject target, Func<Effect, bool> match, bool includeHidden = false) =>

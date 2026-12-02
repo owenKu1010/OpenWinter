@@ -26,18 +26,11 @@ public static class LegalCharacterCheck
         if (c.TotalLevel == 0) { errors.Add(new("class", "The character has no class levels.")); return errors; }
         if (history.Count != c.TotalLevel) { errors.Add(new("history", $"The level history has {history.Count} entries for {c.TotalLevel} levels.")); return errors; }
 
-        // Starting scores: stored scores minus the increases and class stat gains of later levels.
-        var start = (int[])c.Abilities.Clone();
-        var classLevels = new Dictionary<int, int>();
-        foreach (var e in history)
-        {
-            int cls = (int)e.GetInt("LvlStatClass");
-            int lvl = classLevels[cls] = classLevels.GetValueOrDefault(cls) + 1;
-            if (e.Has("LvlStatAbility") && e.GetInt("LvlStatAbility") is >= 0 and <= 5) start[e.GetInt("LvlStatAbility")]--;
-            var probe = new Creature();
-            ProgressionRules.ApplyStatGain(w, probe, cls, lvl);
-            for (int a = 0; a < 6; a++) start[a] -= probe.Abilities[a] - 10;
-        }
+        // Starting scores: stored scores minus the increases, class stat gains and Great ability feats of later levels.
+        GreatAbilities.Migrate(w, c);
+        var start = GreatAbilities.StartingScores(w, c, history);
+        foreach (int f in history.SelectMany(e => e.GetList("FeatList")).Select(f => (int)f.GetInt("Feat")).Distinct())
+            if (GreatAbilities.Ability(f) is >= 0 and var great) start[great]--;
         var first = new NewCharacter { Race = c.Race, Abilities = start, Level = new LevelChoice { Class = (int)history[0].GetInt("LvlStatClass") } };
         errors.AddRange(CharacterFactory.AbilityErrors(w, first));
 

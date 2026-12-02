@@ -41,7 +41,7 @@ public static partial class ProgressionRules
     public static bool IsPrestige(World w, int cls)
     {
         int epic = Classes(w).GetInt(cls, "EpicLevel", 0);
-        return epic != -1 && (Classes(w).Get(cls, "PreReqTable").Length > 0 || (cls >= 256 && epic > 0));
+        return epic != -1 && (ForkPnpClassTables.PreReqTable(w, cls).Length > 0 || (cls >= 256 && epic > 0));
     }
     public static int HitDie(World w, int cls) => Math.Max(1, Classes(w).GetInt(cls, "HitDie", 8));
 
@@ -56,7 +56,7 @@ public static partial class ProgressionRules
     public static bool AlignmentAllowed(World w, int cls, int lawChaos, int goodEvil)
     {
         var t = Classes(w);
-        int restrict = t.GetInt(cls, "AlignRestrict"), type = t.GetInt(cls, "AlignRstrctType");
+        var (restrict, type) = ForkPnpClassTables.Alignment(w, cls);   // tabletop rules: ForkPnpAlign* when filled
         if (restrict == 0 || type == 0) return true;
         bool invert = t.GetInt(cls, "InvertRestrict") != 0;
         int lc = CreatureRules.LawChaos(lawChaos), ge = CreatureRules.GoodEvil(goodEvil);
@@ -108,7 +108,7 @@ public static partial class ProgressionRules
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true)
     {
         var errors = new List<RuleError>();
-        var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
+        var t = Sub(w, ForkPnpClassTables.PreReqTable(w, cls));   // tabletop rules: ForkPnpPreReq when filled
         if (t.RowCount == 0) return errors;
         var groups = new Dictionary<string, (bool Met, List<string> Names)>();
         for (int r = 0; r < t.RowCount; r++)
@@ -137,6 +137,9 @@ public static partial class ProgressionRules
                     break;
                 case "SPELL":
                     if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", NeedsSpells(i1)));
+                    break;
+                case "DIVSPELL":
+                    if (HighestSpellLevel(w, c, arcaneOnly: false, divineOnly: true) < i1) errors.Add(new("prereq", NeedsDivine(i1)));
                     break;
                 case "NOBARRED":
                     if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", NeedsSchool));
@@ -230,13 +233,14 @@ public static partial class ProgressionRules
     static string SaveName(int save) => save switch { 1 => "Fortitude", 2 => "Reflex", _ => "Will" };
 
     /// <summary>The highest spell level the creature can cast (has a slot for), or -1.</summary>
-    public static int HighestSpellLevel(World w, Creature c, bool arcaneOnly)
+    public static int HighestSpellLevel(World w, Creature c, bool arcaneOnly, bool divineOnly = false)
     {
         int best = -1;
         foreach (var cc in c.Classes)
         {
             if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
             if (arcaneOnly && Classes(w).GetInt(cc.Class, "Arcane") == 0) continue;
+            if (divineOnly && Classes(w).GetInt(cc.Class, "Arcane") != 0) continue;
             for (int lvl = 9; lvl > best; lvl--)
                 if (CreatureRules.SpellSlots(w, c, cc.Class, lvl) > 0 || (lvl == 0 && CasterTableValue(w, c, cc.Class, 0) >= 0)) { best = lvl; break; }
         }

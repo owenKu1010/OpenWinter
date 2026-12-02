@@ -114,4 +114,71 @@ public class PackageSpellPickTests
         var npc = ProgressionRules.Plan(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: false);
         Assert.Equal(0, npc.Spells.SingleOrDefault()?.PerLevel.GetValueOrDefault(0) ?? 0);
     }
+
+    [DataFact]
+    public void APlayersRecommendedSpellsFillWhatThePackageListLeavesOpen()
+    {
+        // The sorcerer package lists four cantrips; the table gives a fifth at level 2, so the recommended choice
+        // of a player takes any other cantrip instead of leaving the level-up refused.
+        var (w, c) = Npc(NwRules.ClassSorcerer);
+        var choice = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer });
+        var plan = ProgressionRules.Plan(w, c, choice);
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "spells");
+        Assert.Single(choice.Spells[0]);
+        // A creature levelled by its package still keeps to the list.
+        var npc = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: false);
+        Assert.False(npc.Spells.ContainsKey(0));
+    }
+
+    [DataFact]
+    public void APlayerWhoseKnownSpellsWereLostLearnsThemAgainAtTheNextLevel()
+    {
+        // An earlier version emptied a bard's or sorcerer's known spells when the spellbook opened. The save has
+        // nothing left of them, so the next level-up owes what the table gave up to the level before as well.
+        var (w, c) = Npc(NwRules.ClassSorcerer);
+        var sorc = c.Classes.Single();
+        int had0 = ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 1, 0), had1 = ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 1, 1);
+        Assert.Equal(had0, sorc.KnownSpells[0].Count);
+        for (int lvl = 0; lvl < 10; lvl++) sorc.KnownSpells[lvl].Clear();
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = NwRules.ClassSorcerer }, player: true);
+        var pick = plan.Spells.Single();
+        Assert.Equal(ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 2, 0), pick.PerLevel.GetValueOrDefault(0));
+        Assert.Equal(ProgressionRules.KnownCount(w, NwRules.ClassSorcerer, 2, 1), pick.PerLevel.GetValueOrDefault(1));
+        Assert.True(had1 > 0);
+        // The recommended choice fills all of it.
+        var choice = PackageBuilder.Complete(w, c, new LevelChoice { Class = NwRules.ClassSorcerer });
+        Assert.DoesNotContain(ProgressionRules.Plan(w, c, choice).Errors, e => e.Code == "spells");
+        Assert.Equal(pick.PerLevel[1], choice.Spells[1].Count);
+    }
+
+    [DataFact]
+    public void ACharacterWhoseKnownSpellsWereLostPicksThemAgainWithoutALevel()
+    {
+        var (w, c) = Npc(NwRules.ClassSorcerer);
+        var sorc = c.Classes.Single();
+        Assert.Equal(-1, SpellRelearn.OwedClass(w, c));
+        int had0 = sorc.KnownSpells[0].Count, had1 = sorc.KnownSpells[1].Count;
+        for (int lvl = 0; lvl < 10; lvl++) sorc.KnownSpells[lvl].Clear();
+
+        Assert.Equal(NwRules.ClassSorcerer, SpellRelearn.OwedClass(w, c));
+        var pick = SpellRelearn.Owed(w, c, sorc)!;
+        Assert.Equal(had0, pick.PerLevel[0]);
+        Assert.Equal(had1, pick.PerLevel[1]);
+        // Nothing chosen, too few, or a spell off the list: refused, nothing learnt.
+        Assert.NotEmpty(SpellRelearn.Learn(w, c, NwRules.ClassSorcerer, new()));
+        var choice = SpellRelearn.Recommended(w, c, NwRules.ClassSorcerer);
+        var wrong = choice.ToDictionary(k => k.Key, k => k.Value.ToList());
+        wrong[1][0] = pick.Choices[0][0];
+        Assert.Contains(SpellRelearn.Learn(w, c, NwRules.ClassSorcerer, wrong), e => e.Code == "spells");
+        Assert.Empty(sorc.KnownSpells[0]);
+
+        Assert.Empty(SpellRelearn.Learn(w, c, NwRules.ClassSorcerer, choice));
+        Assert.Equal(had0, sorc.KnownSpells[0].Count);
+        Assert.Equal(had1, sorc.KnownSpells[1].Count);
+        Assert.Equal(-1, SpellRelearn.OwedClass(w, c));
+        // A class that learns nothing from a known table is never owed.
+        var (w2, wiz) = Npc(NwRules.ClassWizard);
+        for (int lvl = 0; lvl < 10; lvl++) wiz.Classes.Single().KnownSpells[lvl].Clear();
+        Assert.Equal(-1, SpellRelearn.OwedClass(w2, wiz));
+    }
 }

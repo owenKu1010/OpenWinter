@@ -104,6 +104,7 @@ public static class NativeSaveGame
             BuffInstant = current.BuffInstant,
             NeutralClericsInflict = current.NeutralClericsInflict,
             PnpOffChoice = current.PnpOffChoice,
+            PnpOff2Choice = current.PnpOff2Choice,
             CharGenRoll = current.CharGenRoll,
         };
         var oldPersistence = current.System<PersistenceSystem>();

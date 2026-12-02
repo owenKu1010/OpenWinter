@@ -49,11 +49,11 @@ public sealed partial class CombatSystem
         if (_world.RefusesPvp(c, target)) return BadTarget;
         if (kind == ForkManeuvers.Kind.Feint) return FeintPenalty(target) == null ? "The target can't be feinted." : null;
         if (kind is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun)
-            return target.Size > c.Size + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
+            return target.Size > ManeuverSize(c, kind == ForkManeuvers.Kind.Overrun ? ForkBodyMods.Overrun : ForkBodyMods.BullRush) + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
         if (kind is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush)
-            return ChargeHindrance(c, target) ?? (kind == ForkManeuvers.Kind.ChargeBullRush && target.Size > c.Size + 1 ? "The target is too large." : null);
+            return ChargeHindrance(c, target) ?? (kind == ForkManeuvers.Kind.ChargeBullRush && target.Size > ManeuverSize(c, ForkBodyMods.BullRush) + 1 ? "The target is too large." : null);
         if (kind == ForkManeuvers.Kind.Trip)
-            return target.Size > c.Size + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
+            return target.Size > ManeuverSize(c, ForkBodyMods.Trip) + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
         if (kind == ForkManeuvers.Kind.Grapple) return GrappleRefusal(c, target);
         if (kind == ForkManeuvers.Kind.Disarm)
             return DisarmedItem(target) is not { } held ? "The target holds no weapon." : !target.Disarmable || held.Plot ? "The target can't be disarmed." : null;
@@ -82,7 +82,7 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r || SunderedItem(target, shield) is not { } item) return false;
         var how = TakeScripted();
-        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder);
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder) || SoulknifeRules.Sundering(_world, c);
         // Judged before the sunder itself puts the target in combat: one taken unawares makes none.
         bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
         BeginHostility(c, target);
@@ -172,7 +172,7 @@ public sealed partial class CombatSystem
     /// <summary>+2 for each helper, for the next attack only (one already swung but not landed has had it).</summary>
     public int AidBonus(Creature friend, GameObject foe, bool attack)
     {
-        if (_aids.Count == 0 || !ForkClassRules.Pnp(_world)) return 0;
+        if (_aids.Count == 0 || !ForkManeuvers.On(_world)) return 0;
         GameObject attacker = attack ? friend : foe, target = attack ? foe : friend;
         double swung = TryState(attacker) is { LastAttack: { Pending: true, Landed: false } last } s && last.Context.Target == target
             ? s.LastSwingAt : double.NegativeInfinity;
@@ -194,7 +194,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool AidSkill(Creature c, Creature friend)
     {
-        if (c == friend || !Friendly(c, friend) || !ForkClassRules.Pnp(_world)) return false;
+        if (c == friend || !Friendly(c, friend) || !ForkManeuvers.On(_world)) return false;
         _skillAids.RemoveAll(a => a.Helper == c.Id || _world.Time - a.Since >= SkillAidSeconds);
         _skillAids.Add((c.Id, friend.Id, _world.Time));
         TellBoth(c, friend, "Aid another: ready to help with the next skill check.");
@@ -207,7 +207,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public int SkillAidBonus(Creature c, int skill)
     {
-        if (_skillAids.Count == 0 || !ForkClassRules.Pnp(_world)) return 0;
+        if (_skillAids.Count == 0 || !ForkManeuvers.On(_world)) return 0;
         int bonus = 0;
         foreach (var aid in _skillAids.Where(a => a.Friend == c.Id).ToList())
         {

@@ -77,6 +77,7 @@ public static class LevelApplier
         // creature had already (nwserver nwnx_creature_levels: a rogue level lists Light Armour Proficiency again).
         var listed = ch.Feats.Concat(plan.AllGrantedFeats).Distinct().ToList();
         c.Feats.AddRange(gained);
+        GreatAbilities.Gain(c, gained);
 
         var learnt = new Dictionary<int, List<int>>();
         foreach (var pick in plan.Spells.Where(p => p.Class == cls))
@@ -97,6 +98,7 @@ public static class LevelApplier
         ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
 
         Rules.ManeuverFeats.Migrate(w, c);
+        Combat.SoulknifeRules.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
@@ -167,11 +169,13 @@ public static class LevelApplier
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
+            GreatAbilities.Mark(e);
             history.Add(e);
             foreach (var k in c.Classes) k.CastAdvance = null;
         }
 
         CreatureRules.SyncHitPoints(w, c);
+        Combat.ForkStack.LevelGained(w, c);
         w.MarkChanged(c);
         return hd;
     }

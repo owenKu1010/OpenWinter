@@ -398,6 +398,7 @@ public class ForkSurroundingsTests
         using var f = new ModuleTransitionTests.Fixture();
         var (w, pc, _) = Start(f);
         Assert.Equal(Gravity.Normal, ForkGravity.Of(w, pc));                // no planes system: normal
+        w.Systems.RemoveAll(x => x is IPlaneRules);                         // the real one (ForkPlaneSystem) is made with the world
         w.Systems.Add(new HeavyPlanes());
         Assert.Equal(Gravity.Heavy, ForkGravity.Of(w, pc));                 // the plane's gravity trait
         pc.Area!.Locals.Strings["OW_PLANE_GRAVITY"] = "light";              // the area's word over the plane's trait

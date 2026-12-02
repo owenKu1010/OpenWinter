@@ -399,7 +399,7 @@ public static class ForkClassRules
         bool signature = KensaiRules.IsSignature(w, attacker, weapon);
         foreach (var p in weapon.Properties)
         {
-            if (!p.Valid) continue;
+            if (!p.Valid || !Inventory.ItemPropertyEffects.Active(p)) continue;
             // A signature weapon's powers work for its owner only, and each end has its own.
             if (KensaiRules.IsPower(p) ? signature && (!Pnp(w) || OnOtherEnd(p) == other) : !differ || OnOtherEnd(p) == other) yield return p;
         }
@@ -517,5 +517,5 @@ public static class ForkClassRules
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
-        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
+        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters) || SoulbowRules.NoShotProvocation(w, shooter, weapon);
 }

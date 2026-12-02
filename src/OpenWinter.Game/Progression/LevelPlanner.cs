@@ -201,6 +201,7 @@ public static partial class ProgressionRules
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
+        GreatAbilities.Gain(s, s.Feats.Except(c.Feats));
         PlanCastAdvance(w, c, s, ch, plan, cc);
         PlanSpells(w, c, s, ch, plan, cc, player);
         PlanExtraSpells(w, s, ch, plan, cc);
@@ -277,6 +278,13 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
+        if (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount > 0)
+            foreach (int f in Combat.ForkStack.DueFeats(w, s, cls))      // wild shape by druid + hierophant level
+            {
+                plan.AllGrantedFeats.Add(f);
+                plan.GrantedFeats.Add(f);
+                s.Feats.Add(f);
+            }
         plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 
@@ -308,7 +316,7 @@ public static partial class ProgressionRules
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
-                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
+                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) continue;
                 if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
@@ -329,7 +337,7 @@ public static partial class ProgressionRules
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
             bool isGeneral = IsGeneralFeat(w, s, f), isBonus = IsBonusFeat(w, cls, f, cc.Level);
-            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
+            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
             if (!isGeneral && !isBonus) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
@@ -342,6 +350,11 @@ public static partial class ProgressionRules
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
+        // A psion (the fork's own psionics) takes one discipline with its first level, and never a second.
+        var disciplines = Rules.ForkPsionics.Disciplines(w, cls);
+        if (chosen.Count(disciplines.Contains) > 1) plan.Errors.Add(new("feats", "Only one discipline can be chosen."));
+        else if (cc.Level == 1 && disciplines.Count > 0 && !chosen.Any(disciplines.Contains) && !have.Any(disciplines.Contains))
+            plan.Errors.Add(new("feats", "Choose a discipline."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
         if (onlyGeneral > general) plan.Errors.Add(new("feats", $"Only {general} general feat(s) can be chosen at this level."));
         if (onlyBonus > bonusSlots) plan.Errors.Add(new("feats", $"Only {bonusSlots} {ClassName(w, cls)} bonus feat(s) can be chosen at this level."));
@@ -401,8 +414,11 @@ public static partial class ProgressionRules
                 // A player learns the row difference, whatever else it was granted. A creature levelled by its
                 // package fills up to the table's total (LevelUpHenchman from a blueprint with none known learns the
                 // whole row: parity suite package_spell_picks).
+                // A player who knows fewer than the table gave up to the level before (an earlier version emptied
+                // the list when the spellbook opened, and the save kept it empty) learns the missing ones as well.
+                int givenBefore = KnownCount(w, cls, knownLevel - 1, lvl);
                 int need = !fill
-                    ? KnownCount(w, cls, knownLevel, lvl) - KnownCount(w, cls, knownLevel - 1, lvl)
+                    ? KnownCount(w, cls, knownLevel, lvl) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
                     : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();

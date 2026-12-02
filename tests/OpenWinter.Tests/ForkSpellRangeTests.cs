@@ -54,10 +54,9 @@ public class ForkSpellRangeTests
         Assert.Equal(SpellTable.Range(w, far), SpellTable.Range(w, far, pc, 0));   // no caster level known
         Assert.Equal(SpellTable.Range(w, far), SpellTable.Range(w, far, null, 10));
 
-        // SpellRange is rule 32 (as on zh-api): no bit for it in OW_PNP_OFF here until zh-api's second variable comes over.
-        w.PnpOffChoice = -1;
-        Assert.Equal(800 * Foot, SpellTable.Range(w, far, pc, 10), 3);
-        w.PnpOffChoice = 0;
+        w.PnpOff2Choice = 1 << ((int)PnpRule.SpellRange - 32);
+        Assert.Equal(SpellTable.Range(w, far), SpellTable.Range(w, far, pc, 10));
+        w.PnpOff2Choice = 0;
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal(SpellTable.Range(w, far), SpellTable.Range(w, far, pc, 10));
     }

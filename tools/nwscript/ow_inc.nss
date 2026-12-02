@@ -60,6 +60,97 @@ int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBon
 // Returns how many do; 0 none (or the old engine), -1 classic rules (nothing happens), -2 not a creature.
 int OW_ProvokeAoO(object oTarget);
 
+// oCreature's rank in nSkill for a check made for sPurpose: skill effects tagged "OW_VS:<purpose>" count only in such
+// checks (Conceal Thoughts' +10 Bluff against "sense_motive"). -1 it can't use the skill; 0 on the old engine (use GetSkillRank).
+int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose);
+
+// Buries oCreature under nPounds of snow (nKind 0) or rubble (1): it can't move, takes 1d6 nonlethal damage a minute and,
+// once unconscious, makes a DC 15 Constitution check each minute or takes 1d6; awake, it tries a DC 25 Strength check each
+// minute to get out. The pounds left are on its local int OW_BURIED_LEFT. Classic rules: knocked down a round, slowed a minute.
+// 1 done, 0 it can't be (or the old engine).
+int OW_Bury(object oCreature, int nKind, int nPounds);
+
+// oDigger spends a minute digging oBuried out: five times its heavy load cleared, twice with tools (bTools). The pounds
+// still over oBuried, 0 it is free, -1 it isn't buried or oDigger can't dig.
+int OW_DigOut(object oDigger, object oBuried, int bTools = FALSE);
+
+// oCarrier carries oCarried along (a whirlwind, a vortex) for fSeconds (0 = until let go): oCarried stays beside it,
+// can't move on its own and can still be attacked. Each round oCarrier's local string OW_CARRY_SCRIPT runs once for each
+// creature it carries (OBJECT_SELF = oCarrier, the carried one on its local object OW_CARRYING); the carried creature's
+// local object OW_CARRIER is its carrier. Set down when the carrier dies or changes area, or on a reload. 1 done, 0 it can't.
+int OW_Carry(object oCarrier, object oCarried, float fSeconds = 0.0);
+
+// Sets oCarried down where it is (it broke free). 1 done, 0 nobody was carrying it.
+int OW_CarryDrop(object oCarried);
+
+// Tabletop rules: oRider gets on oMount, a creature at least a size larger standing next to it (a move action). While it
+// rides, oMount stays under it (through area transitions too) and oRider moves at oMount's land speed; oMount keeps its
+// own hit points, attacks and turn. Gets off on OW_Dismount or when either dies or is destroyed; kept in a saved game.
+// Runs OW_ON_MOUNT_BEFORE/_AFTER (OBJECT_SELF the rider, MOUNT). 1 mounted, 0 classic rules, -1 can't (dead, already
+// riding or ridden, other area), -2 oMount isn't larger, -3 too far, -4 the area has local int OW_NO_MOUNTING, -5 skipped.
+int OW_Mount(object oRider, object oMount);
+
+// oRider gets off and stands beside its mount. Runs OW_ON_DISMOUNT_BEFORE/_AFTER (MOUNT, REASON 0 script, 1 a death,
+// 2 destroyed or gone). 1 done, 0 it wasn't riding.
+int OW_Dismount(object oRider);
+
+// The creature oRider rides, or OBJECT_INVALID.
+object OW_MountOf(object oRider);
+
+// The creature riding oMount, or OBJECT_INVALID.
+object OW_RiderOf(object oMount);
+
+// Gives oTarget nLevels negative levels from oCreator. 24 game hours later it makes a Fortitude save against nFortDc
+// for each: they go away either way, and each failure takes a level for good (a character's experience drops to the
+// middle of the level below; a monster loses a hit die). Restoration removes them before that. Kept in a saved game.
+// How many were given (0 immune or dead).
+int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator = OBJECT_SELF);
+
+// Pacified (Serenity): while this effect is on a creature it can't attack or cast hostile spells, powers and abilities,
+// but moves and defends as usual; its fear and confusion are held off. Remove it when the creature is harmed.
+// (An effect tagged OW_PACIFIED: any effect given that tag with TagEffect does the same.)
+effect OW_EffectPacified();
+
+// oSwallower swallows oVictim whole at once, with no grapple check (Swallow Whole: the creature's local ints OW_SWALLOW,
+// OW_SWALLOW_DAMAGE, OW_SWALLOW_DAMAGE2, OW_SWALLOW_TYPE2, OW_SWALLOW_AC, OW_SWALLOW_CUT, OW_SWALLOW_HOLD say how).
+// The victim's local object OW_SWALLOWED_BY is its swallower while inside. 1 swallowed, 0 it can't.
+int OW_Swallow(object oSwallower, object oVictim);
+
+// Lets oVictim out of whoever swallowed it. 1 done, 0 it wasn't inside anyone.
+int OW_SwallowExpel(object oVictim);
+
+// Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
+// meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
+// spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
+// 1 done, 0 it can't be.
+int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0);
+
+// Breaks oCreature's shell open. 1 done, 0 it had none.
+int OW_EncaseBreak(object oCreature);
+
+// Special grapple action from fork_grappleaction.2da by label: 1 done, 2 stopped by an event, 0 old grapple, -1 no row, -2 not grappling, -3 no feat, -4 needs a pin, -5 too few limbs.
+int OW_GrappleAction(object oHolder, string sAction);
+
+// Suppresses oItem's properties for fSeconds (Dispel Magic on an item: 1d4 rounds); 0.0 gives them back. 1 done, 0 not an item.
+int OW_SuppressItem(object oItem, float fSeconds);
+
+// Manyshot (PHB p.97): oShooter looses nArrows (2-4, capped by base attack) within 30 feet in one standard action.
+// bSeparate FALSE: all at oTarget1 on one roll, precision damage and criticals only for the first. TRUE (Greater Manyshot):
+// the arrows go round the targets given, each with its own roll. Returns the arrows that hit; 0 classic rules,
+// -1 no missile weapon, -2 a target too far, -3 no target.
+int OW_Volley(object oShooter, object oTarget1, int nArrows = 2, int bSeparate = FALSE, object oTarget2 = OBJECT_INVALID, object oTarget3 = OBJECT_INVALID, object oTarget4 = OBJECT_INVALID);
+
+// Spring Attack / Shot on the Run (PHB p.100): one full-round action, oAttacker first goes to lBefore, then (melee weapon)
+// up to oTarget, makes one attack, then goes to lAfter; no farther than its speed altogether. After a melee attack, moving
+// out of oTarget's reach draws no attack of opportunity from it. Pass GetLocation(OBJECT_INVALID) to skip a leg.
+// 1 queued, 0 classic rules, -1 no target, -2 can't attack.
+int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+
+// Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
+// the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
+// 1 hit, 2 missed, 0 classic rules, -1 no melee weapon in hand, -2 too far, -3 no target.
+int OW_ThrowMelee(object oThrower, object oTarget);
+
 // The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
@@ -176,6 +267,60 @@ int OW_Dominate(object oPC, object oLord, string sTag = "");
 
 // The lord of a dominated player character, or OBJECT_INVALID.
 object OW_GetDominatedBy(object oPC);
+
+// Tabletop rules: oPossessor's soul takes oHost's body (magic jar, a ghost's malevolence; not domination). nDC above 0:
+// oHost rolls a Will save first (against nSpell when 0 or more; plus OW_POSSESSION_SAVE and fork_class_magic rows of
+// Kind POSSESSION), and a save keeps oPossessor out of it for nBarHours more hours. A player's possessor drives the
+// host as a familiar (her body lies still); a player character host fights for oPossessor as a dominated one; another
+// host goes over to oPossessor's faction. bLeaves: a creature possessor's body leaves the scene and comes back beside
+// the host at the end. sTag: an effect already on oHost it hangs on; "" lasts until OW_Unpossess. It ends when either
+// dies or is gone. OW_YES done, 2 classic rules, 3 not a pair that can be, 4 barred, 5 resisted, 6 immune,
+// -1 not creatures, OW_OLD_ENGINE.
+int OW_Possess(object oPossessor, object oHost, int nDC = 0, int nSpell = -1, string sTag = "", int bLeaves = TRUE, int nBarHours = 0);
+
+// Ends the possession oCreature is in, host or possessor (an exorcism), and keeps that possessor out of that host for
+// nBarHours hours. OW_YES ended, OW_NO it was in none, -1 not a creature, OW_OLD_ENGINE.
+int OW_Unpossess(object oCreature, int nBarHours = 0);
+
+// Who possesses oCreature, or OBJECT_INVALID.
+object OW_GetPossessor(object oCreature);
+
+// Whom oCreature possesses, or OBJECT_INVALID.
+object OW_GetPossessed(object oCreature);
+
+// oHost can't be possessed by oPossessor (OBJECT_INVALID: by anyone) for nHours hours of the calendar; 0 lifts it.
+// OW_YES, -1 not a creature, OW_OLD_ENGINE.
+int OW_SetPossessionBar(object oHost, object oPossessor, int nHours);
+
+// A passage through walls and closed doors (passwall, phase door): walkable ground from lFrom along its facing, fDepth
+// metres deep, fWidth wide, for fSeconds (0.0 until OW_PassageClose). oOnly: the one creature who may use it (more with
+// OW_PassageAllow); OBJECT_INVALID: everyone. One closed to others is there only while one who may use it is within
+// 2 m of it. Whoever is inside when it closes comes out at the nearer end. A save keeps it. Its number (above 0);
+// 0 bad sizes or OW_OLD_ENGINE; -1 lFrom not in an area.
+int OW_Passage(location lFrom, float fDepth, float fWidth = 1.5, float fSeconds = 0.0, object oOnly = OBJECT_INVALID);
+
+// Lets oCreature use passage nPassage too. OW_YES, OW_NO no such passage, -1 not a creature, OW_OLD_ENGINE.
+int OW_PassageAllow(int nPassage, object oCreature);
+
+// Closes passage nPassage. OW_YES, OW_NO no such passage, OW_OLD_ENGINE.
+int OW_PassageClose(int nPassage);
+
+// The passage lAt is in, or 0.
+int OW_PassageAt(location lAt);
+
+// Find the path: where oCreature should make for next on its way to lTarget (lTarget itself in its area, else the
+// door or trigger leading there through the fewest areas); an invalid location when no way leads there.
+location OW_PathNext(object oCreature, location lTarget);
+
+// How many doors or triggers lie between oCreature and lTarget, -1 no way.
+int OW_PathTransitions(object oCreature, location lTarget);
+
+// The facing (degrees) oCreature should walk now towards lTarget (the first bend of its path), -1.0 no way.
+float OW_PathDirection(object oCreature, location lTarget);
+
+// The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
+// doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
+object OW_PathTrap(object oCreature, location lTarget, int nNth = 0);
 
 // Fatigue by the tabletop rules, in place of PRC's EffectFatigue / EffectExhausted. nLevel: 0 cures what a rest would,
 // 1 tires oCreature (fatigued, or exhausted when it is fatigued already), 2 exhausts it. Returns the level it is at
@@ -420,6 +565,15 @@ int OW_ProvokeAoO(object oTarget)
 {
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "ProvokeAoO");
+    return NWNXPopInt();
+}
+
+int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSkill);
+    NWNXPushString(sPurpose);
+    NWNXCall("NWNX_OpenWinter", "SkillRankFor");
     return NWNXPopInt();
 }
 
@@ -1977,6 +2131,116 @@ object OW_GetDominatedBy(object oPC)
     return NWNXPopObject();
 }
 
+int OW_Possess(object oPossessor, object oHost, int nDC = 0, int nSpell = -1, string sTag = "", int bLeaves = TRUE, int nBarHours = 0)
+{
+    NWNXPushObject(oPossessor);
+    NWNXPushObject(oHost);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nSpell);
+    NWNXPushString(sTag);
+    NWNXPushInt(bLeaves);
+    NWNXPushInt(nBarHours);
+    NWNXCall("NWNX_OpenWinter", "Possess");
+    return NWNXPopInt();
+}
+
+int OW_Unpossess(object oCreature, int nBarHours = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nBarHours);
+    NWNXCall("NWNX_OpenWinter", "Unpossess");
+    return NWNXPopInt();
+}
+
+object OW_GetPossessor(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PossessedBy");
+    return NWNXPopObject();
+}
+
+object OW_GetPossessed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "Possessing");
+    return NWNXPopObject();
+}
+
+int OW_SetPossessionBar(object oHost, object oPossessor, int nHours)
+{
+    NWNXPushObject(oHost);
+    NWNXPushObject(oPossessor);
+    NWNXPushInt(nHours);
+    NWNXCall("NWNX_OpenWinter", "PossessionBar");
+    return NWNXPopInt();
+}
+
+int OW_Passage(location lFrom, float fDepth, float fWidth = 1.5, float fSeconds = 0.0, object oOnly = OBJECT_INVALID)
+{
+    NWNXPushLocation(lFrom);
+    NWNXPushFloat(fDepth);
+    NWNXPushFloat(fWidth);
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oOnly);
+    NWNXCall("NWNX_OpenWinter", "Passage");
+    return NWNXPopInt();
+}
+
+int OW_PassageAllow(int nPassage, object oCreature)
+{
+    NWNXPushInt(nPassage);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PassageAllow");
+    return NWNXPopInt();
+}
+
+int OW_PassageClose(int nPassage)
+{
+    NWNXPushInt(nPassage);
+    NWNXCall("NWNX_OpenWinter", "PassageClose");
+    return NWNXPopInt();
+}
+
+int OW_PassageAt(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "PassageAt");
+    return NWNXPopInt();
+}
+
+location OW_PathNext(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathNext");
+    return NWNXPopLocation();
+}
+
+int OW_PathTransitions(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathTransitions");
+    return NWNXPopInt();
+}
+
+float OW_PathDirection(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathDirection");
+    return NWNXPopFloat();
+}
+
+object OW_PathTrap(object oCreature, location lTarget, int nNth = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "PathTrap");
+    return NWNXPopObject();
+}
+
 int OW_Fatigue(object oCreature, int nLevel = 1)
 {
     NWNXPushObject(oCreature);
@@ -2201,7 +2465,7 @@ int OW_StatusClear(object oCreature, string sId = "")
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// gravity (ApiLevel 8)
+// gravity (ApiLevel 9)
 // 接口 168. The gravity of a place (OW_GRAVITY on a trigger or the area, OW_PLANE_GRAVITY, or the plane's trait; always
 // normal under classic rules), and the die a fall rolls there. The engine's own falls already use it; a pit or trap
 // script calls OW_FallDamage. On an old engine: normal gravity, d6.
@@ -2247,3 +2511,160 @@ int OW_FallDamage(object oCreature, float fFeet)
 // doing it (16, 6 more each), and the feet a creature falls toward its own "down" in a round (150 the first, then 300).
 int OW_GravityChangeDownDc(int nRoundsInRow) { return 16 + 6 * (nRoundsInRow < 0 ? 0 : nRoundsInRow); }
 int OW_SubjectiveFallFeet(int bFirstRound) { return bFirstRound ? 150 : 300; }
+
+int OW_Bury(object oCreature, int nKind, int nPounds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nPounds);
+    NWNXCall("NWNX_OpenWinter", "Bury");
+    return NWNXPopInt();
+}
+
+int OW_DigOut(object oDigger, object oBuried, int bTools = FALSE)
+{
+    NWNXPushObject(oDigger);
+    NWNXPushObject(oBuried);
+    NWNXPushInt(bTools);
+    NWNXCall("NWNX_OpenWinter", "DigOut");
+    return NWNXPopInt();
+}
+
+int OW_Carry(object oCarrier, object oCarried, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCarrier);
+    NWNXPushObject(oCarried);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Carry");
+    return NWNXPopInt();
+}
+
+int OW_CarryDrop(object oCarried)
+{
+    NWNXPushObject(oCarried);
+    NWNXCall("NWNX_OpenWinter", "CarryDrop");
+    return NWNXPopInt();
+}
+
+int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator = OBJECT_SELF)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nLevels);
+    NWNXPushInt(nFortDc);
+    NWNXPushObject(oCreator);
+    NWNXCall("NWNX_OpenWinter", "NegativeLevel");
+    return NWNXPopInt();
+}
+
+effect OW_EffectPacified()
+{
+    return TagEffect(EffectVisualEffect(VFX_DUR_MIND_AFFECTING_POSITIVE), "OW_PACIFIED");
+}
+
+int OW_Swallow(object oSwallower, object oVictim)
+{
+    NWNXPushObject(oSwallower);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "Swallow");
+    return NWNXPopInt();
+}
+
+int OW_SwallowExpel(object oVictim)
+{
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "SwallowExpel");
+    return NWNXPopInt();
+}
+
+int OW_Mount(object oRider, object oMount)
+{
+    NWNXPushObject(oRider);
+    NWNXPushObject(oMount);
+    NWNXCall("NWNX_OpenWinter", "Mount");
+    return NWNXPopInt();
+}
+
+int OW_Dismount(object oRider)
+{
+    NWNXPushObject(oRider);
+    NWNXCall("NWNX_OpenWinter", "Dismount");
+    return NWNXPopInt();
+}
+
+object OW_MountOf(object oRider)
+{
+    NWNXPushObject(oRider);
+    NWNXCall("NWNX_OpenWinter", "MountOf");
+    return NWNXPopObject();
+}
+
+object OW_RiderOf(object oMount)
+{
+    NWNXPushObject(oMount);
+    NWNXCall("NWNX_OpenWinter", "RiderOf");
+    return NWNXPopObject();
+}
+
+int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nHardness);
+    NWNXPushInt(nHitPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Encase");
+    return NWNXPopInt();
+}
+
+int OW_EncaseBreak(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EncaseBreak");
+    return NWNXPopInt();
+}
+
+int OW_GrappleAction(object oHolder, string sAction)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushString(sAction);
+    NWNXCall("NWNX_OpenWinter", "GrappleAction");
+    return NWNXPopInt();
+}
+
+int OW_SuppressItem(object oItem, float fSeconds)
+{
+    NWNXPushObject(oItem);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "SuppressItem");
+    return NWNXPopInt();
+}
+
+int OW_Volley(object oShooter, object oTarget1, int nArrows = 2, int bSeparate = FALSE, object oTarget2 = OBJECT_INVALID, object oTarget3 = OBJECT_INVALID, object oTarget4 = OBJECT_INVALID)
+{
+    NWNXPushObject(oShooter);
+    NWNXPushObject(oTarget1);
+    NWNXPushObject(oTarget2);
+    NWNXPushObject(oTarget3);
+    NWNXPushObject(oTarget4);
+    NWNXPushInt(nArrows);
+    NWNXPushInt(bSeparate);
+    NWNXCall("NWNX_OpenWinter", "Volley");
+    return NWNXPopInt();
+}
+
+int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location lAfter)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXPushLocation(lBefore);
+    NWNXPushLocation(lAfter);
+    NWNXCall("NWNX_OpenWinter", "MoveAttack");
+    return NWNXPopInt();
+}
+
+int OW_ThrowMelee(object oThrower, object oTarget)
+{
+    NWNXPushObject(oThrower);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ThrowMelee");
+    return NWNXPopInt();
+}
