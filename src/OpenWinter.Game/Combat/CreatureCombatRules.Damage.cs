@@ -30,7 +30,8 @@ public sealed partial class CreatureCombatRules
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
-            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
+            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
+            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a));
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -283,6 +284,18 @@ public sealed partial class CreatureCombatRules
         return leftStats == null || leftStats.Unarmed || leftStats.Type == 0;
     }
 
+    /// <summary>What Power Attack takes off this melee attack roll (0 when it isn't on); Focused Strike reads it.</summary>
+    int PowerAttackPenalty(AttackContext a)
+    {
+        var c = a.Attacker;
+        if (a.Ranged || !c.HasPlayer) return 0;
+        int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
+        if (paStep > 0) return paStep;
+        if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return -RI("IMPROVED_POWER_ATTACK_TO_HIT_MODIFIER", -10);
+        if (InMode(c, CombatK.ModePowerAttack) && Has(c, CombatK.FeatPowerAttack)) return -RI("POWER_ATTACK_TO_HIT_MODIFIER", -5);
+        return 0;
+    }
+
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
@@ -304,7 +317,7 @@ public sealed partial class CreatureCombatRules
     int FavoredEnemyDamage(AttackContext a)
     {
         if (!FavoredEnemy(a.Attacker, a.Target)) return 0;
-        return 1 + CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRanger) / 5;
+        return UltimateRangerRules.FoeDamage(a, 1 + CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRanger) / 5, PowerAttackPenalty(a));
     }
 
     /// <summary>Smite: paladin (evil) or blackguard (good) levels, multiplied by Epic Great Smiting.</summary>

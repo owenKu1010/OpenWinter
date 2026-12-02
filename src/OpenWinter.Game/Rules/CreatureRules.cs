@@ -632,6 +632,7 @@ public static partial class CreatureRules
         total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
         if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
+        if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c);
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save)
             + FamiliarTables.MasterBonus(w, c, "sv", save);
@@ -820,6 +821,8 @@ public static partial class CreatureRules
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);
         // The Dodge feat only counts against the creature's current opponent; combat rounds apply it.
         dodge += TumbleAcBonus(w, c);
+        dodge += Combat.ManAtArmsRules.ArmorClass(w, c);   // Legendary Prowess
+        dodge += Combat.UltimateRangerRules.DodgeAgainst(w, c, versus);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
