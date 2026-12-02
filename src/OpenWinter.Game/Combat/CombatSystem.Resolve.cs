@@ -38,6 +38,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         NoteShieldBash(a);
@@ -223,9 +224,9 @@ public sealed partial class CombatSystem
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true, met.Traits);
                 ForkDeeds.Blow(a);
-                // A merciful mind arrow or weapon: the damage lands on a cushion of hit points that is taken away again, and
-                // what got through counts as nonlethal.
-                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                // A merciful mind arrow or weapon, or one made nonlethal (request 237): the damage lands on a cushion of hit points
+                // that is taken away again, and what got through counts as nonlethal.
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a) || NonlethalWeapon(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
                 if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
@@ -292,6 +293,7 @@ public sealed partial class CombatSystem
         SwallowCut(o);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
+        if (!hit) PerfectRiposte(o);   // request 238
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
         else if (hit && a.Unarmed && a.Kind is AttackKind.Normal) CircleKick(o);
     }

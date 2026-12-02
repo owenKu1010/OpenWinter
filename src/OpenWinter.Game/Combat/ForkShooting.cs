@@ -155,7 +155,7 @@ public static class ForkShooting
     /// <summary>What cover adds to the target's armour class against this shot: 4, or 0.</summary>
     public static int CoverArmor(World w, AttackContext a)
     {
-        if (!a.Ranged || !On(w) || a.Target is not Creature) return 0;
+        if (!a.Ranged || !On(w) || a.Target is not Creature || a.LivingArrow) return 0;   // a living arrow goes round (request 243)
         var cover = CoverOf(w, a.Attacker, a.Target, walls: !Phases(w, a));
         return cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
     }

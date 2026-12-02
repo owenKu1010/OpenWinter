@@ -84,7 +84,7 @@ public sealed partial class CreatureCombatRules
     public int Concealment(AttackContext a)
     {
         // A seeking weapon's arrows veer to their target.
-        if (SoulbowRules.IgnoresConcealment(a) || KensaiRules.Seeks(a)) return 0;
+        if (SoulbowRules.IgnoresConcealment(a) || KensaiRules.Seeks(a) || a.LivingArrow) return 0;   // and a living arrow (request 243)
         int kind = a.Ranged ? CombatK.MissVsRanged : CombatK.MissVsMelee;
         int best = 0;
         bool steadfast = ForkPsiSenses.SteadfastSight(a.Attacker);           // 接口 175: illusions don't mislead it

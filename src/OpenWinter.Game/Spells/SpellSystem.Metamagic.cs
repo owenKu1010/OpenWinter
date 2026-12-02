@@ -89,6 +89,7 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        e = ForkMinimizeNext.Adjust(_world, e, target);   // 接口 236: the target's dice at their minimum
         e = ForkEnergyDice.Adjust(_world, e, target);   // 接口 224: Energy Manipulation's dice
         // Spell turning in part: this one takes its share, the other party the rest.
         if (_shares.Count != 0 && _shares.FindIndex(s => s.Until > _world.Time && s.Creator == e.Creator && s.Spell == e.SpellId && s.Target == target.Id) is >= 0 and var at)
@@ -267,6 +268,7 @@ public sealed partial class SpellSystem
     /// <summary>Called for each heal effect a script applies: the engine's share of Empower.</summary>
     public Effect AdjustHeal(Effect e, GameObject target)
     {
+        e = ForkMinimizeNext.Adjust(_world, e, target);   // 接口 236
         if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: true) is > 0 and var more) { e = e.Clone(); e.Ints[0] += more; }
         var ctx = ContextFor(e, target);
         if (ctx is not { Empower: true }) return e;
