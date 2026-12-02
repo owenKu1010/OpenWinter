@@ -54,6 +54,7 @@ public sealed partial class CombatSystem
 
         a.Modifier += ForkPsiClassRules.Unsteady(_world, att);
         o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
+        if (!IsCoupDeGraceTarget(t)) o.AttackBonus += ForkLuck.TakeLuck(_world, att, ForkLuck.Attack);   // request 100: luck declared before the roll
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
@@ -103,8 +104,10 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
-        if (hit && !a.NoCritical)
+        void Crit()
         {
+            o.Threat = false; o.ConfirmRoll = 0; o.Critical = false; o.CriticalImmune = false;
+            if (!hit || a.NoCritical) return;
             var (threat, _) = Rules.Critical(a);
             if (o.Roll >= threat)
             {
@@ -122,6 +125,7 @@ public sealed partial class CombatSystem
                 if (o.Critical && DodgesCritical(o)) o.Critical = false;
             }
         }
+        Crit();
         o.Hit = hit;
         if (a.Kind == AttackKind.Opportunity) o.Feedback.Insert(0, "Attack Of Opportunity");
         else if (a.Kind == AttackKind.Cleave) o.Feedback.Insert(0, "Cleave");
@@ -161,8 +165,19 @@ public sealed partial class CombatSystem
             if (!DealsNoDamage(a))
             {
                 o.Damage = Rules.Damage(a, o.Critical);
-                AddSmiteOnce(o);   // request 211
-                if (o.Damage.Sneak > 0 && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
+                // Request 100, Fate's Proof: the target, knowing what the blow does, makes the attacker roll it again.
+                if (tc != null && a.FixedRoll == 0 && ForkLuck.TakeFate(_world, tc, ForkLuck.FateAttack, o.Damage.Total, att))
+                {
+                    hit = RollToHit();
+                    Crit();
+                    o.Hit = hit;
+                    o.Damage = hit ? Rules.Damage(a, o.Critical) : null;
+                    if (!o.Critical) o.Feedback.Remove("Critical Hit");
+                    else if (!o.Feedback.Contains("Critical Hit")) o.Feedback.Add("Critical Hit");
+                    o.Feedback.Add("Fate's Proof");
+                }
+                if (o.Damage != null) AddSmiteOnce(o);   // request 211
+                if (o.Damage is { Sneak: > 0 } && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
             }
         }
         if (o.Critical) o.Devastating = DevastatingCriticalApplies(o);
@@ -275,6 +290,7 @@ public sealed partial class CombatSystem
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         SpendSmiteOnce(att);
         SwallowCut(o);
+        ThrownBladeGone(a);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
@@ -323,6 +339,7 @@ public sealed partial class CombatSystem
         if (att is { HasPlayer: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
         AttackResolved?.Invoke(o);
+        ThrownBladeGone(a);
         return o;
     }
 

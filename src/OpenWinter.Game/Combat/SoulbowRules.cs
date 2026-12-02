@@ -130,6 +130,9 @@ public static class SoulbowRules
     /// <summary>The item is a bow of the mind in the hands of one who can shape mind arrows.</summary>
     public static bool IsBow(World w, Creature c, Item? item) => item != null && Tagged(item, BowTag) && Owns(w, c, FeatMindArrow);
 
+    /// <summary>A bow of the mind let go of (put away, swapped, disarmed) is gone: the arrows need the hand, and nothing of them lasts (Complete Psionic 36).</summary>
+    public static bool Dissipates(Item? item) => item != null && Tagged(item, BowTag);
+
     /// <summary>The attack is a mind arrow.</summary>
     public static bool IsShot(AttackContext a) => a.Ranged && !a.Thrown && IsBow(a.World, a.Attacker, a.Weapon);
 
@@ -250,10 +253,36 @@ public static class SoulbowRules
     public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && !Held(a.Attacker, HeldMerciful);
 
     /// <summary>
-    /// A psionic creature, for a psibane arrow: one with power points of its own, or a soulknife (the engine has no mark for
-    /// psi-like abilities yet).
+    /// A psionic creature, for a psibane arrow (XPH p.166): the engine's mark (racialtypes ForkPsionic, the OW_PSIONIC local
+    /// for creatures with psi-like abilities, a manifesting class under the tabletop rules, 接口 18), power points of its own,
+    /// or a soulknife.
     /// </summary>
-    public static bool IsPsionic(World w, Creature c) => ForkPsionics.MaxPoints(w, c) > 0 || SoulknifeLevel(w, c) > 0;
+    public static bool IsPsionic(World w, Creature c) =>
+        ForkPsionics.IsPsionic(w, c) || ForkPsionics.MaxPoints(w, c) > 0 || SoulknifeLevel(w, c) > 0;
+
+    /// <summary>
+    /// How many negative levels the bow in <paramref name="c"/>'s hand lays on it (DMG p.225, XPH p.166): anarchic on a
+    /// lawful archer, axiomatic on a chaotic one, psibane on a psionic one, one each. None in a null psionics field, where the
+    /// bow has no abilities. <see cref="SoulbowWieldingSystem"/> keeps the effect.
+    /// </summary>
+    public static int WieldPenalty(World w, Creature c)
+    {
+        if (!IsBow(w, c, c.Equipment.GetValueOrDefault(EquipSlot.RightHand)) || Nulled(w, c)) return 0;
+        int mask = Chosen(w, c), n = 0;
+        if (mask == 0) return 0;
+        var t = Abilities(w);
+        for (int i = 0; i < t.RowCount && i < WeaponAbilities.MaxBits; i++)
+        {
+            if (!t.Chosen(mask, i)) continue;
+            if (t.GetInt(i, "Flag", 0) == FlagPsibane && IsPsionic(w, c)) n++;
+            else if (t.GetInt(i, "Type", -1) == CombatK.IpDamageVsAlignGroup)
+                n += t.GetInt(i, "SubType", -1) switch { AlignLawful => c.LawfulChaotic >= 70 ? 1 : 0, AlignChaotic => c.LawfulChaotic <= 30 ? 1 : 0, _ => 0 };
+        }
+        return n;
+    }
+
+    // The alignment groups an anarchic (hurts lawful) or axiomatic (hurts chaotic) arrow is keyed to (iprp_aligngrp).
+    const int AlignLawful = 2, AlignChaotic = 3;
 
     /// <summary>A lucky arrow that missed: once a day the roll is made again, with the same bonuses (unless the Soulbow saves it).</summary>
     public static bool TakeLucky(AttackContext a)

@@ -31,6 +31,13 @@ public static class ForkWeaponRange
         return value != 0 && ForkClassRules.Pnp(w) ? value : 0;
     }
 
+    /// <summary>
+    /// This weapon's range increment in metres for this shooter: a thrown mind blade's own (30 feet, though it is carried as
+    /// a throwing axe), else its base item's. 0 when it has none (or the rules are classic).
+    /// </summary>
+    public static float Increment(World w, Creature shooter, Item weapon) =>
+        SoulknifeRules.RangeFeet(w, shooter, weapon) is > 0 and var feet ? (ForkClassRules.Pnp(w) ? feet * MetresPerFoot : 0) : Increment(w, weapon.BaseItem);
+
     /// <summary>A base item's range increment in metres; 0 when it has none (or the rules are classic).</summary>
     public static float Increment(World w, int baseItem) => Math.Max(0, PnpValue(w, baseItem, "Feet")) * MetresPerFoot;
 
@@ -47,7 +54,7 @@ public static class ForkWeaponRange
     /// </summary>
     public static float MaxRange(World w, Creature shooter, Item weapon, Item? ammo, bool thrown)
     {
-        float increment = Increment(w, weapon.BaseItem);
+        float increment = Increment(w, shooter, weapon);
         if (increment <= 0) return 0;
         int count = PnpValue(w, weapon.BaseItem, "Increments");
         if (count <= 0) count = thrown ? ThrownIncrements : DefaultIncrements;
@@ -58,7 +65,7 @@ public static class ForkWeaponRange
     public static int AttackModifier(World w, AttackContext a)
     {
         if (!a.Ranged || a.Weapon is not { } weapon) return 0;
-        float increment = Increment(w, weapon.BaseItem) * ForkShooting.RangeMultiplier(w, a) * (KensaiRules.Distant(a) ? 2 : 1);
+        float increment = Increment(w, a.Attacker, weapon) * ForkShooting.RangeMultiplier(w, a) * (KensaiRules.Distant(a) ? 2 : 1);
         return increment <= 0 ? 0 : -PenaltyPerIncrement * (int)(a.Distance / increment);
     }
 
