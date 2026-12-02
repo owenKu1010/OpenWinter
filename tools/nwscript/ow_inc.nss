@@ -3199,6 +3199,8 @@ int OW_GetGraftMissingSpell(object oMaker, int nGraft)
     NWNXPushInt(nGraft);
     NWNXCall("NWNX_OpenWinter", "GraftMissingSpell");
     return NWNXPopInt();
+}
+
 // ---------------------------------------------------------------- forced wild surge (接口 240)
 // While OW_FORCED_SURGE is set on a creature, every power it manifests is a wild surge of that many levels (XPH):
 // the levels add to its manifester level, augmenting up to them is free, no overchannel, 5% a level of psychic
