@@ -210,7 +210,11 @@ public sealed class ForkMoveAction : GameAction
             if (combat.ManeuverRefusal(c, Maneuver, target) is { } why) { ForkManeuvers.Tell(world, c, why); return ActionStatus.Failed; }
             _started = true;
             if (c.HasPlayer) TurnEconomy.Note(world, c, TurnCost);
-            if (Charges) combat.BeginCharge(c);
+            if (Charges)
+            {
+                combat.BeginCharge(c);
+                if (target != null) world.System<ForkOnAttackSystem>().Trigger(c, target, ForkOnAttackSystem.WhenCharge);   // request 207
+            }
         }
         if (target == null || target.IsDead || target.Area != c.Area) return ActionStatus.Failed;
         if (!combat.ManeuverReaches(c, target))

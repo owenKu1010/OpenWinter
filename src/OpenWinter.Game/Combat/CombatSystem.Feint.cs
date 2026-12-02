@@ -10,9 +10,10 @@ namespace OpenWinter.Game.Combat;
 /// melee attack (local object OW_FEINT_BY on the target, as before). −4 against a nonhumanoid, −8 against a creature
 /// of animal Intelligence (1–2); a nonintelligent creature can't be feinted.
 ///
-/// The game has no Sense Motive skill: the target rolls d20 + base attack bonus + its Wisdom modifier + the ranks of
-/// the skills.2da row named by the module int OW_SENSE_MOTIVE_SKILL (when one is set) + its local int
-/// OW_SENSE_MOTIVE (a bonus or penalty a script lends). The feinter adds its local int OW_FEINT_BONUS to its Bluff,
+/// The target rolls d20 + base attack bonus + its Sense Motive: the skills.2da row labelled SenseMotive (request 206;
+/// its whole rank, Wisdom and skill effects included), + its local int OW_SENSE_MOTIVE (a bonus or penalty a script
+/// lends). A module without that row: Wisdom modifier + the ranks of the row named by the module int
+/// OW_SENSE_MOTIVE_SKILL (when one is set); that int also overrides the row when set. The feinter adds its local int OW_FEINT_BONUS to its Bluff,
 /// and with local int OW_FEINT_TAKE10 = 1 takes 10 instead of rolling.
 /// A standard action, a move action with Improved Feint (fork_maneuver.2da Kind ImprovedFeint); the feinter's local
 /// int OW_FEINT_COST (a TurnEconomy number: 1 standard, 2 move, 3 swift, 5 free) overrides either.
@@ -20,7 +21,8 @@ namespace OpenWinter.Game.Combat;
 public sealed partial class CombatSystem
 {
     public const string FeintBonusLocal = "OW_FEINT_BONUS", FeintTakeTenLocal = "OW_FEINT_TAKE10", FeintCostLocal = "OW_FEINT_COST",
-        SenseMotivePurpose = "sense_motive", SenseMotiveLocal = "OW_SENSE_MOTIVE", SenseMotiveSkillVariable = "OW_SENSE_MOTIVE_SKILL", MindlessLocal = "OW_MINDLESS";
+        SenseMotivePurpose = "sense_motive", SenseMotiveLocal = "OW_SENSE_MOTIVE", SenseMotiveSkillVariable = "OW_SENSE_MOTIVE_SKILL", MindlessLocal = "OW_MINDLESS",
+        SenseMotiveLabel = "SenseMotive";
 
     /// <summary>The penalty to feint <paramref name="target"/>: 0, −4 or −8; null when it can't be feinted at all.</summary>
     public int? FeintPenalty(Creature target)
@@ -38,9 +40,11 @@ public sealed partial class CombatSystem
     /// <summary>The target's side of the check, before the d20.</summary>
     public int SenseMotive(Creature target)
     {
-        int total = CreatureRules.BaseAttackBonus(_world, target) + CreatureRules.AbilityModifier(_world, target, NwRules.AbilityWis)
-            + target.Locals.Ints.GetValueOrDefault(SenseMotiveLocal);
+        int total = CreatureRules.BaseAttackBonus(_world, target) + target.Locals.Ints.GetValueOrDefault(SenseMotiveLocal);
         int skill = _world.Module.Locals.Ints.GetValueOrDefault(SenseMotiveSkillVariable, -1);
+        if (skill < 0 && _world.System<Skills.SkillSystem>().Added(SenseMotiveLabel) is var row and >= 0)
+            return total + CreatureRules.SkillRank(_world, target, row, SenseMotivePurpose);   // a real skill: Wisdom, ranks, effects
+        total += CreatureRules.AbilityModifier(_world, target, NwRules.AbilityWis);
         if (skill >= 0) total += Math.Max(0, CreatureRules.SkillRank(_world, target, skill, baseOnly: true));
         // Effects tagged for this contest (request 113): Distract's -4 and the like.
         return total + CreatureRules.PurposeSkillBonus(_world, target, skill >= 0 ? skill : NwRules.SkillAll, SenseMotivePurpose);

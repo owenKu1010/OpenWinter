@@ -104,6 +104,12 @@ public sealed class AttackContext
     public bool ExtraAttack;
     /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
     public bool ViciousStrike;
+    /// <summary>The natural attack roll to use instead of rolling (a Manyshot's arrows share one roll), 0 to roll.</summary>
+    public int FixedRoll;
+    /// <summary>No precision damage (sneak and death attacks) and no critical hit: a Manyshot's arrows after the first.</summary>
+    public bool NoPrecision, NoCritical;
+    /// <summary>A thrown attack that uses up nothing (a melee weapon thrown, request 165).</summary>
+    public bool NoAmmo;
 
     // ---- situation (rules fill these in Prepare)
     /// <summary>The target can't use its Dexterity bonus (flat-footed, helpless, can't see the attacker).</summary>

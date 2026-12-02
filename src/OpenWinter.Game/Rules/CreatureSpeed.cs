@@ -32,6 +32,8 @@ public static partial class CreatureRules
     public static int LandSpeedFeet(World world, Creature c)
     {
         if (!Tabletop(world)) return RaceSpeedFeet(world, c);
+        // A rider moves at its mount's speed (request 56).
+        if (world.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c) return LandSpeedFeet(world, mount);
         int feet = world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet;
         int armour = ArmourBaseAC(world, c);
         bool byClass = world.Pnp(PnpRule.ClassSpeed);

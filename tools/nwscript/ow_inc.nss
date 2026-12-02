@@ -74,6 +74,64 @@ int OW_Bury(object oCreature, int nKind, int nPounds);
 // still over oBuried, 0 it is free, -1 it isn't buried or oDigger can't dig.
 int OW_DigOut(object oDigger, object oBuried, int bTools = FALSE);
 
+// oCarrier carries oCarried along (a whirlwind, a vortex) for fSeconds (0 = until let go): oCarried stays beside it,
+// can't move on its own and can still be attacked. Each round oCarrier's local string OW_CARRY_SCRIPT runs once for each
+// creature it carries (OBJECT_SELF = oCarrier, the carried one on its local object OW_CARRYING); the carried creature's
+// local object OW_CARRIER is its carrier. Set down when the carrier dies or changes area, or on a reload. 1 done, 0 it can't.
+int OW_Carry(object oCarrier, object oCarried, float fSeconds = 0.0);
+
+// Sets oCarried down where it is (it broke free). 1 done, 0 nobody was carrying it.
+int OW_CarryDrop(object oCarried);
+
+// Tabletop rules: oRider gets on oMount, a creature at least a size larger standing next to it (a move action). While it
+// rides, oMount stays under it (through area transitions too) and oRider moves at oMount's land speed; oMount keeps its
+// own hit points, attacks and turn. Gets off on OW_Dismount or when either dies or is destroyed; kept in a saved game.
+// Runs OW_ON_MOUNT_BEFORE/_AFTER (OBJECT_SELF the rider, MOUNT). 1 mounted, 0 classic rules, -1 can't (dead, already
+// riding or ridden, other area), -2 oMount isn't larger, -3 too far, -4 the area has local int OW_NO_MOUNTING, -5 skipped.
+int OW_Mount(object oRider, object oMount);
+
+// oRider gets off and stands beside its mount. Runs OW_ON_DISMOUNT_BEFORE/_AFTER (MOUNT, REASON 0 script, 1 a death,
+// 2 destroyed or gone). 1 done, 0 it wasn't riding.
+int OW_Dismount(object oRider);
+
+// The creature oRider rides, or OBJECT_INVALID.
+object OW_MountOf(object oRider);
+
+// The creature riding oMount, or OBJECT_INVALID.
+object OW_RiderOf(object oMount);
+
+// Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
+// meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
+// spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
+// 1 done, 0 it can't be.
+int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0);
+
+// Breaks oCreature's shell open. 1 done, 0 it had none.
+int OW_EncaseBreak(object oCreature);
+
+// Special grapple action from fork_grappleaction.2da by label: 1 done, 2 stopped by an event, 0 old grapple, -1 no row, -2 not grappling, -3 no feat, -4 needs a pin, -5 too few limbs.
+int OW_GrappleAction(object oHolder, string sAction);
+
+// Suppresses oItem's properties for fSeconds (Dispel Magic on an item: 1d4 rounds); 0.0 gives them back. 1 done, 0 not an item.
+int OW_SuppressItem(object oItem, float fSeconds);
+
+// Manyshot (PHB p.97): oShooter looses nArrows (2-4, capped by base attack) within 30 feet in one standard action.
+// bSeparate FALSE: all at oTarget1 on one roll, precision damage and criticals only for the first. TRUE (Greater Manyshot):
+// the arrows go round the targets given, each with its own roll. Returns the arrows that hit; 0 classic rules,
+// -1 no missile weapon, -2 a target too far, -3 no target.
+int OW_Volley(object oShooter, object oTarget1, int nArrows = 2, int bSeparate = FALSE, object oTarget2 = OBJECT_INVALID, object oTarget3 = OBJECT_INVALID, object oTarget4 = OBJECT_INVALID);
+
+// Spring Attack / Shot on the Run (PHB p.100): one full-round action, oAttacker first goes to lBefore, then (melee weapon)
+// up to oTarget, makes one attack, then goes to lAfter; no farther than its speed altogether. After a melee attack, moving
+// out of oTarget's reach draws no attack of opportunity from it. Pass GetLocation(OBJECT_INVALID) to skip a leg.
+// 1 queued, 0 classic rules, -1 no target, -2 can't attack.
+int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+
+// Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
+// the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
+// 1 hit, 2 missed, 0 classic rules, -1 no melee weapon in hand, -2 too far, -3 no target.
+int OW_ThrowMelee(object oThrower, object oTarget);
+
 // The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
@@ -729,5 +787,114 @@ int OW_DigOut(object oDigger, object oBuried, int bTools = FALSE)
     NWNXPushObject(oBuried);
     NWNXPushInt(bTools);
     NWNXCall("NWNX_OpenWinter", "DigOut");
+    return NWNXPopInt();
+}
+
+int OW_Carry(object oCarrier, object oCarried, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCarrier);
+    NWNXPushObject(oCarried);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Carry");
+    return NWNXPopInt();
+}
+
+int OW_CarryDrop(object oCarried)
+{
+    NWNXPushObject(oCarried);
+    NWNXCall("NWNX_OpenWinter", "CarryDrop");
+    return NWNXPopInt();
+}
+
+int OW_Mount(object oRider, object oMount)
+{
+    NWNXPushObject(oRider);
+    NWNXPushObject(oMount);
+    NWNXCall("NWNX_OpenWinter", "Mount");
+    return NWNXPopInt();
+}
+
+int OW_Dismount(object oRider)
+{
+    NWNXPushObject(oRider);
+    NWNXCall("NWNX_OpenWinter", "Dismount");
+    return NWNXPopInt();
+}
+
+object OW_MountOf(object oRider)
+{
+    NWNXPushObject(oRider);
+    NWNXCall("NWNX_OpenWinter", "MountOf");
+    return NWNXPopObject();
+}
+
+object OW_RiderOf(object oMount)
+{
+    NWNXPushObject(oMount);
+    NWNXCall("NWNX_OpenWinter", "RiderOf");
+    return NWNXPopObject();
+}
+
+int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nHardness);
+    NWNXPushInt(nHitPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Encase");
+    return NWNXPopInt();
+}
+
+int OW_EncaseBreak(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EncaseBreak");
+    return NWNXPopInt();
+}
+
+int OW_GrappleAction(object oHolder, string sAction)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushString(sAction);
+    NWNXCall("NWNX_OpenWinter", "GrappleAction");
+    return NWNXPopInt();
+}
+
+int OW_SuppressItem(object oItem, float fSeconds)
+{
+    NWNXPushObject(oItem);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "SuppressItem");
+    return NWNXPopInt();
+}
+
+int OW_Volley(object oShooter, object oTarget1, int nArrows = 2, int bSeparate = FALSE, object oTarget2 = OBJECT_INVALID, object oTarget3 = OBJECT_INVALID, object oTarget4 = OBJECT_INVALID)
+{
+    NWNXPushObject(oShooter);
+    NWNXPushObject(oTarget1);
+    NWNXPushObject(oTarget2);
+    NWNXPushObject(oTarget3);
+    NWNXPushObject(oTarget4);
+    NWNXPushInt(nArrows);
+    NWNXPushInt(bSeparate);
+    NWNXCall("NWNX_OpenWinter", "Volley");
+    return NWNXPopInt();
+}
+
+int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location lAfter)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXPushLocation(lBefore);
+    NWNXPushLocation(lAfter);
+    NWNXCall("NWNX_OpenWinter", "MoveAttack");
+    return NWNXPopInt();
+}
+
+int OW_ThrowMelee(object oThrower, object oTarget)
+{
+    NWNXPushObject(oThrower);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ThrowMelee");
     return NWNXPopInt();
 }

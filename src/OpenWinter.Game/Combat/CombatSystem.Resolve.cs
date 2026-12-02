@@ -38,6 +38,8 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
+        if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         NoteShieldBash(a);
         o.Animation = a.Animation ?? Animation(a);
         // Native grunts accompany attempts, including misses, without a fixed
@@ -56,14 +58,14 @@ public sealed partial class CombatSystem
             return CoupDeGrace(o, aState, tState);
         bool RollToHit()
         {
-            o.Roll = Dice.Roll(20);
+            o.Roll = a.FixedRoll is >= 1 and <= 20 ? a.FixedRoll : Dice.Roll(20);
             // A script's modifier for this natural roll (NWNX_Creature_SetAttackRollOverride) also takes away its
             // automatic hit or miss.
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
         bool hit = RollToHit();
-        if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
         if (!hit && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
@@ -89,11 +91,13 @@ public sealed partial class CombatSystem
                 if (r <= pct) { o.Concealed = true; hit = false; o.Feedback.Add($"Target Concealed: {pct}%"); }
             }
         }
+        // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
+        if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
-        if (hit)
+        if (hit && !a.NoCritical)
         {
             var (threat, _) = Rules.Critical(a);
             if (o.Roll >= threat)

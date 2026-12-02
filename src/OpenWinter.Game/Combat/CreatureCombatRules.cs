@@ -402,7 +402,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     static IEnumerable<ItemProperty> Props(Item? item)
     {
         if (item == null) yield break;
-        foreach (var p in item.Properties) if (p.Valid) yield return p;
+        foreach (var p in item.Properties) if (p.Valid && Inventory.ItemPropertyEffects.Active(p)) yield return p;
     }
 
     /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>

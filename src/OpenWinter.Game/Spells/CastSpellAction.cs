@@ -312,6 +312,10 @@ public sealed partial class CastSpellAction : GameAction
                 _polymorphFree = true;
             }
         }
+        if (!Fake && owner is Creature shut && Combat.ForkEncase.Encased(shut)
+            && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
+                SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
+            return Feedback(world, owner, "You cannot do that inside the cocoon.");
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
         return true;

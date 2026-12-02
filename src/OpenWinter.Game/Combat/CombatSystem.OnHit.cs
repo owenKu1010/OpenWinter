@@ -28,7 +28,7 @@ public sealed partial class CombatSystem
             foreach (int slot in new[] { EquipSlot.Chest, EquipSlot.LeftHand })
                 if (tc.Equipment.TryGetValue(slot, out var worn) && (slot == EquipSlot.Chest || !r.IsWeapon(worn)))
                     foreach (var p in worn.Properties.ToList())
-                        if (p.Type == CombatK.IpOnHitCastSpell) CastOnHit(tc, a.Attacker, worn, p);
+                        if (p.Type == CombatK.IpOnHitCastSpell && Inventory.ItemPropertyEffects.Active(p)) CastOnHit(tc, a.Attacker, worn, p);
     }
 
     void CastOnHit(Creature caster, GameObject target, Item item, ItemProperty p)
