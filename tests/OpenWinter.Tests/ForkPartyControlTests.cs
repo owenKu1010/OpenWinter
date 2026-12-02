@@ -72,6 +72,39 @@ public class ForkPartyControlTests
         Assert.Same(master, s.Creature); Assert.Null(hench.Player); Assert.Null(master.FamiliarController);
     }
 
+    [DataFact]
+    public void TheHudMarksWhoCanBeTakenOverAndHerOwnCharacterWhileDriving()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!;
+        var hench = Companion(w, master);
+        var pet = Companion(w, master, AssociateService.AnimalCompanion);
+        JsonElement Hud(Creature? subject = null)
+        {
+            f.Server.Tick(.3f);            // a driven companion and her own character each get a payload; the client reads its own
+            subject ??= master;
+            var messages = ModuleTransitionTests.Fixture.Drain(client).Select(b => new MessageReader(b))
+                .Where(r => r.Type == MessageType.Notify).Select(NotifyMessage.Read).Where(n => n.Kind == "hud" && n.Subject == subject.Id).ToList();
+            return JsonDocument.Parse(messages.Last().Json).RootElement.Clone();
+        }
+        JsonElement Row(JsonElement hud, Creature c) => hud.GetProperty("party").EnumerateArray().Single(p => p.GetProperty("id").GetUInt32() == c.Id);
+        var off = Hud();
+        Assert.False(Row(off, hench).GetProperty("canControl").GetBoolean());          // off: no portrait offers it
+        On(w);
+        var mine = Hud();
+        Assert.Equal(0u, mine.GetProperty("self").GetProperty("owner").GetUInt32());
+        Assert.True(Row(mine, hench).GetProperty("canControl").GetBoolean());
+        Assert.True(Row(mine, pet).GetProperty("canControl").GetBoolean());
+        Request(client, "party-control", new { target = hench.Id });
+        var driving = Hud(hench);
+        Assert.Equal(hench.Id, driving.GetProperty("self").GetProperty("id").GetUInt32());
+        Assert.Equal(master.Id, driving.GetProperty("self").GetProperty("owner").GetUInt32());
+        Assert.False(Row(driving, master).GetProperty("canControl").GetBoolean());     // going back is the owner marker's job
+        Assert.True(Row(driving, pet).GetProperty("canControl").GetBoolean());         // straight on to another companion
+        Request(client, "party-control", new { target = master.Id });
+        Assert.Equal(0u, Hud().GetProperty("self").GetProperty("owner").GetUInt32());
+    }
+
     static JsonElement Facts(World w, Creature pc, GameObject o) =>
         JsonSerializer.SerializeToElement(AbilityRequests.DescribeTarget(w, pc, o));
 
@@ -251,7 +284,7 @@ public class ForkPartyControlTests
     }
 
     [DataFact]
-    public void HerOwnCharacterStaysThePlayerCharacterWithAStandInUntilItIsDown()
+    public void HerOwnCharacterStaysThePlayerCharacterWithAStandInUntilItDies()
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!; On(w);
@@ -269,7 +302,10 @@ public class ForkPartyControlTests
         var notes = ModuleTransitionTests.Fixture.Drain(client).Select(b => new MessageReader(b))
             .Where(r => r.Type == MessageType.Notify).Select(NotifyMessage.Read).ToList();
         Assert.DoesNotContain(notes, n => n.Kind == "inventory-denied");
-        master.CurrentHitPoints = 0; w.Step(.01f);                           // down: control comes back, the stand-in goes
+        master.CurrentHitPoints = -3; w.Step(.01f);                          // dying: control stays so the companion can save her
+        Assert.Same(pet, s.Creature); Assert.True(s.PartyControl);
+        Assert.Null(ForkPartyControl.Refusal(w, s, hench));                  // and she may switch to another companion meanwhile
+        master.IsDead = true; w.Step(.01f);                                  // dead: control comes back, the stand-in goes
         Assert.Same(master, s.Creature); Assert.Null(standIn.Of(master)); Assert.False(s.PartyControl);
     }
 

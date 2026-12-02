@@ -102,7 +102,8 @@ public sealed class ForkPartyControl : IWorldSystem
         if (session.IsDM) return new("partyControl", "A Dungeon Master possesses creatures another way.");
         if (session.FamiliarMaster != null && !session.PartyControl) return new("partyControl", "Not while you possess your familiar.");
         if (target == null || target.IsDestroyed || target == owner || target == current) return new("partyControl", "You can't control that.");
-        if (owner.IsDead || owner.IsDestroyed || owner.CurrentHitPoints <= 0) return new("partyControl", "Not while your character is down.");
+        // Down but not dead (dying): she may still take a companion over to come to her rescue (user's decision 4).
+        if (owner.IsDead || owner.IsDestroyed) return new("partyControl", "Not while your character is dead.");
         if (Ruled(w, owner)) return new("partyControl", "Not while your will is not your own.");
         if (!Serves(w, owner, target)) return new("partyControl", "That isn't your companion.");
         if (target.AssociateType is not (AssociateService.Henchman or AssociateService.AnimalCompanion or AssociateService.Familiar
@@ -150,7 +151,7 @@ public sealed class ForkPartyControl : IWorldSystem
         if (_standIns.Remove(owner)) _world.System<ForkStandIn>().Clear(owner);
     }
 
-    /// <summary>Control goes back when it may no longer be held: switched off, the player's character down, the companion gone, dismissed or elsewhere.</summary>
+    /// <summary>Control goes back when it may no longer be held: switched off, the player's character dead (dying keeps it), the companion gone, dismissed or elsewhere.</summary>
     public void Step(float dt)
     {
         Hook();
@@ -167,7 +168,8 @@ public sealed class ForkPartyControl : IWorldSystem
     string? Lost(Creature owner, Creature? c)
     {
         if (!Enabled(_world, owner.Area)) return "Party control is off here.";
-        if (owner.IsDead || owner.IsDestroyed || owner.CurrentHitPoints <= 0) return "Your character is down.";
+        // Dying keeps control so the companion can save her; only death gives it back (user's decision 4).
+        if (owner.IsDead || owner.IsDestroyed) return "Your character has died.";
         // Her own character under another's will: control comes back to it, where its orders are refused (request 151).
         if (Ruled(_world, owner)) return "Your will is not your own.";
         if (c == null || c.IsDestroyed || c.IsDead) return "Your companion is gone.";
