@@ -197,4 +197,49 @@ public sealed class Prc8InstallTests : IDisposable
         Assert.Equal("hif_onmoduleload", Str(root, "Mod_OnModLoad"));
         Assert.Equal(3, root.GetList("Mod_Area_list").Count);
     }
+
+    InstalledFiles Installed => new(Find, AnyTlk, FindErf);
+
+    [Fact]
+    public void Both_options_in_one_go_install_prc8_and_turn_the_pack_on()
+    {
+        InstallPrc8();
+        Hak(PackSwap.PackHak, "classes");
+        using var module = ModuleFile.Open(Module("", []));
+        var outcome = ModuleConversion.Run(module, prc8: true, pack: true, force: false, Installed);
+        Assert.True(outcome.Ready);
+        Assert.Equal([ConversionStep.InstallPrc8, ConversionStep.PackOn], outcome.Steps);
+        Assert.Equal(ModuleKind.Plain, outcome.Before.Kind);
+        Assert.Equal(ModuleKind.Pack, Prc8Install.Inspect(module, Find, AnyTlk, FindErf).Kind);
+        Assert.Equal("装 PRC8、开启拓展包", ConversionText.Steps(outcome.Steps));
+    }
+
+    [Fact]
+    public void A_module_that_cannot_take_prc8_is_stopped_and_left_alone()
+    {
+        InstallPrc8();
+        using var module = ModuleFile.Open(Module("own_text", []));
+        var outcome = ModuleConversion.Run(module, prc8: true, pack: true, force: true, Installed);
+        Assert.Equal(ConversionStep.InstallPrc8, outcome.StoppedAt);
+        Assert.True(outcome.StopIsFinal);
+        Assert.False(outcome.Ready);
+        Assert.False(module.Changed);
+        Assert.Contains(outcome.Notes, n => n.Finding.Kind == FindingKind.OwnTlk && ConversionText.Line(n).StartsWith("问题："));
+    }
+
+    [Fact]
+    public void The_pack_alone_on_a_plain_module_is_stopped_and_asking_again_after_converting_changes_nothing()
+    {
+        InstallPrc8();
+        Hak(PackSwap.PackHak, "classes");
+        using var module = ModuleFile.Open(Module("", []));
+        var alone = ModuleConversion.Run(module, prc8: false, pack: true, force: false, Installed);
+        Assert.Equal(ConversionStep.PackOn, alone.StoppedAt);
+        Assert.False(module.Changed);
+
+        Assert.True(ModuleConversion.Run(module, true, true, false, Installed).Ready);
+        var again = ModuleConversion.Run(module, true, true, false, Installed);
+        Assert.True(again.Already);
+        Assert.Empty(again.Changes);
+    }
 }

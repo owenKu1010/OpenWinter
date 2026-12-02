@@ -83,8 +83,8 @@ public sealed class ContainerService : IWorldSystem
 
     /// <summary>窗口里这个队友是不是我能指挥的伙伴（雇兵/魔宠/召唤物/被支配者）。</summary>
     static bool IsMyAssociate(World world, Creature pc, Creature c) =>
-        c != pc && !c.IsDestroyed && !c.IsPC
-        && (c.Master == pc.Id || Society.AssociateService.AllAssociates(world, pc).Contains(c));
+        c != pc && !c.IsDestroyed && !c.IsPC && Players.FamiliarPossession.Own(pc) is var own
+        && (c.Master == own.Id || Society.AssociateService.AllAssociates(world, own).Contains(c));
 
     /// <summary>Re-sends the open container's contents (after a move into or out of it).</summary>
     public void Refresh(Creature pc)

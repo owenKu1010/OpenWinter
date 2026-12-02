@@ -130,16 +130,33 @@ public static class ItemPropertyRules
         foreach (var ip in Equipped(o))
             if (ip.Type == prop && (DamageTypeBits(ip.SubType) & damageType) != 0)
                 best = Math.Max(best, Cost(w, "iprp_resistcost", "Amount", ip.CostTableValue));
-        return Math.Max(best, Combat.ForkClassRules.FeatResistance(w, o, damageType));
+        return Math.Max(Math.Max(best, Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType));
     }
 
     /// <summary>Best damage reduction (soak) from equipped items that a hit of <paramref name="power"/> doesn't overcome.</summary>
-    public static int ItemDamageReduction(World w, GameObject o, int power)
+    public static int ItemDamageReduction(World w, GameObject o, int power) => ItemDamageReduction(w, o, ForkReduction.Blow(w, power, null, 0));
+
+    /// <summary>The same, against a blow.</summary>
+    public static int ItemDamageReduction(World w, GameObject o, ReductionBlow blow)
     {
-        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = ForkDragons.DamageReduction(w, o, power);
-        foreach (var ip in Equipped(o))
-            if (ip.Type == prop && power < ProtectionPower(ip.SubType))
-                best = Math.Max(best, Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue));
+        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow.EffectivePower));
+        if (o is not Creature c) return best;
+        // A monster's own reduction is its hide's, a race's is on the skin; by the book what overcomes them is in fork_reduction.2da.
+        foreach (var (slot, item) in c.Equipment)
+            foreach (var ip in item.Properties)
+            {
+                if (ip.Type != prop || !Inventory.ItemPropertyEffects.Active(ip)) continue;
+                int amount = Cost(w, "iprp_soakcost", "Amount", ip.CostTableValue);
+                if (blow.Tabletop && ForkReduction.Of(ip) is { } written)
+                {
+                    if (blow.StoppedBy(written)) best = Math.Max(best, amount);
+                }
+                else if (blow.Tabletop && slot == EquipSlot.CreatureArmour && ForkReduction.Hide(w, c, amount) is { } own)
+                {
+                    if (blow.StoppedBy(own.Bypass)) best = Math.Max(best, own.Amount > 0 ? own.Amount : amount);
+                }
+                else if (blow.StoppedBy(ProtectionPower(ip.SubType))) best = Math.Max(best, amount);
+            }
         return best;
     }
 

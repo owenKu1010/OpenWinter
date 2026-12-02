@@ -117,6 +117,7 @@ public static class ObjectStateGff
             {
                 if (NativeEffects.Read(world, entry, out float remaining, warnings, map) is not { } e) continue;
                 if (e.DurationType == k.Temporary && remaining <= 0) continue;
+                if (EffectSystem.IsStuckKnockdown(k, e)) continue;
                 int duration = e.DurationType == k.Temporary ? k.Temporary : k.Permanent;
                 effects.Apply(e, duration, o, remaining);
             }

@@ -54,6 +54,8 @@ public static class ClassReasonText
         R(@"^only available up to level (\d+)\.$", "只有 {0} 级以下才能选"),
         R(@"^requires a base Fortitude save of (\d+)\.$", "需要基础强韧豁免 {0}"),
         R(@"^requires an epic level\.$", "需要史诗等级"),
+        R(@"^only under the PnP rules\.$", "只有 PnP 规则能选"),
+        R(@"^only under the classic rules\.$", "只有经典规则能选"),
         R(@"^requires (.+)\.$", "需要专长：{0}"),
     ];
 

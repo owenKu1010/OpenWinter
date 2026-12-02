@@ -19,7 +19,7 @@ public static class Nonlethal
 
     public static void Add(World w, Creature c, int amount)
     {
-        if (amount <= 0) return;
+        if (amount <= 0 || ForkUndeadTraits.Has(c, ForkUndeadTraits.NonlethalDamage)) return;   // 接口 222
         Set(w, c, Of(c) + amount);
         if (c.Locals.Ints.GetValueOrDefault(Ticking) == 0) Tick(w, c.Id);
     }
@@ -74,7 +74,7 @@ public static class Nonlethal
         {
             if (w.Get<Creature>(id) is { } who)
             {
-                Reduce(w, who, Math.Max(1, who.TotalLevel));
+                if (!ForkPlaneTraits.Timeless(w, who)) Reduce(w, who, Math.Max(1, who.TotalLevel));
                 who.Locals.Ints.Remove(Ticking);
                 if (Of(who) > 0) Tick(w, id);
             }

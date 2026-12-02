@@ -304,7 +304,7 @@ Take the selected feat	选取这个专长
 Give back the selected chosen feat	退回选中的专长
 Double-click to remove	双击移除
 Select a feat to read about it; double-click to add or remove it.	选中专长可查看说明；双击添加或移除。
-Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.	选中专长可查看说明；双击添加或移除。不符合条件的专长不会列出。
+Select a feat to read about it; double-click to add or remove it. The switch shows those whose requirements you don't meet yet, in grey.	选中专长可查看说明；双击添加或移除。打开「显示不符合条件的专长」开关，还不能选的会用灰色列出，选中可看缺什么。
 Spells	法术
 Choose the spells your character starts with.	选择角色的初始法术。
 Click spells to learn them; their descriptions show here.	点击法术即可学习；说明会显示在这里。
@@ -1326,6 +1326,7 @@ placeable	可放置物
 trigger	触发区
 You cannot cast that spell now.	你现在无法施放该法术。
 You cannot cast spells while silenced.	你处于沉默状态，无法施法。
+You cannot do that inside the cocoon.	你被包在茧里，做不到这件事。
 Target is affected by the spell.	目标受到了法术影响。
 Target is not affected by the spell.	目标没有受到法术影响。
 You are affected by the spell.	你受到了法术影响。
@@ -1398,6 +1399,8 @@ You are fatigued.	你感到疲乏。
 You are exhausted.	你精疲力竭。
 You are no longer fatigued.	你不再疲乏。
 The cold wears you down.	寒冷令你体力不支。
+You are numb with cold and cannot move.	你冻得全身麻木，动弹不得。
+Warmth returns to your limbs.	你的四肢又有了暖意。
 The heat wears you down.	炎热令你体力不支。
 Your metal armour is freezing cold.	你的金属护甲冷得刺骨。
 Your metal armour is searing hot.	你的金属护甲烫得灼人。
@@ -1408,6 +1411,8 @@ You drink some of your water.	你喝了些带着的水。
 You are parched with thirst.	你渴得难受。
 You eat some of your provisions.	你吃了些带着的干粮。
 You are weak with hunger.	你饿得没有力气。
+You are being cared for. Drink plenty.	有人在照料你，记得多喝水。
+You are no longer dehydrated.	你不再脱水了。
 Loaded: Quick Save	已读取：快速存档
 Loaded: Auto Save	已读取：自动存档
 Game Saved	游戏已保存
@@ -1471,6 +1476,10 @@ Critical Hit	重击
 Devastating Critical	毁灭性重击
 Defensive Roll	防御翻滚
 Deflect Arrows	拨挡箭矢
+Psychic Strike	灵能打击
+Lucky Arrow	幸运重掷
+Suppression	压制
+Dislocator	移位
 Disarmed	已被卸除武器
 Cannot be disarmed	无法被卸除武器
 Immune to Knockdown	免疫击倒
@@ -1700,7 +1709,7 @@ PnP (experimental)	PnP（试验）
 Loose warblade recovery	放宽的军道恢复
 On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action.	开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。
 Armour and shield bonus fix	护甲 / 盾牌加值修正
-Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。
+Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top. Classic rules ignore it.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。经典规则不受此项影响。
 On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on).	开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。
 Critical threat ranges do not stack	重击范围扩大不叠加
 3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all "double the range" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的斗气灭（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
@@ -2074,6 +2083,8 @@ You break free of the grapple.	你挣脱了擒抱。
 Your opponent lets you go.	对方放开了你。
 Your opponent breaks free of your grapple.	对方挣脱了你的擒抱。
 You let your opponent go.	你放开了对方。
+Your weapon can't reach an enemy this close.	你的武器打不到这么近的敌人。
+You load your weapon (a full-round action).	你装填武器（整轮动作）。
 There is nothing to imitate.	没有可以模仿的对象。
 Only a humanoid creature can be imitated.	只能扮成人形的生物。
 The size difference is too great to pass for it.	体型相差太多，扮不像。
@@ -2174,6 +2185,14 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+Your fingers and toes are frostbitten.	你的手指和脚趾冻伤了。
+Feeling returns to your fingers and toes.	你的手指和脚趾恢复了知觉。
+The steam scalds you.	滚烫的蒸汽烫伤了你。
+The sun burns your skin.	烈日晒伤了你的皮肤。
+You are badly sunburnt.	你被晒得严重灼伤。
+The glare dazzles you.	刺眼的反光让你目眩。
+The glare off the snow has blinded you.	雪地的反光让你得了雪盲。
+Your eyes have recovered from the glare.	你的眼睛从强光中恢复过来了。
 
 # ---- 击破、全力防御、协助他人、修理 ----
 The classic rules have no such action.	经典规则没有这个动作。
@@ -2441,6 +2460,8 @@ On: good clerics convert into cures, evil ones into inflict spells, druids into 
 On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
 Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
+Flight	飞行
+On: races and abilities with wings fly by the book: fly speed, maneuverability, tiring, gliding, falling and diving. Off: winged races leap instead, as under the classic rules. Spells and abilities that only lift you off the ground stay either way.	开：有翅膀的种族和能力照规则书飞行：飞行速度、机动性、疲劳、滑翔、坠落和俯冲。关：有翅膀的种族改为飞跃，与经典规则相同。只让你离地的法术和能力不受影响。
 Material Plane	物质位面
 Ethereal Plane	灵界
 Plane of Shadow	幽影界
@@ -2470,6 +2491,10 @@ Arborea	奔放之野
 Outlands	外域
 Plane traits	位面特性
 On: the planes have their traits: gravity, time, elemental and energy dominance, alignment, and spells enhanced or impeded. Off: every plane plays like the Material Plane. Which plane you are on, and travel between planes, stay either way.	开：各位面有自己的特性：重力、时间、元素与能量主导、阵营倾向、法术增强或受阻。关：每个位面都按物质位面处理。在哪个位面、位面之间的旅行两种都照常。
+Aging	年龄
+On: characters feel their age: at middle age, old age and venerable age the body loses 1, 2 and 3 points of Strength, Dexterity and Constitution and the mind gains 1 of Intelligence, Wisdom and Charisma each time. Off: age is only a number.	开：角色会受年龄影响：到中年、老年、古稀时，力量、敏捷、体质各减 1、2、3 点（累计），智力、感知、魅力每次各加 1 点。关：年龄只是一个数字。
+Spell ranges	法术射程
+On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level.	开：近距、中距、远距法术的射程看施法者等级（25 尺＋每两级 5 尺、100 尺＋每级 10 尺、400 尺＋每级 40 尺）。关：照游戏表上的固定射程。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 
@@ -2521,6 +2546,10 @@ Low: darker roots, light through the blades, and grass that bends away from crea
 Colour grade	调色
 A little more contrast, warmer highlights and darker corners.	对比略增，亮部偏暖，画面四角稍暗。
 Weather detail	天气细节
+Sky	天空
+Soft particles	柔和粒子
+Smoke, fire and mist fade out where they meet the ground and walls instead of ending in a hard line.	烟、火、雾碰到地面和墙壁时逐渐淡出，不再被硬切出一条线。
+The sky changes gradually at dawn and dusk, and stars come out on clear nights.	黎明、黄昏时天空逐渐变化，晴朗的夜晚会有星星。
 Rain splashes on the ground and rings on water, snow that lands softly, lightning that casts shadows.	雨滴溅起水花、水面泛起涟漪，雪落地渐隐，闪电投下影子。
 
 # ---- 模组编辑器（N 线） ----
@@ -2562,6 +2591,7 @@ A plain light from the camera, so dark areas can be read. Off shows the area's o
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
 You are too tired to run.	你太累了，跑不动。
+You can't charge while caught in a net.	你被网缠住了，不能冲锋。
 You can't move.	你不能移动。
 You are too close to charge.	离得太近，不能冲锋。
 Your target is too far away to charge.	目标太远，冲锋够不到。
@@ -2612,11 +2642,200 @@ Hide stored	不显示已收起的
 Hold Ctrl and click a spell (or maneuver) to hide it.	按住 Ctrl 点一个法术（或招式）把它收起来
 Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 Ctrl 点一个法术（或招式）把它放回列表
 Your familiar is already with you.	你的魔宠已经在你身边了。
+You can't cast divine spells or use your nature powers in metal armor.	穿着金属护甲时，你不能施展神术，也不能使用自然能力。
+Your nature powers return 24 hours after you took off the metal.	脱下金属护甲 24 小时后，你才能再施展神术、使用自然能力。
+Your animal companion is your familiar now; you can't call another.	你的动物伙伴已经是你的魔宠，不能再召唤魔宠。
+Your weapon takes both hands: the other hand's item is put away.	你的武器要用双手：另一只手的东西收起来了。
+Shield bash: on	盾击：开
+Shield bash: off	盾击：关
+Shield bash: it takes a light or heavy shield.	盾击：要拿着轻盾或重盾。
+Grapple failed ({0} vs. {1}).	擒抱失败（{0} 对 {1}）。
+Grapple: grabbed ({0} vs. {1}).	擒抱：抓住了（{0} 对 {1}）。
+Grapple: no damage ({0} vs. {1}).	擒抱：没有造成伤害（{0} 对 {1}）。
+Grapple: {0} damage ({1} vs. {2}).	擒抱：造成 {0} 点伤害（{1} 对 {2}）。
+Grapple: no pin ({0} vs. {1}).	擒抱：没压制住（{0} 对 {1}）。
+Grapple: pinned ({0} vs. {1}).	擒抱：压制住了（{0} 对 {1}）。
+Grapple: still pinned ({0} vs. {1}).	擒抱：仍被压制（{0} 对 {1}）。
+Grapple: the pin holds ({0} vs. {1}).	擒抱：压制没被解开（{0} 对 {1}）。
+Grapple: the pin is broken ({0} vs. {1}).	擒抱：压制被挣开了（{0} 对 {1}）。
+Grapple: the attack of opportunity spoils the attempt.	擒抱：被借机攻击打伤，没抓成。
+Grapple: the touch misses.	擒抱：接触攻击没碰到。
+Grapple: the weapon stays put ({0} vs. {1}).	擒抱：没能用上对方的武器（{0} 对 {1}）。
+Grapple: weapon drawn ({0} vs. {1}).	擒抱：拔出了武器（{0} 对 {1}）。
+Grapple: you can't get at your weapon ({0} vs. {1}).	擒抱：够不到自己的武器（{0} 对 {1}）。
+Grapple: you can't move the grapple ({0} vs. {1}).	擒抱：拖不动（{0} 对 {1}）。
+Grapple: choose a spot to move to.	擒抱：先选一个要拖去的地点。
+Grapple: you will hurt your opponent.	擒抱：接下来伤害对手。
+Grapple: you will attack with a light weapon.	擒抱：接下来用轻型武器攻击。
+Grapple: you will struggle free.	擒抱：接下来挣脱。
+Grapple: you will pin your opponent.	擒抱：接下来压制对手。
+Grapple: you will break your ally's pin.	擒抱：接下来替同伴解开压制。
+Grapple: you will drag the grapple along.	擒抱：接下来拖着对手移动。
+Grapple: you will turn your opponent's weapon on them.	擒抱：接下来用对手的武器打对手。
+Grapple: you will draw a light weapon.	擒抱：接下来拔出轻型武器。
+Grapple: you will act as seems best.	擒抱：接下来自动选择。
+You aren't grappling.	你不在擒抱中。
+You break free of the grapple ({0} vs. {1}).	你挣脱了擒抱（{0} 对 {1}）。
+You fail to break free ({0} vs. {1}).	你没能挣脱（{0} 对 {1}）。
+Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1}）。
+You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+The plane's fire burns you.	位面之火灼烧着你。
+The plane's water sears you.	位面之水灼伤了你。
+There is no air here: you hold your breath.	这里没有空气：你屏住了呼吸。
+The brilliance of the plane blinds you.	位面的强光让你目盲。
+Positive energy bursts out of you.	正能量从你体内爆裂而出。
+You crumble to ash.	你化为了灰烬。
+The void drains your life.	虚空吸走了你的生命。
+The magic here is dead: your spell fails.	此地魔法已死：你的法术失败了。
+The magic here does not allow that spell.	此地的魔法不容许这个法术。
+The plane impedes your spell, and it fails.	位面阻碍了你的法术，法术失败了。
+Wild magic turns your spell back on you!	狂野魔法让你的法术反弹到你自己身上！
+Wild magic opens a pit beneath you!	狂野魔法在你脚下裂开一个深坑！
+Wild magic: your spell fails and debris rains down.	狂野魔法：你的法术失败，碎石纷纷落下。
+Wild magic sends your spell astray!	狂野魔法让你的法术偏离了目标！
+Wild magic: your spell works and costs you nothing.	狂野魔法：你的法术生效，而且没有任何消耗。
+Wild magic: your spell fails, and healing washes over everyone near.	狂野魔法：你的法术失败，治愈之力笼罩了附近所有人。
+Wild magic: your spell fails, and darkness and silence fall.	狂野魔法：你的法术失败，黑暗与寂静降临。
+Wild magic: your spell fails, and gravity turns over.	狂野魔法：你的法术失败，重力倒转了。
+Wild magic: your spell works, amid a burst of glittering dust.	狂野魔法：你的法术生效，周围爆出一阵闪光尘。
+Wild magic: nothing happens, and the spell is spent.	狂野魔法：什么也没发生，法术仍被消耗。
+Wild magic: nothing happens, but the spell is not spent.	狂野魔法：什么也没发生，但法术没有被消耗。
+Wild magic surges through your spell!	狂野魔法涌入你的法术！
+Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.	需要曾只用匕首、库克力弯刀或拳刃，单独打败一名旗鼓相当的对手。
+Requires having slain an illithid, alone or in a party of no more than six.	需要曾杀死一只灵吸怪（独自，或在不超过六人的队伍里）。
+Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.	需要曾独自在地下探索、一周内赚到半级所需的经验，或一整年不见阳光。
+Requires a power point reserve of at least 1.	需要至少 1 点灵能点。
+Requires the ability to manifest level {level} powers.	需要能够显现 {level} 级异能。
+You sense an illithid within 60 feet.	你感应到 60 尺内有灵吸怪。
+You no longer sense an illithid.	你不再感应到灵吸怪。
+Stand Tough	屹立不倒
+New incarnum (not finished yet)	新魂能系统（还没做完）
+Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，仍然用 PRC8 原有的魂能。默认关闭。已有的存档照原来的。模组自己设定了就以模组为准；经典规则下无效。
+This module sets the incarnum system itself.	这个模组自己设定了魂能系统，不能更改。
+The new incarnum has no effect under the classic rules.	经典规则下新魂能系统无效。
+Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
+Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
+Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
+
+# ---- 模组转换（主菜单） ----
+Modules	模组
+Convert modules	模组转换
+Install PRC8 into your modules and turn the class and race expansion pack on or off	给你的模组装上 PRC8，开启或关闭职业和种族拓展包
+Install PRC8	装 PRC8
+Class and race expansion pack	职业和种族拓展包
+Convert even with problems	有问题也照转
+No modules found	没有找到模组
+Advanced Learning: add a spell of level {0} from the wider list to the spells you know.	高阶学习：从扩展名单里选一个 {0} 级法术，加入已知法术。
+Exchange a known spell:	换掉一个已知法术：
+(no exchange)	（不换）
+(choose the new spell)	（选新法术）
+Exchange a known spell	换掉一个已知法术
+Forget {0} → learn {1}	忘掉 {0} → 学会 {1}
+Spell exchange	换法术
+On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells.	开：术士、吟游诗人、天佑者等只在职业规定的等级换一个已知法术（术士 4 级起每个偶数级），换成同环的，且要比能施放的最高环低至少 2 环。关：每个学到新法术的等级都能换一个同环的。
+Spells known: every spell on the class list is learnt as soon as its spell level opens. Advanced Learning: at the class levels in the class table, pick one extra spell from the wider list in the level-up screen, no higher than the highest spell level you know.	已知法术：职业法术表上的法术，开放到哪一环就整环学会。高阶学习：到职业表列出的等级时，在升级界面从扩展名单多选一个法术，环位不超过已知的最高环。
+Rules switch	规则开关
+PnP (default): prestige classes that raise this class's caster level open new spell levels too.	PnP（默认）：推高本职施法者等级的进阶职业，也会开放新的法术环。
+Classic: spell levels open by class level only; prestige classes add spell slots, not spells known.	经典：法术环只按本职等级开放；进阶职业只加法术位，不加已知法术。
+Spells known: choose every new spell known yourself in the level-up screen; no PRC window opens.	已知法术：每个新的已知法术都在升级界面亲自挑选，不会弹出 PRC 窗口。
+PnP (default): at class level {0} and every {1} levels after, up to level {2}, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级、最高到 {2} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：不能换法术。推高本职施法者等级的进阶职业也会加已知法术。
+Classic (or the PnP option "Spell exchange" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known.	经典（或关掉 PnP 选项「换法术」）：每个学到新法术的等级都能把一个已知法术换成同环的另一个。经典规则下进阶职业只加法术位，不加已知法术。
+# C 线 2026-12-02：建角「已完善」分页与金框标签
+Refined classes	已完善职业
+All races	全部种族
+Refined races	已完善种族
+Fully restored	完全还原
+Mostly restored	大部分还原
+Every rule of the 3.5 book is in.	3.5 原书的规则全部做进游戏了。
+Most rules of the 3.5 book are in; a few differ or wait for a system.	3.5 原书的规则大部分做进游戏了；少数有差异或等系统。
+Classes we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的职业：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Races we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的种族：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Half of the other {0} levels {1}	其余 {0} 级的一半 {1}
+Practiced Spellcaster {0}	熟练施法者 {0}
+Archmage Spell Power {0}	大法师法术威能 {0}
+Draconic Power {0}	龙族威能 {0}
+Mystic Phoenix stance {0}	秘凤仪式 {0}
+Druid, cleric and half ranger levels {0}	德鲁伊、牧师及一半游侠等级 {0}
+Druid levels {0}	德鲁伊等级 {0}
+Only for some spells (not in the total): {0}	仅对部分法术生效（不计入总数）：{0}
+Shadow Weave	暗影织网
+Fire Adept	火焰专精
+Bloodline of Fire	火焰血脉
+Fire Mephling	火焰魔灵
+Air Mephling	风之魔灵
+Water Mephling	水之魔灵
+Earth Mephling	土之魔灵
+Drift Magic	漂移魔法
+Gnome Domain Power	侏儒领域威能
+Illusion Domain Power	幻术领域威能
+Chaos Domain Power	混乱领域威能
+Law Domain Power	守序领域威能
+Storm Magic	风暴魔法
+Frozen Magic	冰冻魔法
+Cormanthyran Moon Magic	科曼瑟月光魔法
+Shield Dwarf Warder	盾矮人守护者
+Acidic Splatter	酸液飞溅
+Fiery Burst	火焰迸发
+Storm Bolt	风暴闪电
+Winter's Blast	冬日冲击
+Clap of Thunder	雷鸣
+Divination Power	预言威能
+Right-click wheel	右键轮盘
+Classic is the right-click menu of NWN:EE (its own art, 8 directions, a 56 px disc); Modern is OpenWinter's own wheel (sectors with text labels). Nothing else changes either way; it takes effect at once.	经典是原版 NWN:EE 的右键菜单（原版美术、8 个方位、56 px 圆盘）；现代是 OpenWinter 自己的轮盘（扇形加文字标签）。其余界面两边都不变，改完立刻生效。
+
+Relearn spells	重新学习法术
+This character knows fewer spells than its class gives. Choose the missing ones; closing the window asks again the next time you play.	这个角色已知的法术比职业该有的少。请把缺的补选回来；关掉窗口的话，下次进游戏会再问。
+Relearn spells  —  {0}	重新学习法术  —  {0}
+Learn	学习
+No spells are owed to this class.	这个职业没有需要补选的法术。
+Pounce: a full attack at the end of the charge.	猛扑：冲锋后整轮攻击。
+Combat maneuvers	战斗动作
+On: sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules, with what races, feats and monsters add to them. Off: the ones PRC8 has are its own, and the others are not there.	开：击破、绊摔、卸除、冲撞、冲越、冲锋、全力防御、协助他人、盾击照桌面规则，并算上种族、专长、怪物的加成。关：PRC8 有的照 PRC8，其余没有。
+The spell is stored in your weapon.	法术存进了你的武器。
+The spell is stored in the weapon.	法术存进了那把武器。
+Your weapon lets its stored spell go.	武器里储存的法术释放了出来。
+You can't affect it while time is stopped.	时间停止期间你影响不到它。
 Rest takes eight hours	休息八小时
 On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
 Campaign calendar	战役日历延续
 On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Terrain and weather	地形与天候
+On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these.	开：困难地形会减速，重力可能变重或变轻，寒冷、炎热、日晒、冰水、沙尘暴和稀薄空气会伤害没有防护的人。关：这些都没有。
+Hunger, thirst and fatigue	饥渴与疲乏
+On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither.	开：角色要吃要喝，艰苦会让人疲乏、力竭，要休息才恢复。关：两者都没有。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
+This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
+This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
+Damage reduction	伤害减免
+On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
+Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。
+# J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
+Spellcasting class this level raises	这一级提升的施法职业
+Arcane spellcasting class this level raises	这一级提升的奥术施法职业
+Divine spellcasting class this level raises	这一级提升的神术施法职业
+This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.	这一级给你已有的一个施法职业加一级施法能力（每日法术数、已知法术、施法者等级）。
+You need a Charisma of 10 to use this.	需要魅力至少 10 才能使用。
+That is out of range.	超出距离了。
+You have no wings to fly with.	你没有可以飞行的翅膀。
+You will rest your wings when they tire.	翅膀累了就会歇一歇。
+You will fly on until your wings give out.	你会一直飞到翅膀撑不住为止。
+You cannot fly yet.	你还不会飞。
+You become a whirlwind.	你化为旋风。
+You take your humanoid form.	你回到类人形态。
+Only in whirlwind form.	只有旋风形态能用。
+You have already chosen your fey'ri gift.	你已经选过费瑞天赋了。
+The plane's cold freezes you.	位面之寒冻僵了你。
+The wind hurls you off your feet.	狂风把你吹倒在地。
+This plane has its hold on you: you no longer wish to leave.	这个位面缠住了你：你再也不想离开了。
+So near the Spire, magic of that power does not work.	离尖塔这么近，这等强度的魔法无法生效。
+The Spire's pull hinders your spell, and it fails.	尖塔的牵引干扰了你的法术，法术失败了。
+Natives of this plane come upon you.	这个位面的原住民向你逼近。
+The portal does not open: it wants its key.	传送门没有打开：它需要自己的钥匙。
+Something holds you back from the portal.	有股力量把你挡在传送门外。
+You do not wish to leave this plane.	你不想离开这个位面。
+The portal leads nowhere.	这道传送门哪里也通不到。

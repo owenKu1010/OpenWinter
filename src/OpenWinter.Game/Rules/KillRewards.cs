@@ -106,7 +106,7 @@ public sealed class KillRewards : IWorldSystem
     static bool IsPlayer(Creature c) => c.IsPC && c.Player?.FamiliarMaster == null;
 
     /// <summary>
-    /// The level whose xptable.2da row a kill uses: the counted players' average level, truncated and kept to 1..40.
+    /// The level whose xptable.2da row a kill uses: the counted players' average level, truncated (levels past the table take its last row).
     /// A player's level here is the higher of her hit dice and the level her experience gives (killxp2: a level 1
     /// player with 200,000 experience took level 20's row).
     /// </summary>

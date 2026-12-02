@@ -22,6 +22,7 @@ public sealed class AttackAction : GameAction
     /// <summary>Following a target that left the attacker's area (docs/INTER_AREA_MOVEMENT.md).</summary>
     WorldObjects.InterAreaMoveAction? _pursuit;
     WorldObjects.KnockOpenAction? _knock;
+    ForkMoveAction? _charge;
     bool _pursued;
     bool _pvpChecked;
     // ACTION_ATTACKOBJECT; measured: a pursuer reads ACTION_MOVETOPOINT once it has gone through a transition.
@@ -32,6 +33,7 @@ public sealed class AttackAction : GameAction
         if (owner is not Creature c || world.Get(Target) is not { } t) return ActionStatus.Failed;
         // total cover: nobody can attack what is under the ground, but something else down there
         if (t is Creature below && OpenWinter.Game.Rules.CreatureRules.IsBurrowing(below) && !OpenWinter.Game.Rules.ForkBurrow.EngageBelow(world, c, below)) { world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
+        if (Rules.ForkTimeStop.HeldFrom(t, c)) { ForkManeuvers.Tell(world, c, Rules.ForkTimeStop.Refusal); world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
         // A broken door closed again is knocked open rather than fought (a deliberate difference from the original,
         // where nothing happens: docs/INTER_AREA_MOVEMENT.md, "Killed doors").
         if (t is Door { Broken: true, IsOpen: false } || _knock != null)
@@ -52,6 +54,7 @@ public sealed class AttackAction : GameAction
             return ActionStatus.InProgress;
         }
         // A player's attack the PvP setting forbids (her own summon in a party-PvP area) is refused with feedback.
+        bool first = !_pvpChecked;
         if (!_pvpChecked)
         {
             _pvpChecked = true;
@@ -66,6 +69,13 @@ public sealed class AttackAction : GameAction
                 && world.Factions.IsFriendOf(c, mate)) return ActionStatus.Failed;
         }
         var combat = world.System<CombatSystem>();
+        // A creature nobody plays that pounces or gores opens with its charge (tabletop rules; fork_charge.2da, Npc).
+        if (_charge != null || first && t is Creature prey && combat.NpcCharges(c, prey))
+        {
+            _charge ??= new ForkMoveAction { Maneuver = ForkManeuvers.Kind.Charge, Target = Target };
+            if (_charge.Step(world, c, dt) == ActionStatus.InProgress) return ActionStatus.InProgress;
+            _charge = null;
+        }
         // A target behind a Sanctuary its attacker failed to save against ends the attack: as the sanctuary lands for an
         // attacker that has perceived already (nwserver ai_caster: the fighter stops at once, never swings, and idles
         // until the sanctuary ends), at its first perception update for one that hasn't (cond_misc: attackers ordered

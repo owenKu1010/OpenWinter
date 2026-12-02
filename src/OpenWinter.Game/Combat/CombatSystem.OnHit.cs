@@ -28,7 +28,7 @@ public sealed partial class CombatSystem
             foreach (int slot in new[] { EquipSlot.Chest, EquipSlot.LeftHand })
                 if (tc.Equipment.TryGetValue(slot, out var worn) && (slot == EquipSlot.Chest || !r.IsWeapon(worn)))
                     foreach (var p in worn.Properties.ToList())
-                        if (p.Type == CombatK.IpOnHitCastSpell) CastOnHit(tc, a.Attacker, worn, p);
+                        if (p.Type == CombatK.IpOnHitCastSpell && Inventory.ItemPropertyEffects.Active(p)) CastOnHit(tc, a.Attacker, worn, p);
     }
 
     void CastOnHit(Creature caster, GameObject target, Item item, ItemProperty p)
@@ -83,7 +83,7 @@ public sealed partial class CombatSystem
         if (chance < 100 && Dice.Roll(100) > chance) return;
         switch (p.SubType)
         {
-            case 21 when !t.IsRace(p.Param1Value): return;
+            case 21 when !t.CountsAsRace(p.Param1Value): return;
             case 22 when !ItemPropertyVersus.AlignGroup(p.Param1Value, t): return;
             case 23 when !ItemPropertyVersus.SpecificAlignment(p.Param1Value, t): return;
         }

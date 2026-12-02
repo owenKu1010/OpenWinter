@@ -33,6 +33,10 @@ public static class UiLanguage
         OpenWinter.Client.Gameplay.ChatPhrases.Templates = table.Keys
             .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && k.Length >= 12 && !k.StartsWith("{"))
             .OrderByDescending(k => k.Length).ToList();
+        // Conversations (request 25) also take the templates that start with a name, if they have words enough of their own.
+        OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = table.Keys
+            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && OpenWinter.Client.Gameplay.ChatPhrases.Literal(k) >= 4)
+            .OrderByDescending(k => k.Length).ToList();
         TranslationServer.AddTranslation(translation);
         TranslationServer.SetLocale(locale);
     }

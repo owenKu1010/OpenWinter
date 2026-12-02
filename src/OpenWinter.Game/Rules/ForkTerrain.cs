@@ -19,11 +19,11 @@ public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plai
 /// Difficult terrain is never guessed, so a module that marks nothing plays as before: the local int OW_DIFFICULT of a
 /// trigger, or else of the area, is 1 (a square costs 2, half speed) or 2 (it costs 4, a quarter: deep bog, heavy
 /// undergrowth, heavy snow), and -1 on a trigger is a path through difficult land. Overlapping triggers: the worst counts,
-/// over any path. Fliers, burrowers and swimmers aren't hampered.
+/// over any path. Fliers, burrowers, swimmers and who floats aren't hampered, nor by undergrowth who has woodland stride.
 /// </summary>
 public static class ForkTerrain
 {
-    public const string TerrainLocal = "OW_TERRAIN", DifficultLocal = "OW_DIFFICULT", Table = "fork_terrain";
+    public const string TerrainLocal = "OW_TERRAIN", DifficultLocal = "OW_DIFFICULT", UndergrowthLocal = "OW_UNDERGROWTH", Table = "fork_terrain", StrideFeat = "WoodlandStride";
     const int Heavy = 2;
     const float Sample = 0.5f;
 
@@ -43,7 +43,7 @@ public static class ForkTerrain
     /// <summary>The kind of land at a place.</summary>
     public static Terrain Of(World w, Area area, Vector3 at)
     {
-        if (!ForkRaceGaps.Tabletop(w)) return Terrain.None;
+        if (!w.Pnp(PnpRule.Environment)) return Terrain.None;
         foreach (var t in Triggers(area))
             if (Parse(t.Locals.Strings.GetValueOrDefault(TerrainLocal)) is { } marked && t.Contains(at)) return marked;
         return Parse(area.Locals.Strings.GetValueOrDefault(TerrainLocal)) ?? Guess(w, area);
@@ -66,7 +66,7 @@ public static class ForkTerrain
     /// <summary>How difficult the ground is at a place: 0 not, 1 a square costs 2, 2 a square costs 4. Always 0 under classic rules.</summary>
     public static int Difficulty(World w, Area area, Vector3 at)
     {
-        return ForkRaceGaps.Tabletop(w) ? Math.Clamp(Marked(area, at, DifficultLocal), 0, Heavy) : 0;
+        return w.Pnp(PnpRule.Environment) ? Math.Clamp(Marked(area, at, DifficultLocal), 0, Heavy) : 0;
     }
 
     /// <summary>
@@ -94,16 +94,30 @@ public static class ForkTerrain
         return high > 0 ? high : area.Locals.Ints.GetValueOrDefault(local);
     }
 
-    /// <summary>Whether difficult ground doesn't hamper the creature: it flies, burrows or swims.</summary>
+    /// <summary>Whether difficult ground doesn't hamper the creature: it flies, burrows, swims or floats (<see cref="ForkGravity.Floats"/>).</summary>
     public static bool Unhampered(World w, Creature c) =>
-        CreatureRules.IsFlying(c) || CreatureRules.IsBurrowing(c) || CreatureRules.IsSwimming(w, c);
+        CreatureRules.IsFlying(c) || CreatureRules.IsBurrowing(c) || CreatureRules.IsSwimming(w, c) || ForkGravity.Floats(w, c);
 
     /// <summary>How difficult the ground is for the creature where it is.</summary>
     public static int Difficulty(World w, Creature c) => Difficulty(w, c, c.Position);
 
     /// <summary>How difficult the ground of its area is for the creature at a place.</summary>
     public static int Difficulty(World w, Creature c, Vector3 at) =>
-        c.Area is { } area && Difficulty(w, area, at) is > 0 and var d && !Unhampered(w, c) ? d : 0;
+        c.Area is { } area && Difficulty(w, area, at) is > 0 and var d && !Unhampered(w, c) && !(Strides(w, c) && Undergrowth(w, area, at)) ? d : 0;
+
+    /// <summary>
+    /// Woodland stride (the feat WoodlandStride: druid 2nd, ranger 7th): undergrowth doesn't slow the creature. Undergrowth is where
+    /// the local int OW_UNDERGROWTH of a trigger, or else of the area, is 1, or in a forest unless it is -1 there (bog, snow, rubble).
+    /// </summary>
+    public static bool Strides(World w, Creature c)
+    {
+        int feat = w.Resources.TwoDA("feat").Find("LABEL", StrideFeat);
+        return feat >= 0 && CreatureRules.OwnsFeat(w, c, feat);
+    }
+
+    /// <summary>Whether the difficult ground at a place is undergrowth (see <see cref="Strides"/>).</summary>
+    public static bool Undergrowth(World w, Area area, Vector3 at) =>
+        Marked(area, at, UndergrowthLocal) is var u && (u > 0 || u == 0 && Of(w, area, at) == Terrain.Forest);
 
     /// <summary>
     /// Whether the straight way to a place goes into ground that hampers the creature, so that it can't charge or take a
@@ -111,7 +125,7 @@ public static class ForkTerrain
     /// </summary>
     public static bool Crosses(World w, Creature c, Vector3 to)
     {
-        if (c.Area == null || !ForkRaceGaps.Tabletop(w)) return false;
+        if (c.Area == null || !w.Pnp(PnpRule.Environment)) return false;
         int steps = Math.Max(1, (int)MathF.Ceiling(Vector3.Distance(c.Position, to) / Sample));
         for (int i = 1; i <= steps; i++)
             if (Difficulty(w, c, Vector3.Lerp(c.Position, to, (float)i / steps)) > 0) return true;

@@ -135,11 +135,57 @@ public static class ChatPhrases
                 for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
                 return string.Format(t(key), args);
             }
+        // A template that starts with its name ("{0} is known."): only one with enough words of its own (request 25)
+        foreach (var key in DialogTemplates)
+            if (key.StartsWith('{') && Literal(key) >= 8 && Fill(key, line, t) is { } filled) return filled;
         return text;
     }
 
+    /// <summary>
+    /// A conversation's text in the interface language (request 25): the node's line or a reply, split at its line breaks,
+    /// each line looked up whole in the table, then against the table's templates (those starting with a name too). A line
+    /// not in the table (a module's own, or already Chinese) is shown as it came. Leading and trailing spaces are kept.
+    /// </summary>
+    public static string Dialog(string text, Func<string, string> t)
+    {
+        if (text.Length == 0) return text;
+        var lines = text.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string raw = lines[i];
+            string body = raw.Trim();
+            if (body.Length == 0) continue;
+            string shown = t(body);
+            if (shown == body)
+                foreach (var key in DialogTemplates)
+                    if (Fill(key, body, t) is { } filled) { shown = filled; break; }
+            if (shown == body) continue;
+            int lead = raw.Length - raw.TrimStart().Length;
+            lines[i] = raw[..lead] + shown + raw[(lead + body.Length)..];
+        }
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>The template's translation filled from the line, or null when the line isn't built from it.</summary>
+    static string? Fill(string key, string line, Func<string, string> t)
+    {
+        if (TemplateRegex(key).Match(line) is not { Success: true } hit) return null;
+        var args = new object[PlaceholderCount(key)];
+        for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+        return string.Format(t(key), args);
+    }
+
+    /// <summary>How many characters of a template are its own words, without the placeholders and spaces.</summary>
+    public static int Literal(string key) => Regex.Replace(key, @"\{\d+\}", "").Trim().Length;
+
     /// <summary>The table keys that carry {0}-style placeholders (set when the table is loaded); Line falls back to them.</summary>
     public static IReadOnlyList<string> Templates { get; set; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The table keys with placeholders and at least 4 characters of their own words, starting with a placeholder or not,
+    /// longest first (set when the table is loaded): what <see cref="Dialog"/> matches, and Line's last try.
+    /// </summary>
+    public static IReadOnlyList<string> DialogTemplates { get; set; } = Array.Empty<string>();
 
     static readonly Dictionary<string, Regex> TemplatePatterns = new();
 

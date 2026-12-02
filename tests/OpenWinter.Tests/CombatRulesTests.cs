@@ -716,9 +716,16 @@ public class CombatRulesTests
         o = f.Combat.Resolve(Ctx(f, rogue, t));
         Assert.Equal(0, o.Damage!.Sneak);
 
-        // Fighting someone else, wherever they stand: flanked.
+        // Fighting someone else: on the tabletop flanked only with a friend opposite (PHB p.153), under the classic
+        // rules wherever they stand.
         var ally = Make(f, Fighter, 5, new Vector3(11, 11, 0));
         f.Combat.Attack(t, ally);
+        Assert.False(Ctx(f, rogue, t).Flanked);
+        f.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.True(Ctx(f, rogue, t).Flanked);
+        f.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        f.W.AddToArea(ally, t.Area!, new Vector3(12, 10, 0), 0, exact: true);
+        ally.InCombat = true;                                                               // threatening it
         ctx = Ctx(f, rogue, t);
         Assert.True(ctx.Flanked);
         Assert.False(ctx.TargetDeniedDex);

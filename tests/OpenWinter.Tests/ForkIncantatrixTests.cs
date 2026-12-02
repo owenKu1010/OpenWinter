@@ -355,6 +355,80 @@ public class ForkIncantatrixTests
         finally { HitPoints.Damaged -= Hit; }
     }
 
+    /// <summary>What an energy-substituted spell has left in the world deals the same energy after the game is saved and loaded.</summary>
+    [DataTheory]
+    [InlineData("cloud", 8)]
+    [InlineData("cloud", 0)]                                                                  // saved before its first entry
+    [InlineData("delayed", 2)]
+    [InlineData("delayed", 13)]
+    [InlineData("glyph", 1)]
+    [InlineData("glyph", 14)]
+    [InlineData("spell", 2)]
+    [InlineData("repeat", 2)]
+    [InlineData("chain", 0)]
+    [InlineData("queued", 0)]
+    public void EnergySubstitutionSurvivesASavedGame(string kind, double saveAfter)
+    {
+        const string burn = "void Burn(object t, int n) { ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(n, DAMAGE_TYPE_FIRE), t); } ";
+        string now = burn + "void main() { Burn(GetSpellTargetObject(), 16); }";
+        string main = kind switch
+        {
+            "cloud" => "void main() { ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectAreaOfEffect(AOE_PER_FOGACID, \"zz_in\", \"zz_hb\", \"****\"), GetSpellTargetLocation(), 32.0); }",
+            "delayed" => burn + "void main() { object t = GetSpellTargetObject(); DelayCommand(15.0, Burn(t, 1)); effect e = EffectDamage(5, DAMAGE_TYPE_FIRE); DelayCommand(15.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, e, t)); }",
+            "glyph" => "void main() { object g = CreateObject(OBJECT_TYPE_PLACEABLE, \"plc_chest1\", GetSpellTargetLocation()); SetLocalObject(g, \"zz_caster\", OBJECT_SELF); SetLocalObject(GetModule(), \"zz_g\", g); }",
+            "queued" => burn + "void main() { object t = GetSpellTargetObject(); ActionWait(3.0); ActionDoCommand(Burn(t, 1)); }",
+            _ => now,
+        };
+        int extra = kind switch { "spell" => ForkMetaMagic.DelayMeta(1), "repeat" => ForkMetaMagic.Repeat, "chain" => ForkMetaMagic.Chain, _ => 0 };
+        foreach (var (meta, type) in new[] { (ForkMetaMagic.EnergyMeta(1), 16), (0, 256) })
+        {
+            var (fx, pc, w) = Setup(); using var _ = fx;
+            using var gx = new ModuleTransitionTests.Fixture();
+            foreach (var world in new[] { w, gx.Server.World })
+                foreach (var (name, source) in new[]
+                {
+                    (SpellTable.ImpactScript(w, Fireball), main),
+                    ("zz_in", burn + "void main() { Burn(GetEnteringObject(), 1); }"),
+                    ("zz_hb", burn + "void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); Burn(t, 1); AssignCommand(GetAreaOfEffectCreator(), Burn(t, 2)); DelayCommand(0.1, Burn(t, 3)); }"),
+                    ("zz_boom", burn + "void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); AssignCommand(GetLocalObject(OBJECT_SELF, \"zz_caster\"), Burn(t, 1)); Burn(t, 2); }"),
+                })
+                {
+                    var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(source, name, world.Scripts!.Definitions, _ => null, out var error);
+                    Assert.True(code != null, error);
+                    world.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+                }
+            var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+            w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+            var second = w.Creatures.FromBlueprint("nw_goblina")!;
+            if (kind == "chain") w.AddToArea(second, pc.Area!, goblin.Position + new Vector3(2, 0, 0), 0);
+            goblin.IsImmortal = second.IsImmortal = true; pc.Plot = true;
+            w.Module.Locals.Objects["zz_t"] = goblin.Id;
+            static void Run(ModuleTransitionTests.Fixture f, double seconds) { for (int i = 0; i < seconds * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate); }
+            w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+            {
+                SpellId = Fireball, CasterLevel = 10, MetaMagic = meta | extra, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
+            });
+            Run(fx, saveAfter);
+
+            var text = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var lost).ToJsonString();
+            var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(gx.Server.World, (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(text)!);
+            Assert.Empty(lost);
+            Assert.Empty(restored.Warnings);
+            var hits = new List<int>();
+            uint watched = kind == "chain" ? second.Id : goblin.Id;
+            void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == watched && target == gx.Server.World.Get(watched)) hits.AddRange(by.Keys); }
+            HitPoints.Damaged += Hit;
+            try
+            {
+                if (kind == "glyph") gx.Server.World.Scripts!.Run("zz_boom", gx.Server.World.Module.Locals.Objects["zz_g"]);
+                Run(gx, 20);
+            }
+            finally { HitPoints.Damaged -= Hit; }
+            Assert.True(hits.Count >= (kind == "cloud" ? 6 : kind is "delayed" or "glyph" ? 2 : 1), $"{meta}: {hits.Count}");
+            Assert.All(hits, h => Assert.Equal(type, h));
+        }
+    }
+
     /// <summary>PRC8's scripts write the energy type and caster level on the area of effect after making it (Wall of Fire, Delayed Blast Fireball).</summary>
     [DataFact]
     public void AnAreaOfEffectIsEnteredAfterTheScriptThatMadeItIsDone()
@@ -388,7 +462,7 @@ public class ForkIncantatrixTests
         const string later = """
             void Later(object t, int n)
             {
-                effect e = EffectDamage(1 + n, DAMAGE_TYPE_FIRE);
+                effect e = EffectDamage(8 + n, DAMAGE_TYPE_FIRE);
                 SetLocalInt(OBJECT_SELF, "effectspell", GetEffectSpellId(e));
                 ApplyEffectToObject(DURATION_TYPE_INSTANT, e, t);
                 if (n > 0) DelayCommand(7.0, Later(t, n - 1));
@@ -435,7 +509,7 @@ public class ForkIncantatrixTests
             var second = w.Creatures.FromBlueprint("nw_goblina")!;                            // a chained spell's arcs change too
             w.AddToArea(second, pc.Area!, goblin.Position + new Vector3(2, 0, 0), 0);
             second.IsImmortal = true;
-            Script(script, later + "void main() { object t = GetSpellTargetObject(); ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(4, DAMAGE_TYPE_FIRE), t); DelayCommand(1.0, Later(t, 0)); }");
+            Script(script, later + "void main() { object t = GetSpellTargetObject(); ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(8, DAMAGE_TYPE_FIRE), t); DelayCommand(1.0, Later(t, 0)); }");
             foreach (var (meta, type) in new[] { (0, 256), (ForkMetaMagic.EnergyMeta(1), 16) })
             {
                 var arc = new List<int>();
@@ -446,6 +520,268 @@ public class ForkIncantatrixTests
                 Assert.Equal([type, type], arc);
                 Run(12);
             }
+        }
+        finally { HitPoints.Damaged -= Hit; }
+    }
+
+    /// <summary>What a spell leaves behind keeps the engine's share of Empower, however late, through a saved game too.</summary>
+    [DataTheory]
+    [InlineData("delayed", -1)]
+    [InlineData("delayed", 13)]
+    [InlineData("cloud", -1)]
+    [InlineData("cloud", 20)]
+    [InlineData("glyph", -1)]
+    [InlineData("glyph", 1)]
+    [InlineData("heal", -1)]
+    public void EmpowerLastsAsLongAsWhatTheSpellLeavesBehind(string kind, double saveAfter)
+    {
+        const string hurt = "void Hurt(object t) { ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(120, DAMAGE_TYPE_MAGICAL), t); } ";
+        string main = kind switch
+        {
+            "cloud" => "void main() { ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectAreaOfEffect(AOE_PER_FOGACID, \"****\", \"zz_hb\", \"****\"), GetSpellTargetLocation(), 45.0); }",
+            "glyph" => "void main() { object g = CreateObject(OBJECT_TYPE_PLACEABLE, \"plc_chest1\", GetSpellTargetLocation()); SetLocalObject(GetModule(), \"zz_g\", g); }",
+            "heal" => "void main() { object t = GetSpellTargetObject(); DelayCommand(15.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectHeal(120), t)); }",
+            _ => hurt + "void main() { object t = GetSpellTargetObject(); DelayCommand(15.0, Hurt(t)); effect e = EffectDamage(120, DAMAGE_TYPE_MAGICAL); DelayCommand(15.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, e, t)); }",
+        };
+        foreach (bool empower in new[] { true, false })
+        {
+            var (fx, pc, w) = Setup(); using var _ = fx;
+            using var gx = new ModuleTransitionTests.Fixture();
+            foreach (var world in new[] { w, gx.Server.World })
+                foreach (var (name, source) in new[]
+                {
+                    (SpellTable.ImpactScript(w, Fireball), main),
+                    ("zz_hb", hurt + "void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); Hurt(t); DelayCommand(0.1, Hurt(t)); }"),
+                    ("zz_boom", hurt + "void main() { Hurt(GetLocalObject(GetModule(), \"zz_t\")); }"),
+                })
+                {
+                    var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(source, name, world.Scripts!.Definitions, _ => null, out var error);
+                    Assert.True(code != null, error);
+                    world.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+                }
+            var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+            w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+            goblin.IsImmortal = true; pc.Plot = true;
+            CreatureRules.EnsureInit(w, goblin);
+            goblin.BaseHitPoints = 1000;
+            CreatureRules.SyncHitPoints(w, goblin);
+            goblin.CurrentHitPoints = 100;
+            w.Module.Locals.Objects["zz_t"] = goblin.Id;
+            static void Run(ModuleTransitionTests.Fixture f, double seconds) { for (int i = 0; i < seconds * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate); }
+            void Cast(int meta) => w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+            {
+                SpellId = Fireball, CasterLevel = 10, MetaMagic = meta, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
+            });
+            var hits = new List<int>();
+            void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == goblin.Id) hits.Add(total); }
+            var (last, at) = (w, fx);
+            HitPoints.Damaged += Hit;
+            try
+            {
+                Cast(empower ? Empower | Maximize : Maximize);                                // both on one spell: the script maximizes, the engine empowers
+                if (kind == "cloud" && saveAfter < 0)
+                {
+                    Run(fx, 1);
+                    Cast(empower ? Maximize : Empower | Maximize);                            // a second cloud, cast otherwise, changes nothing for the first
+                    foreach (var later in w.AllObjects.OfType<AreaOfEffect>().OrderBy(o => o.Id).Skip(1).ToList()) w.Destroy(later);
+                }
+                if (saveAfter >= 0)
+                {
+                    Run(fx, saveAfter);
+                    var text = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var lost).ToJsonString();
+                    var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(gx.Server.World, (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(text)!);
+                    Assert.Empty(lost);
+                    Assert.Empty(restored.Warnings);
+                    (last, at) = (gx.Server.World, gx);
+                    hits.Clear();
+                }
+                Run(at, kind is "glyph" or "cloud" ? 14 : 16);
+                if (kind == "cloud") Run(at, 13);
+                if (kind == "glyph") { last.Scripts!.Run("zz_boom", last.Module.Locals.Objects["zz_g"]); Run(at, 1); }
+            }
+            finally { HitPoints.Damaged -= Hit; }
+            if (kind == "heal")
+            {
+                int healed = ((Creature)last.Get(goblin.Id)!).CurrentHitPoints - 100;
+                Assert.InRange(healed, empower ? 125 : 120, empower ? 180 : 120);
+                continue;
+            }
+            Assert.True(hits.Count >= (kind == "glyph" ? 1 : 2), $"{hits.Count}");
+            Assert.All(hits, h => Assert.InRange(h, empower ? 125 : 120, empower ? 180 : 120));
+        }
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AChainedSpellHalvesWhatItsScriptDelays(bool saved)
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        using var gx = new ModuleTransitionTests.Fixture();
+        foreach (var world in new[] { w, gx.Server.World })
+        {
+            const string source = "void Hurt(object t, int n) { ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(n, DAMAGE_TYPE_MAGICAL), t); } "
+                + "void main() { object t = GetSpellTargetObject(); Hurt(t, 40); DelayCommand(0.5, Hurt(t, 80)); DelayCommand(15.0, Hurt(t, 120)); }";
+            string name = SpellTable.ImpactScript(w, Fireball);
+            var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(source, name, world.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(code != null, error);
+            world.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+        }
+        var first = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(first, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+        var second = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(second, pc.Area!, first.Position + new Vector3(2, 0, 0), 0);
+        first.IsImmortal = second.IsImmortal = true; pc.Plot = true;
+        var one = new List<int>(); var two = new List<int>();
+        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == first.Id) one.Add(total); if (target.Id == second.Id) two.Add(total); }
+        HitPoints.Damaged += Hit;
+        try
+        {
+            w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+            {
+                SpellId = Fireball, CasterLevel = 10, MetaMagic = ForkMetaMagic.Chain, Target = first.Id, TargetLocation = first.Location, ClassType = Wizard, SpellLevel = 3,
+            });
+            var at = fx;
+            for (int i = 0; i < 5 * GameServer.TickRate; i++) fx.Server.Tick(1f / GameServer.TickRate);
+            if (saved)
+            {
+                var text = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var lost).ToJsonString();
+                var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(gx.Server.World, (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(text)!);
+                Assert.Empty(lost);
+                Assert.Empty(restored.Warnings);
+                at = gx;
+            }
+            for (int i = 0; i < 15 * GameServer.TickRate; i++) at.Server.Tick(1f / GameServer.TickRate);
+        }
+        finally { HitPoints.Damaged -= Hit; }
+        Assert.Equal([40, 80, 120], one);
+        Assert.True(two.SequenceEqual([20, 40, 60]) || two.SequenceEqual([10, 20, 30]), string.Join(",", two));   // one save for the whole spell
+    }
+
+    [DataFact]
+    public void AnAreaOfEffectsDescriptorIsTheSubstitutedEnergy()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var source = new MemorySource("aoedescriptor");
+        source.Set(ResKey.Of("fork_magic", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Feat Kind Descriptor Bonus\n0  27620 SAVE 0x8 -9\n"));   // cold
+        source.Set(ResKey.Of("prc_spells", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Descriptor\n" + string.Concat(Enumerable.Range(0, Fireball + 1).Select(i => $"{i}  {(i == Fireball ? "0x400" : "0x0")}\n"))));
+        w.Resources.AddFirst(source);
+        void Script(string name, string text)
+        {
+            var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(text, name, w.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(code != null, error);
+            w.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+        }
+        Script(SpellTable.ImpactScript(w, Fireball), "void main() { ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectAreaOfEffect(AOE_PER_FOGACID, \"****\", \"zz_hb\", \"****\"), GetSpellTargetLocation(), 20.0); }");
+        // 12 or better on the die, or only a 20 when the cold row counts.
+        Script("zz_hb", "void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); int i; int n; for (i = 0; i < 200; i++) if (ReflexSave(t, GetReflexSavingThrow(t) + 12, SAVING_THROW_TYPE_NONE, OBJECT_SELF)) n++; SetLocalInt(GetModule(), \"zz_n\", n); }");
+        var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+        goblin.IsImmortal = true; goblin.Feats.Add(FocusFeat); pc.Plot = true;
+        w.Module.Locals.Objects["zz_t"] = goblin.Id;
+        int Saves(int meta)
+        {
+            w.Module.Locals.Ints["zz_n"] = -1;
+            w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+            {
+                SpellId = Fireball, CasterLevel = 10, MetaMagic = meta, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
+            });
+            for (int i = 0; i < 7 * GameServer.TickRate; i++) fx.Server.Tick(1f / GameServer.TickRate);
+            foreach (var aoe in w.AllObjects.OfType<AreaOfEffect>().ToList()) w.Destroy(aoe);
+            return w.Module.Locals.Ints["zz_n"];
+        }
+        Assert.InRange(Saves(0), 55, 130);
+        Assert.InRange(Saves(ForkMetaMagic.EnergyMeta(2)), 0, 40);
+        Assert.InRange(Saves(ForkMetaMagic.EnergyMeta(1)), 55, 130);
+    }
+
+    static void RayTable(World w, string rows)
+    {
+        var source = new MemorySource("rays");
+        source.Set(ResKey.Of("fork_rays", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Spell Count From Every Max Touch Script Interval\n" + rows));
+        w.Resources.AddFirst(source);
+    }
+
+    static void RayScript(World w, string name, string text)
+    {
+        var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(text, name, w.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(code != null, error);
+        w.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, code!));
+    }
+
+    /// <summary>A ray spell fires as many rays as its level gives (Split Ray one more, at another), each its own run and its own touch attack.</summary>
+    [DataTheory]
+    [InlineData(5, 0, 1, 0)]
+    [InlineData(10, 0, 2, 0)]
+    [InlineData(20, 0, 3, 0)]
+    [InlineData(5, ForkMetaMagic.SplitRay, 1, 1)]
+    [InlineData(20, ForkMetaMagic.SplitRay, 3, 1)]
+    [InlineData(10, ForkMetaMagic.Twin, 4, 0)]
+    [InlineData(10, ForkMetaMagic.Twin | ForkMetaMagic.SplitRay, 4, 2)]
+    public void ARaySpellFiresOneRayAtATime(int level, int meta, int atFirst, int atOther)
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        RayTable(w, $"0  {Fireball} **** 3 4 3 **** zz_ray ****\n");
+        const string count = "void main() { object t = GetSpellTargetObject(); string s = \"AttackHasHit_\" + ObjectToString(t); if (GetLocalInt(OBJECT_SELF, s)) SetLocalInt(OBJECT_SELF, \"zz_stale\", 1); SetLocalInt(OBJECT_SELF, s, 1); SetLocalInt(t, \"zz_NAME\", GetLocalInt(t, \"zz_NAME\") + 1); }";
+        RayScript(w, "zz_ray", count.Replace("NAME", "rays"));
+        RayScript(w, SpellTable.ImpactScript(w, Fireball), count.Replace("NAME", "whole"));
+        var first = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(first, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+        var other = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(other, pc.Area!, first.Position + new Vector3(2, 0, 0), 0);
+        void Cast() => w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+        {
+            SpellId = Fireball, CasterLevel = level, MetaMagic = meta, Target = first.Id, TargetLocation = first.Location, ClassType = Wizard, SpellLevel = 3,
+        });
+        Cast();
+        Assert.Equal((atFirst, atOther), (first.Locals.Ints.GetValueOrDefault("zz_rays"), other.Locals.Ints.GetValueOrDefault("zz_rays")));
+        Assert.Equal(0, first.Locals.Ints.GetValueOrDefault("zz_whole"));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("zz_stale"));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Cast();
+        Assert.Equal((atFirst, 1), (first.Locals.Ints.GetValueOrDefault("zz_rays"), first.Locals.Ints.GetValueOrDefault("zz_whole")));
+    }
+
+    [DataFact]
+    public void ARaySpellWhoseScriptRollsNoTouchAttackGetsOneAndOneARoundComesOneARound()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        RayTable(w, $"0  {Fireball} **** **** **** 1 ENGINE **** ****\n1  {MageArmor} **** 2 2 99 **** zz_ray 6.0\n");
+        string own = SpellTable.ImpactScript(w, Fireball);
+        RayScript(w, own, "void main() { ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(10, DAMAGE_TYPE_MAGICAL), GetSpellTargetObject()); }");
+        var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(6, 0, 0), 0);
+        goblin.BaseHitPoints = goblin.MaxHitPoints = goblin.CurrentHitPoints = 9000;
+        goblin.IsImmortal = true;
+        var hits = new List<int>();
+        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == goblin.Id) hits.Add(total); }
+        void Cast(int level = 10, int spell = Fireball) => w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+        {
+            SpellId = spell, CasterLevel = level, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
+        });
+        HitPoints.Damaged += Hit;
+        try
+        {
+            for (int i = 0; i < 400; i++) Cast();
+            Assert.InRange(hits.Count, 100, 399);                                 // a 1 always misses
+            Assert.Subset(new HashSet<int> { 10, 20 }, hits.ToHashSet());
+            Assert.Contains(20, hits);                                            // a critical hit
+            for (int i = 0; i < 10; i++) fx.Server.Tick(1f / GameServer.TickRate);
+            Assert.Equal(Fireball, goblin.LastSpellCastAt);                       // whoever is missed knows
+            // A hit a script has already rolled counts.
+            hits.Clear();
+            pc.Locals.Ints["AttackHasHit"] = 1;
+            for (int i = 0; i < 50; i++) Cast();
+            Assert.Equal(50, hits.Count(h => h == 10));
+            pc.Locals.Ints.Remove("AttackHasHit");
+            // One ray a round.
+            RayScript(w, "zz_ray", "void main() { ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(7, DAMAGE_TYPE_MAGICAL), GetSpellTargetObject()); }");
+            hits.Clear();
+            pc.Plot = true;
+            Cast(6, MageArmor);
+            Assert.Equal(1, hits.Count(h => h == 7));
+            for (int i = 0; i < 20 * GameServer.TickRate; i++) fx.Server.Tick(1f / GameServer.TickRate);
+            Assert.Equal(3, hits.Count(h => h == 7));
         }
         finally { HitPoints.Damaged -= Hit; }
     }

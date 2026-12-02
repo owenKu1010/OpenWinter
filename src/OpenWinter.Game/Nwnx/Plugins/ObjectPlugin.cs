@@ -49,6 +49,7 @@ static partial class ObjectPlugin
         if (o == null) return;
         o.Position = pos;
         n.World.MarkChanged(o);
+        WorldObjects.WalkmeshBuilder.Refresh(n.World, o);
     }
 
     [NwnxFunc(P, "AddToArea")]
@@ -61,7 +62,8 @@ static partial class ObjectPlugin
         var from = o.Area;
         n.World.AddToArea(o, area, pos, o.Facing, exact: true);
         // A placeable or door takes its walkmesh with it (one made in no area gets it here).
-        if (o is Placeable or Door)
+        if (o is Placeable) WorldObjects.WalkmeshBuilder.Refresh(n.World, o, from);
+        else if (o is Door)
             foreach (var changed in new[] { from, area }.OfType<Area>().Distinct())
             {
                 WorldObjects.WalkmeshBuilder.Rebuild(n.World, changed);
@@ -142,6 +144,7 @@ static partial class ObjectPlugin
         if (p == null) return;
         p.Appearance = app;
         n.World.MarkChanged(p);
+        WorldObjects.WalkmeshBuilder.Refresh(n.World, p);
     }
 
     [NwnxFunc(P, "GetPlaceableIsStatic")] static void GetStatic(NwnxCall n) => n.Push(n.PopObject<Placeable>()?.Static == true);
@@ -169,6 +172,7 @@ static partial class ObjectPlugin
         if (o == null) return;
         o.FacingDegrees = dir;
         n.World.MarkChanged(o);
+        WorldObjects.WalkmeshBuilder.Refresh(n.World, o);
     }
 
     [NwnxFunc(P, "GetIsDestroyable")] static void GetIsDestroyable(NwnxCall n) => n.Push(n.PopObject() switch { Creature c => c.IsDestroyable, null => false, _ => true });

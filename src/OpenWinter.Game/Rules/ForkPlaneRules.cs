@@ -42,7 +42,7 @@ public static class ForkPlaneRules
     public const int Done = 1, NoSuchPlane = -1, Blocked = -2, Unwilling = -3, BadArgument = -4;
 
     /// <summary>Flags of <see cref="IPlaneRules.Travel"/>.</summary>
-    public const int Precise = 1, WithPlayers = 2, IgnoreAnchor = 4;
+    public const int Precise = 1, WithPlayers = 2, IgnoreAnchor = 4, MaterialInner = 8;
 
     /// <summary>The plane system of this world, or the answers the variables alone give.</summary>
     public static IPlaneRules Of(World w) => w.Systems.OfType<IPlaneRules>().FirstOrDefault() ?? Bare;

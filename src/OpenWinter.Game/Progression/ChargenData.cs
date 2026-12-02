@@ -54,11 +54,19 @@ public static class ChargenData
                 adjust = Enumerable.Range(0, 6).Select(a => ProgressionRules.RacialAdjustment(w, r, a)).ToArray(),
                 budget = ProgressionRules.PointBuyBudget(w, r),
                 favored = Rules.ForkRacePnp.RaceInt(w, r, "Favored", "ForkPnpFavored", -1),
+                favored2 = Rules.CreatureRules.SecondFavoredClass(w, r),
+                domainMust = Rules.ForkRaceDomain.For(w, r).Must,
+                domainOnly = Rules.ForkRaceDomain.For(w, r).Only,
                 source = ProgressionRules.RaceSource(w, r),
                 stock = r <= 6,
                 book = races.Get(r, ProgressionRules.BookColumn),
+                label = races.Get(r, "Label"),
+                // 还原程度（Restoration）：2 = 完全还原，1 = 大部分还原，0 = 不标。
+                restored = (int)Restoration.OfRace(races.Get(r, "Label")),
                 appearance = races.GetInt(r, "Appearance"),
                 age = races.GetInt(r, "AGE"),
+                // The aging rules' starting ages (null when not played or the race doesn't age): least age by class group, most, stage thresholds.
+                aging = Rules.ForkAging.ChargenInfo(w, r),
                 // The help panel's title (racialtypes NamePlural), the default description (Biography) and the name
                 // generator's letter tables (NameGenTableA, NameGenTableB: + "m"/"f" for first names, "l" for last).
                 plural = Tlk(w, "racialtypes", r, "NamePlural"),
@@ -78,6 +86,9 @@ public static class ChargenData
                 recommended = new[] { "Str", "Dex", "Con", "Int", "Wis", "Cha" }.Select(col => classes.GetInt(c, col, 10)).ToArray(),
                 player = ProgressionRules.IsPlayerClass(w, c),
                 prestige = ProgressionRules.IsPrestige(w, c),
+                // 自发施法职业（SpontaneousLearning）：1 = 按表挑，2 = 会全表；swap = PnP 换法术的等级（起始、间隔、最后，0 = 不封顶），没有就是 null。
+                spontaneous = SpontaneousLearning.Handles(w, c) ? (SpontaneousLearning.KnowsAll(w, c) ? 2 : 1) : 0,
+                swap = SpontaneousLearning.PnpSwapRule(c) is { } sr ? new[] { sr.Start, sr.Step, sr.Last } : null,
                 caster = CreatureRules.IsSpellCaster(w, c),
                 stock = ProgressionRules.IsStockClassRow(c),
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
@@ -85,11 +96,13 @@ public static class ChargenData
                 // The tag on the class card, and the classes.2da label the search also finds.
                 source = ProgressionRules.ClassSource(w, c),
                 label = classes.Get(c, "Label"),
+                restored = (int)Restoration.OfClass(classes.Get(c, "Label")),
                 book = classes.Get(c, ProgressionRules.BookColumn),
                 // Allowed alignments, in the order of "alignments" below.
                 alignments = Alignments.Select(a => ProgressionRules.AlignmentAllowed(w, c, a.LawChaos, a.GoodEvil)).ToArray(),
                 packages = Enumerable.Range(0, packages.RowCount).Where(p => packages.GetInt(p, "ClassID", -1) == c && packages.GetInt(p, "PlayerClass") == 1).ToArray(),
                 defaultPackage = PackageBuilder.DefaultPackage(w, c),
+                ageGroup = Rules.ForkAging.ClassGroup(w, c),   // which of a race's starting ages (1–3)
             }).ToArray(),
             alignments = Alignments.Select(a => new { lawChaos = a.LawChaos, goodEvil = a.GoodEvil, name = a.Name }).ToArray(),
             skills = Enumerable.Range(0, skills.RowCount).Where(s => ProgressionRules.SkillExists(w, s)).Select(s => new
@@ -290,9 +303,14 @@ public static class ChargenData
                 perLevel = s.PerLevel.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 anyLevel = s.AnyLevel,
                 maxLevel = s.MaxLevel,
+                advanced = s.AdvancedLearning,
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
+            // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
+            castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
+            // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
+            castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
             // 武术（ToB）：这一级的招式/架势名额（招式走上面 spells 那个 pick，这里只给界面显示用）
             maneuvers = new
             {
@@ -304,12 +322,25 @@ public static class ChargenData
                 canSwap = p.CanSwapManeuvers,
                 known = p.KnownManeuvers.Select(k => new { spell = k.Spell, level = k.Level, stance = k.Stance }),
             },
+            // 自发施法换法术（术士等）：可被换掉的已知法术、每环换进来的候选
+            spellSwap = p.CanSwapSpells ? new
+            {
+                @class = p.SpellSwapClass,
+                maxLevel = p.SpellSwapMaxLevel,
+                known = p.SwappableSpells.Select(k => new { spell = k.Spell, level = k.Level }),
+                choices = p.SwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
+            } : null,
             languages = p.Languages is { } tongues ? new
             {
                 slots = tongues.Slots,
                 own = tongues.Own.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
                 choices = tongues.Choices.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
             } : null,
+            // Extra spells known from a filtered list (fork_spellpick): send extraSpells, one list per entry.
+            extraSpells = p.ExtraSpellPicks.Select(x => new { learnInto = x.LearnInto, count = x.Count, maxLevel = x.MaxLevel, choices = x.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value) }).ToArray(),
+            // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
+            extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
+            domainCount = p.DomainCount,
             pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {
