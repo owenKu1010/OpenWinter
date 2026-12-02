@@ -1,0 +1,321 @@
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Nwnx.Plugins;
+
+public static partial class OpenWinterPlugin
+{
+    /// <summary>
+    /// SpellEmitter (push the caster, the creature or placeable its spells come out of, how many spells, the seconds
+    /// it lasts or 0, 1 when the emitter's own senses find the target, a tag; pops 1, or 2 when refused): names the
+    /// caster's emitter (Rules.ForkSpellEmitter), in place of any it had.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SpellEmitter")]
+    static void SpellEmitter(NwnxCall n)
+    {
+        string tag = n.PopString();
+        bool senses = n.PopInt() != 0;
+        float seconds = n.PopFloat();
+        int uses = n.PopInt();
+        var emitter = n.PopObject();
+        var caster = n.PopObject();
+        n.Push(caster != null && emitter != null && Rules.ForkSpellEmitter.Set(n.World, caster, emitter, uses, seconds, senses, tag) ? 1 : 2);
+    }
+
+    /// <summary>SpellEmitterOf (push the caster; pops the status, then the spells left, the tag and the emitter): the caster's emitter; status 2 with none.</summary>
+    [NwnxFunc("OpenWinter", "SpellEmitterOf")]
+    static void SpellEmitterOf(NwnxCall n)
+    {
+        var ch = n.PopObject() is { } caster ? Rules.ForkSpellEmitter.Get(n.World, caster) : null;
+        n.PushObject(ch?.Emitter ?? GameObject.InvalidId);
+        n.Push(ch?.Tag ?? "");
+        n.Push(ch?.Uses ?? 0);
+        n.Push(ch != null ? 1 : 2);
+    }
+
+    /// <summary>SpellEmitterEnd (push the caster, a tag or ""; pops 1 when one ended, 2 otherwise).</summary>
+    [NwnxFunc("OpenWinter", "SpellEmitterEnd")]
+    static void SpellEmitterEnd(NwnxCall n)
+    {
+        string tag = n.PopString();
+        n.Push(n.PopObject() is { } caster && Rules.ForkSpellEmitter.Clear(n.World, caster, tag) ? 1 : 2);
+    }
+
+    /// <summary>HeldCharge (push the holder; pops the status, then the spell, the tag and the caster): the touch spell the holder holds the charge of; status 2 with none.</summary>
+    [NwnxFunc("OpenWinter", "HeldCharge")]
+    static void HeldCharge(NwnxCall n)
+    {
+        var c = n.PopObject() is { } holder ? Rules.ForkSpellEmitter.Held(n.World, holder) : null;
+        n.PushObject(c?.Caster ?? GameObject.InvalidId);
+        n.Push(c?.Tag ?? "");
+        n.Push(c?.Info.SpellId ?? -1);
+        n.Push(c != null ? 1 : 2);
+    }
+
+    /// <summary>
+    /// HeldChargeEnd (push the holder, the creature it touches or OBJECT_INVALID; pops 1 when done, 2 otherwise): with
+    /// a target the held spell takes effect on it, without one the charge is lost.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "HeldChargeEnd")]
+    static void HeldChargeEnd(NwnxCall n)
+    {
+        var target = n.PopObject();
+        var holder = n.PopObject();
+        n.Push(holder != null && (target != null ? Rules.ForkSpellEmitter.Deliver(n.World, holder, target) : Rules.ForkSpellEmitter.Drop(n.World, holder)) ? 1 : 2);
+    }
+}
+
+public static partial class OpenWinterPlugin
+{
+    /// <summary>LongCastLeft (push the caster; pops the status, then the seconds its long casting still takes, 0 with none): Rules.ForkCastTimes.</summary>
+    [NwnxFunc("OpenWinter", "LongCastLeft")]
+    static void LongCastLeft(NwnxCall n) =>
+        Answer(n, n.PopObject<Creature>() is { } c ? (int)MathF.Ceiling(Rules.ForkCastTimes.Casting(c)?.LongLeft ?? 0f) : null);
+
+    /// <summary>
+    /// LongCastSkip (push the caster, 1 to pass it whatever the table and the players say; pops 1 when the time was
+    /// passed, 2 when refused): the rest of the caster's long casting passes at once and the module's clock moves on.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "LongCastSkip")]
+    static void LongCastSkip(NwnxCall n)
+    {
+        bool force = n.PopInt() != 0;
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkCastTimes.Skip(n.World, c, force) ? 1 : 2);
+    }
+}
+
+public static partial class OpenWinterPlugin
+{
+    /// <summary>
+    /// ContingencyStore (push the creature, a tag, the spell, the condition and its number, the seconds it keeps or
+    /// 0, the caster level or 0, the DC or 0, the metamagic, the class or -1, the spell level or -1, the area of the
+    /// place it goes to or OBJECT_INVALID for the creature itself, and the point; pops 1, or 2 when refused): stores
+    /// a spell the engine lets off when the condition comes true (Rules.ForkContingency), in place of one of the tag.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "ContingencyStore")]
+    static void ContingencyStore(NwnxCall n)
+    {
+        var point = n.PopVector();
+        var area = n.PopObject();
+        int spellLevel = n.PopInt(), cls = n.PopInt(), meta = n.PopInt(), dc = n.PopInt(), casterLevel = n.PopInt();
+        float seconds = n.PopFloat();
+        int value = n.PopInt(), condition = n.PopInt(), spell = n.PopInt();
+        string tag = n.PopString();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        var e = new Rules.ForkContingency.Entry
+        {
+            Tag = tag, Spell = spell, Class = cls, SpellLevel = spellLevel, CasterLevel = casterLevel, SaveDC = dc, MetaMagic = meta,
+            Condition = condition, Value = value, AtPlace = area is Areas.Area, Area = area?.Id ?? GameObject.InvalidId, Position = point,
+        };
+        n.Push(Rules.ForkContingency.Store(n.World, c, e, seconds) ? 1 : 2);
+    }
+
+    /// <summary>
+    /// ContingencyInfo (push the creature, a tag, what: Spell, CasterLevel, SaveDC, MetaMagic, Class, SpellLevel,
+    /// Condition, Value, Left (seconds, 0 for no limit); pops the status, then the number): the spell stored under
+    /// the tag; status 2 with none.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "ContingencyInfo")]
+    static void ContingencyInfo(NwnxCall n)
+    {
+        string what = n.PopString(), tag = n.PopString();
+        var e = n.PopObject<Creature>() is { } c ? Rules.ForkContingency.Get(n.World, c, tag) : null;
+        Answer(n, e == null ? null : what.ToLowerInvariant() switch
+        {
+            "spell" => e.Spell, "casterlevel" => e.CasterLevel, "savedc" => e.SaveDC, "metamagic" => e.MetaMagic, "class" => e.Class,
+            "spelllevel" => e.SpellLevel, "condition" => e.Condition, "value" => e.Value,
+            "left" => e.Until > 0 ? Math.Max(1, (int)Math.Ceiling(e.Until - n.World.GameTime)) : 0,
+            _ => null,
+        });
+    }
+
+    /// <summary>ContingencyEnd (push the creature, a tag or "" for all; pops 1 when one was lost, 2 otherwise).</summary>
+    [NwnxFunc("OpenWinter", "ContingencyEnd")]
+    static void ContingencyEnd(NwnxCall n)
+    {
+        string tag = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkContingency.Clear(c, tag) ? 1 : 2);
+    }
+
+    /// <summary>ContingencyFire (push the creature, a tag; pops 1 when the spell went off, 2 otherwise): lets the stored spell off now.</summary>
+    [NwnxFunc("OpenWinter", "ContingencyFire")]
+    static void ContingencyFire(NwnxCall n)
+    {
+        string tag = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkContingency.Fire(n.World, c, tag) ? 1 : 2);
+    }
+}
+
+public static partial class OpenWinterPlugin
+{
+    /// <summary>
+    /// PowerPointsOf (push the creature and what: 0 the points left, 1 the most it can have, 2 those that need no
+    /// manifesting class; pops the number and 1, or 2 for no creature): the fork's psionics (tabletop rules).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PowerPointsOf")]
+    static void PowerPointsOf(NwnxCall n)
+    {
+        int what = n.PopInt();
+        Answer(n, n.PopObject<Creature>() is { } c
+            ? what switch { 1 => Rules.ForkPsionics.MaxPoints(n.World, c), 2 => Rules.ForkPsionics.InnatePoints(n.World, c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
+            : null);
+    }
+
+    /// <summary>
+    /// PowerPointsSpend (push the creature and the points; pops 1 when taken, 2 when it has too few and none were
+    /// taken): spends power points from a script (a racial psi-like ability, a psionic feat). A negative number gives
+    /// that many spent points back.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PowerPointsSpend")]
+    static void PowerPointsSpend(NwnxCall n)
+    {
+        int points = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        if (points < 0) { Rules.ForkPsionics.GiveBack(c, -points); n.Push(1); return; }
+        n.Push(Rules.ForkPsionics.Spend(n.World, c, points) ? 1 : 2);
+    }
+
+    /// <summary>
+    /// PsionicFocus (push the creature and what to do: 0 ask, 1 expend, 2 gain without a check, 3 gain by the
+    /// Concentration check against DC 20, 4 lose it unpaid; pops 1 for focused / expended / gained / lost, else 2).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PsionicFocus")]
+    static void PsionicFocusCall(NwnxCall n)
+    {
+        int what = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        bool yes = what switch
+        {
+            1 => Rules.PsionicFocus.Expend(n.World, c),
+            2 => Rules.PsionicFocus.Gain(n.World, c),
+            3 => Rules.PsionicFocus.Meditate(n.World, c),
+            4 => Rules.PsionicFocus.Lose(c, n.World),
+            _ => Rules.PsionicFocus.Has(c),
+        };
+        n.Push(yes ? 1 : 2);
+    }
+
+    /// <summary>
+    /// NullField (push the object, the kind (0 none, 1 magic, 2 psionics, 3 both) and the radius in feet): makes the
+    /// object a place where magic or psionics fail, or ends it.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "NullField")]
+    static void NullFieldSet(NwnxCall n)
+    {
+        float feet = n.PopFloat();
+        int kind = n.PopInt();
+        if (n.PopObject<GameObject>() is { } source) Rules.NullField.Set(n.World, source, kind, feet);
+    }
+
+    /// <summary>
+    /// SpellRange (push the creature, the spell and the caster level, -1 for the creature's highest; pops the range in
+    /// metres it casts that spell at: fork_spellrange or the tabletop close/medium/long ranges, else ranges.2da).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SpellRange")]
+    static void SpellRangeOf(NwnxCall n)
+    {
+        int level = n.PopInt();
+        int spell = n.PopInt();
+        var c = n.PopObject<Creature>();
+        if (level < 0 && c != null) level = c.Classes.Select(k => Rules.CreatureRules.CasterLevel(n.World, c, k.Class)).DefaultIfEmpty(0).Max();
+        n.Push(Spells.SpellTable.Range(n.World, spell, c, level));
+    }
+
+    /// <summary>InNullField (push the creature and the kind: 1 magic, 2 psionics; pops 1 when that fails where it stands, else 2).</summary>
+    [NwnxFunc("OpenWinter", "InNullField")]
+    static void InNullField(NwnxCall n)
+    {
+        int kind = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && (kind == 2 ? Rules.NullField.Psionic(n.World, c) : Rules.NullField.Magic(n.World, c)) ? 1 : 2);
+    }
+
+    /// <summary>
+    /// Place (push the creature, what, an index, a name and a location; what: 0 count, 1 add under the name, 2 remove
+    /// the index, 3 pick the index, 4 the picked index. Pops the number, the place's name and its location (of the
+    /// index asked, added or picked; invalid when its area is not in the module), then 1, or 2 for no creature).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Place")]
+    static void PlaceCall(NwnxCall n)
+    {
+        var at = n.PopLocation();
+        string name = n.PopString();
+        int index = n.PopInt(), what = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        int answer = what switch
+        {
+            1 => index = Rules.ForkPlaces.Add(n.World, c, name, at),
+            2 => Rules.ForkPlaces.Remove(c, index) ? 1 : 0,
+            3 => Rules.ForkPlaces.Pick(c, index) ? 1 : 0,
+            4 => index = Rules.ForkPlaces.Picked(c),
+            _ => Rules.ForkPlaces.List(c).Count,
+        };
+        var list = Rules.ForkPlaces.List(c);
+        bool has = what != 2 && index >= 0 && index < list.Count;
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Location, has ? Rules.ForkPlaces.Where(n.World, list[index]) : Location.Invalid));
+        n.Push(has ? list[index].Name : "");
+        n.Push(answer);
+        n.Push(1);
+    }
+
+    /// <summary>IsPsionic (push the creature; pops 1 for a psionic creature, else 2).</summary>
+    [NwnxFunc("OpenWinter", "IsPsionic")]
+    static void IsPsionic(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && Rules.ForkPsionics.IsPsionic(n.World, c) ? 1 : 2);
+
+    /// <summary>
+    /// PowerChoose (push the creature, the power's spell and the value; pops 1, or 2 when the power has no such
+    /// choice): what the creature manifests that power with from now on (fork_powers.2da Choices).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PowerChoose")]
+    static void PowerChoose(NwnxCall n)
+    {
+        int value = n.PopInt(), spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkPsionics.Choose(n.World, c, spell, value) ? 1 : 2);
+    }
+    /// <summary>Concentrate (push the creature, tag, spell, spell level, round script, lingering rounds; pops 1 when it is kept up, 0 under the classic rules or with no tag).</summary>
+    [NwnxFunc("OpenWinter", "Concentrate")]
+    static void Concentrate(NwnxCall n)
+    {
+        int linger = n.PopInt();
+        string script = n.PopString();
+        int level = n.PopInt(), spell = n.PopInt();
+        string tag = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkConcentration.Begin(n.World, c, tag, spell, level, script, linger) ? 1 : 0);
+    }
+
+    /// <summary>ConcentrationTag (push the creature; pops the tag of the spell it keeps up, "" for none).</summary>
+    [NwnxFunc("OpenWinter", "ConcentrationTag")]
+    static void ConcentrationTag(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } c ? Rules.ForkConcentration.Current(c)?.Tag ?? "" : "");
+
+    /// <summary>ConcentrationSpell (push the creature; pops the spell it keeps up, -1 for none).</summary>
+    [NwnxFunc("OpenWinter", "ConcentrationSpell")]
+    static void ConcentrationSpell(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } c ? Rules.ForkConcentration.Current(c)?.Spell ?? -1 : -1);
+
+    /// <summary>EndConcentration (push the creature; pops 1 when it kept something up).</summary>
+    [NwnxFunc("OpenWinter", "EndConcentration")]
+    static void EndConcentration(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkConcentration.End(n.World, c) ? 1 : 0);
+
+    /// <summary>TakeOverConcentration (push the taker, then the creature keeping it up; pops 1 when taken over).</summary>
+    [NwnxFunc("OpenWinter", "TakeOverConcentration")]
+    static void TakeOverConcentration(NwnxCall n)
+    {
+        var from = n.PopObject<Creature>();
+        var taker = n.PopObject<Creature>();
+        n.Push(taker != null && from != null && Rules.ForkConcentration.TakeOver(n.World, taker, from) ? 1 : 0);
+    }
+    /// <summary>RemoveTaggedEffects (push the object, the tag, the creator (invalid: anyone); pops how many effects went).</summary>
+    [NwnxFunc("OpenWinter", "RemoveTaggedEffects")]
+    static void RemoveTaggedEffects(NwnxCall n)
+    {
+        var creator = n.PopObject<GameObject>();
+        string tag = n.PopString();
+        var target = n.PopObject<GameObject>();
+        n.Push(target == null ? 0 : Rules.ForkTaggedEffects.Remove(n.World, target, tag, creator?.Id ?? GameObject.InvalidId));
+    }
+    /// <summary>SpellComponent (push the spell, what: 1 gold of the costly material component, 2 XP; pops the amount, 0 for none).</summary>
+    [NwnxFunc("OpenWinter", "SpellComponent")]
+    static void SpellComponent(NwnxCall n)
+    {
+        int what = n.PopInt(), spell = n.PopInt();
+        n.Push(what == 2 ? Spells.SpellTable.ComponentXp(n.World, spell) : what == 1 ? Spells.SpellTable.ComponentGold(n.World, spell) : 0);
+    }
+}

@@ -113,6 +113,21 @@ public class PnpCastingTests
     }
 
     [DataFact]
+    public void AFeatCanLetOneMetamagicBeAddedWithoutTheWholeRound()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new OpenWinter.Game.Persistence.MemorySource("fork metaquick");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_metaquick", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\r\n\r\n  Feat Meta\r\n0 {ExtendFeat} {NwRules.MetaExtend}\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Sorc(w, pc);
+        Run(f, 7f);
+        pc.Actions.Clear(); Cast(w, pc, NwRules.MetaExtend); Run(f, 4f);
+        Assert.Contains(pc.Effects, e => e.SpellId == MageArmor);  // extended, and out as fast as an ordinary spell
+    }
+
+    [DataFact]
     public void ABardCannotSilenceABardSpellByTheBook()
     {
         var (f, w, pc) = Setup(); using var _ = f;

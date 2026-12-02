@@ -50,6 +50,17 @@ public sealed class LevelPlan
     public readonly List<(int Spell, int Level, bool Stance)> KnownManeuvers = new();
     /// <summary>这个职业这一级能不能换招式（军道 236 / 剑圣 235）。</summary>
     public bool CanSwapManeuvers;
+    /// <summary>This level lets the class trade a known spell (<see cref="SpellSwapPlanner"/>): what it may give up and what it may take, by spell level.</summary>
+    public bool CanSwapSpell;
+    public readonly Dictionary<int, List<int>> SpellSwapKnown = new(), SpellSwapChoices = new();
+    /// <summary>The spellcasting class this level raises by choice (-1 none), and the classes it could raise.</summary>
+    public int CastAdvance = -1;
+    public readonly List<int> CastAdvanceChoices = new();
+    /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
+    public int CastAdvanceDivine = -1;
+    public readonly List<int> CastAdvanceDivineChoices = new();
+    /// <summary>The spell level of the trade the choice makes, -1 none.</summary>
+    public int SpellSwapLevel = -1;
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
     public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
@@ -138,7 +149,9 @@ public static partial class ProgressionRules
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
+        PlanCastAdvance(w, c, s, ch, plan, cc);
         PlanSpells(w, s, ch, plan, cc, player);
+        PlanSpellSwap(w, s, ch, plan, cc);
 
         // Familiar and animal companion types come with the feats that summon them, and can be chosen again at every
         // level of a class that grants the feat (the original's level-up offers a wizard 2 the familiar again: menu
@@ -297,18 +310,29 @@ public static partial class ProgressionRules
         if (PlanPowers(w, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
-        if (!CreatureRules.IsSpellCaster(w, cls)) { RejectSpells(w, ch, plan); return; }
-        var pick = new SpellPick { Class = cls };
+        // The class that learns: the one levelling, or the one this level raises by choice (3.5: the raised class
+        // gains spells known as if it had gained the level). A spellbook isn't added to that way.
+        var levelling = cc;
+        if (!CreatureRules.IsSpellCaster(w, cls))
+        {
+            // Of two raised classes, the first with a spells-known table learns (ponytail: not both).
+            int learner = new[] { plan.CastAdvance, plan.CastAdvanceDivine }.FirstOrDefault(k => k >= 0 && HasKnownTable(w, k), -1);
+            if (learner < 0) { RejectSpells(w, ch, plan); return; }
+            cls = learner;
+            cc = s.Classes.First(k => k.Class == cls);
+        }
+        var pick = new SpellPick { Class = ch.Class, LearnInto = cc == levelling ? -1 : cls };
         if (HasKnownTable(w, cls))
         {
+            int knownLevel = CreatureRules.KnownSpellLevel(w, s, cls);
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 // A player learns the row difference, whatever else it was granted. A creature levelled by its
                 // package fills up to the table's total (LevelUpHenchman from a blueprint with none known learns the
                 // whole row: parity suite package_spell_picks).
                 int need = player
-                    ? KnownCount(w, cls, cc.Level, lvl) - KnownCount(w, cls, cc.Level - 1, lvl)
-                    : KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
+                    ? KnownCount(w, cls, knownLevel, lvl) - KnownCount(w, cls, knownLevel - 1, lvl)
+                    : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
@@ -380,6 +404,74 @@ public static partial class ProgressionRules
             plan.Errors.Add(new("spells", anyPicked < pick.AnyLevel ? $"Choose {pick.AnyLevel - anyPicked} more spell(s) for your spellbook." : $"Only {pick.AnyLevel} new spells can be learnt."));
         foreach (var (lvl, list) in pick.Granted) cc.KnownSpells[lvl].AddRange(list);
     }
+
+    /// <summary>
+    /// A level of a class that raises one existing spellcasting class (CreatureRules.AdvancesOneClass): which one. The
+    /// planned copy counts it from here on, so the slots and the spells learnt below follow.
+    /// </summary>
+    static void PlanCastAdvance(World w, Creature c, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
+    {
+        // The copy carries what each class was given so far.
+        foreach (var k in s.Classes)
+            k.CastAdvance = c.Classes.FirstOrDefault(o => o.Class == k.Class) is { } o ? new(CreatureRules.CastAdvances(c, o)) : new();
+        int cls = ch.Class;
+        if (CreatureRules.AdvancesTwoKinds(w, cls)) { PlanCastAdvanceTwo(w, s, ch, plan, cc); return; }
+        bool advances = CreatureRules.AdvancesOneClass(w, cls)
+            && CreatureRules.AdvancingLevels(w, cls, cc.Level) > CreatureRules.AdvancingLevels(w, cls, cc.Level - 1);
+        if (!advances || ch.CastAdvance == LevelChoice.CastAdvanceOldWay)
+        {
+            if (ch.CastAdvance >= 0) plan.Errors.Add(new("cast-advance", "This level raises no spellcasting class of your choice."));
+            return;
+        }
+        plan.CastAdvanceChoices.AddRange(CreatureRules.CastAdvanceTargets(w, s, cls));
+        if (plan.CastAdvanceChoices.Count == 0)
+        {
+            if (ch.CastAdvance >= 0) plan.Errors.Add(new("cast-advance", "You have no spellcasting class this level can raise."));
+            return;
+        }
+        if (ch.CastAdvance >= 0 && !plan.CastAdvanceChoices.Contains(ch.CastAdvance))
+        {
+            plan.Errors.Add(new("cast-advance", $"{ClassName(w, ch.CastAdvance)} can't be raised by this level."));
+            return;
+        }
+        // ponytail: with nothing chosen the highest caster level gets it (the list's order), so levelling works before
+        // the level-up screen asks; 3.5 leaves it to the player.
+        plan.CastAdvance = ch.CastAdvance >= 0 ? ch.CastAdvance : plan.CastAdvanceChoices[0];
+        cc.CastAdvance![plan.CastAdvance] = cc.CastAdvance.GetValueOrDefault(plan.CastAdvance) + 1;
+    }
+
+    /// <summary>A level of a class raising one arcane and one divine class: each kind chosen apiece, where the level raises it.</summary>
+    static void PlanCastAdvanceTwo(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
+    {
+        if (ch.CastAdvance == LevelChoice.CastAdvanceOldWay) return;
+        int cls = ch.Class;
+        foreach (bool arcane in new[] { true, false })
+        {
+            int chosen = arcane ? ch.CastAdvance : ch.CastAdvanceDivine;
+            bool raises = CreatureRules.CastLevels(w, cls, cc.Level, arcane) > CreatureRules.CastLevels(w, cls, cc.Level - 1, arcane);
+            // Ordered by caster level before this level: counted with it, the level not yet given would go the old way.
+            cc.Level--;
+            var choices = raises ? CreatureRules.CastAdvanceTargets(w, s, cls, arcane) : new List<int>();
+            cc.Level++;
+            (arcane ? plan.CastAdvanceChoices : plan.CastAdvanceDivineChoices).AddRange(choices);
+            string kind = arcane ? "arcane" : "divine";
+            if (choices.Count == 0)
+            {
+                if (chosen >= 0) plan.Errors.Add(new("cast-advance", $"This level raises no {kind} spellcasting class of yours."));
+                continue;
+            }
+            if (chosen >= 0 && !choices.Contains(chosen))
+            {
+                plan.Errors.Add(new("cast-advance", $"{ClassName(w, chosen)} can't be raised by this level."));
+                continue;
+            }
+            int pick = chosen >= 0 ? chosen : choices[0];
+            if (arcane) plan.CastAdvance = pick; else plan.CastAdvanceDivine = pick;
+            cc.CastAdvance![pick] = cc.CastAdvance.GetValueOrDefault(pick) + 1;
+        }
+    }
+
+    static void PlanSpellSwap(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc) => SpellSwapPlanner.Plan(w, s, ch, plan, cc);
 
     /// <summary>
     /// The fork's own psionics (tabletop rules): a manifesting level, or a prestige level raising a manifesting class,

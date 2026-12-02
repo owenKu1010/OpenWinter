@@ -287,6 +287,16 @@ public static class ChargenData
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
+            // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
+            castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
+            // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
+            castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
+            // A known spell the class may trade at this level (SpellSwapPlanner): send spellSwapForget and spellSwapLearn.
+            spellSwap = p.CanSwapSpell ? new
+            {
+                known = p.SpellSwapKnown.ToDictionary(k => k.Key.ToString(), k => k.Value),
+                choices = p.SpellSwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
+            } : null,
             // 武术（ToB）：这一级的招式/架势名额（招式走上面 spells 那个 pick，这里只给界面显示用）
             maneuvers = new
             {

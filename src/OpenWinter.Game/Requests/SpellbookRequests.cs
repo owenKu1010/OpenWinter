@@ -55,7 +55,33 @@ public static class SpellbookRequests
     [ClientRequest("psi-augment")]
     static void Augment(Request r)
     {
-        ForkPsionics.SetAugment(r.Player, Math.Clamp(r.Int("points", 0), 0, 99));
+        if (r.Element("points") != null) ForkPsionics.SetAugment(r.Player, Math.Clamp(r.Int("points", 0), 0, 99));
+        if (r.Element("second") != null) ForkPsionics.SetAugment2(r.Player, Math.Clamp(r.Int("second", 0), 0, 99));
+        SendBook(r);
+    }
+
+    /// <summary>
+    /// The places the player knows ({pick}: choose that one; {forget}: drop that one). Answers "places": each with its
+    /// index, name, area resref and whether the area is in this module, and the one chosen.
+    /// </summary>
+    [ClientRequest("place-pick")]
+    static void PlacePick(Request r)
+    {
+        if (r.Element("forget") != null) ForkPlaces.Remove(r.Player, r.Int("forget", -1));
+        if (r.Element("pick") != null) ForkPlaces.Pick(r.Player, r.Int("pick", -1));
+        var w = r.World;
+        w.Output?.Notify("places", r.Player, new
+        {
+            picked = ForkPlaces.Picked(r.Player),
+            places = ForkPlaces.List(r.Player).Select((p, i) => new { index = i, name = p.Name, area = p.Area, here = ForkPlaces.Where(w, p).Area != GameObject.InvalidId }).ToArray(),
+        }, r.Player);
+    }
+
+    /// <summary>Picks what a power is manifested with ({spell, value}: a Value of the power's choices). Answers with the spellbook.</summary>
+    [ClientRequest("psi-choice")]
+    static void PowerChoice(Request r)
+    {
+        ForkPsionics.Choose(r.World, r.Player, r.Int("spell", -1), r.Int("value", 0));
         SendBook(r);
     }
 
@@ -569,12 +595,18 @@ public static class SpellbookRequests
                 {
                     max = ForkPsionics.MaxPoints(w, c);
                     left = ForkPsionics.PointsLeft(w, c);
-                    foreach (var spell in cl.KnownSpells[level].Where(s => SpellTable.Exists(w, s)))
+                    foreach (var spell in cl.KnownSpells[level].Concat(ForkPsionics.ExtraPowers(w, c, cl.Class).Where(p => p.Level == level).Select(p => p.Spell)).Where(s => SpellTable.Exists(w, s)).ToList())
                     {
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested
                         bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
-                        entries.Add(new { spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, 2 * level - 1)) : 0, total = max });
+                        // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate
+                        entries.Add(new
+                        {
+                            spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
+                            choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
+                            choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell),
+                        });
                     }
                 }
                 else if (memorizes)
@@ -664,6 +696,7 @@ public static class SpellbookRequests
                 {
                     points = ForkPsionics.PointsLeft(w, c), maxPoints = ForkPsionics.MaxPoints(w, c),
                     augment = c.Locals.Ints.GetValueOrDefault(ForkPsionics.LocalAugment),
+                    augment2 = c.Locals.Ints.GetValueOrDefault(ForkPsionics.LocalAugment2),
                 },
                 memorizes,
                 fiveE = w.FiveESpellPrep && memorizes,
@@ -719,6 +752,10 @@ public static class SpellbookRequests
         {
             classes,
             abilities,
+            // Power points whatever the classes (a psionic race has some with no manifesting class); null without any.
+            powerPoints = ForkPsionics.MaxPoints(w, c) is var mostPoints and > 0
+                ? new { points = ForkPsionics.PointsLeft(w, c), maxPoints = mostPoints, innate = ForkPsionics.InnatePoints(w, c) } : null,
+            psionicFocus = PsionicFocus.Has(c),
             // Polymorphed, the original greys out the character's spells on the quickbar (they stay there,
             // with their counts) and refuses them; items and feats stay usable (visual scene polymorphpc).
             polymorphed = c.PolymorphForm != null,

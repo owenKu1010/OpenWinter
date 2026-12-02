@@ -55,15 +55,61 @@ public sealed class NssParser
     readonly HashSet<string> _engineTypes;
     readonly Func<string, string?> _include;
     readonly HashSet<string> _included;
+    // What NssCompiler.Analyze collects on the way; null when only compiling.
+    readonly List<NssSymbol>? _symbols;
+    readonly List<NssInclude>? _includes;
+    string _function = "";
+    readonly List<(TypeRef Type, Token Name)> _params = new();
 
     public readonly List<Node> Decls = new();
 
-    NssParser(List<Token> tokens, HashSet<string> engineTypes, Func<string, string?> include, HashSet<string> included)
+    NssParser(List<Token> tokens, HashSet<string> engineTypes, Func<string, string?> include, HashSet<string> included,
+        List<NssSymbol>? symbols = null, List<NssInclude>? includes = null)
     {
         _t = tokens;
         _engineTypes = engineTypes;
         _include = include;
         _included = included;
+        _symbols = symbols;
+        _includes = includes;
+    }
+
+    /// <summary>
+    /// Parses as the plain overload does, and notes what is declared and included on the way; what was seen before a
+    /// syntax error stays in the lists.
+    /// </summary>
+    public static List<Node> Parse(string source, string file, IEnumerable<string> engineTypes, Func<string, string?> include,
+        List<NssSymbol> symbols, List<NssInclude> includes)
+    {
+        var types = new HashSet<string>(engineTypes, StringComparer.Ordinal);
+        var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file };
+        var p = new NssParser(NssLexer.Tokenize(source, file, types), types, include, included, symbols, includes);
+        p.TopLevel();
+        return p.Decls;
+    }
+
+    void Note(Token at, NssSymbolKind kind, string type, string signature, string container = "") =>
+        _symbols?.Add(new NssSymbol(at.Text, kind, type, signature, at.File, at.Line, at.Column, false, container));
+
+    static bool IsOp(Token t, string text) => t.Kind == TokenKind.Operator && t.Text == text;
+
+    /// <summary>The source between two tokens, respaced.</summary>
+    string Text(int from, int to)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = from; i < to; i++)
+        {
+            var t = _t[i];
+            if (i > from)
+            {
+                var b = _t[i - 1];
+                bool words = t.Kind != TokenKind.Operator && b.Kind != TokenKind.Operator;
+                if (words || IsOp(b, ",") || IsOp(t, "=") || IsOp(b, "=")) sb.Append(' ');
+            }
+            if (t.Kind == TokenKind.String) sb.Append("\"").Append(t.Text.Replace("\"", "\\" + "\"").Replace("\n", "\\" + "n")).Append("\"");
+            else sb.Append(t.Text);
+        }
+        return sb.ToString();
     }
 
     public static List<Node> Parse(string source, string file, IEnumerable<string> engineTypes, Func<string, string?> include)
@@ -92,7 +138,7 @@ public sealed class NssParser
         _p++;
         return true;
     }
-    NssCompileException Error(string message, Token? at = null) => new((at ?? Cur).File, (at ?? Cur).Line, message);
+    NssCompileException Error(string message, Token? at = null) => new((at ?? Cur).File, (at ?? Cur).Line, message, (at ?? Cur).Column);
     void Expect(string text, string message)
     {
         if (!Accept(text)) throw Error(message);
@@ -123,9 +169,15 @@ public sealed class NssParser
                 var name = Cur.Text;
                 var at = Cur;
                 _p++;
-                if (name.Equals("nwscript", StringComparison.OrdinalIgnoreCase) || !_included.Add(name)) continue;
-                var src = _include(name) ?? throw new NssCompileException(at.File, at.Line, "FILE NOT FOUND");
-                var inner = new NssParser(NssLexer.Tokenize(src, name, _engineTypes), _engineTypes, _include, _included);
+                if (name.Equals("nwscript", StringComparison.OrdinalIgnoreCase) || !_included.Add(name))
+                {
+                    _includes?.Add(new NssInclude(name, at.File, at.Line, true));
+                    continue;
+                }
+                var src = _include(name);
+                _includes?.Add(new NssInclude(name, at.File, at.Line, src != null));
+                if (src == null) throw new NssCompileException(at.File, at.Line, "FILE NOT FOUND", at.Column);
+                var inner = new NssParser(NssLexer.Tokenize(src, name, _engineTypes), _engineTypes, _include, _included, _symbols, _includes);
                 inner.TopLevel();
                 Decls.AddRange(inner.Decls);
                 continue;
@@ -141,6 +193,7 @@ public sealed class NssParser
                 Decls.Add(StructBody(start, structName));
                 continue;
             }
+            int from = _p;
             var type = ParseType();
             if (Cur.Kind != TokenKind.Identifier) throw Error("FUNCTION DEFINITION MISSING NAME");
             var name1 = Cur;
@@ -148,9 +201,25 @@ public sealed class NssParser
             {
                 _p += 2;
                 var ps = Params();
-                if (Accept(";")) { Decls.Add(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, null)); continue; }
+                string signature = _symbols != null ? Text(from, _p) : "";
+                if (Accept(";"))
+                {
+                    // A prototype stands until the implementation is seen, which then is where the function is.
+                    if (_symbols != null && !_symbols.Exists(s => s.Kind == NssSymbolKind.Function && s.Name == name1.Text))
+                        Note(name1, NssSymbolKind.Function, type.ToString(), signature);
+                    Decls.Add(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, null));
+                    continue;
+                }
                 if (!Is("{")) throw Error("NO SEMICOLON AFTER EXPRESSION");
-                Decls.Add(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, Block()));
+                if (_symbols != null)
+                {
+                    _symbols.RemoveAll(s => s.Kind == NssSymbolKind.Function && s.Name == name1.Text);
+                    Note(name1, NssSymbolKind.Function, type.ToString(), signature);
+                    foreach (var (pt, pn) in _params) Note(pn, NssSymbolKind.Parameter, pt.ToString(), pt + " " + pn.Text, name1.Text);
+                }
+                _function = name1.Text;
+                try { Decls.Add(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, Block())); }
+                finally { _function = ""; }
                 continue;
             }
             Decls.Add(new GlobalDecl(start.Line, start.File, VarList(start, type, isConst)));
@@ -160,6 +229,7 @@ public sealed class NssParser
     StructDecl StructBody(Token start, Token name)
     {
         Expect("{", "NO LEFT BRACE ON STRUCTURE");
+        Note(name, NssSymbolKind.Struct, "struct " + name.Text, "struct " + name.Text);
         var fields = new List<(TypeRef, string)>();
         while (!Accept("}"))
         {
@@ -167,6 +237,7 @@ public sealed class NssParser
             do
             {
                 if (Cur.Kind != TokenKind.Identifier) throw Error("BAD VARIABLE NAME");
+                Note(Cur, NssSymbolKind.Field, ft.ToString(), ft + " " + Cur.Text, name.Text);
                 fields.Add((ft, _t[_p++].Text));
             } while (Accept(","));
             Expect(";", "NO SEMICOLON AFTER EXPRESSION");
@@ -178,12 +249,14 @@ public sealed class NssParser
     List<Param> Params()
     {
         var ps = new List<Param>();
+        _params.Clear();
         if (Accept(")")) return ps;
         do
         {
             if (Is("void") && Peek().Text == ")") { _p++; break; }
             var pt = ParseType();
             if (Cur.Kind != TokenKind.Identifier) throw Error("MALFORMED PARAMETER LIST");
+            _params.Add((pt, Cur));
             var pn = _t[_p++].Text;
             Expr? def = Accept("=") ? Expression() : null;
             ps.Add(new Param(pt, pn, def));
@@ -199,6 +272,9 @@ public sealed class NssParser
         {
             if (Cur.Kind != TokenKind.Identifier) throw Error("BAD VARIABLE NAME");
             var n = _t[_p++];
+            if (_symbols != null)
+                Note(n, _function.Length > 0 ? NssSymbolKind.Local : isConst ? NssSymbolKind.Constant : NssSymbolKind.Global,
+                    type.ToString(), (isConst ? "const " : "") + type + " " + n.Text, _function);
             Expr? init = Accept("=") ? Expression() : null;
             vars.Add((n.Text, init, n.Line));
         } while (Accept(","));

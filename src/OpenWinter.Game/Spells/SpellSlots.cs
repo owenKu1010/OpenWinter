@@ -28,6 +28,8 @@ public sealed class SpellSlot
     public int CasterLevel;
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
+    /// <summary>A power's second augmentation (points) and the choice it is manifested with.</summary>
+    public int Augment2, Choice;
     public string? Script;
 }
 
@@ -108,6 +110,9 @@ public static partial class SpellSlots
                 return slot;
             }
         }
+        // A creature treated as having a manifesting class it has no levels in (gem dragons).
+        if (Rules.ForkPsionics.AsClass(w, c) is int lent && lent != NwRules.ClassInvalid && (cls < 0 || cls == lent) && meta is MetaAny or NwRules.MetaNone
+            && CreatureRules.ClassIndex(c, lent) < 0 && Rules.ForkPsionics.FindPowerOf(w, c, lent, spell) is { } lentPower) return lentPower;
         return cls < 0 ? FindAbility(c, spell) : null;
     }
 

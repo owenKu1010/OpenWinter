@@ -87,6 +87,8 @@ public static class LevelApplier
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
+        SpellSwapPlanner.Apply(cc, ch, plan);
+
         Rules.ManeuverFeats.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
@@ -139,10 +141,21 @@ public static class LevelApplier
             e.SetByte("EpicLevel", level > 20 ? 1 : 0);
             foreach (var (lvl, list) in learnt.OrderBy(k => k.Key))
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
+            // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
+            if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
+            if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);
+            if (plan.SpellSwapLevel >= 0)
+            {
+                // A spell traded at this level (SpellSwapPlanner): undone when the level is taken away.
+                e.SetByte("OwSwapLevel", plan.SpellSwapLevel);
+                e.SetWord("OwSwapOut", ch.SpellSwapForget);
+                e.SetWord("OwSwapIn", ch.SpellSwapLearn);
+            }
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
             history.Add(e);
+            foreach (var k in c.Classes) k.CastAdvance = null;
         }
 
         CreatureRules.SyncHitPoints(w, c);

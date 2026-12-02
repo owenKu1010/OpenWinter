@@ -129,8 +129,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
-        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
+        Engage(att, t);
+        if (tc != null) Engage(tc, att);
         BreakConcealingEffects(att);
         // OnPhysicalAttacked comes with the swing, before any damage lands (so it fires for a killing blow too).
         TellAttacked(att, t);
@@ -198,7 +198,7 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0 && !att.IsDead)
                 {
                     State(att).LastHostile = _world.Time;
-                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+                    Engage(att, t);
                 }
             }
             if (!o.Killed && tc != null && !IsNetThrow(a))
@@ -210,6 +210,7 @@ public sealed partial class CombatSystem
                 KensaiHit(o);
             }
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
+            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
 
@@ -260,8 +261,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
-        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
+        Engage(att, t);
+        if (t is Creature struck) Engage(struck, att);
         BreakConcealingEffects(att);
         TellAttacked(att, t);
         // The original says who was killed (after the experience it gives) before it prints the attack.

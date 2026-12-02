@@ -23,11 +23,11 @@ public sealed partial class CombatSystem
             a.Area == null || a.Area != b.Area) return;
         double until = requestedAt + ScriptHostilitySeconds;
         if (until <= _world.Time) return;
-        Enter(a, until);
-        Enter(b, until);
+        Enter(a, b, until);
+        Enter(b, a, until);
     }
 
-    void Enter(Creature c, double until)
+    void Enter(Creature c, Creature foe, double until)
     {
         var state = State(c);
         state.ScriptHostilityUntil = Math.Max(state.ScriptHostilityUntil, until);
@@ -35,5 +35,6 @@ public sealed partial class CombatSystem
         c.InCombat = true;
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, c);
         _world.MarkChanged(c);
+        CombatEntered?.Invoke(c, foe);
     }
 }

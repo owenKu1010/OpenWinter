@@ -178,3 +178,488 @@ float OW_JumpArc(object oCreature, location lTarget)
     NWNXCall("NWNX_OpenWinter", "JumpArc");
     return NWNXPopFloat();
 }
+
+// ---- Spells lying on an item (ApiLevel 6) ----
+// A property a spell's script adds to an item remembers the spell, its caster level and who cast it.
+
+// A number about the nSpell-th spell on oItem (from 0), or nDefault when the engine can't say: "Spell", "CasterLevel",
+// "Remaining" (seconds, -1 permanent), "Properties". "Count" (how many spells) and "ItemCasterLevel" (the item's own)
+// ignore nSpell.
+int OW_ItemSpellInfo(object oItem, int nSpell, string sName, int nDefault = 0)
+{
+    NWNXPushObject(oItem);
+    NWNXPushInt(nSpell);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ItemSpellInfo");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+// Who cast the nSpell-th spell on oItem: the name as it was then ("" when unknown or on an old engine).
+string OW_ItemSpellCasterName(object oItem, int nSpell)
+{
+    NWNXPushObject(oItem);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "ItemSpellCaster");
+    int nStatus = NWNXPopInt();
+    if (nStatus != OW_YES) return "";
+    string sName = NWNXPopString();
+    NWNXPopObject();
+    return sName;
+}
+
+// The caster of the nSpell-th spell on oItem, OBJECT_INVALID when gone, unknown or on an old engine.
+object OW_ItemSpellCaster(object oItem, int nSpell)
+{
+    NWNXPushObject(oItem);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "ItemSpellCaster");
+    int nStatus = NWNXPopInt();
+    if (nStatus != OW_YES) return OBJECT_INVALID;
+    NWNXPopString();
+    return NWNXPopObject();
+}
+
+// Ends the nSpell-th spell on oItem, as dispelling it does: OW_YES, OW_NO (no such spell) or OW_OLD_ENGINE.
+int OW_ItemSpellRemove(object oItem, int nSpell)
+{
+    NWNXPushObject(oItem);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "ItemSpellRemove");
+    return NWNXPopInt();
+}
+
+// Whether a detection spell (detect magic, detect evil, detect undead...) cast by oCaster is stopped before it
+// reaches oTarget: thick walls, doors and placeables marked OW_DETECT_BLOCK. Under the classic rules, plain line of
+// sight. TRUE when stopped; on the old engine, the answer of LineOfSightObject. ApiLevel 6.
+int OW_DetectBlocked(object oCaster, object oTarget)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "DetectBlocked");
+    int nAnswer = NWNXPopInt();
+    if (nAnswer == OW_OLD_ENGINE) return !LineOfSightObject(oCaster, oTarget);
+    return nAnswer == OW_YES;
+}
+
+// The same between two points of oArea.
+int OW_DetectBlockedAt(object oArea, vector vFrom, vector vTo)
+{
+    NWNXPushObject(oArea);
+    NWNXPushVector(vFrom);
+    NWNXPushVector(vTo);
+    NWNXCall("NWNX_OpenWinter", "DetectBlockedAt");
+    return NWNXPopInt() == OW_YES;
+}
+
+// The levels of nPrestigeClass that raised oCreature's nCasterClass by the player's choice (classes.2da
+// ForkCastAdvance, tabletop rules); 0 when none or on the old engine. ApiLevel 6.
+int OW_CastAdvance(object oCreature, int nPrestigeClass, int nCasterClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPrestigeClass);
+    NWNXPushInt(nCasterClass);
+    NWNXCall("NWNX_OpenWinter", "CastAdvance");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
+// Spell turning (PHB 3.5): oCreature turns back nLevels spell levels of spells aimed at it alone (not touch spells,
+// not areas), in place of any turning it had. sTag names the source; bOneSpell ends it with the first spell it takes;
+// fSeconds 0.0 lasts until used up. 0 levels ends it. FALSE on the old engine. ApiLevel 6.
+int OW_SpellTurning(object oCreature, int nLevels, int nCasterLevel, string sTag = "", int bOneSpell = FALSE, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevels);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sTag);
+    NWNXPushInt(bOneSpell);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "SpellTurning");
+    return NWNXPopInt() == OW_YES;
+}
+
+// The spell levels oCreature's spell turning still takes; 0 with none or on the old engine.
+int OW_SpellTurningLeft(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SpellTurningLeft");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
+// Ends oCreature's spell turning (only the one tagged sTag when given). TRUE when one ended.
+int OW_SpellTurningEnd(object oCreature, string sTag = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "SpellTurningEnd");
+    return NWNXPopInt() == OW_YES;
+}
+
+// A spell from elsewhere (Races of the Wild p.109 conduits, a familiar's touch spells): the next nUses spells oCaster
+// casts come out of oEmitter (a creature or a placeable) instead: range, the line to the target, the projectile and
+// cones and lines are the emitter's, and a touch spell is held by it until it hits (a creature) or is touched (an
+// object). bEmitterSenses: the emitter must see the target, else the caster must. fSeconds 0.0: no time limit.
+// Replaces any emitter oCaster had. Not saved. FALSE on the old engine. ApiLevel 6.
+int OW_SpellEmitter(object oCaster, object oEmitter, int nUses = 1, float fSeconds = 0.0, int bEmitterSenses = TRUE, string sTag = "")
+{
+    NWNXPushObject(oCaster);
+    NWNXPushObject(oEmitter);
+    NWNXPushInt(nUses);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(bEmitterSenses);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "SpellEmitter");
+    return NWNXPopInt() == OW_YES;
+}
+
+// The object oCaster's spells come out of; OBJECT_INVALID with none or on the old engine.
+object OW_SpellEmitterOf(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "SpellEmitterOf");
+    if (NWNXPopInt() != OW_YES) return OBJECT_INVALID;
+    NWNXPopInt();
+    NWNXPopString();
+    return NWNXPopObject();
+}
+
+// How many more spells oCaster's emitter carries; 0 with none.
+int OW_SpellEmitterUses(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "SpellEmitterOf");
+    if (NWNXPopInt() != OW_YES) return 0;
+    int nUses = NWNXPopInt();
+    NWNXPopString();
+    NWNXPopObject();
+    return nUses;
+}
+
+// Ends oCaster's emitter (only the one tagged sTag when given). TRUE when one ended.
+int OW_SpellEmitterEnd(object oCaster, string sTag = "")
+{
+    NWNXPushObject(oCaster);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "SpellEmitterEnd");
+    return NWNXPopInt() == OW_YES;
+}
+
+// The touch spell oHolder holds the charge of; -1 with none or on the old engine.
+int OW_HeldCharge(object oHolder)
+{
+    NWNXPushObject(oHolder);
+    NWNXCall("NWNX_OpenWinter", "HeldCharge");
+    if (NWNXPopInt() != OW_YES) return -1;
+    int nSpell = NWNXPopInt();
+    NWNXPopString();
+    NWNXPopObject();
+    return nSpell;
+}
+
+// oHolder's held touch spell takes effect on oTarget; with OBJECT_INVALID the charge is lost. TRUE when done.
+int OW_HeldChargeEnd(object oHolder, object oTarget = OBJECT_INVALID)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "HeldChargeEnd");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Seconds oCaster's long casting (fork_casttime.2da) still takes; 0 with none or on the old engine. ApiLevel 6.
+int OW_LongCastLeft(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "LongCastLeft");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
+// Passes the rest of oCaster's long casting at once (the module's clock moves on). Only for a row with Skip, out of
+// combat and with one player in the game, unless bForce. TRUE when the time was passed.
+int OW_LongCastSkip(object oCaster, int bForce = FALSE)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushInt(bForce);
+    NWNXCall("NWNX_OpenWinter", "LongCastSkip");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Stored spells (PHB 3.5 Contingency, the conjurer's contingent conjuration): what sets one off.
+const int OW_CONTINGENCY_HP_BELOW = 1;       // hit points at or below nValue percent
+const int OW_CONTINGENCY_MELEE_ATTACKED = 2;
+const int OW_CONTINGENCY_SPELL_AIMED = 3;    // another's spell aimed at the creature
+const int OW_CONTINGENCY_IN_COMBAT = 4;
+const int OW_CONTINGENCY_DOWN = 5;           // knocked down, asleep or dying
+const int OW_CONTINGENCY_GRAPPLED = 6;
+const int OW_CONTINGENCY_CONTROLLED = 7;     // charmed, confused, frightened, dominated, paralysed, dazed, stunned
+const int OW_CONTINGENCY_MANUAL = 8;         // only by OW_ContingencyFire
+
+// Stores nSpell on oCreature under sTag (one per tag: the new one replaces the old): the engine lets it off at once,
+// as oCreature's own, when nCondition comes true: no action, no slot. Call it once the spell has been paid for.
+// fSeconds 0.0 keeps it until used. nCasterLevel and nDC 0: worked out as for a script cast. lTarget: where it goes;
+// an invalid location is the creature itself. Saved with the creature. FALSE on the old engine. ApiLevel 6.
+int OW_ContingencyStore(object oCreature, string sTag, int nSpell, int nCondition, int nValue = 0, float fSeconds = 0.0,
+    int nCasterLevel = 0, int nDC = 0, int nMetaMagic = 0, int nClass = -1, int nSpellLevel = -1, object oArea = OBJECT_INVALID, vector vPoint = [0.0, 0.0, 0.0])
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCondition);
+    NWNXPushInt(nValue);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nMetaMagic);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nSpellLevel);
+    NWNXPushObject(oArea);
+    NWNXPushVector(vPoint);
+    NWNXCall("NWNX_OpenWinter", "ContingencyStore");
+    return NWNXPopInt() == OW_YES;
+}
+
+// About the spell stored on oCreature under sTag. sWhat: "Spell", "CasterLevel", "SaveDC", "MetaMagic", "Class",
+// "SpellLevel", "Condition", "Value", "Left" (seconds; 0 no limit). -1 with none or on the old engine.
+int OW_ContingencyInfo(object oCreature, string sTag, string sWhat = "Spell")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXPushString(sWhat);
+    NWNXCall("NWNX_OpenWinter", "ContingencyInfo");
+    if (NWNXPopInt() != OW_YES) return -1;
+    return NWNXPopInt();
+}
+
+// Loses the spell stored on oCreature under sTag ("" every one). TRUE when one was lost.
+int OW_ContingencyEnd(object oCreature, string sTag = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "ContingencyEnd");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Lets the spell stored on oCreature under sTag off now. TRUE when it went off.
+int OW_ContingencyFire(object oCreature, string sTag)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "ContingencyFire");
+    return NWNXPopInt() == OW_YES;
+}
+
+// The fork's psionics (tabletop rules). nWhat: 0 power points left, 1 the most the creature can have, 2 those that
+// need no manifesting class (race, feats, the OW_PSI_BONUS local). -1 for no creature.
+int OW_PowerPointsOf(object oCreature, int nWhat = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "PowerPointsOf");
+    if (NWNXPopInt() != OW_YES) return -1;
+    return NWNXPopInt();
+}
+
+// Takes nPoints power points from oCreature. FALSE when it has too few: none are taken. A negative number gives
+// spent points back.
+int OW_PowerPointsSpend(object oCreature, int nPoints)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "PowerPointsSpend");
+    return NWNXPopInt() == OW_YES;
+}
+
+const int OW_PSIONIC_FOCUS_ASK = 0;
+const int OW_PSIONIC_FOCUS_EXPEND = 1;
+const int OW_PSIONIC_FOCUS_GAIN = 2;       // no check
+const int OW_PSIONIC_FOCUS_MEDITATE = 3;   // Concentration DC 20; the script takes the full-round action
+const int OW_PSIONIC_FOCUS_LOSE = 4;
+
+// Psionic focus (XPH p.37), the same under both rule sets. TRUE: focused / expended / gained / lost.
+int OW_PsionicFocus(object oCreature, int nWhat = OW_PSIONIC_FOCUS_ASK)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "PsionicFocus");
+    return NWNXPopInt() == OW_YES;
+}
+
+// A psionic creature: its race (racialtypes.2da ForkPsionic), the OW_PSIONIC local, a manifesting class or power points.
+int OW_IsPsionic(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "IsPsionic");
+    return NWNXPopInt() == OW_YES;
+}
+
+// What oCreature manifests the power nSpell with from now on (a Value of the table fork_powers.2da Choices names).
+int OW_PowerChoose(object oCreature, int nSpell, int nValue)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nValue);
+    NWNXCall("NWNX_OpenWinter", "PowerChoose");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Fields where magic or psionics fail (tabletop rules; under the classic rules nothing is inside one).
+const int OW_NULLFIELD_NONE = 0;
+const int OW_NULLFIELD_MAGIC = 1;      // Antimagic Field
+const int OW_NULLFIELD_PSIONIC = 2;    // Null Psionics Field
+const int OW_NULLFIELD_BOTH = 3;
+
+// Makes oSource (a creature, placeable, area of effect, waypoint) the centre of a field of fFeet radius that moves
+// with it; OW_NULLFIELD_NONE ends it. By default either kind stops both magic and psionics (XPH p.55).
+void OW_NullField(object oSource, int nKind, float fFeet = 10.0)
+{
+    NWNXPushObject(oSource);
+    NWNXPushInt(nKind);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "NullField");
+}
+
+// TRUE when that kind (OW_NULLFIELD_MAGIC or OW_NULLFIELD_PSIONIC) fails where oCreature stands.
+// The range in metres oCreature casts nSpell at, by caster level nCasterLevel (-1: its highest): a fork_spellrange
+// row or, under the tabletop rules, close 25 ft + 5 per two levels, medium 100 + 10 per level, long 400 + 40 per level.
+float OW_SpellRange(object oCreature, int nSpell, int nCasterLevel = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "SpellRange");
+    return NWNXPopFloat();
+}
+
+int OW_InNullField(object oCreature, int nKind = OW_NULLFIELD_MAGIC)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "InNullField");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Places a creature knows well enough to teleport to (kept on the creature, saved with it).
+// nWhat: 0 count, 1 add, 2 remove, 3 pick, 4 the picked one. nPart: 0 the number, 1 the name, 2 the location.
+void OW_Place_(object oCreature, int nWhat, int nIndex, string sName, location lAt)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXPushInt(nIndex);
+    NWNXPushString(sName);
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "Place");
+}
+
+int OW_PlaceNumber_(object oCreature, int nWhat, int nIndex, string sName, location lAt)
+{
+    OW_Place_(oCreature, nWhat, nIndex, sName, lAt);
+    if (NWNXPopInt() != OW_YES) return -1;
+    return NWNXPopInt();
+}
+
+// How many places oCreature knows.
+int OW_PlaceCount(object oCreature) { return OW_PlaceNumber_(oCreature, 0, -1, "", GetLocation(oCreature)); }
+// Notes lAt under sName ("": the area's name; a place of that name is replaced). Its index, or -1.
+int OW_PlaceAdd(object oCreature, location lAt, string sName = "") { return OW_PlaceNumber_(oCreature, 1, -1, sName, lAt); }
+// Forgets a place. TRUE when there was one.
+int OW_PlaceRemove(object oCreature, int nIndex) { return OW_PlaceNumber_(oCreature, 2, nIndex, "", GetLocation(oCreature)) == 1; }
+// Chooses the place a teleport goes to (what the place-pick request does for a player). TRUE when there is one.
+int OW_PlacePick(object oCreature, int nIndex) { return OW_PlaceNumber_(oCreature, 3, nIndex, "", GetLocation(oCreature)) == 1; }
+// The chosen place's index; -1 for none.
+int OW_PlacePicked(object oCreature) { return OW_PlaceNumber_(oCreature, 4, -1, "", GetLocation(oCreature)); }
+
+// A place's name ("" for none). nIndex -1: the chosen one.
+string OW_PlaceName(object oCreature, int nIndex = -1)
+{
+    OW_Place_(oCreature, nIndex < 0 ? 4 : 0, nIndex, "", GetLocation(oCreature));
+    if (NWNXPopInt() != OW_YES) return "";
+    NWNXPopInt();
+    return NWNXPopString();
+}
+
+// Where a place is; invalid for none or when its area isn't in this module. nIndex -1: the chosen one.
+location OW_PlaceLocation(object oCreature, int nIndex = -1)
+{
+    OW_Place_(oCreature, nIndex < 0 ? 4 : 0, nIndex, "", GetLocation(oCreature));
+    if (NWNXPopInt() != OW_YES) return GetLocation(OBJECT_INVALID);
+    NWNXPopInt();
+    NWNXPopString();
+    return NWNXPopLocation();
+}
+
+// Keep a spell up by concentration (PnP rules only; returns FALSE under the classic rules, so the spell keeps its
+// own duration there). The spell's effects and areas of effect carry sTag; sScript runs on oCreature each round
+// (OW_CONC_ROUND = the round); the spell lingers nLinger rounds after concentration ends.
+int OW_Concentrate(object oCreature, string sTag, int nSpell, int nSpellLevel = -1, string sScript = "", int nLinger = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nSpellLevel);
+    NWNXPushString(sScript);
+    NWNXPushInt(nLinger);
+    NWNXCall("NWNX_OpenWinter", "Concentrate");
+    return NWNXPopInt();
+}
+
+// The tag of the spell oCreature keeps up by concentration, "" for none.
+string OW_ConcentrationTag(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ConcentrationTag");
+    return NWNXPopString();
+}
+
+// The spell oCreature keeps up by concentration, -1 for none.
+int OW_ConcentrationSpell(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ConcentrationSpell");
+    return NWNXPopInt();
+}
+
+// Stop keeping the spell up (its effects go after its lingering rounds).
+int OW_EndConcentration(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EndConcentration");
+    return NWNXPopInt();
+}
+
+// oTaker keeps up what oFrom kept up (Take Over Concentration).
+int OW_TakeOverConcentration(object oTaker, object oFrom)
+{
+    NWNXPushObject(oTaker);
+    NWNXPushObject(oFrom);
+    NWNXCall("NWNX_OpenWinter", "TakeOverConcentration");
+    return NWNXPopInt();
+}
+
+// Effect tag: a healing spell (Cure_*, Heal, Mass_Heal, fork_healspells) landing on the object removes the effect.
+const string OW_HEALABLE = "OW_HEALABLE";
+
+// Remove the effects tagged sTag from oTarget (with their links); oCreator OBJECT_INVALID: whoever made them.
+// Returns how many effects went.
+int OW_RemoveTaggedEffects(object oTarget, string sTag, object oCreator = OBJECT_INVALID)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sTag);
+    NWNXPushObject(oCreator);
+    NWNXCall("NWNX_OpenWinter", "RemoveTaggedEffects");
+    return NWNXPopInt();
+}
+
+const int OW_SPELLCOMP_GOLD = 1;  // gold value of the costly material component
+const int OW_SPELLCOMP_XP = 2;    // XP component
+
+// A spell's costly material component (gold) or XP component, from fork_spellcomp; 0 for none.
+int OW_SpellComponent(int nSpell, int nWhat = OW_SPELLCOMP_GOLD)
+{
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "SpellComponent");
+    return NWNXPopInt();
+}

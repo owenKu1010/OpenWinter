@@ -6,4 +6,8 @@ public sealed partial class SpellCastInfo
     public int CastId;
     /// <summary>Power points a psionic power was paid for with.</summary>
     public int PowerPoints;
+    /// <summary>Spell turning sent this back on its caster (<see cref="Rules.ForkSpellTurning"/>).</summary>
+    public bool Turned;
+    /// <summary>The creature or object the spell came out of instead of its caster (<see cref="Rules.ForkSpellEmitter"/>).</summary>
+    public uint Emitter = GameObject.InvalidId;
 }

@@ -95,7 +95,11 @@ static class CommandFunctions
     {
         if (c.Self is { } o) ActionQueues.Clear(c.World, o);
         // bClearCombatState: out of combat at once (nwscript.nss; not measurable in a player-less parity area).
-        if (c.I(0) != 0 && c.Self is Creature cr) cr.InCombat = false;
+        if (c.I(0) != 0 && c.Self is Creature { InCombat: true } cr)
+        {
+            cr.InCombat = false;
+            c.World.Systems.OfType<CombatSystem>().FirstOrDefault()?.TellLeft(cr);
+        }
         return null;
     }
     [NwFunc("SetCommandable")]
@@ -349,6 +353,7 @@ static class CommandFunctions
                     target.LastSpellCastAt = ev.SpellId;
                     target.LastSpellHarmful = ev.Harmful;
                     if (ev.Harmful) Society.SocietyService.SetLastHostileActor(c.World, target, c.World.Get(ev.Caster));
+                    c.World.System<Spells.SpellSystem>().Landed(target, ev.Caster, ev.SpellId, ev.Harmful);
                 }
                 c.World.RunEvent(target, field, ctx);
                 // The native harmful-event callback still observes the prior combat flags.
