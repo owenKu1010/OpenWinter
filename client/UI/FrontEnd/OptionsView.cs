@@ -617,7 +617,9 @@ public partial class OptionsView : VBoxContainer
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
-            g.PnpOff = Of("pnpOff", g.PnpOff, PnpRules.Aggregate(0, (m, r) => m | 1 << (int)r.Rule));   // the bits in use, not the first Length
+            int Bits(string key, int now, int mask) =>   // a mask may use bit 31 (PlaneTraits), so no n >= 0 test
+                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n & ~mask) == 0 ? n : now;
+            g.PnpOff = Bits("pnpOff", g.PnpOff, PnpRules.Aggregate(0, (m, r) => m | 1 << (int)r.Rule));   // the bits in use, not the first Length
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);

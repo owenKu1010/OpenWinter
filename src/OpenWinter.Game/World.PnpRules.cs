@@ -13,7 +13,8 @@ public enum PnpRule
     RestHours = 16,
     /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
     CampaignTime = 17,
-    PlaneTraits = 18,
+    /// <summary>The planes have their traits (G8). 18 is SpellSwap on zh; the master line gave this 31.</summary>
+    PlaneTraits = 31,
 }
 
 public sealed partial class World
