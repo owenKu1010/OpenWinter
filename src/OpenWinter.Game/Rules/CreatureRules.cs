@@ -818,7 +818,8 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
-        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkMonsterClass.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c) + FamiliarStats.NaturalArmor(w, c);
+        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkMonsterClass.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c) + FamiliarStats.NaturalArmor(w, c)
+            + Combat.AlagharRules.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
         natural = ForkAboleth.NaturalArmor(c, natural);
 

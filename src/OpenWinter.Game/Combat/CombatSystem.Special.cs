@@ -14,7 +14,7 @@ public sealed partial class CombatSystem
     {
         CombatK.FeatKnockdown, CombatK.FeatImprovedKnockdown, CombatK.FeatDisarm, CombatK.FeatImprovedDisarm,
         CombatK.FeatCalledShot, CombatK.FeatSap, CombatK.FeatStunningFist, NwRules.FeatSmiteEvil, NwRules.FeatSmiteGood,
-        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite, AntiPaladinRules.FeatSmite,
+        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite, AntiPaladinRules.FeatSmite, AlagharRules.FeatStrike,
     };
 
     public static bool IsAttackFeat(int feat) => AttackFeats.Contains(feat);
@@ -26,6 +26,7 @@ public sealed partial class CombatSystem
     public static bool TryUseCombatFeat(World world, Creature c, int feat, int subFeat, uint target)
     {
         if (!IsAttackFeat(feat)) return false;
+        if (AlagharRules.Refused(world, c, feat)) return true;
         var combat = world.System<CombatSystem>();
         var t = world.Get(target) ?? world.Get(combat.TargetOf(c));
         if (t == null || t == c || t.Area != c.Area) return true;
@@ -71,6 +72,8 @@ public sealed partial class CombatSystem
             if (a.Ranged) { a.SpecialFeat = -1; return; }
             a.SmiteUndead = true;
         }
+        // Clangeddin's Strike: the battleaxe put away since it was ordered; the use is spent.
+        if (feat == AlagharRules.FeatStrike && (a.Ranged || a.Weapon?.BaseItem != AlagharRules.Battleaxe)){ a.SpecialFeat = -1; return; }
         a.SpecialAttack = special;
     }
 
@@ -89,6 +92,7 @@ public sealed partial class CombatSystem
             NwRules.FeatSmiteEvil => "Smite Evil",
             NwRules.FeatSmiteGood or AntiPaladinRules.FeatSmite => "Smite Good",
             CombatK.FeatQuiveringPalm => "Quivering Palm",
+            AlagharRules.FeatStrike => "Clangeddin's Strike",
             HunterOfTheDeadRules.FeatSmite => "Smite Undead",
             _ => null,
         },
