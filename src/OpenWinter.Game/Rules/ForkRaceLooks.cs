@@ -42,6 +42,16 @@ public static class ForkRaceLooks
     public static char PartGender(TwoDA appearance, int row, int gender) =>
         appearance.Get(row, PartGenderColumn).Trim().ToLowerInvariant() switch { "m" => 'm', "f" => 'f', _ => gender == 1 ? 'f' : 'm' };
 
+    /// <summary>Request 283: a row with <see cref="PartGenderColumn"/> wears a pack that may have only some part numbers
+    /// and robes. Its missing armour parts show the creature's own body parts, and a robe it lacks hides nothing.</summary>
+    public static bool HasPartialParts(TwoDA appearance, int row) =>
+        appearance.Get(row, PartGenderColumn).Trim().ToLowerInvariant() is "m" or "f";
+
+    /// <summary>The part numbers to try, in order, until a model is found: the one wanted, then (partial rows,
+    /// request 283) the creature's own body part number, then 1.</summary>
+    public static int[] PartNumbers(bool partial, int number, int body) =>
+        new[] { number, partial && body > 0 ? body : number, 1 }.Distinct().ToArray();
+
     /// <summary>The appearance row keeps its skeleton's own meshes (request 20).</summary>
     public static bool KeepsBody(TwoDA appearance, int row) => appearance.GetInt(row, KeepBodyColumn, 0) != 0;
 
