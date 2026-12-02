@@ -1634,6 +1634,7 @@ Only maneuvers written to the prepared list can be used; writing it back starts 
 Confirm preparation	确定准备
 Prepared list submitted, waiting for the server	已提交准备名单，等服务器确认
 Preparation cooldown: {0} min {1} s left	准备冷却中：还需 {0} 分 {1} 秒
+Adaptive Style: you can change your readied maneuvers at any time, even in combat, as a full-round action.	适应风格：随时都能以一个全回合动作更换已准备的招式，战斗中也可以。
 Slots left	剩余法术位
 Prepared and ready	已准备可用
 Cantrips (level 0) are unlimited: slots only decide how many kinds can be prepared or learned	戏法（0 环）不限次数：法术位只决定能准备/学会几种

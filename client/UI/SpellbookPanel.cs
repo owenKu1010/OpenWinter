@@ -692,9 +692,13 @@ public partial class SpellbookPanel : UiTheme.Window
             Session.Request("ready-maneuvers", new { @class = classId, spells = _maneuverPlan.ToArray() });
             _hint.Text = UiLanguage.T("Prepared list submitted, waiting for the server");
         });
-        confirm.Disabled = !dirty || cooldown > 0;
+        // 适应风格（ToB p28）：随时可以花一个全回合动作换招，冷却和战斗都不挡
+        bool adaptive = man.TryGetProperty("adaptiveStyle", out var ad) && ad.ValueKind == JsonValueKind.True;
+        confirm.Disabled = !dirty || (cooldown > 0 && !adaptive);
         buttons.AddChild(confirm);
         _list.AddChild(Ui.Pad(buttons, 0, 6, 0, 0));
+        if (adaptive)
+            _list.AddChild(Ui.Text(UiLanguage.T("Adaptive Style: you can change your readied maneuvers at any time, even in combat, as a full-round action."), Ui.TextStyle.Caption, Palette.TextMuted));
         if (cooldown > 0)
             _list.AddChild(Ui.Text(UiLanguage.F("Preparation cooldown: {0} min {1} s left", cooldown / 60, cooldown % 60), Ui.TextStyle.Caption, Palette.Danger));
         else if (dirty)
