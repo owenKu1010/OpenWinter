@@ -75,7 +75,8 @@ public static partial class CreatureRules
     {
         if (immunity <= NwRules.ImmunityNone) return false;
         if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)
-            || Combat.HunterOfTheDeadRules.Immune(w, c, immunity) || Combat.OccultSlayerRules.Immune(c, immunity)) return true;
+            || Combat.HunterOfTheDeadRules.Immune(w, c, immunity) || Combat.OccultSlayerRules.Immune(c, immunity)
+            || Combat.SavantRules.Immune(w, c, immunity) || Combat.AntiPaladinRules.Immune(w, c, immunity)) return true;
         if (immunity == NwRules.ImmunityPoison && ForkMonsterClass.PoisonImmune(w, c)) return true;
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
@@ -204,7 +205,7 @@ public static partial class CreatureRules
             Feedback(w, target, versus, $"{Name(w, target)} : 刻文共鸣 : *immune*");
             return SaveImmune;
         }
-        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
+        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
         int extra = SpellSaveBonus(w, c, spell, versus, save) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus;
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
@@ -248,7 +249,7 @@ public static partial class CreatureRules
         }
         dc = Math.Clamp(dc, 1, 255);
         int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target)
-            + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus) + LucidBuffer(w, target, saveType == NwRules.SaveTypeMind);
+            + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus) + LucidBuffer(w, target, saveType == NwRules.SaveTypeMind) + Combat.AntiPaladinRules.FearSavePenalty(w, target, saveType);
         if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
@@ -289,7 +290,7 @@ public static partial class CreatureRules
         int rank = SkillRank(w, c, skill);
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
-        rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
+        rank += ForkRaceGaps.SkillVersus(w, c, skill, versus) + Combat.SavantForm.CharismaBonus(w, c, versus, skill);
         rank += ForkVersusCreature.SkillBonus(w, c, skill, versus);   // 接口 261
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;

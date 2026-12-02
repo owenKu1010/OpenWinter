@@ -226,7 +226,8 @@ public sealed partial class CreatureCombatRules
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
         m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
-            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a);
+            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a)
+            + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown) && !(!a.Ranged && ForkProne.NoPenalty(_w, t)))
@@ -268,5 +269,5 @@ public sealed partial class CreatureCombatRules
     /// <summary>Smite Evil against an evil target, Smite Good against a good one.</summary>
     public bool SmiteApplies(AttackContext a) => a.Target is Creature t && (
         (a.SpecialFeat == NwRules.FeatSmiteEvil && CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignEvil) ||
-        (a.SpecialFeat == NwRules.FeatSmiteGood && CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignGood));
+        (a.SpecialFeat == NwRules.FeatSmiteGood && CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignGood) || AntiPaladinRules.SmiteApplies(a));
 }

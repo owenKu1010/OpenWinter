@@ -216,6 +216,7 @@ static class SpellFunctions
         var info = SpellDefense.InfoFor(c.Self, caster);
         int level = c.I(3, -1);
         if (level < 0) level = info?.CasterLevel ?? (caster is Creature cr ? SpellSlots.CheatCasterLevel(c.World, cr, SpellArg(c, caster, 2)) : 0);
+        level += Combat.SavantRules.Penetration(c.World, caster is AreaOfEffect cloud ? c.World.Get(cloud.Creator) : caster, SpellArg(c, caster, 2));   // Energy Penetration
         return SpellDefense.ResistanceRoll(c.World, target, caster, level, c.I(4, -1), c.I(5, 1) != 0,
             spellLevel: SpellArg(c, caster, 2) is >= 0 and var sp ? SpellDefense.LevelOf(c.World, info, sp) : -1) ? 1 : 0;
     }

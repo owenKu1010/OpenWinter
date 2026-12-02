@@ -57,7 +57,8 @@ public static class SpellDefense
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) return ResistedByAbsorption;
         // Inside a place where magic doesn't work no spell touches the creature (PHB Antimagic Field; Rules.NullField).
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
-        if (ResistanceRoll(w, target, caster, info.CasterLevel, -1, feedback: true, spellLevel: level)) return ResistedBySR;
+        int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
+        if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level)) return ResistedBySR;
         return NotResisted;
     }
 

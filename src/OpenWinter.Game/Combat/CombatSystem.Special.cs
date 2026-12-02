@@ -14,7 +14,7 @@ public sealed partial class CombatSystem
     {
         CombatK.FeatKnockdown, CombatK.FeatImprovedKnockdown, CombatK.FeatDisarm, CombatK.FeatImprovedDisarm,
         CombatK.FeatCalledShot, CombatK.FeatSap, CombatK.FeatStunningFist, NwRules.FeatSmiteEvil, NwRules.FeatSmiteGood,
-        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite,
+        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite, AntiPaladinRules.FeatSmite,
     };
 
     public static bool IsAttackFeat(int feat) => AttackFeats.Contains(feat);
@@ -87,7 +87,7 @@ public sealed partial class CombatSystem
         _ => a.SpecialFeat switch
         {
             NwRules.FeatSmiteEvil => "Smite Evil",
-            NwRules.FeatSmiteGood => "Smite Good",
+            NwRules.FeatSmiteGood or AntiPaladinRules.FeatSmite => "Smite Good",
             CombatK.FeatQuiveringPalm => "Quivering Palm",
             HunterOfTheDeadRules.FeatSmite => "Smite Undead",
             _ => null,

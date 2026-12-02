@@ -81,6 +81,7 @@ public static partial class SpellSlots
             cl += c.Classes.Where(k => k.Class != cls && k.Level > 0 && CreatureRules.IsSpellCaster(w, k.Class))
                 .Sum(k => CreatureRules.CasterLevel(w, c, k.Class)) / div;
         cl += CreatureRules.PracticedSpellcaster(w, c, cls, cl, out _);
+        cl += Combat.AntiPaladinRules.KnellCasterLevel(c);
         // Script adjustments (NWNX_Creature caster level): an override replaces it, a modifier adds to it.
         if (c.Overrides is { } o)
         {

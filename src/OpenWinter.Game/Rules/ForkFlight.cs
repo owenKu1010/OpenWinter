@@ -82,10 +82,11 @@ public sealed class ForkFlight : IWorldSystem
     public static bool HasWings(World w, Creature c) => Stat(w, c, SpeedLocal, "Speed") > 0;
     /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
+    static bool TooYoung(Creature c) => c.TotalLevel < Int(c, HitDiceLocal) && !SavantForm.Flies(c);
     public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average), Clumsy, Perfect);
     /// <summary>Good maneuverability or better, or the Hover feat (OW_FLY_HOVER, the table's Hover).</summary>
     public static bool CanHover(World? w, Creature c) => Maneuver(w, c) >= Good || Stat(w, c, HoverLocal, "Hover") > 0;
-    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c);
+    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c) && !SavantForm.Flies(c);
     /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
     public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
     /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
@@ -120,7 +121,7 @@ public sealed class ForkFlight : IWorldSystem
     public static string? Hindrance(World w, Creature c)
     {
         if (!w.Pnp(PnpRule.Flight) || !HasWings(w, c) || c.Area == null || IsOut(c)) return "You can't fly.";
-        if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
+        if (TooYoung(c)) return "You aren't strong enough to fly yet.";
         if (!CanCarry(c)) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
@@ -288,7 +289,7 @@ public sealed class ForkFlight : IWorldSystem
         // Helpless in the air, or wings held fast: a creature that can't hover drops.
         if (IsOut(c) || IsBound(c) && !CanHover(_world, c)) { Fall(c, f); return; }
         if (Int(c, StateLocal) == Sinking) { if (Down(c)) Settle(c); return; }
-        if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
+        if (IsBound(c) || TooYoung(c) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
         if (!CanCarry(c)) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
         if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
 

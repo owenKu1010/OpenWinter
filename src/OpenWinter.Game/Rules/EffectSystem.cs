@@ -863,6 +863,8 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         double now = _world.RuleTime;
         var k = K;
+        Combat.Prc35Rules.Step(_world, now);
+        Combat.SavantForm.Step(_world, now);
         foreach (var o in _tracked.ToList())
         {
             if (o.IsDestroyed || o.Effects.Count == 0) { _tracked.Remove(o); continue; }
