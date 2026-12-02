@@ -58,6 +58,7 @@ public static class TurnEconomy
         foreach (int cost in new[] { Standard, Move, Swift, Immediate, FullRound })
             if (Key(cost) is { Length: > 0 } k) c.Locals.Ints.Remove(k);
         foreach (string m in PrcMarkers) c.Locals.Ints.Remove(m);
+        Rules.ForkBeholder.NewRound(c);
     }
 
     /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>

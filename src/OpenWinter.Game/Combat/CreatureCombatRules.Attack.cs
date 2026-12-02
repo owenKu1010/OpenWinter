@@ -42,7 +42,7 @@ public sealed partial class CreatureCombatRules
             int dex = Mod(c, NwRules.AbilityDex);
             return Has(c, CombatK.FeatZenArchery) ? Math.Max(dex, Mod(c, NwRules.AbilityWis)) : dex;
         }
-        int str = Mod(c, NwRules.AbilityStr);
+        int str = StrMod(a);
         if (Has(c, CombatK.FeatWeaponFinesse) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
         return str;
     }

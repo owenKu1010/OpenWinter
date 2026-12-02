@@ -207,7 +207,7 @@ public sealed partial class CreatureCombatRules
     int BaseStrengthDamage(AttackContext a, WeaponStats s)
     {
         var c = a.Attacker;
-        int str = Mod(c, NwRules.AbilityStr);
+        int str = StrMod(a);
         if (a.Ranged)
         {
             if (a.Thrown) return str;

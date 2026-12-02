@@ -844,7 +844,7 @@ public static partial class CreatureRules
             bonus += Ruleset.Int(w, $"FEAT_EPIC_TOUGHNESS_HP_BONUS_{rank}", 20 * rank);
             break;
         }
-        if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c);
+        if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c) - ForkGraft.HitPointCost(w, c);
         return bonus;
     }
 
@@ -1028,6 +1028,7 @@ public static partial class CreatureRules
             break;
         }
         best = Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c));
+        best = Math.Max(best, ForkAbsorbSR.Value(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)
