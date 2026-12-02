@@ -63,6 +63,7 @@ public static partial class PartBasedBuilder
         byte[] armorLayers = Layers(creatureColors, armor?.Colors);
 
         // Robe: replaces whichever parts parts_robe.2da hides; the appearance may hide some for good (request 20).
+        bool partial = OpenWinter.Game.Rules.ForkRaceLooks.HasPartialParts(appearance, a.Type); // request 283
         var hidden = OpenWinter.Game.Rules.ForkRaceLooks.HiddenParts(appearance, a.Type);
         // Helmets replace the head mesh at head_g. The separate "head" node is
         // an effect attachment above the skull (pmh0: another 0.193 m higher).
@@ -76,11 +77,14 @@ public static partial class PartBasedBuilder
         int robe = armor != null && armor.ArmorParts.Length > 19 ? armor.ArmorParts[19] : 0;
         if (robe > 0)
         {
-            var robes = content.Resources.TwoDA("parts_robe");
-            foreach (var (part, _) in Parts)
-                if (robes.GetInt(robe, "HIDE" + part.ToUpperInvariant()) != 0) hidden.Add(part);
-            if (PartOf($"robe{robe:000}") is ({ } robeModel, var robeRef))
-                AttachSkinned(model, robeModel, tinter, armorLayers, robeRef);
+            var (robeModel, robeRef) = PartOf($"robe{robe:000}");
+            if (robeModel != null || !partial) // a pack without this robe keeps the body under it
+            {
+                var robes = content.Resources.TwoDA("parts_robe");
+                foreach (var (part, _) in Parts)
+                    if (robes.GetInt(robe, "HIDE" + part.ToUpperInvariant()) != 0) hidden.Add(part);
+            }
+            if (robeModel != null) AttachSkinned(model, robeModel, tinter, armorLayers, robeRef);
         }
 
         for (int i = 0; i < Parts.Length; i++)
@@ -91,8 +95,13 @@ public static partial class PartBasedBuilder
             int body = i < a.BodyParts.Length ? a.BodyParts[i] : 1;
             int number = i == 0 || armor == null || i >= armor.ArmorParts.Length || armor.ArmorParts[i] == 0 ? body : armor.ArmorParts[i];
             if (number == 0) continue;
-            var (partModel, resref) = PartOf($"{part}{number:000}");
-            if (partModel == null && number != 1) (partModel, resref) = PartOf($"{part}001");
+            ModelData? partModel = null;
+            string resref = "";
+            foreach (var n in OpenWinter.Game.Rules.ForkRaceLooks.PartNumbers(partial, number, body))
+            {
+                (partModel, resref) = PartOf($"{part}{n:000}");
+                if (partModel != null) break;
+            }
             if (partModel == null) continue;
             var layers = i == 0 ? Layers(creatureColors, null) : armorLayers;
             AttachRigid(model, partModel, bone, tinter, layers, resref, PartTexture(resref, tinter));

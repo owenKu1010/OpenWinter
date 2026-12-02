@@ -105,6 +105,29 @@ public class OptionalContentTests
     }
 
     [Fact]
+    public void APacksPartNumbersCanBeMoved()
+    {
+        var rm = WithList(
+            "   ModelHak TableHak Table From To PartRename\n0 zz_bird **** **** **** **** \"e:?+200;footl017>footl300\"\n",
+            "   LABEL\n0 a\n",
+            haks => WriteHak(Path.Combine(haks, "zz_bird.hak"),
+                ("pme0", ResType.Mdl, "newmodel pme0"),
+                ("pme0_footl016", ResType.Mdl, "newmodel pme0_footl016\0bitmap PME0_footl016 pmh0_footl016 pme0_footl0160"),
+                ("pme0_footl017", ResType.Mdl, "newmodel pme0_footl017"),
+                ("pme0_footl016", ResType.Plt, "pixels"),
+                ("pme0_cloak_001", ResType.Mdl, "newmodel pme0_cloak_001"),
+                ("pme0_head999", ResType.Mdl, "newmodel pme0_head999")));
+        rm.AddOptionalContent();
+        Assert.Equal("newmodel pme0_footl216\0bitmap PME0_footl216 pmh0_footl016 pme0_footl0160", Text(rm, "pme0_footl216", ResType.Mdl));
+        Assert.Equal("pixels", Text(rm, "pme0_footl216", ResType.Plt));
+        Assert.Null(rm.Read("pme0_footl016", ResType.Mdl));                                      // moved
+        Assert.Equal("newmodel pme0_footl300", Text(rm, "pme0_footl300", ResType.Mdl));          // a single part wins over the offset
+        Assert.Equal("newmodel pme0_cloak_201", Text(rm, "pme0_cloak_201", ResType.Mdl));
+        Assert.Equal("newmodel pme0_head999", Text(rm, "pme0_head999", ResType.Mdl));            // past 999: stays
+        Assert.Equal("newmodel pme0", Text(rm, "pme0", ResType.Mdl));                            // the skeleton has no number
+    }
+
+    [Fact]
     public void ARowTakesSeveralHaksAndRowsOfOneTableAreMergedTogether()
     {
         var rm = WithList(
