@@ -18,12 +18,50 @@ namespace OpenWinter.Game.Combat;
 /// Strength (half as much again for a creature's only one), the secondary ones at -5 and with half Strength, however high
 /// the base attack. Beside a melee weapon, or the fists of one trained to use them, all are secondary. Haste gives one
 /// more of the first. A creature with creature weapons in its slots (a form, a monster) uses those.
+/// <para>Creature weapons in the slots (request 230): when any of them has the item local int
+/// <see cref="SecondaryLocal"/> or <see cref="CountLocal"/>, the round is the 3.5 one too: each slot's weapon strikes
+/// <see cref="CountLocal"/> times (default 1; 0 = not at all), whatever the base attack, the primary ones at the full
+/// bonus, the secondary ones (<see cref="SecondaryLocal"/> 1) at -5 and with half Strength unless OW_NATURAL_STR says
+/// otherwise. Without those locals the slots are used as before (one weapon a swing of the base attack's iterations).
+/// A creature with the local int <see cref="MultiattackLocal"/> (Multiattack, MM p.304) takes -2 on its secondary
+/// natural attacks instead of -5, from the slots and from fork_natural alike.</para>
 /// </summary>
 public static class NaturalWeapons
 {
     public const string Table = "fork_natural";
     public const int SecondaryPenalty = 5;
     const string StrengthLocal = "OW_NATURAL_STR";
+    /// <summary>Creature weapon item local int: 1 = a secondary natural attack (-5, half Strength).</summary>
+    public const string SecondaryLocal = "OW_NATURAL_SECONDARY";
+    /// <summary>Creature weapon item local int: how many times it strikes each round (a thoqqua's claws: one item, 3).</summary>
+    public const string CountLocal = "OW_NATURAL_COUNT";
+    /// <summary>Creature local int: Multiattack, secondary natural attacks at -2.</summary>
+    public const string MultiattackLocal = "OW_MULTIATTACK";
+    public const int MultiattackPenalty = 2;
+
+    /// <summary>The penalty of the creature's secondary natural attacks: -5, or -2 with Multiattack.</summary>
+    public static int SecondaryOf(Creature c) => c.Locals.Ints.GetValueOrDefault(MultiattackLocal) != 0 ? MultiattackPenalty : SecondaryPenalty;
+
+    static bool Marked(Item i) => i.Locals.Ints.ContainsKey(SecondaryLocal) || i.Locals.Ints.ContainsKey(CountLocal);
+    static bool IsSecondary(Item i) => i.Locals.Ints.GetValueOrDefault(SecondaryLocal) != 0;
+
+    /// <summary>
+    /// The 3.5 round of the creature weapons in the slots, when they are marked (tabletop rules); null when they aren't
+    /// and the slots are used as before.
+    /// </summary>
+    public static List<PlannedAttack>? Slots(World w, Creature c, IReadOnlyList<Item> slots, int extra, bool single)
+    {
+        if (slots.Count == 0 || !ForkClassRules.Pnp(w) || !slots.Any(Marked)) return null;
+        int secondary = SecondaryOf(c);
+        var list = new List<PlannedAttack>();
+        foreach (var item in slots.OrderBy(IsSecondary))
+            for (int i = 0, n = Math.Max(0, item.Locals.Ints.GetValueOrDefault(CountLocal, 1)); i < n; i++)
+                list.Add(new() { Weapon = item, Penalty = IsSecondary(item) ? secondary : 0 });
+        if (list.Count == 0) return null;
+        if (single) list.RemoveRange(1, list.Count - 1);
+        for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
+        return list;
+    }
     const int HalfStrength = 1, FullStrength = 2, MoreStrength = 3;
 
     public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false);
@@ -61,13 +99,14 @@ public static class NaturalWeapons
         // an Iterative one alone is no routine (it is the fist's weapon); beside a race's primary ones it is one more of them
         if (!kinds.Any(k => !k.Iterative && !k.Secondary) || rules.Weapons(c) is not (null, _, { Count: 0 }) || TrainedFists(w, c)) return null;
         bool only = kinds.Count == 1 && kinds[0].Count == 1;
+        int secondary = SecondaryOf(c);
         var list = new List<PlannedAttack>();
         foreach (var k in kinds)
             for (int i = 0; i < k.Count; i++)
                 list.Add(new()
                 {
                     Weapon = Make(w, k.Row, k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength),
-                    Penalty = k.Secondary ? SecondaryPenalty : 0,
+                    Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
@@ -98,7 +137,7 @@ public static class NaturalWeapons
         bool struck = main == null && Fist(w, rules, c) != null;          // an Iterative one is already the round's weapon
         foreach (var k in kinds)
             for (int i = 0; i < (main == null ? k.Iterative && struck ? 0 : k.Count : k.Armed); i++)
-                yield return new() { Weapon = Make(w, k.Row, HalfStrength), Penalty = SecondaryPenalty };
+                yield return new() { Weapon = Make(w, k.Row, HalfStrength), Penalty = SecondaryOf(c) };
     }
 
     /// <summary>The weapon of a single attack (an attack of opportunity): the main hand's, else the first natural one, else the fist (null).</summary>
@@ -108,8 +147,16 @@ public static class NaturalWeapons
     public static bool Is(Item? weapon) => weapon != null && weapon.Locals.Ints.ContainsKey(StrengthLocal);
 
     /// <summary>A natural weapon's Strength part of its damage, from the creature's modifier; null for other weapons.</summary>
-    public static int? Strength(Item? weapon, int modifier) =>
-        weapon == null || !weapon.Locals.Ints.TryGetValue(StrengthLocal, out int part) ? null : modifier <= 0 ? modifier : modifier * part / 2;
+    public static int? Strength(Item? weapon, int modifier)
+    {
+        if (weapon == null) return null;
+        if (!weapon.Locals.Ints.TryGetValue(StrengthLocal, out int part))
+        {
+            if (!IsSecondary(weapon)) return null;
+            part = HalfStrength;   // a secondary creature weapon in a slot (request 230)
+        }
+        return modifier <= 0 ? modifier : modifier * part / 2;
+    }
 
     // Not in the world: a creature weapon with the row's dice as its monster damage.
     static Item Make(World w, int row, int strength)

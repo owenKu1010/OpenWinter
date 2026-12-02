@@ -740,6 +740,7 @@ public sealed partial class InventorySystem : IWorldSystem
         item.Possessor = c.Id;
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
+        Combat.ForkStack.Equipped(_world, c, item, bit);
         if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
@@ -805,6 +806,8 @@ public sealed partial class InventorySystem : IWorldSystem
         (item.InvX, item.InvY) = place ?? (-1, -1);
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
+        Combat.ForkStack.Unequipped(_world, c, item, EquipSlot.Bit(slot));   // druid's vows: 24 hours more
+        OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
         if (Combat.SoulknifeRules.Dissipates(item)) _world.Destroy(item);   // a mind blade let go of is gone
         return true;
     }

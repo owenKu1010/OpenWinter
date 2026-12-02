@@ -377,5 +377,15 @@ public class PnpCastingTests
         Assert.False(SpellDefense.ResistanceRoll(w, a, pc, 10, 14, false, _ => 0));
         Assert.True(SpellDefense.ResistanceRoll(w, b, pc, 10, 14, false, _ => 0));
         Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.FoeSkillBonus(w, pc, a, 1));   // a SpellPen row gives no skill bonus
+
+        // 接口 227: a GoodEvil column narrows the foe to evil ones.
+        var evil = new OpenWinter.Game.Persistence.MemorySource("fork foe evil");
+        evil.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_foe", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n   Feat Group Race Bonus Skills Damage SpellPen GoodEvil LawChaos\n0 27071 exorcist 12 0 **** 0 4 E ****\n"));
+        w.Resources.AddFirst(evil); w.Resources.ClearCaches();
+        a.GoodEvil = 50;
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.FoeSpellPenBonus(w, pc, a));
+        a.GoodEvil = 10;
+        Assert.Equal(4, OpenWinter.Game.Combat.ForkClassRules.FoeSpellPenBonus(w, pc, a));
     }
 }

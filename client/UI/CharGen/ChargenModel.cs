@@ -186,6 +186,33 @@ public sealed class ChargenModel
             Tail = I("tail"), Wings = I("wings"),
         };
     }
+
+    /// <summary>
+    /// The ages a new character of that race and class may have under the aging rules (Player's Handbook p.109), and
+    /// where middle, old and venerable age begin; null when they aren't played or the race doesn't age.
+    /// </summary>
+    public (int Min, int Max, int[] Stages)? AgeRange(int race, int cls)
+    {
+        if (Races.GetValueOrDefault(race)?.Raw is not { } r || !r.TryGetProperty("aging", out var a) || a.ValueKind != JsonValueKind.Object) return null;
+        int[] Arr(string n) => a.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray() : Array.Empty<int>();
+        var min = Arr("min");
+        int group = Math.Clamp(Classes.GetValueOrDefault(cls)?.Int("ageGroup", 2) ?? 2, 1, 3);
+        int max = 0;
+        if (a.TryGetProperty("max", out var m) && m.TryGetInt32(out int mx)) max = mx;
+        return min.Length < 3 ? null : (min[group - 1], Math.Max(min[group - 1], max), Arr("stages"));
+    }
+
+    /// <summary>The line under the age box: the ages allowed and what each stage does.</summary>
+    public string AgeHint(int race, int cls) => AgeRange(race, cls) is var (min, max, st) && st.Length == 3
+        ? UiLanguage.F("Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.", min, max, st[0], st[1], st[2])
+        : "";
+
+    /// <summary>A sensible starting age: the race's usual one, kept within what the aging rules allow.</summary>
+    public int DefaultAge(int race, int cls)
+    {
+        int age = Races.GetValueOrDefault(race)?.Int("age") ?? 20;
+        return AgeRange(race, cls) is var (min, max, _) ? Math.Clamp(age, min, max) : age;
+    }
 }
 
 /// <summary>The server's level plan ("chargen-plan" / "levelup-plan"): options for each step and what's still wrong.</summary>
@@ -240,6 +267,15 @@ public sealed class LevelPlanView
     public int[] Abilities = Array.Empty<int>();
     public int Bab, Fortitude, Reflex, Will;
     public JsonElement? Auto;
+    /// <summary>
+    /// A prestige level's "+1 level of an existing spellcasting class" (tabletop, classes.2da ForkCastAdvance): the classes it
+    /// could raise (highest caster level first) and the one it raises now; for a class raising one of each kind
+    /// (ForkCastAdvance "2") the arcane half here and the divine half in the Divine pair. Empty when the level raises none.
+    /// </summary>
+    public List<int> CastAdvanceChoices = new(), CastAdvanceDivineChoices = new();
+    public int CastAdvanceChosen = -1, CastAdvanceDivineChosen = -1;
+    /// <summary>Asked only when there is more than one class to raise; with one, the engine takes it.</summary>
+    public bool PickCastAdvance => CastAdvanceChoices.Count > 1 || CastAdvanceDivineChoices.Count > 1;
 
     public sealed class SpellPickView
     {
@@ -262,8 +298,17 @@ public sealed class LevelPlanView
 
     public bool HasLanguages => LanguageSlots > 0;
     public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
-    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion;
+    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
+
+    /// <summary>A plan's castAdvance / castAdvanceDivine ({choices, chosen}, absent when the level raises none): fills the choices, returns the chosen.</summary>
+    static int CastAdvance(JsonElement p, string name, List<int> choices)
+    {
+        if (!p.TryGetProperty(name, out var a) || a.ValueKind != JsonValueKind.Object) return -1;
+        if (a.TryGetProperty("choices", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var c in list.EnumerateArray()) if (c.TryGetInt32(out int k)) choices.Add(k);
+        return a.TryGetProperty("chosen", out var chosen) && chosen.TryGetInt32(out int n) ? n : -1;
+    }
 
     public static LevelPlanView Parse(JsonElement p)
     {
@@ -287,6 +332,8 @@ public sealed class LevelPlanView
             foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
                 foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
         }
+        v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
+        v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));
         var sp = p.GetProperty("skillPoints");
         v.SkillAvailable = sp.GetProperty("available").GetInt32();

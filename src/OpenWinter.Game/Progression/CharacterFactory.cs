@@ -106,6 +106,9 @@ public static class CharacterFactory
 
         LevelApplier.Apply(w, c, n.Level, plan);
         ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
+        // Request 21: the race's model scale, kept on the character (a pure look; size and reach stay the race's)
+        if (ForkRaceLooks.Defaults(w.Resources.TwoDA(ForkRaceLooks.Table), n.Race, n.Gender).Scale is { } scale)
+            c.Locals.Floats[ForkRaceLooks.ScaleLocal] = scale;
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;
@@ -169,7 +172,8 @@ public static class CharacterFactory
         t.SetLocString("Description", new LocString(n.Description));
         t.SetDWord("Gold", 0);
         t.SetResRef("Conversation", "");
-        t.SetInt("Age", n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE"));
+        t.SetInt("Age", Rules.ForkAging.Starting(w, n.Race, n.Level.Class, n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE")));
+        t.SetByte("OW_AgeVer", Rules.ForkAging.Version);   // an age chosen under the aging rules: it counts
         t.SetByte("Gender", n.Gender);
         t.SetRowId("Race", n.Race);
         t.SetString("Subrace", n.Subrace);

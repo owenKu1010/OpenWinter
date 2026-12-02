@@ -46,6 +46,28 @@ public static partial class CreatureRules
         return total;
     }
 
+    public const string MagicPossession = "POSSESSION";
+
+    /// <summary>
+    /// What a creature adds to its saves against being possessed (request 98; ForkPossession): fork_magic.2da and
+    /// fork_class_magic.2da rows of Kind POSSESSION for it (Bonus, or the Local's value when Bonus is 0), whatever the
+    /// spell, and its own local int OW_POSSESSION_SAVE. Classic rules: 0.
+    /// </summary>
+    public static int ForkPossessionBonus(World w, Creature c)
+    {
+        int total = c.Locals.Ints.GetValueOrDefault(PossessionSaveLocal);
+        foreach (var (t, r) in ForkMagicRows(w, c, MagicPossession, 0))
+        {
+            int bonus = t.GetInt(r, "Bonus", 0);
+            if (bonus == 0 && t.Get(r, "Local") is { Length: > 0 } local) bonus = c.Locals.Ints.GetValueOrDefault(local);
+            total += bonus;
+        }
+        return w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0 ? 0 : total;
+    }
+
+    /// <summary>Creature local int: a bonus to its saves against possession (request 98).</summary>
+    public const string PossessionSaveLocal = "OW_POSSESSION_SAVE";
+
     /// <summary>The table rows of a kind that apply to this creature.</summary>
     static IEnumerable<(Aurora.Formats.TwoDA Table, int Row)> ForkMagicRows(World w, Creature c, string kind, int spell)
     {

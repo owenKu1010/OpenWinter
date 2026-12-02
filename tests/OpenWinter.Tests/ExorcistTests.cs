@@ -4,6 +4,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -51,6 +52,68 @@ public class ExorcistTests
         Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, living));
         undead.Position = pc.Position + new System.Numerics.Vector3(8, 0, 0);       // outside
         Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));
+    }
+
+    static Effect Desecrate(World w, int bonus)
+    {
+        var e = new Effect { Type = NwRules.EffectAttackIncrease, SpellId = ForkConsecration.SpellDesecrate };
+        e.Ints[0] = bonus;
+        return e;
+    }
+
+    [DataFact]
+    public void DesecrationHoldsDownAConsecratedPresenceAndTheTwoCancelOut()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Desecrated");
+        var w = f.Server.World; var pc = session.Creature!;
+        var fx = w.System<EffectSystem>(); var k = EffectConstants.Of(w);
+        pc.Feats.Add(27050);
+        var undead = w.Creatures.FromBlueprint("nw_goblina")!; undead.Race = 24;
+        w.AddToArea(undead, pc.Area!, pc.Position + new System.Numerics.Vector3(5, 0, 0), 0);
+        Assert.Equal(-1, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));
+        fx.Apply(Desecrate(w, 1), k.Temporary, undead, 60);
+        Assert.Equal(-1, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));   // the exorcist is outside it
+        fx.Apply(Desecrate(w, 0), k.Temporary, pc, 60);                                           // now he stands in it
+        Assert.Equal(-1, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));   // desecrate's +1 is cancelled
+        Assert.False(ForkConsecration.UndeadCreationBlocked(w, pc.Area, pc.Position));
+        fx.Remove(undead, undead.Effects.Single(e => e.SpellId == ForkConsecration.SpellDesecrate));
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));    // nothing either way
+    }
+
+    [DataFact]
+    public void NoUndeadCanBeSummonedNearAConsecratedPresence()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Consecrator");
+        var w = f.Server.World; var pc = session.Creature!;
+        var fx = w.System<EffectSystem>(); var k = EffectConstants.Of(w);
+        var master = w.Creatures.FromBlueprint("nw_goblina")!;
+        var far = pc.Position + new System.Numerics.Vector3(15, 0, 0);
+        w.AddToArea(master, pc.Area!, pc.Position + new System.Numerics.Vector3(3, 0, 0), 0);
+        Effect Summon(string resref) => new()
+        {
+            Type = k.SummonCreature, SubType = k.Magical, Creator = master.Id,
+            ScriptId = fx.NextId(), Strings = { [0] = resref }, Ints = { [0] = -1, [2] = -1 },
+        };
+        int Summoned() => pc.Area!.Objects.OfType<Creature>().Count(c => c.Master == master.Id && !c.IsDestroyed);
+        Assert.False(ForkConsecration.UndeadCreationBlocked(w, pc.Area, master.Position));
+        pc.Feats.Add(27050);
+        Assert.True(ForkConsecration.UndeadCreationBlocked(w, pc.Area, master.Position));
+        Assert.False(ForkConsecration.UndeadCreationBlocked(w, pc.Area, far));
+        fx.ApplyAtLocation(Summon("nw_s_zombtyrant"), k.Temporary, master.Location, 60);
+        w.Step(.25f);
+        Assert.Equal(0, Summoned());                                                          // the undead didn't appear
+        Assert.Empty(master.Effects);
+        fx.ApplyAtLocation(Summon("nw_s_badgerdire"), k.Temporary, master.Location, 60);
+        w.Step(.25f);
+        Assert.Equal(1, Summoned());                                                          // a badger does
+        fx.ApplyAtLocation(Summon("nw_s_zombtyrant"), k.Temporary, new Location(pc.Area!.Id, far, 0), 60);
+        w.Step(.25f);
+        var zombie = Assert.Single(pc.Area!.Objects.OfType<Creature>(), c => c.Master == master.Id && !c.IsDestroyed);
+        Assert.Equal(24, zombie.Race);                                                        // out of reach it does, replacing the badger
+        fx.Apply(Desecrate(w, 0), k.Temporary, pc, 60);
+        Assert.False(ForkConsecration.UndeadCreationBlocked(w, pc.Area, master.Position));    // held down
     }
 
     [DataFact]

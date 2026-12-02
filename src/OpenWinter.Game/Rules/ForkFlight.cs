@@ -7,7 +7,7 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off and
+/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC, or the Flight sub-rule left out, turns it off and
 /// brings a flier down). <see cref="CreatureRules.FlyLocal"/> is only a height above the ground; this decides when a creature
 /// may take off, how high and fast it goes, and when it comes down. A script says what the creature can do and what it wants:
 /// <list type="bullet">
@@ -21,7 +21,10 @@ namespace OpenWinter.Game.Rules;
 /// </list>
 /// OW_FLY_HOVER 1 hovers whatever the maneuverability (the Hover feat). A monster's numbers (MM "fly 150 ft. (poor)") are
 /// written into these locals by fork_monster.2da when it enters the world (J's line, request 200) or by its script. When it
-/// takes off is still the script's or the AI's (OW_FLY_WANT).
+/// takes off is the script's or the AI's (OW_FLY_WANT), or its player's: a creature with a fly speed gets the action mode
+/// <see cref="Mode"/> ("Fly", request 204) to take off and land when it likes (d20 SRD: a flier takes off and lands freely),
+/// unless a script of its own manages it (OW_FLY_OWNED). Aloft, the player's ordinary moves fly, and an attack on a
+/// creature far enough below is a dive.
 /// The rules are the d20 SRD's (Movement, Special Abilities: Fly; Environment: Falling), and for tiring wings and gliding the
 /// raptoran's and dragonborn's. Turning circles, climb angles and the level flight between a descent and a climb are not kept.
 /// </summary>
@@ -29,7 +32,9 @@ public sealed class ForkFlight : IWorldSystem
 {
     public const string SpeedLocal = "OW_FLY_SPEED", ManeuverLocal = "OW_FLY_MAN", HitDiceLocal = "OW_FLY_HD", TirelessLocal = "OW_FLY_FREE_HD",
         GlideLocal = "OW_GLIDE", HeightLocal = "OW_FLY_HEIGHT", WantLocal = "OW_FLY_WANT", ExertLocal = "OW_FLY_EXERT",
-        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY", HoverLocal = "OW_FLY_HOVER", LoadLocal = "OW_FLY_LOAD", LoadedSpeedLocal = "OW_FLY_SPEED_MEDIUM";
+        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY", HoverLocal = "OW_FLY_HOVER", LoadLocal = "OW_FLY_LOAD", LoadedSpeedLocal = "OW_FLY_SPEED_MEDIUM", OwnedLocal = "OW_FLY_OWNED";
+    /// <summary>ACTION_MODE_FLY, a fork number past the original's modes (100 is running): take off while on, land when off.</summary>
+    public const int Mode = 101;
     /// <summary>Kept by this system: 1 flying, 2 gliding, 3 coming down; and what the creature has flown today.</summary>
     public const string StateLocal = "OW_FLY_STATE", DayLocal = "OW_FLY_DAY", SecondsLocal = "OW_FLY_SECS";
     const string DiveTag = "OW_DIVE_AC";
@@ -112,12 +117,53 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>Why the creature can't fly now (a message for its player), or null. Being in the air already is not asked.</summary>
     public static string? Hindrance(World w, Creature c)
     {
-        if (!ForkRaceGaps.Tabletop(w) || !HasWings(w, c) || c.Area == null || IsOut(c)) return "You can't fly.";
+        if (!w.Pnp(PnpRule.Flight) || !HasWings(w, c) || c.Area == null || IsOut(c)) return "You can't fly.";
         if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
         if (!CanCarry(c)) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
         return null;
+    }
+
+    // ------------------------------------------------------------------ the player's own take-off and landing
+    /// <summary>
+    /// Whether the creature has the Fly mode: tabletop rules, a fly speed, and no script managing its take-off and landing
+    /// (OW_FLY_OWNED 1: a feat that toggles a form, say). Classic rules have no flight by these rules, so no mode.
+    /// </summary>
+    public static bool HasMode(World w, Creature c) => ForkRaceGaps.Tabletop(w) && HasWings(w, c) && Int(c, OwnedLocal) == 0;
+
+    /// <summary>The Fly mode reads on while the creature wants to fly or is in the air by these rules (not coming down).</summary>
+    public static bool ModeOn(Creature c) => Int(c, WantLocal) != 0 || IsAloft(c) && Int(c, StateLocal) != Sinking;
+
+    /// <summary>Turns the Fly mode on (take off) or off (land); false when the creature has no such mode or can't fly now.</summary>
+    public static bool SetMode(World w, Creature c, bool on)
+    {
+        if (!HasMode(w, c)) return false;
+        if (on == ModeOn(c)) return true;
+        if (on)
+        {
+            if (Hindrance(w, c) is { } why) { w.Output?.SendMessage(c, why); return false; }
+            c.Locals.Ints[WantLocal] = 1;
+        }
+        else c.Locals.Ints.Remove(WantLocal);
+        Requests.AbilityRequests.NotifyMode(w, c, Mode, on);
+        return true;
+    }
+
+    /// <summary>
+    /// A player's attack order on a creature while flying with the Fly mode: a dive if one can be made (high enough above,
+    /// far enough, a piercing weapon, a clear way), as the dive of G3's fly script. True when it dived.
+    /// </summary>
+    public static bool DiveOnAttack(World w, Creature c, Creature target)
+    {
+        if (!HasMode(w, c) || Int(c, StateLocal) != Flying) return false;
+        var flight = w.System<ForkFlight>();
+        return flight.DiveHindrance(c, target) == null && flight.BeginDive(c, target.Id);
+    }
+
+    void ModeOff(Creature c)
+    {
+        if (c.IsPC && HasMode(_world, c)) Requests.AbilityRequests.NotifyMode(_world, c, Mode, false);
     }
 
     /// <summary>Cruising height (m): the creature's own, lower under a roof. Areas don't say how high their ceilings are.</summary>
@@ -172,8 +218,8 @@ public sealed class ForkFlight : IWorldSystem
 
         if (!_flights.TryGetValue(c.Id, out var f)) _flights[c.Id] = f = NewFlight(c);
         if (f.Falling) { if (Down(c)) HitGround(c, f); return; }
-        // A switch to classic rules, or another ability that took its height away: it just isn't flying any more.
-        if (!c.IsDead && (!ForkRaceGaps.Tabletop(_world) || !HasWings(_world, c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
+        // A switch to classic rules or the Flight sub-rule off, or another ability that took its height away: it just isn't flying any more.
+        if (!c.IsDead && (!_world.Pnp(PnpRule.Flight) || !HasWings(_world, c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
         {
             Settle(c);
             return;
@@ -229,6 +275,7 @@ public sealed class ForkFlight : IWorldSystem
         {
             c.Locals.Ints.Remove(WantLocal);
             Say(c, other ? "You are flying already." : Hindrance(_world, c)!);
+            ModeOff(c);
             return;
         }
         c.Locals.Ints[StateLocal] = Flying;
@@ -306,6 +353,7 @@ public sealed class ForkFlight : IWorldSystem
         ReachFooting(c);
         c.Locals.Ints.Remove(CreatureRules.FlyLocal);
         c.Locals.Ints[StateLocal] = Sinking;
+        ModeOff(c);
         if (Down(c)) Settle(c);
     }
 
@@ -328,6 +376,7 @@ public sealed class ForkFlight : IWorldSystem
         c.Locals.Ints[StateLocal] = Sinking;
         c.Locals.Ints[CreatureRules.FlyLocal] = -1;         // no height, and no time taken over it
         if (Combat.ForkPsiClassRules.Sinks(_world, c)) f.FellFrom = 0;      // Scorn Earth lets its owner down gently
+        ModeOff(c);
         if (Down(c)) HitGround(c, f);
     }
 
@@ -365,6 +414,7 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>Not flying any more, whatever its height still is.</summary>
     void Settle(Creature c)
     {
+        if (ModeOn(c)) ModeOff(c);
         foreach (var name in new[] { StateLocal, WantLocal, CreatureRules.FlyLocal }) c.Locals.Ints.Remove(name);
         _flights.Remove(c.Id);
         _dives.Remove(c.Id);

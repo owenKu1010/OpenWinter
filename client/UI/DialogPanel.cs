@@ -182,7 +182,7 @@ public partial class DialogPanel : Control
         Visible = true;
         _speaker.Text = m.SpeakerName.Length > 0 ? m.SpeakerName : "—";
         SetPortrait(m);
-        _text.Text = Markup(m.Text);
+        _text.Text = Markup(ChatPhrases.Dialog(m.Text, UiLanguage.T));
         BuildReplies(m);
 
         // Reveal the line quickly; the replies fade in once it is shown (at once on a click or Space).
@@ -373,6 +373,7 @@ public partial class DialogPanel : Control
             MouseFilter = MouseFilterEnum.Stop;
             MouseDefaultCursorShape = CursorShape.PointingHand;
             var (kind, tag, text) = ParseReply(_raw);
+            if (kind == ReplyKind.Normal) text = ChatPhrases.Dialog(text, UiLanguage.T);   // after sorting, which reads the English
             _kind = kind;
             AddThemeStyleboxOverride("panel", Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 12, kind == ReplyKind.Normal ? 5 : 7));
             var row = Ui.HBox(Palette.Space3);

@@ -1065,6 +1065,28 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void TheFarthestAShotReachesStretchesWithItsRangeIncrement()
+    {
+        using var s = Archer(out var bow);
+        Assert.Equal(30.48f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);                      // ten increments of 10 feet
+        s.Pc.Feats.Add(FarShot);
+        Assert.Equal(45.72f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        bow.Locals.Ints["OW_SHOT_RANGE"] = 200;                                           // with Distance: 2.5 times
+        Assert.Equal(76.2f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+
+        s.Classic();
+        Assert.Equal(40f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);                         // classic: as it was
+
+        using var t = new Scene();
+        Table(t, "fork_weaponrange", "   BaseItem Feet Increments OneHand SizeWeight\n0  63 10 **** **** ****\n");
+        Table(t, "fork_shooting", "   Feat Kind Value Thrown\n0  9600 Range 150 200\n");
+        t.Give(t.Pc, EquipSlot.RightHand, t.Make(63));
+        Assert.Equal(15.24f, t.Combat.MaxAttackRange(t.Pc, t.Pc), 2);                      // thrown: five increments when the table says none
+        t.Pc.Feats.Add(FarShot);
+        Assert.Equal(30.48f, t.Combat.MaxAttackRange(t.Pc, t.Pc), 2);                      // Far Shot doubles a thrown weapon's
+    }
+
+    [DataFact]
     public void AKeenArrowWidensTheThreatOnTheTabletopOnly()
     {
         using var s = Archer(out var bow);
@@ -1448,5 +1470,189 @@ public class ForkCombatApiTests
         for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);
         Assert.DoesNotContain(foe.Effects, e => e.Type == NwRules.EffectNegativeLevel);
         Assert.Equal(4, foe.TotalLevel);
+    }
+
+    // ------------------------------------------------------------------ 220: attacks of opportunity on one foe; 221: pacified; 223: pounce
+
+    [DataFact]
+    public void AnAttackOfOpportunityLimitedToOneCreatureIsMadeOnlyAgainstIt()
+    {
+        using var s = new Scene();
+        var shattered = s.Foe(1.2f, 0);
+        var other = s.Foe(-1.2f, 0);
+        shattered.Locals.Objects[CombatSystem.AooOnlyLocal] = other.Id;
+        Assert.Null(s.Combat.AttackOfOpportunity(shattered, s.Pc));                         // not the one it is fighting
+        shattered.Locals.Objects[CombatSystem.AooOnlyLocal] = s.Pc.Id;
+        Assert.NotNull(s.Combat.AttackOfOpportunity(shattered, s.Pc));
+        var plain = s.Foe(0, 1.2f);
+        Assert.NotNull(s.Combat.AttackOfOpportunity(plain, s.Pc));                           // unset: as usual
+    }
+
+    [DataFact]
+    public void APacifiedCreatureDefendsButNeitherAttacksNorFleesNorRavesWhileItLasts()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        int armor = s.Armor(foe, s.Pc);
+        var fear = new Effect { Type = CombatK.EffectFrightened };
+        s.Pc.Effects.Add(fear);
+        Assert.Equal(StateScripts.RowOf(CombatK.EffectFrightened), StateScripts.Row(s.Pc));
+        var calm = new Effect { Type = CombatK.EffectConfused, Tag = ForkPacified.Tag };     // any effect with the tag
+        s.Pc.Effects.Add(calm);
+        Assert.False(CombatSystem.CanAttack(s.Pc));
+        Assert.Equal(-1, StateScripts.Row(s.Pc));                                            // fear and confusion held off
+        Assert.Equal(armor, s.Armor(foe, s.Pc));                                             // keeps its Dexterity to AC
+        s.Pc.Effects.Remove(calm);
+        s.Pc.Effects.Remove(fear);
+        Assert.True(CombatSystem.CanAttack(s.Pc));
+
+        Script(s.W, "t_calm", "void main() { ApplyEffectToObject(DURATION_TYPE_TEMPORARY, OW_EffectPacified(), OBJECT_SELF, 30.0); }");
+        s.W.Scripts!.Run("t_calm", foe.Id);
+        Assert.True(ForkPacified.Is(foe));                                                   // the script's own effect
+        Assert.False(CombatSystem.CanAttack(foe));
+    }
+
+    [DataFact]
+    public void APounceEndsAChargeWithEveryAttackOfTheRoundAndTheLionsBonusOnEach()
+    {
+        using var s = new Scene();
+        var lion = s.Foe(1.2f, 0);
+        lion.Classes.Add(new CreatureClass { Class = 4, Level = 11 });
+        s.Give(lion, EquipSlot.RightHand, s.Make(Longsword));
+        int full = s.Combat.Rules.PlanRound(lion).Count;
+        Assert.True(full > 1);
+        int Charge() { s.Pc.CurrentHitPoints = 400; s.Roll(Enumerable.Repeat(18, 40).ToArray()); return s.Combat.ChargeAttack(lion, s.Pc); }
+        int Dealt() => 400 - s.Pc.CurrentHitPoints;
+
+        Assert.Equal(1, Charge());                                                           // no pounce: one attack
+        int one = Dealt();
+        lion.Locals.Ints[CombatSystem.PounceRoundLocal] = 1;
+        Assert.Equal(full, Charge());
+        Assert.Equal(one * full, Dealt());
+        Assert.False(lion.Locals.Ints.ContainsKey(CombatSystem.PounceRoundLocal));          // spent by the charge
+        Assert.Equal(1, Charge());
+
+        lion.Locals.Ints[CombatSystem.PounceLocal] = 1;                                     // a monster's: every charge
+        lion.Locals.Ints[CombatSystem.PounceDamageLocal] = 3;
+        Assert.Equal(full, Charge());
+        Assert.Equal((one + 3) * full, Dealt());
+        Assert.False(lion.Locals.Ints.ContainsKey(CombatSystem.PounceDamageLocal));
+        Assert.Equal(full, Charge());
+        Assert.Equal(one * full, Dealt());
+    }
+
+    [DataFact]
+    public void MarkedCreatureWeaponsStrikeTheirCountAndTheSecondaryOnesAtMinusFive()
+    {
+        using var s = new Scene();
+        var beast = s.Foe(1.2f, 0);
+        var claws = s.Give(beast, EquipSlot.CreatureLeft, s.Make(69));
+        var bite = s.Give(beast, EquipSlot.CreatureBite, s.Make(70));
+        int[] Penalties() => s.Combat.Rules.PlanRound(beast).Select(p => p.Penalty).ToArray();
+        int unmarked = s.Combat.Rules.PlanRound(beast).Count;
+
+        claws.Locals.Ints[NaturalWeapons.CountLocal] = 3;                                    // a thoqqua's claws: one item
+        bite.Locals.Ints[NaturalWeapons.SecondaryLocal] = 1;
+        var round = s.Combat.Rules.PlanRound(beast);
+        Assert.Equal(new[] { 0, 0, 0, 5 }, round.Select(p => p.Penalty));                   // primary first, whatever the base attack
+        Assert.Equal(new[] { claws, claws, claws, bite }, round.Select(p => p.Weapon));
+        Assert.Equal(2, NaturalWeapons.Strength(bite, 4));                                   // half Strength
+        Assert.Null(NaturalWeapons.Strength(claws, 4));
+        beast.Locals.Ints[NaturalWeapons.MultiattackLocal] = 1;
+        Assert.Equal(new[] { 0, 0, 0, 2 }, Penalties());
+        claws.Locals.Ints[NaturalWeapons.CountLocal] = 0;
+        Assert.Equal(new[] { 2 }, Penalties());
+
+        s.Classic();                                                                          // classic: the slots as before
+        int classicMarked = s.Combat.Rules.PlanRound(beast).Count;
+        claws.Locals.Ints.Remove(NaturalWeapons.CountLocal);
+        bite.Locals.Ints.Remove(NaturalWeapons.SecondaryLocal);
+        Assert.Equal(s.Combat.Rules.PlanRound(beast).Count, classicMarked);
+        s.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.Equal(unmarked, s.Combat.Rules.PlanRound(beast).Count);                       // unmarked: as before
+    }
+
+    [DataFact]
+    public void ASwallowedCreatureIsCarriedInsideHurtEachRoundAndCanCutItsWayOut()
+    {
+        using var s = new Scene();
+        var worm = s.Foe(1.2f, 0);
+        worm.Size = s.Pc.Size + 2;
+        Assert.False(s.Combat.Swallow(worm, s.Pc));                                          // no OW_SWALLOW
+        worm.Locals.Ints[CombatSystem.SwallowLocal] = 2;
+        worm.Locals.Ints[CombatSystem.SwallowHoldLocal] = 1;                                 // one Medium
+        worm.Locals.Strings[CombatSystem.SwallowDamageLocal] = "2";
+        worm.Locals.Strings[CombatSystem.SwallowDamage2Local] = "3";
+        var big = s.Spawn(0, 1.2f);
+        big.Size = s.Pc.Size + 1;
+        Assert.Equal("Too big to swallow.", s.Combat.SwallowRefusal(worm, big));
+
+        Assert.True(s.Combat.Swallow(worm, s.Pc));
+        Assert.Same(worm, s.Combat.SwallowedBy(s.Pc));
+        Assert.Equal(worm.Position, s.Pc.Position);
+        var other = s.Spawn(0, -1.2f);
+        Assert.Equal("Its gut is full.", s.Combat.SwallowRefusal(worm, other));
+
+        // Nobody outside reaches it, and from inside only the swallower, against the gut.
+        var friend = s.Spawn(-1.2f, 0);
+        s.Enemies(friend, s.Pc);
+        s.Roll(20, 2, 2, 2);
+        var o = s.Combat.Resolve(s.Combat.Rules.Context(friend, s.Pc, null, false, s.Combat.Dice));
+        Assert.False(o.Hit);
+        Assert.Contains("Swallowed", o.Feedback);
+        var dagger = s.Give(s.Pc, EquipSlot.RightHand, s.Make(22));
+        AttackOutcome Cut(int roll) { s.Roll(roll, 2, 2, 2); return s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, worm, dagger, false, s.Combat.Dice)); }
+        Assert.Equal(10, Cut(2).ArmorClass);
+        worm.Locals.Ints[CombatSystem.SwallowArmorLocal] = 17;
+        worm.Locals.Ints[CombatSystem.SwallowCutLocal] = 1000;
+        o = Cut(20);
+        Assert.Equal(17, o.ArmorClass);
+        Assert.True(o.Hit);
+        Assert.True(s.Pc.Locals.Ints[CombatSystem.SwallowCutDoneLocal] > 0);                // part of the way
+        Assert.Same(worm, s.Combat.SwallowedBy(s.Pc));
+
+        // Every round inside: the gut's damage.
+        int before = s.Pc.CurrentHitPoints;
+        for (int i = 0; i < 70 && s.Pc.CurrentHitPoints == before; i++) s.F.Server.Tick(.1f);
+        Assert.True(before > 5);
+        Assert.Equal(before - 5, s.Pc.CurrentHitPoints);
+
+        worm.Locals.Ints[CombatSystem.SwallowCutLocal] = 1;
+        o = Cut(20);
+        Assert.Contains("Cut Free", o.Feedback);
+        Assert.Null(s.Combat.SwallowedBy(s.Pc));
+        Assert.False(s.Pc.Locals.Ints.ContainsKey(CombatSystem.SwallowCutDoneLocal));
+
+        // Swallowed by a script; spat out when the swallower dies.
+        Script(s.W, "t_swallow", "void main() { object m = GetModule(); SetLocalInt(m, \"r\", OW_Swallow(OBJECT_SELF, GetLocalObject(m, \"v\"))); }");
+        s.W.Module.Locals.Objects["v"] = s.Pc.Id;
+        worm.Size = s.Pc.Size + 2;                                                           // the server set it from the appearance again
+        s.W.Scripts!.Run("t_swallow", worm.Id);
+        Assert.Equal(1, s.W.Module.Locals.Ints["r"]);
+        Assert.Same(worm, s.Combat.SwallowedBy(s.Pc));
+        HitPoints.Damage(s.W, worm, s.Pc.Id, new Dictionary<int, int> { [2] = 1000 });
+        s.F.Server.Tick(.1f);
+        Assert.Null(s.Combat.SwallowedBy(s.Pc));
+    }
+
+    [DataFact]
+    public void TheSwallowerTriesToSwallowWhatItHoldsWithItsFirstGrappleOfTheRound()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        var worm = s.Unaware = s.Foe(1.2f, 0);
+        worm.Size = s.Pc.Size + 2;
+        worm.MaxHitPoints = worm.CurrentHitPoints = 500;
+        worm.Locals.Ints[CombatSystem.SwallowLocal] = 1;
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(worm, s.Pc));
+        worm.Size = s.Pc.Size + 2;                                                           // the grapple sets it from the appearance
+        s.Roll(1, 20);
+        s.Combat.GrappleAct(worm);
+        Assert.Null(s.Combat.SwallowedBy(s.Pc));                                             // the check is lost
+        Assert.True(s.Combat.InGrapple(s.Pc));
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(worm);
+        Assert.Same(worm, s.Combat.SwallowedBy(s.Pc));
+        Assert.False(s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(worm));                  // out of the grapple
     }
 }

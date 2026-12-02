@@ -114,6 +114,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
         if (script.Length == 0 || _world.Scripts == null) return;
+        if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
@@ -121,6 +122,8 @@ public sealed partial class SpellSystem : IWorldSystem
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         using var prcDc = Rules.PrcSpellDc.Override(_world, caster, info);
+        using var stacked = Combat.ForkStack.ScriptScope(_world, caster, info.FeatId);
+        using var harmless = Combat.ForkStack.HarmlessScope(_world, caster, info.SpellId);
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
         if ((full & Rules.ForkMetaMagic.Persistent) == 0) fx.EndPersistWindow(caster.Id, info.SpellId);

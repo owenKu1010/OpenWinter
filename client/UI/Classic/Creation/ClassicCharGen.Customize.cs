@@ -160,11 +160,23 @@ public partial class ClassicCharGen
         int appearance = _n.Appearance >= 0 ? _n.Appearance : Model?.Races.GetValueOrDefault(_n.Race)?.Int("appearance") ?? 6;
         var race = content.Resources.TwoDA("appearance").Get(appearance, "RACE").ToLowerInvariant();
         string prefix = $"p{(_n.Gender == 1 ? 'f' : 'm')}{race}{_n.Phenotype}_head";
-        if (_heads.TryGetValue(prefix, out var cached)) return cached;
+        string key = prefix + "/" + _n.Race;
+        if (_heads.TryGetValue(key, out var cached)) return cached;
         var heads = content.Resources.All(ResType.Mdl).Select(k => k.ResRef.ToLowerInvariant())
             .Where(r => r.StartsWith(prefix) && int.TryParse(r[prefix.Length..], out _)).Select(r => int.Parse(r[prefix.Length..])).Distinct().OrderBy(x => x).ToList();
         if (heads.Count == 0) heads.Add(1);
-        return _heads[prefix] = heads;
+        // Request 21: a race may keep some heads to itself (fork_race_heads.2da)
+        heads = OpenWinter.Game.Rules.ForkRaceLooks.Heads(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table), _n.Race, _n.Gender, heads);
+        return _heads[key] = heads;
+    }
+
+    /// <summary>The race's starting head, skin, wings and tail (request 21, fork_race_heads.2da), after a race or gender pick.</summary>
+    void RaceLooks()
+    {
+        if (Session.Content is not { } content || _n.Race < 0) return;
+        if (_n.BodyParts.Length == 0) _n.BodyParts = CharacterFactory.DefaultBodyParts();
+        OpenWinter.Game.Rules.ForkRaceLooks.ApplyDefaults(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table),
+            _n.Race, _n.Gender, Heads(), _n.BodyParts, _n.Colors, ref _n.Wings, ref _n.Tail);
     }
 
     void ShowLook()
@@ -199,7 +211,7 @@ public partial class ClassicCharGen
         var race = Model.Races.GetValueOrDefault(_n.Race);
         // A name is generated, the race's age and biography filled in, when the screen first opens (c45).
         if (_n.FirstName.Length == 0) GenerateName();
-        if (_n.Age < 0) _n.Age = race?.Int("age") ?? 20;
+        if (_n.Age < 0) _n.Age = Model.DefaultAge(_n.Race, _n.Level.Class);
         if (_n.Description.Length == 0) _n.Description = race?.Str("biography") ?? "";
         LineEdit? Line(string tag, int max)
         {
@@ -213,7 +225,7 @@ public partial class ClassicCharGen
         var age = Line("AgeEdit", 4);
         if (first != null) { first.Text = _n.FirstName; first.TextChanged += t => _n.FirstName = t; }
         if (last != null) { last.Text = _n.LastName; last.TextChanged += t => _n.LastName = t; }
-        if (age != null) { age.Text = _n.Age.ToString(); age.TextChanged += t => _n.Age = int.TryParse(t, out var v) ? v : -1; }
+        if (age != null) { age.Text = _n.Age.ToString(); age.TooltipText = Model.AgeHint(_n.Race, _n.Level.Class); age.TextChanged += t => _n.Age = int.TryParse(t, out var v) ? v : -1; }
         if (p.Get<GuiList>("DescEdit") is { } descBox)
         {
             descBox.Bar.Visible = false;
