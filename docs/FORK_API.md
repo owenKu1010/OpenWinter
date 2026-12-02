@@ -998,6 +998,7 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_PSI_AUGMENT2_USED` | 引擎写给灵能脚本：第二种强化实际用的点数 |
 | `OW_PSI_CHOICE` | 引擎写给灵能脚本：这次显现选的 Value（没有选项＝0） |
 | `OW_PSI_AMOUNT` | 引擎写给灵能脚本：这次显现填的数值（不用填＝0） |
+| `OW_PSI_META` `OW_PSI_RAY` `OW_PSI_NEAR` `OW_PSI_DC` `OW_PSI_PEN` | 引擎写给灵能脚本：这次显现的超能专长（META：1 强效、2 极效、4 延时；RAY：射线／远程接触加伤；NEAR：30 尺内加伤；DC：难度加值；PEN：穿透加值） |
 | `OW_PSI_AMOUNT_` | 后接灵能的法术号：玩家或脚本给该灵能填的数值 |
 | `OW_DIED_AT` | 生物：最近一次死亡时的游戏时间（秒，局部浮点） |
 | `OW_INITIATIVE` | 先攻加值效果第四个字符串的开头（接竖线、`加值`、竖线、`类型`） |

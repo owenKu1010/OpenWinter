@@ -787,7 +787,7 @@ public sealed partial class CastSpellAction : GameAction
                 if (prop != null) world.Inventory.UseItemProperty(caster, item, prop, Target, info.TargetLocation, DecrementCharges);
                 return;
             }
-            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
             if (IsPower) info.PowerPoints = _slot!.Points;
             string? script = IsPower ? _slot!.Script : null;
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
@@ -807,6 +807,8 @@ public sealed partial class CastSpellAction : GameAction
                 }
             }
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
+            if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
+                world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
             if (caster is Creature master) Combat.ForkStack.Share(world, master, info, Spell, FeatId);
         }

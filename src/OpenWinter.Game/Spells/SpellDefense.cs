@@ -132,7 +132,8 @@ public static class SpellDefense
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc
-            ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target) : 0);
+            ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
+              + Rules.ForkPsionics.PenetrationBonus(w, cc) : 0);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has

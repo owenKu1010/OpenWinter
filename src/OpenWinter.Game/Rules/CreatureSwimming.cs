@@ -80,7 +80,7 @@ public static partial class CreatureRules
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
         c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
-        || WaterBreathFromASpell(world, c);
+        || WaterBreathFromASpell(world, c) || ForkDragons.NeedsNoBreath(world, c);
 
     /// <summary>
     /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and

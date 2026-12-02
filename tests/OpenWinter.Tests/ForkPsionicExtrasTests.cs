@@ -113,7 +113,7 @@ public class ForkPsionicExtrasTests
         Assert.False(ForkPsionics.Choose(w, pc, MageArmor, 30));
         Assert.True(ForkPsionics.Choose(w, pc, MageArmor, 20));
         slot = SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Psion, 0, false)!;
-        ForkPsionics.Publish(pc, slot);
+        ForkPsionics.Publish(w, pc, slot);
         Assert.Equal((20, 2), (pc.Locals.Ints.GetValueOrDefault("OW_PSI_CHOICE"), pc.Locals.Ints.GetValueOrDefault("OW_PSI_AUGMENT2_USED")));
     }
 
