@@ -38,7 +38,36 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
         [TraitMagic] = ("Magic", ["normal", "wild", "dead", "limited"]),
     };
 
-    public void Step(float dt) { }
+    /// <summary>
+    /// Creature local int OW_PLANE_SEEN_&lt;plane&gt;: the player character has been on that plane, so greater plane shift
+    /// takes it there exactly (Spell Compendium p.159). Set for every player a moment after it arrives.
+    /// </summary>
+    public const string SeenLocal = "OW_PLANE_SEEN_";
+    const float SeenInterval = 1f;
+    float _wait;
+
+    public void Step(float dt)
+    {
+        if ((_wait += dt) < SeenInterval) return;
+        _wait = 0;
+        foreach (var c in world.AllObjects.OfType<Creature>().Where(x => x.IsPC && x.Area != null).ToList())
+            MarkSeen(c, ForkPlanes.Of(world, c));
+        ForkPlaneForks.Step(world);
+    }
+
+    /// <summary>Notes that the creature has been on the plane.</summary>
+    public static void MarkSeen(Creature c, string plane)
+    {
+        string key = SeenLocal + plane.ToUpperInvariant();
+        if (c.Locals.Ints.GetValueOrDefault(key) != 0) return;
+        c.Locals.Ints[key] = 1;
+        c.Locals.Touch(key);
+    }
+
+    /// <summary>Whether the creature has been on the plane (its home plane counts).</summary>
+    public static bool HasSeen(World w, Creature c, string plane) =>
+        c.Locals.Ints.GetValueOrDefault(SeenLocal + plane.Trim().ToUpperInvariant()) != 0
+        || ForkPlanes.HomeOf(w, c).Equals(plane.Trim(), StringComparison.OrdinalIgnoreCase);
 
     public string Of(Area area) => ForkPlanes.Of(world, area);
 
@@ -62,6 +91,24 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
         int i = Array.IndexOf(code.Values, cell);
         return i >= 0 ? i : null;
     }
+
+    /// <summary>
+    /// A trait of one place by number, as <see cref="Trait"/> numbers it: the area's own (OW_PLANE_GRAVITY and so on,
+    /// a word or its number) first, else its plane's. Null for a value nobody spells so. Kind is always the plane's.
+    /// </summary>
+    public static int? TraitOf(World w, Area area, int trait)
+    {
+        if (trait == TraitKind) return (int)ForkPlanes.Info(w, ForkPlanes.Of(w, area)).Kind;
+        if (!Codes.TryGetValue(trait, out var code)) return null;
+        string cell = ForkPlanes.Trait(w, area, code.Column);
+        if (cell.Length == 0) return 0;
+        if (int.TryParse(cell, out int n)) return n >= 0 && n < code.Values.Length ? n : null;
+        int i = Array.IndexOf(code.Values, cell);
+        return i >= 0 ? i : null;
+    }
+
+    /// <summary>Gravity where an area is: 0 normal, 1 heavy, 2 light, 3 none, 4 objective, 5 subjective (unknown counts as normal).</summary>
+    public static int GravityCode(World w, Area area) => TraitOf(w, area, TraitGravity) ?? 0;
 
     public IReadOnlyList<GameObject> Entries(string plane) => ForkPlanes.Entries(world, plane);
 

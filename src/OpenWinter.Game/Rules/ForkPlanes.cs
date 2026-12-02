@@ -46,7 +46,7 @@ public static partial class ForkPlanes
     public static readonly string[] TraitColumns =
     [
         "Name", "Gravity", "Time", "Morphic", "Element", "Energy", "GoodEvil", "LawChaos", "Magic", "Enhanced", "EnhancedAs", "Impeded",
-        "Subtype", "Area",
+        "Special", "Subtype", "Area",
     ];
 
     static PlaneInfo Plane(string id, PlaneKind kind, params (string, string)[] traits) =>
@@ -58,14 +58,17 @@ public static partial class ForkPlanes
     /// erratic/timeless; Morphic alterable (left out)/highly/magic/divine/static/sentient; Element a dominant element,
     /// "mixed" (the Abyss) or "random" (Limbo); Energy positive-/negative-minor/-major or "mixed"; GoodEvil and LawChaos
     /// good/evil/law/chaos/neutral with -mild or -strong; Magic normal/wild/dead/limited; Enhanced and Impeded the
-    /// schools, descriptors or energies, ";" between; EnhancedAs the metamagic the enhancement acts as.
+    /// schools, descriptors or energies, ";" between; EnhancedAs the metamagic the enhancement acts as; Special the rest of
+    /// each plane's own page, ";" between: "class+10" (energy-dominant planes: class abilities using that energy, such as
+    /// turning, at +10 levels), "trap" (weekly Will save, DC 10 + weeks there, or be bound to the plane), "revive" (those
+    /// slain there rise at the next dawn), "no-material" (spells but force effects don't reach the Material Plane).
     /// </summary>
     static readonly Dictionary<string, PlaneInfo> BuiltIn = new PlaneInfo[]
     {
         Plane(Material, PlaneKind.Material, ("Name", "Material Plane")),
         // The transitive planes: mildly neutral.
         Plane("ethereal", PlaneKind.Transitive, ("Name", "Ethereal Plane"), ("Gravity", "none"), ("GoodEvil", "neutral-mild"),
-            ("LawChaos", "neutral-mild")),
+            ("LawChaos", "neutral-mild"), ("Special", "no-material")),
         Plane("shadow", PlaneKind.Transitive, ("Name", "Plane of Shadow"), ("Morphic", "magic"), ("GoodEvil", "neutral-mild"),
             ("LawChaos", "neutral-mild"), ("Enhanced", "shadow"), ("EnhancedAs", "maximize"), ("Impeded", "light;fire")),
         Plane("astral", PlaneKind.Transitive, ("Name", "Astral Plane"), ("Gravity", "subjective"), ("Time", "timeless"),
@@ -80,18 +83,19 @@ public static partial class ForkPlanes
         Plane("water", PlaneKind.Inner, ("Name", "Elemental Plane of Water"), ("Gravity", "subjective"), ("Element", "water"),
             ("Enhanced", "water"), ("EnhancedAs", "extend;enlarge"), ("Impeded", "fire"), ("Subtype", "Water")),
         Plane("positive", PlaneKind.Inner, ("Name", "Positive Energy Plane"), ("Gravity", "subjective"), ("Energy", "positive-major"),
-            ("Enhanced", "positive"), ("EnhancedAs", "maximize"), ("Impeded", "negative")),
+            ("Enhanced", "positive"), ("EnhancedAs", "maximize"), ("Impeded", "negative"), ("Special", "class+10")),
         Plane("negative", PlaneKind.Inner, ("Name", "Negative Energy Plane"), ("Gravity", "subjective"), ("Energy", "negative-major"),
-            ("Enhanced", "negative"), ("EnhancedAs", "maximize"), ("Impeded", "positive")),
+            ("Enhanced", "negative"), ("EnhancedAs", "maximize"), ("Impeded", "positive"), ("Special", "class+10")),
         // The outer planes, round the wheel from Ysgard: all divinely morphic.
-        Plane("ysgard", PlaneKind.Outer, ("Name", "Ysgard"), ("Morphic", "divine"), ("Energy", "positive-minor"), ("LawChaos", "chaos-mild")),
+        Plane("ysgard", PlaneKind.Outer, ("Name", "Ysgard"), ("Morphic", "divine"), ("Energy", "positive-minor"), ("LawChaos", "chaos-mild"),
+            ("Special", "revive")),
         Plane("limbo", PlaneKind.Outer, ("Name", "Ever-Changing Chaos of Limbo"), ("Gravity", "subjective"), ("Morphic", "highly"), ("Element", "random"),
             ("LawChaos", "chaos-strong"), ("Magic", "wild")),
         Plane("pandemonium", PlaneKind.Outer, ("Name", "Pandemonium"), ("Gravity", "objective"), ("Morphic", "divine"), ("LawChaos", "chaos-mild")),
         Plane("abyss", PlaneKind.Outer, ("Name", "Abyss"), ("Morphic", "divine"), ("Element", "mixed"), ("Energy", "mixed"),
             ("GoodEvil", "evil-mild"), ("LawChaos", "chaos-mild")),
         Plane("carceri", PlaneKind.Outer, ("Name", "Carceri"), ("Morphic", "divine"), ("GoodEvil", "evil-mild")),
-        Plane("hades", PlaneKind.Outer, ("Name", "Hades"), ("Morphic", "divine"), ("GoodEvil", "evil-strong")),
+        Plane("hades", PlaneKind.Outer, ("Name", "Hades"), ("Morphic", "divine"), ("GoodEvil", "evil-strong"), ("Special", "trap")),
         Plane("gehenna", PlaneKind.Outer, ("Name", "Gehenna"), ("Morphic", "divine"), ("GoodEvil", "evil-mild")),
         Plane("baator", PlaneKind.Outer, ("Name", "Baator"), ("Morphic", "divine"), ("GoodEvil", "evil-mild"), ("LawChaos", "law-mild")),
         Plane("acheron", PlaneKind.Outer, ("Name", "Acheron"), ("Gravity", "objective"), ("Morphic", "divine"), ("LawChaos", "law-mild")),
@@ -99,7 +103,8 @@ public static partial class ForkPlanes
         Plane("arcadia", PlaneKind.Outer, ("Name", "Arcadia"), ("Morphic", "divine"), ("LawChaos", "law-mild")),
         Plane("celestia", PlaneKind.Outer, ("Name", "Celestia"), ("Morphic", "divine"), ("GoodEvil", "good-mild"), ("LawChaos", "law-mild")),
         Plane("bytopia", PlaneKind.Outer, ("Name", "Bytopia"), ("Gravity", "objective"), ("Morphic", "divine"), ("GoodEvil", "good-mild")),
-        Plane("elysium", PlaneKind.Outer, ("Name", "Elysium"), ("Morphic", "divine"), ("Energy", "positive-minor"), ("GoodEvil", "good-strong")),
+        Plane("elysium", PlaneKind.Outer, ("Name", "Elysium"), ("Morphic", "divine"), ("Energy", "positive-minor"), ("GoodEvil", "good-strong"),
+            ("Special", "trap")),
         Plane("beastlands", PlaneKind.Outer, ("Name", "Beastlands"), ("Morphic", "divine"), ("GoodEvil", "good-mild")),
         Plane("arborea", PlaneKind.Outer, ("Name", "Arborea"), ("Morphic", "divine"), ("GoodEvil", "good-mild"), ("LawChaos", "chaos-mild")),
         Plane("outlands", PlaneKind.Outer, ("Name", "Outlands"), ("Morphic", "divine"), ("GoodEvil", "neutral-mild"), ("LawChaos", "neutral-mild"),
@@ -164,6 +169,9 @@ public static partial class ForkPlanes
         area.Locals.Strings.GetValueOrDefault(TraitLocalPrefix + trait.ToUpperInvariant()) is { Length: > 0 } own
             ? own.Trim().ToLowerInvariant()
             : Info(w, Of(w, area))[trait].ToLowerInvariant();
+
+    /// <summary>Gravity where an area is, by number (0 normal, 1 heavy, 2 light, 3 none, 4 objective, 5 subjective).</summary>
+    public static int GravityCode(World w, Area area) => ForkPlaneSystem.GravityCode(w, area);
 
     /// <summary>The plane a creature is native to.</summary>
     public static string HomeOf(World w, Creature c)

@@ -8,6 +8,7 @@ using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Skills;
 using OpenWinter.Game.Society;
+using OpenWinter.Net;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -28,6 +29,13 @@ public class ForkPlanesTests
             "2DA V2.0\n\n Plane Kind Gravity Time Morphic Element Energy GoodEvil LawChaos Magic Enhanced EnhancedAs Impeded Subtype Area\n"
             + "0 baator Outer **** **** **** **** **** evil-mild law-mild **** **** **** **** **** ****\n"
             + "1 fire Inner heavy **** **** fire **** **** **** **** fire maximize water Fire nosucharea\n"));
+        var misc = rm.Read("nw_it_msmlmisc11", ResType.Uti)!;                   // stand-ins for the tuning fork blueprints
+        foreach (var fork in Enumerable.Range(0, ForkPlaneForks.Planes.Length).Select(i => ForkPlaneForks.Blueprint(ForkPlaneForks.Planes[i])!).Append(ForkPlaneForks.Untuned))
+        {
+            var uti = OpenWinter.Aurora.Formats.Gff.Read(misc);
+            uti.SetResRef("TemplateResRef", fork);
+            source.Set(ResKey.Of(fork, ResType.Uti), OpenWinter.Aurora.Formats.Gff.Write(uti, "UTI "));
+        }
         rm.AddFirst(source);
         return new World(rm);
     }
@@ -227,5 +235,106 @@ public class ForkPlanesTests
         rules.SetHome(c, " Baator ");
         Assert.Equal("baator", rules.HomeOf(c));
         Assert.False(rules.IsExtraplanar(c));
+    }
+
+    [DataFact]
+    public void AnAreasGravityIsItsOwnWordOrNumberElseItsPlanes()
+    {
+        var w = Make();
+        var a = new Area();
+        Assert.Equal(0, ForkPlanes.GravityCode(w, a));                                   // the Material Plane
+        a.Locals.Strings[ForkPlanes.PlaneLocal] = "astral";
+        Assert.Equal(5, ForkPlanes.GravityCode(w, a));                                   // subjective
+        a.Locals.Strings["OW_PLANE_GRAVITY"] = " Heavy ";
+        Assert.Equal(1, ForkPlanes.GravityCode(w, a));
+        a.Locals.Strings["OW_PLANE_GRAVITY"] = "3";
+        Assert.Equal(3, ForkPlanes.GravityCode(w, a));
+        a.Locals.Strings["OW_PLANE_GRAVITY"] = "sideways";
+        Assert.Equal(0, ForkPlanes.GravityCode(w, a));                                   // nobody spells it so
+        Assert.Null(ForkPlaneSystem.TraitOf(w, a, ForkPlaneSystem.TraitGravity));
+        a.Locals.Strings[ForkPlanes.PlaneLocal] = "mechanus";
+        a.Locals.Strings.Remove("OW_PLANE_GRAVITY");
+        Assert.Equal(4, ForkPlanes.GravityCode(w, a));
+        Assert.Equal(3, ForkPlaneSystem.TraitOf(w, a, ForkPlaneSystem.TraitKind));       // outer
+        Assert.Equal("trap", ForkPlanes.Info(w, "hades")["Special"]);                    // the rest of each plane's page
+        Assert.Equal("class+10", ForkPlanes.Info(w, "positive")["Special"]);
+        Assert.Equal("", ForkPlanes.Info(w, "mechanus")["Special"]);
+    }
+
+    sealed class NullConnection : IConnection
+    {
+        public int Id => 0;
+        public bool IsConnected => true;
+        public void Send(byte[] message, bool reliable = true) { }
+        public bool TryReceive(out byte[] message) { message = Array.Empty<byte>(); return false; }
+        public void Disconnect() { }
+    }
+
+    [DataFact]
+    public void APlayerHasSeenItsHomePlaneAndEveryPlaneItHasStoodOn()
+    {
+        var w = Make();
+        var hell = Add(w, "hell01");
+        var pc = Put(w, hell, new Creature { Race = Human });
+        pc.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc" };
+        var npc = Put(w, hell, new Creature { Race = Human });
+        Assert.True(ForkPlaneSystem.HasSeen(w, pc, "material"));                 // its home plane
+        Assert.False(ForkPlaneSystem.HasSeen(w, pc, "baator"));
+        var system = new ForkPlaneSystem(w);
+        system.Step(0.5f);
+        Assert.False(ForkPlaneSystem.HasSeen(w, pc, "baator"));                  // not yet a moment there
+        system.Step(0.6f);
+        Assert.True(ForkPlaneSystem.HasSeen(w, pc, " Baator "));
+        Assert.Equal(1, pc.Locals.Ints["OW_PLANE_SEEN_BAATOR"]);
+        Assert.False(ForkPlaneSystem.HasSeen(w, npc, "baator"));                 // only players are noted
+    }
+
+    [DataFact]
+    public void TuningForksGoToPlaneShiftersStoresAndCreaturesFromOtherPlanes()
+    {
+        var w = Make();
+        var home = Add(w, "town");
+        var hell = Add(w, "hell01");
+        var outlands = Add(w, "sigil", "outlands");
+        var pc = Put(w, home, new Creature { Race = Human });
+        pc.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc" };
+        var cls = new CreatureClass { Class = 2, Level = 9 };
+        pc.Classes.Add(cls);
+        int Count(GameObject o) => Game.Inventory.InventorySystem.InventoryList(o)!.Count;
+        ForkPlaneForks.Step(w);
+        Assert.Equal(0, Count(pc));                                              // no plane shift yet
+        cls.Memorized[5].Add((20600, 0, true));
+        ForkPlaneForks.Step(w);
+        Assert.Equal("zh_g8_fork00", Assert.Single(Game.Inventory.InventorySystem.InventoryList(pc)!).ResRef);
+        ForkPlaneForks.Step(w);
+        Assert.Equal(1, Count(pc));                                              // once
+
+        Store Shop(Area a) { var s = new Store(); w.Register(s); w.AddToArea(s, a, new Vector3(2, 2, 0), 0); return s; }
+        var townShop = Shop(home);
+        var hellShop = Shop(hell);
+        var hub = Shop(outlands);
+        ForkPlaneForks.Step(w);
+        Assert.Equal(["zh_g8_forkb"], townShop.Inventory.Select(i => i.ResRef));
+        Assert.Equal(["zh_g8_forkb", "zh_g8_fork17", "zh_g8_fork00"], hellShop.Inventory.Select(i => i.ResRef));
+        Assert.Equal(28, hub.Inventory.Count);
+        Assert.All(hub.Inventory, i => Assert.True(i.Infinite));
+        ForkPlaneForks.Step(w);
+        Assert.Equal(28, hub.Inventory.Count);                                   // stocked once
+
+        w.Module.Locals.Ints[ForkPlaneForks.DropChanceLocal] = 100;
+        var devil = Put(w, hell, new Creature { Race = Outsider });
+        devil.Locals.Strings[ForkPlanes.HomeLocal] = "baator";
+        var summoned = Put(w, hell, new Creature { Race = Outsider, AssociateType = 7 });
+        summoned.Locals.Strings[ForkPlanes.HomeLocal] = "baator";
+        var local = Put(w, home, new Creature { Race = Human });
+        ForkPlaneForks.Step(w);
+        Assert.Equal("zh_g8_fork17", Assert.Single(Game.Inventory.InventorySystem.InventoryList(devil)!).ResRef);
+        Assert.Equal(0, Count(summoned));
+        Assert.Equal(0, Count(local));
+
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;   // classic plane shift needs no fork
+        var later = Shop(hell);
+        ForkPlaneForks.Step(w);
+        Assert.Empty(later.Inventory);
     }
 }
