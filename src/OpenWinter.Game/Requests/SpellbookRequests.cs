@@ -60,6 +60,23 @@ public static class SpellbookRequests
         SendBook(r);
     }
 
+    /// <summary>
+    /// The places the player knows ({pick}: choose that one; {forget}: drop that one). Answers "places": each with its
+    /// index, name, area resref and whether the area is in this module, and the one chosen.
+    /// </summary>
+    [ClientRequest("place-pick")]
+    static void PlacePick(Request r)
+    {
+        if (r.Element("forget") != null) ForkPlaces.Remove(r.Player, r.Int("forget", -1));
+        if (r.Element("pick") != null) ForkPlaces.Pick(r.Player, r.Int("pick", -1));
+        var w = r.World;
+        w.Output?.Notify("places", r.Player, new
+        {
+            picked = ForkPlaces.Picked(r.Player),
+            places = ForkPlaces.List(r.Player).Select((p, i) => new { index = i, name = p.Name, area = p.Area, here = ForkPlaces.Where(w, p).Area != GameObject.InvalidId }).ToArray(),
+        }, r.Player);
+    }
+
     /// <summary>Picks what a power is manifested with ({spell, value}: a Value of the power's choices). Answers with the spellbook.</summary>
     [ClientRequest("psi-choice")]
     static void PowerChoice(Request r)
@@ -578,7 +595,7 @@ public static class SpellbookRequests
                 {
                     max = ForkPsionics.MaxPoints(w, c);
                     left = ForkPsionics.PointsLeft(w, c);
-                    foreach (var spell in cl.KnownSpells[level].Where(s => SpellTable.Exists(w, s)))
+                    foreach (var spell in cl.KnownSpells[level].Concat(ForkPsionics.ExtraPowers(w, c, cl.Class).Where(p => p.Level == level).Select(p => p.Spell)).Where(s => SpellTable.Exists(w, s)).ToList())
                     {
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested
@@ -586,7 +603,7 @@ public static class SpellbookRequests
                         // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate
                         entries.Add(new
                         {
-                            spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, 2 * level - 1)) : 0, total = max,
+                            spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell),
                         });

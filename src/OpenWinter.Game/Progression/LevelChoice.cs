@@ -40,6 +40,8 @@ public sealed class LevelChoice
     /// ForkCastAdvance). -1: the engine picks (the only one, else the highest caster level); <see cref="CastAdvanceOldWay"/>: none recorded.
     /// </summary>
     public int CastAdvance = -1;
+    /// <summary>For a class raising an arcane and a divine class (ForkCastAdvance "2"): the divine one; <see cref="CastAdvance"/> is then the arcane one.</summary>
+    public int CastAdvanceDivine = -1;
     /// <summary>A level taken before the choice existed: it stays unrecorded and counts the old way.</summary>
     public const int CastAdvanceOldWay = -2;
 
@@ -67,6 +69,7 @@ public sealed class LevelChoice
         c.SpellSwapForget = Int(e, "spellSwapForget", -1);
         c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
         c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
+        c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -122,7 +125,7 @@ public sealed class LevelChoice
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
         spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
-        castAdvance = CastAdvance,
+        castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine,
     };
 }
 

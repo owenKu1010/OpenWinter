@@ -59,13 +59,87 @@ public static class ForkPsionics
     /// <summary>The class's own levels plus those of the prestige classes raising it; 0 without the class.</summary>
     public static int ManifesterLevel(World w, Creature c, int cls)
     {
-        int level = CreatureRules.ClassLevel(c, cls);
-        if (level <= 0 || !IsManifester(w, cls)) return 0;
+        int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
+        if (level <= 0 && lent <= 0 || !IsManifester(w, cls)) return 0;
+        if (level > 0)
+            foreach (var k in c.Classes)
+                if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
+                    for (int l = 1; l <= k.Level; l++)
+                        if (Raises(w, k.Class, l)) level++;
+        return Math.Max(level, lent);
+    }
+
+    /// <summary>
+    /// A creature that manifests "as a psion of level N" without the class levels (MM2 gem dragons): the creature
+    /// locals OW_PSI_AS_CLASS (the classes.2da row + 1) and OW_PSI_AS_LEVEL. It gets that class's manifester level,
+    /// power points and power levels; with levels of the class too, the higher of the two counts. The powers it knows
+    /// this way are the local string OW_PSI_AS_POWERS: spells.2da rows separated by commas, each optionally followed
+    /// by ':' and its power level (else the level on the class's list).
+    /// </summary>
+    public const string LocalAsClass = "OW_PSI_AS_CLASS", LocalAsLevel = "OW_PSI_AS_LEVEL", LocalAsPowers = "OW_PSI_AS_POWERS";
+    /// <summary>fork_psigrant.2da: Class, Level, Spell, PowerLevel: powers a class gives at a class level beyond the powers known (XPH p.143 Elocater's Capable Teleporter).</summary>
+    public const string GrantTable = "fork_psigrant";
+
+    public static int AsClass(World w, Creature c)
+    {
+        int cls = c.Locals.Ints.GetValueOrDefault(LocalAsClass) - 1;
+        return cls >= 0 && c.Locals.Ints.GetValueOrDefault(LocalAsLevel) > 0 && IsManifester(w, cls) ? cls : NwRules.ClassInvalid;
+    }
+
+    /// <summary>The manifesting classes the creature manifests with: those it has levels in, and the one it is treated as having.</summary>
+    public static IEnumerable<int> ClassesOf(World w, Creature c)
+    {
+        int lent = AsClass(w, c);
         foreach (var k in c.Classes)
-            if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
-                for (int l = 1; l <= k.Level; l++)
-                    if (Raises(w, k.Class, l)) level++;
-        return level;
+            if (k.Level > 0 && IsManifester(w, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
+        if (lent != NwRules.ClassInvalid) yield return lent;
+    }
+
+    static int ListLevel(World w, int cls, int spell) =>
+        PowerList(w, cls).Where(p => p.Spell == spell).Select(p => p.Level).DefaultIfEmpty(Math.Max(1, w.Resources.TwoDA("spells").GetInt(spell, "Innate", 1))).First();
+
+    /// <summary>
+    /// Powers the creature has with a manifesting class beyond those it learnt: the ones a class gives outright
+    /// (fork_psigrant.2da, counted with the manifesting class the giving class raises, at the level the table states)
+    /// and the list of a creature treated as having the class.
+    /// </summary>
+    public static IEnumerable<(int Spell, int Level)> ExtraPowers(World w, Creature c, int cls)
+    {
+        if (!IsManifester(w, cls)) yield break;
+        var known = c.Classes.FirstOrDefault(k => k.Class == cls)?.KnownSpells.SelectMany(l => l).ToHashSet() ?? new HashSet<int>();
+        var t = w.Resources.TwoDA(GrantTable);
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int from = t.GetInt(row, "Class", -1), spell = t.GetInt(row, "Spell", -1);
+            if (from < 0 || spell < 0 || CreatureRules.ClassLevel(c, from) < Math.Max(1, t.GetInt(row, "Level", 1))) continue;
+            if ((IsManifester(w, from) ? from : AdvanceTarget(w, c, from)) != cls || !known.Add(spell)) continue;
+            yield return (spell, t.GetInt(row, "PowerLevel", 0) is int stated and > 0 ? stated : ListLevel(w, cls, spell));
+        }
+        if (AsClass(w, c) != cls) yield break;
+        foreach (string part in c.Locals.Strings.GetValueOrDefault(LocalAsPowers, "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] bits = part.Split(':');
+            if (!int.TryParse(bits[0], out int spell) || spell < 0 || !known.Add(spell)) continue;
+            yield return (spell, bits.Length > 1 && int.TryParse(bits[1], out int stated) && stated > 0 ? stated : ListLevel(w, cls, spell));
+        }
+    }
+
+    /// <summary>The given and lent powers the creature can manifest now (what its AI may pick from).</summary>
+    public static IEnumerable<int> UsableExtraPowers(World w, Creature c)
+    {
+        if (!ForkClassRules.Pnp(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0) yield break;
+        foreach (int cls in ClassesOf(w, c).ToList())
+            foreach (var p in ExtraPowers(w, c, cls).ToList())
+                if (FindPowerOf(w, c, cls, p.Spell) != null) yield return p.Spell;
+    }
+
+    /// <summary>The level at which the creature has a power with a class (learnt, given or lent); -1 when it hasn't.</summary>
+    public static int PowerLevel(World w, Creature c, int cls, int spell)
+    {
+        if (c.Classes.FirstOrDefault(k => k.Class == cls) is { } own && Array.FindIndex(own.KnownSpells, l => l.Contains(spell)) is int level and >= 0) return level;
+        foreach (var p in ExtraPowers(w, c, cls))
+            if (p.Spell == spell) return p.Level;
+        return -1;
     }
 
     /// <summary>A column of the class's table at a manifester level (the last row beyond the table).</summary>
@@ -81,10 +155,10 @@ public static class ForkPsionics
     public static int MaxPoints(World w, Creature c)
     {
         int total = 0;
-        foreach (var k in c.Classes)
+        foreach (int cls in ClassesOf(w, c))
         {
-            if (BookOf(w, k.Class) is not { } book) continue;
-            int ml = ManifesterLevel(w, c, k.Class);
+            if (BookOf(w, cls) is not { } book) continue;
+            int ml = ManifesterLevel(w, c, cls);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
         }
         return total + InnatePoints(w, c);
@@ -116,7 +190,7 @@ public static class ForkPsionics
     /// </summary>
     public static bool IsPsionic(World w, Creature c) =>
         w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPsionic") == 1 || c.Locals.Ints.GetValueOrDefault(LocalPsionic) != 0
-        || ForkClassRules.Pnp(w) && (c.Classes.Any(k => k.Level > 0 && IsManifester(w, k.Class)) || MaxPoints(w, c) > 0);
+        || ForkClassRules.Pnp(w) && (ClassesOf(w, c).Any() || MaxPoints(w, c) > 0);
 
     public static int PointsLeft(World w, Creature c) => Math.Max(0, MaxPoints(w, c) - c.Locals.Ints.GetValueOrDefault(LocalSpent));
 
@@ -195,12 +269,25 @@ public static class ForkPsionics
     /// <summary>The second augmentation's points per step (0: the power has none).</summary>
     public static int Augment2Step(World w, int spell) => PowerRow(w, spell) is int row and >= 0 ? Math.Max(0, w.Resources.TwoDA("fork_powers").GetInt(row, "Augment2")) : 0;
 
-    /// <summary>The action a power takes when it isn't a standard one (fork_powers.2da Action: Swift or Immediate), else 0.</summary>
+    /// <summary>
+    /// The action a power takes when it isn't a standard one (fork_powers.2da Action: Swift, Immediate, Move, Free or
+    /// Round, a full round), else 0.
+    /// </summary>
     public static int ActionOf(World w, int spell)
     {
         int row = ForkClassRules.Pnp(w) ? PowerRow(w, spell) : -1;
-        return row >= 0 && ForkFeatActions.CostNamed(w.Resources.TwoDA("fork_powers").Get(row, "Action")) is (TurnEconomy.Swift or TurnEconomy.Immediate) and var cost ? cost : TurnEconomy.None;
+        if (row < 0) return TurnEconomy.None;
+        string name = w.Resources.TwoDA("fork_powers").Get(row, "Action");
+        if (name.Trim().Equals("round", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.FullRound;
+        return ForkFeatActions.CostNamed(name) is (TurnEconomy.Swift or TurnEconomy.Immediate or TurnEconomy.Move or TurnEconomy.Free or TurnEconomy.FullRound) and var cost ? cost : TurnEconomy.None;
     }
+
+    /// <summary>A power whose manifesting takes the whole round (XPH: manifesting time 1 round): it is cast like a spell, over a full round.</summary>
+    public static bool TakesRound(World w, int spell) => ActionOf(w, spell) == TurnEconomy.FullRound;
+
+    /// <summary>What a power costs before augmentation: fork_powers.2da Cost when it states one, else 2 x its level - 1.</summary>
+    public static int BaseCost(World w, int spell, int level) =>
+        PowerRow(w, spell) is int row and >= 0 && w.Resources.TwoDA("fork_powers").GetInt(row, "Cost", 0) is int stated and > 0 ? stated : 2 * level - 1;
 
     /// <summary>
     /// Manifests a swift or immediate power at once (XPH manifesting time): it is not queued, draws no attack of
@@ -210,9 +297,9 @@ public static class ForkPsionics
     public static bool ManifestAtOnce(World w, Creature c, int spell, int cls, uint target, Location location)
     {
         int cost = ActionOf(w, spell);
-        if (cost == TurnEconomy.None) return false;
-        int ci = c.Classes.FindIndex(k => (cls < 0 || k.Class == cls) && IsManifester(w, k.Class) && k.KnownSpells.Any(l => l.Contains(spell)));
-        if (ci < 0) return false;
+        if (cost is TurnEconomy.None or TurnEconomy.FullRound) return false;
+        int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, spell) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
+        if (with == NwRules.ClassInvalid) return false;
         string? why = c.IsDead || c.Area == null ? ""
             : cost != TurnEconomy.Immediate && w.ActGates.Ask(c).HasFlag(ActHold.Hold) ? "It is not your turn: only an immediate action can be taken now."
             : TurnEconomy.Check(w, c, cost, pnp: true);
@@ -220,9 +307,9 @@ public static class ForkPsionics
         if (why == null && on != null && on != c)
         {
             if (on.Area != c.Area) why = "";
-            else if (System.Numerics.Vector3.Distance(on.Position, c.Position) > Spells.SpellTable.Range(w, spell) + 0.5f) why = "The target is out of range.";
+            else if (System.Numerics.Vector3.Distance(on.Position, c.Position) > Spells.SpellTable.Range(w, spell, c, ManifesterLevel(w, c, with)) + 0.5f) why = "The target is out of range.";
         }
-        var power = why == null ? FindPower(w, c, ci, spell) : null;
+        var power = why == null ? FindPowerOf(w, c, with, spell) : null;
         if (why == null && power == null) why = "You cannot manifest that power now.";
         if (why != null)
         {
@@ -248,16 +335,19 @@ public static class ForkPsionics
     /// augmentation step, 0 for none) names the powers whose scripts exist. The cost is 2 x power level - 1 plus the
     /// augmentation, in whole steps, and the whole cost can't exceed the manifester level.
     /// </summary>
-    public static Spells.SpellSlot? FindPower(World w, Creature c, int classIndex, int spell)
+    public static Spells.SpellSlot? FindPower(World w, Creature c, int classIndex, int spell) => FindPowerOf(w, c, c.Classes[classIndex].Class, spell);
+
+    /// <summary>The same by class: also the powers a class gives outright and those of a creature treated as having the class.</summary>
+    public static Spells.SpellSlot? FindPowerOf(World w, Creature c, int cls, int spell)
     {
-        int cls = c.Classes[classIndex].Class;
-        int level = Array.FindIndex(c.Classes[classIndex].KnownSpells, l => l.Contains(spell));
-        if (level < 1 || level > MaxPowerLevel(w, c, cls)) return null;
+        int classIndex = c.Classes.FindIndex(k => k.Class == cls);
+        int level = PowerLevel(w, c, cls, spell);
+        if (level < 1 || level > MaxPowerLevel(w, c, cls) || NullField.Psionic(w, c)) return null;
         var powers = w.Resources.TwoDA("fork_powers");
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
         if (row >= powers.RowCount) return null;                     // not written yet
-        int ml = ManifesterLevel(w, c, cls), cost = 2 * level - 1, step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
+        int ml = ManifesterLevel(w, c, cls), cost = BaseCost(w, spell, level), step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
         int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
         // The second kind takes what the first left: the whole cost stays within the manifester level.
         int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), ml - cost - augment)) / step2 * step2 : 0;

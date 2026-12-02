@@ -504,3 +504,88 @@ int OW_PowerChoose(object oCreature, int nSpell, int nValue)
     NWNXCall("NWNX_OpenWinter", "PowerChoose");
     return NWNXPopInt() == OW_YES;
 }
+
+// Fields where magic or psionics fail (tabletop rules; under the classic rules nothing is inside one).
+const int OW_NULLFIELD_NONE = 0;
+const int OW_NULLFIELD_MAGIC = 1;      // Antimagic Field
+const int OW_NULLFIELD_PSIONIC = 2;    // Null Psionics Field
+const int OW_NULLFIELD_BOTH = 3;
+
+// Makes oSource (a creature, placeable, area of effect, waypoint) the centre of a field of fFeet radius that moves
+// with it; OW_NULLFIELD_NONE ends it. By default either kind stops both magic and psionics (XPH p.55).
+void OW_NullField(object oSource, int nKind, float fFeet = 10.0)
+{
+    NWNXPushObject(oSource);
+    NWNXPushInt(nKind);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "NullField");
+}
+
+// TRUE when that kind (OW_NULLFIELD_MAGIC or OW_NULLFIELD_PSIONIC) fails where oCreature stands.
+// The range in metres oCreature casts nSpell at, by caster level nCasterLevel (-1: its highest): a fork_spellrange
+// row or, under the tabletop rules, close 25 ft + 5 per two levels, medium 100 + 10 per level, long 400 + 40 per level.
+float OW_SpellRange(object oCreature, int nSpell, int nCasterLevel = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "SpellRange");
+    return NWNXPopFloat();
+}
+
+int OW_InNullField(object oCreature, int nKind = OW_NULLFIELD_MAGIC)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "InNullField");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Places a creature knows well enough to teleport to (kept on the creature, saved with it).
+// nWhat: 0 count, 1 add, 2 remove, 3 pick, 4 the picked one. nPart: 0 the number, 1 the name, 2 the location.
+void OW_Place_(object oCreature, int nWhat, int nIndex, string sName, location lAt)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXPushInt(nIndex);
+    NWNXPushString(sName);
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "Place");
+}
+
+int OW_PlaceNumber_(object oCreature, int nWhat, int nIndex, string sName, location lAt)
+{
+    OW_Place_(oCreature, nWhat, nIndex, sName, lAt);
+    if (NWNXPopInt() != OW_YES) return -1;
+    return NWNXPopInt();
+}
+
+// How many places oCreature knows.
+int OW_PlaceCount(object oCreature) { return OW_PlaceNumber_(oCreature, 0, -1, "", GetLocation(oCreature)); }
+// Notes lAt under sName ("": the area's name; a place of that name is replaced). Its index, or -1.
+int OW_PlaceAdd(object oCreature, location lAt, string sName = "") { return OW_PlaceNumber_(oCreature, 1, -1, sName, lAt); }
+// Forgets a place. TRUE when there was one.
+int OW_PlaceRemove(object oCreature, int nIndex) { return OW_PlaceNumber_(oCreature, 2, nIndex, "", GetLocation(oCreature)) == 1; }
+// Chooses the place a teleport goes to (what the place-pick request does for a player). TRUE when there is one.
+int OW_PlacePick(object oCreature, int nIndex) { return OW_PlaceNumber_(oCreature, 3, nIndex, "", GetLocation(oCreature)) == 1; }
+// The chosen place's index; -1 for none.
+int OW_PlacePicked(object oCreature) { return OW_PlaceNumber_(oCreature, 4, -1, "", GetLocation(oCreature)); }
+
+// A place's name ("" for none). nIndex -1: the chosen one.
+string OW_PlaceName(object oCreature, int nIndex = -1)
+{
+    OW_Place_(oCreature, nIndex < 0 ? 4 : 0, nIndex, "", GetLocation(oCreature));
+    if (NWNXPopInt() != OW_YES) return "";
+    NWNXPopInt();
+    return NWNXPopString();
+}
+
+// Where a place is; invalid for none or when its area isn't in this module. nIndex -1: the chosen one.
+location OW_PlaceLocation(object oCreature, int nIndex = -1)
+{
+    OW_Place_(oCreature, nIndex < 0 ? 4 : 0, nIndex, "", GetLocation(oCreature));
+    if (NWNXPopInt() != OW_YES) return GetLocation(OBJECT_INVALID);
+    NWNXPopInt();
+    NWNXPopString();
+    return NWNXPopLocation();
+}

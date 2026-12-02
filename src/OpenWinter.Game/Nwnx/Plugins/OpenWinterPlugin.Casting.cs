@@ -194,6 +194,68 @@ public static partial class OpenWinterPlugin
         n.Push(yes ? 1 : 2);
     }
 
+    /// <summary>
+    /// NullField (push the object, the kind (0 none, 1 magic, 2 psionics, 3 both) and the radius in feet): makes the
+    /// object a place where magic or psionics fail, or ends it.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "NullField")]
+    static void NullFieldSet(NwnxCall n)
+    {
+        float feet = n.PopFloat();
+        int kind = n.PopInt();
+        if (n.PopObject<GameObject>() is { } source) Rules.NullField.Set(n.World, source, kind, feet);
+    }
+
+    /// <summary>
+    /// SpellRange (push the creature, the spell and the caster level, -1 for the creature's highest; pops the range in
+    /// metres it casts that spell at: fork_spellrange or the tabletop close/medium/long ranges, else ranges.2da).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SpellRange")]
+    static void SpellRangeOf(NwnxCall n)
+    {
+        int level = n.PopInt();
+        int spell = n.PopInt();
+        var c = n.PopObject<Creature>();
+        if (level < 0 && c != null) level = c.Classes.Select(k => Rules.CreatureRules.CasterLevel(n.World, c, k.Class)).DefaultIfEmpty(0).Max();
+        n.Push(Spells.SpellTable.Range(n.World, spell, c, level));
+    }
+
+    /// <summary>InNullField (push the creature and the kind: 1 magic, 2 psionics; pops 1 when that fails where it stands, else 2).</summary>
+    [NwnxFunc("OpenWinter", "InNullField")]
+    static void InNullField(NwnxCall n)
+    {
+        int kind = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && (kind == 2 ? Rules.NullField.Psionic(n.World, c) : Rules.NullField.Magic(n.World, c)) ? 1 : 2);
+    }
+
+    /// <summary>
+    /// Place (push the creature, what, an index, a name and a location; what: 0 count, 1 add under the name, 2 remove
+    /// the index, 3 pick the index, 4 the picked index. Pops the number, the place's name and its location (of the
+    /// index asked, added or picked; invalid when its area is not in the module), then 1, or 2 for no creature).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Place")]
+    static void PlaceCall(NwnxCall n)
+    {
+        var at = n.PopLocation();
+        string name = n.PopString();
+        int index = n.PopInt(), what = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        int answer = what switch
+        {
+            1 => index = Rules.ForkPlaces.Add(n.World, c, name, at),
+            2 => Rules.ForkPlaces.Remove(c, index) ? 1 : 0,
+            3 => Rules.ForkPlaces.Pick(c, index) ? 1 : 0,
+            4 => index = Rules.ForkPlaces.Picked(c),
+            _ => Rules.ForkPlaces.List(c).Count,
+        };
+        var list = Rules.ForkPlaces.List(c);
+        bool has = what != 2 && index >= 0 && index < list.Count;
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Location, has ? Rules.ForkPlaces.Where(n.World, list[index]) : Location.Invalid));
+        n.Push(has ? list[index].Name : "");
+        n.Push(answer);
+        n.Push(1);
+    }
+
     /// <summary>IsPsionic (push the creature; pops 1 for a psionic creature, else 2).</summary>
     [NwnxFunc("OpenWinter", "IsPsionic")]
     static void IsPsionic(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && Rules.ForkPsionics.IsPsionic(n.World, c) ? 1 : 2);

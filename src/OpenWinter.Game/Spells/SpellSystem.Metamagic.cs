@@ -165,7 +165,7 @@ public sealed partial class SpellSystem
             if (holder.IsDestroyed || !holder.Effects.Any(e => e.Tag == mark)) return;
             _world.System<EffectSystem>().RemoveWhere(holder, e => e.Tag == mark);
             // The spell fails if what was true when it was cast no longer can be: a ranged spell's target out of range.
-            float range = SpellTable.Range(_world, info.SpellId);
+            float range = SpellTable.Range(_world, info.SpellId, caster, info.CasterLevel);
             if (info.Target != GameObject.InvalidId && info.Target != caster.Id && range > SpellTable.TouchRange
                 && (_world.Get(info.Target) is not { IsDestroyed: false } aimed || Vector3.Distance(aimed.Position, from) > range + 1f)) return;
             CastAndRepeat();

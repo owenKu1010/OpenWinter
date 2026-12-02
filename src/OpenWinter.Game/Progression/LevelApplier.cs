@@ -143,6 +143,7 @@ public static class LevelApplier
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
             // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
             if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
+            if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);
             if (plan.SpellSwapLevel >= 0)
             {
                 // A spell traded at this level (SpellSwapPlanner): undone when the level is taken away.

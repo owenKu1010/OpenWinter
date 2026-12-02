@@ -289,6 +289,8 @@ public static class ChargenData
             }).ToArray(),
             // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
+            // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
+            castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
             // A known spell the class may trade at this level (SpellSwapPlanner): send spellSwapForget and spellSwapLearn.
             spellSwap = p.CanSwapSpell ? new
             {

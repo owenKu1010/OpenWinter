@@ -1,4 +1,5 @@
 using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Spells;
 
@@ -23,6 +24,46 @@ public static class SpellTable
 
     /// <summary>Casting range in metres from the Range column (P personal, T touch, S short, M medium, L long, I infinite).</summary>
     public static float Range(World w, int spell) => RangeOfCode(w, Get(w, spell, "Range"));
+
+    /// <summary>fork_spellrange.2da: a spell's own range in feet (Spell, Base, PerLevel, Div, Class), PnP only.</summary>
+    public const string RangeTable = "fork_spellrange";
+    const float MetresPerFoot = 0.3048f;
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TwoDA, Dictionary<int, int>> RangeRows = new();
+
+    /// <summary>
+    /// The range of a spell this caster casts, in metres. Under the tabletop rules (<see cref="PnpRule.SpellRange"/>)
+    /// a fork_spellrange row gives Base + PerLevel × (level / Div) feet, the level being the caster's level in Class
+    /// (empty: the caster level); else close is 25 feet + 5 per two caster levels, medium 100 + 10 per level and long
+    /// 400 + 40 per level (PHB p.148). Otherwise, or with no caster level, ranges.2da as ever.
+    /// </summary>
+    public static float Range(World w, int spell, GameObject? caster, int casterLevel)
+    {
+        if (caster is not Creature c || !w.Pnp(PnpRule.SpellRange)) return Range(w, spell);
+        var table = w.Resources.TwoDA(RangeTable);
+        var rows = RangeRows.GetValue(table, t =>
+        {
+            var map = new Dictionary<int, int>();
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.GetInt(r, "Spell", -1) is int s and >= 0) map.TryAdd(s, r);
+            return map;
+        });
+        if (rows.TryGetValue(spell, out int row))
+        {
+            int cls = table.GetInt(row, "Class", -1);
+            int level = cls >= 0 ? c.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0 : casterLevel;
+            int div = Math.Max(1, table.GetInt(row, "Div", 1));
+            float feet = table.GetFloat(row, "Base", 0) + table.GetFloat(row, "PerLevel", 0) * (Math.Max(0, level) / div);
+            return Math.Max(0, feet) * MetresPerFoot;
+        }
+        if (casterLevel <= 0) return Range(w, spell);
+        return Get(w, spell, "Range").ToUpperInvariant() switch
+        {
+            "S" => (25 + 5 * (casterLevel / 2)) * MetresPerFoot,
+            "M" => (100 + 10 * casterLevel) * MetresPerFoot,
+            "L" => (400 + 40 * casterLevel) * MetresPerFoot,
+            _ => Range(w, spell),
+        };
+    }
 
     /// <summary>Module-resolved ranges.2da spell rows; infinite/unknown codes retain their existing fallback.</summary>
     public static float RangeOfCode(World world, string code)

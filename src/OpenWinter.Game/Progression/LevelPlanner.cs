@@ -56,6 +56,9 @@ public sealed class LevelPlan
     /// <summary>The spellcasting class this level raises by choice (-1 none), and the classes it could raise.</summary>
     public int CastAdvance = -1;
     public readonly List<int> CastAdvanceChoices = new();
+    /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
+    public int CastAdvanceDivine = -1;
+    public readonly List<int> CastAdvanceDivineChoices = new();
     /// <summary>The spell level of the trade the choice makes, -1 none.</summary>
     public int SpellSwapLevel = -1;
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
@@ -312,8 +315,10 @@ public static partial class ProgressionRules
         var levelling = cc;
         if (!CreatureRules.IsSpellCaster(w, cls))
         {
-            if (plan.CastAdvance < 0 || !HasKnownTable(w, plan.CastAdvance)) { RejectSpells(w, ch, plan); return; }
-            cls = plan.CastAdvance;
+            // Of two raised classes, the first with a spells-known table learns (ponytail: not both).
+            int learner = new[] { plan.CastAdvance, plan.CastAdvanceDivine }.FirstOrDefault(k => k >= 0 && HasKnownTable(w, k), -1);
+            if (learner < 0) { RejectSpells(w, ch, plan); return; }
+            cls = learner;
             cc = s.Classes.First(k => k.Class == cls);
         }
         var pick = new SpellPick { Class = ch.Class, LearnInto = cc == levelling ? -1 : cls };
@@ -410,6 +415,7 @@ public static partial class ProgressionRules
         foreach (var k in s.Classes)
             k.CastAdvance = c.Classes.FirstOrDefault(o => o.Class == k.Class) is { } o ? new(CreatureRules.CastAdvances(c, o)) : new();
         int cls = ch.Class;
+        if (CreatureRules.AdvancesTwoKinds(w, cls)) { PlanCastAdvanceTwo(w, s, ch, plan, cc); return; }
         bool advances = CreatureRules.AdvancesOneClass(w, cls)
             && CreatureRules.AdvancingLevels(w, cls, cc.Level) > CreatureRules.AdvancingLevels(w, cls, cc.Level - 1);
         if (!advances || ch.CastAdvance == LevelChoice.CastAdvanceOldWay)
@@ -432,6 +438,37 @@ public static partial class ProgressionRules
         // the level-up screen asks; 3.5 leaves it to the player.
         plan.CastAdvance = ch.CastAdvance >= 0 ? ch.CastAdvance : plan.CastAdvanceChoices[0];
         cc.CastAdvance![plan.CastAdvance] = cc.CastAdvance.GetValueOrDefault(plan.CastAdvance) + 1;
+    }
+
+    /// <summary>A level of a class raising one arcane and one divine class: each kind chosen apiece, where the level raises it.</summary>
+    static void PlanCastAdvanceTwo(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
+    {
+        if (ch.CastAdvance == LevelChoice.CastAdvanceOldWay) return;
+        int cls = ch.Class;
+        foreach (bool arcane in new[] { true, false })
+        {
+            int chosen = arcane ? ch.CastAdvance : ch.CastAdvanceDivine;
+            bool raises = CreatureRules.CastLevels(w, cls, cc.Level, arcane) > CreatureRules.CastLevels(w, cls, cc.Level - 1, arcane);
+            // Ordered by caster level before this level: counted with it, the level not yet given would go the old way.
+            cc.Level--;
+            var choices = raises ? CreatureRules.CastAdvanceTargets(w, s, cls, arcane) : new List<int>();
+            cc.Level++;
+            (arcane ? plan.CastAdvanceChoices : plan.CastAdvanceDivineChoices).AddRange(choices);
+            string kind = arcane ? "arcane" : "divine";
+            if (choices.Count == 0)
+            {
+                if (chosen >= 0) plan.Errors.Add(new("cast-advance", $"This level raises no {kind} spellcasting class of yours."));
+                continue;
+            }
+            if (chosen >= 0 && !choices.Contains(chosen))
+            {
+                plan.Errors.Add(new("cast-advance", $"{ClassName(w, chosen)} can't be raised by this level."));
+                continue;
+            }
+            int pick = chosen >= 0 ? chosen : choices[0];
+            if (arcane) plan.CastAdvance = pick; else plan.CastAdvanceDivine = pick;
+            cc.CastAdvance![pick] = cc.CastAdvance.GetValueOrDefault(pick) + 1;
+        }
     }
 
     static void PlanSpellSwap(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc) => SpellSwapPlanner.Plan(w, s, ch, plan, cc);

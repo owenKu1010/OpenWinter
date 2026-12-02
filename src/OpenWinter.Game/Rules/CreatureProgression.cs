@@ -188,10 +188,12 @@ public static partial class CreatureRules
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
                     cc.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
         // The class this level raised by choice learnt the level's spells.
-        if (entry.Has(CastAdvanceField) && c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(CastAdvanceField)) is { } raised)
+        var raisedClasses = new[] { CastAdvanceField, CastAdvanceDivineField }.Where(entry.Has)
+            .Select(f => c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(f))).OfType<CreatureClass>().ToList();
+        if (raisedClasses.Count > 0)
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
-                    raised.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+                    raisedClasses.FirstOrDefault(r => r.KnownSpells[lvl].Contains((int)k.GetInt("Spell")))?.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
         foreach (var k in c.Classes) k.CastAdvance = null;
         // A spell traded at this level comes back (Progression.SpellSwapPlanner).
         if (cc.Level > 0 && entry.Has("OwSwapLevel") && (int)entry.GetInt("OwSwapLevel") is >= 0 and < 10 and var swapLevel)
