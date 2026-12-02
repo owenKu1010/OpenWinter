@@ -113,6 +113,7 @@ public sealed class ForkPlaneMagic(World world)
     /// </summary>
     public Outcome Check(Creature caster, SpellCastInfo info, bool item)
     {
+        ForkSigil.Cast(world, caster, info.SpellId);                                 // wish or miracle out of the Lady's maze
         if (ForkPlaneTraits.Shielded(world, caster, world.Get<GameObject>(info.Target)))
         {
             Tell(caster, "This plane is static: your spell cannot touch those who belong here.");

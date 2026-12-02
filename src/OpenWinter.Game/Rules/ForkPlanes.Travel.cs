@@ -26,6 +26,12 @@ public enum PlaneTravelFlags
     /// instantly between the Material Plane and the Inner Planes"). A supernatural ability, so an anchor still holds.
     /// </summary>
     MaterialInner = 8,
+    /// <summary>
+    /// Through a portal: an area that bars teleporting (PRC_DISABLE_TELEPORTATION_IN_AREA) doesn't stop it, since a portal is
+    /// no teleportation (Sigil, sealed to plane shift and the like, is reached only by its portals: DMG 3.5 p.167; In the Cage p.15, 54).
+    /// A creature's own anchor still holds.
+    /// </summary>
+    Portal = 16,
 }
 
 /// <summary>
@@ -40,7 +46,7 @@ public enum PlaneTravelFlags
 /// PRC_DimAnch stays behind (the leader: nobody goes), and an area whose local int PRC_DISABLE_TELEPORTATION_IN_AREA
 /// has bit 1 lets nobody out, bit 2 nobody in. A creature bound to the plane it is on (<see cref="ForkPlaneHazards"/>)
 /// won't go: as leader the journey is Unwilling, as one of the party it stays. Within 500 miles of the Outlands' Spire
-/// the Astral Plane can't be reached.
+/// the Astral Plane can't be reached. Nothing but a portal leads into or out of Sigil (<see cref="ForkSigil"/>).
 /// </summary>
 public static partial class ForkPlanes
 {
@@ -127,13 +133,15 @@ public static partial class ForkPlanes
         if (leader.Area is not { } from) return PlaneTravelResult.NoSuchPlace;
         if (entry == null && Of(w, from) == id) return PlaneTravelResult.Arrived;   // already there: nothing to do
         bool free = (flags & PlaneTravelFlags.IgnoreAnchor) != 0;
-        if (!free && (Anchored(leader) || (from.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarOut) != 0)) return PlaneTravelResult.Blocked;
+        bool portal = (flags & PlaneTravelFlags.Portal) != 0;
+        if (!free && (Anchored(leader) || (!portal && (from.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarOut) != 0))) return PlaneTravelResult.Blocked;
         if (ForkPlaneHazards.HeldHere(w, leader)) return PlaneTravelResult.Unwilling;   // bound to Hades or Elysium
         if (id == "astral" && ForkPlaneHazards.AstralCut(w, from)) return PlaneTravelResult.Blocked;   // near the Spire
         if ((flags & PlaneTravelFlags.MaterialInner) != 0 && !MaterialAndInner(w, Of(w, from), id)) return PlaneTravelResult.Blocked;
         if ((entry?.Area != null ? entry.Location : Arrival(w, leader, id, flags)) is not { } to || w.Get(to.Area) is not Area target)
             return PlaneTravelResult.NoSuchPlace;
-        if (!free && (target.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarIn) != 0) return PlaneTravelResult.Blocked;
+        if (!free && !portal && (target.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarIn) != 0) return PlaneTravelResult.Blocked;
+        if (!portal && (ForkSigil.InSigil(from) || ForkSigil.InSigil(target))) return PlaneTravelResult.Blocked;   // Sigil: only its portals, whoever travels
         if ((flags & PlaneTravelFlags.Precise) == 0) to = Beside(w, to);
 
         var going = new List<Creature> { leader };
