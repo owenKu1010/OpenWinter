@@ -4999,3 +4999,8 @@ BAB {0}   Fort {1}   Ref {2}   Will {3}	基本攻击 {0}   强韧 {1}   反射 {
 PRC8 scripts may take a level back when it is gained (for example too many choices); the planner can't foresee that.	PRC8 的脚本可能在升级时撤回某一级（例如选项选太多），规划器无法预知。
 Plan levels	规划等级
 Lay out your next levels and see when a prestige class can be taken.	预先排好接下来的等级，看看进阶职业第几级能进。
+# 开新游戏：使用拓展包
+Use the class and race expansion pack	使用拓展包（3版职业和种族）
+A module folder can't take the expansion pack: pack it into a .mod file first.	文件夹形式的模组不能直接用拓展包：请先打包成 .mod 文件。
+Preparing the expansion pack edition. The first time takes a while…	正在生成拓展包版，第一次需要一点时间……
+The expansion pack edition is ready. Read this, then press Play again.	拓展包版已经生成。看完下面的提示后，再按一次「开始游戏」。
