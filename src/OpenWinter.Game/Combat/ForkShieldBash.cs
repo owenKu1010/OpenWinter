@@ -28,7 +28,7 @@ public static class ForkShieldBash
 
     public static bool Light(World w, int baseItem) => Row(w, baseItem) is >= 0 and var row && w.Resources.TwoDA("fork_weaponuse").GetInt(row, "BashLight", 0) == 1;
 
-    public static bool On(World w, Creature c) => ForkManeuvers.Replaces(w) && c.Locals.Ints.GetValueOrDefault(Local) != 0;
+    public static bool On(World w, Creature c) => ForkManeuvers.Replaces(w, ForkManeuvers.Kind.ShieldBash) && c.Locals.Ints.GetValueOrDefault(Local) != 0;
 
     /// <summary>Whether this item in the off hand attacks this round: bashing is on, and it is a shield that can.</summary>
     public static bool Bashing(World w, Creature c, Item? left) => left != null && On(w, c) && Row(w, left.BaseItem) >= 0;

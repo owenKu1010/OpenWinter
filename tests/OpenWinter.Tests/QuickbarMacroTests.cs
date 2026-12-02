@@ -75,6 +75,25 @@ public class QuickbarMacroTests
     }
 
     [DataFact]
+    public void AFeatSlotKeepsALargeChoiceAndAClassPanelsMark()
+    {
+        var (world, pc) = Load();
+        Set(world, pc, 9, new QuickbarSlot { Kind = "feat", Id = 27875, Sub = 0x38000000 + 58 });   // a stolen spell
+        Set(world, pc, 10, new QuickbarSlot { Kind = "feat", Id = 27083, Arg = "arg:4", Name = "Talk" });
+        Set(world, pc, 11, new QuickbarSlot { Kind = "skill", Id = 3, Sub = 0x38000000 });          // only a feat's choice may be large
+        var slots = QuickbarRequests.Read(world, pc, _ => { })!;
+        Assert.Equal(0x38000000 + 58, slots[9]!.Sub);
+        Assert.Equal(("arg:4", "Talk"), (slots[10]!.Arg, slots[10]!.Name));
+        Assert.False(pc.QuickbarEdits.ContainsKey(11));
+        var bic = ObjectSerializer.CreatureGff(world, pc, uint.MaxValue, true);
+        QuickbarPersistence.Write(world, pc, bic);
+        var reloaded = world.Creatures.FromTemplate(Gff.Read(Gff.Write(bic, "BIC ")));
+        world.Register(reloaded);
+        var again = QuickbarRequests.Read(world, reloaded, _ => { })!;
+        Assert.Equal((0x38000000 + 58, "arg:4"), (again[9]!.Sub, again[10]!.Arg));
+    }
+
+    [DataFact]
     public void OversizedOrMisplacedMacroTextIsRejected()
     {
         var (world, pc) = Load();

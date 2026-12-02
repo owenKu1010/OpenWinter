@@ -256,8 +256,9 @@ public sealed class LevelSteps
         var plan = Plan();
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
-        int slots = plan.GeneralSlots + plan.BonusSlots;
+        int slots = plan.FeatSlots;
         string note = UiLanguage.F("{0} general", plan.GeneralSlots) + (plan.BonusSlots > 0 ? UiLanguage.F("  ·  {0} {1} bonus", plan.BonusSlots, Model.ClassName(plan.Class)) : "");
+        foreach (var g in plan.PickGroups) note += $"  ·  {g.Slots} {g.Name}";
         box.AddChild(Budget("Feats to choose", slots - ch.Feats.Count, slots, note, slots == 0 || ch.Feats.Count >= slots));
         if (plan.Granted.Count > 0)
         {
@@ -340,8 +341,9 @@ public sealed class LevelSteps
             foreach (var f in options.Where(Visible))
             {
                 var name = Model.FeatName(f);
-                bool bonusOnly = !plan.GeneralChoices.Contains(f);
-                int i = available.AddItem(name + (bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
+                var groups = plan.GroupsOf(f);
+                bool bonusOnly = !plan.GeneralChoices.Contains(f) && groups.Length == 0;
+                int i = available.AddItem(name + (groups.Length > 0 ? "  · " + groups : bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
                 if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
                 available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
                 shown.Add(f);
@@ -648,7 +650,13 @@ public sealed class LevelSteps
             string familiarSource = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? "prc_familiar" : "hen_familiar";
             AssociateRow(box, "Familiar", familiarSource, familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
         }
-        if (plan.PickCompanion) AssociateRow(box, "Animal companion", "hen_companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        if (plan.PickCompanion)
+        {
+            // request 280: a stronger companion only once the master's level is above what it takes off
+            var companions = Model.Companions.Where(e => LevelAdj(e.Value) is var adj && (adj == 0 || plan.CompanionLevel - adj >= 1))
+                .ToDictionary(e => e.Key, e => e.Value);
+            AssociateRow(box, "Animal companion", Model.CompanionTable, companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        }
         if (plan.PickCastAdvance)
         {
             bool two = plan.CastAdvanceDivineChoices.Count > 0;
@@ -662,6 +670,8 @@ public sealed class LevelSteps
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
     }
+
+    static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;
 
     /// <summary>What a tabletop familiar gives its master, as the server read it from the module's table; null when nothing.</summary>
     static string? AssociateBenefit(ChargenEntry e)
@@ -735,7 +745,8 @@ public sealed class LevelSteps
         // 属性：服务器按主人这一级的蓝图算（同经典界面 CgFlow），回来前显示“读取中”。
         if (chosen != null && Request != null)
         {
-            var (loaded, sheet) = AssociateSheet(source, chosen.Id, Math.Max(1, Plan()?.NewClassLevel ?? 1));
+            var (loaded, sheet) = AssociateSheet(source, chosen.Id, Math.Max(1, source == "fork_companion"
+                ? (Plan()?.CompanionLevel ?? 1) - LevelAdj(chosen) : Plan()?.NewClassLevel ?? 1));
             if (!loaded || sheet != null) right.AddChild(AssociateStats(sheet));
         }
         var stage = PreviewStage.Create(Content);

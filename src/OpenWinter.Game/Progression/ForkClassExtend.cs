@@ -186,7 +186,8 @@ public static class ForkClassExtend
     {
         if (OwedBonusFeats(w, c, cls) <= 0) return -1;
         int level = Rules.CreatureRules.ClassLevel(c, cls);
-        if (!ProgressionRules.FeatExists(w, feat) || !ProgressionRules.IsBonusFeat(w, cls, feat, level) || !ProgressionRules.RulesAllow(w, feat)) return 2;
+        if (!ProgressionRules.FeatExists(w, feat) || !ProgressionRules.IsBonusFeat(w, cls, feat, level) || !ProgressionRules.RulesAllow(w, feat) || !Rules.ForkSystems.Offers(w, "feat", feat)) return 2;
+        if (ForkPickGroups.Reserved(ForkPickGroups.For(w, c, cls, level)).Contains(feat)) return 2;
         if (c.Feats.Contains(feat) && w.Resources.TwoDA("feat").GetInt(feat, "GAINMULTIPLE") != 1) return 2;
         if (ProgressionRules.FeatPrerequisiteErrors(w, c, feat, c.Feats.Where(f => f != feat).ToList(), c).Count > 0) return 2;
         Give(c, feat);

@@ -1,5 +1,7 @@
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Skills;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -60,5 +62,31 @@ public class ForkVersusCreatureTests
 
         var back = NativeEffects.Read(w, NativeEffects.Write(w, mine), out _);        // kept in a save
         Assert.Equal(charmed.Id, back!.VersusCreature);
+    }
+
+    [DataFact]
+    public void FeintsAndLiesCountWhatIsOnlyAgainstTheOtherSide()
+    {
+        // 接口 289
+        var (w, me, foe, other) = Make();
+        var k = EffectConstants.Of(w);
+        var combat = w.System<CombatSystem>();
+        w.Module.Locals.Ints[CombatSystem.SenseMotiveSkillVariable] = Persuade;
+        int plain = combat.SenseMotive(foe);
+
+        void Give(Creature c, int skill, int n, Creature versus)
+        {
+            var e = new Effect { Type = NwRules.EffectSkillIncrease, SubType = k.Magical };
+            e.Ints[0] = skill;
+            e.Ints[1] = n;
+            w.System<EffectSystem>().Apply(ForkVersusCreature.Mark(e, versus.Id), k.Permanent, c, 0);
+        }
+        Give(foe, Persuade, 4, me);
+        Assert.Equal(plain + 4, combat.SenseMotive(foe, me));
+        Assert.Equal(plain, combat.SenseMotive(foe, other));
+
+        Give(me, SkillIds.Bluff, 40, foe);
+        Assert.True(ForkLies.Bluff(w, me, foe, doubt: 20));
+        Assert.False(ForkLies.Bluff(w, me, other, doubt: 25));
     }
 }

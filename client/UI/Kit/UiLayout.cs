@@ -93,12 +93,14 @@ public static class UiLayout
         if (Get("hud:" + key) is { } moved) piece.Place(moved);
     }
 
-    /// <summary>Puts every HUD piece back where it was built and forgets the windows' places.</summary>
+    /// <summary>Puts every HUD piece back where it was built and forgets the windows' places and sizes.</summary>
     public static void ResetAll()
     {
         foreach (var p in Pieces) p.Place(Vector2.Zero);
         Saved.Clear();
         Write();
+        foreach (var w in WindowStack.Windows.ToArray()) w.ResetZoom();
+        foreach (var w in Classic.ClassicWindow.OpenWindows.ToArray()) w.ResetZoom();
     }
 
     /// <summary>Where a panel of this size lands when dragged to <paramref name="at"/>; Shift turns snapping off.</summary>

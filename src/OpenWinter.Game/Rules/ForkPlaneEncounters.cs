@@ -100,7 +100,7 @@ public sealed class ForkPlaneEncounters(World world)
 
     public void Step()
     {
-        if (!world.Pnp(PnpRule.PlaneTraits)) return;
+        if (!world.Pnp(PnpRule.PlaneEncounters)) return;
         long hour = world.Clock.TotalHours;
         if (_hour == long.MinValue) _hour = hour;
         if (hour == _hour) return;

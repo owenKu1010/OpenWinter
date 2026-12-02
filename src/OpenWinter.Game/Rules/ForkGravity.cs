@@ -33,7 +33,7 @@ public static class ForkGravity
     /// <summary>The gravity at a place; always normal under classic rules.</summary>
     public static Gravity Of(World w, Area area, Vector3 at)
     {
-        if (!w.Pnp(PnpRule.Environment)) return Gravity.Normal;
+        if (!w.Pnp(PnpRule.Gravity)) return Gravity.Normal;
         int marked = ForkTerrain.Marked(area, at, GravityLocal);
         if (marked > 0) return marked <= (int)Gravity.Subjective ? (Gravity)marked : Gravity.Normal;
         if (area.Locals.Strings.GetValueOrDefault(PlaneLocal) is { Length: > 0 } word) return Parse(word);
@@ -74,6 +74,17 @@ public static class ForkGravity
 
     /// <summary>The factor on the range of what is thrown or shot from where the creature is.</summary>
     public static float RangeFactor(World w, Creature c) => Of(w, c) switch { Gravity.Heavy => 0.5f, Gravity.Light => 2f, _ => 1f };
+
+    /// <summary>Creature local int: the percent taken off its falling and collision damage (50 = half, 100 or more = none, below 0 adds).</summary>
+    public const string FallReduceLocal = "OW_FALL_REDUCE";
+
+    /// <summary>What the creature takes of <paramref name="damage"/> from a fall or from being thrown into something (<see cref="FallReduceLocal"/>; rounded down, at least 1 short of 100 percent).</summary>
+    public static int FallHurt(Creature c, int damage)
+    {
+        int off = c.Locals.Ints.GetValueOrDefault(FallReduceLocal);
+        if (off == 0 || damage <= 0) return damage;
+        return off >= 100 ? 0 : (int)Math.Clamp((long)damage * (100 - off) / 100, 1, 100000);
+    }
 
     /// <summary>The die of falling damage for every 10 feet where the creature is (0: it doesn't fall); at most <see cref="MaxFallDice"/>.</summary>
     public static int FallDie(World w, Creature c) => Of(w, c) switch { Gravity.Heavy => 10, Gravity.Light => 4, Gravity.None => 0, _ => 6 };

@@ -72,8 +72,7 @@ public static class ForkFeatTables
         var table = CreatureRules.ClassTable(w, cls, "SpellGainTable");
         int row = Math.Min(CreatureRules.CasterLevel(w, c, cls), table.RowCount) - 1;
         if (row < 0 || !int.TryParse(table.Get(row, $"SpellLevel{level}"), out _)) return false;
-        int ability = NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(cls, "SpellcastingAbil"));
-        if (ability < 0) ability = PrcCastingAbility.ForBonusSlots(cls);
+        int ability = PrcCastingAbility.Required(w, cls);
         return ability < 0 || CreatureRules.AbilityScore(w, c, ability) >= 10 + level;
     }
 

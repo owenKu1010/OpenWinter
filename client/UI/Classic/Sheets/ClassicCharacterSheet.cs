@@ -208,7 +208,7 @@ public partial class ClassicCharacterSheet : ClassicWindow
         {
             if (i >= 6) break;
             _labels[Abilities[i] + "Stat"].Text = I(ab, "score").ToString();
-            var color = I(ab, "score") > I(ab, "base") ? Colors.Green : I(ab, "score") < I(ab, "base") ? Colors.Red : Colors.White;
+            var color = I(ab, "score") > I(ab, "plain") ? Colors.Green : I(ab, "score") < I(ab, "plain") ? Colors.Red : Colors.White;
             _labels[Abilities[i] + "Stat"].Modulate = color;
             _labels[Abilities[i] + "Mod"].Modulate = color;
             _labels[Abilities[i] + "Mod"].Text = I(ab, "mod").ToString();

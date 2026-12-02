@@ -199,6 +199,13 @@ public partial class CreatureView : ObjectView
     /// <summary>Shows a swimmer at the given height (see AreaView.SwimHeight); the server's position is unchanged.</summary>
     public void SwimAt(float z) => TargetPosition = new Vector3(TargetPosition.X, TargetPosition.Y, z);
 
+    /// <summary>As <see cref="SwimAt"/> for a view just made: it is there at once.</summary>
+    public void StandAt(float z)
+    {
+        SwimAt(z);
+        Position = new Vector3(Position.X, Position.Y, z);
+    }
+
     public override void ApplyUpdate(UpdateMessage u)
     {
         ReconcileBump(u);

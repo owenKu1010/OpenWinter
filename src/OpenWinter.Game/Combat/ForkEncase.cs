@@ -11,6 +11,10 @@ namespace OpenWinter.Game.Combat;
 /// can't move and can only take mental actions: psionic powers and spell-like abilities, and spells cast without verbal
 /// and somatic components (Silent and Still Spell); no items. It ends when the time runs out or <see cref="Free"/> is called.
 /// Both rule sets alike.
+/// <para>
+/// 接口 307: a shell may reach into the Ethereal Plane (<see cref="Ethereal"/>: the creature inside can't turn
+/// ethereal) and may be opaque (<see cref="Opaque"/>: the creature inside sees nothing outside).
+/// </para>
 /// </summary>
 public static class ForkEncase
 {
@@ -20,8 +24,22 @@ public static class ForkEncase
     public const string HpLocal = "OW_ENCASE_HP";
     /// <summary>Creature int: the shell's hardness.</summary>
     public const string HardnessLocal = "OW_ENCASE_HARDNESS";
+    /// <summary>Creature int: what else the shell does (<see cref="Ethereal"/>, <see cref="Opaque"/>).</summary>
+    public const string FlagsLocal = "OW_ENCASE_FLAGS";
+    public const int Ethereal = 1, Opaque = 2;
 
     public static bool Encased(Creature c) => c.Locals.Ints.GetValueOrDefault(HpLocal) > 0 && c.Effects.Any(e => e.Tag == Tag);
+
+    /// <summary>Whether the creature is inside a shell with the flag.</summary>
+    public static bool Has(Creature c, int flag) => (c.Locals.Ints.GetValueOrDefault(FlagsLocal) & flag) != 0 && Encased(c);
+
+    /// <summary>Sets what else the creature's shell does. False when it has none.</summary>
+    public static bool SetFlags(Creature c, int flags)
+    {
+        if (!Encased(c)) return false;
+        c.Locals.Ints[FlagsLocal] = flags & (Ethereal | Opaque);
+        return true;
+    }
 
     /// <summary>
     /// Wraps <paramref name="c"/> in a shell for <paramref name="seconds"/> (0 or less: until broken). A new shell replaces an
@@ -33,6 +51,7 @@ public static class ForkEncase
         var fx = w.System<EffectSystem>();
         var k = EffectConstants.Of(w);
         fx.RemoveWhere(c, e => e.Tag == Tag);
+        c.Locals.Ints.Remove(FlagsLocal);
         c.Locals.Ints[HpLocal] = hitPoints;
         c.Locals.Ints[HardnessLocal] = Math.Max(0, hardness);
         var e = new Effect { Type = k["EFFECT_TYPE_CUTSCENEIMMOBILIZE"], SubType = k.Extraordinary, Creator = c.Id, Tag = Tag };
@@ -65,6 +84,7 @@ public static class ForkEncase
     {
         c.Locals.Ints.Remove(HpLocal);
         c.Locals.Ints.Remove(HardnessLocal);
+        c.Locals.Ints.Remove(FlagsLocal);
         w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == Tag);
     }
 }
