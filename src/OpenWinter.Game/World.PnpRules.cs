@@ -14,13 +14,14 @@ public enum PnpRule
     /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
     CampaignTime = 17,
     Flight = 24,   // 18-23 are taken on other lines (18 PlaneTraits, ...)
-    PlaneTraits = 18,
     DamageReduction = 25,
     /// <summary>The combat maneuvers (sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another, shield bash, repair) and what goes with them; grapple is <see cref="Grapple"/>.</summary>
     Maneuvers = 22,
     /// <summary>Flanking by position and cover. Kept for them: nothing reads it yet.</summary>
     Positioning = 23,
     Aging = 21,   // 18–25 are shared out between the new-system lines; crafting takes 26–30
+    /// <summary>The planes have their traits (G8). 18 is SpellSwap on zh; the master line gave this 31.</summary>
+    PlaneTraits = 31,
 }
 
 public sealed partial class World
