@@ -1925,6 +1925,21 @@ effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// the next variable effect on oneself at its minimum (ApiLevel 10)
+// 接口 236 (CPsi Energy Dampening). An effect that shows nothing: the next spell or power whose damage or healing lands
+// on the creature it is on has every die its script rolled (d2-d12) count as 1 there (a 5d6 ray deals 5); all of that
+// spell's damage and healing on the creature in the same cast is minimized, then the effect is gone. Only that
+// creature: the spell's other targets roll as usual. Damage made without dice is left alone. Apply it on its own,
+// temporary, for as long as it should wait (until the end of your next turn: 12 seconds). On the old engine: an
+// effect that does nothing.
+effect OW_EffectMinimizeNext()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectMinimizeNext");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // items that exist for a while (ApiLevel 8)
 // 接口 225 (Minor/Major/True Creation, Summon Armor). Makes the item on oTarget as CreateItemOnObject does and puts on
 // it a hidden temporary magical effect for fDuration seconds: when the effect goes (time up, dispelled, removed) the

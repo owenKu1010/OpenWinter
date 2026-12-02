@@ -45,6 +45,8 @@ public sealed partial class Effect
     public int CurseBlockedAbilities;
     /// <summary>An innate effect a creature has from its feats or race (NWNX_Feat, NWNX_Race); always <see cref="Hidden"/>.</summary>
     public bool Innate;
+    /// <summary>What the dice a script rolled for this damage or healing came to above their minimum (接口 236, <see cref="ForkMinimizeNext"/>); not saved.</summary>
+    public int DiceExcess;
 
     public bool IsValid => Type > 0;
 
@@ -64,7 +66,7 @@ public sealed partial class Effect
             LinkId = LinkId, VersusRace = VersusRace, VersusLawChaos = VersusLawChaos, VersusGoodEvil = VersusGoodEvil,
             VersusTraps = VersusTraps, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
-            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate,
+            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess,
         };
         if (withLinks) foreach (var leaf in Linked) e.Linked.Add(leaf.Copy(false));
         return e;

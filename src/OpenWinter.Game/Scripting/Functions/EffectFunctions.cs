@@ -69,8 +69,10 @@ static class EffectFunctions
 
     // ------------------------------------------------------------------ constructors
 
-    [NwFunc("EffectHeal")] static object? Heal(Call c) => c.I(0) <= 0 ? Invalid(c) : New(c, "HEAL", c.I(0));
-    [NwFunc("EffectDamage")] static object? Damage(Call c) => New(c, "DAMAGE", c.I(0), c.I(1), c.I(2));
+    [NwFunc("EffectHeal")] static object? Heal(Call c) => c.I(0) <= 0 ? Invalid(c) : Rolled(c, New(c, "HEAL", c.I(0)));
+    [NwFunc("EffectDamage")] static object? Damage(Call c) => Rolled(c, New(c, "DAMAGE", c.I(0), c.I(1), c.I(2)));
+    /// <summary>接口 236: damage or healing takes along what the script's dice came to above their minimum.</summary>
+    static Effect Rolled(Call c, Effect e) { e.DiceExcess = Rules.ForkMinimizeNext.Take(c.World, c.SelfId); return e; }
     [NwFunc("EffectAbilityIncrease")] static object? AbilityInc(Call c) => New(c, "ABILITY_INCREASE", Ability(c.I(0)), c.I(1));
     [NwFunc("EffectAbilityDecrease")] static object? AbilityDec(Call c) => New(c, "ABILITY_DECREASE", Ability(c.I(0)), c.I(1));
     [NwFunc("EffectDamageResistance")] static object? DamageResist(Call c) => New(c, "DAMAGE_RESISTANCE", c.I(0), c.I(1), c.I(2), c.I(3));
