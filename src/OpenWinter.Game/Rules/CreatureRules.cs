@@ -975,7 +975,44 @@ public static partial class CreatureRules
     /// GetSkillRank: ranks + key ability + feats + capped item/effect adjustments - armour check
     /// penalty (for skills that take it) - negative levels. -1 when the creature can't use the skill.
     /// </summary>
-    public static int SkillRank(World w, Creature c, int skill, bool baseOnly = false)
+    public static int SkillRank(World w, Creature c, int skill, bool baseOnly = false) => SkillRank(w, c, skill, baseOnly, null);
+
+    /// <summary>
+    /// The rank for a check made for <paramref name="purpose"/> (request 113): skill effects tagged
+    /// <see cref="VersusTag"/>+purpose count only in such a check, and are left out of every other.
+    /// </summary>
+    public static int SkillRank(World w, Creature c, int skill, string? purpose) => SkillRank(w, c, skill, false, purpose);
+
+    /// <summary>Effect tag prefix of a skill bonus or penalty that counts only in checks made for the purposes after it (comma-separated).</summary>
+    public const string VersusTag = "OW_VS:";
+
+    /// <summary>Whether a skill effect counts in a check made for <paramref name="purpose"/> (null: an ordinary check).</summary>
+    public static bool CountsFor(Effect e, string? purpose)
+    {
+        if (!e.Tag.StartsWith(VersusTag, StringComparison.Ordinal)) return true;
+        if (string.IsNullOrEmpty(purpose)) return false;
+        foreach (var p in e.Tag.AsSpan(VersusTag.Length).ToString().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            if (string.Equals(p, purpose, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Only the skill effects tagged for <paramref name="purpose"/> on <paramref name="skill"/> (or all skills), bonuses less
+    /// penalties: for a check the engine has no skill row for (Sense Motive).
+    /// </summary>
+    public static int PurposeSkillBonus(World w, Creature c, int skill, string purpose)
+    {
+        int total = 0;
+        foreach (var e in Effects(c))
+        {
+            if (e.Type is not (NwRules.EffectSkillIncrease or NwRules.EffectSkillDecrease) || !e.Tag.StartsWith(VersusTag, StringComparison.Ordinal)
+                || !CountsFor(e, purpose) || (e.Ints[0] != skill && e.Ints[0] != NwRules.SkillAll)) continue;
+            total += e.Type == NwRules.EffectSkillIncrease ? e.Ints[1] : -e.Ints[1];
+        }
+        return total;
+    }
+
+    static int SkillRank(World w, Creature c, int skill, bool baseOnly, string? purpose)
     {
         EnsureInit(w, c);
         if (baseOnly) return HasSkill(w, c, skill) || SkillRankBase(c, skill) > 0 ? SkillRankBase(c, skill) : 0;
@@ -1002,7 +1039,7 @@ public static partial class CreatureRules
         foreach (var e in Effects(c))
         {
             // Skill effects versus a race or alignment don't count in the plain rank.
-            if (e.Type is NwRules.EffectSkillIncrease or NwRules.EffectSkillDecrease && !EffectQueries.AppliesVersus(e, null)) continue;
+            if (e.Type is NwRules.EffectSkillIncrease or NwRules.EffectSkillDecrease && (!EffectQueries.AppliesVersus(e, null) || !CountsFor(e, purpose))) continue;
             if (e.Type == NwRules.EffectSkillIncrease && (e.Ints[0] == skill || e.Ints[0] == NwRules.SkillAll)) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSkillDecrease && (e.Ints[0] == skill || e.Ints[0] == NwRules.SkillAll)) penalties.Add(e, e.Ints[1]);
             // Each negative level costs two points on skills.

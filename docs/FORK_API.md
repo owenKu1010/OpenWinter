@@ -81,6 +81,9 @@
 | `OpenWinter.GrappleState` | 生物 | 0 擒抱不归引擎管（经典规则、`OW_PRC_MANEUVERS`、`fork_maneuver` 没有 Grapple 列），1 没在擒抱，2 擒抱中，3 压制着别人，4 被压制 |
 | `OpenWinter.ProvokeAoO` | 生物 | 打借机的数量（0 没人或旧引擎），−1 经典规则，−2 不是生物（见下） |
 | `OpenWinter.FeatLevel` | 生物、专长 | `fork_featlevel` 算给这个专长的职业等级合计（见下） |
+| `OpenWinter.SkillRankFor` | 生物、技能、用途 | 为这个用途做检定时的技能级数（见下「技能检定的用途」），−1 不能用这个技能 |
+| `OpenWinter.Bury` | 生物、种类、磅数 | 把生物埋进雪（0）或碎石（1）下（见下「埋住」），1 成功，0 不能埋 |
+| `OpenWinter.DigOut` | 挖的人、被埋的、有没有工具 | 挖一分钟，回还压着的磅数，0 已挖出，−1 没被埋或挖不了 |
 | `OpenWinter.GrapplePartner` | 生物、序号（从 0） | 跟它擒抱的生物；压制它的或被它压制的排第一；超过个数回 OBJECT_INVALID |
 
 `CreatureInfo` 的名称（不分大小写）：
@@ -158,6 +161,24 @@
 
 桌面规则（DMG p.224）：物品的伤害加成属性（含对阵营、对种族的）里有骰的（iprp_damagecost NumDice 大于 0，例如火焰 1d6）重击时只掷一次，不乘倍；固定数值的照样乘。经典规则照原版，每倍都再掷。职业放进武器的能力（fork_weaponability 表）也是物品属性，一样适用。
 
+### 倒地与起身
+
+桌面规则（PHB p.142、p.154、p.311）：倒地＝身上有击倒效果的期间。最后一个击倒效果结束时生物起身：花一个移动动作（记进本轮的动作经济），威胁它的敌人各打一次借机。生物变量 OW_STANDUP_COST 改花费、OW_STANDUP_NO_AOO 免借机。倒地时自己的近战攻击 −4，近战打它的 +4、远程打它的 −4；OW_PRONE_NO_PENALTY 免掉前两项。冲锋原本不能穿过困难地形（地形区域）与任何站着的生物，OW_CHARGE_THROUGH 可放行。经典规则照原版（倒地只有原版的 +4／−4，没有起身动作）。C#：`ForkProne`。
+
+攀爬、平衡检定：引擎没有这两项技能，也还没有攀爬／平衡的检定流程；要做时用下面的「用途」接口让效果只加在这类检定上。
+
+### 技能检定的用途
+
+技能加减效果（EffectSkillIncrease／EffectSkillDecrease，含全部技能）用 TagEffect 标成 OW_VS:用途 后，平常的技能级数（GetSkillRank、引擎的一般检定）不算它；只有呼叫端带同一个用途时才算。`ow_inc` 的 OW_SkillRankFor(生物, 技能, 用途) 取这种级数；旧引擎回 0，脚本要改用 GetSkillRank。引擎目前带用途的地方：佯攻用「sense_motive」（佯攻者的唬骗、被佯攻者那边的察言观色都算标了这个用途的效果；察言观色那边看全部技能或 OW_SENSE_MOTIVE_SKILL 指的那列）。例：思维隐匿＝唬骗 +10 标 OW_VS:sense_motive；分神术的察言观色 −4＝全部技能 −4 标 OW_VS:sense_motive。C#：`CreatureRules.SkillRank(w, c, skill, purpose)`、`CreatureRules.PurposeSkillBonus`。
+
+### 困惑
+
+桌面规则（PHB p.212）：困惑的生物（玩家也一样）每次心跳（约一轮）由引擎掷 d%，不跑 statescripts.2da 的脚本：01–10 攻击让它困惑的人（效果的创造者），11–20 照常行动（引擎不插手），21–50 胡言乱语（清掉动作、什么都不做），51–70 跑离让它困惑的人，71–100 攻击最近的生物。创造者不在同区域或已死时，01–10 与 51–70 改成攻击最近的生物。掷出的数留在 OW_CONFUSION_ROLL。没做的：被攻击时自动回打攻击者。经典规则照原版脚本（NW_G0_confuse）。C#：`ForkConfusion`。
+
+### 埋住
+
+桌面规则（SRD 雪崩、塌方；《霜烬》冰山术）：ow_inc 的 OW_Bury(生物, 种类, 磅数) 把生物埋住，它不能移动；每分钟（十轮）受 1d6 非致命伤害，昏迷后每分钟做 DC 15 体质检定，失败受 1d6 致命伤害；醒着时每分钟自动试一次 DC 25 力量检定爬出来。别人用 OW_DigOut(挖的人, 被埋的, 有没有工具) 挖：每次算挖一分钟，徒手清掉挖的人重载量（encumbrance.2da 的 Heavy，按力量）的五倍，有工具加倍，压着的磅数归零就放出来；时间由呼叫的脚本自己排。死亡、离开区域时解除。同一生物再埋一次取较重的磅数。经典规则：倒地一轮、减速一分钟，不算磅数。C#：`ForkBury`。
+
 ## 原版接口的补充
 
 原版就有、以前在 OpenWinter 没有作用的接口。沿用原版名字，不加 ApiLevel。
@@ -220,6 +241,16 @@
 | `OW_FEINT_TAKE10` | 整数：1＝佯攻固定取 10 |
 | `OW_FEINT_COST` | 整数：佯攻花的动作（`TurnEconomy`：1 标准、2 移动、3 迅捷、5 自由），盖过默认（标准；有 fork_maneuver 的 ImprovedFeint 专长为移动） |
 | `OW_SENSE_MOTIVE` | 整数：察言观色加减值。引擎没有察言观色技能：被佯攻者掷 d20＋基本攻击加值＋感知调整值＋这个值（＋模块整数 `OW_SENSE_MOTIVE_SKILL` 指的 skills.2da 列的级数，有设才算） |
+| `OW_VS` | 效果标签前缀：技能加减效果的标签写成 OW_VS:用途（多个用逗号隔开，不分大小写）时，平常的技能级数不算它，只有带同一用途的检定才算（见下「技能检定的用途」） |
+| `OW_STANDUP_COST` | 生物整数：PnP 下倒地后起身花的动作，用 TurnEconomy 的编号（0 或没设＝移动动作，5＝自由动作，3＝迅捷） |
+| `OW_STANDUP_NO_AOO` | 生物整数：1＝PnP 下起身不引发借机攻击（速起之类） |
+| `OW_PRONE_NO_PENALTY` | 生物整数：1＝PnP 下倒地不受罚：自己的近战攻击不 −4，近战打它的也不 +4（远程打它的 −4 照算） |
+| `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
+| `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
+| `OW_NO_DEX_AC` | 效果标签：效果在身上期间，生物对所有人失去敏捷对 AC 的加值（雪盲、目盲之类）；直觉闪避也保不住。两种规则都算。引擎代码可往 `ForkDeniedDex.Hooks` 加自己的判断（例如按自己的标签） |
+| `OW_BURIED` | 效果标签：PnP 下把被埋的生物定在原地的效果；经典下是倒地与减速的效果（见下「埋住」） |
+| `OW_BURIED_KIND` | 生物整数：埋住它的东西，0 雪、1 碎石（其他数字由呼叫者自定） |
+| `OW_BURIED_LEFT` | 生物整数：还压在它身上的磅数，0 或没有＝没被埋 |
 | `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（加它的级数）；没设就不加 |
 | `OW_MINDLESS` | 整数：1＝无智力（不能被佯攻） |
 | `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击） |
@@ -308,7 +339,7 @@
 `OW_PNP_OFF`（模块：关掉的 PnP 子规则，World.PnpRules.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
 `OW_Barred1` `OW_Barred2` `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_DECIPHER_RANKS_` `OW_DISG_APP` `OW_DISG_BODY` `OW_DISG_CHECK` `OW_DISG_COLORS` `OW_DISG_GENDER` `OW_DISG_MODEL`
-`OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS`
+`OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS` `OW_BURIED_AREA`（被埋时所在区域）
 `OW_DRY_CHECK` `OW_DRY_COUNT` `OW_DRY_ROUND` `OW_SEA_AT` `OW_SOAK_AT` `OW_WET_AT` `OW_NATURAL_STR`
 `OW_AIR_COUNT` `OW_AIR_ROUND` `OW_SWIM_BREATH` `OW_SWIM_DROWN` `OW_SWIM_OK` `OW_SWIM_ROUND` `OW_SWIM_UNDER`
 `OW_ExpertiseStep` `OW_PowerAttackStep` `OW_FullRoundActionUsed` `OW_ImmediateActionUsed` `OW_MoveActionUsed`

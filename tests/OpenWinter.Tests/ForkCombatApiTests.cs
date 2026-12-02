@@ -7,6 +7,7 @@ using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Skills;
 using Xunit;
 using Scene = OpenWinter.Tests.ForkManeuversTests.Scene;
 
@@ -480,6 +481,195 @@ public class ForkCombatApiTests
         Assert.Equal(-2, Provoke(s.W.Module));
         s.Classic();
         Assert.Equal(-1, Provoke(s.Pc));
+    }
+
+    // ------------------------------------------------------------------ 113: skill effects for one purpose
+
+    [DataFact]
+    public void ASkillEffectTaggedForAPurposeCountsOnlyInChecksMadeForIt()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        Script(s.W, "t_vs", "void main() { ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectSkillIncrease(SKILL_PERSUADE, 5), \"OW_VS:haggle, sense_motive\"), OBJECT_SELF);"
+            + " ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectSkillDecrease(SKILL_ALL_SKILLS, 4), \"OW_VS:sense_motive\"), GetLocalObject(GetModule(), \"foe\")); }");
+        Script(s.W, "t_vsr", "void main() { SetLocalInt(GetModule(), \"r\", OW_SkillRankFor(OBJECT_SELF, SKILL_PERSUADE, GetLocalString(GetModule(), \"p\"))); }");
+        int plain = CreatureRules.SkillRank(s.W, s.Pc, SkillIds.Persuade);
+        int sense = s.Combat.SenseMotive(foe);
+        s.W.Module.Locals.Objects["foe"] = foe.Id;
+        s.W.Scripts!.Run("t_vs", s.Pc.Id);
+        Assert.Equal(plain, CreatureRules.SkillRank(s.W, s.Pc, SkillIds.Persuade));            // an ordinary check leaves it out
+        Assert.Equal(plain + 5, CreatureRules.SkillRank(s.W, s.Pc, SkillIds.Persuade, "haggle"));
+        Assert.Equal(plain + 5, CreatureRules.SkillRank(s.W, s.Pc, SkillIds.Persuade, "SENSE_MOTIVE"));
+        Assert.Equal(plain, CreatureRules.SkillRank(s.W, s.Pc, SkillIds.Persuade, "search"));
+        int Ask(string purpose)
+        {
+            s.W.Module.Locals.Strings["p"] = purpose;
+            s.W.Scripts!.Run("t_vsr", s.Pc.Id);
+            return s.W.Module.Locals.Ints["r"];
+        }
+        Assert.Equal(plain + 5, Ask("haggle"));
+        Assert.Equal(plain, Ask(""));
+        Assert.Equal(sense - 4, s.Combat.SenseMotive(foe));                                // Distract on the feint's other side
+    }
+
+    // ------------------------------------------------------------------ 114: the confusion table
+
+    sealed class FixedDice(int value) : IDice { public int Roll(int sides) => Math.Min(value, sides); }
+
+    [DataFact]
+    public void AConfusedCreatureRollsTheTabletopTableEachRound()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3f, 0);
+        var other = s.Foe(1.5f, 1f);
+        var conf = new Effect { Type = CombatK.EffectConfused, Creator = s.Pc.Id };
+        foe.Effects.Add(conf);
+        uint? Attacking() => foe.Actions.Count > 0 && foe.Actions[0] is AttackAction a ? a.Target : null;
+        bool Fleeing() => foe.Actions.Count > 0 && foe.Actions[0] is MoveAction { Away: true } m && m.TargetObject == s.Pc.Id;
+
+        s.Combat.Dice = new FixedDice(5);
+        Assert.True(ForkConfusion.Act(s.W, foe));
+        Assert.Equal(s.Pc.Id, Attacking());                                               // 01-10: the one who confused it
+        Assert.Equal(5, foe.Locals.Ints[ForkConfusion.RollLocal]);
+        s.Combat.Dice = new FixedDice(30);
+        Assert.True(ForkConfusion.Act(s.W, foe));
+        Assert.Empty(foe.Actions);                                                        // 21-50: babbles
+        s.Combat.Dice = new FixedDice(60);
+        Assert.True(ForkConfusion.Act(s.W, foe));
+        Assert.True(Fleeing());                                                           // 51-70: flees
+        s.Combat.Dice = new FixedDice(90);
+        Assert.True(ForkConfusion.Act(s.W, foe));
+        Assert.Equal(other.Id, Attacking());                                              // 71-100: the nearest
+        s.Combat.Dice = new FixedDice(15);
+        Assert.True(ForkConfusion.Act(s.W, foe));
+        Assert.Equal(other.Id, Attacking());                                              // 11-20: carries on
+
+        conf.Creator = GameObject.InvalidId;                                              // nobody to attack or flee
+        s.Combat.Dice = new FixedDice(60);
+        ForkConfusion.Act(s.W, foe);
+        Assert.Equal(other.Id, Attacking());
+
+        s.Classic();
+        Assert.False(ForkConfusion.Act(s.W, foe));                                        // the original's script
+    }
+
+    // ------------------------------------------------------------------ 169: conditions that cost the Dexterity bonus
+
+    [DataFact]
+    public void AnEffectTaggedOrAHookCostsTheDexterityBonusEvenWithUncannyDodge()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        foe.Feats.Add(CombatK.FeatUncannyDodge1);                                          // keeps it when caught flat-footed
+        bool Denied() => s.Combat.Rules.Context(s.Pc, foe, null, false, s.Combat.Dice).TargetDeniedDex;
+        Assert.False(Denied());
+        var blind = new Effect { Type = CombatK.EffectDeaf, Tag = ForkDeniedDex.Tag };
+        foe.Effects.Add(blind);
+        Assert.True(Denied());
+        foe.Effects.Remove(blind);
+        Func<World, Creature, bool> hook = (w, c) => c == foe;
+        ForkDeniedDex.Hooks.Add(hook);
+        try { Assert.True(Denied()); }
+        finally { ForkDeniedDex.Hooks.Remove(hook); }
+        Assert.False(Denied());
+    }
+
+    // ------------------------------------------------------------------ 91: prone, getting up, charging through
+
+    [DataFact]
+    public void StandingUpIsAMoveActionThatProvokesUnlessTheCreatureSaysOtherwise()
+    {
+        using var s = new Scene();
+        var near = s.Foe(-1.2f, 0);
+        near.InCombat = true;
+        int Swings() => s.Combat.TryState(near)?.AttacksOfOpportunity ?? 0;
+
+        Assert.Equal(1, ForkProne.StandUp(s.W, s.Pc));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        TurnEconomy.NewRound(s.Pc);
+        s.Combat.TryState(near)!.AttacksOfOpportunity = 0;
+
+        s.Pc.Locals.Ints[ForkProne.NoAoOLocal] = 1;                                       // Kip Up and the like
+        s.Pc.Locals.Ints[ForkProne.StandUpCostLocal] = TurnEconomy.Free;
+        Assert.Equal(0, ForkProne.StandUp(s.W, s.Pc));
+        Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        Assert.Equal(0, Swings());
+        s.Pc.Locals.Ints.Remove(ForkProne.NoAoOLocal);
+        s.Pc.Locals.Ints.Remove(ForkProne.StandUpCostLocal);
+
+        // The knockdown running out is the stand.
+        Script(s.W, "t_down", "void main() { ApplyEffectToObject(DURATION_TYPE_TEMPORARY, EffectKnockdown(), OBJECT_SELF, 1.0); }");
+        s.W.Scripts!.Run("t_down", s.Pc.Id);
+        Assert.True(ForkProne.Prone(s.Pc));
+        Assert.Equal(-1, ForkProne.StandUp(s.W, s.Pc));                                   // still down
+        for (int i = 0; i < 15; i++) s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        Assert.Equal(1, Swings());
+
+        s.Classic();
+        TurnEconomy.NewRound(s.Pc);
+        Assert.Equal(-1, ForkProne.StandUp(s.W, s.Pc));
+        Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+    }
+
+    [DataFact]
+    public void AProneFighterTakesFourOffItsMeleeAttacksUnlessItFightsWellFromTheGround()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Mine() => rules.SituationAttackModifier(rules.Context(s.Pc, foe, null, false, s.Combat.Dice));
+        int Theirs() => rules.SituationAttackModifier(rules.Context(foe, s.Pc, null, false, s.Combat.Dice));
+        int mine = Mine(), theirs = Theirs();
+        var down = new Effect { Type = CombatK.EffectKnockdown };
+        s.Pc.Effects.Add(down);
+        Assert.Equal(mine - 4, Mine());
+        Assert.Equal(theirs + 4, Theirs());
+        s.Pc.Locals.Ints[ForkProne.NoPenaltyLocal] = 1;
+        Assert.Equal(mine, Mine());
+        Assert.Equal(theirs, Theirs());
+        s.Classic();                                                                      // the classic rules: the original's +4 only
+        Assert.Equal(mine, Mine());
+        Assert.Equal(theirs + 4, Theirs());
+    }
+
+    // ------------------------------------------------------------------ 125: buried
+
+    [DataFact]
+    public void ABuriedCreatureSuffocatesSlowlyAndIsDugOutByWeightClassicKnocksItDown()
+    {
+        using var s = new Scene();
+        var buried = s.Spawn(2, 0);
+        buried.MaxHitPoints = buried.CurrentHitPoints = 8;
+        Assert.True(ForkBury.Bury(s.W, buried, ForkBury.Snow, 1000));
+        Assert.True(ForkBury.Buried(buried));
+        Assert.Contains(buried.Effects, e => e.Tag == ForkBury.Tag);
+        s.Combat.Dice = new FixedDice(3);                                                  // every die a 3: no check passes
+        Assert.True(ForkBury.Minute(s.W, buried));
+        Assert.Equal(3, Nonlethal.Of(buried));
+        ForkBury.Minute(s.W, buried);
+        ForkBury.Minute(s.W, buried);                                                       // 9 nonlethal over 8 hit points: out cold
+        Assert.Equal(8, HitPoints.Current(buried));
+        Assert.True(ForkBury.Minute(s.W, buried));                                          // unconscious: Constitution DC 15 failed, 1d6
+        Assert.Equal(5, HitPoints.Current(buried));
+
+        int hands = ForkBury.DigPounds(s.W, s.Pc, false);
+        Assert.True(hands > 0);
+        Assert.Equal(2 * hands, ForkBury.DigPounds(s.W, s.Pc, true));
+        var friend = s.Spawn(-2, 0);
+        ForkBury.Bury(s.W, friend, ForkBury.Rubble, 3 * hands);
+        Assert.Equal(2 * hands, ForkBury.Dig(s.W, s.Pc, friend, false));
+        Assert.Equal(0, ForkBury.Dig(s.W, s.Pc, friend, true));
+        Assert.False(ForkBury.Buried(friend));
+        Assert.DoesNotContain(friend.Effects, e => e.Tag == ForkBury.Tag);
+        Assert.Equal(-1, ForkBury.Dig(s.W, s.Pc, friend, true));
+
+        s.Classic();
+        var other = s.Spawn(0, 2);
+        Assert.True(ForkBury.Bury(s.W, other, ForkBury.Snow, 1000));
+        Assert.False(ForkBury.Buried(other));
+        Assert.Contains(other.Effects, e => e.Type == CombatK.EffectKnockdown);
     }
 
     // ------------------------------------------------------------------ 152: next attack only; a feat's level and uses

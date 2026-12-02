@@ -48,7 +48,8 @@ public sealed partial class CombatSystem
         var ground = CreatureRules.GroundFor(_world, c);
         float step = CreatureRules.LedgeStep(c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
-        if (ForkTerrain.Crosses(_world, c, t.Position)) return false;
+        int through = c.Locals.Ints.GetValueOrDefault(ForkProne.ChargeThroughLocal);
+        if ((through & 1) == 0 && ForkTerrain.Crosses(_world, c, t.Position)) return false;
         var near = new List<Creature>();
         float length = Vector3.Distance(c.Position, t.Position);
         for (float at = 0; at <= length; at += 0.5f)
@@ -56,7 +57,8 @@ public sealed partial class CombatSystem
             near.Clear();
             c.Area!.CreatureGrid.Near(Vector3.Lerp(c.Position, t.Position, length <= 0 ? 0 : at / length), 0.6f, near);
             foreach (var other in near)
-                if (other != c && other != t && !other.IsDead && !CreatureRules.IsHelpless(other)) return false;
+                if (other != c && other != t && !other.IsDead && !CreatureRules.IsHelpless(other)
+                    && !((through & 2) != 0 && !_world.Factions.IsEnemyOf(c, other))) return false;
         }
         return true;
     }

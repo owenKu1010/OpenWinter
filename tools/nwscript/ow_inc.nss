@@ -60,6 +60,20 @@ int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBon
 // Returns how many do; 0 none (or the old engine), -1 classic rules (nothing happens), -2 not a creature.
 int OW_ProvokeAoO(object oTarget);
 
+// oCreature's rank in nSkill for a check made for sPurpose: skill effects tagged "OW_VS:<purpose>" count only in such
+// checks (Conceal Thoughts' +10 Bluff against "sense_motive"). -1 it can't use the skill; 0 on the old engine (use GetSkillRank).
+int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose);
+
+// Buries oCreature under nPounds of snow (nKind 0) or rubble (1): it can't move, takes 1d6 nonlethal damage a minute and,
+// once unconscious, makes a DC 15 Constitution check each minute or takes 1d6; awake, it tries a DC 25 Strength check each
+// minute to get out. The pounds left are on its local int OW_BURIED_LEFT. Classic rules: knocked down a round, slowed a minute.
+// 1 done, 0 it can't be (or the old engine).
+int OW_Bury(object oCreature, int nKind, int nPounds);
+
+// oDigger spends a minute digging oBuried out: five times its heavy load cleared, twice with tools (bTools). The pounds
+// still over oBuried, 0 it is free, -1 it isn't buried or oDigger can't dig.
+int OW_DigOut(object oDigger, object oBuried, int bTools = FALSE);
+
 // The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
@@ -367,6 +381,15 @@ int OW_ProvokeAoO(object oTarget)
 {
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "ProvokeAoO");
+    return NWNXPopInt();
+}
+
+int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSkill);
+    NWNXPushString(sPurpose);
+    NWNXCall("NWNX_OpenWinter", "SkillRankFor");
     return NWNXPopInt();
 }
 
@@ -688,5 +711,23 @@ int OW_StatusClear(object oCreature, string sId = "")
     NWNXPushObject(oCreature);
     NWNXPushString(sId);
     NWNXCall("NWNX_OpenWinter", "StatusClear");
+    return NWNXPopInt();
+}
+
+int OW_Bury(object oCreature, int nKind, int nPounds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nPounds);
+    NWNXCall("NWNX_OpenWinter", "Bury");
+    return NWNXPopInt();
+}
+
+int OW_DigOut(object oDigger, object oBuried, int bTools = FALSE)
+{
+    NWNXPushObject(oDigger);
+    NWNXPushObject(oBuried);
+    NWNXPushInt(bTools);
+    NWNXCall("NWNX_OpenWinter", "DigOut");
     return NWNXPopInt();
 }

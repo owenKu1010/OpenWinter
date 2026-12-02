@@ -20,7 +20,7 @@ namespace OpenWinter.Game.Combat;
 public sealed partial class CombatSystem
 {
     public const string FeintBonusLocal = "OW_FEINT_BONUS", FeintTakeTenLocal = "OW_FEINT_TAKE10", FeintCostLocal = "OW_FEINT_COST",
-        SenseMotiveLocal = "OW_SENSE_MOTIVE", SenseMotiveSkillVariable = "OW_SENSE_MOTIVE_SKILL", MindlessLocal = "OW_MINDLESS";
+        SenseMotivePurpose = "sense_motive", SenseMotiveLocal = "OW_SENSE_MOTIVE", SenseMotiveSkillVariable = "OW_SENSE_MOTIVE_SKILL", MindlessLocal = "OW_MINDLESS";
 
     /// <summary>The penalty to feint <paramref name="target"/>: 0, −4 or −8; null when it can't be feinted at all.</summary>
     public int? FeintPenalty(Creature target)
@@ -42,7 +42,8 @@ public sealed partial class CombatSystem
             + target.Locals.Ints.GetValueOrDefault(SenseMotiveLocal);
         int skill = _world.Module.Locals.Ints.GetValueOrDefault(SenseMotiveSkillVariable, -1);
         if (skill >= 0) total += Math.Max(0, CreatureRules.SkillRank(_world, target, skill, baseOnly: true));
-        return total;
+        // Effects tagged for this contest (request 113): Distract's -4 and the like.
+        return total + CreatureRules.PurposeSkillBonus(_world, target, skill >= 0 ? skill : NwRules.SkillAll, SenseMotivePurpose);
     }
 
     /// <summary>What a feint costs <paramref name="c"/> (TurnEconomy).</summary>
@@ -61,7 +62,7 @@ public sealed partial class CombatSystem
     {
         if (FeintPenalty(target) is not { } penalty) { ForkManeuvers.Tell(_world, c, "The target can't be feinted."); return false; }
         bool ten = takeTen ?? c.Locals.Ints.GetValueOrDefault(FeintTakeTenLocal) == 1;
-        int bluff = Math.Max(0, CreatureRules.SkillRank(_world, c, SkillIds.Bluff));
+        int bluff = Math.Max(0, CreatureRules.SkillRank(_world, c, SkillIds.Bluff, SenseMotivePurpose));
         int die = ten ? 10 : Dice.Roll(20), mine = die + bluff + penalty + c.Locals.Ints.GetValueOrDefault(FeintBonusLocal);
         int theirDie = Dice.Roll(20), theirs = theirDie + SenseMotive(target);
         bool won = mine > theirs || (mine == theirs && bluff > SenseMotive(target));

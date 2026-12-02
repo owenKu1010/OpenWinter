@@ -477,6 +477,7 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Disappear && e.DurationType == k.Temporary && !target.IsDestroyed)
             Notify("appear", target, new { animation = e.Ints[0] });
         Unlock(k, e, target);
+        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master
