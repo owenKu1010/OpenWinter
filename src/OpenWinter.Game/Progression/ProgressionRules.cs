@@ -504,7 +504,9 @@ public static partial class ProgressionRules
                 foreach (int archv in ArchvSpellbook.LevelUpSpellsOfLevel(w, level)) yield return archv;
                 yield break;
             }
-            foreach (int prc in PrcSpellLists.SpellsOfLevel(w, cls, level)) yield return prc;
+            var differs = Spells.ForkSpellLevels.ForClass(w, cls);
+            foreach (int prc in PrcSpellLists.SpellsOfLevel(w, cls, level)) if (differs == null || !differs.ContainsKey(prc)) yield return prc;
+            if (differs != null) foreach (var (added, at) in differs) if (at == level) yield return added;
             yield break;
         }
         var spells = w.Resources.TwoDA("spells");
@@ -516,10 +518,11 @@ public static partial class ProgressionRules
             int opp = schools.GetInt(school, "Opposition", -1);
             if (opp >= 0) banned = schools.Get(opp, "Letter");
         }
+        var pnp = Spells.ForkSpellLevels.ForClass(w, cls);
         for (int s = 0; s < spells.RowCount; s++)
         {
-            var v = spells.Get(s, ci);
-            if (v.Length == 0 || !int.TryParse(v, out int l) || l != level) continue;
+            if (pnp != null && pnp.TryGetValue(s, out int l)) { if (l != level) continue; }
+            else if (!int.TryParse(spells.Get(s, ci), out l) || l != level) continue;
             if (spells.Get(s, "Label").Length == 0) continue;
             if (banned.Length > 0 && string.Equals(spells.Get(s, "School"), banned, StringComparison.OrdinalIgnoreCase)) continue;
             yield return s;

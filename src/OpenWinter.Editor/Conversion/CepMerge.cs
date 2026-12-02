@@ -186,12 +186,67 @@ public static class CepMerge
         return Encoding.Latin1.GetBytes(text.ToString());
     }
 
-    /// <summary>Nothing but the label is filled in (a lone 0 counts as nothing): a row kept only to hold its number.</summary>
-    static bool Placeholder(string[] row, int label)
+    /// <summary>
+    /// Nothing but the label is filled in (a lone 0 counts as nothing): a row kept only to hold its number.
+    /// With no label either, flags left at 1 count as nothing too (PRC8's reserved feats keep ReqAction at 1).
+    /// </summary>
+    static bool Placeholder(string[] row, int label, bool labelled)
     {
+        bool unnamed = labelled && row[label] == Blank;
         for (int i = 0; i < row.Length; i++)
-            if (i != label && row[i] != Blank && row[i] != "0") return false;
+            if (i != label && row[i] != Blank && row[i] != "0" && !(unnamed && row[i] == "1")) return false;
         return true;
+    }
+
+    /// <summary>A list whose row numbers nobody refers to: the feats a class or race has, what a class requires.</summary>
+    public static bool IsList(string table) =>
+        new[] { "cls_feat_", "race_feat_", "cls_pres_" }.Any(p => table.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A list (<see cref="IsList"/>) of both sides: the rules' rows as they are, then what the module added to
+    /// the game's list and the rules do not have, wherever it stood. A feat (or requirement) both have is the
+    /// rules' row, unless only the module changed it.
+    /// </summary>
+    public static byte[] MergeList(byte[] baseTable, byte[] module, byte[] rules, out int conflicts)
+    {
+        conflicts = 0;
+        Table b = Parse(baseTable), m = Parse(module), r = Parse(rules);
+        int width = r.Columns.Count, feat = r.Column("FeatIndex");
+        bool Label(int c) => c == r.Column("FeatLabel") || c == r.Column("Label");
+        string[] Wide(Table t, string[] row) => r.Columns.Select(c => t.Column(c) is >= 0 and var at ? row[at] : Blank).ToArray();
+        string Data(string[] row) => string.Join('\t', row.Where((_, c) => !Label(c)));
+        string Key(string[] row) => feat >= 0 ? row[feat] : Data(row);
+        Dictionary<string, (string[] Row, int At)> Index(Table t)
+        {
+            var index = new Dictionary<string, (string[], int)>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < t.Rows.Count; i++)
+            {
+                var row = Wide(t, t.Rows[i]);
+                index.TryAdd(Key(row), (row, i));
+            }
+            return index;
+        }
+        var start = Index(b);
+        var ours = Index(r);
+        var merged = new Table { Default = r.Default ?? m.Default };
+        merged.Columns.AddRange(r.Columns);
+        merged.Rows.AddRange(r.Rows);
+        foreach (var (key, (row, _)) in Index(m))
+        {
+            if (row.Where((_, c) => !Label(c)).All(c => c == Blank) || (feat >= 0 && row[feat] == Blank)) continue;
+            bool was = start.TryGetValue(key, out var before);
+            if (was && Data(before.Row) == Data(row)) continue;
+            if (!ours.TryGetValue(key, out var own))
+            {
+                // One the game has and the rules took out stays out.
+                if (!was) merged.Rows.Add(row);
+                continue;
+            }
+            if (Data(own.Row) == Data(row)) continue;
+            if (was && Data(before.Row) == Data(own.Row)) merged.Rows[own.At] = row;
+            else conflicts++;
+        }
+        return Write(merged);
     }
 
     /// <summary>
@@ -224,6 +279,7 @@ public static class CepMerge
         }
 
         int label = merged.Columns.FindIndex(c => c.Equals("Label", StringComparison.OrdinalIgnoreCase));
+        bool labelled = label >= 0;
         if (label < 0) label = 0;
         int count = Math.Max(m.Rows.Count, r.Rows.Count);
         for (int i = 0; i < count; i++)
@@ -250,14 +306,29 @@ public static class CepMerge
                 continue;
             }
             string[] wideM = Spread(mine, inM), wideR = Spread(theirs, inR);
-            if (Placeholder(wideR, label) && !Placeholder(wideM, label)) merged.Rows.Add(wideM);
+            if (Placeholder(wideR, label, labelled) && !Placeholder(wideM, label, labelled)) merged.Rows.Add(wideM);
             else
             {
-                if (!Placeholder(wideM, label) && !wideM.AsSpan().SequenceEqual(wideR)) lostRows++;
+                if (!Placeholder(wideM, label, labelled) && !wideM.AsSpan().SequenceEqual(wideR)) lostRows++;
                 merged.Rows.Add(wideR);
             }
         }
         return Write(merged);
+    }
+
+    /// <summary>How many different rows the first table has that the second has nowhere.</summary>
+    static int OnlyIn(byte[] table, byte[] other)
+    {
+        HashSet<string> Rows(byte[] t)
+        {
+            var parsed = Parse(t);
+            int feat = parsed.Column("FeatIndex");
+            return parsed.Rows.Select(r => feat >= 0 ? r[feat] : string.Join('\t', r)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        var rows = Rows(table);
+        rows.ExceptWith(Rows(other));
+        rows.Remove(Blank);
+        return rows.Count;
     }
 
     // ---- the hak of merged tables ----
@@ -327,7 +398,15 @@ public static class CepMerge
                     start = baseTable(table);
                 }
                 if (module == null || module.AsSpan().SequenceEqual(rule)) continue;
-                result.Add(table, TwoDa, MergeTable(start, module, rule, out int c, out int l));
+                int c, l = 0;
+                if (!IsList(table)) result.Add(table, TwoDa, MergeTable(start, module, rule, out c, out l));
+                else if (start != null) result.Add(table, TwoDa, MergeList(start, module, rule, out c));
+                else
+                {
+                    // Not a list of the game's: both made a race or class of this name, and the rules' is the one in play.
+                    lost += OnlyIn(module, rule);
+                    continue;
+                }
                 tables.Add(table);
                 conflicts += c;
                 lost += l;

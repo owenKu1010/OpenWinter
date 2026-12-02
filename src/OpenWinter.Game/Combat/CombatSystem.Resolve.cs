@@ -65,6 +65,12 @@ public sealed partial class CombatSystem
         }
         bool hit = RollToHit();
         if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
+        if (!hit && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
+        {
+            o.AttackBonus += after;
+            hit = true;
+        }
 
         if (hit && tc != null && !a.TargetDeniedDex && !tState.EpicDodgeUsed && HasFeat(tc, CombatK.FeatEpicDodge))
         {
@@ -85,6 +91,7 @@ public sealed partial class CombatSystem
             }
         }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
+        if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
@@ -132,8 +139,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
-        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
+        Engage(att, t);
+        if (tc != null) Engage(tc, att);
         BreakConcealingEffects(att);
         // OnPhysicalAttacked comes with the swing, before any damage lands (so it fires for a killing blow too).
         TellAttacked(att, t);
@@ -154,7 +161,7 @@ public sealed partial class CombatSystem
             // The swing is seen now (animation, sounds); the blow lands later.
             o.Pending = true;
             Report(o);
-            _world.After(impactDelay, () => Impact(o, hit, riposte));
+            _world.AfterAction(impactDelay, () => Impact(o, hit, riposte));
             return o;
         }
         Impact(o, hit, riposte);
@@ -214,7 +221,7 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0 && !att.IsDead)
                 {
                     State(att).LastHostile = _world.Time;
-                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+                    Engage(att, t);
                 }
             }
             if (!o.Killed && tc != null && !IsNetThrow(a))
@@ -278,8 +285,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
-        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
+        Engage(att, t);
+        if (t is Creature struck) Engage(struck, att);
         BreakConcealingEffects(att);
         TellAttacked(att, t);
         // The original says who was killed (after the experience it gives) before it prints the attack.
@@ -288,7 +295,7 @@ public sealed partial class CombatSystem
         o.Killed = HitPoints.IsDead(t);
         if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
         // Floated over the attacker for its player, not written to the chat window (parity/visual scene coupdegrace).
-        if (att is { IsPC: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
+        if (att is { HasPlayer: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
         AttackResolved?.Invoke(o);
         return o;

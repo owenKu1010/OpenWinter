@@ -123,7 +123,7 @@ public sealed class ForkFlight : IWorldSystem
     public static float? VerticalRate(Creature c, bool up)
     {
         if (!IsAloft(c)) return null;
-        if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FallRate;
+        if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FeatherFalls(c) ? FeatherRate : FallRate;
         float level = Int(c, SpeedLocal) * MetresPerFoot / (float)RoundSeconds;
         return Math.Max(0.25f, level * (up ? Maneuver(c) == Perfect ? 1f : 0.5f : 2f));
     }
@@ -322,8 +322,20 @@ public sealed class ForkFlight : IWorldSystem
         return wingsHold ? Math.Min(1, dice) : dice;
     }
 
+    /// <summary>An effect with this tag (feather fall, request 145): the creature comes down at 60 feet a round and takes no damage from the fall.</summary>
+    public const string FeatherTag = "OW_FEATHER_FALL";
+    const float FeatherRate = 60 / 10f / (float)RoundSeconds;   // heights are kept at a tenth of the feet (CruiseHeight)
+
+    public static bool FeatherFalls(Creature c) => c.Effects.Any(e => e.Tag == FeatherTag);
+
     void HitGround(Creature c, Flight f)
     {
+        if (FeatherFalls(c))
+        {
+            Settle(c);
+            if (!c.IsDead && f.FellFrom > 0) Say(c, "You float gently to the ground.");
+            return;
+        }
         int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Int(c, GlideLocal) > 0 && !IsBound(c) && c.LoadStage <= 0);
         Settle(c);
         if (dice <= 0 || c.IsDead) return;

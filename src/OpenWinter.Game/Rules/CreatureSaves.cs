@@ -207,6 +207,12 @@ public static partial class CreatureRules
             ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} 重掷 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
+        if (!ok && roll != 1 && target is Creature insight && ForkOnceBonus.TakeAfter(w, insight, ForkOnceBonus.Save, dc - roll - bonus) is var after and > 0)
+        {
+            bonus += after;
+            ok = true;
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         return ok ? SaveSucceeded : SaveFailed;
     }
@@ -233,7 +239,7 @@ public static partial class CreatureRules
     static void Feedback(World w, GameObject target, GameObject? versus, string text)
     {
         if (w.Output == null) return;
-        if (target is Creature { IsPC: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SavingThrow);
-        if (versus is Creature { IsPC: true } other && other != target) w.Output.SendFeedback(other, text, FeedbackKind.SavingThrow);
+        if (target is Creature { HasPlayer: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SavingThrow);
+        if (versus is Creature { HasPlayer: true } other && other != target) w.Output.SendFeedback(other, text, FeedbackKind.SavingThrow);
     }
 }

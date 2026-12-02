@@ -20,7 +20,7 @@ public static class Movement
     /// <summary>
     /// The speed a creature moves at now (m/s): its creaturespeed.2da rate times the effects' factor
     /// (CreatureRules.MovementSpeedFactor), times swimming's and the race's own (CreatureRules.RaceSpeedFactor). Slowed creatures can't run (measured: a slowed runner moves at a
-    /// quarter of its run speed); nor can EffectForceWalk or dazed ones, nor ones that asked to walk.
+    /// quarter of its run speed); nor can EffectForceWalk or dazed ones, nor ones that asked to walk, nor (tabletop rules) fatigued ones.
     /// <para>Movement stages (ruleset MOVEMENT_STAGE_PENALTY_*): stealth mode costs one, detect mode one more (not with
     /// Keen Sense), a player's load one (encumbered) or two (overloaded), and they add up. Stage 0 runs, stage 1 walks
     /// and each further stage halves the walk, with no rounding: a player runs at 4, encumbered or in stealth walks at 2,
@@ -33,7 +33,8 @@ public static class Movement
         float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * (Rules.CreatureRules.IsBurrowing(c)
             ? Rules.CreatureRules.BurrowSpeedFactor(world, c)
             : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
-        bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
+        bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed)
+            || Rules.ForkRunGate.Walks(world, c);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;
         float speed = (stage == 0 ? c.RunRate : c.WalkRate * MathF.Pow(0.5f, stage - 1)) * factor;
@@ -47,6 +48,9 @@ public static class Movement
     public static void Step(World world, Creature c, float dt)
     {
         if (c.Area == null) return;
+        // Held by a gate (World.ActGates): it stays where it is and keeps its path.
+        if (world.ActGates.Holds(c)) return;
+        using var acting = world.Acting(c);
         if (Rules.CreatureRules.StepAltitude(c, dt, world)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
@@ -88,7 +92,7 @@ public static class Movement
                 {
                     var to = length >= dist ? new Vector3(goal.X, goal.Y, p.Z) : p;
                     var blocking = PersonalSpace.Step(world, c, to);
-                    if (blocking is { IsPC: true } && !c.IsPC)
+                    if (blocking is { HasPlayer: true } && !c.HasPlayer)
                     {
                         // Nobody pushes a player, and the original's creatures went round one that came their way
                         // (summondoor): plan again round where she is now rather than give the move up.

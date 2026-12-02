@@ -53,7 +53,7 @@ public static class FiveFootStep
         }
         if (why != null)
         {
-            if (c.IsPC) w.Output?.SendMessage(c, why);
+            if (c.HasPlayer) w.Output?.SendMessage(c, why);
             return false;
         }
         if (w.Time - c.StepRoundStart >= Round) { c.StepRoundStart = w.Time; c.StepsThisRound = 0; }

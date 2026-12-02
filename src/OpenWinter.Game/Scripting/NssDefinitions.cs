@@ -25,6 +25,8 @@ public sealed class NssDefinitions
     public readonly Dictionary<string, (NssType Type, string Value)> Constants = new(StringComparer.Ordinal);
     /// <summary>Engine structure names by index (effect, event, location, ...).</summary>
     public readonly List<string> EngineStructures = new();
+    /// <summary>The nwscript.nss line (from 1) each function and constant is declared on.</summary>
+    public readonly Dictionary<string, int> Lines = new(StringComparer.Ordinal);
 
     static readonly Regex Define = new(@"^#define\s+ENGINE_STRUCTURE_(\d+)\s+(\w+)", RegexOptions.Compiled);
     static readonly Regex Function = new(@"^\s*(\w+)\s+(\w+)\s*\(([^)]*)\)\s*;", RegexOptions.Compiled);
@@ -34,8 +36,10 @@ public sealed class NssDefinitions
     {
         var d = new NssDefinitions();
         var structs = new SortedDictionary<int, string>();
+        int number = 0;
         foreach (var raw in source.Replace("\r", "").Split('\n'))
         {
+            number++;
             var line = StripComment(raw);
             if (line.Length == 0) continue;
             var m = Define.Match(line);
@@ -54,11 +58,15 @@ public sealed class NssDefinitions
                 var f = new NssFunction(d.Functions.Count, m.Groups[2].Value, ret, ps.ToArray());
                 d.Functions.Add(f);
                 d.ByName.TryAdd(f.Name, f);
+                d.Lines.TryAdd(f.Name, number);
                 continue;
             }
             m = Constant.Match(line);
             if (m.Success && TryType(m.Groups[1].Value, out var ct))
+            {
                 d.Constants.TryAdd(m.Groups[2].Value, (ct, m.Groups[3].Value));
+                d.Lines.TryAdd(m.Groups[2].Value, number);
+            }
         }
         d.EngineStructures.AddRange(structs.Values);
         return d;

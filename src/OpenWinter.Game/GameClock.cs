@@ -64,6 +64,18 @@ public sealed class GameClock
     }
 
     /// <summary>
+    /// Takes up another calendar's day and time of day (in hours, with the fraction) when that is later than this
+    /// one's: a campaign's time going on in its next module (request 158). False: this one was already as late.
+    /// </summary>
+    public bool ContinueFrom(long day, double hourOfDay)
+    {
+        long ms = (long)(Math.Clamp(hourOfDay, 0, 24) * HourMs);
+        if (day * 24 * HourMs + ms <= TotalMs) return false;
+        SetDayAndTime(day, ms);
+        return true;
+    }
+
+    /// <summary>
     /// SetTime: overflowing fields carry into the next (milliseconds, seconds and minutes by the usual
     /// 1000/60/60, then minutes past the hour's MinutesPerHour), and a time of day earlier than now
     /// moves to the next day. The clock never goes back; negative values change nothing.
