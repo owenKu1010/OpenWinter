@@ -183,10 +183,12 @@ public static class LevelUpRequests
         if (!c.IsPC)
         {
             LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, ch.Class));
+            Combat.ForkFavored.LevelTaken(w, c, ch.Class);
             return new List<RuleError>();
         }
         LevelApplier.Apply(w, c, ch, plan, die);
         ForkLanguages.Offer(w, c);
+        Combat.ForkFavored.LevelTaken(w, c, ch.Class);
         // The original writes nothing in the chat for a level taken (levelup scene).
         if (c.IsPC)
         {

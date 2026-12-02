@@ -141,7 +141,12 @@ public sealed partial class SpellSystem : IWorldSystem
         var outerCast = _running;
         _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical);
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
-        try { _world.Scripts.Run(script, caster.Id, ctx); }
+        try
+        {
+            // Turn Undead under the tabletop rules: the engine turns, the PRC script stays for what it doesn't cover.
+            if (Combat.ForkTurning.Handles(_world, caster, info)) _world.System<Combat.ForkTurning>().Turn((Creature)caster);
+            else _world.Scripts.Run(script, caster.Id, ctx);
+        }
         finally
         {
             _running = outerCast; ImpactMeta = outer; ImpactEmitter = outerEmitter; shown?.Dispose(); locals?.ForEach(l => l.Dispose());

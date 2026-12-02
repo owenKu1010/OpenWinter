@@ -62,7 +62,7 @@ public static class ForkClassRules
     {
         if (target is not Creature || skill < 0) return 0;
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
-        return FoeTotal(w, c, target, (t, i) => t.Get(i, "Skills").Split(',').Contains(label, StringComparer.OrdinalIgnoreCase));
+        return ForkFavored.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
     }
 
     /// <summary>
@@ -71,6 +71,9 @@ public static class ForkClassRules
     /// </summary>
     public static int FoeSpellPenBonus(World w, Creature c, GameObject? target) =>
         FoeTotal(w, c, target, (_, _) => true, "SpellPen");
+    /// <summary>The part of it fork_foe.2da gives.</summary>
+    public static int TableSkillBonus(World w, Creature c, GameObject? target, string label) =>
+        FoeTotal(w, c, target, (t, i) => t.Get(i, "Skills").Split(',').Contains(label, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>The weapon damage bonus against this creature; the caller has ruled out targets immune to criticals.</summary>
     public static int FoeDamageBonus(World w, Creature c, GameObject target, bool ranged, float distance) =>

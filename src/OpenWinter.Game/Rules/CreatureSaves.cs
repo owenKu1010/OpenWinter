@@ -294,6 +294,7 @@ public static partial class CreatureRules
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;
         rank += ForkLuck.TakeLuck(w, c, ForkLuck.Skill);   // request 100
+        if (versus != c) rank += Combat.ForkClassRules.FoeSkillBonus(w, c, versus, skill);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         var skills = w.Resources.TwoDA("skills");

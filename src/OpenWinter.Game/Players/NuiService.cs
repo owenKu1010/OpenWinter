@@ -175,7 +175,10 @@ public sealed class NuiService : IWorldSystem
     public void HandleEvent(Creature player, int token, string eventType, string element, int arrayIndex, JsonValue? payload)
     {
         if (Get(player, token) is not { } w) return;
-        RunEvent(w, eventType, element, arrayIndex, payload?.Node);
+        if (w.Id == Combat.ForkFavored.WindowId) Combat.ForkFavored.Clicked(_world, player, eventType, element);
+        if (w.Id == Combat.ForkTurning.WindowId) Combat.ForkTurning.Clicked(_world, player, eventType, element);
+        if (w.Id == Skills.ForkSurvival.WindowId) Skills.ForkSurvival.Clicked(_world, player, eventType, element);
+        else RunEvent(w, eventType, element, arrayIndex, payload?.Node);
         if (eventType == "close" && Get(player, token) is { } still) _windows[player.Id].Remove(still);
     }
 

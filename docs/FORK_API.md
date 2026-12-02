@@ -1527,6 +1527,16 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_SIGIL_MAZE` `OW_SIGIL_FREE` | 生物，整数（脚本写）：`OW_SIGIL_MAZE` 把印记城里的这个生物丢进迷宫；`OW_SIGIL_FREE` 把迷宫里的放回印记城入口（`owp_sigil` 的 `OW_SIGIL_ENTRY`）。在迷宫里施放 spells.2da 标签为 Wish／Miracle 的法术也放出来。引擎在生物身上记 `OW_SIGIL_MAZED`＝迷宫区域编号 |
 | `OW_SIGIL_MAZE_AREA` | 区域，整数：痛苦女士的迷宫。每次照蓝图 `owp_sig_maze` 另建一张（CreateArea），只关一人，放出后空了就拆掉；也带 `PRC_DISABLE_TELEPORTATION_IN_AREA`=3。见 `ForkSigil.Maze` |
 | `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |
+| `OW_TRACK_GROUND` | 触发器或区域：追踪的地面难度（5 极软、10 软、15 结实、20 坚硬）；没标就照地形猜（PnP） |
+| `OW_TRACK_FOG` | 触发器或区域：1＝有雾，看踪迹 +3（PnP） |
+| `OW_MOONLESS` | 区域：1＝夜里无月或阴天，看踪迹 +6 而不是 +3（PnP） |
+| `OW_FALSE_ODOUR` | 触发器或区域：1＝有盖过一切的假气味，气味追踪的基准难度 20（PnP） |
+| `OW_PLANE` | 区域：1＝异位面，位面知识 5 级帮助生存检定（PnP） |
+| `OW_NO_TRACE` | 生物变量或效果标签：不留足迹也不留气味（无迹可寻法术一类）（PnP） |
+| `OW_TRACK_SIZE` | 生物：追踪用的体型，1 超微型到 9 超巨型，5 中型（PnP） |
+| `OW_FAVORED` | 游侠（字符串）：每五级一次的宿敌加值给了哪些专长，逗号分隔，依次排列（PnP） |
+| `OW_FAVORED_KIND` | 游侠：外界异类宿敌（专长 281）的亚种，1 气 2 土 4 火 8 水 16 善良 32 邪恶 64 守序 128 混乱 256 本土（PnP） |
+| `OW_REBUKES` | 中立牧师：1＝震慑不死，2＝驱散不死；没设时玩家第一次用会弹窗口选，设了就不再问（PnP） |
 | `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
 | `OW_ITEM_CL` | 物品：物品自己的施法者等级（`ItemSpellInfo` 的 ItemCasterLevel） |
 | `OW_DETECT_THICK` | 区域或模块，浮点：多厚的墙（米）挡住侦测类法术；0＝任何墙都挡 |
@@ -1654,6 +1664,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 `OW_TRACE`（区域、生物、物品的字符串：最近的事，一行一条，ForkTraces.cs）
 职业面板（`ClassPanels.*.cs`）只读、由 A 线职业脚本写的变量：`OW_DET`（侦测类法术的结果：`OW_DET<法术>N`＝几项＋1，`OW_DET<法术>_<i>` 各项名称；ClassPanels.Divine.cs） `OW_WC_RECK`（战之歌者无反顾点数＋1，`zh_cl_wc_rview`） `OW_UNTIL_REST_DK`（龙之邻经典规则今天已休息） `OW_UNTIL_REST_DKCHAT` `OW_UNTIL_REST_DKTASK` `OW_UNTIL_REST_DKGIFT` `OW_UNTIL_REST_DKPLANE`（龙之邻今天已交谈、领差事、送礼、问位面；ClassPanels.Dragonkith.cs）
 盗法者（ClassPanels.Spellthief.cs，盗法者脚本写）：`OW_STH_MODE` `OW_STH_WANT` `OW_STH_ENERGY`（偷取方式、想偷的法术、先偷的能量） `OW_STH_FUEL` `OW_STH_NOABSORB` `OW_STH_FX_END` `OW_STH_FX_SPELL`（偷来的法术效果到期时间与法术） `OW_STH_RES_END` `OW_STH_RES_TYPE` `OW_STH_RES_AMOUNT`（偷来的抗力） `OW_STH_SR_END` `OW_STH_SR_AMOUNT`（偷来的法术抗力） `OW_STH_SIGHT_END`（秘法视觉到期） `OW_STH_N` `OW_STH_`（窃得法术几份，各份 `OW_STH_<i>_<栏>`）
+`OW_TURNED` `OW_COWER` `OW_COMMANDED`（效果标签：被驱散、畏缩、被控制，`Combat/ForkTurning.cs`） `OW_FORECAST_AT`（上次预测天气的游戏时间，浮点）
+NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（生存的用途）；区域天气 `AreaEnvironment.Forecast`（预报好的天气，`WeatherSystem.Roll` 依序取用）
 
 ## 资料表
 
@@ -1682,6 +1694,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
 | `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
 | `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen GoodEvil LawChaos | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加）；GoodEvil／LawChaos（可省）＝目标要是哪种阵营，写字母 G、N、E（L、N、C），可写几个，空或 `****` 不限（神圣驱魔师的邪恶异界生物：GoodEvil 写 E；接口 227） |
+| `fork_favored` | Feat Race Kind | 另加的宿敌专长：种族（-1 不限）与亚种（Air Earth Fire Water Good Evil Lawful Chaotic Native Aquatic Gnoll，空＝不限）（PnP） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
 | `fork_weaponrange` | BaseItem Feet Increments OneHand SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（空着＝10 个，投掷武器 5 个；PnP）；增量和最远距离都乘上远射、距离武器的倍数（编号 233，C# `ForkWeaponRange.MaxRange(w, 射手, 武器, 弹药, 投掷)`、`ForkShooting.RangeMultiplier`）；再乘射手所在处的重力（重 0.5、轻 2，`ForkGravity.RangeFactor`，编号 168），临时投掷的增量也是；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |

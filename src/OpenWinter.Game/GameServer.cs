@@ -1000,6 +1000,7 @@ public sealed partial class GameServer : IWorldOutput
         Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature, entering: true);
+        Combat.ForkFavored.Offer(World, creature);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);

@@ -2127,10 +2127,16 @@ You are not disguised.	你没有易容。
 You drop your disguise.	你卸下了易容。
 Your target is neither held by you nor helpless, so it cannot be bound.	对方既没被你抓住，也不是无助的，绑不住。
 Your target is already bound.	对方已经被绑住了。
-You searched this area just now; try again later.	这一带你刚刚找过了，过一阵子再试。
+You search this area again; after a failure it takes far longer. Don't go far.	你重新搜寻这一带：失败过要搜得久得多（室外一小时，室内十分钟）。可以在附近走动，别走远。
+You move too fast to follow the trail.	你走得太快，没法跟着踪迹。
 No tracks are found nearby.	附近没有找到任何踪迹。
 You can't do that while burrowing.	掘地时不能这样做。
 You can't reach it under the ground.	它在地下，你碰不到它。
+You search the ground for tracks.	你开始在地面上搜寻踪迹（要一整轮，期间不要移动）。
+You stop searching for tracks.	你停止了搜寻踪迹。
+You lose the trail.	你跟丢了踪迹。
+The trail ends here.	踪迹到这里为止。
+The trail does not go on here.	这里没有接续的踪迹。
 You fail to make out the tracks.	你没能辨认出踪迹。
 The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.	地面太硬了：没有「追踪」专长（游侠）只能跟随很明显的踪迹。
 That one has no news for you.	对方没法跟你打听消息。
