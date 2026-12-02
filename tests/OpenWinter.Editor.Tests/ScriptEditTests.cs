@@ -287,4 +287,33 @@ public sealed class ScriptEditTests : IDisposable
         Assert.Empty(JournalEdit.Uses(module, []));
         Assert.Empty(JournalEdit.Uses(module, A("q_none")));
     }
+
+    [Fact]
+    public void A_new_store_and_a_new_encounter_are_saved_and_read_as_what_they_are()
+    {
+        string path = Module(("a", Nss, A("void main() {}")));
+        using (var module = ModuleFile.Open(path))
+        {
+            Assert.NotNull(BlueprintNew.NameRefusal(module.Archive, "", StoreEdit.Utm));
+            Assert.NotNull(BlueprintNew.NameRefusal(module.Archive, "Shop One", StoreEdit.Utm));
+            Assert.Null(BlueprintNew.NameRefusal(module.Archive, "shop_one", StoreEdit.Utm));
+            var stack = new CommandStack();
+            stack.Do(new AddResourceCommand(module, "shop_one", StoreEdit.Utm, BlueprintNew.Store(module, "shop_one", "Shop").Serialize(), "New store"));
+            stack.Do(new AddResourceCommand(module, "wolves", EncounterEdit.Ute, BlueprintNew.Encounter(module, "wolves", "Wolves").Serialize(), "New encounter"));
+            Assert.NotNull(BlueprintNew.NameRefusal(module.Archive, "shop_one", StoreEdit.Utm));
+            Assert.Null(BlueprintNew.NameRefusal(module.Archive, "shop_one", EncounterEdit.Ute));
+            module.Save();
+        }
+        using var back = ModuleFile.Open(path);
+        var store = GffDocument.Load(back.Archive.Read(back.Archive.Find("shop_one", StoreEdit.Utm)!)).Root;
+        Assert.True(StoreEdit.IsStore(store));
+        Assert.Equal(5, store.GetList(StoreEdit.Pages).Count);
+        Assert.Empty(StoreEdit.GoodsOf(store, 4));
+        Assert.True(StoreEdit.ByBlueprint(store, false));
+        var encounter = GffDocument.Load(back.Archive.Read(back.Archive.Find("wolves", EncounterEdit.Ute)!)).Root;
+        Assert.True(EncounterEdit.IsEncounter(encounter));
+        Assert.Equal(new EncounterEdit.Settings(2, 2, 4, -1, 60, true, true, true, false), EncounterEdit.Read(encounter));
+        Assert.Null(EncounterEdit.Refused(EncounterEdit.Read(encounter)));
+        Assert.Empty(EncounterEdit.CreaturesOf(encounter));
+    }
 }

@@ -824,8 +824,7 @@ the list of resources. It puts a panel over the view:
 Every change is one step for Undo. The panel goes away when another object or resource is
 chosen, and when Undo takes the store itself away.
 
-**Limits.** No new store blueprint from here: a store is placed with the blueprint
-palette. (Picking the item from a list, and the kinds a store buys, came with stage 11;
+**Limits.** (A new store blueprint came with stage 13. Picking the item from a list, and the kinds a store buys, came with stage 11;
 putting items in order and on another page with stage 12.)
 
 Core: `StoreEdit`, `JournalEdit.Uses`, `DialogEdit.TokensLeft` (tests: `StoreEditTests`,
@@ -892,8 +891,8 @@ Every change is one step for Undo. The panel goes away when another object or re
 chosen, and when Undo takes the encounter itself away. The outline and the spawn points
 of a placed encounter are changed in the view as before.
 
-**Limits.** The faction and the scripts of an encounter stay in the property panel. No
-new encounter blueprint from here. (Putting the creatures in order, and another challenge
+**Limits.** The faction and the scripts of an encounter stay in the property panel. (A
+new encounter blueprint came with stage 13. Putting the creatures in order, and another challenge
 rating for an entry, came with stage 12.)
 
 Core: `EncounterEdit`, `StoreEdit.SetBuying` (tests: `EncounterEditTests`,
@@ -984,6 +983,348 @@ source tree: `tools/godot.sh -- --toolset`.
 It is the same program as the game, started another way: it needs the same Neverwinter
 Nights installation and reads the same settings. The main menu's "Module editor" entry
 stays.
+
+Since stage 13 the list of modules has "Open a file…" beside Quit: the system's own
+file dialog, for a `.mod` anywhere on the disk.
+
+## Stage 13: a store and an encounter made from nothing
+
+Under the list of areas, "New store…" and "New encounter…" open a form with the file
+name (letters without accents, digits and the underscore, 16 at most; refused when the
+module has a blueprint of the kind under that name) and the name shown (the file name
+when left empty). The blueprint is added to the module as one step for Undo, shown in the
+property panel, and its panel opens, so goods or creatures can be added at once. It is
+placed in an area with the blueprint palette, under the module's blueprints.
+
+- A new store (`.utm`): the five pages, empty; sells at the price marked (`MarkUp` 100),
+  buys at half (`MarkDown` 50; 25 as a black market); no limit to its gold or to what it
+  pays (-1); identifying costs 100.
+- A new encounter (`.ute`): hostile (`Faction` 1), normal difficulty, two to four
+  creatures, active, player characters only, resets after 60 seconds, once each time it
+  is set off (`SpawnOption` 1); no creatures yet.
+
+The tag is the file name. The name is written in the language of the module's first
+area's name and in the module's text encoding.
+
+**Limits.** No copy of a store or an encounter under another name from here (the
+blueprint palette's "Copy to module" copies the game's). A blueprint is deleted with
+Undo only; there is no "Delete blueprint" yet. Other kinds (creature, item, placeable,
+door) are still made by copying one of the game's.
+
+Core: `BlueprintNew` (test in `ScriptEditTests`). Client:
+`EditorScreen.NewBlueprints.cs`; `ShowEditorChooser` in `Main.Editor.cs`.
+
+### What was run
+
+- Unit tests `EncounterEditTests`, `StoreEditTests`, `ScriptEditTests`: 27 passed (the
+  new one saves a module with a new store and a new encounter and reads them back).
+- A copy of Honor Among Thieves, Chinese interface, `--editor-store --editor-save`: a
+  file name with a space refused for both; `n13_shop` and `n13_wolves` added, their
+  panels opened (0 goods, numbers 100, 50, -1, -1, 100, 25; 0 creatures, 2 to 4, normal).
+  The saved copy has `n13_shop.utm` and `n13_wolves.ute` more than the original and
+  differs besides in the two `.git` the run changes.
+- Not checked: by hand; the new blueprints placed in an area or opened by another
+  program or the game; "Open a file…" (it builds; the system dialog was not driven).
+
+## Stage 14: test play from the editor
+
+"Test play" in the top bar, beside Save, plays the module in the game: the editor closes,
+the game starts on the module's file as a new game does (choose a character, then the
+module's start), and leaving the game ("Main menu" on the character screen, or the game
+menu's way out) opens the editor on the module again instead of the main menu. Started
+with `--toolset`, it comes back to the editor of the program on its own.
+
+The game reads the saved file, and the editor does not stay in memory while the game
+runs. With changes not saved, or a script being typed, "Test play" asks first: "Save and
+play" saves and then starts; Cancel stays. A save that fails starts nothing. One of the
+game's own modules, opened to look at only, plays as it is.
+
+**Limits.** The editor comes back on the module, not on the area, the object or the panel
+that was shown, and the Undo history is gone (the changes were saved). The play starts at
+the module's start, not in the area shown. The module's missing hak or tlk files are not
+warned of as the main menu's New Game does. Saved games made while test playing are kept
+like any other.
+
+Client: `EditorScreen.Save.cs` (`TestPlay`), `Main.Editor.cs` (`PlayFromEditor`,
+`TakeEditorPlay`, `BackToEditor`), two lines in `Main.cs`.
+
+### What was run
+
+- A copy of Honor Among Thieves, Chinese interface, `--editor copy.mod --editor-play dir`:
+  Test play pressed in the editor; 40 seconds later the game was on the module's
+  character screen with its own server running; leaving it opened the editor on the same
+  file again (`play_1_game.png`, `play_2_back.png`).
+- Not checked: by hand; "Save and play" with changes not saved; playing past the
+  character screen and leaving from the game menu; with `--toolset`.
+
+## Stage 15: a creature's sheet and an item's sheet
+
+"Sheet…" (called "Creature / item…" until stage 16) under the list of areas is live when the property panel shows a
+creature or an item whole: one chosen in an area, or a blueprint of the module (`.utc`,
+`.uti`). It puts a sheet over the view. The property panel stays, and still changes any
+field.
+
+**Boxes.** The fields changed most have a box each; "Apply" at the top, or Enter in a
+box, stores every box that differs as one change for Undo. A number that does not fit its
+field is refused with the box's name. A field the file leaves out shows as 0 or empty and
+is made when something is typed.
+
+- Creature: first and last name, tag, race, sex, appearance, faction number,
+  conversation, the six ability scores, hit points (rolled, most, now), natural armour,
+  the three save bonuses, good and lawful (0 to 100), challenge rating, and ticks for
+  plot, immortal, body stays, can be disarmed, leaves a body to loot.
+- Item: name, tag, kind (`BaseItem`), stack, charges, cost, added cost, and ticks for
+  identified, plot, stolen, cursed.
+
+Race, sex, appearance and kind are buttons that show the row's name from the game's table
+(`racialtypes`, `gender`, `appearance`, `baseitems`); a press opens a list to narrow by
+typing and choose from. A name typed over a name that came from the talk table takes its
+place (the talk-table number is cleared); it is written in the language of the module's
+other names.
+
+**A creature's classes, feats and skills** are listed under the boxes.
+
+- "Add class…": a class of `classes.2da` the creature has none of, and its level (1 to
+  60). "Level…" changes the chosen class's level. "Remove" takes a class away, but not
+  the last one.
+- "Add feat…": a feat of `feat.2da`, found by typing part of its name. "Remove" takes
+  the chosen feat away.
+- "Skill ranks…": a skill of `skills.2da` and its ranks (0 to 255). Skills with ranks are
+  listed; "Remove" on one sets it to 0. A skill list shorter than the table gets entries
+  of no ranks up to the skill.
+
+**An item's properties** (`PropertiesList`) are listed with what they are, what of, and
+how much, as `itempropdef.2da` and the tables it names put it. "Add property…" (Insert)
+asks for the property, then, where the property has them, what it is of (its subtype
+table), how much (its cost table) and with what (its parameter table; a subtype that names
+a parameter table of its own gets that one). The line under the lists says what will be
+added. The entry is written as the game's own items have it: `PropertyName`, `Subtype`,
+`CostTable`, `CostValue`, `Param1` (255 for none), `Param1Value`, `ChanceAppear` 100. The
+same property twice is refused. "Remove" (Delete) takes the chosen property away.
+
+**Limits.** Nothing is reckoned: adding a class does not change hit points, saves, feats
+or the challenge rating, and a property does not change the item's cost. Any property can
+be put on any kind of item (`itemprops.2da` is not asked), and a property is changed by
+removing it and adding another. A creature's equipment and what it carries, its spells,
+special abilities, scripts and its look piece by piece stay in the property panel. An
+item a creature or a container holds is not opened as a sheet; its blueprint is. Not for
+placeables or doors. The faction is a number. No new creature or item blueprint from
+here; "Copy to module" of the blueprint palette makes one from the game's.
+
+Core: `SheetEdit`, `CreatureEdit`, `ItemEdit` in `SheetEdit.cs` (tests: `SheetEditTests`).
+Client: `EditorScreen.Sheets.cs`.
+
+### What was run
+
+- `SheetEditTests`: 4 passed.
+- A copy of Honor Among Thieves, Chinese interface, `--editor-sheet --editor-save`
+  (`Main.EditorSheet.cs`). The creature blueprint `acolyte.utc`: Strength 300 refused;
+  four boxes changed in one step; fighter 3 added; cleric set to level 9; a feat the
+  creature has refused, another added; a skill given 7 ranks, then removed; all six
+  changes undone (the sheet the same as at first) and redone. The item blueprint
+  `aarcl008.uti`: name and added cost changed; an enhancement bonus and an ability bonus
+  (Dexterity) added; a property with nothing chosen in the second list refused; one
+  removed; all four undone and redone. A property the editor adds has the same seven
+  fields, of the same types, as one the file had. Saved: against the original only
+  `acolyte.utc` and `aarcl008.uti` differ.
+- Not checked: by hand; the saved creature and item in the game; a creature or item placed
+  in an area (only blueprints were opened); a property with a parameter; a module with
+  hak tables. After the run "how much" was made to start on the table's second row
+  instead of "random" (row 0), and that was built but not run again.
+
+## Stage 16: a door's sheet, a placeable's sheet, and the module's factions
+
+**Doors and placeables.** "Sheet…" now also takes a door or a placeable: one chosen in an
+area, or a blueprint of the module (`.utd`, `.utp`). The sheet has boxes only, no list
+below them: name, tag, appearance (a door has two: the one its tileset gives, of
+`doortypes.2da`, and the free-standing kind, of `genericdoors.2da`), faction,
+conversation, hit points, hardness, the three saves, the key's tag, the DCs to unlock and
+to lock, the trap (of `traps.2da`) with its DCs to find and to disarm, and ticks for plot,
+locked, can be locked, needs its key, uses up the key, trapped, trap can be found, can be
+disarmed, fires once. A door also has where it leads (a tag, and 0 nowhere / 1 a door /
+2 a waypoint); a placeable has static, usable and holds items. "Apply" stores the boxes
+that differ as one change, as for a creature.
+
+Not in the sheet: a placeable's inventory, the scripts (the property panel has them),
+the portrait, and the description.
+
+**Factions.** "Factions…" beside it shows the module's `repute.fac` in place of the area
+as a table. Each row is a faction; each column is the faction it looks at; the cell is how
+the row's faction feels about the column's, 0 hostile to 100 friendly (red at 10 or
+below, green at 90 or above). "—" is a feeling the file leaves out; original modules
+leave out what the player's faction feels.
+
+- "Set feeling…" (Enter, or a double click) asks for the chosen cell's number. A cell the
+  file left out is written when set.
+- "Add faction…" (Insert) asks for a name and the faction it is made from. The new
+  faction is put after the others. It feels about each faction, and each about it, as the
+  one it is made from does (50 where the file does not say, or when made from none), and
+  100 about itself. A file that leaves out the player's feelings keeps leaving them out.
+- "Rename…" (F2) renames the chosen row's faction. A name another faction has is refused.
+- "Remove" (Delete) takes the last faction away, with every feeling it is part of. Only
+  the last can go and never one of the first five: creatures, doors and placeables name
+  their faction by its place in the list, so taking one from the middle would move
+  everyone after it into another faction. It is refused while any creature, door,
+  placeable or encounter of the module (blueprints and the ones set in areas) is of that
+  faction.
+
+Every change is one step for Undo. The button is dead when the module has no
+`repute.fac`; the editor does not make one.
+
+Code: `FixtureEdit` in `src/OpenWinter.Editor/Commands/SheetEdit.cs`,
+`src/OpenWinter.Editor/Commands/FactionEdit.cs`, `client/Editor/EditorScreen.Factions.cs`;
+tests in `tests/OpenWinter.Editor.Tests/FactionEditTests.cs`.
+
+### What was run
+
+- A copy of Honor Among Thieves, Chinese interface, `--editor-factions --editor-save`.
+- Door `door_fancy.utd` and placeable `acidfog.utp`: an unlock DC of 300 is refused with
+  the box's name; name, unlock DC and four more boxes are applied as one change (6
+  fields), taken back (same as before: True) and done again.
+- Factions (14 in the file): the cell Commoner about Merchant set to 5, then refused when
+  set to 5 again; "狼群" added made from Hostile (number 14, feeling as Hostile does,
+  Hostile 100 about it), a second "狼群" refused, renamed "灰狼群", removed; "守夜人"
+  added made from Defender. The 5 changes taken back (same as before: True) and done
+  again (same: True); saved.
+- The saved copy differs from the original in `acidfog.utp`, `door_fancy.utd` and
+  `repute.fac` only. `FactionEditTests` (3) and `SheetEditTests` (4) pass.
+- Screenshots `fixture_*.png`, `factions_*.png`.
+- Not checked: by hand; doors and placeables set in an area; a module without
+  `repute.fac`; removing a faction some creature is of; the saved factions in the game.
+
+## Stage 17: what a creature wears and carries, and what a placeable holds
+
+A creature's sheet has two more parts in the list under its skills, and a placeable's
+sheet now has a list too.
+
+- **Worn**: one row a slot, with the item's name, its blueprint and the slot. "Wear…"
+  asks for an item blueprint (type part of its name or click one in the list, of the
+  module and of the game) and one of the 18 slots; what the slot held is replaced, as one
+  step for Undo.
+- **Carried** (a creature) and **Contents** (a placeable): "Add item…" asks for an item
+  blueprint and puts it after the others. For a creature a tick says whether the item is
+  left behind when the creature dies; "Left at death" switches that for the chosen row.
+- "Remove" (Delete) takes the chosen worn, carried or held item away.
+
+A blueprint names each item by its blueprint (`EquippedRes`, `InventoryRes`); a creature
+or placeable set in an area holds each item whole, so there the item blueprint's own
+fields are copied in, as a placed store's goods are.
+
+Not done: the editor does not check that an item fits the slot or that the creature can
+use it; it does not tick "Holds items" on a placeable that is given items (the box is on
+the same sheet); a held item's own fields are changed in the property panel; items inside
+items (bags).
+
+Code: `HoldEdit` in `src/OpenWinter.Editor/Commands/SheetEdit.cs`; the rows and forms in
+`client/Editor/EditorScreen.Sheets.cs`; tests in `SheetEditTests`.
+
+### What was run
+
+- A copy of Honor Among Thieves, Chinese interface, `--editor-hold --editor-save`.
+- Creature `acolyte.utc`: a blueprint the game has not is refused; a longsword is put in
+  the right hand, a dagger takes its place, clothes replace the robe on the body; a
+  potion and a gem are carried; the gem's "left at death" is switched off and the gem
+  removed; the clothes are taken off. The 8 changes taken back (same as before: True)
+  and done again (same: True).
+- Placeable `acidfog.utp`: a gem and a longsword put in; "Wear…" gives no form; the 2
+  changes taken back (True) and done again (True); saved.
+- The saved copy differs from the original in `acidfog.utp` and `acolyte.utc` only.
+  `SheetEditTests` (6) pass.
+- Screenshots `hold_*.png`.
+- Not checked: by hand; a creature or placeable set in an area (items copied whole); the
+  saved creature in the game.
+
+## Stage 18: the module's sheet and an area's sheet
+
+Two more buttons by "Sheet…" open the same panel over the 3D view for the module and for
+the shown area. "Apply" puts every box changed into the file as one step for Undo.
+
+- **Module…** (`module.ifo`): name, description, tag; start area, start point and facing;
+  opening movie; experience scale; the clock (start year, month, day, hour, dawn and dusk,
+  minutes per hour); the 15 module event scripts.
+- **Area…** (the area's `.are`): name, tag, kind (bits), lighting, sky and loading screen
+  chosen by name from `environment.2da`, `skyboxes.2da` and `loadscreens.2da`; rain, snow,
+  lightning, wind, fog, shadows, Spot and Listen modifiers, player fighting; the 4 event
+  scripts; day and night, always night, no resting. Music by day, night and in battle and
+  the sounds around (of `ambientmusic.2da`, `ambientsound.2da`) are kept in the
+  `AreaProperties` struct of the area's `.git`, and the boxes change that file.
+
+The fields are those the public descriptions of the IFO, ARE and GIT formats give.
+
+Not done: the editor does not check that the start area exists or that the start point is
+on the ground; the area list keeps an area's old name until the module is opened again;
+the lighting colors (sun, moon, fog colors) are changed in the property panel; a
+description with several lines is shown on one line (its line breaks are kept unless the
+box is typed in); the module's hak list, custom talk table and area list.
+
+Code: `PlaceEdit` in `src/OpenWinter.Editor/Commands/SheetEdit.cs`; `PlaceTools`,
+`OpenPlaceSheet`, `SheetNode` in `client/Editor/EditorScreen.Sheets.cs`; tests in
+`SheetEditTests`.
+
+### What was run
+
+- A copy of Honor Among Thieves, Chinese interface, `--editor-place --editor-save`.
+- Module: name, start X, experience 150 and the rest script changed (4 fields, one step);
+  taken back (same as before: True), done again (same: True).
+- Area `hoppinghobgobinn`: name, rain 40, no resting, day and battle music, enter script
+  (6 fields; the music in the `.git`); taken back (True), done again (True); saved.
+- The saved copy differs from the original in `hoppinghobgobinn.are`,
+  `hoppinghobgobinn.git` and `module.ifo` only. `SheetEditTests` (7) pass.
+- Screenshots `place_*.png`.
+- Not checked: by hand; the saved module in the game.
+
+## Stage 19: what the original toolset could still do and this editor could not
+
+- **Play from here.** Test play starts in the shown area, on a copy of the module saved to a
+  temporary file (`PlayCopy`); coming back opens the editor on the same area.
+- **Delete blueprint.** Removes the chosen blueprint of the module (one step for Undo).
+- **Module tools** (by the module sheet): the hak list (add, remove, raise) and the custom
+  talk table (`Mod_HakList`, `Mod_CustomTlk` of `module.ifo`); **Export ERF…** writes the
+  chosen resources (an area with its `.git` and `.gic`, blueprints, scripts, dialogs) to an
+  `.erf`; **Import ERF…** reads one in, replacing or keeping what the module has of the
+  same name. Code: `ModuleTools` in `src/OpenWinter.Editor/Commands/ModuleTools.cs`.
+- **2DA…** opens a table by name. A table of the game is first copied into the module (one
+  step). The panel shows the cells; Set cell…, Add row, Remove last row, Add column… each
+  write the whole table as one step. Text is Latin-1; a cell with a space is written in
+  quotes and a blank cell as `****`. Code: `TableText`, `TableEdit` in
+  `src/OpenWinter.Editor/Commands/TableEdit.cs`; `client/Editor/EditorScreen.Tables.cs`.
+- **Trigger, sound and waypoint sheets.** "Sheet…" now opens for these blueprints too
+  (name, tag, scripts, trap fields; sound list flags, volume, distances; map note).
+  Code: `MarkerEdit` in `SheetEdit.cs`.
+- **Palette categories.** "Category…" puts a module blueprint into a category of the custom
+  palette (`PaletteID`), or into a new category added to the module's own `<kind>palcus.itp`.
+  The "In this module" list of the browser is grouped by category. Code: `PaletteEdit`;
+  `client/Editor/EditorScreen.Palettes.cs`.
+- **Wizards.** "New module…" on the chooser writes an empty module (`module.ifo` with a new
+  `Mod_ID`, `repute.fac` with the five standard factions) to `modules/` and opens it; the
+  first area added becomes the start area. "New creature…" and "New item…" start from any
+  blueprint of the game's palettes under a new file name and name. Code: `ModuleNew`,
+  `BlueprintNew.FromTemplate`.
+- A module without `repute.fac` gets one made when Factions is opened; renaming an area in
+  its sheet renames it in the area list at once.
+
+Not done: the custom talk table is only named, not edited; a 2DA column cannot be removed or
+renamed; palette categories cannot be renamed or removed; the 2DA panel does not read tables
+from haks.
+
+### What was run
+
+- A copy of Honor Among Thieves, Chinese interface, `--editor-more --editor-save`.
+- 2DA: `gender` copied into the module, cell (1, GENDER) set to 9999, a row added and
+  taken back.
+- Trigger `conversationtrig`, sound `torchfiresmal001`, waypoint `wpbed`: the tag changed in
+  each sheet; taken back (same as before: True), done again (same: True).
+- Category: `acidfog` put into a new category "N 测试分类" of `placeablepalcus`.
+- New creature `n_test_creature` from `nw_battdevour`, new item `n_test_item` from
+  `nw_cloth027`; each opens its sheet with the new name and tag.
+- Factions window, module tools (delete, export, import on), ERF export of one resource
+  (the test file was deleted afterwards).
+- The saved copy has `gender.2da`, `n_test_creature.utc`, `n_test_item.uti` more, and differs
+  in `acidfog.utp`, `conversationtrig.utt`, `placeablepalcus.itp`, `torchfiresmal001.uts`,
+  `wpbed.utw` only. `ModuleToolsTests` (7) pass.
+- Screenshots `more_*.png`.
+- Not checked: by hand; play from here, hak and import in Godot (unit tests only); "New
+  module…" on the chooser; the saved module in the original toolset or the game.
 
 ## Which encoding a module's text is in
 
@@ -1076,6 +1417,21 @@ numbers (after two refused tries), removes the creature, and undoes and redoes. 
 stage 12 it also moves a store's first item down and to another page, moves the
 encounter's last creature up and gives it another challenge rating (after a refused try),
 and undoes both each time.
+
+`--editor-place` changes the module's sheet and the shown area's sheet, and takes them back.
+
+`--editor-more` (stage 19) opens a 2DA table and changes it, changes the trigger, sound and
+waypoint sheets, puts a placeable into a new palette category, makes a creature and an item
+from templates, opens Factions and exports an ERF (to the user's `erf` folder).
+
+`--editor-hold` gives the first creature blueprint things to wear and carry and the first
+placeable blueprint things to hold, and takes them back.
+
+`--editor-factions` opens the sheet of the module's first door blueprint and of its first
+placeable blueprint, changes boxes and takes them back, then changes the factions.
+
+`--editor-sheet` opens the sheet of the module's first creature blueprint and of its first
+item blueprint with properties, and changes them as "What was run" of stage 15 says.
 
 More switches for the cases that do not come up by themselves:
 

@@ -43,6 +43,8 @@ public partial class EditorScreen
         _addWaypoint = Tool(add, "Add waypoint", AddWaypoint, "Puts a new waypoint on the ground in the middle of the view.");
         _place = Tool(add, "Place blueprint", PlaceBlueprint, "Puts the chosen blueprint into the area, in the middle of the view. Choose one under Blueprints; a double click there, or dragging it into the view, places it too.");
         _copyBlueprint = Tool(add, "Copy to module", CopyBlueprintToModule, "Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way.");
+        DeleteBlueprintTool(add);
+        CategoryTool(add);
         _duplicate = Tool(change, "Duplicate", DuplicateSelected, "A copy of the selected object beside it. Ctrl+D");
         _delete = Tool(change, "Delete", DeleteSelected, "Takes the selected object out of the area. Undo brings it back. Delete");
         _turnLeft = Tool(change, "Turn left", () => TurnSelected(TurnStep), "Turns the selected object 15 degrees counter-clockwise. Q");
@@ -87,6 +89,7 @@ public partial class EditorScreen
         RefreshOutlineTools();
         RefreshSpawnTools();
         RefreshAreaTools();
+        RefreshModuleTools();
     }
 
     /// <summary>The shown area's object file, opened for editing; null when the area has none or it cannot be read.</summary>

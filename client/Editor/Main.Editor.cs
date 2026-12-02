@@ -23,8 +23,10 @@ public partial class Main
         }
         _editorStage = new EditorStage { Name = "EditorStage" };
         AddChild(_editorStage);
-        _editor = new EditorScreen { Name = "Editor", Paths = _paths, ModulePath = Path.GetFullPath(path), Stage = _editorStage, Closed = CloseEditor };
+        _editor = new EditorScreen { Name = "Editor", Paths = _paths, ModulePath = Path.GetFullPath(path), Stage = _editorStage, Closed = CloseEditor, Play = PlayFromEditor, StartArea = _areaAfterPlay };
+        _areaAfterPlay = null;
         _frontLayer.AddChild(_editor);
+        if (_args.TryGetValue("editor-play", out var playDir)) _ = CaptureEditorPlay(playDir);
         if (_args.TryGetValue("editor-capture", out var dir)) _ = CaptureEditor(dir);
     }
 
@@ -106,6 +108,11 @@ public partial class Main
         if (_args.ContainsKey("editor-journal")) await CaptureEditorJournal(dir, editor, stage);
         if (_args.ContainsKey("editor-rename")) await CaptureEditorRename(dir, editor, stage);
         if (_args.ContainsKey("editor-store")) await CaptureEditorStore(dir, editor, stage);
+        if (_args.ContainsKey("editor-sheet")) await CaptureEditorSheet(dir, editor);
+        if (_args.ContainsKey("editor-factions")) await CaptureEditorFactions(dir, editor);
+        if (_args.ContainsKey("editor-hold")) await CaptureEditorHold(dir, editor);
+        if (_args.ContainsKey("editor-place")) await CaptureEditorPlace(dir, editor);
+        if (_args.ContainsKey("editor-more")) await CaptureEditorMore(dir, editor);
 
         if (_args.ContainsKey("editor-save"))
         {
@@ -130,7 +137,7 @@ public partial class Main
                 await Shot(dir, "editor_5b_saved_again");
             }
             if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs")
-                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store"))
+                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
@@ -442,6 +449,75 @@ public partial class Main
         else ShowMainMenu();
     }
 
+    // ---- test play from the editor ----
+
+    // The game starts by loading the scene anew, as leaving a game does; these outlive that.
+    static string? _playModule, _editAfterPlay, _playCapture, _areaAfterPlay;
+
+    /// <summary>Leaves the editor and starts the game on the module; leaving the game opens the editor on it again.</summary>
+    void PlayFromEditor(string playPath, string modulePath)
+    {
+        _playModule = playPath;
+        _editAfterPlay = modulePath;
+        _areaAfterPlay = _editor?.ShownArea;
+        _editor?.QueueFree();
+        _editorStage?.QueueFree();
+        _editor = null;
+        _editorStage = null;
+        GetTree().ReloadCurrentScene();
+    }
+
+    /// <summary>At the start: a test play asked for by the editor becomes this run's module.</summary>
+    void TakeEditorPlay()
+    {
+        if (_playModule is not { } play) return;
+        _playModule = null;
+        _args["module"] = play;
+        if (_playCapture != null) _ = CaptureEditorPlayGame(_playCapture);
+    }
+
+    /// <summary>At the start: back from a test play, the editor opens on the module that was played. False when there was none.</summary>
+    bool BackToEditor()
+    {
+        if (_editAfterPlay is not { } module) return false;
+        _editAfterPlay = null;
+        if (_args.ContainsKey("toolset"))
+        {
+            _toolset = true;
+            GetWindow().Title = UI.Kit.UiLanguage.T("OpenWinter module editor");
+        }
+        ShowEditor(module);
+        if (_playCapture is { } dir) { _playCapture = null; _ = CaptureEditorPlayBack(dir); }
+        return true;
+    }
+
+    /// <summary>Development (--editor module --editor-play dir): presses Test play, pictures the game, leaves it, pictures the editor it comes back to.</summary>
+    async Task CaptureEditorPlay(string dir)
+    {
+        if (_playCapture != null || _editAfterPlay != null) return;
+        Directory.CreateDirectory(dir);
+        await Wait(8);
+        _playCapture = dir;
+        GD.Print("[editor] test play pressed");
+        _editor?.DevTestPlay(_args.ContainsKey("editor-play-here"));
+    }
+
+    async Task CaptureEditorPlayGame(string dir)
+    {
+        await Wait(40);
+        await Shot(dir, "play_1_game");
+        GD.Print($"[editor] in the game: module {_args.GetValueOrDefault("module")}, server {_server != null}");
+        ExitToMainMenu();
+    }
+
+    async Task CaptureEditorPlayBack(string dir)
+    {
+        await Wait(8);
+        await Shot(dir, "play_2_back");
+        GD.Print($"[editor] back in the editor: {_editor != null}, module {_editor?.ModulePath}");
+        GetTree().Quit();
+    }
+
     // ---- the editor on its own (--toolset) ----
 
     bool _toolset;
@@ -482,11 +558,71 @@ public partial class Main
         col.AddChild(browser);
         var row = UI.Kit.Ui.HBox(UI.Kit.Palette.Space2);
         row.Alignment = BoxContainer.AlignmentMode.End;
+        var open = UI.Kit.Ui.Button("Open a file…", () =>
+        {
+            // A module anywhere on the disk, not only those of the modules folder.
+            var dialog = new FileDialog
+            {
+                FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true,
+                Title = UI.Kit.UiLanguage.T("Open a module"), Filters = ["*.mod ; " + UI.Kit.UiLanguage.T("Modules")],
+            };
+            dialog.FileSelected += path => { dialog.QueueFree(); if (_chooser != chooser) return; chooser.QueueFree(); _chooser = null; ShowEditor(path); };
+            dialog.Canceled += dialog.QueueFree;
+            chooser.AddChild(dialog);
+            dialog.PopupCentered(new Vector2I(900, 600));
+        });
+        open.TooltipText = UI.Kit.UiLanguage.T("Opens a module file from anywhere on the disk.");
+        open.CustomMinimumSize = new Vector2(160, 38);
+        var fresh = UI.Kit.Ui.Button("New module…", () => AskNewModule(chooser));
+        fresh.TooltipText = UI.Kit.UiLanguage.T("Makes an empty module in your modules folder and opens it. Its first area becomes where players start.");
+        fresh.CustomMinimumSize = new Vector2(160, 38);
+        row.AddChild(fresh);
+        row.AddChild(open);
         var quit = UI.Kit.Ui.Button("Quit", () => GetTree().Quit());
         quit.CustomMinimumSize = new Vector2(120, 38);
         row.AddChild(quit);
         col.AddChild(row);
         _frontLayer.AddChild(chooser);
+    }
+
+    /// <summary>Asks for a name, writes an empty module of it in the modules folder, and opens it.</summary>
+    void AskNewModule(Control chooser)
+    {
+        var dialog = new ConfirmationDialog { Title = UI.Kit.UiLanguage.T("New module"), OkButtonText = UI.Kit.UiLanguage.T("Create"), Theme = UI.Kit.GameTheme.Theme };
+        var col = UI.Kit.Ui.VBox(8);
+        var name = new LineEdit { PlaceholderText = UI.Kit.UiLanguage.T("Module name"), MaxLength = 32, CustomMinimumSize = new Vector2(360, 0) };
+        var note = new Label { Text = UI.Kit.UiLanguage.T("The file takes the same name: letters, digits, '_', '-' and spaces."), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        col.AddChild(name);
+        col.AddChild(note);
+        dialog.AddChild(col);
+        dialog.Confirmed += () =>
+        {
+            string typed = name.Text.Trim();
+            string path = Path.Combine(_paths.UserRoot, "modules", typed + ".mod");
+            string? error = !global::OpenWinter.Editor.Commands.ModuleNew.IsFileName(typed) ? UI.Kit.UiLanguage.T("A module name is 1 to 32 letters, digits, '_', '-' or spaces.")
+                : File.Exists(path) ? UI.Kit.UiLanguage.T("There is a module of this name already.") : null;
+            if (error == null)
+                try { global::OpenWinter.Editor.Commands.ModuleNew.Write(path, typed); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { error = UI.Kit.UiLanguage.F("Could not write the file: {0}", e.Message); }
+            dialog.QueueFree();
+            if (error != null)
+            {
+                var say = new AcceptDialog { Title = UI.Kit.UiLanguage.T("New module"), DialogText = error, Theme = UI.Kit.GameTheme.Theme };
+                say.Confirmed += say.QueueFree;
+                say.Canceled += say.QueueFree;
+                chooser.AddChild(say);
+                say.PopupCentered();
+                return;
+            }
+            if (_chooser != chooser) return;
+            chooser.QueueFree();
+            _chooser = null;
+            ShowEditor(path);
+        };
+        dialog.Canceled += dialog.QueueFree;
+        chooser.AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(440, 180));
+        name.GrabFocus();
     }
 
     /// <summary>Development (--toolset-capture dir): the modules to choose from, then the program ends.</summary>

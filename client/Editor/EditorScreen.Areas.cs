@@ -38,6 +38,17 @@ public partial class EditorScreen
         both.AddChild(row);
         both.AddChild(second);
         both.AddChild(third);
+        // The rest, three to a row like the rows above, so that no button is cut to one letter.
+        var rest = new GridContainer { Columns = 3 };
+        rest.AddThemeConstantOverride("h_separation", 6);
+        rest.AddThemeConstantOverride("v_separation", 4);
+        NewBlueprintTools(rest);
+        SheetTool(rest);
+        FactionTool(rest);
+        PlaceTools(rest);
+        ErfTools(rest);
+        TableTool(rest);
+        both.AddChild(rest);
         return both;
     }
 
@@ -53,6 +64,9 @@ public partial class EditorScreen
         RefreshJournalTools();
         RefreshStoreTools();
         RefreshEncounterTools();
+        RefreshNewBlueprintTools();
+        RefreshSheetTools();
+        RefreshFactionTools();
     }
 
     /// <summary>The tilesets the game and the module's hak files have, by the names they show.</summary>

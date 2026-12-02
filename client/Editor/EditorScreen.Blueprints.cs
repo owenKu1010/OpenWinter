@@ -108,10 +108,7 @@ public partial class EditorScreen
         var stock = Stock(kind);
         if (mine.Count > 0)
             Lazy(_browser, Heading(_browser, parent, F("In this module ({0})", mine.Count), Palette.TextSecondary), p =>
-            {
-                foreach (var item in mine.Take(RowLimit)) ModuleRow(p, kind, item);
-                More(_browser, p, mine.Count);
-            });
+                FillModuleByCategory(p, kind, mine));
         if (stock.Tree.Count > 0)
             Lazy(_browser, Heading(_browser, parent, F("Game ({0})", stock.Listed), Palette.TextSecondary), p => FillPalette(p, kind, stock.Tree));
         if (stock.Unlisted.Count > 0)

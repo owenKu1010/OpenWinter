@@ -18,9 +18,14 @@ public partial class EditorScreen : Control
 {
     public required GamePaths Paths;
     public required string ModulePath;
+    /// <summary>The area to show first in place of the start area: the one shown before a test play.</summary>
+    public string? StartArea;
+    public string? ShownArea => _area?.ResRef;
     public required EditorStage Stage;
     /// <summary>Called when the user leaves the editor.</summary>
     public Action? Closed;
+    /// <summary>Starts the game on the module file; the editor is gone while it runs and opened again after.</summary>
+    public Action<string, string>? Play; // the module to play, the module to edit afterwards
 
     /// <summary>Most rows shown under one heading; a filter narrows the rest into reach.</summary>
     const int RowLimit = 400;
@@ -121,7 +126,11 @@ public partial class EditorScreen : Control
         _save = Ui.Primary("Save", () => Save());
         _save.TooltipText = "Ctrl+S";
         var close = Ui.Button("Close", Close);
-        foreach (var b in new[] { _undo, _redo, _save, close })
+        _play = Ui.Button("Test play", () => TestPlay(false));
+        _play.TooltipText = T("Plays the module in the game, from its start. Leaving the game comes back to the editor.");
+        _playHere = Ui.Button("Play here", () => TestPlay(true));
+        _playHere.TooltipText = T("Plays the module in the game, starting in the shown area at the middle of the view. The module's own start is not changed.");
+        foreach (var b in new[] { _undo, _redo, _play, _playHere, _save, close })
         {
             b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             b.FocusMode = FocusModeEnum.None;
@@ -201,6 +210,9 @@ public partial class EditorScreen : Control
         _view.AddChild(JournalPanel()); // or the journal
         _view.AddChild(StorePanel()); // or a store's goods
         _view.AddChild(EncounterPanel()); // or an encounter's creatures
+        _view.AddChild(FactionPanel()); // or the module's factions
+        _view.AddChild(TablePanel()); // or a 2DA of the module
+        _view.AddChild(SheetPanel()); // or a creature's or an item's sheet
         return _view;
     }
 
@@ -342,7 +354,8 @@ public partial class EditorScreen : Control
         var enc = _module.Encoding;
         _status.Text = F("Module text counted: UTF-8 {0}, GBK {1}, Big5 {2}, either Chinese code page {3}, Western {4}.", enc.Utf8, enc.Gbk, enc.Big5, enc.GbkOrBig5, enc.Western);
 
-        var first = _index.Areas.FirstOrDefault(a => a.ResRef.Equals(_index.EntryArea, StringComparison.OrdinalIgnoreCase)) ?? _index.Areas.FirstOrDefault();
+        var first = (StartArea is { } wanted ? _index.Areas.FirstOrDefault(a => a.ResRef.Equals(wanted, StringComparison.OrdinalIgnoreCase)) : null)
+            ?? _index.Areas.FirstOrDefault(a => a.ResRef.Equals(_index.EntryArea, StringComparison.OrdinalIgnoreCase)) ?? _index.Areas.FirstOrDefault();
         if (first != null) ShowArea(first);
     }
 

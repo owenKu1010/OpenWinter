@@ -339,6 +339,9 @@ public partial class EditorScreen
         HideJournal(); // whatever puts a conversation away puts the journal away too
         HideStore();
         HideEncounter();
+        HideSheet();
+        HideFactions();
+        HideTable();
         if (!_dialogPanel.Visible) return;
         _dialogPanel.Visible = false;
         _dialog = null;

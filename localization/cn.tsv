@@ -2806,3 +2806,600 @@ Now on the page {0}. It goes to the end of the page chosen.	现在在「{0}」�
 The item is no longer on its page.	物品已不在原来那一页。
 Item moved to the page {0}. Not saved yet.	物品已移到「{0}」页。尚未保存。
 OpenWinter module editor	OpenWinter 模组编辑器
+# ---- 模组编辑器：第 13 期（新建商店与遭遇蓝图、独立版本打开任意位置的模组） ----
+New store…	新建商店…
+New encounter…	新建遭遇…
+New store	新建商店
+New encounter	新建遭遇
+Adds a store blueprint with nothing to sell yet to the module. Place it in an area with the blueprint palette.	给模组加一个还没有货物的商店蓝图。用蓝图面板把它放进区域。
+Adds an encounter blueprint with no creatures yet to the module. Place it in an area with the blueprint palette.	给模组加一个还没有生物的遭遇蓝图。用蓝图面板把它放进区域。
+A store with five empty pages: it sells at the price marked and buys at half. Goods are added in its panel.	五页都空着的商店：按标价卖出，半价收购。货物在它的面板里添加。
+A hostile encounter of normal difficulty, two to four creatures. Creatures are added in its panel.	敌对、普通难度、二到四只生物的遭遇。生物在它的面板里添加。
+Give the blueprint a file name.	请给蓝图一个文件名。
+The module already has a blueprint of this name.	模组里已经有这个名字的蓝图。
+Store {0} added. Not saved yet.	商店 {0} 已添加。尚未保存。
+Encounter {0} added. Not saved yet.	遭遇 {0} 已添加。尚未保存。
+Open a file…	打开文件…
+Open a module	打开模组
+Opens a module file from anywhere on the disk.	打开磁盘上任意位置的模组文件。
+Modules	模组
+# ---- 模组编辑器：第 14 期（从编辑器试玩） ----
+Test play	试玩
+Plays the module in the game, from its start. Leaving the game comes back to the editor.	在游戏里从头试玩这个模组。离开游戏后回到编辑器。
+The game plays the module as it is saved, and the editor closes while it runs. The changes are saved first.	游戏玩的是已保存的模组，试玩期间编辑器会关闭。会先保存改动。
+Save and play	保存并试玩
+# ---- 模组编辑器：第 15 期（生物与物品面板） ----
+CREATURE	生物
+ITEM	物品
+Puts what the boxes hold into the creature or item, as one change. Enter in a box does the same.	把各栏的内容一次写进这个生物或物品。在栏里按 Enter 也一样。
+Add class…	添加职业…
+Gives the creature levels of a class it has none of.	给这个生物加上一个它还没有的职业。
+Level…	等级…
+Another number of levels in the chosen class.	修改所选职业的等级。
+Add feat…	添加专长…
+Gives the creature a feat of feat.2da.	给这个生物加上 feat.2da 里的一个专长。
+Skill ranks…	技能等级…
+The creature's ranks in a skill; 0 takes the skill off the list.	这个生物某项技能的等级；填 0 就从列表里拿掉。
+Add property…	添加属性…
+Insert. Gives the item a property: what it is, what of, and how much.	Insert。给物品加一条属性：是什么、针对什么、数值多少。
+(row {0})	（第 {0} 行）
+type part of the name	输入名称的一部分
+Classes	职业
+{0} ranks	{0} 级
+{0} skills with ranks	{0} 项技能有等级
+{0} properties	{0} 条属性
+Now: {0}. Apply on the sheet stores the choice.	现在是：{0}。选好后按面板上的「应用」才写入。
+Choose one from the list.	请从列表里选一个。
+{0} cannot hold this text.	{0} 写不下这段文字。
+Nothing to apply: the sheet already holds this.	没有要应用的：内容没有变。
+Creature changed: {0} fields. Not saved yet.	生物已修改：{0} 个字段。尚未保存。
+Item changed: {0} fields. Not saved yet.	物品已修改：{0} 个字段。尚未保存。
+Add class	添加职业
+Choose a class the creature has no levels of.	选一个这个生物还没有的职业。
+The sheet is no longer shown.	这个面板已经不在显示了。
+The creature has levels of this class already.	这个生物已经有这个职业了。
+{0} added. Not saved yet.	已添加{0}。尚未保存。
+Class level	职业等级
+Level {0} now. Not saved yet.	现在是 {0} 级。尚未保存。
+Add feat	添加专长
+Type part of a feat's name, then choose it.	输入专长名称的一部分，再从列表里选。
+The creature has this feat already.	这个生物已经有这个专长了。
+Skill ranks	技能等级
+Ranks, before what the ability and feats add. 0 takes the skill off the list.	技能等级，不含属性与专长的加值。填 0 就从列表里拿掉。
+{0}: {1} ranks now. Not saved yet.	{0}：现在 {1} 级。尚未保存。
+Add property	添加属性
+Property	属性
+Of	针对
+How much	数值
+With	参数
+Choose what the property is.	请选属性的种类。
+Choose what the property is of, in the second list.	请在第二个列表里选这条属性针对什么。
+The item has this very property already.	这个物品已经有完全相同的属性了。
+Class taken away. Not saved yet.	已拿掉职业。尚未保存。
+Feat taken away. Not saved yet.	已拿掉专长。尚未保存。
+Skill set to no ranks. Not saved yet.	技能等级已清零。尚未保存。
+Property taken away. Not saved yet.	已拿掉属性。尚未保存。
+The name the creature shows.	这个生物显示的名字。
+Shown after the first name.	显示在名字后面。
+The name scripts find the creature by.	脚本用来找这个生物的名称。
+The creature's kind, of racialtypes.2da.	生物的种族，取自 racialtypes.2da。
+Sex	性别
+Of gender.2da.	取自 gender.2da。
+The body the creature is drawn with, of appearance.2da.	生物用哪个外形来显示，取自 appearance.2da。
+Faction	阵营
+The number of the creature's faction in the module's list of factions.	这个生物的阵营在模组阵营列表里的编号。
+Conversation	对话
+The conversation the creature speaks when talked to.	跟它交谈时用的对话。
+The score before what the race adds.	未加种族调整的属性值。
+Hit points (rolled)	生命值（骰出）
+What the creature's levels gave it, before Constitution.	各等级得到的生命值，不含体质加值。
+Hit points (most)	生命值（上限）
+The most hit points the creature has.	这个生物的生命值上限。
+Hit points (now)	生命值（当前）
+The hit points the creature starts with.	这个生物一开始的生命值。
+Natural armour	天生防御
+Added to the creature's armour class.	加到这个生物的防御等级上。
+Fortitude bonus	强韧加值
+Added to the creature's Fortitude saves.	加到强韧豁免上。
+Reflex bonus	反射加值
+Added to the creature's Reflex saves.	加到反射豁免上。
+Will bonus	意志加值
+Added to the creature's Will saves.	加到意志豁免上。
+Good (0 to 100)	善良（0 到 100）
+0 is evil, 50 neutral, 100 good.	0 是邪恶，50 中立，100 善良。
+Lawful (0 to 100)	守序（0 到 100）
+0 is chaotic, 50 neutral, 100 lawful.	0 是混乱，50 中立，100 守序。
+How hard the creature is to beat; encounters reckon with it.	这个生物有多难打；遭遇用它来计算。
+Plot	剧情
+The creature cannot be harmed.	这个生物不会受伤。
+Immortal	不死
+The creature can be hurt but does not go below one hit point.	这个生物会受伤，但生命值不会低于 1。
+Body stays	尸体保留
+The creature's body does not fade when it dies.	这个生物死后尸体不会消失。
+Can be disarmed	可被缴械
+The creature's weapon can be struck from its hand.	这个生物手里的武器可以被打落。
+Leaves a body to loot	留下可搜刮的尸体
+What the creature carried can be taken from its body.	可以从它的尸体上拿走它带的东西。
+The name the item shows.	这个物品显示的名称。
+The name scripts find the item by.	脚本用来找这个物品的名称。
+Kind	种类
+What the item is, of baseitems.2da: its shape, the slot it goes in, its damage.	物品是什么，取自 baseitems.2da：外形、装备栏位、伤害。
+Stack	堆叠
+How many of the item lie in one stack.	一叠里有几个。
+The uses left of the properties that cost charges.	耗用充能的属性还能用几次。
+Cost	价格
+The item's price as the game last reckoned it.	游戏上次算出的物品价格。
+Added cost	附加价格
+Gold added to the price the game reckons.	加在游戏算出的价格上的金币。
+Identified	已鉴定
+The item shows its properties without being identified first.	物品不用先鉴定就显示属性。
+The item cannot be sold or destroyed.	这个物品不能卖掉或毁掉。
+Stores that do not take stolen goods refuse it.	不收赃物的商店不收它。
+Cursed	被诅咒
+The item cannot be dropped or given away.	这个物品不能丢掉或送人。
+Item properties	物品属性
+# ---- 模组编辑器：第 16 期（门与可放置物面板、阵营） ----
+Sheet…	属性面板…
+Shows the chosen creature's scores, classes, feats and skills, the chosen item's numbers and properties, or the chosen door's or placeable's lock, trap and saves. Choose one in the area, or a blueprint of one, first.	显示所选生物的属性值、职业、专长与技能，所选物品的数值与属性，或所选门／可放置物的锁、陷阱与豁免。请先在区域里选一个，或选它的蓝图。
+DOOR	门
+PLACEABLE	可放置物
+Change door	修改门
+Change placeable	修改可放置物
+Door changed: {0} fields. Not saved yet.	门已修改：{0} 个字段。尚未保存。
+Placeable changed: {0} fields. Not saved yet.	可放置物已修改：{0} 个字段。尚未保存。
+The number of its faction in the module's list of factions.	它的阵营在模组阵营列表里的编号。
+The conversation it speaks when used.	使用它时开始的对话。
+The most hit points it has.	它的生命值上限。
+The hit points it starts with.	它一开始的生命值。
+Hardness	硬度
+Taken off every blow that strikes it.	每次受击都先扣掉这么多伤害。
+Fortitude save	强韧豁免
+Its Fortitude save.	它的强韧豁免。
+Reflex save	反射豁免
+Its Reflex save.	它的反射豁免。
+Will save	意志豁免
+Its Will save.	它的意志豁免。
+Key tag	钥匙标签
+The tag of the item that opens it.	能打开它的物品的标签。
+Unlock DC	开锁 DC
+How hard the lock is to pick.	撬开这把锁的难度。
+Lock DC	上锁 DC
+How hard it is to lock again.	重新锁上的难度。
+The trap it carries when trapped, of traps.2da.	设有陷阱时带的陷阱，取自 traps.2da。
+Trap detect DC	陷阱侦测 DC
+How hard the trap is to find.	发现陷阱的难度。
+Trap disarm DC	陷阱解除 DC
+How hard the trap is to disarm.	解除陷阱的难度。
+It cannot be harmed or destroyed.	它不会受伤也不会被摧毁。
+It starts locked.	一开始就是锁着的。
+Can be locked	可上锁
+It can be locked again once open.	打开之后可以重新锁上。
+Needs its key	必须用钥匙
+Only the key opens it; the lock cannot be picked.	只有钥匙能开，锁撬不开。
+Uses up the key	用掉钥匙
+The key is taken away when it opens the lock.	钥匙开锁之后会被收走。
+Trapped	有陷阱
+It carries the trap chosen above.	带着上面选的陷阱。
+Trap can be found	陷阱可被发现
+The trap can be found by searching.	搜索可以发现这个陷阱。
+Trap can be disarmed	陷阱可被解除
+The trap can be disarmed.	这个陷阱可以解除。
+Trap fires once	陷阱只触发一次
+The trap is gone after it goes off.	陷阱触发之后就消失。
+The name the door shows.	门显示的名称。
+The name scripts and other doors find the door by.	脚本和其他门用来找到这扇门的名称。
+The door a tileset gives, of doortypes.2da; 0 for a door of the kind below.	地形集提供的门，取自 doortypes.2da；填 0 表示用下面那一种门。
+Generic door	通用门
+The door that stands free of a tileset, of genericdoors.2da.	不靠地形集的独立门，取自 genericdoors.2da。
+Leads to (tag)	通往（标签）
+The tag of the door or waypoint this door takes one to.	这扇门通往的门或路点的标签。
+Leads to (kind)	通往（种类）
+0 nowhere, 1 a door, 2 a waypoint.	0 不通往任何地方，1 通往门，2 通往路点。
+The name the placeable shows.	可放置物显示的名称。
+The name scripts find the placeable by.	脚本用来找到这个可放置物的名称。
+What the placeable looks like, of placeables.2da.	可放置物的外观，取自 placeables.2da。
+Static	静态
+Part of the scenery: it cannot be used, harmed or reached by scripts.	只是布景：不能使用、不会受伤，脚本也找不到它。
+It can be clicked on.	可以点击它。
+Holds items	可装物品
+It opens as a container.	打开时是一个容器。
+FACTIONS	阵营
+Factions…	阵营…
+Shows the module's factions and how each feels about each other.	显示模组的阵营，以及各阵营彼此的态度。
+Each row is a faction; each column is who it looks at. 0 is hostile, 100 friendly; from 11 to 89 it keeps its peace.	每一行是一个阵营，每一列是它看待的对象。0 是敌对，100 是友好；11 到 89 之间互不侵犯。
+Set feeling…	设定态度…
+Enter. Another number for the chosen cell: how the row's faction feels about the column's.	回车。给所选格子换一个数值：这一行的阵营怎么看这一列的阵营。
+Add faction…	新增阵营…
+Insert. A new faction after the others, feeling as the faction it is made from does.	Insert。在最后新增一个阵营，态度照它所依据的阵营。
+F2. Another name for the chosen row's faction.	F2。给所选那一行的阵营换个名称。
+Delete. Takes the last faction away. Only the last can go, and none of the five every module starts with: creatures name their faction by its place in the list.	Delete。删掉最后一个阵营。只能删最后一个，而且每个模组都有的那五个不能删：生物是用阵营在列表里的位置来指定阵营的。
+(faction {0})	（阵营 {0}）
+Made from no other faction.	不依据任何其他阵营。
+Made from {0}.	依据 {0} 建立。
+The file does not say how {0} feels about {1}.	文件里没写 {0} 怎么看 {1}。
+How {0} feels about {1}.	{0} 怎么看 {1}。
+{0} factions	{0} 个阵营
+Set feeling	设定态度
+Feeling (0 to 100)	态度（0 到 100）
+The factions are no longer shown.	阵营画面已经关掉了。
+It is so already.	已经是这样了。
+{0} now feels {1} about {2}. Not saved yet.	{0} 对 {2} 的态度现在是 {1}。尚未保存。
+Add faction	新增阵营
+Made from	依据
+(none: 50 about everyone)	（无：对所有阵营都是 50）
+The new faction feels about everyone, and everyone about it, as the one it is made from does.	新阵营对各阵营的态度、各阵营对它的态度，都照它所依据的那个阵营。
+Type a name.	请输入名称。
+Another faction has this name already.	已经有别的阵营叫这个名称。
+The faction could not be added.	无法新增这个阵营。
+Faction {0} added as number {1}. Not saved yet.	已新增阵营 {0}，编号 {1}。尚未保存。
+Rename faction	阵营改名
+One of the five factions every module starts with; scripts know it by its number, not its name.	这是每个模组都有的五个阵营之一；脚本认的是它的编号，不是名称。
+Faction {0} is now called {1}. Not saved yet.	阵营 {0} 现在叫 {1}。尚未保存。
+{0} is the faction of {1} creatures, doors or placeables; give them another first.	还有 {1} 个生物、门或可放置物属于 {0}；请先给它们换个阵营。
+Remove faction	删除阵营
+Faction {0} removed. Not saved yet.	已删除阵营 {0}。尚未保存。
+# ---- 模组编辑器：第 17 期（穿戴、携带物、容器内容） ----
+Wear…	穿戴…
+Puts an item in one of the creature's slots, in place of what is there.	把物品放进生物的某个装备栏，原来那件会被换掉。
+Add item…	加入物品…
+Gives the creature an item to carry, or puts one in the placeable.	给生物一件携带的物品，或把物品放进可放置物里。
+Left at death	死亡时掉落
+Marks the chosen carried item as left behind when the creature dies, or not.	切换所选携带物在生物死亡时是否留下。
+Delete. Takes the chosen class, feat, property or item away, or sets the chosen skill to no ranks.	Delete。移除所选的职业、专长、属性或物品，或把所选技能的等级设为零。
+Worn	穿戴中
+Carried	携带物
+Contents	内容物
+(unknown slot)	（未知装备栏）
+left at death	死亡时掉落
+Take off item	卸下物品
+Remove item	移除物品
+Item taken away. Not saved yet.	物品已移除。尚未保存。
+Wear item	穿戴物品
+There is no such slot.	没有这个装备栏。
+{0} put in the slot {1}. Not saved yet.	{0} 已放进装备栏：{1}。尚未保存。
+Add item	加入物品
+At death	死亡时
+Left behind	留下
+The item is left behind at death. Not saved yet.	这件物品死亡时会留下。尚未保存。
+The item is not left behind at death. Not saved yet.	这件物品死亡时不会留下。尚未保存。
+Feet	脚部
+Creature weapon (left)	生物武器（左）
+Creature weapon (right)	生物武器（右）
+Creature weapon (bite)	生物武器（咬）
+Creature hide	生物外皮
+
+# ---- 模组编辑器：第 18 期（模组与区域属性） ----
+Module…	模组…
+Area…	区域…
+Shows the module's name, start, clock and event scripts to change.	显示模组的名称、起始地点、时钟和事件脚本，可以修改。
+Shows the shown area's name, light, weather, music and event scripts to change.	显示当前区域的名称、光照、天气、音乐和事件脚本，可以修改。
+MODULE	模组
+AREA	区域
+Change module	修改模组
+Change area	修改区域
+Module changed: {0} fields. Not saved yet.	模组已修改：{0} 个字段。尚未保存。
+Area changed: {0} fields. Not saved yet.	区域已修改：{0} 个字段。尚未保存。
+Module name	模组名称
+The name the module shows when it is chosen.	选择模组时显示的名称。
+What the module tells of itself when it is chosen.	选择模组时显示的介绍。
+The name scripts find the module by.	脚本用来找到这个模组的名称。
+Start area	起始区域
+The area players start in.	玩家开始时所在的区域。
+Start X	起点 X
+Where in the start area players stand, east to west, in meters.	玩家在起始区域里站的位置（东西方向，米）。
+Start Y	起点 Y
+Where in the start area players stand, south to north, in meters.	玩家在起始区域里站的位置（南北方向，米）。
+Start Z	起点 Z
+How high players stand at the start, in meters.	玩家起点的高度（米）。
+Start facing X	起始朝向 X
+The way players face at the start: east part.	玩家开始时面朝的方向：东向分量。
+Start facing Y	起始朝向 Y
+The way players face at the start: north part.	玩家开始时面朝的方向：北向分量。
+Opening movie	开场动画
+The movie played when the module starts.	模组开始时播放的动画。
+Experience (%)	经验值（%）
+How much of the usual experience is given, from 0 to 200.	给予平常经验值的百分之几，0 到 200。
+Start year	起始年份
+The year the game's clock starts in.	游戏时钟开始的年份。
+Start month	起始月份
+The month the game's clock starts in, 1 to 12.	游戏时钟开始的月份，1 到 12。
+Start day	起始日
+The day the game's clock starts on, 1 to 28.	游戏时钟开始的日子，1 到 28。
+Start hour	起始时刻
+The hour the game's clock starts at, 0 to 23.	游戏时钟开始的钟点，0 到 23。
+Dawn hour	黎明时刻
+The hour day begins.	白天开始的钟点。
+Dusk hour	黄昏时刻
+The hour night begins.	夜晚开始的钟点。
+Minutes per hour	每小时分钟数
+How many real minutes one game hour lasts.	游戏里一小时等于现实几分钟。
+On module load	模组载入时
+The script run when the module is loaded.	模组载入时运行的脚本。
+On heartbeat	心跳时
+The script run every six seconds.	每六秒运行一次的脚本。
+On player enter	玩家进入时
+The script run when a player joins.	玩家加入时运行的脚本。
+On player leave	玩家离开时
+The script run when a player leaves.	玩家离开时运行的脚本。
+On item acquired	获得物品时
+The script run when someone picks up an item.	有人拾取物品时运行的脚本。
+On item lost	失去物品时
+The script run when someone loses an item.	有人失去物品时运行的脚本。
+On item activated	启动物品时
+The script run when an item's unique power is used.	使用物品的独特能力时运行的脚本。
+On item equipped	装备物品时
+The script run when a player equips an item.	玩家装备物品时运行的脚本。
+On item unequipped	卸下物品时
+The script run when a player takes off an item.	玩家卸下物品时运行的脚本。
+On player death	玩家死亡时
+The script run when a player dies.	玩家死亡时运行的脚本。
+On player dying	玩家濒死时
+The script run when a player falls below 1 hit point.	玩家生命值降到 1 以下时运行的脚本。
+On respawn	重生时
+The script run when a dead player chooses to respawn.	死亡的玩家选择重生时运行的脚本。
+On player rest	玩家休息时
+The script run when a player rests.	玩家休息时运行的脚本。
+On level up	升级时
+The script run when a player gains a level.	玩家升级时运行的脚本。
+On user event	自定义事件时
+The script run on an event a script signals.	脚本发出事件时运行的脚本。
+Area name	区域名称
+The name the area shows.	区域显示的名称。
+The name scripts find the area by.	脚本用来找到这个区域的名称。
+Kind (bits)	类型（位）
+Add up: 1 indoors, 2 underground, 4 natural.	相加：1 室内，2 地下，4 自然。
+Lighting	光照
+The lighting it starts with, of environment.2da.	开始时的光照，取自 environment.2da。
+Sky	天空
+The sky over the area, of skyboxes.2da.	区域上方的天空，取自 skyboxes.2da。
+Loading screen	载入画面
+The picture shown while the area loads, of loadscreens.2da.	区域载入时显示的图片，取自 loadscreens.2da。
+Rain (%)	下雨（%）
+The chance of rain.	下雨的几率。
+Snow (%)	下雪（%）
+The chance of snow.	下雪的几率。
+Lightning (%)	闪电（%）
+The chance of lightning.	闪电的几率。
+Wind	风
+0 none, 1 weak, 2 strong.	0 无，1 弱，2 强。
+Day fog	白天雾气
+How thick the fog is by day, 0 to 15.	白天雾有多浓，0 到 15。
+Night fog	夜晚雾气
+How thick the fog is by night, 0 to 15.	夜晚雾有多浓，0 到 15。
+Shadow strength	阴影浓度
+How dark shadows are, 0 to 100.	阴影有多深，0 到 100。
+Spot modifier	侦察调整值
+Added to every Spot check in the area.	加到区域里每次侦察检定上。
+Listen modifier	聆听调整值
+Added to every Listen check in the area.	加到区域里每次聆听检定上。
+Player fighting	玩家对战
+0 none, 1 party against party, 2 all, 3 as the module sets.	0 不可，1 队伍对队伍，2 所有人，3 依模组设定。
+On enter	进入时
+The script run when someone enters the area.	有人进入区域时运行的脚本。
+On exit	离开时
+The script run when someone leaves the area.	有人离开区域时运行的脚本。
+Day and night	日夜交替
+The light follows the game's clock.	光照跟着游戏时钟变化。
+Always night	永远夜晚
+Without day and night: it is always night.	没有日夜交替时，永远是夜晚。
+No resting	禁止休息
+Players cannot rest here.	玩家不能在这里休息。
+Music (day)	音乐（白天）
+The music by day, of ambientmusic.2da.	白天的音乐，取自 ambientmusic.2da。
+Music (night)	音乐（夜晚）
+The music by night, of ambientmusic.2da.	夜晚的音乐，取自 ambientmusic.2da。
+Music (battle)	音乐（战斗）
+The music in a fight, of ambientmusic.2da.	战斗时的音乐，取自 ambientmusic.2da。
+Music pause	音乐间隔
+Milliseconds of quiet between pieces.	两首曲子之间安静的毫秒数。
+Sounds (day)	环境音（白天）
+The sounds around by day, of ambientsound.2da.	白天的环境音，取自 ambientsound.2da。
+Sounds (night)	环境音（夜晚）
+The sounds around by night, of ambientsound.2da.	夜晚的环境音，取自 ambientsound.2da。
+Sound volume (day)	环境音音量（白天）
+How loud, 0 to 127.	音量，0 到 127。
+Sound volume (night)	环境音音量（夜晚）
+
+# ---- 模组编辑器：第 19 期（试玩、hak、ERF、2DA、属性页、调色板、新建） ----
+Play here	从这里试玩
+Plays the module in the game, starting in the shown area at the middle of the view. The module's own start is not changed.	在游戏里试玩模组，从当前区域视野正中开始。模组本身的起点不变。
+Show an area first.	请先显示一个区域。
+The middle of the view is not on the area's ground: turn the camera toward it.	视野正中不在区域地面上：请把镜头转向地面。
+Could not write the copy to play: {0}	无法写出试玩用的副本：{0}
+Custom talk table	自定义对话表
+Add hak…	添加 hak…
+Haks	hak 文件
+not found	找不到
+{0} haks	{0} 个 hak
+Hak taken off the list. Not saved yet.	hak 已从清单移除。尚未保存。
+Add hak	添加 hak
+Hak	hak
+The name of a .hak file, without its extension.	.hak 文件的名称，不含扩展名。
+Found: {0}	找到：{0}
+No such hak in the hak folders yet: it is listed all the same.	hak 文件夹里还没有这个 hak：仍会列进清单。
+The module's sheet is no longer shown.	模组属性页已不再显示。
+A hak name is 1 to 16 letters, digits, '_' or '-'.	hak 名称是 1 到 16 个字母、数字、“_”或“-”。
+The list holds this hak already.	清单里已经有这个 hak。
+Hak {0} added to the list. The editor reads it when the module is opened again. Not saved yet.	hak {0} 已加进清单。重新打开模组时编辑器才会读取它。尚未保存。
+Remove hak	移除 hak
+Move hak up	上移 hak
+This hak is first on the list already.	这个 hak 已经在清单最上面。
+Hak moved up. Not saved yet.	hak 已上移。尚未保存。
+Delete blueprint	删除蓝图
+Takes the chosen blueprint of the module out of it. Objects already placed from it stay as they are.	把选中的模组蓝图从模组里删除。已经用它放置的对象保持原样。
+Blueprint {0} deleted. Not saved yet.	蓝图 {0} 已删除。尚未保存。
+Delete the blueprint {0}? Objects already placed from it stay as they are. Undo brings it back.	删除蓝图 {0}？已经用它放置的对象保持原样。撤销可以恢复。
+Export ERF…	导出 ERF…
+Import ERF…	导入 ERF…
+Export ERF	导出 ERF
+Export	导出
+What	内容
+File	文件
+The shown area	当前区域
+The chosen blueprint	选中的蓝图
+All blueprints	全部蓝图
+All scripts and conversations	全部脚本和对话
+Everything but module.ifo	除 module.ifo 外的全部
+Nothing of this kind to export.	没有这类内容可导出。
+{0} resources: {1}	{0} 个资源：{1}
+No module is open.	没有打开模组。
+Give a file name that ends in .erf.	请给一个以 .erf 结尾的文件名。
+Could not write the file: {0}	无法写出文件：{0}
+{0} resources written to {1}.	已把 {0} 个资源写到 {1}。
+Import ERF	导入 ERF
+Import	导入
+Found	找到的
+(no .erf files in the erf folder)	（erf 文件夹里没有 .erf 文件）
+(type a file below)	（在下面输入文件）
+Replace what the module has of the same name	替换模组里同名的资源
+Every resource of the file comes in, as one change that Undo takes back.	文件里的每个资源都会导入，算一次修改，可以撤销。
+No module is open to change.	没有可修改的模组。
+There is no such file.	没有这个文件。
+Could not read the file: {0}	无法读取文件：{0}
+The module has all {0} resources of the file already: tick Replace to take the file's.	模组已经有文件里全部 {0} 个资源：勾选“替换”才会改用文件里的。
+The file holds nothing.	文件里什么都没有。
+Imported: {0} new, {1} replaced, {2} left as the module has them. Not saved yet.	已导入：新增 {0} 个，替换 {1} 个，{2} 个保留模组原有的。尚未保存。
+TABLE	表格
+The module's copy of the table is used in place of the game's. Rows are known by their number, so only the last can go.	模组里的这份表格会取代游戏的。各行以编号区分，所以只能删除最后一行。
+Set cell…	设置格子…
+Enter. Another text for the chosen cell; empty leaves it blank.	Enter。给选中的格子换内容；留空就是空白。
+Add row	添加行
+Insert. A row after the others, as the chosen row is, or blank when none is chosen.	Insert。在最后添加一行，内容同选中的行；没选就是空白行。
+Remove last row	删除最后一行
+Takes the last row away.	删除最后一行。
+Add column…	添加列…
+A column after the others, blank in every row.	在最后添加一列，每行都是空白。
+2DA…	2DA…
+Shows a 2DA table of the module to change it; a table the module lacks is copied in from the game's.	显示模组的 2DA 表格来修改；模组没有的表格会先从游戏复制进来。
+Open 2DA	打开 2DA
+Table	表格
+In the module: {0}	模组里有：{0}
+The module has no tables of its own yet.	模组还没有自己的表格。
+A table name is 1 to 16 letters, digits, '_' or '-'.	表格名称是 1 到 16 个字母、数字、“_”或“-”。
+The module has no such table, and it is open only to read.	模组没有这个表格，而且模组只能查看。
+Neither the module nor the game has such a table.	模组和游戏里都没有这个表格。
+Copy table to module	把表格复制进模组
+Table {0} copied in from the game. Not saved yet.	表格 {0} 已从游戏复制进来。尚未保存。
+The table could not be read.	无法读取表格。
+{0}.2da  ·  {1} rows, {2} columns	{0}.2da  ·  {1} 行，{2} 列
+Set cell	设置格子
+Row {0}. Empty leaves the cell blank ({1}).	第 {0} 行。留空就是空白（{1}）。
+The table is no longer shown.	表格已不再显示。
+A cell cannot hold a quote, a line break, or letters beyond Latin-1.	格子里不能有引号、换行或 Latin-1 以外的字母。
+Row {0}, {1} set. Not saved yet.	第 {0} 行的 {1} 已设置。尚未保存。
+Row {0} added. Not saved yet.	已添加第 {0} 行。尚未保存。
+Remove row	删除行
+Row {0} removed. Not saved yet.	已删除第 {0} 行。尚未保存。
+Add column	添加列
+A column name is one word the table does not have yet.	列名必须是一个表格里还没有的单词。
+Column {0} added. Not saved yet.	已添加列 {0}。尚未保存。
+TRIGGER	触发器
+SOUND	声音
+WAYPOINT	路点
+Change trigger	修改触发器
+Change sound	修改声音
+Change waypoint	修改路点
+Trigger changed: {0} fields. Not saved yet.	触发器已修改：{0} 个字段。尚未保存。
+Sound changed: {0} fields. Not saved yet.	声音已修改：{0} 个字段。尚未保存。
+Waypoint changed: {0} fields. Not saved yet.	路点已修改：{0} 个字段。尚未保存。
+The name the trigger shows.	触发器显示的名称。
+The name scripts find the trigger by.	脚本用来找到这个触发器的名称。
+0 a plain trigger, 1 an area transition, 2 a trap.	0 普通触发器，1 区域传送，2 陷阱。
+For a transition: the tag of the door or waypoint it takes one to.	传送用：要去的门或路点的标签。
+Cursor	鼠标指针
+The pointer shown over it, of cursors.2da; 0 for none.	鼠标移到上面时的指针，取自 cursors.2da；0 表示没有。
+Highlight height	高亮高度
+How high its outline is drawn, in metres.	轮廓画多高（米）。
+It is a trap of the kind below.	它是下面这种陷阱。
+The trap, of traps.2da.	陷阱，取自 traps.2da。
+The script run when someone steps in.	有人走进来时运行的脚本。
+The script run when someone steps out.	有人走出去时运行的脚本。
+On click	点击时
+The script run when it is clicked.	被点击时运行的脚本。
+On trap fired	陷阱触发时
+The script run when its trap goes off.	陷阱触发时运行的脚本。
+On disarm	解除时
+The script run when its trap is disarmed.	陷阱被解除时运行的脚本。
+The name the sound has in lists.	声音在清单里的名称。
+The name scripts find the sound by.	脚本用来找到这个声音的名称。
+Plays	播放中
+It plays from the start; else a script starts it.	一开始就播放；否则由脚本启动。
+Continuous	连续
+It plays without a break.	不间断地播放。
+Looping	循环
+Each sound repeats itself.	每个声音都会重复。
+From its place	从所在位置
+It is heard from where it stands, not everywhere in the area.	从它所在的位置传出，而不是整个区域都听得到。
+Random order	随机顺序
+Its sounds play in a random order.	它的声音以随机顺序播放。
+Random place	随机位置
+Each sound plays somewhere around it.	每个声音在它附近随机位置播放。
+0 to 127.	0 到 127。
+Volume varies by	音量变化
+How much the volume changes from one play to the next.	每次播放音量变化多少。
+Pause (ms)	间隔（毫秒）
+Milliseconds between sounds.	声音之间相隔的毫秒数。
+Pause varies by (ms)	间隔变化（毫秒）
+How much the pause changes from one to the next.	每次间隔变化多少。
+Full volume within	全音量范围
+Metres within which it is heard at full volume.	在多少米以内听到全音量。
+Heard within	可听范围
+Metres beyond which it is not heard.	超过多少米就听不到。
+Metres above the ground it plays from.	从离地多少米处播放。
+Pitch varies by	音高变化
+How much the pitch changes from one play to the next.	每次播放音高变化多少。
+Which sounds give way when too many play; lower is kept first.	同时播放太多时哪些声音让路；数字越小越先保留。
+When	何时
+0 at set hours, 1 by day, 2 by night, 3 always.	0 指定钟点，1 白天，2 夜晚，3 总是。
+Hours	钟点
+For set hours: one bit for each hour of the day, bit 0 midnight.	指定钟点用：一天每小时一个位，第 0 位是午夜。
+The name the waypoint has.	路点的名称。
+The name scripts, doors and transitions find the waypoint by.	脚本、门和传送用来找到这个路点的名称。
+A note for the module's makers.	给模组作者看的备注。
+How the waypoint is drawn in the editor.	路点在编辑器里的画法。
+Linked to	链接到
+A tag scripts may read.	脚本可以读取的标签。
+Has map note	有地图注记
+It puts a note on the player's map.	在玩家地图上放一个注记。
+Map note shown	显示地图注记
+The note is shown from the start.	一开始就显示注记。
+The text of the note on the map.	地图上注记的文字。
+Category…	分类…
+Puts the chosen blueprint of the module in a category of the custom palette, or a new one.	把选中的模组蓝图放进自定义调色板的某个分类，或新分类。
+There is no custom palette of this kind to put it in.	没有这类的自定义调色板可放。
+Category	分类
+New category	新分类
+A new category goes beside the one chosen above, and the blueprint goes in it. The module then keeps its own copy of the palette.	新分类会放在上面选的分类旁边，蓝图也会放进去。之后模组会保存自己的一份调色板。
+The blueprint is no longer chosen.	蓝图已不再选中。
+Set category	设置分类
+{0} is now in {1}. Not saved yet.	{0} 现在在 {1}。尚未保存。
+The category could not be added.	无法添加分类。
+Add category	添加分类
+Category {0} added, and {1} put in it. Not saved yet.	已添加分类 {0}，并把 {1} 放进去。尚未保存。
+(no category)	（无分类）
+New module…	新建模组…
+Makes an empty module in your modules folder and opens it. Its first area becomes where players start.	在你的模组文件夹里建一个空模组并打开。它的第一个区域会成为玩家的起点。
+New module	新建模组
+The file takes the same name: letters, digits, '_', '-' and spaces.	文件用同样的名称：字母、数字、“_”、“-”和空格。
+A module name is 1 to 32 letters, digits, '_', '-' or spaces.	模组名称是 1 到 32 个字母、数字、“_”、“-”或空格。
+There is a module of this name already.	已经有同名的模组。
+New creature…	新建生物…
+Adds a creature blueprint to the module, made from one of the game's, and opens its sheet.	用游戏里的一个生物做底，给模组添加生物蓝图，并打开它的属性页。
+New item…	新建物品…
+Adds an item blueprint to the module, made from one of the game's, and opens its sheet.	用游戏里的一个物品做底，给模组添加物品蓝图，并打开它的属性页。
+The game has no blueprints of this kind to start from.	游戏里没有这类蓝图可以做底。
+New creature	新建生物
+New item	新建物品
+Start from	做底的蓝图
+The new creature has the race, classes, abilities and gear of the one it starts from; change them on its sheet.	新生物的种族、职业、属性和装备都和做底的一样；可以在它的属性页上修改。
+The new item has the kind, properties and look of the one it starts from; change them on its sheet.	新物品的种类、属性和外观都和做底的一样；可以在它的属性页上修改。
+Creature {0} added, made from {1}. Not saved yet.	已添加生物 {0}，以 {1} 做底。尚未保存。
+Item {0} added, made from {1}. Not saved yet.	已添加物品 {0}，以 {1} 做底。尚未保存。
+Add factions	添加阵营
+The module had no list of factions: the five every module starts with were added. Not saved yet.	模组原本没有阵营清单：已加入每个模组都有的五个阵营。尚未保存。
+The talk table (.tlk, without its extension) the module's own texts come from, in the game's tlk folder.	模组自己的文字所用的对话表（.tlk，不含扩展名），放在游戏的 tlk 文件夹里。
+Writes resources of the module (the shown area, a blueprint, all blueprints, all scripts and conversations, or everything) to an .erf file, to bring into another module.	把模组的资源（当前区域、一个蓝图、全部蓝图、全部脚本和对话，或全部内容）写成 .erf 文件，可以带到别的模组。
+Brings every resource of an .erf (or .hak, or .mod) file into this module, as one change.	把 .erf（或 .hak、.mod）文件里的每个资源导入这个模组，算一次修改。
+Moves the chosen hak one place up: the game looks in the haks higher on the list first.	把选中的 hak 上移一位：游戏会先找清单上面的 hak。
+Puts a hak at the end of the module's hak list. The editor reads it when the module is opened again.	把一个 hak 加到模组 hak 清单的最后。重新打开模组时编辑器才会读取它。
+{0} other resources name {1}: {2}. They will name a blueprint the module no longer has, unless the game has one of that name. Delete it all the same? Undo brings it back.	有 {0} 个其他资源用到 {1}：{2}。删除后它们指向的蓝图模组里就没有了，除非游戏里有同名的。仍要删除吗？撤销可以恢复。

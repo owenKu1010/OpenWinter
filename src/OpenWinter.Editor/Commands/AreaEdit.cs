@@ -312,13 +312,21 @@ public static class AreaEdit
         var entry = new GffStruct { Id = 6 };
         entry.Set("Area_Name", GffType.ResRef, Encoding.ASCII.GetBytes(file));
         string full = label + "\t" + name.Trim();
-        return new(new CompositeCommand(full,
-        [
+        var parts = new List<IEditCommand>
+        {
             new AddResourceCommand(module, file, Are, are.Serialize(), full),
             new AddResourceCommand(module, file, Git, git.Serialize(), full),
             new AddResourceCommand(module, file, Gic, gic.Serialize(), full),
             new InsertStructCommand(ifo.Root, "Mod_Area_list", ifo.Root.GetList("Mod_Area_list").Count, entry, full),
-        ]), null, file);
+        };
+        if ((ifo.Root.GetRaw("Mod_Entry_Area") ?? []).Length == 0)
+        {
+            // A module with no start yet (a new one) starts in its first area, at the middle.
+            parts.Add(new SetFieldCommand(ifo.Root, "Mod_Entry_Area", GffType.ResRef, Encoding.ASCII.GetBytes(file), full));
+            parts.Add(new SetFieldCommand(ifo.Root, "Mod_Entry_X", GffType.Float, BitConverter.SingleToUInt32Bits(width * TileSize / 2f), full));
+            parts.Add(new SetFieldCommand(ifo.Root, "Mod_Entry_Y", GffType.Float, BitConverter.SingleToUInt32Bits(height * TileSize / 2f), full));
+        }
+        return new(new CompositeCommand(full, parts), null, file);
     }
 
     // ---- an area taken out, an area copied ----

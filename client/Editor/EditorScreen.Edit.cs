@@ -111,6 +111,7 @@ public partial class EditorScreen
         if (_module == null) return;
         if (item.Type == ScriptEdit.Nss) { OpenScript(item.Name); return; }
         if (item.Type == DialogEdit.Dlg && OpenDialog(item.Name)) return;
+        if (item.Type == TableEdit.TwoDa && OpenTable(item.Name) == null) return;
         if (item.Type == JournalEdit.Jrl && item.Name.Equals(JournalEdit.File, StringComparison.OrdinalIgnoreCase) && OpenJournal()) return;
         HideScript();
         HideDialog();
@@ -146,6 +147,8 @@ public partial class EditorScreen
         RefreshObjectTools();
         RefreshStoreTools();
         RefreshEncounterTools();
+        RefreshSheetTools();
+        RefreshNewBlueprintTools();
         _propertyTitle.Text = title;
         _propertyTitle.TooltipText = title;
         return _properties.CreateItem();
@@ -167,6 +170,8 @@ public partial class EditorScreen
         AddFields(root, node);
         RefreshStoreTools();
         RefreshEncounterTools();
+        RefreshSheetTools();
+        RefreshNewBlueprintTools();
     }
 
     void AddFields(TreeItem parent, GffStruct node)
@@ -477,6 +482,9 @@ public partial class EditorScreen
         SyncDialogs(); // a conversation's lines changed, or the conversation is gone
         SyncStore();
         SyncEncounter();
+        SyncSheet();
+        SyncFactions();
+        SyncTable();
         SyncJournal(); // quests or entries came or went, or the journal itself
         ReshowIfStale(); // entries or fields came or went
         RefreshRows();

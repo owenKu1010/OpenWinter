@@ -252,5 +252,22 @@ public partial class Main
             await Shot(dir, "encounter_6_moved");
         }
         editor.DevHideEncounter();
+
+        // ---- a store and an encounter made from nothing ----
+        foreach (bool store in new[] { true, false })
+        {
+            string file = store ? "n13_shop" : "n13_wolves";
+            editor.DevNewBlueprint(store);
+            await Wait(0.3);
+            if (editor.DevForm is not { } made) continue;
+            made.DevSet(0, "Bad Name");
+            GD.Print($"[editor] new {(store ? "store" : "encounter")} 'Bad Name': taken {made.DevTake()}; {made.DevNote}");
+            made.DevSet(0, file);
+            made.DevSet(1, store ? "Test shop" : "Test wolves");
+            GD.Print($"[editor] new {file}: taken {made.DevTake()}; {editor.DevStatus}; {(store ? editor.DevStore : editor.DevEncounter)}");
+            await Wait(0.4);
+            await Shot(dir, store ? "new_1_store" : "new_2_encounter");
+            if (store) editor.DevHideStore(); else editor.DevHideEncounter();
+        }
     }
 }

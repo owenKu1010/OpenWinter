@@ -1,5 +1,6 @@
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Editor.Browse;
+using OpenWinter.Editor.Commands;
 using OpenWinter.Editor.Storage;
 using Godot;
 using static OpenWinter.Client.UI.Kit.UiLanguage;
@@ -100,6 +101,38 @@ public partial class EditorScreen
     // ---- leaving ----
 
     void Close() => LeaveAsking(() => Closed?.Invoke());
+
+    Button _play = null!, _playHere = null!;
+
+    /// <summary>
+    /// Plays the module in the game. The game reads the saved file, and the editor is closed
+    /// while it runs, so changes not saved are saved first (or the play is called off).
+    /// </summary>
+    void TestPlay(bool here)
+    {
+        if (_module == null || _saving || Play == null || (_leaving != null && IsInstanceValid(_leaving))) return;
+        if (here && _area?.Are == null) { _status.Text = T("Show an area first."); return; }
+        string path = ModulePath;
+        string? area = _area?.ResRef;
+        var spot = here ? Stage.Ground(Stage.ScreenCentre, 0) : null;
+        void Go()
+        {
+            if (_dirty || DraftsPending) return; // a save that failed leaves the module changed: no play
+            if (!here) { Play?.Invoke(path, path); return; }
+            if (spot is not { } at) { _status.Text = T("The middle of the view is not on the area's ground: turn the camera toward it."); return; }
+            string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenWinter-play", System.IO.Path.GetFileName(path));
+            try { PlayCopy.Write(path, copy, area!, at.X, at.Y, at.Z); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ErfFormatException)
+            { _status.Text = F("Could not write the copy to play: {0}", e.Message); return; }
+            Play?.Invoke(copy, path);
+        }
+        if (!_dirty && !DraftsPending) { Go(); return; }
+        if (_readOnly) return;
+        _leaving = EditorModal.Show(this, "Test play", T("The game plays the module as it is saved, and the editor closes while it runs. The changes are saved first."),
+            ("Save and play", () => Save(Go)), ("Cancel", null));
+    }
+
+    public void DevTestPlay(bool here = false) => TestPlay(here);
 
     public override void _Notification(int what)
     {

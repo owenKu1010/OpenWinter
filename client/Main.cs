@@ -157,11 +157,13 @@ public partial class Main : Node3D
         UI.FrontEnd.FrontEndContent.BaseAsync.ContinueWith(_ => Callable.From(UI.HudParts.Cursors.InstallPointer).CallDeferred());
 
         // Command-line play (development, captures) starts straight away; otherwise the main menu decides.
+        TakeEditorPlay(); // Editor/Main.Editor.cs: a test play started from the editor
         if (_args.Keys.Any(k => k is "module" or "connect" or "connect-nwn" or "character" or "area" or "bench" or "look" or "dm" or "load" or "playtest" || k.StartsWith("capture") && k is not "capture-menu" and not "capture-classic" and not "capture-menu-switch"))
             StartGame();
         else if (_args.TryGetValue("capture-classic", out var classicDir))
             _ = UI.Classic.ClassicCapture.Run(this, classicDir, _args.GetValueOrDefault("classic-only"), _args.GetValueOrDefault("classic-models"),
                 async () => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame), () => GetTree().Quit());
+        else if (BackToEditor()) { } // Editor/Main.Editor.cs: back from a test play
         else if (_args.TryGetValue("toolset", out var toolsetModule)) ShowToolset(toolsetModule); // Editor/Main.Editor.cs
         else if (_args.TryGetValue("editor", out var editorModule)) ShowEditor(editorModule); // Editor/Main.Editor.cs
         else ShowMainMenu();
