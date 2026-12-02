@@ -7,7 +7,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Scripting.Compiler;
 
 sealed record ModuleSpec(string Name, string Description, List<string> Haks, string Tlk, string Entry, Dictionary<string, string> Events, Dictionary<string, int> Ints);
-sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "walk");
+sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "walk", Dictionary<string, int>? Ints = null, Dictionary<string, string>? Strings = null);
 sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facing, string Name, string Description = "", int Appearance = -1,
     string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null);
 /// <summary>A rectangle on the ground, by its middle; ints tell its script what it stands for.</summary>
@@ -25,7 +25,7 @@ sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int
 sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
     List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null,
-    List<TriggerSpec>? Triggers = null, string OnEnter = "", bool Night = false, int Pvp = 1, int Flags = 0);
+    List<TriggerSpec>? Triggers = null, string OnEnter = "", bool Night = false, int Pvp = 1, int Flags = 0, Dictionary<string, string>? Strings = null);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
 sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests, List<JournalSpec>? Journal = null);
@@ -214,14 +214,15 @@ static class Build
             .SetInt("AmbientSndDayVol", 0).SetInt("AmbientSndNitVol", 0).SetInt("EnvAudio", 0).SetInt("MusicBattle", 0)
             .SetInt("MusicDay", 0).SetInt("MusicNight", 0).SetInt("MusicDelay", 0));
         foreach (var list in GitLists) git.SetList(list, []);
-        if (a.Ints != null) git.SetList("VarTable", Variables(a.Ints, null));
+        if (a.Ints != null || a.Strings != null) git.SetList("VarTable", Variables(a.Ints, a.Strings));
         foreach (var p in a.Waypoints ?? [])
         {
             float facing = Radians(p.Facing);
             git.GetList("WaypointList").Add(new GffStruct(5).SetString("Tag", p.Tag).SetResRef("TemplateResRef", "nw_waypoint001")
                 .SetLocString("LocalizedName", new LocString(p.Tag)).SetByte("Appearance", 1).SetByte("HasMapNote", 0).SetByte("MapNoteEnabled", 0)
                 .SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", p.Ground == "swim" ? 0 : a.Ground)
-                .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing)));
+                .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing))
+                .SetList("VarTable", Variables(p.Ints, p.Strings)));
         }
         foreach (var p in a.Placeables ?? []) git.GetList("Placeable List").Add(Placeable(p, rm, a.Ground));
         foreach (var t in a.Triggers ?? [])

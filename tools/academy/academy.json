@@ -95,6 +95,14 @@
           ],
           "facing": 0,
           "ground": "swim"
+        },
+        {
+          "tag": "WP_H_PLANE",
+          "at": [
+            68,
+            14
+          ],
+          "facing": 90
         }
       ],
       "placeables": [
@@ -339,6 +347,21 @@
           "onUsed": "ow_ac_shop",
           "strings": {
             "STORE": "ST_H_10"
+          }
+        },
+        {
+          "tag": "NPC_H_PLANE",
+          "template": "plc_magicblue",
+          "at": [
+            68,
+            18
+          ],
+          "facing": 270,
+          "name": "位面传送门",
+          "description": "去火位面、水位面、以太位面试验区。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_plane"
           }
         }
       ],
@@ -2739,6 +2762,171 @@
         }
       ],
       "flags": 4
+    },
+    {
+      "resref": "ac_pl_fire",
+      "tag": "AC_PL_FIRE",
+      "name": "火位面",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "fire"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PF_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "火位面"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PF_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "火位面：说明牌",
+          "description": "看这个位面的特性，恢复，回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_water",
+      "tag": "AC_PL_WATER",
+      "name": "水位面",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "water"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PW_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "水位面"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PW_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "水位面：说明牌",
+          "description": "看这个位面的特性，恢复，回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_ethereal",
+      "tag": "AC_PL_ETHEREAL",
+      "name": "以太位面（创世术试验区）",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "ethereal"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PE_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "以太位面（创世术试验区）"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PE_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "以太位面：说明牌",
+          "description": "看这个位面的特性，恢复，回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        }
+      ]
     }
   ],
   "dialogs": {
@@ -3183,7 +3371,8 @@
             6,
             9,
             10,
-            11
+            11,
+            12
           ]
         }
       ],
@@ -3245,6 +3434,11 @@
         {
           "text": "地形场。",
           "script": "ow_ac_go_terrain",
+          "entries": []
+        },
+        {
+          "text": "位面传送门在哪。",
+          "script": "ow_ac_go_plane",
           "entries": []
         }
       ]
@@ -3935,7 +4129,79 @@
             6,
             7,
             8,
+            33,
             9
+          ]
+        },
+        {
+          "text": "庭院里有几位：教官（升级经验、治疗、休息、清除效果、调阵营、改六项属性）、金库（领金币）、套装管理员（战士、神术、奥术、潜行、异种武器、超魔、制作七套原版物品，领多少次都可以）、传送人（去各设施）、规则牌（说明这局用哪套规则）。\n各设施里的教官一般也能治疗、休息、清除效果，再回庭院。",
+          "replies": [
+            11,
+            12
+          ]
+        },
+        {
+          "text": "木人场：靶子只照规则借机攻击，不会还手，倒下一轮后回来；对手（拿盾、巨剑、双头剑）会还手，倒下不回来。用来量伤害与命中。\n施法场：中间聚靶试范围法术，南边直线靶，北边射程靶，东边是抗力、不死与弱靶。",
+          "replies": [
+            14,
+            15
+          ]
+        },
+        {
+          "text": "从原版怪物里挑强度和数量叫出来打，打倒了不会回来，要再来就再叫。「重置」会清走对手、治疗你、把强度数量放回原位。这里开放玩家对战，要两个真人一起才能试。",
+          "replies": [
+            17,
+            18
+          ]
+        },
+        {
+          "text": "暗室：夜里，地上的尺寸牌是 60、90、120 尺，靶子站在牌旁，用来试黑暗视觉、昏暗视觉的距离；也可以叫出隐形的对手。\n专题厅：兽人、夺心魔、邪恶、不死、龙，打一群；点过知识的，查看它们能看到情报。可以要陌生文字和文书试解读与伪造，友方人形能打听消息，箱子和陷阱可以试开锁与解除。",
+          "replies": [
+            20,
+            21
+          ]
+        },
+        {
+          "text": "机动场：跑道试冲锋，水道试游泳、跳跃，窄门试穿过，北边的岩石与木箱试掩蔽。\n低顶室：室内，天花板很低，试飞行碰顶、蛛行爬天花板、掘地；中间有深坑。\n两处的教官都有按钮：给飞行（速度 60 尺）、起飞、降落、给掘地能力、浮出、给蛛行、收回。飞行和蛛行只在 PnP 规则下有作用。",
+          "replies": [
+            23,
+            24
+          ]
+        },
+        {
+          "text": "往北依次是困难地形（半速、四分之一速、中间有小路）、寒冷一到三级、炎热一到三级、沙暴；极端的三块旁各有一小块遮蔽处。只有 PnP 规则有这些，经典规则下走过去没有影响。",
+          "replies": [
+            26,
+            27
+          ]
+        },
+        {
+          "text": "套装管理员的每一套都是原版物品。超魔试验给魔杖与卷轴；异种武器给七种少见的武器；制作试验给抄写卷轴、酿药水、制作魔杖三个专长、经验补到一万、五千金币，以及空白卷轴、魔法药瓶、白骨魔杖，用有法术的角色对它们施法就能试做。\n金库可以领 1 千到 1000 万金币。",
+          "replies": [
+            29,
+            30
+          ]
+        },
+        {
+          "text": "各设施怎么用？选一个看。",
+          "replies": [
+            10,
+            13,
+            16,
+            19,
+            22,
+            25,
+            28,
+            31,
+            32,
+            34
+          ]
+        },
+        {
+          "text": "位面传送门在庭院东边。可以去火位面、水位面、以太位面三个小场地，每一个里面有说明牌：看这里的位面特性、治疗、休息、清除效果、回庭院。\nPnP 规则下位面特性才会起作用，经典规则只是换个地方。\n以太位面的说明牌还有「创世术试验材料」：经验升到 20 万，给 10 万金币。创世术本身还没进游戏，所以现在只有场地和材料，没有法术可试。",
+          "replies": [
+            35,
+            36
           ]
         }
       ],
@@ -3984,6 +4250,150 @@
           "text": "毕业：新职业、手册、回报。",
           "script": "ow_ac_go_t8",
           "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "庭院。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "木人场与施法场。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "竞技场。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "暗室与专题厅。",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "机动场与低顶室。",
+          "entries": [
+            5
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "地形场。",
+          "entries": [
+            6
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "套装与材料。",
+          "entries": [
+            7
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回到教学列表。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "设施怎么用。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "位面传送门和创世术试验区。",
+          "entries": [
+            9
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
         },
         {
           "text": "再见。",
@@ -4904,6 +5314,138 @@
         },
         {
           "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_plane": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "位面传送门。去哪个位面？到了以后，位面的特性按你选的规则起作用（PnP 下火位面烧人、水位面要游泳，经典规则下只是换个地方）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "火位面。",
+          "script": "ow_ac_pl_fire",
+          "entries": []
+        },
+        {
+          "text": "水位面。",
+          "script": "ow_ac_pl_water",
+          "entries": []
+        },
+        {
+          "text": "以太位面（创世术试验区）。",
+          "script": "ow_ac_pl_ether",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_pdesk": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "位面试验区。可以看这里的位面特性、恢复、休息，或是回庭院。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "text": "位面：<CUSTOM9030>\n重力 <CUSTOM9032>，时间 <CUSTOM9033>，变化 <CUSTOM9034>，元素 <CUSTOM9035>（0 无，1 风，2 土，3 火，4 水），能量 <CUSTOM9036>，善恶 <CUSTOM9037>，法律混乱 <CUSTOM9038>，魔法 <CUSTOM9039>。\n数字的意思见 FORK_API 的位面特性表；PnP 规则下这些才会真的起作用。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "text": "创世术还没进游戏（法术草稿在专案资料里，没有编译，没有在游戏里跑过）。这里只准备场地和材料：经验升到够施法的数，再给一笔金币。水晶球是法术要的材料，原书没有标价，等法术进游戏后再接。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "看这里的位面特性。",
+          "script": "ow_ac_pl_info",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "创世术试验材料。",
+          "script": "ow_ac_pl_mat",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除身上的效果。",
           "script": "ow_ac_clear",
           "entries": [
             0

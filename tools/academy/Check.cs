@@ -201,6 +201,19 @@ static class Check
             Choose("NPC_H_GUIDE", choice);
             Ok(Meets(words, 8) && Pc().Area?.ResRef == "ac_tutor", $"again: {choice}");
         }
+        dialogs.Clear();
+        Use("NPC_H_GUIDE");
+        Meets("重看新手教学", 40);
+        Choose("NPC_H_GUIDE", "设施怎么用");
+        Ok(Meets("选一个看", 8), "the hall's guide tells about the facilities");
+        foreach (var (pick, words) in new[] { ("庭院", "金库"), ("木人场", "借机攻击"), ("竞技场", "重置"), ("暗室", "尺寸牌"), ("机动场", "蛛行"), ("地形场", "沙暴"), ("套装", "白骨魔杖"), ("位面", "创世术本身还没进游戏") })
+        {
+            Choose("NPC_H_GUIDE", pick);
+            Ok(Meets(words, 8), $"facilities: {pick}");
+            Choose("NPC_H_GUIDE", "回上一页");
+            Meets("选一个看", 8);
+        }
+        Choose("NPC_H_GUIDE", "再见");
         Again("施法", "施法。");
         Ok(Offers("跳过这一站"), "a station seen again is to be passed again");
         Choose("NPC_T_4", "再见");
@@ -674,6 +687,24 @@ static class Check
             Desk("NPC_E_DESK", "回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the terrain ground's desk leads back to the hall");
+        }
+
+        // The planar portal: three planes, each with its own area and desk.
+        foreach (var (word, plane, resref, desk) in new[] { ("火位面", "fire", "ac_pl_fire", "NPC_PF_DESK"), ("水位面", "water", "ac_pl_water", "NPC_PW_DESK"), ("以太位面", "ethereal", "ac_pl_ethereal", "NPC_PE_DESK") })
+        {
+            Use("NPC_H_PLANE");
+            Sim(40);
+            Choose("NPC_H_PLANE", word);
+            Sim(3);
+            Ok(Pc().Area?.ResRef == resref, $"the planar portal goes to {plane} ({Pc().Area?.ResRef})");
+            Ok(log.Any(l => l.Contains("plane " + plane + " travel 1")), $"{plane}: the travel call says yes");
+            Desk(desk, "位面特性");
+            Sim(1);
+            Ok(log.Any(l => l.Contains("plane info " + plane)), $"{plane}: the desk names the plane of this area");
+            if (plane == "ethereal") { Desk(desk, "创世术试验材料"); Ok(Pc().Experience >= 200000, "the ether desk gives enough experience for the spell"); }
+            Desk(desk, "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", $"{plane}: the desk leads back to the hall");
         }
 
         Portal("专题厅", "ac_study");
