@@ -267,7 +267,7 @@ public sealed partial class CreatureCombatRules
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
-        if (a.Ranged || !c.IsPC) return 0;
+        if (a.Ranged || !c.HasPlayer) return 0;
         // DND3R：猛力攻击挡位 → 伤害 +N（双手 / 两用双手 +2N，轻型武器 +0）
         int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
         if (paStep > 0)

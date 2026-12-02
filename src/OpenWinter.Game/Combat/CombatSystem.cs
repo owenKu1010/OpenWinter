@@ -75,7 +75,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.AttacksOfOpportunity = s.Parries = s.Deflections = s.Cleaves = s.CircleKicks = 0;
         s.EpicDodgeUsed = false;
         TurnEconomy.NewRound(c);
-        if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
     }
 
     /// <summary>A driven creature's round ends: attacks it has not made are lost, a cast's round is over, and its OnEndCombatRound runs.</summary>
@@ -351,7 +351,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
-        if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheckPenalty(c);   // initiative is a Dexterity check
+        if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c);
     }
 
@@ -434,7 +434,7 @@ public sealed partial class CombatSystem : IWorldSystem
             // 一轮开始 = 动作刷新（标准/迅捷/立即，以及 PRC 的迅捷/移动标记）
             TurnEconomy.NewRound(c);
             // 十字军：每轮开始再授予 1 个扣着的招式（原生，替代 PRC 的 tob_cru_*）
-            if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+            if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
             // PnP：借机攻击次数在「自己的一轮开始」时刷新（引擎原本是固定 6 秒一拍）
             if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         }
@@ -549,7 +549,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.DefenceStart = _world.Time;
         // 一轮结束同样刷新动作（不攻击的防御方没有 StartRoundNow，靠这里）
         TurnEconomy.NewRound(c);
-        if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         DropScriptedModes(c);
         RunEndRound(c);
@@ -572,7 +572,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (now - s.DefenceStart < RoundSeconds) return;
         s.DefenceStart += RoundSeconds;
         TurnEconomy.NewRound(c);
-        if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         RunEndRound(c);
     }

@@ -278,7 +278,7 @@ public sealed class ConversationService : IWorldSystem
     public bool Start(GameObject owner, Creature pc, string resref, bool? isPrivate = null)
     {
         if (string.IsNullOrEmpty(resref)) resref = DefaultConversation(owner);
-        if (string.IsNullOrEmpty(resref) || !pc.IsPC) return false;
+        if (string.IsNullOrEmpty(resref) || !pc.HasPlayer) return false;
         var dialog = Load(resref);
         if (dialog == null) return false;
         if (_byPc.ContainsKey(pc.Id)) Stop(pc);
@@ -471,8 +471,9 @@ public sealed class ConversationService : IWorldSystem
     /// </summary>
     void UpdateJournal(ConversationSession s, DialogNode n)
     {
-        if (n.Quest.Length > 0 && n.QuestEntry >= 0 && s.Pc.IsPC)
-            _world.System<Players.JournalService>().Add(n.Quest, n.QuestEntry, s.Pc, true, false, false);
+        // A companion a player drives talks for her: the journal is her own character's.
+        if (n.Quest.Length > 0 && n.QuestEntry >= 0 && Players.FamiliarPossession.Own(s.Pc) is { IsPC: true } own)
+            _world.System<Players.JournalService>().Add(n.Quest, n.QuestEntry, own, true, false, false);
     }
 
     void ShowEntry(ConversationSession s, int index)

@@ -134,7 +134,7 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         int m = 0;
         // Power Attack does nothing for a creature that isn't a player (nwserver, parity suite combat_modes).
-        if (!a.Ranged && c.IsPC)
+        if (!a.Ranged && c.HasPlayer)
         {
             // DND3R：猛力攻击是可选挡位（每 -1 命中换 +1 伤害；双手 +2；轻型武器不加伤害）
             int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;

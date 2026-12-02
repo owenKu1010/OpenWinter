@@ -246,6 +246,25 @@ float OW_GetCeilingHeight(object oArea);
 // Runs oCreature's fork_passive.2da rows again within a second (reason 9). OW_YES, or OW_NO not a creature.
 int OW_PassiveAgain(object oCreature);
 
+// Puts oPC's cursor in targeting mode; the pick (or the cancel) runs sScript on oPC, not the module's OnPlayerTarget.
+// In sScript read GetTargetingModeSelectedObject / GetTargetingModeSelectedPosition (an invalid object: cancelled)
+// and OW_GetPickFacing. nAppearance is a placeables.2da row for the client to preview (-1 none); a pick farther than
+// fRange metres from oPC counts as a cancel (0: anywhere). OW_YES, or OW_NO not a player's creature or no script.
+int OW_PickLocation(object oPC, string sScript, int nAppearance = -1, float fRange = 0.0);
+
+// The facing of the last pick in degrees: what the client sent, else the picker's own.
+float OW_GetPickFacing();
+
+// Whether a placeable blocks the way (request 190). FALSE takes its footprint out of the area's walkmesh at once and
+// keeps it out (local int OW_NO_WALKMESH on the placeable, saved with it): a preview copy nobody should bump into.
+// TRUE puts it back. OW_YES, or OW_NO when it is not a placeable (or on an older engine).
+int OW_PlaceableBlocks(object oPlaceable, int bBlocks);
+
+// What oCreature adds to a check of nAbility (ABILITY_*) besides the ability's modifier: what OW_Grant gave to
+// "Check:Str" ... "Check:Cha" and "Check:All", and the shaken penalty. bRolled TRUE when the script throws the die
+// now: a bonus kept for one roll (OW_CHECK_ONCE, Devil's Favor) is added and spent. 0 on the old engine.
+int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE);
+
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
 // nSeverity 0 normal, 1 warning, 2 danger; sDetail is the lines the pointer shows, joined with "|". Texts are English
@@ -703,6 +722,39 @@ float OW_GetCeilingHeight(object oArea)
     NWNXPushObject(oArea);
     NWNXCall("NWNX_OpenWinter", "CeilingHeight");
     return NWNXPopFloat();
+}
+
+int OW_PickLocation(object oPC, string sScript, int nAppearance = -1, float fRange = 0.0)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sScript);
+    NWNXPushInt(nAppearance);
+    NWNXPushFloat(fRange);
+    NWNXCall("NWNX_OpenWinter", "PickLocation");
+    return NWNXPopInt();
+}
+
+int OW_PlaceableBlocks(object oPlaceable, int bBlocks)
+{
+    NWNXPushObject(oPlaceable);
+    NWNXPushInt(bBlocks);
+    NWNXCall("NWNX_OpenWinter", "PlaceableBlocks");
+    return NWNXPopInt();
+}
+
+float OW_GetPickFacing()
+{
+    NWNXCall("NWNX_OpenWinter", "PickFacing");
+    return NWNXPopFloat();
+}
+
+int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(bRolled);
+    NWNXCall("NWNX_OpenWinter", "AbilityCheckBonus");
+    return NWNXPopInt();
 }
 
 int OW_PassiveAgain(object oCreature)

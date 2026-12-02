@@ -196,6 +196,8 @@ public static class AreaInstancing
     {
         int result = CanDestroy(world, o);
         if (result != 1 || o is not Area area) return result;
+        // The whole walkmesh goes: its placeables need not take their footprints out one by one.
+        area.Walkmesh.Clear();
         foreach (var obj in area.Objects.ToList()) world.Destroy(obj);
         world.Areas = world.Areas.Where(a => a != area).ToList();
         world.Destroy(area);
@@ -223,7 +225,7 @@ public static class WalkmeshBuilder
         {
             switch (o)
             {
-                case Placeable p when world.Models.GetWalkmesh(placeables.Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk:
+                case Placeable p when Blocks(p) && world.Models.GetWalkmesh(placeables.Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk:
                     wm.SetPlaceableOwner((int)p.Id);
                     Add(wm, surfaces, pwk, Placement(p.Position, p.Facing), onlyWalkmeshNodes: false, owner: (int)p.Id);
                     break;
@@ -234,6 +236,38 @@ public static class WalkmeshBuilder
             }
         }
         DoorService.SyncWalkmesh(area);
+    }
+
+    /// <summary>
+    /// A placeable with this local int set leaves the ground under it alone (a fork addition, request 190): a preview
+    /// copy that nobody should bump into. OW_PlaceableBlocks sets it and refreshes the footprint.
+    /// </summary>
+    public const string NoWalkmesh = "OW_NO_WALKMESH";
+
+    public static bool Blocks(Placeable p) => p.Locals.Ints.GetValueOrDefault(NoWalkmesh) == 0;
+
+    /// <summary>
+    /// One placeable was made, taken away, moved, turned or given another appearance while the game runs (a fork
+    /// addition, request 190): its footprint leaves <paramref name="was"/> and the area it is in, and goes back where it
+    /// stands now. The rest of the area's walkmesh is not built again.
+    /// </summary>
+    public static void Refresh(World world, GameObject? o, Area? was = null)
+    {
+        if (o is not Placeable p) return;
+        foreach (var area in new[] { was, p.Area }.OfType<Area>().Distinct())
+        {
+            if (area.IsDestroyed) continue;
+            var wm = area.Walkmesh;
+            bool changed = wm.RemoveOwner((int)p.Id);
+            if (area == p.Area && !p.IsDestroyed && !p.Destroying && Blocks(p)
+                && world.Models.GetWalkmesh(world.Resources.TwoDA("placeables").Get(p.Appearance, "ModelName"), ResType.Pwk) is { } pwk)
+            {
+                wm.SetPlaceableOwner((int)p.Id);
+                Add(wm, world.Resources.TwoDA("surfacemat"), pwk, Placement(p.Position, p.Facing), onlyWalkmeshNodes: false, owner: (int)p.Id);
+                changed = true;
+            }
+            if (changed) area.ResetPathfinders();
+        }
     }
 
     static string DoorModel(World world, Door d) => world.Loader?.DoorModel(d) ?? (d.Appearance > 0

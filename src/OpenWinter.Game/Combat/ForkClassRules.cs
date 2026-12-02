@@ -477,6 +477,18 @@ public static class ForkClassRules
     /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
     public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
 
+    /// <summary>
+    /// What a creature adds to a check of one ability besides the ability's own modifier (request 64): the shaken
+    /// penalty and what scripts granted to "Check:Str" … "Check:Cha" and "Check:All" (tabletop rules). With
+    /// <paramref name="rolled"/> the die is being thrown now: what was declared for one roll (Devil's Favor,
+    /// <see cref="Rules.ForkOnceBonus.CheckBonus"/>) is added and spent. The engine's own ability checks ask here:
+    /// initiative, the opposed Strength or Dexterity checks of trip, bull rush and overrun, the Strength swim, and the
+    /// Constitution checks for breath. A grapple check is not an ability check and only takes the penalty.
+    /// </summary>
+    public static int AbilityCheck(World w, Creature c, int ability, bool rolled = false) =>
+        AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability)
+        + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) : 0);
+
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>
     public static bool DropsWeaponToAvoidFall(Creature tripper) =>
         tripper.Locals.Ints.GetValueOrDefault(TripDropLocal) == 1 && tripper.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { Plot: false };

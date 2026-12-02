@@ -450,6 +450,8 @@ public sealed partial class World
         var removedFrom = o.Area;
         RemoveFromArea(o, exitEvent: false);
         o.IsDestroyed = true;
+        // A placeable's footprint goes with it.
+        if (o is Placeable && removedFrom is { Destroying: false }) WorldObjects.WalkmeshBuilder.Refresh(this, o, removedFrom);
         if (o is AreaOfEffect aoe) System<Rules.EffectSystem>().AreaObjectDestroyed(aoe, removedFrom);
         if (_byTag.TryGetValue(o.Tag, out var list)) list.Remove(o);
         ObjectRemoved?.Invoke(o);

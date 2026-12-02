@@ -411,6 +411,32 @@ public class SkillTests
         Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
     }
 
+    /// <summary>Request 201: the Water Breathing spell (its effects carry the spell's row) is breathing water; when it ends the breath starts over.</summary>
+    [DataFact]
+    public void TheWaterBreathingSpellHoldsOffTheDrowningAndTheBreathStartsOverWhenItEnds()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("diver", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Abilities[NwRules.AbilityCon] = 10;
+        var swimming = f.World.System<SwimmingSystem>();
+        var effects = f.World.System<EffectSystem>();
+        var k = EffectConstants.Of(f.World);
+        var ints = player.Locals.Ints;
+        swimming.Round(player, 1, 20);                                   // under the water
+        for (int i = 0; i < 10; i++) swimming.Round(player, 1, 1);
+        Assert.Equal(11, ints[CreatureRules.LocalBreath]);
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_SPELL_IMMUNITY"], Ints = { [0] = 3182 }, SpellId = CreatureRules.WaterBreathingSpell }, k.Temporary, player, 600);
+        Assert.True(CreatureRules.BreathesWater(f.World, player));
+        for (int i = 0; i < 40; i++) swimming.Round(player, 1, 1);       // far past twice Constitution
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        Assert.Equal(0, ints[CreatureRules.LocalBreath]);
+        Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == CreatureRules.WaterBreathingSpell));
+        Assert.False(CreatureRules.BreathesWater(f.World, player));
+        swimming.Round(player, 1, 1);                                    // still under: the count starts at one
+        Assert.Equal(1, ints[CreatureRules.LocalBreath]);
+    }
+
     [Theory]
     [InlineData(9, 1, true)]
     [InlineData(9, 0, false)]

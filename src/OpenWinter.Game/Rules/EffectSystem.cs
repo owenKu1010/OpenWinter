@@ -432,7 +432,8 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Appear) Notify("appear", target, new { animation = e.Ints[0] });
         bool underHigherState = target is Creature sc && StateScripts.RowOf(e.Type) is > 0 and var row
             && sc.Effects.Any(o => o != e && StateScripts.RowOf(o.Type) >= row);
-        if (!underHigherState) Lock(k, e, target);
+        // Under a domination its player has lifted by driving it, a stun or the like still has to hold it (request 191).
+        if (!underHigherState || DrivenThrall(target) != null) Lock(k, e, target);
         if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature pc && !e.Hidden) StartPolymorph(k, e, pc);
         // Hit points follow a Constitution change at once (a curse's a moment later, like its Constitution loss).
         if (target is Creature hc && AffectsHitPoints(k, e))
@@ -477,6 +478,8 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Disappear && e.DurationType == k.Temporary && !target.IsDestroyed)
             Notify("appear", target, new { animation = e.Ints[0] });
         Unlock(k, e, target);
+        // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
+        if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master
@@ -630,9 +633,49 @@ public sealed partial class EffectSystem : IWorldSystem
     static readonly string[] LockLater = { "FRIGHTENED", "CHARMED", "TURNED" };
     const double LockDelay = 0;
 
+    static readonly string[] Dominations = { "DOMINATED" };
+
+    /// <summary>
+    /// The only thing keeping <paramref name="target"/> from taking orders is a domination (a fork addition, request
+    /// 191): it has one, none of the other locking states, and it is commandable or was locked by its states rather
+    /// than by a script before them. A SetCommandable(FALSE) made after the domination landed cannot be told apart.
+    /// </summary>
+    public bool HeldOnlyByDomination(GameObject target)
+    {
+        var k = K;
+        return target.Effects.Any(e => Is(k, e.Type, Dominations))
+            && !target.Effects.Any(e => Is(k, e.Type, LockNow) && !Is(k, e.Type, Dominations))
+            && (target.Commandable || _locked.Contains(target.Id));
+    }
+
+    /// <summary>
+    /// Its dominator's player takes it over (party control): the domination no longer keeps it from her orders. The
+    /// other states, and a script's SetCommandable, still do. <see cref="DriveRelock"/> when she lets go.
+    /// </summary>
+    public void DriveUnlock(Creature c)
+    {
+        if (!c.Commandable && !c.IsDying && HeldOnlyByDomination(c)) c.Commandable = true;
+    }
+
+    /// <summary>Nobody drives it any more: a domination it still has locks it again.</summary>
+    public void DriveRelock(Creature c)
+    {
+        var k = K;
+        if (!c.IsDestroyed && c.Effects.Any(e => Is(k, e.Type, Dominations))) LockNowOn(c);
+    }
+
+    Creature? DrivenThrall(GameObject target) =>
+        target is Creature c && Players.FamiliarPossession.Driven(c) && Players.FamiliarPossession.Dominates(_world, c.Player!, c) ? c : null;
+
     void LockNowOn(GameObject target)
     {
         if (!target.Commandable) return;
+        // Driven by its dominator's player, a state ending under the domination does not hand the lock back to it.
+        if (DrivenThrall(target) is { } c && HeldOnlyByDomination(c))
+        {
+            _locked.Add(c.Id);
+            return;
+        }
         target.Commandable = false;
         _locked.Add(target.Id);
     }

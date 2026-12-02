@@ -326,7 +326,7 @@ public sealed partial class SkillSystem
             foreach (var o in area.Objects)
             {
                 if (o is not Creature c || c.IsDestroyed) continue;
-                if (c.IsPC) (pcs ??= new()).Add(c);
+                if (c.IsControlled) (pcs ??= new()).Add(c);
                 if (c.StealthMode) (stealthy ??= new()).Add(c);
             }
             if (pcs == null || stealthy == null) continue;

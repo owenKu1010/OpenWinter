@@ -97,9 +97,16 @@ public sealed partial class CombatSystem
     /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
     public int BodyCheck(Creature c, bool defending, bool strengthOnly = false, bool overrun = false)
     {
-        int ability = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);
-        if (defending && !strengthOnly) ability = Math.Max(ability, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
-        return ability + 4 * (c.Size - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0) + ForkClassRules.AbilityCheckPenalty(c);
+        int ability = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr), which = NwRules.AbilityStr;
+        if (defending && !strengthOnly)
+        {
+            // What is granted to checks of one ability counts in the choice; what is kept for one roll goes to the one chosen.
+            int dexterity = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex);
+            if (dexterity + OpenWinter.Game.Rules.ForkBonuses.ToCheck(_world, c, NwRules.AbilityDex) > ability + OpenWinter.Game.Rules.ForkBonuses.ToCheck(_world, c, NwRules.AbilityStr))
+                (ability, which) = (dexterity, NwRules.AbilityDex);
+        }
+        return ability + 4 * (c.Size - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0)
+            + ForkClassRules.AbilityCheck(_world, c, which, rolled: true);
     }
 
     /// <summary>
