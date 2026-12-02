@@ -459,6 +459,8 @@ public sealed partial class GameServer : IWorldOutput
         if (channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && !s.IsDM && Progression.ForkSpeech.Language(World, pc, chat.Language) is >= 0 and var language)
         {
             // Spoken aloud in a language (fork languages): each listener gets the words or foreign ones.
+            // 接口 260: one who can't lie doesn't get the words out
+            if (chat.Lie && Rules.ForkTruthZones.CannotLie(World, pc)) { SendMessage(pc, "你现在无法说谎。"); return; }
             if (chat.Lie) Rules.ForkLies.Mark(World, pc);
             SendSpoken(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, language);
             SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text);
@@ -1201,6 +1203,14 @@ public sealed partial class GameServer : IWorldOutput
         }
     }
 
+    /// <summary>接口 263: sends a player a thing it knows again, as that player now sees it.</summary>
+    public void Reshow(Creature player, GameObject o)
+    {
+        if (player.Player is not { } s || !s.Known.Remove(o.Id)) return;
+        s.Send(new DespawnMessage { ObjectId = o.Id }.Write());
+        SendSpawn(s, o);
+    }
+
     void SendSpawn(PlayerSession s, GameObject o, long skipVisualId = 0)
     {
         if (o is Creature { Player.IsAreaLoading: true } loading && s.Creature != loading) return;
@@ -1217,6 +1227,7 @@ public sealed partial class GameServer : IWorldOutput
             spawn.Appearance = seen;
             spawn.Portrait = portrait;
         }
+        Rules.ForkSeenAs.Apply(World, s.Creature, o, spawn);   // 接口 263: what this player takes it for
         s.Send(spawn.Write());
         // Effects already running on it (auras, glows, beams) start for this player too.
         // Script-set UI hints (SetObjectMouseCursor, SetObjectHiliteColor) reach players who arrive later too.
@@ -1409,6 +1420,7 @@ public sealed partial class GameServer : IWorldOutput
             if (c.Area != null && s.Area != c.Area) continue;
             string portrait = spawn.Portrait;
             var seen = Nwnx.Plugins.AppearancePlugin.ForViewer(World, s.Creature, c, spawn.Appearance, ref portrait);
+            if (s.Creature is { } viewer && Rules.ForkSeenAs.Of(World, viewer.Id, c.Id) is { } taken) seen = Rules.ForkSeenAs.Look(seen ?? spawn.Appearance, taken);
             s.Send(seen != null ? new AppearanceMessage { ObjectId = c.Id, Appearance = seen }.Write()
                 : shared ??= new AppearanceMessage { ObjectId = c.Id, Appearance = spawn.Appearance }.Write());
         }
@@ -1457,6 +1469,15 @@ public sealed partial class GameServer : IWorldOutput
                 if (s.Area != o.Area) continue;
                 if (HiddenFrom(s, o)) { if (s.Known.Remove(o.Id)) s.Send(new DespawnMessage { ObjectId = o.Id }.Write()); continue; }
                 if (!s.Known.Contains(o.Id)) { SendSpawn(s, o); continue; }
+                // 接口 263: a door this player takes for open (or shut) stays so in its updates
+                if (s.Creature is { } viewer && Rules.ForkSeenAs.Of(World, viewer.Id, o.Id) is { Open: >= 0 } taken)
+                {
+                    var real = update.Flags;
+                    update.Flags = Rules.ForkSeenAs.Flags(taken, real);
+                    s.Send(update.Write(), reliable: false);
+                    update.Flags = real;
+                    continue;
+                }
                 s.Send(bytes ??= update.Write(), reliable: false);
             }
         }
