@@ -301,12 +301,14 @@ public sealed partial class CreatureCombatRules
     }
 
     /// <summary>Favoured enemy: +1, and +1 more per five ranger levels; by the book each enemy has its own.</summary>
-    int FavoredEnemyDamage(AttackContext a)
+    public int FavoredEnemyBonus(Creature attacker, GameObject target)
     {
-        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, a.Attacker, a.Target);
-        if (!FavoredEnemy(a.Attacker, a.Target)) return 0;
-        return 1 + CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRanger) / 5;
+        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, attacker, target);
+        if (!FavoredEnemy(attacker, target)) return 0;
+        return 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5;
     }
+
+    int FavoredEnemyDamage(AttackContext a) => FavoredEnemyBonus(a.Attacker, a.Target);
 
     /// <summary>Smite: paladin (evil) or blackguard (good) levels, multiplied by Epic Great Smiting.</summary>
     int SmiteDamage(AttackContext a)
