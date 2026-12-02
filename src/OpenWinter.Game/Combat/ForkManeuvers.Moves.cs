@@ -112,23 +112,27 @@ public sealed partial class CombatSystem
         SpendRound(c);
         BeginHostility(c, target);
         int bonus = charge.Pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
+        bool hit = false;
         if (plan == null || plan.Count == 0)
         {
             var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
-            a.Modifier += bonus;
+            a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
-            Resolve(a, 1f);
-            return;
+            if (Resolve(a, 1f).Hit) hit = true;
+            plan = new();   // the one attack is the whole charge; the opening below still applies
         }
         if (plan.Count > 1) TellBoth(c, target, "Pounce: a full attack at the end of the charge.");
         for (int i = 0; i < plan.Count && !HitPoints.IsDead(target) && !HitPoints.IsDead(c) && CanAttack(c); i++)
         {
             var a = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
             a.Penalty = plan[i].Penalty;
-            a.Modifier += bonus;
+            a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
-            Resolve(a, 1f);
+            if (Resolve(a, 1f).Hit) hit = true;
         }
+        // A charge that misses one who sidesteps it lays the charger open.
+        if (!hit && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
+            && Threatens(target, c)) AttackOfOpportunity(target, c);
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>

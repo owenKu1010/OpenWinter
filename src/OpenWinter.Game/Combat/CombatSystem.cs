@@ -347,7 +347,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheckPenalty(c);   // initiative is a Dexterity check
-        return bonus + DervishRules.InitiativeBonus(_world, c);
+        return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }
 
     const int FeatImprovedInitiative = 377, FeatBlooded = 379, FeatThug = 402, FeatEpicSuperiorInitiative = 753;

@@ -218,7 +218,7 @@ public partial class LevelUpWindow : UiTheme.Window
             Step.Options => p.ErrorsFor("domains", "school", "familiar", "companion").ToList(),
             Step.Skills => p.ErrorsFor("skills").ToList(),
             Step.Feats => p.ErrorsFor("feats", "feat-prereq", "feats-unspent").ToList(),
-            Step.Spells => p.ErrorsFor("spells").ToList(),
+            Step.Spells => p.ErrorsFor("spells", "spell-swap").ToList(),
             Step.Confirm => p.Errors.Select(e => e.Message).ToList(),
             _ => new(),
         };

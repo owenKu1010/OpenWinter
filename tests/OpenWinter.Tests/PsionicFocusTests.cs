@@ -54,7 +54,6 @@ public class PsionicFocusTests
         breach.Invoke(combat, [hit]);
         breach.Invoke(combat, [hit]);
         var worn = target.Effects.Where(e => e.Tag == "ZH_BreachPR").ToList();
-        Assert.Equal(2, worn.Count);                                                  // the hits add up
-        Assert.All(worn, e => Assert.Equal(1, e.Ints[0]));
+        Assert.Equal(2, Assert.Single(worn).Ints[0]);                                 // the hits add up, and come back together
     }
 }

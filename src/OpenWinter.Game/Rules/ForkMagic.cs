@@ -53,6 +53,7 @@ public static partial class CreatureRules
             string local = t.Get(r, "Local");
             if (race < 0 && feat < 0 && local.Length == 0) continue;
             if (race >= 0 && c.Race != race) continue;
+            if (feat == FeatLucidBuffer) continue;                                 // in RollSave, under both rules
             if (feat >= 0 && !HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (local.Length > 0 && c.Locals.Ints.GetValueOrDefault(local) == 0) continue;
             yield return (t, r);

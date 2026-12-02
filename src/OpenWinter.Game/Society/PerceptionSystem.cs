@@ -27,7 +27,7 @@ namespace OpenWinter.Game.Society;
 /// </summary>
 public sealed class PerceptionSystem : IWorldSystem
 {
-    const string BlindsenseLocal = "OW_BLINDSENSE";
+    public const string BlindsenseLocal = "OW_BLINDSENSE";
 
     public const float Interval = 4f;
     // Native creaturevispc callbacks change within 0.061-0.212s of door commands.
@@ -258,14 +258,19 @@ public sealed class PerceptionSystem : IWorldSystem
         var area = c.Area;
         if (area == null || c.IsDestroyed || c.OutOfTime) return;
         if (SocietyService.IsDead(c)) return; // the dead perceive nothing new
-        if (c.HasPlayer) RefreshDoors(PlayerSightFor(area));
+        if (c.HasPlayer)
+        {
+            RefreshDoors(PlayerSightFor(area));
+            Combat.ForkDeeds.Tick(_world, c);
+            Combat.ForkPsiClassRules.Tick(_world, c);
+        }
         var skills = _world.System<Skills.SkillSystem>();
         if (c.DetectAlertPending) { c.DetectAlertPending = false; c.DetectAlert = true; }
 
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Combat.ForkRogueClassRules.Blindsense(c) * Rules.CreatureRules.FeetToMeters);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -328,7 +333,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) is > 0 and var sense
+            if (!hears && roomsAllow && Combat.ForkRogueClassRules.Blindsense(c) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);

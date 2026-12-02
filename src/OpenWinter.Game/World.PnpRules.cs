@@ -22,6 +22,7 @@ public enum PnpRule
     Aging = 21,   // 18–25 are shared out between the new-system lines; crafting takes 26–30
     /// <summary>The planes have their traits (G8). 18 is SpellSwap on zh; the master line gave this 31.</summary>
     PlaneTraits = 31,
+    SpellSwap = 18,
 }
 
 public sealed partial class World
