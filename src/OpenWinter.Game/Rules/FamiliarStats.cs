@@ -23,20 +23,26 @@ public static class FamiliarStats
     static readonly string[] Stacking = { "Alienist", "Fleshwarper" };
 
     /// <summary>The master's level for its familiar: the levels of the classes that gave it one, and of those that add to them.</summary>
-    public static int Level(World w, Creature master)
+    public static int Level(World w, Creature master) => CountedClasses(w, master).Sum(cls => CreatureRules.ClassLevel(master, cls));
+
+    /// <summary>The classes whose levels <see cref="Level"/> counts.</summary>
+    public static List<int> CountedClasses(World w, Creature master)
     {
-        int level = 0;
+        var list = new List<int>();
         var classes = w.Resources.TwoDA("classes");
         foreach (var cc in master.Classes)
             if (ProgressionRules.ClassFeats(w, cc.Class).TryGetValue(NwRules.FeatSummonFamiliar, out var f) && f.Granted > 0 && f.Granted <= cc.Level
                 || Stacking.Contains(classes.Get(cc.Class, "Label"), StringComparer.OrdinalIgnoreCase))
-                level += cc.Level;
-        return level;
+                list.Add(cc.Class);
+        return list;
     }
 
     /// <summary>The master of a tabletop familiar; null for any other creature.</summary>
     public static Creature? MasterOf(World w, Creature c) =>
         c.AssociateType == NwRules.AssociateFamiliar && w.Get(c.Master) is Creature m && m != c && FamiliarTables.IsPnp(w, m) ? m : null;
+
+    /// <summary>The master whose base attack, saves, skill ranks and hit points a familiar or a psicrystal (<see cref="ForkPsicrystal"/>, 接口 257) follows.</summary>
+    public static Creature? BondMaster(World w, Creature c) => MasterOf(w, c) ?? ForkPsicrystal.MasterOf(w, c);
 
     /// <summary>The master's living familiar, wherever it is; null when it has none.</summary>
     public static Creature? Of(World w, Creature master) => w.AllObjects.OfType<Creature>()
@@ -46,16 +52,16 @@ public static class FamiliarStats
     static int Steps(World w, Creature master) => Math.Max(0, (Level(w, master) - 1) / 2);
 
     /// <summary>The blueprints have the first step's natural armour already.</summary>
-    public static int NaturalArmor(World w, Creature c) => MasterOf(w, c) is { } m ? Steps(w, m) : 0;
+    public static int NaturalArmor(World w, Creature c) => MasterOf(w, c) is { } m ? Steps(w, m) : ForkPsicrystal.NaturalArmor(w, c);
 
     /// <summary>A familiar's Intelligence: 6 at the first step (PRC's cat says 3), one more each step.</summary>
-    public static int Intelligence(World w, Creature c, int own) => MasterOf(w, c) is { } m ? Math.Max(own, 6 + Steps(w, m)) : own;
+    public static int Intelligence(World w, Creature c, int own) => MasterOf(w, c) is { } m ? Math.Max(own, 6 + Steps(w, m)) : ForkPsicrystal.Intelligence(w, c, own);
 
     public static int SpellResistance(World w, Creature c) => MasterOf(w, c) is { } m && Level(w, m) is >= 11 and var level ? level + 5 : 0;
 
     /// <summary>The better of the two's ranks.</summary>
     public static int Ranks(World w, Creature c, int skill, int own) =>
-        MasterOf(w, c) is { } m ? Math.Max(own, CreatureRules.SkillRankBase(m, skill)) : own;
+        BondMaster(w, c) is { } m ? Math.Max(own, CreatureRules.SkillRankBase(m, skill)) : own;
 
     /// <summary>The familiar of a master whose hit points changed has half of them.</summary>
     public static void SyncHitPoints(World w, Creature familiar)

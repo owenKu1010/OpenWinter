@@ -28,6 +28,7 @@ public sealed partial class CreatureCombatRules
             ab += TwoWeaponModifier(a);
             ab += SpecialAttackModifier(a);
         }
+        else if (!_w.ClassicRules) ab += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack); // "attack rolls" (a fork addition, tabletop rules)
         ab += EffectAttackModifier(a);
         if (!a.Touch) ab += SituationAttackModifier(a); // native touch_states: no weapon-combat situation bonuses/penalties
         return ab - a.Penalty + a.Modifier;
@@ -42,7 +43,7 @@ public sealed partial class CreatureCombatRules
             int dex = Mod(c, NwRules.AbilityDex);
             return Has(c, CombatK.FeatZenArchery) ? Math.Max(dex, Mod(c, NwRules.AbilityWis)) : dex;
         }
-        int str = Mod(c, NwRules.AbilityStr);
+        int str = StrMod(a);
         if (Has(c, CombatK.FeatWeaponFinesse) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
         return str;
     }
@@ -108,6 +109,7 @@ public sealed partial class CreatureCombatRules
             if (Has(c, CombatK.FeatEpicSuperiorWeaponFocus)) b += 1;
         }
         if (Has(c, CombatK.FeatEpicProwess)) b += RI("EPIC_PROWESS_ATTACK_BONUS", 1);
+        b += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack);
         if (s.Thrown && Has(c, CombatK.FeatGoodAim)) b += RI("GOOD_AIM_MODIFIER", 1);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             b += RI("POINT_BLANK_SHOT_ATTACK_BONUS", 1);
@@ -119,7 +121,7 @@ public sealed partial class CreatureCombatRules
                 b += RI("OFFENSIVE_TRAINING_MODIFIER", 1);
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }
-        if (!s.Unarmed && !s.Creature && s.ProficiencyFeats.Length > 0 && !s.ProficiencyFeats.Any(f => Has(c, f))) b -= 4;
+        if (!s.Unarmed && !s.Creature && s.ProficiencyFeats.Length > 0 && !s.ProficiencyFeats.Any(f => Has(c, f)) && !SoulbowRules.IsShot(a) && !SoulknifeRules.IsStrike(a)) b -= 4;
         // 猴爪：副手拿着东西、单手使「太大才双手」的武器时，攻击 -2（PRC 脚本里的 SetCompositeAttackBonus
         // 在 OpenWinter 没有实现，所以由规则层出这一条）。
         if (!a.Ranged && TwoHandedWeapons.UsesMonkeyGrip(_w, c)
@@ -159,12 +161,15 @@ public sealed partial class CreatureCombatRules
     /// <summary>Two-weapon fighting: both hands take the normal penalties, lessened by a light off-hand weapon, Two-Weapon Fighting and Ambidexterity.</summary>
     public int TwoWeaponModifier(AttackContext a)
     {
-        if (a.CreatureWeapon || a.Ranged && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
         var c = a.Attacker;
         var (main, off, _) = Weapons(c);
+        // Mind blades shaped as two and thrown with Multiple Throw: two weapons, the off hand's a short sword.
+        bool pairedThrow = SoulknifeRules.PairedThrow(_w, c, main);
+        if (a.CreatureWeapon || a.Ranged && !pairedThrow && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
+        if (pairedThrow) off = main;
         if (off == null) return 0;
-        bool light = Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
-            : ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off));
+        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
+            : ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
@@ -223,7 +228,8 @@ public sealed partial class CreatureCombatRules
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
         m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
-            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a);
+            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a)
+            + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown) && !(!a.Ranged && ForkProne.NoPenalty(_w, t)))
@@ -265,5 +271,5 @@ public sealed partial class CreatureCombatRules
     /// <summary>Smite Evil against an evil target, Smite Good against a good one.</summary>
     public bool SmiteApplies(AttackContext a) => a.Target is Creature t && (
         (a.SpecialFeat == NwRules.FeatSmiteEvil && CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignEvil) ||
-        (a.SpecialFeat == NwRules.FeatSmiteGood && CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignGood));
+        (a.SpecialFeat == NwRules.FeatSmiteGood && CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignGood) || AntiPaladinRules.SmiteApplies(a));
 }

@@ -59,7 +59,9 @@ public sealed class ChargenModel
                 : UiLanguage.F("PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.", start, step));
         }
         else lines.Add(UiLanguage.T("PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known."));
-        lines.Add(UiLanguage.T("Classic (or the PnP option \"Spell exchange\" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known."));
+        if (e.TryGetProperty("swapBoth", out var both) && both.ValueKind == JsonValueKind.True)
+            lines.Add(UiLanguage.T("Classic: spells are exchanged at the same levels as PnP. Under classic rules prestige classes add spell slots, not spells known."));
+        else lines.Add(UiLanguage.T("Classic (or the PnP option \"Spell exchange\" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known."));
         return string.Join("\n", lines);
     }
 

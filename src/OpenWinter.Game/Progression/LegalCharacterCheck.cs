@@ -38,6 +38,7 @@ public static class LegalCharacterCheck
         Array.Copy(start, s.Abilities, 6);
         s.Skills = new int[Math.Max(c.Skills.Length, w.Resources.TwoDA("skills").RowCount)];
         int carried = 0;
+        var outside = ForkClassExtend.GivenOutsideLevels(c);   // caught up at login, owed picks
         for (int i = 0; i < history.Count; i++)
         {
             var e = history[i];
@@ -52,11 +53,15 @@ public static class LegalCharacterCheck
             };
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;
+            // A level taken before fork_classextend replays without it; owed bonus feats it used are offered again.
+            s.Locals.Ints[ForkClassExtend.OffLocal] = e.GetInt(ForkClassExtend.MarkField) != 0 ? 0 : 1;
+            foreach (var k in s.Locals.Ints.Keys.Where(k => k.StartsWith(ForkClassExtend.OwedLocal, StringComparison.Ordinal)).ToList()) s.Locals.Ints.Remove(k);
+            if (e.GetInt(ForkClassExtend.OwedField) is > 0 and var owed) s.Locals.Ints[ForkClassExtend.OwedLocal + cls + "_" + ForkClassExtend.BonusFeat] = (int)owed;
             var probe = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             var gainedFeats = e.GetList("FeatList").Select(f => (int)f.GetInt("Feat")).ToList();
             // A level lists the class's feats again when the character had them already; those weren't chosen.
             ch.Feats = gainedFeats.Where(f => !probe.AllGrantedFeats.Contains(f)).ToList();
-            foreach (var g in probe.GrantedFeats.Where(f => !gainedFeats.Contains(f)))
+            foreach (var g in probe.GrantedFeats.Where(f => !gainedFeats.Contains(f) && !outside.Contains(f)))
                 errors.Add(new("history", $"Level {i + 1}: the granted feat {ProgressionRules.FeatName(w, g)} is missing.", i + 1, g));
             var granted = probe.Spells.SelectMany(p => p.Granted.SelectMany(k => k.Value.Select(sp => (k.Key, sp)))).ToHashSet();
             for (int lvl = 0; lvl < 10; lvl++)
@@ -83,10 +88,10 @@ public static class LegalCharacterCheck
         foreach (var cc in c.Classes)
             if (CreatureRules.ClassLevel(s, cc.Class) != cc.Level) errors.Add(new("class", $"{ProgressionRules.ClassName(w, cc.Class)} level {cc.Level} doesn't match the level history."));
         for (int sk = 0; sk < c.Skills.Length; sk++)
-            if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0))
+            if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0) + Rules.ForkFeatTables.InstantMastery(c, sk))
                 errors.Add(new("skills", $"{ProgressionRules.SkillName(w, sk)} has {c.Skills[sk]} ranks; the level history gives {(sk < s.Skills.Length ? s.Skills[sk] : 0)}.", Skill: sk));
         foreach (var f in c.Feats.Distinct())
-            if (!s.Feats.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
+            if (!s.Feats.Contains(f) && !outside.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
         foreach (var cc in c.Classes)
         {
             var replayed = s.Classes.FirstOrDefault(x => x.Class == cc.Class);

@@ -114,7 +114,9 @@ public partial class PlayerFrame : PanelContainer
         var self = State.Self;
         Visible = self != null;
         if (self == null) return;
-        _name.Text = self.Name;
+        // Party control (fork): the frame shows the companion she drives; ⇄ says so.
+        _name.Text = (State.Owner != 0 ? "⇄ " : "") + self.Name;
+        _portrait.TooltipText = State.Owner != 0 ? UiLanguage.T("You are controlling a companion: double-click your character's portrait to go back") : "Character (C)";
         _level.Text = State.CanLevelUp ? $"{State.Level} ▲" : $"{State.Level}";
         _badge.TooltipText = State.CanLevelUp ? "A new level is waiting: click to level up" : $"Level {State.Level}";
         _hp.Set(Math.Max(0, self.Hp), self.MaxHp, self.TempHp);
@@ -301,13 +303,20 @@ public partial class PartyFrames : VBoxContainer
         {
             if (!_rows.TryGetValue(p.Id, out var r)) continue;
             r.Hp.Set(Math.Max(0, p.Hp), p.MaxHp);
-            r.Name.Text = (p.Id == State.Leader ? "★ " : "") + p.Name;
-            r.Row.AddThemeStyleboxOverride("panel", Styles.Hud(6, 8) is var s && State.Selected == p.Id ? WithBorder(s) : s);
+            // Party control (fork): ◆ marks her own character while she drives a companion.
+            bool own = p.Id == State.Owner;
+            r.Name.Text = (own ? "◆ " : "") + (p.Id == State.Leader ? "★ " : "") + p.Name;
+            r.Row.AddThemeStyleboxOverride("panel", Styles.Hud(6, 8) is var s && State.Selected == p.Id ? WithBorder(s) : own ? WithBorder(s, OwnBorder) : s);
+            string kind = UiLanguage.T(p.Associate switch { 1 => "Henchman", 2 => "Animal companion", 3 => "Familiar", 4 => "Summoned", 5 => "Dominated", _ => p.Pc ? "Party member" : "" });
+            string hint = State.ControlHint(p.Id);
+            r.Row.TooltipText = kind.Length > 0 && hint.Length > 0 ? kind + "\n" + hint : kind + hint;
             Portraits.Show(r.Portrait, Session.Content, p.Portrait, p.Dead);
         }
     }
 
-    static StyleBoxFlat WithBorder(StyleBoxFlat s) { s.BorderColor = Palette.Accent; return s; }
+    /// <summary>Party control (fork): the border on her own character's row while she drives a companion.</summary>
+    static readonly Color OwnBorder = new(0.35f, 0.85f, 0.4f);
+    static StyleBoxFlat WithBorder(StyleBoxFlat s, Color? color = null) { s.BorderColor = color ?? Palette.Accent; return s; }
 
     (Bar, TextureRect, Label, PanelContainer, HBoxContainer) Build(Vitals p)
     {
@@ -317,7 +326,10 @@ public partial class PartyFrames : VBoxContainer
         uint id = p.Id;
         row.GuiInput += e =>
         {
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
+            // Party control (fork): double-click takes this companion over, or goes back on her own character.
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left, DoubleClick: true } && State.TakeControl(id))
+                row.AcceptEvent();
+            else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
                 && TargetPortrait?.Invoke(id) != true) State.Select(id);
             else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } right)
             {
@@ -338,7 +350,6 @@ public partial class PartyFrames : VBoxContainer
         col.AddChild(name);
         var bar = new Bar { CustomMinimumSize = new Vector2(0, 7), ShowText = false, Radius = 3 };
         col.AddChild(bar);
-        row.TooltipText = p.Associate switch { 1 => "Henchman", 2 => "Animal companion", 3 => "Familiar", 4 => "Summoned", 5 => "Dominated", _ => p.Pc ? "Party member" : "" };
 
         // 效果图标挂在卡片**框外**右侧，从左到右排（框内只留头像/名字/血条）
         var outer = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };

@@ -44,9 +44,14 @@ public class ListSearchTests
     [InlineData("Requires a base Will save of 4.", "需要基础意志豁免 4")]
     [InlineData("A character can have at most 8 classes.", "一个角色最多只能兼 8 个职业。")]
     [InlineData("Requires the feat 武器专攻（徒手击打）.", "需要专长：武器专攻（徒手击打）")]
+    [InlineData("Requires the ability to cast 次级异界盟友 or 异界盟友.", "需要能施放：次级异界盟友 或 异界盟友")]
+    [InlineData("Requires the ability to cast level 3 arcane spells.", "需要能施放 3 级奥术")]
     [InlineData("Requires the language 龙语.", "需要语言：龙语")]
     [InlineData("Requires 2 of these languages: 龙语, 精灵语.", "需要会以下语言中的 2 种：龙语, 精灵语")]
     [InlineData("Cannot have given up that school of magic.", "不能放弃该学派")]
+    [InlineData("Requires 10 ranks in 2 of these skills: 奥秘, 历史.", "需要以下技能中的 2 种达到 10 级：奥秘, 历史")]
+    [InlineData("Requires 3 of these feats: 法术强效, 抄写卷轴.", "需要以下专长中的 3 个：法术强效, 抄写卷轴")]
+    [InlineData("Requires 7 different spells of the school 预言系, one of them of level 3 or higher.", "需要能施放 7 种不同的预言系法术，其中至少一种为 3 级或更高")]
     [InlineData("Something new.", "Something new.")]
     public void SaysWhyAClassCannotBeTaken(string english, string chinese) =>
         Assert.Equal(chinese, ClassReasonText.Chinese(english));

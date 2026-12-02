@@ -37,7 +37,7 @@ public sealed partial class CastSpellAction
 
     /// <summary>A prepared quickened spell can't go off yet: the caster's quickened spell this round is used.</summary>
     bool QuickMustWait(World w, GameObject owner) =>
-        _slot != null && FeatId < 0 && !IsItem && !Fake && (_slot.Meta & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
+        (_slot != null || StolenId > 0) && FeatId < 0 && !IsItem && !Fake && ((_slot?.Meta ?? SlotlessMeta) & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
     bool FullRoundSpontaneous(World w, GameObject owner) =>
@@ -54,6 +54,7 @@ public sealed partial class CastSpellAction
     public bool WouldQuicken(World w, Creature c)
     {
         var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
+        if (slot is { Kind: SlotKind.Ability, Ability.Swift: true }) return true;     // a swift granted ability (接口 242)
         if (slot == null || slot.Kind == SlotKind.Ability) return MetaMagic != SpellSlots.MetaAny && (MetaMagic & NwRules.MetaQuicken) != 0;
         int own = CreatureRules.SpellLevelFor(w, c, slot.Class, Spell);
         int free = QuickSpent(w, c) ? 0 : (slot.SpellLevel >= 0 ? ForkMetaMagic.AutoMeta(w, c, slot.SpellLevel) : 0)

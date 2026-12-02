@@ -368,6 +368,7 @@ public static class DoorService
             open?.After();
             return true;
         }
+        Rules.ForkPlanePortals.Use(world, p, by);   // a portal or planar merchant set by locals (G8)
         world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", by.Id));
         return true;
     }

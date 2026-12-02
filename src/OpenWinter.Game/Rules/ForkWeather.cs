@@ -71,6 +71,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
 
     public void Step(float dt)
     {
+        Hook();
         if ((_wait += dt) < Interval) return;
         float passed = _wait;
         _wait = 0;
@@ -83,6 +84,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     /// <summary>Lets <paramref name="seconds"/> of real time pass for a creature where it is.</summary>
     public void Pass(Creature c, double seconds)
     {
+        Hook();
         ForkFatigue.Step(_world, c);
         bool environment = _world.Pnp(PnpRule.Environment), survival = _world.Pnp(PnpRule.Survival);
         if (!environment && !survival || ForkFatigue.Immune(c) || c.IsDead)

@@ -45,6 +45,8 @@ public partial class ClassicCharGen
                     _n.PortraitId = -1;
                     _n.Portrait = "";
                     _n.SoundSet = DefaultSoundSet();
+                    if (_n.BodyParts.Length > 0) _n.BodyParts[0] = 1;
+                    RaceLooks();
                 }
                 SetHelp(A.Tlk(title), A.Tlk(text));
                 RefreshScreen?.Invoke();
@@ -69,6 +71,8 @@ public partial class ClassicCharGen
                 _n.PortraitId = -1;
                 _n.Portrait = "";
                 _n.BodyParts[0] = 1;
+                _n.Wings = _n.Tail = 0;
+                RaceLooks();
             }
             if (Model!.Races.GetValueOrDefault(race) is { } r) SetHelp(r.Str("plural") is { Length: > 0 } pl ? pl : r.Name, RestoredLine(r) + r.Description);
             foreach (var (id, b) in rows) b.Selected = id == _n.Race;

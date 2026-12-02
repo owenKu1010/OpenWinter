@@ -109,7 +109,7 @@ public static class ForkBurrow
     {
         if (c.IsDead || c.Area == null || c.Area != under.Area) return false;
         float far = Vector3.Distance(c.Position, under.Position);
-        int feet = Math.Max(Math.Max(ForkSenses.Named(c, Society.PerceptionSystem.BlindsenseLocal), Combat.ForkRogueClassRules.Blindsense(c)), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
+        int feet = Math.Max(Math.Max(ForkSenses.Named(c, Society.PerceptionSystem.BlindsenseLocal), Combat.ForkRogueClassRules.Blindsense(w, c)), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
         return far <= feet * CreatureRules.FeetToMeters || CreatureRules.IsBurrowing(c) && far <= Touch
             || _states.TryGetValue(under, out var s) && s.Below == c || Pinpoints(w, c, under);
     }
@@ -191,12 +191,18 @@ public static class ForkBurrow
     /// <summary>The ground shakes: an Earthquake spell drives every burrower within its area out of the ground.</summary>
     public static void SpellLanded(World w, GameObject caster, SpellCastInfo info)
     {
-        if (!ForkClassRules.Pnp(w) || info.SpellId < 0 || caster.Area is not { } area
-            || !w.Resources.TwoDA("spells").Get(info.SpellId, "Label").Contains("earthquake", StringComparison.OrdinalIgnoreCase)) return;
+        if (!ForkClassRules.Pnp(w) || info.SpellId < 0 || caster.Area is not { } area) return;
+        string label = w.Resources.TwoDA("spells").Get(info.SpellId, "Label").Replace("_", "");
+        bool flings = label.Contains("moveearth", StringComparison.OrdinalIgnoreCase);
+        if (!flings && !label.Contains("earthquake", StringComparison.OrdinalIgnoreCase)) return;
         var at = w.Get(info.Target) is { } target && target.Area == area ? target.Position
             : info.TargetLocation.Area == area.Id ? info.TargetLocation.Position : caster.Position;
         foreach (var o in area.Objects.ToArray())
-            if (o is Creature c && CreatureRules.IsBurrowing(c) && Vector3.Distance(c.Position, at) <= EarthquakeRadius) DriveOut(c);
+            if (o is Creature c && CreatureRules.IsBurrowing(c) && Vector3.Distance(c.Position, at) <= EarthquakeRadius)
+            {
+                if (!flings) DriveOut(c);
+                else if (SavantForm.Glides(c)) SavantForm.Fling(w, caster, c, at);
+            }
     }
 
     public static void DriveOut(Creature c)
@@ -215,7 +221,7 @@ public static class ForkBurrow
             bool atBlows = under && FightBelow(w, c, Of(c));
             if (!atBlows && (hunts >= 2 || pnp && hunts != 0)) Hunt(w, c, under, hunts);
         }
-        if (!pnp || !under || c.Area is not { } area) return;
+        if (!pnp || !under || SavantForm.Glides(c) || c.Area is not { } area) return;      // a glider leaves no ripple
         var s = Of(c);
         if (w.Time < s.NextDust || Vector3.Distance(c.Position, s.DustAt) < DustAfter) return;
         s.NextDust = w.Time + DustEvery;

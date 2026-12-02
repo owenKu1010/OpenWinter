@@ -34,6 +34,8 @@ public static class CombatVision
         if (CreatureRules.BlindsightFeet(world, observer) is > 0 and var blind
             && System.Numerics.Vector3.Distance(observer.Position, t.Position) <= blind * (double)CreatureRules.FeetToMeters)
             seeInvisible = ultravision = true;
+        // 接口 262: a zone turned pitch dark hides what stands in it from one whose darkvision or blindsight doesn't reach.
+        if (darkness && !ultravision && OpenWinter.Game.Rules.ForkAreaLight.Hides(world, observer, t)) return false;
         // (Darkness on the observer itself doesn't stop it fighting, as on nwserver.)
         foreach (var e in t.Effects)
         {

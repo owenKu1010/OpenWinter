@@ -43,6 +43,10 @@ public partial class WeatherFx : Node
     RainSplashes? _splashes;
     bool _detail;
     double _secondFlash;
+    /// <summary>How wet the ground is: soaked after a while in the rain, dry again some time after it.</summary>
+    float _wet;
+    ulong _arrived;
+    const float SoakSeconds = 25f, DrySeconds = 90f;
 
     /// <summary>How much of the sky the weather covers now (0 clear, 1 full rain or snow): the stars go out behind it.</summary>
     public static float Cover { get; private set; }
@@ -57,6 +61,9 @@ public partial class WeatherFx : Node
         _splashes?.QueueFree();
         _splashes = null;
         Rendering.Water.SetRain(0);
+        _wet = 0;
+        _arrived = Time.GetTicksMsec();
+        Rendering.Keyhole.SetWet(0, Colors.Black);
         Current = 0;
         LightningChance = -1;
     }
@@ -80,6 +87,8 @@ public partial class WeatherFx : Node
         // The old weather fades out while the new one fades in.
         foreach (var l in _layers) l.Target = 0;
         if (weather == 0) return;
+        // It was raining before the player came: the ground is wet already.
+        if (weather == 1 && Time.GetTicksMsec() - _arrived < 5000) _wet = 1;
         var layer = Build(content, weather, table.Get(weather, "Model"));
         _layers.Add(layer);
         Session.AddChild(layer.Node);
@@ -111,7 +120,7 @@ public partial class WeatherFx : Node
     }
 
     /// <summary>Follows the option, and gives the detail its light and the rain's strength.</summary>
-    void Detail()
+    void Detail(double delta)
     {
         bool detail = Preferences.GraphicsApply.Current.DetailedWeather;
         if (detail != _detail)
@@ -121,6 +130,9 @@ public partial class WeatherFx : Node
         }
         float rain = !detail ? 0f : _layers.Where(l => l.Material.GetShaderParameter("rain").AsBool()).Select(l => l.Level).DefaultIfEmpty(0f).Max();
         Rendering.Water.SetRain(rain);
+        if (!detail || Session.Area is not { Info.IsInterior: false }) _wet = 0;
+        else _wet = Math.Clamp(_wet + (float)delta * (rain > 0 ? rain / SoakSeconds : -1f / DrySeconds), 0f, 1f);
+        Rendering.Keyhole.SetWet(_wet, Rendering.Water.Sky);
         if (detail && _layers.Count > 0)
         {
             var light = DropLight();
@@ -207,7 +219,7 @@ public partial class WeatherFx : Node
             if (cam != null) l.Material.SetShaderParameter("box_center", cam.GlobalPosition);
             if (l.Loop != null) l.Loop.VolumeDb = Mathf.LinearToDb(Math.Max(0.001f, l.Level * 0.6f));
         }
-        Detail();
+        Detail(delta);
         Storm(delta);
     }
 

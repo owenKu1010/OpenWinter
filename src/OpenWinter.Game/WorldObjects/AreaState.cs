@@ -69,6 +69,8 @@ namespace OpenWinter.Game.WorldObjects
         /// <summary>Current weather when following the area settings.</summary>
         public int RolledWeather;
         public double NextWeatherRoll;
+        /// <summary>Weather already decided for the next rolls, first first (a Survival forecast; WeatherSystem takes them in turn).</summary>
+        public readonly List<int> Forecast = new();
         public int SunFog, MoonFog;
         public int SkyBox;
         public bool NoRest;

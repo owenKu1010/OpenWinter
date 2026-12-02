@@ -37,9 +37,8 @@ public sealed class MaterialFactory
         if (Shaders != null && mtrName.Length is > 0 and <= 16 && !mtrName.Contains(':') && Shaders.Material(mtrName) is { } mtr)
         {
             if (moduleShaders && Shaders.For(mesh, mtr, texName, kind) is { } custom) return custom;
-            // Texture 1 is the normal map, on meshes made for it. Creatures and what they hold: the keyholed copies
-            // of world materials (Keyhole) have no normal mapping yet.
-            if (kind == MaterialKind.Creature && (mesh.NormalMapped || mtr.RenderHint.StartsWith("Normal", StringComparison.OrdinalIgnoreCase)))
+            // Texture 1 is the normal map, on meshes made for it.
+            if (mesh.NormalMapped || mtr.RenderHint.StartsWith("Normal", StringComparison.OrdinalIgnoreCase))
                 normalName = mtr.Textures[1];
             // A palette part keeps its tinted texture (an MTR's texture0 is not measured for one).
             if (mtr.Textures[0].Length > 0 && PltTinter.Resref(texName) == null) texName = mtr.Textures[0];

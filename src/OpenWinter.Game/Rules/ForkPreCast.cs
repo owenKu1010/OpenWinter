@@ -13,7 +13,8 @@ namespace OpenWinter.Game.Rules;
 /// component can't be cast unless stilled; any other needs Concentration DC 20 + the spell's level. Failing loses it.</item>
 /// <item>Costly components (fork_spellcomp, <see cref="SpellTable.ComponentGold"/>, PHB 3.5 p.174): the caster needs the
 /// gold and the XP, and may not spend so much XP that it would lose a level; without them the spell isn't cast and the
-/// slot is kept. Cast, both are paid.</item>
+/// slot is kept. Cast, both are paid. A class with classes.2da ForkCompToXP n (the beholder mage, Lords of Madness
+/// p.43) carries no materials: it pays no gold, and XP of the gold cost divided by n (at least 1) instead.</item>
 /// <item>The Book of Exalted Deeds' components (<see cref="ForkSpellRites"/>): "celestial" or "abstinence", the slot kept;
 /// the sacrifice is paid after the spell's impact.</item>
 /// <item>The NWNX event <see cref="Event"/> on the caster: SPELL_ID, CLASS, LEVEL, TARGET. Skipping it loses the spell.</item>
@@ -49,7 +50,7 @@ public static class ForkPreCast
             if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
-        int gold = SpellTable.ComponentGold(w, spell), xp = SpellTable.ComponentXp(w, spell);
+        var (gold, xp) = Cost(w, spell, spellClass);
         if (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) return "components";
         if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
@@ -57,11 +58,22 @@ public static class ForkPreCast
         return null;
     }
 
+    /// <summary>
+    /// What the spell's components cost a caster of this class: gold and XP as fork_spellcomp has them, or for a class
+    /// with classes.2da ForkCompToXP n no gold and the gold's n-th part (at least 1) more XP.
+    /// </summary>
+    public static (int Gold, int Xp) Cost(World w, int spell, int spellClass)
+    {
+        int gold = SpellTable.ComponentGold(w, spell), xp = SpellTable.ComponentXp(w, spell);
+        int part = spellClass >= 0 ? w.Resources.TwoDA("classes").GetInt(spellClass, "ForkCompToXP", 0) : 0;
+        return part > 0 && gold > 0 ? (0, xp + Math.Max(1, gold / part)) : (gold, xp);
+    }
+
     /// <summary>The cast went on: pays its components.</summary>
-    public static void Pay(World w, Creature c, int spell)
+    public static void Pay(World w, Creature c, int spell, int spellClass = -1)
     {
         if (!On(w)) return;
-        int gold = SpellTable.ComponentGold(w, spell), xp = SpellTable.ComponentXp(w, spell);
+        var (gold, xp) = Cost(w, spell, spellClass);
         if (gold > 0) w.Inventory.ChangeGold(c, -Math.Min(gold, c.Gold));
         if (xp > 0) CreatureRules.SetXP(w, c, Math.Max(0, c.Experience - xp));
     }

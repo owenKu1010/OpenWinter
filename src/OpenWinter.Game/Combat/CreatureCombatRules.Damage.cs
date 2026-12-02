@@ -20,7 +20,7 @@ public sealed partial class CreatureCombatRules
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
-        int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0);
+        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0));
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
 
@@ -29,7 +29,8 @@ public sealed partial class CreatureCombatRules
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
-            + HunterOfTheDeadRules.SmiteDamage(a);
+            + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
+            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -44,6 +45,8 @@ public sealed partial class CreatureCombatRules
             foreach (var (type, amount) in ItemDamageBonuses(source, a, baseType, flatOnly)) d.Add(type, amount);
             if (KensaiRules.Launcher(a) is { } launcher)
                 foreach (var (type, amount) in ItemDamageBonuses(launcher, a, baseType, flatOnly)) d.Add(type, amount);
+            if (SoulbowRules.IsShot(a))
+                foreach (var (type, amount) in ItemDamageBonuses(a.Weapon, a, baseType, flatOnly)) d.Add(type, amount);
             bonusTotal += EffectDamage(a, d, baseType, _w.Limits.DamageBonus - bonusTotal);
         }
 
@@ -52,6 +55,8 @@ public sealed partial class CreatureCombatRules
         {
             foreach (var p in Props(a, WeaponItem(a)))
                 if (p.Type == CombatK.IpMassiveCriticals) d.Add(baseType, RollDamageCost(a.Dice, p.CostTableValue));
+            SoulbowRules.BurstDamage(a, d);
+            SoulknifeRules.BurstDamage(a, d);
             if (HasWeaponFeat(c, s, WeaponFeat.OverwhelmingCritical)) d.Add(baseType, a.Dice.Roll(Math.Max(1, mult - 1), 6));
         }
         ForkPsiSenses.AddStrike(a, d, critical, critical ? Critical(a).Multiplier : 1);   // 接口 175: an energized natural weapon
@@ -59,6 +64,7 @@ public sealed partial class CreatureCombatRules
             d.Add(baseType, a.Dice.Roll(RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DICE", 2), RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DIE", 6)));
         if (DirtyFightingActive(c)) d.Add(baseType, a.Dice.Roll(1, RI("DIRTY_FIGHTING_BONUS_DICE", 4)));
         SneakAttack(a, d, baseType);
+        SoulknifeRules.StrikeDamage(a, d);
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
@@ -226,19 +232,20 @@ public sealed partial class CreatureCombatRules
     int BaseStrengthDamage(AttackContext a, WeaponStats s)
     {
         var c = a.Attacker;
-        int str = Mod(c, NwRules.AbilityStr);
+        int str = StrMod(a);
         if (a.Ranged)
         {
             if (a.Thrown) return str;
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
-            return Math.Min(str, mighty);
+            return Math.Min(str, mighty + Prc35Rules.BloodBow(a));
         }
         if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
+        if (SoulknifeRules.TwoHanded(_w, c, a.Weapon) is { } blade) return blade ? str * 3 / 2 : str;   // a mind blade is its wielder's size
         if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
         return str;
     }
@@ -293,9 +300,10 @@ public sealed partial class CreatureCombatRules
         return 0;
     }
 
-    /// <summary>Favoured enemy: +1, and +1 more per five ranger levels.</summary>
+    /// <summary>Favoured enemy: +1, and +1 more per five ranger levels; by the book each enemy has its own.</summary>
     int FavoredEnemyDamage(AttackContext a)
     {
+        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, a.Attacker, a.Target);
         if (!FavoredEnemy(a.Attacker, a.Target)) return 0;
         return 1 + CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRanger) / 5;
     }
@@ -305,7 +313,8 @@ public sealed partial class CreatureCombatRules
     {
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
-        int level = Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
+        int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
+            : Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;
@@ -386,9 +395,14 @@ public sealed partial class CreatureCombatRules
         var owned = c.Feats.Concat(CreatureRules.BonusFeats(_w, c)).ToHashSet();
         int sneak = 0;
         foreach (var chain in CombatK.SneakAttackChains)
-            for (int i = chain.Length - 1; i >= 0; i--)
-                if (owned.Contains(chain[i])) { sneak += i + 1; break; }
-        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon);
+        {
+            int dice = 0;
+            for (int i = chain.Length - 1; i >= 0 && dice == 0; i--)
+                if (owned.Contains(chain[i])) dice = i + 1;
+            if (dice > 0 && chain == CombatK.SneakAttackChains[0]) dice = Rules.ForkSpellthief.SneakDice(_w, c, dice);   // stacks with the other classes'
+            sneak += dice;
+        }
+        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon) + Prc35Rules.SneakDice(_w, c, weapon);
         int death = 0;
         for (int i = CombatK.DeathAttackChain.Length - 1; i >= 0; i--)
             if (owned.Contains(CombatK.DeathAttackChain[i])) { death = i + 1; break; }
@@ -404,6 +418,9 @@ public sealed partial class CreatureCombatRules
         if (!SneakAttackApplies(a, out int sneak, out int death)) return;
         // Bleeding Wound: one die less sneak damage, a wound that bleeds after the blow.
         if (sneak + death > 1 && ForkClassRules.BleedingChosen(_w, a.Attacker, a.Weapon)) { sneak--; d.Bleed = true; }
+        // Spellthief: sneak dice given up to steal from the target when the blow lands.
+        var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
+        if (steal != 0) { sneak -= cost; d.Steal = steal; }
         int amount = a.Dice.Roll(sneak + death, 6);
         d.Add(baseType, amount);
         d.Sneak = amount;
@@ -431,7 +448,7 @@ public sealed partial class CreatureCombatRules
     /// <summary>DAMAGE_POWER_* of a hit: the weapon's (or launcher's) enhancement, Ki Strike for monks, Enchant Arrow.</summary>
     public int DamagePower(AttackContext a, WeaponStats s)
     {
-        int e = Math.Max(Enhancement(a), EnchantArrow(a));
+        int e = Math.Max(Math.Max(Enhancement(a), EnchantArrow(a)), AntiPaladinRules.ProfanePower(a));
         if (s.Unarmed || KensaiRules.KiFocused(a))
         {
             var c = a.Attacker;
@@ -441,6 +458,7 @@ public sealed partial class CreatureCombatRules
             // By the book a 16th-level monk's fists are adamantine: a golem's damage reduction (its hide is +5 to +7) doesn't stop them.
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }
+        e = SoulknifeRules.DamagePower(a, SoulbowRules.DamagePower(a, e));
         return e <= 0 ? 0 : e <= 5 ? e : e + 1;
     }
 }

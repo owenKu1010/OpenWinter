@@ -23,6 +23,18 @@ public static partial class CreatureRules
         : Math.Max(ClassLevel(c, NwRules.ClassDruid), ClassLevel(c, NwRules.ClassRanger));
 
     /// <summary>
+    /// The same with the levels of classes that stack with them (fork_stack.2da COMPANION / FAMILIAR). Under the tabletop
+    /// rules a companion follows the druid level plus half the ranger level (PHB 3.5 p.48: a ranger's effective druid
+    /// level is half his ranger level, and it stacks with druid levels); the classic rules keep the greater of the two.
+    /// </summary>
+    public static int AssociateLevel(World w, Creature c, int associateType) =>
+        (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
+            ? ClassLevel(c, NwRules.ClassDruid) + ClassLevel(c, NwRules.ClassRanger) / 2
+            : AssociateLevel(c, associateType))
+        + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
+            : Combat.ForkStack.Levels(w, c, associateType == NwRules.AssociateFamiliar ? Combat.ForkStack.Familiar : Combat.ForkStack.Companion));
+
+    /// <summary>
     /// "Summoned a creature" (dialog.tlk 68518) to a player whose summon or familiar just appeared: measured on nwmain
     /// (visual scenes castlines3, castlines4) for the Summon Familiar feat, SummonFamiliar, EffectSummonCreature and a
     /// wand of Lesser Summoning; an NPC's familiar told the player nothing. (Animal companions: not measured.)
@@ -43,6 +55,11 @@ public static partial class CreatureRules
         EnsureInit(w, master);
         if (master.Area is not { } area) return null;
         bool familiar = associateType == NwRules.AssociateFamiliar;
+        if (familiar && Combat.ForkStack.NoFamiliar(w, master))       // tabletop rules: the companion took the familiar's place
+        {
+            if (master.IsPC) w.Output?.SendMessage(master, Combat.ForkStack.NoFamiliarMessage);
+            return null;
+        }
         int type = familiar ? master.FamiliarType : master.CompanionType;
         bool pnp = familiar && FamiliarTables.IsPnp(w, master);
         string table = familiar ? FamiliarTables.For(w, master) : "hen_companion";
@@ -52,7 +69,8 @@ public static partial class CreatureRules
         var baseRef = w.Resources.TwoDA(table).Get(type, "BASERESREF");
         if (baseRef.Length == 0) return null;
 
-        int level = familiar && FamiliarTables.PnpAvailable(w) ? FamiliarStats.Level(w, master) : AssociateLevel(master, associateType);
+        // A familiar: the engine's tabletop level (or the classic one), and the classes fork_familiar.2da adds to it.
+        int level = familiar ? ForkFamiliar.Level(w, master) : AssociateLevel(w, master, associateType);
         Creature? summoned = null;
         for (int lvl = Math.Clamp(level, 1, 40); lvl >= 1 && summoned == null; lvl--)
             summoned = w.Creatures.FromBlueprint($"{baseRef}{lvl:00}".ToLowerInvariant());
@@ -69,12 +87,15 @@ public static partial class CreatureRules
         summoned.Faction = master.Faction;
         if (FamiliarStats.MasterOf(w, summoned) != null)
             summoned.CurrentHitPoints = summoned.MaxHitPoints = MaxHitPoints(w, summoned);
+        if (!familiar) Combat.ForkStack.Empower(w, master, summoned);
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;
+        if (familiar) ForkFamiliar.Shape(w, master, summoned);
         w.Inventory.FireSpawnAcquires(summoned);
         w.AddToArea(summoned, area, pos, master.Facing);
         w.RunEvent(summoned, "ScriptSpawn", new Scripting.EventContext());
+        if (familiar) ForkFamiliar.Arrived(w, master, summoned);
         if (!familiar) ForkCompanionLoss.Clear(master);
         SummonedLine(w, master);
         if (familiar)

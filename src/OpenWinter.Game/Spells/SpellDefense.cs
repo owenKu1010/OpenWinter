@@ -55,7 +55,10 @@ public static class SpellDefense
         if (spell >= 0 && Immune(w, target, caster, spell, school, level, feedback: true)) return ResistedByImmunity;
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: false, removeLevels: false, feedback: true)) return ResistedByImmunity;
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) return ResistedByAbsorption;
-        if (ResistanceRoll(w, target, caster, info.CasterLevel, -1, feedback: true)) return ResistedBySR;
+        // Inside a place where magic doesn't work no spell touches the creature (PHB Antimagic Field; Rules.NullField).
+        if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
+        int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
+        if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level)) return ResistedBySR;
         return NotResisted;
     }
 
@@ -126,19 +129,22 @@ public static class SpellDefense
     /// SpellResistanceCheck: d20 + caster level + penetration against the target's spell resistance.
     /// True when the target resists. No spell resistance means no roll.
     /// </summary>
-    public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null)
+    public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null, int spellLevel = -1)
     {
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc ? CreatureRules.SpellResistance(w, tc) : 0;
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc
-            ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target) : 0);
+            ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
+              + Rules.ForkPsionics.PenetrationBonus(w, cc) : 0);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
         // no line for spell resistance that fails, so none is printed (not measured).
         if (feedback && resisted)
             Feedback(w, target, by, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(SpellResisted)));
+        // A resistance that drinks what it stops (Rules.ForkAbsorbSR): the creature's own, not one a script named.
+        if (resisted && spellResistance < 0 && target is Creature drinker) Rules.ForkAbsorbSR.Resisted(w, drinker, sr, spellLevel, by);
         return resisted;
     }
 
@@ -146,9 +152,9 @@ public static class SpellDefense
     /// GetReflexAdjustedDamage: a reflex save halves the damage; Evasion makes a successful save take none,
     /// Improved Evasion also halves it on a failed save. Immunity to the save type takes no damage.
     /// </summary>
-    public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1)
+    public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1, SpellCastInfo? cast = null)
     {
-        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell);
+        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell, cast: cast);
         if (result == CreatureRules.SaveImmune) return 0;
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)

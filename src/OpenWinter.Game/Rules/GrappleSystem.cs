@@ -36,6 +36,10 @@ public sealed class GrappleSystem : IWorldSystem
     /// ForcePutDown starts its put-down action over every second, which a player's takes longer than.
     /// </summary>
     public const string DropLocal = "OW_DROP_WEAPON";
+    /// <summary>The same for a creature whose weapon is knocked out of its hand (PRC8's DoDisarm); the two differ in what it is told.</summary>
+    public const string DisarmLocal = "OW_DISARM_WEAPON";
+    /// <summary>On a creature held in PRC8's grapple that chose to pin its holder instead of trying to get free: the holder. Read by prc_grapple.</summary>
+    public const string HeldPinLocal = "OW_HELD_PIN";
     const int FeatImprovedGrapple = 2804;
     const float Reach = 4f, Interval = 0.5f, MetresPerFoot = 0.3048f;
 
@@ -138,6 +142,13 @@ public sealed class GrappleSystem : IWorldSystem
         }
         if (c.Locals.Ints.GetValueOrDefault(PrcLocal) == 0) return false;
         if (script != ChoiceScripts[0] && !Tabletop(_world)) return false;
+        if (script != ChoiceScripts[0] && PrcHolderOf(c) is { } holder)   // the held side: pin the holder, or try to get free
+        {
+            if (script == "zh_grap_pin") { c.Locals.Objects[HeldPinLocal] = holder.Id; Say(c, "You will try to pin your opponent."); }
+            else if (script == "zh_grap_auto") { c.Locals.Objects.Remove(HeldPinLocal); Say(c, "You will try to break free."); }
+            else Say(c, "You can't drag your opponent while you are held.");
+            return true;
+        }
         if (script == "zh_grap_drag")
         {
             if (c.Area == null || location.Area != c.Area.Id) return false;
@@ -146,6 +157,11 @@ public sealed class GrappleSystem : IWorldSystem
         _world.Scripts?.Run(script, c.Id);
         return true;
     }
+
+    /// <summary>The creature that holds this one in PRC8's grapple: only the holder remembers the other side.</summary>
+    Creature? PrcHolderOf(Creature c) =>
+        c.Area?.Objects.OfType<Creature>().FirstOrDefault(o => o != c && !o.IsDead && o.Locals.Ints.GetValueOrDefault(PrcLocal) != 0
+            && o.Locals.Objects.TryGetValue(PrcTargetLocal, out uint held) && held == c.Id);
 
     /// <summary>
     /// Moves a grappler and the creature it holds straight toward a spot, at most half the grappler's speed (one move in a
@@ -241,16 +257,8 @@ public sealed class GrappleSystem : IWorldSystem
             if (_world.Get(id) is Creature target) Begin(c, target);
         }
         foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.Locals.Objects.ContainsKey(DragLocal)).ToList()) Dragged(c);
-        foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.Locals.Objects.ContainsKey(DropLocal)).ToList())
-        {
-            uint id = c.Locals.Objects[DropLocal];
-            c.Locals.Objects.Remove(DropLocal);
-            if (_world.Get<Item>(id) is { } weapon && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == weapon)
-            {
-                _world.System<Combat.CombatSystem>().Disarm(c, weapon);
-                Say(c, "You drop your weapon rather than fall.");
-            }
-        }
+        LoseWeapons(DropLocal, "You drop your weapon rather than fall.");
+        LoseWeapons(DisarmLocal, "Your weapon is knocked out of your hand.");
         // ponytail: one shared beat for every netted creature; give each its own clock if the timing ever matters.
         Fights.GrappleStep();
         if (_world.Time >= _nextNets)
@@ -277,6 +285,18 @@ public sealed class GrappleSystem : IWorldSystem
                 || Vector3.Distance(a.Position, b.Position) > Reach || Combat.CombatVision.Helpless(a))
             { Release(a); continue; }
             if (_world.Time >= hold.NextRound) { hold.NextRound = _world.Time + RoundSeconds; Round(b); }
+        }
+    }
+
+    void LoseWeapons(string local, string text)
+    {
+        foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.Locals.Objects.ContainsKey(local)).ToList())
+        {
+            uint id = c.Locals.Objects[local];
+            c.Locals.Objects.Remove(local);
+            if (_world.Get<Item>(id) is not { } weapon || c.Equipment.GetValueOrDefault(EquipSlot.RightHand) != weapon) continue;
+            _world.System<Combat.CombatSystem>().Disarm(c, weapon);
+            Say(c, text);
         }
     }
 

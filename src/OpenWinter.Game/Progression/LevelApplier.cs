@@ -98,6 +98,7 @@ public static class LevelApplier
         ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
 
         Rules.ManeuverFeats.Migrate(w, c);
+        Combat.SoulknifeRules.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
@@ -139,6 +140,7 @@ public static class LevelApplier
         SetWord(t, "SkillPoints", Math.Max(0, plan.SkillPointsLeft));
 
         // Level history, laid out as the original writes it.
+        GffStruct? entry = null;
         var history = t.GetList("LvlStatList");
         if (!t.Has("LvlStatList")) t.SetList("LvlStatList", history);
         if (history.Count == level - 1)
@@ -170,10 +172,14 @@ public static class LevelApplier
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
             GreatAbilities.Mark(e);
             history.Add(e);
+            entry = e;
             foreach (var k in c.Classes) k.CastAdvance = null;
         }
 
+        int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
+        ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
         CreatureRules.SyncHitPoints(w, c);
+        Combat.ForkStack.LevelGained(w, c);
         w.MarkChanged(c);
         return hd;
     }

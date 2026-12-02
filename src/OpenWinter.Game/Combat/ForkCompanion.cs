@@ -144,6 +144,12 @@ public static class ForkCompanion
         again.Target = other.Id;
         again.TargetLocation = other.Location;
         w.System<SpellSystem>().RunImpact(caster, again);
+        MarkShared(other, caster, spell);
+    }
+
+    /// <summary>Notes on the receiver who shared which spell, for <see cref="CheckShared"/>.</summary>
+    public static void MarkShared(Creature other, Creature caster, int spell)
+    {
         other.Locals.Objects[SharedByLocal] = caster.Id;
         var shared = Shared(other);
         shared.Add(spell);
@@ -158,7 +164,8 @@ public static class ForkCompanion
     public static void CheckShared(World w, Creature dragon)
     {
         if (!dragon.Locals.Objects.TryGetValue(SharedByLocal, out uint id)) return;
-        if (w.Get(id) is Creature c && c.Area == dragon.Area && Vector3.Distance(c.Position, dragon.Position) <= Apart) return;
+        float reach = ForkStack.SharedReach(w, dragon) ?? Apart;      // a companion familiar: 5 feet (tabletop), any distance (classic)
+        if (w.Get(id) is Creature c && c.Area == dragon.Area && Vector3.Distance(c.Position, dragon.Position) <= reach) return;
         var spells = Shared(dragon);
         w.System<EffectSystem>().RemoveWhere(dragon, e => e.Creator == id && spells.Contains(e.SpellId));
         dragon.Locals.Objects.Remove(SharedByLocal);

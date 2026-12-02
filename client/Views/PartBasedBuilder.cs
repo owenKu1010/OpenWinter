@@ -46,14 +46,23 @@ public static partial class PartBasedBuilder
 
         var tinter = content.Tinter;
         var model = PltTinter.ShallowCopy(baseModel);
-        foreach (var p in model.Parts) p.Mesh = null; // the base model is only a skeleton
-
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
+        // The base model is only a skeleton, unless the appearance keeps its own body (request 20: a lion's or a horse's
+        // body under the part-built upper body); kept palette meshes take the creature's skin colours.
+        bool keepBody = OpenWinter.Game.Rules.ForkRaceLooks.KeepsBody(appearance, a.Type);
+        foreach (var p in model.Parts)
+        {
+            if (!keepBody || p.Mesh == null) { p.Mesh = null; continue; }
+            var own = p.Mesh.Clone();
+            Texture(own, tinter, Layers(creatureColors, null), own.Texture);
+            p.Mesh = own;
+        }
+
         var armor = a.Equipment.FirstOrDefault(e => e.Slot == SlotChest);
         byte[] armorLayers = Layers(creatureColors, armor?.Colors);
 
-        // Robe: replaces whichever parts parts_robe.2da hides.
-        var hidden = new HashSet<string>();
+        // Robe: replaces whichever parts parts_robe.2da hides; the appearance may hide some for good (request 20).
+        var hidden = OpenWinter.Game.Rules.ForkRaceLooks.HiddenParts(appearance, a.Type);
         // Helmets replace the head mesh at head_g. The separate "head" node is
         // an effect attachment above the skull (pmh0: another 0.193 m higher).
         var helmet = a.Equipment.FirstOrDefault(e => e.Slot == SlotHead && (e.Slot & hiddenEquipmentSlots) == 0);

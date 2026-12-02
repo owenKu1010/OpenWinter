@@ -411,10 +411,19 @@ public sealed class GameplaySettings
     /// <summary>Turn-based combat (unfinished: the scheduling core only, nothing in the game uses it yet). Off by default; a module that sets
     /// OW_TURN_BASED itself decides, and it does nothing under the classic rules.</summary>
     public bool TurnBased { get; set; }
+    /// <summary>Party control (a fork addition, not finished): the player may take direct control of her own companions.
+    /// Off until it is finished; a module that sets OW_PARTY_CONTROL itself decides. Works under both rule sets.</summary>
+    public bool PartyControl { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
+    /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>
+    public bool HideClassPanelNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
     public bool PnpArmorBonus { get; set; } = true;
+    /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>
+    public bool PnpItemNoStack { get; set; }
+    /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
+    public bool PnpFamiliars { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>

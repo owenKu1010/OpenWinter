@@ -189,15 +189,15 @@ public sealed partial class CombatSystem
     {
         var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
-        bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !improved && !SavantForm.Pushes(_world, c) && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
         // Rampaging Bull Rush: in a rage, -4 on the check and whoever is pushed back falls.
         bool rampaging = HasFeat(c, FeatRampagingBullRush) && c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell);
-        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true, move: ForkBodyMods.BullRush) + (charging ? 2 : 0) + (improved ? 4 : 0) - (rampaging ? 4 : 0) + (how?.Bonus ?? 0);
-        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true, move: ForkBodyMods.BullRush);
+        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true, move: ForkBodyMods.BullRush) + (charging ? 2 : 0) + (improved ? 4 : 0) - (rampaging ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target);
+        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true, move: ForkBodyMods.BullRush) + SavantForm.Shove(_world, target, c);
         var way = Heading(c, target);
         if (mine > theirs)
         {
@@ -241,7 +241,8 @@ public sealed partial class CombatSystem
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        if (WinsOpposed(BodyCheck(c, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun), out int mine, out int theirs))
+        if (WinsOpposed(BodyCheck(c, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
+                BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs))
         {
             bool fell = CanFall(target, c);
             if (fell) KnockProne(c, target);

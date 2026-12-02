@@ -123,7 +123,7 @@ public sealed partial class EffectSystem : IWorldSystem
         landed.RemoveAll(IsTransientVisual);
         Land(landed, target, durationType, duration, hidden: false);
         foreach (var leaf in instants)
-            if (!EffectImmunity.Blocks(_world, target, leaf)) ApplyInstant(leaf, target, durationType, duration);
+            if (!ForkSpellthief.Absorbed(target, leaf) && !EffectImmunity.Blocks(_world, target, leaf)) ApplyInstant(leaf, target, durationType, duration);
     }
 
     /// <summary>
@@ -141,6 +141,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Whether the target refuses an effect; a player kept safe by an immunity is told so.</summary>
     bool Refused(GameObject target, Effect e)
     {
+        if (ForkSpellthief.Absorbed(target, e)) return true;
         int by = EffectImmunity.BlockedBy(_world, target, e);
         if (by == EffectImmunity.NotBlocked) return false;
         if (by >= 0 && target is Creature { IsPC: true } pc
@@ -249,6 +250,9 @@ public sealed partial class EffectSystem : IWorldSystem
         // under the tabletop rules it works (ForkTimeStop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
         if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
+            && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form)) return false;
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)
@@ -484,6 +488,9 @@ public sealed partial class EffectSystem : IWorldSystem
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
         ForkTempItems.Removed(_world, e, target);   // 接口 225: a temporary item goes with its effect
+        ForkMetaconcert.Removed(_world, e, target);   // 接口 244: a member leaves its metaconcert with its share
+        ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
+        ForkSpellthief.AuraEnded(_world, target, e);
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -493,9 +500,9 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Disappear && e.DurationType == k.Temporary && !target.IsDestroyed)
             Notify("appear", target, new { animation = e.Ints[0] });
         Unlock(k, e, target);
-        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
         if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
+        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master
@@ -858,6 +865,8 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         double now = _world.RuleTime;
         var k = K;
+        Combat.Prc35Rules.Step(_world, now);
+        Combat.SavantForm.Step(_world, now);
         foreach (var o in _tracked.ToList())
         {
             if (o.IsDestroyed || o.Effects.Count == 0) { _tracked.Remove(o); continue; }
@@ -890,6 +899,8 @@ public sealed partial class EffectSystem : IWorldSystem
                 else if (e.Type == k["EFFECT_TYPE_DISEASE"]) DiseaseTick(k, e, o);
                 else if (e.Type == k["EFFECT_TYPE_POISON"])
                 {
+                    // Where time doesn't pass the poison doesn't work on: its secondary damage waits.
+                    if (o is Creature waits && ForkPlaneTraits.Timeless(_world, waits)) { e.NextTick = now + 6; continue; }
                     e.NextTick = 0;
                     PoisonSecondary(k, e, o);
                 }
@@ -991,6 +1002,8 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkAreaShapes.Apply(_world, e, aoe);   // 接口 140: a size the script gave
         ForkHiddenAreas.Apply(_world, e, aoe);  // 接口 142: found only by searching
         ForkAreaShields.Apply(e, aoe);          // 接口 153: a shared pool against damage from outside
+        ForkTruthZones.Apply(e, aoe);           // 接口 260: those who come in save or can't lie
+        ForkAreaLight.Apply(_world, e, aoe);    // 接口 262: brighter or darker inside
         _world.AddToArea(aoe, area, position, facing);
         if (aoe.LastSpell is { } context)
         {
@@ -1067,12 +1080,14 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
+            ForkTruthZones.Left(aoe, id);
             _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
             if (aoe.IsDestroyed) return;
         }
         foreach (var id in inside.Where(id => !aoe.Inside.Contains(id)))
         {
             aoe.Inside.Add(id);
+            ForkTruthZones.Entered(_world, aoe, id);
             _world.RunEvent(aoe, "OnObjEnter", new EventContext().Set("Entering", id));
             if (aoe.IsDestroyed) return;
         }
@@ -1096,6 +1111,7 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);
+            ForkTruthZones.Left(aoe, id);
             _world.RunEvent(aoe, "OnObjExit", new EventContext().Set("Exiting", id));
         }
     }
@@ -1148,6 +1164,13 @@ public sealed partial class EffectSystem : IWorldSystem
         });
     }
 
+    /// <summary>
+    /// 接口 246: a master's local int; 1 when EffectSummonCreature is applied keeps the summons it already has (several at
+    /// once: an extra elemental servant, a second planar champion, one animated plant per three levels). A script sets it
+    /// just before applying the effect and clears it after; how many is the script's own count.
+    /// </summary>
+    public const string SummonKeepLocal = "OW_SUMMON_KEEP";
+
     void Summon(Effect e, Location location, GameObject? owner, int durationType, float duration)
     {
         if (_world.Get(location.Area) is not Area area || owner == null) return;
@@ -1158,6 +1181,8 @@ public sealed partial class EffectSystem : IWorldSystem
         // creature. Rejected adoption must not replace a current summon.
         if (adoption && (adopted == null || _world.Get<Creature>(adopted.Master) != null)) return;
         e.SummonedObject = GameObject.InvalidId;
+        // 接口 246: the master's OW_SUMMON_KEEP 1 when the effect is applied: this one joins the summons it has.
+        bool keep = owner.Locals.Ints.GetValueOrDefault(SummonKeepLocal) == 1;
         bool stored = durationType != K.Instant;
         if (stored)
         {
@@ -1203,15 +1228,17 @@ public sealed partial class EffectSystem : IWorldSystem
                     return;
                 }
             }
-            // A new summon replaces the master's current one.
-            foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
-                Unsummon(old, e.Ints[2]);
+            // A new summon replaces the master's current one (unless it is to be kept with them).
+            if (!keep)
+                foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
+                    Unsummon(old, e.Ints[2]);
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;
             if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
+            if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);
             e.SummonedObject = c.Id;
         }
         // Adoption keeps the creature in place and ignores arrival delay/animation.

@@ -131,6 +131,32 @@ public class ForkAreaDcTests
     }
 
     [DataFact]
+    public void ACommandTheSpellQueuesHasItsGainToo()
+    {
+        var (w, c) = Make(false);
+        var m = w.Module.Locals.Ints;
+        Script(w, "adc_queue", "ActionWait(2.0); ActionDoCommand(ExecuteScript(\"adc_done\", OBJECT_SELF)); AssignCommand(OBJECT_SELF, ActionDoCommand(ExecuteScript(\"adc_done2\", OBJECT_SELF)));");
+        Script(w, "adc_done", string.Format(Log, "done", "OBJECT_SELF"));
+        Script(w, "adc_done2", string.Format(Log, "done2", "OBJECT_SELF"));
+        var spells = w.System<SpellSystem>();
+        spells.RunImpact(c, Info(c, ForkMetaMagic.HeightenMeta(2)), impactScript: "adc_queue");
+        spells.RunImpact(c, Info(c, 0), impactScript: "adc_plain");
+        Assert.Equal(1, m["impact"]);
+        Step(w, 4);
+        Assert.Equal(3, m["done"]);
+        Assert.Equal(3, m["done2"]);
+        Assert.False(c.Locals.Ints.ContainsKey("PRC_DC_ADJUSTMENT"));
+
+        spells.RunImpact(c, Info(c, 0), impactScript: "adc_queue");
+        Step(w, 4);
+        Assert.Equal(1, m["done"]);                              // a plain spell's command gains nothing
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        spells.RunImpact(c, Info(c, ForkMetaMagic.HeightenMeta(2)), impactScript: "adc_queue");
+        Step(w, 4);
+        Assert.Equal(1, m["done"]);
+    }
+
+    [DataFact]
     public void UurhoonsPenetrationReachesTheAreasScriptsWhileItLasts()
     {
         var (w, c) = Make(false);

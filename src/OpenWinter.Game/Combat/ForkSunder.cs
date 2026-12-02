@@ -107,8 +107,9 @@ public static class ForkSunder
             Build.TowerShield => (5, 20),
             _ => (5, byGrip),
         };
+        if (SoulknifeRules.Durability(item) is { } blade) (hardness, hp) = (blade.Hardness, blade.HitPoints);
         var table = w.Resources.TwoDA("fork_itemhp");
-        for (int i = 0; i < table.RowCount; i++)
+        for (int i = SoulknifeRules.IsBladeItem(item) ? table.RowCount : 0; i < table.RowCount; i++)
             if (table.GetInt(i, "BaseItem", -1) == item.BaseItem)
             {
                 hardness = table.GetInt(i, "Hardness", hardness);

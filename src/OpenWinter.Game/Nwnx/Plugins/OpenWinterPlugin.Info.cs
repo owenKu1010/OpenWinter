@@ -63,6 +63,9 @@ public static partial class OpenWinterPlugin
         ["LanguageSpeaking"] = (w, c) => Progression.ForkLanguages.Speaking(w, c),
         ["Literate"] = (w, c) => Progression.ForkLanguages.Literate(w, c) ? 1 : 0,
         ["LiedThisRound"] = (w, c) => Rules.ForkLies.Lied(w, c) ? 1 : 0,
+        ["CannotLie"] = (w, c) => Rules.ForkTruthZones.CannotLie(w, c) ? 1 : 0,   // 接口 260
+        ["LightPercent"] = (w, c) => Rules.ForkAreaLight.At(w, c),                // 接口 262
+        ["LifeHidden"] = (_, c) => Rules.ForkLifeSigns.Hidden(c) ? 1 : 0,         // 接口 264
         ["Desiccation"] = (w, c) => Rules.ForkDesiccation.Of(w, c),
         ["LanguageCount"] = (w, _) => Math.Min(w.Resources.TwoDA("fork_language").RowCount, Progression.ForkLanguages.MaxLanguages),
         ["BreathesWater"] = (w, c) => CreatureRules.BreathesWater(w, c) ? 1 : 0,

@@ -22,6 +22,20 @@ public partial class NewsScroll : VBoxContainer
     /// <summary>Newest first: (version, date, highlights). Older releases are on the GitHub releases page.</summary>
     public static readonly (string Version, string Date, string[] Items)[] Changelog =
     {
+        ("v0.2.0-zh.9", "2026-12-03", new[]
+        {
+            "临时更新：建角的「已完善职业」「已完善种族」分页补齐，魂之弓、盗法者和新增种族现在都列得到。",
+            "训练场模组加了中文提示卡，提醒进场先点它。",
+        }),
+        ("v0.2.0-zh.8", "2026-12-03", new[]
+        {
+            "队友操作：可直接操作跟班、动物伙伴、魔宠和召唤生物（默认关，预览）。",
+            "回合制能轮流行动了，但还没有先攻条和回合按钮（默认关，预览）。",
+            "PnP：伤害减免照 3.5 的穿透条件；飞行模式、攀爬、年龄、地形天候。",
+            "位面与印记城、打造药水卷轴魔杖、一批职业能力（多数需要对应资料）。",
+            "主菜单可转换模组、有更新消息栏；选项里可以打包日志回报问题。",
+            "修正一批玩家回报的问题；等级不再限制在 40 级。",
+        }),
         ("v0.2.0-zh.7", "2026-12-01", new[]
         {
             "走路遇到挡路的人会绕过去；范围圈颜色分红（误伤队友）、蓝（只伤敌人）、绿（帮助队友）。",
@@ -111,7 +125,9 @@ public partial class NewsScroll : VBoxContainer
         foreach (var (version, date, items) in Changelog)
         {
             sb.Append($"\n[b]{Esc(version)}[/b]  [color=#aba596]{Esc(date)}[/color]\n");
-            foreach (var item in items) sb.Append($"• {Esc(item)}\n");
+            // A real list, so the text wraps beside its bullet. A bullet typed in front of the line is left on a
+            // line of its own, with an ordinary or a no-break space: Chinese has no spaces to wrap at.
+            sb.Append($"[ul bullet=•]{string.Join('\n', items.Select(Esc))}[/ul]\n");
         }
         sb.Append("\n[color=#aba596]更早的版本见 [url=releases]GitHub 发布页[/url]。[/color]");
         return sb.ToString();
