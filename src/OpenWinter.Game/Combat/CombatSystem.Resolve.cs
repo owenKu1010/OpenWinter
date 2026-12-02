@@ -55,6 +55,7 @@ public sealed partial class CombatSystem
 
         a.Modifier += ForkPsiClassRules.Unsteady(_world, att);
         o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
+        if (!IsCoupDeGraceTarget(t)) o.AttackBonus += ForkLuck.TakeLuck(_world, att, ForkLuck.Attack);   // request 100: luck declared before the roll
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
@@ -70,6 +71,8 @@ public sealed partial class CombatSystem
         }
         bool hit = !warded && RollToHit();
         if (!hit && !warded && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
+        if (!hit && !warded && a.FixedRoll == 0 && SoulknifeRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Blade"); }
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
         if (!hit && !warded && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
@@ -102,8 +105,10 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
-        if (hit && !a.NoCritical)
+        void Crit()
         {
+            o.Threat = false; o.ConfirmRoll = 0; o.Critical = false; o.CriticalImmune = false;
+            if (!hit || a.NoCritical) return;
             var (threat, _) = Rules.Critical(a);
             if (o.Roll >= threat)
             {
@@ -121,6 +126,7 @@ public sealed partial class CombatSystem
                 if (o.Critical && DodgesCritical(o)) o.Critical = false;
             }
         }
+        Crit();
         o.Hit = hit;
         if (a.Kind == AttackKind.Opportunity) o.Feedback.Insert(0, "Attack Of Opportunity");
         else if (a.Kind == AttackKind.Cleave) o.Feedback.Insert(0, "Cleave");
@@ -160,8 +166,19 @@ public sealed partial class CombatSystem
             if (!DealsNoDamage(a))
             {
                 o.Damage = Rules.Damage(a, o.Critical);
-                AddSmiteOnce(o);   // request 211
-                if (o.Damage.Sneak > 0 && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
+                // Request 100, Fate's Proof: the target, knowing what the blow does, makes the attacker roll it again.
+                if (tc != null && a.FixedRoll == 0 && ForkLuck.TakeFate(_world, tc, ForkLuck.FateAttack, o.Damage.Total, att))
+                {
+                    hit = RollToHit();
+                    Crit();
+                    o.Hit = hit;
+                    o.Damage = hit ? Rules.Damage(a, o.Critical) : null;
+                    if (!o.Critical) o.Feedback.Remove("Critical Hit");
+                    else if (!o.Feedback.Contains("Critical Hit")) o.Feedback.Add("Critical Hit");
+                    o.Feedback.Add("Fate's Proof");
+                }
+                if (o.Damage != null) AddSmiteOnce(o);   // request 211
+                if (o.Damage is { Sneak: > 0 } && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
             }
         }
         if (o.Critical) o.Devastating = DevastatingCriticalApplies(o);
@@ -194,6 +211,7 @@ public sealed partial class CombatSystem
         var att = a.Attacker;
         var t = a.Target;
         var tc = t as Creature;
+        SoulbowRules.Loosed(a, hit);
         if (hit)
         {
             if (o.Damage != null)
@@ -206,8 +224,10 @@ public sealed partial class CombatSystem
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true, met.Traits);
                 ForkDeeds.Blow(a);
-                // A merciful weapon's blow lands on a cushion of hit points, and what got through counts as nonlethal.
-                var soft = tc != null && (KensaiRules.Merciful(a) || NonlethalWeapon(a)) ? tc : null;   // request 237
+                // A merciful mind arrow or weapon, or one made nonlethal (request 237): the damage lands on a cushion of hit points
+                // that is taken away again, and what got through counts as nonlethal.
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a) || NonlethalWeapon(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
@@ -238,6 +258,8 @@ public sealed partial class CombatSystem
                     Engage(att, t);
                 }
             }
+            SoulknifeHit(o);
+            SoulbowHit(o);
             if (!o.Killed && tc != null && !IsNetThrow(a))
             {
                 SpecialAttackHit(o);
@@ -453,7 +475,7 @@ public sealed partial class CombatSystem
         bool great = HasFeat(att, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(att, CombatK.FeatCleave)) return;
         var s = State(att);
-        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + KensaiRules.ExtraCleaves(_world, att)) return;
+        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, att) + KensaiRules.ExtraCleaves(_world, att)) return;
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.Cleaves++;

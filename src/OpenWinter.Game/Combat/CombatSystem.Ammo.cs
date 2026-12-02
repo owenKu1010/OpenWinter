@@ -13,6 +13,7 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r || a.Weapon == null || a.NoAmmo) return true;
         var c = a.Attacker;
+        if (SoulknifeRules.KeptWhenThrown(a)) return true;     // a mind blade forms anew
         if (a.Thrown)
         {
             // A returning weapon flies back to the hand (DMG p.226; tabletop only).

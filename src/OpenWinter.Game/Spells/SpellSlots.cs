@@ -31,6 +31,8 @@ public sealed class SpellSlot
     /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
     public int Augment2, Choice, Amount;
     public string? Script;
+    /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
+    public int Options, Overchannel;
 }
 
 /// <summary>
@@ -110,7 +112,7 @@ public static partial class SpellSlots
                 : FindKnown(w, c, ci, spell, meta);
             if (slot != null)
             {
-                slot.CasterLevel = ClassCasterLevel(w, c, cc.Class);
+                slot.CasterLevel = Math.Max(1, ClassCasterLevel(w, c, cc.Class) + ForkLevelBoost.Caster(c));
                 return slot;
             }
         }
@@ -335,7 +337,7 @@ public static partial class SpellSlots
             foreach (var cc in c.Classes)
             {
                 if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
-                int cl = ClassCasterLevel(w, c, cc.Class);
+                int cl = Math.Max(1, ClassCasterLevel(w, c, cc.Class) + ForkLevelBoost.Caster(c));
                 any = Math.Max(any, cl);
                 if (CreatureRules.SpellLevelFor(w, c, cc.Class, spell) >= 0) best = Math.Max(best, cl);
             }

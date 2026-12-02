@@ -58,6 +58,10 @@ public sealed partial class CastSpellAction : GameAction
     float _timer, _round, _sinceConjure, _flight;
     MoveAction? _move;
     SpellSlot? _slot;
+    /// <summary>Cast through a spell stalk (Rules.ForkBeholder): a free action with no casting time that still draws attacks of opportunity.</summary>
+    bool _stalk;
+    /// <summary>Run outside the action queue (a stalk's free-action cast): it doesn't walk into range or wait for the next round.</summary>
+    public bool AtOnce;
     /// <summary>Cast by a polymorphed NPC: the slot isn't spent.</summary>
     bool _polymorphFree;
     SpellCastInfo? _info;
@@ -135,8 +139,15 @@ public sealed partial class CastSpellAction : GameAction
                     if (s == ActionStatus.Failed) return End(world, owner, ActionStatus.Failed);
                     if (s == ActionStatus.InProgress) return s;
                     if ((UsesCadence(owner) || _itemCadence && owner is Creature) && world.Time < world.System<Combat.CombatSystem>().NextCastTime((Creature)owner)
-                        || !Instant && QuickMustWait(world, owner))
+                        || !Instant && QuickMustWait(world, owner)
+                        || _stalk && owner is Creature eyed && Rules.ForkBeholder.StalkRefusal(world, eyed, _slot!.SpellLevel, StalkAim(world, owner)) != null)
                     {
+                        if (AtOnce)
+                        {
+                            Feedback(world, owner, _stalk ? Rules.ForkBeholder.StalkRefusal(world, (Creature)owner, _slot!.SpellLevel, StalkAim(world, owner)) ?? "You cannot cast that spell now."
+                                : "You cannot cast that spell now.");
+                            return End(world, owner, ActionStatus.Failed);
+                        }
                         if (!_waitingReady)
                         {
                             _waitingReady = true;
@@ -309,6 +320,8 @@ public sealed partial class CastSpellAction : GameAction
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
             if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
+            _stalk = _slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkBeholder.StalkClass(world, _slot.Class);
+            if (_stalk && Rules.ForkBeholder.StalksOwed(world, c) > 0) return Feedback(world, owner, "You must choose which eyestalk to give up first.");
         }
         if (!Fake && owner is Creature cc && UsesSlot)
         {
@@ -349,15 +362,46 @@ public sealed partial class CastSpellAction : GameAction
         return t?.Position ?? TargetLocation.Position;
     }
 
+    /// <summary>Where a stalk bears: the caster's own place for a spell on itself (no quarter is used).</summary>
+    Vector3 StalkAim(World world, GameObject owner) => Target == owner.Id ? owner.Position : AimPoint(world);
+
+    /// <summary>Whether this cast would go through a spell stalk (Rules.ForkBeholder): a free action.</summary>
+    public bool WouldUseStalk(World w, Creature c)
+    {
+        if (Fake || Cheat || FeatId >= 0 || IsItem) return false;
+        var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
+        return slot != null && slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkBeholder.StalkClass(w, slot.Class);
+    }
+
+    /// <summary>Steps an <see cref="AtOnce"/> cast outside the action queue until it ends.</summary>
+    public static void RunAtOnce(World w, Creature c, CastSpellAction action, int tries = 0)
+    {
+        action.AtOnce = true;
+        for (int i = 0; i < 6; i++)
+        {
+            ActionStatus s;
+            using (w.Acting(c)) s = action.Step(w, c, 0f);
+            if (s != ActionStatus.InProgress) return;
+        }
+        if (tries >= 20 || c.IsDestroyed) { action.Cancel(w, c); return; }
+        w.After(0.1, () => RunAtOnce(w, c, action, tries + 1), persist: false);
+    }
+
     ActionStatus Approach(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature || Target == owner.Id) return ActionStatus.Done;
+        if (owner is not Creature) return ActionStatus.Done;
+        if (Target == owner.Id)
+        {
+            if (!_emitterAsked && !Fake && !IsItem) { _emitterAsked = true; Combat.ForkStack.BeforeCast(world, owner, Spell, owner); }   // a held charge is lost
+            return ActionStatus.Done;
+        }
         var point = AimPoint(world);
         float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
             _emitterAsked = true;
+            Combat.ForkStack.BeforeCast(world, owner, Spell, TargetObject(world));   // companion familiar delivers touch spells
             var (emitter, refusal) = Rules.ForkSpellEmitter.Begin(world, owner, Spell, TargetObject(world), point, range);
             if (refusal != null) { Feedback(world, owner, refusal); return ActionStatus.Failed; }
             _emitter = emitter?.Id ?? GameObject.InvalidId;
@@ -376,6 +420,7 @@ public sealed partial class CastSpellAction : GameAction
             _move = null;
             return ActionStatus.Done;
         }
+        if (AtOnce) { Feedback(world, owner, "The target is out of range."); return ActionStatus.Failed; }
         // A location move ignores MoveAction.Range, so it walks (and paths) toward the spell's
         // centre; the range check above stops it at the measured range + margin each tick.
         // Aiming at a computed stopping point instead could leave it on unwalkable ground.
@@ -437,7 +482,7 @@ public sealed partial class CastSpellAction : GameAction
 
     // Native turn_queue measures Turn Undead alongside ordinary spell cadence.
     // Do not infer timing for every spell-like feat from this one control.
-    bool UsesCadence(GameObject owner) => owner is Creature && !Instant && !Fake && !IsItem
+    bool UsesCadence(GameObject owner) => owner is Creature && !Instant && !_stalk && !Fake && !IsItem
         && (FeatId < 0 || FeatId == NwRules.FeatTurnUndead);
 
     int _autoMeta = -1;
@@ -497,7 +542,10 @@ public sealed partial class CastSpellAction : GameAction
             if (_slot is { Kind: not SlotKind.Ability } && FeatId < 0) Rules.ForkSongs.Casting(world, stealthy);
         }
         var target = TargetObject(world);
-        Face(world, owner, AimPoint(world));
+        if (_stalk && owner is Creature eyed)   // a stalk turns to its mark; the creature doesn't
+            Rules.ForkBeholder.NoteStalkCast(world, eyed, _slot!.SpellLevel, StalkAim(world, owner),
+                sung: SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent));
+        else Face(world, owner, AimPoint(world));
         var spells = world.Resources;
         // A cast without a slot (bCheat, feats, items) has no metamagic, whatever the script asked for.
         int meta = _slot?.Meta ?? NwRules.MetaNone;
@@ -552,7 +600,7 @@ public sealed partial class CastSpellAction : GameAction
         _timedSpell = UsesCadence(owner);
         // Correlate release with its preparation even if a later action starts first.
         if (_timedSpell) _presentationId = world.NextEventSequence(0);
-        bool quick = Instant || (!_timedSpell && (meta & NwRules.MetaQuicken) != 0);
+        bool quick = Instant || _stalk || (!_timedSpell && (meta & NwRules.MetaQuicken) != 0);
         // Native potion_times/potionpc: drinking ignores spell-table times. The first
         // second is cancellable; release is at 1.75s and the action ends at 2.5s, even in combat.
         float conjure = _timedSpell ? ConjureSeconds(world, owner, meta) : _potion ? 1f : _scroll ? 2f : quick || IsItem ? 0f : SpellTable.ConjureSeconds(world, Spell);
@@ -704,7 +752,7 @@ public sealed partial class CastSpellAction : GameAction
             return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "celestial" or "abstinence"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            Rules.ForkPreCast.Pay(world, payer, Spell);
+            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType);
             _info.PreCastDone = true;
         }
         Spend(world, owner);
@@ -800,7 +848,7 @@ public sealed partial class CastSpellAction : GameAction
                 if (prop != null) world.Inventory.UseItemProperty(caster, item, prop, Target, info.TargetLocation, DecrementCharges);
                 return;
             }
-            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
             if (IsPower) info.PowerPoints = _slot!.Points;
             string? script = IsPower ? _slot!.Script : null;
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
@@ -815,11 +863,15 @@ public sealed partial class CastSpellAction : GameAction
                     if (world.Get(Target) is { } touched && touched.Area == emitter.Area
                         && (touched == emitter || Vector3.Distance(touched.Position, emitter.Position) <= Rules.ForkSpellEmitter.Reach))
                         Rules.ForkSpellEmitter.Deliver(world, emitter, touched);
+                    else if (tag == Combat.ForkStack.DeliverTag) Combat.ForkStack.Delivering(world, emitter, world.Get(Target), Spell);
                     return;
                 }
             }
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
+            if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
+                world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
+            if (caster is Creature master) Combat.ForkStack.Share(world, master, info, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);
@@ -1006,6 +1058,14 @@ public sealed partial class CastSpellAction : GameAction
             if (applies) chance += e.Ints[0];
         }
         chance = Math.Clamp(chance, 0, 100);
+        // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
+        if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
+            && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
+            && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
+        {
+            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);
+            return true;
+        }
         return chance > 0 && Random.Shared.Next(100) < chance;
     }
 

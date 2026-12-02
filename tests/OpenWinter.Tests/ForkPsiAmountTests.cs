@@ -75,7 +75,7 @@ public class ForkPsiAmountTests
         ForkPsionics.SetAmount(pc, Feedback, 4);
         var power = ForkPsionics.FindPowerOf(w, pc, Psion, Feedback)!;
         Assert.Equal(4, power.Amount);
-        ForkPsionics.Publish(pc, power);
+        ForkPsionics.Publish(w, pc, power);
         Assert.Equal(4, pc.Locals.Ints["OW_PSI_AMOUNT"]);
         ForkPsionics.SetAmount(pc, Feedback, 40);                                  // past the manifester level
         Assert.Equal(5, ForkPsionics.FindPowerOf(w, pc, Psion, Feedback)!.Amount);

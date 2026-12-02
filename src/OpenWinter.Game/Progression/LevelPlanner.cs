@@ -65,6 +65,8 @@ public sealed class LevelPlan
     public int SkillPointsLeft => SkillPointsAvailable - SkillPointsSpent;
     public readonly List<SkillOption> Skills = new();
     public int GeneralFeatSlots, BonusFeatSlots;
+    /// <summary>Of <see cref="BonusFeatSlots"/>, those owed from levels before (fork_classextend), and the bonus slots the choice uses.</summary>
+    public int OwedBonusFeats, BonusFeatsUsed;
     public readonly List<int> GrantedFeats = new();
     /// <summary>Every feat the class grants at the level, with those the creature already has.</summary>
     public readonly List<int> AllGrantedFeats = new();
@@ -139,6 +141,7 @@ public static partial class ProgressionRules
         plan.Errors.AddRange(ClassErrors(w, c, ch.Class, player, checkVariables));
         int cls = ch.Class;
         var s = Snapshot(c);
+        if (!s.Template.Has(PlanOfPlayer)) CreatureRules.LevelHistory(w, s);
         plan.After = s;
         var cc = s.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) s.Classes.Add(cc = new CreatureClass { Class = cls });
@@ -161,6 +164,18 @@ public static partial class ProgressionRules
         }
         else if (ch.Ability != -1) plan.Errors.Add(new("ability", "No ability increase at this level."));
         ApplyStatGain(w, s, cls, cc.Level);
+        // The copy's level history goes on as LevelApplier.Apply writes it, so what reads it (the twenty levels before
+        // the epic ones: attack bonus and saves) answers for the copy as for the creature after the real level.
+        var history = s.Template.GetList("LvlStatList");
+        if (!s.Template.Has("LvlStatList")) s.Template.SetList("LvlStatList", history);
+        if (history.Count == s.TotalLevel - 1)
+        {
+            var entry = new Aurora.Formats.GffStruct();
+            if (plan.AbilityIncrease && ch.Ability is >= 0 and <= 5) entry.SetByte("LvlStatAbility", ch.Ability);
+            entry.SetRowId("LvlStatClass", cls);
+            entry.SetByte("EpicLevel", s.TotalLevel > 20 ? 1 : 0);
+            history.Add(entry);
+        }
 
         // First-level class options.
         var domains = w.Resources.TwoDA("domains");
@@ -206,6 +221,8 @@ public static partial class ProgressionRules
         PlanSpells(w, c, s, ch, plan, cc, player);
         PlanExtraSpells(w, s, ch, plan, cc);
         PlanExtraSlots(w, s, ch, plan, cc);
+        // What is left carries to the copy's next level, as the real level stores it.
+        s.Template.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
 
         // Familiar and animal companion types come with the feats that summon them, and can be chosen again at every
         // level of a class that grants the feat (the original's level-up offers a wizard 2 the familiar again: menu
@@ -278,8 +295,23 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
+        if (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount > 0)
+            foreach (int f in Combat.ForkStack.DueFeats(w, s, cls))      // wild shape by druid + hierophant level
+            {
+                plan.AllGrantedFeats.Add(f);
+                plan.GrantedFeats.Add(f);
+                s.Feats.Add(f);
+            }
         plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
-        plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
+        foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
+        {
+            plan.AllGrantedFeats.Add(f);
+            plan.GrantedFeats.Add(f);
+            s.Feats.Add(f);
+        }
+        plan.BonusFeatSlots = ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level);
+        plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
+        plan.BonusFeatSlots += plan.OwedBonusFeats;
 
         var feats = FeatTable(w);
         var have = new HashSet<int>(s.Feats);
@@ -309,7 +341,7 @@ public static partial class ProgressionRules
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
-                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
+                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) continue;
                 if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
@@ -330,7 +362,7 @@ public static partial class ProgressionRules
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
             bool isGeneral = IsGeneralFeat(w, s, f), isBonus = IsBonusFeat(w, cls, f, cc.Level);
-            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
+            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
             if (!isGeneral && !isBonus) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
@@ -338,11 +370,17 @@ public static partial class ProgressionRules
             if (isGeneral && isBonus) either++;
             else if (isGeneral) onlyGeneral++;
             else onlyBonus++;
-            s.Feats.Add(f);
+            // A feat is held once however often it is taken, as LevelApplier.Apply keeps it.
+            if (!s.Feats.Contains(f)) s.Feats.Add(f);
         }
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", "Choose one school to give up."));
+        // A psion (the fork's own psionics) takes one discipline with its first level, and never a second.
+        var disciplines = Rules.ForkPsionics.Disciplines(w, cls);
+        if (chosen.Count(disciplines.Contains) > 1) plan.Errors.Add(new("feats", "Only one discipline can be chosen."));
+        else if (cc.Level == 1 && disciplines.Count > 0 && !chosen.Any(disciplines.Contains) && !have.Any(disciplines.Contains))
+            plan.Errors.Add(new("feats", "Choose a discipline."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
         if (onlyGeneral > general) plan.Errors.Add(new("feats", $"Only {general} general feat(s) can be chosen at this level."));
         if (onlyBonus > bonusSlots) plan.Errors.Add(new("feats", $"Only {bonusSlots} {ClassName(w, cls)} bonus feat(s) can be chosen at this level."));
@@ -354,6 +392,7 @@ public static partial class ProgressionRules
         {
             // Unused slots are only allowed when nothing is left to pick for them.
             int bonusUsed = onlyBonus + Math.Min(either, Math.Max(0, bonusSlots - onlyBonus));
+            plan.BonusFeatsUsed = bonusUsed;
             int generalUsed = onlyGeneral + (either - Math.Min(either, Math.Max(0, bonusSlots - onlyBonus)));
             bool generalLeft = plan.GeneralFeatChoices.Any(f => !withChosen.Contains(f));
             bool bonusLeft = plan.BonusFeatChoices.Any(f => !withChosen.Contains(f));
@@ -587,6 +626,9 @@ public static partial class ProgressionRules
         if (ch.Spells.Values.Any(l => l.Count > 0)) plan.Errors.Add(new("spells", $"No new spells are learnt at this level."));
     }
 
+    /// <summary>Marks a copy made of a player's character (a copy is not one itself).</summary>
+    const string PlanOfPlayer = "PlanOfPlayer";
+
     /// <summary>A detached copy of the rules state the level-up rules read and change.</summary>
     internal static Creature Snapshot(Creature c)
     {
@@ -595,7 +637,16 @@ public static partial class ProgressionRules
             Race = c.Race, Subrace = c.Subrace, LawfulChaotic = c.LawfulChaotic, GoodEvil = c.GoodEvil,
             NaturalAC = c.NaturalAC, Experience = c.Experience, RulesInitialised = true,
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
+            Gender = c.Gender, Deity = c.Deity,
         };
+        // The level history and the unspent skill points, so a plan made from the copy goes on where this one stopped.
+        // The entries themselves are shared: nothing here changes one.
+        if (c.Template.Field("LvlStatList")?.Value is List<Aurora.Formats.GffStruct> history)
+            s.Template.SetList("LvlStatList", new List<Aurora.Formats.GffStruct>(history));
+        if (c.Template.Has("SkillPoints")) s.Template.SetWord("SkillPoints", (int)c.Template.GetInt("SkillPoints"));
+        // A creature that is not a player's gets its first entry when it first takes a level (CreatureRules.LevelHistory).
+        bool players = c.IsPC || c.Template.Has(PlanOfPlayer);
+        if (players) s.Template.SetByte(PlanOfPlayer, 1);
         Array.Copy(c.Abilities, s.Abilities, 6);
         if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
         foreach (var cc in c.Classes)

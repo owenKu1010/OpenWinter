@@ -76,6 +76,7 @@ public static class TurnEconomy
             c.Locals.Ints.Remove(key);
         c.Locals.Ints.Remove(ExtraSwift);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
+        Rules.ForkBeholder.NewRound(c);
     }
 
     /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>
