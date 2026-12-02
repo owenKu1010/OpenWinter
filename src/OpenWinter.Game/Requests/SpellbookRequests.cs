@@ -438,6 +438,10 @@ public static class SpellbookRequests
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
         // What a cleric converts into follows alignment and the host's setting; the domain marks follow preparing.
         sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append('/').Append(c.DomainSlots.Count).Append(';');
+        // The stolen spells held (a new one, or one cast or lost, changes the book's stolen page).
+        foreach (var h in ClassPanels.HeldStolen(w, c)) sb.Append("sth:").Append(h.Id).Append(';');
+        // Sudden and Instant metamagic armed for the next spell, and their uses (the book's switches show them).
+        sb.Append(ClassPanels.ArmSignature(w, c));
         return sb.ToString();
     }
 
@@ -715,9 +719,21 @@ public static class SpellbookRequests
             return "";
         }
         var featTable = res.TwoDA("feat");
+        // The spellthief's stolen spells: a page of their own, cast (and put on the quickbar) through the cast-stolen-spell feat's sub.
+        var held = ClassPanels.HeldStolen(w, c);
+        foreach (var h in held) used.Add(h.Spell);
+        object? stolen = held.Count == 0 ? null : new
+        {
+            feat = ClassPanels.FeatCastStolen,
+            canCast = CreatureRules.HasFeat(w, c, ClassPanels.FeatCastStolen, ignoreUses: true),
+            spells = held.Select(h => new { id = h.Id, sub = h.Sub, spell = h.Spell, level = h.Level, casterLevel = h.CasterLevel, sla = h.Sla, left = Math.Max(0, (int)Math.Ceiling(h.End - w.Time)) }).ToArray(),
+        };
         return new
         {
             classes,
+            stolen,
+            // Metamagic armed before a cast (Sudden feats, Instant Metamagic): switches above the spells.
+            arm = ClassPanels.ArmMetamagic(w, c),
             abilities,
             // Polymorphed, the original greys out the character's spells on the quickbar (they stay there,
             // with their counts) and refuses them; items and feats stay usable (visual scene polymorphpc).

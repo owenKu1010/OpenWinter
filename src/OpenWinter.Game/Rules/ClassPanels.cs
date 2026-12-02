@@ -1,0 +1,134 @@
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>What a row of a class panel is: the client draws each kind its own way.</summary>
+public enum PanelRowKind
+{
+    /// <summary>A label and a word or two.</summary>
+    Text,
+    /// <summary>A label and current / max (uses left today, hit points).</summary>
+    Bar,
+    /// <summary>A label and the world time it ends; the client counts down by itself.</summary>
+    Timer,
+    /// <summary>A switch that is on or off; pressing it uses the feat.</summary>
+    Toggle,
+    /// <summary>A button that uses a feat (with a sub-option, perhaps on a target).</summary>
+    Action,
+    /// <summary>A label and a few short lines.</summary>
+    List,
+}
+
+/// <summary>How much a row should stand out.</summary>
+public enum PanelSeverity { Normal, Good, Warning, Bad }
+
+/// <summary>
+/// One row of a class panel. Label, Value, Disabled and the items are English keys the client translates (cn.tsv); Args fill the
+/// {0}, {1} of Value and are shown as they are (names from the talk table, numbers).
+/// </summary>
+public sealed record PanelRow(PanelRowKind Kind, string Label)
+{
+    public string Value { get; init; } = "";
+    public string[] Args { get; init; } = [];
+    public int Current { get; init; }
+    public int Max { get; init; }
+    /// <summary>World time (<see cref="World.Time"/>) a Timer row ends.</summary>
+    public double Until { get; init; }
+    public bool On { get; init; }
+    /// <summary>The feat an Action or Toggle row uses (the client sends "use-feat"), or -1.</summary>
+    public int Feat { get; init; } = -1;
+    public int Sub { get; init; } = -1;
+    /// <summary>Why the row can't be used now ("" when it can).</summary>
+    public string Disabled { get; init; } = "";
+    public string[] Items { get; init; } = [];
+    /// <summary>For a List row: the object each item stands for (0 for none), so the client can select it with a click.</summary>
+    public uint[] Objects { get; init; } = [];
+    public PanelSeverity Severity { get; init; }
+
+    /// <summary>The row as it goes to the client.</summary>
+    public object Wire() => new
+    {
+        kind = Kind.ToString().ToLowerInvariant(), label = Label, value = Value, args = Args, current = Current, max = Max,
+        until = Until, on = On, feat = Feat, sub = Sub, disabled = Disabled, items = Items, objects = Objects,
+        severity = Severity.ToString().ToLowerInvariant(),
+    };
+}
+
+/// <summary>The rows of one class (or one family of feats), under a title (an English key).</summary>
+public sealed record PanelGroup(string Id, string Title, IReadOnlyList<PanelRow> Rows)
+{
+    public object Wire() => new { id = Id, title = Title, rows = Rows.Select(r => r.Wire()).ToArray() };
+}
+
+/// <summary>
+/// The class panel: what each class has to show its player (the state its scripts and rules keep in local variables, uses left,
+/// switches) as plain rows. Each class is one function that only reads; nothing here changes the world. The client draws
+/// every group the same way, so a new class only adds a function to <see cref="Sources"/>.
+/// </summary>
+public static partial class ClassPanels
+{
+    public delegate PanelGroup? Source(World w, Creature pc);
+
+    /// <summary>Every class that has a panel; each returns null for a character it has nothing to show.</summary>
+    public static readonly List<Source> Sources =
+    [
+        Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Elocater, Kensai,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief,
+    ];
+
+    public static List<PanelGroup> Describe(World w, Creature pc)
+    {
+        CreatureRules.EnsureInit(w, pc);
+        var groups = new List<PanelGroup>();
+        foreach (var source in Sources)
+            if (source(w, pc) is { Rows.Count: > 0 } g) groups.Add(g);
+        return groups;
+    }
+
+    /// <summary>The whole panel as it goes to the client.</summary>
+    public static object Wire(World w, Creature pc) => new { time = w.Time, groups = Describe(w, pc).Select(g => g.Wire()).ToArray() };
+
+    // ---------------------------------------------------------------- what the sources share
+
+    public const string NotInClassic = "The classic rules don't have this ability.", NoUsesLeft = "You have no uses of it left.";
+
+    static bool Has(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+
+    static PanelRow Text(string label, string value, PanelSeverity severity = PanelSeverity.Normal, params string[] args) =>
+        new(PanelRowKind.Text, label) { Value = value, Args = args, Severity = severity };
+
+    /// <summary>The uses left today of a feat as a bar; null when the creature lacks it or it has no limit.</summary>
+    static PanelRow? Uses(World w, Creature c, int feat, string label)
+    {
+        if (!Has(w, c, feat)) return null;
+        int max = CreatureRules.MaxFeatUses(w, c, feat);
+        if (max < 0) return null;
+        return new(PanelRowKind.Bar, label) { Current = Math.Min(max, CreatureRules.RemainingFeatUses(w, c, feat)), Max = max, Feat = feat };
+    }
+
+    /// <summary>A button that uses a feat; greyed with the reason when its uses are gone.</summary>
+    static PanelRow Action(World w, Creature c, int feat, string label, int sub = -1, string disabled = "")
+    {
+        if (disabled.Length == 0 && CreatureRules.MaxFeatUses(w, c, feat) >= 0 && CreatureRules.RemainingFeatUses(w, c, feat) <= 0) disabled = NoUsesLeft;
+        return new(PanelRowKind.Action, label) { Feat = feat, Sub = sub, Disabled = disabled };
+    }
+
+    static string FeatName(World w, int feat)
+    {
+        var feats = w.Resources.TwoDA("feat");
+        return Tlk(w, feats.GetInt(feat, "FEAT", -1), feats.Get(feat, "LABEL"));
+    }
+
+    static string SpellName(World w, int spell)
+    {
+        var spells = w.Resources.TwoDA("spells");
+        return Tlk(w, spells.GetInt(spell, "Name", -1), spells.Get(spell, "Label"));
+    }
+
+    static string Tlk(World w, int strref, string fallback)
+    {
+        if (strref < 0) return fallback;
+        var s = w.Resources.TlkString(unchecked((uint)strref));
+        return s.Length > 0 ? s : fallback;
+    }
+}

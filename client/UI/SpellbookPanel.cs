@@ -20,6 +20,8 @@ public partial class SpellbookPanel : UiTheme.Window
     public ClientSession Session = null!;
     public SpellCasting Casting = null!;
     public Action<int, int>? AddToQuickbar;
+    /// <summary>Puts any slot on the action bar (a stolen spell goes as the cast-stolen-spell feat with its sub).</summary>
+    public Action<BarSlot>? AddSlotToQuickbar;
     /// <summary>队伍成员来源（「对队友施放」挑人用），由 Main 接上 HUD 状态。</summary>
     public Func<IReadOnlyList<Vitals>>? PartySource;
 
@@ -33,6 +35,12 @@ public partial class SpellbookPanel : UiTheme.Window
     readonly Dictionary<string, Texture2D?> _icons = new();
     JsonDocument? _doc;
     string _lastJson = "";
+    /// <summary>The class id the stolen-spells page's tiles carry (no class has it).</summary>
+    const int StolenClass = -100;
+    /// <summary>The spellthief's stolen spells (the book's "stolen"), shown as a page after the classes; empty when none are held.</summary>
+    List<JsonElement> _stolen = new();
+    int _stolenFeat = -1;
+    bool _stolenCastable;
     int _classIndex, _levelFilter = -1, _meta, _metaFlags;
     /// <summary>The metamagic ticked for preparing (several can go on one spell; the choices that exclude each other share a group).</summary>
     readonly List<(int Meta, string Group, int Flags, int Levels)> _picks = new();
@@ -62,6 +70,10 @@ public partial class SpellbookPanel : UiTheme.Window
 
     PillTabs _classTabs = null!, _levelTabs = null!, _modeTabs = null!;
     HBoxContainer _classInfo = null!;
+    List<ArmSudden> _armSudden = new();
+    List<ArmInstant> _armInstant = new();
+    int _instantSub;
+    string _instantName = "";
     HFlowContainer _metaRow = null!;   // wraps: Heighten +1…+9 and the rest are many buttons
     VBoxContainer _list = null!, _detail = null!;
     ScrollContainer _scroll = null!;
@@ -246,16 +258,23 @@ public partial class SpellbookPanel : UiTheme.Window
             _info[id] = meta;
             Casting.Info[id] = new SpellInfo(id, meta.Name, meta.Icon, meta.TargetType, meta.Hostile);
         }
-        // Class tabs (kept when the same classes come back).
+        _stolen = d.TryGetProperty("stolen", out var st) && st.ValueKind == JsonValueKind.Object && st.TryGetProperty("spells", out var ss) && ss.ValueKind == JsonValueKind.Array
+            ? ss.EnumerateArray().ToList() : new();
+        _stolenFeat = _stolen.Count > 0 ? I(st, "feat", -1) : -1;
+        (_armSudden, _armInstant, _instantSub, _instantName) = ArmSlots.Read(d);
+        _stolenCastable = _stolen.Count > 0 && st.TryGetProperty("canCast", out var cc) && cc.ValueKind == JsonValueKind.True;
+        // Class tabs (kept when the same classes come back), then the stolen spells' page while any are held.
         var classes = d.GetProperty("classes").EnumerateArray().ToList();
-        if (_classTabs.Count != classes.Count)
+        int tabs = classes.Count + (_stolen.Count > 0 ? 1 : 0);
+        if (_classTabs.Count != tabs)
         {
             _classTabs.Clear();
             foreach (var c in classes) _classTabs.Add(NwnText.Strip(S(c, "name")));
-            _classIndex = Math.Clamp(_classIndex, 0, Math.Max(0, classes.Count - 1));
-            if (classes.Count > 0) _classTabs.Select(_classIndex, notify: false);
+            if (_stolen.Count > 0) _classTabs.Add("Stolen spells", "Spells your sneak attacks stole: click to cast, drag to the action bar");
+            _classIndex = Math.Clamp(_classIndex, 0, Math.Max(0, tabs - 1));
+            if (tabs > 0) _classTabs.Select(_classIndex, notify: false);
         }
-        _classTabs.Visible = classes.Count > 1;
+        _classTabs.Visible = tabs > 1;
         Render();
         // Keep the window its designed size (content scrolls inside it).
         Size = CustomMinimumSize;
@@ -388,6 +407,7 @@ public partial class SpellbookPanel : UiTheme.Window
         foreach (var c in _metaRow.GetChildren()) { _metaRow.RemoveChild(c); c.QueueFree(); }
         _hint.RemoveThemeColorOverride("font_color");
         var classes = _doc?.RootElement.GetProperty("classes").EnumerateArray().ToList() ?? new();
+        if (_stolen.Count > 0 && _classIndex >= classes.Count) { RenderStolen(); return; }
         if (classes.Count == 0)
         {
             _levelTabs.Visible = _modeTabs.Visible = false;
@@ -815,6 +835,7 @@ public partial class SpellbookPanel : UiTheme.Window
     void RenderCast(JsonElement cls, int classId, bool memorizes, List<JsonElement> levels)
     {
         _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click for its description";
+        RenderArm();
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
         {
@@ -924,7 +945,7 @@ public partial class SpellbookPanel : UiTheme.Window
         if (!buffOk) castable = false;
         var tile = new SpellTileControl { Name = "SpellTile", CustomMinimumSize = new Vector2(58, 72), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         if (!buffOk) tile.Modulate = new Color(1f, 1f, 1f, 0.32f);   // 灰掉：看得见但明显不可选
-        tile.Drag = castable && !spontaneous ? new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["meta"] = meta } : null;
+        tile.Drag = castable && !spontaneous ? new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["meta"] = meta, ["arg"] = _buffPage ? "" : ArmSlots.Current(_armSudden, _armInstant, _instantSub) } : null;
         tile.DragIcon = GameIcon(info?.Icon ?? "");
         bool selected = _selected.Spell == spell && _selected.Meta == meta;
         var normal = Styles.Box(selected ? new Color(0.2f, 0.17f, 0.11f) : Colors.Transparent, Palette.RadiusSmall, selected ? Palette.AccentDim : null, 1, 3, 3);
@@ -975,6 +996,51 @@ public partial class SpellbookPanel : UiTheme.Window
         tile.Clicked = onClick ?? (() => { if (castable && ready) Cast(spell, classId, meta, spontaneous); });
         if (castable && !spontaneous) tile.RightClicked = () => ShowDescription(tile, spell);
         return tile;
+    }
+
+    /// <summary>
+    /// The stolen spells' page: each held spell as a tile (its level, or a spell-like ability, as the badge); click casts it through
+    /// the cast-stolen-spell feat, dragging puts that feat with the spell's sub on the action bar. The bar slot works while the
+    /// spell is held; once it is cast or lost the slot has nothing to cast.
+    /// </summary>
+    void RenderStolen()
+    {
+        _levelTabs.Visible = _modeTabs.Visible = false;
+        _classInfo.AddChild(Ui.Text(UiLanguage.T("Stolen spells"), Ui.TextStyle.Title));
+        _hint.Text = _stolenCastable ? "Click a spell to cast it  ·  drag it to the action bar  ·  right-click for its description" : "You can't cast stolen spells yet.";
+        var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 6);
+        _list.AddChild(flow);
+        foreach (var e in _stolen.OrderBy(e => e.TryGetProperty("sla", out var x) && x.ValueKind == JsonValueKind.True).ThenByDescending(e => I(e, "level")))
+        {
+            int spell = I(e, "spell"), sub = I(e, "sub"), left = I(e, "left");
+            bool sla = e.TryGetProperty("sla", out var sv) && sv.ValueKind == JsonValueKind.True;
+            string badge = sla ? UiLanguage.T("SLA") : UiLanguage.F("L{0}", I(e, "level"));
+            string footer = UiLanguage.F("Caster level {0}  ·  lost in {1}", I(e, "casterLevel"), Clock(left))
+                + "\n" + (_stolenCastable ? UiLanguage.T("Click to cast  ·  drag to the action bar  ·  right-click: description") : UiLanguage.T("You can't cast stolen spells yet."));
+            var tile = SpellTile(spell, StolenClass, 0, _stolenCastable, badge, castable: true, onClick: () => { if (_stolenCastable) CastStolen(spell); }, tooltip: footer);
+            ((SpellTileControl)tile).Drag = new Godot.Collections.Dictionary { ["kind"] = "feat", ["feat"] = _stolenFeat, ["id"] = _stolenFeat, ["sub"] = StolenSlots.Sub(spell) };
+            flow.AddChild(tile);
+        }
+    }
+
+    /// <summary>Shows the stolen spells' page (captures).</summary>
+    internal void ShowStolen() { if (_stolen.Count > 0) _classTabs.Select(_classTabs.Count - 1); }
+
+    static string Clock(int seconds) => seconds >= 60 ? $"{seconds / 60}:{seconds % 60:00}" : UiLanguage.F("{0} s", seconds);
+
+    /// <summary>The first held stolen spell of this spell, as an action bar slot (the feat and its sub); null when none is held.</summary>
+    BarSlot? StolenSlot(int spell)
+    {
+        foreach (var e in _stolen)
+            if (I(e, "spell") == spell) return new BarSlot { Kind = "feat", Id = _stolenFeat, Sub = I(e, "sub") };
+        return null;
+    }
+
+    void CastStolen(int spell)
+    {
+        if (StolenSlot(spell) is { } slot) Casting.CastStolen(slot.Id, slot.Sub, spell);
     }
 
     void Cast(int spell, int classId, int meta, bool spontaneous = false)
@@ -1094,6 +1160,57 @@ public partial class SpellbookPanel : UiTheme.Window
     }
 
     // ------------------------------------------------------------------ prepare view
+
+    /// <summary>
+    /// The Sudden feats and Instant Metamagic above the spells: switches that arm metamagic for the next spell (the server
+    /// keeps what is armed), with uses left. A spell dragged to the action bar while some are armed arms them again each time.
+    /// </summary>
+    void RenderArm()
+    {
+        if (_armSudden.Count == 0 && _armInstant.Count == 0) return;
+        _metaRow.AddChild(Ui.Text("Next spell", Ui.TextStyle.Caption));
+        foreach (var arm in _armSudden)
+        {
+            var a = arm;
+            string uses = a.Left < 0 ? "" : $" {a.Left}";
+            a = a with { Name = UiLanguage.T(a.Name) };
+            var b = ArmButton(a.Name + uses, a.On, GameIcon(a.Icon),
+                a.On ? UiLanguage.F("{0} waits on your next spell", a.Name) : a.Left == 0 ? UiLanguage.F("No uses of {0} left.", a.Name) : UiLanguage.F("Put {0} on your next spell", a.Name));
+            b.Disabled = !a.On && a.Left == 0;
+            int feat = a.Feat;
+            b.Pressed += () => Session.Request("use-feat", new { feat, sub = 0, target = (long)Session.ControlledId });
+            _metaRow.AddChild(b);
+        }
+        foreach (var f in _armInstant)
+        {
+            var menu = new MenuButton { Text = (_instantSub != 0 ? $"{f.Name}: {_instantName}" : f.Name) + (f.Left < 0 ? "" : $" {f.Left}"), FocusMode = FocusModeEnum.None,
+                TooltipText = UiLanguage.T("Choose the metamagic your next spell takes without a higher slot"), Disabled = f.Left == 0 || f.Choices.Length == 0 };
+            menu.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
+            var on = Styles.Box(Palette.Magic with { A = 0.18f }, 12, Palette.Magic, 1, 10, 4);
+            menu.AddThemeStyleboxOverride("normal", _instantSub != 0 ? on : Styles.Box(new Color(0, 0, 0, 0.25f), 12, Palette.LineStrong, 1, 10, 4));
+            var popup = menu.GetPopup();
+            foreach (var (sub, name) in f.Choices) popup.AddItem(name, sub);
+            int feat = f.Feat;
+            popup.IdPressed += id => Session.Request("use-feat", new { feat, sub = (int)id, target = (long)Session.ControlledId });
+            _metaRow.AddChild(menu);
+        }
+        if (_armSudden.Any(a => a.On) || _instantSub != 0)
+            _hint.Text = UiLanguage.T("Armed metamagic goes on the next spell you cast  ·  drag a spell now to keep it on that action bar slot");
+    }
+
+    Button ArmButton(string text, bool on, Texture2D? icon, string tooltip)
+    {
+        var b = new Button { Text = text, ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.None, TooltipText = tooltip, Icon = icon, ExpandIcon = true };
+        b.AddThemeConstantOverride("icon_max_width", 18);
+        b.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
+        var lit = Styles.Box(Palette.Magic with { A = 0.18f }, 12, Palette.Magic, 1, 10, 4);
+        b.AddThemeStyleboxOverride("normal", Styles.Box(new Color(0, 0, 0, 0.25f), 12, Palette.LineStrong, 1, 10, 4));
+        b.AddThemeStyleboxOverride("hover", Styles.Box(Palette.Bg3, 12, Palette.AccentDim, 1, 10, 4));
+        b.AddThemeStyleboxOverride("pressed", lit);
+        b.AddThemeStyleboxOverride("hover_pressed", lit);
+        b.Toggled += _ => b.SetPressedNoSignal(on);   // the server says what is armed; the book comes back with it
+        return b;
+    }
 
     void RenderPrepare(JsonElement cls, int classId, List<JsonElement> levels)
     {
@@ -1411,11 +1528,17 @@ public partial class SpellbookPanel : UiTheme.Window
             var actions = Ui.HBox(8);
             _detail.AddChild(actions);
             var sel = _selected;
-            var cast = Ui.Button("Cast", () => Cast(sel.Spell, sel.Class, sel.Meta), "PrimaryButton", "magic");
+            bool stolen = sel.Class == StolenClass;
+            var cast = Ui.Button("Cast", () => { if (stolen) CastStolen(sel.Spell); else Cast(sel.Spell, sel.Class, sel.Meta); }, "PrimaryButton", "magic");
             cast.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             cast.TooltipText = "Cast this spell (pick a target if it needs one)";
+            if (stolen && !_stolenCastable) cast.Disabled = true;
             actions.AddChild(cast);
-            var quick = IconButton.Create("menu", "Add to the quickbar", 36, 18, () => AddToQuickbar?.Invoke(sel.Spell, sel.Class));
+            var quick = IconButton.Create("menu", "Add to the quickbar", 36, 18, () =>
+            {
+                if (!stolen) AddToQuickbar?.Invoke(sel.Spell, sel.Class);
+                else if (StolenSlot(sel.Spell) is { } slot) AddSlotToQuickbar?.Invoke(new BarSlot { Kind = "feat", Id = slot.Id, Sub = StolenSlots.Sub(sel.Spell) });
+            });
             actions.AddChild(quick);
         }
     }

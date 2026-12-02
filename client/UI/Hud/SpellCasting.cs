@@ -143,6 +143,25 @@ public sealed class SpellCasting
         };
     }
 
+    /// <summary>
+    /// Casts a stolen spell (the spellthief's): the cast-stolen-spell feat with the held spell's sub, aimed as the spell itself
+    /// is (its TargetType), so a ray picks a creature and a fireball the ground.
+    /// </summary>
+    public void CastStolen(int feat, int sub, int spell)
+    {
+        if (feat < 0) return;
+        bool pnp = Settings.Current.Interface.TurnRules == 1;
+        Info.TryGetValue(spell, out var info);
+        if (info == null || info.TargetType is 0 or 1) { Session.Request("use-feat", new { feat, sub, pnp }); return; }
+        if (ShowsAoeCursor(spell)) ShowAoeFor(spell);
+        Interaction.Targeting = (target, ground) =>
+        {
+            Interaction.Targeting = null;
+            if (target != null) Session.Request("use-feat", new { feat, sub, pnp, target = target.ObjectId });
+            else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("use-feat", new { feat, sub, pnp, pos = new[] { g.X, g.Y, g.Z } });
+        };
+    }
+
     /// <summary>feat.2da TARGETSELF = 1：这个专长只对自己（架势等），不需要选目标。</summary>
     public bool FeatTargetsSelf(int feat)
     {

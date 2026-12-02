@@ -20,6 +20,15 @@ public partial class ActionBar : Control
     public SpellCasting Casting = null!;
     public AbilityBook Book { get; private set; } = null!;
     public AbilityUser User { get; private set; } = null!;
+    /// <summary>The class panel this bar opens; its button shows only while the character has something in it.</summary>
+    public ClassPanelWindow? ClassPanel
+    {
+        get => _classPanel;
+        set { _classPanel = value; if (value != null) value.Changed += SyncClassButton; SyncClassButton(); }
+    }
+    ClassPanelWindow? _classPanel;
+    IconButton? _classButton;
+    void SyncClassButton() { if (_classButton != null) _classButton.Visible = _classPanel is { Groups.Count: > 0 }; }
 
     /// <summary>
     /// Set on an extra row of the expanded quickbar: that row only shows one bar of <see cref="Main"/> and passes
@@ -75,6 +84,10 @@ public partial class ActionBar : Control
         var more = IconButton.Create("feat", "Abilities (K): feats, skills, items, emotes · drag them onto the bar", 30, 16, () => User.ToggleAbilitiesWindow?.Invoke());
         more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(more);
+        _classButton = IconButton.Create("book", "Class abilities: what your classes have to show and switch", 30, 16, () => _classPanel?.Toggle());
+        _classButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_classButton);
+        SyncClassButton();
         if (Main != null)
         {
             // Kept (invisible) so the slots of all rows line up.

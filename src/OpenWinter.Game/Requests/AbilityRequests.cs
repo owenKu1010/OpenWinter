@@ -536,6 +536,8 @@ public static class AbilityRequests
             int spell = feats.GetInt(feat, "SPELLID", -1);
             int master = feats.GetInt(feat, "MASTERFEAT", -1);
             var masters = w.Resources.TwoDA("masterfeats");
+            // Switch feats (a war chanter's song, a Sudden feat, Flurry of Strikes...) tell the action bar whether they are on.
+            var (on, state, stateArgs) = ClassPanels.FeatState(w, c, feat);
             list.Add(new
             {
                 feat,
@@ -550,6 +552,9 @@ public static class AbilityRequests
                 masterName = master >= 0 ? Tlk(w, masters.GetInt(master, "STRREF", -1)) : "",
                 masterIcon = master >= 0 ? Lower(masters.Get(master, "ICON")) : "",
                 subs = SubOptions(w, feat, c).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
+                on,
+                state,
+                stateArgs,
             });
         }
         return list;
