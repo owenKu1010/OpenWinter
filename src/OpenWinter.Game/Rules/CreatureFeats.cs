@@ -103,6 +103,7 @@ public static partial class CreatureRules
             case NwRules.FeatTurnUndead:
                 uses = Ruleset.Int(w, "TURN_UNDEAD_BASE_USES_PER_DAY", uses) + AbilityModifier(w, c, NwRules.AbilityCha);
                 if (OwnsFeat(w, c, NwRules.FeatExtraTurning)) uses += Ruleset.Int(w, "FEAT_EXTRA_TURNING_BONUS_TURNS", 6);
+                uses += Combat.HunterOfTheDeadRules.TurningUses(w, c);
                 break;
             case NwRules.FeatStunningFist:
             {

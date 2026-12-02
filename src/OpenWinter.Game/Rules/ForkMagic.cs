@@ -105,7 +105,7 @@ public static partial class CreatureRules
         return true; // no spell column filled in: every spell
     }
 
-    static int Hex(string value)
+    internal static int Hex(string value)
     {
         var s = value.AsSpan().Trim();
         if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s[2..];

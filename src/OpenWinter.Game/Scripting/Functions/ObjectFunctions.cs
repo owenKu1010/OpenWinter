@@ -359,6 +359,14 @@ static class ObjectFunctions
         if (c.World.Get(loc.Area) is not Area area) return GameObject.InvalidId;
         var o = Spawn(c.World, type, c.S(1), area, loc.Position, loc.FacingDegrees * MathF.PI / 180f);
         if (o == null) return GameObject.InvalidId;
+        if (o is Placeable)
+        {
+            if (Spells.SpellSystem.Substituted(c.Self) is { } mark) Spells.SpellSystem.MarkSubstituted(o, mark.Caster, mark.Energy);
+            else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) Spells.SpellSystem.MarkSubstituted(o, aoe.Creator, aoe.SwapEnergy); }
+            else if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) Spells.SpellSystem.MarkSubstituted(o, swap.Item1, swap.Item2);
+            else if (c.Event.Values.ContainsKey("SpellId") && c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, c.Event.Int("SpellId")) is not 0 and var energy)
+                Spells.SpellSystem.MarkSubstituted(o, c.SelfId, energy);
+        }
         // A new tag is cleaned like SetTag's, except a waypoint's.
         if (c.S(4).Length > 0) c.World.SetTag(o, o is Waypoint ? c.S(4) : CleanTag(c.S(4)));
         return o.Id;

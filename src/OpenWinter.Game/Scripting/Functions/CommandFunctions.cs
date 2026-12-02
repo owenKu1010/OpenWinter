@@ -23,6 +23,8 @@ static class CommandFunctions
     {
         if (c.A(arg) is not { } s) return null;
         if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
+        else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) s.Swap = (aoe.Creator, aoe.SwapEnergy); }
+        else if (Spells.SpellSystem.Substituted(c.Self) is { } mark) s.Swap = mark;
         else if (c.Event.Values.ContainsKey("SpellId") && c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, c.Event.Int("SpellId")) is not 0 and var energy)
             s.Swap = (c.SelfId, energy);
         return s;
