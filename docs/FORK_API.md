@@ -90,6 +90,23 @@
 | `OpenWinter.ProvokeAoO` | 生物 | 打借机的数量（0 没人或旧引擎），−1 经典规则，−2 不是生物（见下） |
 | `OpenWinter.FeatLevel` | 生物、专长 | `fork_featlevel` 算给这个专长的职业等级合计（见下） |
 | `OpenWinter.GrapplePartner` | 生物、序号（从 0） | 跟它擒抱的生物；压制它的或被它压制的排第一；超过个数回 OBJECT_INVALID |
+| `OpenWinter.NearestTree` | 位置、最远距离（米）、第几棵（1＝最近） | 树（`fork_trees` 列出外观的可放置物），没有＝OBJECT_INVALID。只认可放置物，图块集自带的树不算 |
+| `OpenWinter.TreesWithin` | 位置、半径（米） | 状态，再取棵数 |
+| `OpenWinter.SkillBonusFor` | 生物、技能、物品 | 状态，再取种族对“关于这件物品”的检定另加的值（`fork_race_skill` 有 Material 的行；`GetSkillRank` 不含）。PnP |
+| `OpenWinter.LanguageUnderstands` | 生物、`fork_language` 行号、1＝读写（0＝听） | 状态，再取 1＝懂：会说这种语言（读写还要识字）、巧言术（听）、通晓语言（听与读）。经典规则一律 1 |
+| `OpenWinter.LanguageCanTalk` | 说话者、听者 | 状态，再取 1＝说话者能让对方听懂：有一种对方懂的语言、巧言术、心灵感应够得着 |
+| `OpenWinter.LanguageForeign` | `fork_language` 行号、原句 | 不懂这种语言的人看到的样子（假话＋口头禅＋语气与肢体，数字与 `<...>` 照原样）；同一句每次一样 |
+| `OpenWinter.Bluff` | 说谎者、对象、难信修正（可信 0、有点难信 5、难信 10、离谱 20、对方想相信 −5） | 状态，再取 1＝对方信了。唬骗对察言观色（skills.2da 标签 SenseMotive 那行，没有就用感知调整值）；不论信不信，说谎者都记一轮“说了谎” |
+| `OpenWinter.DetectLie` | 目标、施法者等级 | 状态，再取 1＝它这一轮说了谎、而且法术穿过了它的流利（`OW_GLIB`：施法者等级检定 DC 15＋流利的等级）。测知谎言、诚实之域用 |
+| `OpenWinter.HasSubtype` | 生物、亚种名（`"Fire"`） | 状态，再取 1＝有这个亚种：`OW_SUBTYPE`、种族的 `racialtypes` ForkSubtype、`fork_subtype` 外观、元素或异界生物外观标签含这个名字 |
+| `OpenWinter.Desiccate` | 生物、伤害量、造成者 | 状态，再取实际失去的生命值。干枯伤害（《沙暴》）：致命、不受抗力免疫减免影响，另记在 `OW_DESICCATION` |
+| `OpenWinter.CureDesiccation` | 生物、最多治多少 | 状态，再取治回的生命值：只治干枯伤害（补水术） |
+| `OpenWinter.HasHead` | 生物 | 状态，再取 1＝有头可砍（斩首、利刃）：`OW_NO_HEAD`、`appearance` 或 `racialtypes` 的 ForkNoHead 填 1＝没头，软泥一律没头。PnP 下剑圣的利刃斩首对没头的无效 |
+| `OpenWinter.SawThrough` | 说谎者、听者 | 状态，再取 1＝听者识破过他的唬骗、还没恢复信任（`OpenWinter.Bluff` 输了会自动记） |
+| `OpenWinter.MarkSawThrough` | 说谎者、听者、1 记下识破／0 恢复信任 | 状态。佯攻等别处的唬骗由脚本记；恢复信任的条件由脚本定。记的是物件编号，读档后可能对不上 |
+| `OpenWinter.Light` | 生物、明亮尺、昏暗尺、颜色（0xRRGGBB，0＝白）、来源字串 | 1 设好，2 不是生物，0 旧引擎。生物自己发的光：尺数照 PHB p.164 照明表的两个半径（火把 20／40，蜡烛 0／5：昏暗那个是外缘）。同一来源再给就取代，两个尺数都 0 就拿掉，所以重复给不会累积；不进存档（给光的脚本读档后再给）。规则与画面都照伸得最远的那个来源：夜里（PnP）看得到光的外缘（乘昏暗视觉倍数），别人照常距离看得到它；侦察／躲藏夜间规则里，躲的人发光算被照到，看的人发光时外缘（乘昏暗视觉倍数）内的人算照到。客户端照着画，和装备的光并存时取伸得远的。两种规则都算。查询 `CreatureInfo` 的 `LightFeet` |
+| `OpenWinter.RaceOverlay` | 生物、`racialtypes` 行号 | 1 已盖上，2 不适用（不是生物、经典规则、已经盖过、与本族相同），−1 没有这一行，0 旧引擎。不可逆（见 `OW_RACE_OVERLAY`） |
+| `OpenWinter.SizeChange` | 生物、+1（变大）或 −1（缩小）、秒数（选填：再推施放者、施法者等级） | 1 已生效，2 不适用（不是生物、变形中、已是最小／最大体型、效果被免疫），3 身上有相反的那一种、两者抵消都结束，0 旧引擎。时效内体型级别改一级：力量 +2 敏捷 −2（缩小相反），是两个带标签 `OW_SIZE_LARGER`／`OW_SIZE_SMALLER` 的魔法效果，可解除、休息或死亡照一般效果清掉，清掉体型就还原；同向再放＝换成新的不叠加。攻击与防御的体型修正、擒抱等照新体型；手上武器跟着变大小（持法不变，伤害骰照新体型进一级或退一级）；变大到大型触及 10 尺；外观缩放 2 倍（原书高度加倍；缩小为一半）；效果记施放者与施法者等级，解除魔法照这个等级检定（没给施放者＝目标自己、等级 0，解除魔法照 0 级检定；类法术能力的施法者等级由脚本传，例如小巨灵＝生命骰）；速度不变。变形时结束。存档只存本来的体型，读回后效果还在就继续。两侧都可用；目标类型与豁免由脚本判 |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -99,9 +116,36 @@
 | LandSpeed | 现在的陆地速度（尺）：种族或自身的，加上武僧、野蛮人，扣掉中甲重甲（照 PnP 子规则）；经典规则一律 30 |
 | SwimSpeed、BurrowSpeed | 游泳、掘地速度（尺），0＝没有 |
 | Darkvision、Blindsight | 尺；0＝没有，−1＝不限距离（经典规则） |
+| LightFeet | 生物自己发的光伸多远（尺，`OpenWinter.Light`），0＝没有 |
+| NoHands | 1＝没有手（`OW_NO_HANDS` 或种族栏） |
+| FlySpeed FlyManeuver FlyHover | 飞行速度（尺，含穿甲减慢）；机动 1–5；1＝能悬停。都照 `OW_FLY_SPEED`／`OW_FLY_MAN`／`OW_FLY_HOVER` 变量；不会飞全回 0 |
 | FlyHeight | 现在离地的高度（分米） |
 | Swimming、Burrowing、SpiderClimb、BreathesWater | 1 是，0 否 |
 | Nonlethal | 累计的非致命伤害 |
+| ClimbSpeed | 攀爬速度（尺），0＝没有 |
+| Climbing | 1＝正站在只有攀爬者上得去的岩壁、岩架上 |
+| Reach | 近战触及（尺），一般 5 |
+| LowLight | 昏暗视觉的倍数：1 没有，2 昏暗视觉，4 更好的那种（ForkPnpLowLight 2） |
+| ColdProtection、HeatProtection | 天生的防寒、防热等级，0＝没有 |
+| NeedsBreath、SeesEthereal、Humanoid | 1 是，0 否：要不要呼吸、看不看得见虚体、是不是类人生物 |
+| CreatureType | 生物类型编号：0 类人、1 异怪、2 动物、3 构装、4 龙、5 元素、6 精类、7 巨人、8 魔兽、9 怪物类人、10 泥怪、11 异界、12 植物、13 亡灵、14 虫类 |
+| TypeRace | 职业／专长把生物类型改掉后，它算作哪个 `racialtypes` 行（`fork_creaturetype`、`OW_CREATURE_TYPE`）；没改＝-1。`GetRacialType` 仍回原种族 |
+| RaceOverlay | 盖在身上的种族（`racialtypes` 行号），−1＝没有 |
+| SizeChange | 暂时的体型改变：1 变大、−1 缩小、0 没有 |
+| OwnSize | 本来的体型级别（不算暂时改变） |
+| HitDice | 生命骰数：角色等级减去怪物职业里不给生命骰的级（`fork_monclass`）。`GetHitDice` 仍回角色等级 |
+| CharacterLevel | 角色等级（各职业等级之和） |
+| MonsterClass | 怪物职业的职业行号，−1＝没有（PnP 下一次给满种族生命骰的旧角色也算） |
+| MonsterClassLevel | 算作有几级怪物职业（旧角色＝满级） |
+| Nondetection | 防侦测的难度（11 或 15＋等级），0＝没有 |
+| Endurance | 坚忍给相关检定的加值：4 或 0 |
+| LanguageClassSkill | 1＝语言技能对这个生物永远是本职（种族 ForkLangClassSkill） |
+| LanguageCount | `fork_language` 的语言数（最多 31）；脚本用它代替写死的 18 |
+| LanguagesKnown | 会说的语言（位元，`fork_language` 行号）。玩家是自己的；别的生物见 `OW_LANGS`。经典规则全 1 |
+| LanguageSpeaking | 平常说的语言：`OW_SPEAK_LANG` 指定的，不然通用语，不然第一种；−1 没有语言 |
+| Literate | 1＝识字（只当过野蛮人且没设 `ZH_LANG_LITERATE` 的是文盲） |
+| LiedThisRound | 1＝这一轮说过谎（`OpenWinter.Bluff` 或聊天时勾“当谎话说”） |
+| Desiccation | 现在身上的干枯伤害（普通治疗也会治掉，记的量不超过少掉的生命值） |
 
 `Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。 另外，PnP 子规则（PnpRule）的每个名字都能问（需求 173）：Tumble、Spellcraft、Vision、FiveFootStep、WaterDependency、Languages、Grapple、Metamagic、RaceSpeed、ClassSpeed、ArmourSpeed、DomainSlot、Conversion、AdamantineFists、Swimming、Familiars、RestHours、CampaignTime——回这一项现在算不算（经典规则下永远 0；OW_PNP_OFF 关掉的回 0）。以后 PnpRule 新增的名字（例如位面线的 PlaneTraits）自动能问，不用再改这里；引擎还没有那个名字时 OW_Rule(名字, 默认) 回默认值。Familiars 这个名字沿用原来的回答（新魔宠用不用 PnP 表）。
 
@@ -170,6 +214,10 @@
 
 原版就有、以前在 OpenWinter 没有作用的接口。沿用原版名字，不加 ApiLevel。
 
+### 奔跑模式：SetActionMode／GetActionMode 的模式 100
+
+PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了一直跑、再按一次停，不另占按键）；脚本用 `SetActionMode(oCreature, 100, TRUE/FALSE)`、`GetActionMode(oCreature, 100)`。开着时在陆地上移动＝奔跑：速度为平常移动（视为双倍移动）的 倍数÷2，倍数 4，穿重甲或重负载 3，再加 `fork_feat_gift` 的 Run（飞跑专长填 1）。奔跑中失去对 AC 的敏捷加值（有 Run 的不失去）；攻击或施法（物品除外）会停止奔跑。可连续跑体质值那么多轮，之后每轮体质检定 DC 10（每做过一次 +1，加 `fork_feat_gift` 的 RunCheck，耐力专长填 4），失败就停下、休息 1 分钟才能再跑；站着不动满一轮就重新计算。疲惫（力竭）时不能跑。尚未还原（等引擎）：原书奔跑须直线、助跑跳跃 +4（飞跑）；目前路线照寻路、没有跳跃系统。
+
 ### GetPlayerDeviceProperty
 
 客户端登入时报一次下列属性（现代、经典界面都报）；之后改窗口大小或设置，要重新登入才更新。其余属性、没报的旧客户端一律得到 −1。脚本算版面前先防 −1 与 0。
@@ -206,9 +254,31 @@
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
 | `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
 | `OW_CLIMB` | 大于 0＝蛛行 |
+| `OW_CLIMB_SPEED` | 生物：攀爬速度（尺），能走岩壁、岩架（不含天花板），在上面按这个速度对 30 尺折算。种族用 `racialtypes` 的 ForkPnpClimb。PnP |
+| `OW_CLIMB_DC` `OW_CLIMB_FAST` `OW_CLIMB_ROUND` `OW_CLIMB_OK` | 没有攀爬速度的玩家也能爬岩壁、岩架（PnP，《玩家手册》p.69 攀爬）：在上面每轮（6 秒）攀爬检定。DC＝所在触发范围的整数 `OW_CLIMB_DC`，没有看区域的，再没有看模块的，都没有＝15（粗糙天然岩壁）；触发范围或区域设 −1＝没有抓手，一上去就掉下来；重力（G1 编号 168）以后加在这个 DC 上。加值＝攀爬技能（没有就力量调整值减防具检定减值），再减负重减值。成功该轮四分之一速度前进（生物设 `OW_CLIMB_FAST`＝1 是加速攀爬：检定 −5、半速），差 4 以内原地不动，差 5 以上掉到最近的地面，每 10 尺 1d6（至少 1d6、最多 20d6）；攀爬中受伤马上再检定，没过就掉下来。攀爬中失去对 AC 的敏捷加值与盾牌加值。`OW_CLIMB_ROUND`／`OW_CLIMB_OK` 是生物身上记这一轮检定的内部变数。深水里算游泳不算攀爬。只在走网格本来标为可攀的陡面生效，标了 DC 的地方不会因此变成能爬。尚未还原：抓住坠落的同伴 |
+| `OW_REACH` | 生物：近战触及（尺），大于 5 的部分加在近战距离上。种族用 ForkPnpReach。PnP |
+| `OW_SEE_ETHEREAL` | 生物：非 0＝看得见虚体生物。种族用 ForkPnpSeeEthereal。PnP |
+| `OW_NO_BREATH` | 生物：非 0＝不呼吸：不怕稀薄空气、呛咳、溺水。种族用 ForkPnpNoBreath；亡灵、构装、元素（含 ForkRaceKin 指向它们的）本来就不呼吸。PnP；没有空气的区域里不窒息 |
+| `OW_COLD_PROT` `OW_HEAT_PROT` | 生物：天生的防寒、防热等级；`OW_COLD`、`OW_HEAT` 不超过这个等级时不检定、不受伤。种族用 ForkPnpColdProt、ForkPnpHeatProt。PnP |
+| `OW_TYPE` | 生物（字符串）：生物类型，Humanoid、Aberration、Animal、Construct、Dragon、Elemental、Fey、Giant、MagicalBeast、MonstrousHumanoid、Ooze、Outsider、Plant、Undead、Vermin 之一。种族用 ForkPnpType；都没写就照种族行（或 ForkRaceKin）推。PnP |
+| `OW_CREATURE_TYPE` | 生物：非 0＝它的生物类型改成这个 `racialtypes` 行（16 元素、24 亡灵…；不能是 0）。职业／专长给的用 `fork_creaturetype`。两种规则都认 |
+| `OW_PACT` `OW_PACT_` | 引擎自己用：`fork_race_pact` 的惩罚记成标签 `OW_PACT_<行>` 的超自然临时效果（到期自动收回，脚本可按标签移除来提前解除）；生物区域变量 `OW_PACT`＝受过罚的记号。PnP |
+| `OW_NONDETECT` `OW_NONDETECT_SELF` | 生物：身上防侦测的施法者等级；`OW_NONDETECT_SELF` 非 0＝自己施的（难度 15＋等级，否则 11＋等级）。专长给的用 `fork_nondetect`。PnP |
+| `OW_RACE_OVERLAY` | 生物：盖在身上的种族，值＝`racialtypes` 行号＋1，0＝没有；由 `OpenWinter.RaceOverlay` 写，脚本只读。盖上时：本族的种族专长拿掉、换上那一行的；那一行的属性调整加在本族的上面；天赋职业、亲族（`IsRace`、针对种族的效果）两边都算；每级额外技能点改照那一行；那一行的自动语言加进会的语言（原本会的不拿掉，例：龙语）；亚种保留本族的、再加那一行的（例：龙血）；种族领域（`fork_race_domain`）两边都认，选的领域合本族或那一行任一边即可；其余种族特性栏一律改读那一行，那一行没写就等于没有：没有头、天生武器（`fork_natural` 的 Race 列）、稳固（`fork_stable` 的 Race 列）、黑暗视觉、昏暗视觉、盲视、带光倍数、闭气、离水窒息、水分依赖、渴、寒热豁免、高原适应、遗言、看见以太、种族法术与豁免（fork_magic）、种族本职技能、矮人穿甲不减速、每日次数。照本族不变（《龙族种族》p.10）：体型与触及、正常专长节奏、外观、行走／游泳／攀爬速度、类型、种族生命骰与等级调整。进存档，换模组也带着。种族外皮脚本自己用 `CreatureInfo` 的 RaceOverlay 判断该给哪一族的效果。PnP |
+| `OW_SIZE_LARGER` `OW_SIZE_SMALLER` | 效果标签：`OpenWinter.SizeChange` 放的两个属性效果。脚本可用标签查或移除（移掉一个另一个跟着走，体型还原），不要自己造同标签的效果 |
+| `OW_OVERLAY_FEAT_DEBT` `OW_OVERLAY_SKILL_DEBT` | 生物：盖上种族时本族多给、还没退的专长数（首级额外专长）与技能点数（每级额外技能点，先扣未用的点，扣不完的记在这里）。退哪个专长、哪些技能由脚本让玩家选（`NWNX_Creature` 的移除专长、设技能等级），退完脚本把数减掉。换模组也带着 |
+| `OW_MATERIAL` | 物品（字符串）：材质名，给 `fork_race_skill` 的 Material 比对。没设就看物品的材质属性（85，`iprp_matcost` 的 Label），再没有看 `baseitems` 的 ForkMaterial 栏 |
 | `OW_WATERBREATH` | 能在水下呼吸。专长 4793、身上有水下呼吸类法术的效果也算（见 `fork_waterbreath`）；不再能呼吸时憋气从头算 |
-| `OW_NO_BREATH` | 不用呼吸（不死、构装、元素本来就不用）：没有空气的区域里不窒息 |
-| `OW_DARKVISION` `OW_BLINDSENSE` | 自身的黑暗视觉、盲感（尺） |
+| `OW_DARKVISION` `OW_BLINDSENSE` | 自身的黑暗视觉、盲感（尺）。盲感也认效果标签 `OW_BLINDSENSE_<尺>`，效果没了就收回 |
+| `OW_DIM_SIGHT_PCT` | 模块：昏暗光下的视距（PnP）。户外夜晚（照时钟，或区域设成永远夜晚）看得见、察觉得到的距离＝平常视距×这个百分比（不填＝25）×昏暗视觉倍数（`CreatureInfo` 的 LowLight：2，更好的 4），不超过平常视距；自己带光（`VFX_DUR_LIGHT_*`）至少 40 尺×种族 ForkTorchLight×昏暗视觉倍数；黑暗视觉看到它的距离；带光的目标照平常视距看见。室内照原本光照、经典规则不缩 |
+| `OW_LOWLIGHT` `OW_AUTOSEARCH` `OW_BLINDSIGHT` | 生物：效果形式的感官，区域变数非 0，或身上有效果的标签等于这个名字（盲视带尺数：标签 `OW_BLINDSIGHT_60` 或变数填尺数），效果到期、被解除就收回。`OW_LOWLIGHT` 昏暗视觉；`OW_AUTOSEARCH` 不开侦测模式也当成主动搜索（陷阱、躲藏者）；`OW_BLINDSIGHT` 该距离内无视隐蔽与隐形、不用检定就发现。PnP |
+| `OW_LANGS` | 非玩家生物会说的语言：字串 `"0;18"`（`fork_language` 行号）或整数位元，模组作者指定；没设就看 `fork_creature_lang`，再看种族 ForkLangAuto，再不然智力 3 以上会通用语、1–2 没有语言。PnP |
+| `OW_LANG_ALL` `OW_LANG_HEAR` | 生物：区域变数非 0 或效果标签同名。`OW_LANG_ALL` 巧言术（听懂、会说所有口语）；`OW_LANG_HEAR` 通晓语言（听懂读懂所有语言、不会说）。效果到期就收回。PnP |
+| `OW_TELEPATHY` | 生物：心灵感应的尺数（变数或效果标签 `OW_TELEPATHY_100`），范围内与任何有语言的生物互通，说话不过滤。PnP |
+| `OW_SPEAK_LANG` | 生物或物件：现在说哪种语言，`fork_language` 行号＋1（0＝平常的）。生物要会说才算；物件（告示、喇叭）没设就说通用语。PnP |
+| `OW_GLIB` | 生物：流利（区域变数或效果标签 `OW_GLIB_<施法者等级>`），侦测谎言的法术要过施法者等级检定 DC 15＋这个等级 |
+| `OW_SUBTYPE` | 生物：自己的亚种，字串 `"Fire"` 或 `"Fire;Cold"`（`OpenWinter.HasSubtype` 认） |
+| `OW_NO_HEAD` | 生物：1＝没有头（斩首无效），−1＝不管种类一律有头 |
 | `OW_BAB_FLOOR` | 基本攻击加值至少这么多 |
 | `OW_FORM_ADD` `OW_FORM_STR` `OW_FORM_DEX` `OW_FORM_CON` | 变形在自身属性上加值 |
 | `OW_MIGHTY` | 额外骰数，用掉即清 |
@@ -305,7 +375,10 @@
 | `OW_ACCLIMATED` `OW_DRY_DAYS` | 适应高山；比常人多耐渴几天 |
 | `OW_DRINK` `OW_EAT` | 脚本要求：现在喝、吃一份（用掉即清） |
 | `OW_CREATE_WATER` `OW_CREATE_FOOD` | 施法者造出的水（加仑）、食物（人份），分给身边同伴 |
-| `OW_FLY_SPEED` `OW_FLY_MAN` `OW_GLIDE` | 飞行速度（尺）；机动 1 笨拙至 5 完美（没设为 3）；滑翔速度（尺） |
+| `OW_FLY_SPEED` `OW_FLY_MAN` `OW_GLIDE` | 飞行速度（尺）；机动 1 笨拙至 5 完美（没设为 3）；滑翔速度（尺）。0 或没设＝不会飞。职业能力、法术给飞行都设这组；怪物的飞行由 `fork_monster.2da`（编号 200）进世界时写进这组变量 |
+| `OW_SEES_WITH` | 玩家角色的物件变量＝一个生物：设着时，那个生物察觉到（看见或听见）的生物也给这个玩家显示，就像自己的角色察觉到。只是显示：偷袭、隐匿、借机攻击和角色自己的察觉都不变。那个生物要和角色在同一张地图（客户端只显示一张）；不在、死了、没了就什么都不加。不进存档，删掉变量就结束。两种规则都算 |
+| `OW_NO_HANDS` | 1＝没有手（眼魔），-1＝有手（不论种族）；没设照 `racialtypes` 的 ForkNoHands（叠加种族看叠加那行）。不能装头、身、手套、双手、披风、戒指；只能用穿在其他栏的物品和卷轴。`ForkNoHands.HandItem` 是奥术之手的钩子。两种规则都算 |
+| `OW_FLY_HOVER` | 1＝不论机动都能悬停（盘旋专长）；没设照机动（良好以上才能）。PnP |
 | `OW_FLY_HD` `OW_FLY_FREE_HD` | 能飞所需的生命骰；从多少生命骰起飞行不累（没设＝从不累） |
 | `OW_FLY_HEIGHT` | 巡航高度（分米，没设为 45） |
 | `OW_FLY_WANT` `OW_FLY_EXERT` | 设了＝要飞，拿掉＝降落；设了＝累了也继续飞 |
@@ -335,15 +408,16 @@
 `OW_PLANE_PICK_ENTRY` `OW_PLANE_PICK_NAME` `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
 `OW_FATIGUE`（也是效果标签） `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_UNTIL_REST_FATIGUE` `OW_UNTIL_REST_DRY`
 `OW_DRY_HOURS` `OW_HUNGER_HOURS` `OW_THIRST_NL` `OW_HUNGER_NL` `OW_WEATHER_NL`
-`OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
+`OW_RUN_SECS` `OW_RUN_CHECKS` `OW_RUN_LAST` `OW_RUN_REST` `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
+`OW_LIED`（生物上次说谎的时间，一轮内算“这一轮说了谎”） `OW_DESICCATION`（生物身上的干枯伤害） `OW_SEEN_THROUGH`（说谎者身上：识破过他唬骗的生物编号）
 
 ## 资料表
 
 | 表 | 栏位 | 用途 |
 |---|---|---|
 | `fork_optional` | ModelHak TableHak Table From To | 有装别的包时借用它的模型 |
-| `fork_magic` `fork_class_magic` | Race Feat Local Kind Descriptor Subschool School Caster CasterRace CapToLevel Bonus | 按描述子加减施法者等级与豁免 |
+| `fork_magic` `fork_class_magic` | Race Feat Local Kind Descriptor Subschool School Caster CasterRace CapToLevel Bonus（选填 Save、PerLevels） | 按描述子加减施法者等级与豁免；Save（只对 SAVE 行）1 强韧、2 反射、3 意志：只加在这一种豁免上，空＝全部（卓尔对法术的意志 +2）。PerLevels：每满这么多角色等级，加值再 +1（元素裔每 5 级 +1） |
 | `fork_metamagic` | Meta Feat Cost Name | 新增的超魔（Meta 从 64 起） |
 | `fork_metacut` | Feat Meta Cut | 专长减少的超魔升阶 |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
@@ -367,12 +441,25 @@
 | `fork_knack` | Feat Class | 龙伙伴的法术天赋：看哪个职业的等级 |
 | `fork_knacklist` | Color Spell | 各色龙会的奥术 |
 | `fork_dragon` | Race HD Age 属性、Natural、DR、SR 等 | 真龙种族的年龄阶段 |
-| `fork_language` | Name 等 | 语言 |
+| `fork_language` | Name 等（选填 Secret Syllables Opener Closer Laugh Gesture） | 语言，最多 31 行；Secret 1＝秘密语言（德鲁伊语），种族的 `*` 选不到，听不懂时也不给语气与肢体。Syllables 假话音节（空格分开）、Opener／Closer／Laugh 口头禅、Gesture 肢体（`;` 分开、照 `fork_lang_mood` 行序；填 strref 时是第一行的，后面依序）；格子可填 strref 或直接写字。PnP 下聊天（说话、耳语、喊叫）、`SpeakString`、对话树 NPC 台词照语言过滤：懂的人看到原句（不是通用语时带〔语言名〕），不懂的人只收到假话，原句不送；对话树台词队伍里同区域有人懂就照常；DM 一律看到原句。聊天协定可带语言与“当谎话说”（旧客户端不带就用平常的语言）。种族自带的语言写在 `racialtypes` 的 ForkLangAuto、ForkLangBonus；已有角色进入游戏时补上 ForkLangAuto，不收回已学的 |
+| `fork_creature_lang` | Tag Appearance Race Langs | 哪种生物会说什么语言（Langs `"0;18"`）。三栏只填一栏，先 Tag 再外观再种族，取最先符合的；生物自己的 `OW_LANGS` 优先。PnP |
+| `fork_lang_mood` | Label Name Words | 听不懂时判断语气：Words 是关键词（`;` 分开，中英都可），句子含其中一个就是这行；Label 为 Question 的那行给问句，Laugh 的那行改用语言的笑声。Name 是显示的语气名。格子可填 strref 或直接写字（`_` 代空格） |
 | `fork_psionics` | Class Book Powers Ability | 灵能职业 |
 | `fork_powers` | Spell Script Augment | 有脚本的灵能 |
-| `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次 |
+| `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed（选填 Feat Class MinLevel DamageType DamageDice Iterative Classic） | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次。选填栏：Feat、Class＋MinLevel＝有这个专长／职业等级才有（Race 可留空；填了的条件都要符合，三个都空的行不算）；DamageType＋DamageDice（`iprp_damagetype`、`iprp_damagecost` 行号）＝每次命中另加的伤害（火元素猛击 1d6 火）；Iterative 1＝空手时当武器用，取代拳头，照基本攻击加值打迭代攻击、全额力量；Classic 1＝经典规则下也给 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
-| `fork_race_uses` | Race Feat PerHD（选填 Uses） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加 |
+| `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |
+| `fork_feat_save` | Feat SaveType Bonus Pnp（选填 Type Cond Spells School） | 选填栏：Type＝加值类型名（sacred、morale…），PnP 下同名只取最高，经典直接相加；Cond＝生物区域整数变数名，非 0 才算；SaveType 留空的行＝对法术的豁免，用 Spells（法术编号 `1;2;3`）或 School（`spells.2da` 学派字母）指定，石化这类没有豁免类型的用 Spells 列法术。专长对某种豁免类型（SAVING_THROW_TYPE_* 编号，如寒冷 12、火焰 7）的加值，多行相加。Pnp 0＝两种规则都给，其他或空＝只在 PnP。天候的寒热检定不算。同一加值若脚本（PRC 的 `PRCMySavingThrow`）也在给，要先把脚本那份关掉再填表，否则重复 |
+| `fork_nondetect` | Feat Level Self | 有这个专长的生物恒定防侦测：Level＝防侦测的施法者等级（空或 0＝生命骰），Self 1＝难度 15＋等级（否则 11＋）。对它施放预言系法术、或观察者身上的真知术、识破隐形要看穿它时，施法者掷 1d20＋施法者等级，没过就对它无效（每个效果对每个生物只掷一次）。PnP |
+| `fork_darkvision` | Feat Class MinLevel Feet Extra | 专长或职业等级给的黑暗视觉（Feat 与 Class 至少填一个，都填则都要符合）：本来没有的取符合行里最大的 Feet，其余符合的行（或本来就有的）各加 Extra 尺。PnP；经典不分距离，不读 |
+| `fork_race_skill` | Race Skill Bonus Terrain Material | 种族附条件的技能加值。Terrain＝地形名（`OW_TERRAIN` 那套：Forest、Frozen、Rock、Underground……），生物站在那种地形才有，算进 `GetSkillRank`；Material＝材质名（`;` 分隔多个，不分大小写），只在“关于一件物品”的检定里有：`GetIsSkillSuccessful` 的对象是物品时引擎自己加，脚本自己掷的用 `OpenWinter.SkillBonusFor`。商店算每件物品的价钱时也加：估价（技能 20）有 Material 的行，每 1 点＝那一件的价钱对玩家有利 1%（买价减、卖价加；同开店时脚本那次估价检定的点数算法）。两栏都填＝都要符合；都空＝无效（无条件加值写在专长或外皮）。多行相加。PnP |
+| `fork_trees` | Appearance | 哪些可放置物外观（`placeables` 行号）算树，给 `OpenWinter.NearestTree`、`TreesWithin`。两侧都读 |
+| `fork_monclass` | Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave（选填 DRBypass） | 怪物职业，每个职业等级一行。HD 0＝这一级不给生命骰：生命值 0、没有技能点、专长与属性点（专长每 3、属性每 4 的节奏照生命骰数算）；攻击、豁免照职业自己的表（空级重复上一行）。其余栏＝到这一级为止的总和：属性、天然护甲、减伤（DRPower＝能破它的增强值，空＝都破不了）、法抗、寒冷／火焰抗力与毒素豁免加值（100＝免疫）。有这个职业等级的角色两侧都照表给；变形时不算。PnP 才有：Race（任一行填）＝只有这个种族能选、这个种族首级只能选它；没升满不能选别的职业；RacialClass＋RacialHD＝旧角色在那个种族职业有这么多生命骰、又没有怪物职业等级的，生命骰满了视为满级，不满给到那么多生命骰对应的那一级。DRBypass＝原书能破减伤的条件（文字，取到这一级为止最后一行），写法照伤害减免表：magic epic good evil lawful chaotic silver coldiron adamantine bludgeoning piercing slashing，`+` 全要、`\|` 任一、`-` 都破不了，例：链魔 `silver\|good`。分辨武器材质与阵营的伤害减免还没进引擎，现在命中仍照 DRPower 算；脚本可读 `OpenWinter.Game.Rules.ForkMonsterClass.DamageReductionBypass`，那套减伤并入后改看这栏 |
+| `fork_spell_type` | Spell Type | 只对一种生物类型有效的法术（魅惑人类＝Humanoid；同一法术可列多行）。目标的种族行（ForkPnpType）或自身（`OW_TYPE`）明写了别的类型就免疫；没写类型的目标照旧由法术脚本判断。PnP |
+| `fork_creaturetype` | Feat Class MinLevel Race Type Classic | 职业等级或专长把角色的生物类型改掉（元素学者 10 级变元素）：Race＝改成的 `racialtypes` 行，Type＝类型名（同 `OW_TYPE`，空＝照 Race 行推），多行符合取最后一行；Classic 1＝经典也改（空＝只 PnP）。改后看新类型的：对种族的效果与物品属性（vs race 加值、伤害、命中触发）、宿敌、对种族的战斗训练、生物类型（`fork_spell_type`、类人与否）、要不要呼吸。不变的：`GetRacialType`、物品使用限制、专长先决、种族给的一切（查新类型用 `CreatureInfo` 的 TypeRace） |
+| `fork_feat_gift` | Feat Land Fly Swim Climb DR（选填 Run RunCheck） | 专长给身体的加值（两种规则都算，同一专长或多个专长相加）：Land／Fly／Swim／Climb＝该速度加几尺（Fly／Swim／Climb 只加在本来就有的速度上，Land 一律加；经典下 Land 按比例加快）；DR＝伤害减免 x/–，叠加在生物其他减免最高的那个之上。《龙族大全》提高速度＝Land 10 Fly 20 Swim 10 Climb 10；忍受打击＝DR 2；Run＝奔跑倍数加几、并保住奔跑时的敏捷加值（飞跑＝1），RunCheck＝继续奔跑的体质检定加值（耐力＝4），见「奔跑模式」 |
+| `fork_race_domain` | Race Must Only | 种族限制牧师的领域：Must＝两个领域里必须有一个是它（风元素裔必须选风）；Only＝两个领域都只能从这份清单里选（`;` 分隔，空＝不限）。同一种族可以多行。建角、升级选领域与套装自动补全都照它；建角数据每个种族带 `domainMust`、`domainOnly` 给客户端筛选。已经选好的角色不动（合法性重放不查）。PnP |
+| `fork_race_pact` | Race VsRace VsAppearance VsSubtype Hours Attack Save Caster LoseFeats | 种族的誓约：这个种族攻击或试图伤害（攻击、战技、有害法术）某类生物后受罚。VsRace＝对方种族行，VsAppearance＝对方外观行（`;` 分隔），VsSubtype＝对方子类；填了的都要符合。Hours＝持续游戏小时（空＝24），Attack／Save／Caster＝攻击检定、全部豁免、施法者等级各减多少，LoseFeats＝期间不能用的专长（`;` 分隔，GetHasFeat 为假）。再犯重新计时、不叠加。例：林君精灵打绿龙 `107 11 <绿龙外观> **** 24 1 1 1 <树行专长>`。PnP |
 | `fork_subtype` | Subtype Appearance | 元素子类 |
 | `fork_terrain` | Tileset Terrain | 地砖集当作哪种地形 |
 | `fork_burrow` | ResRef Appearance Burrow Tremor Hunts | 天生会掘地的怪物（需求 57）：非玩家生物进入世界时（PnP），身上没有 `OW_BURROW` 就照这张表补 `OW_BURROW`、`OW_TREMOR`（尺）、`OW_BURROW_HUNTS`。先比蓝图，再比外观列（蓝图栏 `****` 的列）；已有的变量不盖。存档里已经在场的生物不补。 |
@@ -397,7 +484,7 @@
 | `fork_dom_pnp` `fork_dom_30` | Domain Level SpellID | 桌面规则下领域在各环给的法术与 domains.2da 不同的地方（Domain＝domains.2da 行号或 Label；Level 1–9；SpellID `****`＝该环没有领域法术）；3.0 表在 `OW_RULES_30` 时先看 |
 | `fork_prcsw_pnp` | Switch PnP Rules30 | 桌面规则下 PRC 模组开关读成的值（Rules30 `****`＝同 PnP；PnP `****`＝不管） |
 
-原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。
+原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。
 
 ## 引擎代码接口（C#）
 

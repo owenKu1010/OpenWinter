@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Progression;
 
@@ -17,6 +19,27 @@ public static partial class ProgressionRules
         $"Requires {count} of these languages: {string.Join(", ", Enumerable.Range(0, 31).Where(b => (among & (1 << b)) != 0).Select(b => ForkLanguages.Name(w, b)))}.";
     static string NotClass(World w, int cls) => $"Cannot be taken by a {ClassName(w, cls)}.";
     static string NeedsSave(int save, int value) => $"Requires a base {SaveName(save)} save of {value}.";
+    static string NeedsAlignment(int cells) =>
+        $"Requires the alignment: {string.Join(" or ", Enumerable.Range(0, 9).Where(b => (cells & (1 << b)) != 0).Select(b => AlignmentNames[b]))}.";
+    static string NeedsReduction(int amount, int power) => $"Requires damage reduction {amount}/{(power <= 0 ? "magic" : $"+{power + 1}")}.";
+    static string NeedsAbility(int ability, int score) => $"Requires {AbilityColumns[ability].ToUpperInvariant()} {score}.";
+
+    /// <summary>The nine alignments in the order an ALIGNMENT row's bits count them (bit 0 lawful good ... bit 8 chaotic evil).</summary>
+    static readonly string[] AlignmentNames = { "LG", "LN", "LE", "NG", "N", "NE", "CG", "CN", "CE" };
+
+    /// <summary>An ALIGNMENT row's ReqParam1: the bits as a number, or the alignments by name ("LG;NG").</summary>
+    static int AlignmentCells(string text)
+    {
+        if (int.TryParse(text, out int bits)) return bits & 0x1FF;
+        int cells = 0;
+        foreach (var part in text.Split(';', ',', '|').Select(s => s.Trim().ToUpperInvariant()))
+            if (Array.IndexOf(AlignmentNames, part == "TN" ? "N" : part) is >= 0 and var i) cells |= 1 << i;
+        return cells;
+    }
+
+    /// <summary>The creature's cell among the nine (bit index of <see cref="AlignmentNames"/>).</summary>
+    static int AlignmentCell(Creature c) =>
+        (c.LawfulChaotic >= 70 ? 0 : c.LawfulChaotic <= 30 ? 2 : 1) * 3 + (c.GoodEvil >= 70 ? 0 : c.GoodEvil <= 30 ? 2 : 1);
 
     static string NeedsOne(string type, IReadOnlyCollection<string> names) => type switch
     {
@@ -56,6 +79,9 @@ public static partial class ProgressionRules
                 case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;
                 case "SAVE" when i1 is >= 1 and <= 3: Add("save", $"{i1}", i2, NeedsSave(i1, i2)); break;
+                case "ALIGNMENT": Add("alignment", "", AlignmentCells(p1), NeedsAlignment(AlignmentCells(p1))); break;
+                case "DR": Add("reduction", $"{i2}", i1, NeedsReduction(i1, i2)); break;
+                case "ABILITY" when i1 is >= 0 and <= 5: Add("ability", $"{i1}", i2, NeedsAbility(i1, i2)); break;
                 case "FEATOR" or "RACE" or "CLASSOR":
                 {
                     var names = groups.TryGetValue(type, out var found) ? found : groups[type] = [];

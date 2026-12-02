@@ -129,16 +129,43 @@ public static partial class CreatureRules
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var races = w.Resources.TwoDA("racialtypes");
-        int favored = c.Race < races.RowCount ? ForkRacePnp.RaceInt(w, c.Race, "Favored", "ForkPnpFavored", -1) : -1;
-        var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        var (favored, highest) = FavoredClasses(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
-        if (favored < 0 && counted.Count > 0) counted.RemoveAt(0);
+        if (highest && counted.Count > 0) counted.RemoveAt(0);
         if (counted.Count < 2) return 1m;
-        int highest = counted[0];
-        int behind = counted.Count(l => highest - l > 1);
+        int top = counted[0];
+        int behind = counted.Count(l => top - l > 1);
         return Math.Max(0m, 1m - 0.2m * behind);
+    }
+
+    /// <summary>
+    /// A race's second favoured class (a fork addition, tabletop rules): racialtypes.2da ForkPnpFavored2, a classes.2da row;
+    /// -1 without one and under classic rules. Both count (a reborn dragonborn keeps its race's and gains fighter).
+    /// </summary>
+    public static int SecondFavoredClass(World w, int race) =>
+        ForkRaceGaps.Tabletop(w) ? w.Resources.TwoDA("racialtypes").GetInt(race, "ForkPnpFavored2", -1) : -1;
+
+    /// <summary>
+    /// The creature's favoured classes: its race's (Favored or ForkPnpFavored, and ForkPnpFavored2) and those of a race laid
+    /// over it (<see cref="ForkRaceOverlay"/>), which add to its own. Highest: one of them is "any", the highest class.
+    /// </summary>
+    public static (HashSet<int> Fixed, bool Highest) FavoredClasses(World w, Creature c)
+    {
+        var races = w.Resources.TwoDA("racialtypes");
+        var set = new HashSet<int>();
+        bool highest = false;
+        void Add(int race)
+        {
+            int favored = race < races.RowCount ? ForkRacePnp.RaceInt(w, race, "Favored", "ForkPnpFavored", -1) : -1;
+            if (favored < 0) highest = true;
+            else set.Add(favored);
+            if (race < races.RowCount && SecondFavoredClass(w, race) is >= 0 and var second) set.Add(second);
+        }
+        Add(c.Race);
+        if (ForkRaceGaps.Tabletop(w) && ForkRaceOverlay.Of(c) is >= 0 and var over && over != c.Race) Add(over);
+        return (set, highest);
     }
 
     /// <summary>Loses the most recent level between NWNX_ON_LEVEL_DOWN_BEFORE and _AFTER.</summary>

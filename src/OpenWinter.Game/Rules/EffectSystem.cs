@@ -486,6 +486,7 @@ public sealed partial class EffectSystem : IWorldSystem
             && !freed.Effects.Any(o => o != e && o.Type == e.Type && o.Creator == master.Id))
             Society.AssociateService.EndDomination(_world, master, freed);
         if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature pc) EndPolymorph(pc, e);
+        if (target is Creature { IsDestroyed: false } sized) ForkSizeChange.Removed(_world, sized, e);
         // When one ends, hit points follow on the next update.
         if (target is Creature hc && AffectsHitPoints(k, e) && _hpPending.Add(hc.Id))
             _world.After(0, () => { _hpPending.Remove(hc.Id); if (!hc.IsDestroyed) CreatureRules.SyncHitPoints(_world, hc); });

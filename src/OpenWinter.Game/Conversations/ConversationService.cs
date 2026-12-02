@@ -505,8 +505,9 @@ public sealed class ConversationService : IWorldSystem
             replies.Add((s.Offered.Count - 1, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
-        var line = Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner);
-        var said = Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false);
+        // A line in a language nobody of the party understands comes out foreign (fork languages).
+        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner));
+        var said = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false));
         if (said.Length > 0) Line?.Invoke(s.Pc, speaker, said);
         // A store opened by the line's own action: closed by the last-line rule, no answer chosen (rep_tail_end).
         if (s.CloseWhenShown)
@@ -537,7 +538,7 @@ public sealed class ConversationService : IWorldSystem
             replies.Add((i, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
-        var line = Tokens(NodeText(s, 1, s.Entry, entry), s.Pc, s.Owner);
+        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, s.Entry, entry), s.Pc, s.Owner));
         Show?.Invoke(s.Pc, new DialogView(s.Owner.Id, speaker.Id, speaker.Name.Resolve(_world.Resources.Talk), line, replies, false, Voice(entry)));
         return true;
     }

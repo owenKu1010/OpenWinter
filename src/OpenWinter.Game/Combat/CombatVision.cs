@@ -23,8 +23,9 @@ public static class CombatVision
         if (Has(observer, CombatK.EffectBlindness)) return false;
         // Nothing sees through the ground, either way.
         if (CreatureRules.IsBurrowing(t) || observer is Creature under && CreatureRules.IsBurrowing(under)) return false;
-        bool trueSeeing = Has(observer, CombatK.EffectTrueSeeing);
-        bool seeInvisible = trueSeeing || Has(observer, CombatK.EffectSeeInvisible);
+        // nondetection on the target: the observer's True Seeing or See Invisibility may not reach it
+        bool trueSeeing = ForkNondetection.Sees(world, observer, t, CombatK.EffectTrueSeeing);
+        bool seeInvisible = trueSeeing || ForkNondetection.Sees(world, observer, t, CombatK.EffectSeeInvisible);
         bool ultravision = trueSeeing || Has(observer, CombatK.EffectUltravision);
         // Blindsight (a race's ForkBlindsight): invisible creatures and darkness don't hide a creature this close.
         if (CreatureRules.BlindsightFeet(world, observer) is > 0 and var blind
@@ -43,7 +44,7 @@ public static class CombatVision
                 }
                 case CombatK.EffectDarkness when !ultravision && darkness:
                     return false;
-                case CombatK.EffectEthereal:
+                case CombatK.EffectEthereal when !CreatureRules.SeesEthereal(world, observer):
                     return false;
             }
         }

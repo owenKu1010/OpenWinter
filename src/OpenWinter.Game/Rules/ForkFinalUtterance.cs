@@ -14,7 +14,7 @@ public static class ForkFinalUtterance
 
     public static void Begin(World w, Creature c)
     {
-        if (c.Area is not { } area || w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkUtterance", 0) <= 0 || !ForkRaceWords.Tabletop(w)) return;
+        if (c.Area is not { } area || w.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkUtterance", 0) <= 0 || !ForkRaceWords.Tabletop(w)) return;
         Murmur(w, c, c.DisplayName(w.Resources.Talk) is { Length: > 0 } n ? n : c.Tag, area, c.Position, Math.Max(1, c.Classes.Sum(x => x.Level)));
     }
 

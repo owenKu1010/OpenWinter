@@ -98,11 +98,14 @@ public static partial class ProgressionRules
         cc.Level++;
         plan.NewClassLevel = cc.Level;
         plan.NewCharacterLevel = s.TotalLevel;
-        plan.HitDie = HitDie(w, cls);
+        plan.HitDie = HitDie(w, cls, cc.Level);
+        // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
+        bool empty = plan.HitDie == 0;
+        int dice = Rules.ForkMonsterClass.HitDice(w, s);
         bool firstClassLevel = cc.Level == 1;
 
         // Ability increase every fourth character level.
-        plan.AbilityIncrease = s.TotalLevel % 4 == 0;
+        plan.AbilityIncrease = !empty && dice % 4 == 0;
         if (plan.AbilityIncrease)
         {
             if (ch.Ability is >= 0 and <= 5) s.Abilities[ch.Ability]++;
@@ -119,6 +122,7 @@ public static partial class ProgressionRules
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
             if (!Valid(ch.Domain1) || !Valid(ch.Domain2)) plan.Errors.Add(new("domains", "Choose two domains."));
             else if (ch.Domain1 == ch.Domain2) plan.Errors.Add(new("domains", "Choose two different domains."));
+            else if (!ch.AnyDomains && Rules.ForkRaceDomain.Error(w, s, ch.Domain1, ch.Domain2) is { } wrong) plan.Errors.Add(new("domains", wrong));
             cc.Domain1 = ch.Domain1;
             cc.Domain2 = ch.Domain2;
         }
@@ -178,7 +182,7 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;
@@ -211,7 +215,7 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
-        plan.GeneralFeatSlots = GeneralFeatSlots(w, s.Race, s.TotalLevel);
+        plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 
         var feats = FeatTable(w);
@@ -434,6 +438,7 @@ public static partial class ProgressionRules
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
         };
         Array.Copy(c.Abilities, s.Abilities, 6);
+        if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };

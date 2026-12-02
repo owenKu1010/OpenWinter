@@ -233,7 +233,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
 
         if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } natural) return natural;
-        Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main;
+        var fist = NaturalWeapons.Fist(_w, this, c);                      // a slam struck like a weapon
+        Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main ?? fist;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).
@@ -314,7 +315,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att);
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att) || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
         a.Flanked = ForkClassRules.Pnp(_w)
             ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)
@@ -445,11 +446,13 @@ public sealed partial class CreatureCombatRules : ICombatRules
     {
         if (target is not Creature t) return false;
         // A race with a parent race (NWNX_Race) counts as either; races can have their own favoured enemy feat.
-        int parent = Nwnx.Plugins.RulesModifiers.ParentRace(_w, t.Race);
+        // One whose type a class changed (ForkCreatureType) is the enemy of those who hunt what it became.
+        int its = ForkCreatureType.Of(_w, t) is >= 0 and var now ? now : t.Race;
+        int parent = Nwnx.Plugins.RulesModifiers.ParentRace(_w, its);
         foreach (var (feat, race) in CombatK.FavoredEnemies)
-            if ((race == t.Race || race == parent) && Has(attacker, feat)) return true;
-        if (Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, t.Race) is >= 0 and var own && Has(attacker, own)) return true;
-        return parent != t.Race && Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, parent) is >= 0 and var inherited && Has(attacker, inherited);
+            if ((race == its || race == parent) && Has(attacker, feat)) return true;
+        if (Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, its) is >= 0 and var own && Has(attacker, own)) return true;
+        return parent != its && Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, parent) is >= 0 and var inherited && Has(attacker, inherited);
     }
 
     /// <summary>The weapon of choice (weapon master) is this weapon.</summary>

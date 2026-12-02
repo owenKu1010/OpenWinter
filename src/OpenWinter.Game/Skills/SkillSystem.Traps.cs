@@ -123,7 +123,7 @@ public sealed partial class SkillSystem
         int dc = t.TrapDetectDCValue;
         if (dc > Rule("MAX_NON_ROGUE_DETECT_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0) return false;
         int bonus = Bonus(c, SkillIds.Search);
-        if (!c.DetectMode && !HasFeat(c, SkillIds.FeatKeenSense)) bonus /= 2;
+        if (!c.DetectMode && !HasFeat(c, SkillIds.FeatKeenSense) && !ForkSenses.AutoSearch(_world, c)) bonus /= 2;
         return Dice(20) + bonus >= dc;
     }
 

@@ -75,7 +75,7 @@ public sealed class ItemRules
     /// <summary>Needs both hands for this creature (bows, crossbows, polearms, double weapons, or too big).
     /// 猴爪让这类「太大才双手」的武器不占副手；副手真的拿了东西才按单手结算（UsesMonkeyGrip）。</summary>
     public bool IsTwoHanded(int baseItem, Creature c) =>
-        IsWeapon(baseItem) && !global::OpenWinter.Game.Rules.ForkWeaponRange.OneHanded(_world, baseItem) && Combat.TwoHandedWeapons.NeedsBothHands(_world, baseItem, c.Size,
+        IsWeapon(baseItem) && !global::OpenWinter.Game.Rules.ForkWeaponRange.OneHanded(_world, baseItem) && Combat.TwoHandedWeapons.NeedsBothHands(_world, baseItem, c.WieldSize,
             Combat.TwoHandedWeapons.HasMonkeyGrip(_world, c));
 
     /// <summary>Average damage of one hit with the base weapon, plus enhancement and damage bonus properties (for ActionEquipMostDamaging*).</summary>

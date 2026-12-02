@@ -354,7 +354,7 @@ public static partial class ObjectSerializer
         Str(s, "Subrace", GffType.ExoString, c.Subrace);
         Str(s, "Deity", GffType.ExoString, c.Deity);
         Sync(s, "SoundSetFile", GffType.Word, Rules.EffectSystem.Polymorph(c)?.OldSoundSet ?? c.SoundSet, 0);
-        Sync(s, "CreatureSize", GffType.Int, Rules.EffectSystem.Polymorph(c)?.OldSize ?? c.Size, 3);
+        Sync(s, "CreatureSize", GffType.Int, Rules.EffectSystem.Polymorph(c)?.OldSize ?? c.Size - c.SizeShift, 3);
         SyncFloat(s, "ChallengeRating", c.ChallengeRating, 0);
         Sync(s, "Disarmable", GffType.Byte, c.Disarmable ? 1 : 0, 1);
         Sync(s, "Lootable", GffType.Byte, c.Lootable ? 1 : 0, 0);

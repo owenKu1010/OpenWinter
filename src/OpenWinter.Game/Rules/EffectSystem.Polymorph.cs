@@ -90,6 +90,7 @@ public sealed partial class EffectSystem
     void StartPolymorphNow(EffectConstants k, Effect e, Creature c, OpenWinter.Aurora.Formats.TwoDA table, int row)
     {
         CreatureRules.EnsureInit(_world, c);
+        ForkSizeChange.End(_world, c);                                   // a new shape is the size it is
         var prior = c.PolymorphForm;
         var p = new PolymorphState
         {

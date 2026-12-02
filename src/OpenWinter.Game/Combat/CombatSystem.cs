@@ -441,6 +441,7 @@ public sealed partial class CombatSystem : IWorldSystem
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
         if (c.HasPlayer && !(SwingGate != null && Driven(c))) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
         TwoHandedWeapons.FreeOffHand(_world, c);
+        OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
@@ -807,7 +808,7 @@ public sealed partial class CombatSystem : IWorldSystem
         weapon != null && ForkWeaponRange.MaxRange(_world, weapon.BaseItem) is > 0 and var metres ? metres : RangedReach;
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
-    public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f;
+    public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
 
     /// <summary>
     /// Inside the reach of a weapon that only strikes at a distance (a longspear: fork_weaponuse ReachFeet without

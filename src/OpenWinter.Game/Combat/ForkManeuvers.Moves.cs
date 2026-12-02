@@ -46,7 +46,7 @@ public sealed partial class CombatSystem
     bool ClearWay(Creature c, Creature t)
     {
         var ground = CreatureRules.GroundFor(_world, c);
-        float step = CreatureRules.LedgeStep(c, Movement.MaxStep);
+        float step = CreatureRules.LedgeStep(_world, c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
         if (ForkTerrain.Crosses(_world, c, t.Position)) return false;
         var near = new List<Creature>();

@@ -235,6 +235,8 @@ public static class HitPoints
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
+        // Hurt on a rock face: a Climb check or a fall (tabletop rules).
+        if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);
@@ -332,6 +334,7 @@ public static class HitPoints
                         if (bestEffect.Ints[2] <= 0) effects.Remove(target, bestEffect);
                     }
                 }
+                absorbed += Math.Min(physical - absorbed, ForkFeatGifts.StackedReduction(world, target));   // feats' x/–, on top
                 if (breakdown != null) breakdown.Reduction += absorbed;
                 foreach (var type in dealt.Keys.Where(t => (t & PhysicalTypes) != 0).ToList())
                 {
