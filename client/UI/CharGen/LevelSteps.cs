@@ -36,20 +36,7 @@ public sealed class LevelSteps
     public string FeatTab = "all";
     public bool ShowLockedFeats;
 
-    static readonly (string Key, string Label)[] FeatTabs =
-    [
-        ("all", "All"), ("combat", "Combat"), ("defense", "Defensive"), ("cast", "Casting"),
-        ("psionic", "Psionic"), ("class", "Class and racial"), ("other", "Other"),
-    ];
-
-    /// <summary>专长属于哪个分页：灵能专长认名字（feat.2da 没有单独的灵能分类），其余按 TOOLSCATEGORIES。</summary>
-    string FeatTabOf(int feat)
-    {
-        string name = Model.FeatName(feat);
-        if (name.Contains("灵能") || name.Contains("Psionic", StringComparison.OrdinalIgnoreCase) || name.Contains("Psion", StringComparison.OrdinalIgnoreCase)) return "psionic";
-        int.TryParse(Model.Feats.GetValueOrDefault(feat)?.Str("category"), out int cat);
-        return cat switch { 1 or 2 => "combat", 3 => "defense", 4 => "cast", 5 => "class", _ => "other" };
-    }
+    string FeatTabOf(int feat) => Model.FeatTab(feat);
 
     /// <summary>同 <see cref="WizardFrame.KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
     void KeepListScroll(ItemList list, string key)
@@ -290,7 +277,8 @@ public sealed class LevelSteps
         lists.AddChild(mid);
         lists.AddChild(right);
 
-        var options = plan.GeneralChoices.Union(plan.BonusChoices).Where(f => !ch.Feats.Contains(f)).OrderBy(Model.FeatName).ToList();
+        // 某一类名额用完后，只能用那类名额的专长就先不列出来；退回一个专长会再出现
+        var options = plan.FeatOptions(ch.Feats).OrderBy(Model.FeatName).ToList();
         var lockedOptions = locked.Keys.OrderBy(Model.FeatName).ToList();
         var shown = new List<int>();
         void FillAvailable()
@@ -323,7 +311,7 @@ public sealed class LevelSteps
         {
             foreach (var c in tabRow.GetChildren()) c.QueueFree();
             var pool = options.Concat(ShowLockedFeats ? lockedOptions : []).ToList();
-            foreach (var (key, label) in FeatTabs)
+            foreach (var (key, label) in FeatPicking.Tabs)
             {
                 int count = key == "all" ? pool.Count : pool.Count(f => FeatTabOf(f) == key);
                 if (key != "all" && count == 0 && FeatTab != key) continue;
@@ -345,7 +333,7 @@ public sealed class LevelSteps
         void Add()
         {
             var sel = available.GetSelectedItems();
-            if (sel.Length == 0 || ch.Feats.Count >= slots || locked.ContainsKey(shown[sel[0]])) return;
+            if (sel.Length == 0 || locked.ContainsKey(shown[sel[0]]) || !plan.FeatFits(shown[sel[0]], ch.Feats)) return;
             ch.Feats.Add(shown[sel[0]]);
             Changed?.Invoke();
         }
@@ -383,15 +371,21 @@ public sealed class LevelSteps
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
         var pick = plan.Spells.FirstOrDefault(p => p.Needed);
-        if (pick == null) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
+        if (pick == null && !plan.CanSwapSpells) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
+        pick ??= new LevelPlanView.SpellPickView();
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = plan.ManeuverSlots + plan.StanceSlots > 0
             ? UiLanguage.F("{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
+            : pick.AdvancedLearning
+            ? UiLanguage.F("Advanced Learning: add a spell of level {0} from the wider list to the spells you know.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : pick.AnyLevel > 0
             ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
-        box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+        if (needed > 0)
+            box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+        // 自发施法换法术（术士等）：忘掉一个已知法术，换成同环的另一个
+        if (plan.CanSwapSpells) box.AddChild(SpellSwapRow(plan, ch));
         // 换招式：三个武术职业在第 4 级及之后的偶数等级可以用一个普通招式换掉一个已知招式
         if (plan.CanSwapManeuvers)
         {
@@ -446,6 +440,11 @@ public sealed class LevelSteps
         ((MarginContainer)content.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         // 招式模式：把招式表里的条目全列出来（不可选的置灰）；否则用浮现法术候选。
         var maneuverMode = plan.ManeuverSlots + plan.StanceSlots > 0;
+        string stowKind = maneuverMode ? HiddenSpells.Maneuver : HiddenSpells.Spell;
+        var stowRow = Ui.HBox(8);
+        stowRow.AddChild(HiddenSpells.ToggleChip(stowKind, () => Changed?.Invoke()));
+        stowRow.AddChild(Ui.Text(UiLanguage.T("Hold Ctrl and click a spell (or maneuver) to hide it."), Ui.TextStyle.Caption, Palette.TextMuted));
+        box.AddChild(stowRow);
         // 架势集合：优先用服务端下发的全量条目（含已选），回退到 stanceSpells。
         var stanceSet = plan.ManeuverEntries.Count > 0
             ? plan.ManeuverEntries.Where(e => e.Stance).Select(e => e.Spell).ToHashSet()
@@ -462,7 +461,8 @@ public sealed class LevelSteps
             grid.AddThemeConstantOverride("h_separation", 8);
             grid.AddThemeConstantOverride("v_separation", 8);
             content.AddChild(grid);
-            foreach (var sp in options.OrderBy(Model.SpellName))
+            // One already picked stays in the list, or it couldn't be taken back.
+            foreach (var sp in options.Where(x => !HiddenSpells.LeftOut(stowKind, x) || ch.Spells.GetValueOrDefault(lvl)?.Contains(x) == true).OrderBy(Model.SpellName))
             {
                 bool on = ch.Spells.GetValueOrDefault(lvl)?.Contains(sp) == true;
                 bool isStance = stanceSet.Contains(sp);
@@ -474,6 +474,7 @@ public sealed class LevelSteps
                     ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
                 card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 card.Selected = on;
+                if (HiddenSpells.IsHidden(stowKind, sp)) card.Modulate = new Color(1f, 1f, 1f, 0.35f);
                 if (on) card.Trailing.AddChild(Chip.Create("Learnt", Palette.Accent, solid: true, fontSize: 10));
                 // 招式 / 架势各占各的名额；已满的那一类直接置灰不可选。
                 if (maneuverMode && !on)
@@ -487,7 +488,12 @@ public sealed class LevelSteps
                 }
                 int level = lvl, spell = sp;
                 card.MouseEntered += () => Describe?.Invoke("spell", spell);
-                if (!card.Disabled) card.Pressed += () => { Describe?.Invoke("spell", spell); Toggle((level, spell)); };
+                if (!card.Disabled) card.Pressed += () =>
+                {
+                    if (Input.IsKeyPressed(Key.Ctrl)) { HiddenSpells.Toggle(stowKind, spell); Changed?.Invoke(); return; }
+                    Describe?.Invoke("spell", spell);
+                    Toggle((level, spell));
+                };
                 grid.AddChild(card);
             }
         }
@@ -504,6 +510,48 @@ public sealed class LevelSteps
             Changed?.Invoke();
         }
         return box;
+    }
+
+    /// <summary>换法术：左边选要忘掉的已知法术，右边选同环的新法术（选了左边才列右边）。</summary>
+    Control SpellSwapRow(LevelPlanView plan, OpenWinter.Game.Progression.LevelChoice ch)
+    {
+        var col = Ui.VBox(4);
+        var row = Ui.HBox(8);
+        row.AddChild(Ui.Text(UiLanguage.T("Exchange a known spell:"), Ui.TextStyle.Small));
+        var forgetables = plan.SwappableSpells.Where(k => plan.SwapChoices.ContainsKey(k.Level))
+            .OrderBy(k => k.Level).ThenBy(k => Model.SpellName(k.Spell)).ToList();
+        var forget = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapForget" };
+        forget.AddItem(UiLanguage.T("(no exchange)"));
+        foreach (var k in forgetables) forget.AddItem(SwapLabel(k.Level, k.Spell));
+        int fi = forgetables.FindIndex(k => k.Spell == ch.SpellSwapForget);
+        forget.Selected = fi + 1;
+        var learn = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapLearn" };
+        learn.AddItem(UiLanguage.T("(choose the new spell)"));
+        var learnables = fi >= 0 ? plan.SwapChoices[forgetables[fi].Level].OrderBy(Model.SpellName).ToList() : new List<int>();
+        foreach (var sp in learnables) learn.AddItem(Model.SpellName(sp));
+        learn.Selected = learnables.IndexOf(ch.SpellSwapLearn) + 1;
+        learn.Disabled = fi < 0;
+        forget.ItemSelected += i =>
+        {
+            ch.SpellSwapForget = i <= 0 ? -1 : forgetables[(int)i - 1].Spell;
+            ch.SpellSwapLearn = -1;
+            Changed?.Invoke();
+        };
+        learn.ItemSelected += i =>
+        {
+            ch.SpellSwapLearn = i <= 0 ? -1 : learnables[(int)i - 1];
+            Changed?.Invoke();
+        };
+        forget.ItemSelected += _ => { if (ch.SpellSwapForget >= 0) Describe?.Invoke("spell", ch.SpellSwapForget); };
+        learn.ItemSelected += _ => { if (ch.SpellSwapLearn >= 0) Describe?.Invoke("spell", ch.SpellSwapLearn); };
+        row.AddChild(forget);
+        row.AddChild(Ui.Text("→", Ui.TextStyle.Small));
+        row.AddChild(learn);
+        col.AddChild(row);
+        foreach (var err in plan.ErrorsFor("spell-swap")) col.AddChild(Ui.Text(err, Ui.TextStyle.Small));
+        return col;
+
+        string SwapLabel(int level, int spell) => (level == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", level)) + "  " + Model.SpellName(spell);
     }
 
     // ------------------------------------------------------------------ class options
@@ -551,8 +599,31 @@ public sealed class LevelSteps
             AssociateRow(box, "Familiar", familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
         }
         if (plan.PickCompanion) AssociateRow(box, "Animal companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        if (plan.PickCastAdvance)
+        {
+            bool two = plan.CastAdvanceDivineChoices.Count > 0;
+            if (plan.CastAdvanceChoices.Count > 1)
+                CastAdvanceRow(box, two ? "Arcane spellcasting class this level raises" : "Spellcasting class this level raises",
+                    plan.CastAdvanceChoices, ch.CastAdvance >= 0 ? ch.CastAdvance : plan.CastAdvanceChosen, v => ch.CastAdvance = v);
+            if (plan.CastAdvanceDivineChoices.Count > 1)
+                CastAdvanceRow(box, "Divine spellcasting class this level raises",
+                    plan.CastAdvanceDivineChoices, ch.CastAdvanceDivine >= 0 ? ch.CastAdvanceDivine : plan.CastAdvanceDivineChosen, v => ch.CastAdvanceDivine = v);
+        }
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
+    }
+
+    /// <summary>What a tabletop familiar gives its master, as the server read it from the module's table; null when nothing.</summary>
+    static string? AssociateBenefit(ChargenEntry e)
+    {
+        if (!e.Raw.TryGetProperty("benefit", out var b) || b.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
+        int amount = b.GetProperty("amount").GetInt32();
+        string kind = b.GetProperty("kind").GetString() ?? "";
+        if (kind == "hp") return UiLanguage.F("Master gains {0} hit points", amount);
+        string name = kind == "sv"
+            ? b.GetProperty("param").GetInt32() switch { 1 => UiLanguage.T("Fortitude"), 2 => UiLanguage.T("Reflex"), _ => UiLanguage.T("Will") }
+            : NwnText.Strip(b.GetProperty("name").GetString() ?? "");
+        return name.Length == 0 ? null : $"{name} +{amount}";
     }
 
     /// <summary>
@@ -588,13 +659,17 @@ public sealed class LevelSteps
         ((MarginContainer)grid.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         foreach (var e in table.Values.OrderBy(e => e.Name))
         {
-            var card = SelectCard.Create(e.Name, null, ChargenModel.Icon(Content, e.Icon), 28, pad: 10);
+            string? benefit = AssociateBenefit(e);
+            var card = SelectCard.Create(e.Name, benefit, ChargenModel.Icon(Content, e.Icon), 28, pad: 10);
             card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             card.Selected = e.Id == value;
             if (ChargenModel.AssociateLook(e) == null) card.Trailing.AddChild(Chip.Create("No model", Palette.TextMuted, fontSize: 10));
             var entry = e;
             card.Pressed += () => { set(entry.Id); Changed?.Invoke(); };
-            if (e.Description.Length > 0) card.Tooltip = () => Tip.Card(entry.Name, title, Tip.Trim(NwnText.Strip(entry.Description), 420), width: 320);
+            if (benefit != null || e.Description.Length > 0)
+                card.Tooltip = () => Tip.Card(entry.Name, title,
+                    e.Description.Length > 0 ? Tip.Trim(NwnText.Strip(entry.Description), 420)
+                        : UiLanguage.T("What the master gains while this familiar is around."), width: 320);
             grid.AddChild(card);
         }
 
@@ -621,6 +696,33 @@ public sealed class LevelSteps
             center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             center.AddChild(hint);
             stage.AddChild(center);
+        }
+    }
+
+    /// <summary>
+    /// The spellcasting class a prestige level adds a caster level to (tabletop "+1 level of an existing spellcasting class"):
+    /// one card per class it could raise, highest caster level first as the server sends them; the server's pick is shown
+    /// selected until the player chooses.
+    /// </summary>
+    void CastAdvanceRow(VBoxContainer box, string title, List<int> choices, int value, Action<int> set)
+    {
+        box.AddChild(Ui.Section(title));
+        var hint = Ui.Text("This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.", Ui.TextStyle.Secondary);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(hint);
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 8);
+        grid.AddThemeConstantOverride("v_separation", 8);
+        box.AddChild(grid);
+        foreach (int k in choices)
+        {
+            var e = Model.Classes.GetValueOrDefault(k);
+            var card = SelectCard.Create(Model.ClassName(k), null, ChargenModel.Icon(Content, e?.Icon ?? ""), 28, pad: 10);
+            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            card.Selected = k == value;
+            int cls = k;
+            card.Pressed += () => { set(cls); Changed?.Invoke(); };
+            grid.AddChild(card);
         }
     }
 

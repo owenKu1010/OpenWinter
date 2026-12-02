@@ -25,6 +25,10 @@ public static partial class CreatureRules
     public static float LedgeStep(Creature c, float walker) =>
         IsBurrowing(c) ? walker : IsClimber(c) ? ClimbStep : IsFlying(c) ? FlyStep : walker;
 
+    /// <summary>The same, counting a climb speed (<see cref="Climbs"/>) as well as spider climbing.</summary>
+    public static float LedgeStep(World world, Creature c, float walker) =>
+        !IsBurrowing(c) && Climbs(world, c) ? ClimbStep : LedgeStep(c, walker);
+
     /// <summary>Burrowing speed against a human's walk; half speed under classic rules, which keep no speeds of their own.</summary>
     public static float BurrowSpeedFactor(World world, Creature c) =>
         Tabletop(world) ? Math.Max(1, c.Locals.Ints.GetValueOrDefault(BurrowSpeedLocal)) / HumanSpeedFeet : 0.5f;
@@ -39,7 +43,13 @@ public static partial class CreatureRules
 
     /// <summary>How far down a burrowing creature is drawn (m): out of sight, whatever its size.</summary>
     const float BuriedDepth = 5f;
-    const int RotateX = 21, TranslateZ = 33;       // OBJECT_VISUAL_TRANSFORM_*
+    const int RotateX = 21, TranslateZ = 33, ScaleAll = 10;
+    /// <summary>Draws the creature that many times its present size.</summary>
+    internal static void Scale(World world, Creature c, float times)
+    {
+        float now = c.VisualTransforms != null && c.VisualTransforms.TryGetValue((0, ScaleAll), out var was) ? was.ValueAt(world.Time) : WorldObjects.VisualTransform.Default(ScaleAll);
+        Pose(world, c, ScaleAll, now * times);
+    }       // OBJECT_VISUAL_TRANSFORM_*
 
     /// <summary>Sets one visual transform channel as SetObjectVisualTransform does, so the model shows where the creature is.</summary>
     static void Pose(World world, Creature c, int transform, float value)

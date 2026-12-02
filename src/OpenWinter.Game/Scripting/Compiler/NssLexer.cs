@@ -9,6 +9,8 @@ public readonly record struct Token(TokenKind Kind, string Text, int Line, strin
 {
     public int IntValue { get; init; }
     public float FloatValue { get; init; }
+    /// <summary>Column of its first character, from 1 (a tab counts as one); 0 when not known.</summary>
+    public int Column { get; init; }
     public override string ToString() => Kind == TokenKind.End ? "end of file" : Text;
 }
 
@@ -17,7 +19,9 @@ public sealed class NssCompileException : Exception
 {
     public string File { get; }
     public int Line { get; }
-    public NssCompileException(string file, int line, string message) : base(message) { File = file; Line = line; }
+    /// <summary>From 1; 0 when not known (errors found while generating code carry only the line).</summary>
+    public int Column { get; }
+    public NssCompileException(string file, int line, string message, int column = 0) : base(message) { File = file; Line = line; Column = column; }
 }
 
 /// <summary>Splits NWScript source into tokens (comments dropped, #include/#define kept as tokens).</summary>
@@ -36,18 +40,31 @@ public static class NssLexer
         "<<", ">>", "+", "-", "*", "/", "%", "=", "<", ">", "!", "~", "&", "|", "^", "?", ":", ";", ",", ".", "(", ")", "{", "}", "[", "]",
     };
 
-    public static List<Token> Tokenize(string src, string file, IEnumerable<string> engineTypes)
+    public static List<Token> Tokenize(string src, string file, IEnumerable<string> engineTypes) => Tokenize(src, file, engineTypes, null);
+
+    /// <summary>
+    /// With <paramref name="errors"/>, what cannot be read is noted there and skipped (a bad character, a bad include
+    /// line, a bad digit) or closed where the line ends (a string); without, the first such thing throws.
+    /// </summary>
+    internal static List<Token> Tokenize(string src, string file, IEnumerable<string> engineTypes, NssErrors? errors)
     {
+        void Fail(int line, string message, int col)
+        {
+            var e = new NssCompileException(file, line, message, col);
+            if (errors == null) throw e;
+            errors.Add(e, syntax: true);
+        }
         var keywords = new HashSet<string>(Keywords, StringComparer.Ordinal);
         foreach (var t in engineTypes) keywords.Add(t);
         var list = new List<Token>();
-        int i = 0, line = 1;
+        int i = 0, line = 1, lineStart = 0;
         while (i < src.Length)
         {
             char c = src[i];
-            if (c == '\n') { line++; i++; continue; }
+            if (c == '\n') { line++; i++; lineStart = i; continue; }
             // A stray backslash (a line continuation) is ignored, as the original compiler does.
             if (char.IsWhiteSpace(c) || c == '\\') { i++; continue; }
+            int col = i - lineStart + 1;
             if (c == '/' && i + 1 < src.Length && src[i + 1] == '/')
             {
                 while (i < src.Length && src[i] != '\n') i++;
@@ -56,7 +73,7 @@ public static class NssLexer
             if (c == '/' && i + 1 < src.Length && src[i + 1] == '*')
             {
                 i += 2;
-                while (i < src.Length && !(src[i] == '*' && i + 1 < src.Length && src[i + 1] == '/')) { if (src[i] == '\n') line++; i++; }
+                while (i < src.Length && !(src[i] == '*' && i + 1 < src.Length && src[i + 1] == '/')) { if (src[i] == '\n') { line++; lineStart = i + 1; } i++; }
                 i += 2;
                 continue;
             }
@@ -68,11 +85,11 @@ public static class NssLexer
                 if (directive.StartsWith("#include", StringComparison.Ordinal))
                 {
                     int q1 = directive.IndexOf('"'), q2 = directive.LastIndexOf('"');
-                    if (q1 < 0 || q2 <= q1) throw new NssCompileException(file, line, "INVALID INCLUDE DIRECTIVE");
-                    list.Add(new Token(TokenKind.Include, directive[(q1 + 1)..q2], line, file));
+                    if (q1 < 0 || q2 <= q1) { Fail(line, "INVALID INCLUDE DIRECTIVE", col); continue; }
+                    list.Add(new Token(TokenKind.Include, directive[(q1 + 1)..q2], line, file) { Column = col });
                 }
                 else if (directive.StartsWith("#define", StringComparison.Ordinal))
-                    list.Add(new Token(TokenKind.Define, directive[7..].Trim(), line, file));
+                    list.Add(new Token(TokenKind.Define, directive[7..].Trim(), line, file) { Column = col });
                 continue;
             }
             if (c == '"')
@@ -81,7 +98,7 @@ public static class NssLexer
                 i++;
                 while (true)
                 {
-                    if (i >= src.Length || src[i] == '\n') throw new NssCompileException(file, line, "UNEXPECTED END OF FILE");
+                    if (i >= src.Length || src[i] == '\n') { Fail(line, "UNEXPECTED END OF FILE", col); break; }
                     char ch = src[i++];
                     if (ch == '"') break;
                     if (ch == '\\' && i < src.Length)
@@ -100,12 +117,12 @@ public static class NssLexer
                     }
                     sb.Append(ch);
                 }
-                list.Add(new Token(TokenKind.String, sb.ToString(), line, file));
+                list.Add(new Token(TokenKind.String, sb.ToString(), line, file) { Column = col });
                 continue;
             }
             if (char.IsAsciiDigit(c) || c == '.' && i + 1 < src.Length && char.IsAsciiDigit(src[i + 1]))
             {
-                list.Add(Number(src, ref i, line, file));
+                list.Add(Number(src, ref i, line, file, col, errors) with { Column = col });
                 continue;
             }
             if (char.IsAsciiLetter(c) || c == '_')
@@ -113,21 +130,21 @@ public static class NssLexer
                 int start = i;
                 while (i < src.Length && (char.IsAsciiLetterOrDigit(src[i]) || src[i] == '_')) i++;
                 var word = src[start..i];
-                list.Add(new Token(keywords.Contains(word) ? TokenKind.Keyword : TokenKind.Identifier, word, line, file));
+                list.Add(new Token(keywords.Contains(word) ? TokenKind.Keyword : TokenKind.Identifier, word, line, file) { Column = col });
                 continue;
             }
             string? op = null;
             foreach (var o in Operators)
                 if (string.CompareOrdinal(src, i, o, 0, o.Length) == 0) { op = o; break; }
-            if (op == null) throw new NssCompileException(file, line, "UNEXPECTED CHARACTER");
-            list.Add(new Token(TokenKind.Operator, op, line, file));
+            if (op == null) { Fail(line, "UNEXPECTED CHARACTER", col); i++; continue; }
+            list.Add(new Token(TokenKind.Operator, op, line, file) { Column = col });
             i += op.Length;
         }
-        list.Add(new Token(TokenKind.End, "", line, file));
+        list.Add(new Token(TokenKind.End, "", line, file) { Column = src.Length - lineStart + 1 });
         return list;
     }
 
-    static Token Number(string src, ref int i, int line, string file)
+    static Token Number(string src, ref int i, int line, string file, int col = 0, NssErrors? errors = null)
     {
         int start = i;
         if (src[i] == '0' && i + 1 < src.Length && (src[i + 1] | 0x20) is 'x' or 'b' or 'o')
@@ -142,7 +159,13 @@ public static class NssLexer
             foreach (char d in digits)
             {
                 int n = Convert.ToInt32(d.ToString(), 16);
-                if (n >= radix) throw new NssCompileException(file, line, "INVALID INTEGER CONSTANT");
+                if (n >= radix)
+                {
+                    var e = new NssCompileException(file, line, "INVALID INTEGER CONSTANT", col);
+                    if (errors == null) throw e;
+                    errors.Add(e, syntax: true);
+                    continue;
+                }
                 v = unchecked(v * radix + n);
             }
             return new Token(TokenKind.Int, src[start..i], line, file) { IntValue = unchecked((int)v) };

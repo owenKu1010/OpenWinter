@@ -20,8 +20,9 @@ public static class ForkClassRules
     /// damage), RangedFeet (ranged damage only this close). Within a group only the best row counts (a feat series
     /// such as +2/+4/+6); different groups add up. An optional Appearance column (appearance.2da rows, comma separated)
     /// names the foe by looks instead of by race (the Illithid Slayer's mind flayers, who share Aberration with much else).
+    /// Optional GoodEvil and LawChaos columns narrow it by alignment (<see cref="Aligned"/>).
     /// </summary>
-    static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted)
+    static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted, string column = "Bonus")
     {
         if (target is not Creature t) return 0;
         var table = w.Resources.TwoDA("fork_foe");
@@ -29,7 +30,7 @@ public static class ForkClassRules
         Dictionary<string, int>? best = null;
         for (int i = 0; i < table.RowCount; i++)
         {
-            int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, "Bonus", 0);
+            int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, column, 0);
             if (feat < 0 || bonus == 0 || !wanted(table, i) || !IsFoe(table, i, t)
                 || !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             best ??= new();
@@ -40,9 +41,21 @@ public static class ForkClassRules
     }
 
     static bool IsFoe(TwoDA table, int row, Creature t) =>
-        table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
+        (table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
             ? looks.Split(',').Any(x => int.TryParse(x, out int a) && a == t.AppearanceType)
-            : t.IsRace(table.GetInt(row, "Race", -1));
+            : t.IsRace(table.GetInt(row, "Race", -1)))
+        && Aligned(table.Get(row, "GoodEvil"), t.GoodEvil, 'G', 'E') && Aligned(table.Get(row, "LawChaos"), t.LawfulChaotic, 'L', 'C');
+
+    /// <summary>
+    /// 接口 227: the optional GoodEvil and LawChaos columns of fork_foe hold the alignments the foe must have, any of
+    /// the letters G/N/E (L/N/C), empty or **** for any (the Sacred Exorcist's evil outsiders: GoodEvil E).
+    /// </summary>
+    static bool Aligned(string wanted, int axis, char high, char low)
+    {
+        if (wanted.Length == 0 || wanted == "****") return true;
+        char at = axis >= 70 ? high : axis <= 30 ? low : 'N';
+        return wanted.ToUpperInvariant().Contains(at);
+    }
 
     /// <summary>The bonus on a skill check made about or against this creature.</summary>
     public static int FoeSkillBonus(World w, Creature c, GameObject? target, int skill)
@@ -51,6 +64,13 @@ public static class ForkClassRules
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
         return FoeTotal(w, c, target, (t, i) => t.Get(i, "Skills").Split(',').Contains(label, StringComparer.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    /// The bonus on caster level checks to beat this creature's spell resistance: the SpellPen column of fork_foe (the
+    /// sacred exorcist's and the like; best row per group, groups add up). Both rule sets.
+    /// </summary>
+    public static int FoeSpellPenBonus(World w, Creature c, GameObject? target) =>
+        FoeTotal(w, c, target, (_, _) => true, "SpellPen");
 
     /// <summary>The weapon damage bonus against this creature; the caller has ruled out targets immune to criticals.</summary>
     public static int FoeDamageBonus(World w, Creature c, GameObject target, bool ranged, float distance) =>
@@ -166,7 +186,9 @@ public static class ForkClassRules
         c.Equipment.TryGetValue(EquipSlot.RightHand, out var main);
         c.Equipment.TryGetValue(EquipSlot.LeftHand, out var off);
         if (!IsBlade(w, main) || off != null && !IsBlade(w, off)) return 0;
-        return Math.Max(0, CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt));
+        int bonus = Math.Max(0, CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt));
+        // no more than a point for each level of the class (fork_classfeat.2da)
+        return DervishRules.Level(w, c, FeatUnfettered) is > 0 and var level ? Math.Min(bonus, level) : bonus;
     }
 
     /// <summary>Bleeding Wound: the attacker has chosen to trade 1d6 sneak damage for a bleeding wound, and strikes with a dagger-type weapon.</summary>
@@ -275,16 +297,16 @@ public static class ForkClassRules
 
     /// <summary>
     /// Consecrated Presence: an undead creature within 20 feet of a Sacred Exorcist of level 5+ is under the consecrate
-    /// spell's curse: -1 on attack rolls, damage and saving throws. (The tabletop effect is cancelled in a desecrated
-    /// area; the game has no such areas, so that is not modelled.)
+    /// spell's curse: -1 on attack rolls, damage and saving throws. 接口 228: an exorcist who stands in desecrate (or was its
+    /// target) gives no -1, and there the two cancel out: an undead creature near only such exorcists loses desecrate's
+    /// bonus instead (the attack, damage and save part; its temporary hit points stay). See <see cref="Rules.ForkConsecration"/>.
     /// </summary>
     public static int ConsecratedPenalty(World w, GameObject? subject)
     {
         if (subject is not Creature c || c.Race != NwRules.RacialTypeUndead || c.Area == null) return 0;
-        foreach (var other in c.Area.Objects.OfType<Creature>())
-            if (!other.IsDead && other != c && Owns(w, other, FeatConsecratedPresence)
-                && System.Numerics.Vector3.Distance(other.Position, c.Position) <= 20 * MetresPerFoot) return -1;
-        return 0;
+        var (consecrating, suppressed) = Rules.ForkConsecration.PresenceNear(w, c.Area, c.Position, c);
+        if (consecrating) return -1;
+        return suppressed ? -Rules.ForkConsecration.DesecrateBonus(c) : 0;
     }
 
     // ------------------------------------------------------------------ Grapple (Improved Grab)
@@ -295,8 +317,9 @@ public static class ForkClassRules
     /// starts a grapple against a smaller creature, with the grapple system's own rules (opposed checks, crushing every round,
     /// escape; tabletop rules only). The two dice are the holder's and the held creature's d20 rolls.
     /// </summary>
-    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice)
+    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice, Item? weapon = null)
     {
+        if (w.System<CombatSystem>() is { GrappleReplaced: true } combat) return !target.IsDead && combat.ImprovedGrab(attacker, target, weapon);
         if (attacker.Locals.Ints.GetValueOrDefault(GrabLocal) != 1 || target.IsDead || target == attacker || target.Size >= attacker.Size) return false;
         var grapples = w.System<GrappleSystem>();
         if (grapples.HolderOf(target) != null) return false;
@@ -313,7 +336,7 @@ public static class ForkClassRules
     /// </summary>
     public static int OpportunisticBonus(World w, Creature c, Creature target, double since)
     {
-        if (target.LastMeleeHitBy == c.Id || target.LastMeleeHitAt < since) return 0;
+        if ((target.LastMeleeHitBy == c.Id ? target.OtherMeleeHitAt : target.LastMeleeHitAt) < since) return 0;
         if (Owns(w, c, FeatOpportunistic6)) return 6;
         if (Owns(w, c, FeatOpportunistic4)) return 4;
         return Owns(w, c, FeatOpportunistic2) ? 2 : 0;
@@ -376,7 +399,7 @@ public static class ForkClassRules
         bool signature = KensaiRules.IsSignature(w, attacker, weapon);
         foreach (var p in weapon.Properties)
         {
-            if (!p.Valid) continue;
+            if (!p.Valid || !Inventory.ItemPropertyEffects.Active(p)) continue;
             // A signature weapon's powers work for its owner only, and each end has its own.
             if (KensaiRules.IsPower(p) ? signature && (!Pnp(w) || OnOtherEnd(p) == other) : !differ || OnOtherEnd(p) == other) yield return p;
         }
@@ -420,7 +443,7 @@ public static class ForkClassRules
             message = $"Weapon turned round: this end has {first} properties, the other {other}.";
             turned = true;
         }
-        if (c.IsPC) w.Output?.SendMessage(c, message);
+        if (c.HasPlayer) w.Output?.SendMessage(c, message);
         return turned;
     }
 
@@ -452,9 +475,9 @@ public static class ForkClassRules
     public static bool PsionicallyFocused(Creature c) =>
         c.Locals.Ints.GetValueOrDefault(PsionicFocusLocal) != 0 && !c.IsDead && !c.Effects.Any(e => e.Type == CombatK.EffectSleep);
 
-    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does.</summary>
+    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does, unless it is let through.</summary>
     public static bool CerebralImmunity(World w, Creature c, int immunity) =>
-        immunity == NwRules.ImmunityMind && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
+        immunity == NwRules.ImmunityMind && c.Locals.Ints.GetValueOrDefault(ForkPsiClassRules.OpenMindLocal) == 0 && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
 
     /// <summary>Breach Power Resistance: while focused, a melee hit, or a ranged one within 30 feet, wears the target's resistance down.</summary>
     public static bool BreachesResistance(World w, Creature attacker, bool ranged, float distance) =>
@@ -474,7 +497,19 @@ public static class ForkClassRules
     }
 
     /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
-    public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
+    public static int AbilityCheckPenalty(Creature c) => (c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0) + Rules.ForkConditions.AbilityCheckPenalty(c);
+
+    /// <summary>
+    /// What a creature adds to a check of one ability besides the ability's own modifier (request 64): the shaken
+    /// penalty and what scripts granted to "Check:Str" … "Check:Cha" and "Check:All" (tabletop rules). With
+    /// <paramref name="rolled"/> the die is being thrown now: what was declared for one roll (Devil's Favor,
+    /// <see cref="Rules.ForkOnceBonus.CheckBonus"/>) is added and spent. The engine's own ability checks ask here:
+    /// initiative, the opposed Strength or Dexterity checks of trip, bull rush and overrun, the Strength swim, and the
+    /// Constitution checks for breath. A grapple check is not an ability check and only takes the penalty.
+    /// </summary>
+    public static int AbilityCheck(World w, Creature c, int ability, bool rolled = false) =>
+        AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability)
+        + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) + Rules.ForkLuck.TakeLuck(w, c, Rules.ForkLuck.Check) : 0);
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>
     public static bool DropsWeaponToAvoidFall(Creature tripper) =>
@@ -482,5 +517,5 @@ public static class ForkClassRules
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
-        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
+        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters) || SoulbowRules.NoShotProvocation(w, shooter, weapon);
 }

@@ -30,6 +30,7 @@ public static class LevelApplier
     /// </summary>
     public static int HitPointsForLevel(World w, int newCharacterLevel, int die, bool alwaysMax, Random rng)
     {
+        if (die <= 0) return 0;
         if (alwaysMax || newCharacterLevel <= Ruleset.Int(w, "MIN_LEVEL_FOR_MAX_HP", 3)) return die;
         int low = Math.Max(1, die / 2);
         return low + rng.Next(die - low + 1);
@@ -50,7 +51,8 @@ public static class LevelApplier
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
-        if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = ch.Domain2; }
+        Rules.ForkExtraCasterLevels.MoveToSorcerer(w, c);
+        if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = plan.DomainCount == 1 ? -1 : ch.Domain2; }
         if (cc.Level == 1 && plan.PickSchool)
         {
             cc.School = ch.School;
@@ -75,6 +77,7 @@ public static class LevelApplier
         // creature had already (nwserver nwnx_creature_levels: a rogue level lists Light Armour Proficiency again).
         var listed = ch.Feats.Concat(plan.AllGrantedFeats).Distinct().ToList();
         c.Feats.AddRange(gained);
+        GreatAbilities.Gain(c, gained);
 
         var learnt = new Dictionary<int, List<int>>();
         foreach (var pick in plan.Spells.Where(p => p.Class == cls))
@@ -83,11 +86,19 @@ public static class LevelApplier
             foreach (var (lvl, list) in pick.Granted) Learn(into, lvl, list);
             foreach (var (lvl, list) in ch.Spells) Learn(into, lvl, list.Where(sp => pick.Choices.GetValueOrDefault(lvl)?.Contains(sp) == true));
         }
+        // 自发施法换法术（术士等）：忘掉一个、学会同环的另一个；忘掉的记账，免得 PRC 的旧数据合并回来
+        int swapLevel = -1;
+        if (plan.CanSwapSpells && ch.SpellSwapForget >= 0 && ch.SpellSwapLearn >= 0)
+            swapLevel = Rules.SpontaneousLearning.ApplySwap(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn);
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
+        // Extra spells known from a filtered list and extra slots at chosen levels (fork_spellpick, fork_extraslot).
+        ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
+
         Rules.ManeuverFeats.Migrate(w, c);
+        Combat.SoulknifeRules.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
@@ -95,6 +106,7 @@ public static class LevelApplier
             {
                 if (cc.KnownSpells[lvl].Contains(sp)) continue;
                 cc.KnownSpells[lvl].Add(sp);
+                Rules.SpontaneousLearning.ClearForgotten(c, cc.Class, sp);
                 (learnt.TryGetValue(lvl, out var l) ? l : learnt[lvl] = new List<int>()).Add(sp);
             }
         }
@@ -122,12 +134,13 @@ public static class LevelApplier
             t.SetString("CompanionName", c.CompanionName);
         }
 
-        int hd = hitDie ?? HitPointsForLevel(w, level, ProgressionRules.HitDie(w, cls), opts.AlwaysMaxHitPoints, opts.Random);
+        int hd = hitDie ?? HitPointsForLevel(w, level, plan.HitDie, opts.AlwaysMaxHitPoints, opts.Random);
         c.BaseHitPoints += hd;
         SetShort(t, "HitPoints", c.BaseHitPoints);
         SetWord(t, "SkillPoints", Math.Max(0, plan.SkillPointsLeft));
 
         // Level history, laid out as the original writes it.
+        GffStruct? entry = null;
         var history = t.GetList("LvlStatList");
         if (!t.Has("LvlStatList")) t.SetList("LvlStatList", history);
         if (history.Count == level - 1)
@@ -139,13 +152,34 @@ public static class LevelApplier
             e.SetByte("EpicLevel", level > 20 ? 1 : 0);
             foreach (var (lvl, list) in learnt.OrderBy(k => k.Key))
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
+            // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
+            if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
+            if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);
+            // 学进别的职业（进阶职业推高本职）：降级时要从那个职业拿掉
+            if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.LearnInto >= 0) is { } learnPick && learnt.Count > 0)
+                e.SetInt("OwLearnInto", learnPick.LearnInto);
+            // 换法术：原版的 KnownRemoveList 记忘掉的；换进来的单独记，不进 KnownList（合法性检查重放时不当新学的）
+            if (swapLevel >= 0)
+            {
+                e.SetList($"KnownRemoveList{swapLevel}", new List<GffStruct> { new GffStruct().SetWord("Spell", ch.SpellSwapForget) });
+                e.SetInt("OwSpSwapClass", plan.SpellSwapClass);
+                e.SetInt("OwSpSwapLevel", swapLevel);
+                e.SetInt("OwSpSwapForget", ch.SpellSwapForget);
+                e.SetInt("OwSpSwapLearn", ch.SpellSwapLearn);
+            }
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
+            GreatAbilities.Mark(e);
             history.Add(e);
+            entry = e;
+            foreach (var k in c.Classes) k.CastAdvance = null;
         }
 
+        int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
+        ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
         CreatureRules.SyncHitPoints(w, c);
+        Combat.ForkStack.LevelGained(w, c);
         w.MarkChanged(c);
         return hd;
     }

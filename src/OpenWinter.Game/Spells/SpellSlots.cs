@@ -28,7 +28,11 @@ public sealed class SpellSlot
     public int CasterLevel;
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
+    /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
+    public int Augment2, Choice, Amount;
     public string? Script;
+    /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
+    public int Options, Overchannel;
 }
 
 /// <summary>
@@ -68,6 +72,10 @@ public static partial class SpellSlots
         int cl = CreatureRules.CasterLevel(w, c, cls);
         float mult = w.Resources.TwoDA("classes").GetFloat(cls, "CLMultiplier", 1f);
         if (mult > 0 && Math.Abs(mult - 1f) > 1e-4f) cl = Math.Max(1, (int)(cl * mult));
+        // classes.2da ForkCasterOthers N: adds 1/N of the creature's other casting classes' caster levels (Apostle of Peace: half).
+        if (cl > 0 && w.Resources.TwoDA("classes").GetInt(cls, "ForkCasterOthers") is int div and > 0)
+            cl += c.Classes.Where(k => k.Class != cls && k.Level > 0 && CreatureRules.IsSpellCaster(w, k.Class))
+                .Sum(k => CreatureRules.CasterLevel(w, c, k.Class)) / div;
         cl += Combat.AntiPaladinRules.KnellCasterLevel(c);
         // Script adjustments (NWNX_Creature caster level): an override replaces it, a modifier adds to it.
         if (c.Overrides is { } o)
@@ -109,6 +117,9 @@ public static partial class SpellSlots
                 return slot;
             }
         }
+        // A creature treated as having a manifesting class it has no levels in (gem dragons).
+        if (Rules.ForkPsionics.AsClass(w, c) is int lent && lent != NwRules.ClassInvalid && (cls < 0 || cls == lent) && meta is MetaAny or NwRules.MetaNone
+            && CreatureRules.ClassIndex(c, lent) < 0 && Rules.ForkPsionics.FindPowerOf(w, c, lent, spell) is { } lentPower) return lentPower;
         return cls < 0 ? FindAbility(c, spell) : null;
     }
 
@@ -177,9 +188,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            var domains = w.Resources.TwoDA("domains");
-            if (!new[] { cc.Domain1, cc.Domain2 }.Any(d => d >= 0
-                && domains.GetInt(d, $"Level_{domainLevel}", -1) == spell)) return null;
+            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;

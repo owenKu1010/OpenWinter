@@ -21,7 +21,7 @@ public static class ItemPropertyVersus
     public static bool Applies(World w, ItemProperty ip, GameObject? versus, int damageType = 0) => ip.Type switch
     {
         AcVsAlignGroup or EnhancementVsAlignGroup or DamageVsAlignGroup or AttackVsAlignGroup => AlignGroup(ip.SubType, versus),
-        AcVsRace or EnhancementVsRace or DamageVsRace or AttackVsRace => versus is Creature c && c.IsRace(ip.SubType),
+        AcVsRace or EnhancementVsRace or DamageVsRace or AttackVsRace => versus is Creature c && c.CountsAsRace(ip.SubType),
         AcVsAlign or EnhancementVsAlign or DamageVsAlign or AttackVsAlign => SpecificAlignment(ip.SubType, versus),
         AcVsDamageType => (ItemPropertyRules.DamageTypeBits(ip.SubType) & damageType) != 0,
         _ => true,

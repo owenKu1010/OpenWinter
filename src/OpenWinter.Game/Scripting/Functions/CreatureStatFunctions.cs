@@ -220,9 +220,10 @@ static class CreatureStatFunctions
 
     // The Bard Song and Curse Song scripts read the bard levels here: a Minstrel of the Edge's levels count toward them.
     [NwFunc("GetLevelByClass")] static object? LevelByClass(Call c) => Cr(c, 1) is not { } cr ? 0
-        : CreatureRules.ClassLevel(cr, c.I(0)) + (c.I(0) == NwRules.ClassBard ? Combat.MinstrelEdgeRules.SongLevels(c.World, cr, c.Thread.Program.Name) : 0);
+        : CreatureRules.ClassLevel(cr, c.I(0)) + Combat.ForkStack.ScriptLevels(cr, c.I(0))
+          + (c.I(0) == NwRules.ClassBard ? Combat.MinstrelEdgeRules.SongLevels(c.World, cr, c.Thread.Program.Name) : 0);
 
-    [NwFunc("GetRacialType")] static object? Race(Call c) => Cr(c, 0) is { } cr ? (int)cr.Race : NwRules.RacialTypeInvalid;
+    [NwFunc("GetRacialType")] static object? Race(Call c) => Cr(c, 0) is { } cr ? Combat.ForkStack.ScriptRace(cr) : NwRules.RacialTypeInvalid;
 
     [NwFunc("GetIsPlayableRacialType")]
     static object? Playable(Call c) =>

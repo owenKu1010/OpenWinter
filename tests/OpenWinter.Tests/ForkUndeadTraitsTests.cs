@@ -1,0 +1,87 @@
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>接口 222: undead traits as an effect (Stygian Veil).</summary>
+public class ForkUndeadTraitsTests
+{
+    static (World W, Creature Pc) Make()
+    {
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var w = new World(rm);
+        w.Register(w.Module);
+        var area = new OpenWinter.Game.Areas.AreaLoader(w).Load("m0q1b");
+        w.Areas.Add(area);
+        var pc = new Creature { RulesInitialised = true, CurrentHitPoints = 30, MaxHitPoints = 30, BaseHitPoints = 30, Race = 6 };
+        for (int i = 0; i < 6; i++) pc.Abilities[i] = 10;
+        pc.Abilities[NwRules.AbilityCon] = 18;
+        pc.Classes.Add(new CreatureClass { Class = 4, Level = 2 });
+        w.AddToArea(pc, area, new(30, 15, 0), 0, exact: true, enterEvent: false);
+        return (w, pc);
+    }
+
+    [DataFact]
+    public void TheTraitsComeAndGoWithTheEffect()
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        int maxBefore = CreatureRules.MaxHitPoints(w, pc);
+        Assert.False(ForkFatigue.Immune(pc));
+        Assert.True(SwimmingSystem.Breathes(pc));
+        var veil = ForkUndeadTraits.Make(w, 0);
+        fx.Apply(veil, k.Temporary, pc, 60);
+        Assert.Equal(CreatureRules.SaveImmune, CreatureRules.RollSave(w, pc, NwRules.SaveFort, 30, random: _ => 0));
+        Assert.Equal(CreatureRules.SaveFailed, CreatureRules.RollSave(w, pc, NwRules.SaveWill, 30, random: _ => 0));
+        Assert.True(ForkFatigue.Immune(pc));
+        Assert.False(SwimmingSystem.Breathes(pc));
+        Nonlethal.Add(w, pc, 5);
+        Assert.Equal(0, Nonlethal.Of(pc));
+        Assert.Equal(maxBefore - 2 * 4, CreatureRules.MaxHitPoints(w, pc));        // Con 18 gave +4 a level
+        fx.Remove(pc, pc.Effects.Single());
+        Assert.Equal(maxBefore, CreatureRules.MaxHitPoints(w, pc));
+        Assert.True(ForkFatigue.Immune(pc) == false && SwimmingSystem.Breathes(pc));
+    }
+
+    [DataFact]
+    public void OnlyThePartsAskedFor()
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(ForkUndeadTraits.Make(w, ForkUndeadTraits.NoBreath | ForkUndeadTraits.Fatigue), k.Temporary, pc, 60);
+        Assert.True(ForkFatigue.Immune(pc));
+        Assert.False(SwimmingSystem.Breathes(pc));
+        Assert.Equal(CreatureRules.SaveFailed, CreatureRules.RollSave(w, pc, NwRules.SaveFort, 30, random: _ => 0));
+        Nonlethal.Add(w, pc, 5);
+        Assert.Equal(5, Nonlethal.Of(pc));
+    }
+
+    [DataFact]
+    public void HealingHurtsAndNegativeEnergyHeals()
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        fx.Apply(ForkUndeadTraits.Make(w, ForkUndeadTraits.Inversion), k.Temporary, pc, 60);
+        pc.CurrentHitPoints = 20;
+        var heal = new Effect { Type = k.Heal, SpellId = 31 };
+        heal.Ints[0] = 5;
+        fx.Apply(heal, k.Instant, pc, 0);
+        Assert.Equal(15, pc.CurrentHitPoints);
+        var inflict = new Effect { Type = k.Damage, SpellId = 431 };
+        inflict.Ints[0] = 4;
+        inflict.Ints[1] = 512;
+        fx.Apply(inflict, k.Instant, pc, 0);
+        Assert.Equal(19, pc.CurrentHitPoints);
+        var fire = new Effect { Type = k.Damage, SpellId = 10 };
+        fire.Ints[0] = 4;
+        fire.Ints[1] = 256;
+        fx.Apply(fire, k.Instant, pc, 0);
+        Assert.Equal(15, pc.CurrentHitPoints);
+    }
+}

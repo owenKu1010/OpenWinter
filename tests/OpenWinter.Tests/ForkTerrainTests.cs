@@ -74,6 +74,40 @@ public class ForkTerrainTests
     }
 
     [DataFact]
+    public void AScriptLaysDownAndTakesAwayPatchesOfGround()
+    {
+        var w = Make();
+        var a = new Area { Tileset = "ttf01" };
+        Vector3 inside = new(12, 12, 0), far = new(30, 30, 0);
+        int mud = ForkTerrain.AddPatch(a, new Vector2(12, 12), 3f, 1);
+        Assert.Equal(1, mud);
+        Assert.Equal(1, ForkTerrain.Difficulty(w, a, inside));
+        Assert.Equal(0, ForkTerrain.Difficulty(w, a, far));
+        int bog = ForkTerrain.AddPatch(a, new Vector2(14, 14), new Vector2(10, 10), 2);   // corners in any order
+        Assert.Equal(2, bog);
+        Assert.Equal(2, ForkTerrain.Difficulty(w, a, inside));
+        Assert.Equal(0, ForkTerrain.AddPatch(a, new Vector2(1, 1), 0f, 1));
+        Assert.Equal(0, ForkTerrain.AddPatch(a, new Vector2(1, 1), 2f, 0));
+        // It is the area's own variable, so a save keeps it: read back from the text alone.
+        var copy = new Area { Tileset = "ttf01" };
+        copy.Locals.Strings[ForkTerrain.PatchLocal] = a.Locals.Strings[ForkTerrain.PatchLocal] + ";nonsense;9,c,x,1,1,1";
+        Assert.Equal(2, ForkTerrain.Patches(copy).Length);
+        Assert.Equal(2, ForkTerrain.Difficulty(w, copy, inside));
+        Assert.Equal(1, ForkTerrain.RemovePatch(a, bog));
+        Assert.Equal(1, ForkTerrain.Difficulty(w, a, inside));
+        // A path through difficult land.
+        a.Locals.Ints["OW_DIFFICULT"] = 1;
+        Assert.Equal(1, ForkTerrain.Difficulty(w, a, far));
+        ForkTerrain.AddPatch(a, new Vector2(30, 30), 2f, -1);
+        Assert.Equal(0, ForkTerrain.Difficulty(w, a, far));
+        Assert.Equal(2, ForkTerrain.RemovePatch(a, 0));
+        Assert.False(a.Locals.Strings.ContainsKey(ForkTerrain.PatchLocal));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        ForkTerrain.AddPatch(a, new Vector2(12, 12), 3f, 2);
+        Assert.Equal(0, ForkTerrain.Difficulty(w, a, inside));
+    }
+
+    [DataFact]
     public void OnlyMarkedGroundIsDifficultAndTheWorstTriggerCounts()
     {
         var w = Make();
@@ -136,5 +170,29 @@ public class ForkTerrainTests
         Classic(w);
         Assert.False(ForkTerrain.Crosses(w, pc, start + new Vector3(6, 0, 0)));
         Assert.True(FiveFootStep.Take(w, pc, start + new Vector3(3, 0, 0)));          // classic rules know no such ground
+    }
+
+    [DataFact]
+    public void WoodlandStrideWalksThroughUndergrowthButNotBogOrSnow()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Druid");
+        var w = f.Server.World; var pc = session.Creature!;
+        float open = Movement.MaxSpeed(w, pc, out _);
+        var area = pc.Area!;
+        area.Locals.Strings["OW_TERRAIN"] = "forest";
+        area.Locals.Ints["OW_DIFFICULT"] = 1;
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);
+        int stride = w.Resources.TwoDA("feat").Find("LABEL", ForkTerrain.StrideFeat);
+        Assert.True(stride >= 0);
+        pc.Feats.Add(stride);
+        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);                      // undergrowth in a forest
+        area.Locals.Ints["OW_UNDERGROWTH"] = -1;
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);                  // a bog in the forest
+        area.Locals.Strings["OW_TERRAIN"] = "plains";
+        area.Locals.Ints["OW_UNDERGROWTH"] = 1;
+        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);                      // marked undergrowth anywhere
+        area.Locals.Ints.Remove("OW_UNDERGROWTH");
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);                  // plains: not undergrowth
     }
 }

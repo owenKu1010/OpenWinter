@@ -13,6 +13,11 @@ public sealed record SubChoice(int Id, string Name, string Icon, int TargetType)
 public sealed record FeatAbility(int Feat, string Name, string Icon, int Uses, int Max, int TargetType, bool Hostile, int Master,
     string MasterName, string MasterIcon, SubChoice[] Subs)
 {
+    /// <summary>A switch feat that is on now (a war chanter's song, a Sudden feat, Flurry of Strikes...).</summary>
+    public bool On { get; init; }
+    /// <summary>How a switch feat stands ("Singing: {0} listeners"), with <see cref="StateArgs"/>; "" for other feats.</summary>
+    public string State { get; init; } = "";
+    public string[] StateArgs { get; init; } = [];
     public bool Unlimited => Max < 0;
     public bool Ready => Unlimited || Uses > 0;
 }
@@ -38,6 +43,19 @@ public sealed class AbilityBook
     public List<ItemAbility> Items { get; private set; } = new();
     public List<BookSpell> Spells { get; private set; } = new();
     public uint SpellbookLoadedFor { get; private set; }
+    /// <summary>
+    /// A spellthief's stolen spells held now (the spellbook's "stolen"): <c>Sub</c> is the server's sub for that one
+    /// theft. A bar slot keeps <see cref="StolenSlots.BySpell"/> + spell number instead, so it works again whenever the
+    /// same spell is stolen; <see cref="StolenFor"/> turns it back into the held theft when it is used.
+    /// </summary>
+    public List<HeldStolen> Stolen { get; private set; } = new();
+    public int StolenFeat { get; private set; } = -1;
+    public HeldStolen? StolenFor(int spell) => StolenSlots.Pick(Stolen, spell);
+    /// <summary>Metamagic the spellbook arms before a cast (the book's "arm"): Sudden feats, Instant Metamagic and what it holds now.</summary>
+    public List<ArmSudden> ArmSudden { get; private set; } = new();
+    public List<ArmInstant> ArmInstant { get; private set; } = new();
+    public int InstantSub { get; private set; }
+    public string InstantName { get; private set; } = "";
     /// <summary>The controlled creature is polymorphed: its class spells are greyed out and can't be cast.</summary>
     public bool Polymorphed { get; private set; }
     /// <summary>The form's abilities (polymorph.2da SPELL1-3, -1 when empty) the radial's Cast Spell wedge offers.</summary>
@@ -191,7 +209,12 @@ public sealed class AbilityBook
         Feats = d.GetProperty("feats").EnumerateArray().Select(f => new FeatAbility(
             f.GetProperty("feat").GetInt32(), Str(f, "name"), Str(f, "icon"), f.GetProperty("uses").GetInt32(), f.GetProperty("max").GetInt32(),
             f.GetProperty("targetType").GetInt32(), f.GetProperty("hostile").GetBoolean(), f.GetProperty("master").GetInt32(),
-            Str(f, "masterName"), Str(f, "masterIcon"), Subs(f))).ToList();
+            Str(f, "masterName"), Str(f, "masterIcon"), Subs(f))
+        {
+            On = f.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True,
+            State = Str(f, "state"),
+            StateArgs = f.TryGetProperty("stateArgs", out var sa) && sa.ValueKind == JsonValueKind.Array ? sa.EnumerateArray().Select(x => x.GetString() ?? "").ToArray() : [],
+        }).ToList();
         Modes = d.GetProperty("modes").EnumerateArray().Select(x => new ModeAbility(
             x.GetProperty("mode").GetInt32(), Str(x, "name"), Str(x, "icon"), x.GetProperty("on").GetBoolean(), x.GetProperty("feat").GetInt32(),
             x.GetProperty("combat").GetBoolean())).ToList();
@@ -243,6 +266,17 @@ public sealed class AbilityBook
         Polymorphed = d.TryGetProperty("polymorphed", out var poly) && poly.ValueKind == JsonValueKind.True;
         FormAbilities = d.TryGetProperty("formAbilities", out var form) && form.ValueKind == JsonValueKind.Array
             ? form.EnumerateArray().Select(x => x.GetInt32()).ToArray() : [];
+        var stolen = new List<HeldStolen>();
+        StolenFeat = -1;
+        if (d.TryGetProperty("stolen", out var st) && st.ValueKind == JsonValueKind.Object)
+        {
+            StolenFeat = st.GetProperty("feat").GetInt32();
+            foreach (var x in st.GetProperty("spells").EnumerateArray())
+                stolen.Add(new HeldStolen(x.GetProperty("spell").GetInt32(), x.GetProperty("sub").GetInt32(), x.GetProperty("level").GetInt32(),
+                    x.TryGetProperty("sla", out var sla) && sla.ValueKind == JsonValueKind.True));
+        }
+        Stolen = stolen;
+        (ArmSudden, ArmInstant, InstantSub, InstantName) = ArmSlots.Read(d);
         SpellbookLoadedFor = Session.ControlledId;
         Changed?.Invoke();
     }
@@ -272,7 +306,7 @@ public sealed class BarSlot : OpenWinter.Content.QuickbarSlot
         var d = new Godot.Collections.Dictionary { ["kind"] = Kind };
         switch (Kind)
         {
-            case "spell": d["spell"] = Id; d["class"] = Class; d["meta"] = Meta; break;
+            case "spell": d["spell"] = Id; d["class"] = Class; d["meta"] = Meta; if (ArmSlots.Is(Arg)) d["arg"] = Arg; break;
             case "item":
                 d["item"] = (long)Item; d["prop"] = Prop; d["name"] = Name;
                 d["paired"] = Paired; d["secondaryItem"] = (long)SecondaryItem;
@@ -307,7 +341,7 @@ public sealed class BarSlot : OpenWinter.Content.QuickbarSlot
         var s = new BarSlot { Kind = kind };
         switch (kind)
         {
-            case "spell": s.Id = I("spell", -1); s.Class = I("class", -1); s.Meta = I("meta", 255); break;
+            case "spell": s.Id = I("spell", -1); s.Class = I("class", -1); s.Meta = I("meta", 255); if (ArmSlots.Is(S("arg"))) s.Arg = S("arg"); break;
             case "item":
                 s.Item = d.ContainsKey("item") ? (uint)d["item"].AsInt64() : 0; s.Prop = I("prop", -1); s.Name = S("name");
                 s.Paired = d.ContainsKey("paired") && d["paired"].AsBool();
@@ -404,19 +438,38 @@ public sealed class AbilityUser
             {
                 // Polymorphed, the original's greyed spell slots do nothing (visual scene polymorphpc: F4).
                 if (Book.Polymorphed && s.Class != 255) return;
+                // A slot that arms Sudden / Instant metamagic first: refuse it up front when a feat has no uses left,
+                // and send the feats right before the cast (a cancelled target spends nothing).
+                var armPlan = ArmSlots.Plan(s.Arg, Book.ArmSudden, Book.ArmInstant, Book.InstantSub);
+                if (ArmSlots.Is(s.Arg) && armPlan.NoUses is { } noUses) { Feedback?.Invoke(UiLanguage.F("No uses of {0} left.", noUses)); return; }
+                void Arm() { foreach (var (feat, sub) in armPlan.Send) Session.Request("use-feat", new { feat, sub, target = (long)Session.ControlledId }); }
                 if (target != null)
+                {
+                    Arm();
                     Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, target = target.ObjectId, form = s.Arg == "form" });
+                }
                 else
                 {
                     var info = Casting.Info.GetValueOrDefault(s.Id);
                     if (Casting.ShowsAoeCursor(s.Id)) Casting.ShowAoeFor(s.Id);
                     Aim(info?.TargetType ?? TargetSelf, null, info?.Name ?? "the spell", (t, pos) =>
                     {
+                        Arm();
                         if (pos is { } p) Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, pos = new[] { p.X, p.Y, p.Z }, form = s.Arg == "form" });
                         else if (t is { } id) Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, target = id, form = s.Arg == "form" });
                         else Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, form = s.Arg == "form" });
                     }, ground: ground);
                 }
+                break;
+            }
+            case "feat" when StolenSlots.Is(s.Sub):
+            {
+                int spell = StolenSlots.Spell(s.Sub);
+                var info = Casting.Info.GetValueOrDefault(spell);
+                string name = info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {spell}";
+                if (Book.StolenFor(spell) is not { } held) { Feedback?.Invoke(UiLanguage.F("You hold no stolen {0}.", name)); return; }
+                if (Casting.ShowsAoeCursor(spell)) Casting.ShowAoeFor(spell);
+                Aim(info?.TargetType ?? TargetSelf, target, name, (t, pos) => Session.Request("use-feat", Args(new() { ["feat"] = s.Id, ["sub"] = held.Sub }, t, pos)), ground: ground);
                 break;
             }
             case "feat":
@@ -512,6 +565,18 @@ public sealed class AbilityUser
         }
     }
 
+    /// <summary>
+    /// Uses a feat with a number for its script (use-feat's "arg", the local OW_UI_ARG on the user): a status row's button, or a
+    /// class's own menu (how many points, which dragon, which weapon). <paramref name="aim"/>: 0 none, 1 a creature, 2 a place
+    /// (the status channel's target); -1 aims as the feat itself does.
+    /// </summary>
+    public void UseFeatArg(int feat, int sub, int arg, int aim = -1)
+    {
+        var f = Book.Feat(feat);
+        int types = aim switch { 0 => TargetSelf, 1 => TargetCreature, 2 => TargetGround, _ => f?.TargetType ?? TargetSelf };
+        Aim(types, null, f?.Name ?? "the feat", (t, pos) => Session.Request("use-feat", Args(new() { ["feat"] = feat, ["sub"] = sub, ["arg"] = arg }, t, pos)));
+    }
+
     static Dictionary<string, object> Args(Dictionary<string, object> d, uint? target, System.Numerics.Vector3? pos)
     {
         if (pos is { } p) d["pos"] = new[] { p.X, p.Y, p.Z };
@@ -585,10 +650,29 @@ public sealed class AbilityUser
                 var info = Casting.Info.GetValueOrDefault(s.Id);
                 var counts = Book.SpellUses(s.Id, s.Class, s.Meta);
                 string cls = Book.ClassNames.GetValueOrDefault(s.Class, "");
-                return new SlotLook(info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {s.Id}", info?.Icon is { Length: > 0 } ic ? [ic] : [], "magic",
-                    counts.Badge, false, counts.Usable && !(Book.Polymorphed && s.Class != 255), cls.Length > 0 ? UiLanguage.F("{0} spell", cls) : "Spell",
+                string spellName = info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {s.Id}";
+                // A slot that arms Sudden / Instant metamagic first says so in its name, and greys out when one has no uses left.
+                string? noUses = null;
+                if (ArmSlots.Is(s.Arg))
+                {
+                    var arms = ArmSlots.Names(s.Arg, Book.ArmSudden, Book.ArmInstant);
+                    if (arms.Count > 0) spellName = string.Join("·", arms.Select(UiLanguage.T)) + " " + spellName;
+                    noUses = ArmSlots.Plan(s.Arg, Book.ArmSudden, Book.ArmInstant, Book.InstantSub).NoUses;
+                }
+                return new SlotLook(spellName, info?.Icon is { Length: > 0 } ic ? [ic] : [], "magic",
+                    counts.Badge, false, counts.Usable && noUses == null && !(Book.Polymorphed && s.Class != 255), cls.Length > 0 ? UiLanguage.F("{0} spell", cls) : "Spell",
                     Book.Polymorphed && s.Class != 255 ? "You cannot cast spells while polymorphed."
+                        : noUses != null ? UiLanguage.F("No uses of {0} left.", noUses)
                         : counts.Loaded ? UiLanguage.F("{0} of {1} ready", counts.Ready, counts.Total) : "");
+            }
+            case "feat" when StolenSlots.Is(s.Sub):
+            {
+                int spell = StolenSlots.Spell(s.Sub);
+                var info = Casting.Info.GetValueOrDefault(spell);
+                var held = Book.StolenFor(spell);
+                return new SlotLook(info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {spell}", info?.Icon is { Length: > 0 } ic ? [ic] : [], "magic",
+                    -1, false, held != null, "Stolen spells",
+                    held is { Sla: true } ? "spell-like ability" : held is { } h ? UiLanguage.F("level {0} spell", h.Level) : "You hold no stolen copy of this spell");
             }
             case "feat":
             {
@@ -597,8 +681,10 @@ public sealed class AbilityUser
                     var sub = s.Sub != 0 ? f.Subs.FirstOrDefault(x => x.Id == s.Sub) : null;
                     string name = sub != null ? $"{f.Name}: {sub.Name}" : f.Name;
                     string icon = sub?.Icon is { Length: > 0 } si ? si : f.Icon;
-                    return new SlotLook(name, [icon], "feat", f.Unlimited ? -1 : f.Uses, false, f.Ready, "Feat",
-                        f.Unlimited ? "" : UiLanguage.F("{0} uses left today", f.Uses));
+                    string uses = f.Unlimited ? "" : UiLanguage.F("{0} uses left today", f.Uses);
+                    string state = f.State.Length > 0 ? UiLanguage.F(f.State, f.StateArgs) : "";
+                    return new SlotLook(name, [icon], "feat", f.Unlimited ? -1 : f.Uses, f.On, f.Ready || f.On, "Feat",
+                        state.Length > 0 && uses.Length > 0 ? state + "  ·  " + uses : state + uses);
                 }
                 if (Book.Modes.FirstOrDefault(m => m.Feat == s.Id) is { } mf)
                     return new SlotLook(mf.Name, [mf.Icon], BarCatalog.ModeGlyph(mf.Mode), -1, mf.On, true, "Mode", mf.On ? "On" : "Off");

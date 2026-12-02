@@ -217,6 +217,7 @@ public class ProgressionTests
         var result = CharacterFactory.Build(w, Spec(w, race, cls));
         Assert.True(result.Ok, string.Join("; ", result.Errors));
         var pc = Load(w, result.Bic!);
+        pc.Player = new PlayerSession { Connection = Net.LoopbackConnection.CreatePair().Item1, Creature = pc }; // only a player's level fires OnPlayerLevelUp
         w.Register(pc);
         return new Fixture { World = w, Pc = pc };
     }
@@ -236,6 +237,38 @@ public class ProgressionTests
         Assert.Contains(LevelUpRequests.LevelUp(w, c, ch), e => e.Code == "skills");
         Assert.Equal(1, c.TotalLevel);
         Assert.All(skills, sk => Assert.Equal(1, c.Skills[sk]));
+    }
+
+    [DataFact]
+    public void AnOldCharactersShortSkillListGrowsWhenItBuysASkillAddedAtTheEndOfTheTable()
+    {
+        // Request 206: skills.2da gets a row past the ones an old saved character has (Sense Motive after the 60).
+        var f = LevelFixture();
+        var w = f.World;
+        var c = f.Pc;
+        var skills = w.Resources.TwoDA("skills");
+        int row = skills.RowCount;
+        string raw = System.Text.Encoding.ASCII.GetString(w.Resources.Read("skills", ResType.TwoDA)!).TrimEnd();
+        string Line(int r, Func<string, string> cell) => "\r\n" + r + " " + string.Join(" ", skills.Columns.Select(cell));
+        var source = new MemorySource("addedskill");
+        source.Set(ResKey.Of("skills", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(raw + Line(row, col => col switch
+        {
+            "Label" => "SenseMotive", "Name" => "0", "KeyAbility" => "WIS", "Untrained" => "1", "AllClassesCanUse" => "1",
+            "ArmorCheckPenalty" or "HostileSkill" or "Constant" => "0", _ => "****",
+        }) + "\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.Invalidate(ResKey.Of("skills", ResType.TwoDA));
+        Assert.Equal(row + 1, w.Resources.TwoDA("skills").RowCount);
+        Array.Resize(ref c.Skills, row);                                                     // the old, shorter list
+
+        c.Experience = CreatureRules.XPForLevel(w, 2);
+        var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 });
+        ch.Skills.Clear();
+        ch.Skills[row] = 1;
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+        Assert.Equal(2, c.TotalLevel);
+        Assert.Equal(row + 1, c.Skills.Length);
+        Assert.Equal(1, c.Skills[row]);
     }
 
     [DataFact]
@@ -384,6 +417,98 @@ public class ProgressionTests
         errors = ProgressionRules.PrerequisiteErrors(w, c, shadowdancer).Select(e => e.Message).ToList();
         Assert.Single(errors);
         Assert.Contains("Reflex", errors[0]);
+    }
+
+    /// <summary>A fighter of level 21 with Great Strength I, taken at that level, through the level-up itself.</summary>
+    static Creature GreatStrength(World w, Creature c)
+    {
+        c.Experience = CreatureRules.XPForLevel(w, 21);
+        while (c.TotalLevel < 20) Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 });
+        ch.Feats[0] = GreatStrengthI;
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+        Assert.Contains(GreatStrengthI, c.Feats);
+        return c;
+    }
+
+    const int GreatStrengthI = 814;
+
+    [DataFact]
+    public void GreatAbilityFeatsRaiseTheScore()
+    {
+        var f = LevelFixture();
+        var w = f.World;
+        var c = f.Pc;
+        c.Experience = CreatureRules.XPForLevel(w, 20);
+        while (c.TotalLevel < 20) Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        int str = c.Abilities[0];
+        GreatStrength(w, c);
+        Assert.Equal(str + 1, c.Abilities[0]);
+
+        // Kept by saving, not added again on the next visit, and still legal.
+        var bic = Gff.Read(Gff.Write(ObjectSerializer.CreatureGff(w, c, 0xFFFFFFFF, asCharacter: true), "BIC "));
+        var again = w.Creatures.FromTemplate(bic.DeepClone());
+        Assert.Equal(str + 1, again.Abilities[0]);
+        Assert.False(GreatAbilities.Migrate(w, again));
+        Assert.Equal(str + 1, again.Abilities[0]);
+        Assert.DoesNotContain(LegalCharacterCheck.Check(w, bic), e => e.Code == "abilities");
+
+        // Losing the level loses the point.
+        Assert.True(CreatureRules.RemoveLastLevel(w, again));
+        Assert.Equal(str, again.Abilities[0]);
+    }
+
+    [DataFact]
+    public void CharactersFromBeforeGreatAbilitiesGetTheirPoints()
+    {
+        var f = LevelFixture();
+        var w = f.World;
+        var c = GreatStrength(w, f.Pc);
+        int str = c.Abilities[0];
+        Assert.Equal(1, (int)c.Template.GetList("LvlStatList")[20].GetInt("OW_GreatAbility"));
+
+        // An earlier version's character: no point and no mark.
+        var bic = Gff.Read(Gff.Write(ObjectSerializer.CreatureGff(w, c, 0xFFFFFFFF, asCharacter: true), "BIC "));
+        bic.GetList("LvlStatList")[20].Remove("OW_GreatAbility");
+        var original = w.Creatures.FromTemplate(bic.DeepClone());
+        bic.SetByte("Str", str - 1);
+        var old = w.Creatures.FromTemplate(bic.DeepClone());
+        Assert.True(GreatAbilities.Migrate(w, old));
+        Assert.Equal(str, old.Abilities[0]);
+        Assert.False(GreatAbilities.Migrate(w, old));
+        Assert.Equal(str, old.Abilities[0]);
+
+        // The original's character, whose point is in.
+        Assert.False(GreatAbilities.Migrate(w, original));
+        Assert.Equal(str, original.Abilities[0]);
+
+        // Scores that fit neither way (a rolled character) are left alone.
+        bic.SetByte("Dex", 17);
+        bic.SetByte("Int", 17);
+        var rolled = w.Creatures.FromTemplate(bic.DeepClone());
+        Assert.False(GreatAbilities.Migrate(w, rolled));
+        Assert.Equal(str - 1, rolled.Abilities[0]);
+    }
+
+    [DataFact]
+    public void TheGamesOwnEpicCharactersKeepTheirScores()
+    {
+        var w = NewWorld();
+        int checkedCount = 0;
+        foreach (var path in Directory.GetFiles(Path.Combine(TestData.Config!.GameRoot, "data", "lcv"), "*.bic"))
+        {
+            var bic = Gff.Read(File.ReadAllBytes(path));
+            var template = bic.DeepClone();
+            template.Remove("Equip_ItemList");
+            template.Remove("ItemList");
+            var c = w.Creatures.FromTemplate(template);
+            if (!c.Feats.Any(x => GreatAbilities.Ability(x) >= 0)) continue;
+            var before = (int[])c.Abilities.Clone();
+            Assert.False(GreatAbilities.Migrate(w, c), path);
+            Assert.Equal(before, c.Abilities);
+            checkedCount++;
+        }
+        Assert.True(checkedCount >= 10, $"{checkedCount}");
     }
 
     [DataFact]

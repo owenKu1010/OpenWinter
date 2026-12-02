@@ -13,6 +13,7 @@ public static partial class CreatureRules
         var table = w.Resources.TwoDA("iprp_feats");
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusFeat && table.GetInt(p.SubType, "FeatIndex", -1) is int f && f >= 0) yield return f;
+        foreach (var f in Combat.ForkRogueClassRules.BonusFeats(w, c)) yield return f;
     }
 
     /// <summary>Every feat the creature has, own and bonus, without duplicates.</summary>
@@ -45,6 +46,7 @@ public static partial class CreatureRules
     /// <summary>GetHasFeat: owns the feat and, unless <paramref name="ignoreUses"/>, has a use left.</summary>
     public static bool HasFeat(World w, Creature c, int feat, bool ignoreUses = false)
     {
+        if (ForkRacePact.Lost(w, c, feat)) return false;
         // NWNX_ON_HAS_FEAT (whitelisted by feat, on by default). The original checks once, and when the creature has
         // it twice more while counting its uses; a skip's result stands for the check (nwnx_events_creature).
         if (HasFeatEvent(w, c, feat, out bool skipped) is bool has)
@@ -88,6 +90,7 @@ public static partial class CreatureRules
     public static int MaxFeatUses(World w, Creature c, int feat)
     {
         if (!Combat.ForkClassRules.DomainFeatAllowed(w, c, feat)) return 0;
+        if (Combat.ForkStack.ArmourForbids(w, c, feat)) return 0;
         var feats = w.Resources.TwoDA("feat");
         int f = HighestOwnedFeat(w, c, feat);
         if (f < 0) return 0;
@@ -103,6 +106,7 @@ public static partial class CreatureRules
             case NwRules.FeatTurnUndead:
                 uses = Ruleset.Int(w, "TURN_UNDEAD_BASE_USES_PER_DAY", uses) + AbilityModifier(w, c, NwRules.AbilityCha);
                 if (OwnsFeat(w, c, NwRules.FeatExtraTurning)) uses += Ruleset.Int(w, "FEAT_EXTRA_TURNING_BONUS_TURNS", 6);
+                uses += Combat.HunterOfTheDeadRules.TurningUses(w, c);
                 break;
             case NwRules.FeatStunningFist:
             {
@@ -114,11 +118,13 @@ public static partial class CreatureRules
             }
             case NwRules.FeatBardSongs:
                 if (OwnsFeat(w, c, NwRules.FeatExtraMusic)) uses += Ruleset.Int(w, "EXTRA_MUSIC_BONUS_USES", 4);
+                uses += ForkSongs.BardSongBonus(w, c);   // fork_songpool: other singing classes' levels (PnP)
                 break;
         }
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
         if (uses > 0) uses = Combat.ForkClassRules.LevelUses(w, c, feat, uses);
         if (uses > 0) uses = Combat.AntiPaladinRules.TurnUses(w, c, f, uses);
+        if (uses > 0) uses += ForkFeatLevels.ExtraUses(w, c, feat);
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);
         if (uses > 0) uses = ForkRaceGaps.DailyUses(w, c, f, uses);
         if (uses < 0) return -1;

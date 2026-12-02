@@ -32,6 +32,7 @@ public partial class Main : Node3D
     public MapPanel Map = null!;
     Minimap? _minimap;
     public ExaminePanel Examine = null!;
+    public ClassPanelWindow ClassPanel = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -224,6 +225,7 @@ public partial class Main : Node3D
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
             world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
+            world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             {
                 void Convenience(Preferences.GameSettings s)
@@ -236,6 +238,7 @@ public partial class Main : Node3D
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
                     _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
+                    _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                 }
                 Settings.Changed += Convenience;
@@ -252,6 +255,7 @@ public partial class Main : Node3D
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
+            if (!_args.ContainsKey("load")) world.IncarnumChoice = Settings.Current.Gameplay.IncarnumRules == 1;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -370,9 +374,25 @@ public partial class Main : Node3D
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
+        // The class panel (the dragonkith's dragon, metamagic waiting on the next spell, ...): the server describes it, the
+        // window draws it; the action bar's button appears once there is something to show.
+        ClassPanel = ClassPanelWindow.Create();
+        (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
+        ClassPanel.SelectObject = id => _hudState?.Select(id);
+        ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
+        hud.AddChild(ClassPanel);
+        ClassPanelNotice.Watch(ClassPanel, hud);
+        _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        ActionBar.ClassPanel = ClassPanel;
+        // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
+        hud.Status.User = ClassPanel.User;
+        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(rows, hud.Status.Press);
+        // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
+        _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
+        Spellbook.AddSlotToQuickbar = ActionBar.Add;
         Inventory.Radial = new RadialMenu { Session = _session, Casting = Casting, Examine = Examine.Examine };
         hud.AddChild(Inventory.Radial);
         _session.ControlledChanged += _ =>
@@ -443,6 +463,16 @@ public partial class Main : Node3D
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
                 });
+        // The engine's incarnum (unfinished), next to the rules choice, the same way.
+        if (_server != null)
+            select.Incarnum = new CharacterSelectPanel.TurnBasedChooser(
+                () => _server.World.IncarnumWanted,
+                () => _server.World.IncarnumFixedByModule,
+                on =>
+                {
+                    _server.World.ChooseIncarnum(on);
+                    Settings.Update(s => s.Gameplay.IncarnumRules = on ? 1 : 0);
+                });
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);
@@ -452,6 +482,8 @@ public partial class Main : Node3D
         UI.Classic.Creation.ClassicCreation.Wire(hud, _session, select, chargen, _server != null);
         var levelUp = UI.CharGen.LevelUpWindow.Create(_session);
         hud.AddChild(levelUp);
+        // Spells an earlier version lost: the server offers them again once the player is in the game.
+        hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;
@@ -562,6 +594,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("look", out var look)) _ = Look(look);
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
+        else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);
@@ -891,6 +924,10 @@ public partial class Main : Node3D
         gen.SetRace(1);
         await Wait(0.4);
         await Shot(dir, "02_race");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "02b_race_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Portrait);
         await Wait(1.5);
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
@@ -900,6 +937,10 @@ public partial class Main : Node3D
         gen.SetClass(10);
         await Wait(0.6);
         await Shot(dir, "04_class");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "04b_class_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Alignment);
         gen.SetAlignment(50, 85);
         await Wait(0.4);

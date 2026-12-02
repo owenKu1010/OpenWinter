@@ -37,6 +37,38 @@ public static class ForkBurrow
         public Creature? Below;
     }
 
+    /// <summary>
+    /// Monsters that burrow by their kind (request 57): fork_burrow.2da, columns ResRef (a blueprint, or ****),
+    /// Appearance (an appearance.2da row, or ****), Burrow and Tremor in feet, Hunts (<see cref="HuntsLocal"/>). A row
+    /// answers by blueprint first, then by appearance.
+    /// </summary>
+    public const string Table = "fork_burrow";
+
+    /// <summary>
+    /// A creature the rules play, entering the world under the tabletop rules without a burrow speed of its own, takes its
+    /// kind's from <see cref="Table"/>. Locals a blueprint or a script gave it are kept.
+    /// </summary>
+    public static void FromTable(World w, Creature c)
+    {
+        if (c.Player != null || !ForkClassRules.Pnp(w) || c.Locals.Ints.ContainsKey(CreatureRules.BurrowSpeedLocal)) return;
+        var table = w.Resources.TwoDA(Table);
+        int found = -1;
+        for (int r = 0; r < table.RowCount; r++)
+        {
+            string blueprint = table.Get(r, "ResRef");
+            if (blueprint.Length > 0 && c.ResRef.Length > 0 && blueprint.Equals(c.ResRef, StringComparison.OrdinalIgnoreCase)) { found = r; break; }
+            if (found < 0 && blueprint.Length == 0 && table.GetInt(r, "Appearance", -1) == c.AppearanceType) found = r;
+        }
+        if (found < 0) return;
+        void Give(string local, string column)
+        {
+            if (table.GetInt(found, column, 0) is > 0 and var value && !c.Locals.Ints.ContainsKey(local)) c.Locals.Ints[local] = value;
+        }
+        Give(CreatureRules.BurrowSpeedLocal, "Burrow");
+        Give(TremorLocal, "Tremor");
+        Give(HuntsLocal, "Hunts");
+    }
+
     static readonly ConditionalWeakTable<Creature, State> _states = new();
     static State Of(Creature c) => _states.GetValue(c, _ => new());
 
@@ -63,7 +95,6 @@ public static class ForkBurrow
     // ------------------------------------------------------------------ Fighting under the ground
     /// <summary>How close two burrowers bump into each other (m).</summary>
     const float Touch = 2f;
-    const string BlindsenseLocal = "OW_BLINDSENSE";
 
     /// <summary>One is under the ground and the other is not.</summary>
     public static bool Apart(GameObject a, GameObject b) =>
@@ -78,7 +109,7 @@ public static class ForkBurrow
     {
         if (c.IsDead || c.Area == null || c.Area != under.Area) return false;
         float far = Vector3.Distance(c.Position, under.Position);
-        int feet = Math.Max(c.Locals.Ints.GetValueOrDefault(BlindsenseLocal), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
+        int feet = Math.Max(Math.Max(ForkSenses.Named(c, Society.PerceptionSystem.BlindsenseLocal), Combat.ForkRogueClassRules.Blindsense(c)), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
         return far <= feet * CreatureRules.FeetToMeters || CreatureRules.IsBurrowing(c) && far <= Touch
             || _states.TryGetValue(under, out var s) && s.Below == c || Pinpoints(w, c, under);
     }

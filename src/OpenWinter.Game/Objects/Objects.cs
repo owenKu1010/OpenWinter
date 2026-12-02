@@ -15,7 +15,11 @@ public sealed partial class Creature : GameObject
     /// <summary>Whether the tag of an effect versus a race fits this creature's subtype; null when the tag says nothing (ForkRaceGaps).</summary>
     public Func<Creature, string, bool?>? FitsSubtype;
     /// <summary>Whether rules about race <paramref name="wanted"/> apply: its own row, or the one it descends from.</summary>
-    public bool IsRace(int wanted) => Race == wanted || KinOf?.Invoke(Race) == wanted;
+    public bool IsRace(int wanted) => Race == wanted || KinOf?.Invoke(Race) == wanted || Rules.ForkRaceOverlay.Is(this, wanted);
+    /// <summary>The race row a class or a feat made the creature count as instead of its own (ForkCreatureType), or -1; null: never.</summary>
+    public Func<Creature, int>? TypeRaceOf;
+    /// <summary>Whether what is aimed at race <paramref name="wanted"/> (an effect or a weapon against it, a favoured enemy) meets this creature: its changed type when it has one, else <see cref="IsRace"/>.</summary>
+    public bool CountsAsRace(int wanted) => TypeRaceOf?.Invoke(this) is >= 0 and var now ? now == wanted || KinOf?.Invoke(now) == wanted : IsRace(wanted);
     /// <summary>racialtypes.2da row. A byte in the original's files; the fork's added races go past 255.</summary>
     public ushort Race;
     public ushort[] BodyParts = new ushort[19];
@@ -54,7 +58,15 @@ public sealed partial class Creature : GameObject
     public PlayerSession? Player;
     public PlayerSession? FamiliarController;
     public uint PossessedFamiliar = InvalidId;
-    public bool IsPC => Player != null;
+    /// <summary>
+    /// A player's own character. It stays one while its player drives a companion (party control), and the companion
+    /// being driven is not one. Under familiar possession it is as the original has it: the familiar is, its master is not.
+    /// </summary>
+    public bool IsPC => Player is { } p ? !(p.PartyControl && p.FamiliarMaster is { } own && own != this) : FamiliarController is { PartyControl: true };
+    /// <summary>A connection is driving this creature right now: its input, camera and panels are this creature's.</summary>
+    public bool IsControlled => Player != null;
+    /// <summary>A player's own character or the creature a player is driving: what is told to it reaches a connection, and it moves and acts on a player's orders.</summary>
+    public bool HasPlayer => Player != null || FamiliarController is { PartyControl: true };
     /// <summary>A player character at 0 to -9 hit points: lying down and uncommandable, not yet dead (docs/DEATH_AND_DYING.md).</summary>
     public bool IsDying => IsPC && !IsDead && CurrentHitPoints <= 0;
 
@@ -84,6 +96,8 @@ public sealed partial class Creature : GameObject
 
 public sealed partial class Placeable : GameObject
 {
+    /// <summary>The spell cast that put it down (a glyph), when that cast changes what it does later.</summary>
+    internal Spells.SpellSystem.ImpactCtx? Cast;
     public readonly List<Item> Inventory = new();
     public int TrapFlag, TrapType, TrapDetectDC, TrapDisarmDC, KeyRequired;
     public string KeyName = "";

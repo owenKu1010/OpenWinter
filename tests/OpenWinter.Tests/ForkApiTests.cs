@@ -13,6 +13,7 @@ namespace OpenWinter.Tests;
 /// <summary>OpenWinter's own script interface: asking for it, its script include and its register (docs/FORK_API.md).</summary>
 public class ForkApiTests
 {
+    internal static string RootPath => Root();
     static string Root()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -100,7 +101,7 @@ public class ForkApiTests
     {
         string functions = Regex.Split(Doc, "^## ", RegexOptions.Multiline).Single(s => s.StartsWith("函数"));
         Assert.Contains("BaseWill", OpenWinterPlugin.CreatureInfoNames);
-        foreach (var name in OpenWinterPlugin.CreatureInfoNames.Concat(OpenWinterPlugin.RuleNames).Concat(OpenWinterPlugin.CastInfoNames))
+        foreach (var name in OpenWinterPlugin.CreatureInfoNames.Concat(OpenWinterPlugin.RuleNames).Concat(OpenWinterPlugin.CastInfoNames).Concat(OpenWinterPlugin.ItemSpellInfoNames))
             Assert.Matches($"(?<![A-Za-z]){name}(?![A-Za-z])", functions);
     }
 
