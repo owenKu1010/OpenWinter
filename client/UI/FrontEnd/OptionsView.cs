@@ -467,8 +467,8 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
-        Toggle(UiLanguage.T("Right-click wheel: original style"), UiLanguage.T("On = the right-click menu looks like NWN:EE's own (gui_ra_* art, 8 directions, 56 px disc); off = OpenWinter's own modern wheel (sectors and text labels). The rest of the interface is the same either way."),
-            i.ClassicRadial, v => i.ClassicRadial = v);
+        Choice("Right-click wheel", "Classic is the right-click menu of NWN:EE (its own art, 8 directions, a 56 px disc); Modern is OpenWinter's own wheel (sectors with text labels). Nothing else changes either way; it takes effect at once.",
+            new List<(bool, string)> { (true, "Classic"), (false, "Modern") }, i.ClassicRadial, v => i.ClassicRadial = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
             new[] { 0f, 0.75f, 0.85f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f }.Select(s => (s, s == 0 ? UiLanguage.F("Automatic ({0}%)", auto) : $"{s * 100:0}%")).ToList(),
@@ -527,8 +527,12 @@ public partial class OptionsView : VBoxContainer
         Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
             new List<(int, string)> { (0, UiLanguage.T("NWN classic (advise only)")), (1, UiLanguage.T("PnP (experimental)")) }, i.TurnRules, v => i.TurnRules = v);
         Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T("On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action."), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
-        Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top."),
+        Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top. Classic rules ignore it."),
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);
+        Toggle(UiLanguage.T("Item bonuses do not stack"), UiLanguage.T("3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap."),
+            g.PnpItemNoStack, v => g.PnpItemNoStack = v);
+        Toggle(UiLanguage.T("PnP familiars (3.5)"), UiLanguage.T("On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on)."),
+            g.PnpFamiliars, v => g.PnpFamiliars = v);
         Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T("3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original."),
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
         Toggle(UiLanguage.T("Neutral clerics convert to inflict spells"), UiLanguage.T("PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides."),
@@ -539,6 +543,8 @@ public partial class OptionsView : VBoxContainer
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
         Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules)));
+        Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
@@ -563,7 +569,60 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.DomainSlot, "Domain slot", "On: a cleric keeps one slot of each level for a domain spell. Off: domain spells take any of the level's slots."),
         (Game.PnpRule.Conversion, "Spontaneous conversion", "On: good clerics convert into cures, evil ones into inflict spells, druids into summons, from that level or higher. Off: clerics into both, from the same level only, and druids not at all."),
         (Game.PnpRule.AdamantineFists, "Adamantine fists", "On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons."),
+        (Game.PnpRule.DamageReduction, "Damage reduction", "On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original."),
+        (Game.PnpRule.Maneuvers, "Combat maneuvers", "On: sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules, with what races, feats and monsters add to them. Off: the ones PRC8 has are its own, and the others are not there."),
         (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
+        (Game.PnpRule.SpellRange, "Spell ranges", "On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level."),
+        (Game.PnpRule.SpellSwap, "Spell exchange", "On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells."),
+        (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
+        (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
+        (Game.PnpRule.Flight, "Flight", "On: races and abilities with wings fly by the book: fly speed, maneuverability, tiring, gliding, falling and diving. Off: winged races leap instead, as under the classic rules. Spells and abilities that only lift you off the ground stay either way."),
+        (Game.PnpRule.PlaneTraits, "Plane traits", "On: the planes have their traits: gravity, time, elemental and energy dominance, alignment, and spells enhanced or impeded. Off: every plane plays like the Material Plane. Which plane you are on, and travel between planes, stay either way."),
+        (Game.PnpRule.Aging, "Aging", "On: characters feel their age: at middle age, old age and venerable age the body loses 1, 2 and 3 points of Strength, Dexterity and Constitution and the mind gains 1 of Intelligence, Wisdom and Charisma each time. Off: age is only a number."),
+        (Game.PnpRule.Environment, "Terrain and weather", "On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these."),
+        (Game.PnpRule.Survival, "Hunger, thirst and fatigue", "On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither."),
+        (Game.PnpRule.CraftXp, "Item creation costs XP", "On: making a magic item costs experience, 1/25 of its market price. Off: no experience."),
+        (Game.PnpRule.CraftCasterLevel, "Item creation needs caster level", "On: each creation feat asks a caster level (potions 3rd, wands 5th, staves and rings 12th), and the item's caster level must let you cast the spell. Off: no caster level asked."),
+        (Game.PnpRule.CraftFeat, "Item creation needs the feat", "On: Brew Potion, Scribe Scroll, Craft Wand and the others are needed. Off: anyone can make items."),
+        (Game.PnpRule.CraftGold, "Item creation gold at half price", "On: the raw materials cost half the market price. Off: the whole price."),
+        (Game.PnpRule.CraftTime, "Item creation takes time", "On: a day of work for each 1000 gp of market price. Off: done at once."),
+        // single pieces of Environment, Survival, PlaneTraits and Maneuvers, shown under them
+        (Game.PnpRule.DifficultTerrain, "Difficult ground", "On: rubble, mud, snow, ice and the like cost extra movement and can stop a charge or a 5-foot step. Off: all ground is alike."),
+        (Game.PnpRule.Gravity, "Heavy and light gravity", "On: places marked with heavy or light gravity change movement, rolls, carrying and falls. Off: gravity is normal everywhere."),
+        (Game.PnpRule.ColdAndHeat, "Cold and heat", "On: very cold or hot weather does nonlethal damage to those not protected, up to hypothermia and frostbite. Off: weather temperature harms nobody."),
+        (Game.PnpRule.Sunlight, "Sun, sunburn and glare", "On: the sun can burn the skin, dazzle on snow or sand, and trouble light-sensitive creatures. Off: sunlight does nothing of this."),
+        (Game.PnpRule.ColdWater, "Icy water", "On: swimming in cold weather soaks and chills. Off: cold water is like any other."),
+        (Game.PnpRule.DustStorms, "Dust and sand storms", "On: dust and sand storms hinder breathing and wear down those caught in them. Off: they are only scenery."),
+        (Game.PnpRule.Altitude, "Thin mountain air", "On: high altitude tires those not used to it. Off: height makes no difference."),
+        (Game.PnpRule.HungerAndThirst, "Hunger and thirst", "On: characters must eat and drink, and suffer when they go without. Off: nobody needs food or water."),
+        (Game.PnpRule.Fatigue, "Fatigue and exhaustion", "On: forced exertion and hardship leave characters fatigued or exhausted until they rest. Off: nobody tires."),
+        (Game.PnpRule.PlaneAlignment, "Planar alignment", "On: on aligned planes those of the opposed alignment suffer on Charisma-based dealings. Off: alignment of a plane has no effect on people."),
+        (Game.PnpRule.PlaneEnergy, "Positive and negative dominance", "On: positive-dominant planes heal and overfill, negative-dominant ones drain. Off: neither."),
+        (Game.PnpRule.PlaneMagic, "Magic on the planes", "On: planes can enhance, impede or limit magic. Off: magic works as on the Material Plane."),
+        (Game.PnpRule.PlaneHazards, "Planar hazards", "On: winds, astral hazards, distances of the Spire and other dangers of the planes. Off: none of them."),
+        (Game.PnpRule.PlaneEncounters, "Planar encounters", "On: travellers on the planes can run into what lives there. Off: no such encounters."),
+        (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
+        (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
+        (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),
+        (Game.PnpRule.BullRushAndOverrun, "Bull rush and overrun", "On: both follow the tabletop rules. Off: PRC8's own."),
+        (Game.PnpRule.Charge, "Charge", "On: charging follows the tabletop rules, and others charge you. Off: PRC8's own."),
+        (Game.PnpRule.FightingDefensively, "Fighting defensively and total defense", "On: trade attacks or accuracy for Armor Class. Off: these actions are not there."),
+        (Game.PnpRule.AidAnother, "Aid another", "On: give an ally +2 on attack or Armor Class. Off: the action is not there."),
+        (Game.PnpRule.ShieldBash, "Shield bash", "On: attack with the shield by the tabletop rules. Off: as PRC8 has it, or not there."),
+        (Game.PnpRule.Feint, "Feint", "On: feint in combat by Bluff, so that the foe loses Dexterity to AC. Off: as PRC8 has it, or not there."),
+    ];
+
+    /// <summary>The headings of the sub-rule page and the parts under each, in order; single pieces follow the part they belong to.</summary>
+    static readonly (string Title, Game.PnpRule[] Rules)[] PnpGroups =
+    [
+        ("Characters and growth", [Game.PnpRule.Languages, Game.PnpRule.Familiars, Game.PnpRule.Aging]),
+        ("Combat", [Game.PnpRule.Tumble, Game.PnpRule.FiveFootStep, Game.PnpRule.Maneuvers, Game.PnpRule.Grapple, Game.PnpRule.DamageReduction, Game.PnpRule.AdamantineFists]),
+        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange]),
+        ("Movement", [Game.PnpRule.RaceSpeed, Game.PnpRule.ClassSpeed, Game.PnpRule.ArmourSpeed, Game.PnpRule.Swimming, Game.PnpRule.Flight]),
+        ("Senses and surroundings", [Game.PnpRule.Vision, Game.PnpRule.WaterDependency, Game.PnpRule.Environment]),
+        ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
+        ("Planes", [Game.PnpRule.PlaneTraits]),
+        ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime]),
     ];
 
     void BuildPnpRules()
@@ -572,10 +631,42 @@ public partial class OptionsView : VBoxContainer
         var note = Ui.Text(UiLanguage.T("These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _content.AddChild(note);
-        foreach (var (rule, name, text) in PnpRules)
+        foreach (var (title, rules) in PnpGroups)
         {
-            int bit = 1 << (int)rule;
-            Toggle(UiLanguage.T(name), UiLanguage.T(text), (g.PnpOff & bit) == 0, on => g.PnpOff = on ? g.PnpOff & ~bit : g.PnpOff | bit);
+            Section(UiLanguage.T(title));
+            foreach (var rule in rules)
+            {
+                var pieces = PnpRules.Where(x => Game.World.PnpParent(x.Rule) == rule).ToList();
+                PnpToggle(rule, "", pieces.Count > 0);
+                // the single pieces mean nothing while the whole is off, so they are hidden then (their choices are kept)
+                if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
+                    foreach (var piece in pieces) PnpToggle(piece.Rule, "　└ ", false);
+            }
+        }
+    }
+
+    void PnpToggle(Game.PnpRule rule, string indent, bool whole)
+    {
+        var g = _work.Gameplay;
+        var (_, name, text) = PnpRules.First(x => x.Rule == rule);
+        Toggle(indent + UiLanguage.T(name), UiLanguage.T(text), !Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule), on =>
+        {
+            (g.PnpOff, g.PnpOff2) = Game.World.PnpWith(g.PnpOff, g.PnpOff2, rule, !on);
+            if (whole) Changed(rebuild: true);
+        });
+    }
+
+    void BuildSystems()
+    {
+        var g = _work.Gameplay;
+        var note = Ui.Text(UiLanguage.T("These apply to a new game while the rules on the character selection screen are PnP; the classic rules always play PRC8's. A saved game keeps its own. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(note);
+        var chosen = g.SystemChoices();
+        foreach (var s in Game.Rules.ForkSystems.BuiltIn)
+        {
+            string code = s.Code;
+            Toggle(UiLanguage.T(s.Name), UiLanguage.T(s.Description), chosen.TryGetValue(code, out bool on) ? on : s.DefaultNew, v => g.ChooseSystem(code, v));
         }
     }
 
@@ -589,7 +680,7 @@ public partial class OptionsView : VBoxContainer
         {
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
-            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
             ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack,
         }));
         _status.Text = "The rules are on the clipboard.";
@@ -606,7 +697,7 @@ public partial class OptionsView : VBoxContainer
                 || format.ValueKind != System.Text.Json.JsonValueKind.String || format.GetString() != RulesFormat) throw new FormatException();
             bool Is(string key, bool now) => r.TryGetProperty(key, out var v) && v.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False ? v.GetBoolean() : now;
             int Of(string key, int now, int max) =>
-                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && n >= 0 && n <= max ? n : now;
+                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n >= 0 && n <= max || max == int.MaxValue) ? n : now;
             var g = _work.Gameplay;
             g.PnpCharGenRule = Of("chargen", g.PnpCharGenRule, 3);
             _work.Interface.TurnRules = Of("turnRules", _work.Interface.TurnRules, 1);
@@ -614,7 +705,16 @@ public partial class OptionsView : VBoxContainer
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
-            g.PnpOff = Of("pnpOff", g.PnpOff, (1 << PnpRules.Length) - 1);
+            int Bits(string key, int now, int mask) =>   // a mask may use bit 31 (PlaneTraits), so no n >= 0 test
+                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n & ~mask) == 0 ? n : now;
+            g.PnpOff = Bits("pnpOff", g.PnpOff, PnpRules.Where(x => (int)x.Rule < 32).Aggregate(0, (m, x) => m | 1 << (int)x.Rule));   // the bits in use, not the first Length
+            g.PnpOff2 = Bits("pnpOff2", g.PnpOff2, PnpRules.Where(x => (int)x.Rule >= 32).Aggregate(0, (m, x) => m | 1 << ((int)x.Rule - 32)));
+            if (r.TryGetProperty("systems", out var systems) && systems.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                var pasted = new Preferences.GameplaySettings { Systems = systems.GetString() ?? "" };
+                g.Systems = "";
+                foreach (var (code, on) in pasted.SystemChoices()) g.ChooseSystem(code, on);
+            }
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);
@@ -743,6 +843,7 @@ public partial class OptionsView : VBoxContainer
             _work.Interface.AutoCheckUpdates, v => _work.Interface.AutoCheckUpdates = v);
         AddChannelRow(dev);
         GameFolderSection();
+        ProblemReportSection();
     }
 
     /// <summary>
@@ -977,6 +1078,7 @@ public partial class OptionsView : VBoxContainer
 /// <summary>Options in game: the <see cref="OptionsView"/> in a window.</summary>
 public partial class OptionsWindow : UiTheme.Window
 {
+    protected override bool CanZoom => false;   // the Esc menu's own screen, where the whole interface's size is set
     public OptionsView View = null!;
 
     public static OptionsWindow Create()

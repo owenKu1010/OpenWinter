@@ -46,6 +46,8 @@ public static class AbilityRequests
         (ModeImprovedExpertise, CombatK.FeatImprovedExpertise, -1, false, "Improved Expertise"),
         (ModeDefensiveCast, -1, -1, true, "Defensive Casting"),
         (ModeDirtyFighting, CombatK.FeatDirtyFighting, -1, false, "Dirty Fighting"),
+        (Rules.ForkRun.Mode, -1, -1, false, "Run"),
+        (Rules.ForkFlight.Mode, -1, -1, false, "Fly"),
     };
 
     /// <summary>Feats that turn a mode on and off instead of being used.</summary>
@@ -123,6 +125,7 @@ public static class AbilityRequests
         Combat.TurnEconomy.PnpMode = pnp;
         Combat.RulesToggles.PnpTurnRules = pnp;
         Combat.RulesToggles.PnpArmorBonus = r.Bool("armor");
+        Combat.RulesToggles.PnpItemNoStack = r.Bool("itemNoStack");
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
@@ -164,12 +167,16 @@ public static class AbilityRequests
     }
 
     /// <summary>Use a feat: {feat, sub (sub-radial spell or called-shot part), target (object id) or pos [x,y,z]}. Mode feats toggle their mode.</summary>
+    public const string UiArgLocal = "OW_UI_ARG";
+
     [ClientRequest("use-feat")]
     static void UseFeat(Request r)
     {
         var w = r.World;
         var pc = r.Player;
         int feat = r.Int("feat", -1);
+        // A number chosen in a panel goes to the feat's script (request 50): it reads the local and clears it.
+        if (r.Element("arg") != null && CreatureRules.OwnsFeat(w, pc, feat)) { pc.Locals.Ints[UiArgLocal] = r.Int("arg"); pc.Locals.Touch(UiArgLocal); }
         // What a grappler does each round is chosen at once: the grapple has it paralysed.
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
@@ -201,18 +208,29 @@ public static class AbilityRequests
             if (maneuverWhy.Length > 0) w.Output?.SendMessage(pc, maneuverWhy);
             return;
         }
-        if (!CreatureRules.HasFeat(w, pc, feat))
+        if (!CreatureRules.HasFeat(w, pc, feat) && !ForkSpellthief.Running(w, pc, feat))
         {
             w.Output?.SendMessage(pc, $"You have no uses of {FeatName(w, feat)} left.");
             return;
         }
         int sub = r.Int("sub", 0);
-        if (sub != 0 && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        if (sub != 0 && !ForkSpellthief.IsAbility(feat) && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
         // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
+        if (ForkSpellthief.IsAbility(feat)) turnCost = ForkSpellthief.TurnCost(w, pc, feat, sub, w.Get(r.Id("target")));
         if (turnCost == 0) turnCost = Rules.PrcManeuvers.TurnCostForFeat(w, pc, feat);
+        // fork_feataction.2da says what a data feat costs; a free, swift or immediate one happens at once and is not queued.
+        if (Rules.ForkFeatActions.Cost(w, pc, feat, sub) is not Combat.TurnEconomy.None and var tabled)
+        {
+            turnCost = tabled;
+            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
+            {
+                w.System<AbilitiesFeed>().Soon(pc);
+                return;
+            }
+        }
         bool queueFeat = false;
         string? featWhy = null;
         if (Combat.TurnEconomy.Check(w, pc, turnCost, r.Bool("pnp")) is { } blockedFeat)
@@ -227,6 +245,8 @@ public static class AbilityRequests
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
         if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
+        // A Spellthief's choices (what the next sneak attack steals) happen at once too; what takes an action is queued as one.
+        if (ForkSpellthief.Use(w, pc, feat, sub, target, location, nextRound: queueFeat)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction
         {
             Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
@@ -368,7 +388,9 @@ public static class AbilityRequests
         using var after = new Nwnx.NwnxEvent.AfterScope(ev);
         ActionQueues.Clear(r.World, r.Player);
         // On the action queue, so the player's next order (or a script's ClearAllActions) ends the fight.
-        r.Player.Actions.Add(new AttackAction { Target = t.Id });
+        // Flying by the Fly mode, an attack on a creature far enough below is a dive (which queues the attack itself).
+        if (!(t is Creature prey && Rules.ForkFlight.DiveOnAttack(r.World, r.Player, prey)))
+            r.Player.Actions.Add(new AttackAction { Target = t.Id });
         r.World.System<CombatSystem>().Attack(r.Player, t);
     }
 
@@ -382,12 +404,14 @@ public static class AbilityRequests
         if (mode == ModeDetect && CreatureRules.HasFeat(w, c, SkillIds.FeatKeenSense, ignoreUses: true))
             return false;
         if (mode is ModeStealth or ModeDetect) return w.System<SkillSystem>().SetActionMode(c, mode, on);
+        if (mode == Rules.ForkRun.Mode) return Rules.ForkRun.Set(w, c, on);
+        if (mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.SetMode(w, c, on);
         var def = Modes.FirstOrDefault(m => m.Mode == mode && m.Name != null);
         if (def.Name == null) return false;
         if (on && !Qualifies(w, c, def)) return false;
         if (on == c.ActionModes.Contains(mode)) return true;
         // NWNX_ON_COMBAT_MODE_ON / _OFF for a player's own toggle; scripted modes raise neither (nwnx_events_creature).
-        if (c.IsPC && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
+        if (c.HasPlayer && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
             && ev.Add("COMBAT_MODE_ID", NwnxCombatMode(mode)).Fire()) return false;
         ApplyCombatMode(w, c, mode, on);
         return true;
@@ -536,6 +560,8 @@ public static class AbilityRequests
             int spell = feats.GetInt(feat, "SPELLID", -1);
             int master = feats.GetInt(feat, "MASTERFEAT", -1);
             var masters = w.Resources.TwoDA("masterfeats");
+            // Switch feats (a war chanter's song, a Sudden feat, Flurry of Strikes...) tell the action bar whether they are on.
+            var (on, state, stateArgs) = ClassPanels.FeatState(w, c, feat);
             list.Add(new
             {
                 feat,
@@ -550,6 +576,9 @@ public static class AbilityRequests
                 masterName = master >= 0 ? Tlk(w, masters.GetInt(master, "STRREF", -1)) : "",
                 masterIcon = master >= 0 ? Lower(masters.Get(master, "ICON")) : "",
                 subs = SubOptions(w, feat, c).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
+                on,
+                state,
+                stateArgs,
             });
         }
         return list;
@@ -569,7 +598,7 @@ public static class AbilityRequests
             // scene rulesfollowpc), not Hide's.
             else if (m.Mode is ModeParry or ModeStealth or ModeDetect)
                 icon = Lower(skills.Get(m.Mode == ModeParry ? SkillIds.Parry : m.Mode == ModeStealth ? SkillIds.MoveSilently : SkillIds.Search, "Icon"));
-            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, _ => c.ActionModes.Contains(m.Mode) };
+            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
             list.Add(new { mode = m.Mode, name, icon, on, feat = m.Feat, combat = CombatModes.Contains(m.Mode) });
         }
         return list;
@@ -705,14 +734,23 @@ public static class AbilityRequests
             henchManual = Progression.HenchmanChoice.Facts(w, pc, cr).Manual,
             henchLevel = Progression.HenchmanChoice.Facts(w, pc, cr).Level,
             // Another player: the party ring's entries (docs/PARTY.md).
-            party = cr is { IsPC: true } other && other != pc ? PartyService.Of(w).Facts(pc, other) : null,
+            // (Not her own character left behind while she drives a companion: party control.)
+            party = cr is { IsPC: true } other && other != pc && other != pc.Player?.PlayerCreature ? PartyService.Of(w).Facts(pc, other) : null,
             plot = o.Plot,
             // The player's own radial menu offers Cancel Polymorph.
             // The player's own radial and her familiar's NW ring offer Possess Familiar (associatesubmenus).
             canPossessFamiliar = AssociateService.Get(w, pc, AssociateService.Familiar, 1) is { } familiar && (o == pc || o == familiar)
                 && Players.FamiliarPossession.CanPossess(w, pc, familiar),
             familiar = AssociateService.Get(w, pc, AssociateService.Familiar, 1)?.Id ?? GameObject.InvalidId,
-            canUnpossessFamiliar = o == pc && pc.Player?.FamiliarMaster != null,
+            // Party control (a fork addition): the player can take control of this companion of hers, or is controlling one.
+            canControl = cr != null && Players.ForkPartyControl.Refusal(w, pc.Player, cr) == null,
+            controlling = o == pc && pc.Player is { } own && w.System<Players.ForkPartyControl>().Controlled(own) != null,
+            // Her own character while she drives a companion: its radial takes her back.
+            controlOwner = cr != null && pc.Player is { PartyControl: true } driving && cr == driving.PlayerCreature && cr != pc,
+            // What that character does meanwhile (the same ring sets it).
+            standInStay = pc.Player is { PartyControl: true, PlayerCreature: { } left } && Players.ForkPartyControl.Flag(left, Players.ForkPartyControl.StandInStay),
+            standInAttack = !(pc.Player is { PartyControl: true, PlayerCreature: { } held } && Players.ForkPartyControl.Flag(held, Players.ForkPartyControl.StandInHoldFire)),
+            canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
         };
     }
@@ -730,6 +768,8 @@ public static class AbilityRequests
 
     static bool Qualifies(World w, Creature c, (int Mode, int Feat, int Skill, bool Caster, string Name) m)
     {
+        if (m.Mode == Rules.ForkRun.Mode && !Rules.ForkRaceGaps.Tabletop(w)) return false;   // running: tabletop rules only
+        if (m.Mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.HasMode(w, c);         // flying: a fly speed, tabletop rules
         if (m.Feat >= 0 && !CreatureRules.OwnsFeat(w, c, m.Feat)) return false;
         if (m.Skill >= 0 && !CreatureRules.HasSkill(w, c, m.Skill)) return false;
         if (m.Caster && !c.Classes.Any(cl => cl.Level > 0 && CreatureRules.IsSpellCaster(w, cl.Class))) return false;
@@ -765,6 +805,15 @@ public static class AbilityRequests
             if (user != null)
                 foreach (var m in ForkIncantatrix.Choices(w, user, feat))
                     list.Add((ForkIncantatrix.SubMeta | m.Meta, FeatName(w, m.Feat) + m.Suffix, Lower(w.Resources.TwoDA("feat").Get(m.Feat, "ICON")), FeatTargetType(w, feat)));
+            return list;
+        }
+        if (ForkSpellthief.IsAbility(feat))
+        {
+            // Stolen spells are aimed as the spell is; the other choices are made on the spot.
+            if (user != null)
+                foreach (var o in ForkSpellthief.SubOptions(w, user, feat))
+                    list.Add((o.Id, o.Name, o.Spell >= 0 ? Lower(w.Resources.TwoDA("spells").Get(o.Spell, "IconResRef")) : "",
+                        o.Spell >= 0 ? SpellTargetType(w, o.Spell) : ForkSpellthief.IsSteal(feat) && o.Id >= ForkSpellthief.SubSpell ? TargetSelf | TargetCreature : TargetSelf));
             return list;
         }
         if (feat == CombatK.FeatCalledShot)
@@ -906,7 +955,11 @@ public sealed class AbilitiesFeed : IWorldSystem
         if (_world.Output == null) return;
         foreach (var id in _sent.Keys.ToList())
         {
-            if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            // Spells lost to an earlier version are offered again once the player's interface is up.
+            Progression.SpellRelearn.Offer(_world, pc);
+            // A module without the expansion pack: say what doesn't work in it.
+            Progression.ForkPackNotice.Offer(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

@@ -58,8 +58,10 @@ public static class ManeuverRecovery
         Combat.TurnEconomy.Note(w, c, swift ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard);
         if (!swift) StopAttacks(w, c);                 // 标准动作路线：这轮停下来，别再打
         var readied = PrcManeuvers.Readied(w, c, cls);
+        // 恢复活力只算「真的有招式被消耗过」：先记下，下面把全部标灰后就分不出来了
+        bool hadExpended = PrcManeuvers.Expended(w, c, cls).Count > 0;
         PrcManeuvers.MarkExpended(c, cls, readied);
-        c.Locals.Ints[PendingKey] = 1;
+        c.Locals.Ints[PendingKey] = hadExpended ? 2 : 1;
         w.Output?.FloatingText(c, swift ? "Recovery begins: no maneuvers this round (swift action)." : "Recovery begins: you stop this round and cannot use maneuvers (standard action).", false);
     }
 
@@ -77,11 +79,60 @@ public static class ManeuverRecovery
     /// <summary>本轮结束（下一轮开始）时结算：把「恢复中」的招式全部恢复。</summary>
     public static void EndRound(World w, Creature c)
     {
-        if (c.Locals.Ints.GetValueOrDefault(PendingKey) <= 0) return;
+        int pending = c.Locals.Ints.GetValueOrDefault(PendingKey);
+        if (pending <= 0) return;
         c.Locals.Ints.Remove(PendingKey);
         PrcManeuvers.ClearExpendedOf(c, 236);
         w.Output?.FloatingText(c, "Maneuvers recovered.", false);
+        if (pending == 2) VitalRecovery(w, c);
     }
+
+    /// <summary>恢复活力（Vital Recovery）专长号（PRC feat.2da）。</summary>
+    public const int FeatVitalRecovery = 3636;
+    /// <summary>恢复活力下次能生效的时间（unix 秒）。</summary>
+    public const string VitalRecoveryKey = "VitalRecoveryUntil";
+
+    /// <summary>
+    /// 恢复活力（ToB p32；PRC <c>tob_inc_recovery</c> 的 <c>VitalRecovery</c>）：恢复一个或多个已消耗的招式时，
+    /// 治疗 3＋角色等级点生命，每分钟一次。原生恢复不走 PRC 的 <c>RecoverExpendedManeuvers</c>，所以要在这里补上。
+    /// </summary>
+    public static void VitalRecovery(World w, Creature c)
+    {
+        if (!CreatureRules.HasFeat(w, c, FeatVitalRecovery, ignoreUses: true)) return;
+        if (c.Locals.Ints.GetValueOrDefault(VitalRecoveryKey) > Now()) return;
+        c.Locals.Ints[VitalRecoveryKey] = Now() + 60;
+        int level = c.Classes.Sum(x => x.Level);
+        HitPoints.Heal(w, c, level + 3);
+    }
+
+    /// <summary>
+    /// 进阶职业「每遭遇一次」的能力跟着招式一起恢复（PRC <c>tob_inc_recovery</c> 的 <c>RecoverPrCAbilities</c>）：
+    /// 玉凰法师的强化打击/瞬发打击、深石哨兵的唤醒石龙、永恒之刃的永恒训练与时之孤岛。
+    /// PRC 只在它的脱战 60 秒恢复、休息、升级、进游戏时做；原生改成遭遇开始清空已消耗，那条脱战恢复不再走，
+    /// 所以这些能力在两次休息之间只能用一次。这里在同样的时机补上。
+    /// </summary>
+    public static void RecoverPrestigeAbilities(World w, Creature c)
+    {
+        var ints = c.Locals.Ints;
+        if (CreatureRules.ClassLevel(c, ClassJadePhoenixMage) > 0)
+        {
+            ints.Remove("JPM_Empowering_Strike_Expended");
+            ints.Remove("JPM_Quickening_Strike_Expended");
+        }
+        if (CreatureRules.ClassLevel(c, ClassDeepstoneSentinel) > 0)
+            ints.Remove("DPST_Awaken_Stone_Dragon_Expended");
+        if (CreatureRules.ClassLevel(c, ClassEternalBlade) > 0)
+        {
+            ints.Remove("ETBL_Eternal_Training_Expended");
+            ints.Remove("ETBL_Island_In_Time_Expended");
+            // 永恒训练给的对某族加值同时拿掉（PRC：PRCRemoveEffectsFromSpell(ETBL_RACIAL_TYPE)）
+            w.System<EffectSystem>().RemoveWhere(c, e => e.SpellId == SpellEternalTrainingRace);
+        }
+    }
+
+    public const int ClassDeepstoneSentinel = 191, ClassJadePhoenixMage = 192, ClassEternalBlade = 196;
+    /// <summary>PRC tob_move_const 的 ETBL_RACIAL_TYPE。</summary>
+    public const int SpellEternalTrainingRace = 19315;
 
     /// <summary>本轮正在恢复（招式不可用、不能换架势）。</summary>
     public static bool Pending(Creature c) => c.Locals.Ints.GetValueOrDefault(PendingKey) > 0;
@@ -94,23 +145,26 @@ public static class ManeuverRecovery
     {
         if (Combat.TurnEconomy.Check(w, c, Combat.TurnEconomy.Swift, Combat.TurnEconomy.PnpMode) is not null) return false;
         Combat.TurnEconomy.Note(w, c, Combat.TurnEconomy.Swift);
-        RecoverAll(w, c, cls);
+        if (RecoverAll(w, c, cls)) VitalRecovery(w, c);
         w.Output?.FloatingText(c, "Maneuvers recovered (swift action).", false);
         return true;
     }
 
     /// <summary>清掉某个职业的「已消耗」名单（= 恢复全部）。</summary>
-    public static void RecoverAll(World w, Creature c, int cls) => PrcManeuvers.ClearExpendedOf(c, cls);
+    public static bool RecoverAll(World w, Creature c, int cls) => PrcManeuvers.ClearExpendedOf(c, cls);
 
     /// <summary>只恢复一个招式（Swordsage 可选）。</summary>
-    public static void RecoverOne(World w, Creature c, int cls, int spell) => PrcManeuvers.UnExpend(c, cls, spell);
+    public static bool RecoverOne(World w, Creature c, int cls, int spell) => PrcManeuvers.UnExpend(c, cls, spell);
 
     /// <summary>三个职业的已消耗全部清空（脱战静养 1 分钟 / 遭遇结束时用）。</summary>
     public static void RecoverEverything(World w, Creature c)
     {
+        bool any = false;
         foreach (int cls in new[] { 234, 235, 236 })
             if (PrcManeuvers.Exists(w, cls) && CreatureRules.ClassLevel(c, cls) > 0)
-                PrcManeuvers.ClearExpendedOf(c, cls);
+                any |= PrcManeuvers.ClearExpendedOf(c, cls);
+        RecoverPrestigeAbilities(w, c);
+        if (any) VitalRecovery(w, c);
     }
 
     /// <summary>
@@ -128,13 +182,19 @@ public static class ManeuverRecovery
         {
             // 军道：迅捷动作（跟随一次近战攻击）或一整轮不动 → 恢复**全部**已消耗；这一轮不能再出招/换架势
             BeginRoundRecovery(c);
-            RecoverAll(w, c, cls);
+            bool any = RecoverAll(w, c, cls);
             w.Output?.FloatingText(c, "Maneuvers recovered.", false);
+            if (any) VitalRecovery(w, c);
             return;
         }
         if (cls == 234) return;                       // 十字军没有恢复（靠每回合的授予）
         // 贤者之剑：一个全回合动作的快速冥想，**只恢复一个**已消耗的招式
-        if (spell > 0) { RecoverOne(w, c, cls, spell); w.Output?.FloatingText(c, "1 maneuver recovered.", false); }
+        if (spell > 0)
+        {
+            bool one = RecoverOne(w, c, cls, spell);
+            w.Output?.FloatingText(c, "1 maneuver recovered.", false);
+            if (one) VitalRecovery(w, c);
+        }
         else w.Output?.SendMessage(c, "A swordsage recovers one maneuver at a time: click recover on that maneuver in the spellbook.");
     }
 }

@@ -46,7 +46,7 @@ public static class CombatK
 
     // RACIAL_TYPE_*
     public const int RaceConstruct = 10, RaceGoblinoid = 12, RaceReptilian = 15, RaceOrc = 14, RaceGiant = 18,
-        RaceUndead = 24, RaceOoze = 29;
+        RaceUndead = 24, RaceVermin = 25, RaceOoze = 29;
 
     // SKILL_*
     public const int SkillDiscipline = 3, SkillParry = 10;

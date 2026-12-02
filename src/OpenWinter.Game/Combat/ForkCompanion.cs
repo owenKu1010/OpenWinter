@@ -1,6 +1,7 @@
 using System.Numerics;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Spells;
 
 namespace OpenWinter.Game.Combat;
@@ -104,7 +105,7 @@ public static class ForkCompanion
         if (ForkClassRules.Pnp(w) && c.Locals.Ints.GetValueOrDefault(TrialLocal) != 0) return "Your dragon hasn't accepted you yet.";
         // Tabletop rules: only a spell the bonded dragon knows.
         if (ForkClassRules.Pnp(w) && !DragonKnows(w, c, spell)) return "Your dragon doesn't know that spell.";
-        int level = Math.Max(0, w.Resources.TwoDA("spells").GetInt(spell, "Wiz_Sorc", SpellTable.Innate(w, spell)));
+        int level = Math.Max(0, ForkSpellLevels.ColumnLevel(w, spell, "Wiz_Sorc") is >= 0 and var own ? own : SpellTable.Innate(w, spell));
         return CreatureRules.AbilityScore(w, c, NwRules.AbilityCha) < 10 + level
             ? $"You need Charisma {10 + level} for that spell." : null;
     }
@@ -144,6 +145,105 @@ public static class ForkCompanion
         again.Target = other.Id;
         again.TargetLocation = other.Location;
         w.System<SpellSystem>().RunImpact(caster, again);
+        MarkShared(other, caster, spell);
+    }
+
+    // ------------------------------------------------------------------ a personal spell on the partner instead
+    /// <summary>Caster's local int: 1 = their own ("You") spells and powers go onto the partner instead of themself.
+    /// Caster's local object: the creature a script names as the partner for spells (a mount).</summary>
+    public const string OntoLocal = "OW_SHARE_ONTO", OntoWithLocal = "OW_SHARE_ONTO_WITH";
+
+    /// <summary>A spell whose target is "you": range P with no area. Powers need no UserType.</summary>
+    static bool OfOneself(World w, int spell, bool power)
+    {
+        var t = SpellTable.Table(w);
+        if (spell < 0 || !SpellTable.IsPersonal(w, spell) || !power && SpellTable.UserType(w, spell) != 1) return false;
+        if (t.ColumnIndex("TargetShape") >= 0 && !t.IsEmpty(spell, "TargetShape")) return false;
+        string raw = t.Get(spell, "TargetType").Trim();
+        return !(raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(raw.AsSpan(2), System.Globalization.NumberStyles.HexNumber, null, out int bits) && (bits & 4) != 0);
+    }
+
+    /// <summary>
+    /// Who can take the caster's own spell in their place, being touched: for a power the psicrystal; for a spell the
+    /// creature a script named, or else the familiar, or else the animal companion.
+    /// </summary>
+    static Creature? OntoPartner(World w, Creature caster, bool power)
+    {
+        if (power) return Rules.ForkPsicrystal.Of(w, caster) is { IsDead: false } crystal && Rules.ForkPsicrystal.Adjacent(crystal, caster) ? crystal : null;
+        bool Touching(Creature x) => x != caster && !x.IsDead && !x.IsDestroyed && x.Area != null && x.Area == caster.Area
+            && Vector3.Distance(caster.Position, x.Position) <= Touch;
+        if (caster.Locals.Objects.TryGetValue(OntoWithLocal, out uint id) && id != GameObject.InvalidId)
+            return w.Get(id) is Creature named && Touching(named) ? named : null;
+        return w.AllObjects.OfType<Creature>()
+            .Where(x => x.Master == caster.Id && x.AssociateType is NwRules.AssociateFamiliar or NwRules.AssociateCompanion && Touching(x))
+            .OrderByDescending(x => x.AssociateType == NwRules.AssociateFamiliar).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Share Spells, the other half (PHB p.53; XPH p.22 for a psicrystal): a caster who has asked for it casts a spell
+    /// whose target is "you" on the partner they touch instead, as a touch spell. Called as the spell takes effect; null
+    /// when it stays on the caster. Run the spell with <see cref="Redirected.Info"/> and dispose afterwards: while it
+    /// runs the partner counts as the caster's kind of creature, and what the script still put on the caster moves
+    /// across. The book sets no distance on such a spell afterwards.
+    /// </summary>
+    public static Redirected? Onto(World w, Creature caster, SpellCastInfo info, int feat, bool power)
+    {
+        if (info.Target != caster.Id || feat >= 0 || caster.Locals.Ints.GetValueOrDefault(OntoLocal) == 0
+            || !OfOneself(w, info.SpellId, power) || OntoPartner(w, caster, power) is not { } other) return null;
+        var onto = info.Copy();
+        onto.Target = other.Id;
+        onto.TargetLocation = other.Location;
+        var had = caster.Effects.Select(e => e.UniqueId).ToHashSet();
+        var kind = ForkStack.AsRaceScope(other, caster.Race);
+        return new Redirected(onto, () =>
+        {
+            kind.Dispose();
+            var strays = CopyNew(w, caster, other, caster.Id, info.SpellId, had);
+            if (strays.Count > 0) w.System<EffectSystem>().RemoveWhere(caster, e => strays.Contains(e.UniqueId));
+        });
+    }
+
+    public sealed class Redirected(SpellCastInfo info, Action done) : IDisposable
+    {
+        public SpellCastInfo Info { get; } = info;
+        public void Dispose() => done();
+    }
+
+    /// <summary>
+    /// Puts on <paramref name="to"/> the lasting effects of a spell that appeared on <paramref name="from"/> since
+    /// <paramref name="had"/> was taken, whatever the receiver is immune to; returns the originals' ids.
+    /// </summary>
+    public static HashSet<long> CopyNew(World w, Creature from, Creature to, uint creator, int spell, HashSet<long> had)
+    {
+        var k = EffectConstants.Of(w);
+        var fresh = from.Effects.Where(e => !had.Contains(e.UniqueId) && !e.Hidden && e.SpellId == spell && e.Creator == creator
+                && e.Type != k["EFFECT_TYPE_AREA_OF_EFFECT"] && e.Type != k["EFFECT_TYPE_SUMMON_CREATURE"])
+            .GroupBy(e => e.LinkId).Select(g => g.ToList()).ToList();
+        var originals = fresh.SelectMany(g => g).Select(e => e.UniqueId).ToHashSet();
+        if (fresh.Count == 0 || to.IsDestroyed || to.IsDead) return [];
+        var effects = w.System<EffectSystem>();
+        effects.RemoveWhere(to, e => e.Creator == creator && e.SpellId == spell && !originals.Contains(e.UniqueId));
+        foreach (var group in fresh)
+        {
+            var whole = group[0].Copy(false);
+            whole.IgnoreImmunity = true;
+            if (group.Count > 1)
+                foreach (var part in group)
+                {
+                    var leaf = part.Copy(false);
+                    leaf.IgnoreImmunity = true;
+                    whole.Linked.Add(leaf);
+                }
+            float left = group[0].DurationType == k.Temporary ? (float)Math.Max(0.1, group[0].ExpiresAt - w.RuleTime) : 0;
+            effects.Apply(whole, group[0].DurationType, to, left);
+        }
+        return originals;
+    }
+
+    /// <summary>Notes on the receiver who shared which spell, for <see cref="CheckShared"/>.</summary>
+    public static void MarkShared(Creature other, Creature caster, int spell)
+    {
         other.Locals.Objects[SharedByLocal] = caster.Id;
         var shared = Shared(other);
         shared.Add(spell);
@@ -158,7 +258,15 @@ public static class ForkCompanion
     public static void CheckShared(World w, Creature dragon)
     {
         if (!dragon.Locals.Objects.TryGetValue(SharedByLocal, out uint id)) return;
-        if (w.Get(id) is Creature c && c.Area == dragon.Area && Vector3.Distance(c.Position, dragon.Position) <= Apart) return;
+        if (Rules.ForkPsicrystal.MasterOf(w, dragon) is { } owner && owner.Id == id)    // a psicrystal: adjacent
+        {
+            if (Rules.ForkPsicrystal.Adjacent(dragon, owner)) return;
+        }
+        else
+        {
+            float reach = ForkStack.SharedReach(w, dragon) ?? Apart;  // a companion familiar: 5 feet (tabletop), any distance (classic)
+            if (w.Get(id) is Creature c && c.Area == dragon.Area && Vector3.Distance(c.Position, dragon.Position) <= reach) return;
+        }
         var spells = Shared(dragon);
         w.System<EffectSystem>().RemoveWhere(dragon, e => e.Creator == id && spells.Contains(e.SpellId));
         dragon.Locals.Objects.Remove(SharedByLocal);

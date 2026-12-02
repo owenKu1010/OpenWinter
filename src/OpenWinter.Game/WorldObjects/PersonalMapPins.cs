@@ -25,7 +25,7 @@ public static class PersonalMapPins
     public static IReadOnlyList<PersonalMapPin> Read(World world, Area area, Creature pc) =>
         AreaSettings.Of(world, area).PersonalMapPins.TryGetValue(pc.Id, out var pins) ? pins : [];
 
-    static Area? CurrentArea(Request r) => r.Player.IsPC && r.Player.Area is { } area && r.Id("area") == area.Id ? area : null;
+    static Area? CurrentArea(Request r) => r.Player.HasPlayer && r.Player.Area is { } area && r.Id("area") == area.Id ? area : null;
 
     [ClientRequest("map-pin-add")]
     static void Add(Request r)

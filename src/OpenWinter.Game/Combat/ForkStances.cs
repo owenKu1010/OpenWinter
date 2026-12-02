@@ -19,7 +19,7 @@ public static class ForkStances
     public static int DefensiveBonus(int tumbleRanks) => tumbleRanks < 5 ? 2 : tumbleRanks < 25 ? 3 : 5 + (tumbleRanks - 25) / 10;
 
     /// <summary>Turned on (whether or not it has attacked lately).</summary>
-    public static bool DefensiveOn(World w, Creature c) => ForkManeuvers.Replaces(w) && c.Locals.Ints.GetValueOrDefault(DefensiveLocal) != 0;
+    public static bool DefensiveOn(World w, Creature c) => ForkManeuvers.Replaces(w, ForkManeuvers.Kind.FightDefensively) && c.Locals.Ints.GetValueOrDefault(DefensiveLocal) != 0;
 
     /// <summary>On, and giving its bonus: it has attacked this round, and isn't in total defence, which can't be combined with it.</summary>
     public static bool DefensiveActive(World w, Creature c) =>

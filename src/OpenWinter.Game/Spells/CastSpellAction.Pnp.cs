@@ -37,15 +37,32 @@ public sealed partial class CastSpellAction
 
     /// <summary>A prepared quickened spell can't go off yet: the caster's quickened spell this round is used.</summary>
     bool QuickMustWait(World w, GameObject owner) =>
-        _slot != null && FeatId < 0 && !IsItem && !Fake && (_slot.Meta & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
+        (_slot != null || StolenId > 0) && FeatId < 0 && !IsItem && !Fake && ((_slot?.Meta ?? SlotlessMeta) & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
-    bool FullRoundSpontaneous(World w) =>
-        _slot != null && FeatId < 0 && !IsItem && w.Pnp(PnpRule.Metamagic)
-        && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone;
+    bool FullRoundSpontaneous(World w, GameObject owner) =>
+        _slot != null && FeatId < 0 && !IsItem && (IsPower ? owner is Creature m && Rules.ForkPsionics.TakesRound(w, Spell, m, Class)
+            : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone
+              && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0);
 
     /// <summary>Whether casting a quickened spell draws attacks of opportunity (only the original's hasted casters do).</summary>
     public static bool QuickenedProvokes(World w, bool hasted) => hasted && !w.Pnp(PnpRule.Metamagic);
+
+    /// <summary>接口 282: this manifestation rides the round's bonus action.</summary>
+    bool _bonus;
+
+    /// <summary>Whether this cast, as asked, manifests a psionic power of the creature's own.</summary>
+    bool WouldManifest(World w, Creature c) => !Fake && !IsItem && !Cheat && !FormAbility && FeatId < 0
+        && SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer) is { Kind: SlotKind.Power };
+
+    /// <summary>A power that takes the whole round is no business of the bonus action, unless it is quickened (<paramref name="cost"/> swift).</summary>
+    int ManifestCost(World w, Creature c, int cost) => cost == Combat.TurnEconomy.Standard && Rules.ForkPsionics.TakesRound(w, Spell, c, Class) ? Combat.TurnEconomy.FullRound : cost;
+
+    /// <summary>接口 282: whether this cast would take the bonus action instead of <paramref name="cost"/>.</summary>
+    public bool RidesBonus(World w, Creature c, int cost) => WouldManifest(w, c) && Rules.ForkPsionics.BonusReady(w, c, ManifestCost(w, c, cost));
+
+    /// <summary>The cast starts: a power counts as the round's; true when it rides the bonus action.</summary>
+    public bool StartsManifest(World w, Creature c, int cost) => _bonus = WouldManifest(w, c) && Rules.ForkPsionics.NoteManifest(w, c, ManifestCost(w, c, cost));
 
     /// <summary>
     /// Whether this cast would be quickened, by its slot or for free: the turn-rules option counts it as a swift action.
@@ -53,6 +70,8 @@ public sealed partial class CastSpellAction
     public bool WouldQuicken(World w, Creature c)
     {
         var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
+        if (slot is { Kind: SlotKind.Ability, Ability.Swift: true }) return true;     // a swift granted ability (接口 242)
+        if (slot is { Kind: SlotKind.Power }) return (slot.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0;   // Quicken Power
         if (slot == null || slot.Kind == SlotKind.Ability) return MetaMagic != SpellSlots.MetaAny && (MetaMagic & NwRules.MetaQuicken) != 0;
         int own = CreatureRules.SpellLevelFor(w, c, slot.Class, Spell);
         int free = QuickSpent(w, c) ? 0 : (slot.SpellLevel >= 0 ? ForkMetaMagic.AutoMeta(w, c, slot.SpellLevel) : 0)

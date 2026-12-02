@@ -10,7 +10,7 @@ public static class ItemPlugin
 {
     const string P = "Item";
 
-    /// <summary>The weight of one item of the stack, in tenths of a pound, until the item is saved and loaded.</summary>
+    /// <summary>The weight of one item of the stack, in tenths of a pound; saved and copied with the item (a fork addition).</summary>
     [NwnxFunc(P, "SetWeight")]
     static void SetWeight(NwnxCall n)
     {

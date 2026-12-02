@@ -193,20 +193,33 @@ public sealed class Appearance
     public float Scale = 1f;
     /// <summary>Monkey Grip with something in the off hand: oversized two-handed melee weapons are held in one hand (grip animation only).</summary>
     public bool MonkeyGrip;
+    /// <summary>
+    /// What the creature is doing that has clips of its own (a fork addition): one of the Motion constants. The client
+    /// keeps the skeleton and plays another animation model's clips of the same names (fork_motion.2da). Worked out by
+    /// the server each time the look is sent; never part of the creature or of a save.
+    /// </summary>
+    public byte Motion;
+    public const byte MotionNone = 0, MotionFlying = 1, MotionSwimming = 2, MotionClimbing = 3, MotionGrappled = 4;
     /// <summary>Equipped visuals as (slot, base item, model parts, colours).</summary>
     public List<ItemVisual> Equipment = new();
+    /// <summary>Light the creature gives off itself (fork OpenWinter.Light): bright and shadowy radius in feet (0 none), colour 0xRRGGBB.</summary>
+    public int GlowBright, GlowShadowy, GlowRgb;
 
     public void Write(MessageWriter w)
     {
-        w.I32(Type).I32(GenericDoorType).U8(Gender).U8(Phenotype).U16s(BodyParts).Bytes(Colors).I32(Tail).I32(Wings).F32(Scale).Bool(MonkeyGrip).I32(Equipment.Count);
+        w.I32(Type).I32(GenericDoorType).U8(Gender).U8(Phenotype).U16s(BodyParts).Bytes(Colors).I32(Tail).I32(Wings).F32(Scale).Bool(MonkeyGrip).U8(Motion).I32(Equipment.Count);
         foreach (var e in Equipment) e.Write(w);
+        w.I32(GlowBright).I32(GlowShadowy).I32(GlowRgb);
     }
 
     public static Appearance Read(MessageReader r)
     {
-        var a = new Appearance { Type = r.I32(), GenericDoorType = r.I32(), Gender = r.U8(), Phenotype = r.U8(), BodyParts = r.U16s(), Colors = r.Bytes(), Tail = r.I32(), Wings = r.I32(), Scale = r.F32(), MonkeyGrip = r.Bool() };
+        var a = new Appearance { Type = r.I32(), GenericDoorType = r.I32(), Gender = r.U8(), Phenotype = r.U8(), BodyParts = r.U16s(), Colors = r.Bytes(), Tail = r.I32(), Wings = r.I32(), Scale = r.F32(), MonkeyGrip = r.Bool(), Motion = r.U8() };
         int n = r.Count(22);
         for (int i = 0; i < n; i++) a.Equipment.Add(ItemVisual.Read(r));
+        a.GlowBright = r.I32();
+        a.GlowShadowy = r.I32();
+        a.GlowRgb = r.I32();
         return a;
     }
 }
@@ -271,6 +284,8 @@ public enum ObjectFlags : uint
     Blinded = 524288,
     /// <summary>Player character dying (0 to -9 hit points): lies in the death pose until healed, raised or dead.</summary>
     Dying = 1048576,
+    /// <summary>Creature walking on deep water (接口 302): drawn on the surface, not down where swimmers are.</summary>
+    OnWater = 2097152,
 }
 
 public sealed class SpawnMessage
@@ -486,8 +501,18 @@ public sealed class ChatSendMessage
 {
     public ChatChannel Channel;
     public string Text = "";
-    public byte[] Write() => new MessageWriter(MessageType.ChatSend).U8((byte)Channel).Str(Text).ToArray();
-    public static ChatSendMessage Read(MessageReader r) => new() { Channel = (ChatChannel)r.U8(), Text = r.Str() };
+    /// <summary>The language chosen in the chat bar: a fork_language row plus one, 0 for the speaker's usual one (fork languages).</summary>
+    public byte Language;
+    /// <summary>The player marked the line as a lie (fork languages, tabletop rules).</summary>
+    public bool Lie;
+    public byte[] Write() => new MessageWriter(MessageType.ChatSend).U8((byte)Channel).Str(Text).U8(Language).U8((byte)(Lie ? 1 : 0)).ToArray();
+    // An older client sends no language or lie.
+    public static ChatSendMessage Read(MessageReader r)
+    {
+        var m = new ChatSendMessage { Channel = (ChatChannel)r.U8(), Text = r.Str() };
+        if (r.Remaining >= 2) { m.Language = r.U8(); m.Lie = r.U8() != 0; }
+        return m;
+    }
 }
 
 public enum ActionKind : byte { Use, Attack, Talk, PickUp, Emote, ToggleStance, MoveTo, OpenDoor, CloseDoor }

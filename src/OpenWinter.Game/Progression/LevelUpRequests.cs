@@ -24,13 +24,13 @@ public static class LevelUpRequests
             LevelChoice? auto = null;
             if (r.Bool("auto") && ProgressionRules.ClassExists(w, ch.Class)) ch = auto = PackageBuilder.Complete(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
             var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
-            w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), r.Player);
-            if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), r.Player);
+            w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), Me(r));
+            if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), Me(r));
             return;
         }
-        if (c != r.Player)
+        if (c != Me(r))
         {
-            w.Output?.Notify("levelup-data", c, Summary(w, c), r.Player);
+            w.Output?.Notify("levelup-data", c, Summary(w, c), Me(r));
             return;
         }
         // Opening the level-up window: NWNX_ON_CLIENT_LEVEL_UP_BEGIN; a skip keeps it shut.
@@ -40,14 +40,20 @@ public static class LevelUpRequests
         ev?.After();
     }
 
+    /// <summary>
+    /// The player's own character: a companion she drives under party control is levelled as her henchman, never as
+    /// herself (the module's switch, the manual choice and henchmen only still decide).
+    /// </summary>
+    static Creature Me(Request r) => Players.FamiliarPossession.Own(r.Player);
+
     /// <summary>The creature a request is about: the player, or the henchman it names. Null, with the player told why, when it may not.</summary>
     static Creature? Target(Request r)
     {
-        if (r.Element("target") is null) return r.Player;
-        var c = r.Obj<Creature>("target");
-        if (c == r.Player) return c;
-        if (HenchmanChoice.Refusal(r.World, r.Player, c) is not { } no) return c;
-        Result(r, c ?? r.Player, [no]);
+        // Driving a companion, an unnamed target is that companion, and it is asked for as her henchman.
+        var c = r.Element("target") is null ? r.Player : r.Obj<Creature>("target");
+        if (c == Me(r)) return c;
+        if (HenchmanChoice.Refusal(r.World, Me(r), c) is not { } no) return c;
+        Result(r, c ?? Me(r), [no]);
         return null;
     }
 
@@ -56,25 +62,25 @@ public static class LevelUpRequests
         ok = errors.Count == 0,
         errors = errors.Select(e => new { code = e.Code, message = e.Message }).ToArray(),
         level = c.TotalLevel,
-    }, r.Player);
+    }, Me(r));
 
     [ClientRequest("levelup-apply")]
     static void Apply(Request r)
     {
         if (Target(r) is not { } c) return;
         var ch = r.Element("choice") is { ValueKind: JsonValueKind.Object } json ? LevelChoice.FromJson(json) : new LevelChoice();
-        if (c != r.Player)
+        if (c != Me(r))
         {
             Result(r, c, LevelUp(r.World, c, ch));
             return;
         }
         // NWNX_ON_LEVEL_UP around the player's level-up; a skip refuses it.
-        var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_LEVEL_UP", r.Player);
+        var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_LEVEL_UP", Me(r));
         if (ev?.Before() == true) { ev.After(); return; }
-        var errors = LevelUp(r.World, r.Player, ch);
+        var errors = LevelUp(r.World, Me(r), ch);
         ev?.After();
-        Result(r, r.Player, errors);
-        if (errors.Count == 0) r.World.Output?.Notify("character-sheet", r.Player, CharacterRequests.Sheet(r.World, r.Player), r.Player);
+        Result(r, Me(r), errors);
+        if (errors.Count == 0) r.World.Output?.Notify("character-sheet", Me(r), CharacterRequests.Sheet(r.World, Me(r)), Me(r));
     }
 
     sealed class PendingRoll { public int Class, Level, Die; }
@@ -93,11 +99,11 @@ public static class LevelUpRequests
         var opts = w.System<ProgressionSystem>();
         // One roll per class and level: asking for the summary again shows the same figure rather than rolling anew.
         int die;
-        if (!c.IsPC) die = ProgressionRules.HitDie(w, ch.Class);
+        if (!c.IsPC) die = plan.HitDie;
         else if (Pending.TryGetValue(c, out var held) && held.Class == ch.Class && held.Level == plan.NewCharacterLevel) die = held.Die;
         else
         {
-            die = LevelApplier.HitPointsForLevel(w, plan.NewCharacterLevel, ProgressionRules.HitDie(w, ch.Class), opts.AlwaysMaxHitPoints, opts.Random);
+            die = LevelApplier.HitPointsForLevel(w, plan.NewCharacterLevel, plan.HitDie, opts.AlwaysMaxHitPoints, opts.Random);
             Pending.AddOrUpdate(c, new PendingRoll { Class = ch.Class, Level = plan.NewCharacterLevel, Die = die });
         }
         return new
@@ -111,7 +117,7 @@ public static class LevelUpRequests
     public static object Summary(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) > 0)
+        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) && Rules.ForkSystems.Offers(w, "classes", cls) || CreatureRules.ClassLevel(c, cls) > 0)
             .Select(cls =>
             {
                 var errors = ProgressionRules.ClassErrors(w, c, cls, HenchmanChoice.PlayerRules(w, c, cls));
@@ -177,10 +183,12 @@ public static class LevelUpRequests
         if (!c.IsPC)
         {
             LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, ch.Class));
+            Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
             return new List<RuleError>();
         }
         LevelApplier.Apply(w, c, ch, plan, die);
         ForkLanguages.Offer(w, c);
+        Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
         // The original writes nothing in the chat for a level taken (levelup scene).
         if (c.IsPC)
         {

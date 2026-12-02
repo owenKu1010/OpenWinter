@@ -6,6 +6,8 @@ public sealed class SpellAbility
     public int Spell;
     public int CasterLevel;
     public bool Ready = true;
+    /// <summary>A granted ability used as a swift action (接口 242): quickened, no casting time, the round's swift action.</summary>
+    public bool Swift;
 }
 
 /// <summary>

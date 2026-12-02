@@ -90,6 +90,7 @@ public sealed partial class EffectSystem
     void StartPolymorphNow(EffectConstants k, Effect e, Creature c, OpenWinter.Aurora.Formats.TwoDA table, int row)
     {
         CreatureRules.EnsureInit(_world, c);
+        ForkSizeChange.End(_world, c);                                   // a new shape is the size it is
         var prior = c.PolymorphForm;
         var p = new PolymorphState
         {
@@ -176,7 +177,7 @@ public sealed partial class EffectSystem
         }
         TellArmour(c);
         _world.MarkChanged(c);
-        if (c.IsPC) _world.System<Requests.AbilitiesFeed>().Soon(c);
+        if (c.HasPlayer) _world.System<Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>
@@ -186,7 +187,7 @@ public sealed partial class EffectSystem
     /// </summary>
     void TellArmour(Creature c)
     {
-        if (!c.IsPC) return;
+        if (!c.HasPlayer) return;
         int penalty = CreatureRules.ArmourCheckPenalty(_world, c), asf = CreatureRules.ArcaneSpellFailure(_world, c);
         _world.Output?.SendMessage(c, $"<c\u00FF\u00FF\u0001>Armor/Shield Applies: Skill Armor Check Penalty: {(penalty == 0 ? "0" : "-" + penalty)} Arcane Spell Failure: {asf}%</c>");
     }
@@ -367,7 +368,7 @@ public sealed partial class EffectSystem
         MoveHitPoints(c);
         TellArmour(c);
         _world.MarkChanged(c);
-        if (c.IsPC) _world.System<Requests.AbilitiesFeed>().Soon(c);
+        if (c.HasPlayer) _world.System<Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>

@@ -30,6 +30,10 @@ public partial class LevelUpWindow : UiTheme.Window
     };
 
     public ClientSession Session = null!;
+    /// <summary>Single player (this client hosts the game): the window pauses the game while open, like the classic level-up.</summary>
+    public bool SinglePlayer;
+    bool _paused;
+    int _pauseState;
     ChargenModel? _model;
     LevelSteps? _steps;
     LevelChoice _choice = new();
@@ -71,6 +75,13 @@ public partial class LevelUpWindow : UiTheme.Window
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         _f.SetDescription("Level up", "Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.", null);
         Session.NotifyReceived += OnNotify;
+        // Any way the window closes (Cancel, Esc, a confirmed level) lifts the pause it made.
+        VisibilityChanged += () =>
+        {
+            if (Visible || !_paused) return;
+            _paused = false;
+            Session.Request("pause", new { state = 0 });
+        };
     }
 
     /// <summary>Opens at the class step for the controlled character.</summary>
@@ -82,6 +93,12 @@ public partial class LevelUpWindow : UiTheme.Window
         Visible = true;
         _target = target;
         _summary = null;
+        // Single player pauses while the window is open, as the classic level-up does; a pause the player made stays.
+        if (!_paused && SinglePlayer && (_pauseState & 2) == 0)
+        {
+            _paused = true;
+            Session.Request("pause", new { state = 1 });
+        }
         _choice = new LevelChoice();
         _plan = null;
         _step = Step.Class;
@@ -111,6 +128,12 @@ public partial class LevelUpWindow : UiTheme.Window
         if (m.Kind is "levelup-data" or "levelup-plan" or "levelup-result" && Visible && !Mine(m)) return;
         switch (m.Kind)
         {
+            case "pause":
+            {
+                using var doc = JsonDocument.Parse(m.Json);
+                if (doc.RootElement.TryGetProperty("state", out var st)) _pauseState = st.GetInt32();
+                break;
+            }
             case "chargen-data":
                 if (_model != null) return;
                 _model = ChargenModel.Parse(m.Json);
@@ -118,6 +141,7 @@ public partial class LevelUpWindow : UiTheme.Window
                 {
                     Model = _model, Content = Session.Content, Choice = () => _choice, Plan = () => _plan,
                     Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = Recommend,
+                    Request = (kind, data) => Session.Request(kind, data),
                 };
                 FamiliarRule();
                 if (Visible) Render();
@@ -140,7 +164,7 @@ public partial class LevelUpWindow : UiTheme.Window
                     if (_pendingAutoPart is "skills" or "all") _choice.Skills = completed.Skills;
                     if (_pendingAutoPart is "feats" or "all") _choice.Feats = completed.Feats;
                     if (_pendingAutoPart is "spells" or "all") _choice.Spells = completed.Spells;
-                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; }
+                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; _choice.CastAdvance = completed.CastAdvance; _choice.CastAdvanceDivine = completed.CastAdvanceDivine; }
                     _pendingAutoPart = null;
                     Validate();
                 }
@@ -162,6 +186,11 @@ public partial class LevelUpWindow : UiTheme.Window
                 var key = (r.GetProperty("kind").GetString() ?? "", r.GetProperty("id").GetInt32());
                 _descCache[key] = (r.GetProperty("name").GetString() ?? "", r.GetProperty("text").GetString() ?? "");
                 if (_describing == key) ShowDescription(key);
+                break;
+            }
+            case "chargen-associate" when Visible:
+            {
+                if (_steps?.TakeAssociate(m.Json) == true) Render();
                 break;
             }
         }
@@ -215,10 +244,10 @@ public partial class LevelUpWindow : UiTheme.Window
         return s switch
         {
             Step.Ability => p.ErrorsFor("ability").ToList(),
-            Step.Options => p.ErrorsFor("domains", "school", "familiar", "companion").ToList(),
+            Step.Options => p.ErrorsFor("domains", "school", "familiar", "companion", "cast-advance").ToList(),
             Step.Skills => p.ErrorsFor("skills").ToList(),
             Step.Feats => p.ErrorsFor("feats", "feat-prereq", "feats-unspent").ToList(),
-            Step.Spells => p.ErrorsFor("spells").ToList(),
+            Step.Spells => p.ErrorsFor("spells", "spell-swap").ToList(),
             Step.Confirm => p.Errors.Select(e => e.Message).ToList(),
             _ => new(),
         };
@@ -453,7 +482,10 @@ public partial class LevelUpWindow : UiTheme.Window
         {
             var e = new PanelContainer();
             e.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Warning with { A = 0.08f }, Palette.RadiusSmall, Palette.Warning with { A = 0.4f }, 1, 12, 8));
-            var t = Ui.Text("Still to do:\n" + string.Join("\n", p.Errors.Select(x => "•  " + x.Message).Distinct().Take(6)), Ui.TextStyle.Small, Palette.Warning);
+            // 接口 265: the server's reasons come in English with names and numbers in them; ClassReasonText words them in Chinese.
+            string title = UiLanguage.T("Still to do:");
+            bool chinese = ClassReasonText.HasChinese(title);
+            var t = Ui.Text(title + "\n" + string.Join("\n", p.Errors.Select(x => "•  " + (chinese ? ClassReasonText.Line(x.Message, UiLanguage.T) : x.Message)).Distinct().Take(6)), Ui.TextStyle.Small, Palette.Warning);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(380, 0);
             e.AddChild(t);

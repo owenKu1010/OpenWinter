@@ -32,6 +32,7 @@ public partial class Main : Node3D
     public MapPanel Map = null!;
     Minimap? _minimap;
     public ExaminePanel Examine = null!;
+    public ClassPanelWindow ClassPanel = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -49,6 +50,7 @@ public partial class Main : Node3D
         var a = OS.GetCmdlineUserArgs();
         for (int i = 0; i < a.Length; i++)
             if (a[i].StartsWith("--")) _args[a[i][2..]] = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : "true";
+        OpenWinter.Client.Rendering.ForkShaderGlobals.Ensure(); // before any material compiles
 
         if (_args.TryGetValue("verify-module-content", out var moduleProbeDir))
         {
@@ -171,11 +173,14 @@ public partial class Main : Node3D
         UI.FrontEnd.FrontEndContent.BaseAsync.ContinueWith(_ => Callable.From(UI.HudParts.Cursors.InstallPointer).CallDeferred());
 
         // Command-line play (development, captures) starts straight away; otherwise the main menu decides.
+        TakeEditorPlay(); // Editor/Main.Editor.cs: a test play started from the editor
         if (_args.Keys.Any(k => k is "module" or "connect" or "connect-nwn" or "character" or "area" or "bench" or "look" or "dm" or "load" or "playtest" || k.StartsWith("capture") && k is not "capture-menu" and not "capture-classic" and not "capture-menu-switch"))
             StartGame();
         else if (_args.TryGetValue("capture-classic", out var classicDir))
             _ = UI.Classic.ClassicCapture.Run(this, classicDir, _args.GetValueOrDefault("classic-only"), _args.GetValueOrDefault("classic-models"),
                 async () => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame), () => GetTree().Quit());
+        else if (BackToEditor()) { } // Editor/Main.Editor.cs: back from a test play
+        else if (_args.TryGetValue("toolset", out var toolsetModule)) ShowToolset(toolsetModule); // Editor/Main.Editor.cs
         else if (_args.TryGetValue("editor", out var editorModule)) ShowEditor(editorModule); // Editor/Main.Editor.cs
         else ShowMainMenu();
     }
@@ -224,6 +229,7 @@ public partial class Main : Node3D
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
             world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
+            world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             {
                 void Convenience(Preferences.GameSettings s)
@@ -236,6 +242,7 @@ public partial class Main : Node3D
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
                     _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
+                    _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                 }
                 Settings.Changed += Convenience;
@@ -252,7 +259,12 @@ public partial class Main : Node3D
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
+            if (!_args.ContainsKey("load"))
+                foreach (var (code, newVersion) in Settings.Current.Gameplay.SystemChoices()) world.SystemChoices[code] = newVersion;
             world.LoadModule();
+            // Party control: a new game starts with the player's choice (a saved game keeps its own, a module variable decides).
+            if (!_args.ContainsKey("load") && !OpenWinter.Game.Players.ForkPartyControl.FixedByModule(world))
+                OpenWinter.Game.Players.ForkPartyControl.Choose(world, Settings.Current.Gameplay.PartyControl);
             _server = new GameServer(world, new ServerOptions
             {
                 StartArea = _args.GetValueOrDefault("area"), // the module's entry point unless --area
@@ -370,9 +382,27 @@ public partial class Main : Node3D
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
+        // The class panel (the dragonkith's dragon, metamagic waiting on the next spell, ...): the server describes it, the
+        // window draws it; the action bar's button appears once there is something to show.
+        ClassPanel = ClassPanelWindow.Create();
+        (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
+        ClassPanel.SelectObject = id => _hudState?.Select(id);
+        ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
+        ClassPanel.User!.PanelPress = ClassPanel.PressSlot;   // a panel button kept on the quickbar
+        hud.AddChild(ClassPanel);
+        ClassPanelNotice.Watch(ClassPanel, hud);
+        _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        ActionBar.ClassPanel = ClassPanel;
+        // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
+        hud.Status.User = ClassPanel.User;
+        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(rows, hud.Status.Press);
+        // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
+        _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
+        hud.AddChild(new CraftWindow { Session = _session });
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
+        Spellbook.AddSlotToQuickbar = ActionBar.Add;
         Inventory.Radial = new RadialMenu { Session = _session, Casting = Casting, Examine = Examine.Examine };
         hud.AddChild(Inventory.Radial);
         _session.ControlledChanged += _ =>
@@ -443,6 +473,28 @@ public partial class Main : Node3D
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
                 });
+        // Party control (unfinished), beside it: the same arrangement, read live from the module (it goes with saved games).
+        if (_server != null)
+            select.PartyControl = new CharacterSelectPanel.TurnBasedChooser(
+                () => OpenWinter.Game.Players.ForkPartyControl.Enabled(_server.World),
+                () => OpenWinter.Game.Players.ForkPartyControl.FixedByModule(_server.World),
+                on =>
+                {
+                    OpenWinter.Game.Players.ForkPartyControl.Choose(_server.World, on);
+                    Settings.Update(s => s.Gameplay.PartyControl = on);
+                });
+        // The replaced systems, next to the rules choice, the same way.
+        if (_server != null)
+            select.Systems = new CharacterSelectPanel.SystemsChooser(
+                () => OpenWinter.Game.Rules.ForkSystems.All(_server.World)
+                    .Select(s => new CharacterSelectPanel.SystemEntry(s.Code, s.Name, s.Description, _server.World.SystemWanted(s.Code), _server.World.SystemFixedByModule(s.Code)))
+                    .ToList(),
+                () => _server.World.SystemsLocked,
+                (code, newVersion) =>
+                {
+                    _server.World.ChooseSystem(code, newVersion);
+                    Settings.Update(s => s.Gameplay.ChooseSystem(code, newVersion));
+                });
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);
@@ -451,7 +503,11 @@ public partial class Main : Node3D
         // The classic interface's creation and level-up (client/UI/Classic/Creation) take over in classic mode.
         UI.Classic.Creation.ClassicCreation.Wire(hud, _session, select, chargen, _server != null);
         var levelUp = UI.CharGen.LevelUpWindow.Create(_session);
+        levelUp.SinglePlayer = _server != null;
         hud.AddChild(levelUp);
+        // Spells an earlier version lost: the server offers them again once the player is in the game.
+        hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
+        UI.PackMissingNotice.Watch(_session, hud);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;
@@ -562,6 +618,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("look", out var look)) _ = Look(look);
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
+        else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);
@@ -891,6 +948,10 @@ public partial class Main : Node3D
         gen.SetRace(1);
         await Wait(0.4);
         await Shot(dir, "02_race");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "02b_race_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Portrait);
         await Wait(1.5);
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
@@ -900,6 +961,10 @@ public partial class Main : Node3D
         gen.SetClass(10);
         await Wait(0.6);
         await Shot(dir, "04_class");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "04b_class_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Alignment);
         gen.SetAlignment(50, 85);
         await Wait(0.4);

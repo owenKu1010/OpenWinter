@@ -98,6 +98,7 @@ def main():
     publish_server("linux-x64", linux, env)
 
     stage(client, "client-README.txt", version)
+    shutil.copy(HERE / "OpenWinter-Editor.cmd", client)  # the module editor on its own: OpenWinter.exe -- --toolset
     stage(server, "server-README.txt", version)
     stage(linux, "server-README-linux.txt", version, "\n")
     for folder, name in ((client, f"OpenWinter-{version}-windows-x64.zip"),

@@ -140,9 +140,35 @@ public static class PrcSpellLists
     public static int BaseLevel(World w, int cls, int spell) =>
         BaseLevelMap(w, cls).TryGetValue(spell, out int level) ? level : -1;
 
-    /// <summary>Spells of one level, each spell at its base level.</summary>
-    public static IEnumerable<int> SpellsOfLevel(World w, int cls, int level) =>
-        BaseLevelMap(w, cls).Where(kv => kv.Value == level).Select(kv => kv.Key);
+    /// <summary>
+    /// Spells of one level, each spell at its base level. Spells that are only in the Advanced Learning pool (AL=1 rows,
+    /// e.g. the warmage's wizard evocations) are not on the class's normal list.
+    /// </summary>
+    public static IEnumerable<int> SpellsOfLevel(World w, int cls, int level)
+    {
+        var normal = NormalSpells(w, cls);
+        return BaseLevelMap(w, cls).Where(kv => kv.Value == level && normal.Contains(kv.Key)).Select(kv => kv.Key);
+    }
+
+    static readonly ConditionalWeakTable<World, Dictionary<int, HashSet<int>>> NormalSets = [];
+
+    /// <summary>Spells with at least one row outside the Advanced Learning pool.</summary>
+    static HashSet<int> NormalSpells(World w, int cls)
+    {
+        var perWorld = NormalSets.GetValue(w, _ => []);
+        if (perWorld.TryGetValue(cls, out var cached)) return cached;
+        var set = For(w, cls).Where(r => !r.AdvancedLearning).Select(r => r.Spell).ToHashSet();
+        perWorld[cls] = set;
+        return set;
+    }
+
+    /// <summary>The Advanced Learning pool (AL=1 rows that aren't also on the normal list), each spell at its lowest level there.</summary>
+    public static IEnumerable<(int Level, int Spell)> AdvancedLearningSpells(World w, int cls)
+    {
+        var normal = NormalSpells(w, cls);
+        return For(w, cls).Where(r => r.AdvancedLearning && !normal.Contains(r.Spell))
+            .GroupBy(r => r.Spell).Select(g => (g.Min(r => r.Level), g.Key));
+    }
 
     /// <summary>
     /// Spells the character has learnt, from PRC's persistent arrays (<c>Spellbook_Known_*</c>) on the
@@ -158,8 +184,16 @@ public static class PrcSpellLists
         // PRC 的数组里存的直接就是「法术 id」（不是 2DA 行号）：键的第三段是环，值是 spells.2da 行。
         // 同一法术可能有多个变体条目（不同环），取最小的环作为它的基础环。
         var byLevel = new Dictionary<int, HashSet<int>>();
+        // 自发施法的新法术书（战法师、天佑者、魅惑师……）另有一个持久数组：
+        // Spellbook<职业> = 个数，Spellbook<职业>_<i> = cls_spell 行号（inc_sp_gain_mem.nss GetSpellsKnown_Array）。
+        string spont = $"Spellbook{cls}";
+        bool readSpont = SpontaneousLearning.Handles(w, cls);
+        var spontVars = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         void Take(string name, int value)
         {
+            if (readSpont && name.StartsWith(spont, StringComparison.OrdinalIgnoreCase)
+                && (name.Length == spont.Length || name[spont.Length] == '_'))
+                spontVars.TryAdd(name, value);
             if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return;
             var parts = name[prefix.Length..].Split('_');
             if (parts.Length != 2) return;
@@ -182,8 +216,17 @@ public static class PrcSpellLists
         }
         foreach (var (name, value) in Template(c)) Take(name, value);
         // 运行时对象上还没有（首次打开、且导入没生效）才读存档，避免每次刷新都扫盘
-        if (byLevel.Count == 0)
+        if (byLevel.Count == 0 && spontVars.Count == 0)
             foreach (var (name, value) in SaveVars(w, c)) Take(name, value);
+        if (spontVars.TryGetValue(spont, out int spontSize))
+            for (int i = 0; i < spontSize && i < 1000; i++)
+            {
+                if (!spontVars.TryGetValue($"{spont}_{i}", out int row) || !rows.TryGetValue(row, out var r) || r.Spell < 0) continue;
+                int level = levels.TryGetValue(r.Spell, out int b) ? b : r.Level;
+                if (level < 0 || level > 9) continue;
+                if (!byLevel.TryGetValue(level, out var set)) byLevel[level] = set = [];
+                set.Add(r.Spell);
+            }
 
         var lowest = new Dictionary<int, int>();
         foreach (var (level, spells) in byLevel)
@@ -496,9 +539,22 @@ public static class PrcSpellLists
                                 is not { } entry || entry.Level != lvl);
                 continue;
             }
+            if (SpontaneousLearning.Handles(w, cc.Class))
+            {
+                // 自发施法职业已经由 OW 自己的界面学法术（直接写 cc.KnownSpells）：PRC 的数组/专长只用来补旧存档，
+                // **合并**而不是替换；换掉的（OW_SPK_F_*）不合并回来。会全表的顺手补齐已开放的环。
+                foreach (var (level, spell) in Known(w, c, cc.Class))
+                    if (level >= 0 && level <= 9 && !cc.KnownSpells[level].Contains(spell) && !SpontaneousLearning.IsForgotten(c, cc.Class, spell))
+                        cc.KnownSpells[level].Add(spell);
+                SpontaneousLearning.FillKnowsAll(w, c, cc);
+                continue;
+            }
             var now = Known(w, c, cc.Class).ToList();
             // 其它 PRC 职业的已知法术完全由 PRC 的数组决定：整体替换，避免历史残留堆在书里。
-            for (int lvl = 0; lvl < 10; lvl++) cc.KnownSpells[lvl].Clear();
+            // 有 SpellKnownTable 的职业（诗人、术士等）是在升级界面里学的，学到的只在 cc.KnownSpells，
+            // PRC 的数组里没有：只能合并，整体替换会把整本书清空。
+            if (!Progression.ProgressionRules.HasKnownTable(w, cc.Class))
+                for (int lvl = 0; lvl < 10; lvl++) cc.KnownSpells[lvl].Clear();
             foreach (var (level, spell) in now)
                 if (level >= 0 && level <= 9 && !cc.KnownSpells[level].Contains(spell)) cc.KnownSpells[level].Add(spell);
         }

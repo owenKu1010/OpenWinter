@@ -20,6 +20,15 @@ public partial class ActionBar : Control
     public SpellCasting Casting = null!;
     public AbilityBook Book { get; private set; } = null!;
     public AbilityUser User { get; private set; } = null!;
+    /// <summary>The class panel this bar opens; its button shows only while the character has something in it.</summary>
+    public ClassPanelWindow? ClassPanel
+    {
+        get => _classPanel;
+        set { _classPanel = value; if (value != null) value.Changed += SyncClassButton; SyncClassButton(); }
+    }
+    ClassPanelWindow? _classPanel;
+    IconButton? _classButton;
+    void SyncClassButton() { if (_classButton != null) _classButton.Visible = _classPanel is { Groups.Count: > 0 }; }
 
     /// <summary>
     /// Set on an extra row of the expanded quickbar: that row only shows one bar of <see cref="Main"/> and passes
@@ -75,6 +84,10 @@ public partial class ActionBar : Control
         var more = IconButton.Create("feat", "Abilities (K): feats, skills, items, emotes · drag them onto the bar", 30, 16, () => User.ToggleAbilitiesWindow?.Invoke());
         more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(more);
+        _classButton = IconButton.Create("book", "Class abilities: what your classes have to show and switch", 30, 16, () => _classPanel?.Toggle());
+        _classButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_classButton);
+        SyncClassButton();
         if (Main != null)
         {
             // Kept (invisible) so the slots of all rows line up.
@@ -156,6 +169,7 @@ public partial class ActionBar : Control
             Load();
             Book.Refresh();
             Session.Request("spellbook"); // spell names, icons and uses
+            ClassPanel?.Poll?.Invoke();   // the class panel, kept up to date from then on
         }
         int page = Input.IsKeyPressed(Key.Ctrl) ? 2 : Input.IsKeyPressed(Key.Shift) ? 1 : _basePage;
         if (ShownInRow(page)) page = _basePage;
@@ -302,7 +316,7 @@ public partial class ActionBar : Control
         picks.AddRange(Book.Feats.Where(f => f.Feat < 1089 || f.Feat > 1125).Take(3).Select(f => new BarSlot { Kind = "feat", Id = f.Feat }));
         picks.AddRange(Book.Modes.Where(m => m.Mode > 1).Take(2).Select(m => new BarSlot { Kind = "mode", Id = m.Mode }));
         picks.AddRange(Book.Items.Where(i => i.Usable && i.Powers.Length > 0).GroupBy(i => i.Name).Take(3).Select(g => new BarSlot { Kind = "item", Item = g.First().Item, Name = g.Key }));
-        picks.AddRange(Book.Spells.Where(s => s.Ready > 0).GroupBy(s => s.Spell).Select(g => g.First()).Take(3).Select(s => new BarSlot { Kind = "spell", Id = s.Spell, Class = s.Class }));
+        picks.AddRange(Book.Spells.Where(s => s.Ready > 0).GroupBy(s => s.Spell).Select(g => g.First()).Take(3).Select(BarSlot.ForSpell));
         picks.Add(new BarSlot { Kind = "mode", Id = 1 });
         picks.Add(new BarSlot { Kind = "mode", Id = 0 });
         int i = 0;

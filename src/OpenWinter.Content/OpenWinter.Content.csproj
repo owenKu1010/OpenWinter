@@ -3,4 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>OpenWinter.Content</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="changelog_zh.txt" LogicalName="changelog_zh.txt" />
+  </ItemGroup>
 </Project>

@@ -55,6 +55,7 @@ public sealed partial class InventorySystem
         }
         EnsureLoaded();
         Load(s);
+        ForkStock.Stock(_world, this, s);
         var previous = SessionOf(pc);
         // Opening another store closes the first (its OnStoreClosed runs) and measures from here (storeswitch).
         if (previous != null && previous.Store != s) { CloseStore(pc); previous = null; }
@@ -130,12 +131,19 @@ public sealed partial class InventorySystem
         };
     }
 
+    /// <summary>
+    /// What the player's race knows of things made of this item's material (fork_race_skill rows with a Material for
+    /// Appraise), as percent of the price in the player's favour: a point is a percent, as the points of the Appraise
+    /// check the scripts make when the store opens (nw_i0_plot). Tabletop rules only.
+    /// </summary>
+    int AppraiseFor(Creature? pc, Item item) => pc == null ? 0 : OpenWinter.Game.Rules.ForkRaceSkill.Bonus(_world, pc, Skills.SkillIds.Appraise, item);
+
     /// <summary>What a player pays the store for an item: its value times the store's mark up (percent).</summary>
     public int SellPrice(Store s, Item item, Creature? pc = null)
     {
         Load(s);
         long value = Rules.GoldValue(item);
-        long price = value * Math.Max(0, s.MarkUp + Bonus(s, pc).Up) / 100;
+        long price = value * Math.Max(0, s.MarkUp + Bonus(s, pc).Up - AppraiseFor(pc, item)) / 100;
         return (int)Math.Clamp(price, value > 0 ? 1 : 0, int.MaxValue);
     }
 
@@ -147,14 +155,14 @@ public sealed partial class InventorySystem
     public int BuyPrice(Store s, Item item, Creature? pc = null)
     {
         Load(s);
-        if (item.Plot || item.Inventory.Count > 0) return -1;
+        if (item.Plot || item.Inventory.Count > 0 || OpenWinter.Game.Rules.ForkTempItems.IsTemporary(item)) return -1;   // 接口 225
         if (s.WillNotBuy.Contains(item.BaseItem)) return -1;
         if (s.WillOnlyBuy.Count > 0 && !s.WillOnlyBuy.Contains(item.BaseItem)) return -1;
         if (item.Stolen && !s.BlackMarket) return -1;
         double value = item.Identified
             ? Rules.GoldValue(item)
             : Rules.UnitValue(item, includeProperties: false) * Math.Max(1, item.StackSize);
-        int markDown = (item.Stolen ? s.BlackMarketMarkDown : s.MarkDown) + Bonus(s, pc).Down;
+        int markDown = (item.Stolen ? s.BlackMarketMarkDown : s.MarkDown) + Bonus(s, pc).Down + AppraiseFor(pc, item);
         long price = (long)(value * Math.Max(0, markDown) / 100);
         // A creature's own limit for this store (NWNX_Creature_SetMaxSellToStorePriceOverride, -1: none) replaces the store's.
         int maxPrice = pc?.Overrides is { } o && o.MaxSellToStorePrice.TryGetValue(s.Id, out int own) ? own : s.MaxBuyPrice;

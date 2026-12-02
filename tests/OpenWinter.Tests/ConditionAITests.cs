@@ -77,6 +77,8 @@ public class ConditionAITests
     {
         var s = Make(scripts: true);
         CountingStateScripts(s);
+        // The original's state scripts: under the tabletop rules the engine rolls confusion itself (ForkConfusion).
+        s.World.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
         // Confused: its script runs as the confusion lands (the heartbeat is brought forward), then on each beat.
         var b = s.Spawn(10, 10, FactionTable.Hostile);
         s.Apply("CONFUSED", b, null);
@@ -104,6 +106,8 @@ public class ConditionAITests
     {
         var s = Make(scripts: true);
         CountingStateScripts(s);
+        // The original's state scripts: under the tabletop rules the engine rolls confusion itself (ForkConfusion).
+        s.World.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
         var b = s.Spawn(10, 10, FactionTable.Hostile);
         b.Scripts["ScriptHeartbeat"] = "cai_hb";
         s.Apply("CONFUSED", b, null);
@@ -203,6 +207,7 @@ public class ConditionAITests
     {
         var s = Make();
         var t = s.Spawn(10, 10, FactionTable.Defender);
+        s.World.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;   // the tabletop rules have one (ForkTimeStopTests)
         s.Apply("TIMESTOP", t, t, 6f);
         Assert.DoesNotContain(t.Effects, e => e.Type == CombatK.EffectTimeStop);
     }

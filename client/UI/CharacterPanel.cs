@@ -195,7 +195,8 @@ public partial class CharacterPanel : UiTheme.Window
 
         // Level medallion, experience bar and the Level Up call to action.
         int level = I(d, "level"), xp = I(d, "xp"), next = I(d, "xpNext"), start = I(d, "xpLevel");
-        _canLevelUp = xp >= next && level < 40;
+        bool last = next < 0;
+        _canLevelUp = !last && xp >= next;
         row.AddChild(new LevelMedallion { Level = level, Glow = _canLevelUp, CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = UiLanguage.F("Character level {0}", level) });
         var lvl = Ui.VBox(6);
         lvl.CustomMinimumSize = new Vector2(280, 0);
@@ -206,7 +207,7 @@ public partial class CharacterPanel : UiTheme.Window
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
-        top.AddChild(Ui.Text(level >= 40 ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
+        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
         lvl.AddChild(top);
         var bar = new Bar
         {
@@ -216,11 +217,14 @@ public partial class CharacterPanel : UiTheme.Window
         bar.Set(Math.Max(0, xp - start), Math.Max(1, next - start));
         lvl.AddChild(bar);
         var bottom = Ui.HBox(8);
-        var hint = level >= 40 ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
+        var hint = last ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
         var hl = Ui.Text(hint, Ui.TextStyle.Caption, _canLevelUp ? Palette.AccentBright : Palette.TextMuted);
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         bottom.AddChild(hl);
+        var planner = Ui.Button("Plan levels", () => ClassPlannerWindow.Show(GetParent(), Session));
+        planner.TooltipText = UiLanguage.T("Lay out your next levels and see when a prestige class can be taken.");
+        bottom.AddChild(planner);
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
         _levelUp.TooltipText = UiLanguage.F("You have enough experience to reach level {0}.", level + 1);
@@ -245,7 +249,7 @@ public partial class CharacterPanel : UiTheme.Window
         foreach (var a in d.GetProperty("abilities").EnumerateArray())
         {
             int index = i++;
-            int score = I(a, "score"), bas = I(a, "base"), mod = I(a, "mod");
+            int score = I(a, "score"), bas = I(a, "base"), plain = I(a, "plain"), mod = I(a, "mod");
             var card = new TipPanel { CustomMinimumSize = new Vector2(122, 84), MouseFilter = MouseFilterEnum.Stop };
             card.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.Radius, Palette.Line, 1, 10, 8));
             Hover(card, Styles.Box(Palette.Bg2, Palette.Radius, Palette.Line, 1, 10, 8), Styles.Box(Palette.Bg3, Palette.Radius, Palette.AccentDim, 1, 10, 8));
@@ -257,7 +261,7 @@ public partial class CharacterPanel : UiTheme.Window
             v.AddChild(label);
             var nums = Ui.HBox(8);
             nums.MouseFilter = MouseFilterEnum.Ignore;
-            var color = score > bas ? Palette.Success : score < bas ? Palette.Danger : Palette.Text;
+            var color = score > plain ? Palette.Success : score < plain ? Palette.Danger : Palette.Text;
             var big = Ui.Text(score.ToString(), Ui.TextStyle.Display, color, 32);
             nums.AddChild(big);
             nums.AddChild(Ui.Spacer());
@@ -265,7 +269,8 @@ public partial class CharacterPanel : UiTheme.Window
             nums.AddChild(modChip);
             v.AddChild(nums);
             var rows = new List<(string, string, Color?)> { ("Modifier", Signed(mod), null), ("Base score", bas.ToString(), null) };
-            if (score != bas) rows.Add(("From effects and items", Signed(score - bas), score > bas ? Palette.Success : Palette.Danger));
+            if (plain != bas) rows.Add(("From the creature skin", Signed(plain - bas), null));
+            if (score != plain) rows.Add(("From effects and items", Signed(score - plain), score > plain ? Palette.Success : Palette.Danger));
             card.Tooltip = () => Tip.Card(AbilityFull[index], $"Score {score}", AbilityAffects[index], rows: rows);
             grid.AddChild(card);
         }

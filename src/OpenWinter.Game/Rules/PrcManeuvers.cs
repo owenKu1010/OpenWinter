@@ -145,7 +145,7 @@ public static class PrcManeuvers
     /// 武术家等级（Initiator Level，ToB p39）：本职等级 + 剑术进阶等级 + 其余等级的一半。
     /// 对应 PRC 的 <c>GetInitiatorLevel()</c>；进阶职业名单同 <c>GetBladeMagicPRCLevels()</c>。
     /// </summary>
-    static readonly int[] BladeMagicPrcClasses =
+    public static readonly int[] BladeMagicPrcClasses =
     [
         191, // Deepstone Sentinel
         192, // Jade Phoenix Mage
@@ -177,6 +177,8 @@ public static class PrcManeuvers
     {
         var (_, readied, _) = Budget(w, cls, CreatureRules.ClassLevel(c, cls));
         int extra = c.Locals.Ints.TryGetValue($"PRC_ManeuverList_{cls}_ReadyModifier", out int m) ? m : 0;
+        // PRC8 keeps the prestige classes' readied maneuvers in a player's database, out of reach here: count them natively.
+        extra = Math.Max(extra, Progression.MartialPrestige.Bonus(c, cls).Readied);
         if (cls == 235 && CreatureRules.HasFeat(w, c, 4097, ignoreUses: true)) extra += 1;   // FEAT_EXTRA_READIED_MANEUVER
         return Math.Max(0, readied + extra);
     }
@@ -351,6 +353,29 @@ public static class PrcManeuvers
         ClearExpended(c, cls);
     }
 
+    /// <summary>适应风格（Adaptive Style）专长号（PRC feat.2da）。</summary>
+    public const int FeatAdaptiveStyle = 24075;
+
+    public static bool HasAdaptiveStyle(World w, Creature c) => CreatureRules.HasFeat(w, c, FeatAdaptiveStyle, ignoreUses: true);
+
+    /// <summary>
+    /// 玩家提交准备名单。平常（脱战、冷却已过）等于 <see cref="SetReadied"/> 加 5 分钟冷却。
+    /// <paramref name="adaptive"/> = 借「适应风格」在战斗中或冷却中换招（ToB p28）：只是换名单，不白送恢复——
+    /// 留在名单里的招式原来消耗了的仍是消耗；十字军丢掉当前授予、像刚准备好那样重新授予。
+    /// </summary>
+    public static void ChangeReadied(World w, Creature c, int cls, IReadOnlyList<int> spells, bool adaptive)
+    {
+        var expended = adaptive ? Expended(w, c, cls) : [];
+        SetReadied(w, c, cls, spells);
+        if (adaptive)
+        {
+            var still = Readied(w, c, cls).Where(expended.Contains).ToList();
+            if (still.Count > 0) MarkExpended(c, cls, still);
+            if (cls == CrusaderGrant.ClassCrusader && c.InCombat) CrusaderGrant.BeginEncounter(w, c, midEncounter: true);
+        }
+        else StartCooldown(c, cls);
+    }
+
     static void ClearReadied(Creature c, int cls)
     {
         string key = ReadiedKey(cls);
@@ -381,6 +406,8 @@ public static class PrcManeuvers
             Sanitize(w, c, cls);          // 先剔掉已失效的准备/已消耗条目（老存档、降级残留）
             ClearExpended(c, cls);
         }
+        // 进阶职业每遭遇一次的能力（玉凰法师、深石哨兵、永恒之刃）跟着一起恢复
+        ManeuverRecovery.RecoverPrestigeAbilities(w, c);
         // 十字军：遭遇开始时洗牌发「授予」（原生，替代 PRC 的 tob_cru_* 脚本）
         CrusaderGrant.BeginEncounter(w, c);
     }
@@ -451,17 +478,23 @@ public static class PrcManeuvers
     }
 
     /// <summary>清空某个职业的「已消耗」名单（恢复全部招式）。</summary>
-    public static void ClearExpendedOf(Creature c, int cls) => ClearExpended(c, cls);
+    public static bool ClearExpendedOf(Creature c, int cls)
+    {
+        bool any = IdList(c, ExpendedKey(cls)).Count > 0;
+        ClearExpended(c, cls);
+        return any;
+    }
 
-    /// <summary>把一个招式从「已消耗」里去掉（只恢复这一招）。</summary>
-    public static void UnExpend(Creature c, int cls, int spell)
+    /// <summary>把一个招式从「已消耗」里去掉（只恢复这一招）。返回是否真的恢复了。</summary>
+    public static bool UnExpend(Creature c, int cls, int spell)
     {
         string key = ExpendedKey(cls);
         var list = IdList(c, key);
-        if (!list.Remove(spell)) return;
+        if (!list.Remove(spell)) return false;
         ClearExpended(c, cls);
         for (int i = 0; i < list.Count; i++) c.Locals.Ints[key + (i + 1)] = list[i];
         c.Locals.Ints[key] = list.Count;
+        return true;
     }
 
     /// <summary>这个生物此刻是否正在「冥想恢复」（全回合动作）—— 用于挡住重复点击。</summary>

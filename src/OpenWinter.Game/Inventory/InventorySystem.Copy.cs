@@ -48,6 +48,8 @@ public sealed partial class InventorySystem
             Charges = src.Charges,
             Cost = src.Cost,
             AddCost = src.AddCost,
+            WeightOverride = src.WeightOverride,
+            BaseValueOverride = src.BaseValueOverride,
             Infinite = src.Infinite,
             HiddenWhenEquipped = src.HiddenWhenEquipped,
             UseableOnGround = src.UseableOnGround,
@@ -60,6 +62,7 @@ public sealed partial class InventorySystem
         // Persisted plugin values go with the item's saved form, so with copies of it.
         if (src.PluginValues != null) global::OpenWinter.Game.Nwnx.NwnxPersistence.WriteField(src, item.Template);
         _world.Register(item);
+        global::OpenWinter.Game.Rules.ForkTempItems.Carry(_world, src, item);          // 接口 276: a temporary item's copy is as temporary
         foreach (var inner in asStored ? Enumerable.Reverse(src.Inventory) : src.Inventory)
         {
             var c = Copy(inner, copyVars, asStored);

@@ -78,7 +78,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (Has(c, TableFeat(s, kind))) return true;
         if (s.Unarmed) return false;
         foreach (int f in Overrides.Feats(s.BaseItem, kind)) if (Has(c, f)) return true;
-        return false;
+        return SoulbowRules.HasMindBladeFeat(_w, c, s.BaseItem, kind) || SoulknifeRules.HasBladeFeat(_w, c, s.BaseItem, kind);
     }
 
     TwoDA BaseItems => _w.Resources.TwoDA("baseitems");
@@ -87,6 +87,10 @@ public sealed partial class CreatureCombatRules : ICombatRules
     bool Has(Creature c, int feat) => feat >= 0 && CreatureRules.HasFeat(_w, c, feat, ignoreUses: true);
     static bool HasEffect(GameObject o, int type) => CombatVision.Has(o, type);
     int Mod(Creature c, int ability) => CreatureRules.AbilityModifier(_w, c, ability);
+
+    /// <summary>Strength behind a blow: an unarmed one by a creature with arcane hands is the hands' (Rules.ForkBeholder).</summary>
+    int StrMod(AttackContext a) => a.Weapon == null && !a.CreatureWeapon && !a.Ranged
+        && Rules.ForkBeholder.HandStrengthModifier(_w, a.Attacker) is int hands ? hands : Mod(a.Attacker, NwRules.AbilityStr);
 
     // ------------------------------------------------------------------ weapons
 
@@ -109,7 +113,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var cache = StatsCache.GetValue(bi, _ => new Dictionary<int, WeaponStats>());
         lock (cache)
         {
-            if (cache.TryGetValue(baseItem, out var s)) return s;
+            if (cache.TryGetValue(baseItem, out var s)) return ForkShieldBash.Stats(_w, s);
             int Feat(string col) => bi.ColumnIndex(col) >= 0 && !bi.IsEmpty(baseItem, col) ? bi.GetInt(baseItem, col, -1) : -1;
             int wield = bi.GetInt(baseItem, "WeaponWield", 0);
             bool ranged = !bi.IsEmpty(baseItem, "RangedWeapon");
@@ -142,14 +146,14 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 Monk = bi.ColumnIndex("IsMonkWeapon") >= 0 ? bi.GetInt(baseItem, "IsMonkWeapon", 0) != 0 : baseItem == CombatK.BaseKama,
             };
             cache[baseItem] = s;
-            return s;
+            return ForkShieldBash.Stats(_w, s);
         }
     }
 
     /// <summary>A held item that attacks: a ranged weapon or anything with a weapon type (shields and torches have type 0).</summary>
     public bool IsWeapon(Item? item) => item != null && (Stats(item).Ranged || BaseItems.GetInt(item.BaseItem, "WeaponType", 0) > 0);
 
-    /// <summary>The creature's weapons: main hand (null = unarmed), off hand (a second weapon, or a double weapon's other end), creature weapons.</summary>
+    /// <summary>The creature's weapons: main hand (null = unarmed), off hand (a second weapon, a double weapon's other end, or a shield that bashes), creature weapons.</summary>
     public (Item? Main, Item? Off, List<Item> CreatureWeapons) Weapons(Creature c)
     {
         var right = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
@@ -162,12 +166,15 @@ public sealed partial class CreatureCombatRules : ICombatRules
         {
             if (Stats(main).IsDouble) off = main;
             else if (leftArmed) off = left;
+            else if (ForkShieldBash.Bashing(_w, c, left)) off = left;
         }
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
+        else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
         var creature = new List<Item>();
         if (main == null)
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
-                if (c.Equipment.TryGetValue(slot, out var cw)) creature.Add(cw);
+                // A creature that sang a spell this round can't bite (Rules.ForkBeholder).
+                if (c.Equipment.TryGetValue(slot, out var cw) && !(slot == EquipSlot.CreatureBite && Rules.ForkBeholder.Sang(_w, c))) creature.Add(cw);
         return (main, off, creature);
     }
 
@@ -210,12 +217,14 @@ public sealed partial class CreatureCombatRules : ICombatRules
         int count = CreatureRules.AttacksPerRound(_w, c);
         int step = Math.Max(0, IterativePenalty(c, main));
         if (ms.IsCrossbow && !Has(c, CombatK.FeatRapidReload)) count = Math.Min(count, Math.Max(1, RI("CROSSBOW_ATTACKS", 1)));
+        // Tabletop rules: loading as a move or full-round action leaves one shot a round, with Rapid Reload or without.
+        if (ForkWeapons.ReloadCost(_w, c, main) >= ForkWeapons.ReloadMove) count = Math.Min(count, 1);
 
         // Haste (effect or item property) and slow cancel each other out; slowed creatures attack once (SLOWED_ATTACKS is a count).
         bool hasted = CreatureRules.IsHasted(c), slowed = CreatureRules.IsSlowed(c);
         int extra = 0;
         if (hasted) extra += RI("HASTED_BONUS_ATTACKS", 1);
-        else if (KensaiRules.Speed(_w, c, main)) extra++;
+        else if (KensaiRules.Speed(_w, c, main) || SoulbowRules.Speed(_w, c, main)) extra++;
         if (slowed) count = Math.Max(1, RI("SLOWED_ATTACKS", 1));
         int modify = 0;
         foreach (var e in c.Effects) if (e.Type == CombatK.EffectModifyAttacks) modify += e.Ints[0];
@@ -227,22 +236,35 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (FlurryActive(c, main)) extra++;
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
+        // A phase arrow takes the whole round.
+        if (SoulbowRules.Phasing(_w, c, main)) { count = 1; extra = 0; }
+        // A mind blade is thrown as a standard action, until Multiple Throw.
+        bool oneThrow = SoulknifeRules.OneThrow(_w, c, main);
+        if (oneThrow) { count = 1; extra = 0; off = null; }
+        // With Multiple Throw a blade shaped as two throws from the off hand too.
+        if (SoulknifeRules.PairedThrow(_w, c, main)) off = main;
 
-        if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } natural) return natural;
-        Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main;
+        if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty || oneThrow) is { } natural) return natural;
+        var fist = NaturalWeapons.Fist(_w, this, c);                      // a slam struck like a weapon
+        if (NaturalWeapons.Slots(_w, c, cw, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } slots) return slots;
+        Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main ?? fist;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
+        if (cw.Count > 0 && !slowed && !dirty && !oneThrow) NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).
         list.AddRange(Enumerable.Range(0, Math.Clamp(extra, 0, Math.Max(5, maxBonus)))
             .Select(i => new PlannedAttack { Weapon = Pick(i), Extra = true, Penalty = i * step }));
         if (off != null && !dirty)
         {
-            list.Add(new PlannedAttack { Weapon = off, OffHand = true });
             // A crossbow without Rapid Reload is shot as often as CROSSBOW_ATTACKS says, in either hand.
-            if (Has(c, CombatK.FeatImprovedTwoWeaponFighting) && (!Stats(off).IsCrossbow || Has(c, CombatK.FeatRapidReload) || RI("CROSSBOW_ATTACKS", 1) > 1))
-                list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = Math.Max(step, 5) });
+            bool often = !Stats(off).IsCrossbow || Has(c, CombatK.FeatRapidReload) || RI("CROSSBOW_ATTACKS", 1) > 1;
+            int offCount = often && Has(c, CombatK.FeatImprovedTwoWeaponFighting) ? 2 : 1;
+            bool matched = false;
+            if (often) (offCount, matched) = ForkTwoWeapon.OffAttacks(_w, c, offCount, count);     // request 272
+            for (int i = 0; i < offCount; i++)
+                list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = i * (matched ? step : Math.Max(step, 5)) });
         }
-        if (!slowed && !dirty && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
+        if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
         return list;
     }
 
@@ -310,8 +332,50 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t);
-        a.Flanked = theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
+            || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
+        // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
+        a.Flanked = ForkClassRules.Pnp(_w)
+            ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)
+            : theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
+    }
+
+    /// <summary>
+    /// Creature local location: a square beside the creature that counts as one it stands on for flanking (Improved
+    /// Flanking's designated square). It counts only while in the same area, within <see cref="FlankSpotReach"/> metres of
+    /// the creature and within its reach of the target.
+    /// </summary>
+    public const string FlankSpotLocal = "OW_FLANK_SPOT";
+    public const float FlankSpotReach = 2.5f;
+
+    static Vector2 Flat(Vector3 v) => new(v.X, v.Y);
+
+    /// <summary>The creature's designated flanking square (<see cref="FlankSpotLocal"/>) as it can use it against the target, or null.</summary>
+    Vector2? FlankSpot(Creature c, Creature target, CombatSystem combat)
+    {
+        if (!c.Locals.Locations.TryGetValue(FlankSpotLocal, out var spot) || c.Area == null || spot.Area != c.Area.Id) return null;
+        var p = Flat(spot.Position);
+        if (Vector2.Distance(p, Flat(c.Position)) > FlankSpotReach || Vector2.Distance(p, Flat(target.Position)) > combat.MeleeReach(c, target)) return null;
+        return p;
+    }
+
+    /// <summary>
+    /// Whether a melee attacker flanks the target by position: another creature that threatens the target stands (or has
+    /// its designated square) opposite where the attacker stands, or opposite the attacker's own designated square.
+    /// </summary>
+    public bool FlanksByPosition(Creature att, Creature t)
+    {
+        if (t.Area == null) return false;
+        var combat = _w.System<CombatSystem>();
+        var friends = new List<ForkFlanking.Flanker>();
+        foreach (var o in t.Area.Objects.OfType<Creature>())
+        {
+            if (o == t || o == att || o.IsDead || !combat.Threatens(o, t)) continue;
+            friends.Add(new(Flat(o.Position), 1, true));
+            if (FlankSpot(o, t, combat) is { } spot) friends.Add(new(spot, 1, true));
+        }
+        return ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), friends)
+            || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
     }
 
     /// <summary>
@@ -321,6 +385,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// </summary>
     public bool DeniedDex(Creature t, bool attackerUnseen, bool flatFooted)
     {
+        if (ForkTurning.Cowering(t)) return true;   // rebuked undead cower (PH p.159), Uncanny Dodge or not
         if (!attackerUnseen && !flatFooted) return false;
         return !CombatVision.UncannyDodge(_w, t);
     }
@@ -330,10 +395,14 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// within MAX_RANGED_FLANK_ATTACK_DISTANCE. Improved Uncanny Dodge prevents it unless the attacker has
     /// FLANK_LEVEL_RANGE more rogue levels.
     /// </summary>
+    /// <summary>Creature local int: 1 = can't be flanked (no flanking bonus, no sneak attack for flanking).</summary>
+    public const string NoFlankLocal = "OW_NO_FLANK";
+
     public bool IsFlanked(AttackContext a)
     {
         if (a.Target is not Creature t) return false;
         if (a.Ranged && a.Distance > RF("MAX_RANGED_FLANK_ATTACK_DISTANCE", 10f)) return false;
+        if (t.Locals.Ints.GetValueOrDefault(NoFlankLocal) != 0) return false;   // Ubiquitous Vision: never flanked
         if (CombatVision.ImprovedUncannyDodge(_w, t))
         {
             // Tabletop rules: the levels of every class that gave Uncanny Dodge count; the original counts rogue and barbarian.
@@ -352,12 +421,12 @@ public sealed partial class CreatureCombatRules : ICombatRules
     static IEnumerable<ItemProperty> Props(Item? item)
     {
         if (item == null) yield break;
-        foreach (var p in item.Properties) if (p.Valid) yield return p;
+        foreach (var p in item.Properties) if (p.Valid && Inventory.ItemPropertyEffects.Active(p)) yield return p;
     }
 
     /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>
     public IEnumerable<ItemProperty> Props(AttackContext a, Item? item) =>
-        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a));
+        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a)).Concat(SoulbowRules.Properties(a, item)).Concat(SoulknifeRules.Properties(a, item));
 
     /// <summary>The item whose weapon properties (enhancement, attack and damage bonuses, keen) an attack uses: the weapon, or gloves for an unarmed strike.</summary>
     public Item? WeaponItem(AttackContext a) => a.Weapon ?? (a.Attacker.Equipment.GetValueOrDefault(EquipSlot.Arms) is { BaseItem: CombatK.BaseGloves } g ? g : null);
@@ -377,7 +446,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
-        return best - penalty;
+        // Defending: what the Kensai moved to AC comes off.
+        return best - penalty + SoulbowRules.BladeBonus(a) - KensaiRules.Defended(a, best - penalty);
     }
 
     /// <summary>Highest arcane archer Enchant Arrow bonus (applies to arrows from bows).</summary>
@@ -394,13 +464,20 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// <summary>The target is a favoured enemy of the attacker (ranger favoured enemy feats).</summary>
     public bool FavoredEnemy(Creature attacker, GameObject target)
     {
-        if (target is not Creature t) return false;
+        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, attacker, target) > 0;
+        // One whose type a class changed (ForkCreatureType) is the enemy of those who hunt what it became.
+        return target is Creature t && FavoredEnemy(attacker, ForkCreatureType.Of(_w, t) is >= 0 and var now ? now : t.Race);
+    }
+
+    /// <summary>The race is a favoured enemy of the creature.</summary>
+    public bool FavoredEnemy(Creature attacker, int targetRace)
+    {
         // A race with a parent race (NWNX_Race) counts as either; races can have their own favoured enemy feat.
-        int parent = Nwnx.Plugins.RulesModifiers.ParentRace(_w, t.Race);
+        int parent = Nwnx.Plugins.RulesModifiers.ParentRace(_w, targetRace);
         foreach (var (feat, race) in CombatK.FavoredEnemies)
-            if ((race == t.Race || race == parent) && Has(attacker, feat)) return true;
-        if (Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, t.Race) is >= 0 and var own && Has(attacker, own)) return true;
-        return parent != t.Race && Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, parent) is >= 0 and var inherited && Has(attacker, inherited);
+            if ((race == targetRace || race == parent) && Has(attacker, feat)) return true;
+        if (Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, targetRace) is >= 0 and var own && Has(attacker, own)) return true;
+        return parent != targetRace && Nwnx.Plugins.RulesModifiers.FavoredEnemyFeat(_w, parent) is >= 0 and var inherited && Has(attacker, inherited);
     }
 
     /// <summary>The weapon of choice (weapon master) is this weapon.</summary>

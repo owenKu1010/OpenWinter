@@ -78,12 +78,13 @@ public static class CharacterRequests
             xp = c.Experience,
             // XP the current level started at, so the bar can show progress through this level.
             xpLevel = CreatureRules.XPForLevel(w, level),
-            xpNext = level < 40 ? CreatureRules.XPForLevel(w, level + 1) : c.Experience,
+            xpNext = level < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(w, level + 1) : -1,   // -1: the highest level
             classes = c.Classes.Select(cl => new { id = cl.Class, name = Tlk("classes", cl.Class, "Name"), level = cl.Level, icon = res.TwoDA("classes").Get(cl.Class, "Icon").ToLowerInvariant() }).ToArray(),
             abilities = Enumerable.Range(0, 6).Select(i => new
             {
                 name = AbilityNames[i],
                 @base = CreatureRules.AbilityScore(w, c, i, baseOnly: true),
+                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i),   // what shows white
                 score = CreatureRules.AbilityScore(w, c, i),
                 mod = CreatureRules.AbilityModifier(w, c, i),
             }).ToArray(),
@@ -198,7 +199,7 @@ public static class CharacterRequests
             object Summary(Item? weapon, bool offHand)
             {
                 // A context against nobody in particular (no situation: flanking, unseen ...), as the sheet shows it.
-                var s = ForkWeaponEnds.Of(w, rules.Stats(weapon), c.Size, offHand);
+                var s = ForkWeaponEnds.Of(w, rules.Stats(weapon), c.WieldSize, offHand);
                 AttackContext Context(bool highRolls) => new()
                 {
                     World = w, Attacker = c, Target = c, Dice = new FixedDice(highRolls), Weapon = weapon, OffHand = offHand,

@@ -14,6 +14,7 @@ namespace OpenWinter.Client.UI;
 /// </summary>
 public partial class QuickCastPanel : UiTheme.Window
 {
+    protected override bool CanZoom => false;   // it has its own size slider in the options
     public ClientSession Session = null!;
     public SpellCasting Casting = null!;
 
@@ -451,15 +452,17 @@ public partial class QuickCastPanel : UiTheme.Window
         int classId = I(classes[Math.Clamp(_classIndex, 0, classes.Count - 1)], "class");
         bool martialClass = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("maneuvers", out var manEl)
                             && manEl.ValueKind == JsonValueKind.Object;
-        foreach (var c in classes) _classCasterLevel[I(c, "class")] = I(c, "casterLevel");
+        foreach (var c in classes) _classCasterLevel[I(c, "class")] = c.TryGetProperty("engineCasterLevel", out _) ? I(c, "engineCasterLevel") : I(c, "casterLevel");
         Casting.SetCasterLevel(_classCasterLevel.GetValueOrDefault(classId));
 
         var items = new List<(int Level, int Spell, int Meta, int Ready, int Total, int Feat, bool Active)>();
+        _powers.Clear();
         foreach (var l in Levels())
         {
             int level = I(l, "level");
             foreach (var s in l.GetProperty("spells").EnumerateArray())
             {
+                if (I(s, "psiFeat") > 0) _powers[I(s, "spell")] = (I(s, "psiFeat"), I(s, "psiSub"));
                 // 招式里的「架势」不按招式等级摆，而是并到最上面那一行（原「戏法」位，标题改成「架势」）
                 bool stance = martialClass && s.TryGetProperty("stance", out var st) && st.ValueKind == JsonValueKind.True;
                 // 武术职业：快捷栏只放「准备过的」招式（架势天然算准备好）。
@@ -646,6 +649,9 @@ public partial class QuickCastPanel : UiTheme.Window
         return Tip.Card(m.Name, sub, body, GameIcon(m.Icon), rows, width: 320);
     }
 
+    /// <summary>The shown class's PRC8 psionic powers: the feat (and radial choice) that manifests each.</summary>
+    readonly Dictionary<int, (int Feat, int Sub)> _powers = new();
+
     Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false, bool spontaneous = false)
     {
         var meta0 = _info.GetValueOrDefault(spell) ?? new SpellMeta(UiLanguage.F("Spell {0}", spell), "", "", "", "", 0, 0, 0);
@@ -657,8 +663,10 @@ public partial class QuickCastPanel : UiTheme.Window
             MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None,
         };
         // 招式（九剑）走 use-feat：引擎施放 feat.SPELLID；普通法术才是 cast-spell
+        bool power = _powers.TryGetValue(spell, out var by);
         b.Drag = usable
-            ? feat > 0
+            ? power ? new Godot.Collections.Dictionary { ["kind"] = "feat", ["id"] = by.Feat, ["feat"] = by.Feat, ["sub"] = by.Sub }
+            : feat > 0
                 ? new Godot.Collections.Dictionary { ["kind"] = "feat", ["id"] = feat, ["feat"] = feat }
                 : new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["meta"] = meta }
             : null;
@@ -735,7 +743,8 @@ public partial class QuickCastPanel : UiTheme.Window
         {
             if (usable)
             {
-                if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta, spontaneous);
+                if (power) Casting.CastByFeat(by.Feat, by.Sub, spell);
+                else if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta, spontaneous);
                 CloseAfter(feat > 0 ? QuickCastAutoClose.Click.Feat : QuickCastAutoClose.Click.Spell);
                 return;
             }
@@ -810,7 +819,9 @@ public partial class ResizeHandle : Control
         else if (e is InputEventMouseMotion mm && _down && Target != null)
         {
             // 按「起点 + 总位移」算，不做逐帧累加，鼠标走到哪尺寸就到哪
-            var size = _startSize + (mm.GlobalPosition - _startMouse);
+            var by = mm.GlobalPosition - _startMouse;
+            if (Target is UiTheme.Window zoomed) by /= zoomed.UiScale;   // a window drawn larger moves its corner further per pixel of size
+            var size = _startSize + by;
             if (Target is UiTheme.Window w)
                 size = new Vector2(
                     Math.Clamp(size.X, w.MinSize.X, w.MaxSize.X),

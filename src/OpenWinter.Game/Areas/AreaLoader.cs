@@ -78,13 +78,14 @@ public sealed class AreaLoader
         foreach (var s in git.GetList("StoreList")) AddStore(area, s);
         foreach (var s in git.GetList("Creature List")) AddCreature(area, s);
         foreach (var s in git.GetList("List")) AddItem(area, s);
+        foreach (var s in git.GetList("AreaEffectList")) AddAreaEffect(area, s);
         return area;
     }
 
     void LoadTiles(Area area)
     {
-        var set = Ini.Parse(_rm.Read(area.Tileset, ResType.Set) ?? Array.Empty<byte>());
-        area.TileHeightStep = set.GetFloat("GENERAL", "Transition", 5f);
+        var set = _rm.Tileset(area.Tileset);
+        area.TileHeightStep = set?.Transition ?? 5f;
         var list = area.Are.GetList("Tile_List");
         area.Tiles = new TileInfo[list.Count];
         area.Walkmesh.OpenSky = !area.IsInterior && !area.IsUnderground;
@@ -103,7 +104,7 @@ public sealed class AreaLoader
                 AnimLoops = (byte)(t.GetInt("Tile_AnimLoop1") | (t.GetInt("Tile_AnimLoop2") << 1) | (t.GetInt("Tile_AnimLoop3") << 2)),
             };
             area.Tiles[i] = info;
-            var model = _models.Get(set.Get($"TILE{info.Id}", "Model"));
+            var model = _models.Get(set?.ModelOf(info.Id) ?? "");
             if (model == null) continue;
             var xf = TileTransform(area, i, info);
             AddWalkmesh(area.Walkmesh, model, xf, onlyWalkmeshNodes: true, owner: 0);
@@ -187,12 +188,33 @@ public sealed class AreaLoader
             "OnMeleeAttacked", "OnOpen", "OnSpellCastAt", "OnTrapTriggered", "OnUnlock", "OnUsed", "OnUserDefined", "OnClick", "OnDialog");
         Place(area, p, s);
         var model = _rm.TwoDA("placeables").Get(p.Appearance, "ModelName");
-        if (area != null && _models.GetWalkmesh(model, ResType.Pwk) is { } pwk)
+        if (area != null && WorldObjects.ForkWall.AddFootprint(area.Walkmesh, p)) { }      // a wall: its own box (接口 241)
+        else if (area != null && _models.GetWalkmesh(model, ResType.Pwk) is { } pwk)
         {
             area.Walkmesh.SetPlaceableOwner((int)p.Id);
             AddWalkmesh(area.Walkmesh, pwk, Placement(position, bearing), onlyWalkmeshNodes: false, owner: (int)p.Id);
         }
         return p;
+    }
+
+    /// <summary>
+    /// An area of effect placed at a location, from a saved GIT: placed again by its own effect for the time it had
+    /// left, a shield with what it still soaks up. Attached ones (no saved effect) come back with their host's effects.
+    /// </summary>
+    void AddAreaEffect(Area area, GffStruct s)
+    {
+        if (s.GetStruct(SaveGames.AuroraSaveResources.PlacedEffectField) is not { } saved) return;
+        if (Persistence.NativeEffects.Read(_world, saved, out _) is not { } e) return;
+        float duration = s.GetFloat("Duration");
+        var pos = new Vector3(s.GetFloat("XPosition"), s.GetFloat("YPosition"), s.GetFloat("ZPosition"));
+        float facing = MathF.Atan2(s.GetFloat("YOrientation"), s.GetFloat("XOrientation"));
+        var aoe = _world.System<Rules.EffectSystem>().CreateAreaOfEffect(e, area, pos, facing, null,
+            duration > 0 ? _world.RuleTime + duration : 0);
+        if (aoe == null) return;
+        aoe.PlacedBy = e;
+        if (s.Has(SaveGames.AuroraSaveResources.AbsorbLeftField))
+            aoe.AbsorbLeft = (int)s.GetInt(SaveGames.AuroraSaveResources.AbsorbLeftField);
+        Loaded?.Invoke(aoe, s);
     }
 
     void AddPlaceable(Area area, GffStruct s) =>

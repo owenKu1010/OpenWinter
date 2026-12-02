@@ -72,7 +72,45 @@ public sealed class ModuleFile : IDisposable
         return doc;
     }
 
+    /// <summary>The tree a resource is being edited as, when it has been opened; null otherwise.</summary>
+    public GffDocument? Opened(ErfItem item) => _open.GetValueOrDefault(item);
+
     public bool Changed => Archive.Changed || _open.Values.Any(d => d.IsModified());
+
+    /// <summary>
+    /// Adds a resource to the module. Given the tree it was edited as before it was taken
+    /// out, that tree is the resource's again. Throws when the name is taken or does not fit.
+    /// </summary>
+    public ErfItem AddResource(string name, ushort type, byte[] data, GffDocument? doc = null)
+    {
+        var item = Archive.Add(name, type, data);
+        if (doc != null) _open[item] = doc;
+        return item;
+    }
+
+    /// <summary>
+    /// Takes a resource out of the module and gives what it held: its bytes as last edited,
+    /// and the tree it was being edited as, if any. Null when there is no such resource.
+    /// </summary>
+    public (byte[] Data, GffDocument? Doc)? RemoveResource(string name, ushort type)
+    {
+        if (Archive.Find(name, type) is not { } item) return null;
+        _open.Remove(item, out var doc);
+        byte[] data = doc != null && doc.IsModified() ? doc.ToBytes() : Archive.Read(item);
+        Archive.Remove(item);
+        return (data, doc);
+    }
+
+    /// <summary>
+    /// True for files the editor opens to look at only: the game's own campaign modules
+    /// (<c>.nwm</c>), and files the system marks read-only.
+    /// </summary>
+    public bool ReadOnly =>
+        System.IO.Path.GetExtension(Path).Equals(".nwm", StringComparison.OrdinalIgnoreCase)
+        || (File.GetAttributes(Path) & FileAttributes.ReadOnly) != 0;
+
+    /// <summary>True when the file name has characters outside ASCII, such module files have been seen to fail to save in play.</summary>
+    public bool NameNeedsCare => System.IO.Path.GetFileName(Path).Any(c => c > 0x7E);
 
     /// <summary>Resources whose content differs from the file on disk.</summary>
     public List<ErfItem> ChangedItems()
@@ -102,10 +140,18 @@ public sealed class ModuleFile : IDisposable
         var result = SafeSave.Save(path, opened, s => Archive.WriteTo(s), Verify, keepBackups, Archive.ReleaseFile);
         if (reopen)
         {
+            // The opened trees stay the same objects, so the edit history keeps working across a save.
+            var docs = Archive.Items.Select(i => _open.GetValueOrDefault(i)).ToList();
             Archive.Dispose();
             Archive = ErfArchive.Open(Path);
             Stamp = result.Stamp;
             _open.Clear();
+            for (int i = 0; i < docs.Count && i < Archive.Items.Count; i++)
+            {
+                if (docs[i] is not { } doc) continue;
+                doc.Rebase(Archive.Read(Archive.Items[i]));
+                _open[Archive.Items[i]] = doc;
+            }
         }
         return result;
     }

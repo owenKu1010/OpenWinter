@@ -22,6 +22,7 @@ static class CommandFunctions
     static ScriptSituation? Stored(Call c, int arg)
     {
         if (c.A(arg) is not { } s) return null;
+        s.Cast = Spells.SpellSystem.CastBehind(c);
         if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
         else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) s.Swap = (aoe.Creator, aoe.SwapEnergy); }
         else if (Spells.SpellSystem.Substituted(c.Self) is { } mark) s.Swap = mark;
@@ -46,7 +47,7 @@ static class CommandFunctions
     [NwFunc("ActionDoCommand")]
     static object? DoCommand(Call c)
     {
-        if (Stored(c, 0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s });
+        if (Stored(c, 0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s, Shown = c.Host.Shown.Capture()?.ToList() });
         return null;
     }
     [NwFunc("ExecuteScript")]
@@ -97,7 +98,11 @@ static class CommandFunctions
     {
         if (c.Self is { } o) ActionQueues.Clear(c.World, o);
         // bClearCombatState: out of combat at once (nwscript.nss; not measurable in a player-less parity area).
-        if (c.I(0) != 0 && c.Self is Creature cr) cr.InCombat = false;
+        if (c.I(0) != 0 && c.Self is Creature { InCombat: true } cr)
+        {
+            cr.InCombat = false;
+            c.World.Systems.OfType<CombatSystem>().FirstOrDefault()?.TellLeft(cr);
+        }
         return null;
     }
     [NwFunc("SetCommandable")]
@@ -161,7 +166,7 @@ static class CommandFunctions
     /// caught up waits until the leader is 3 m beyond the follow distance, runs when the leader runs, and comes to
     /// rest exactly at the follow distance.
     /// </summary>
-    sealed class FollowAction : GameAction
+    internal sealed class FollowAction : GameAction
     {
         public uint Leader;
         public float Distance;
@@ -318,7 +323,6 @@ static class CommandFunctions
                 // with OBJECT_SELF and GetLastSpellCaster is the aura's owner).
                 if (c.World.Get(ev.Caster) is AreaOfEffect signallingAoe)
                     ev = new ScriptEvent { Type = ev.Type, Caster = Society.SocietyService.AreaOfEffectCreator(signallingAoe), SpellId = ev.SpellId, Harmful = ev.Harmful };
-                ctx.Set("SpellCaster", ev.Caster).Set("SpellId", ev.SpellId).Set("SpellHarmful", ev.Harmful ? 1 : 0);
                 field = target is Creature ? "ScriptSpellAt" : "OnSpellCastAt";
                 break;
             case EventDialogue:
@@ -338,45 +342,66 @@ static class CommandFunctions
         // Events run after the current script, like the original's event queue.
         if (field.Length > 0)
         {
-            double requestedAt = c.World.Time;
-            var caster = c.World.Get(ev.Caster);
-            bool harmfulSpell = ev.Type == EventSpellCastAt && ev.Harmful;
-            c.World.After(0, () =>
-            {
-                if (ev.Type == EventSpellCastAt && !target.IsDestroyed)
-                {
-                    // The object keeps the event's caster and spell, and a harmful one makes the caster its last
-                    // hostile actor, with or without an OnSpellCastAt script (nwserver ai_queries).
-                    target.LastSpellCaster = ev.Caster;
-                    target.LastSpellCastAt = ev.SpellId;
-                    target.LastSpellHarmful = ev.Harmful;
-                    if (ev.Harmful) Society.SocietyService.SetLastHostileActor(c.World, target, c.World.Get(ev.Caster));
-                }
-                c.World.RunEvent(target, field, ctx);
-                // The native harmful-event callback still observes the prior combat flags.
-                if (harmfulSpell) c.World.System<CombatSystem>().RecordScriptHostility(caster, target, requestedAt);
-            });
+            if (ev.Type == EventSpellCastAt) SpellCastAt(c.World, target, ev.Caster, ev.SpellId, ev.Harmful);
+            else c.World.After(0, () => c.World.RunEvent(target, field, ctx));
         }
         return null;
     }
 
-    static uint Ev(Call c, string key) => c.World.Get(c.Event.Obj(key)) != null ? c.Event.Obj(key) : GameObject.InvalidId;
+    // The running event's value, else what the object kept from its last such event (the original keeps them on the object).
+    static uint Ev(Call c, string key) => c.KeptObj(key);
+    // GetEnteringObject and GetClickingObject are one query (nwscript: "identical"): a door's or transition's clicker, a
+    // trigger's or area's enterer. A used placeable answers with its user, so a script shared by OnClick and OnUsed works.
+    static uint EnteringOrClicking(Call c, string key, string other)
+    {
+        foreach (var k in new[] { key, other, "UsedBy" })
+            if (c.Event.Values.ContainsKey(k)) return c.World.Get(c.Event.Obj(k)) != null ? c.Event.Obj(k) : GameObject.InvalidId;
+        if (c.KeptObj(key) is var kept && kept != GameObject.InvalidId) return kept;
+        if (c.KeptObj(other) is var alias && alias != GameObject.InvalidId) return alias;
+        return c.Self is Placeable p && c.World.Get(p.LastUser) != null ? p.LastUser : GameObject.InvalidId;
+    }
+    internal static void SpellCastAt(World w, GameObject target, uint by, int spell, bool harmful)
+    {
+        double requestedAt = w.Time;
+        var caster = w.Get(by);
+        w.After(0, () =>
+        {
+            if (!target.IsDestroyed)
+            {
+                // The object keeps the event's caster and spell, and a harmful one makes the caster its last
+                // hostile actor, with or without an OnSpellCastAt script (nwserver ai_queries).
+                target.LastSpellCaster = by;
+                target.LastSpellCastAt = spell;
+                target.LastSpellHarmful = harmful;
+                if (harmful) Society.SocietyService.SetLastHostileActor(w, target, w.Get(by));
+                w.System<Spells.SpellSystem>().Landed(target, by, spell, harmful);
+            }
+            w.RunEvent(target, target is Creature ? "ScriptSpellAt" : "OnSpellCastAt", new EventContext().Set("SpellCaster", by).Set("SpellId", spell).Set("SpellHarmful", harmful ? 1 : 0));
+            // The native harmful-event callback still observes the prior combat flags.
+            if (harmful) w.System<CombatSystem>().RecordScriptHostility(caster, target, requestedAt);
+        });
+    }
+
     /// <summary>The event's actor; in any other event, or none, the one the object remembers.</summary>
     static uint Ev(Call c, string key, uint? remembered) =>
         Ev(c, key) is var id && id != GameObject.InvalidId ? id : c.World.Get(remembered ?? GameObject.InvalidId)?.Id ?? GameObject.InvalidId;
-    [NwFunc("GetEnteringObject")] static object? Entering(Call c) => Ev(c, "Entering");
+    [NwFunc("GetEnteringObject")] static object? Entering(Call c) => EnteringOrClicking(c, "Entering", "Clicking");
     [NwFunc("GetExitingObject")] static object? Exiting(Call c) => Ev(c, "Exiting");
     [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy", c.Self?.LastUser);
-    [NwFunc("GetClickingObject")] static object? Clicking(Call c) => Ev(c, "Clicking");
+    [NwFunc("GetClickingObject")] static object? Clicking(Call c) => EnteringOrClicking(c, "Clicking", "Entering");
     [NwFunc("GetLastSpeaker")] static object? Speaker(Call c) => Ev(c, "Speaker");
-    [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) => ConversationFunctions.Speaker(c)?.Id ?? GameObject.InvalidId;
-    [NwFunc("GetLastOpenedBy")] static object? OpenedBy(Call c) => Ev(c, "OpenedBy", c.Self?.LastOpener);
+    [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) =>
+        // A companion a player drives talks for her: scripts keep the story on her own character.
+        ConversationFunctions.Speaker(c) is { } s ? OpenWinter.Game.Players.FamiliarPossession.Own(s).Id : GameObject.InvalidId;
+    // GetLastOpenedBy(oObject): outside the event it answers for the object named.
+    [NwFunc("GetLastOpenedBy")]
+    static object? OpenedBy(Call c) => Ev(c, "OpenedBy", (c.Args.Length > 0 ? c.Obj(0) ?? c.Self : c.Self)?.LastOpener);
     [NwFunc("GetLastClosedBy")] static object? ClosedBy(Call c) => Ev(c, "ClosedBy", c.Self?.LastCloser);
     [NwFunc("GetLastLocked")] static object? Locked(Call c) => Ev(c, "LockedBy");
     [NwFunc("GetLastUnlocked")] static object? Unlocked(Call c) => Ev(c, "UnlockedBy");
     [NwFunc("GetLastDisturbed")] static object? Disturbed(Call c) => Ev(c, "Disturber");
     [NwFunc("GetInventoryDisturbItem")] static object? DisturbItem(Call c) => Ev(c, "DisturbItem");
-    [NwFunc("GetInventoryDisturbType")] static object? DisturbType(Call c) => c.Event.Int("DisturbType");
+    [NwFunc("GetInventoryDisturbType")] static object? DisturbType(Call c) => c.KeptInt("DisturbType");
     [NwFunc("GetLastPCToCancelCutscene")]
     static object? CancelCutscene(Call c) =>
         c.World.Get(c.World.Module.LastCutsceneCanceller)?.Id ?? GameObject.InvalidId;
@@ -393,7 +418,7 @@ static class CommandFunctions
     [NwFunc("GetModuleItemAcquired")] static object? Acquired(Call c) => Ev(c, "AcquiredItem");
     [NwFunc("GetModuleItemAcquiredFrom")] static object? AcquiredFrom(Call c) => Ev(c, "AcquiredFrom");
     [NwFunc("GetModuleItemAcquiredBy")] static object? AcquiredBy(Call c) => Ev(c, "AcquiredBy");
-    [NwFunc("GetModuleItemAcquiredStackSize")] static object? AcquiredStack(Call c) => c.Event.Int("AcquiredStack");
+    [NwFunc("GetModuleItemAcquiredStackSize")] static object? AcquiredStack(Call c) => c.KeptInt("AcquiredStack");
     [NwFunc("GetModuleItemLost")] static object? Lost(Call c) => Ev(c, "LostItem");
     [NwFunc("GetModuleItemLostBy")] static object? LostBy(Call c) => Ev(c, "LostBy");
     [NwFunc("GetItemActivated")] static object? Activated(Call c) => Ev(c, "ActivatedItem");
@@ -401,13 +426,13 @@ static class CommandFunctions
     [NwFunc("GetItemActivatedTarget")] static object? ActivatedTarget(Call c) => Ev(c, "ActivatedTarget");
     [NwFunc("GetItemActivatedTargetLocation")]
     static object? ActivatedLocation(Call c) =>
-        c.Event.Values.TryGetValue("ActivatedLocation", out var l) && l is Location loc ? loc : Location.Invalid;
+        c.Kept("ActivatedLocation") is Location loc ? loc : Location.Invalid;
     [NwFunc("GetPCLevellingUp")] static object? LevellingUp(Call c) => Ev(c, "LevellingUp");
     [NwFunc("GetLastPlayerDied")] static object? PlayerDied(Call c) => Ev(c, "PlayerDied");
     [NwFunc("GetLastPlayerDying")] static object? PlayerDying(Call c) => Ev(c, "PlayerDying");
     [NwFunc("GetLastRespawnButtonPresser")] static object? Respawner(Call c) => Ev(c, "Respawner");
     [NwFunc("GetLastPCRested")] static object? Rested(Call c) => Ev(c, "Rester");
-    [NwFunc("GetLastRestEventType")] static object? RestType(Call c) => c.Event.Int("RestEventType");
+    [NwFunc("GetLastRestEventType")] static object? RestType(Call c) => c.KeptInt("RestEventType");
     [NwFunc("GetPCChatSpeaker")] static object? ChatSpeaker(Call c) => Ev(c, "ChatSpeaker");
     [NwFunc("GetPCChatMessage")] static object? ChatMessage(Call c) => c.Event.Str("ChatMessage");
     [NwFunc("GetPCChatVolume")] static object? ChatVolume(Call c) => c.Event.Int("ChatVolume");

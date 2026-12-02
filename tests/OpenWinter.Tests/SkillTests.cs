@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
@@ -324,6 +325,51 @@ public class SkillTests
     }
 
     [DataFact]
+    public void AHeldCharacterChoosesToPinItsHolderOrToGetFree()
+    {
+        var f = FlatArea();
+        var source = new MemorySource("grapple choices");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Label ImpactScript\r\n0  a zh_grap_pin\r\n1  b zh_grap_drag\r\n2  c zh_grap_auto\r\n"));
+        f.World.Resources.AddFirst(source);
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner, pc: true);
+        var grapple = f.World.System<GrappleSystem>();
+        Assert.False(grapple.Choose(held, 0, held.Location));                           // not grappling
+        holder.Locals.Ints[GrappleSystem.PrcLocal] = held.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        holder.Locals.Objects[GrappleSystem.PrcTargetLocal] = held.Id;
+        Assert.True(grapple.Choose(held, 0, held.Location));
+        Assert.Equal(holder.Id, held.Locals.Objects[GrappleSystem.HeldPinLocal]);
+        Assert.True(grapple.Choose(held, 1, held.Location));                            // refused: nothing changes
+        Assert.False(held.Locals.Locations.ContainsKey(GrappleSystem.DragToLocal));
+        Assert.True(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+        Assert.True(grapple.Choose(held, 2, held.Location));
+        Assert.False(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(grapple.Choose(held, 0, held.Location));
+        Assert.False(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+    }
+
+    [DataFact]
+    public void ADisarmedCharactersWeaponFallsAtOnceUnderEitherRules()
+    {
+        var f = FlatArea();
+        var pc = f.Spawn("pc", 10, 10, Commoner, pc: true);
+        var grapple = f.World.System<GrappleSystem>();
+        foreach (int classic in new[] { 0, 1 })
+        {
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = classic;
+            var sword = new Item { BaseItem = 1, StackSize = 1, ResRef = "t", Tag = "t", Droppable = true };
+            f.World.Register(sword); pc.Equipment[EquipSlot.RightHand] = sword; sword.Possessor = pc.Id;
+            pc.Locals.Objects[GrappleSystem.DisarmLocal] = sword.Id;
+            grapple.Step(1f);
+            Assert.False(pc.Locals.Objects.ContainsKey(GrappleSystem.DisarmLocal));
+            Assert.Null(pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
+            Assert.Same(pc.Area, sword.Area);                                           // on the ground
+        }
+    }
+
+    [DataFact]
     public void ANetSlowsAndHampersUntilItsWearerGetsOutAndRootsUnderClassicRules()
     {
         var f = FlatArea();
@@ -347,6 +393,70 @@ public class SkillTests
         f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         Assert.True(NetWeapon.Entangle(f.World, thrower, target));
         Assert.Equal(0f, CreatureRules.MovementSpeedFactor(f.World, target));
+        Assert.False(NetWeapon.Hampers(f.World, target));
+    }
+
+    [DataTheory]
+    [InlineData(1, true, true)]
+    [InlineData(2, false, false)]
+    [InlineData(-1, true, true)]
+    [InlineData(-2, false, true)]      // classic rules only mind the larger
+    public void ANetOnlyTakesThoseWithinOneSizeOfItsThrower(int larger, bool tabletop, bool classic)
+    {
+        foreach (bool pnp in new[] { true, false })
+        {
+            var f = FlatArea();
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = pnp ? 0 : 1;
+            var thrower = f.Spawn("thrower", 10, 10, Hostile);
+            var target = f.Spawn("target", 12, 10, Commoner);
+            CreatureRules.CreatureSize(f.World, thrower);      // set from the appearance the first time
+            CreatureRules.CreatureSize(f.World, target);
+            thrower.Size = 3;
+            target.Size = 3 + larger;
+            Assert.Equal(pnp ? tabletop : classic, NetWeapon.Entangle(f.World, thrower, target));
+        }
+    }
+
+    [DataTheory]
+    [InlineData(true, true, -100, false)]
+    [InlineData(true, true, 100, true)]
+    [InlineData(true, false, -100, true)]    // no net
+    [InlineData(false, true, -100, false)]   // classic rules: the entangle effect asks for the check
+    public void ANettedCasterChecksConcentration(bool tabletop, bool netted, int concentration, bool casts)
+    {
+        const int wizard = 10, magicMissile = 107;
+        var f = FlatArea();
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = tabletop ? 0 : 1;
+        var caster = f.Spawn("caster", 10, 10, Hostile);
+        var target = f.Spawn("target", 15, 10, Commoner);
+        CreatureRules.EnsureInit(f.World, caster);
+        var cc = new CreatureClass { Class = wizard, Level = 1 };
+        caster.Classes.Add(cc);
+        cc.Memorized[1].Add((magicMissile, 0, true));
+        caster.Abilities[NwRules.AbilityInt] = 18;
+        caster.Skills[SkillIds.Concentration] = concentration;
+        caster.Society.Seen.Add(target.Id);
+        if (netted) Assert.True(NetWeapon.Entangle(f.World, target, caster));
+        var action = new OpenWinter.Game.Spells.CastSpellAction { Spell = magicMissile, Target = target.Id, Class = wizard, MetaMagic = 0 };
+        Assert.Equal(ActionStatus.InProgress, action.Step(f.World, caster, 0.1f));
+        Assert.True(cc.Memorized[1][0].Ready);
+        var after = action.Step(f.World, caster, 2f);
+        Assert.Equal(casts, after != ActionStatus.Failed);
+        Assert.False(cc.Memorized[1][0].Ready);          // a failed check loses the spell
+    }
+
+    [DataFact]
+    public void ANettedCreatureCannotCharge()
+    {
+        var f = FlatArea();
+        var charger = f.Spawn("charger", 10, 10, Hostile);
+        var target = f.Spawn("target", 15, 10, Commoner);
+        var moves = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        string caught = "You can't charge while caught in a net.";
+        Assert.NotEqual(caught, moves.ChargeHindrance(charger, target));
+        Assert.True(NetWeapon.Entangle(f.World, target, charger));
+        Assert.True(NetWeapon.Hampers(f.World, charger));
+        Assert.Equal(caught, moves.ChargeHindrance(charger, target));
     }
 
     [Theory]
@@ -409,6 +519,35 @@ public class SkillTests
         f.World.System<SwimmingSystem>().Round(player, 1, 1);
         Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalUnderwater));
         Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+    }
+
+    /// <summary>Request 201: the Water Breathing spell (its effects carry the spell's row) is breathing water; when it ends the breath starts over.</summary>
+    [DataFact]
+    public void TheWaterBreathingSpellHoldsOffTheDrowningAndTheBreathStartsOverWhenItEnds()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("diver", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Abilities[NwRules.AbilityCon] = 10;
+        var swimming = f.World.System<SwimmingSystem>();
+        var effects = f.World.System<EffectSystem>();
+        var k = EffectConstants.Of(f.World);
+        var ints = player.Locals.Ints;
+        swimming.Round(player, 1, 20);                                   // under the water
+        for (int i = 0; i < 10; i++) swimming.Round(player, 1, 1);
+        Assert.Equal(11, ints[CreatureRules.LocalBreath]);
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_SPELL_IMMUNITY"], Ints = { [0] = 3182 }, SpellId = CreatureRules.WaterBreathingSpell }, k.Temporary, player, 600);
+        Assert.True(CreatureRules.BreathesWater(f.World, player));
+        for (int i = 0; i < 40; i++) swimming.Round(player, 1, 1);       // far past twice Constitution
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        Assert.Equal(0, ints[CreatureRules.LocalBreath]);
+        Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == CreatureRules.WaterBreathingSpell));
+        Assert.False(CreatureRules.BreathesWater(f.World, player));
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_SPELL_IMMUNITY"], Ints = { [0] = 3182 }, SpellId = 18072 }, k.Temporary, player, 600);   // Swimming the Styx (request 203)
+        Assert.True(CreatureRules.BreathesWater(f.World, player));
+        Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == 18072));
+        swimming.Round(player, 1, 1);                                    // still under: the count starts at one
+        Assert.Equal(1, ints[CreatureRules.LocalBreath]);
     }
 
     [Theory]
@@ -1152,6 +1291,35 @@ public class SkillTests
     }
 
     [DataFact]
+    public void ACreaturesOwnLightCountsByItsFeetAtNight()
+    {
+        var f = FlatArea();
+        var watcher = f.Spawn("watcher", 10, 10, Commoner);
+        var sneak = f.Spawn("sneak", 13, 10, Hostile);                    // 3 m: about 10 feet
+        f.World.Clock.Hour = 22;
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, watcher, 0, 5, 0, "sigil");                  // a candle: shadowy 5 feet
+        Assert.Equal(5, ForkLight.Feet(watcher));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));         // the hider is past its edge
+        ForkLight.Set(f.World, watcher, 0, 10, 0, "sigil");                 // the same source: replaced, not added
+        Assert.Equal(new ForkLight.Glow(0, 10, 0xFFFFFF), ForkLight.Of(watcher));
+        Assert.Equal(0, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, watcher, 20, 40, 0xFF8000, "torch");         // the farther source counts
+        Assert.Equal(40, ForkLight.Feet(watcher));
+        ForkLight.Set(f.World, watcher, 0, 0, 0, "torch");
+        ForkLight.Set(f.World, watcher, 0, 0, 0, "sigil");                  // both feet 0: gone
+        Assert.Null(ForkLight.Of(watcher));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, sneak, 0, 5, 0x80FF80, "sigil");             // a lit hider
+        Assert.Equal(5, f.Skills.NightModifier(watcher, sneak));
+
+        var w = new MessageWriter(MessageType.Appearance);
+        new Appearance { GlowBright = 0, GlowShadowy = 5, GlowRgb = 0x80FF80 }.Write(w);
+        var back = Appearance.Read(new MessageReader(w.ToArray()));
+        Assert.Equal((0, 5, 0x80FF80), (back.GlowBright, back.GlowShadowy, back.GlowRgb));
+    }
+
+    [DataFact]
     public void DarkvisionSeesOnlyAsFarAsItsRangeAtNightAndClassicRulesHaveNoLimit()
     {
         var f = FlatArea();
@@ -1367,12 +1535,17 @@ public class SkillTests
         var rogue = f.Spawn("rogue", 10, 10);
         rogue.Classes.Add(new CreatureClass { Class = SkillIds.ClassRogue, Level = 5 });
         var wand = f.Give(rogue, "nw_it_gem001");
-        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10 }); // wizards only
+        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10, DurationType = 2 }); // wizards only
         int need = f.Skills.UseMagicDeviceRequirement(wand, SkillSystem.Emulation.Class);
         Assert.True(need > 0);
         Assert.False(f.Skills.CanUseItem(rogue, wand, out _));
+        bool ShownMet() => System.Text.Json.JsonSerializer.SerializeToElement(f.World.Inventory.ItemInfo(wand, rogue))
+            .GetProperty("requirements").EnumerateArray().All(r => r.GetProperty("met").GetBoolean());
+        wand.Identified = true;
+        Assert.False(ShownMet());
         rogue.Skills[SkillIds.UseMagicDevice] = need;
         Assert.True(f.Skills.CanUseItem(rogue, wand, out int required));
         Assert.Equal(need, required);
+        Assert.True(ShownMet());                                    // the icon isn't red when UMD gets past it
     }
 }

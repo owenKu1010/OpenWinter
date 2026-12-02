@@ -35,9 +35,9 @@ public sealed partial class InventorySystem
         if (type.Length == 0 && valid) type = bi.Get(item.BaseItem, "label");
         type = type.TrimEnd('*', ' ');
         string category = Category(item.BaseItem);
-        // 这张卷轴能抄进哪些职业的书（决定轮盘上是直接抄还是弹二级菜单）
+        // 这张卷轴给哪些职业「学习法术」（决定轮盘上是直接抄还是弹二级菜单）；学不学得会点了才判，level −1 = 现在学不了
         List<object> learnClasses = viewer is { } viewerPc
-            ? global::OpenWinter.Game.Rules.ScrollScribing.Candidates(_world, viewerPc, item)
+            ? global::OpenWinter.Game.Rules.ScrollScribing.Offers(_world, viewerPc, item)
                 .Select(c => (object)new { @class = c.Class, name = c.Name, spell = c.Spell, level = c.Level }).ToList()
             : new List<object>();
 
@@ -64,7 +64,7 @@ public sealed partial class InventorySystem
                 // A double weapon whose ends differ shows both, for the viewer's size; another weapon its dice for that size.
                 if (_world.System<CombatSystem>().Rules is CreatureCombatRules rules)
                 {
-                    int size = viewer?.Size ?? 3;
+                    int size = viewer?.WieldSize ?? 3;
                     var stats = rules.Stats(item);
                     if (ForkWeaponEnds.Both(_world, stats, size) is var (first, other))
                     {
@@ -107,6 +107,8 @@ public sealed partial class InventorySystem
         var properties = new List<object>();
         var requirements = new List<object>();
         bool usable = false;
+        // Use Magic Device (or the creature's spell list) may get past a limitation it doesn't meet: then nothing shows red.
+        bool passes = viewer != null && _world.System<Skills.SkillSystem>().CanUseItem(viewer, item, out _);
         foreach (var p in item.Properties)
         {
             if (p.DurationType is not (1 or 2)) continue;
@@ -116,7 +118,7 @@ public sealed partial class InventorySystem
             if (text.Length == 0) continue;
             if (p.Type is >= PropUseLimitAlignmentGroup and <= PropUseLimitTerrain)
             {
-                requirements.Add(new { text, met = viewer == null || MeetsLimitation(viewer, item, p.Type) });
+                requirements.Add(new { text, met = viewer == null || passes || MeetsLimitation(viewer, item, p.Type) });
                 continue;
             }
             int uses = MaxUsesPerDay(p);
@@ -178,7 +180,7 @@ public sealed partial class InventorySystem
             width = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotWidth", 1)) : 1,
             height = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotHeight", 1)) : 1,
             slots = Rules.EquipableSlots(item.BaseItem),
-            // 卷宗学者（Archivist）能从这张卷轴上抄录法术时，物品轮盘里多一个「学习法术」。
+            // 会抄卷轴的职业（法师等 LearnScroll 职业、卷宗学者）拿着有施法属性的卷轴时，物品轮盘里多一个「学习法术」。
             // 能抄的职业 ≥2 时客户端会展开二级菜单让玩家选；只有 1 个就直接抄。
             learn = viewer != null && learnClasses.Count > 0,
             learnClasses,

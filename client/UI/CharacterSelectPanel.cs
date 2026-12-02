@@ -30,6 +30,16 @@ public partial class CharacterSelectPanel : Control
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
+    /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
+    public TurnBasedChooser? PartyControl;
+    CheckBox _partyControl = null!;
+    /// <summary>One replaced system as the list shows it.</summary>
+    public sealed record SystemEntry(string Code, string Name, string Description, bool New, bool Fixed);
+    /// <summary>PRC8's or the new version of each replaced system, offered beside the rules choice when this player hosts the game (else null).</summary>
+    public sealed record SystemsChooser(Func<IReadOnlyList<SystemEntry>> List, Func<bool> Locked, Action<string, bool> Choose);
+    public SystemsChooser? Systems;
+    Button _systems = null!;
+    PopupMenu _systemList = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -164,6 +174,16 @@ public partial class CharacterSelectPanel : Control
         _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
         Bottom(_turnBased);
+        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
+        Bottom(_partyControl);
+        _systems = Ui.Button(UiLanguage.T("Replaced systems"), OpenSystems);
+        _systems.FocusMode = FocusModeEnum.None;
+        _systems.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Bottom(_systems);
+        _systemList = new PopupMenu { HideOnCheckableItemSelection = false };
+        _systemList.IndexPressed += index => ToggleSystem((int)index);
+        AddChild(_systemList);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -201,6 +221,7 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
+        RefreshSystems();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
         bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
@@ -209,6 +230,64 @@ public partial class CharacterSelectPanel : Control
         _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
             : classic ? "Turn-based combat has no effect under the classic rules."
             : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
+        RefreshPartyControl();
+    }
+
+    /// <summary>The party control switch follows the game; greyed when the module sets it.</summary>
+    void RefreshPartyControl()
+    {
+        _partyControl.Visible = PartyControl != null;
+        if (PartyControl == null) return;
+        bool fixedByModule = PartyControl.FixedByModule();
+        _partyControl.SetPressedNoSignal(PartyControl.On());
+        _partyControl.Disabled = fixedByModule;
+        _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
+            : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
+    }
+
+    /// <summary>The list of replaced systems follows the game: greyed under the classic rules (which play PRC8's), once a
+    /// character has entered, and system by system where the module sets it.</summary>
+    void RefreshSystems()
+    {
+        _systems.Visible = Systems != null;
+        if (Systems == null) return;
+        _systems.TooltipText = UiLanguage.T((Rules?.Classic() ?? false) ? "The classic rules always play PRC8's systems."
+            : Systems.Locked() ? "A character has entered this game: the versions stay as they are."
+            : "PRC8's version or the new one, system by system. Choose before you enter; saved games and the campaign's later chapters keep the choice.");
+    }
+
+    void OpenSystems()
+    {
+        if (Systems == null) return;
+        FillSystems();
+        var at = _systems.GetScreenPosition();
+        _systemList.ResetSize();
+        _systemList.Position = new Vector2I((int)at.X, (int)at.Y - _systemList.Size.Y - 4);
+        _systemList.Popup();
+    }
+
+    void FillSystems()
+    {
+        if (Systems == null) return;
+        bool classic = Rules?.Classic() ?? false, locked = Systems.Locked();
+        _systemList.Clear();
+        foreach (var s in Systems.List())
+        {
+            _systemList.AddCheckItem(UiLanguage.T(s.Name));
+            int i = _systemList.ItemCount - 1;
+            _systemList.SetItemChecked(i, !classic && s.New);
+            _systemList.SetItemDisabled(i, classic || locked || s.Fixed);
+            _systemList.SetItemTooltip(i, s.Fixed ? UiLanguage.T("This module sets this system itself.") : UiLanguage.T(s.Description));
+        }
+    }
+
+    void ToggleSystem(int index)
+    {
+        if (Systems == null) return;
+        var list = Systems.List();
+        if (index < 0 || index >= list.Count || _systemList.IsItemDisabled(index)) return;
+        Systems.Choose(list[index].Code, !list[index].New);
+        FillSystems();
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>

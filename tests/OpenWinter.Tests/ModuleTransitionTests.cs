@@ -106,6 +106,7 @@ public class ModuleTransitionTests
         var original = a.Creature!;
         original.Gold = 4321;
         original.Locals.Ints["old_module"] = 9;
+        original.Locals.Ints[OpenWinter.Game.Rules.FamiliarTables.PnpLocal] = 1;
         original.Actions.Add(new WaitAction { Remaining = 100 });
         var item = old.Items.FromTemplate(new GffStruct().SetInt("BaseItem", 49).SetInt("StackSize", 2).SetString("Tag", "transfer"));
         old.Register(item); item.Possessor = original.Id; original.Inventory.Add(item);
@@ -118,7 +119,7 @@ public class ModuleTransitionTests
         Assert.NotSame(old, f.Server.World);
         Assert.NotSame(original, a.Creature);
         Assert.Equal(4321, a.Creature!.Gold);
-        Assert.Empty(a.Creature.Locals.Ints);
+        Assert.Equal([OpenWinter.Game.Rules.FamiliarTables.PnpLocal], a.Creature.Locals.Ints.Keys);   // the familiar's rule stays with the character
         Assert.Empty(a.Creature.Actions);
         Assert.Empty(a.Creature.Effects);
         var transferred = Assert.Single(a.Creature.Inventory, i => i.Tag == "transfer");
@@ -142,6 +143,21 @@ public class ModuleTransitionTests
         }
         f.Server.Tick(2);
         Assert.False(staleTimerRan);
+    }
+
+    [DataFact]
+    public void AChapterOfAPackEditionGoesOnToTheCopyBesideIt()
+    {
+        using var f = new Fixture();
+        var (session, _) = f.Join("Copy");
+        var folder = Path.Combine(f.Root, "modules", GamePaths.PackEditionFolder, "set");
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "source", "destination" })
+            File.Copy(f.Module(name), Path.Combine(folder, name + ".mod"));
+        f.Server.Options.ModulePath = Path.Combine(folder, "source.mod");
+        f.Request("destination"); f.Server.Tick(.01f);
+        Assert.Equal("new_area", session.Area!.ResRef);
+        Assert.Equal(Path.Combine(folder, "destination.mod"), f.Server.Options.ModulePath);
     }
 
     [DataFact]

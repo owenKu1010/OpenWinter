@@ -7,6 +7,12 @@ namespace OpenWinter.Aurora.Resources;
 public sealed record GamePaths(string GameRoot, string UserRoot, string Language = "en")
 {
     /// <summary>
+    /// The folder under "modules" that holds the copies made to play with the class and race expansion pack.
+    /// They keep their originals' names, so a chapter among them looks for the next one beside itself first.
+    /// </summary>
+    public const string PackEditionFolder = "owpack";
+
+    /// <summary>
     /// One of the user's data folders ("modules", "hak", "override", ...): where nwn.ini's [Alias] moved it, as the
     /// original reads it, otherwise the folder of that name under <see cref="UserRoot"/>.
     /// </summary>
@@ -121,6 +127,7 @@ public sealed partial class ResMan : IDisposable
 {
     readonly List<IResourceSource> _sources = new();
     readonly ConcurrentDictionary<string, TwoDA?> _twoDAs = new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string, Tileset?> _tilesets = new(StringComparer.OrdinalIgnoreCase);
 
     public GamePaths Paths { get; }
     public IReadOnlyList<IResourceSource> Sources => _sources;
@@ -178,17 +185,23 @@ public sealed partial class ResMan : IDisposable
     /// Full server-side lookup order for a module: development folder, haks
     /// (in module order, first wins), the module itself, then the base game.
     /// </summary>
-    public static ResMan ForModule(GamePaths paths, string modulePath)
+    public static ResMan ForModule(GamePaths paths, string modulePath) =>
+        ForModule(paths, Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath));
+
+    /// <summary>
+    /// The same lookup order around a module held by any source: one kept in memory (the toolset trying out what is
+    /// being edited), a folder, an archive. The source belongs to the manager from here on: it is disposed with it,
+    /// and when this throws (no module.ifo in it).
+    /// </summary>
+    public static ResMan ForModule(GamePaths paths, IResourceSource module)
     {
         var rm = new ResMan(paths);
-        IResourceSource? module = null;
         try
         {
             var dev = paths.UserFolder("development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
             rm.AddPatchHaks();
-            module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
-            var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
+            var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", module.Description));
             foreach (var hak in ModuleHaks(ifo))
             {
                 var path = paths.Hak(hak);
@@ -269,7 +282,9 @@ public sealed partial class ResMan : IDisposable
     {
         foreach (var source in _sources.OfType<IDisposable>().Distinct()) source.Dispose();
         _sources.Clear();
+        _replaced.Clear();
         _twoDAs.Clear();
+        _tilesets.Clear();
     }
 
     public readonly List<string> MissingHaks = new();
@@ -286,6 +301,7 @@ public sealed partial class ResMan : IDisposable
         if (newName.Length == 0) _overrides.TryRemove(key, out _);
         else _overrides[key] = newName.ToLowerInvariant();
         if (type == ResType.TwoDA) _twoDAs.TryRemove(oldName, out _);
+        if (type == ResType.Set) _tilesets.TryRemove(oldName, out _);
     }
 
     /// <summary>The name a lookup of <paramref name="name"/> is redirected to, or null.</summary>
@@ -294,13 +310,14 @@ public sealed partial class ResMan : IDisposable
     ResKey Redirect(ResKey key) => !_overrides.IsEmpty && _overrides.TryGetValue(key, out var to) ? new ResKey(to, key.Type) : key;
 
     /// <summary>Forgets cached tables, so they are read again from the sources.</summary>
-    public void ClearCaches() => _twoDAs.Clear();
+    public void ClearCaches() { _twoDAs.Clear(); _tilesets.Clear(); }
 
     public bool Contains(string resref, ushort type) => Contains(ResKey.Of(resref, type));
 
     public bool Contains(ResKey key)
     {
         key = Redirect(key);
+        if (_replaced.ContainsKey(key)) return true;
         foreach (var s in _sources)
             if (s.Contains(key)) return true;
         return false;
@@ -311,6 +328,7 @@ public sealed partial class ResMan : IDisposable
     public byte[]? Read(ResKey key)
     {
         key = Redirect(key);
+        if (_replaced.TryGetValue(key, out var replaced)) return replaced;
         foreach (var s in _sources)
             if (s.Contains(key)) return s.Read(key);
         return null;
@@ -321,12 +339,18 @@ public sealed partial class ResMan : IDisposable
     /// <summary>Cached 2DA lookup. Returns an empty table when missing.</summary>
     public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n => Read(n, ResType.TwoDA) is { } b ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
 
+    /// <summary>A tileset's .set file as typed data, parsed once; null when there is none of that name.</summary>
+    public Tileset? Tileset(string name) =>
+        name.Length == 0 ? null : _tilesets.GetOrAdd(name, n => Read(n, ResType.Set) is { } b ? Formats.Tileset.Parse(b, n.ToLowerInvariant()) : null);
+
     public string TlkString(uint strref) => Talk.Get(strref);
 
     /// <summary>All resources of a type across sources, highest priority wins per resref.</summary>
     public IEnumerable<ResKey> All(ushort type)
     {
         var seen = new HashSet<ResKey>();
+        foreach (var k in _replaced.Keys)
+            if (k.Type == type && seen.Add(k)) yield return k;
         foreach (var s in _sources)
             foreach (var k in s.Keys)
                 if (k.Type == type && seen.Add(k)) yield return k;

@@ -23,6 +23,9 @@ public partial class CreaturePreview : SubViewportContainer
     Appearance? _pending;
     bool _drag;
     float _yaw, _yawShown, _zoomShown;
+
+    /// <summary>How far the figure is turned, in radians (development runs).</summary>
+    public float Yaw => _yaw;
     Aabb _bounds = new(new Vector3(-0.4f, 0, -0.3f), new Vector3(0.8f, 1.8f, 0.6f));
     /// <summary>Camera target between the whole body (0) and the face (1).</summary>
     public float Zoom;

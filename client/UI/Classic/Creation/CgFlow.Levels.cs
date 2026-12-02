@@ -332,7 +332,8 @@ public abstract partial class CgFlow
                     else foreach (var f in g)
                     {
                         int id = f;
-                        entries.Add((Model.FeatName(f), () => { if (Plan?.FeatFits(id, Choice.Feats) != true) return; Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
+                        var picks = plan.GroupsOf(f);
+                        entries.Add((picks.Length > 0 ? $"{Model.FeatName(f)}（{picks}）" : Model.FeatName(f), () => { if (Plan?.FeatFits(id, Choice.Feats) != true) return; Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
                     }
                 }
                 var rows = entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -417,7 +418,7 @@ public abstract partial class CgFlow
     protected int FeatsLeft()
     {
         var plan = Plan;
-        return plan == null ? 0 : Math.Max(0, plan.GeneralSlots + plan.BonusSlots - Choice.Feats.Count);
+        return plan == null ? 0 : Math.Max(0, plan.FeatSlots - Choice.Feats.Count);
     }
 
     /// <summary>OK is open once every feat slot is used, or nothing is left to take (c27: greyed with one feat left; c30: open).</summary>
@@ -459,6 +460,51 @@ public abstract partial class CgFlow
         // The package's school is chosen when the screen opens (c32: General for the generalist).
         if (Choice.School < 0) Choice.School = PackageSchool();
         RefreshScreen = () => { foreach (var (id, b) in buttons) b.Selected = id == Choice.School; Enable("OkButton", Choice.School >= 0); };
+        RefreshScreen();
+        Validate();
+    }
+
+    /// <summary>
+    /// The spellcasting class a prestige level adds a caster level to (tabletop "+1 level of an existing spellcasting class",
+    /// ForkCastAdvance), on the school screen's buttons: one per class it could raise, highest caster level first, the rest
+    /// hidden. The server's pick is selected until the player chooses. <paramref name="divine"/>: the divine half of a class
+    /// raising one of each kind.
+    /// </summary>
+    void OpenCastAdvance(bool divine)
+    {
+        var plan = Plan;
+        var choices = (divine ? plan?.CastAdvanceDivineChoices : plan?.CastAdvanceChoices) ?? new List<int>();
+        bool two = plan?.CastAdvanceDivineChoices.Count > 0;
+        string title = divine ? "Divine spellcasting class this level raises" : two ? "Arcane spellcasting class this level raises" : "Spellcasting class this level raises";
+        if (ShowScreen("cg_school", Title(title)) is not { } p) return;
+        SetHelp(title, "This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.");
+        int Chosen() => divine ? (Choice.CastAdvanceDivine >= 0 ? Choice.CastAdvanceDivine : plan?.CastAdvanceDivineChosen ?? -1)
+                               : (Choice.CastAdvance >= 0 ? Choice.CastAdvance : plan?.CastAdvanceChosen ?? -1);
+        WireStepButtons(() => choices.Contains(Chosen()));
+        On("RecommendButton", () =>
+        {
+            if (divine) Choice.CastAdvanceDivine = -1; else Choice.CastAdvance = -1;
+            Validate();
+            RefreshScreen?.Invoke();
+        });
+        var buttons = new Dictionary<int, CgButton>();
+        for (int i = 0; i < SchoolTags.Length; i++)
+        {
+            if (p.Get<GuiButton>(SchoolTags[i]) is not { } b) continue;
+            if (i >= choices.Count) { b.Visible = false; continue; }
+            int cls = choices[i];
+            var c = CgButton.From(b);
+            c.Caption = Model?.ClassName(cls) ?? "";
+            c.Pressed += () =>
+            {
+                if (divine) Choice.CastAdvanceDivine = cls; else Choice.CastAdvance = cls;
+                if (Model?.Classes.GetValueOrDefault(cls) is { } e) SetHelp(e.Name, e.Description);
+                Validate();
+                RefreshScreen?.Invoke();
+            };
+            buttons[cls] = c;
+        }
+        RefreshScreen = () => { foreach (var (id, b) in buttons) b.Selected = id == Chosen(); Enable("OkButton", choices.Contains(Chosen())); };
         RefreshScreen();
         Validate();
     }
@@ -595,7 +641,7 @@ public abstract partial class CgFlow
     void OpenSpells()
     {
         if (ShowScreen("cg_spells", Title(A.Tlk(368))) is not { } p) return;
-        WireStepButtons(() => Plan != null && !Plan.ErrorsFor("spells").Any());
+        WireStepButtons(() => Plan != null && !Plan.ErrorsFor("spells", "spell-swap").Any());
         On("RecommendButton", () => Recommend("spells"));
         On("ResetButton", () => { Choice.Spells.Clear(); Validate(); RefreshScreen?.Invoke(); });
         var available = CgList.Attach(p, "AvailBox");
@@ -626,8 +672,24 @@ public abstract partial class CgFlow
             var c = CgButton.From(b);
             c.IconSize = new Vector2(32, 32);
             c.ClickSound = "gui_select";
-            c.Pressed += () => { if (Pick() is { } pk && lvl <= TopSpellLevel(pk)) { _spellLevel = lvl; RefreshScreen?.Invoke(); } };
+            c.Pressed += () => { if (lvl <= TopTab()) { _spellLevel = lvl; RefreshScreen?.Invoke(); } };
             tabs[l] = c;
+        }
+        // 自发施法换法术（术士等）：切到「换法术」模式，右栏列这一环可忘掉的已知法术、左栏列能换进来的。
+        _swapMode = false;
+        CgButton? swapToggle = null;
+        GuiLabel? swapLine = null;
+        if (Plan?.CanSwapSpells == true && known != null)
+        {
+            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T("Exchange a known spell"));
+            swapToggle.Position = known.Position + new Vector2(0, known.Size.Y + 8);
+            swapToggle.ClickSound = "gui_select";
+            swapToggle.Pressed += () => { _swapMode = !_swapMode; _spellLevel = -1; RefreshScreen?.Invoke(); };
+            p.AddChild(swapToggle);
+            swapLine = GuiLabel.Create(A, "", CgKit.Font, Colors.White, 0, 0.5f);
+            swapLine.Position = swapToggle.Position + new Vector2(0, 40);
+            swapLine.Size = new Vector2(known.Size.X + 60, 20);
+            p.AddChild(swapLine);
         }
         string Icon(int sp) => Model?.Spells.GetValueOrDefault(sp)?.Icon ?? "";
         CgButton SpellRow(int sp, bool add, bool greyed, Action arrow)
@@ -642,10 +704,18 @@ public abstract partial class CgFlow
             RowButton(row, "addremovebutton", add ? "ctl_cg_btn_right" : "ctl_cg_btn_left", arrow).Disabled = greyed;
             return row;
         }
+        int TopTab() => _swapMode && Plan != null ? Plan.SwapChoices.Keys.DefaultIfEmpty(0).Max()
+            : Pick() is { } pk ? TopSpellLevel(pk) : Plan?.SwapChoices.Keys.DefaultIfEmpty(0).Max() ?? 0;
         RefreshScreen = () =>
         {
             var pick = Pick();
             if (Model == null || available == null || known == null) return;
+            if (pick == null && Plan?.CanSwapSpells == true) _swapMode = true;
+            if (swapToggle != null) { swapToggle.Selected = _swapMode; swapToggle.Visible = pick != null; }
+            if (swapLine != null) swapLine.Text = Choice.SpellSwapForget >= 0
+                ? UiLanguage.F("Forget {0} → learn {1}", Model.SpellName(Choice.SpellSwapForget), Choice.SpellSwapLearn >= 0 ? Model.SpellName(Choice.SpellSwapLearn) : "…")
+                : "";
+            if (_swapMode && Plan != null) { RefreshSwap(Plan); return; }
             if (pick == null) return;
             // The tab opened first is the highest level with spells to learn (l24: II).
             if (_spellLevel < 0 || !pick.Choices.ContainsKey(_spellLevel) && !pick.Granted.ContainsKey(_spellLevel))
@@ -698,13 +768,71 @@ public abstract partial class CgFlow
             available.ScrollTo(topA);
             known.ScrollTo(topK);
             if (cannot != null) cannot.Visible = false;
-            Enable("OkButton", Plan != null && !Plan.ErrorsFor("spells").Any() && leftTotal == 0);
+            Enable("OkButton", Plan != null && !Plan.ErrorsFor("spells", "spell-swap").Any() && leftTotal == 0);
         };
+        // 换法术模式：右栏 = 这一环可忘掉的已知法术（点了就是要忘的，再点取消），左栏 = 同环能换进来的（选一个）。
+        void RefreshSwap(LevelPlanView plan)
+        {
+            var levels = plan.SwapChoices.Keys.Where(l => plan.SwappableSpells.Any(k => k.Level == l)).OrderBy(l => l).ToList();
+            if (levels.Count == 0) return;
+            int forgetLevel = plan.SwappableSpells.FirstOrDefault(k => k.Spell == Choice.SpellSwapForget, (Spell: -1, Level: -1)).Level;
+            if (_spellLevel < 0 || !levels.Contains(_spellLevel)) _spellLevel = forgetLevel >= 0 ? forgetLevel : levels[^1];
+            int top = levels[^1];
+            for (int l = 0; l < 10; l++)
+            {
+                if (tabs[l] is not { } t) continue;
+                bool has = levels.Contains(l);
+                t.Icon = l <= top ? A.Texture(l == 0 ? "ir_cantrips" : l <= 6 ? "ir_level" + l : "ir_level789") : null;
+                t.Selected = false;
+                t.Modulate = has && l != _spellLevel ? new Color(0.62f, 0.62f, 0.62f) : has ? Colors.White : new Color(0.35f, 0.35f, 0.35f);
+            }
+            if (remaining != null) remaining.Text = Choice.SpellSwapForget >= 0 && Choice.SpellSwapLearn < 0 ? "1" : "0";
+            int topA = available.Top, topK = known.Top;
+            available.Clear();
+            known.Clear();
+            int lvlHere = _spellLevel;
+            foreach (var k in plan.SwappableSpells.Where(k => k.Level == lvlHere).OrderBy(k => Model!.SpellName(k.Spell)))
+            {
+                int id = k.Spell;
+                var row = SpellRow(id, false, false, () =>
+                {
+                    Choice.SpellSwapForget = Choice.SpellSwapForget == id ? -1 : id;
+                    Choice.SpellSwapLearn = -1;
+                    Validate();
+                    RefreshScreen?.Invoke();
+                });
+                row.Selected = Choice.SpellSwapForget == id;
+                known.Add(row);
+            }
+            bool canLearn = forgetLevel == lvlHere && Choice.SpellSwapForget >= 0;
+            foreach (var sp in (plan.SwapChoices.GetValueOrDefault(lvlHere) ?? new List<int>()).OrderBy(Model!.SpellName))
+            {
+                int id = sp;
+                var row = SpellRow(id, true, !canLearn, () =>
+                {
+                    if (!canLearn) return;
+                    Choice.SpellSwapLearn = Choice.SpellSwapLearn == id ? -1 : id;
+                    Validate();
+                    RefreshScreen?.Invoke();
+                });
+                row.Selected = Choice.SpellSwapLearn == id;
+                available.Add(row);
+            }
+            if (empty != null) empty.Visible = false;
+            if (levelName != null) levelName.Visible = false;
+            available.ScrollTo(topA);
+            known.ScrollTo(topK);
+            if (cannot != null) cannot.Visible = false;
+            int left = Pick() is { } pk ? Math.Max(0, (pk.AnyLevel > 0 ? pk.AnyLevel : pk.PerLevel.Values.Sum()) - Choice.Spells.Values.Sum(x => x.Count)) : 0;
+            Enable("OkButton", !plan.ErrorsFor("spells", "spell-swap").Any() && left == 0);
+        }
         _spellLevel = -1;
         RefreshScreen();
     }
 
-    LevelPlanView.SpellPickView? Pick() => Plan?.Spells.FirstOrDefault(s => s.Needed || s.Granted.Count > 0);
+    bool _swapMode;
+
+    LevelPlanView.SpellPickView? Pick() => Plan?.Spells.FirstOrDefault(s => s.Needed);
 
     static int TopSpellLevel(LevelPlanView.SpellPickView pick) =>
         new[] { pick.MaxLevel }.Concat(pick.Choices.Keys).Concat(pick.Granted.Keys).Concat(pick.PerLevel.Keys).DefaultIfEmpty(0).Max();

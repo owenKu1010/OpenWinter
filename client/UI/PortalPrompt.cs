@@ -132,6 +132,8 @@ public partial class PortalPrompt : Node
         _view.SetStatus(InfoLines(answer), true);
     }
 
+    const int NoLevelCap = 2072;   // CreatureRules.NoLevelCap
+
     /// <summary>
     /// What the prompt lists of a server that answered, as the original words it (mp_portal e_01): "Server Name: x",
     /// "Module Name: y", "Players: (1/3) Levels: 1 - 40", "Password Required: False", "Local Characters Allowed: False".
@@ -140,7 +142,7 @@ public partial class PortalPrompt : Node
     {
         $"{Text(8134, "Server Name")}: {r.Name}",
         $"{Text(8135, "Module Name")}: {r.Module}",
-        $"{Text(8136, "Players")}: ({r.Players}/{r.MaxPlayers}) {Text(8137, "Levels")}: {r.MinLevel} - {r.MaxLevel}",
+        $"{Text(8136, "Players")}: ({r.Players}/{r.MaxPlayers}) {Text(8137, "Levels")}: {r.MinLevel}{(r.MaxLevel >= NoLevelCap ? "+" : $" - {r.MaxLevel}")}",
         $"{Text(8138, "Password Required")}: {Bool(r.Password)}",
         $"{Text(57998, "Local Characters Allowed")}: {Bool(r.LocalCharacters)}",
     };
