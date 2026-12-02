@@ -1,3 +1,4 @@
+using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
@@ -6,8 +7,10 @@ namespace OpenWinter.Game.Rules;
 /// The dangers of heat, cold, dust storms, thin air, thirst and hunger (a fork addition, tabletop rules; the module local
 /// OW_RULES_CLASSIC turns it off). Only where they are marked, so a module that marks nothing plays as before: the local ints of a
 /// trigger, or else of the area, OW_COLD and OW_HEAT (1 cold or very hot, 2 severe, 3 extreme; OW_COLD 4 is unearthly cold, below -50
-/// degrees), OW_DUST (1), OW_ALTITUDE (1, 2), OW_DRY (1) and OW_BARREN (1); -1 on a trigger is shelter from it. They touch players and
-/// their followers, and neither undead nor constructs.
+/// degrees), OW_DUST (1), OW_ALTITUDE (1, 2), OW_DRY (1) and OW_BARREN (1); -1 on a trigger is shelter from it. They touch every
+/// creature in an area where a player is, but neither undead nor constructs; thirst and hunger only players and their followers (the
+/// others are taken to have their own). A creature's local int OW_NATIVE, or for those not of a player's band the area's, is the
+/// protection the land's own creatures have (Frostburn: 1 for those of cold lands, 2 for those of the frostfell).
 ///
 /// Cold, after Frostburn: Fortitude saves, DC 15 and 1 more for each one before, or 1d6 nonlethal damage, every hour (severe every 10
 /// minutes); extreme cold takes 1d6 hit points and a save against 1d4 every 10 minutes; unearthly cold 1d6 and 1d4 nonlethal a minute
@@ -28,13 +31,15 @@ namespace OpenWinter.Game.Rules;
 /// improved form are of level 1 and 3 against heat; Heat Endurance also spares the saves to 120 degrees, where the temperature is
 /// marked. Cold Endurance is of level 1 against cold, resistance of 5 to it 3; winter clothing or oiled armour (OW_OIL) adds 1, and
 /// furs (OW_FUR) 1 more. Against heat a worn item adds its local int OW_COOL (armorbright, a desert outfit or keepcool salve 1, a
-/// hydration suit 2), and shelter put up (OW_SHADE on a trigger or area) 3 to who stands still in it. What either does to metal armour stays, and the feats' +2 on saves against fire and cold effects is none on
+/// hydration suit 2). Improvised shelter (OW_SHELTER on a trigger or area, against both; OW_SHADE against heat) adds 3 to who isn't
+/// travelling: anybody in a trigger but the running, in a marked area only who stands still. What either does to metal armour stays
+/// for who isn't wholly protected; the book gives Chill Metal and Heat Metal here no save. The feats' +2 on saves against fire and cold effects is none on
 /// these. Where feat.2da has something else there, they don't count. Metal armour is a body armour of 4 or more; the item's local int
 /// OW_METAL (1, or -1 for none) decides first.
 /// </summary>
 public sealed partial class ForkWeatherSystem : IWorldSystem
 {
-    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", FurLocal = "OW_FUR", OilLocal = "OW_OIL", CoolLocal = "OW_COOL", ShadeLocal = "OW_SHADE", MetalLocal = "OW_METAL",
+    public const string ColdLocal = "OW_COLD", HeatLocal = "OW_HEAT", DustLocal = "OW_DUST", WarmLocal = "OW_WARM", FurLocal = "OW_FUR", OilLocal = "OW_OIL", CoolLocal = "OW_COOL", ShadeLocal = "OW_SHADE", ShelterLocal = "OW_SHELTER", NativeLocal = "OW_NATIVE", MetalLocal = "OW_METAL",
         ColdSaveLocal = "OW_COLD_SAVE", HeatSaveLocal = "OW_HEAT_SAVE", DamageLocal = "OW_WEATHER_NL";
     public const int EndureElements = 50, BaseDc = 15;
     public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318;
@@ -69,7 +74,8 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if ((_wait += dt) < Interval) return;
         float passed = _wait;
         _wait = 0;
-        foreach (var c in _world.AllObjects.OfType<Creature>().Where(Cared).ToList()) Pass(c, passed);
+        var watched = _world.AllObjects.OfType<Creature>().Where(c => c.IsPC && c.Area != null).Select(c => c.Area).ToHashSet();
+        foreach (var c in _world.AllObjects.OfType<Creature>().Where(c => Cared(c) || c.Area != null && watched.Contains(c.Area)).ToList()) Pass(c, passed);
     }
 
     bool Cared(Creature c) => c.IsPC || _world.Get<Creature>(c.Master) is { IsPC: true };
@@ -87,23 +93,35 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         int cold = Cold(c), heat = Heat(c, out int degrees);
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
         bool exposed = cold > 0 || heat > 0;
-        var (parched, starved) = Needs(c, seconds, heat);
+        var (parched, starved) = Cared(c) ? Needs(c, seconds, heat) : (false, false);
         Settle(c, exposed && !(endures && Math.Max(cold, heat) <= EndureLevel), parched, starved);
-        if (Hurt(c, DamageLocal) == 0) Chill(c, 0);
+        if (Hurt(c, DamageLocal) == 0)
+        {
+            if (Hypothermia(c) == 1) Chill(c, 0);              // the mild kind is the damage; worse needs treating
+            Frostbite(c, false);
+        }
         if (exposed) Expose(c, cold >= heat, Math.Max(cold, heat), degrees, seconds);
         else if (Hurt(c, DamageLocal) == 0) _exposed.Remove(c.Id);
+        if (!c.IsDead) Sun(c, seconds, heat);
+        if (!c.IsDead) Water(c, seconds, cold);
         if (!c.IsDead) Dust(c, seconds);
         if (!c.IsDead) Altitude(c, seconds);
     }
 
     int Mark(Creature c, string local) => Math.Clamp(ForkTerrain.Marked(c.Area!, c.Position, local, lowest: true), 0, Unearthly);
 
+    /// <summary>How bad the heat is where the creature is: 0 none, 1 very hot, up to 5 burning.</summary>
+    public int HeatBand(Creature c) => c.Area == null ? 0 : Heat(c, out _);
+
     /// <summary>How bad the heat is where the creature is, and how hot that is (0 = not marked).</summary>
     int Heat(Creature c, out int degrees)
     {
         int marked = ForkTerrain.Marked(c.Area!, c.Position, HeatLocal, lowest: true);
-        degrees = marked > Extreme ? marked : 0;
-        return marked switch { <= Extreme => Math.Max(marked, 0), > BurningHeat => Burning, > UnearthlyHeat => Unearthly, > ExtremeHeat => Extreme, > SevereHeat => Severe, > VeryHot => 1, _ => 0 };
+        int shift = marked > 0 ? HeatShift(c) : 0;
+        degrees = marked > Extreme ? Math.Max(1, marked + shift * BandDegrees) : 0;
+        int band = marked switch { <= Extreme => Math.Max(marked, 0), > BurningHeat => Burning, > UnearthlyHeat => Unearthly, > ExtremeHeat => Extreme, > SevereHeat => Severe, > VeryHot => 1, _ => 0 };
+        if (marked > Extreme) return degrees switch { > BurningHeat => Burning, > UnearthlyHeat => Unearthly, > ExtremeHeat => Extreme, > SevereHeat => Severe, > VeryHot => 1, _ => 0 };
+        return band > 0 ? Math.Clamp(band + shift, 0, Burning) : 0;
     }
 
     /// <summary>The creature's level of protection against cold or heat.</summary>
@@ -112,9 +130,22 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         int level = EffectQueries.HasSpell(c, EndureElements) ? EndureLevel
             : cold ? Through(c, cold, Resistant) == 0 ? ResistanceLevel : Has(c, ColdEndurance, nameof(ColdEndurance)) ? 1 : 0
             : Has(c, ImprovedHeatEndurance, nameof(ImprovedHeatEndurance)) ? Extreme : Has(c, HeatEndurance, nameof(HeatEndurance)) ? 1 : 0;
+        level += Math.Max(c.Locals.Ints.GetValueOrDefault(NativeLocal), Cared(c) ? 0 : Math.Max(0, c.Area?.Locals.Ints.GetValueOrDefault(NativeLocal) ?? 0));
+        level += Sheltered(c, ShelterLocal) || !cold && Sheltered(c, ShadeLocal) ? ShadeLevel : 0;
         return cold ? level + (Wears(c, WarmLocal) || Wears(c, OilLocal) ? 1 : 0) + (Wears(c, FurLocal) ? 1 : 0)
-            : level + c.Equipment.Values.Sum(i => Math.Max(0, i.Locals.Ints.GetValueOrDefault(CoolLocal)))
-                + (c.Mode == Net.MovementMode.Stand && Mark(c, ShadeLocal) > 0 ? ShadeLevel : 0);
+            : level + c.Equipment.Values.Sum(i => Math.Max(0, i.Locals.Ints.GetValueOrDefault(CoolLocal)));
+    }
+
+    /// <summary>
+    /// Whether the creature has stopped to shelter where a local marks it: in a trigger unless it runs, in a marked area only standing
+    /// still (who isn't travelling).
+    /// </summary>
+    bool Sheltered(Creature c, string local)
+    {
+        if (c.Area == null) return false;
+        foreach (var t in c.Area.TriggerCache ??= c.Area.Objects.OfType<Trigger>().ToArray())
+            if (t.Locals.Ints.GetValueOrDefault(local) > 0 && t.Contains(c.Position)) return !Running(c);
+        return c.Area.Locals.Ints.GetValueOrDefault(local) > 0 && c.Mode == Net.MovementMode.Stand;
     }
 
     /// <summary>Whether a level of protection keeps from the harm of such cold or heat.</summary>
@@ -178,7 +209,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
             }
             if (c.IsDead) return;
         }
-        if (severity >= Extreme && WearsMetal(c))
+        if (severity >= Extreme && !comfortable && WearsMetal(c))
         {
             if ((x.SinceMetal += seconds) >= Round)
             {
@@ -200,8 +231,8 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         x.SinceCheck = 0;
         int sides = cold && severity < Extreme ? 6 : 4;
         if (Through(c, cold, sides) == 0) return;
-        int dc = BaseDc + x.Checks++;
-        if ((cold || !Senseless(c)) && CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold)) != CreatureRules.SaveFailed) return;
+        int dc = BaseDc + x.Checks++ + (cold && Wet(c) ? WetDc : 0);
+        if (!Senseless(c) && CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold)) != CreatureRules.SaveFailed) return;
         bool chilled = cold && Hypothermia(c) > 0;
         Wear(c, cold, Dice(sides));
         if (chilled && !c.IsDead) Chill(c, Hypothermia(c) + 1);
@@ -224,6 +255,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         Nonlethal.Add(_world, c, amount);
         ForkFatigue.SetCause(_world, c, ForkFatigue.Weather, true);
         if (cold && Hypothermia(c) == 0) Chill(c, 1);
+        if (cold) Frostbite(c, true);
         Tell(c, cold ? "The cold wears you down." : "The heat wears you down.");
     }
 
@@ -250,13 +282,14 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         bool armoured = c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && CreatureRules.ArmourItemAC(_world, worn) > 0;
         if (cold && warm) bonus += WarmBonus;
         if (!cold && (warm || armoured || Wears(c, FurLocal))) bonus += HeatPenalty;
+        if (!cold && Sunburnt(c)) bonus += SunburnPenalty;
         return bonus + Math.Max(OutdoorsBonus(c, c), Survives(c, BaseDc, 1) is { } helper ? OutdoorsBonus(c, helper) : 0);
     }
 
     /// <summary>Survival's bonus on the saves of <paramref name="c"/> by the skill of somebody: both must go slowly.</summary>
     int OutdoorsBonus(Creature c, Creature skilled)
     {
-        if (Survival(skilled) is not { } total || total < BaseDc || c.Mode == Net.MovementMode.Run || skilled.Mode == Net.MovementMode.Run) return 0;
+        if (Survival(skilled) is not { } total || total < BaseDc || Running(c) || Running(skilled)) return 0;
         return c.Mode == Net.MovementMode.Stand && skilled.Mode == Net.MovementMode.Stand ? 4 : 2;
     }
 
@@ -285,6 +318,8 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         }
         return null;
     }
+
+    static bool Running(Creature c) => c.Mode is Net.MovementMode.Run or Net.MovementMode.MouseRun or Net.MovementMode.RunForwardLeft or Net.MovementMode.RunForwardRight;
 
     static bool Near(Creature a, Creature b) => a.Area == b.Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= HelperRange;
 
@@ -315,6 +350,8 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         _exposed.Remove(id);
         _dust.Remove(id);
         _air.Remove(id);
+        _wet.Remove(id);
+        _sky.Remove(id);
         _thirst.Wants.Remove(id);
         _hunger.Wants.Remove(id);
     }
@@ -323,9 +360,11 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     {
         Drop(c.Id);
         Chill(c, 0);
-        foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal, WorseLocal, ThirstWoundLocal })
+        Frostbite(c, false);
+        foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal, WorseLocal, ThirstWoundLocal, SunburnLocal, SunburnDamageLocal, SnowBlindChecksLocal })
             if (c.Locals.Ints.ContainsKey(local)) SetHurt(c, local, 0);
-        foreach (var local in new[] { DryLocal, HungerLocal, CareLocal })
+        _world.System<EffectSystem>().RemoveWhere(c, e => e.Tag is GlareTag or SnowBlindTag);
+        foreach (var local in new[] { DryLocal, HungerLocal, CareLocal, SunLocal, GlareLeftLocal, SnowGlareLocal, WetLocal })
             if (c.Locals.Floats.Remove(local)) c.Locals.Touch(local);
         foreach (int cause in new[] { ForkFatigue.Weather, ForkFatigue.Thirst, ForkFatigue.Altitude }) ForkFatigue.SetCause(_world, c, cause, false);
     }

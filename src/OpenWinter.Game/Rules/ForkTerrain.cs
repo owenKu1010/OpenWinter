@@ -19,7 +19,7 @@ public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plai
 /// Difficult terrain is never guessed, so a module that marks nothing plays as before: the local int OW_DIFFICULT of a
 /// trigger, or else of the area, is 1 (a square costs 2, half speed) or 2 (it costs 4, a quarter: deep bog, heavy
 /// undergrowth, heavy snow), and -1 on a trigger is a path through difficult land. Overlapping triggers: the worst counts,
-/// over any path. Fliers, burrowers and swimmers aren't hampered.
+/// over any path. Fliers, burrowers, swimmers and who floats aren't hampered.
 /// </summary>
 public static class ForkTerrain
 {
@@ -87,9 +87,9 @@ public static class ForkTerrain
         return high > 0 ? high : area.Locals.Ints.GetValueOrDefault(local);
     }
 
-    /// <summary>Whether difficult ground doesn't hamper the creature: it flies, burrows or swims.</summary>
+    /// <summary>Whether difficult ground doesn't hamper the creature: it flies, burrows, swims or floats (<see cref="ForkGravity.Floats"/>).</summary>
     public static bool Unhampered(World w, Creature c) =>
-        CreatureRules.IsFlying(c) || CreatureRules.IsBurrowing(c) || CreatureRules.IsSwimming(w, c);
+        CreatureRules.IsFlying(c) || CreatureRules.IsBurrowing(c) || CreatureRules.IsSwimming(w, c) || ForkGravity.Floats(w, c);
 
     /// <summary>How difficult the ground is for the creature where it is.</summary>
     public static int Difficulty(World w, Creature c) => Difficulty(w, c, c.Position);

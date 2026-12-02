@@ -25,6 +25,7 @@ public class ForkHazardTests
         pc.MaxHitPoints = pc.CurrentHitPoints = 1000;
         pc.Abilities[NwRules.AbilityCon] = 10;
         CreatureRules.SyncHitPoints(w, pc);
+        ForkSurroundingsTests.Steady(w, pc);
         var weather = w.System<ForkWeatherSystem>();
         weather.Dice = _ => 1;
         return (w, pc, weather);
@@ -157,7 +158,10 @@ public class ForkHazardTests
         Assert.Equal(wis - 1, CreatureRules.AbilityScore(w, pc, NwRules.AbilityWis));
         area.Locals.Ints.Remove("OW_ALTITUDE");
         CreatureRules.Rest(w, pc);
-        Assert.Equal(wis, CreatureRules.AbilityScore(w, pc, NwRules.AbilityWis));
+        weather.Pass(pc, 1);
+        Assert.Equal(wis - 1, CreatureRules.AbilityScore(w, pc, NwRules.AbilityWis));   // ability damage: rest doesn't take it away
+        weather.Pass(pc, weather.Seconds(24 * 60));
+        Assert.Equal(wis, CreatureRules.AbilityScore(w, pc, NwRules.AbilityWis));       // a point a day
     }
 
     static double Hours(World w, double hours) => hours * w.Clock.HourMs / 1000.0;
@@ -580,7 +584,7 @@ public class ForkHazardTests
     }
 
     [DataFact]
-    public void HypothermiaGoesWithTheDamageAndUnderClassicRules()
+    public void WorseHypothermiaStaysTillTreatedAndGoesUnderClassicRules()
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (w, pc, weather) = Start(f);
@@ -594,6 +598,9 @@ public class ForkHazardTests
         }
         Freeze();
         Nonlethal.Clear(w, pc);
+        weather.Pass(pc, 1);
+        Assert.Equal((3, ForkFatigue.Exhausted), (ForkWeatherSystem.Hypothermia(pc), ForkFatigue.Level(w, pc)));   // not with the damage
+        for (int i = 0; i < 3; i++) weather.Treat(pc, 30);
         weather.Pass(pc, 1);
         Assert.Equal((0, 0), (ForkWeatherSystem.Hypothermia(pc), ForkFatigue.Level(w, pc)));
         Freeze();

@@ -22,14 +22,15 @@ public static class ForkFatigue
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
     const string RestLocal = "OW_UNTIL_REST_FATIGUE";
     public const int Fatigued = 1, Exhausted = 2;
-    internal const int Weather = 1, Thirst = 2, Altitude = 4, Hypothermia = 8;
+    internal const int Weather = 1, Thirst = 2, Altitude = 4, Hypothermia = 8;   // moderate hypothermia and worse exhaust on its own
     const int IconFatigue = 8;      // EFFECT_ICON_FATIGUE
 
     /// <summary>0, <see cref="Fatigued"/> or <see cref="Exhausted"/>, whatever it is from; 0 under classic rules.</summary>
     public static int Level(World w, Creature c)
     {
         if (!ForkRaceGaps.Tabletop(w)) return 0;
-        int prc = Prc(c), weather = System.Numerics.BitOperations.PopCount((uint)c.Locals.Ints.GetValueOrDefault(WeatherLocal));
+        int causes = c.Locals.Ints.GetValueOrDefault(WeatherLocal);
+        int prc = Prc(c), weather = System.Numerics.BitOperations.PopCount((uint)causes) + ((causes & Hypothermia) != 0 ? 1 : 0);
         return Math.Min(Exhausted, Math.Max(prc, c.Locals.Ints.GetValueOrDefault(LevelLocal)) + weather);
     }
 

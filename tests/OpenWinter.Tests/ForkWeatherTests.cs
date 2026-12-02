@@ -19,6 +19,7 @@ public class ForkWeatherTests
         pc.MaxHitPoints = pc.CurrentHitPoints = 1000;
         pc.Abilities[NwRules.AbilityStr] = pc.Abilities[NwRules.AbilityDex] = 14;
         CreatureRules.SyncHitPoints(w, pc);
+        ForkSurroundingsTests.Steady(w, pc);
         var weather = w.System<ForkWeatherSystem>();
         weather.Dice = _ => 1;                                  // a save of 1 always fails, and damage is 1
         return (w, pc, weather);
@@ -148,6 +149,9 @@ public class ForkWeatherTests
         Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));
         Nonlethal.Reduce(w, pc, 1);
         weather.Pass(pc, 1);
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));  // moderate hypothermia stays until treated (Frostburn)
+        weather.Treat(pc, 30);
+        weather.Pass(pc, 1);
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));   // only the other kind is left
     }
 
@@ -229,6 +233,8 @@ public class ForkWeatherTests
 
         area.Locals.Ints.Remove("OW_COLD");
         Nonlethal.Clear(w, pc);
+        Assert.Equal(2, ForkWeatherSystem.Hypothermia(pc));             // the cold while knocked out made it worse: it needs treating
+        weather.Treat(pc, 30);
         weather.Pass(pc, 1);
         Assert.Equal(0, ForkFatigue.Level(w, pc));
         area.Locals.Ints["OW_DUST"] = 1;

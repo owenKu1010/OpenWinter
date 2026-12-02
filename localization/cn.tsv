@@ -2153,3 +2153,11 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+Your fingers and toes are frostbitten.	你的手指和脚趾冻伤了。
+Feeling returns to your fingers and toes.	你的手指和脚趾恢复了知觉。
+The steam scalds you.	滚烫的蒸汽烫伤了你。
+The sun burns your skin.	烈日晒伤了你的皮肤。
+You are badly sunburnt.	你被晒得严重灼伤。
+The glare dazzles you.	刺眼的反光让你目眩。
+The glare off the snow has blinded you.	雪地的反光让你得了雪盲。
+Your eyes have recovered from the glare.	你的眼睛从强光中恢复过来了。
