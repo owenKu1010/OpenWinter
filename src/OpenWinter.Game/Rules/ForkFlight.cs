@@ -471,7 +471,8 @@ public sealed class ForkFlight : IWorldSystem
         Settle(c);
         if (dice <= 0 || die <= 0 || c.IsDead) return;
         Say(c, "You fall to the ground.");
-        HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, die) }, 0);
+        int hurt = ForkGravity.FallHurt(c, Dice.Roll(dice, die));
+        if (hurt > 0) HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = hurt }, 0);
     }
 
     /// <summary>Not flying any more, whatever its height still is.</summary>

@@ -302,8 +302,8 @@
 | `OpenWinter.SongLevel` | 歌者、次数池（空＝BARDIC） | 歌唱等级（池里各职业等级相加） |
 | `OpenWinter.SpellRite` | 施法者、法术号 | 0 能施放，1 不是这个法术要的天界生物，2 破了节制（读 fork_component，只有 PnP） |
 | `OpenWinter.CountsAsCelestial` | 生物、种类（ARCHON、CELESTIAL、ELADRIN、GUARDINAL） | 1＝施法成分上算这种天界生物 |
-| `OpenWinter.CombatManeuver` | 动作、攻击者、目标、加值、选项 | 0 旧引擎或经典规则（照旧走 PRC 老函式），1 成功，2 失败，−1 没有这个动作，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下） |
-| `OpenWinter.GrappleState` | 生物 | 0 擒抱不归引擎管（经典规则、`OW_PRC_MANEUVERS`、`fork_maneuver` 没有 Grapple 列），1 没在擒抱，2 擒抱中，3 压制着别人，4 被压制 |
+| `OpenWinter.CombatManeuver` | 动作、攻击者、目标、加值、选项 | 0 旧引擎或经典规则（照旧走 PRC 老函式；选项 force 的卸除两种规则都做，不回 0），1 成功，2 失败，−1 没有这个动作，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下） |
+| `OpenWinter.GrappleState` | 生物 | 0 擒抱不归引擎管（经典规则、`OW_PRC_MANEUVERS`、`fork_maneuver` 没有 Grapple 列），1 没在擒抱，2 擒抱中，3 压制着别人，4 被压制；被力场擒抱住的生物两种规则下都照实回 2 或 4 |
 | `OpenWinter.ProvokeAoO` | 生物 | 打借机的数量（0 没人或旧引擎），−1 经典规则，−2 不是生物（见下） |
 | `OpenWinter.FeatLevel` | 生物、专长 | `fork_featlevel` 算给这个专长的职业等级合计（见下） |
 | `OpenWinter.SkillRankFor` | 生物、技能、用途 | 为这个用途做检定时的技能级数（见下「技能检定的用途」），−1 不能用这个技能 |
@@ -321,6 +321,10 @@
 | `OpenWinter.Encase` | 生物、硬度、壳的生命值、秒数（0＝直到打破） | 把生物包进壳里（见下「包进壳里」），1 成功，0 不能 |
 | `OpenWinter.EncaseBreak` | 生物 | 把壳打开，1 成功，0 本来就没壳 |
 | `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
+| `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
+| `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
+| `OpenWinter.SpendAction` | 生物、动作种类（ow_inc 的 OW_ACTION_*：1 标准、2 移动、3 迅捷、4 直觉、5 自由、6 整轮） | 让生物花掉一个动作（编号 299）：1 花了，0 现在没有（讯息告诉玩家原因）。ow_inc：OW_SpendAction。移动动作给 OW_ACTION_MOVE（编号 311，远距之手这类）。只在战斗中、PnP 规则且玩家开着 PnP 动作经济时才会不够，其余总是回 1 |
+| `OpenWinter.MayBeMoved` | 目标、搬动者、1＝念力、检定加值 | 能不能把目标搬动（编号 295，见「钉在原地」）：1 可以。目标不是生物回 1。ow_inc：OW_MayBeMoved(目标, 搬动者, 念力, 加值) |
 | `OpenWinter.SuppressItem` | 物品、秒数 | 压制物品的所有属性这么久（0＝马上恢复），1 成功，0 不是物品 |
 | `OpenWinter.Volley` | 射手、目标 1–4、箭数、1＝分开掷骰 | 多重射击（只在 PnP）：回命中的箭数；0 经典规则，−1 手上不是射击武器，−2 目标超过 30 尺，−3 没目标 |
 | `OpenWinter.MoveAttack` | 攻击者、目标、先去的位置、之后去的位置（区域无效＝略过那段） | 跳跃攻击／游走射击（只在 PnP）：排进一个整轮动作，1 已排入，0 经典规则，−1 没目标，−2 不能攻击 |
@@ -1047,7 +1051,8 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 - 动作（不分大小写）：`trip` 绊摔、`disarm` 卸除、`bullrush` 冲撞、`overrun` 冲越、`grapple` 擒抱、`sunder` 击破武器、`sundershield` 击破盾牌。
 - 加值：加在这个动作自己的检定上（绊摔、冲撞、冲越的对抗检定；卸除、击破的对抗攻击骰；擒抱开始那一次检定）。
-- 选项用分号隔开：`no-aoo` 不引发借机；`no-touch` 免接触攻击（`hit` 同义：这一击已经命中）；`no-counter` 失败时对方不反绊、不反卸除，冲撞与冲越失败也不退后、不倒地；`follow` 冲撞者跟着推（没有就只推 5 尺、自己不动）；`not-grappled` 擒抱只用一个肢体抓：检定 −20，自己不算被擒抱。
+- 选项用分号隔开：`no-aoo` 不引发借机；`no-touch` 免接触攻击（`hit` 同义：这一击已经命中）；`no-counter` 失败时对方不反绊、不反卸除，冲撞与冲越失败也不退后、不倒地；`follow` 冲撞者跟着推（没有就只推 5 尺、自己不动）；`not-grappled` 擒抱只用一个肢体抓：检定 −20，自己不算被擒抱；`drop` 卸除下来的武器掉在地上（空手卸除也不拿到手里）；`force` 只给卸除用，见下。
+- `force`（编号 317，念力移物这类的远距卸除）：加值就是施行者的整个检定（d20＋加值），对手照常掷对抗攻击骰（体型差不算）；不限同一区域、经典规则也做；不引发借机、不用接触、失败不反卸除，成功武器掉在目标脚下。目标不可卸除、武器是剧情物品回 −3。
 - 回 0 时什么都没发生：脚本照旧走 PRC 的 `DoTrip`／`DoGrapple` 等。擒抱另要 fork_maneuver 有 Grapple 列。
 - 精通绊摔、精通卸除等专长照常算（免借机、+4、绊倒后补一击）。
 
@@ -1120,6 +1125,45 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 ### 不能攻击但能防卫（平和）
 
 身上有标签 OW_PACIFIED 的效果期间（ow_inc 的 OW_EffectPacified() 给的，或任何用 TagEffect 打上这个标签的效果；编号 221，《Complete Psionic》消除敌意）：不能攻击、不能施放敌对的法术、异能或能力（spells.2da HostileSetting＝1，讯息「You cannot do that while pacified.」）；照常移动、防卫，保有敏捷对 AC 的加值。期间恐惧与困惑被压住：那些效果还在身上（平和结束后照常生效），但不会逃跑、不掷困惑表、不跑 statescripts，恐惧的豁免 -2 也不算。士气加值**没有压制**（引擎不知道效果的加值类型），要压的话脚本自己处理。受到伤害、专注结束时由脚本移除。两种规则都有。C#：`ForkPacified`（`Tag`、`Is`）。
+
+### 不能做肉体攻击（还能施法、显能）
+
+身上有标签 OW_NO_PHYSICAL 的效果期间（ow_inc 的 OW_EffectNoPhysical() 给的，或任何用 TagEffect 打上这个标签的效果；编号 294，《扩展灵能手册》不动如山、星质形态）：不能用武器或天生武器攻击、不作借机攻击、不能做靠身体的战斗动作（冲撞、绊摔、擒抱这些）。已经在擒抱里的，轮到它的自动擒抱动作也不做（脚本的挣脱仍可用）。敌对的法术、异能、能力照常；恐惧与困惑不受影响；挡架、拨箭照常。随效果保存，两种规则都有。C#：ForkPacified.NoPhysical。
+
+### 钉在原地（强制移动要对抗检定）
+
+生物本地整数 OW_ANCHORED≠0（编号 295，不动如山）：别人要搬动它时（冲撞、威猛击飞、擒抱里的拖带、移土法术的抛飞）先做力量对抗检定，搬动者赢了才动得了；它的检定另加本地整数 OW_ANCHOR_BONUS。念力类的搬动一定失败。自己移动不受影响。脚本做的推、拉、传送引擎看不出来，搬之前叫 OW_MayBeMoved 问一声。力量检定含 OW_Grant 给的 Check:Str。两种规则都有（经典规则下只有引擎里走得到的那几处和脚本）。C#：CombatSystem.MayBeMoved。
+
+### 只挡一次攻击的 AC
+
+效果标签（用 TagEffect 包 EffectACIncrease；编号 297，《扩展灵能手册》心灵预兆）：下一个对它掷攻击的人（命中与否、接触攻击与擒抱／绊摔的接触也算）用掉它，连同链在一起的效果移除。OW_AC_NEXT＝照那个效果自己的 AC 类型加（角色卡看得到；闪避类失去敏捷时不算；接触攻击无视的类型照样无视，但仍用掉）。OW_AC_NEXT_INSIGHT＝洞察加值：措手不及、接触攻击也算，跟 OW_AC_INSIGHT 取最高，角色卡不显示。两种规则都有。
+
+### 坠落与撞击的伤害减免
+
+生物本地整数 OW_FALL_REDUCE（编号 301，身体平衡）：它受的坠落伤害（攀爬失手、飞行坠地）和被威猛击飞撞上东西的伤害减这么多百分比：50＝减半（向下取整，最少 1），100 以上＝没有，负数＝加重。脚本自己算坠落伤害时请一并读它。两种规则都有。C#：ForkGravity.FallHurt。
+
+### 门与置放物的硬度
+
+编号 303（灵能锁）：引擎没有「用力量撞开」的检定，门只能打坏。要让它更难打坏，用原版脚本函数 SetHardness（或 NWNX_Object 设生命值）。原先战斗结算读的是蓝图里的硬度，SetHardness 改了没有作用；现在读物件当前的硬度，置放物的硬度也会存进存档。
+
+### 空手伤害骰与对物件加倍
+
+生物本地字串 OW_UNARMED_DICE（如 1d8；编号 306，橡木身躯）：它的空手打击改掷这组骰（取代平常的和武僧的；体型改变照样升降）。写法不对就当没设。生物本地整数 OW_UNARMED_OBJECT_TIMES≥2：空手打门和置放物时伤害乘这么多倍（2＝双倍），在扣硬度之前。两种规则都有。C#：CreatureCombatRules.UnarmedDiceLocal、CombatSystem.UnarmedObjectLocal。
+
+### 属性伤害事件
+
+属性降低效果（EffectAbilityDecrease，含毒、病造成的）落到生物身上之前，发事件 OW_ON_ABILITY_DAMAGE（编号 290，意志坚壁）。订阅者用 SkipEvent 整个挡掉，或用 SetEventResult 给一个数字改量（≤0＝不落；仍不会把属性降到 3 以下）。引擎分不出属性伤害、吸取和一般减值，脚本照 SPELL_ID、DURATION_TYPE、SUB_TYPE、TAG 自己判断（体型改变的减值也会经过这里）。隐藏的效果和物品属性不经过。两种规则都有。C#：EffectSystem.AbilityDamageEvent。
+
+### 远距力场擒抱
+
+念力移物这类用力场从远处擒住人（编号 316）。ow_inc 的 OW_ForceGrapple(施力者, 目标, 擒抱加值, 选项)，两种规则都有。
+
+- 成立：施力者与目标做对抗擒抱检定（d20＋给的加值，对上目标抵抗擒抱的修正），不用接触、不引发借机、不看体型。选项 sure 免检定；pin 同时压制（还没擒住就一次检定成立并压制；已经擒住的另做一次检定，输了仍擒着）；check 只对已经擒住的目标掷一次对抗检定、什么都不改（伤害等由脚本做）。对已经擒住的目标再叫、不带 pin 与 check，只更新加值。压制跟擒抱的压制一样维持一轮，要继续就再压一次。
+- 被擒住的一方：算在擒抱中（不能移动、对别人失去敏捷加值、施法要过专注、不能借机、压制时 AC −4），每个攻击动作只能挣脱，对手要比的是那个加值。
+- 施力者：不在擒抱里，照常行动、攻击；离多远、在哪一区都不会分开。施力者死亡或消失、目标死亡、目标挣脱、OW_ForceRelease，或任何结束它所有擒抱的效果，就结束。专注中断之类由法术脚本判断后放开。
+- 一个目标同时只能有一个力场擒抱；施力者正跟它贴身擒抱时不能再用力场。
+- 随存档：记在目标身上的 OW_FORCE_HOLDER、OW_FORCE_BONUS、OW_FORCE_PIN，读档后一轮内接回。
+- 擒抱事件 OW_ON_GRAPPLE_BEGIN、_END、_PIN、_ESCAPE 照发。
 
 ### 猛扑：冲锋结尾全回合攻击
 
@@ -1323,6 +1367,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CONSTRICT` | 生物字符串：缠勒伤害骰（如 `1d8`、`2d6`，同 fork_grab 的 Constrict）。只给本来就会擒拿的生物（OW_GRAB＝1 或有 fork_grab 列），盖过列上的缠勒；擒抱成功当下与之后每次擒抱伤害成功都加这份钝击伤害（至少 1）。写法不对当没设；已经抓住的那次擒抱照开始时的值。只在 PnP 擒抱 |
 | `OW_CONSTRICT_STR` | 生物整数：OW_CONSTRICT 加几个「半份」力量调整（同 ConstrictStr：2＝1 倍、3＝1.5 倍；没设＝不加）。没设 OW_CONSTRICT 时不看 |
 | `OW_SCORPION_GRASP` | 1＝蝎之擒开着（专长 5178 的按钮开关；`fork_grab` 那一列用 Local 认它）。徒手／轻武器／单手武器造成伤害就免费擒抱，单手武器抓人时掉下 |
+| `OW_FORCE_HOLDER` `OW_FORCE_BONUS` `OW_FORCE_PIN` | 力场擒抱（编号 316），记在被擒住的生物身上：施力者（物件）、擒抱加值（整数）、压制剩下的秒数（浮点，没压制就没有）。引擎设、引擎清、随存档；脚本只读，要改用 OW_ForceGrapple／OW_ForceRelease |
 | `OW_GRAPPLE_BONUS` `OW_GRAPPLE_ESCAPE` `OW_GRAPPLE_RESIST` | 脚本加的擒抱加值：全部擒抱检定／只加挣脱／只加抵抗别人的检定。脚本自己设、自己清（法术效果、架势、专注状态这类表里写不出的条件用这个） |
 | `OW_ONHIT_SCRIPT` | **物品**字符串（武器、弹药；徒手时看手套）：用它打出伤害（大于 0）时跑这个脚本。OBJECT_SELF＝攻击者，`GetSpellTargetObject()`＝目标，`GetSpellCastItem()`＝这件物品。两种规则都有。放在**生物**身上时（可用 ; 分隔几个脚本）：这个生物不管用什么打出伤害都跑，`GetSpellCastItem()`＝武器，徒手为 OBJECT_INVALID；给“下一次武器命中”的异能与法术用 |
 | `OW_ONHIT_ONCE` | 生物整数：1＝生物身上的 OW_ONHIT_SCRIPT 只跑在下一次打出伤害的攻击上，跑完两个变量一起清掉 |
@@ -1397,6 +1442,12 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NEGLEVEL` | **效果标签**：`OW_NEGLEVEL:<到期游戏小时>:<DC>`，OW_NegativeLevel 给的负向等级，24 游戏小时后豁免（编号 216，见「负向等级 24 小时后的豁免」） |
 | `OW_AOO_ONLY` | 生物物件：只对这个生物作借机攻击；没设＝照常（编号 220，见「借机攻击只打一个对象」） |
 | `OW_PACIFIED` | **效果标签**：平和，不能攻击、不能施放敌对法术，可移动防卫，压住恐惧与困惑（编号 221，见「不能攻击但能防卫（平和）」） |
+| `OW_NO_PHYSICAL` | **效果标签**：不能做武器／天生武器攻击与靠身体的战斗动作，仍可施法、显能（编号 294，见「不能做肉体攻击（还能施法、显能）」） |
+| `OW_ANCHORED` `OW_ANCHOR_BONUS` | 生物整数：钉在原地，强制移动要过力量对抗检定、念力一定失败；加值（编号 295，见「钉在原地（强制移动要对抗检定）」） |
+| `OW_AC_NEXT` `OW_AC_NEXT_INSIGHT` | **效果标签**：只挡下一次攻击的 AC（编号 297，见「只挡一次攻击的 AC」） |
+| `OW_FALL_REDUCE` | 生物整数：坠落与撞击伤害减免百分比（编号 301，见「坠落与撞击的伤害减免」） |
+| `OW_UNARMED_DICE` | 生物字串：空手打击的伤害骰，如 1d8（编号 306，见「空手伤害骰与对物件加倍」） |
+| `OW_UNARMED_OBJECT_TIMES` | 生物整数：空手打门与置放物的伤害倍数（编号 306） |
 | `OW_POUNCE_ROUND` | 生物整数：下一次冲锋结尾全回合攻击，冲锋后清掉（编号 223，见「猛扑：冲锋结尾全回合攻击」） |
 | `OW_POUNCE` | 生物整数：每次冲锋结尾都全回合攻击（怪物的猛扑），不会清 |
 | `OW_POUNCE_DMG` | 生物整数：下一次冲锋每一下攻击的伤害环境加值，冲锋后清掉 |
@@ -1667,6 +1718,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DETECT_BLOCK` | 门或可放置物：1＝挡住侦测类法术，2＝永不挡 |
 | `OW_TURN_LEVELS` `OW_TURN_CL` `OW_TURN_ONE` `OW_TURN_UNTIL` `OW_TURN_TAG` `OW_TURN_OFF` | 生物：法术反转的池（剩余法术等级、施法者等级、只挡一个、到期的游戏秒、标签字符串、共鸣后失效到何时）。由 `SpellTurning` 写，随存档保留；脚本只读 |
 | `OW_ON_SPELL_TURNED` | NWNX 事件（无 BEFORE／AFTER），对象＝有反转的生物：SPELL_ID、CASTER、SPELL_LEVEL、LEVELS_TURNED、PARTIAL、TAG。跳过＝这个法术不反转、不扣池 |
+| `OW_ON_ABILITY_DAMAGE` | NWNX 事件（无 BEFORE／AFTER），对象＝要受属性降低的生物：ABILITY、AMOUNT、SPELL_ID、CREATOR、DURATION_TYPE、SUB_TYPE、TAG。SkipEvent＝不落；SetEventResult 给数字＝改量（编号 290） |
 | `OW_ON_SPELL_EMITTER` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：EMITTER、SPELL_ID、TARGET、TOUCH、TAG。跳过＝这次照常从施法者放 |
 | `OW_ON_SPELL_EMITTER_END` | NWNX 事件，对象＝施法者：EMITTER、TAG、REASON（used、expired、gone、cleared、replaced） |
 | `OW_ON_HELD_CHARGE` | NWNX 事件，对象＝持有者：CASTER、SPELL_ID、TARGET、TAG。跳过＝电荷继续握着 |

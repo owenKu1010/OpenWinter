@@ -163,11 +163,15 @@ public sealed partial class CreatureCombatRules
         return a.Attacker.SizeShift == 0 ? (count, die) : ForkSizeChange.Dice(count, die, a.Attacker.SizeShift);
     }
 
+    /// <summary>Creature local string such as 1d8: the dice of its unarmed strike, in place of the usual or the monk's (a size change still moves them).</summary>
+    public const string UnarmedDiceLocal = "OW_UNARMED_DICE";
+
     (int Count, int Die) OwnWeaponDiceOf(AttackContext a, WeaponStats s)
     {
         var c = a.Attacker;
         if (s.Unarmed)
         {
+            if (c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } cell && ForkAging.Dice(cell) is { } given) return (given.Count, given.Faces);
             bool small = c.WieldSize <= 2;
             int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
             if (monk > 0)
