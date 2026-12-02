@@ -292,6 +292,7 @@
 | `OpenWinter.SteadfastSight` | 生物 | 1＝视觉对幻影与幻觉免疫（坚定感知），2＝没有。ow_inc 的 `OW_SteadfastSight`（见“灵能生物的负向等级、能量爪、坚定感知、抑能力场”） |
 | `OpenWinter.PsionicPowerLost` | 生物、异能的 spells.2da 列号 | 1＝负向等级暂时拿走了这个异能，2＝没有。ow_inc 的 `OW_PsionicPowerLost` |
 | `OpenWinter.ViewFrom` | 生物、观看的生物（无效物件＝看地点）、地点、秒数（0＝直到结束） | 感应器；开不了＝无效物件。ow_inc 的 `OW_ViewFrom`（见“远程观看与认识的生物”） |
+| `OpenWinter.ViewManifest` | 身体或它的感应器、专注 DC（不含异能等级）、灵能点倍数 | 1＝这次观看可以透过感应器显能一次，2＝没在看或已用过。ow_inc 的 OW_ViewManifest（见“远程观看与认识的生物”） |
 | `OpenWinter.ViewEnd` | 身体或它的感应器 | 1＝结束了一次观看，2＝没在看。ow_inc 的 `OW_ViewEnd` |
 | `OpenWinter.ViewBody` | 感应器 | 它的身体；别的物件＝无效物件。ow_inc 的 `OW_ViewBody` |
 | `OpenWinter.ViewSensor` | 身体 | 正在用的感应器；没有＝无效物件。ow_inc 的 `OW_ViewSensor` |
@@ -337,6 +338,8 @@
 | `OpenWinter.SwallowExpel` | 被吞的生物 | 放出来，1 成功，0 本来就不在肚里 |
 | `OpenWinter.Encase` | 生物、硬度、壳的生命值、秒数（0＝直到打破） | 把生物包进壳里（见下「包进壳里」），1 成功，0 不能 |
 | `OpenWinter.EncaseBreak` | 生物 | 把壳打开，1 成功，0 本来就没壳 |
+| `OpenWinter.EncaseFlags` | 生物、旗标（1 伸进灵界、2 不透光，相加） | 设壳的附加性质（见下「包进壳里」），1 成功，0 没有壳 |
+| `OpenWinter.EffectSpellResistanceAgainst` | 数值、描述子位元 | 只对带这些描述子的法术与异能算的法术抗力效果，再取 1。ow_inc 的 OW_EffectSpellResistanceAgainst（见“失效场”后的“条件抗力与解除检定”） |
 | `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
 | `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
 | `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
@@ -814,10 +817,24 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 反魔场、反灵能场之类：OW_NullField(物件, 种类, 半径尺) 让物件（生物、可放置物、地点物件）带一个圆形的场，跟着它移动；区域变量 OW_NULLFIELD 则整个区域都是。只在 PnP 生效。
 
 - 种类：1 魔法、2 灵能、3 两者。模块变量 OW_NULLFIELD_SEPARATE 没设＝魔法与灵能互通（《扩展灵能手册》第 65 页默认），魔法场也挡灵能、灵能场也挡魔法；设 1＝各挡各的。
-- 场里施法（不含物品）会被拒绝：「这里魔法无效」；显现灵能同理。已有的效果、召唤生物这里还没处理，由脚本看 OW_ON_NULL_FIELD 自己做。
+- 场里施法（不含物品）会被拒绝：「这里魔法无效」；显现灵能同理。已有的效果与召唤生物默认不处理，由脚本看 OW_ON_NULL_FIELD 自己做，或打开下面的压制。
+- 压制已有的效果（接口 298）：场（锥、整个区域）上再设局部整数 OW_NULLFIELD_SUPPRESS＝1。场里生物身上法术或异能给的魔法、超自然效果暂时不起作用（时间照走，仍可移除、解除，随存档），出场就恢复；召唤生物暂时消失，场不再盖住时回到原处。带这个开关的场两套规则都生效。场自己给的效果请用 TagEffect 打上 OW_NO_SUPPRESS。不压制的：变形、物品属性、地上的区域效果、没有法术编号的效果（常驻灵光除外）、负向等级、石化、疾病、毒、时间停止；只靠效果标签起作用的功能也照常。
 - 生物进出时发事件 OW_ON_NULL_FIELD（KIND、WAS、ENTERED）。查询用 OW_InNullField。
 - 锥形的场（OW_NullCone）见“眼魔的眼”，两套规则都生效；圆形的场与整个区域的场仍只在 PnP。
 - 站在场里的生物不受法术影响：ResistSpell（MyResistSpell）对它回“免疫”。
+
+### 条件抗力与解除检定
+
+- 接口 288（思维护盾、意志钢塔）：OW_EffectSpellResistanceAgainst（数值, 描述子位元）给的法术抗力只在对抗带这些描述子的法术、异能时算（位元照 prc_spells.2da 的 Descriptor，影响心灵是 65536）；角色卡与其他场合不算。该法术脚本里的 GetSpellResistance 看得到。两套规则都有，随效果存档。
+- 接口 292（解除缓冲）：生物局部整数 OW_DISPEL_DC 加到解除它身上效果的检定难度上；OW_DISPEL_LAST 是法术编号，那个法术的效果最后才检定。只管引擎的 EffectDispelMagic；自己掷检定的脚本自己读。
+
+### 暂失超自然能力与天生护甲（接口 305）
+
+星质形态这类：在生物身上放带下列标签的效果（任何效果都行，同一法术可放多个），效果没了就恢复。两套规则都有，随效果存档。
+
+- 标签 OW_NO_SUPERNATURAL：生物自己给自己的超自然效果暂时不起作用（做法同失效场的压制，最多迟半秒；标签效果本身那个法术的效果不算）；表 fork_supernatural 的 Spell 栏列的法术用不了（回馈「你现在用不了超自然能力。」）；眼魔射线射不出。引擎分不出哪个能力是超自然的，主动能力要列进表里。
+- 标签 OW_NO_NATURAL_ARMOR：天生护甲（含天生护甲类的加值）不计入 AC。
+- 穿过细缝：场景脚本自己认这个法术或效果的标签即可，引擎不用另给状态。
 
 ### 眼魔的眼（EyeRay、Stalk、CentralEye、NullCone）
 
@@ -882,12 +899,14 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 接口 196（XPH 千里眼感知、遥视、千里手；两套规则都有，模组自己的窥视脚本不动）。
 
 - OW_ViewFrom（生物、观看的生物或无效物件、地点、秒数）：在那个地点或那个生物身上放一个看不见、碰不到、不会动的感应器（标签 OW_VIEW_SENSOR，是一个生物），玩家像附身魔宠一样接管它：镜头、看见与听见的都到那里（别的区域也行），身体留在原地不能行动。放在生物身上就一直跟着它，进别的区域也跟。只有玩家自己的角色、没在控制别的东西时才能开；已有的观看先结束。秒数 0＝直到结束。
-- 结束：时间到、脚本 OW_ViewEnd、玩家放手（unpossess-familiar）、身体受伤（同魔宠）、死亡或离开、跟的生物不在了或死了。结束时在身体上发 NWNX 事件 OW_ON_VIEW_END（SENSOR、SUBJECT、REASON＝time 时间到、ended 脚本结束、released 放手、gone 目标不在、body 身体出事、replaced 被新的取代）。OW_ViewBody 由感应器找身体，OW_ViewSensor 由身体找感应器。
+- 结束：时间到、脚本 OW_ViewEnd、玩家放手（unpossess-familiar）、身体受伤（同魔宠）、死亡或离开、跟的生物不在了或死了。结束时在身体上发 NWNX 事件 OW_ON_VIEW_END（SENSOR、SUBJECT、REASON＝time 时间到、ended 脚本结束、released 放手、gone 目标不在、body 身体出事、replaced 被新的取代、manifested 透过感应器显能后结束）。OW_ViewBody 由感应器找身体，OW_ViewSensor 由身体找感应器。
 - 可在感应器发动的异能（fork_powers 的 Remote＝1）：感应器只会身体已知异能里的这些，由它在原地显现，用身体的显现者等级、属性与专长，扣身体的灵能点。异能脚本跑在感应器上，要身体用 OW_ViewBody。
 - 窥视事件（接口 312，XPH 侦测遥视、遥视陷阱）：开始观看时发 NWNX 事件 OW_ON_SCRY，发在被看的生物或物件上（只看地点时发在区域上），以及整数变量 OW_SCRY_WATCH（尺）罩得到那个点的每个生物上。数据：VIEWER、TARGET、SENSOR、SPELL_ID（-1＝不知道）、KIND（view＝感应器观看，script＝脚本自己的窥视）、AREA、POS_X、POS_Y、POS_Z。处理脚本跳过事件＝挡下：OW_ViewFrom 给无效物件，已开的观看以 blocked 结束。不走感应器的窥视由脚本用 OW_NotifyScry 发。观看中跟着生物移动不再重发。
 - 感应器能被看见的只有带真知术或识破隐形的生物（遥视陷阱：识破隐形者认得出半实体视点）；任何生物都听不见它。
 - OW_ViewSensorSet（接口 314，PHB 探知的感应器；开始观看后呼叫）：察觉 DC 大于 0＝40 尺内智力 12 以上的生物各掷一次 d20＋智力调整值，过了就记物件变量 OW_NOTICED_SENSOR、发 NWNX 事件 OW_ON_SENSOR_NOTICED（SENSOR），玩家另收到一行提示；施法者等级大于 0＝感应器上挂一个该法术与等级的魔法效果（标签 OW_SENSOR_SPELL），被解除时观看以 dispelled 结束；生命值大于 0＝感应器不再是灵界状态，受到这么多伤害时以 destroyed 结束。
 - NUI 面板（接口 315）：观看或附身魔宠、生物时，身体上开的与感应器上开的面板都照常显示，点击与绑定回到开它的那个生物，NuiGetEventPlayer 给的就是它。感应器上的面板在观看结束时关掉。
+- 透过视点显能（接口 313，XPH 遥视术）：OW_ViewManifest（身体或感应器、专注 DC＝20、点数倍数＝2）开给正在进行的这次观看，只给一次。感应器学会身体已知的全部异能；每个异能花倍数的灵能点，倍数后的总花费仍不能超过显现者等级（所以只能显现较低级的异能），点数从身体扣；身体的专注灵能可以投进超能专长。显现时用身体掷专注检定（DC＋异能等级），失败异能没有显现、点数照花。成败都在异能脚本跑完后结束观看（REASON＝manifested）；需要专注维持的异能转给身体维持，过载的伤害落在身体上。感应器在放手后再留 60 秒（看不见、不受玩家控制），让异能脚本的延迟动作还有施法者，然后消失；留超过 60 秒的延迟不保证。经典、PnP 一样。
+- 数据要做的：遥视术在 OW_ViewFrom 成功后呼叫 OW_ViewManifest(身体)。遥感术等照原样只靠 fork_powers 的 Remote 栏，不要呼叫。
 - 感应器不进存档：存档时略过，读档后没有观看。
 - 认识的生物：玩家角色看见的生物（经感应器看见的也算）都记下，问清单时把队友补进去，脚本也可用 OW_KnownCreatureAdd 加。遥视、窥视术、传讯这类“认识的生物”法术用：玩家在法术书里挑（请求 creature-pick：{pick}＝选第几个、{forget}＝删掉第几个；引擎回 known-creatures：picked、creatures 列表的 index、name、area、here、party），脚本用 OW_KnownCreaturePick；法术脚本用 OW_KnownCreaturePicked、OW_KnownCreatureObject 读出来。
 - 记在生物变量：OW_KNOWN（个数）、OW_KNOWN_ 接序号（字符串 `物件号|标签|名字`）、OW_KNOWN_PICK（选中的序号＋1），随生物存档。超过 100 个丢最旧的。找不到同一个物件时，用同标签同名字的第一个生物；都没有＝无效物件（仍留在清单上）。
@@ -1269,7 +1288,7 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 ### 包进壳里
 
-星质茧（XPH p.94）这类：ow_inc 的 OW_Encase(生物, 硬度, 生命值, 秒数) 把生物包进壳里。壳在的时候，打这个生物的所有伤害（武器、法术、脚本的 ApplyEffect 伤害都算）都打在壳上：每次先减硬度，剩下的扣壳的生命值，扣到 0 壳就破、生物出来，那一下多出来的伤害不算。里面的生物不能移动，只能做纯精神的动作：灵能异能、类法术能力、没有语言和姿势成分的法术（无声法术＋静止法术可以），不能用物品；不行时玩家收到「你被包在茧里，做不到这件事。」。没做的：伤害以外的效果（定身、状态）照样落在生物身上；攻击掷骰仍对生物的 AC。两种规则都一样。C#：`ForkEncase`。
+星质茧（XPH p.94）这类：ow_inc 的 OW_Encase(生物, 硬度, 生命值, 秒数) 把生物包进壳里。壳在的时候，打这个生物的所有伤害（武器、法术、脚本的 ApplyEffect 伤害都算）都打在壳上：每次先减硬度，剩下的扣壳的生命值，扣到 0 壳就破、生物出来，那一下多出来的伤害不算。里面的生物不能移动，只能做纯精神的动作：灵能异能、类法术能力、没有语言和姿势成分的法术（无声法术＋静止法术可以），不能用物品；不行时玩家收到「你被包在茧里，做不到这件事。」。没做的：伤害以外的效果（定身、状态）照样落在生物身上；攻击掷骰仍对生物的 AC。两种规则都一样。第五个参数是旗标（接口 307，群体星质茧）：OW_ENCASE_ETHEREAL 壳伸进灵界，里面的生物不能变成灵体状态（给它的 EffectEthereal 整个作废；场景里别的离开方式由脚本读 OW_ENCASE_FLAGS 自己挡）；OW_ENCASE_OPAQUE 壳不透光，里面的生物看不见外面。旗标随存档，壳没了就清掉。C#：`ForkEncase`。
 
 ### 特殊擒抱动作
 
@@ -1490,6 +1509,12 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ENCASED` | 效果标签：把被包住的生物定在壳里的效果（时间到就消失，壳也跟着没了） |
 | `OW_ENCASE_HP` | 生物整数：壳剩下的生命值 |
 | `OW_ENCASE_HARDNESS` | 生物整数：壳的硬度 |
+| `OW_ENCASE_FLAGS` | 生物整数：壳的附加性质（1 伸进灵界、2 不透光） |
+| `OW_NO_SUPERNATURAL` | 效果标签：暂时失去超自然能力（见“暂失超自然能力与天生护甲”） |
+| `OW_NO_NATURAL_ARMOR` | 效果标签：天生护甲不计 |
+| `OW_NO_SUPPRESS` | 效果标签：失效场与上面的标签都不压制这个效果 |
+| `OW_DISPEL_DC` | 生物整数：解除它身上效果的检定难度加值 |
+| `OW_DISPEL_LAST` | 生物整数：法术编号，这个法术的效果最后才检定解除 |
 | `OW_GRAPPLE_ACTION_HELD` | 特殊擒抱动作的脚本跑的时候，抓的人身上的本地物件：被抓的那个 |
 | `OW_GRAPPLE_LIMBS` | 生物整数：现在附着在对手身上的肢体数（夺心魔的触手），生物自己的脚本记，fork_grappleaction 的 Limbs 看它 |
 | `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（感知调整值＋它的级数）；有设就盖过标签 `SenseMotive` 那列，给旧模块用 |
@@ -1634,6 +1659,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NULLFIELD` | 物件或区域：1 魔法、2 灵能、3 两者失效的场。由 `NullField` 写；区域上设＝整个区域 |
 | `OW_NULLFIELD_FEET` | 物件，浮点：场的半径（尺，没设为 10） |
 | `OW_NULLFIELD_SEPARATE` | 模块：1＝魔法场只挡魔法、灵能场只挡灵能 |
+| `OW_NULLFIELD_SUPPRESS` | 物件或区域整数 1：这个场也压制已有的效果、让召唤生物暂时消失 |
 | `OW_NULLCONE` | 物件：1 魔法、2 灵能、3 两者失效的锥形场，朝物件面前。由 `NullCone`、`CentralEye` 写 |
 | `OW_NULLCONE_FEET` | 物件，浮点：锥的长度（尺，没设为 150） |
 | `OW_NO_CENTRAL_EYE` | 生物：1＝主眼已献出，`CentralEye` 开不了 |
@@ -1923,6 +1949,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 引擎自己记账，或给客户端、诊断用。
 
+`OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
 `OW_PNP_OFF` `OW_PNP_OFF2`（模块：关掉的 PnP 子规则，World.PnpRules.cs；0–31 号在 `OW_PNP_OFF`，32–63 号在 `OW_PNP_OFF2`，第 0 位＝32 号；没有 `OW_PNP_OFF2` 的旧存档＝32 号以后都开） `OW_SPK_F_`（生物：自发施法者换掉的法术 `OW_SPK_F_<职业>_<法术>`=1，Rules/SpontaneousLearning.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
 `OW_Bypass`（物品属性栏位，不是局部变量：伤害减免属性的穿透条件，`ReductionBypass` 写的；EngineTypes.cs `ItemProperty.Bypass`） `OW_Barred1` `OW_Barred2` `OW_AgePhys` `OW_AgeMent` `OW_AgeVer`（角色档：年龄已带来的身体、心智阶段 0–3，与年龄是否已按年龄规则选定；ForkAging.cs） `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_GreatAbility`（升级记录条目：该级的超凡属性专长已计入属性） `OW_EPIC_SEEN_`（生物：`OW_EPIC_SEEN_<职业列>`＝fork_classextend 已结算到的职业等级） `OW_EPIC_OFF` `OW_PICK_OFF` `OW_PickGroups`（升级记录标记）（合法性检查重放旧等级时内部用）（合法性检查重放旧等级时设） `OW_EpicExt` `OW_EpicOwed`（升级记录条目：该级照 fork_classextend 升、用掉几个欠的奖励专长） `OW_EpicGranted`（角色档清单：登入补上与脚本给的外推专长；ForkClassExtend.cs） `OW_AWAY_PLOT`（生物：送走前的 plot，1 关 2 开，回来时还原；ForkSendAway.cs） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_CRAFT_JOBS`（模块：进行中的魔法物品制作，ItemCreationJobs 记账） `OW_CRAFT_XP` `OW_CRAFT_CL` `OW_CRAFT_FEAT` `OW_CRAFT_GOLD_PCT` `OW_CRAFT_TIME`（模块：制作魔法物品的五个开关覆盖，ItemCrafting.cs）
@@ -1998,7 +2025,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_age_class` | Class Group | 职业算哪一组起始年龄骰（1–3）；没有列的算 2 |
 | `fork_ageless` | Class Level Mode | 职业到该等级起不老：位 1 不再受年龄身体减值（已有的保留）、2 不老死、4 魔法催老无效（永恒之躯＝5） |
 | `fork_psionics` | Class Book Powers Ability | 灵能职业 |
-| `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）。Augment 之后各栏可不填 |
+| `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax AugmentAction AugmentActionAt Augment2ActionAt | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）；AugmentAction＝强化花到门槛时改用的动作（Standard 或 Action 认的名字），门槛是 AugmentActionAt（第一种强化的点数）或 Augment2ActionAt（第二种强化的点数），按显现者当前选的强化判断。Augment 之后各栏可不填 |
 | `fork_psigrant` | Class Level Spell PowerLevel | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读） |
 | `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
 | `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |
@@ -2057,6 +2084,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
+| `fork_supernatural` | Spell | 超自然能力的法术列（接口 305）：带效果标签 OW_NO_SUPERNATURAL 的生物用不了。表引擎不附，由加能力的线填 |
 | `fork_eyeray` | Race Ray Spell Save DCAbility CL Name（可加 Feet Touch DC） | 种族的眼射线，一行一道（Ray 0–9）：用的法术、豁免、难度属性（空＝CHA）、施法者等级（空＝生命骰）；Feet 射程（空＝150）、Touch（0＝不用远程接触攻击）、DC（直接指定）。见“眼魔的眼” |
 | `fork_handitem` | BaseItem | 奥法之手拿得了、用得了的基础物品；没有这张表＝魔杖、法杖、权杖 |
 | `fork_absorb_sr` | Class MinLevel Feat Base Max Heal | 吸收型法术抗力：谁有（职业到几级，或专长）、生命骰＋Base（5）、上限 Max（30）、吸收时每环治疗 Heal（5） |

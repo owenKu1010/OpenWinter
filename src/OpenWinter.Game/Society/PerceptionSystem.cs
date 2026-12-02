@@ -284,7 +284,7 @@ public sealed class PerceptionSystem : IWorldSystem
         hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
         bool trueSeeing = Has(c, EffectTrueSeeing);
-        bool blind = Blind(c, trueSeeing);
+        bool blind = Blind(c, trueSeeing) || Combat.ForkEncase.Has(c, Combat.ForkEncase.Opaque);   // 接口 307
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
         bool refreshed = false;
         bool brightened = Rules.ForkAreaLight.Any(_world, area);   // 接口 262: a brighter zone is seen from farther

@@ -159,7 +159,12 @@ int OW_SwallowExpel(object oVictim);
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
 // 1 done, 0 it can't be.
-int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0);
+// nFlags: OW_ENCASE_ETHEREAL (the shell reaches into the Ethereal Plane: no turning ethereal out of it),
+// OW_ENCASE_OPAQUE (the creature inside sees nothing outside).
+int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0, int nFlags = 0);
+
+const int OW_ENCASE_ETHEREAL = 1;
+const int OW_ENCASE_OPAQUE = 2;
 
 // Breaks oCreature's shell open. 1 done, 0 it had none.
 int OW_EncaseBreak(object oCreature);
@@ -2012,6 +2017,19 @@ int OW_ViewEnd(object oBodyOrSensor)
     return NWNXPopInt();
 }
 
+// 接口 313 (XPH Remote Viewing). Lets the view of a body attempt one power through the sensor: any power the body knows,
+// at nCostFactor times the points (still within the manifester level), with the body's Concentration check against
+// nConcentrationDC + the power's level. Manifested or not, the view then ends (OW_ON_VIEW_END, REASON manifested).
+// OW_YES, OW_NO when there is no view, OW_OLD_ENGINE.
+int OW_ViewManifest(object oBodyOrSensor, int nConcentrationDC = 20, int nCostFactor = 2)
+{
+    NWNXPushObject(oBodyOrSensor);
+    NWNXPushInt(nConcentrationDC);
+    NWNXPushInt(nCostFactor);
+    NWNXCall("NWNX_OpenWinter", "ViewManifest");
+    return NWNXPopInt();
+}
+
 // The body a sensor belongs to; OBJECT_INVALID for anything else.
 object OW_ViewBody(object oSensor)
 {
@@ -2374,6 +2392,17 @@ const int OW_UNDEAD_NO_CON = 8;        // no Constitution bonus or penalty to hi
 const int OW_UNDEAD_INVERSION = 16;    // a spell's healing hurts (positive damage), negative damage heals
 const int OW_UNDEAD_NO_BREATH = 32;    // doesn't breathe
 const int OW_UNDEAD_ALL = 63;
+
+// Spell resistance nValue that counts only against spells and powers with one of the descriptor bits
+// nDescriptors (prc_spells.2da Descriptor; mind-affecting is 65536). On the old engine: no effect.
+effect OW_EffectSpellResistanceAgainst(int nValue, int nDescriptors)
+{
+    NWNXPushInt(nValue);
+    NWNXPushInt(nDescriptors);
+    NWNXCall("NWNX_OpenWinter", "EffectSpellResistanceAgainst");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
 
 effect OW_EffectUndeadTraits(int nParts = 0)
 {
@@ -3194,14 +3223,22 @@ object OW_RiderOf(object oMount)
     return NWNXPopObject();
 }
 
-int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0)
+int OW_Encase(object oCreature, int nHardness, int nHitPoints, float fSeconds = 0.0, int nFlags = 0)
 {
     NWNXPushObject(oCreature);
     NWNXPushInt(nHardness);
     NWNXPushInt(nHitPoints);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "Encase");
-    return NWNXPopInt();
+    int nDone = NWNXPopInt();
+    if (nDone == 1 && nFlags != 0)
+    {
+        NWNXPushObject(oCreature);
+        NWNXPushInt(nFlags);
+        NWNXCall("NWNX_OpenWinter", "EncaseFlags");
+        NWNXPopInt();
+    }
+    return nDone;
 }
 
 int OW_EncaseBreak(object oCreature)

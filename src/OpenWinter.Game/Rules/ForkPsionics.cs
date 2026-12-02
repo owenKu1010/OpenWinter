@@ -599,8 +599,30 @@ public static class ForkPsionics
         return ForkFeatActions.CostNamed(name) is (TurnEconomy.Swift or TurnEconomy.Immediate or TurnEconomy.Move or TurnEconomy.Free or TurnEconomy.FullRound) and var cost ? cost : TurnEconomy.None;
     }
 
+    /// <summary>
+    /// 接口 296: the action it takes this manifester, with the augmentation chosen: fork_powers.2da AugmentAction (Standard
+    /// or a name Action takes) instead, once the points of the augmentation reach AugmentActionAt, or those of the second
+    /// kind Augment2ActionAt.
+    /// </summary>
+    public static int ActionOf(World w, int spell, Creature c, int cls = -1)
+    {
+        int plain = ActionOf(w, spell), row = On(w) ? PowerRow(w, spell) : -1;
+        if (row < 0) return plain;
+        var powers = w.Resources.TwoDA("fork_powers");
+        string name = powers.Get(row, "AugmentAction").Trim();
+        int at = powers.GetInt(row, "AugmentActionAt", 0), at2 = powers.GetInt(row, "Augment2ActionAt", 0);
+        if (name.Length == 0 || (at <= 0 && at2 <= 0)) return plain;
+        int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
+        if (with == NwRules.ClassInvalid || FindPowerOf(w, c, with, spell) is not { } power
+            || !(at > 0 && power.Augment >= at || at2 > 0 && power.Augment2 >= at2)) return plain;
+        if (name.Equals("standard", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.None;
+        if (name.Equals("round", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.FullRound;
+        return ForkFeatActions.CostNamed(name) is (TurnEconomy.Swift or TurnEconomy.Immediate or TurnEconomy.Move or TurnEconomy.Free or TurnEconomy.FullRound) and var cost ? cost : plain;
+    }
+
     /// <summary>A power whose manifesting takes the whole round (XPH: manifesting time 1 round): it is cast like a spell, over a full round.</summary>
     public static bool TakesRound(World w, int spell) => ActionOf(w, spell) == TurnEconomy.FullRound;
+    public static bool TakesRound(World w, int spell, Creature c, int cls = -1) => ActionOf(w, spell, c, cls) == TurnEconomy.FullRound;
 
     /// <summary>What a power costs before augmentation: fork_powers.2da Cost when it states one, else 2 x its level - 1.</summary>
     public static int BaseCost(World w, int spell, int level) =>
@@ -634,7 +656,7 @@ public static class ForkPsionics
     /// </summary>
     public static bool ManifestAtOnce(World w, Creature c, int spell, int cls, uint target, Location location)
     {
-        int cost = ActionOf(w, spell);
+        int cost = ActionOf(w, spell, c, cls);
         if (cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
         int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
@@ -666,6 +688,7 @@ public static class ForkPsionics
         if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
         if ((power.Options & (int)Option.Quicken) != 0) c.LastQuickCastAt = w.Time;
         Publish(w, c, power);
+        if (!ForkRemoteView.Manifests(w, c, power)) return true;        // 接口 313
         var info = new SpellCastInfo
         {
             SpellId = spell, CasterLevel = Math.Max(1, power.CasterLevel), MetaMagic = MetaWord(power.Options), SaveDC = -1, FeatId = -1,
@@ -700,7 +723,7 @@ public static class ForkPsionics
         int classIndex = c.Classes.FindIndex(k => k.Class == cls);
         int known = BaseOf(w, spell);                                  // a form is known with its base power
         int level = PowerLevel(w, c, cls, known);
-        if (level < 1 || NullField.Psionic(w, c) || PowerLost(w, c, cls, known) || ForkPowerTheft.PowerTaken(c, known)) return null;
+        if (level < 1 || NullField.Psionic(w, c) || PowerLost(w, c, cls, known) || ForkPowerTheft.PowerTaken(c, known) || ForkRemoteView.Spent(c)) return null;
         bool borrowed = IsBorrowed(w, c, cls, known, out bool lent);    // 接口 239, 244: not held to the class's highest level
         if (!borrowed && level > MaxPowerLevel(w, c, cls)) return null;
         var powers = w.Resources.TwoDA("fork_powers");
@@ -712,14 +735,17 @@ public static class ForkPsionics
         int own = Math.Max(1, ManifesterLevel(w, c, cls) + ForkLevelBoost.Manifester(c)), surge = ForcedSurge(c), over = surge > 0 ? 0 : Overchannel(w, c, own);
         int ml = own + over + surge, cost = BaseCost(w, spell, level), step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
         var (options, extra) = Chosen(w, c, level, over, spell);
-        if (cost + extra > ml) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
+        // 接口 313: through a viewpoint a power costs a multiple of its points, and the multiple stays within the manifester level.
+        int factor = ForkRemoteView.CostFactor(c), most = ml / factor;
+        if (cost + extra > most) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
         cost += extra;
-        int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
+        int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), most - cost)) / step * step : 0;
         // The second kind takes what the first left: the whole cost stays within the manifester level.
-        int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), ml - cost - augment)) / step2 * step2 : 0;
+        int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), most - cost - augment)) / step2 * step2 : 0;
         // A wild surge's levels augment for nothing (XPH p.33): only what goes past them is paid.
         int paid = cost + augment + augment2 - Math.Min(surge, augment + augment2);
-        if (cost > ml || paid > PointsLeft(w, c)) return null;
+        paid *= factor;
+        if (cost > most || paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
