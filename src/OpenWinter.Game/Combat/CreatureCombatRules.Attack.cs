@@ -222,7 +222,7 @@ public sealed partial class CreatureCombatRules
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
         m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
-            + KensaiRules.WarlordBonus(_w, a.Attacker) + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
+            + KensaiRules.WarlordBonus(_w, a.Attacker) + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown))
