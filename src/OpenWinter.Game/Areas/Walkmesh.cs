@@ -166,6 +166,21 @@ public sealed class Walkmesh
         _ownerBounds.Clear();
     }
 
+    /// <summary>
+    /// Takes one owner's triangles out (a placeable taken away, or about to be put back where it now stands); false
+    /// when it had none. Everything else keeps its geometry: only the index is made again.
+    /// </summary>
+    public bool RemoveOwner(int owner)
+    {
+        if (_land != null) return _land.RemoveOwner(owner);
+        if (owner == 0 || !_ownerBounds.ContainsKey(owner)) return false;
+        var keep = _triangles.Where(t => t.Owner != owner).ToArray();
+        Clear();
+        foreach (var t in keep) Add(t.A, t.B, t.C, t.Surface, t.Walkable, t.Owner, t.Swimmable, t.Flyable);
+        _placeableOwners.Remove(owner);
+        return true;
+    }
+
     /// <summary>Marks an owner's triangles as a placeable's footprint (see <see cref="GroundHeight"/>).</summary>
     public void SetPlaceableOwner(int owner) => _placeableOwners.Add(owner);
 

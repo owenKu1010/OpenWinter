@@ -37,6 +37,10 @@ public sealed partial class Creature
     public string Subrace = "", Deity = "";
     public int SoundSet;
     public int Size = 3;
+    /// <summary>The step a passing size change (ForkSizeChange) has put Size off the creature's own; never saved.</summary>
+    public int SizeShift;
+    /// <summary>The size its weapons are held at: they change size with it, so its own.</summary>
+    public int WieldSize => Size - SizeShift;
     public float ChallengeRating;
     public bool Disarmable = true, Lootable, IsDestroyable = true, IsRaiseable = true, NoPermDeath, Interruptable = true;
     public int DecayTime = 5000;

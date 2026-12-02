@@ -13,7 +13,7 @@ public enum PnpRule
     RestHours = 16,
     /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
     CampaignTime = 17,
-    Flight = 24,   // 18-23 are taken on other lines (18 PlaneTraits, ...)
+    Flight = 24,   // 18-23: SpellSwap, Environment, Survival, Aging, Maneuvers, Positioning
     DamageReduction = 25,
     /// <summary>The combat maneuvers (sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another, shield bash, repair) and what goes with them; grapple is <see cref="Grapple"/>.</summary>
     Maneuvers = 22,

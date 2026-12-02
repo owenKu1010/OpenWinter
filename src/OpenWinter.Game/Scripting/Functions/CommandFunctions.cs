@@ -389,7 +389,9 @@ static class CommandFunctions
     [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy", c.Self?.LastUser);
     [NwFunc("GetClickingObject")] static object? Clicking(Call c) => EnteringOrClicking(c, "Clicking", "Entering");
     [NwFunc("GetLastSpeaker")] static object? Speaker(Call c) => Ev(c, "Speaker");
-    [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) => ConversationFunctions.Speaker(c)?.Id ?? GameObject.InvalidId;
+    [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) =>
+        // A companion a player drives talks for her: scripts keep the story on her own character.
+        ConversationFunctions.Speaker(c) is { } s ? OpenWinter.Game.Players.FamiliarPossession.Own(s).Id : GameObject.InvalidId;
     // GetLastOpenedBy(oObject): outside the event it answers for the object named.
     [NwFunc("GetLastOpenedBy")]
     static object? OpenedBy(Call c) => Ev(c, "OpenedBy", (c.Args.Length > 0 ? c.Obj(0) ?? c.Self : c.Self)?.LastOpener);

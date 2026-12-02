@@ -9,7 +9,8 @@ namespace OpenWinter.Game.Rules;
 /// success and the bonus is spent; when N would not be enough, or the die showed 1, it stays. Initiative simply
 /// adds it and spends it.</para>
 /// <para>Before the roll: <see cref="SkillBonus"/> N on the next check of one of <see cref="SkillList"/>
-/// ("3,14"; empty: any skill).</para>
+/// ("3,14"; empty: any skill); <see cref="CheckBonus"/> N on the next ability check of one of
+/// <see cref="CheckList"/> ("0,2": Strength, Constitution; empty: any).</para>
 /// When one is spent the variables are cleared, the player reads the text given (or a plain line), the kind is left
 /// in <see cref="Used"/> and the script named in <see cref="UsedScript"/> runs on the creature.
 /// </summary>
@@ -17,8 +18,9 @@ public static class ForkOnceBonus
 {
     public const string AfterBonus = "OW_AFTER_BONUS", AfterKinds = "OW_AFTER_KINDS", AfterText = "OW_AFTER_TEXT",
         SkillBonus = "OW_SKILL_ONCE", SkillList = "OW_SKILL_ONCE_SKILLS", SkillText = "OW_SKILL_ONCE_TEXT",
+        CheckBonus = "OW_CHECK_ONCE", CheckList = "OW_CHECK_ONCE_ABILITIES", CheckText = "OW_CHECK_ONCE_TEXT",
         Used = "OW_ONCE_USED", UsedScript = "OW_ONCE_SCRIPT";
-    public const int Attack = 1, Save = 2, Initiative = 4, Skill = 8;
+    public const int Attack = 1, Save = 2, Initiative = 4, Skill = 8, Check = 16;
 
     static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
 
@@ -54,6 +56,20 @@ public static class ForkOnceBonus
         string list = c.Locals.Strings.GetValueOrDefault(SkillList) ?? "";
         if (list.Length > 0 && !list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(s => int.TryParse(s, out int id) && id == skill)) return 0;
         Spend(w, c, Skill, n, SkillBonus, SkillList, SkillText);
+        return n;
+    }
+
+    /// <summary>
+    /// The bonus declared for the next check of this ability (request 64; <see cref="CheckList"/> "0,2", empty: any
+    /// ability); spends it.
+    /// </summary>
+    public static int TakeCheck(World w, Creature c, int ability)
+    {
+        int n = c.Locals.Ints.GetValueOrDefault(CheckBonus);
+        if (n <= 0 || !Tabletop(w)) return 0;
+        string list = c.Locals.Strings.GetValueOrDefault(CheckList) ?? "";
+        if (list.Length > 0 && !list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(s => int.TryParse(s, out int id) && id == ability)) return 0;
+        Spend(w, c, Check, n, CheckBonus, CheckList, CheckText);
         return n;
     }
 

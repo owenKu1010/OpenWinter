@@ -56,7 +56,7 @@ public sealed partial class ForkWeatherSystem
 
     /// <summary>Hours the creature can go without water, in heat of a severity.</summary>
     public int DryLimit(Creature c, int heat = 0) => DryHours[heat] + CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon) / (heat >= Burning ? 2 : 1)
-        + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDryDays", 0));
+        + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDryDays", 0));
 
     /// <summary>
     /// Whether the creature needs food and drink: not elementals and outsiders (they needn't eat), nor warforged (they needn't eat,

@@ -99,6 +99,9 @@ public static partial class ObjectSerializer
         Sync(s, "Charges", GffType.Byte, it.Charges, 0);
         Sync(s, "Cost", GffType.DWord, it.Cost, 0);
         Sync(s, "AddCost", GffType.DWord, it.AddCost, 0);
+        // What NWNX_Item_SetWeight and SetBaseGoldPieceValue set stays with the item (a fork addition, request 190).
+        Sync(s, Item.WeightField, GffType.Int, it.WeightOverride, -1);
+        Sync(s, Item.BaseValueField, GffType.Int, it.BaseValueOverride ?? -1, -1);
         Sync(s, "Identified", GffType.Byte, it.Identified ? 1 : 0, 1);
         Sync(s, "Stolen", GffType.Byte, it.Stolen ? 1 : 0, 0);
         Sync(s, "Cursed", GffType.Byte, it.Cursed ? 1 : 0, 0);
@@ -354,7 +357,7 @@ public static partial class ObjectSerializer
         Str(s, "Subrace", GffType.ExoString, c.Subrace);
         Str(s, "Deity", GffType.ExoString, c.Deity);
         Sync(s, "SoundSetFile", GffType.Word, Rules.EffectSystem.Polymorph(c)?.OldSoundSet ?? c.SoundSet, 0);
-        Sync(s, "CreatureSize", GffType.Int, Rules.EffectSystem.Polymorph(c)?.OldSize ?? c.Size, 3);
+        Sync(s, "CreatureSize", GffType.Int, Rules.EffectSystem.Polymorph(c)?.OldSize ?? c.Size - c.SizeShift, 3);
         SyncFloat(s, "ChallengeRating", c.ChallengeRating, 0);
         Sync(s, "Disarmable", GffType.Byte, c.Disarmable ? 1 : 0, 1);
         Sync(s, "Lootable", GffType.Byte, c.Lootable ? 1 : 0, 0);

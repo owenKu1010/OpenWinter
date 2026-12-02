@@ -46,7 +46,7 @@ static class CreatureAppearanceFunctions
         if (Cr(c, 0) is not { } cr || c.I(1) < 0) return null;
         CreatureRules.EnsureInit(c.World, cr);
         cr.AppearanceType = c.I(1);
-        cr.Size = CreatureRules.AppearanceSize(c.World, cr.AppearanceType);
+        cr.Size = CreatureRules.AppearanceSize(c.World, cr.AppearanceType) + cr.SizeShift;
         Changed(c, cr);
         return null;
     }

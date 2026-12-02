@@ -33,9 +33,13 @@ public sealed partial class InventorySystem
         return maxPerDay <= 0 || Math.Min(prop.UsesPerDay, maxPerDay) > 0;
     }
 
+    /// <summary>Item local string: the script its Unique Power runs on its user, in place of the module's OnActivateItem.</summary>
+    public const string ActivateLocal = "OW_ON_ACTIVATE";
+
     /// <summary>
     /// Uses one of an item's properties: spends charges or a daily use (when <paramref name="decrement"/>),
     /// then casts the property's spell. Activate Item (Unique Power) fires the module's OnActivateItem.
+    /// An item with the local string <see cref="ActivateLocal"/> runs that script instead.
     /// </summary>
     public bool UseItemProperty(GameObject user, Item item, ItemProperty prop, uint target, Location loc, bool decrement)
     {
@@ -78,9 +82,12 @@ public sealed partial class InventorySystem
         if (impact.Equals("NW_S3_ActItem01", StringComparison.OrdinalIgnoreCase))
         {
             // Unique Power: the spell's script just signals the module; do that directly.
-            _world.RunEvent(_world.Module, "Mod_OnActvtItem", new EventContext()
+            var activation = new EventContext()
                 .Set("ActivatedItem", item.Id).Set("Activator", user.Id)
-                .Set("ActivatedTarget", targetObj?.Id ?? GameObject.InvalidId).Set("ActivatedLocation", targetLoc));
+                .Set("ActivatedTarget", targetObj?.Id ?? GameObject.InvalidId).Set("ActivatedLocation", targetLoc);
+            // An item that names its own script (a fork addition, request 190) runs it on its user; the module's is skipped.
+            if (item.Locals.Strings.GetValueOrDefault(ActivateLocal) is { Length: > 0 } own) _world.Scripts?.Run(own, user.Id, activation);
+            else _world.RunEvent(_world.Module, "Mod_OnActvtItem", activation);
         }
         else if (impact.Length > 0)
         {

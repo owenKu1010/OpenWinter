@@ -18,7 +18,7 @@ public class ForkManeuversTests
     const int SunderFeat = 27074, ShieldFeat = 27560, DefenseFeat = 27561, AidFeat = 27562, RepairFeat = 27563, ImprovedFeat = 27564;
     const int IpMaterial = 85;
 
-    sealed class Scene : IDisposable
+    internal sealed class Scene : IDisposable
     {
         public readonly ModuleTransitionTests.Fixture F = new();
         public readonly World W;
@@ -921,7 +921,7 @@ public class ForkManeuversTests
 
     const int GrappleSpell = 3475, GrabFeat = 9100, ConstrictFeat = 9101;
 
-    static Scene Grapples()
+    internal static Scene Grapples()
     {
         var s = new Scene();
         var source = new MemorySource("fork grapple");

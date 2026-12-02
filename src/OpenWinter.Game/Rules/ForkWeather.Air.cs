@@ -45,14 +45,14 @@ public sealed partial class ForkWeatherSystem
         s.Since = 0;
         Nonlethal.Add(_world, c, Dice(3));
         s.Rounds += _world.System<Skills.SkillSystem>().InCombat(c) ? 2 : 1;
-        if (s.Rounds > BreathInDust(c)) Choke(c, s);
+        if (CreatureRules.NeedsBreath(_world, c) && s.Rounds > BreathInDust(c)) Choke(c, s);
     }
 
     /// <summary>Rounds the creature goes without breathing in the dust.</summary>
     public int BreathInDust(Creature c)
     {
         bool scarf = c.Equipment.Values.Any(i => i.Locals.Ints.GetValueOrDefault(ScarfLocal) != 0);
-        int each = Math.Max(1, _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBreath", 2));
+        int each = Math.Max(1, _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpBreath", 2));
         return (scarf ? Math.Max(ScarfRounds, each) : each) * Math.Max(1, CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon));
     }
 
@@ -72,19 +72,20 @@ public sealed partial class ForkWeatherSystem
     }
 
     bool ConstitutionCheck(Creature c, int dc) =>
-        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= dc;
+        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true)
+        + CreatureRules.EnduranceBonus(_world, c) >= dc;      // hunger, thirst, holding the breath
 
     void Altitude(Creature c, double seconds)
     {
         Mend(c, seconds);
         int height = Math.Min(Mark(c, AltitudeLocal), HighPeak);
-        if (height == 0)
+        if (height == 0 || !CreatureRules.NeedsBreath(_world, c))
         {
             _air.Remove(c.Id);
             ForkFatigue.SetCause(_world, c, ForkFatigue.Altitude, false);
             return;
         }
-        bool acclimated = c.Locals.Ints.GetValueOrDefault(AcclimatedLocal) != 0 || _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpAltitude", 0) != 0;
+        bool acclimated = c.Locals.Ints.GetValueOrDefault(AcclimatedLocal) != 0 || _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpAltitude", 0) != 0;
         if (!_air.TryGetValue(c.Id, out var a)) _air[c.Id] = a = new Air();
         if (acclimated && height < HighPeak) return;
         int bonus = acclimated ? AcclimatedBonus : 0;

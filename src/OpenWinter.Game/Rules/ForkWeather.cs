@@ -93,6 +93,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (!environment || !survival) Forget(c, !environment, !survival);
         if (c.Area == null) return;
         int degrees = 0, cold = environment ? Cold(c) : 0, heat = environment ? Heat(c, out degrees) : 0;
+        // a race's own protection (ForkPnpColdProt, ForkPnpHeatProt): cold or heat up to that level is nothing to it
+        if (cold > 0 && cold <= CreatureRules.NaturalProtection(_world, c, cold: true)) cold = 0;
+        if (heat > 0 && heat <= CreatureRules.NaturalProtection(_world, c, cold: false)) heat = 0;
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
         bool exposed = cold > 0 || heat > 0;
         var (parched, starved) = survival && Cared(c) ? Needs(c, seconds, heat) : (false, false);
@@ -235,7 +238,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         int sides = cold && severity < Extreme ? 6 : 4;
         if (Through(c, cold, sides) == 0) return;
         int dc = BaseDc + x.Checks++ + (cold && Wet(c) ? WetDc : 0);
-        if (!Senseless(c) && CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold)) != CreatureRules.SaveFailed) return;
+        if (!Senseless(c) && CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold) - CreatureRules.FeatSaveBonus(_world, c, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire)) != CreatureRules.SaveFailed) return;
         bool chilled = cold && Hypothermia(c) > 0;
         Wear(c, cold, Dice(sides));
         if (chilled && !c.IsDead) Chill(c, Hypothermia(c) + 1);
@@ -280,12 +283,13 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     public int SaveBonus(Creature c, bool cold)
     {
         int bonus = c.Locals.Ints.GetValueOrDefault(cold ? ColdSaveLocal : HeatSaveLocal)
-            + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, cold ? "ForkPnpColdSave" : "ForkPnpHeatSave", 0);
+            + _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), cold ? "ForkPnpColdSave" : "ForkPnpHeatSave", 0);
         bool warm = Wears(c, WarmLocal);
         bool armoured = c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && CreatureRules.ArmourItemAC(_world, worn) > 0;
         if (cold && warm) bonus += WarmBonus;
         if (!cold && (warm || armoured || Wears(c, FurLocal))) bonus += HeatPenalty;
         if (!cold && Sunburnt(c)) bonus += SunburnPenalty;
+        bonus += CreatureRules.EnduranceBonus(_world, c);
         return bonus + Math.Max(OutdoorsBonus(c, c), Survives(c, BaseDc, 1) is { } helper ? OutdoorsBonus(c, helper) : 0);
     }
 
