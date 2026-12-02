@@ -71,6 +71,7 @@ public class ForkPlaneTraitsTests
         var desert = Add(w, "material");
         astral.Locals.Ints["OW_DRY"] = desert.Locals.Ints["OW_DRY"] = 1;
         var c = Put(w, astral);
+        c.Player = new PlayerSession { Connection = OpenWinter.Net.LoopbackConnection.CreatePair().Item2 };   // only players' needs are kept
         double day = 24 * w.Clock.HourMs / 1000.0;
         weather.Pass(c, day);
         Assert.False(c.Locals.Floats.ContainsKey(ForkWeatherSystem.DryLocal));

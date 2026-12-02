@@ -38,7 +38,9 @@ public enum PlaneTravelFlags
 /// Plane without an entry goes back there, else to an entry, else to where the module starts.
 /// Barred, like teleporting under the PRC's scripts: a traveller with the local int PRC_DISABLE_CREATURE_TELEPORT or
 /// PRC_DimAnch stays behind (the leader: nobody goes), and an area whose local int PRC_DISABLE_TELEPORTATION_IN_AREA
-/// has bit 1 lets nobody out, bit 2 nobody in.
+/// has bit 1 lets nobody out, bit 2 nobody in. A creature bound to the plane it is on (<see cref="ForkPlaneHazards"/>)
+/// won't go: as leader the journey is Unwilling, as one of the party it stays. Within 500 miles of the Outlands' Spire
+/// the Astral Plane can't be reached.
 /// </summary>
 public static partial class ForkPlanes
 {
@@ -126,6 +128,8 @@ public static partial class ForkPlanes
         if (entry == null && Of(w, from) == id) return PlaneTravelResult.Arrived;   // already there: nothing to do
         bool free = (flags & PlaneTravelFlags.IgnoreAnchor) != 0;
         if (!free && (Anchored(leader) || (from.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarOut) != 0)) return PlaneTravelResult.Blocked;
+        if (ForkPlaneHazards.HeldHere(w, leader)) return PlaneTravelResult.Unwilling;   // bound to Hades or Elysium
+        if (id == "astral" && ForkPlaneHazards.AstralCut(w, from)) return PlaneTravelResult.Blocked;   // near the Spire
         if ((flags & PlaneTravelFlags.MaterialInner) != 0 && !MaterialAndInner(w, Of(w, from), id)) return PlaneTravelResult.Blocked;
         if ((entry?.Area != null ? entry.Location : Arrival(w, leader, id, flags)) is not { } to || w.Get(to.Area) is not Area target)
             return PlaneTravelResult.NoSuchPlace;
@@ -135,7 +139,7 @@ public static partial class ForkPlanes
         var going = new List<Creature> { leader };
         if ((flags & PlaneTravelFlags.WithPlayers) != 0 && leader.IsPC)
             going.AddRange(PartyService.Of(w).PartyOf(leader).Where(m => m != leader && m.Area == from && !m.IsDead
-                && Vector3.Distance(m.Position, leader.Position) <= radius && (free || !Anchored(m))));
+                && Vector3.Distance(m.Position, leader.Position) <= radius && (free || !Anchored(m)) && !ForkPlaneHazards.HeldHere(w, m)));
         bool leaving = Of(w, from) == Material && Of(w, target) != Material;
         foreach (var c in going)
         {

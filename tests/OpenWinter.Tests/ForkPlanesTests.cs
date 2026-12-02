@@ -211,6 +211,32 @@ public class ForkPlanesTests
     }
 
     [DataFact]
+    public void ThePlaneHaksOutlandsHasAGateToEachOuterPlaneAndAMerchant()
+    {
+        if (!File.Exists(PlaneHak)) return;
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        rm.AddFirst(new ErfSource(PlaneHak));
+        var w = new World(rm);
+        Add(w, "town");
+        var outlands = ForkPlanes.Ensure(w, "outlands")!;
+        var gates = outlands.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
+        Assert.Equal(17, gates.Count);                                   // sixteen outer planes and the Material
+        Assert.All(gates, g => Assert.True(g.Useable));
+        Assert.Contains(gates, g => g.Locals.Strings[ForkPlanePortals.PortalLocal] == "baator");
+        var merchant = Assert.Single(outlands.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.StoreLocal));
+        Assert.Single(outlands.Objects.OfType<Store>(), s => s.Tag == merchant.Locals.Strings[ForkPlanePortals.StoreLocal]);
+
+        var limbo = ForkPlanes.Ensure(w, "limbo")!;
+        Assert.True(ForkPlaneHazards.Stable(limbo, new Vector3(40, 40, 0)));
+        Assert.False(ForkPlaneHazards.Stable(limbo, new Vector3(5, 5, 0)));
+        var back = Assert.Single(limbo.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal));
+        Assert.Equal("outlands", back.Locals.Strings[ForkPlanePortals.PortalLocal]);
+        var fire = ForkPlanes.Ensure(w, "fire")!;
+        Assert.Single(fire.Objects.OfType<Store>());
+    }
+
+    [DataFact]
     public void TravelGoesToTheEntryNotesTheWayBackAndIsBarredByAnAnchor()
     {
         var w = Make();

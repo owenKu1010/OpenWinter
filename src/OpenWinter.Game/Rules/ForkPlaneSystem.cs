@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// 2 gravity (0 normal, 1 heavy, 2 light, 3 none, 4 objective, 5 subjective);
 /// 3 time (0 normal, 1 flowing, 2 erratic, 3 timeless);
 /// 4 morphic (0 alterable, 1 highly, 2 magic, 3 divine, 4 static, 5 sentient);
-/// 5 element (0 none, 1 air, 2 earth, 3 fire, 4 water, 5 mixed, 6 random);
+/// 5 element (0 none, 1 air, 2 earth, 3 fire, 4 water, 5 mixed, 6 random, 7 cold);
 /// 6 energy (0 none, 1 positive minor, 2 positive major, 3 negative minor, 4 negative major, 5 mixed);
 /// 7 good and evil, 8 law and chaos (0 none, 1 good/law mild, 2 good/law strong, 3 evil/chaos mild, 4 evil/chaos
 /// strong, 5 neutral mild, 6 neutral strong);
@@ -31,7 +31,7 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
         [TraitGravity] = ("Gravity", ["normal", "heavy", "light", "none", "objective", "subjective"]),
         [TraitTime] = ("Time", ["normal", "flowing", "erratic", "timeless"]),
         [TraitMorphic] = ("Morphic", ["alterable", "highly", "magic", "divine", "static", "sentient"]),
-        [TraitElement] = ("Element", ["none", "air", "earth", "fire", "water", "mixed", "random"]),
+        [TraitElement] = ("Element", ["none", "air", "earth", "fire", "water", "mixed", "random", "cold"]),
         [TraitEnergy] = ("Energy", ["none", "positive-minor", "positive-major", "negative-minor", "negative-major", "mixed"]),
         [TraitGoodEvil] = ("GoodEvil", ["none", "good-mild", "good-strong", "evil-mild", "evil-strong", "neutral-mild", "neutral-strong"]),
         [TraitLawChaos] = ("LawChaos", ["none", "law-mild", "law-strong", "chaos-mild", "chaos-strong", "neutral-mild", "neutral-strong"]),
@@ -50,10 +50,16 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
     public ForkPlaneEnergy Energy { get; } = new(world);
     /// <summary>The magic traits on the spells cast there.</summary>
     public ForkPlaneMagic Magic { get; } = new(world);
+    /// <summary>Limbo's drifting elements, Pandemonium's wind, the planes that bind (see <see cref="ForkPlaneHazards"/>).</summary>
+    public ForkPlaneHazards Hazards { get; } = new(world);
+    /// <summary>The natives who come upon travellers (see <see cref="ForkPlaneEncounters"/>).</summary>
+    public ForkPlaneEncounters Encounters { get; } = new(world);
 
     public void Step(float dt)
     {
         Energy.Step();
+        Hazards.Step();
+        Encounters.Step();
         if ((_wait += dt) < SeenInterval) return;
         _wait = 0;
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => x.IsPC && x.Area != null).ToList())

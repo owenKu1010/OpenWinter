@@ -119,8 +119,21 @@ public sealed class ForkPlaneMagic(World world)
             return Outcome.Lost;
         }
         int trait = TraitHere(caster);
-        if (trait == Normal && Column(caster, "Impeded").Length == 0) return Outcome.Go;
+        if (trait == Wild && caster.Area is { } spot && ForkPlaneHazards.Stable(spot, caster.Position)) trait = Normal;   // Limbo's stable places
+        int miles = world.Pnp(PnpRule.PlaneTraits) && caster.Area is { } here ? ForkPlaneHazards.SpireMiles(here) : 0;
+        if (trait == Normal && miles == 0 && Column(caster, "Impeded").Length == 0) return Outcome.Go;
         int spell = info.SpellId, level = Math.Max(0, info.SpellLevel);
+        if (miles > 0 && level >= ForkPlaneHazards.Restricted(miles))
+        {
+            Tell(caster, "So near the Spire, magic of that power does not work.");
+            return Outcome.Lost;
+        }
+        if (miles > 0 && !item && level >= ForkPlaneHazards.Hindered(miles)
+            && !CreatureRules.SkillCheck(world, caster, Skills.SkillIds.Spellcraft, 35))
+        {
+            Tell(caster, "The Spire's pull hinders your spell, and it fails.");
+            return Outcome.Lost;
+        }
         switch (trait)
         {
             case Dead:
@@ -136,7 +149,7 @@ public sealed class ForkPlaneMagic(World world)
             Tell(caster, "The plane impedes your spell, and it fails.");
             return Outcome.Lost;
         }
-        if (trait != Wild || Dice(20) + info.CasterLevel >= 15 + level) return Outcome.Go;
+        if (trait != Wild || Dice(20) + info.CasterLevel >= ForkPlaneHazards.WildDc(world, caster) + level) return Outcome.Go;
         return Surge(caster, info, Dice(100));
     }
 

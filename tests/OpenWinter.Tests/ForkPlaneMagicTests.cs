@@ -80,11 +80,11 @@ public class ForkPlaneMagicTests
         var (w, magic) = Make();
         var c = In(w, "limbo");
         var info = Cast();
-        Assert.Equal(Outcome.Go, magic.Check(c, info, false));      // 1 + 5 < 18: d% 1, back on the caster
+        Assert.Equal(Outcome.Go, magic.Check(c, info, false));      // 1 + 5 < 23 (Limbo: DC 20 + level): d% 1, back on the caster
         Assert.Equal(c.Id, info.Target);
         magic.Dice = sides => sides;
         info = Cast();
-        Assert.Equal(Outcome.Go, magic.Check(c, info, false));      // 20 + 5 passes
+        Assert.Equal(Outcome.Go, magic.Check(c, info, false));      // 20 + 5 passes 23
         Assert.Equal(12345u, info.Target);
 
         Assert.Equal(Outcome.Free, magic.Surge(c, Cast(), 33));

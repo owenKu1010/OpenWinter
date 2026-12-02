@@ -38,6 +38,7 @@ public static class ForkGravity
         if (marked > 0) return marked <= (int)Gravity.Subjective ? (Gravity)marked : Gravity.Normal;
         if (area.Locals.Strings.GetValueOrDefault(PlaneLocal) is { Length: > 0 } word) return Parse(word);
         var planes = ForkPlaneRules.Of(w);
+        if (ForkPlanes.LayerTrait(w, planes.Of(area), ForkPlanes.LayerOf(area), "Gravity") is { } layered) return Parse(layered);   // a layer unlike its plane (G8)
         int? trait = planes.Trait(planes.Of(area), PlaneTrait);
         return trait is > 0 and <= (int)Gravity.Subjective ? (Gravity)trait.Value : Gravity.Normal;
     }
