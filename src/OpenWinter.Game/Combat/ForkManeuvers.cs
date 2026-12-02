@@ -126,17 +126,17 @@ public static class ForkManeuvers
         if (kind is Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush)
         {
             var rush = new ForkMoveAction { Maneuver = kind, Target = target };
-            if (c.IsPC) ActionQueues.EnqueuePlayerTask(w, c, rush);
+            if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, rush);
             else c.Actions.Insert(0, rush);
             return true;
         }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
-        if (c.IsPC) ActionQueues.EnqueuePlayerTask(w, c, action);
+        if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, action);
         else c.Actions.Insert(0, action);
         return true;
     }
 
-    public static void Tell(World w, Creature c, string text) { if (c.IsPC) w.Output?.SendMessage(c, text); }
+    public static void Tell(World w, Creature c, string text) { if (c.HasPlayer) w.Output?.SendMessage(c, text); }
 
     // ------------------------------------------------------------------ total defence
 
@@ -207,7 +207,7 @@ public sealed class ForkManeuverAction : GameAction
             if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
             if (_started && !c.InCombat) return ActionStatus.Done;
             _started = true;
-            if (c.IsPC) TurnEconomy.Note(world, c, TurnEconomy.Standard);
+            if (c.HasPlayer) TurnEconomy.Note(world, c, TurnEconomy.Standard);
             combat.TotalDefense(c);
             return c.InCombat ? ActionStatus.InProgress : ActionStatus.Done;
         }
@@ -228,7 +228,7 @@ public sealed class ForkManeuverAction : GameAction
         if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
         combat.AidAnother(c, target!);
         // A player's character goes on fighting afterwards; anyone else's attack is still queued behind this.
-        if (c is { IsPC: true, IsDead: false } && c.Actions.Count == 1 && !foe.IsDead) c.Actions.Add(new AttackAction { Target = foe.Id });
+        if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !foe.IsDead) c.Actions.Add(new AttackAction { Target = foe.Id });
         return ActionStatus.Done;
     }
 

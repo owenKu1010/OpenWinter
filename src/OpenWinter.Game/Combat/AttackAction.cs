@@ -33,6 +33,7 @@ public sealed class AttackAction : GameAction
         if (owner is not Creature c || world.Get(Target) is not { } t) return ActionStatus.Failed;
         // total cover: nobody can attack what is under the ground, but something else down there
         if (t is Creature below && OpenWinter.Game.Rules.CreatureRules.IsBurrowing(below) && !OpenWinter.Game.Rules.ForkBurrow.EngageBelow(world, c, below)) { world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
+        if (Rules.ForkTimeStop.HeldFrom(t, c)) { ForkManeuvers.Tell(world, c, Rules.ForkTimeStop.Refusal); world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
         // A broken door closed again is knocked open rather than fought (a deliberate difference from the original,
         // where nothing happens: docs/INTER_AREA_MOVEMENT.md, "Killed doors").
         if (t is Door { Broken: true, IsOpen: false } || _knock != null)
@@ -46,7 +47,7 @@ public sealed class AttackAction : GameAction
         // 1.4 m away her attack ended). An NPC's attack ends even with an enemy beside it (playerkill npc, npcp).
         if (Rules.HitPoints.IsDead(t))
         {
-            if (!c.IsPC || (NearestEnemyInReach(world, c, t) ?? DervishRules.NextFoe(world, c, t)) is not { } next) return ActionStatus.Done;
+            if (!c.HasPlayer || (NearestEnemyInReach(world, c, t) ?? DervishRules.NextFoe(world, c, t)) is not { } next) return ActionStatus.Done;
             Target = next.Id;
             Passive = true;
             world.System<CombatSystem>().Stop(c, leaveCombat: false);
@@ -64,7 +65,7 @@ public sealed class AttackAction : GameAction
             // attack_mate: within the standard Hostile faction, reputation 100, no attack and ACTION_INVALID; members of
             // a faction at 50 to each other, and a personal friend in another faction, are attacked). This is why a
             // confused creature whose nearest creature is such a faction mate does nothing (NW_G0_confuse, cond_confuse).
-            if (!c.IsPC && t is Creature mate && !mate.IsPC && world.Factions.FactionOf(mate) == world.Factions.FactionOf(c)
+            if (!c.HasPlayer && t is Creature mate && !mate.IsPC && world.Factions.FactionOf(mate) == world.Factions.FactionOf(c)
                 && world.Factions.IsFriendOf(c, mate)) return ActionStatus.Failed;
         }
         var combat = world.System<CombatSystem>();
@@ -97,7 +98,7 @@ public sealed class AttackAction : GameAction
         // within her reach, or ends (nwmain playerai: alone, her attack action ended in the update
         // after the target jumped away, and she stood still; with a second enemy 1.4 m away her target cleared at once
         // and she took that enemy up at her next swing).
-        if (c.IsPC && c.Area != null && targetArea != c.Area)
+        if (c.HasPlayer && c.Area != null && targetArea != c.Area)
         {
             if (NearestEnemyInReach(world, c, t) is not { } next) { combat.Stop(c, leaveCombat: false); return ActionStatus.Done; }
             Target = next.Id;
@@ -108,14 +109,14 @@ public sealed class AttackAction : GameAction
         // A passive attack whose target went to another area switches to the nearest enemy within the attacker's
         // reach, or ends (nwserver attack_leave: ended in the update after the jump; with a second enemy 1.5 m away it
         // went on against that one).
-        if (Passive && !c.IsPC && targetArea != c.Area)
+        if (Passive && !c.HasPlayer && targetArea != c.Area)
         {
             if (NearestEnemyInReach(world, c, t) is not { } next) { combat.Stop(c, leaveCombat: false); return ActionStatus.Done; }
             Target = next.Id;
             combat.Stop(c, leaveCombat: false);
             return ActionStatus.InProgress;
         }
-        if (!c.IsPC && c.Area != null && targetArea != null)
+        if (!c.HasPlayer && c.Area != null && targetArea != null)
         {
             if (targetArea != c.Area || _pursuit is { Transitioned: true })
             {

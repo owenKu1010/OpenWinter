@@ -49,6 +49,8 @@ public static partial class CreatureRules
     /// <summary>GetSpellLevelByClass: the level a class casts a spell at, or -1.</summary>
     public static int SpellLevelForClass(World w, int cls, int spell)
     {
+        // Tabletop rules: the differences from the 2DA come first (fork_splvl_pnp; -1 = taken off the list).
+        if (Spells.ForkSpellLevels.Override(w, cls, spell) is { } pnp) return pnp;
         var col = SpellColumn(w, cls);
         // PRC classes often have no spells.2da column at all (or one that doesn't list the spell);
         // either way the class's own table is the authority.
@@ -373,9 +375,7 @@ public static partial class CreatureRules
             if (domainLevel > 0)
             {
                 if (domainLevel > 9) return 0;
-                var domains = w.Resources.TwoDA("domains");
-                if (!new[] { cc.Domain1, cc.Domain2 }.Any(d => d >= 0
-                    && domains.GetInt(d, $"Level_{domainLevel}", -1) == spell)) return 0;
+                if (!Spells.ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return 0;
                 baseLevel = domainLevel;
             }
             if (baseLevel < 0 || baseLevel > 9) return 0;

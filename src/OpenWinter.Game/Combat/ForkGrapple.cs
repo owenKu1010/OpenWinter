@@ -130,6 +130,7 @@ public sealed partial class CombatSystem
     public string? GrappleRefusal(Creature c, Creature target, GrabOptions? grab = null)
     {
         if (c == target || target.Area == null || target.Area != c.Area || HitPoints.IsDead(target)) return "You can't do that to this target.";
+        if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         if (InGrapple(c)) return "You are already grappling.";
         if (grab?.SmallerBy is { } by ? GrappleSize(target) + GrappleStep(target) > GrappleSize(c) + GrappleStep(c) - by : GrappleSize(target) > GrappleSize(c) + GrappleStep(c) + 1) return "The target is too large.";
         // PRC8's own grapple has one of them: the two never hold the same creature.

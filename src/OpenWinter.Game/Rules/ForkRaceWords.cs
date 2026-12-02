@@ -53,7 +53,7 @@ public static class ForkRaceWords
         c.Locals.Touch(local);
     }
 
-    static void Say(World w, Creature c, string text) { if (c.IsPC) w.Output?.SendMessage(c, text); }
+    static void Say(World w, Creature c, string text) { if (c.HasPlayer) w.Output?.SendMessage(c, text); }
 
     // ---------------------------------------------------------------- slots
 
@@ -387,7 +387,7 @@ public static class ForkRaceFeats
         int now = c.Locals.Ints.GetValueOrDefault(FavorLocal);
         if ((now & kind) == 0 || !ForkRaceWords.Tabletop(w)) return 0;
         ForkRaceWords.Set(c, FavorLocal, now & ~kind);
-        if (c.IsPC) w.Output?.SendMessage(c, "Devil's Favor: +2 on this roll.");
+        if (c.HasPlayer) w.Output?.SendMessage(c, "Devil's Favor: +2 on this roll.");
         return 2;
     }
 
