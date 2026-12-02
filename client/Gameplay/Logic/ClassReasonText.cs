@@ -64,6 +64,7 @@ public static class ClassReasonText
         R(@"^Requires the patron deity: (.+)\.$", "需要守护神：{0}"),
         R(@"^Requires one of: (.+)\.$", "需要以下任一项：{0}"),
         R(@"^Requires (\d+) of: (.+)\.$", "需要以下其中 {0} 项：{1}"),
+        R(@"^Expanded Knowledge gives (\d+) of these powers: only they may come from another list, and they must be below your highest power level\.$", "其中 {0} 个名额来自扩展知识：只有它们能选别的清单的异能，而且位阶要低于你能展现的最高位阶"),
     ];
 
     static (Regex, string) R(string pattern, string chinese) => (new Regex(pattern, RegexOptions.CultureInvariant), chinese);

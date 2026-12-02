@@ -273,6 +273,9 @@ public static class HitPoints
         return before - Current(target);
     }
 
+    /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
+    public const string HardnessLocal = "OW_HARDNESS";
+
     /// <summary>
     /// What of each damage type gets past the target's defences: immunity (vulnerability adds), the best resistance,
     /// then damage reduction against physical damage the power doesn't overcome. With <paramref name="consume"/>
@@ -329,6 +332,19 @@ public static class HitPoints
             }
             if (amount > 0) dealt[type] = dealt.GetValueOrDefault(type) + amount;
         }
+
+        // A creature's hardness (OW_HARDNESS) comes off the whole blow, the physical damage first; adamantine passes any under 20.
+        if (!ignoreReductions && target is Creature hard && hard.Locals.Ints.GetValueOrDefault(HardnessLocal) is > 0 and var hardness
+            && !(hardness < 20 && traits is { } with && (with & BlowTraits.Adamantine) != 0))
+            foreach (var type in dealt.Keys.OrderBy(t => (t & PhysicalTypes) != 0 ? 0 : 1).ToList())
+            {
+                int take = Math.Min(hardness, dealt[type]);
+                if (take <= 0) continue;
+                dealt[type] -= take;
+                hardness -= take;
+                if (dealt[type] == 0) dealt.Remove(type);
+                if (breakdown != null) breakdown.Resistance += take;
+            }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
         if (!ignoreReductions)

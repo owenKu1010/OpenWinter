@@ -92,7 +92,9 @@ public class ForkTurnScriptTests
 
     static void Start(World w, ForkTurnBased turns, Creature a, Creature t)
     {
-        Assert.True(turns.Begin(a, t));
+        // both aware: Begin(a, t) before any perception step leaves t unaware, and after a surprise round
+        // the first full round may go to the same creature again, depending on the initiative dice
+        Assert.True(turns.Begin(new[] { (a, true), (t, true) }));
         w.Step(0.1f);                       // the first turn opens
         Assert.NotNull(turns.Order);
     }
