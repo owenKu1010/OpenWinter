@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Players;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
@@ -63,6 +64,7 @@ public sealed class ForkFlight : IWorldSystem
     readonly Dictionary<uint, Dive> _dives = new();
     static readonly ConditionalWeakTable<AttackContext, object> DiveSwings = new();
     float _wait;
+    bool _shown;
     /// <summary>Rolls falling damage (tests replace it).</summary>
     public IDice Dice = new RandomDice();
 
@@ -193,9 +195,68 @@ public sealed class ForkFlight : IWorldSystem
         return Math.Max(0.25f, level * (up ? Maneuver(w, c) == Perfect ? 1f : 0.5f : 2f));
     }
 
+    // ------------------------------------------------------------------ the status strip (request 38)
+    /// <summary>The status row's id; only the player's own flight by these rules is shown, not a height a spell set.</summary>
+    public const string StatusId = "fly";
+    static readonly string[] ManeuverWords = ["clumsy", "poor", "average", "good", "perfect"];
+
+    /// <summary>What the player is told of their own flight: state and height, speed, maneuverability, and how long tiring wings still hold.</summary>
+    public IEnumerable<StatusRow> Status(World w, Creature c)
+    {
+        if (!IsAloft(c) || c.IsDead) yield break;
+        _flights.TryGetValue(c.Id, out var f);
+        bool falling = f?.Falling == true;
+        int state = Int(c, StateLocal);
+        bool diving = _dives.ContainsKey(c.Id);
+        var detail = new List<string>
+        {
+            $"Fly speed: {SpeedFeet(w, c) * (diving ? 2 : 1)} ft.",
+            $"Maneuverability: {ManeuverWords[Maneuver(w, c) - 1]}.",
+            CanHover(w, c) ? "You can hover." : "You can't hover: keep moving at half speed or more.",
+        };
+        if (diving) detail.Add("Diving: double speed.");
+        var severity = StatusSeverity.Normal;
+        int max = 0, rounds = 0;
+        if (Tires(c) && !falling && state == Flying)
+        {
+            rounds = f?.Rounds ?? 0;
+            max = SafeRounds(c) * (Int(c, ExertLocal) != 0 ? 2 : 1);
+            int secs = Int(c, SecondsLocal);
+            detail.Add($"Rounds flown in a row: {rounds} of {max}.");
+            detail.Add($"Flown today: {secs} of {(int)SafeSecondsADay} seconds.");
+            if (rounds >= max - 1 || secs > SafeSecondsADay) severity = StatusSeverity.Warning;
+        }
+        // Halfway through a round without having made half its speed: it comes down at the round's end.
+        if (f != null && !falling && state != Sinking && (state == Gliding || !CanHover(w, c))
+            && w.Time - f.RoundStart >= RoundSeconds / 2 && f.Moved < SpeedFeet(w, c) * MetresPerFoot / 2)
+        {
+            severity = StatusSeverity.Warning;
+            detail.Add("Too slow: move on or you will come down.");
+        }
+        if (falling)
+        {
+            severity = StatusSeverity.Danger;
+            detail.Add(FeatherFalls(c) ? "You drift down slowly." : "You will be hurt when you hit the ground.");
+        }
+        yield return new StatusRow
+        {
+            Id = StatusId,
+            Kind = max > 0 ? StatusKind.Bar : StatusKind.Text,
+            Icon = falling ? "fall" : state == Gliding ? "glide" : "fly",
+            Severity = severity,
+            Title = falling ? "Falling" : state switch { Gliding => "Gliding", Sinking => "Descending", _ => "Flying" },
+            Value = $"{MathF.Round(c.FlightAltitude)} m",
+            Detail = detail,
+            Current = rounds,
+            Max = max,
+        };
+    }
+
     // ------------------------------------------------------------------ the system
     public void Step(float dt)
     {
+        // The status channel is another system; it exists once the world has made them all.
+        if (!_shown) { _shown = true; _world.System<ForkStatus>().Add(Status); }
         if ((_wait += dt) < Interval) return;
         float passed = _wait;
         _wait = 0;

@@ -2839,3 +2839,21 @@ The portal does not open: it wants its key.	传送门没有打开：它需要自
 Something holds you back from the portal.	有股力量把你挡在传送门外。
 You do not wish to leave this plane.	你不想离开这个位面。
 The portal leads nowhere.	这道传送门哪里也通不到。
+Flying	飞行
+Gliding	滑翔
+Descending	下降
+Falling	坠落
+Fly speed: {0} ft.	飞行速度：{0} 尺
+Maneuverability: clumsy.	机动性：笨拙
+Maneuverability: poor.	机动性：差
+Maneuverability: average.	机动性：普通
+Maneuverability: good.	机动性：良好
+Maneuverability: perfect.	机动性：完美
+You can hover.	你可以悬停。
+You can't hover: keep moving at half speed or more.	你无法悬停：每轮至少要移动一半速度。
+Diving: double speed.	俯冲：速度加倍。
+Rounds flown in a row: {0} of {1}.	连续飞行：{0}／{1} 轮
+Flown today: {0} of {1} seconds.	今日已飞：{0}／{1} 秒
+Too slow: move on or you will come down.	太慢了：继续移动，否则会降落。
+You drift down slowly.	你缓缓飘落。
+You will be hurt when you hit the ground.	落地时你会受伤。
