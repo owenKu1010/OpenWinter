@@ -208,6 +208,40 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void ACreatureNobodyPlaysSundersWithTheFirstAttackOfItsRoundNowAndThen()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        Assert.Equal(0, s.Combat.NpcSunderChanceOf(s.Pc));                                // players choose for themselves
+        foe.Abilities[NwRules.AbilityInt] = 10;
+        Assert.Equal(5, s.Combat.NpcSunderChanceOf(foe));
+        foe.Abilities[NwRules.AbilityInt] = 3;
+        Assert.Equal(0, s.Combat.NpcSunderChanceOf(foe));                                 // a beast doesn't think of it
+        foe.Abilities[NwRules.AbilityInt] = 10;
+        s.W.Module.Locals.Ints[CombatSystem.NpcSunderModuleLocal] = -1;
+        Assert.Equal(-1, s.Combat.NpcSunderChanceOf(foe));                                // the module has none of it
+        foe.Feats.Add(ImprovedFeat);
+        Assert.Equal(CombatSystem.NpcImprovedSunderChance, s.Combat.NpcSunderChanceOf(foe));
+        foe.Locals.Ints[CombatSystem.NpcSunderLocal] = 100;
+        Assert.Equal(100, s.Combat.NpcSunderChanceOf(foe));
+        foe.Abilities[NwRules.AbilityStr] = 10;
+        s.Give(foe, EquipSlot.RightHand, s.Make(Dagger));
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.False(s.Combat.CanMarItem(foe, s.Pc, sword));                              // a dagger's 1d4 against steel: not worth a blow
+        s.Give(foe, EquipSlot.RightHand, s.Make(Greatsword));
+        Assert.True(s.Combat.CanMarItem(foe, s.Pc, sword));
+        foe.Abilities[NwRules.AbilityStr] = 60;                                           // wins the opposed roll, passes the hardness
+        s.Fight(foe, s.Pc);
+        for (int i = 0; i < 600 && ForkSunder.DamageTaken(sword) == 0 && !sword.IsDestroyed; i++) s.F.Server.Tick(.1f);
+        Assert.True(sword.IsDestroyed || ForkSunder.DamageTaken(sword) > 0);             // the sword took the blows
+        // The classic rules have no sunder.
+        var other = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Classic();
+        for (int i = 0; i < 200; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(0, ForkSunder.DamageTaken(other));
+    }
+
+    [DataFact]
     public void GripSizeAndImprovedSunderChangeTheOpposedRoll()
     {
         using var s = new Scene();

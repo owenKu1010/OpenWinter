@@ -609,7 +609,7 @@ public sealed partial class CastSpellAction : GameAction
         // Concentration -1 cast 2 of 14 level-9 spells, so the spell's level isn't added; Concentration 36 always
         // and a UseConcentration 0 spell always).
         if (!Fake && !IsItem && owner is Creature tangled && SpellTable.UsesConcentration(world, Spell)
-            && EffectQueries.Has(tangled, NwRules.EffectEntangle)
+            && (EffectQueries.Has(tangled, NwRules.EffectEntangle) || NetWeapon.Hampers(world, tangled))
             && !CreatureRules.SkillCheck(world, tangled, SkillConcentration, EntangledConcentrationDC))
             return Lose(world, owner, "entangled");
         if (!Fake && owner is Creature c && UsesSlot && FailureRoll(world, c))

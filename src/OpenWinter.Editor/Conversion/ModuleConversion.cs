@@ -171,7 +171,7 @@ public static class ConversionText
             FindingKind.MergedTlk => $"模组的文本表 {f.Subject}.tlk 是 CEP 的：会和 {(n.Pack ? "拓展包" : "PRC8")} 的文本表合并成 {f.Tables[0]}.tlk（写进你的 tlk 文件夹），模组改用它。",
             FindingKind.MergedTables => $"模组自己的 hak 和 {(n.Pack ? "PRC8、拓展包" : "PRC8")} 都带的 {f.Tables.Count} 张表（{Tables(f)}）会合并成 {f.Subject}.hak（写进你的 hak 文件夹），排在最前面。"
                 + (f.Conflicts > 0 ? $"有 {f.Conflicts} 格两边改得不一样，用了 PRC8 这边的。" : "")
-                + (f.LostRows > 0 ? $"有 {f.LostRows} 行两边占了同一个行号，留了 PRC8 这边的：模组在这些行加的东西（外观、物品、陷阱等）会不见或对不上。" : ""),
+                + (f.LostRows > 0 ? $"有 {f.LostRows} 行两边撞在一起（占了同一个行号，或做了同名的种族、职业），留了 PRC8 这边的：模组在这些行加的东西（外观、物品、陷阱等）会不见或对不上。" : ""),
             FindingKind.MissingHak => $"模组本来就要的 {f.Subject}.hak 没有找到（和这次转换无关，但缺了它模组内容会不全）。",
             _ => f.Kind.ToString(),
         };
