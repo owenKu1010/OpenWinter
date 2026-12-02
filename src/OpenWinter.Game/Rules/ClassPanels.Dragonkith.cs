@@ -116,7 +116,11 @@ public static partial class ClassPanels
         if (callFeat >= 0)
             rows.Add(Action(w, pc, callFeat, pnp ? (color < 0 ? "Choose your dragon" : "Go to or leave the lair") : (dragon != null ? "Send the dragon away" : "Call the dragon"),
                 disabled: !pnp && dragon == null && ints.GetValueOrDefault(DkRestedClassic) != 0 ? "Rest first." : ""));
-        if (Has(w, pc, FeatDragonMindLink)) rows.Add(Action(w, pc, FeatDragonMindLink, "Speak through the mind link"));
+        if (Has(w, pc, FeatDragonMindLink))
+        {
+            rows.Add(Action(w, pc, FeatDragonMindLink, "Speak through the mind link"));
+            if (dragon is { IsDead: false } && dragon.Area == pc.Area) rows.AddRange(TalkOptions(w, pc, dragon, pnp));
+        }
         if (Has(w, pc, ForkCompanion.FeatKnack))
         {
             int knack = ForkCompanion.KnackSpell(pc);
@@ -124,5 +128,52 @@ public static partial class ClassPanels
             if (Uses(w, pc, ForkCompanion.FeatKnack, "Spell knack uses") is { } uses) rows.Add(uses);
         }
         return new("class:dragonkith", "Dragonkith", rows);
+    }
+
+    /// <summary>
+    /// The talk window's choices as buttons, under the same conditions zh_cl_dk_talk shows them. Each sends the mind link
+    /// feat with arg = choice + 1; zh_cl_dk_link hands that on as ZH_DK_CHOICE to zh_cl_dk_tevent (no window). The labels are
+    /// the scripts' own lines (spell 19780's ForkText split on "|" for the first five, fork_dragontalk's Text for the rest).
+    /// </summary>
+    static IEnumerable<PanelRow> TalkOptions(World w, Creature pc, Creature dragon, bool pnp)
+    {
+        string kind = dragon.ResRef.ToLowerInvariant();
+        bool gem = kind.StartsWith("zh_gemdr", StringComparison.Ordinal);
+        bool inLair = w.Module.Locals.Objects.GetValueOrDefault("ZH_SCENE_zh_lair") is var lair && lair != 0 && pc.Area?.Id == lair;
+        int age = pc.Locals.Ints.GetValueOrDefault("ZH_DK_AGE");
+        var picks = new List<(int Choice, string Label)> { (0, Opt(0)), (1, Opt(1)), (6, Line(28)) };
+        if (inLair) picks.Add((7, Line(29)));
+        picks.AddRange([(8, Line(30)), (9, Line(31)), (11, Line(36)), (12, Line(37))]);
+        if (pc.Locals.Ints.GetValueOrDefault(DkDeeds) >= 3) picks.Add((18, Line(140)));
+        if (kind == "zh_gemdr2") picks.Add((10, Line(32)));
+        if (gem)
+        {
+            picks.AddRange([(13, Line(66)), (16, Line(89))]);
+            if (dragon.Locals.Ints.GetValueOrDefault("OW_CLIMB") != 0) picks.Add((17, Line(92)));
+            if (kind is "zh_gemdr0" or "zh_gemdr2" or "zh_gemdr4") picks.Add((14, Line(67)));
+            picks.Add((15, Line(68)));
+        }
+        if (kind == "zh_gemdr0") picks.Add((2, Opt(2)));
+        if (pnp)
+        {
+            if (kind == "zh_gemdr3" && age >= 5) picks.AddRange([(50, Line(174)), (51, Line(175))]);
+            if (kind == "zh_gemdr3" && age >= 7) picks.Add((52, Line(176)));
+            if (kind == "zh_gemdr3" && age >= 9) picks.Add((59, Line(251)));
+            if (kind == "zh_gemdr3" && age >= 11) picks.Add((53, Line(205)));
+            if (kind == "zh_gemdr4") picks.Add((54, Line(177)));
+            if (kind == "zh_gemdr4" && age >= 3) picks.Add((56, Line(206)));
+            if (kind == "zh_gemdr4" && age >= 11) picks.Add((55, Line(178)));
+            if (inLair) picks.Add((3, Opt(3)));
+            picks.Add((4, Opt(4)));
+        }
+        foreach (var (choice, label) in picks)
+            if (label.Length > 0) yield return Action(w, pc, FeatDragonMindLink, label) with { Arg = choice + 1 };
+
+        string Line(int row) => Tlk(w, w.Resources.TwoDA("fork_dragontalk").GetInt(row, "Text", -1), "");
+        string Opt(int n)
+        {
+            var all = Tlk(w, w.Resources.TwoDA("spells").GetInt(19780, "ForkText", -1), "").Split('|');
+            return n < all.Length ? all[n] : "";
+        }
     }
 }
