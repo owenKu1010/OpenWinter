@@ -30,9 +30,22 @@ public sealed partial class SpellSystem : IWorldSystem
     public void Step(float dt)
     {
         // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
-        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); }
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); }
     }
     float _contingencyLook;
+
+    /// <summary>
+    /// C# event: a spell's EventSpellCastAt reached its target (target, caster id, spell, harmful), once per event, just
+    /// before the target's OnSpellCastAt script; GetLastSpellCastAt is already set.
+    /// </summary>
+    public event Action<GameObject, uint, int, bool>? SpellLanded;
+
+    /// <summary>A spell's EventSpellCastAt reached its target (CommandFunctions).</summary>
+    public void Landed(GameObject target, uint caster, int spell, bool harmful)
+    {
+        Rules.ForkTaggedEffects.Landed(_world, target, spell);
+        SpellLanded?.Invoke(target, caster, spell, harmful);
+    }
 
     // ------------------------------------------------------------------ impact
 

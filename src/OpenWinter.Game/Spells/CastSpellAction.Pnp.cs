@@ -40,9 +40,10 @@ public sealed partial class CastSpellAction
         _slot != null && FeatId < 0 && !IsItem && !Fake && (_slot.Meta & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
-    bool FullRoundSpontaneous(World w) =>
+    bool FullRoundSpontaneous(World w, GameObject owner) =>
         _slot != null && FeatId < 0 && !IsItem && (IsPower ? Rules.ForkPsionics.TakesRound(w, Spell)
-            : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone);
+            : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone
+              && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0);
 
     /// <summary>Whether casting a quickened spell draws attacks of opportunity (only the original's hasted casters do).</summary>
     public static bool QuickenedProvokes(World w, bool hasted) => hasted && !w.Pnp(PnpRule.Metamagic);

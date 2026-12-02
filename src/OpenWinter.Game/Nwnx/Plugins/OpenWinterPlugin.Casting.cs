@@ -270,4 +270,52 @@ public static partial class OpenWinterPlugin
         int value = n.PopInt(), spell = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c && Rules.ForkPsionics.Choose(n.World, c, spell, value) ? 1 : 2);
     }
+    /// <summary>Concentrate (push the creature, tag, spell, spell level, round script, lingering rounds; pops 1 when it is kept up, 0 under the classic rules or with no tag).</summary>
+    [NwnxFunc("OpenWinter", "Concentrate")]
+    static void Concentrate(NwnxCall n)
+    {
+        int linger = n.PopInt();
+        string script = n.PopString();
+        int level = n.PopInt(), spell = n.PopInt();
+        string tag = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkConcentration.Begin(n.World, c, tag, spell, level, script, linger) ? 1 : 0);
+    }
+
+    /// <summary>ConcentrationTag (push the creature; pops the tag of the spell it keeps up, "" for none).</summary>
+    [NwnxFunc("OpenWinter", "ConcentrationTag")]
+    static void ConcentrationTag(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } c ? Rules.ForkConcentration.Current(c)?.Tag ?? "" : "");
+
+    /// <summary>ConcentrationSpell (push the creature; pops the spell it keeps up, -1 for none).</summary>
+    [NwnxFunc("OpenWinter", "ConcentrationSpell")]
+    static void ConcentrationSpell(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } c ? Rules.ForkConcentration.Current(c)?.Spell ?? -1 : -1);
+
+    /// <summary>EndConcentration (push the creature; pops 1 when it kept something up).</summary>
+    [NwnxFunc("OpenWinter", "EndConcentration")]
+    static void EndConcentration(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c && Rules.ForkConcentration.End(n.World, c) ? 1 : 0);
+
+    /// <summary>TakeOverConcentration (push the taker, then the creature keeping it up; pops 1 when taken over).</summary>
+    [NwnxFunc("OpenWinter", "TakeOverConcentration")]
+    static void TakeOverConcentration(NwnxCall n)
+    {
+        var from = n.PopObject<Creature>();
+        var taker = n.PopObject<Creature>();
+        n.Push(taker != null && from != null && Rules.ForkConcentration.TakeOver(n.World, taker, from) ? 1 : 0);
+    }
+    /// <summary>RemoveTaggedEffects (push the object, the tag, the creator (invalid: anyone); pops how many effects went).</summary>
+    [NwnxFunc("OpenWinter", "RemoveTaggedEffects")]
+    static void RemoveTaggedEffects(NwnxCall n)
+    {
+        var creator = n.PopObject<GameObject>();
+        string tag = n.PopString();
+        var target = n.PopObject<GameObject>();
+        n.Push(target == null ? 0 : Rules.ForkTaggedEffects.Remove(n.World, target, tag, creator?.Id ?? GameObject.InvalidId));
+    }
+    /// <summary>SpellComponent (push the spell, what: 1 gold of the costly material component, 2 XP; pops the amount, 0 for none).</summary>
+    [NwnxFunc("OpenWinter", "SpellComponent")]
+    static void SpellComponent(NwnxCall n)
+    {
+        int what = n.PopInt(), spell = n.PopInt();
+        n.Push(what == 2 ? Spells.SpellTable.ComponentXp(n.World, spell) : what == 1 ? Spells.SpellTable.ComponentGold(n.World, spell) : 0);
+    }
 }

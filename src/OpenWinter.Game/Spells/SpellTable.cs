@@ -105,6 +105,23 @@ public static class SpellTable
     };
 
     public static int Innate(World w, int spell) => Table(w).GetInt(spell, "Innate", 0);
+
+    /// <summary>fork_spellcomp (Spell, Gold, XP): a spell's costly material component and XP component (PHB 3.5).</summary>
+    public const string ComponentTable = "fork_spellcomp";
+
+    /// <summary>The gold value of the spell's costly material component (fork_spellcomp Gold); 0 for none. A focus is not counted.</summary>
+    public static int ComponentGold(World w, int spell) => Component(w, spell, "Gold");
+
+    /// <summary>The spell's XP component (fork_spellcomp XP); 0 for none.</summary>
+    public static int ComponentXp(World w, int spell) => Component(w, spell, "XP");
+
+    static int Component(World w, int spell, string column)
+    {
+        var t = w.Resources.TwoDA(ComponentTable);
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Spell", -1) == spell) return Math.Max(0, t.GetInt(r, column, 0));
+        return 0;
+    }
     public static bool Hostile(World w, int spell) => Table(w).GetInt(spell, "HostileSetting", 0) == 1;
     public static bool Verbal(World w, int spell) => Get(w, spell, "VS").Contains('v', StringComparison.OrdinalIgnoreCase);
     public static bool Somatic(World w, int spell) => Get(w, spell, "VS").Contains('s', StringComparison.OrdinalIgnoreCase);

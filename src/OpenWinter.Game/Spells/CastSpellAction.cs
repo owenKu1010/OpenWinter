@@ -457,7 +457,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         float authored = SpellTable.ConjureSeconds(world, Spell);
         // Tabletop rules: the spell goes off at the end of the round (half a second of release follows the conjuring).
-        if (FullRoundSpontaneous(world)) return Math.Max(authored, Combat.CombatSystem.RoundSeconds - 0.5f);
+        if (FullRoundSpontaneous(world, owner)) return Math.Max(authored, Combat.CombatSystem.RoundSeconds - 0.5f);
         // The stock rule's "minimum" name is misleading: measured 0/200/1500/4000ms
         // controls cap Quicken at 500ms and preserve authored times below the cap.
         if ((meta & NwRules.MetaQuicken) != 0)
@@ -546,7 +546,7 @@ public sealed partial class CastSpellAction : GameAction
         if (_timedSpell)
         {
             var c = (Creature)owner;
-            bool fast = !FullRoundSpontaneous(world) && ((meta & NwRules.MetaQuicken) != 0 || CreatureRules.IsHasted(c));
+            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || CreatureRules.IsHasted(c));
             float length = fast ? Ruleset.Float(world, "FAST_SPELLCAST_ROUND", 3000) / 1000f : Combat.CombatSystem.RoundSeconds;
             // A cast longer than its round stretches the round to its end (nwserver queue_cadence: ConjTime 1500 +
             // CastTime 5000 ends its rounds 7 s apart, and the next cast starts then).

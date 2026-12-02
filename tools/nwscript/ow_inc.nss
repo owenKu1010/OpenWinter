@@ -589,3 +589,77 @@ location OW_PlaceLocation(object oCreature, int nIndex = -1)
     NWNXPopString();
     return NWNXPopLocation();
 }
+
+// Keep a spell up by concentration (PnP rules only; returns FALSE under the classic rules, so the spell keeps its
+// own duration there). The spell's effects and areas of effect carry sTag; sScript runs on oCreature each round
+// (OW_CONC_ROUND = the round); the spell lingers nLinger rounds after concentration ends.
+int OW_Concentrate(object oCreature, string sTag, int nSpell, int nSpellLevel = -1, string sScript = "", int nLinger = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nSpellLevel);
+    NWNXPushString(sScript);
+    NWNXPushInt(nLinger);
+    NWNXCall("NWNX_OpenWinter", "Concentrate");
+    return NWNXPopInt();
+}
+
+// The tag of the spell oCreature keeps up by concentration, "" for none.
+string OW_ConcentrationTag(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ConcentrationTag");
+    return NWNXPopString();
+}
+
+// The spell oCreature keeps up by concentration, -1 for none.
+int OW_ConcentrationSpell(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ConcentrationSpell");
+    return NWNXPopInt();
+}
+
+// Stop keeping the spell up (its effects go after its lingering rounds).
+int OW_EndConcentration(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EndConcentration");
+    return NWNXPopInt();
+}
+
+// oTaker keeps up what oFrom kept up (Take Over Concentration).
+int OW_TakeOverConcentration(object oTaker, object oFrom)
+{
+    NWNXPushObject(oTaker);
+    NWNXPushObject(oFrom);
+    NWNXCall("NWNX_OpenWinter", "TakeOverConcentration");
+    return NWNXPopInt();
+}
+
+// Effect tag: a healing spell (Cure_*, Heal, Mass_Heal, fork_healspells) landing on the object removes the effect.
+const string OW_HEALABLE = "OW_HEALABLE";
+
+// Remove the effects tagged sTag from oTarget (with their links); oCreator OBJECT_INVALID: whoever made them.
+// Returns how many effects went.
+int OW_RemoveTaggedEffects(object oTarget, string sTag, object oCreator = OBJECT_INVALID)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sTag);
+    NWNXPushObject(oCreator);
+    NWNXCall("NWNX_OpenWinter", "RemoveTaggedEffects");
+    return NWNXPopInt();
+}
+
+const int OW_SPELLCOMP_GOLD = 1;  // gold value of the costly material component
+const int OW_SPELLCOMP_XP = 2;    // XP component
+
+// A spell's costly material component (gold) or XP component, from fork_spellcomp; 0 for none.
+int OW_SpellComponent(int nSpell, int nWhat = OW_SPELLCOMP_GOLD)
+{
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "SpellComponent");
+    return NWNXPopInt();
+}

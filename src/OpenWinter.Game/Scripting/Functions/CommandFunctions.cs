@@ -353,6 +353,7 @@ static class CommandFunctions
                     target.LastSpellCastAt = ev.SpellId;
                     target.LastSpellHarmful = ev.Harmful;
                     if (ev.Harmful) Society.SocietyService.SetLastHostileActor(c.World, target, c.World.Get(ev.Caster));
+                    c.World.System<Spells.SpellSystem>().Landed(target, ev.Caster, ev.SpellId, ev.Harmful);
                 }
                 c.World.RunEvent(target, field, ctx);
                 // The native harmful-event callback still observes the prior combat flags.
