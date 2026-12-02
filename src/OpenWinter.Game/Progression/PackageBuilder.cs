@@ -134,7 +134,10 @@ public static class PackageBuilder
                 }
                 if (pick.AnyLevel > 0)
                 {
-                    int maxLevel = plan.NewClassLevel > 1 ? ProgressionRules.MaxSpellLevel(w, cls, plan.NewClassLevel - 1) : pick.MaxLevel;
+                    // Psionic powers (LearnInto set) already list only the levels the manifester can reach; the class
+                    // has no spell table, so the spellbook rule would leave nothing and the level-up be refused.
+                    int maxLevel = pick.LearnInto >= 0 || plan.NewClassLevel <= 1
+                        ? pick.MaxLevel : ProgressionRules.MaxSpellLevel(w, cls, plan.NewClassLevel - 1);
                     var all = pick.Choices.Where(k => k.Key <= maxLevel).SelectMany(k => k.Value.Select(sp => (Level: k.Key, Spell: sp))).ToList();
                     var chosen = prefs.SelectMany(sp => all.Where(x => x.Spell == sp)).Distinct().Take(pick.AnyLevel).ToList();
                     if (fill) chosen.AddRange(all.Except(chosen).Take(pick.AnyLevel - chosen.Count).ToList());

@@ -108,4 +108,39 @@ public class PrcRecommendTests
         }
         finally { foreach (var s in resources.Sources.OfType<IDisposable>().Distinct()) s.Dispose(); }
     }
+
+    /// <summary>
+    /// Under the tabletop rules the fork's psionics teach PRC8's manifesters; the recommended level picks their
+    /// powers from every level they can manifest (it used the spellbook table, found none past level 1, and the
+    /// level-up was refused: "Choose 2 more power(s)").
+    /// </summary>
+    [DataTheory]
+    [InlineData(PrcRecommend.Psion)]
+    [InlineData(146)] // Psychic Warrior
+    [InlineData(PrcRecommend.Wilder)]
+    public void ARecommendedManifesterLevelPicksItsPowers(int cls)
+    {
+        // The 507 build's haks carry fork_psionics.2da; PRC8_Tester alone doesn't.
+        var module = Path.Combine(TestData.Paths.UserRoot, "modules", "PRC8_Tester_507Classes.mod");
+        if (!File.Exists(module)) return;
+        var resources = ResMan.ForModule(TestData.Paths, module);
+        try
+        {
+            var w = new World(resources);
+            w.EnableScripts();
+            var built = CharacterFactory.Build(w, ProgressionTests.Spec(w, 6, cls));
+            Assert.True(built.Ok, string.Join("; ", built.Errors));
+            var c = w.Creatures.FromTemplate(Aurora.Formats.Gff.Read(Aurora.Formats.Gff.Write(built.Bic!, "BIC ")));
+            w.Register(c);
+            Assert.True(Game.Rules.ForkPsionics.IsManifester(w, cls));
+            for (int level = 2; level <= 4; level++)
+            {
+                Game.Rules.CreatureRules.SetXP(w, c, level * (level - 1) * 500);
+                var choice = PackageBuilder.Complete(w, c, new LevelChoice { Class = cls, Package = -1 });
+                var errors = LevelUpRequests.LevelUp(w, c, choice).Select(e => e.Message).ToList();
+                Assert.True(errors.Count == 0, $"level {level}: {string.Join("; ", errors)}");
+            }
+        }
+        finally { foreach (var s in resources.Sources.OfType<IDisposable>().Distinct()) s.Dispose(); }
+    }
 }
