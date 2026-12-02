@@ -115,7 +115,7 @@ public static class ForkSchools
             int school = SpellTable.School(w, spell);
             if (!c.Classes.Any(x => x.Barred.Contains(school))) continue;
             bool another = c.Classes.Any(x => !x.Barred.Contains(school) && !PicksSchool(w, x.Class)
-                && CreatureRules.SpellColumn(w, x.Class) is { Length: > 0 } column && w.Resources.TwoDA("spells").Get(spell, column).Length > 0);
+                && CreatureRules.SpellColumn(w, x.Class).Length > 0 && CreatureRules.SpellLevelForClass(w, x.Class, spell) >= 0);
             if (!another) return true;
         }
         return false;

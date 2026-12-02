@@ -118,6 +118,12 @@ public class HunterOfTheDeadTests
         Assert.True(CombatSystem.TryUseCombatFeat(w, pc, HunterOfTheDeadRules.FeatSmite, 0, foe.Id));
         Assert.True(s.PendingUndead);
         Assert.Equal(NwRules.FeatSmiteEvil, s.PendingFeat);
+        foreach (int again in new[] { HunterOfTheDeadRules.FeatSmite, NwRules.FeatSmiteEvil })
+        {
+            Assert.True(CombatSystem.TryUseCombatFeat(w, pc, again, 0, foe.Id));
+            Assert.True(s.PendingUndead);
+            Assert.Equal(NwRules.FeatSmiteEvil, s.PendingFeat);
+        }
         Assert.True(CombatSystem.TryUseCombatFeat(w, pc, CombatK.FeatKnockdown, 0, foe.Id));
         Assert.False(s.PendingUndead);
     }
@@ -284,5 +290,54 @@ public class HunterOfTheDeadTests
             Assert.Equal(dies, o.Killed);
             Assert.Equal(dies, HitPoints.IsDead(t));
         }
+    }
+
+    [DataFact]
+    public void ADestroyedUndeadLeavesItsAuraForAWhile()
+    {
+        var (f, pc, w, _) = Setup(3); using var _ = f;
+        Assert.Equal([0, 1, 1, 2, 2, 3], new[] { 1, 2, 4, 5, 10, 11 }.Select(HunterOfTheDeadRules.Aura));
+        Assert.Equal(18_000, HunterOfTheDeadRules.LingerMs(w, 0, 3));
+        Assert.Equal(180_000, HunterOfTheDeadRules.LingerMs(w, 1, 3));
+        Assert.Equal(1_800_000, HunterOfTheDeadRules.LingerMs(w, 2, 3));
+        Assert.Equal(3 * 24 * w.Clock.HourMs, HunterOfTheDeadRules.LingerMs(w, 3, 3));
+        void Kill(Creature c) => Apply(w, c, new Effect { Type = K(w).Death, Creator = pc.Id, SpellId = -1 }, K(w).Instant);
+        Kill(Foe(w, pc, false));
+        Assert.Empty(HunterOfTheDeadRules.Lingering(w, pc));
+        Kill(Foe(w, pc));                                               // 1.5 m to the east
+        pc.Facing = 0;
+        var found = Assert.Single(HunterOfTheDeadRules.Lingering(w, pc));
+        Assert.Equal(1.5f, found.Metres, 1);
+        Assert.Equal(0, found.Off, 0);
+        pc.Facing = MathF.PI;
+        Assert.Empty(HunterOfTheDeadRules.Lingering(w, pc));            // behind
+        pc.Facing = 0;
+        w.Clock.AddMilliseconds(7 * 24 * w.Clock.HourMs);
+        Assert.Empty(HunterOfTheDeadRules.Lingering(w, pc));
+    }
+
+    [DataFact]
+    public void ABodyBagRemembersWhoseRemainsItHolds()
+    {
+        var (f, pc, w, _) = Setup(3); using var _ = f;
+        var foe = Foe(w, pc, false);
+        foe.Lootable = false;
+        foe.IsDestroyable = true;
+        foe.Conversation = "some_talk";
+        var item = w.Items.FromTemplate(new GffStruct().SetInt("BaseItem", Longsword).SetInt("StackSize", 1));
+        w.Register(item);
+        item.Droppable = true;
+        foe.Equipment[EquipSlot.RightHand] = item;
+        item.Possessor = foe.Id;
+        Apply(w, foe, new Effect { Type = K(w).Death, Creator = pc.Id, SpellId = -1 }, K(w).Instant);
+        foe.LastKiller = pc.Id;
+        typeof(CorpseSystem).GetMethod("Decay", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(w.System<CorpseSystem>(), [foe]);
+        var bag = Assert.Single(w.AllObjects.OfType<Placeable>(), p => p.Tag == CorpseSystem.BodyBagTag);
+        const string R = HunterOfTheDeadRules.RemainsLocal;
+        Assert.Equal(1, bag.Locals.Ints[R + "BODY"]);
+        Assert.Equal(foe.Race, bag.Locals.Ints[R + "RACE"]);
+        Assert.Equal(foe.Faction, bag.Locals.Ints[R + "FACTION"]);
+        Assert.Equal("some_talk", bag.Locals.Strings[R + "CONV"]);
+        Assert.Equal(pc.DisplayName(w.Resources.Talk), bag.Locals.Strings[R + "KILLER"]);
     }
 }

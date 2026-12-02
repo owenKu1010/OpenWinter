@@ -35,7 +35,7 @@ public sealed class RestAction : GameAction
         {
             if (!CanRest(world, c, LineOfSightCheck, out var why))
             {
-                if (c.IsPC) world.Output?.SendMessage(c, why);
+                if (c.HasPlayer) world.Output?.SendMessage(c, why);
                 return ActionStatus.Failed;
             }
             _started = true;
@@ -110,7 +110,9 @@ public sealed class RestAction : GameAction
         c.IsResting = false;
         world.Output?.PlayAnimation(c, AnimationPause, 1, 0);
         world.System<SpellSystem>().Notify("rest", c, new { state = cancelled ? "cancelled" : "finished", duration = 0f });
-        if (c.IsPC) world.Output?.SendMessage(c, world.TlkStringOverridden(cancelled ? StrCancelled : StrDone));
+        // The hours the rest stands for pass first: the original's own line stays the last one.
+        if (!cancelled) ForkRestTime.Finished(world, c);
+        if (c.HasPlayer) world.Output?.SendMessage(c, world.TlkStringOverridden(cancelled ? StrCancelled : StrDone));
         if (cancelled)
         {
             // Events run after whatever cancelled the rest (often the rest script itself).

@@ -97,7 +97,7 @@ public static partial class CreatureRules
             // A script may name the descriptors of what it is casting itself (PRC8's SetDescriptor).
             int has = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
             if (has == 0 && spell < spells.RowCount) has = Hex(spells.Get(spell, "Descriptor"));
-            has = ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyOverride);
+            has = ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyInForce);
             return (has & descriptor) != 0;
         }
         int subschool = Hex(t.Get(row, "Subschool"));

@@ -164,12 +164,16 @@ public static class AbilityRequests
     }
 
     /// <summary>Use a feat: {feat, sub (sub-radial spell or called-shot part), target (object id) or pos [x,y,z]}. Mode feats toggle their mode.</summary>
+    public const string UiArgLocal = "OW_UI_ARG";
+
     [ClientRequest("use-feat")]
     static void UseFeat(Request r)
     {
         var w = r.World;
         var pc = r.Player;
         int feat = r.Int("feat", -1);
+        // A number chosen in a panel goes to the feat's script (request 50): it reads the local and clears it.
+        if (r.Element("arg") != null && CreatureRules.OwnsFeat(w, pc, feat)) { pc.Locals.Ints[UiArgLocal] = r.Int("arg"); pc.Locals.Touch(UiArgLocal); }
         // What a grappler does each round is chosen at once: the grapple has it paralysed.
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
@@ -387,7 +391,7 @@ public static class AbilityRequests
         if (on && !Qualifies(w, c, def)) return false;
         if (on == c.ActionModes.Contains(mode)) return true;
         // NWNX_ON_COMBAT_MODE_ON / _OFF for a player's own toggle; scripted modes raise neither (nwnx_events_creature).
-        if (c.IsPC && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
+        if (c.HasPlayer && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
             && ev.Add("COMBAT_MODE_ID", NwnxCombatMode(mode)).Fire()) return false;
         ApplyCombatMode(w, c, mode, on);
         return true;
@@ -906,7 +910,7 @@ public sealed class AbilitiesFeed : IWorldSystem
         if (_world.Output == null) return;
         foreach (var id in _sent.Keys.ToList())
         {
-            if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

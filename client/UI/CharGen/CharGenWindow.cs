@@ -387,7 +387,7 @@ public partial class CharGenWindow : UiTheme.Window
                 break;
             case Step.Feats:
                 content.AddChild(_steps.Feats());
-                StepHelp("Feats", "Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.");
+                StepHelp("Feats", "Select a feat to read about it; double-click to add or remove it. The switch shows those whose requirements you don't meet yet, in grey.");
                 break;
             case Step.Spells:
                 content.AddChild(_steps.Spells());

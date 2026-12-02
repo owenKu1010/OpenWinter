@@ -27,7 +27,7 @@ public sealed partial class SkillSystem
     /// <summary>The detection method <paramref name="hider"/> is revealed to <paramref name="observer"/> by, or null.</summary>
     public int? RevealMethod(Creature observer, Creature hider)
     {
-        if (!observer.IsPC || _revealedTo.Count == 0 && _revealedToParty.Count == 0) return null;
+        if (!observer.HasPlayer || _revealedTo.Count == 0 && _revealedToParty.Count == 0) return null;
         if (_revealedTo.TryGetValue((hider.Id, observer.Id), out int m)) return m;
         if (_revealedToParty.TryGetValue(hider.Id, out int p) && SameParty(observer, hider)) return p;
         return null;

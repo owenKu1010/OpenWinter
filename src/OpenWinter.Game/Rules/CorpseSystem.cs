@@ -91,6 +91,7 @@ public sealed class CorpseSystem : IWorldSystem
                 corpse.Locals.Objects[BagLink] = bag.Id;
                 _world.MarkChanged(corpse);
             }
+            else Combat.HunterOfTheDeadRules.Remember(_world, corpse, bag);
         }
         if (lootable) _lootPrepared.Add(corpse.Id);
         else _world.Destroy(corpse);

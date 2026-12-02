@@ -19,6 +19,8 @@ public sealed class PlayerSession
     public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
     public Creature? Creature;
     public Creature? FamiliarMaster;
+    /// <summary>The creature being driven instead of <see cref="FamiliarMaster"/> is a companion under party control, not a possessed familiar.</summary>
+    public bool PartyControl;
     public Creature? PlayerCreature => FamiliarMaster ?? Creature;
     public Area? Area;
     public bool IsDM;
@@ -166,6 +168,7 @@ public sealed partial class GameServer : IWorldOutput
             s.Area = null;
             s.Creature = null;
             s.FamiliarMaster = null;
+            s.PartyControl = false;
             s.PendingEntry = null;
             s.IsAreaLoading = false;
             s.CommittingArea = false;
@@ -290,6 +293,12 @@ public sealed partial class GameServer : IWorldOutput
             if (s.IsAreaLoading && request.Kind is not ("inventory" or "character" or "journal" or "abilities" or "item-info" or "player-list" or "quickbar" or "spellbook" or "examine")) return;
         }
         if (s.IsAreaLoading && r.Type is MessageType.MoveInput or MessageType.DriveInput or MessageType.ActionRequest or MessageType.DialogReply) return;
+        // A dominated player character is not moved or ordered by its player (request 151).
+        if (s.Creature is { } own && Players.ForkDomination.Is(own) && r.Type is MessageType.MoveInput or MessageType.DriveInput or MessageType.ActionRequest)
+        {
+            own.DriveInput = null;
+            return;
+        }
         switch (r.Type)
         {
             case MessageType.Hello when !s.HelloReceived:
@@ -778,7 +787,7 @@ public sealed partial class GameServer : IWorldOutput
             module = Admin.ModuleName ?? World.Module.Name.Resolve(World.Resources.Talk),
             players = _sessions.Count(x => x.Creature != null && !x.IsDM),
             maxPlayers = _options.MaxPlayers,
-            // Levels allowed (nwserver's default 1 - 40, more with NWNX_MAXLEVEL_MAX; NWNX_Administration_SetMinLevel / SetMaxLevel).
+            // Levels allowed (no highest one unless NWNX_MAXLEVEL_MAX sets it; NWNX_Administration_SetMinLevel / SetMaxLevel).
             minLevel = Admin.MinLevel,
             maxLevel = Admin.MaxLevel,
             password = Admin.PlayerPassword.Length > 0,
@@ -1283,6 +1292,7 @@ public sealed partial class GameServer : IWorldOutput
                     Tail = c.Tail, Wings = c.Wings,
                     // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
                     MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
+                    Motion = Rules.CreatureRules.Motion(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;
