@@ -247,6 +247,8 @@ public sealed partial class CombatSystem
                 // Only a creature attacking this fighter provokes it by leaving (combat_aoo walk: none otherwise).
                 if (TargetOf(mover) != c.Id) continue;
                 if (HasFeat(mover, CombatK.FeatSpringAttack)) continue;
+                // Moving off after a Spring Attack (ForkMoveAttack): the one attacked gets no attack.
+                if (mover.Locals.Objects.TryGetValue(SpringFromLocal, out uint from) && from == c.Id) continue;
                 if (!CanAttack(c) || !_world.Factions.IsEnemyOf(c, mover)) continue;
                 AttackOfOpportunity(c, mover);
             }

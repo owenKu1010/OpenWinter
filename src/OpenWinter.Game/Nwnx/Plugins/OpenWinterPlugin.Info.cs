@@ -136,6 +136,15 @@ public static partial class OpenWinterPlugin
     static void ProvokeAoO(NwnxCall n) =>
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().ProvokeByScript(c) : -2);
 
+    /// <summary>SkillRankFor (push the creature, the skill, then the purpose; pops the rank for a check made for that purpose, -1 can't use it).</summary>
+    [NwnxFunc("OpenWinter", "SkillRankFor")]
+    static void SkillRankFor(NwnxCall n)
+    {
+        string purpose = n.PopString();
+        int skill = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.CreatureRules.SkillRank(n.World, c, skill, purpose) : -1);
+    }
+
     /// <summary>FeatLevel (push the creature, then the feat; pops the levels fork_featlevel.2da counts for it).</summary>
     [NwnxFunc("OpenWinter", "FeatLevel")]
     static void FeatLevel(NwnxCall n)
