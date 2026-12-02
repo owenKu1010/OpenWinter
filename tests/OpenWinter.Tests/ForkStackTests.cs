@@ -22,7 +22,7 @@ namespace OpenWinter.Tests;
 public class ForkStackTests
 {
     const int Druid = 3, Ranger = 7, Wizard = 10, Hierophant = 60;
-    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501;
+    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501, Scry = 502;
 
     static World Make(bool classic = false, bool tables = true, string? rows = null)
     {
@@ -41,7 +41,7 @@ public class ForkStackTests
         Set("cls_feat_druid", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Comp {Companion} 3 1\n1   WS {WildShape} 3 5\n2   WS2 {WildShape2} 3 6\n3   WS3 {WildShape3} 3 7\n");
         Set("cls_feat_hiero", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Asf {IgnoreAsf} 3 1\n");
         var feat = new StringBuilder("    LABEL SPELLID\n");
-        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n");
+        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n{Scry} ScryFamiliar 401\n");
         Set("feat", feat.ToString());
         Set("parts_chest", "    ACBONUS\n0   0\n1   1\n2   2\n3   3\n4   4\n5   5\n");
         Set("armor", "    ARCANEFAILURE%\n0   0\n1   5\n2   10\n3   20\n4   20\n5   30\n");
@@ -53,6 +53,7 @@ public class ForkStackTests
 1   {Hierophant} COMPFAMILIAR **** ****
 2   {Hierophant} FEATS {Druid} Shape
 3   {Hierophant} DRUIDARMOR **** ****
+4   {Hierophant} COMPFEAT 13 {Scry}
 """);
             Set(ForkStack.FailureTable, $"    Feat MaxAC Metal\n0   {IgnoreAsf} 5 0\n");
         }
@@ -174,7 +175,7 @@ public class ForkStackTests
     {
         var w = Make();
         var c = Make(w, (Ranger, 4), (Wizard, 3), (Hierophant, 10));
-        Assert.Empty(ForkStack.DueFeats(w, c, Hierophant));
+        Assert.Equal([Scry], ForkStack.DueFeats(w, c, Hierophant));          // master level 13: only scry on familiar
     }
 
     [Fact]
@@ -263,6 +264,22 @@ public class ForkStackTests
     }
 
     [Fact]
+    public void ScryOnFamiliarComesAtMasterLevel13()
+    {
+        var w = Make();
+        Assert.DoesNotContain(Scry, ForkStack.DueFeats(w, Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 9)), Hierophant));
+        var master = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 10));    // arcane 3 + hierophant 10 = 13
+        Assert.Contains(Scry, ForkStack.DueFeats(w, master, Hierophant));
+        Assert.Contains(Scry, ForkStack.DueFeats(w, Make(w, (Druid, 3), (Wizard, 7), (Hierophant, 6)), Wizard));
+        Assert.DoesNotContain(Scry, ForkStack.DueFeats(w, Make(w, (Wizard, 17)), Wizard));
+        master.Feats.Add(Scry);
+        Assert.DoesNotContain(Scry, ForkStack.DueFeats(w, master, Hierophant));
+        Assert.False(ForkStack.ArmourForbids(w, master, Scry));
+        Wear(master, 5);
+        Assert.True(ForkStack.ArmourForbids(w, master, Scry));              // a spell-like ability
+    }
+
+    [Fact]
     public void TheCompanionGainsAFamiliarsPowers()
     {
         var w = Make();
@@ -281,6 +298,29 @@ public class ForkStackTests
         Assert.Equal(1, master.Locals.Ints["OW_EMPATHIC_LINK"]);
         Assert.Equal(1, beast.Locals.Ints["OW_SPEAK_MASTER"]);
         Assert.Equal(1000 + beast.AppearanceType, beast.Locals.Ints["OW_SPEAK_KIND"]);
+
+        // at master level 4 the companion can't speak yet (master level 5 and 7); a higher level brings both
+        var young = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 1));
+        var cub = Make(w, (Druid, 4));
+        cub.Abilities[NwRules.AbilityInt] = 2;
+        cub.Master = young.Id;
+        cub.AssociateType = NwRules.AssociateCompanion;
+        ForkStack.Empower(w, young, cub);
+        Assert.Equal(1, young.Locals.Ints["OW_EMPATHIC_LINK"]);
+        Assert.False(cub.Locals.Ints.ContainsKey("OW_SPEAK_MASTER"));
+        Assert.False(cub.Locals.Ints.ContainsKey("OW_SPEAK_KIND"));
+        young.Classes.First(x => x.Class == Hierophant).Level = 2;           // 5
+        ForkStack.Empower(w, young, cub);
+        Assert.Equal(1, cub.Locals.Ints["OW_SPEAK_MASTER"]);
+        Assert.False(cub.Locals.Ints.ContainsKey("OW_SPEAK_KIND"));
+        // Intelligence 8 to 10 (master level 5 to 9) is one more skill point a hit die, shared by Listen and Spot
+        int ranks = cub.Skills[6] + cub.Skills[17];
+        young.Classes.First(x => x.Class == Hierophant).Level = 6;           // 9
+        ForkStack.Empower(w, young, cub);
+        Assert.Equal(10, cub.Abilities[NwRules.AbilityInt]);
+        Assert.Equal(ranks + 4, cub.Skills[6] + cub.Skills[17]);
+        ForkStack.Empower(w, young, cub);                                    // not twice
+        Assert.Equal(ranks + 4, cub.Skills[6] + cub.Skills[17]);
 
         master.Classes.First(x => x.Class == Hierophant).Level = 8;
         Assert.Equal(16, CreatureRules.SpellResistance(w, beast));
