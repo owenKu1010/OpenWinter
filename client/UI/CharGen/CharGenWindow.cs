@@ -1225,7 +1225,7 @@ public partial class CharGenWindow : UiTheme.Window
         return _headCache[key] = heads;
     }
 
-    /// <summary>The race's starting head, skin, wings and tail (request 21, fork_race_heads.2da), after a race or gender pick.</summary>
+    /// <summary>The race's starting head, colours, wings and tail (requests 21 and 320, fork_race_heads.2da), after a race or gender pick.</summary>
     void RaceLooks()
     {
         if (Session.Content is not { } content || _n.Race < 0) return;

@@ -726,4 +726,36 @@ public class ProgressionTests
         }
         Assert.Null(ChargenData.AssociateAppearance(w, "no_such_blueprint"));
     }
+
+    [DataFact]
+    public void ALevelLostForGoodIsRecordedAndCanBeGivenBack()
+    {
+        // 接口 308
+        var f = LevelFixture();
+        var w = f.World;
+        var c = f.Pc;
+        c.Experience = CreatureRules.XPForLevel(w, 2);
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        int xp = c.Experience;
+        var nl = w.System<OpenWinter.Game.Combat.ForkNegativeLevelSystem>();
+        Assert.Equal(0, nl.LostLevels(c));
+        for (int i = 0; i < 20 && c.TotalLevel == 2; i++)       // a natural 20 saves: try again
+        {
+            Assert.Equal(1, nl.Give(c, 1, 255, null));
+            w.Clock.AddHours(OpenWinter.Game.Combat.ForkNegativeLevelSystem.HoursToSave);
+            nl.SaveDue(c);
+        }
+        Assert.Equal(1, c.TotalLevel);
+        int lost = xp - c.Experience;
+        Assert.True(lost > 0);
+        w.Clock.AddHours(30);
+        Assert.Equal(1, nl.LostLevels(c));
+        Assert.Equal(0, nl.LostLevels(c, 24));
+        Assert.Equal(0, nl.RestoreLostLevel(c, 24));
+        var loaded = Load(w, ObjectSerializer.CreatureGff(w, c, 0, asCharacter: true));      // kept with the character
+        Assert.Equal(1, nl.LostLevels(loaded));
+        Assert.Equal(lost, nl.RestoreLostLevel(c));
+        Assert.Equal(xp, c.Experience);
+        Assert.Equal(0, nl.LostLevels(c));
+    }
 }

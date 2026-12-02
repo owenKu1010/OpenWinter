@@ -192,4 +192,30 @@ public class NwnxCombatPluginTests
         Assert.Equal(107, w.Module.Locals.Ints["spell"]);
         Assert.Equal(-1, w.Module.Locals.Ints["v0"]);
     }
+
+    [DataFact]
+    public void AnObjectCarriesSeveralDamageScriptsInItsLocals()
+    {
+        // 接口 300
+        var w = ScriptWorld();
+        var target = new Creature { RulesInitialised = true, CurrentHitPoints = 50, MaxHitPoints = 50 };
+        w.Register(target);
+        string Add(int n) => "NWNXCall(\"NWNX_Damage\",\"GetDamageEventData\");object d=NWNXPopObject();int i;int v;"
+            + "for(i=0;i<32;i++){v=NWNXPopInt();if(i==8)v=v*10+" + n + ";SetLocalInt(GetModule(),\"v\"+IntToString(i),v);}"
+            + "int s=NWNXPopInt();for(i=31;i>=0;i--)NWNXPushInt(GetLocalInt(GetModule(),\"v\"+IntToString(i)));"
+            + "NWNXCall(\"NWNX_Damage\",\"SetDamageEventData\");";
+        Script(w, "dmg_a", Add(1));
+        Script(w, "dmg_b", Add(2));
+        Assert.True(ForkDamageScripts.Add(target, "link", "dmg_b"));
+        Assert.True(ForkDamageScripts.Add(target, "retort", "dmg_b"));
+        Assert.True(ForkDamageScripts.Add(target, "link", "dmg_a"));                  // replaced where it stood
+        Assert.False(ForkDamageScripts.Add(target, "a;b", "dmg_a"));
+        Assert.Equal("link=dmg_a;retort=dmg_b", target.Locals.Strings[ForkDamageScripts.Local]);
+        var hit = new Dictionary<int, int> { [256] = 4 };
+        Assert.Equal(412, DamagePlugin.RunDamageEvent(w, target, GameObject.InvalidId, hit, -1)![256]);
+        Assert.True(ForkDamageScripts.Remove(target, "link"));
+        Assert.True(ForkDamageScripts.Remove(target, "retort"));
+        Assert.False(ForkDamageScripts.Remove(target, "retort"));
+        Assert.Null(DamagePlugin.RunDamageEvent(w, target, GameObject.InvalidId, hit, -1));
+    }
 }

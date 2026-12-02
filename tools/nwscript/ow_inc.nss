@@ -2310,6 +2310,39 @@ effect OW_EffectUnaware(object oUnseen)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// damage scripts, covering one-time rerolls and bonuses, lost levels (ApiLevel 10)
+// 接口 300. Attaches the script sScript to oObject under sTag, to run when it is about to be damaged, besides any
+// NWNX_Damage script (read and change the damage with NWNX_Damage_GetDamageEventData / SetDamageEventData). The same
+// tag again replaces its script. Saved with the object. Neither text may hold ';' or '='. OW_YES / OW_NO / old engine.
+int OW_AddDamageScript(object oObject, string sTag, string sScript);
+
+// Takes the script attached under sTag off oObject. OW_YES, OW_NO (none had that tag), or the old engine.
+int OW_RemoveDamageScript(object oObject, string sTag);
+
+// 接口 293. Effects that show nothing, applied with a duration and on their own (not linked). nKinds adds up: 1 attack
+// rolls, 2 saving throws, 8 skill checks, 16 ability checks. Whichever of those comes first spends the effect.
+// One reroll, of the first such roll that fails; the new roll stands.
+effect OW_EffectRerollOnce(int nKinds);
+
+// nBonus once, on the first such roll that fails and that nBonus turns into a success (not an attack or save on a 1).
+effect OW_EffectBonusOnce(int nBonus, int nKinds);
+
+// For a roll a script makes itself (an ability check) that failed: OW_YES when a reroll covering nKind is on
+// oCreature; it is spent, roll again.
+int OW_TakeRerollOnce(object oCreature, int nKind);
+
+// The same for a bonus: the roll fell nShortBy short; returns the bonus that makes it (now spent), or 0.
+int OW_TakeBonusOnce(object oCreature, int nKind, int nShortBy);
+
+// 接口 308. How many levels oCreature has lost for good (a failed save against a negative level) and not had back,
+// counting those no older than nWithinHours game hours (0: any). 0 on the old engine.
+int OW_LostLevels(object oCreature, int nWithinHours = 0);
+
+// Gives back the experience of the latest such loss within nWithinHours and forgets it; returns the experience
+// given (the level is taken again by levelling up), 0 when there is none.
+int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
+
+// ---------------------------------------------------------------------------------------------------------------
 // items that exist for a while (ApiLevel 8)
 // 接口 225 (Minor/Major/True Creation, Summon Armor). Makes the item on oTarget as CreateItemOnObject does and puts on
 // it a hidden temporary magical effect for fDuration seconds: when the effect goes (time up, dispelled, removed) the
@@ -4166,5 +4199,72 @@ int OW_TurnEnd(object oCreature)
 int OW_TurnEncounterEnd()
 {
     NWNXCall("NWNX_OpenWinter", "TurnEncounterEnd");
+    return NWNXPopInt();
+}
+
+int OW_AddDamageScript(object oObject, string sTag, string sScript)
+{
+    NWNXPushObject(oObject);
+    NWNXPushString(sTag);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "AddDamageScript");
+    return NWNXPopInt();
+}
+
+int OW_RemoveDamageScript(object oObject, string sTag)
+{
+    NWNXPushObject(oObject);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "RemoveDamageScript");
+    return NWNXPopInt();
+}
+
+effect OW_EffectRerollOnce(int nKinds)
+{
+    NWNXPushInt(nKinds);
+    NWNXCall("NWNX_OpenWinter", "EffectRerollOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+effect OW_EffectBonusOnce(int nBonus, int nKinds)
+{
+    NWNXPushInt(nBonus);
+    NWNXPushInt(nKinds);
+    NWNXCall("NWNX_OpenWinter", "EffectBonusOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_TakeRerollOnce(object oCreature, int nKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "TakeRerollOnce");
+    return NWNXPopInt();
+}
+
+int OW_TakeBonusOnce(object oCreature, int nKind, int nShortBy)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nShortBy);
+    NWNXCall("NWNX_OpenWinter", "TakeBonusOnce");
+    return NWNXPopInt();
+}
+
+int OW_LostLevels(object oCreature, int nWithinHours = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWithinHours);
+    NWNXCall("NWNX_OpenWinter", "LostLevels");
+    return NWNXPopInt();
+}
+
+int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWithinHours);
+    NWNXCall("NWNX_OpenWinter", "RestoreLostLevel");
     return NWNXPopInt();
 }

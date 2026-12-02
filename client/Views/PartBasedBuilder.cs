@@ -65,6 +65,7 @@ public static partial class PartBasedBuilder
         // Robe: replaces whichever parts parts_robe.2da hides; the appearance may hide some for good (request 20).
         bool partial = OpenWinter.Game.Rules.ForkRaceLooks.HasPartialParts(appearance, a.Type); // request 283
         var hidden = OpenWinter.Game.Rules.ForkRaceLooks.HiddenParts(appearance, a.Type);
+        var ownParts = OpenWinter.Game.Rules.ForkRaceLooks.OwnParts(appearance, a.Type); // request 310
         // Helmets replace the head mesh at head_g. The separate "head" node is
         // an effect attachment above the skull (pmh0: another 0.193 m higher).
         var helmet = a.Equipment.FirstOrDefault(e => e.Slot == SlotHead && (e.Slot & hiddenEquipmentSlots) == 0);
@@ -93,7 +94,8 @@ public static partial class PartBasedBuilder
             if (hidden.Contains(part)) continue;
             // Armour part 0 shows the body part underneath (bare skin parts are body parts).
             int body = i < a.BodyParts.Length ? a.BodyParts[i] : 1;
-            int number = i == 0 || armor == null || i >= armor.ArmorParts.Length || armor.ArmorParts[i] == 0 ? body : armor.ArmorParts[i];
+            bool bare = i == 0 || ownParts.Contains(part) || armor == null || i >= armor.ArmorParts.Length || armor.ArmorParts[i] == 0;
+            int number = bare ? body : armor!.ArmorParts[i];
             if (number == 0) continue;
             ModelData? partModel = null;
             string resref = "";

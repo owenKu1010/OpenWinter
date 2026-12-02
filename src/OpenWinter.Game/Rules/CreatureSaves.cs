@@ -256,7 +256,7 @@ public static partial class CreatureRules
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
-        if (!ok && target is Creature unlucky && TakeReroll(w, unlucky))
+        if (!ok && target is Creature unlucky && (TakeReroll(w, unlucky) || ForkOnceEffect.TakeReroll(w, unlucky, ForkOnceBonus.Save)))   // 接口 293
         {
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
@@ -272,6 +272,12 @@ public static partial class CreatureRules
         if (!ok && roll != 1 && ForkOnceEffect.TakeSave(w, target, dc - roll - bonus) is var kept and > 0)
         {
             bonus += kept;
+            ok = true;
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        }
+        if (!ok && roll != 1 && target is Creature covered && ForkOnceEffect.TakeBonus(w, covered, ForkOnceBonus.Save, dc - roll - bonus) is var insightful and > 0)
+        {
+            bonus += insightful;
             ok = true;
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
@@ -301,6 +307,16 @@ public static partial class CreatureRules
         if (versus != c) rank += Combat.ForkClassRules.FoeSkillBonus(w, c, versus, skill);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
+        if (!ok && (TakeReroll(w, c) || ForkOnceEffect.TakeReroll(w, c, ForkOnceBonus.Skill)))   // OW_REROLL, 接口 293
+        {
+            roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
+            ok = roll + rank >= dc;
+        }
+        if (!ok && ForkOnceEffect.TakeBonus(w, c, ForkOnceBonus.Skill, dc - roll - rank) is var insight and > 0)
+        {
+            rank += insight;
+            ok = true;
+        }
         var skills = w.Resources.TwoDA("skills");
         string name = uint.TryParse(skills.Get(skill, "Name"), out var strref) ? w.Resources.TlkString(strref) : skills.Get(skill, "Label");
         if (name.Length == 0) name = skills.Get(skill, "Label");
