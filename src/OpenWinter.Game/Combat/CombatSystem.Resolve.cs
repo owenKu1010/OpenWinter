@@ -186,9 +186,9 @@ public sealed partial class CombatSystem
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
                 if (o.Damage.Defended && o.Damage.Met is { } met)
-                    HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
+                    HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true, met.Traits);
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
-                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
+                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits);
                 o.Killed = HitPoints.IsDead(t);
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }

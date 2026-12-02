@@ -139,7 +139,7 @@ public static class HitPoints
     /// <param name="defended">The amounts already got past the target's defences (keys as given, zeros kept).</param>
     public static int Damage(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power = 0, bool ignoreReductions = false, bool ranged = false,
         bool combat = false, IReadOnlyDictionary<int, int>? unresisted = null, DamageBreakdown? breakdown = null, int spellId = -1, bool weaponStyle = false,
-        bool defended = false)
+        bool defended = false, BlowTraits? traits = null)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target)) return 0;
@@ -166,7 +166,7 @@ public static class HitPoints
         }
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
-            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true, traits);
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -260,7 +260,7 @@ public static class HitPoints
     /// changes (a preview of a hit).
     /// </summary>
     public static Dictionary<int, int> Defend(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power, bool ignoreReductions,
-        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume)
+        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume, BlowTraits? traits = null)
     {
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -316,9 +316,10 @@ public static class HitPoints
             if (physical > 0)
             {
                 Effect? bestEffect = null;
-                int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
+                var blow = ForkReduction.Blow(world, power, traits, dealt.Where(kv => kv.Value > 0).Aggregate(0, (bits, kv) => bits | kv.Key));
+                int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
-                    if (power < e.Ints[1] && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
+                    if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
                 int absorbed = Math.Min(physical, soak);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
