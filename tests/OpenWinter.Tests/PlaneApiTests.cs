@@ -44,6 +44,7 @@ public class PlaneApiTests
         using var f = new ModuleTransitionTests.Fixture(); var (s, _) = f.Join("Alice");
         var w = f.Server.World; var pc = s.Creature!; var area = pc.Area!;
         var m = w.Module.Locals;
+        w.Systems.RemoveAll(x => x is IPlaneRules);   // the real one (ForkPlaneSystem) is made with the world; this asks the bare answers first
         const string ask = """
             object m = GetModule(); object a = GetArea(OBJECT_SELF);
             SetLocalString(m, "plane", OW_AreaPlane(OBJECT_SELF)); SetLocalString(m, "home", OW_HomePlane(OBJECT_SELF));

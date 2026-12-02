@@ -2441,6 +2441,35 @@ On: good clerics convert into cures, evil ones into inflict spells, druids into 
 On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
 Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
+Material Plane	物质位面
+Ethereal Plane	灵界
+Plane of Shadow	幽影界
+Astral Plane	星界
+Elemental Plane of Air	气元素位面
+Elemental Plane of Earth	土元素位面
+Elemental Plane of Fire	火元素位面
+Elemental Plane of Water	水元素位面
+Positive Energy Plane	正能量位面
+Negative Energy Plane	负能量位面
+Ysgard	约瑟园
+Ever-Changing Chaos of Limbo	混沌海
+Pandemonium	喧癫空隧
+Abyss	无底深渊
+Carceri	卡瑟利
+Hades	哈迪斯
+Gehenna	焦炎地狱
+Baator	巴托九狱
+Acheron	修罗场
+Mechanus	机械境
+Arcadia	世外桃源
+Celestia	天堂山
+Bytopia	双生天堂
+Elysium	极乐境
+Beastlands	万兽园
+Arborea	奔放之野
+Outlands	外域
+Plane traits	位面特性
+On: the planes have their traits: gravity, time, elemental and energy dominance, alignment, and spells enhanced or impeded. Off: every plane plays like the Material Plane. Which plane you are on, and travel between planes, stay either way.	开：各位面有自己的特性：重力、时间、元素与能量主导、阵营倾向、法术增强或受阻。关：每个位面都按物质位面处理。在哪个位面、位面之间的旅行两种都照常。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 
