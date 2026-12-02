@@ -111,7 +111,7 @@ public partial class TurnBar : Control
         _sentCrit = crit;
         _sentFamiliar = familiar;
         _sentItemNoStack = itemNoStack;
-        Session.Request("turn-rules", new { pnp, armor, itemNoStack, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup, maneuverFeatCleanup = iface.ManeuverFeatCleanup });
+        Session.Request("turn-rules", new { pnp, armor, itemNoStack, powerAttack = pa, expertise = ea, critNoStack = crit, pnpFamiliars = familiar, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup });
     }
 
     public override void _Process(double delta)
