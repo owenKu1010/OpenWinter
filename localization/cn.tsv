@@ -1752,6 +1752,11 @@ Choose the Neverwinter Nights: Enhanced Edition install folder (it contains data
 Wrong folder	目录不对
 This folder has no data/nwn_base.key, so it is not a Neverwinter Nights: Enhanced Edition install folder:\n{0}	这个目录里没有 data/nwn_base.key，不是 Neverwinter Nights: Enhanced Edition 的安装目录：\n{0}
 {0}\n(saved to {1}; it takes effect after OpenWinter restarts)	{0}\n（已保存到 {1}，重启 OpenWinter 后生效）
+Problem report	问题回报
+Hit a bug? This puts the recent game logs, your settings and the list of installed haks into one zip on your desktop. Folder paths, your Windows user name and e-mail addresses are masked. Nothing is sent: you decide whether to send the file.	遇到 bug？这里会把最近的游戏记录、你的设置和装了哪些 hak 打包成一个 zip 放到桌面。文件夹路径、Windows 用户名和邮箱会先遮掉。游戏不会发送任何东西，要不要发由你决定。
+Create report	生成回报包
+Saved to {0}. Nothing was sent; attach it to your bug report if you want.	已保存到 {0}。没有发送任何东西；需要的话把它附在你的 bug 回报里。
+Could not create the report: {0}	回报包生成失败：{0}
  (permanent)	（永久）
 Click to turn Power Attack off (step back to zero); you can also adjust it with the /pa chat command	点击关闭猛力攻击（挡位归零）；也可以用聊天指令 /pa 调整
 Expertise -{0} / +{1} AC	寓守于攻 -{0} / +{1} AC

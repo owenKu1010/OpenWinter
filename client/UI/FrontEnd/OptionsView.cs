@@ -758,6 +758,7 @@ public partial class OptionsView : VBoxContainer
             _work.Interface.AutoCheckUpdates, v => _work.Interface.AutoCheckUpdates = v);
         AddChannelRow(dev);
         GameFolderSection();
+        ProblemReportSection();
     }
 
     /// <summary>
