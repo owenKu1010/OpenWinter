@@ -302,7 +302,8 @@ public static partial class ProgressionRules
                 plan.GrantedFeats.Add(f);
                 s.Feats.Add(f);
             }
-        plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
+        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)))
+            + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
         {
             plan.AllGrantedFeats.Add(f);
@@ -375,7 +376,7 @@ public static partial class ProgressionRules
         }
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
-            plan.Errors.Add(new("feats", "Choose one school to give up."));
+            plan.Errors.Add(new("feats", ForkIncantatrix.PickIsSchool(w, cls, cc.Level) ? "Choose one school to give up." : "Choose one of this level's class feats."));
         // A psion (the fork's own psionics) takes one discipline with its first level, and never a second.
         var disciplines = Rules.ForkPsionics.Disciplines(w, cls);
         if (chosen.Count(disciplines.Contains) > 1) plan.Errors.Add(new("feats", "Only one discipline can be chosen."));
@@ -408,10 +409,14 @@ public static partial class ProgressionRules
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
         // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
-        if (player && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
+        // (A dragon's Hit Dice that bring an age teach its sorcerer through the innate-caster path below instead.)
+        bool innateDragon = cls == ForkExtraCasterLevels.DragonRow && ForkExtraCasterLevels.DragonClass(w, s) is var dragonCls && dragonCls != cls
+            && CreatureRules.ClassLevel(s, dragonCls) > 0 && HasKnownTable(w, dragonCls) && ForkExtraCasterLevels.For(w, s, dragonCls) > 0;
+        if (player && !innateDragon && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
         if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0) plan.Errors.Add(new("spell-swap", "No known spell can be exchanged at this level."));
         // The class that learns: the one levelling, or the one this level raises by choice (3.5: the raised class
         // gains spells known as if it had gained the level). A spellbook isn't added to that way.
+        if (ManeuverPlanner.PlanPrestige(w, s, ch, plan, cls)) return;
         var levelling = cc;
         // A dragon's Hit Dice raise its innate casting (ForkExtraCasterLevels): its sorcerer or divine class learns
         // the new spells known at once, as the age comes, not at its next level in that class.

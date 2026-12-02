@@ -20,7 +20,7 @@ public sealed partial class CreatureCombatRules
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
-        int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0);
+        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0));
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
 
@@ -30,7 +30,7 @@ public sealed partial class CreatureCombatRules
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
-            + HunterOfTheDeadRules.SmiteDamage(a);
+            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -239,7 +239,7 @@ public sealed partial class CreatureCombatRules
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
-            return Math.Min(str, mighty);
+            return Math.Min(str, mighty + Prc35Rules.BloodBow(a));
         }
         if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;
         if (str <= 0) return str;
@@ -300,19 +300,23 @@ public sealed partial class CreatureCombatRules
         return 0;
     }
 
-    /// <summary>Favoured enemy: +1, and +1 more per five ranger levels.</summary>
-    int FavoredEnemyDamage(AttackContext a)
+    /// <summary>Favoured enemy: +1, and +1 more per five ranger levels; by the book each enemy has its own.</summary>
+    public int FavoredEnemyBonus(Creature attacker, GameObject target)
     {
-        if (!FavoredEnemy(a.Attacker, a.Target)) return 0;
-        return 1 + CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRanger) / 5;
+        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, attacker, target);
+        if (!FavoredEnemy(attacker, target)) return 0;
+        return 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5;
     }
+
+    int FavoredEnemyDamage(AttackContext a) => FavoredEnemyBonus(a.Attacker, a.Target);
 
     /// <summary>Smite: paladin (evil) or blackguard (good) levels, multiplied by Epic Great Smiting.</summary>
     int SmiteDamage(AttackContext a)
     {
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
-        int level = Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
+        int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
+            : Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;
@@ -393,9 +397,14 @@ public sealed partial class CreatureCombatRules
         var owned = c.Feats.Concat(CreatureRules.BonusFeats(_w, c)).ToHashSet();
         int sneak = 0;
         foreach (var chain in CombatK.SneakAttackChains)
-            for (int i = chain.Length - 1; i >= 0; i--)
-                if (owned.Contains(chain[i])) { sneak += i + 1; break; }
-        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon);
+        {
+            int dice = 0;
+            for (int i = chain.Length - 1; i >= 0 && dice == 0; i--)
+                if (owned.Contains(chain[i])) dice = i + 1;
+            if (dice > 0 && chain == CombatK.SneakAttackChains[0]) dice = Rules.ForkSpellthief.SneakDice(_w, c, dice);   // stacks with the other classes'
+            sneak += dice;
+        }
+        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon) + Prc35Rules.SneakDice(_w, c, weapon);
         int death = 0;
         for (int i = CombatK.DeathAttackChain.Length - 1; i >= 0; i--)
             if (owned.Contains(CombatK.DeathAttackChain[i])) { death = i + 1; break; }
@@ -411,6 +420,9 @@ public sealed partial class CreatureCombatRules
         if (!SneakAttackApplies(a, out int sneak, out int death)) return;
         // Bleeding Wound: one die less sneak damage, a wound that bleeds after the blow.
         if (sneak + death > 1 && ForkClassRules.BleedingChosen(_w, a.Attacker, a.Weapon)) { sneak--; d.Bleed = true; }
+        // Spellthief: sneak dice given up to steal from the target when the blow lands.
+        var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
+        if (steal != 0) { sneak -= cost; d.Steal = steal; }
         int amount = a.Dice.Roll(sneak + death, 6);
         d.Add(baseType, amount);
         d.Sneak = amount;
@@ -438,7 +450,7 @@ public sealed partial class CreatureCombatRules
     /// <summary>DAMAGE_POWER_* of a hit: the weapon's (or launcher's) enhancement, Ki Strike for monks, Enchant Arrow.</summary>
     public int DamagePower(AttackContext a, WeaponStats s)
     {
-        int e = Math.Max(Enhancement(a), EnchantArrow(a));
+        int e = Math.Max(Math.Max(Enhancement(a), EnchantArrow(a)), AntiPaladinRules.ProfanePower(a));
         if (s.Unarmed || KensaiRules.KiFocused(a))
         {
             var c = a.Attacker;

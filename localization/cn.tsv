@@ -32,6 +32,7 @@ Exit	退出
 False	否
 Finish	完成
 General	常规
+Give up a stolen spell first.	请先放弃一个窃得的法术。
 Information	信息
 Join	加入
 Later	稍后
@@ -63,6 +64,7 @@ Take	拿取
 Take All	全部拿取
 Take all	全部拿取
 Target	目标
+That is too far away.	距离太远了。
 True	是
 Type	类型
 Unknown	未知
@@ -90,6 +92,12 @@ Quit to Desktop	退出到桌面
 Exit to the main menu?	要返回主菜单吗？
 Quit to the desktop?	要退出到桌面吗？
 Progress since your last save will be lost.	上次存档之后的进度将会丢失。
+You cannot see it.	你看不见它。
+You hold more stolen spells than you can. Give some up before you use any.	你持有的窃得法术超过上限，要先放弃一些才能使用。
+You sense magic ahead.	你感应到前方有魔法。
+You stop detecting magic.	你停止侦测魔法。
+You use stolen spell energy as an immediate action.	你以直觉动作使用窃得的法术能量。
+You use stolen spell energy with the spell's usual action.	你以法术原本的动作使用窃得的法术能量。
 You will leave the server.	你将离开服务器。
 Saving is only available in single player.	只有单人游戏可以存档。
 Exit to the main menu? Progress since your last save will be lost.	要返回主菜单吗？上次存档之后的进度将会丢失。
@@ -114,6 +122,7 @@ The East Road	东方大道
 Choose an adventure	选择冒险
 Search modules	搜索模块
 Modules from your modules folder and the official campaign	来自 modules 文件夹与官方战役的模块
+Your arcane sight ends.	奥术视觉结束了。
 Your modules	你的模块
 Official campaign	官方战役
 Custom module	自制模块
@@ -320,6 +329,8 @@ Level Up	升级
 Advance a class you have, or take a new one. Prestige classes appear once you meet their requirements.	提升现有职业或选择新职业。进阶职业在满足条件后出现。
 Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.	选择要提升的职业。选中职业可查看说明；还不能选的职业会显示所需条件。
 Choose the feats this level gives you. Double-click to add or remove.	选择这一级获得的专长。双击添加或移除。
+Choose one school to give up.	选择一个要放弃的学派。
+Choose one of this level's class feats.	这一级的职业专长请选一个。
 Choose the spells this level adds.	选择这一级新增的法术。
 Spend this level's skill points. Class skills cost one point per rank, cross-class skills two.	分配这一级的技能点。本职技能每级 1 点，跨职技能 2 点。
 Every fourth level raises one ability score by one point.	每 4 级可提升一项属性 1 点。
@@ -1661,6 +1672,7 @@ Only maneuvers written to the prepared list can be used; writing it back starts 
 Confirm preparation	确定准备
 Prepared list submitted, waiting for the server	已提交准备名单，等服务器确认
 Preparation cooldown: {0} min {1} s left	准备冷却中：还需 {0} 分 {1} 秒
+Adaptive Style: you can change your readied maneuvers at any time, even in combat, as a full-round action.	适应风格：随时都能以一个全回合动作更换已准备的招式，战斗中也可以。
 Slots left	剩余法术位
 Prepared and ready	已准备可用
 Cantrips (level 0) are unlimited: slots only decide how many kinds can be prepared or learned	戏法（0 环）不限次数：法术位只决定能准备/学会几种
@@ -1752,6 +1764,11 @@ Choose the Neverwinter Nights: Enhanced Edition install folder (it contains data
 Wrong folder	目录不对
 This folder has no data/nwn_base.key, so it is not a Neverwinter Nights: Enhanced Edition install folder:\n{0}	这个目录里没有 data/nwn_base.key，不是 Neverwinter Nights: Enhanced Edition 的安装目录：\n{0}
 {0}\n(saved to {1}; it takes effect after OpenWinter restarts)	{0}\n（已保存到 {1}，重启 OpenWinter 后生效）
+Problem report	问题回报
+Hit a bug? This puts the recent game logs, your settings and the list of installed haks into one zip on your desktop. Folder paths, your Windows user name and e-mail addresses are masked. Nothing is sent: you decide whether to send the file.	遇到 bug？这里会把最近的游戏记录、你的设置和装了哪些 hak 打包成一个 zip 放到桌面。文件夹路径、Windows 用户名和邮箱会先遮掉。游戏不会发送任何东西，要不要发由你决定。
+Create report	生成回报包
+Saved to {0}. Nothing was sent; attach it to your bug report if you want.	已保存到 {0}。没有发送任何东西；需要的话把它附在你的 bug 回报里。
+Could not create the report: {0}	回报包生成失败：{0}
  (permanent)	（永久）
 Click to turn Power Attack off (step back to zero); you can also adjust it with the /pa chat command	点击关闭猛力攻击（挡位归零）；也可以用聊天指令 /pa 调整
 Expertise -{0} / +{1} AC	寓守于攻 -{0} / +{1} AC
@@ -2122,10 +2139,16 @@ You are not disguised.	你没有易容。
 You drop your disguise.	你卸下了易容。
 Your target is neither held by you nor helpless, so it cannot be bound.	对方既没被你抓住，也不是无助的，绑不住。
 Your target is already bound.	对方已经被绑住了。
-You searched this area just now; try again later.	这一带你刚刚找过了，过一阵子再试。
+You search this area again; after a failure it takes far longer. Don't go far.	你重新搜寻这一带：失败过要搜得久得多（室外一小时，室内十分钟）。可以在附近走动，别走远。
+You move too fast to follow the trail.	你走得太快，没法跟着踪迹。
 No tracks are found nearby.	附近没有找到任何踪迹。
 You can't do that while burrowing.	掘地时不能这样做。
 You can't reach it under the ground.	它在地下，你碰不到它。
+You search the ground for tracks.	你开始在地面上搜寻踪迹（要一整轮，期间不要移动）。
+You stop searching for tracks.	你停止了搜寻踪迹。
+You lose the trail.	你跟丢了踪迹。
+The trail ends here.	踪迹到这里为止。
+The trail does not go on here.	这里没有接续的踪迹。
 You fail to make out the tracks.	你没能辨认出踪迹。
 The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.	地面太硬了：没有「追踪」专长（游侠）只能跟随很明显的踪迹。
 That one has no news for you.	对方没法跟你打听消息。
@@ -2182,6 +2205,10 @@ You break free of the net.	你挣脱了网。
 You drag your opponent along.	你拖着对方移动。
 You can't drag your opponent there.	拖不过去。
 You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
+Your weapon is knocked out of your hand.	你的武器被打落了。
+You will try to pin your opponent.	你准备压制对方。
+You will try to break free.	你准备挣脱。
+You can't drag your opponent while you are held.	你被抓着，拖不动对方。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
@@ -2255,6 +2282,8 @@ Not enough uses: the swift action costs two.	次数不够：迅捷动作要消�
 The target must be within 60 feet and able to hear and understand you.	对方要在 60 尺内，并且听得见、听得懂你说话。
 You choose one devil-touched feat at 4 and one at 14 Hit Dice; there is none to choose now.	生命骰 4 与 14 时各能选一个魔染专长，现在没有可选的。
 You already have this feat.	你已经有这个专长了。
+You have already chosen your craft.	你已经选定了手艺。
+Only under tabletop rules.	只在 PnP 规则下可用。
 Luck of chaos is ready: your next failed save or skill check is rerolled once.	混沌之力待命：你下一次失败的豁免或技能检定会重掷一次。
 The target is more than 100 feet (about 30 meters) away.	对方在 100 尺（约 30 米）之外。
 The target has no mind you can speak with.	对方没有能交谈的心智。
@@ -2388,7 +2417,7 @@ Empty level-{0} slot: click a spell below to prepare it	空的{0}法术位：点
 + other bonuses {0}	+ 其它修正 {0}
 + {0} modifier {1}	+ {0}调整 {1}
 Advanced by prestige classes {0}	进阶职业推进 {0}
-Another {0} slots from a specialised school, items or scripts.	另有 {0} 个来自专精学派、物品或脚本。
+Another {0} slots from a specialised school, feats, items or scripts.	另有 {0} 个来自专精学派、专长、物品或脚本。
 Overridden by a script	由脚本直接指定
 Roll for ability scores	掷骰开卡
 Script adjustment {0}	脚本调整 {0}
@@ -2496,6 +2525,17 @@ On: characters feel their age: at middle age, old age and venerable age the body
 Spell ranges	法术射程
 On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level.	开：近距、中距、远距法术的射程看施法者等级（25 尺＋每两级 5 尺、100 尺＋每级 10 尺、400 尺＋每级 40 尺）。关：照游戏表上的固定射程。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
+Your voice murmurs on in Illumian.	你的声音仍在喃喃念着徽民语。
+"...ash upon the fourth stair, and the ink still wet..."	“……第四级台阶上的灰，墨迹还没有干……”
+"...count the lamps, count them again, one is missing..."	“……数一数灯，再数一遍，少了一盏……”
+"...the word under the word, the page under the page..."	“……词底下的词，页底下的页……”
+"...nine doors, none of them mine..."	“……九扇门，没有一扇是我的……”
+"...salt, vellum, a name I never wrote..."	“……盐，犊皮纸，一个我从没写下的名字……”
+"...the shelf is longer than the hall, longer than the hall..."	“……书架比大厅还长，比大厅还长……”
+"...what was sealed will be read aloud before the year turns..."	“……封存之物，将在岁末之前被高声念出……”
+"...the one who closed my eyes will not close their own in peace..."	“……合上我双眼的人，自己不得安然瞑目……”
+"...three will go down the stair, and two will come back..."	“……三人走下台阶，回来的只有两人……”
+"...the library remembers every hand that tore a page..."	“……书库记得每一只撕过书页的手……”
 Your sigils are put out.	你的光之符文熄灭着。
 
 # ---- 队友升级 ----
@@ -2557,14 +2597,10 @@ MODULE EDITOR	模组编辑器
 Undo	撤销
 Redo	重做
 Filter by name	按名称筛选
-Right drag: turn   Middle drag or W A S D: move   Wheel: zoom   F: whole area	右键拖动：旋转   中键拖动或 W A S D：移动   滚轮：缩放   F：看全区域
 Field	字段
 Field value	值
-Text check	文字检查
-Type text to see how this module would store it	输入文字，看这个模组会怎么保存它
 Opening the module…	正在打开模组…
 The module could not be opened: {0}	打不开这个模组：{0}
-Read-only preview	只读预览
 Text: {0}	文字编码：{0}
 uncertain	未确定
 {0} areas	{0} 个区域
@@ -2578,16 +2614,1520 @@ Resources ({0})	资源（{0}）
 … {0} more: narrow them with the filter	… 还有 {0} 项：用筛选缩小范围
 Building {0}…	正在搭建 {0}…
 The area could not be shown: {0}	显示不了这个区域：{0}
-{0}: {1} × {2} tiles, tileset {3}. Placeables and doors are shown; creatures, items and markers come with editing.	{0}：{1} × {2} 格，地形集 {3}。目前显示可放置物与门；生物、物品与标记点等编辑功能做好时一起加上。
 {0}  ·  {1} bytes	{0}  ·  {1} 字节
 This resource is not field data; its own editor comes in a later stage.	这个资源不是字段数据，专用的编辑界面在后面的阶段做。
 This resource could not be read: {0}	读不了这个资源：{0}
 language {0}	语言 {0}
-New text in this module is stored as {0}.	这个模组里新写的文字按 {0} 保存。
 {0} characters, {1} bytes as {2}.	{0} 个字符，按 {2} 保存是 {1} 字节。
-{0} cannot hold this text; the editor would ask before changing the module's encoding.	{0} 存不下这段文字；编辑器会先问你，再决定要不要改模组的编码。
 Work light	工作灯
 A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
+Module editor	模组编辑器
+Choose a module to edit	选择要编辑的模组
+The game's own modules open to look at only; yours can be changed and saved	游戏自带的模组只能查看；你自己的模组可以修改并保存
+Objects in this area	这个区域里的对象
+Click: pick   Drag a marker: move it   Right drag: turn   Middle drag or W A S D: pan   Wheel: zoom   F: whole area	左键：选标记   拖动标记：移动物件   右键拖动：旋转   中键拖动或 W A S D：平移   滚轮：缩放   F：看全区域
+Doors	门
+Encounter	遭遇
+Sound	声音
+Waypoint	路点
+Read only	只读
+This file is opened to look at only: it is one of the game's own modules, or the system marks it read-only.	这个文件只能看、不能改：它是游戏自带的模组，或者系统把它标成了只读。
+Unsaved changes	有改动未保存
+The encoding new and changed text is written in. Click to choose another.	新写的和改过的文字按这个编码保存。点一下可以换。
+File name not plain Latin	文件名含非英文字符
+Module files named with other than plain Latin letters have been seen to fail to save in play. Renaming the file avoids it.	文件名里有英文字母以外的字符的模组，出现过游戏中存不了档的情况。把文件改个名字就能避开。
+{0}: {1} × {2} tiles, tileset {3}. {4} objects are marked; click a marker to see its fields.	{0}：{1} × {2} 格，地形集 {3}。标出了 {4} 个对象；点标记可以看它的字段。
+No objects are placed in this area.	这个区域里没有摆放任何对象。
+The module's resources are not open.	模组的资源没有打开。
+The area could not be read.	读不了这个区域。
+Edit field	修改字段
+Language	语言
+Talk-table entry	对话表条目
+none	无
+The language number of the text below: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish, 5 Polish, 128 Korean, 129 Traditional Chinese, 130 Simplified Chinese, 131 Japanese. Odd numbers are the feminine form.	下面这段文字的语言编号：0 英语，1 法语，2 德语，3 意大利语，4 西班牙语，5 波兰语，128 韩语，129 繁体中文，130 简体中文，131 日语。奇数是女性称呼用的版本。
+The talk-table entry shown when the field has no text of its own. Empty for none.	这个字段自己没有文字时，显示对话表里的这一条。留空表示不用。
+Puts back what the field holds now.	把输入框改回字段现在的值。
+This file is opened to look at only.	这个文件只能看、不能改。
+Choose a field above to change it.	在上面选一个字段来修改。
+Not a language number.	这不是语言编号。
+Enter applies.	按 Enter 应用。
+Ctrl+Enter applies.	按 Ctrl+Enter 应用。
+{0} cannot hold this text; applying asks which encoding to write it in.	{0} 存不下这段文字；应用时会问你要按哪种编码保存。
+{0} cannot hold this text. Choose the encoding to write new text in, or cancel and change the text. Text already in the module is never converted; a module that mixes encodings may show some of its text wrongly in the original game.	{0} 存不下这段文字。请选新文字要用的编码，或者取消后改一改文字。模组里已有的文字不会被转换；编码混用的模组，在原版游戏里可能有一部分文字显示不对。
+Nothing to apply: the field already holds this.	没有要应用的：字段里已经是这个值。
+Changed {0}. Not saved yet.	已修改 {0}，还没有保存。
+New and changed text is written in one encoding. This module's existing text counts UTF-8 {0}, GBK {1}, Big5 {2}, either Chinese code page {3}, Western {4}. Now writing: {5}. Text already in the module is never converted.	新写的和改过的文字统一按一种编码保存。这个模组现有的文字：UTF-8 {0} 条，GBK {1} 条，Big5 {2} 条，GBK 与 Big5 都说得通的 {3} 条，西文 {4} 条。现在用的是：{5}。模组里已有的文字不会被转换。
+Text encoding	文字编码
+Change field value	修改字段值
+Not a number.	这不是数字。
+Not a whole number from {0} to {1}.	要填 {0} 到 {1} 之间的整数。
+Resource names use plain Latin letters, digits and underscores.	资源名只能用英文字母、数字和下划线。
+Resource names are at most 16 characters; this is {0}.	资源名最多 16 个字符，现在是 {0} 个。
+This kind of field is not edited as text.	这种字段不能当文字来改。
+Not a talk-table entry number.	这不是对话表条目编号。
+Saving	正在保存
+Writing the module, then reading it back to check every resource…	正在写入模组，写完会读回来逐个资源核对…
+Saved: {0} resources changed. The file as it was before is kept at {1}	已保存：改动了 {0} 个资源。保存前的文件备份在 {1}
+Saved: {0} resources changed.	已保存：改动了 {0} 个资源。
+Not saved: {0}	没有保存：{0}
+What was written is left at {0}	已写出的文件留在 {0}
+Not saved	没有保存
+The module file is as it was. Your changes are still here; you can try again.	模组文件保持原样。你的改动还在，可以再试一次。
+This module has changes that are not saved. Leaving without saving loses them.	这个模组有改动还没保存。不保存就离开，这些改动会丢失。
+Discard changes	放弃改动
+The file was changed by another program since it was opened.	打开之后，这个文件被别的程序改过了。
+The file is in use by another program or cannot be written.	这个文件正被别的程序使用，或者无法写入。
+The file was removed since it was opened.	打开之后，这个文件被移走或删除了。
+Add waypoint	新增路标
+Place blueprint	放置蓝图
+Duplicate	复制
+Duplicate entry	复制项目
+Remove entry	移除项目
+Puts a new waypoint on the ground in the middle of the view.	在视野中央的地面上放一个新路标。
+A copy of the selected object beside it. Ctrl+D	在选中物件旁边放一个副本。Ctrl+D
+Takes the selected object out of the area. Undo brings it back. Delete	把选中的物件从区域里拿掉，撤销可以拿回来。Delete
+Turns the selected object 15 degrees counter-clockwise. Q	把选中的物件逆时针转 15 度。Q
+Turns the selected object 15 degrees clockwise. E	把选中的物件顺时针转 15 度。E
+Adds a copy of the selected list entry right after it.	在选中的清单项目后面加一个副本。
+Takes the selected entry out of its list. Undo brings it back.	把选中的项目从清单里拿掉，撤销可以拿回来。
+Added waypoint {0}. Drag its marker to where it belongs. Not saved yet.	已新增路标 {0}。把它的标记拖到该放的位置。尚未保存。
+Placed {0}. Drag its marker to where it belongs. Not saved yet.	已放置 {0}。把它的标记拖到该放的位置。尚未保存。
+Duplicated: the copy is selected, one metre east of the original. Not saved yet.	已复制：副本已选中，在原物件东边一米处。尚未保存。
+Deleted {0}. Undo brings it back. Not saved yet.	已删除 {0}，撤销可以拿回来。尚未保存。
+Now facing {0} degrees. Not saved yet.	现在朝向 {0} 度。尚未保存。
+Moving to {0}, {1}, {2}. Release to put it there; Esc leaves it where it was.	移动到 {0}, {1}, {2}。放开鼠标就放在这里；按 Esc 留在原处。
+Moved to {0}, {1}, {2}. Not saved yet.	已移动到 {0}, {1}, {2}。尚未保存。
+Left where it was.	留在原处。
+Added a copy to {0}. Not saved yet.	已在 {0} 里加了一个副本。尚未保存。
+Removed an entry from {0}. Undo brings it back. Not saved yet.	已从 {0} 移除一个项目，撤销可以拿回来。尚未保存。
+Move object	移动物件
+Turn object	旋转物件
+Delete object	删除物件
+Duplicate object	复制物件
+Duplicate list entry	复制清单项目
+Remove list entry	移除清单项目
+Layers	图层
+Choose which kinds of object show in the view: their markers, outlines and models. Hidden kinds cannot be picked.	选择哪些种类的对象要在画面上显示：标记、外框和模型。隐藏的种类点不到。
+Blueprints	蓝图
+In this module ({0})	本模组（{0}）
+Game ({0})	游戏内建（{0}）
+Game, not in its palette ({0})	游戏内建、不在面板分类里（{0}）
+No blueprints of this kind.	没有这一种蓝图。
+A blueprint of this module. Double-click, or drag it into the view, to place it.	本模组的蓝图。双击，或拖进画面，就会放进区域。
+A blueprint of the game. Double-click, or drag it into the view, to place it.	游戏内建的蓝图。双击，或拖进画面，就会放进区域。
+A blueprint of the game: it is not in the module file. Placed in the area, it becomes an object of the module, and its fields can then be changed.	这是游戏内建的蓝图，不在模组文件里。放进区域之后它就是模组里的对象，那时可以改它的字段。
+Chosen: {0}. Double-click it, drag it into the view, or press Place blueprint.	已选：{0}。双击它、把它拖进画面，或按“放置蓝图”。
+Puts the chosen blueprint into the area, in the middle of the view. Choose one under Blueprints; a double click there, or dragging it into the view, places it too.	把选中的蓝图放进区域，位置在视野中央。先在“蓝图”里选一个；在那里双击，或把它拖进画面，也会放置。
+Placed {0} with a square outline. Drag its corners, or press Draw outline to draw it anew. Not saved yet.	已放置 {0}，外框先是一个方形。可以拖它的角，或按“画外框”重新画。尚未保存。
+Draw outline	画外框
+Finish outline	完成外框
+Add corner	加一个角
+Remove corner	移除这个角
+Draws the selected trigger's or encounter's outline anew: click its corners on the ground in order, then Enter or a double click. Esc gives it up.	重新画选中的触发区或遭遇的外框：依次在地面上点出各个角，再按 Enter 或双击。Esc 放弃。
+Adds a corner to the outline, halfway to the next one after the chosen corner.	在选中的角和下一个角的正中间加一个角。
+Takes the chosen corner out of the outline. An outline keeps at least three.	把选中的角从外框里拿掉。外框至少保留三个角。
+Added a corner halfway to the next one. Drag it to where it belongs. Not saved yet.	已在到下一个角的中点加了一个角。把它拖到该在的位置。尚未保存。
+Removed the corner. Undo brings it back. Not saved yet.	已移除这个角。撤销可以恢复。尚未保存。
+Corner {0} to {1}, {2}, {3}. Release to put it there; Esc leaves it where it was.	第 {0} 个角移到 {1}, {2}, {3}。放开鼠标就放在那里；Esc 留在原处。
+Corner {0} of {1} is chosen. Drag it, or use Add corner and Remove corner.	已选第 {0} 个角（共 {1} 个）。可以拖动它，或用“加一个角”“移除这个角”。
+Corner {0} moved to {1}, {2}, {3}. Not saved yet.	第 {0} 个角已移到 {1}, {2}, {3}。尚未保存。
+Drawing an outline: click its corners on the ground in order. Enter or a double click finishes, Backspace takes the last corner back, Esc gives it up.	正在画外框：依次在地面上点出各个角。Enter 或双击完成，Backspace 退回上一个角，Esc 放弃。
+The outline was left as it was.	外框保持原样。
+{0} corners so far. Enter or a double click finishes; Backspace takes the last one back.	已有 {0} 个角。Enter 或双击完成；Backspace 退回上一个。
+An outline needs at least three corners; {0} so far. Esc gives it up.	外框至少要三个角，现在有 {0} 个。Esc 放弃。
+The outline now has {0} corners. Not saved yet.	外框现在有 {0} 个角。尚未保存。
+Move outline point	移动外框的角
+Add outline point	加外框的角
+Remove outline point	移除外框的角
+Paint the area's ground: terrain, height, roads and walls, features. While on, clicks in the view paint; objects are not picked.	画区域的地面：地形、高低、道路与墙、地物。开着的时候，在视图里点击是画地面，不会选中物件。
+Ground brushes	地面笔刷
+Turn feature	转地物
+Turns the feature to be placed a quarter turn. Q and E	把要放的地物转四分之一圈。Q 和 E
+Ground painting is off: clicks pick objects again.	已关闭画地面：点击又是选物件了。
+This area's ground cannot be painted: its tileset or its tile list could not be read.	这个区域的地面没法画：读不到它的地形集或地块表。
+This module is opened to look at only: the brushes show where they would act, but change nothing.	这个模组只能查看：笔刷会标出要画的位置，但不会改动任何东西。
+Choose a brush on the left, then click or drag in the view. Every drag is one change; Ctrl+Z takes it back.	先在左边选一支笔刷，再到视图里点击或拖动。每拖一次算一次改动，Ctrl+Z 可以撤销。
+No tileset could be read for this area.	读不到这个区域的地形集。
+Terrain ({0})	地形（{0}）
+Height	高低
+Raise ground	升高
+Lower ground	降低
+Along edges ({0})	沿地块边（{0}）
+Remove from edge	从边上移除
+Tiles	地块
+Another tile for the same ground	同样地面换一块地块
+Features ({0})	地物（{0}）
+No brush is chosen.	还没选笔刷。
+{0}: click or drag over the corners where tiles meet. The tiles around each corner change to show it.	{0}：在地块相接的角上点击或拖动。每个角周围的地块会跟着换成这种地形。
+Raise: each click lifts the corner under the pointer one level.	升高：每点一下，指针下的角升高一级。
+Lower: each click lowers the corner under the pointer one level.	降低：每点一下，指针下的角降低一级。
+Remove: click or drag along tile edges to take away what crosses them.	移除：沿地块的边点击或拖动，拿掉穿过这条边的东西。
+{0}: click or drag along tile edges; it runs across each edge marked.	{0}：沿地块的边点击或拖动；它会穿过每一条标出的边。
+Each click gives the tile under the pointer another look, where the tileset has more than one for the same ground.	每点一下，指针下的地块换一个样子（地形集里同样地面有不止一块时）。
+{0}: click to place it with its lower left tile under the pointer. The ground around changes to meet it.	{0}：点击放下，它左下角的地块落在指针下。周围的地面会跟着接上。
+The feature is turned {0} degrees.	地物已转 {0} 度。
+Choose a brush on the left first.	请先在左边选一支笔刷。
+This module is opened to look at only.	这个模组只能查看。
+This tileset has no tiles that would show that here.	这个地形集没有能在这里拼出这种地面的地块。
+{0} tiles change. Release to keep it; Esc gives it up.	会改动 {0} 块地块。松开鼠标保留；Esc 放弃。
+The feature does not fit inside the area there.	地物放在那里会超出区域。
+The tileset has no other tile for this ground.	地形集里这种地面没有别的地块可换。
+The ground there is already so: nothing changed.	那里的地面本来就是这样：没有改动。
+Ground painted: {0} tiles changed. Not saved yet.	已画地面：改动了 {0} 块地块。尚未保存。
+Left as it was.	保持原样。
+Paint ground	画地面
+Add spawn point	加出生点
+Remove spawn point	移除出生点
+Gives the selected encounter another place for its creatures to appear, in the middle of the view. Drag its cone to where it belongs.	给选中的遭遇再加一个生物出现的位置，放在画面正中。把它的锥形标记拖到该在的地方。
+Takes the chosen spawn point out of the encounter. With none left, its creatures appear inside the outline.	把选中的出生点从遭遇里拿掉。一个都不剩时，生物会出现在外框之内。
+Added spawn point {0} in the middle of the view. Drag its cone to where it belongs. Not saved yet.	已在画面正中加上第 {0} 个出生点。把它的锥形标记拖到该在的地方。尚未保存。
+Removed the spawn point. Undo brings it back. Not saved yet.	已移除这个出生点。撤销可以拿回来。尚未保存。
+Spawn point {0} to {1}, {2}, {3}. Release to put it there; Esc leaves it where it was.	第 {0} 个出生点移到 {1}、{2}、{3}。放开鼠标就定在那里；按 Esc 留在原处。
+Spawn point {0} of {1} is chosen. Drag it, or use Remove spawn point.	已选第 {0} 个出生点（共 {1} 个）。可以拖动它，或用“移除出生点”。
+Spawn point {0} moved to {1}, {2}, {3}. Not saved yet.	第 {0} 个出生点已移到 {1}、{2}、{3}。尚未保存。
+Move spawn point	移动出生点
+Copy to module	复制到模组
+Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way.	把选中的游戏内建蓝图复制成这个模组自己的蓝图，换一个新名字；之后可以改它的字段，从它放出来的物件都以改过的样子开始。
+Copied {0} into the module as {1}. It is under Blueprints, In this module; change its fields here. Not saved yet.	已把 {0} 复制进模组，名为 {1}。它在“蓝图”的“本模组”之下；可以在这里改它的字段。尚未保存。
+This blueprint is no longer in the module.	这个蓝图已经不在模组里了。
+Copy blueprint to module	把蓝图复制到模组
+New area…	新建区域…
+Resize area…	调整区域大小…
+Adds an area of plain ground to the module: you choose its name, its tileset and its size.	给模组加一个平地区域：名称、地形集和大小由你定。
+Adds tiles to the sides of the shown area, or takes them away. Objects stay on the ground they stand on.	在当前区域的四边加地块或减地块。物件仍然站在原来的那块地上。
+No tileset could be read: an area cannot be made.	读不到任何地形集，无法新建区域。
+New area	新建区域
+Create	创建
+As players see it	玩家看到的名称
+File name	文件名
+Made from the name when left empty	留空时由名称生成
+Tileset	地形集
+Width (tiles)	宽（地块数）
+Height (tiles)	高（地块数）
+{0} × {1} tiles of plain ground, each 10 metres along a side. The file name takes letters without accents, digits and the underscore, 16 at most.	{0} × {1} 块平地，每块边长 10 米。文件名只能用不带重音的英文字母、数字和下划线，最多 16 个字符。
+The module cannot be changed now.	现在不能改动这个模组。
+This tileset could not be read.	这个地形集读不出来。
+Give the area a name.	请给区域起个名称。
+The file name takes letters without accents, digits and the underscore only.	文件名只能用不带重音的英文字母、数字和下划线。
+Area {0} added: {1} × {2} tiles. Not saved yet.	已新建区域 {0}：{1} × {2} 块地。尚未保存。
+This area's size cannot be changed: its tileset could not be read.	无法调整这个区域的大小：它的地形集读不出来。
+This area's size cannot be changed: its tile list could not be read.	无法调整这个区域的大小：它的地块列表读不出来。
+Resize area	调整区域大小
+Resize	调整
+Tiles added at the west side	西边增加的地块数
+Tiles added at the east side	东边增加的地块数
+Tiles added at the south side	南边增加的地块数
+Tiles added at the north side	北边增加的地块数
+Now {0} × {1} tiles; it would be {2} × {3}. A number below zero takes tiles away. An area is 1 to 32 tiles along a side.	现在是 {0} × {1} 块地，调整后是 {2} × {3}。填负数是减地块。区域每边 1 到 32 块。
+The area is now {0} × {1} tiles: {2} tiles are new, {3} changed to join them. Not saved yet.	区域现在是 {0} × {1} 块地：新增 {2} 块，另有 {3} 块为了衔接而改动。尚未保存。
+{0} objects are now outside the area; they were kept where they are.	有 {0} 个物件现在落在区域之外，位置没有改动。
+This area's tile list could not be read.	这个区域的地块列表读不出来。
+The size is the same as before: nothing changed.	大小和原来一样，没有改动。
+An area is at least one tile wide and one tile deep.	区域的宽和高至少各 1 块地。
+An area is at most 32 tiles along a side.	区域每边最多 32 块地。
+This tileset has no tiles that join the new ground to the ground at that side.	这个地形集里没有能把新地面和那一边原有地面接起来的地块。
+This module has no module.ifo: an area cannot be added to it.	这个模组没有 module.ifo，无法加入区域。
+This module's module.ifo could not be read: an area cannot be added to it.	这个模组的 module.ifo 读不出来，无法加入区域。
+This tileset has no tiles for a plain ground: an area cannot be made of it.	这个地形集没有可以铺成平地的地块，无法用它新建区域。
+The name has characters this module's text encoding cannot hold.	名称里有这个模组的文字编码存不了的字符。
+SCRIPT	脚本
+Check	检查
+Back to the area	回到区域
+F7. Compiles the text as it is typed and says what the compiler found. Nothing is stored.	F7。把现在输入的文本编译一遍，告诉你编译器发现了什么。不会存入任何东西。
+Ctrl+Enter. Puts the text into the module and compiles it; scripts that include this one are compiled again. The module file is written by Save.	Ctrl+Enter。把文本存入模组并编译；包含这个脚本的其他脚本会重新编译。模组文件要按“保存”才会写入。
+Shows the area again. What is typed here is kept until it is stored or the editor is left.	重新显示区域。这里输入的内容会保留，直到存入或离开编辑器。
+New script…	新建脚本…
+Adds a script to the module: one an event runs, one a conversation asks, or a file of functions for other scripts.	给模组加一个脚本：事件执行的、对话用来判断条件的，或给其他脚本包含的函数文件。
+Scripts ({0})	脚本（{0}）
+The module has no source for the script {0}.	模组里没有脚本 {0} 的源码。
+Script source; the module has its compiled file.	脚本源码；模组里有它的编译文件。
+Script source; the module has no compiled file for it.	脚本源码；模组里没有它的编译文件。
+Changed here, not stored in the module yet	这里改过，还没存入模组
+As stored in the module	与模组里存的一致
+The game's nwscript.nss could not be read, so nothing can be compiled.	读不到游戏的 nwscript.nss，无法编译。
+{0} compiles: {1} bytes of compiled script. Nothing was stored.	{0} 编译通过：编译结果 {1} 字节。没有存入任何东西。
+{0} has no main() or StartingConditional(): a file of functions for other scripts, checked when they are compiled.	{0} 没有 main() 也没有 StartingConditional()：它是给其他脚本包含的函数文件，在那些脚本编译时一并检查。
+{0} does not compile: {1}	{0} 编译不过：{1}
+This text has characters the module's text encoding cannot hold; choose another encoding at the top, or take them out.	文本里有这个模组的文字编码放不下的字符；请在上方换一种编码，或把这些字符删掉。
+Stored {0} and compiled it: {1} bytes.	已存入 {0} 并编译：{1} 字节。
+Stored {0}. It has no main() or StartingConditional(), so it is not compiled by itself.	已存入 {0}。它没有 main() 也没有 StartingConditional()，所以不单独编译。
+Stored {0}, but it does not compile: {1}. Its compiled file is as it was.	已存入 {0}，但编译不过：{1}。它的编译文件保持原样。
+{0} scripts include it: too many to compile again here.	有 {0} 个脚本包含它：太多了，这里不逐个重新编译。
+{0} scripts that include it were compiled again.	包含它的 {0} 个脚本已重新编译。
+{0} of them do not compile; they are listed under the text.	其中 {0} 个编译不过，列在文本下方。
+Not saved yet.	尚未保存。
+Nothing in the module changed.	模组里没有任何改动。
+{0} is not a script of this module; it comes from the game or a hak file.	{0} 不是这个模组的脚本；它来自游戏本体或 hak 文件。
+New script	新建脚本
+Letters, digits and the underscore, 16 at most	英文字母、数字和下划线，最多 16 个
+Starts as	初始内容
+Run by an event: void main()	由事件执行：void main()
+Asked by a conversation: int StartingConditional()	由对话判断条件：int StartingConditional()
+Functions for other scripts to include	给其他脚本包含的函数
+The name is what events, conversations and #include lines call the script by.	事件、对话和 #include 行都用这个名字来指这个脚本。
+Script {0} added. Not saved yet.	已添加脚本 {0}。尚未保存。
+This script is no longer in the module.	这个脚本已不在模组里。
+Give the script a file name.	请给脚本起一个文件名。
+The file name takes letters without accents, digits and the underscore only, 16 at most.	文件名只能用不带重音的小写英文字母、数字和下划线，最多 16 个。
+The module already has a script of this name.	模组里已经有同名的脚本。
+Store script	存入脚本
+Store in module	存入模组
+Copy area…	复制区域…
+Delete area	删除区域
+Copy area	复制区域
+Adds a second area like the shown one: its ground, its light and every object in it, under a new name.	在模组里加一个和当前区域一样的区域：地面、光照和里面的所有对象都照搬，用新的名称。
+Takes the shown area out of the module, with everything in it. Undo brings it back.	把当前区域连同里面的所有东西从模组里拿掉。撤销可以拿回来。
+{0} (copy)	{0}（副本）
+Made from this area's file name when left empty	留空则由这个区域的文件名生成
+A second area like {0} as it is now: {1} × {2} tiles and {3} objects. The objects keep their tags.	照 {0} 现在的样子再做一个区域：{1} × {2} 格、{3} 个对象。对象的标签不变。
+Area {0} copied as {1}. Not saved yet.	已把区域 {0} 复制为 {1}。尚未保存。
+Area {0} deleted with its {1} objects; Undo brings it back. Not saved yet.	已删除区域 {0} 和里面的 {1} 个对象；撤销可以拿回来。尚未保存。
+This module has no module.ifo: an area cannot be taken out of it.	这个模组没有 module.ifo：不能从里面删除区域。
+This module's module.ifo could not be read: an area cannot be taken out of it.	这个模组的 module.ifo 读不出来：不能从里面删除区域。
+The module has no such area.	模组里没有这个区域。
+The module starts in this area: it cannot be deleted. Give module.ifo another Mod_Entry_Area first.	模组从这个区域开始：不能删除。请先把 module.ifo 的 Mod_Entry_Area 改成别的区域。
+This is the module's only area: it cannot be deleted.	这是模组唯一的区域：不能删除。
+This area's files could not be read: it cannot be copied.	这个区域的文件读不出来：不能复制。
+Copy	复制
+{0} objects went up or down with the ground under them.	{0} 个对象跟着脚下的地面升高或降低了。
+Delete script	删除脚本
+Takes this script out of the module, source and compiled file. Undo brings it back.	把这个脚本的源码和编译文件从模组里拿掉。撤销可以拿回来。
+Find	查找
+Ctrl+F to find, Ctrl+H to replace, F3 for the next one.	Ctrl+F 查找，Ctrl+H 替换，F3 找下一个。
+Replace with	替换为
+Find next	下一个
+Replace	替换
+Replace all	全部替换
+{0} found	{0} 处
+"{0}" is not in this script.	这个脚本里没有“{0}”。
+{0} places replaced in {1}. Not stored in the module yet.	已在 {1} 里替换 {0} 处。尚未存入模组。
+Script {0} deleted; Undo brings it back. Not saved yet.	已删除脚本 {0}；撤销可以拿回来。尚未保存。
+{0} scripts include it and will not compile without it.	有 {0} 个脚本包含它，少了它就编译不过。
+Open script	打开脚本
+CONVERSATION	对话
+Delete conversation	删除对话
+Takes this conversation out of the module. Undo brings it back.	把这个对话从模组里拿掉。撤销可以拿回来。
+Shows the area again.	回到区域。
+Add line	加一句
+Adds a line under the chosen one: an answer of the player under a creature's line, a creature's line under an answer or at the start.	在选中的这句底下加一句：生物说的话底下加玩家的回答，回答底下或开头加生物说的话。
+Delete line	删除这句
+Delete. Takes the chosen line away with the lines under it. A line that a link elsewhere still shows moves to that link.	Delete 键。删掉选中的这句和它底下的句子。别处还有链接指着的句子，会搬到那个链接的位置。
+Move up	上移
+Alt+Up. The game offers lines in the order shown; of a creature's lines it says the first whose condition holds.	Alt+上。游戏照这里的顺序列出句子；生物的话会说第一句条件成立的。
+Move down	下移
+Alt+Down.	Alt+下。
+Mark for a link	标记为链接目标
+Remembers the chosen line, to link to it from another place.	记住选中的这句，之后可以从别处链接到它。
+Link marked here	在这里链接到标记
+Under the chosen line, adds a link to the marked one: the conversation goes on there. A creature's line links to an answer, an answer to a creature's line.	在选中的这句底下加一个指向标记句的链接：对话会从那里接下去。生物的话链接到回答，回答链接到生物的话。
+Go to its place	到它本来的位置
+A link shows a line that has its place elsewhere; this chooses it there.	链接显示的是位置在别处的句子；按这个会选中它本来的位置。
+Speaker	说话者
+The tag of the creature that says the line; empty for the one the conversation belongs to.	说这句话的生物的标签；留空就是这个对话的主人。
+Shown when	出现条件
+A script that answers whether this line shows here; empty: always. It belongs to this place, so a link has its own.	决定这句在这里出不出现的脚本；留空就是总是出现。它属于这个位置，所以链接有自己的条件。
+Runs	执行脚本
+A script run when the line is said or chosen; empty: none.	这句被说出或被选中时执行的脚本；留空就是没有。
+Ctrl+Enter in the text, Enter in the boxes.	在文字里按 Ctrl+Enter，在小格里按 Enter。
+New conversation…	新建对话…
+Adds an empty conversation to the module, to give to a creature, a door or a placeable.	给模组加一个空对话，之后可以交给生物、门或可放置物。
+Conversations ({0})	对话（{0}）
+The module has no conversation named {0}.	模组里没有叫 {0} 的对话。
+Start of the conversation	对话开头
+{0} lines of creatures, {1} answers of the player	生物的话 {0} 句，玩家的回答 {1} 句
+only the first {0} rows are shown	只显示前 {0} 行
+(points at a line the file does not have)	（指向文件里没有的句子）
+(no text: the conversation ends or goes on without words)	（没有文字：对话结束，或不说话接下去）
+(no text: goes on without a choice)	（没有文字：不用选择直接接下去）
+NPC	NPC
+when {0}	条件 {0}
+runs {0}	执行 {0}
+Choose a line above to change it, or add one.	在上面选一句来修改，或加一句。
+A link: the text is changed at the line's own place.	这是链接：文字要到这句本来的位置去改。
+the whole conversation	整个对话
+creature's line {0}	生物的话 {0}
+answer {0}	回答 {0}
+A creature's line added. Type its text below. Not saved yet.	已加一句生物的话。在下面输入文字。尚未保存。
+An answer of the player added. Type its text below. Not saved yet.	已加一句玩家的回答。在下面输入文字。尚未保存。
+Link deleted; the line stays at its own place. Not saved yet.	已删除链接；句子还在它本来的位置。尚未保存。
+The line left this place; a link elsewhere still shows it and is its place now. Not saved yet.	这句离开了这个位置；别处还有链接指着它，那里现在是它的位置。尚未保存。
+{0} lines deleted; Undo brings them back. Not saved yet.	已删除 {0} 句；撤销可以拿回来。尚未保存。
+Marked. Choose an answer of the player and press "Link marked here".	已标记。选一句玩家的回答，再按“在这里链接到标记”。
+Marked. Choose a creature's line and press "Link marked here".	已标记。选一句生物的话，再按“在这里链接到标记”。
+Link added: the conversation goes on at the marked line. Not saved yet.	已加链接：对话会从标记的那句接下去。尚未保存。
+"{0}" is not a script name: letters without accents, digits and the underscore, 16 at most.	“{0}”不能当脚本名：只能用不带重音的字母、数字和下划线，最多 16 个。
+Nothing to apply: the line already holds this.	没有要应用的：这句已经是这样了。
+Line changed. Not saved yet.	已修改这句。尚未保存。
+New conversation	新建对话
+The name is what a creature's, a door's or a placeable's Conversation field calls it by.	生物、门或可放置物的 Conversation 字段就是用这个名字找它。
+Give the conversation a file name.	请给对话一个文件名。
+The module already has a conversation of this name.	模组里已经有这个名字的对话。
+Conversation {0} added. Not saved yet.	已新增对话 {0}。尚未保存。
+Conversation {0} deleted; Undo brings it back. Not saved yet.	已删除对话 {0}；撤销可以拿回来。尚未保存。
+This conversation is no longer in the module.	这个对话已经不在模组里了。
+Open conversation	打开对话
+Shows the script or the conversation this field names, to read and change it.	打开这个字段指的脚本或对话来看和改。
+Change line	修改对话句子
+Delete link	删除链接
+Move line	移动对话句子
+Link line	链接对话句子
+"{0}" is in none of the module's scripts.	模组的脚本里都没有“{0}”。
+"{0}" is not in this conversation.	这段对话里没有“{0}”。
+"{0}" is on {1} lines of {2} scripts.	“{0}”出现在 {2} 个脚本的 {1} 行里。
+(no name)	（未命名）
+(no text)	（无文字）
+Add entry	添加条目
+Add journal entry	添加日志条目
+Add quest	添加任务
+Adds a quest: a heading in the player's journal, with a tag that scripts and conversations call it by.	添加一个任务：玩家日志里的一个标题，带有脚本和对话用来指代它的标签。
+Alt+Up.	Alt+上。
+Another entry of this quest already has the number {0}.	这个任务已有另一个条目用了编号 {0}。
+Another quest already has the tag {0}.	已有另一个任务用了标签 {0}。
+At this entry the quest moves to the finished quests of the player's journal.	到这个条目时，任务会移到玩家日志的已完成任务里。
+Change journal	修改日志
+Choose a quest or an entry above to change it, or add a quest.	在上面选一个任务或条目来修改，或者添加任务。
+Copy branch	复制分支
+Ctrl+C. Remembers the chosen line with the lines under it, to paste here or in another conversation.	Ctrl+C。记住选中的句子和它下面的句子，可以贴到这段或别的对话里。
+Ctrl+V. Puts the copied lines under the chosen line as new lines: a creature's line under an answer or at the start, an answer under a creature's line.	Ctrl+V。把复制的句子作为新句子放到选中的句子下面：生物的话放在回答下面或开头，回答放在生物的话下面。
+Delete journal entry	删除日志条目
+Delete quest	删除任务
+Delete. Takes out the chosen entry, or the chosen quest with its entries.	Delete。删掉选中的条目，或选中的任务连同它的条目。
+Ends the quest	结束任务
+Entry added. Type its text below. Not saved yet.	已添加条目。在下面输入它的文字。尚未保存。
+Entry changed. Not saved yet.	条目已修改。尚未保存。
+Entry deleted; Undo brings it back. Not saved yet.	条目已删除；撤销可以恢复。尚未保存。
+Events and conversations of the module that name the script follow, and so do the #include lines of its other scripts. A name a script builds as text, as for ExecuteScript, is not found: look for it with "In all scripts".	模组里指名这个脚本的事件和对话会跟着改，其他脚本的 #include 行也会。脚本用文字拼出来的名字（例如给 ExecuteScript 用的）找不到：请用“所有脚本”查找。
+Experience the quest is worth; scripts read it with GetJournalQuestExperience.	任务值多少经验；脚本用 GetJournalQuestExperience 读取。
+F3, or Enter in the box. Ctrl+F puts the caret in the box.	F3，或在框里按 Enter。Ctrl+F 把光标放进框里。
+Find in the lines: text, speaker or script	在句子里查找：文字、说话者或脚本
+Find previous	上一个
+Give the quest a tag: scripts and conversations call it by that.	请给任务一个标签：脚本和对话靠它指代任务。
+Gives the script another name. The events and conversations of the module that name it, and the #include lines of its other scripts, follow.	给脚本改名。模组里指名它的事件和对话，以及其他脚本的 #include 行，会跟着改。
+In all scripts	所有脚本
+Insert. Adds an entry to the chosen quest: the text the journal shows when the quest stands at the entry's number.	Insert。给选中的任务添加条目：任务处于该条目的编号时，日志显示的文字。
+JOURNAL	任务日志
+Journal…	任务日志…
+Lists every line of the module's scripts that has this text; a click on a line of the list goes there.	列出模组脚本里含有这段文字的每一行；点列表里的一行就跳到那里。
+Move in journal	在日志里移动
+New file name	新文件名
+Nothing to apply: the journal already holds this.	没有要应用的：日志里已经是这样。
+Number	编号
+Paste branch	粘贴分支
+Quest added. Type its name below and give it a tag. Not saved yet.	已添加任务。在下面输入名称并给它一个标签。尚未保存。
+Quest changed. Not saved yet.	任务已修改。尚未保存。
+Quest deleted with its {0} entries; Undo brings it back. Not saved yet.	任务连同它的 {0} 个条目已删除；撤销可以恢复。尚未保存。
+Rename	改名
+Rename script	脚本改名
+Rename…	改名…
+Script {0} is {1} now.	脚本 {0} 现在叫 {1}。
+Shift+F3.	Shift+F3。
+Shows the module's quests and the entries the player's journal has for each.	显示模组的任务，以及玩家日志里每个任务的条目。
+That is the name it has.	它现在就叫这个名字。
+The copied branch starts with a creature's line: it goes under an answer of the player or at the start.	复制的分支以生物的话开头：要放在玩家的回答下面或开头。
+The copied branch starts with an answer of the player: it goes under a creature's line.	复制的分支以玩家的回答开头：要放在生物的话下面。
+The first {0} are listed.	只列出前 {0} 行。
+The module has no journal yet; the first quest makes one.	模组还没有任务日志；添加第一个任务时会建立。
+The number scripts and conversations set the quest to, to show this entry. Each entry of a quest has its own.	脚本和对话把任务设成这个编号，就显示这个条目。同一任务的每个条目各有自己的编号。
+What scripts and conversations call the quest by, as in AddJournalQuestEntry and a conversation line's Quest.	脚本和对话用它指代任务，例如 AddJournalQuestEntry 和对话句子的 Quest。
+Where the quest stands among the others in the player's journal.	这个任务在玩家日志里排在其他任务的什么位置。
+XP	经验值
+ends the quest	结束任务
+quest {0}	任务 {0}
+quest {0}, entry {1}	任务 {0}，条目 {1}
+{0} fields in {1} resources and {2} #include lines follow.	{1} 个资源里的 {0} 个字段和 {2} 行 #include 跟着改了。
+{0} lines copied. Choose where they go and press "Paste branch".	已复制 {0} 句。选好要放的位置，再按“粘贴分支”。
+{0} lines pasted. Not saved yet.	已粘贴 {0} 句。尚未保存。
+{0} links to lines outside the branch are not part of the copy.	指向分支外句子的 {0} 个链接不在复制内容里。
+{0} quests, {1} entries	{0} 个任务，{1} 个条目
+{0} takes a whole number from 0 up; "{1}" is not one.	{0}要填 0 以上的整数；“{1}”不是。
+Tag	标签
+(none)	（无）
+A script run when the conversation comes to its end; empty: none.	对话正常结束时执行的脚本；留空：没有。
+A script run when the player leaves the conversation before its end; empty: none.	玩家中途离开对话时执行的脚本；留空：没有。
+Change conversation	修改对话
+Conversation changed. Not saved yet.	对话已修改。尚未保存。
+Enter in the boxes.	在框里按 Enter。
+Entry	条目
+No zoom	不拉近镜头
+Nothing to apply: the conversation already holds this.	没有要应用的：对话里已经是这样。
+Quest changed; {0} conversation lines in {1} conversations follow the new tag. Scripts that name the old one are not changed: look for it with "In all scripts". Not saved yet.	任务已修改；{1} 段对话里的 {0} 句跟着换成新标签。指名旧标签的脚本不会改：请用“所有脚本”查找。尚未保存。
+The camera stays where it is when the conversation starts.	对话开始时镜头留在原处。
+The entry of the quest the journal shows from this line on.	从这句起，日志显示该任务的这个条目。
+When it ends	结束时
+When it is broken off	中断时
+When the line is said or chosen, the player's journal gets this quest at the entry beside it. The quests are those of the module's journal.	说出或选中这句时，玩家日志会把这个任务设到旁边的条目。任务来自模组的任务日志。
+{0} (not in the journal)	{0}（日志里没有）
+journal {0} {1}	日志 {0} {1}
+# ---- 模组编辑器：第 10 期（任务用到哪里、对话标记预览、商店货物） ----
+Where used	哪里用到
+Lists the conversation lines that move the chosen quest on and the script lines that name its tag. A click on one shows it.	列出推进所选任务的对话句子，以及写有它标签的脚本行。点一下就显示那一处。
+Nothing in the module calls the quest {0}: no conversation line, and no script has "{0}".	模组里没有地方用到任务 {0}：没有对话句子，也没有脚本写着 "{0}"。
+The quest {0} is called by {1} conversation lines and on {2} script lines.	任务 {0} 被 {1} 句对话和 {2} 行脚本用到。
+This quest has no tag, so nothing can call it.	这个任务没有标签，所以没有东西能用到它。
+The line is no longer in {0}.	这句已经不在 {0} 里了。
+entry {0}	条目 {0}
+In the game	游戏里显示
+As a woman	当作女性
+Shows the line as said to a woman: <he/she>, <sir/madam> and the like take their second word.	显示对女性角色说这句的样子：<he/she>、<sir/madam> 这类标记取第二个词。
+The line with its tokens put in for a made-up player character. <CUSTOM…> tokens are set by scripts, so they show as they are.	把标记换成一个虚构玩家角色后的句子。<CUSTOM…> 标记由脚本设定，所以照原样显示。
+The game does not know {0} and shows it as written.	游戏不认识 {0}，会照写的样子显示。
+STORE	商店
+Store goods…	商店货物…
+Shows what the chosen store sells, page by page, and its prices. Choose a store in the area or a store blueprint first.	逐页显示所选商店卖的东西和它的价格。先在区域里选一间商店，或选一个商店蓝图。
+Add goods…	添加货物…
+Add goods	添加货物
+Remove goods	移除货物
+Change goods	修改货物
+Change store	修改商店
+Insert. Puts an item into the store by the name of its blueprint, from the module or from the game.	Insert。按蓝图名把一件物品放进商店，蓝图可以是模组的或游戏的。
+Delete. Takes the chosen item out of the store.	Delete。把选中的物品从商店拿掉。
+Never runs out	永不售罄
+never runs out	永不售罄
+The store keeps the chosen item however often it is bought; pressed again, it sells the one it has.	选中的物品不管被买多少次商店都还有；再按一次，就只卖现有的那一件。
+Armor	护甲
+Potions and scrolls	药水与卷轴
+Rings and amulets	戒指与护身符
+Page	页面
+Page {0}	第 {0} 页
+Item blueprint	物品蓝图
+the blueprint's name, as in the list of items	蓝图名，就是物品列表里的名字
+By the item's kind	按物品种类
+Stock	存货
+(no such item blueprint)	（没有这个物品蓝图）
+goods by the name of their blueprint	货物按蓝图名记录
+goods held as whole items	货物以完整物品记录
+Sells at %	卖价 %
+Buys at %	收购价 %
+Pays at most	最高收购价
+Identifies for	鉴定费
+Stolen at %	赃物收购价 %
+Black market	黑市
+What the store asks for an item, in percent of its worth.	商店卖一件物品的要价，占物品价值的百分比。
+What the store pays for an item, in percent of its worth.	商店收购一件物品的出价，占物品价值的百分比。
+The gold the store has to buy with; -1: it never runs out.	商店用来收购的金币；-1 表示用不完。
+The most the store pays for one item; -1: no limit.	商店收购一件物品最多付多少；-1 表示不设上限。
+What the store asks to identify an item; -1: it does not identify.	商店鉴定一件物品的收费；-1 表示不提供鉴定。
+What a black market pays for stolen items, in percent of their worth.	黑市收购赃物的出价，占物品价值的百分比。
+The store buys stolen items.	这间商店收购赃物。
+Type the name of an item blueprint of the module or of the game.	输入模组或游戏里一个物品蓝图的名字。
+{0}: goes on the page {1}.	{0}：会放到「{1}」页。
+Neither the module nor the game has an item blueprint named {0}.	模组和游戏里都没有名叫 {0} 的物品蓝图。
+The store is no longer shown.	商店已经不在显示中。
+{0} added to the page {1}. Not saved yet.	{0} 已加到「{1}」页。尚未保存。
+Item taken out of the store. Not saved yet.	物品已从商店拿掉。尚未保存。
+The store never runs out of this item. Not saved yet.	这件物品在商店里永不售罄。尚未保存。
+The store sells the one it has of this item. Not saved yet.	这件物品商店只卖现有的一件。尚未保存。
+{0}: type a whole number, or -1.	{0}：请输入整数，或 -1。
+Nothing to apply: the store already holds this.	没有要应用的：商店已经是这些数值。
+Store changed. Not saved yet.	商店已修改。尚未保存。
+# ---- 模组编辑器：第 11 期（从清单挑蓝图、商店收购种类、遭遇） ----
+The blueprints of the module and of the game whose name has what is typed. A click takes one.	名称里含有所输入文字的模组与游戏蓝图。点一下即选用。
+… more: type more of the name	……还有更多：请多输入几个字
+module	模组
+type a name, or choose below	输入名称，或在下方挑选
+Will not buy…	不收购…
+Will only buy…	只收购…
+Will not buy ({0})…	不收购（{0}）…
+Will only buy ({0})…	只收购（{0}）…
+Will not buy	不收购
+Will only buy	只收购
+The kinds of item the store does not buy from the player.	商店不向玩家收购的物品种类。
+When this list has kinds of item, the store buys no others.	这份清单里有物品种类时，商店不收购其他种类。
+Kinds of item	物品种类
+{0} kinds ticked. With none ticked the store buys every kind.	已勾选 {0} 种。一种都不勾时商店什么都收。
+{0} kinds ticked: the store does not buy these.	已勾选 {0} 种：商店不收购这些。
+{0} more that the game's table does not name are kept.	另有 {0} 种游戏表格里没有名称的，予以保留。
+The store buys only {0} kinds of item now. Not saved yet.	商店现在只收购 {0} 种物品。尚未保存。
+The store does not buy {0} kinds of item now. Not saved yet.	商店现在不收购 {0} 种物品。尚未保存。
+ENCOUNTER	遭遇
+Encounter…	遭遇…
+Shows the creatures the chosen encounter makes, and its numbers. Choose an encounter in the area or an encounter blueprint first.	显示所选遭遇会生成的生物及其数值。请先在区域里选一个遭遇，或选一个遭遇蓝图。
+Add creature…	添加生物…
+Add creature	添加生物
+Remove creature	移除生物
+Change creature	修改生物
+Change encounter	修改遭遇
+Insert. Adds a creature blueprint, of the module or of the game, to those the encounter makes its creatures from.	Insert。把模组或游戏里的一个生物蓝图加入遭遇用来生成生物的清单。
+Delete. Takes the chosen creature out of the encounter.	Delete。把所选生物从遭遇里拿掉。
+One only	只生成一只
+one only	只一只
+The encounter makes at most one of the chosen creature each time; pressed again, as many as it needs.	遭遇每次最多只生成一只所选生物；再按一次则按需要生成。
+Very easy	非常简单
+Hard	困难
+Impossible	不可能
+How hard the encounter is for the party that sets it off: it makes stronger or more creatures for a higher difficulty.	遭遇对触发它的队伍有多难：难度越高，生成的生物越强或越多。
+Fewest	最少
+Most	最多
+Respawns	重生次数
+Resets after (s)	重置时间（秒）
+Resets	会重置
+Players only	仅玩家触发
+Keeps filled	持续补满
+The fewest creatures the encounter makes at a time.	遭遇一次最少生成的生物数。
+The most creatures the encounter makes at a time.	遭遇一次最多生成的生物数。
+How often the encounter makes its creatures again; -1: always.	遭遇可以再次生成生物的次数；-1 表示不限。
+Seconds until the encounter can be set off again.	遭遇可以再次被触发前的秒数。
+The encounter makes creatures. An inactive one waits for a script to set it going.	遭遇会生成生物。未启用的遭遇要等脚本把它启动。
+After its time the encounter can be set off again.	过了重置时间，遭遇可以再次被触发。
+Only player characters set the encounter off.	只有玩家角色会触发遭遇。
+The encounter makes a new creature for each one killed; unticked, it makes its creatures once each time it is set off.	每杀死一只，遭遇就补上一只；不勾选则每次触发只生成一批。
+(no such creature blueprint)	（没有这个生物蓝图）
+challenge {0}	挑战等级 {0}
+creature {0}	生物 {0}
+{0} creatures	{0} 种生物
+{0} without a blueprint	{0} 种没有蓝图
+an encounter without creatures makes nothing	没有生物的遭遇什么都不会生成
+Creature blueprint	生物蓝图
+Type the name of a creature blueprint of the module or of the game, or choose one from the list.	请输入模组或游戏里的生物蓝图名称，或从清单里挑一个。
+{0}, challenge {1}.	{0}，挑战等级 {1}。
+Neither the module nor the game has a creature blueprint named {0}.	模组和游戏里都没有名为 {0} 的生物蓝图。
+The encounter is no longer shown.	遭遇已不再显示。
+{0} added to the encounter. Not saved yet.	{0} 已加入遭遇。尚未保存。
+Creature taken out of the encounter. Not saved yet.	生物已从遭遇里拿掉。尚未保存。
+The encounter makes at most one of this creature. Not saved yet.	遭遇最多只生成一只这种生物。尚未保存。
+The encounter makes as many of this creature as it needs. Not saved yet.	遭遇会按需要生成这种生物。尚未保存。
+{0}: type a whole number.	{0}：请输入整数。
+There is no such difficulty.	没有这个难度。
+An encounter makes at least one creature.	遭遇至少要生成一只生物。
+The most creatures cannot be fewer than the fewest.	最多数量不能少于最少数量。
+Respawns: a whole number, or -1 for always.	重生次数：请输入整数，-1 表示不限。
+The reset time cannot be negative.	重置时间不能是负数。
+Nothing to apply: the encounter already holds this.	没有要应用的：遭遇已经是这些数值。
+Encounter changed. Not saved yet.	遭遇已修改。尚未保存。
+Limit	上限
+# ---- 模组编辑器：第 12 期（遭遇生物与商店货物的顺序） ----
+Puts the chosen creature one place earlier in the list.	把所选生物在清单里往前移一位。
+Puts the chosen creature one place later in the list.	把所选生物在清单里往后移一位。
+Challenge…	挑战等级…
+Gives the chosen creature another challenge rating in this encounter: the number the encounter reckons with when it chooses what to make.	给所选生物在这个遭遇里换一个挑战等级：遭遇挑选要生成什么时用的就是这个数。
+Move creature	移动生物
+Creature moved. Not saved yet.	生物已移动。尚未保存。
+Challenge rating	挑战等级
+The blueprint has {0}.	蓝图上是 {0}。
+Type a number that is not negative, such as 0.5 or 3.	请输入不小于零的数，例如 0.5 或 3。
+Challenge rating {0} now. Not saved yet.	挑战等级现在是 {0}。尚未保存。
+Puts the chosen item one place earlier on its page.	把所选物品在所在页里往前移一位。
+Puts the chosen item one place later on its page.	把所选物品在所在页里往后移一位。
+To page…	换页…
+Puts the chosen item at the end of another page of the store.	把所选物品放到商店另一页的末尾。
+Move goods	移动货物
+Item moved. Not saved yet.	物品已移动。尚未保存。
+Move to a page	移到另一页
+Now on the page {0}. It goes to the end of the page chosen.	现在在「{0}」页。会放到所选页的末尾。
+The item is no longer on its page.	物品已不在原来那一页。
+Item moved to the page {0}. Not saved yet.	物品已移到「{0}」页。尚未保存。
+OpenWinter module editor	OpenWinter 模组编辑器
+# ---- 模组编辑器：第 13 期（新建商店与遭遇蓝图、独立版本打开任意位置的模组） ----
+New store…	新建商店…
+New encounter…	新建遭遇…
+New store	新建商店
+New encounter	新建遭遇
+Adds a store blueprint with nothing to sell yet to the module. Place it in an area with the blueprint palette.	给模组加一个还没有货物的商店蓝图。用蓝图面板把它放进区域。
+Adds an encounter blueprint with no creatures yet to the module. Place it in an area with the blueprint palette.	给模组加一个还没有生物的遭遇蓝图。用蓝图面板把它放进区域。
+A store with five empty pages: it sells at the price marked and buys at half. Goods are added in its panel.	五页都空着的商店：按标价卖出，半价收购。货物在它的面板里添加。
+A hostile encounter of normal difficulty, two to four creatures. Creatures are added in its panel.	敌对、普通难度、二到四只生物的遭遇。生物在它的面板里添加。
+Give the blueprint a file name.	请给蓝图一个文件名。
+The module already has a blueprint of this name.	模组里已经有这个名字的蓝图。
+Store {0} added. Not saved yet.	商店 {0} 已添加。尚未保存。
+Encounter {0} added. Not saved yet.	遭遇 {0} 已添加。尚未保存。
+Open a file…	打开文件…
+Open a module	打开模组
+Opens a module file from anywhere on the disk.	打开磁盘上任意位置的模组文件。
+Modules	模组
+# ---- 模组编辑器：第 14 期（从编辑器试玩） ----
+Test play	试玩
+Plays the module in the game, from its start. Leaving the game comes back to the editor.	在游戏里从头试玩这个模组。离开游戏后回到编辑器。
+The game plays the module as it is saved, and the editor closes while it runs. The changes are saved first.	游戏玩的是已保存的模组，试玩期间编辑器会关闭。会先保存改动。
+Save and play	保存并试玩
+# ---- 模组编辑器：第 15 期（生物与物品面板） ----
+CREATURE	生物
+ITEM	物品
+Puts what the boxes hold into the creature or item, as one change. Enter in a box does the same.	把各栏的内容一次写进这个生物或物品。在栏里按 Enter 也一样。
+Add class…	添加职业…
+Gives the creature levels of a class it has none of.	给这个生物加上一个它还没有的职业。
+Level…	等级…
+Another number of levels in the chosen class.	修改所选职业的等级。
+Add feat…	添加专长…
+Gives the creature a feat of feat.2da.	给这个生物加上 feat.2da 里的一个专长。
+Skill ranks…	技能等级…
+The creature's ranks in a skill; 0 takes the skill off the list.	这个生物某项技能的等级；填 0 就从列表里拿掉。
+Add property…	添加属性…
+Insert. Gives the item a property: what it is, what of, and how much.	Insert。给物品加一条属性：是什么、针对什么、数值多少。
+(row {0})	（第 {0} 行）
+type part of the name	输入名称的一部分
+Classes	职业
+{0} ranks	{0} 级
+{0} skills with ranks	{0} 项技能有等级
+{0} properties	{0} 条属性
+Now: {0}. Apply on the sheet stores the choice.	现在是：{0}。选好后按面板上的「应用」才写入。
+Choose one from the list.	请从列表里选一个。
+{0} cannot hold this text.	{0} 写不下这段文字。
+Nothing to apply: the sheet already holds this.	没有要应用的：内容没有变。
+Creature changed: {0} fields. Not saved yet.	生物已修改：{0} 个字段。尚未保存。
+Item changed: {0} fields. Not saved yet.	物品已修改：{0} 个字段。尚未保存。
+Add class	添加职业
+Choose a class the creature has no levels of.	选一个这个生物还没有的职业。
+The sheet is no longer shown.	这个面板已经不在显示了。
+The creature has levels of this class already.	这个生物已经有这个职业了。
+{0} added. Not saved yet.	已添加{0}。尚未保存。
+Class level	职业等级
+Level {0} now. Not saved yet.	现在是 {0} 级。尚未保存。
+Add feat	添加专长
+Type part of a feat's name, then choose it.	输入专长名称的一部分，再从列表里选。
+The creature has this feat already.	这个生物已经有这个专长了。
+Skill ranks	技能等级
+Ranks, before what the ability and feats add. 0 takes the skill off the list.	技能等级，不含属性与专长的加值。填 0 就从列表里拿掉。
+{0}: {1} ranks now. Not saved yet.	{0}：现在 {1} 级。尚未保存。
+Add property	添加属性
+Property	属性
+Of	针对
+How much	数值
+With	参数
+Choose what the property is.	请选属性的种类。
+Choose what the property is of, in the second list.	请在第二个列表里选这条属性针对什么。
+The item has this very property already.	这个物品已经有完全相同的属性了。
+Class taken away. Not saved yet.	已拿掉职业。尚未保存。
+Feat taken away. Not saved yet.	已拿掉专长。尚未保存。
+Skill set to no ranks. Not saved yet.	技能等级已清零。尚未保存。
+Property taken away. Not saved yet.	已拿掉属性。尚未保存。
+The name the creature shows.	这个生物显示的名字。
+Shown after the first name.	显示在名字后面。
+The name scripts find the creature by.	脚本用来找这个生物的名称。
+The creature's kind, of racialtypes.2da.	生物的种族，取自 racialtypes.2da。
+Sex	性别
+Of gender.2da.	取自 gender.2da。
+The body the creature is drawn with, of appearance.2da.	生物用哪个外形来显示，取自 appearance.2da。
+Faction	阵营
+The number of the creature's faction in the module's list of factions.	这个生物的阵营在模组阵营列表里的编号。
+Conversation	对话
+The conversation the creature speaks when talked to.	跟它交谈时用的对话。
+The score before what the race adds.	未加种族调整的属性值。
+Hit points (rolled)	生命值（骰出）
+What the creature's levels gave it, before Constitution.	各等级得到的生命值，不含体质加值。
+Hit points (most)	生命值（上限）
+The most hit points the creature has.	这个生物的生命值上限。
+Hit points (now)	生命值（当前）
+The hit points the creature starts with.	这个生物一开始的生命值。
+Natural armour	天生防御
+Added to the creature's armour class.	加到这个生物的防御等级上。
+Fortitude bonus	强韧加值
+Added to the creature's Fortitude saves.	加到强韧豁免上。
+Reflex bonus	反射加值
+Added to the creature's Reflex saves.	加到反射豁免上。
+Will bonus	意志加值
+Added to the creature's Will saves.	加到意志豁免上。
+Good (0 to 100)	善良（0 到 100）
+0 is evil, 50 neutral, 100 good.	0 是邪恶，50 中立，100 善良。
+Lawful (0 to 100)	守序（0 到 100）
+0 is chaotic, 50 neutral, 100 lawful.	0 是混乱，50 中立，100 守序。
+How hard the creature is to beat; encounters reckon with it.	这个生物有多难打；遭遇用它来计算。
+Plot	剧情
+The creature cannot be harmed.	这个生物不会受伤。
+Immortal	不死
+The creature can be hurt but does not go below one hit point.	这个生物会受伤，但生命值不会低于 1。
+Body stays	尸体保留
+The creature's body does not fade when it dies.	这个生物死后尸体不会消失。
+Can be disarmed	可被缴械
+The creature's weapon can be struck from its hand.	这个生物手里的武器可以被打落。
+Leaves a body to loot	留下可搜刮的尸体
+What the creature carried can be taken from its body.	可以从它的尸体上拿走它带的东西。
+The name the item shows.	这个物品显示的名称。
+The name scripts find the item by.	脚本用来找这个物品的名称。
+Kind	种类
+What the item is, of baseitems.2da: its shape, the slot it goes in, its damage.	物品是什么，取自 baseitems.2da：外形、装备栏位、伤害。
+Stack	堆叠
+How many of the item lie in one stack.	一叠里有几个。
+The uses left of the properties that cost charges.	耗用充能的属性还能用几次。
+Cost	价格
+The item's price as the game last reckoned it.	游戏上次算出的物品价格。
+Added cost	附加价格
+Gold added to the price the game reckons.	加在游戏算出的价格上的金币。
+Identified	已鉴定
+The item shows its properties without being identified first.	物品不用先鉴定就显示属性。
+The item cannot be sold or destroyed.	这个物品不能卖掉或毁掉。
+Stores that do not take stolen goods refuse it.	不收赃物的商店不收它。
+Cursed	被诅咒
+The item cannot be dropped or given away.	这个物品不能丢掉或送人。
+Item properties	物品属性
+# ---- 模组编辑器：第 16 期（门与可放置物面板、阵营） ----
+Sheet…	属性面板…
+Shows the chosen creature's scores, classes, feats and skills, the chosen item's numbers and properties, or the chosen door's or placeable's lock, trap and saves. Choose one in the area, or a blueprint of one, first.	显示所选生物的属性值、职业、专长与技能，所选物品的数值与属性，或所选门／可放置物的锁、陷阱与豁免。请先在区域里选一个，或选它的蓝图。
+DOOR	门
+PLACEABLE	可放置物
+Change door	修改门
+Change placeable	修改可放置物
+Door changed: {0} fields. Not saved yet.	门已修改：{0} 个字段。尚未保存。
+Placeable changed: {0} fields. Not saved yet.	可放置物已修改：{0} 个字段。尚未保存。
+The number of its faction in the module's list of factions.	它的阵营在模组阵营列表里的编号。
+The conversation it speaks when used.	使用它时开始的对话。
+The most hit points it has.	它的生命值上限。
+The hit points it starts with.	它一开始的生命值。
+Hardness	硬度
+Taken off every blow that strikes it.	每次受击都先扣掉这么多伤害。
+Fortitude save	强韧豁免
+Its Fortitude save.	它的强韧豁免。
+Reflex save	反射豁免
+Its Reflex save.	它的反射豁免。
+Will save	意志豁免
+Its Will save.	它的意志豁免。
+Key tag	钥匙标签
+The tag of the item that opens it.	能打开它的物品的标签。
+Unlock DC	开锁 DC
+How hard the lock is to pick.	撬开这把锁的难度。
+Lock DC	上锁 DC
+How hard it is to lock again.	重新锁上的难度。
+The trap it carries when trapped, of traps.2da.	设有陷阱时带的陷阱，取自 traps.2da。
+Trap detect DC	陷阱侦测 DC
+How hard the trap is to find.	发现陷阱的难度。
+Trap disarm DC	陷阱解除 DC
+How hard the trap is to disarm.	解除陷阱的难度。
+It cannot be harmed or destroyed.	它不会受伤也不会被摧毁。
+It starts locked.	一开始就是锁着的。
+Can be locked	可上锁
+It can be locked again once open.	打开之后可以重新锁上。
+Needs its key	必须用钥匙
+Only the key opens it; the lock cannot be picked.	只有钥匙能开，锁撬不开。
+Uses up the key	用掉钥匙
+The key is taken away when it opens the lock.	钥匙开锁之后会被收走。
+Trapped	有陷阱
+It carries the trap chosen above.	带着上面选的陷阱。
+Trap can be found	陷阱可被发现
+The trap can be found by searching.	搜索可以发现这个陷阱。
+Trap can be disarmed	陷阱可被解除
+The trap can be disarmed.	这个陷阱可以解除。
+Trap fires once	陷阱只触发一次
+The trap is gone after it goes off.	陷阱触发之后就消失。
+The name the door shows.	门显示的名称。
+The name scripts and other doors find the door by.	脚本和其他门用来找到这扇门的名称。
+The door a tileset gives, of doortypes.2da; 0 for a door of the kind below.	地形集提供的门，取自 doortypes.2da；填 0 表示用下面那一种门。
+Generic door	通用门
+The door that stands free of a tileset, of genericdoors.2da.	不靠地形集的独立门，取自 genericdoors.2da。
+Leads to (tag)	通往（标签）
+The tag of the door or waypoint this door takes one to.	这扇门通往的门或路点的标签。
+Leads to (kind)	通往（种类）
+0 nowhere, 1 a door, 2 a waypoint.	0 不通往任何地方，1 通往门，2 通往路点。
+The name the placeable shows.	可放置物显示的名称。
+The name scripts find the placeable by.	脚本用来找到这个可放置物的名称。
+What the placeable looks like, of placeables.2da.	可放置物的外观，取自 placeables.2da。
+Static	静态
+Part of the scenery: it cannot be used, harmed or reached by scripts.	只是布景：不能使用、不会受伤，脚本也找不到它。
+It can be clicked on.	可以点击它。
+Holds items	可装物品
+It opens as a container.	打开时是一个容器。
+FACTIONS	阵营
+Factions…	阵营…
+Shows the module's factions and how each feels about each other.	显示模组的阵营，以及各阵营彼此的态度。
+Each row is a faction; each column is who it looks at. 0 is hostile, 100 friendly; from 11 to 89 it keeps its peace.	每一行是一个阵营，每一列是它看待的对象。0 是敌对，100 是友好；11 到 89 之间互不侵犯。
+Set feeling…	设定态度…
+Enter. Another number for the chosen cell: how the row's faction feels about the column's.	回车。给所选格子换一个数值：这一行的阵营怎么看这一列的阵营。
+Add faction…	新增阵营…
+Insert. A new faction after the others, feeling as the faction it is made from does.	Insert。在最后新增一个阵营，态度照它所依据的阵营。
+F2. Another name for the chosen row's faction.	F2。给所选那一行的阵营换个名称。
+Delete. Takes the last faction away. Only the last can go, and none of the five every module starts with: creatures name their faction by its place in the list.	Delete。删掉最后一个阵营。只能删最后一个，而且每个模组都有的那五个不能删：生物是用阵营在列表里的位置来指定阵营的。
+(faction {0})	（阵营 {0}）
+Made from no other faction.	不依据任何其他阵营。
+Made from {0}.	依据 {0} 建立。
+The file does not say how {0} feels about {1}.	文件里没写 {0} 怎么看 {1}。
+How {0} feels about {1}.	{0} 怎么看 {1}。
+{0} factions	{0} 个阵营
+Set feeling	设定态度
+Feeling (0 to 100)	态度（0 到 100）
+The factions are no longer shown.	阵营画面已经关掉了。
+It is so already.	已经是这样了。
+{0} now feels {1} about {2}. Not saved yet.	{0} 对 {2} 的态度现在是 {1}。尚未保存。
+Add faction	新增阵营
+Made from	依据
+(none: 50 about everyone)	（无：对所有阵营都是 50）
+The new faction feels about everyone, and everyone about it, as the one it is made from does.	新阵营对各阵营的态度、各阵营对它的态度，都照它所依据的那个阵营。
+Type a name.	请输入名称。
+Another faction has this name already.	已经有别的阵营叫这个名称。
+The faction could not be added.	无法新增这个阵营。
+Faction {0} added as number {1}. Not saved yet.	已新增阵营 {0}，编号 {1}。尚未保存。
+Rename faction	阵营改名
+One of the five factions every module starts with; scripts know it by its number, not its name.	这是每个模组都有的五个阵营之一；脚本认的是它的编号，不是名称。
+Faction {0} is now called {1}. Not saved yet.	阵营 {0} 现在叫 {1}。尚未保存。
+{0} is the faction of {1} creatures, doors or placeables; give them another first.	还有 {1} 个生物、门或可放置物属于 {0}；请先给它们换个阵营。
+Remove faction	删除阵营
+Faction {0} removed. Not saved yet.	已删除阵营 {0}。尚未保存。
+# ---- 模组编辑器：第 17 期（穿戴、携带物、容器内容） ----
+Wear…	穿戴…
+Puts an item in one of the creature's slots, in place of what is there.	把物品放进生物的某个装备栏，原来那件会被换掉。
+Add item…	加入物品…
+Gives the creature an item to carry, or puts one in the placeable.	给生物一件携带的物品，或把物品放进可放置物里。
+Left at death	死亡时掉落
+Marks the chosen carried item as left behind when the creature dies, or not.	切换所选携带物在生物死亡时是否留下。
+Delete. Takes the chosen class, feat, property or item away, or sets the chosen skill to no ranks.	Delete。移除所选的职业、专长、属性或物品，或把所选技能的等级设为零。
+Worn	穿戴中
+Carried	携带物
+Contents	内容物
+(unknown slot)	（未知装备栏）
+left at death	死亡时掉落
+Take off item	卸下物品
+Remove item	移除物品
+Item taken away. Not saved yet.	物品已移除。尚未保存。
+Wear item	穿戴物品
+There is no such slot.	没有这个装备栏。
+{0} put in the slot {1}. Not saved yet.	{0} 已放进装备栏：{1}。尚未保存。
+Add item	加入物品
+At death	死亡时
+Left behind	留下
+The item is left behind at death. Not saved yet.	这件物品死亡时会留下。尚未保存。
+The item is not left behind at death. Not saved yet.	这件物品死亡时不会留下。尚未保存。
+Feet	脚部
+Creature weapon (left)	生物武器（左）
+Creature weapon (right)	生物武器（右）
+Creature weapon (bite)	生物武器（咬）
+Creature hide	生物外皮
+
+# ---- 模组编辑器：第 18 期（模组与区域属性） ----
+Module…	模组…
+Area…	区域…
+Shows the module's name, start, clock and event scripts to change.	显示模组的名称、起始地点、时钟和事件脚本，可以修改。
+Shows the shown area's name, light, weather, music and event scripts to change.	显示当前区域的名称、光照、天气、音乐和事件脚本，可以修改。
+MODULE	模组
+AREA	区域
+Change module	修改模组
+Change area	修改区域
+Module changed: {0} fields. Not saved yet.	模组已修改：{0} 个字段。尚未保存。
+Area changed: {0} fields. Not saved yet.	区域已修改：{0} 个字段。尚未保存。
+Module name	模组名称
+The name the module shows when it is chosen.	选择模组时显示的名称。
+What the module tells of itself when it is chosen.	选择模组时显示的介绍。
+The name scripts find the module by.	脚本用来找到这个模组的名称。
+Start area	起始区域
+The area players start in.	玩家开始时所在的区域。
+Start X	起点 X
+Where in the start area players stand, east to west, in meters.	玩家在起始区域里站的位置（东西方向，米）。
+Start Y	起点 Y
+Where in the start area players stand, south to north, in meters.	玩家在起始区域里站的位置（南北方向，米）。
+Start Z	起点 Z
+How high players stand at the start, in meters.	玩家起点的高度（米）。
+Start facing X	起始朝向 X
+The way players face at the start: east part.	玩家开始时面朝的方向：东向分量。
+Start facing Y	起始朝向 Y
+The way players face at the start: north part.	玩家开始时面朝的方向：北向分量。
+Opening movie	开场动画
+The movie played when the module starts.	模组开始时播放的动画。
+Experience (%)	经验值（%）
+How much of the usual experience is given, from 0 to 200.	给予平常经验值的百分之几，0 到 200。
+Start year	起始年份
+The year the game's clock starts in.	游戏时钟开始的年份。
+Start month	起始月份
+The month the game's clock starts in, 1 to 12.	游戏时钟开始的月份，1 到 12。
+Start day	起始日
+The day the game's clock starts on, 1 to 28.	游戏时钟开始的日子，1 到 28。
+Start hour	起始时刻
+The hour the game's clock starts at, 0 to 23.	游戏时钟开始的钟点，0 到 23。
+Dawn hour	黎明时刻
+The hour day begins.	白天开始的钟点。
+Dusk hour	黄昏时刻
+The hour night begins.	夜晚开始的钟点。
+Minutes per hour	每小时分钟数
+How many real minutes one game hour lasts.	游戏里一小时等于现实几分钟。
+On module load	模组载入时
+The script run when the module is loaded.	模组载入时运行的脚本。
+On heartbeat	心跳时
+The script run every six seconds.	每六秒运行一次的脚本。
+On player enter	玩家进入时
+The script run when a player joins.	玩家加入时运行的脚本。
+On player leave	玩家离开时
+The script run when a player leaves.	玩家离开时运行的脚本。
+On item acquired	获得物品时
+The script run when someone picks up an item.	有人拾取物品时运行的脚本。
+On item lost	失去物品时
+The script run when someone loses an item.	有人失去物品时运行的脚本。
+On item activated	启动物品时
+The script run when an item's unique power is used.	使用物品的独特能力时运行的脚本。
+On item equipped	装备物品时
+The script run when a player equips an item.	玩家装备物品时运行的脚本。
+On item unequipped	卸下物品时
+The script run when a player takes off an item.	玩家卸下物品时运行的脚本。
+On player death	玩家死亡时
+The script run when a player dies.	玩家死亡时运行的脚本。
+On player dying	玩家濒死时
+The script run when a player falls below 1 hit point.	玩家生命值降到 1 以下时运行的脚本。
+On respawn	重生时
+The script run when a dead player chooses to respawn.	死亡的玩家选择重生时运行的脚本。
+On player rest	玩家休息时
+The script run when a player rests.	玩家休息时运行的脚本。
+On level up	升级时
+The script run when a player gains a level.	玩家升级时运行的脚本。
+On user event	自定义事件时
+The script run on an event a script signals.	脚本发出事件时运行的脚本。
+Area name	区域名称
+The name the area shows.	区域显示的名称。
+The name scripts find the area by.	脚本用来找到这个区域的名称。
+Kind (bits)	类型（位）
+Add up: 1 indoors, 2 underground, 4 natural.	相加：1 室内，2 地下，4 自然。
+Lighting	光照
+The lighting it starts with, of environment.2da.	开始时的光照，取自 environment.2da。
+The sky over the area, of skyboxes.2da.	区域上方的天空，取自 skyboxes.2da。
+Loading screen	载入画面
+The picture shown while the area loads, of loadscreens.2da.	区域载入时显示的图片，取自 loadscreens.2da。
+Rain (%)	下雨（%）
+The chance of rain.	下雨的几率。
+Snow (%)	下雪（%）
+The chance of snow.	下雪的几率。
+Lightning (%)	闪电（%）
+The chance of lightning.	闪电的几率。
+Wind	风
+0 none, 1 weak, 2 strong.	0 无，1 弱，2 强。
+Day fog	白天雾气
+How thick the fog is by day, 0 to 15.	白天雾有多浓，0 到 15。
+Night fog	夜晚雾气
+How thick the fog is by night, 0 to 15.	夜晚雾有多浓，0 到 15。
+Shadow strength	阴影浓度
+How dark shadows are, 0 to 100.	阴影有多深，0 到 100。
+Spot modifier	侦察调整值
+Added to every Spot check in the area.	加到区域里每次侦察检定上。
+Listen modifier	聆听调整值
+Added to every Listen check in the area.	加到区域里每次聆听检定上。
+Player fighting	玩家对战
+0 none, 1 party against party, 2 all, 3 as the module sets.	0 不可，1 队伍对队伍，2 所有人，3 依模组设定。
+On enter	进入时
+The script run when someone enters the area.	有人进入区域时运行的脚本。
+On exit	离开时
+The script run when someone leaves the area.	有人离开区域时运行的脚本。
+Day and night	日夜交替
+The light follows the game's clock.	光照跟着游戏时钟变化。
+Always night	永远夜晚
+Without day and night: it is always night.	没有日夜交替时，永远是夜晚。
+No resting	禁止休息
+Players cannot rest here.	玩家不能在这里休息。
+Music (day)	音乐（白天）
+The music by day, of ambientmusic.2da.	白天的音乐，取自 ambientmusic.2da。
+Music (night)	音乐（夜晚）
+The music by night, of ambientmusic.2da.	夜晚的音乐，取自 ambientmusic.2da。
+Music (battle)	音乐（战斗）
+The music in a fight, of ambientmusic.2da.	战斗时的音乐，取自 ambientmusic.2da。
+Music pause	音乐间隔
+Milliseconds of quiet between pieces.	两首曲子之间安静的毫秒数。
+Sounds (day)	环境音（白天）
+The sounds around by day, of ambientsound.2da.	白天的环境音，取自 ambientsound.2da。
+Sounds (night)	环境音（夜晚）
+The sounds around by night, of ambientsound.2da.	夜晚的环境音，取自 ambientsound.2da。
+Sound volume (day)	环境音音量（白天）
+How loud, 0 to 127.	音量，0 到 127。
+Sound volume (night)	环境音音量（夜晚）
+
+# ---- 模组编辑器：第 19 期（试玩、hak、ERF、2DA、属性页、调色板、新建） ----
+Play here	从这里试玩
+Plays the module in the game, starting in the shown area at the middle of the view. The module's own start is not changed.	在游戏里试玩模组，从当前区域视野正中开始。模组本身的起点不变。
+Show an area first.	请先显示一个区域。
+The middle of the view is not on the area's ground: turn the camera toward it.	视野正中不在区域地面上：请把镜头转向地面。
+Could not write the copy to play: {0}	无法写出试玩用的副本：{0}
+Custom talk table	自定义对话表
+Add hak…	添加 hak…
+Haks	hak 文件
+not found	找不到
+{0} haks	{0} 个 hak
+Hak taken off the list. Not saved yet.	hak 已从清单移除。尚未保存。
+Add hak	添加 hak
+Hak	hak
+The name of a .hak file, without its extension.	.hak 文件的名称，不含扩展名。
+Found: {0}	找到：{0}
+No such hak in the hak folders yet: it is listed all the same.	hak 文件夹里还没有这个 hak：仍会列进清单。
+The module's sheet is no longer shown.	模组属性页已不再显示。
+A hak name is 1 to 16 letters, digits, '_' or '-'.	hak 名称是 1 到 16 个字母、数字、“_”或“-”。
+The list holds this hak already.	清单里已经有这个 hak。
+Hak {0} added to the list. The editor reads it when the module is opened again. Not saved yet.	hak {0} 已加进清单。重新打开模组时编辑器才会读取它。尚未保存。
+Remove hak	移除 hak
+Move hak up	上移 hak
+This hak is first on the list already.	这个 hak 已经在清单最上面。
+Hak moved up. Not saved yet.	hak 已上移。尚未保存。
+Delete blueprint	删除蓝图
+Takes the chosen blueprint of the module out of it. Objects already placed from it stay as they are.	把选中的模组蓝图从模组里删除。已经用它放置的对象保持原样。
+Blueprint {0} deleted. Not saved yet.	蓝图 {0} 已删除。尚未保存。
+Delete the blueprint {0}? Objects already placed from it stay as they are. Undo brings it back.	删除蓝图 {0}？已经用它放置的对象保持原样。撤销可以恢复。
+Export ERF…	导出 ERF…
+Import ERF…	导入 ERF…
+Export ERF	导出 ERF
+Export	导出
+What	内容
+File	文件
+The shown area	当前区域
+The chosen blueprint	选中的蓝图
+All blueprints	全部蓝图
+All scripts and conversations	全部脚本和对话
+Everything but module.ifo	除 module.ifo 外的全部
+Nothing of this kind to export.	没有这类内容可导出。
+{0} resources: {1}	{0} 个资源：{1}
+No module is open.	没有打开模组。
+Give a file name that ends in .erf.	请给一个以 .erf 结尾的文件名。
+Could not write the file: {0}	无法写出文件：{0}
+{0} resources written to {1}.	已把 {0} 个资源写到 {1}。
+Import ERF	导入 ERF
+Import	导入
+Found	找到的
+(no .erf files in the erf folder)	（erf 文件夹里没有 .erf 文件）
+(type a file below)	（在下面输入文件）
+Replace what the module has of the same name	替换模组里同名的资源
+Every resource of the file comes in, as one change that Undo takes back.	文件里的每个资源都会导入，算一次修改，可以撤销。
+No module is open to change.	没有可修改的模组。
+There is no such file.	没有这个文件。
+Could not read the file: {0}	无法读取文件：{0}
+The module has all {0} resources of the file already: tick Replace to take the file's.	模组已经有文件里全部 {0} 个资源：勾选“替换”才会改用文件里的。
+The file holds nothing.	文件里什么都没有。
+Imported: {0} new, {1} replaced, {2} left as the module has them. Not saved yet.	已导入：新增 {0} 个，替换 {1} 个，{2} 个保留模组原有的。尚未保存。
+TABLE	表格
+The module's copy of the table is used in place of the game's. Rows are known by their number, so only the last can go.	模组里的这份表格会取代游戏的。各行以编号区分，所以只能删除最后一行。
+Set cell…	设置格子…
+Enter. Another text for the chosen cell; empty leaves it blank.	Enter。给选中的格子换内容；留空就是空白。
+Add row	添加行
+Insert. A row after the others, as the chosen row is, or blank when none is chosen.	Insert。在最后添加一行，内容同选中的行；没选就是空白行。
+Remove last row	删除最后一行
+Takes the last row away.	删除最后一行。
+Add column…	添加列…
+A column after the others, blank in every row.	在最后添加一列，每行都是空白。
+2DA…	2DA…
+Shows a 2DA table of the module to change it; a table the module lacks is copied in from the game's.	显示模组的 2DA 表格来修改；模组没有的表格会先从游戏复制进来。
+Open 2DA	打开 2DA
+Table	表格
+In the module: {0}	模组里有：{0}
+The module has no tables of its own yet.	模组还没有自己的表格。
+A table name is 1 to 16 letters, digits, '_' or '-'.	表格名称是 1 到 16 个字母、数字、“_”或“-”。
+The module has no such table, and it is open only to read.	模组没有这个表格，而且模组只能查看。
+Neither the module nor the game has such a table.	模组和游戏里都没有这个表格。
+Copy table to module	把表格复制进模组
+Table {0} copied in from the game. Not saved yet.	表格 {0} 已从游戏复制进来。尚未保存。
+The table could not be read.	无法读取表格。
+{0}.2da  ·  {1} rows, {2} columns	{0}.2da  ·  {1} 行，{2} 列
+Set cell	设置格子
+Row {0}. Empty leaves the cell blank ({1}).	第 {0} 行。留空就是空白（{1}）。
+The table is no longer shown.	表格已不再显示。
+A cell cannot hold a quote, a line break, or letters beyond Latin-1.	格子里不能有引号、换行或 Latin-1 以外的字母。
+Row {0}, {1} set. Not saved yet.	第 {0} 行的 {1} 已设置。尚未保存。
+Row {0} added. Not saved yet.	已添加第 {0} 行。尚未保存。
+Remove row	删除行
+Row {0} removed. Not saved yet.	已删除第 {0} 行。尚未保存。
+Add column	添加列
+A column name is one word the table does not have yet.	列名必须是一个表格里还没有的单词。
+Column {0} added. Not saved yet.	已添加列 {0}。尚未保存。
+TRIGGER	触发器
+SOUND	声音
+WAYPOINT	路点
+Change trigger	修改触发器
+Change sound	修改声音
+Change waypoint	修改路点
+Trigger changed: {0} fields. Not saved yet.	触发器已修改：{0} 个字段。尚未保存。
+Sound changed: {0} fields. Not saved yet.	声音已修改：{0} 个字段。尚未保存。
+Waypoint changed: {0} fields. Not saved yet.	路点已修改：{0} 个字段。尚未保存。
+The name the trigger shows.	触发器显示的名称。
+The name scripts find the trigger by.	脚本用来找到这个触发器的名称。
+0 a plain trigger, 1 an area transition, 2 a trap.	0 普通触发器，1 区域传送，2 陷阱。
+For a transition: the tag of the door or waypoint it takes one to.	传送用：要去的门或路点的标签。
+Cursor	鼠标指针
+The pointer shown over it, of cursors.2da; 0 for none.	鼠标移到上面时的指针，取自 cursors.2da；0 表示没有。
+Highlight height	高亮高度
+How high its outline is drawn, in metres.	轮廓画多高（米）。
+It is a trap of the kind below.	它是下面这种陷阱。
+The trap, of traps.2da.	陷阱，取自 traps.2da。
+The script run when someone steps in.	有人走进来时运行的脚本。
+The script run when someone steps out.	有人走出去时运行的脚本。
+On click	点击时
+The script run when it is clicked.	被点击时运行的脚本。
+On trap fired	陷阱触发时
+The script run when its trap goes off.	陷阱触发时运行的脚本。
+On disarm	解除时
+The script run when its trap is disarmed.	陷阱被解除时运行的脚本。
+The name the sound has in lists.	声音在清单里的名称。
+The name scripts find the sound by.	脚本用来找到这个声音的名称。
+Plays	播放中
+It plays from the start; else a script starts it.	一开始就播放；否则由脚本启动。
+Continuous	连续
+It plays without a break.	不间断地播放。
+Looping	循环
+Each sound repeats itself.	每个声音都会重复。
+From its place	从所在位置
+It is heard from where it stands, not everywhere in the area.	从它所在的位置传出，而不是整个区域都听得到。
+Random order	随机顺序
+Its sounds play in a random order.	它的声音以随机顺序播放。
+Random place	随机位置
+Each sound plays somewhere around it.	每个声音在它附近随机位置播放。
+0 to 127.	0 到 127。
+Volume varies by	音量变化
+How much the volume changes from one play to the next.	每次播放音量变化多少。
+Pause (ms)	间隔（毫秒）
+Milliseconds between sounds.	声音之间相隔的毫秒数。
+Pause varies by (ms)	间隔变化（毫秒）
+How much the pause changes from one to the next.	每次间隔变化多少。
+Full volume within	全音量范围
+Metres within which it is heard at full volume.	在多少米以内听到全音量。
+Heard within	可听范围
+Metres beyond which it is not heard.	超过多少米就听不到。
+Metres above the ground it plays from.	从离地多少米处播放。
+Pitch varies by	音高变化
+How much the pitch changes from one play to the next.	每次播放音高变化多少。
+Which sounds give way when too many play; lower is kept first.	同时播放太多时哪些声音让路；数字越小越先保留。
+When	何时
+0 at set hours, 1 by day, 2 by night, 3 always.	0 指定钟点，1 白天，2 夜晚，3 总是。
+Hours	钟点
+For set hours: one bit for each hour of the day, bit 0 midnight.	指定钟点用：一天每小时一个位，第 0 位是午夜。
+The name the waypoint has.	路点的名称。
+The name scripts, doors and transitions find the waypoint by.	脚本、门和传送用来找到这个路点的名称。
+A note for the module's makers.	给模组作者看的备注。
+How the waypoint is drawn in the editor.	路点在编辑器里的画法。
+Linked to	链接到
+A tag scripts may read.	脚本可以读取的标签。
+Has map note	有地图注记
+It puts a note on the player's map.	在玩家地图上放一个注记。
+Map note shown	显示地图注记
+The note is shown from the start.	一开始就显示注记。
+The text of the note on the map.	地图上注记的文字。
+Category…	分类…
+Puts the chosen blueprint of the module in a category of the custom palette, or a new one.	把选中的模组蓝图放进自定义调色板的某个分类，或新分类。
+There is no custom palette of this kind to put it in.	没有这类的自定义调色板可放。
+Category	分类
+New category	新分类
+A new category goes beside the one chosen above, and the blueprint goes in it. The module then keeps its own copy of the palette.	新分类会放在上面选的分类旁边，蓝图也会放进去。之后模组会保存自己的一份调色板。
+The blueprint is no longer chosen.	蓝图已不再选中。
+Set category	设置分类
+{0} is now in {1}. Not saved yet.	{0} 现在在 {1}。尚未保存。
+The category could not be added.	无法添加分类。
+Add category	添加分类
+Category {0} added, and {1} put in it. Not saved yet.	已添加分类 {0}，并把 {1} 放进去。尚未保存。
+(no category)	（无分类）
+New module…	新建模组…
+Makes an empty module in your modules folder and opens it. Its first area becomes where players start.	在你的模组文件夹里建一个空模组并打开。它的第一个区域会成为玩家的起点。
+New module	新建模组
+The file takes the same name: letters, digits, '_', '-' and spaces.	文件用同样的名称：字母、数字、“_”、“-”和空格。
+A module name is 1 to 32 letters, digits, '_', '-' or spaces.	模组名称是 1 到 32 个字母、数字、“_”、“-”或空格。
+There is a module of this name already.	已经有同名的模组。
+New creature…	新建生物…
+Adds a creature blueprint to the module, made from one of the game's, and opens its sheet.	用游戏里的一个生物做底，给模组添加生物蓝图，并打开它的属性页。
+New item…	新建物品…
+Adds an item blueprint to the module, made from one of the game's, and opens its sheet.	用游戏里的一个物品做底，给模组添加物品蓝图，并打开它的属性页。
+The game has no blueprints of this kind to start from.	游戏里没有这类蓝图可以做底。
+New creature	新建生物
+New item	新建物品
+Start from	做底的蓝图
+The new creature has the race, classes, abilities and gear of the one it starts from; change them on its sheet.	新生物的种族、职业、属性和装备都和做底的一样；可以在它的属性页上修改。
+The new item has the kind, properties and look of the one it starts from; change them on its sheet.	新物品的种类、属性和外观都和做底的一样；可以在它的属性页上修改。
+Creature {0} added, made from {1}. Not saved yet.	已添加生物 {0}，以 {1} 做底。尚未保存。
+Item {0} added, made from {1}. Not saved yet.	已添加物品 {0}，以 {1} 做底。尚未保存。
+Add factions	添加阵营
+The module had no list of factions: the five every module starts with were added. Not saved yet.	模组原本没有阵营清单：已加入每个模组都有的五个阵营。尚未保存。
+The talk table (.tlk, without its extension) the module's own texts come from, in the game's tlk folder.	模组自己的文字所用的对话表（.tlk，不含扩展名），放在游戏的 tlk 文件夹里。
+Writes resources of the module (the shown area, a blueprint, all blueprints, all scripts and conversations, or everything) to an .erf file, to bring into another module.	把模组的资源（当前区域、一个蓝图、全部蓝图、全部脚本和对话，或全部内容）写成 .erf 文件，可以带到别的模组。
+Brings every resource of an .erf (or .hak, or .mod) file into this module, as one change.	把 .erf（或 .hak、.mod）文件里的每个资源导入这个模组，算一次修改。
+Moves the chosen hak one place up: the game looks in the haks higher on the list first.	把选中的 hak 上移一位：游戏会先找清单上面的 hak。
+Puts a hak at the end of the module's hak list. The editor reads it when the module is opened again.	把一个 hak 加到模组 hak 清单的最后。重新打开模组时编辑器才会读取它。
+{0} other resources name {1}: {2}. They will name a blueprint the module no longer has, unless the game has one of that name. Delete it all the same? Undo brings it back.	有 {0} 个其他资源用到 {1}：{2}。删除后它们指向的蓝图模组里就没有了，除非游戏里有同名的。仍要删除吗？撤销可以恢复。
+
+# ---- 工具集 第 20 階段 ----
+A variable needs a name.	变量要有名字。
+A variable of the same name is put in place of.	同名的变量会被取代。
+Add variable	添加变量
+Another name for the chosen cell's column.	给选中格子所在的列换个名字。
+Build module	构建模块
+Build the module to compile the scripts again.	请构建模块，重新编译这些脚本。
+Category {0} deleted. Not saved yet.	分类 {0} 已删除。尚未保存。
+Category {0} is now {1}. Not saved yet.	分类 {0} 已改名为 {1}。尚未保存。
+Change class level	修改职业等级
+Change item	修改物品
+Change skill ranks	修改技能级数
+Change variable	修改变量
+Column {0} is now {1}. Not saved yet.	列 {0} 已改名为 {1}。尚未保存。
+Column {0} removed. Not saved yet.	列 {0} 已移除。尚未保存。
+Conversations and the journal	对话与日志
+Day ambient light	白天环境光
+Day fog colour	白天雾色
+Day sunlight	阳光
+Delete category	删除分类
+Delete the category	删除这个分类
+Do	操作
+Entry changed; {0} conversation lines in {1} conversations and {2} scripts follow the new number.	条目已修改；{1} 个对话里的 {0} 行台词和 {2} 个脚本已跟着改成新编号。
+Entry {0} written to {1}: string reference {2}.	条目 {0} 已写入 {1}：字符串编号 {2}。
+Every script, conversation and area the module's files name is there.	模块文件提到的脚本、对话和区域都在。
+From the haks: {0}	来自 hak：{0}
+Module built: {0} compiled, {1} do not compile, {2} missing.	模块已构建：编译 {0} 个，{1} 个编译失败，缺少 {2} 个。
+Night ambient light	夜晚环境光
+Night fog colour	夜晚雾色
+Night moonlight	月光
+Not changed, being typed or not writable: {0}.	正在编辑或无法写入，没有修改：{0}。
+Only a category with nothing under it can be deleted.	只能删除底下什么都没有的分类。
+Only int, float and string variables can be typed.	只能输入 int、float、string 三种变量。
+Open item	打开物品
+Put the blueprint in it	把蓝图放进去
+Remove class	移除职业
+Remove column	移除列
+Remove feat	移除专长
+Remove property	移除属性
+Remove variable	移除变量
+Rename category	重命名分类
+Rename column	重命名列
+Rename column…	重命名列…
+Rename the category	重命名这个分类
+Scripts and the game find a column by its name: one renamed is no longer found by the old one.	脚本和游戏是按名字找列的：改名之后，用旧名字就找不到了。
+Set variable	设置变量
+Shows the sheet of the chosen worn, carried or held item: its numbers, properties and, for a bag, what is in it.	显示选中的穿戴、携带或装着的物品的资料卡：数值、属性；如果是袋子，还有里面的东西。
+Shows the sheet of what holds this item again, or the area.	回到装着这件物品的资料卡，或回到区域。
+Takes the chosen cell's column away from every row.	把选中格子所在的列从每一行移除。
+Talk table	对话表
+Talk table…	对话表…
+The category could not be renamed.	这个分类无法改名。
+The colour of the fog by day, as #RRGGBB.	白天的雾色，格式 #RRGGBB。
+The colour of the fog by night, as #RRGGBB.	夜晚的雾色，格式 #RRGGBB。
+The item's sheet: Back shows what holds it again.	物品的资料卡：按“返回”回到装着它的东西。
+The light of the moon, as #RRGGBB.	月光的颜色，格式 #RRGGBB。
+The light of the sun, as #RRGGBB.	阳光的颜色，格式 #RRGGBB。
+The light that falls everywhere by day, as #RRGGBB.	白天照亮各处的环境光，格式 #RRGGBB。
+The light that falls everywhere by night, as #RRGGBB.	夜晚照亮各处的环境光，格式 #RRGGBB。
+Type the new name under New category.	请在“新分类”里输入新名字。
+Variable taken away. Not saved yet.	变量已移除。尚未保存。
+Variable {0} set. Not saved yet.	变量 {0} 已设置。尚未保存。
+Variables	变量
+Variable…	变量…
+Write	写入
+{0} blueprints of the module are in this category: put them in another first.	模块有 {0} 个蓝图在这个分类里：请先把它们放到别的分类。
+{0} is an item blueprint of the game: open a copy of it in the module to change it.	{0} 是游戏自带的物品蓝图：要修改，请先在模块里打开它的副本。
+{0} is no colour: type it as #RRGGBB.	{0} 不是颜色：请按 #RRGGBB 输入。
+{0} is no number.	{0} 不是数字。
+{0} is no whole number.	{0} 不是整数。
+{0} resources named but not there:	有 {0} 个资源被提到却不存在：
+{0} scripts compiled, {1} files of functions, {2} do not compile.	编译了 {0} 个脚本，{1} 个函数库文件，{2} 个编译失败。
+{0} variables	{0} 个变量
+A new category goes beside the one chosen above, and the blueprint goes in it. To rename, type the new name above. Only a category with nothing under it and no blueprint of the module in it can be deleted. The module then keeps its own copy of the palette.	新分类放在上面所选分类的旁边，蓝图会放进去。要改名，就在上面输入新名字。只有底下什么都没有、也没有模块蓝图在里面的分类才能删除。之后模块会保留自己的一份调色板。
+Compiles every script of the module, and lists the scripts that do not compile and the scripts, conversations and areas the module's files name that neither the module nor the game has.	编译模块的所有脚本，并列出编译失败的脚本，以及模块文件提到、但模块和游戏里都没有的脚本、对话和区域。
+Every resource of the file comes in, as one change that Undo takes back. A module (.mod) can be the file too: its module.ifo stays out, and its journal's quests join this module's journal.	文件里的每个资源都会导入，算作一次修改，可以用撤销取消。文件也可以是模块（.mod）：它的 module.ifo 不会导入，它日志里的任务会并进本模块的日志。
+Gives the object a local variable it starts with (int, float or string), or changes the chosen one. Scripts read it with GetLocalInt, GetLocalFloat and GetLocalString.	给对象一个开局就有的局部变量（int、float 或 string），或修改选中的那个。脚本用 GetLocalInt、GetLocalFloat、GetLocalString 读取。
+String reference {0}. {1} has {2} entries; it is written at once, and Undo does not take it back.	字符串编号 {0}。{1} 有 {2} 个条目；会立刻写入，撤销不能取消。
+Type the name of the module's talk table in the box Custom talk table first: 1 to 16 letters, digits, '_' or '-'.	请先在“自定义对话表”框里输入模块对话表的名字：1 到 16 个字母、数字、“_”或“-”。
+Writes texts into the module's own talk table (the custom talk table named above), which the module's fields name by string reference 16777216 and up.	把文字写进模块自己的对话表（上面填的自定义对话表），模块的字段用 16777216 起的字符串编号引用它们。
+
+# ---- 工具集 第 21 階段 ----
+Tileset…	图块集…
+Puts the shown area on another tileset. Its ground becomes plain ground of the new set, to paint again; the objects stay where they are.	把显示中的区域换到另一个图块集。地面变成新图块集的平地，要重新绘制；物件留在原处。
+Change tileset	更换图块集
+Change	更改
+Now {0}. The ground becomes plain ground of the new tileset, to paint again; the objects stay where they are.	目前是 {0}。地面会变成新图块集的平地，要重新绘制；物件留在原处。
+The area is on the tileset {0} now: plain ground to paint again. Not saved yet.	区域现在用图块集 {0}：平地，要重新绘制。尚未保存。
+Look over {0} doors and {1} objects above or below the ground: a door fits only a tile's doorway.	请检查 {0} 扇门和 {1} 个高于或低于地面的物件：门只能装在图块的门洞上。
+The area is on this tileset already.	区域已经在用这个图块集。
+This tileset has no tiles for plain ground.	这个图块集没有平地图块。
+{0} doors stand on the tiles painted: see that the ground there still has their doorway.	有 {0} 扇门在刚绘制的图块上：请确认那里的地面还有门洞。
+Copy blueprint	复制蓝图
+New name	新名字
+Letters, digits and _, at most 16. A name the module has already gets a number added.	字母、数字和 _，最多 16 个。模块已有的名字会自动加上编号。
+English	英语
+French	法语
+German	德语
+Italian	意大利语
+Spanish	西班牙语
+Polish	波兰语
+Chinese (simplified)	简体中文
+Chinese (traditional)	繁体中文
+Korean	韩语
+Japanese	日语
+The language the text above is shown and written in. A line holds a text for each language; the others stay as they are.	上面文字显示和写入用的语言。每句台词每种语言各有一段文字；其他语言保持不变。
+As stored first	按存储的第一种
+The line in another language it has, to write beside.	这句台词在另一种语言的文字，方便对照着写。
+Wizard…	向导…
+Writes a condition script from tests chosen in a form and puts it in the box.	用表单里选的检查写出条件脚本，并填进框里。
+Writes a script of steps chosen in a form, run when the line is said, and puts it in the box.	用表单里选的步骤写出脚本（说出这句时执行），并填进框里。
+A sound (.wav) played as the line is said; empty: none.	说出这句时播放的声音（.wav）；空：不播放。
+Plays the sound named beside, from the module or the game.	播放旁边填的声音，从模块或游戏里找。
+Wait (creature)	等待（生物）
+Milliseconds the creature's lines stay before the next; 0: as the game reckons.	生物的台词停留多少毫秒才到下一句；0：由游戏决定。
+Wait (answers)	等待（回答）
+Milliseconds the player's answers stay before the next; 0: as the game reckons.	玩家的回答停留多少毫秒才到下一句；0：由游戏决定。
+No sound named {0} could be played.	无法播放名为 {0} 的声音。
+Playing {0}.	正在播放 {0}。
+Creatures moved. Not saved yet.	生物已移动。尚未保存。
+{0} creatures moved. Not saved yet.	已移动 {0} 个生物。尚未保存。
+{0} creatures taken out of the encounter. Not saved yet.	已从遭遇中移除 {0} 个生物。尚未保存。
+Items moved. Not saved yet.	物品已移动。尚未保存。
+{0} items moved. Not saved yet.	已移动 {0} 件物品。尚未保存。
+{0} items taken out of the store. Not saved yet.	已从商店中移除 {0} 件物品。尚未保存。
+The language the text below is shown and written in. A quest or entry holds a text for each language; the others stay as they are.	下面文字显示和写入用的语言。任务或条目每种语言各有一段文字；其他语言保持不变。
+Quest changed; {0} conversation lines in {1} conversations and {2} scripts follow the new tag.	任务已更改；{1} 段对话中的 {0} 句台词和 {2} 个脚本跟着用新标签。
+Every script, conversation, area, item, creature and sound the module's files name is there.	模块文件提到的每个脚本、对话、区域、物品、生物和声音都在。
+The starting area is there and the starting point is in it.	起始区域存在，起始点也在区域里。
+Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way. A blueprint of the module is copied under a name you type.	把选中的游戏蓝图变成本模块的蓝图（用新名字），这样就能改它的字段，用它放置的物件都照这样开始。模块自己的蓝图会用你输入的名字复制一份。
+Not on this computer: {0}. What they hold will be absent from the game.	这台电脑上没有：{0}。游戏里会缺少它们的内容。
+The game plays the module as it is saved, so the changes are saved first. The editor comes back as it was when the game ends.	游戏玩的是保存后的模块，所以会先保存改动。游戏结束后编辑器会恢复原样。
+Back from the game: the editor is as it was, Undo included.	已从游戏返回：编辑器恢复原样，撤销记录也在。
+Replace in all scripts	在所有脚本中替换
+Puts the replacement in place of this text in every script of the module. The scripts changed are open to look over, and are stored and compiled as any script typed in.	在模块的每个脚本里把这段文字换成替换文字。改过的脚本可以打开检查，会像手动输入的脚本一样存储和编译。
+Replaced in {0} places of {1} scripts. They are typed in, not stored: Store or Save compiles and keeps them.	已在 {1} 个脚本中替换 {0} 处。只是输入，还没存储：按“存储”或“保存”会编译并保留。
+Script wizard…	脚本向导…
+Writes a script from steps chosen in a form: give gold or an item, move a quest on, set a variable, send to a waypoint.	用表单里选的步骤写脚本：给金币或物品、推进任务、设变量、传送到路径点。
+Add spell…	添加法术…
+Gives one of the creature's classes a spell it knows, or one it has ready, at a spell level.	给生物的某个职业添加一个已知或已准备的法术，指定法术环级。
+Special ability…	特殊能力…
+Gives the creature a spell it casts as a special ability, at a caster level.	给生物一个以特殊能力施放的法术，指定施法者等级。
+Change property…	更改属性…
+Puts another property in place of the chosen one, where it stands.	用另一个属性替换选中的属性，位置不变。
+Special abilities	特殊能力
+Add spell	添加法术
+Spell level	法术环级
+List	列表
+Ready (memorized), not only known	已准备（记忆），不只是已知
+Type part of a spell's name, then choose it.	输入法术名的一部分，再选择。
+The class knows this spell at this level already.	这个职业在这一环已经知道这个法术。
+Special ability	特殊能力
+Caster level	施法者等级
+The creature casts it as if it were a caster of this level, once for each time it is in the list.	生物以这个施法者等级施放它，列表里有几次就能施放几次。
+Add special ability	添加特殊能力
+Change property	更改属性
+Remove spell	移除法术
+Remove special ability	移除特殊能力
+Spell taken away. Not saved yet.	法术已移除。尚未保存。
+Special ability taken away. Not saved yet.	特殊能力已移除。尚未保存。
+ready	已准备
+known	已知
+caster level {0}	施法者等级 {0}
+{0} put in place. Not saved yet.	已换上 {0}。尚未保存。
+{0} cannot go in the slot {1}.	{0} 不能放进 {1} 栏位。
+The creature lacks the feat to use it well: {0}.	生物缺少熟练使用它的专长：{0}。
+Holds items is ticked, so the placeable opens as a container.	已勾选“存放物品”，可放置物会作为容器打开。
+Condition wizard	条件向导
+Script wizard	脚本向导
+Acts on	作用对象
+The player speaking (a conversation)	正在对话的玩家（对话）
+The one coming in (an area's or trigger's On Enter)	进入者（区域或触发器的进入事件）
+The one using it (a placeable's On Used)	使用者（可放置物的使用事件）
+The object itself	物件自己
+Test {0}	检查 {0}
+Step {0}	步骤 {0}
+Not	非
+Any one test is enough (else all of them)	任一检查符合即可（否则要全部符合）
+Writes a script that answers whether the line shows. It is a script like any other, to read and change after.	写出判断这句是否显示的脚本。它和其他脚本一样，之后可以阅读和修改。
+Writes a script that does the steps in order. It is a script like any other, to read and change after.	写出依次执行这些步骤的脚本。它和其他脚本一样，之后可以阅读和修改。
+Choose at least one.	至少选一项。
+The script written does not compile; this is a fault of the wizard.	写出的脚本无法编译；这是向导的错误。
+Script {0} written by the wizard. Not saved yet.	向导已写出脚本 {0}。尚未保存。
+Take gold	拿走金币
+Give an item	给物品
+How many	数量
+Take an item	拿走物品
+Item tag	物品标签
+Set a variable on the character	在角色身上设变量
+Variable	变量
+Move a quest on	推进任务
+Quest tag	任务标签
+Send to a waypoint	传送到路径点
+Waypoint tag	路径点标签
+Heal fully	完全治疗
+Say a line aloud	大声说一句话
+Set a plot variable on the module	在模块上设剧情变量
+Has an item	持有物品
+A variable on the character is	角色身上的变量等于
+Has at least this much gold	金币至少有这么多
+Is at least of this level	等级至少为
+A quest is at least at this entry	任务至少到这个条目
+Is female	是女性
+A plot variable on the module is	模块上的剧情变量等于
+A step lacks the name it acts on.	有步骤缺少要作用的名字。
+An item blueprint's name is 16 letters at most.	物品蓝图名最多 16 个字母。
+An amount is more than 0.	数量要大于 0。
+A test lacks the name it asks of.	有检查缺少要检查的名字。
+The module has no module.ifo.	模块没有 module.ifo。
+No starting area is chosen.	没有选择起始区域。
+The starting area {0} is not in the module.	起始区域 {0} 不在模块里。
+The starting point ({0}, {1}) is outside the starting area {2}, which is {3} by {4} m.	起始点（{0}, {1}）在起始区域 {2} 之外，该区域是 {3} × {4} 米。
+Build	体型
+Normal or large, of phenotype.2da.	正常或肥胖，来自 phenotype.2da。
+The picture of the creature, of portraits.2da.	生物的头像，来自 portraits.2da。
+Sound set	声音组
+The voice the creature speaks and shouts with, of soundset.2da.	生物说话和喊叫用的声音，来自 soundset.2da。
+Of tailmodel.2da; row 0 is none.	来自 tailmodel.2da；第 0 行是无。
+Of wingmodel.2da; row 0 is none.	来自 wingmodel.2da；第 0 行是无。
+Remains	遗骸
+What is left to loot when the body is gone, of bodybag.2da.	尸体消失后留下可搜刮的东西，来自 bodybag.2da。
+Skin colour	肤色
+A place in the skin colour palette.	肤色调色板中的位置。
+Hair colour	发色
+A place in the hair colour palette.	发色调色板中的位置。
+Tattoo colour 1	纹身颜色 1
+A place in the tattoo colour palette.	纹身调色板中的位置。
+Tattoo colour 2	纹身颜色 2
+The head model, for a body drawn in parts.	头部模型，用于分部件绘制的身体。
+The model of the part, for a body drawn in parts.	这个部件的模型，用于分部件绘制的身体。
+Chest	胸部
+Pelvis	骨盆
+Left shoulder	左肩
+Right shoulder	右肩
+Left bicep	左上臂
+Right bicep	右上臂
+Left forearm	左前臂
+Right forearm	右前臂
+Left thigh	左大腿
+Right thigh	右大腿
+Left shin	左小腿
+Right shin	右小腿
+Left foot	左脚
+Right foot	右脚
+On spawn	生成时
+On perception	察觉时
+On conversation	对话时
+On physically attacked	受物理攻击时
+On damaged	受伤时
+On spell cast at	被施法时
+On disturbed	被打扰时
+On end of combat round	战斗回合结束时
+On blocked	受阻时
+On rested	休息时
+On death	死亡时
+On user defined	用户定义时
+The script the game runs on this event.	游戏在这个事件执行的脚本。
+
+# ---- 工具集 第 22 階段 ----
+Plot wizard…	剧情向导…
+Makes a quest in one go: its journal quest, a conversation for whoever gives it, and the scripts that run it.	一次做好一个任务：日志里的任务、给任务者的对话，以及推动它的脚本。
+Make	制作
+Lower-case letters, digits and _, 12 at most	小写字母、数字和 _，最多 12 个
+Name in the journal	日志中的名称
+Journal: the task	日志：任务内容
+Journal: when it is done	日志：完成之后
+Giver offers	给任务者提出委托
+Player accepts	玩家接受
+I will do it.	我去办。
+Player declines	玩家拒绝
+Not now.	现在不行。
+Giver asks how it goes	给任务者询问进展
+Have you done it yet?	办好了吗？
+Player: not yet	玩家：还没有
+Not yet.	还没有。
+Giver sees it done	给任务者看到已办好
+You have done it!	你办到了！
+Player hands it in	玩家交付
+Here it is.	给你。
+Giver, afterwards	给任务者，完成之后
+Thank you again.	再次感谢你。
+Item to bring (tag)	要带回的物品（标签）
+Empty: the quest is ready when a script sets a variable	留空：由脚本设置变量后任务即可交付
+Reward	奖励
+Makes a journal quest with two entries, a conversation of the same name for the giver, and six scripts that run it. Give the conversation to the giver afterwards. All of it can be changed like anything else.	会制作一个有两条记录的日志任务、一个给任务者用的同名对话，以及推动它的六个脚本。之后请把对话指定给给任务者。这些都能像其他内容一样修改。
+Makes the quest {0}, the conversation {0} and the scripts {0}_new, _rdy, _on, _end, _go and _win.	会制作任务 {0}、对话 {0}，以及脚本 {0}_new、_rdy、_on、_end、_go 和 _win。
+The script {0} does not compile; this is a fault of the wizard.	脚本 {0} 无法编译；这是向导的错误。
+Quest {0} made: its journal quest, its conversation and six scripts. Give the conversation to the giver. Not saved yet.	已制作任务 {0}：日志任务、对话和六个脚本。请把对话指定给给任务者。尚未保存。
+How the creature looks, or how the item looks worn by a plain human. Drag to turn it; the wheel brings it nearer.	生物的样子，或物品穿在普通人类身上的样子。拖动可旋转；滚轮可拉近。
+The quest needs a tag.	任务需要标签。
+The tag is at most 12 letters: its scripts add up to four more, and names are at most 16.	标签最多 12 个字符：脚本名会再加最多四个字符，而名称最多 16 个。
+The tag is made of lower-case letters a to z, digits and _.	标签只能由小写字母 a 到 z、数字和 _ 组成。
+The quest needs a name for the journal.	任务需要日志中的名称。
+The journal needs both entries: the task, and its end.	日志需要两条记录：任务内容和完成之后。
+The conversation needs the line that offers the quest.	对话需要提出委托的那句话。
+Gold and experience are 0 or more.	金币和经验须为 0 或以上。
+An item tag is at most 32 letters.	物品标签最多 32 个字符。
+The journal already has a quest with this tag.	日志中已有这个标签的任务。
+The module already has a script of one of the names the quest's scripts take.	模组中已有与任务脚本同名的脚本。
+Plot wizard	剧情向导
+Robe	长袍
+Cloth colour 1	布料颜色 1
+Cloth colour 2	布料颜色 2
+Leather colour 1	皮革颜色 1
+Leather colour 2	皮革颜色 2
+Metal colour 1	金属颜色 1
+Metal colour 2	金属颜色 2
+Model part 1	模型部件 1
+Model part 2	模型部件 2
+Model part 3	模型部件 3
+The armour's model of the part; 0 leaves the body's own showing.	护甲在这个部位的模型；0 表示显示身体本身的部件。
+A robe drawn over the whole body, hiding the parts it covers; 0 for none.	覆盖全身的长袍，会遮住它盖到的部件；0 表示没有。
+A place in the palette of that material, for the parts of the item made of it.	该材质调色板中的位置，用于物品上以这种材质制成的部分。
+A model of the item; weapons are made of three, other items of one.	物品的模型；武器由三个组成，其他物品只有一个。
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
 You are too tired to run.	你太累了，跑不动。
@@ -2616,7 +4156,7 @@ Divination can't be given up.	预言系不能放弃。
 The classic rules don't have this ability.	经典规则没有这个能力。
 You have no uses of it left.	它没有剩余次数了。
 Choose one of your metamagic feats.	选择你的一个超魔专长。
-Instant metamagic: your next spell takes it without a higher slot.	瞬间超魔：你的下一个法术套用这个超魔，不占更高的法术位。
+Instant metamagic: your next spell takes it without a higher slot.	瞬时超魔：你的下一个法术套用这个超魔，不占更高的法术位。
 Choose an ally next to you who is about to cast.	选择你身边一个即将施法的盟友。
 Ready: the ally's next spell this round takes your metamagic if your Spellcraft check succeeds.	待命：如果你的法术辨识检定成功，这个盟友本轮的下一个法术会套用你的超魔。
 There is no lasting spell next to you there.	你身边那里没有持续中的法术。
@@ -2632,7 +4172,11 @@ You can't breathe air: get back into deep water.	你不能呼吸空气，快回�
 You are drowning!	你快溺水了！
 The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
-Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
+Your Sorcerous Knack is a different spell; that choice can't change.	你的术法娴熟选的是另一个法术，选定后不能更改。
+Your skin is drying: you need to soak in water soon.	你的皮肤正在变干：你需要尽快浸入水中。
+Your body is failing for want of water: soak in it before you collapse.	缺水让你的身体日渐衰竭：在倒下之前浸入水中。
+You collapse from thirst. Without water, the next day will kill you.	你因干渴而倒下。再不浸水，明天你就会死去。
+You die of thirst.	你死于干渴。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
 Master gains {0} hit points	主人获得 {0} 点生命值
 What the master gains while this familiar is around.	这个魔宠在身边时主人获得的好处。
@@ -2681,6 +4225,318 @@ Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Brass dragon	黄铜龙
+Copper dragon	赤铜龙
+Bronze dragon	青铜龙
+Silver dragon	银龙
+Gold dragon	金龙
+Red dragon	红龙
+Blue dragon	蓝龙
+Black dragon	黑龙
+Green dragon	绿龙
+White dragon	白龙
+Amethyst dragon	紫晶龙
+Crystal dragon	水晶龙
+Emerald dragon	翡翠龙
+Sapphire dragon	蓝宝石龙
+Topaz dragon	黄玉龙
+Bring it a gem	给它带一颗宝石
+Bring it a potion	给它带一瓶药水
+Bring it a scroll	给它带一张卷轴
+Talk with the dragon	和龙交谈
+Ask for an errand	向龙讨差事
+Give it a gift	送它礼物
+Ask about the planes	请教位面知识
+Dragonkith	龙之邻
+Bond	结契
+Broken	已断绝
+No dragon chosen yet	还没有选定龙
+On trial	试炼中
+Bonded	已结契
+Dragon	龙
+Whereabouts	去处
+Dead; rest before you call another	已死亡；休息后才能再召唤
+At its lair	在巢穴
+Not with you	不在身边
+In {0}	在{0}
+Beside you	紧挨着你
+With you	在你身边
+Breath weapon ready in	吐息恢复还要
+Share spells	共享法术
+Your spells also reach the dragon	你的法术同时作用于龙
+Switched off	已关闭
+The dragon is cold toward you	龙对你很冷淡
+Too far apart (within 5 feet)	距离太远（须在 5 尺内）
+In effect	生效中
+Spells shared with the dragon	与龙共享的法术
+Mind link	心灵连接
+Out of reach	够不到
+Regard	好恶
+About to leave you ({0} rests left)	即将离你而去（还剩 {0} 次休息）
+Cold (no shared spells, no blessing)	冷淡（不共享法术，不给祝福）
+Close to you	亲近
+Friendly	友善
+Blessing	龙的祝福
+Lair	巢穴
+Intruders at the lair!	有入侵者闯进巢穴！
+Errand	差事
+Errands done	完成的差事
+{0} (keepsake given)	{0}（已得信物）
+Done today (again after a rest)	今天已做过（休息后可再做）
+Choose your dragon	选择你的龙
+Go to or leave the lair	前往或离开巢穴
+Send the dragon away	让龙离开
+Call the dragon	召唤龙
+Rest first.	先休息。
+Speak through the mind link	通过心灵连接交谈
+Spell knack	术法娴熟
+No spell chosen	还没有选定法术
+Spell knack uses	术法娴熟次数
+Incantatrix	超魔咒使
+Cooperative metamagic	合作超魔
+Metamagic effect	超魔效果
+Metamagic spell trigger	超魔触发
+Instant metamagic	瞬时超魔
+Snatch spell	夺取法术
+On your next spell	下一个法术
+On your next wand or staff	下一次使用魔杖或法杖
+Lent by {0}	{0}借给你
+Cooperative metamagic ends in	合作超魔还剩
+You have no metamagic feat it can use.	你没有它能用的超魔专长。
+Improved metamagic	精通超魔
+Each metamagic costs one level less (never below one)	每个超魔少占一级法术位（最少一级）
+Sudden metamagic	突发超魔
+Sudden Empower	突发强效
+Sudden Maximize	突发极效
+Sudden Extend	突发延时
+Sudden Quicken	突发瞬发
+Sudden Silent	突发默发
+Sudden Still	突发定发
+Sudden Widen	突发加宽
+Sudden Enlarge	突发扩大
+Nonlethal Substitution	非致命替换
+Your energy spells deal nonlethal damage	你的能量法术改为造成非致命伤害
+Sanctum	圣所
+Not marked yet	还没有标定
+You stand in it (+1 save DC)	你正在圣所内（豁免 DC +1）
+Settling in: {0} more days	安顿中：还要 {0} 天
+You are outside it	你不在圣所内
+Mark your sanctum here	把这里标定为圣所
+Cooperative Spell	合作施法
+Works by itself beside a caster who has it and casts the same spell	身旁有同样拥有此专长并施放同一法术的施法者时自动生效
+Class abilities	职业能力
+Your classes have nothing to show here.	你的职业在这里没有可显示的内容。
+{0} s	{0} 秒
+Class abilities: what your classes have to show and switch	职业能力：查看与开关各职业的状态
+War Chanter	战之歌者
+Bardic music left today	今天剩余的吟游诗人歌曲
+Inspire Toughness	坚忍之歌
+Inspire Recklessness	无反顾之歌
+Inspire Awe	震畏之歌
+Inspire Legion	团战之歌
+Singing Shout	歌啸
+Lasts 10 rounds	持续 10 轮
+Not singing	没在唱
+Singing: {0} listeners	正在唱：{0} 名听众
+Singing: {0} listeners, best base attack +{1}	正在唱：{0} 名听众，其中最高基本攻击加值 +{1}
+You have no bardic music left today.	今天的吟游诗人歌曲已经用完。
+Songs at once	同时唱的歌
+{0} now; a new song doesn't end the others (Combine Songs)	现在 {0} 首；唱新歌不会中断其他的歌（复调音谱）
+{0} now; a new song ends the one you sing	现在 {0} 首；唱新歌会中断正在唱的那首
+A song ends when	歌曲何时结束
+you use it again, or can't sing (silenced, stunned, asleep, charmed...)	再用一次同一首歌，或你无法歌唱（沉默、震慑、睡眠、魅惑等）
+Your recklessness	你的无反顾点数
+-{0} armour class, +{0} melee attack (at most {1})	防御等级 -{0}，近战攻击 +{0}（最多 {1}）
+Not chosen yet (at most {0})	还没设定（最多 {0}）
+Set your recklessness	设定无反顾点数
+Recklessness -1	无反顾 -1
+Recklessness +1	无反顾 +1
+Recklessness to the most	无反顾调到最高
+No recklessness	不用无反顾
+Exotic Weapon Master	异种武器大师
+Flurry of Strikes	疾风连续之击
+On: one more attack, every attack at -2	开：多一次攻击，所有攻击 -2
+On, but not with the weapon in your hand	开着，但手上的武器不适用
+Extra attacks and throws use the other end	额外攻击与投掷用另一端
+Weapon in hand	手上的武器
+This end has {0} properties, the other {1}	这一端有 {0} 项属性，另一端有 {1} 项
+Turn the double weapon round	翻转两端
+Drop the weapon when a trip fails	绊倒失败时丢下武器
+You drop it instead of being tripped back	丢下武器，不会被反绊
+You keep it and may be tripped back	握住武器，可能被反绊
+Show Off	出神入化之秀
+Throw Exotic Weapon	异种武器之掷
+Stunts known	已学会的绝技
+Bear Warrior	熊战士
+Rages left today	今天剩余的狂暴次数
+Rage and bear form end in	狂暴与熊形态结束于
+Rage ends in	狂暴结束于
+Rage	狂暴
+Raging	狂暴中
+Not raging	没有狂暴
+Bear form	熊形态
+Strength +{0}, Dexterity +{1}, Constitution +{2}	力量 +{0}，敏捷 +{1}，体质 +{2}
+In another shape	处于别的形态
+In your own shape	本来的形态
+Improved Grab	精通擒抱
+A claw that hits a smaller creature grapples it	爪击命中体型较小的生物时将其擒抱
+You are already in another shape.	你已经处于别的形态。
+Only while you rage.	只能在狂暴中使用。
+Black bear form	黑熊形态
+Brown bear form	棕熊形态
+Dire bear form	凶暴熊形态
+Elocater	转位者
+Opportunistic strike	借势攻击
++{0} to hit and damage on your first attack at a foe an ally has hurt in melee since your last turn	同伴在你上一回合之后用近战伤过的敌人，你对它的第一次攻击命中与伤害 +{0}
+Scorn Earth	浮地
+You float a foot above the ground	你离地一尺漂浮
+Capricious Step	迷踪步
+Two 5-foot steps a round	每轮两次 5 尺快步
+One 5-foot step a round (others have none under the classic rules)	每轮一次 5 尺快步（经典规则下其他人没有）
+Dimension steps left today	今天剩余的次元步
+Dimension Step	次元步
+Dimension Spring Attack	次元攻击
+You have no dimension steps left today.	今天的次元步已经用完。
+Accelerated actions left today	今天剩余的加速行动
+Accelerated Action	加速行动
+Kensai	剑圣
+Oath	誓约
+Kept	遵守中
+Broken: you are no longer lawful, and none of this works	已破：你不再是守序阵营，以下能力全部失效
+Signature weapon	独门兵器
+Your bare hands, +{0}	你的双手，+{0}
+{0}, in your hand	{0}，握在手上
+Not in your hand	不在手上
+None chosen yet	还没选定
+Signature weapon: choose or imbue	独门兵器：选定或附魔
+Signature weapon: the main-hand weapon	独门兵器：主手武器
+Signature weapon: bare hands	独门兵器：徒手
+Signature weapon: natural weapon 1	独门兵器：天生武器 1
+Signature weapon: natural weapon 2	独门兵器：天生武器 2
+Signature weapon: natural weapon 3	独门兵器：天生武器 3
+Your oath is broken.	你的誓约已破。
+Power Surge (+8 Strength) ends in	劲力澎湃（力量 +8）结束于
+Power Surge check	劲力澎湃检定
+Concentration check DC {0} (15, +5 for each success in the day after the first)	专注检定 DC {0}（15，首次成功后一天内每成功一次 +5）
+Power Surge	劲力澎湃
+Instilled	灌输中
+Base attack {0}, Fortitude {1}, Reflex {2}, Will {3}	基本攻击 {0}，强韧 {1}，反射 {2}，意志 {3}
+Instill	灌输
+Sacred Exorcist	神圣驱魔师
+Chosen foe	仇敌
++{0} against evil outsiders and undead	对邪恶异界生物与不死生物 +{0}
+Exorcism	祛邪
+Detect Evil	侦测邪恶
+Dispel Evil left this week	本周剩余的反制邪恶
+Dispel Evil left today	今天剩余的反制邪恶
+Next week starts in	下一周开始于
+{0} days	{0} 天后
+Dispel Evil	反制邪恶
+You have none left this week.	本周的次数已经用完。
+Consecrated Presence left today	今天剩余的圣洁灵光
+Consecrated Presence	圣洁灵光
+Rainbow Servant	彩虹侍者
+Rainbow Wings left today	今天剩余的虹色羽翼
+Rainbow Wings	虹色羽翼
+Flying; use again to land	飞行中；再用一次落地
+On the ground	在地面
+Wings fade in	羽翼消失于
+Detect Chaos	侦测混乱
+Detect Thoughts	侦测思想
+Dispassionate Watcher	冷静观察者
+Stunning Rebuke	震慑斥喝
+Clear Sight	清晰视野
+True Seeing left today	今天剩余的灵视
+True Seeing	灵视
+Savant Aboleth	底栖魔鱼专家
+Enslavements left today	今天剩余的奴役次数
+Enslavement	奴役范围
+Within {0} feet; a thrall gets no new saving throw	{0} 尺内；被奴役者不再有新的豁免
+Within {0} feet; a thrall saves again every day	{0} 尺内；被奴役者每天再豁免一次
+Your thralls	你的奴仆
+Enslave	奴役
+Guardian Glyph	守卫刻文
+Evil found	发现的邪恶
+Chaos found	发现的混乱
+Minds found	发现的心智
+Nothing within 60 feet	60 尺内没有
+{0} within 60 feet	60 尺内 {0} 个
+Your classes have a panel of their own: what they have to show, what is left today, and the switches and buttons to use.	你的职业有专属的“职业能力”面板：可以看状态和今天剩余的次数，开关与按钮也集中在这里。
+In it now: {0}	面板里现在有：{0}
+Open it with the {0} key.	按 {0} 键打开。
+Open it with the {0} key, or the book button by the action bar.	按 {0} 键，或点动作条旁的书本按钮打开。
+No key opens it yet: bind "Class abilities" under Options, Controls.	还没有设置打开它的按键：请在“选项”的“控制”里设置“职业能力”。
+Open it with the book button by the action bar. No key opens it yet.	点动作条旁的书本按钮打开。还没有设置按键。
+Open it now	现在打开
+Spellthief	盗法者
+Steal Spell	窃取法术
+Steal Spell Effect	窃取法术效果
+Steal Energy Resistance	窃取能量抗力
+Steal Spell-Like Ability	窃取类法术能力
+Steal Spell Resistance	窃取法术抗力
+Off (gives up {0} of sneak attack)	关（要放弃 {0} 偷袭伤害）
+On: the next sneak attack gives up {0}	开：下一次偷袭放弃 {0} 伤害来窃取
+On: the next sneak attack gives up {0}; you want {1}	开：下一次偷袭放弃 {0} 伤害来窃取，指定“{1}”
+On (Fire first): the next sneak attack gives up {0}	开（优先火焰）：下一次偷袭放弃 {0} 伤害来窃取
+On (Cold first): the next sneak attack gives up {0}	开（优先寒冷）：下一次偷袭放弃 {0} 伤害来窃取
+On (Acid first): the next sneak attack gives up {0}	开（优先强酸）：下一次偷袭放弃 {0} 伤害来窃取
+On (Electrical first): the next sneak attack gives up {0}	开（优先电击）：下一次偷袭放弃 {0} 伤害来窃取
+On (Sonic first): the next sneak attack gives up {0}	开（优先音波）：下一次偷袭放弃 {0} 伤害来窃取
+Highest spell level you can steal	可窃取的最高环级
+Cast {0}	施放{0}
+You can't cast stolen spells yet.	你还不能施放窃得的法术。
+Spell-like ability	类法术能力
+Stolen spell	窃得的法术
+level {0}, caster level {1}	{0} 环，施法者等级 {1}
+Lost in	失去倒计时
+Stolen spell levels held	持有的窃得法术环级
+Spend stolen spells before your own slots	先用窃得的法术抵自己的法术位
+Stolen spells go first	先消耗窃得的法术
+Stolen spells go only when your own slots run out	自己的法术位用完才消耗窃得的法术
+Let all stolen spells go	放弃全部窃得的法术
+Spend stolen energy as an immediate action	以直觉动作使用窃得的能量
+Absorb Spell	吸收法术
+On: a spell you save against may be stolen	开：豁免成功的法术可能被你窃取
+Spell effect stolen	窃得的法术效果
+The stolen effect ends in	窃得的效果还剩
+Stolen resistance: Fire	窃得的抗力：火焰
+Stolen resistance: Cold	窃得的抗力：寒冷
+Stolen resistance: Acid	窃得的抗力：强酸
+Stolen resistance: Electrical	窃得的抗力：电击
+Stolen resistance: Sonic	窃得的抗力：音波
+The stolen resistance ends in	窃得的抗力还剩
+Spell resistance stolen	窃得的法术抗力
+The stolen spell resistance ends in	窃得的法术抗力还剩
+Detect Magic left today	侦测魔法今天剩余
+Detect Magic	侦测魔法
+Arcane Sight left today	奥术视觉今天剩余
+Arcane Sight	奥术视觉
+Arcane Sight ends in	奥术视觉还剩
+Spellgrace	魔法庇佑
++{0} on saves against spells	对法术的豁免 +{0}
+Light armour	轻甲
+Your spellthief spells don't fail in it	穿轻甲施放盗法者法术不会失败
+Your spellthief spells may fail in it, as any arcane spell	穿轻甲施放盗法者法术有奥术失败率
+Stolen spells	窃得的法术
+Spells your sneak attacks stole: click to cast, drag to the action bar	偷袭窃得的法术：点击施放，拖到动作栏
+SLA	类法术
+L{0}	{0}环
+Caster level {0}  ·  lost in {1}	施法者等级 {0}  ·  {1} 后失去
+spell-like ability	类法术能力
+level {0} spell	{0} 环
+You hold no stolen {0}.	你手上没有窃得的{0}。
+You hold no stolen copy of this spell	你手上没有窃得这个法术
+Next spell	下一个法术：
+{0} waits on your next spell	{0}：等着套到下一个法术
+Put {0} on your next spell	把{0}套到下一个法术
+  ({0} left)	（剩 {0} 次）
+Choose the metamagic your next spell takes without a higher slot	选下一个法术不升环就带上的超魔
+Armed metamagic goes on the next spell you cast  ·  drag a spell now to keep it on that action bar slot	已备好的超魔会套到下一个施放的法术  ·  这时把法术拖到动作栏，那一格每次施放都会先备好这些超魔
+Waits on your next spell	等着套到下一个法术
+Extra attacks and throws use this end	额外攻击与投掷用这一端
+Power Surge (+8 Strength) is on	力量激涌（力量 +8）生效中
+In this form	正处于这个形态
+Click to select	点击选中
 The plane's fire burns you.	位面之火灼烧着你。
 The plane's water sears you.	位面之水灼伤了你。
 There is no air here: you hold your breath.	这里没有空气：你屏住了呼吸。
@@ -2720,7 +4576,6 @@ Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 
 Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
 
 # ---- 模组转换（主菜单） ----
-Modules	模组
 Convert modules	模组转换
 Install PRC8 into your modules and turn the class and race expansion pack on or off	给你的模组装上 PRC8，开启或关闭职业和种族拓展包
 Install PRC8	装 PRC8
@@ -2744,6 +4599,7 @@ PnP (default): at class level {0} and every {1} levels after, up to level {2}, y
 PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
 PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：不能换法术。推高本职施法者等级的进阶职业也会加已知法术。
 Classic (or the PnP option "Spell exchange" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known.	经典（或关掉 PnP 选项「换法术」）：每个学到新法术的等级都能把一个已知法术换成同环的另一个。经典规则下进阶职业只加法术位，不加已知法术。
+Classic: spells are exchanged at the same levels as PnP. Under classic rules prestige classes add spell slots, not spells known.	经典：换法术的等级与 PnP 相同。经典规则下进阶职业只加法术位，不加已知法术。
 # C 线 2026-12-02：建角「已完善」分页与金框标签
 Refined classes	已完善职业
 All races	全部种族
@@ -2809,11 +4665,36 @@ Hunger, thirst and fatigue	饥渴与疲乏
 On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither.	开：角色要吃要喝，艰苦会让人疲乏、力竭，要休息才恢复。关：两者都没有。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
-This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
-This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 Damage reduction	伤害减免
 On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
 Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。
+You can't do that.	你不能这么做。
+Party control is off here.	这里不能操作队友。
+A Dungeon Master possesses creatures another way.	地下城主请用自己的附身方式。
+You can't control that.	你不能操作这个对象。
+Not while your character is down.	你的角色倒下时不能操作队友。
+That isn't your companion.	这不是你的队友。
+You can't control that companion.	这种队友不能操作。
+Someone is controlling it already.	已经有人在操作它了。
+Your companion is dead.	队友已经死亡。
+Your companion isn't here.	队友不在这里。
+Not during a conversation.	对话中不能切换操作。
+Your character is down.	你的角色倒下了，操作已交还。
+Your companion is gone.	队友已不在，操作已交还。
+That is no longer your companion.	它已不是你的队友，操作已交还。
+Your companion has left the area.	队友离开了这个区域，操作已交还。
+Not while you possess your familiar.	附身魔宠时不能操作队友。
+Your companion is not in its own mind.	队友正受他人支配或魅惑，不能操作。
+Your companion has been taken over.	队友被他人支配或魅惑了，操作已交还。
+Not while your will is not your own.	你正受他人支配，不能操作队友。
+Your will is not your own.	你受他人支配了，操作已交还。
+Take control	操作
+Back to my character	换回自己
+Party control (not finished yet)	操作队友（还没做完）
+This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
+Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
+This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
 Spellcasting class this level raises	这一级提升的施法职业
 Arcane spellcasting class this level raises	这一级提升的奥术施法职业
@@ -2839,3 +4720,241 @@ The portal does not open: it wants its key.	传送门没有打开：它需要自
 Something holds you back from the portal.	有股力量把你挡在传送门外。
 You do not wish to leave this plane.	你不想离开这个位面。
 The portal leads nowhere.	这道传送门哪里也通不到。
+Flying	飞行
+Gliding	滑翔
+Descending	下降
+Falling	坠落
+Fly speed: {0} ft.	飞行速度：{0} 尺
+Maneuverability: clumsy.	机动性：笨拙
+Maneuverability: poor.	机动性：差
+Maneuverability: average.	机动性：普通
+Maneuverability: good.	机动性：良好
+Maneuverability: perfect.	机动性：完美
+You can hover.	你可以悬停。
+You can't hover: keep moving at half speed or more.	你无法悬停：每轮至少要移动一半速度。
+Diving: double speed.	俯冲：速度加倍。
+Rounds flown in a row: {0} of {1}.	连续飞行：{0}／{1} 轮
+Flown today: {0} of {1} seconds.	今日已飞：{0}／{1} 秒
+Too slow: move on or you will come down.	太慢了：继续移动，否则会降落。
+You drift down slowly.	你缓缓飘落。
+You will be hurt when you hit the ground.	落地时你会受伤。
+Lend metamagic to	把超魔借给
+No ally next to you	身边没有盟友
+Lend metamagic to {0}	把超魔借给{0}
+Summons to snatch	可夺取的召唤物
+None within 30 feet	30 尺内没有
+Snatch {0} from {1}: d20+{2} against d20+{3}	从{1}手里夺取{0}：d20+{2} 对 d20+{3}
+Lengthen {0} on {1}: Spellcraft DC {2}	延长{1}身上的{0}：法术辨识 DC {2}
+Lengthen the {0} area: Spellcraft DC {1}	延长{0}的区域：法术辨识 DC {1}
+Lasting spells next to you	身边的持续法术
+
+# ---- 职业面板：灵刃、魂弓、亡者猎人、龙裔升华者、叠加等级 ----
++{0} (every Hit Die at its most)	+{0}（每个生命骰都取最大）
++{0} armour class (your Charisma bonus)	防御等级 +{0}（你的魅力调整值）
++{0} armour class from the blade's bonus	从心灵之刃的加值拿 +{0} 防御等级
++{0} levels count toward it	+{0} 级算进去
++{0} levels from your other classes	其他职业加 {0} 级
++{0} turn undead a day	每天多 {0} 次驱散不死
+Already charged.	已经蓄好了。
+Arrow abilities	箭矢能力
+Aura	灵光
+Bane against	克敌对象
+Blade abilities	心灵之刃能力
+Bladewind	刃旋风
+Borne	已带有
+Bow of the mind	心灵之弓
+Charge psychic strike	蓄积心灵打击
+Charged: +{0}d8 on your next hit against a creature with a mind	已蓄好：下一次命中有心智的生物 +{0}d8
+Choose arrow abilities	选择箭矢能力
+Choose blade abilities (8 hours)	选择心灵之刃能力（8 小时）
+Companion familiar	伙伴兼魔宠
+Defending	防御
+Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
+Dislocator arrows today	今天的放逐箭
+Dragon Ascendant	龙裔升华者
+Energy drain and ability loss	能量吸取与属性流失
+Extra Turning	额外驱散
+Extra hit points	额外生命值
+Form the bow again	重新凝聚心灵之弓
+Form the bow of the mind	凝聚心灵之弓
+Form the mind blade	凝聚心灵之刃
+Form the mind blade again	重新凝聚心灵之刃
+Held back: arrows deal lethal damage	已收起：箭矢造成致命伤害
+Held back: the reroll waits	已收起：重骰先留着
+Hunter of the Dead	亡者猎人
+Immune to	免疫
+In hand, +{0}	在手上，+{0}
+In hand, arrows +{0}	在手上，箭矢 +{0}
+Knife to the Soul	灵魂之刃
+Levels that add up	叠加的等级
+Lingering undead auras ahead	前方残留的不死灵光
+Lucky	幸运
+Merciful	仁慈
+Mind blade	心灵之刃
+Mind-affecting effects	影响心灵的效果
+Negative levels don't take hold	负向等级不会生效
+Negative levels go after a day, never made lasting	负向等级一天后消失，不会变成永久
+Next arrow	下一支箭
+No need to breathe	不用呼吸
+Nocked: the next arrow passes through walls and cover	已搭上：下一支箭穿过墙壁与掩蔽
+None chosen ({0} to spend)	还没选（可用 {0}）
+Not borne	未带有
+Not charged (+{0}d8 once charged)	未蓄积（蓄好后 +{0}d8）
+Not formed (+{0} once formed)	未凝聚（凝聚后 +{0}）
+Not formed (arrows +{0} once formed)	未凝聚（凝聚后箭矢 +{0}）
+Not nocked	未搭上
+Not used: every die is damage	未使用：每颗骰子都算伤害
+Null psionics field	无灵能力场
+On: arrows deal nonlethal damage	开启：箭矢造成非致命伤害
+One reroll left until you rest	休息前还有一次重骰
+Phase arrow	相位箭
+Polymorph and petrification by others	别人施加的变形与石化
+Psychic strike	心灵打击
+Reroll spent until you rest	重骰已用，休息后恢复
+Saves against undead's touches and drains are better	对抗不死生物的接触与吸取时豁免较高
+Scar of Unlife	不死之疤
+Sealed Life	封存生命
+Shape the mind blade	改变心灵之刃形状
+Smite Undead left today	今天剩余的惩击不死
+Soulknife	灵刃
+Soulbow	魂弓
+Spent	已用掉
+Spurn Death's Touch	拒斥死亡之触
+Suppression arrows today	今天的压制箭
+True Death	真正死亡
+Undead you destroy can't rise again	你摧毁的不死生物不能再起
+Wild shape	荒野变形
+Worth {0} of {1}	价值 {0}／{1}
+Your animal companion is also your familiar (+{0} levels)	你的动物伙伴同时是你的魔宠（+{0} 级）
+Your bow of the mind is a plain bow here: no bonus, no abilities, no phase arrow	心灵之弓在这里是普通的弓：没有加值、没有能力、不能射相位箭
+Your mind blade is a plain weapon here: no bonus, no abilities	心灵之刃在这里是普通武器：没有加值、没有能力
+{0} dice given up for {0} points of Intelligence	放弃 {0} 颗骰子换 {0} 点智力伤害
+{0} dice given up for {0} points of Wisdom	放弃 {0} 颗骰子换 {0} 点感知伤害
+{0} dice given up for {0} points of Charisma	放弃 {0} 颗骰子换 {0} 点魅力伤害
+{0} in sight	看得到 {0} 处
+{0}/epic	{0}/史诗
+{0}/magic	{0}/魔法
+{0} ft away, {1}° to the left	{0} 尺外，偏左 {1}°
+{0} ft away, {1}° to the right	{0} 尺外，偏右 {1}°
+# ---- 职业面板：奥术大祭司（A5） ----
+Arcane Hierophant	奥术大祭司
+Metal armor	金属护甲
+No divine spells or nature powers	不能施展神术和使用自然能力
+Counts as a druid for the companion	动物伙伴的德鲁伊等级
+Counts as a druid for wild shape	荒野变形的德鲁伊等级
+Familiar powers	魔宠能力
+Not here	不在身边
+Shared spells and Alertness	共享法术与警觉
+Within 5 feet	在 5 尺内，有效
+Too far away	太远，无效
+Summon animal companion	召唤动物伙伴
+Replaced by the companion	由动物伙伴取代
+May be called as well	照常可以召唤
+# ---- 职业面板：法师杀手 ----
+Occult Slayer	法师杀手
+Magical Defense	魔法防御
++{0} on saves against spells and spell-like abilities	对抗法术与类法术能力的豁免 +{0}
+Weapon Bond	人剑合一
+Bonds the weapon in your hand at once	手上的武器可以立刻相连
+Bonding the weapon in your hand takes a day of practice per level	手上的武器要练习才能相连（每个角色等级一天）
+Only a weapon of the same kind can take the old one's place	只能改连与原来同一种的武器
+The bonded weapon is still with you, just not in your hand	相连的武器还在身上，只是没拿在手上
+The weapon in your hand isn't masterwork	手上的武器不是精制品
+Hold a weapon to bond it	要拿着一件武器才能相连
+Bond the weapon in hand	与手上的武器相连
+Vicious Strike	憎恶攻击
+Readied: the next spell this round is struck	已准备：这一轮对方施法就打他
+Ready a Vicious Strike	准备憎恶攻击
+Auravision: count the magic auras	灵光视线：数魔法灵光
+Nondetection Cloak	隐匿之袍
+Divinations on you need a caster level check, DC {0}	以你为目标的预言法术要过施法者等级检定，难度 {0}
+Blank Thoughts	冥想
+On: immune to mind-affecting effects, helpful ones too	开启：免疫影响心灵的效果（有益的也算）
+The Lady of Pain suffers no worship. Her shadow falls across you, and you are flayed.	痛苦女士不容任何崇拜。她的影子从你身上掠过，你被剥了皮。
+You have angered the Lady of Pain. The streets twist about you, and you find yourself alone in her maze.	你触怒了痛苦女士。街道在你四周扭曲，你发现自己独自困在她的迷宫里。
+The maze unravels, and you stand again in the streets of Sigil.	迷宫散开了，你重新站在印记城的街上。
+The benefits of your meditation have ended.	冥想的好处结束了。
+Your spells hold back the extra damage.	你的法术暂时不附加额外伤害。
+Your spells deal the extra damage again.	你的法术恢复附加额外伤害。
+Power sigils are yours for life and cannot be changed.	能量符文终生不变，不能更改。
+You begin an hour of meditation. Doing anything else ends it.	你开始冥想一小时。中途做别的事，冥想就会中断。
+Your meditation is complete.	冥想完成了。
+Fetch: the player brings an item	寻物：玩家带回一件物品
+Kill: a creature is to die	击杀：要杀死一个生物
+Escort: a creature follows the player to the giver	护送：一个生物跟着玩家回到委托人身边
+Kind of quest	任务类型
+Written in	书写语言
+Item or creature (tag)	物品或生物（标签）
+The tag of the creature to kill, placed in an area	要杀死的生物的标签，须放在某个区域里
+The tag of the creature to bring back, placed in an area	要带回的生物的标签，须放在某个区域里
+A tag is at most 32 letters.	标签最多 32 个字母。
+A kill or escort quest needs the tag of its creature.	击杀或护送任务需要填写生物的标签。
+A creature joins as henchman	一个生物加入成为随从
+Creature tag	生物标签
+A henchman leaves	一个随从离开
+A creature is dead or gone	一个生物已死或已不在
+A creature is near the speaker	一个生物在说话者附近
+Metres	米
+A distance is more than 0.	距离要大于 0。
+{0} is no part number: type a whole number from 0 to 65535.	{0} 不是部件编号：请输入 0 到 65535 的整数。
+Item creation costs XP	制作魔法物品消耗经验
+On: making a magic item costs experience, 1/25 of its market price. Off: no experience.	开：制作魔法物品要花经验值，为其市价的 1/25。关：不花经验。
+Item creation needs caster level	制作魔法物品需要施法者等级
+On: each creation feat asks a caster level (potions 3rd, wands 5th, staves and rings 12th), and the item's caster level must let you cast the spell. Off: no caster level asked.	开：每种制作专长都有施法者等级前置（药水 3、魔杖 5、长杖和戒指 12），且物品的施法者等级要够你施放该法术。关：不查施法者等级。
+Item creation needs the feat	制作魔法物品需要对应专长
+On: Brew Potion, Scribe Scroll, Craft Wand and the others are needed. Off: anyone can make items.	开：需要酿造药水、抄写卷轴、制作魔杖等专长。关：人人都能制作。
+Item creation gold at half price	制作魔法物品金币半价
+On: the raw materials cost half the market price. Off: the whole price.	开：原料费为市价的一半。关：付全价。
+Item creation takes time	制作魔法物品需要时间
+On: a day of work for each 1000 gp of market price. Off: done at once.	开：每 1000 gp 市价需要一天工时。关：立即完成。
+Potion	药水
+Scroll	卷轴
+Wand	魔杖
+Wondrous item	奇物
+Arms and armor	武器护甲
+Rod	法杖
+Staff	长杖
+Ring	戒指
+Making a magic item	制作魔法物品
+The item is finished.	物品制作完成。
+Spell level {0}, caster level {1}	法术环级 {0}，施法者等级 {1}
+Market price {0} gp	市价 {0} gp
+Cost: {0} gold, {1} experience	花费：{0} 金币，{1} 经验值
+Work takes {0} days	工时 {0} 天
+Done at once	立即完成
+Work begun.	已开工。
+Item created.	物品已制成。
+You don't have the feat to make this.	你没有制作它所需的专长。
+Craft Construct needs Craft Magic Arms and Armor and Craft Wondrous Item.	制作魔像需要「制作魔法武器与护甲」与「制作奇物」专长。
+A {0} takes a spell of level {1} or lower.	{0}只能装 {1} 环以下的法术。
+This needs caster level {0}.	这需要施法者等级 {0}。
+The spell needs at least caster level {0}.	这个法术至少需要施法者等级 {0}。
+The item can't have a higher caster level than yours.	物品的施法者等级不能高于你的。
+You need {0} gold.	你需要 {0} 金币。
+You would lose a level; making it takes {0} XP.	制作要花 {0} 经验值，你会掉级。
+Item bonuses do not stack	装备加值不叠加
+3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap.	3.5 规则：装备上的属性、豁免、技能加值，同一项只算最高的一件。例如 +6 敏捷腰带加 +6 敏捷护腕只得 +6，不是 +12；两件 +3 抗力披风只得 +3。法术不受影响。关闭时同原版：各件相加，再受上限限制。
+Not while your character is dead.	你的角色死了，不能操作队友。
+Your character has died.	你的角色死了，操作已交还。
+Double-click to take control	双击操作它
+Your character: double-click to go back	你的角色：双击换回自己
+You are controlling a companion: double-click your character's portrait to go back	正在操作队友：双击你角色的头像换回自己
+Choose a stolen spell.	请选择一个窃得的法术。
+Stolen spell energy is spent before your own spell slots.	施放盗法者法术时先消耗窃得的法术。
+Stolen spell energy is spent only when your own spell slots run out.	自己的法术位用完才消耗窃得的法术。
+That stolen spell is gone.	那个窃得的法术已经没有了。
+There was nothing to steal.	没有可以窃取的东西。
+You absorb spells you save against.	豁免成功时会吸收法术。
+You let the stolen spells go.	你放弃了全部窃得的法术。
+You no longer absorb spells.	不再吸收法术。
+You sense no magic.	你没有感应到魔法。
+Your next sneak attack gives up 1d6 to steal a spell effect.	下一次偷袭会少掷 1d6，用来窃取法术效果。
+Your next sneak attack gives up 1d6 to steal a spell-like ability.	下一次偷袭会少掷 1d6，用来窃取类法术能力。
+Your next sneak attack gives up 1d6 to steal a spell.	下一次偷袭会少掷 1d6，用来窃取法术。
+Your next sneak attack gives up 1d6 to steal energy resistance.	下一次偷袭会少掷 1d6，用来窃取能量抗力。
+Your next sneak attack gives up 3d6 to steal spell resistance.	下一次偷袭会少掷 3d6，用来窃取法术抗力。
+Your sneak attacks steal nothing now.	偷袭不再窃取任何东西。
+★ Start here: tutorial and test grounds	★ 新手请点这里：教学与测试场
+▼ First time playing? Click this one first!	▼ 第一次玩？请先点这个！
+Tutorial module (OW_Academy)	新手教学模组（OW_Academy）
+New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.	第一次玩请先进这个模组：新手教学、木人场、施法场、竞技场和各种测试区。\n\n需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。

@@ -222,4 +222,63 @@ public class ForkPlaneHazardsTests
 
         Assert.False(ForkPlanePortals.Use(w, new Placeable(), c));                    // a plain placeable is no portal
     }
+
+    /// <summary>Request 266: a player clicking a portal set by locals alone (no OnUsed, no dialogue) goes through.</summary>
+    [DataFact]
+    public void ClickingAPortalWithoutAScriptUsesIt()
+    {
+        var w = Make();
+        var here = Add(w, "outlands");
+        var baator = Add(w, "baator");
+        var gate = new Waypoint { Tag = "AVERNUS_GATE" };
+        gate.Locals.Ints[ForkPlanes.EntryLocal] = 1;
+        w.Register(gate);
+        w.AddToArea(gate, baator, new Vector3(9, 9, 0), 0);
+        var door = new Placeable { Tag = "PORTAL", Useable = true };
+        door.Locals.Strings[ForkPlanePortals.PortalLocal] = "baator";
+        door.Locals.Strings[ForkPlanePortals.ToLocal] = "AVERNUS_GATE";
+        w.Register(door);
+        w.AddToArea(door, here, new Vector3(2, 2, 0), 0);
+        var c = Put(w, here);
+
+        Assert.Equal(OpenWinter.Game.ActionStatus.Done,
+            new OpenWinter.Game.Conversations.InteractAction { Target = door.Id, Clicked = true }.Step(w, c, 0.1f));
+        Assert.Same(baator, c.Area);
+        Assert.Equal(new Vector3(9, 9, 0), c.Position);
+    }
+
+    [DataFact]
+    public void SigilLetsOnlyItsPortalsInOrOutAndTheLadyFlaysHerWorshippers()
+    {
+        var w = Make();
+        var sigil = Add(w, "outlands");
+        sigil.Locals.Ints[ForkSigil.SigilLocal] = 1;
+        var baator = Add(w, "baator");
+        var gate = new Waypoint { Tag = "AVERNUS_GATE" };
+        gate.Locals.Ints[ForkPlanes.EntryLocal] = 1;
+        w.Register(gate);
+        w.AddToArea(gate, baator, new Vector3(9, 9, 0), 0);
+        var mark = new Waypoint { Tag = "SIGIL_MARK" };
+        w.Register(mark);
+        w.AddToArea(mark, sigil, new Vector3(5, 5, 0), 0);
+        var c = Put(w, sigil);
+
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, c, "baator"));
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, c, "baator", null, PlaneTravelFlags.IgnoreAnchor));   // not even so
+        Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, c, "baator", gate, PlaneTravelFlags.Portal));
+        Assert.Same(baator, c.Area);
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, c, "outlands", mark));                              // nor in
+        Assert.Same(baator, c.Area);
+        Assert.Equal(PlaneTravelResult.Arrived, ForkPlanes.Travel(w, c, "outlands", mark, PlaneTravelFlags.Portal));
+        Assert.Same(sigil, c.Area);
+
+        c.Deity = "Lady of Pain";
+        Assert.True(ForkSigil.WorshipsHer(c));
+        var elsewhere = Put(w, baator);
+        elsewhere.Deity = "痛苦女士";
+        ForkSigil.Step(w);
+        Assert.True(c.IsDead);
+        Assert.False(elsewhere.IsDead);                                             // only in her city
+        Assert.Null(ForkSigil.Maze(w, Put(w, sigil)));                               // no maze in this module to send anyone to
+    }
 }

@@ -88,7 +88,9 @@ public static partial class ProgressionRules
     /// (parity suite prog_prereq); ALIGN rows block nothing there (ReqParam1 1, ReqParam2 0 under any
     /// alignment), so they are met here too.
     /// This fork adds SPELLDESC, NOTRACE, MODVAR, DOMAIN, GENDER, DEITY and the numbered groups FEATGRP, CLASSGRP,
-    /// RACEGRP, DOMAINGRP, SKILLGRP with GRPNEED (docs/FORK_API.md); <see cref="Prerequisites"/> gives every row measured.
+    /// RACEGRP, DOMAINGRP, SKILLGRP with GRPNEED, and SKILLOF (skill, ranks, ReqParam3 how many of the rows), FEATOF (feat,
+    /// how many of the rows), SCHOOLSPELLS (school, how many different spells, ReqParam3 the level one of them needs)
+    /// (docs/FORK_API.md); <see cref="Prerequisites"/> gives every row measured.
     /// </summary>
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true) =>
         Refusals(TablePrerequisites(w, c, cls, checkVariables));
@@ -106,6 +108,9 @@ public static partial class ProgressionRules
         return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour
             && e.Prop.Type == NwRules.IpBonusFeat && table.GetInt(e.Prop.SubType, "FeatIndex", -1) == feat);
     }
+
+    static string SchoolName(World w, int school) =>
+        w.Resources.TwoDA("spellschools").GetInt(school, "StringRef", -1) is >= 0 and var strref ? w.Resources.TlkString((uint)strref) : $"#{school}";
 
     static string SaveName(int save) => save switch { 1 => "Fortitude", 2 => "Reflex", _ => "Will" };
 
@@ -297,12 +302,12 @@ public static partial class ProgressionRules
     /// List 1 level 3: menu capture c27; a wizard 4 takes no Craft Wand, level 5, with a general feat: prog_feats).
     /// </summary>
     public static bool IsGeneralFeat(World w, Creature after, int feat) =>
-        FeatTable(w).GetInt(feat, "ALLCLASSESCANUSE") == 1
-        || after.Classes.Any(cc => ClassFeats(w, cc.Class).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b011) != 0 && (e.Granted <= 0 || cc.Level >= e.Granted));
+        !Combat.ForkFavoredEnemy.Hidden(w, feat) && (FeatTable(w).GetInt(feat, "ALLCLASSESCANUSE") == 1
+        || after.Classes.Any(cc => ClassFeats(w, cc.Class).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b011) != 0 && (e.Granted <= 0 || cc.Level >= e.Granted)));
 
     /// <summary>A feat can be picked with a class bonus feat slot: List 1/2 in the class's feat table, from its GrantedOnLevel.</summary>
     public static bool IsBonusFeat(World w, int cls, int feat, int classLevel = int.MaxValue) =>
-        ClassFeats(w, cls).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b110) != 0 && (e.Granted <= 0 || classLevel >= e.Granted);
+        !Combat.ForkFavoredEnemy.Hidden(w, feat) && ClassFeats(w, cls).GetValueOrDefault(feat, (Lists: 0, Granted: -1)) is var e && (e.Lists & 0b110) != 0 && (e.Granted <= 0 || classLevel >= e.Granted);
 
     /// <summary>The MinLevel feat.2da marks feats with that no level-up gives (the DM and player tools, the horse menu).</summary>
     public const int NeverLevel = 99;

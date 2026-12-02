@@ -83,7 +83,14 @@ public static class PackageBuilder
             var prefs = PrefList(w, packages.Get(pkg, "FeatPref2DA"), "FeatIndex").ToList();
             // A level that asks for one of a group (a school to give up) gets that first; the rest fills around it.
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
-            bool caster = CreatureRules.IsSpellCaster(w, cls);
+            // The caster level and spell level the character has after this level (prestige advancement left out:
+            // a feat it would allow is only left to the player).
+            var castLevels = c.Classes.Select(k => (k.Class, Level: k.Class == cls ? k.Level + 1 : k.Level)).ToList();
+            if (!castLevels.Any(k => k.Class == cls)) castLevels.Add((cls, 1));
+            castLevels = castLevels.Where(k => CreatureRules.IsSpellCaster(w, k.Class)).ToList();
+            int casterLevel = castLevels.Select(k => k.Level).DefaultIfEmpty(0).Max();
+            int spellLevel = castLevels.Select(k => ProgressionRules.MaxSpellLevel(w, k.Class, k.Level)).DefaultIfEmpty(-1).Max();
+            var markers = prc ? PrcRecommend.MarkersOf(w, c, cls) : null;
             var auras = prc ? PrcRecommend.MarshalAuras(w, plan.NewClassLevel) : default;
             int dexterity = prc ? PrcRecommend.TwoWeaponDexterity(w, c) : int.MaxValue;
             var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
@@ -106,7 +113,7 @@ public static class PackageBuilder
                 if (prc)
                 {
                     var owned = c.Feats.Concat(ch.Feats).ToHashSet();
-                    var weighed = choices.Select(f => (Feat: f, Weight: PrcRecommend.Weigh(cls, plan.NewClassLevel, f, owned, caster, auras, dexterity))).ToList();
+                    var weighed = choices.Select(f => (Feat: f, Weight: PrcRecommend.Weigh(cls, plan.NewClassLevel, f, owned, casterLevel, auras, dexterity, spellLevel, markers))).ToList();
                     choices = weighed.Where(x => x.Weight >= 0 && !disciplines.Contains(x.Feat)).Select(x => x.Feat).ToList();
                     pick = weighed.Where(x => x.Weight > 0 && !ch.Feats.Contains(x.Feat) && !disciplines.Contains(x.Feat)).Select(x => x.Feat).FirstOrDefault(-1);
                 }
@@ -140,10 +147,18 @@ public static class PackageBuilder
                 }
                 if (pick.AnyLevel > 0)
                 {
-                    int maxLevel = plan.NewClassLevel > 1 ? ProgressionRules.MaxSpellLevel(w, cls, plan.NewClassLevel - 1) : pick.MaxLevel;
+                    // Psionic powers (LearnInto set) already list only the levels the manifester can reach; the class
+                    // has no spell table, so the spellbook rule would leave nothing and the level-up be refused.
+                    int maxLevel = pick.LearnInto >= 0 || plan.NewClassLevel <= 1
+                        ? pick.MaxLevel : ProgressionRules.MaxSpellLevel(w, cls, plan.NewClassLevel - 1);
                     var all = pick.Choices.Where(k => k.Key <= maxLevel).SelectMany(k => k.Value.Select(sp => (Level: k.Key, Spell: sp))).ToList();
                     var chosen = prefs.SelectMany(sp => all.Where(x => x.Spell == sp)).Distinct().Take(pick.AnyLevel).ToList();
                     if (fill) chosen.AddRange(all.Except(chosen).Take(pick.AnyLevel - chosen.Count).ToList());
+                    // A short list below the new level (PRC8's assassin knows few 1st-level spells) is topped up from the
+                    // levels the class reaches now, or the level-up is refused for picks it couldn't make.
+                    if (fill && chosen.Count < pick.AnyLevel)
+                        chosen.AddRange(pick.Choices.Where(k => k.Key > maxLevel && k.Key <= pick.MaxLevel)
+                            .SelectMany(k => k.Value.Select(sp => (Level: k.Key, Spell: sp))).Take(pick.AnyLevel - chosen.Count).ToList());
                     foreach (var (lvl, sp) in chosen)
                         (ch.Spells.TryGetValue(lvl, out var l) ? l : ch.Spells[lvl] = new List<int>()).Add(sp);
                 }

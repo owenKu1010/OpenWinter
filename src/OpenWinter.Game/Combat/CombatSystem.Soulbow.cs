@@ -10,8 +10,8 @@ public sealed partial class CombatSystem
     /// wounding arrow takes a point of Constitution. A suppression
     /// arrow is a targeted dispel psionics (Expanded Psionics Handbook 167; three arrows a day): each power on the target
     /// goes on 1d20 + 15 against 11 + its manifester level, and spells are left alone. An arrow named to dislocate sends
-    /// away a target that fails a Will save (DC 17): 1-100 miles off, which here is out of the area for a round a mile
-    /// and then back where it stood. Players and plot creatures stay where they are.
+    /// away a target that fails a Will save (DC 17): 1-100 miles off, which here is a round a mile away from play
+    /// (<see cref="World.SendAway"/>, request 93; players and plot creatures too) and then back where it stood.
     /// </summary>
     void SoulbowHit(AttackOutcome o)
     {
@@ -30,19 +30,8 @@ public sealed partial class CombatSystem
         {
             o.Feedback.Add("Dislocator");
             if (CreatureRules.RollSave(_world, t, NwRules.SaveWill, SoulbowRules.DislocatorDc, versus: a.Attacker, random: n => a.Dice.Roll(n) - 1) == CreatureRules.SaveFailed
-                && !t.IsPC && !t.Plot && t.Area != null)
-            {
-                var area = t.Area;
-                var at = t.Position;
-                float facing = t.Facing;
-                t.Actions.Clear();
-                Movement.Stop(t);
-                _world.ToLimbo(t);
-                _world.After(a.Dice.Roll(100) * SoulbowRules.DislocationSecondsAMile, () =>
-                {
-                    if (!t.IsDestroyed && t.Area == null && !area.IsDestroyed) _world.AddToArea(t, area, at, facing);
-                });
-            }
+                && t.Area != null)
+                _world.SendAway(t, (float)(a.Dice.Roll(100) * SoulbowRules.DislocationSecondsAMile));
         }
     }
 

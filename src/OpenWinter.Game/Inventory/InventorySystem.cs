@@ -808,7 +808,7 @@ public sealed partial class InventorySystem : IWorldSystem
         FireUnequip(c, item, slot);
         Combat.ForkStack.Unequipped(_world, c, item, EquipSlot.Bit(slot));   // druid's vows: 24 hours more
         OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
-        if (Combat.SoulknifeRules.Dissipates(item)) _world.Destroy(item);   // a mind blade let go of is gone
+        if (Combat.SoulknifeRules.Dissipates(item) || Combat.SoulbowRules.Dissipates(item)) _world.Destroy(item);   // a mind blade or bow let go of is gone
         return true;
     }
 

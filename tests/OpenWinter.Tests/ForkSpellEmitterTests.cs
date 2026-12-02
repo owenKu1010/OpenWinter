@@ -92,6 +92,23 @@ public class ForkSpellEmitterTests
     }
 
     [Fact]
+    public void TheChannelEndsWhenTheEmitterDiesOrTheCasterLeavesTheArea()
+    {
+        var (w, caster, beast, _) = Make();
+        ForkSpellEmitter.Set(w, caster, beast, 2, 0, true, "conduit");
+        beast.IsDead = true;                                    // the animal companion dies
+        Assert.Null(ForkSpellEmitter.Get(w, caster));
+
+        (w, caster, beast, _) = Make();
+        ForkSpellEmitter.Set(w, caster, beast, 2, 0, true, "conduit");
+        var elsewhere = new Area { ResRef = "away", Tag = "away", Width = 1, Height = 1 };
+        elsewhere.Walkmesh.Add(new(0, 0, 0), new(10, 0, 0), new(10, 10, 0), 4, true);
+        w.Areas.Add(elsewhere);
+        w.AddToArea(caster, elsewhere, new Vector3(5, 2, 0), 0, exact: true, enterEvent: false);   // the caster changes area
+        Assert.Null(ForkSpellEmitter.Get(w, caster));
+    }
+
+    [Fact]
     public void ATouchSpellIsHeldByTheEmitterUntilItHits()
     {
         var (w, caster, beast, foe) = Make();

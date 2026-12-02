@@ -2,6 +2,7 @@ using System.Numerics;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Players;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
@@ -480,5 +481,47 @@ public class ForkFlightTests
         s.Want();
         s.Pass(0.25f);
         Assert.Equal(walk * 2, Movement.MaxSpeed(s.World, s.Pc, out _), 2);
+    }
+
+    [DataFact]
+    public void TheStatusStripShowsAFlightOnlyWhileItLasts()
+    {
+        using var s = new Sky(speed: 40);
+        StatusRow? Row() => s.World.System<ForkStatus>().Rows(s.Pc).Own.FirstOrDefault(r => r.Id == ForkFlight.StatusId);
+        s.Pass(1);
+        Assert.Null(Row());                                         // on the ground: nothing
+        s.Con(14);                                                  // two safe rounds
+        s.Set(ForkFlight.TirelessLocal, 40);
+        s.Want();
+        s.Pass(2, moving: 4f);
+        var up = Row()!;
+        Assert.Equal("Flying", up.Title);
+        Assert.Equal(StatusKind.Bar, up.Kind);                      // tiring wings: rounds out of the safe ones
+        Assert.Equal(2, up.Max);
+        Assert.Equal($"{MathF.Round(s.Pc.FlightAltitude)} m", up.Value);
+        Assert.Contains("Fly speed: 40 ft.", up.Detail);
+        Assert.Contains("Maneuverability: average.", up.Detail);
+        Assert.Equal(StatusSeverity.Normal, up.Severity);
+        s.Pass(6, moving: 4f);                                      // the last safe round
+        Assert.Equal(StatusSeverity.Warning, Row()!.Severity);
+        var k = EffectConstants.Of(s.World);
+        s.Set(ForkFlight.HeightLocal, 90);
+        s.World.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+        s.Pass(3);
+        Assert.Null(Row());                                         // down again
+    }
+
+    [DataFact]
+    public void AFlierThatCantHoverIsWarnedWhenItLingers()
+    {
+        using var s = new Sky(ForkFlight.Poor, speed: 40);
+        StatusRow? Row() => s.World.System<ForkStatus>().Rows(s.Pc).Own.FirstOrDefault(r => r.Id == ForkFlight.StatusId);
+        s.Want();
+        s.Pass(6.5f, moving: 4f);                                   // a round moving: fine
+        Assert.Equal(StatusKind.Text, Row()!.Kind);                 // never tires: no bar
+        s.Pass(3.5f);                                               // half a round standing still
+        var row = Row()!;
+        Assert.Equal(StatusSeverity.Warning, row.Severity);
+        Assert.Contains("Too slow: move on or you will come down.", row.Detail);
     }
 }

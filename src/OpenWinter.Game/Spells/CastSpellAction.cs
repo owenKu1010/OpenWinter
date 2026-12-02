@@ -83,7 +83,8 @@ public sealed partial class CastSpellAction : GameAction
     const int SkillConcentration = 1, ActionModeDefensiveCast = 10, FeatCombatCasting = 7, FeatEpicImprovedCombatCasting = 696;
 
     bool IsItem => ItemId != GameObject.InvalidId;
-    bool UsesSlot => _slot != null && _slot.Kind != SlotKind.Ability;
+    /// <summary>A spell cast from a slot (or a spell a Spellthief stole, whose components it needs as well), not an ability.</summary>
+    bool UsesSlot => _slot != null ? _slot.Kind != SlotKind.Ability : StolenId > 0 && !StolenAbility;
 
     /// <summary>The spell context this cast will run with (null until conjuring starts).</summary>
     public SpellCastInfo? Info => _info;
@@ -295,8 +296,10 @@ public sealed partial class CastSpellAction : GameAction
 
         var target = world.Get(Target);
         if (Target != GameObject.InvalidId && target == null) return false;
-        // A personal-range spell cast by a creature always lands on that creature; a placeable (PRC's rod trick) keeps the target it was given.
-        if ((target == null && TargetLocation.Area == GameObject.InvalidId) || (owner is Creature && SpellTable.IsPersonal(world, Spell)))
+        // A personal-range spell cast by a creature always lands on that creature, except at one of its own items: crafting
+        // catches it there (Find Traps is personal with self and items as targets). A placeable (PRC's rod trick) keeps its target.
+        if ((target == null && TargetLocation.Area == GameObject.InvalidId)
+            || (owner is Creature && SpellTable.IsPersonal(world, Spell) && !(target is Item own && world.Inventory.Owner(own) == owner)))
         {
             target = owner;
             Target = owner.Id;
@@ -353,6 +356,9 @@ public sealed partial class CastSpellAction : GameAction
         // Pacified (request 221): nothing hostile.
         if (!Fake && owner is Creature calm && Combat.ForkPacified.Is(calm) && SpellTable.Hostile(world, Spell))
             return Feedback(world, owner, "You cannot do that while pacified.");
+        // An immediate action isn't the time to walk up to the target.
+        if (Immediate && Target != owner.Id && Vector3.Distance(owner.Position, AimPoint(world)) > SpellTable.Range(world, Spell) + 1.5f)
+            return Feedback(world, owner, "That is too far away.");
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
         return true;
@@ -517,7 +523,7 @@ public sealed partial class CastSpellAction : GameAction
 
     /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
     bool Has(World world, GameObject owner, int meta) =>
-        (((_slot?.Meta ?? NwRules.MetaNone) | Sudden(world, owner)) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
+        (((_slot?.Meta ?? (StolenId > 0 ? SlotlessMeta : NwRules.MetaNone)) | Sudden(world, owner)) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
 
     float ConjureSeconds(World world, GameObject owner, int meta)
     {
@@ -554,7 +560,7 @@ public sealed partial class CastSpellAction : GameAction
         else Face(world, owner, AimPoint(world));
         var spells = world.Resources;
         // A cast without a slot (bCheat, feats, items) has no metamagic, whatever the script asked for.
-        int meta = _slot?.Meta ?? NwRules.MetaNone;
+        int meta = _slot?.Meta ?? (StolenId > 0 ? SlotlessMeta : NwRules.MetaNone);   // a stolen spell keeps the metamagic it was prepared with
         _noQuicken = QuickSpent(world, owner);
         // what this cast mustn't take counts as already there, so a Sudden ability isn't used up on it
         int held = Held(world);
@@ -573,11 +579,11 @@ public sealed partial class CastSpellAction : GameAction
             meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
-        if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
+        if (!Fake && !IsItem && (_slot != null || StolenId > 0) && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         if (_slot is { Kind: SlotKind.Ability, Ability.Swift: true }) meta |= NwRules.MetaQuicken;   // 接口 242: no casting time
         int cls = _slot?.Class ?? (Copy ? CopyClass : Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
-        int level = _slot?.SpellLevel ?? (Copy ? CopyLevel : -1);
+        int level = _slot?.SpellLevel ?? (Copy ? CopyLevel : StolenId > 0 ? StolenLevel : -1);
         if (level >= 0) level = Math.Min(9, level + Rules.ForkMetaMagic.HeightenBy(word));
         if (level < 0 && DomainLevel > 0 && FeatId < 0 && !IsItem) level = DomainLevel;
         if (level < 0 && cls != NwRules.ClassInvalid) level = CreatureRules.SpellLevelForClass(world, cls, Spell);
@@ -591,10 +597,12 @@ public sealed partial class CastSpellAction : GameAction
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
-            SaveDC = cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
+            SaveDC = SaveDc > 0 ? SaveDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,
             ClassType = cls,
             SpellLevel = level,
+            SlotLevel = _slot is { Kind: not SlotKind.Ability } used ? used.SlotLevel : StolenId > 0 && !StolenAbility ? StolenSlotLevel : -1,
+            StolenClass = StolenId > 0 && !StolenAbility ? StolenClass : -1,
             Spontaneous = _slot?.Spontaneous ?? false,
             DomainLevel = _slot is { Domain: true } ? _slot.SpellLevel - Rules.ForkMetaMagic.HeightenBy(_slot.Meta) : 0,   // the domain's own level; SpellSaveDC adds Heighten's
             Instant = Instant,
@@ -605,6 +613,8 @@ public sealed partial class CastSpellAction : GameAction
             ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
         };
 
+        // Item creation that can't be made: told before anything is spent (the slot stays)
+        if (!Fake && !IsItem && !IsPower && owner is Creature previewer && previewer.IsPC && target is Item blankTarget && Rules.ItemCreation.Preview(world, previewer, _info, blankTarget)) return false;
         _timedSpell = UsesCadence(owner);
         // Correlate release with its preparation even if a later action starts first.
         if (_timedSpell) _presentationId = world.NextEventSequence(0);
@@ -656,7 +666,7 @@ public sealed partial class CastSpellAction : GameAction
             // hurt drew its attack, cheat cast or not), but not in Defensive Casting mode (strike_back adj.def), nor a
             // spell-like ability, a feat, an item or anything that isn't a real spell (spells.2da UserType 1), nor with
             // Epic Improved Combat Casting, nor quickened unless the caster is hasted.
-            if (owner is Creature caster && (UsesSlot || _slot == null && Cheat) && FeatId < 0 && !FormAbility
+            if (owner is Creature caster && (UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && !Immediate && FeatId < 0 && !FormAbility
                 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
                 && ((meta & NwRules.MetaQuicken) == 0 || QuickenedProvokes(world, CreatureRules.IsHasted(caster))))
@@ -720,7 +730,7 @@ public sealed partial class CastSpellAction : GameAction
             && !CreatureRules.HasFeat(world, featUser, FeatId)) return false;
         // Measured with a real PC and memorized spells (visual scene defcast): this check happens
         // after conjuring, even with no enemy in melee range. Failure still spends the spell slot.
-        if (!Fake && !IsItem && UsesSlot && owner is Creature caster && caster.ActionModes.Contains(ActionModeDefensiveCast))
+        if (!Fake && !IsItem && UsesSlot && !Immediate && owner is Creature caster && caster.ActionModes.Contains(ActionModeDefensiveCast))
         {
             int dc = Ruleset.Int(world, "DEFENSIVE_CASTING_BASE_DC", 15) + _info!.SpellLevel;
             // Native feedback raises the DC by four near an enemy unless Combat Casting is owned.
@@ -858,6 +868,8 @@ public sealed partial class CastSpellAction : GameAction
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
             if (IsPower) info.PowerPoints = _slot!.Points;
+            // Item creation: a spell cast at a blank bottle, scroll or wand makes the item (native; the spell doesn't go off)
+            if (!IsPower && !Fake && caster is Creature crafter && world.Get<Item>(Target) is { } blankItem && Rules.ItemCreation.TryCraft(world, crafter, info, blankItem)) return;
             string? script = IsPower ? _slot!.Script : null;
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
             {
@@ -899,6 +911,19 @@ public sealed partial class CastSpellAction : GameAction
         return (_staticRefused = !Rules.ForkPsiSenses.PayStatic(world, c, _slot)).Value;
     }
 
+    /// <summary>
+    /// A Spellthief's stolen spell (ForkSpellthief): the held spell this cast uses up, the save DC of the one it was
+    /// taken from, and the metamagic it was prepared with. Set together with <see cref="Cheat"/> and <see cref="CasterLevel"/>.
+    /// </summary>
+    public int StolenId, SaveDc = -1, SlotlessMeta;
+    /// <summary>The stolen spell's own level, the level of the slot it sat in, and the class it was taken from.</summary>
+    public int StolenLevel = -1, StolenSlotLevel = -1, StolenClass = -1;
+    /// <summary>The stolen thing is a spell-like ability: no components, no armour failure.</summary>
+    public bool StolenAbility;
+    /// <summary>Cast as an immediate action (with <see cref="Instant"/>): it draws no attacks of opportunity.</summary>
+    public bool Immediate;
+    Rules.ForkSpellthief.Stolen? _stolen;
+
     void Spend(World world, GameObject owner)
     {
         if (_spent) return;
@@ -908,6 +933,10 @@ public sealed partial class CastSpellAction : GameAction
             committed.LastCommittedCastClass = _slot?.Kind == SlotKind.Ability ? NwRules.ClassInvalid : _slot?.Class ?? -1;
         // A subscriber can keep the slot (NWNX_ON_DECREMENT_SPELL_COUNT): only a slot really spent is given back later.
         _slotSpent = owner is Creature c && _slot != null && !_polymorphFree && DecrementEvent(world, c);
+        if (StolenId > 0 && !Fake && owner is Creature thief) {
+            _stolen = Rules.ForkSpellthief.Take(world, thief, StolenId);
+            if (_stolen != null) Rules.ForkSpellthief.AbilityUsed(world, thief, _stolen);
+        }
         if (!Fake && FeatId == NwRules.FeatTurnUndead && owner is Creature featUser)
             CreatureRules.AdjustFeatUses(world, featUser, FeatId, -1);
     }
@@ -942,6 +971,7 @@ public sealed partial class CastSpellAction : GameAction
         _spent = false;
         if (_slotSpent && owner is Creature c && _slot != null) SpellSlots.Restore(world, c, _slot);
         _slotSpent = false;
+        if (_stolen != null && owner is Creature thief) { Rules.ForkSpellthief.GiveBack(world, thief, _stolen); _stolen = null; }
     }
 
     ActionStatus Interrupt(World world, GameObject owner, string reason)
@@ -1055,9 +1085,10 @@ public sealed partial class CastSpellAction : GameAction
         int chance = 0;
         var classes = world.Resources.TwoDA("classes");
         bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0
-            && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell);   // channeled from another list
-        if (arcane && !IsPower && classes.GetInt(_slot!.Class, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
-            chance += CreatureRules.ArcaneSpellFailure(world, c);
+            && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell)   // channeled from another list
+            || _slot == null && UsesSlot && StolenClass >= 0 && classes.GetInt(StolenClass, "Arcane") != 0;   // an arcane spell a Spellthief stole
+        if (arcane && !IsPower && classes.GetInt(_slot?.Class ?? StolenClass, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
+            chance += CreatureRules.ArcaneSpellFailure(world, c, skipArmour: Rules.ForkSpellthief.IgnoresArmourFailure(world, c, _slot?.Class ?? -1));
         var k = EffectConstants.Of(world);
         int school = SpellTable.School(world, Spell);
         foreach (var e in EffectQueries.Active(c, k["EFFECT_TYPE_SPELL_FAILURE"]))

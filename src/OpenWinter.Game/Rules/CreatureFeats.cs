@@ -14,6 +14,7 @@ public static partial class CreatureRules
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusFeat && table.GetInt(p.SubType, "FeatIndex", -1) is int f && f >= 0) yield return f;
         foreach (var f in Combat.ForkRogueClassRules.BonusFeats(w, c)) yield return f;
+        if (PrcDruidShifting.GrantsTrueForm(w, c)) yield return PrcDruidShifting.FeatTrueForm;
     }
 
     /// <summary>Every feat the creature has, own and bonus, without duplicates.</summary>
@@ -125,6 +126,7 @@ public static partial class CreatureRules
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
         if (uses > 0) uses = Combat.ForkClassRules.LevelUses(w, c, feat, uses);
         if (uses > 0) uses += ForkFeatLevels.ExtraUses(w, c, feat);
+        if (uses > 0) uses = Combat.AntiPaladinRules.TurnUses(w, c, f, uses);
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);
         if (uses > 0) uses = ForkRaceGaps.DailyUses(w, c, f, uses);
         if (uses < 0) return -1;

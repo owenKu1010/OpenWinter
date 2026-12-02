@@ -123,7 +123,7 @@ public sealed partial class EffectSystem : IWorldSystem
         landed.RemoveAll(IsTransientVisual);
         Land(landed, target, durationType, duration, hidden: false);
         foreach (var leaf in instants)
-            if (!EffectImmunity.Blocks(_world, target, leaf)) ApplyInstant(leaf, target, durationType, duration);
+            if (!ForkSpellthief.Absorbed(target, leaf) && !EffectImmunity.Blocks(_world, target, leaf)) ApplyInstant(leaf, target, durationType, duration);
     }
 
     /// <summary>
@@ -141,6 +141,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Whether the target refuses an effect; a player kept safe by an immunity is told so.</summary>
     bool Refused(GameObject target, Effect e)
     {
+        if (ForkSpellthief.Absorbed(target, e)) return true;
         int by = EffectImmunity.BlockedBy(_world, target, e);
         if (by == EffectImmunity.NotBlocked) return false;
         if (by >= 0 && target is Creature { IsPC: true } pc
@@ -489,6 +490,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkTempItems.Removed(_world, e, target);   // 接口 225: a temporary item goes with its effect
         ForkMetaconcert.Removed(_world, e, target);   // 接口 244: a member leaves its metaconcert with its share
         ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
+        ForkSpellthief.AuraEnded(_world, target, e);
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -863,6 +865,8 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         double now = _world.RuleTime;
         var k = K;
+        Combat.Prc35Rules.Step(_world, now);
+        Combat.SavantForm.Step(_world, now);
         foreach (var o in _tracked.ToList())
         {
             if (o.IsDestroyed || o.Effects.Count == 0) { _tracked.Remove(o); continue; }
@@ -1234,6 +1238,7 @@ public sealed partial class EffectSystem : IWorldSystem
             if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
+            if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);
             e.SummonedObject = c.Id;
         }
         // Adoption keeps the creature in place and ignores arrival delay/animation.

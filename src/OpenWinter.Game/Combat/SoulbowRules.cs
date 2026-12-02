@@ -32,7 +32,7 @@ public static class SoulbowRules
     const string Table = "fork_soulbow";
     const int Permanent = 2, MaxBladeBonus = 5;
     public const int FlagSpeed = 1, FlagWounding = 3, FlagBurst = 5, FlagSeeking = 6, FlagBane = 7, FlagForceBurst = 8,
-        FlagMerciful = 9, FlagLucky = 10, FlagPsibane = 12, FlagSuppression = 13, FlagDislocator = 14;
+        FlagMerciful = 9, FlagLucky = 10, FlagPsibane = 12, FlagSuppression = 13, FlagDislocator = 14, FlagDistance = 15;
     /// <summary>Spent today (the engine clears OW_UNTIL_REST_ variables at rest): the lucky reroll, suppressions, dislocations.</summary>
     public const string LuckyLocal = "OW_UNTIL_REST_ZH_SB_LUCKY", SuppressLocal = "OW_UNTIL_REST_ZH_SB_SUPP", DislocateUsedLocal = "OW_UNTIL_REST_ZH_SB_DISL";
     /// <summary>What the Soulbow has told the arrows to hold back (a bit each): the merciful ability, the lucky reroll.</summary>
@@ -64,7 +64,8 @@ public static class SoulbowRules
 
     static bool Held(Creature c, int what) => (Kept(c, HeldLocal) & what) != 0;
 
-    static TwoDA Abilities(World w) => w.Resources.TwoDA(Table);
+    /// <summary>The Soulbow column of fork_weaponability.2da (its bits are fork_soulbow's rows), or fork_soulbow.2da while that is missing.</summary>
+    static WeaponAbilities.Set Abilities(World w) => WeaponAbilities.Of(w, "Soulbow", Table);
 
     // ------------------------------------------------------------------ levels
 
@@ -129,18 +130,13 @@ public static class SoulbowRules
     /// <summary>The item is a bow of the mind in the hands of one who can shape mind arrows.</summary>
     public static bool IsBow(World w, Creature c, Item? item) => item != null && Tagged(item, BowTag) && Owns(w, c, FeatMindArrow);
 
+    /// <summary>A bow of the mind let go of (put away, swapped, disarmed) is gone: the arrows need the hand, and nothing of them lasts (Complete Psionic 36).</summary>
+    public static bool Dissipates(Item? item) => item != null && Tagged(item, BowTag);
+
     /// <summary>The attack is a mind arrow.</summary>
     public static bool IsShot(AttackContext a) => a.Ranged && !a.Thrown && IsBow(a.World, a.Attacker, a.Weapon);
 
-    static bool HasRow(int mask, int row) => (mask & (1 << row)) != 0;
-
-    static bool HasFlag(World w, int mask, int flag)
-    {
-        if (mask == 0) return false;
-        var t = Abilities(w);
-        for (int i = 0; i < t.RowCount; i++) if (HasRow(mask, i) && t.GetInt(i, "Flag", 0) == flag) return true;
-        return false;
-    }
+    static bool HasFlag(World w, int mask, int flag) => Abilities(w).HasFlag(mask, flag);
 
     /// <summary>The abilities in force: those chosen, as far as the level still pays for them (rows from the first on).</summary>
     public static int Chosen(World w, Creature c)
@@ -148,16 +144,23 @@ public static class SoulbowRules
         int mask = Kept(c, AbilLocal), budget = Budget(w, c), kept = 0;
         if (mask == 0 || budget == 0) return 0;
         var t = Abilities(w);
-        for (int i = 0; i < t.RowCount && i < 31; i++)
+        for (int i = 0; i < t.RowCount && i < WeaponAbilities.MaxBits; i++)
         {
-            if (!HasRow(mask, i) || t.GetInt(i, "Cost", 0) is var cost && cost > budget) continue;
+            if (!t.Chosen(mask, i) || t.GetInt(i, "Cost", 0) is var cost && cost > budget) continue;
             budget -= cost;
             kept |= 1 << i;
         }
         return kept;
     }
 
-    static bool Flagged(AttackContext a, int flag) => IsShot(a) && HasFlag(a.World, Chosen(a.World, a.Attacker), flag);
+    /// <summary>
+    /// A bow of the mind in a null psionics field is a nonmagical bow, as a mind blade is (Complete Psionic 36, Expanded
+    /// Psionics Handbook 27): no enhancement bonus, no abilities, no phase arrow, nothing past damage reduction. Whether it
+    /// lasts there is the script's (a Will save, DC 20, when it is formed or the archer goes in).
+    /// </summary>
+    public static bool Nulled(World w, Creature c) => SoulknifeRules.Nulled(w, c);
+
+    static bool Flagged(AttackContext a, int flag) => IsShot(a) && !Nulled(a.World, a.Attacker) && HasFlag(a.World, Chosen(a.World, a.Attacker), flag);
 
     static ItemProperty Property(World w, int type, int subType, int cost, int param)
     {
@@ -175,7 +178,7 @@ public static class SoulbowRules
     /// </summary>
     public static IEnumerable<ItemProperty> Properties(AttackContext a, Item? item)
     {
-        if (item == null || item != a.Weapon || !IsShot(a)) yield break;
+        if (item == null || item != a.Weapon || !IsShot(a) || Nulled(a.World, a.Attacker)) yield break;
         var w = a.World;
         var c = a.Attacker;
         int enhancement = OwnBonus(w, c) + SoulknifeBonus(w, c);
@@ -185,7 +188,7 @@ public static class SoulbowRules
         var t = Abilities(w);
         for (int i = 0; i < t.RowCount; i++)
         {
-            if (!HasRow(mask, i) || t.GetInt(i, "Flag", 0) == FlagMerciful && Held(c, HeldMerciful)) continue;
+            if (!t.Chosen(mask, i) || t.GetInt(i, "Flag", 0) == FlagMerciful && Held(c, HeldMerciful)) continue;
             if (t.GetInt(i, "Type", -1) is >= 0 and var type)
                 yield return Property(w, type, t.GetInt(i, "SubType", -1), t.GetInt(i, "CostValue", -1), t.GetInt(i, "Param", -1));
             switch (t.GetInt(i, "Flag", 0))
@@ -215,27 +218,34 @@ public static class SoulbowRules
     /// </summary>
     public static void BurstDamage(AttackContext a, DamageRoll d)
     {
-        if (a.Weapon is not { } bow || !IsShot(a) || Chosen(a.World, a.Attacker) is var mask && mask == 0) return;
+        if (a.Weapon is not { } bow || !IsShot(a) || Nulled(a.World, a.Attacker) || Chosen(a.World, a.Attacker) is var mask && mask == 0) return;
         int dice = Math.Clamp(((CreatureCombatRules)a.World.System<CombatSystem>().Rules).Stats(bow).CritMult - 1, 1, 3);
         var t = Abilities(a.World);
         for (int i = 0; i < t.RowCount; i++)
         {
-            int die = !HasRow(mask, i) ? 0 : t.GetInt(i, "Flag", 0) switch { FlagBurst => 10, FlagForceBurst => 6, _ => 0 };
+            int die = !t.Chosen(mask, i) ? 0 : t.GetInt(i, "Flag", 0) switch { FlagBurst => 10, FlagForceBurst => 6, _ => 0 };
             if (die > 0 && ItemPropertyRules.DamageTypeBits(t.GetInt(i, "SubType", -1)) is > 0 and var type) d.Add(type, a.Dice.Roll(dice, die));
         }
     }
 
     /// <summary>A mind arrow gets past damage reduction as a magic weapon does, whatever its bonus.</summary>
-    public static int DamagePower(AttackContext a, int power) => IsShot(a) ? Math.Max(1, power) : power;
+    public static int DamagePower(AttackContext a, int power) => IsShot(a) && !Nulled(a.World, a.Attacker) ? Math.Max(1, power) : power;
 
     /// <summary>The Soulbow's bonus on a mind blade (PRC8's item) in the Soulbow's hand: it adds to the blade's own.</summary>
     public static int BladeBonus(AttackContext a) =>
-        a.Weapon is { } blade && Tagged(blade, BladeTag) && !Tagged(blade, BowTag) ? OwnBonus(a.World, a.Attacker) : 0;
+        a.Weapon is { } blade && Tagged(blade, BladeTag) && !Tagged(blade, BowTag) && !Nulled(a.World, a.Attacker) ? OwnBonus(a.World, a.Attacker) : 0;
 
     /// <summary>Speed arrows: one more shot in a round; it doesn't add to haste.</summary>
-    public static bool Speed(World w, Creature c, Item? main) => IsBow(w, c, main) && HasFlag(w, Chosen(w, c), FlagSpeed);
+    public static bool Speed(World w, Creature c, Item? main) => IsBow(w, c, main) && !Nulled(w, c) && HasFlag(w, Chosen(w, c), FlagSpeed);
 
     public static bool Wounds(AttackContext a) => Flagged(a, FlagWounding);
+
+    /// <summary>Distance (Dungeon Master's Guide 224): a mind arrow's range increment is doubled (<see cref="ForkShooting.RangeMultiplier"/>; tabletop rules).</summary>
+    public static bool Distant(AttackContext a) => a.Ranged && Flagged(a, FlagDistance);
+
+    /// <summary>The same before any attack (the farthest a shot reaches): this shooter's mind bow with Distance, outside a null psionics field.</summary>
+    public static bool Distant(World w, Creature shooter, Item? weapon, bool thrown) =>
+        !thrown && IsBow(w, shooter, weapon) && !Nulled(w, shooter) && HasFlag(w, Chosen(w, shooter), FlagDistance);
 
     // ------------------------------------------------------------------ the psionic weapon abilities (Expanded Psionics Handbook 165-167) and merciful
 
@@ -243,10 +253,36 @@ public static class SoulbowRules
     public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && !Held(a.Attacker, HeldMerciful);
 
     /// <summary>
-    /// A psionic creature, for a psibane arrow: one with power points of its own, or a soulknife (the engine has no mark for
-    /// psi-like abilities yet).
+    /// A psionic creature, for a psibane arrow (XPH p.166): the engine's mark (racialtypes ForkPsionic, the OW_PSIONIC local
+    /// for creatures with psi-like abilities, a manifesting class under the tabletop rules, 接口 18), power points of its own,
+    /// or a soulknife.
     /// </summary>
-    public static bool IsPsionic(World w, Creature c) => ForkPsionics.MaxPoints(w, c) > 0 || SoulknifeLevel(w, c) > 0;
+    public static bool IsPsionic(World w, Creature c) =>
+        ForkPsionics.IsPsionic(w, c) || ForkPsionics.MaxPoints(w, c) > 0 || SoulknifeLevel(w, c) > 0;
+
+    /// <summary>
+    /// How many negative levels the bow in <paramref name="c"/>'s hand lays on it (DMG p.225, XPH p.166): anarchic on a
+    /// lawful archer, axiomatic on a chaotic one, psibane on a psionic one, one each. None in a null psionics field, where the
+    /// bow has no abilities. <see cref="SoulbowWieldingSystem"/> keeps the effect.
+    /// </summary>
+    public static int WieldPenalty(World w, Creature c)
+    {
+        if (!IsBow(w, c, c.Equipment.GetValueOrDefault(EquipSlot.RightHand)) || Nulled(w, c)) return 0;
+        int mask = Chosen(w, c), n = 0;
+        if (mask == 0) return 0;
+        var t = Abilities(w);
+        for (int i = 0; i < t.RowCount && i < WeaponAbilities.MaxBits; i++)
+        {
+            if (!t.Chosen(mask, i)) continue;
+            if (t.GetInt(i, "Flag", 0) == FlagPsibane && IsPsionic(w, c)) n++;
+            else if (t.GetInt(i, "Type", -1) == CombatK.IpDamageVsAlignGroup)
+                n += t.GetInt(i, "SubType", -1) switch { AlignLawful => c.LawfulChaotic >= 70 ? 1 : 0, AlignChaotic => c.LawfulChaotic <= 30 ? 1 : 0, _ => 0 };
+        }
+        return n;
+    }
+
+    // The alignment groups an anarchic (hurts lawful) or axiomatic (hurts chaotic) arrow is keyed to (iprp_aligngrp).
+    const int AlignLawful = 2, AlignChaotic = 3;
 
     /// <summary>A lucky arrow that missed: once a day the roll is made again, with the same bonuses (unless the Soulbow saves it).</summary>
     public static bool TakeLucky(AttackContext a)
@@ -289,7 +325,7 @@ public static class SoulbowRules
     }
 
     /// <summary>The arrow that hit was named to dislocate (asked once).</summary>
-    public static bool TakeDislocation(AttackContext a) => IsShot(a) && a.Attacker.Locals.Ints.Remove(DislocateLocal, out int v) && v == 2;
+    public static bool TakeDislocation(AttackContext a) => IsShot(a) && a.Attacker.Locals.Ints.Remove(DislocateLocal, out int v) && v == 2 && !Nulled(a.World, a.Attacker);
 
     /// <summary>A psionic power: a spell in one of the manifesting classes' power tables (fork_psionics, in either rules mode), or one PRC8's power scripts (psi_pow_) make.</summary>
     public static bool IsPower(World w, int spell)
@@ -331,7 +367,7 @@ public static class SoulbowRules
         c.Locals.Ints.GetValueOrDefault(PhaseLocal) != 0 && IsBow(w, c, main) && Owns(w, c, FeatPhaseArrow);
 
     /// <summary>The shot is a phase arrow: it goes through armour and shield, and concealment doesn't stop it.</summary>
-    public static bool PhaseShot(AttackContext a) => IsShot(a) && a.Attacker.Locals.Ints.GetValueOrDefault(PhaseLocal) == 1 && Phasing(a.World, a.Attacker, a.Weapon);
+    public static bool PhaseShot(AttackContext a) => IsShot(a) && !Nulled(a.World, a.Attacker) && a.Attacker.Locals.Ints.GetValueOrDefault(PhaseLocal) == 1 && Phasing(a.World, a.Attacker, a.Weapon);
 
     /// <summary>The phase arrow has flown: later shots are ordinary, and the variable (now 2) keeps the round at one shot until the script's timer ends it.</summary>
     public static void PhaseSpent(AttackContext a) { if (PhaseShot(a)) a.Attacker.Locals.Ints[PhaseLocal] = 2; }
@@ -353,18 +389,7 @@ public static class SoulbowRules
     public static int Plan(World w, Creature c, int mask)
     {
         if (Level(w, c) <= 0) return NotSoulbow;
-        var t = Abilities(w);
-        if (mask < 0 || t.RowCount < 31 && mask >> t.RowCount != 0) return NoSuchAbility;
-        int cost = 0;
-        var groups = new HashSet<int>();
-        for (int i = 0; i < t.RowCount; i++)
-        {
-            if (!HasRow(mask, i)) continue;
-            cost += t.GetInt(i, "Cost", 0);
-            if (t.GetInt(i, "Group", 0) is > 0 and var group && !groups.Add(group)) return SameGroup;
-        }
-        int left = Budget(w, c) - cost;
-        return left < 0 ? OverBudget : left;
+        return Abilities(w).Plan(mask, Budget(w, c));   // the same codes: OverBudget, SameGroup, NoSuchAbility
     }
 
     /// <summary>Makes the choice (and names the creature type of a bane arrow: racialtypes row, -1 to leave it).</summary>

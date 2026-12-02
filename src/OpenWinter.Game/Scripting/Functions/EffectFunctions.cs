@@ -28,6 +28,7 @@ static class EffectFunctions
         else if (hasSpell) e.SwapEnergy = c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, e.SpellId);
         if (Spells.SpellSystem.CastBehind(c) is { } cast && (cast.Creator == c.SelfId || c.Self is not Creature)) e.Cast = cast;
         e.CasterLevel = c.Event.Int("CasterLevel");
+        e.SpellCast = c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo;
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)
         {

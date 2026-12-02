@@ -27,10 +27,13 @@ public abstract class GameAction
 public sealed class DoCommandAction : GameAction
 {
     public required ScriptSituation Situation;
+    /// <summary>What the script that queued it was shown (<see cref="ShownLocals"/>); a game loaded from a save keeps it.</summary>
+    public List<(uint Creature, string Local, int Amount)>? Shown;
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         // Off the queue before it runs: GetCurrentAction inside the command reports the next action.
         if (owner.Actions.Count > 0 && ReferenceEquals(owner.Actions[0], this)) owner.Actions.RemoveAt(0);
+        using var shown = world.Scripts?.Shown.Show(world, Shown);
         world.Scripts?.Run(Situation, owner.Id);
         return ActionStatus.Done;
     }

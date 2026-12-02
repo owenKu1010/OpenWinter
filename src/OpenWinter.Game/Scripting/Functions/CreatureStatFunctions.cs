@@ -168,7 +168,8 @@ static class CreatureStatFunctions
         var target = c.Obj(0);
         if (target is not (Creature or Door or Placeable)) return 0;
         int spell = c.Event.Values.ContainsKey("SpellId") ? c.Event.Int("SpellId") : c.Self?.LastSpell?.SpellId ?? -1;
-        return CreatureRules.RollSpellSave(c.World, target, save, c.I(1), c.I(2), c.Obj(3), spell);
+        return CreatureRules.RollSpellSave(c.World, target, save, c.I(1), c.I(2), c.Obj(3), spell,
+            cast: c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo);
     }
 
     [NwFunc("FortitudeSave")] static object? FortitudeSave(Call c) => Roll(c, NwRules.SaveFort);
@@ -218,7 +219,9 @@ static class CreatureStatFunctions
         return Cr(c, 1) is { } cr && pos >= 1 && pos <= cr.Classes.Count ? cr.Classes[pos - 1].Level : 0;
     }
 
-    [NwFunc("GetLevelByClass")] static object? LevelByClass(Call c) => Cr(c, 1) is { } cr ? CreatureRules.ClassLevel(cr, c.I(0)) + Combat.ForkStack.ScriptLevels(cr, c.I(0)) : 0;
+    // The Bard Song and Curse Song scripts read the bard levels here: a Minstrel of the Edge's levels count toward them.
+    [NwFunc("GetLevelByClass")] static object? LevelByClass(Call c) => Cr(c, 1) is not { } cr ? 0
+        : CreatureRules.ClassLevel(cr, c.I(0)) + Combat.ForkStack.ScriptLevels(cr, c.I(0)) + (c.I(0) == NwRules.ClassBard ? Combat.MinstrelEdgeRules.SongLevels(c.World, cr, c.Thread.Program.Name) : 0);
 
     [NwFunc("GetRacialType")] static object? Race(Call c) => Cr(c, 0) is { } cr ? Combat.ForkStack.ScriptRace(cr) : NwRules.RacialTypeInvalid;
 

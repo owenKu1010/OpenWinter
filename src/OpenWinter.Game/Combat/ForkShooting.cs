@@ -64,14 +64,15 @@ public static class ForkShooting
         for (int i = 0; i < t.RowCount; i++)
             if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, shooter, feat, ignoreUses: true)
                 && t.GetInt(i, thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
+        if (SoulbowRules.Distant(w, shooter, weapon, thrown)) m += 1;   // a Distance mind arrow doubles it (and the farthest reach)
         // The plane's gravity where the shooter stands (request 168; DMG p.149): heavy halves it, light doubles it.
         return m * ForkGravity.RangeFactor(w, shooter);
     }
 
     public static bool IgnoresMeleePenalty(World w, AttackContext a) => Flag(w, a, NoMeleeLocal, "NoMeleePenalty");
-    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover");
+    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover") || SoulbowRules.PhaseShot(a);
     /// <summary>A phase shot: walls and doors don't stand in its way.</summary>
-    public static bool Phases(World w, AttackContext a) => a.Ranged && Flag(w, a, PhaseLocal, "Phase");
+    public static bool Phases(World w, AttackContext a) => a.Ranged && (Flag(w, a, PhaseLocal, "Phase") || SoulbowRules.PhaseShot(a));
     /// <summary>Concealment short of total (under 50%) doesn't make this shot miss.</summary>
     public static bool IgnoresConcealment(World w, AttackContext a) => a.Ranged && ForkClassRules.Pnp(w) && Flag(w, a, NoConcealLocal, "NoConcealment");
 

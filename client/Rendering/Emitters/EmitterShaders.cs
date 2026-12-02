@@ -279,6 +279,7 @@ uniform float tex_gamma = 1.0;
 uniform float pull = 1.0;
 uniform float alpha_gamma = 1.0;
 /*SOFT_UNIFORM*/
+""" + FarCut.ShaderCode + """
 varying float soft_range;
 
 void vertex() {
@@ -320,6 +321,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (past_fog_end(VERTEX, CAMERA_POSITION_WORLD)) discard;
 	vec4 t = has_tex ? texture(tex, UV) : vec4(1.0);
 	ALBEDO = pow(t.rgb, vec3(tex_gamma)) * COLOR.rgb;
 	ALPHA = pow(t.a * COLOR.a, alpha_gamma);

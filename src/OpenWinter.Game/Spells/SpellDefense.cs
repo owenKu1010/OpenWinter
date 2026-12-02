@@ -57,7 +57,8 @@ public static class SpellDefense
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) return ResistedByAbsorption;
         // Inside a place where magic doesn't work no spell touches the creature (PHB Antimagic Field; Rules.NullField).
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
-        if (ResistanceRoll(w, target, caster, info.CasterLevel, -1, feedback: true, spellLevel: level)) return ResistedBySR;
+        int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
+        if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level)) return ResistedBySR;
         return NotResisted;
     }
 
@@ -151,9 +152,9 @@ public static class SpellDefense
     /// GetReflexAdjustedDamage: a reflex save halves the damage; Evasion makes a successful save take none,
     /// Improved Evasion also halves it on a failed save. Immunity to the save type takes no damage.
     /// </summary>
-    public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1)
+    public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1, SpellCastInfo? cast = null)
     {
-        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell);
+        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell, cast: cast);
         if (result == CreatureRules.SaveImmune) return 0;
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)

@@ -64,6 +64,16 @@ int OW_ProvokeAoO(object oTarget);
 // checks (Conceal Thoughts' +10 Bluff against "sense_motive"). -1 it can't use the skill; 0 on the old engine (use GetSkillRank).
 int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose);
 
+// The ranger's favoured enemy bonus oCreature has against oTarget (weapon damage; by the 3.5 book each enemy has its
+// own, and Bluff, Listen, Sense Motive, Spot and Survival get it too; classic rules: 1 + ranger level / 5). 0 when
+// oTarget is no favoured enemy, and on the old engine.
+int OW_FavoredEnemyBonus(object oCreature, object oTarget);
+
+// oCreature's rank in nSkill with what counts only against oTarget (favoured enemy, race against race, effects kept to
+// one creature), as an opposed check against it should use; nothing one-time is used up. -1 it can't use the skill; 0
+// on the old engine (use GetSkillRank).
+int OW_SkillRankVersus(object oCreature, int nSkill, object oTarget);
+
 // Buries oCreature under nPounds of snow (nKind 0) or rubble (1): it can't move, takes 1d6 nonlethal damage a minute and,
 // once unconscious, makes a DC 15 Constitution check each minute or takes 1d6; awake, it tries a DC 25 Strength check each
 // minute to get out. The pounds left are on its local int OW_BURIED_LEFT. Classic rules: knocked down a round, slowed a minute.
@@ -658,6 +668,23 @@ int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose)
     NWNXPushInt(nSkill);
     NWNXPushString(sPurpose);
     NWNXCall("NWNX_OpenWinter", "SkillRankFor");
+    return NWNXPopInt();
+}
+
+int OW_FavoredEnemyBonus(object oCreature, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "FavoredEnemyBonus");
+    return NWNXPopInt();
+}
+
+int OW_SkillRankVersus(object oCreature, int nSkill, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSkill);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "SkillRankVersus");
     return NWNXPopInt();
 }
 
@@ -3805,4 +3832,120 @@ void OW_EffectEndScript(object oTarget, string sTag, string sScript)
 {
     if (sScript == "") DeleteLocalString(oTarget, "OW_EFFECT_END_" + sTag);
     else SetLocalString(oTarget, "OW_EFFECT_END_" + sTag, sScript);
+}
+
+// ---- turn-based combat as scripts see it (接口 11)
+// One encounter at a time. Under the classic rules, with turn-based combat off, and on an old engine, everything answers
+// "not in an encounter". The module's local strings name scripts: OW_TB_BEGIN_SCRIPT and OW_TB_END_SCRIPT run on the
+// encounter's area, OW_TB_TURN_BEGIN_SCRIPT and OW_TB_TURN_END_SCRIPT on the creature whose turn it is. The area local
+// int OW_NO_TURN_BASED = 1 bars turn-based combat there; setting it during an encounter ends that at the next step.
+
+// Kinds of action for OW_TurnCheck.
+const int OW_TURN_MOVE = 0;
+const int OW_TURN_FIVE_FOOT_STEP = 1;
+const int OW_TURN_ATTACK = 2;
+const int OW_TURN_FULL_ATTACK = 3;
+const int OW_TURN_SPELL = 4;
+const int OW_TURN_FEAT = 5;
+const int OW_TURN_ITEM = 6;
+const int OW_TURN_SKILL = 7;
+const int OW_TURN_TOTAL_DEFENSE = 8;
+const int OW_TURN_DELAY = 9;
+const int OW_TURN_READY = 10;
+const int OW_TURN_END = 11;
+
+// Bits of OW_TurnActionsLeft.
+const int OW_TURN_LEFT_STANDARD = 1;
+const int OW_TURN_LEFT_MOVE = 2;
+const int OW_TURN_LEFT_FULL_ROUND = 4;
+const int OW_TURN_LEFT_SWIFT = 8;
+const int OW_TURN_LEFT_IMMEDIATE = 16;
+const int OW_TURN_LEFT_STEP = 32;
+
+// OW_YES oObject is in the encounter under way (a creature in it, its area, the module, or OBJECT_INVALID for "is
+// there one"), OW_NO, or OW_OLD_ENGINE.
+int OW_TurnInEncounter(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "TurnInEncounter");
+    return NWNXPopInt();
+}
+
+// The creature whose turn it is (or that carries out a readied action), OBJECT_INVALID without an encounter.
+object OW_TurnCurrent()
+{
+    if (OW_Supports("TurnCurrent") != OW_YES) return OBJECT_INVALID;
+    NWNXCall("NWNX_OpenWinter", "TurnCurrent");
+    return NWNXPopObject();
+}
+
+// The round: 0 the surprise round, 1 the first regular one, -1 without an encounter.
+int OW_TurnRound()
+{
+    if (OW_Supports("TurnRound") != OW_YES) return -1;
+    NWNXCall("NWNX_OpenWinter", "TurnRound");
+    return NWNXPopInt();
+}
+
+// TRUE in the surprise round (one standard or move action each).
+int OW_TurnIsSurprise()
+{
+    return OW_TurnRound() == 0;
+}
+
+// Seconds of acting left in the turn under way (a turn is 6 seconds of acting; thinking doesn't count).
+float OW_TurnSecondsLeft()
+{
+    if (OW_Supports("TurnSecondsLeft") != OW_YES) return 0.0;
+    NWNXCall("NWNX_OpenWinter", "TurnSecondsLeft");
+    return NWNXPopFloat();
+}
+
+// May oCreature take an action of nKind (OW_TURN_*) now? nCost 0 for the kind's usual one, else the engine's action cost
+// (1 standard, 2 move, 3 full-round, 4 swift, 5 immediate, 6 free); fFeet the length of a move. Returns 0 it may, 1 not
+// its turn, 2 used, 3 needs the whole round, 4 one action only (surprise round), 5 already moved, 6 already stepped,
+// 7 too far, 8 flat-footed, 9 not the readied action; -1 bad call or old engine. Without an encounter the answer is
+// that of real time. Nothing is spent.
+int OW_TurnCheck(object oCreature, int nKind, int nCost = 0, float fFeet = 0.0)
+{
+    if (OW_Supports("TurnCheck") != OW_YES) return -1;
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nCost);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "TurnCheck");
+    return NWNXPopInt();
+}
+
+// What oCreature could still do, as OW_TURN_LEFT_* bits; 0 on an old engine.
+int OW_TurnActionsLeft(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TurnActionsLeft");
+    return NWNXPopInt();
+}
+
+// Feet oCreature could still move in this turn; 0 off turn, without an encounter, and on an old engine.
+float OW_TurnFeetLeft(object oCreature)
+{
+    if (OW_Supports("TurnFeetLeft") != OW_YES) return 0.0;
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TurnFeetLeft");
+    return NWNXPopFloat();
+}
+
+// Ends oCreature's turn (a companion's AI that is done): OW_YES, OW_NO (not its turn), OW_OLD_ENGINE.
+int OW_TurnEnd(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TurnEnd");
+    return NWNXPopInt();
+}
+
+// Ends the encounter under way, back to real time: OW_YES, OW_NO (there was none), OW_OLD_ENGINE. The fight goes on; a
+// new encounter starts only when somebody enters combat again (bar the area with OW_NO_TURN_BASED to keep it away).
+int OW_TurnEncounterEnd()
+{
+    NWNXCall("NWNX_OpenWinter", "TurnEncounterEnd");
+    return NWNXPopInt();
 }

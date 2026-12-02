@@ -52,9 +52,19 @@ public static partial class ProgressionRules
     static string NeedsOne(string type, IReadOnlyCollection<string> names) => type switch
     {
         "FEATOR" => $"Requires one of the feats: {string.Join(", ", names.Take(6))}{(names.Count > 6 ? ", ..." : "")}.",
+        "SPELLOR" => $"Requires the ability to cast {string.Join(" or ", names)}.",
         "RACE" => $"Requires the race: {string.Join(" or ", names)}.",
         _ => $"Requires a level in: {string.Join(" or ", names)}.",
     };
+
+    static string NeedsSome(string type, int ranks, int need, IReadOnlyCollection<string> names)
+    {
+        string list = string.Join(", ", names.Take(12)) + (names.Count > 12 ? ", ..." : "");
+        return type == "SKILLOF" ? $"Requires {ranks} ranks in {need} of these skills: {list}." : $"Requires {need} of these feats: {list}.";
+    }
+
+    static string NeedsSchoolSpells(World w, int school, int count, int top) =>
+        $"Requires {count} different spells of the school {SchoolName(w, school)}, one of them of level {top} or higher.";
 
     /// <summary>One requirement: what it is about (<paramref name="Key"/> the same in every class), how much of it, and the words.</summary>
     public readonly record struct ClassRequirement(string Kind, string Key, int Value, string Text);
@@ -66,6 +76,7 @@ public static partial class ProgressionRules
         var groups = new Dictionary<string, List<string>>();
         var numbered = new Dictionary<int, List<string>>();
         var counts = new Dictionary<int, int>();
+        var counted = new Dictionary<(string Type, int Ranks, int Need), List<string>>();
         bool scripted = false;
         void Add(string kind, string key, int value, string text)
         {
@@ -109,17 +120,26 @@ public static partial class ProgressionRules
                 case "ALIGNMENT": Add("alignment", "", AlignmentCells(p1), NeedsAlignment(AlignmentCells(p1))); break;
                 case "DR": Add("reduction", $"{i2}", i1, NeedsReduction(i1, i2)); break;
                 case "ABILITY" when i1 is >= 0 and <= 5: Add("ability", $"{i1}", i2, NeedsAbility(i1, i2)); break;
-                case "FEATOR" or "RACE" or "CLASSOR" or "GENDER" or "DEITY":
+                case "FEATOR" or "SPELLOR" or "RACE" or "CLASSOR" or "GENDER" or "DEITY":
                 {
                     var names = groups.TryGetValue(type, out var found) ? found : groups[type] = [];
                     string what = type switch
                     {
-                        "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), "GENDER" => GenderName(i1),
+                        "FEATOR" => FeatName(w, i1), "SPELLOR" => SpellName(w, i1), "RACE" => RaceName(w, i1), "GENDER" => GenderName(i1),
                         "DEITY" => string.Join(" or ", DeityNames(p1)), _ => ClassName(w, i1),
                     };
                     if (!names.Contains(what)) names.Add(what);
                     break;
                 }
+                case "SKILLOF" or "FEATOF":
+                {
+                    bool skill = type == "SKILLOF";
+                    var key = (type, skill ? i2 : 0, skill ? t.GetInt(r, "ReqParam3", 1) : i2);
+                    var names = counted.TryGetValue(key, out var found) ? found : counted[key] = [];
+                    names.Add(skill ? SkillName(w, i1) : FeatName(w, i1));
+                    break;
+                }
+                case "SCHOOLSPELLS": Add("schoolspells", $"{i1}:{t.GetInt(r, "ReqParam3", 0)}", i2, NeedsSchoolSpells(w, i1, i2, t.GetInt(r, "ReqParam3", 0))); break;
                 // PRC's scripts keep these 0 for a character that meets the condition; ..._Allow... only opens or closes a class.
                 case "VAR" when p1.StartsWith("PRC_", StringComparison.OrdinalIgnoreCase) && !p1.StartsWith("PRC_Allow", StringComparison.OrdinalIgnoreCase):
                     var m = PrcVariable().Match(p1);
@@ -140,6 +160,7 @@ public static partial class ProgressionRules
             Add(type, string.Join("|", names), 0, type switch { "GENDER" => NeedsGender(names), "DEITY" => NeedsDeity(names), _ => NeedsOne(type, names) });
         foreach (var (group, names) in numbered)
             Add("group", $"{group}|{string.Join("|", names)}", counts.GetValueOrDefault(group, 1), NeedsSome(counts.GetValueOrDefault(group, 1), names));
+        foreach (var ((type, ranks, need), names) in counted) Add(type, $"{need}:{string.Join("|", names)}", ranks, NeedsSome(type, ranks, need, names));
         if (scripted) Add("script", $"{cls}", 0, "Has more conditions of its own: see the class's description.");
         return list;
     }

@@ -77,6 +77,7 @@ public static class TurnEconomy
         c.Locals.Ints.Remove(ExtraSwift);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
         Rules.ForkBeholder.NewRound(c);
+        SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
     }
 
     /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>

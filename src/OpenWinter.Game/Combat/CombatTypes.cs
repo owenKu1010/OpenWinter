@@ -154,6 +154,8 @@ public sealed class DamageRoll
     public bool DeathAttack;
     /// <summary>The sneak attack gave up a die for a bleeding wound (Invisible Blade); the wound starts when the blow lands.</summary>
     public bool Bleed;
+    /// <summary>The sneak attack gave up dice for a Spellthief's steal (ForkSpellthief.Mode*); it happens when the blow lands.</summary>
+    public int Steal;
     public int Total => ByType.Values.Sum();
     public void Add(int type, int amount)
     {

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Players;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
@@ -63,6 +64,7 @@ public sealed class ForkFlight : IWorldSystem
     readonly Dictionary<uint, Dive> _dives = new();
     static readonly ConditionalWeakTable<AttackContext, object> DiveSwings = new();
     float _wait;
+    bool _shown;
     /// <summary>Rolls falling damage (tests replace it).</summary>
     public IDice Dice = new RandomDice();
 
@@ -80,10 +82,11 @@ public sealed class ForkFlight : IWorldSystem
     public static bool HasWings(World w, Creature c) => Stat(w, c, SpeedLocal, "Speed") > 0;
     /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
+    static bool TooYoung(Creature c) => c.TotalLevel < Int(c, HitDiceLocal) && !SavantForm.Flies(c);
     public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average), Clumsy, Perfect);
     /// <summary>Good maneuverability or better, or the Hover feat (OW_FLY_HOVER, the table's Hover).</summary>
     public static bool CanHover(World? w, Creature c) => Maneuver(w, c) >= Good || Stat(w, c, HoverLocal, "Hover") > 0;
-    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c);
+    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c) && !SavantForm.Flies(c);
     /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
     public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
     /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
@@ -118,7 +121,7 @@ public sealed class ForkFlight : IWorldSystem
     public static string? Hindrance(World w, Creature c)
     {
         if (!w.Pnp(PnpRule.Flight) || !HasWings(w, c) || c.Area == null || IsOut(c)) return "You can't fly.";
-        if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
+        if (TooYoung(c)) return "You aren't strong enough to fly yet.";
         if (!CanCarry(c)) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
@@ -193,9 +196,68 @@ public sealed class ForkFlight : IWorldSystem
         return Math.Max(0.25f, level * (up ? Maneuver(w, c) == Perfect ? 1f : 0.5f : 2f));
     }
 
+    // ------------------------------------------------------------------ the status strip (request 38)
+    /// <summary>The status row's id; only the player's own flight by these rules is shown, not a height a spell set.</summary>
+    public const string StatusId = "fly";
+    static readonly string[] ManeuverWords = ["clumsy", "poor", "average", "good", "perfect"];
+
+    /// <summary>What the player is told of their own flight: state and height, speed, maneuverability, and how long tiring wings still hold.</summary>
+    public IEnumerable<StatusRow> Status(World w, Creature c)
+    {
+        if (!IsAloft(c) || c.IsDead) yield break;
+        _flights.TryGetValue(c.Id, out var f);
+        bool falling = f?.Falling == true;
+        int state = Int(c, StateLocal);
+        bool diving = _dives.ContainsKey(c.Id);
+        var detail = new List<string>
+        {
+            $"Fly speed: {SpeedFeet(w, c) * (diving ? 2 : 1)} ft.",
+            $"Maneuverability: {ManeuverWords[Maneuver(w, c) - 1]}.",
+            CanHover(w, c) ? "You can hover." : "You can't hover: keep moving at half speed or more.",
+        };
+        if (diving) detail.Add("Diving: double speed.");
+        var severity = StatusSeverity.Normal;
+        int max = 0, rounds = 0;
+        if (Tires(c) && !falling && state == Flying)
+        {
+            rounds = f?.Rounds ?? 0;
+            max = SafeRounds(c) * (Int(c, ExertLocal) != 0 ? 2 : 1);
+            int secs = Int(c, SecondsLocal);
+            detail.Add($"Rounds flown in a row: {rounds} of {max}.");
+            detail.Add($"Flown today: {secs} of {(int)SafeSecondsADay} seconds.");
+            if (rounds >= max - 1 || secs > SafeSecondsADay) severity = StatusSeverity.Warning;
+        }
+        // Halfway through a round without having made half its speed: it comes down at the round's end.
+        if (f != null && !falling && state != Sinking && (state == Gliding || !CanHover(w, c))
+            && w.Time - f.RoundStart >= RoundSeconds / 2 && f.Moved < SpeedFeet(w, c) * MetresPerFoot / 2)
+        {
+            severity = StatusSeverity.Warning;
+            detail.Add("Too slow: move on or you will come down.");
+        }
+        if (falling)
+        {
+            severity = StatusSeverity.Danger;
+            detail.Add(FeatherFalls(c) ? "You drift down slowly." : "You will be hurt when you hit the ground.");
+        }
+        yield return new StatusRow
+        {
+            Id = StatusId,
+            Kind = max > 0 ? StatusKind.Bar : StatusKind.Text,
+            Icon = falling ? "fall" : state == Gliding ? "glide" : "fly",
+            Severity = severity,
+            Title = falling ? "Falling" : state switch { Gliding => "Gliding", Sinking => "Descending", _ => "Flying" },
+            Value = $"{MathF.Round(c.FlightAltitude)} m",
+            Detail = detail,
+            Current = rounds,
+            Max = max,
+        };
+    }
+
     // ------------------------------------------------------------------ the system
     public void Step(float dt)
     {
+        // The status channel is another system; it exists once the world has made them all.
+        if (!_shown) { _shown = true; _world.System<ForkStatus>().Add(Status); }
         if ((_wait += dt) < Interval) return;
         float passed = _wait;
         _wait = 0;
@@ -227,7 +289,7 @@ public sealed class ForkFlight : IWorldSystem
         // Helpless in the air, or wings held fast: a creature that can't hover drops.
         if (IsOut(c) || IsBound(c) && !CanHover(_world, c)) { Fall(c, f); return; }
         if (Int(c, StateLocal) == Sinking) { if (Down(c)) Settle(c); return; }
-        if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
+        if (IsBound(c) || TooYoung(c) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
         if (!CanCarry(c)) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
         if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
 

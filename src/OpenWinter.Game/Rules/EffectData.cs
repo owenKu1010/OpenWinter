@@ -50,6 +50,9 @@ public sealed partial class Effect
     /// <summary>What the dice a script rolled for this damage or healing came to above their minimum (接口 236, <see cref="ForkMinimizeNext"/>); not saved.</summary>
     public int DiceExcess;
 
+    /// <summary>The spell cast whose script made the effect (null outside one).</summary>
+    public SpellCastInfo? SpellCast;
+
     public bool IsValid => Type > 0;
 
     /// <summary>The effects a link applies (the effect itself when it is not a link).</summary>
@@ -68,7 +71,7 @@ public sealed partial class Effect
             LinkId = LinkId, VersusRace = VersusRace, VersusLawChaos = VersusLawChaos, VersusGoodEvil = VersusGoodEvil,
             VersusTraps = VersusTraps, VersusCreature = VersusCreature, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
-            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess,
+            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess, SpellCast = SpellCast,
         };
         if (withLinks) foreach (var leaf in Linked) e.Linked.Add(leaf.Copy(false));
         return e;

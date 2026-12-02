@@ -18,8 +18,7 @@ public sealed partial class SkillSystem
     public bool PnpRules => _world.Module.Locals.Ints.GetValueOrDefault(ClassicRulesVariable) == 0;
 
     const int FirstAddedSkill = 39; // rows below are the original's
-    const int RangerClass = 7;
-    const float TrackRange = 60f, GossipRange = 3f;
+    const float GossipRange = 3f;
     const int WeekDays = 7;
 
     public const string SkillSurvival = "Survival", SkillGatherInformation = "GatherInformation", SkillEscapeArtist = "EscapeArtist",
@@ -51,7 +50,7 @@ public sealed partial class SkillSystem
         if (use.Label == null || !CanUse(c, skill)) return false;
         return use.Label switch
         {
-            SkillSurvival => Track(c, skill),
+            SkillSurvival => ForkSurvival.Offer(_world, c, skill),
             SkillEscapeArtist => EscapeBonds(c, skill),
             SkillUseRope => target is Creature bound && BindWithRope(c, bound, skill),
             SkillDisguise => target is Creature model && DisguiseAs(c, model, skill),
@@ -218,61 +217,10 @@ public sealed partial class SkillSystem
 
     // ------------------------------------------------------------------ Survival: tracking
 
-    /// <summary>The Track feat: rangers get it at 1st level (the original game has no such feat to look for).</summary>
-    static bool HasTrack(Creature c) => c.Classes.Any(x => x.Class == RangerClass && x.Level > 0);
+    /// <summary>Looks for tracks; see <see cref="ForkTrails"/>.</summary>
+    bool Track(Creature c, int skill) => _world.System<ForkTrails>().Begin(c, skill);
 
-    /// <summary>
-    /// Follows the tracks of creatures nearby. The ground sets the DC (soft natural ground 15, hard floors 20), one less
-    /// for every three creatures of a kind; a creature with Scent needs DC 10 anywhere; without Track only DC 10 or lower can be followed. A failed search can't be
-    /// repeated for an hour outdoors, ten minutes indoors.
-    /// </summary>
-    bool Track(Creature c, int skill)
-    {
-        if (c.Area is not { } area) return false;
-        const string retry = "OW_TRACK_AGAIN";
-        long now = _world.Clock.TotalMs;
-        // Kept as game seconds; an int holds the original calendar's seconds for any module year.
-        int nowSeconds = unchecked((int)(now / 1000));
-        string key = $"{retry}_{area.ResRef}";
-        if (c.Locals.Ints.TryGetValue(key, out int until) && nowSeconds < until) { Tell(c, "You searched this area just now; try again later."); return false; }
-        // Scent (Monster Manual): follows tracks by smell on any ground, DC 10, without the Track feat, by Wisdom if that is better.
-        bool scent = Combat.ForkClassRules.HasScent(_world, c);
-        int ground = scent ? 10 : area.IsNatural ? 15 : 20;
-        var groups = area.Objects.OfType<Creature>()
-            .Where(o => o != c && !o.IsDead && o.Master != c.Id && !o.IsPC && Distance2D(o, c) <= TrackRange)
-            .GroupBy(o => Name(o))
-            .Select(g => (Name: g.Key, Count: g.Count(), Nearest: g.MinBy(o => Distance2D(o, c))!))
-            .OrderBy(g => Distance2D(g.Nearest, c)).ToList();
-        if (groups.Count == 0) { Tell(c, "No tracks are found nearby."); return true; }
-        int byWisdom = scent ? Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Bonus(c, skill)) : 0;
-        var roll = Check(c, skill, ground, byWisdom);
-        bool tracker = scent || HasTrack(c);
-        var found = groups.Where(g => TrackDc(ground, g.Count, g.Nearest.Size, scent, PoorLight(area)) is var dc && (tracker || dc <= 10) && roll.Total >= dc).Take(5).ToList();
-        if (found.Count == 0)
-        {
-            int wait = (int)((area.IsInterior ? _world.Clock.HourMs / 6 : _world.Clock.HourMs) / 1000);
-            c.Locals.Ints[key] = nowSeconds + wait;
-            c.Locals.Touch(key);
-            Tell(c, tracker ? "You fail to make out the tracks." : "The ground is too hard: without the Track feat (ranger) only obvious tracks can be followed.");
-            return false;
-        }
-        foreach (var g in found)
-        {
-            float far = Distance2D(g.Nearest, c);
-            Tell(c, $"踪迹：{g.Name}{(g.Count > 1 ? $" ×{g.Count}" : "")}，{Compass(g.Nearest.Position - c.Position)}方约 {Math.Max(5, (int)MathF.Round(far / 5) * 5)} 米。");
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// The DC to follow a group's tracks (Player's Handbook, Survival): the ground's, one less for every three creatures, and by size
-    /// (tiny +2, small +1, large -1, huge -2); outdoors at night +3 (moonlight; the game has no moonless nights) when it is seen, not smelled.
-    /// </summary>
-    public static int TrackDc(int ground, int count, int size, bool scent, bool poorLight) =>
-        ground - count / 3 + (size switch { SkillIds.SizeTiny => 2, SkillIds.SizeSmall => 1, SkillIds.SizeLarge => -1, >= SkillIds.SizeHuge => -2, _ => 0 })
-        + (poorLight && !scent ? 3 : 0);
-
-    bool PoorLight(OpenWinter.Game.Areas.Area area) => !area.IsInterior && _world.Clock.IsNight;
+    internal string NameOf(GameObject o) => Name(o);
 
     /// <summary>The eight-point direction of an offset (+X is east, +Y north).</summary>
     public static string Compass(System.Numerics.Vector3 d)
