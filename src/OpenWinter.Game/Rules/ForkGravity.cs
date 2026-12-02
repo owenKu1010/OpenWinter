@@ -57,6 +57,14 @@ public static class ForkGravity
     /// <summary>The gravity where the creature is.</summary>
     public static Gravity Of(World w, Creature c) => c.Area is { } area ? Of(w, area, c.Position) : Gravity.Normal;
 
+    /// <summary>
+    /// What gravity adds to the DC of a climb by the skill (<see cref="ForkClimb.GravityDc"/>): where skills.2da has a Climb
+    /// row the gravity's -2 or +2 is already on the skill (<see cref="SkillChanges"/>), so nothing; without one (the check
+    /// falls back on Strength) +2 in heavy gravity and -2 in light.
+    /// </summary>
+    public static int ClimbDc(World w, Creature c) =>
+        w.System<Skills.SkillSystem>().Added("Climb") >= 0 ? 0 : Of(w, c) switch { Gravity.Heavy => 2, Gravity.Light => -2, _ => 0 };
+
     /// <summary>Whether the creature floats where it is: no gravity, or subjective gravity (it moves by falling where it will).</summary>
     public static bool Floats(World w, Creature c) => Of(w, c) is Gravity.None or Gravity.Subjective;
 

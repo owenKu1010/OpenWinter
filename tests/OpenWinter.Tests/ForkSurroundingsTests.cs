@@ -357,6 +357,28 @@ public class ForkSurroundingsTests
         Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkGravity.Tag);
     }
 
+    [DataFact]
+    public void GravityChangesAClimbsDcWithoutAClimbSkillAndTheFallsDie()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, _) = Start(f);
+        pc.MaxHitPoints = pc.CurrentHitPoints = 100;
+        bool skill = w.System<SkillSystem>().Added("Climb") >= 0;
+        Assert.Equal(0, ForkClimb.GravityDc(w, pc));
+        pc.Area!.Locals.Ints["OW_GRAVITY"] = 1;                             // heavy
+        Assert.Equal(skill ? 0 : 2, ForkClimb.GravityDc(w, pc));            // the skill carries the -2 itself
+        ForkClimb.Fall(w, pc);                                             // on the ground: one die, a d10
+        Assert.InRange(pc.CurrentHitPoints, 90, 99);
+        pc.Area.Locals.Ints["OW_GRAVITY"] = 2;                             // light
+        Assert.Equal(skill ? 0 : -2, ForkClimb.GravityDc(w, pc));
+        pc.Area.Locals.Ints["OW_GRAVITY"] = 3;                             // none: it lets go and floats
+        int hp = pc.CurrentHitPoints;
+        ForkClimb.Fall(w, pc);
+        Assert.Equal(hp, pc.CurrentHitPoints);
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, ForkClimb.GravityDc(w, pc));
+    }
+
     sealed class HeavyPlanes : IPlaneRules, IWorldSystem
     {
         public void Step(float dt) { }
