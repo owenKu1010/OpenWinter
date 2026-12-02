@@ -118,6 +118,33 @@ int OW_AgeBy(object oCreature, int nYears, int bMagical = FALSE);
 // (1.0 as its race's; 0.0 leaves that as it is). For class features like Timeless Body. OW_YES, OW_NO, OW_OLD_ENGINE.
 int OW_SetAgeless(object oCreature, int nBits, float fFactor = 0.0);
 
+// Orders (a class's brotherhood, an organisation): makes oCreature a member of sOrder ("" takes it out) with a
+// standing (a class level). NPCs can carry the same as variables: string OW_ORDER, int OW_ORDER_RANK.
+int OW_SetOrder(object oCreature, string sOrder, int nRank);
+
+// Whether oMember owes oAsker aid: OW_YES when both are of the same order, oMember's standing is the lower, it is an
+// NPC, alive and no enemy. 2 not of the order (or classic rules), 3 not lower, 4 enemies, -1 not creatures.
+int OW_OrderOwes(object oAsker, object oMember);
+
+// The nNth (from 0, nearest first) creature in oAsker's area that owes it aid; OBJECT_INVALID past the end.
+object OW_OrderMember(object oAsker, int nNth = 0);
+
+// Asks oMember for aid of nKind (your own number): the module's OW_ORDER_AID_SCRIPT runs on oMember, which carries
+// object OW_ORDER_ASKER and int OW_ORDER_AID; the script gives the aid, or refuses by setting int OW_ORDER_ANSWER = 2
+// on itself. OW_YES granted, 2-4 as OW_OrderOwes, 5 refused, 6 the module has no such script, -1 not creatures.
+int OW_OrderAsk(object oAsker, object oMember, int nKind = 0);
+
+// Tabletop rules: puts the player character oPC under oLord's will (MM Enslave, dominate person): its player still
+// sees but cannot order it, and it keeps by oLord and attacks oLord's enemies. sTag: the tag of an effect already on
+// oPC that it hangs on (dispelled, removed or run out, it ends); "" lasts until OW_Dominate(oPC, OBJECT_INVALID).
+// It also ends when oLord dies. EffectDominated on a player character does the same by itself for as long as it lasts.
+// OW_YES done, 2 classic rules, 3 not a player character (use EffectDominated), 4 oLord is oPC, dead or gone,
+// 5 it was not dominated (when ending), -1 not a creature. Old engine: OW_OLD_ENGINE (0).
+int OW_Dominate(object oPC, object oLord, string sTag = "");
+
+// The lord of a dominated player character, or OBJECT_INVALID.
+object OW_GetDominatedBy(object oPC);
+
 // Fatigue by the tabletop rules, in place of PRC's EffectFatigue / EffectExhausted. nLevel: 0 cures what a rest would,
 // 1 tires oCreature (fatigued, or exhausted when it is fatigued already), 2 exhausts it. Returns the level it is at
 // afterwards (0-2); -1 under classic rules (nothing was done: apply the PRC effect instead), -2 not a creature,
@@ -383,6 +410,56 @@ int OW_CampaignHours()
 {
     NWNXCall("NWNX_OpenWinter", "CampaignHours");
     return NWNXPopInt();
+}
+
+int OW_SetOrder(object oCreature, string sOrder, int nRank)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sOrder);
+    NWNXPushInt(nRank);
+    NWNXCall("NWNX_OpenWinter", "JoinOrder");
+    return NWNXPopInt();
+}
+
+int OW_OrderOwes(object oAsker, object oMember)
+{
+    NWNXPushObject(oAsker);
+    NWNXPushObject(oMember);
+    NWNXCall("NWNX_OpenWinter", "OrderOwes");
+    return NWNXPopInt();
+}
+
+object OW_OrderMember(object oAsker, int nNth = 0)
+{
+    NWNXPushObject(oAsker);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "OrderMember");
+    return NWNXPopObject();
+}
+
+int OW_OrderAsk(object oAsker, object oMember, int nKind = 0)
+{
+    NWNXPushObject(oAsker);
+    NWNXPushObject(oMember);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "OrderAsk");
+    return NWNXPopInt();
+}
+
+int OW_Dominate(object oPC, object oLord, string sTag = "")
+{
+    NWNXPushObject(oPC);
+    NWNXPushObject(oLord);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "Dominate");
+    return NWNXPopInt();
+}
+
+object OW_GetDominatedBy(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXCall("NWNX_OpenWinter", "DominatedBy");
+    return NWNXPopObject();
 }
 
 int OW_Fatigue(object oCreature, int nLevel = 1)

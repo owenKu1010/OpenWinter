@@ -418,7 +418,10 @@ public static class HitPoints
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned
                     && world.Get<Creature>(c.Master) is { } master)
+                {
+                    ForkCompanionLoss.Mark(world, master, c);
                     AssociateService.Remove(world, master, c);
+                }
                 if (c.IsPC)
                     world.RunEvent(world.Module, "Mod_OnPlrDeath", new EventContext().Set("PlayerDied", c.Id).Set("Killer", killer));
             });

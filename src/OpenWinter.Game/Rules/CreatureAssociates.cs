@@ -72,6 +72,7 @@ public static partial class CreatureRules
         w.Inventory.FireSpawnAcquires(summoned);
         w.AddToArea(summoned, area, pos, master.Facing);
         w.RunEvent(summoned, "ScriptSpawn", new Scripting.EventContext());
+        if (!familiar) ForkCompanionLoss.Clear(master);
         SummonedLine(w, master);
         if (familiar)
         {

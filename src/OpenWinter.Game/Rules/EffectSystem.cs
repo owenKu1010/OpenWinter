@@ -441,6 +441,10 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature slave && !slave.IsDead
             && _world.Get<Creature>(e.Creator) is { IsPC: true } lord && lord != slave)
             Society.AssociateService.Add(_world, lord, slave, Society.AssociateService.Dominated);
+        // Tabletop rules: a dominated player character is taken from its player for as long as the effect lasts (request 151).
+        if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature { IsPC: true } thrall
+            && _world.Get<Creature>(e.Creator) is { } will && will != thrall)
+            _world.System<Players.ForkDomination>().Begin(thrall, will, Players.ForkDomination.ByEffect);
         // Charm, confusion, fear and the other states bring the creature's next heartbeat forward, so its
         // statescripts.2da script runs at once (StateScripts; nwserver state_scripts).
         // A state applied under an equal or higher one (confusion on a dazed creature) does nothing visible until that

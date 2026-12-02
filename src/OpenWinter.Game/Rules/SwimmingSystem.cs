@@ -69,7 +69,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int over = breath - CreatureRules.BreathRounds(_world, c);
         if (over <= 0) return;
         // The check's DC is 10, and 1 more each round: the first round past the breath is 10.
-        if (breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= 9 + over) return;
+        if (breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= 9 + over) return;
         Drown(c);
     }
 
@@ -95,7 +95,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int count = c.Locals.Ints[CreatureRules.LocalDryCount] = c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDryCount) + 1;
         int limit = CreatureRules.DryRounds(_world, c), over = count - limit;
         if (count == 1 || count == limit / 2) _world.Output?.SendMessage(c, "You can't breathe air: get back into deep water.");
-        if (over <= 0 || breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) >= 9 + over) return;
+        if (over <= 0 || breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) >= 9 + over) return;
         Drown(c);
     }
 
@@ -134,7 +134,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int count = c.Locals.Ints[LocalAirCount] = c.Locals.Ints.GetValueOrDefault(LocalAirCount) + 1;
         int over = count - CreatureRules.BreathRounds(_world, c);
         if (count == 1) _world.Output?.SendMessage(c, "There is no air here: you hold your breath.");
-        if (over <= 0 || breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= 9 + over) return;
+        if (over <= 0 || breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= 9 + over) return;
         Drown(c, "You are suffocating!");
     }
 

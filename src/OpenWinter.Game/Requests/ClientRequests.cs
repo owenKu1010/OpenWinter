@@ -93,6 +93,12 @@ public static class ClientRequests
             world.Output?.SendMessage(player, StoppedMessage);
             return false;
         }
+        // A dominated player character takes no orders from its player (request 151).
+        if (ActsAtOnce.Contains(kind) && Players.ForkDomination.Is(player))
+        {
+            world.Output?.SendMessage(player, Players.ForkDomination.RefusedMessage);
+            return false;
+        }
         JsonElement data;
         try { data = json.Length == 0 ? default : JsonDocument.Parse(json).RootElement; }
         catch (JsonException) { return false; }
