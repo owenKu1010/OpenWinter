@@ -46,6 +46,8 @@
 | `OpenWinter.ClassExtendOwed` | 生物、职业列、效果标签 | 状态，再取还欠几次选择（`BONUS_FEAT` 或 Pick 1 的列）；经典规则或没有表＝状态 2 |
 | `OpenWinter.ClassExtendPick` | 生物、职业列、专长列 | 1 拿到一个欠的奖励专长；2 不行（不是该职业的奖励专长、已有、先决不符、本规则不准）；−1 没有欠；−2 不是生物 |
 | `OpenWinter.ClassExtendPaid` | 生物、职业列、效果标签 | 1 脚本已给了一次欠的选择（例如新宿敌），欠的减 1；−1 没有欠；−2 不是生物 |
+| `OpenWinter.LanguageOwed` | 生物 | 各职业还欠它几种额外语言（`fork_classextend` 的 `BONUS_LANGUAGE`、Pick 1 的列，需求 251）；经典规则、没有表回 0；−2 不是生物。有欠的时候进游戏、升级都会跑 `zh_lang_pick` |
+| `OpenWinter.LanguagePaid` | 生物 | 脚本给了一种欠的额外语言：1 欠的减 1（从第一个有欠的职业扣）；−1 没有欠；−2 不是生物 |
 | `OpenWinter.SendAway` | 生物、秒数 | 1 送走，2 不行（死了、DM、不是生物、秒数不是正数）；0 旧引擎。把生物暂时送走（需求 93，移位武器的 1–100 哩外），时间到回原地；离开中再送＝时间重设。玩家、NPC 同一套：生物留在原地，所以玩家的区域与镜头不变，但谁都看不到、感知不到（DM 看得到；玩家看得到自己），不受伤害（暂设 plot，回来时还原），不能行动（每步清掉动作与移动；玩家进过场模式）。剩下的秒数是生物局部浮点 `OW_AWAY_LEFT`，随世界时间倒数，存档与角色档都留着：离开中登出，回来时照剩下的继续（登出时不算时间）。`GetArea` 照样回它站的区域。C#：`World.SendAway(生物, 秒)`（Rules/ForkSendAway.cs） |
 | `OpenWinter.ComeBack` | 生物 | 1 立刻回来，2 本来就没离开 |
 | `OpenWinter.AwayLeft` | 生物 | 还离开几秒（浮点）；没离开＝0 |
@@ -107,6 +109,14 @@
 | `OpenWinter.FamiliarPick` | 主人、列、开关 | 替主人的魔宠选 `fork_familiar` 的一个可选列（开关 0＝取消），下次召唤起算（需求 108）。1 完成、2 经典规则、3 不是它现在能选的列、4 那一组已选满、-1 不是生物。包装 `OW_FamiliarPick`。 |
 | `OpenWinter.FamiliarOption` | 主人、第几个（从 0） | 主人现在能选的第几个可选列的列号，过了最后一个回 -1。包装 `OW_FamiliarOption`。 |
 | `OpenWinter.FamiliarPicks` | 主人、组 | 那一组主人能选几个；组填 0＝回魔宠召唤时用的等级（含 `LEVELS` 列算进来的职业）。包装 `OW_FamiliarPicks`。 |
+| `OpenWinter.FeatOfKind` | 生物、种类（`fork_featkind` 的 Kind，可用 `\|` 连几种）、第几个（从 0） | 它有的那几种专长里的第几个（专长号由小到大；被 `OW_FEAT_LOSS` 拿走的不算），过了最后一个回 -1（需求 239）。包装 `OW_FeatOfKind`。 |
+| `OpenWinter.PowerKnown` | 生物、第几个（从 0） | 它用显能职业学会的第几个异能（环级低的在前），过了最后一个回 -1（需求 239；不含借来的、职业直接给的）。包装 `OW_PowerKnown`。 |
+| `OpenWinter.PowerLevelOf` | 生物、异能 | 它学这个异能时算几环，没学回 -1。包装 `OW_PowerLevelOf`。 |
+| `OpenWinter.PowerForget` | 生物、环级（0＝任何环）、个数 | **永久**从它学会的异能里随机抹掉那一环的几个（会存档，升级时不会自动补回），回实际抹掉几个（需求 239 抹除灵能）。包装 `OW_PowerForget`。 |
+| `OpenWinter.MetaconcertJoin` | 指挥、成员、灵能点、秒数 | 超能共鸣（需求 244，只在 PnP）：成员把那么多灵能点倒进指挥的共用池，持续那么多秒（0＝直到离开）。成员可以就是指挥自己；第一个成员加入时指挥也算进去。再叫一次＝再加点数。1 完成、2 经典规则、3 有一方不是灵能生物或已死、4 相距超过 20 尺、5 已满十人、6 成员点数不够、7 有一方已在别的共鸣里、-1 不是生物。包装 `OW_MetaconcertJoin`。 |
+| `OpenWinter.MetaconcertLeave` | 生物 | 提前离开共鸣，拿回「池÷人数」；指挥离开＝整个结束，剩下的均分、除不尽的归指挥。拿回的点数只补回自己已花掉的，不会超过自己的上限。1 离开了、0 本来就不在。包装 `OW_MetaconcertLeave`。 |
+| `OpenWinter.MetaconcertPool` | 生物、问什么 | 它所在的共鸣：0 池里剩几点、1 几个成员、2 它是不是指挥；不在任何共鸣回 0。包装 `OW_MetaconcertPool`。 |
+| `OpenWinter.ParasiteAct` | 生物 | 让它身上的人格寄生（`OW_PSI_PARASITE`）现在就显现一次（引擎本来每轮自动做一次），回显现的异能，没有可显现的回 -1（需求 245）。包装 `OW_ParasiteAct`。 |
 | `OpenWinter.StatusSet` | 生物、列代号、图示代号（可空）、严重度 0–2、标题、值、详情行（用 `\|` 隔开）、持续秒数（0＝到清除为止） | 1；2 不是生物或没给代号。在这名生物的玩家的状态列上报一笔（只送本人；同代号覆盖）。文字是英文键，客户端翻译。不进存档，读档后要重报。`ow_inc`：`OW_StatusSet`。 |
 | `OpenWinter.StatusClear` | 生物、列代号（空＝脚本报过的全部） | 1；2 不是生物。`ow_inc`：`OW_StatusClear`。 |
 | `OpenWinter.CurrentCast` | 无（看正在跑的脚本） | 施放编号（正整数），−1 没有施放，0 旧引擎（见下） |
@@ -1309,6 +1319,11 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_CL_BONUS` `OW_PSI_ML_BONUS` | **效果标签**（`TagEffect`），后面接冒号与整数 n，例 `"OW_CL_BONUS:1"`：生物身上有这种标签的效果时，它用职业施放的法术以高 n 级的施法者等级施放／显现的灵能以高 n 级的显能者等级显现（需求 212，死亡丧钟）。效果没了（到期、驱散、休息、死亡）加值就没了，所以期限由效果的持续时间定。几个这种效果：正的只算最高，负的全加；结果最低 1 级。只改这次施放的等级（灵能连带可花的点数上限）；每日法术位、灵能点、能学到的最高环不变；物品与类法术能力不受影响。PnP 与经典都读。 |
 | `OW_FAMILIAR_PICKS` | 生物（主人），字符串：替魔宠选了 `fork_familiar` 的哪几列，逗号分隔的列号。会存档。请用 `OpenWinter.FamiliarPick` 改，不要直接写。 |
 | `OW_FAMILIAR_ROW` | 生物（魔宠）：只在 `fork_familiar` 的 Script 执行期间有，是哪一列叫的。 |
+| `OW_FEAT_LOSS` | **效果标签**（`TagEffect`），后面接冒号与专长号，例 `"OW_FEAT_LOSS:1234"`：生物身上有这种标签的效果时，它暂时不能用那个专长（`GetHasFeat` 回 FALSE、专长给的加值都没有），效果结束就恢复（需求 239 吸取专长；两套规则都读）。专长本身还在角色身上。要让偷的人「视为有」，另外用一般的给专长方式（如有期限的皮肤专长属性）。 |
+| `OW_POWER_LOSS` | **效果标签**，后面接冒号与异能的法术号，例 `"OW_POWER_LOSS:14001"`：有这种标签的效果时它不能显现那个异能（含它的各个形态），但仍算学会（需求 239 盗取异能的受害方）。 |
+| `OW_POWER_LENT` | **效果标签**，`"OW_POWER_LENT:法术号"` 或 `"OW_POWER_LENT:法术号:环级"`：借来的异能。它可以用自己显能者等级最高的那个显能职业显现这个异能**一次**，显现后引擎移除这个效果；环级没写就用该职业列表上的环级，列表上没有就用 spells.2da 的 Innate。不受该职业「最高可显现环」限制，花费仍不能超过显能者等级。它本来就会的异能不受影响。只在 PnP。 |
+| `OW_METACONCERT` `OW_METACONCERT_POOL` | 生物（指挥），字符串与整数：超能共鸣的成员（物件号，逗号分隔）与共用池剩几点（需求 244）。引擎写，请用 `OpenWinter.MetaconcertJoin`／`MetaconcertLeave`／`MetaconcertPool`，不要直接改。 |
+| `OW_PSI_PARASITE` | **效果标签**，`"OW_PSI_PARASITE"` 或 `"OW_PSI_PARASITE:n"`（需求 245 人格寄生，只在 PnP）：有这种标签的效果时，引擎每轮（6 秒）替它显现一个它自己会的异能，花它自己的灵能点、不占它的动作：从「比它最高可显现环至少低 n 环」（没写＝3，照原书）且付得起的异能里挑环级最高的；敌对异能（spells.2da HostileSetting 1）对它自己显现，其他的对效果的创造者显现（创造者不在射程内就改挑别的）。没有可显现的那一轮就过去。 |
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
@@ -1445,6 +1460,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_TALK_` | 动植物或区域：字串 OW_TALK_ 加问题编号（1～4），改写跟动植物说话的那个回答 |
 | `OW_AWAY_LEFT` | 生物：`SendAway` 送走后还剩几秒（浮点，引擎倒数；脚本可读，删掉不会让它回来，用 `ComeBack`） |
 | `OW_EPIC_OWED_` | 生物：`OW_EPIC_OWED_<职业列>_<效果>`＝`fork_classextend` 还欠几次选择（`BONUS_FEAT`、Pick 1 的列）。用 `ClassExtendOwed` 问、`ClassExtendPick`／`ClassExtendPaid` 结清；脚本也可直接读 |
+| `OW_WEEK_` | 生物：`OW_WEEK_<专长>`＝每周回复的专长这一周从战役第几小时算起（第一次用掉时记下，满 168 游戏小时次数全回；需求 251）。引擎自己写，脚本只读 |
+| `OW_WEEKUSED_` | 生物：`OW_WEEKUSED_<专长>`＝这一周已经用掉几次。休息不清；引擎自己写，脚本只读 |
 | `OW_EMPATHY_` | 生物：OW_EMPATHY_ 加用的人的物件编号，那人最后一次对它野性共鸣的游戏日＋1（内部用，一天一次） |
 | `OW_SONG_EVENT` `OW_SONG_ROW` `OW_SONG_LEVEL` `OW_SONG_ROUND` | 生物：歌的脚本跑之前由引擎写（见“吟唱”） |
 | `OW_SONG_` | 效果标签前缀：OW_SONG_ 加歌的列号，余韵结束时移除 |
@@ -1499,6 +1516,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_levelUses` | Feat Class Mult Add Div | 每日次数随职业等级 |
 | `fork_stack` | Class What Base Match | 职业等级叠到别的职业给的东西：COMPANION 动物伙伴等级、FAMILIAR 魔宠等级、COMPFAMILIAR 动物伙伴兼魔宠、FEATS（Base 职业按等级给、Label 含 Match 的专长，按两者等级和发放）、DRUIDARMOR（PnP 穿金属甲或拿金属盾失去神术与自然能力；金属盾＝物品 `OW_METAL`＝1，没设时小盾、大盾算（原书的轻钢盾、重钢盾），塔盾与 `OW_METAL`＝-1 不算；脱下后再 24 游戏小时（生物局部整数 `OW_DRUIDARMOR_UNTIL`＝到哪个 `GameClock.TotalHours`）；Base 填职业就只挡那个职业的法术，`****` 挡全部神术；玩家穿上违规的身甲或盾时提示）。COMPFAMILIAR 的动物伙伴算魔法兽，主人对它施无害法术（HostileSetting 不是 1）时 `GetRacialType` 回原本的种类；主人升级时在场的动物伙伴立刻更新，PnP 在场的魔宠离开；主人设 `OW_DELIVER_TOUCH` 时伙伴代送接触法术。另：PnP 动物伙伴等级＝德鲁伊等级＋巡林客等级的一半（PHB p.48），经典取两者较高（原版） |
 | `fork_classextend` | Class Effect Feat Start Every Amount Cap Pick | 职业超过职业表后照间隔继续成长（需求 226，DMG 第六章传奇职业；只在 PnP）。Start 第一次长的职业等级，Every 间隔（`****`＝只长一次），Amount 每次加多少，Cap 最后一次长的职业等级（`****`＝不限）。有 Feat 的列第 k 次（从 0 起）给专长 Feat＋k（feat.2da 连号的几列，例如偷袭 11d6、12d6…）。Effect `BONUS_FEAT`＝每次 Amount 个职业奖励专长，并从 Start−Every＋1 级起取代职业自己的奖励专长表（原书：职业自己的奖励专长停止）。Pick 1＝每次是玩家要做的选择，引擎记成「欠」（生物局部整数 `OW_EPIC_OWED_<职业列>_<效果>`），由脚本问 `ClassExtendOwed` 给选单，给了再 `ClassExtendPaid`；欠的奖励专长升级该职业时一起放进选单，也可由脚本 `ClassExtendPick` 给。其他列是数值，脚本用 `ClassExtend` 问。已经超过的旧角色登入时补：缺的专长补上（记在角色的 `OW_EpicGranted` 清单，合法性检查认得），错过的选择与奖励专长（比职业表当时给的多出来的）记成欠；只加不拿走。经典规则照旧不外推 |
+| `fork_extenduses` | Feat Class Effect Week | 专长次数接上 `fork_classextend`（需求 251；只在 PnP）：Feat 的次数加上 Class 那个职业 Effect 标签的数值（地城探索者的预言术：`AUGURY_PER_DAY`）。Week 1＝有这个职业等级的生物，这个专长改成每周回复（第一次用掉后 168 游戏小时全回，休息不回）。引擎自己算、不用列在这张表的：`TRAP_SENSE`（任何职业；野蛮人、游荡者 20 级内每 3 级 +1，只加在对陷阱的反射豁免）、`MONK_SPEED`（武僧无甲速度，尺）、`SMITE_PER_DAY`（圣武士破邪斩 301：1 次，每 5 级 +1 到 20 级，之后照列）、`REMOVE_DISEASE_PER_WEEK`（圣武士移除疾病 302：每周，6 级 1 次，每 3 级 +1 到 18 级，之后照列）、`BLINDSENSE`（任何职业；加在地城探索者盲感的 30 尺上）、`BONUS_LANGUAGE`（Pick 1：`LanguageOwed`／`LanguagePaid`）。C#：`ForkClassCounts` |
 | `fork_asf` | Feat MaxAC Metal | 专长免除身甲的奥术失败率（AC 至多 MaxAC；Metal 1 才含金属甲） |
 | `fork_classfeat` | Feat Class | 专长强度看哪个职业的等级 |
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
@@ -1551,6 +1569,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_passive` | Feat Script Pnp | 专长给的常驻能力（需求 120）：持有 Feat 的生物在进入世界、得到专长、等级变化、休息完、复活、变形结束、规则切换、改换守护神时以自己为 OBJECT_SELF 跑 Script；不再持有时再跑一次让脚本收回。Pnp：1 只在 PnP、2 只在经典、`****` 都跑。引擎每秒看一次，所以最多晚一秒。原因见 `OW_PASSIVE_WHY`。脚本自己给效果加标签、先拆再给（重跑不叠），用 `SupernaturalEffect` 免驱散与休息。死着的时候不跑。 |
 | `fork_favored` | Feat Class（选填 Deity） | 专长让一个职业成为本命职业（需求 128；Frostburn 赫尔德之印记）：持有 Feat 的生物，Class 的等级不算进兼职经验惩罚，种族原本的本命职业照旧。Deity 有填＝守护神要是其中之一才算（写法同先决条件的 `DEITY`：`|` 分隔、底线代空白、不分大小写），改信就失去。PnP 与经典都读。 |
 | `fork_familiar` | Feat Class MinLevel Kind Value Param Script Group Range | 主人的职业、专长对魔宠的改动（需求 108；只在 PnP 读，经典的魔宠照原版）。一列一项。谁适用：Feat 有填＝主人要有那个专长；Class 有填＝主人要有那个职业至少 MinLevel 级（没填算 1）。Kind：`LEVELS` Class 的等级算进魔宠等级（原本只算法师、术士）；`RACE` 魔宠的种族类型改成 racialtypes 第 Value 列（异怪等）；`SIZE` 体型加 Value 级（负数缩小）；`APPEARANCE` 外观改成 appearance 第 Value 列；`SCRIPT` 本身不做事，只跑 Script；`MASTERSAVE` 魔宠活着且在 Range 尺内（没填 5）时主人对法术的豁免加 Value，Param 有填＝只对那些描述符的法术（`prc_spells` Descriptor 的位，十六进位，`0x10000` 影响心灵），几列取最高；`PICKS` Group 那一组主人可以选 Value 个（适用的几列取最高）。Script：任何 Kind 都可填，魔宠出现、自己的生成脚本跑完后以魔宠为 OBJECT_SELF 跑，期间有 `OW_FAMILIAR_ROW`（模板、特殊能力由它套）。Group 有填的非 `PICKS` 列是「可选项」：主人用 `OpenWinter.FamiliarPick` 选了才算，选择存在主人身上，每次召唤时读，所以重新召唤前可以重选；条件不再符合的选择不算。 |
+| `fork_featkind` | Feat Kind | 专长的种类（需求 239）：一列一个专长，Kind 是模块自订的字（`PSIONIC` 灵能专长、`METAPSIONIC` 超能专长……）。只给 `OpenWinter.FeatOfKind` 列举用，引擎本身不靠它判规则；一个专长要算两种就写两列。 |
 | `fork_synergy` | Skill FromSkill（选填 Ranks Bonus Feat Pnp） | 技能协同（需求 128）：FromSkill 的基础级数达 Ranks（没填＝5）时 Skill 加 Bonus（没填＝2）；Feat 有填＝要有这专长才算（吟游诗人逸闻知识配历史知识 5 级）。Pnp：1 只在 PnP、2 只在经典、`****` 都算。多列相加。 |
 | `cls_pres_*`（原版的职业先决条件表） | LABEL ReqType ReqParam1 ReqParam2（选填 ReqParam3） | 新增的 ReqType（需求 85、123、194；旧的类型意义不变，没写新类型的表结果与以前相同）。`SPELLDESC`：P1＝描述符位（`prc_spells.2da` 的 Descriptor，十六进位，可相加）、P2＝要会几个、P3＝其中一个至少几环（选填）；算已知法术、整表准备型职业在有法术位的环级的全部法术、领域法术。`NOTRACE`：P1 种族不能选。`MODVAR`：模组上的整数变量 P1 要等于 P2（`VAR` 看的是角色自己的变量，照旧）。`DOMAIN`：要有领域 P1。`GENDER`：P1 性别（0 男 1 女…），多列＝其中之一。`DEITY`：P1 守护神名，一格可用 `|` 列多个、底线代空白、不分大小写，多列＝其中之一；NPC 也看。编号组：`FEATGRP` `CLASSGRP` `RACEGRP` `DOMAINGRP`（P1＝编号、P2＝组号）、`SKILLGRP`（P1 技能、P2 组号、P3 级数），同组号的列算一组，各组分开算；`GRPNEED`（P1 组号、P2 至少几个）没写＝一个。原有的 `FEATOR` `RACE` `CLASSOR` 仍是各自一组「其中之一」。 |
 | `fork_storestock` | Module Store Item Price Count | 给不能改的模组的商店补货（需求 60）：Module＝模组标签或名字，Store＝商店标签或蓝图（结尾 `*` 当前缀），`****`＝任何。商店第一次打开时补 Item；Price＝单价（`****` 用物品自己的），Count＝数量（−1 或 `****`＝卖不完）。补过记在商店的 `OW_STOCKED`。两种规则都作用。 |
@@ -1679,6 +1698,9 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `ForkFavored.Classes(w, c)`、`ForkFavored.SkillBonus(w, c, skill, 专长)`；`ForkPassive.DeityChanged`（10） | `fork_favored`、`fork_synergy` 的读法（需求 128）；守护神改变时 `fork_passive` 的列以原因 10 再跑一次（需求 123）。 |
 | `ForkLevelBoost.Caster(c)`、`ForkLevelBoost.Manifester(c)` | `OW_CL_BONUS`／`OW_PSI_ML_BONUS` 效果标签现在合计加几级（需求 212）。`SpellSlots.Find`、`SpellSlots.CheatCasterLevel`、`ForkPsionics.FindPower` 已经加进去；`SpellSlots.ClassCasterLevel`、`ForkPsionics.ManifesterLevel` 不含。 |
 | `ForkFamiliar.Level(w, master)`、`Rows`、`Options`、`Allowed(w, master, group)`、`Pick(w, master, row, on)`、`MasterSaveBonus(w, master, spell)` | `fork_familiar` 的读法（需求 108）：魔宠召唤等级、现在算数的列、可选的列、一组能选几个、选或取消、主人豁免加值。`CreatureRules.SummonAssociate` 召唤魔宠时用 `Level`，并在进场前改种族类型、体型、外观，进场后跑各列的 Script；`CreatureRules.SpellSaveBonus` 已含 `MasterSaveBonus`。`CreatureRules.AssociateLevel` 照旧只算法师、术士。 |
+| `ForkPowerTheft.FeatLost(c, feat)`、`PowerTaken(c, spell)`、`Lent(c)`、`Used(w, c, spell)`、`FeatsOfKind(w, c, kinds)`、`Known(w, c)`、`LevelOf(w, c, spell)`、`Forget(w, c, level, count)` | 需求 239：`OW_FEAT_LOSS`／`OW_POWER_LOSS`／`OW_POWER_LENT` 标签的读法，以及已学异能的列举与永久抹除。`CreatureRules.HasFeat` 开头看 `FeatLost`；`ForkPsionics.FindPowerOf` 看 `PowerTaken`；借来的异能经 `ForkPsionics.ExtraPowers`（最高显能者等级的职业 `ForkPsionics.BestClass`）进到可显现清单，`SpellSlot.LentPower` 记是哪个，`ForkPsionics.Publish` 时移除效果。`ForkPsionics.IsBorrowed` 问一个异能是不是暂时有的。 |
+| `ForkMetaconcert.Join`、`Leave`、`Pool`、`Count`、`ConductorOf`、`Members`、`Shared`、`SaveBonus`、`Removed` | 需求 244 超能共鸣。成员身上各有一个不显示图示的效果（`Strings[3]` 以 `OW_METACONCERT\|` 开头接指挥的物件号），效果没了＝离开（`EffectSystem.OnRemoved` 叫 `Removed`）。指挥：`ForkPsionics.PointsLeft` 含池、`Spend` 先扣池、`DcBonus` 加成员数、`CreatureRules.SpellSaveBonus` 对 `fork_powers` 里的异能加成员数、成员学会的异能经 `ExtraPowers` 也能显现。谁死了或离指挥超过 20 尺，在问池或扣池时顺便请出去。 |
+| `ForkParasite`（世界系统）、`ForkParasite.Act(w, c)`、`Manifested` | 需求 245 人格寄生：每秒看一次、每只带 `OW_PSI_PARASITE` 的生物每 6 秒叫一次 `Act`。`Manifested`（宿主、异能、目标）给测试与观察用。 |
 
 ## 保留
 

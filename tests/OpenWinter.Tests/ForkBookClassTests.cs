@@ -131,9 +131,9 @@ public class ForkBookClassTests
         Assert.Equal(0, ForkRogueClassRules.SkillBonus(w, pc, search));
         pc.Area!.Are.SetInt("Flags", 2);
         Assert.Equal(2, ForkRogueClassRules.SkillBonus(w, pc, search));
-        Assert.Equal(0, ForkRogueClassRules.Blindsense(pc));
+        Assert.Equal(0, ForkRogueClassRules.Blindsense(w, pc));
         pc.Effects.Add(new Effect { Type = 1, Tag = ForkRogueClassRules.BlindsenseTag });
-        Assert.Equal(30, ForkRogueClassRules.Blindsense(pc));
+        Assert.Equal(30, ForkRogueClassRules.Blindsense(w, pc));
         Assert.False(ForkRogueClassRules.TakesTen(w, pc, search));
         pc.Feats.Add(ForkRogueClassRules.FeatMastery);
         pc.Locals.Ints[ForkRogueClassRules.MasterLocal + search] = 1;
