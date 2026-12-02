@@ -227,6 +227,9 @@ public sealed partial class EffectSystem : IWorldSystem
         // The dedicated server doesn't keep a time stop at all, and nothing freezes (nwserver, cond_timestop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return false;
         if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
+            && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form)) return false;
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)

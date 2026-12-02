@@ -5,6 +5,7 @@ using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Scripting;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -106,6 +107,38 @@ public class ForkDragonTests
         Assert.Equal(0, ForkDragons.Deflection(w, pc));
         pc.Feats.Add(ForkDragons.FeatDeflection);
         Assert.Equal(CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha), ForkDragons.Deflection(w, pc));
+    }
+
+    [DataFact]
+    public void ADragonAscendantFillsItsHitDiceAndKeepsItsForm()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 16);
+        int best = 16 * ProgressionRules.HitDie(w, ForkDragons.DragonClass), before = CreatureRules.HitPointBonus(w, pc);
+        pc.BaseHitPoints = best - 40;
+        Assert.Equal(0, ForkDragons.HitPoints(w, pc));
+        pc.Feats.Add(ForkDragons.FeatMoreHitPoints);
+        Assert.Equal(16, ForkDragons.HitPoints(w, pc));                  // one for each Hit Die
+        Assert.Equal(before + 16, CreatureRules.HitPointBonus(w, pc));
+        pc.Feats.Add(ForkDragons.FeatMoreHitPoints + 1);
+        pc.Feats.Add(ForkDragons.FeatMoreHitPoints + 2);
+        Assert.Equal(40, ForkDragons.HitPoints(w, pc));                  // 48 would pass the best its dice could roll
+        pc.BaseHitPoints = best - 140;
+        Assert.Equal(48, ForkDragons.HitPoints(w, pc));
+        pc.Feats.Add(ForkDragons.FeatFullHitPoints);
+        Assert.Equal(140, ForkDragons.HitPoints(w, pc));
+
+        Assert.False(CreatureRules.BreathesWater(w, pc));
+        pc.Feats.Add(ForkDragons.FeatImmortality);
+        Assert.True(CreatureRules.BreathesWater(w, pc));
+
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        pc.Feats.Add(ForkDragons.FeatTransmutationImmunity);
+        fx.Apply(new Effect { Type = NwRules.EffectPetrify, Creator = GameObject.InvalidId }, k.Permanent, pc, 0);
+        Assert.DoesNotContain(pc.Effects, e => e.Type == NwRules.EffectPetrify);
+        fx.Apply(new Effect { Type = NwRules.EffectPetrify, Creator = pc.Id }, k.Permanent, pc, 0);   // its own magic still works on it
+        Assert.Contains(pc.Effects, e => e.Type == NwRules.EffectPetrify);
     }
 
     static void Classes(World w, string rows)

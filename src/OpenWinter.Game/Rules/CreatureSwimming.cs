@@ -65,7 +65,7 @@ public static partial class CreatureRules
     }
 
     /// <summary>A creature that doesn't need to hold its breath under water.</summary>
-    public static bool BreathesWater(World world, Creature c) => HasFeat(world, c, WaterBreathingFeat, ignoreUses: true);
+    public static bool BreathesWater(World world, Creature c) => HasFeat(world, c, WaterBreathingFeat, ignoreUses: true) || ForkDragons.NeedsNoBreath(world, c);
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
