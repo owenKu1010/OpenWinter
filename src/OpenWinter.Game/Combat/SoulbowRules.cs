@@ -27,17 +27,24 @@ public static class SoulbowRules
     public const string PowerTag = "ZH_SOULBOW";
     /// <summary>The chosen abilities (a bit for each row), the creature type a bane arrow is for (racialtypes row + 1), and a phase arrow nocked.</summary>
     public const string AbilLocal = "ZH_SB_ABIL", BaneLocal = "ZH_SB_BANE", PhaseLocal = "ZH_SB_PHASE";
-    /// <summary>PRC8's variables: a psychic strike charged, and Knife to the Soul (bits 0-1 the ability: 1 Int, 2 Wis, 3 Cha; the rest the dice given up).</summary>
-    public const string StrikeLocal = "PRC_PSI_SK_PsychisStrike_MainHand", KnifeLocal = "PRC_PSI_SK_KnifeToTheSoul";
+    /// <summary>PRC8's psychic strike variables (<see cref="SoulknifeRules.PrcStrikeLocal"/>), read for one without the fork's psychic strike.</summary>
+    public const string StrikeLocal = SoulknifeRules.PrcStrikeLocal, KnifeLocal = SoulknifeRules.PrcKnifeLocal;
     const string Table = "fork_soulbow";
     const int Permanent = 2, MaxBladeBonus = 5;
     public const int FlagSpeed = 1, FlagWounding = 3, FlagBurst = 5, FlagSeeking = 6, FlagBane = 7, FlagForceBurst = 8,
         FlagMerciful = 9, FlagLucky = 10, FlagPsibane = 12, FlagSuppression = 13, FlagDislocator = 14;
     /// <summary>Spent today (the engine clears OW_UNTIL_REST_ variables at rest): the lucky reroll, suppressions, dislocations.</summary>
     public const string LuckyLocal = "OW_UNTIL_REST_ZH_SB_LUCKY", SuppressLocal = "OW_UNTIL_REST_ZH_SB_SUPP", DislocateUsedLocal = "OW_UNTIL_REST_ZH_SB_DISL";
+    /// <summary>What the Soulbow has told the arrows to hold back (a bit each): the merciful ability, the lucky reroll.</summary>
+    public const string HeldLocal = "ZH_SB_HELD";
+    public const int HeldMerciful = 1, HeldLucky = 2;
     /// <summary>The next mind arrow is to dislocate its target (1: the script named it; 2: that arrow hit).</summary>
     public const string DislocateLocal = "ZH_SB_DISLOCATE";
-    public const int SuppressionsADay = 3, DislocationsADay = 3, DislocatorDc = 17, SuppressionLevel = 10;
+    public const int SuppressionsADay = 3, DislocationsADay = 3, DislocatorDc = 17;
+    /// <summary>The suppression arrow's power check: 1d20 + 5 + manifester level (10th), at most +15 (Expanded Psionics Handbook 167).</summary>
+    public const int SuppressionCheck = 15;
+    /// <summary>A dislocated creature is 1-100 miles off: it is gone that many rounds, then back where it stood.</summary>
+    public const double DislocationSecondsAMile = 6;
     /// <summary>Why a choice of abilities can't be made (negative, the script's message number).</summary>
     public const int NotSoulbow = -1, OverBudget = -2, SameGroup = -3, NoSuchAbility = -4;
     const int RaceConstruct = 10, RaceUndead = 24, RaceVermin = 25, RaceOoze = 29;
@@ -55,6 +62,8 @@ public static class SoulbowRules
         if (Skin(c) is { } skin) skin.Locals.Ints[name] = value;
     }
 
+    static bool Held(Creature c, int what) => (Kept(c, HeldLocal) & what) != 0;
+
     static TwoDA Abilities(World w) => w.Resources.TwoDA(Table);
 
     // ------------------------------------------------------------------ levels
@@ -62,8 +71,8 @@ public static class SoulbowRules
     /// <summary>Soulbow levels (fork_classfeat.2da by the Mind Arrow feat).</summary>
     public static int Level(World w, Creature c) => DervishRules.Level(w, c, FeatMindArrow);
 
-    /// <summary>Soulknife levels (fork_classfeat.2da by PRC8's Throw Mind Blade).</summary>
-    public static int SoulknifeLevel(World w, Creature c) => DervishRules.Level(w, c, FeatThrowMindBlade);
+    /// <summary>Soulknife levels: by the fork's Mind Blade feat, or PRC8's Throw Mind Blade while a character still has it (fork_classfeat.2da).</summary>
+    public static int SoulknifeLevel(World w, Creature c) => Math.Max(DervishRules.Level(w, c, FeatThrowMindBlade), SoulknifeRules.Level(w, c));
 
     /// <summary>The Soulbow's own enhancement bonus on mind arrows and mind blades: +1 at 3rd level, +2 at 7th.</summary>
     public static int OwnBonus(World w, Creature c) => Level(w, c) switch { >= 7 => 2, >= 3 => 1, _ => 0 };
@@ -75,11 +84,47 @@ public static class SoulbowRules
     public static int Budget(World w, Creature c) => Level(w, c) switch { >= 10 => 3, >= 6 => 2, >= 2 => 1, _ => 0 };
 
     /// <summary>Psychic strike dice of a soulknife: 1d8 at 3rd level and one more each four levels after.</summary>
-    public static int StrikeDice(World w, Creature c) => SoulknifeLevel(w, c) is >= 3 and var n ? (n + 1) / 4 : 0;
+    public static int StrikeDice(World w, Creature c) => SoulknifeRules.StrikeDice(w, c);
 
     // ------------------------------------------------------------------ the bow and its arrows
 
     static bool Tagged(Item item, string prefix) => item.Tag.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Feats taken for the mind blade go for its mind arrows (Complete Psionic 36): PRC8's feat of a kind, or -1.</summary>
+    static int MindBladeFeat(WeaponFeat kind) => kind switch
+    {
+        WeaponFeat.Focus => 3602,
+        WeaponFeat.GreaterFocus => 3603,
+        WeaponFeat.ImprovedCritical => 3614,
+        WeaponFeat.OverwhelmingCritical => 3615,
+        WeaponFeat.DevastatingCritical => 3616,
+        WeaponFeat.Specialization => 3617,
+        WeaponFeat.EpicFocus => 3618,
+        WeaponFeat.EpicSpecialization => 3619,
+        _ => -1,                                        // a weapon of choice is a melee weapon
+    };
+
+    /// <summary>The creature holds a bow of the mind and has this feat for its mind blade.</summary>
+    public static bool HasMindBladeFeat(World w, Creature c, int baseItem, WeaponFeat kind) =>
+        MindBladeFeat(kind) is >= 0 and var feat && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } bow
+        && bow.BaseItem == baseItem && IsBow(w, c, bow) && (Owns(w, c, feat) || SoulknifeRules.BladeFeat(kind) is >= 0 and var own && Owns(w, c, own));
+
+    /// <summary>A mind arrow asks for one free hand (Complete Psionic 36), whatever the bow's shape: the other may hold a shield.</summary>
+    public static bool OneHanded(World w, Creature c, Item item) => IsBow(w, c, item);
+
+    /// <summary>A mind arrow does the damage of a composite longbow of its maker's size (Player's Handbook tables 7-4 and 7-5); tabletop rules.</summary>
+    public static WeaponStats Sized(AttackContext a, WeaponStats s)
+    {
+        if (!IsShot(a) || !ForkClassRules.Pnp(a.World)) return s;
+        return a.Attacker.Size switch
+        {
+            1 => s with { NumDice = 1, Die = 4 },
+            2 => s with { NumDice = 1, Die = 6 },
+            4 => s with { NumDice = 2, Die = 6 },
+            >= 5 => s with { NumDice = 3, Die = 6 },
+            _ => s,
+        };
+    }
 
     /// <summary>The item is a bow of the mind in the hands of one who can shape mind arrows.</summary>
     public static bool IsBow(World w, Creature c, Item? item) => item != null && Tagged(item, BowTag) && Owns(w, c, FeatMindArrow);
@@ -125,8 +170,7 @@ public static class SoulbowRules
     }
 
     /// <summary>
-    /// What a mind arrow has beside the bow's own properties: its enhancement bonus and the chosen abilities. A burst adds
-    /// dice to a critical (flames and the like d10, force d6: one for a x2 weapon, two for x3, three for x4); a bane arrow
+    /// What a mind arrow has beside the bow's own properties: its enhancement bonus and the chosen abilities. A bane arrow
     /// is two better against its creature type and deals 2d6 more.
     /// </summary>
     public static IEnumerable<ItemProperty> Properties(AttackContext a, Item? item)
@@ -138,17 +182,14 @@ public static class SoulbowRules
         if (enhancement > 0) yield return Property(w, CombatK.IpEnhancement, -1, enhancement, -1);
         int mask = Chosen(w, c);
         if (mask == 0) yield break;
-        int steps = Math.Clamp(((CreatureCombatRules)w.System<CombatSystem>().Rules).Stats(item).CritMult - 1, 1, 3);
         var t = Abilities(w);
         for (int i = 0; i < t.RowCount; i++)
         {
-            if (!HasRow(mask, i)) continue;
+            if (!HasRow(mask, i) || t.GetInt(i, "Flag", 0) == FlagMerciful && Held(c, HeldMerciful)) continue;
             if (t.GetInt(i, "Type", -1) is >= 0 and var type)
                 yield return Property(w, type, t.GetInt(i, "SubType", -1), t.GetInt(i, "CostValue", -1), t.GetInt(i, "Param", -1));
             switch (t.GetInt(i, "Flag", 0))
             {
-                case FlagBurst: yield return Property(w, CombatK.IpMassiveCriticals, -1, steps == 3 ? 55 : steps == 2 ? 13 : 9, -1); break;
-                case FlagForceBurst: yield return Property(w, CombatK.IpMassiveCriticals, -1, steps == 3 ? 54 : steps == 2 ? 10 : 7, -1); break;
                 case FlagPsibane when a.Target is Creature psionic && IsPsionic(w, psionic):
                     yield return Property(w, CombatK.IpEnhancement, -1, enhancement + 2, -1);
                     yield return Property(w, CombatK.IpDamageBonus, 1, 10, -1);
@@ -168,6 +209,22 @@ public static class SoulbowRules
     public static int ArrowDamage(AttackContext a, int enhancement, int strength) => !IsShot(a) ? 0
         : Math.Max(0, enhancement) + CreatureRules.AbilityModifier(a.World, a.Attacker, NwRules.AbilityWis) - strength;
 
+    /// <summary>
+    /// A burst on a critical hit: the row's own damage type (flames and the like d10, force d6), one die for a x2 weapon, two
+    /// for x3, three for x4, which the critical doesn't multiply.
+    /// </summary>
+    public static void BurstDamage(AttackContext a, DamageRoll d)
+    {
+        if (a.Weapon is not { } bow || !IsShot(a) || Chosen(a.World, a.Attacker) is var mask && mask == 0) return;
+        int dice = Math.Clamp(((CreatureCombatRules)a.World.System<CombatSystem>().Rules).Stats(bow).CritMult - 1, 1, 3);
+        var t = Abilities(a.World);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int die = !HasRow(mask, i) ? 0 : t.GetInt(i, "Flag", 0) switch { FlagBurst => 10, FlagForceBurst => 6, _ => 0 };
+            if (die > 0 && ItemPropertyRules.DamageTypeBits(t.GetInt(i, "SubType", -1)) is > 0 and var type) d.Add(type, a.Dice.Roll(dice, die));
+        }
+    }
+
     /// <summary>A mind arrow gets past damage reduction as a magic weapon does, whatever its bonus.</summary>
     public static int DamagePower(AttackContext a, int power) => IsShot(a) ? Math.Max(1, power) : power;
 
@@ -182,8 +239,8 @@ public static class SoulbowRules
 
     // ------------------------------------------------------------------ the psionic weapon abilities (Expanded Psionics Handbook 165-167) and merciful
 
-    /// <summary>A merciful arrow: all the damage of the shot is nonlethal.</summary>
-    public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful);
+    /// <summary>A merciful arrow: all the damage of the shot is nonlethal, unless the Soulbow told it to hold the ability back.</summary>
+    public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && !Held(a.Attacker, HeldMerciful);
 
     /// <summary>
     /// A psionic creature, for a psibane arrow: one with power points of its own, or a soulknife (the engine has no mark for
@@ -191,10 +248,10 @@ public static class SoulbowRules
     /// </summary>
     public static bool IsPsionic(World w, Creature c) => ForkPsionics.MaxPoints(w, c) > 0 || SoulknifeLevel(w, c) > 0;
 
-    /// <summary>A lucky arrow that missed: once a day the roll is made again, with the same bonuses.</summary>
+    /// <summary>A lucky arrow that missed: once a day the roll is made again, with the same bonuses (unless the Soulbow saves it).</summary>
     public static bool TakeLucky(AttackContext a)
     {
-        if (!Flagged(a, FlagLucky) || a.Attacker.Locals.Ints.GetValueOrDefault(LuckyLocal) != 0) return false;
+        if (!Flagged(a, FlagLucky) || Held(a.Attacker, HeldLucky) || a.Attacker.Locals.Ints.GetValueOrDefault(LuckyLocal) != 0) return false;
         a.Attacker.Locals.Ints[LuckyLocal] = 1;
         return true;
     }
@@ -202,6 +259,19 @@ public static class SoulbowRules
     /// <summary>Dislocations left today (0 without the ability).</summary>
     public static int DislocationsLeft(World w, Creature c) => !HasFlag(w, Chosen(w, c), FlagDislocator) ? 0
         : Math.Max(0, DislocationsADay - c.Locals.Ints.GetValueOrDefault(DislocateUsedLocal));
+
+    /// <summary>Lucky rerolls and suppression arrows left today (0 without the ability).</summary>
+    public static int LuckyLeft(World w, Creature c) => HasFlag(w, Chosen(w, c), FlagLucky) && c.Locals.Ints.GetValueOrDefault(LuckyLocal) == 0 ? 1 : 0;
+
+    public static int SuppressionsLeft(World w, Creature c) => !HasFlag(w, Chosen(w, c), FlagSuppression) ? 0
+        : Math.Max(0, SuppressionsADay - c.Locals.Ints.GetValueOrDefault(SuppressLocal));
+
+    /// <summary>Holds an ability back (<see cref="HeldMerciful"/>, <see cref="HeldLucky"/>) or lets it work again; what is held back after.</summary>
+    public static int Switch(Creature c, int what)
+    {
+        Remember(c, HeldLocal, Kept(c, HeldLocal) ^ what & (HeldMerciful | HeldLucky));
+        return Kept(c, HeldLocal);
+    }
 
     /// <summary>
     /// A mind arrow has flown (hit or miss): a phase arrow is spent, and so is a dislocation named for it; one that hit
@@ -221,12 +291,32 @@ public static class SoulbowRules
     /// <summary>The arrow that hit was named to dislocate (asked once).</summary>
     public static bool TakeDislocation(AttackContext a) => IsShot(a) && a.Attacker.Locals.Ints.Remove(DislocateLocal, out int v) && v == 2;
 
-    /// <summary>A suppression arrow that hit something under a spell or power: one of the day's three is spent.</summary>
+    /// <summary>A psionic power: a spell in one of the manifesting classes' power tables (fork_psionics, in either rules mode), or one PRC8's power scripts (psi_pow_) make.</summary>
+    public static bool IsPower(World w, int spell)
+    {
+        if (spell < 0) return false;
+        if (w.Resources.TwoDA("spells").Get(spell, "ImpactScript").StartsWith("psi_pow_", StringComparison.OrdinalIgnoreCase)) return true;
+        var books = w.Resources.TwoDA("fork_psionics");
+        for (int b = 0; b < books.RowCount; b++)
+        {
+            string name = books.Get(b, "Powers");
+            if (name.Length == 0 || name == "****") continue;
+            var t = w.Resources.TwoDA(name);
+            for (int row = 0; row < t.RowCount; row++)
+                if (t.GetInt(row, "RealSpellID", -1) == spell) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The effect is a power's (dispel psionics touches nothing else).</summary>
+    public static bool Suppressible(World w, Effect e) => !e.Hidden && IsPower(w, e.SpellId);
+
+    /// <summary>A suppression arrow that hit something under a power: one of the day's three is spent.</summary>
     public static bool TakeSuppression(AttackContext a)
     {
         var ints = a.Attacker.Locals.Ints;
         if (!Flagged(a, FlagSuppression) || ints.GetValueOrDefault(SuppressLocal) >= SuppressionsADay
-            || a.Target is not Creature t || !t.Effects.Any(e => e.SpellId >= 0)) return false;
+            || a.Target is not Creature t || !t.Effects.Any(e => Suppressible(a.World, e))) return false;
         ints[SuppressLocal] = ints.GetValueOrDefault(SuppressLocal) + 1;
         return true;
     }
@@ -251,31 +341,11 @@ public static class SoulbowRules
 
     // ------------------------------------------------------------------ psychic strike
 
-    /// <summary>A psychic strike does nothing to what has no mind to hurt: undead, constructs, oozes, vermin, and whatever nothing of the mind affects.</summary>
-    public static bool HasMind(World w, Creature attacker, GameObject target) => target is Creature t
-        && t.Race is not (RaceConstruct or RaceUndead or RaceVermin or RaceOoze) && !CreatureRules.IsImmune(w, t, NwRules.ImmunityMind, attacker);
+    /// <summary>A psychic strike does nothing to what has no mind to hurt (<see cref="SoulknifeRules.HasMind"/>).</summary>
+    public static bool HasMind(World w, Creature attacker, GameObject target) => SoulknifeRules.HasMind(w, attacker, target);
 
-    /// <summary>
-    /// The charged psychic strike a mind arrow carries: how many d8 it deals, and (Knife to the Soul) the ability and how
-    /// many points of it the dice given up take instead. Nothing when no strike is charged or the target has no mind.
-    /// </summary>
-    public static (int Dice, int Ability, int Points) Strike(AttackContext a)
-    {
-        var c = a.Attacker;
-        if (!IsShot(a) || c.Locals.Ints.GetValueOrDefault(StrikeLocal) == 0 || !HasMind(a.World, c, a.Target)) return (0, -1, 0);
-        int dice = StrikeDice(a.World, c);
-        if (dice <= 0) return (0, -1, 0);
-        int knife = c.Locals.Ints.GetValueOrDefault(KnifeLocal);
-        int ability = (knife & 3) switch { 1 => NwRules.AbilityInt, 2 => NwRules.AbilityWis, 3 => NwRules.AbilityCha, _ => -1 };
-        int points = ability < 0 ? 0 : Math.Clamp(knife >> 2, 0, dice);
-        return (dice - points, ability, points);
-    }
-
-    /// <summary>The strike's dice on a hit's damage (not multiplied on a critical hit).</summary>
-    public static void StrikeDamage(AttackContext a, DamageRoll d)
-    {
-        if (Strike(a).Dice is > 0 and var dice) d.Add(CombatK.DamageMagical, a.Dice.Roll(dice, 8));
-    }
+    /// <summary>The charged psychic strike a mind arrow carries (<see cref="SoulknifeRules.Strike"/>); nothing for anything but a mind arrow.</summary>
+    public static (int Dice, int Ability, int Points) Strike(AttackContext a) => IsShot(a) ? SoulknifeRules.Strike(a) : (0, -1, 0);
 
     // ------------------------------------------------------------------ choosing the abilities
 
@@ -325,10 +395,18 @@ public static class SoulbowRules
         n.Push(n.PopObject() is Creature c && Choose(n.World, c, mask, race) is var left ? left < 0 ? left : left + 1 : NotSoulbow);
     }
 
+    /// <summary>SoulbowSwitch (push the Soulbow, then 1 merciful or 2 lucky): holds the ability back or lets it work again; what is held back plus 1.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "SoulbowSwitch")]
+    static void SwitchCall(Nwnx.NwnxCall n)
+    {
+        int what = n.PopInt();
+        n.Push(n.PopObject() is Creature c && Level(n.World, c) > 0 ? Switch(c, what) + 1 : 0);
+    }
+
     /// <summary>
     /// SoulbowInfo (push the Soulbow, then what to tell): 0 the abilities chosen (bits), 1 the budget, 2 the bane arrow's racial
-    /// type + 1, 3 the arrows' enhancement bonus, 4 Soulbow levels, 5 dislocations left today, each plus 1 where 0 is a possible
-    /// answer (all but 2).
+    /// type + 1, 3 the arrows' enhancement bonus, 4 Soulbow levels, 5 dislocations, 6 lucky rerolls and 7 suppressions left today,
+    /// 8 what is held back (1 merciful, 2 lucky), each plus 1 where 0 is a possible answer (all but 2).
     /// </summary>
     [Nwnx.NwnxFunc("OpenWinter", "SoulbowInfo")]
     static void InfoCall(Nwnx.NwnxCall n)
@@ -344,6 +422,9 @@ public static class SoulbowRules
             3 => OwnBonus(w, c) + SoulknifeBonus(w, c) + 1,
             4 => Level(w, c) + 1,
             5 => DislocationsLeft(w, c) + 1,
+            6 => LuckyLeft(w, c) + 1,
+            7 => SuppressionsLeft(w, c) + 1,
+            8 => Kept(c, HeldLocal) + 1,
             _ => 0,
         });
     }

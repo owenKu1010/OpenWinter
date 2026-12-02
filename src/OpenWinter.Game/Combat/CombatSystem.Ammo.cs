@@ -13,6 +13,7 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r || a.Weapon == null) return true;
         var c = a.Attacker;
+        if (SoulknifeRules.KeptWhenThrown(a)) return true;     // a mind blade forms anew
         if (a.Thrown)
         {
             UseOne(c, a.Weapon, EquipSlot.Index(EquipSlot.RightHand));

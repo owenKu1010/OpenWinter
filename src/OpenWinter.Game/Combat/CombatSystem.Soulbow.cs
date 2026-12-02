@@ -6,33 +6,31 @@ namespace OpenWinter.Game.Combat;
 public sealed partial class CombatSystem
 {
     /// <summary>
-    /// A mind arrow that hit (Complete Psionic 36-37): the psychic strike it carried is spent (its dice are in the damage
-    /// already), Knife to the Soul takes its ability points, and a wounding arrow a point of Constitution. A suppression
-    /// arrow dispels (Expanded Psionics Handbook 167: as a targeted dispel psionics, three arrows a day), and an arrow named
-    /// to dislocate sends away a target that fails a Will save (DC 17): 1-100 miles off, which here is out of the area for
-    /// good. Players and plot creatures stay where they are.
+    /// A mind arrow that hit (Complete Psionic 36-37; the psychic strike it carried is <see cref="SoulknifeHit"/>'s): a
+    /// wounding arrow takes a point of Constitution. A suppression
+    /// arrow is a targeted dispel psionics (Expanded Psionics Handbook 167; three arrows a day): each power on the target
+    /// goes on 1d20 + 15 against 11 + its manifester level, and spells are left alone. An arrow named to dislocate sends
+    /// away a target that fails a Will save (DC 17): 1-100 miles off, which here is out of the area for a round a mile
+    /// and then back where it stood. Players and plot creatures stay where they are.
     /// </summary>
     void SoulbowHit(AttackOutcome o)
     {
         var a = o.Context;
         if (!SoulbowRules.IsShot(a) || a.Target is not Creature t) return;
-        var (dice, ability, points) = SoulbowRules.Strike(a);
-        if (dice > 0 || points > 0)
-        {
-            a.Attacker.Locals.Ints.Remove(SoulbowRules.StrikeLocal);
-            o.Feedback.Add("Psychic Strike");
-        }
         bool dislocate = SoulbowRules.TakeDislocation(a);
         if (o.Killed || t.IsDead) return;
-        if (points > 0) ApplyEffect(MakeEffect("ABILITY_DECREASE", a.Attacker, ability, points), t, -1);
         if (Creature is { } r && !r.IsCriticalImmune(a) && SoulbowRules.Wounds(a))
             ApplyEffect(MakeEffect("ABILITY_DECREASE", a.Attacker, NwRules.AbilityCon, 1), t, -1);
         if (SoulbowRules.TakeSuppression(a))
         {
             o.Feedback.Add("Suppression");
-            var dispel = MakeEffect("DISPELMAGICALL", a.Attacker, SoulbowRules.SuppressionLevel);
-            dispel.CasterLevel = SoulbowRules.SuppressionLevel;
-            ApplyEffect(dispel, t, 0);
+            var fx = _world.System<EffectSystem>();
+            var powers = t.Effects.Where(e => SoulbowRules.Suppressible(_world, e))
+                .GroupBy(e => e.LinkId.Length > 0 ? e.LinkId : "spell " + e.SpellId)
+                .Select(g => (Level: g.Max(e => e.CasterLevel), Effects: g.ToHashSet()))
+                .ToList();
+            foreach (var p in powers)
+                if (a.Dice.Roll(20) + SoulbowRules.SuppressionCheck >= 11 + p.Level) fx.RemoveWhere(t, p.Effects.Contains);
         }
         if (dislocate)
         {
@@ -40,9 +38,16 @@ public sealed partial class CombatSystem
             if (CreatureRules.RollSave(_world, t, NwRules.SaveWill, SoulbowRules.DislocatorDc, versus: a.Attacker, random: n => a.Dice.Roll(n) - 1) == CreatureRules.SaveFailed
                 && !t.IsPC && !t.Plot && t.Area != null)
             {
+                var area = t.Area;
+                var at = t.Position;
+                float facing = t.Facing;
                 t.Actions.Clear();
                 Movement.Stop(t);
                 _world.ToLimbo(t);
+                _world.After(a.Dice.Roll(100) * SoulbowRules.DislocationSecondsAMile, () =>
+                {
+                    if (!t.IsDestroyed && t.Area == null && !area.IsDestroyed) _world.AddToArea(t, area, at, facing);
+                });
             }
         }
     }

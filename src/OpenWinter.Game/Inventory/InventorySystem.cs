@@ -683,6 +683,14 @@ public sealed partial class InventorySystem : IWorldSystem
         _world.Output?.SendMessage(c, "Changing equipment: Power Attack is turned off.");
     }
 
+    /// <summary>The creature needs both hands for the item; a soulbow's mind arrows need only one, a mind blade is its wielder's size.</summary>
+    bool TakesBothHands(Creature c, Item item) =>
+        Combat.SoulknifeRules.TwoHanded(_world, c, item) ?? (Rules.IsTwoHanded(item.BaseItem, c) && !Combat.SoulbowRules.OneHanded(_world, c, item));
+
+    /// <summary>The item is of a size the creature can wield; a mind arrow is always its maker's.</summary>
+    bool Fits(Creature c, Item item) =>
+        Rules.FitsWielder(item.BaseItem, c.Size) || Combat.SoulbowRules.IsBow(_world, c, item);
+
     public bool Equip(Creature c, Item item, int slot)
     {
         EnsureLoaded();
@@ -704,7 +712,7 @@ public sealed partial class InventorySystem : IWorldSystem
             : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Rules.FitsWielder(item.BaseItem, c.Size); // too big or too small to wield
+              && Fits(c, item); // too big or too small to wield
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -712,10 +720,10 @@ public sealed partial class InventorySystem : IWorldSystem
         (int X, int Y)? freed = Holder(item) == c && c.Inventory.Contains(item) && item.InvX >= 0 ? (item.InvX, item.InvY) : null;
         Detach(item); // out of its bag, inventory or other slot (unequipping fires its event)
         if (c.Equipment.TryGetValue(bit, out var occupant)) Unequip(c, occupant, freed, force: true);
-        if (bit == EquipSlot.RightHand && Rules.IsTwoHanded(item.BaseItem, c)
+        if (bit == EquipSlot.RightHand && TakesBothHands(c, item)
             && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var left)) Unequip(c, left, freed, force: true);
         if (bit == EquipSlot.LeftHand && c.Equipment.TryGetValue(EquipSlot.RightHand, out var right)
-            && Rules.IsTwoHanded(right.BaseItem, c)) Unequip(c, right, freed, force: true);
+            && TakesBothHands(c, right)) Unequip(c, right, freed, force: true);
 
         c.Equipment[bit] = item;
         item.Possessor = c.Id;
@@ -732,7 +740,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public bool CanWield(Creature c, Item item) =>
         !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-        && Rules.FitsWielder(item.BaseItem, c.Size);
+        && Fits(c, item);
 
     int ArmorProficiency(Item item)
     {
@@ -752,6 +760,7 @@ public sealed partial class InventorySystem : IWorldSystem
             return feat < 0 || global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, feat, ignoreUses: true);
         }
         if (global::OpenWinter.Game.Combat.SoulbowRules.IsBow(_world, c, item)) return true;   // its maker shapes and shoots it untaught
+        if (global::OpenWinter.Game.Combat.SoulknifeRules.Proficient(_world, c, item)) return true;
         var bi = _world.Resources.TwoDA("baseitems");
         bool any = false;
         for (int i = 0; i < 5; i++)
@@ -783,6 +792,7 @@ public sealed partial class InventorySystem : IWorldSystem
         (item.InvX, item.InvY) = place ?? (-1, -1);
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
+        if (Combat.SoulknifeRules.Dissipates(item)) _world.Destroy(item);   // a mind blade let go of is gone
         return true;
     }
 

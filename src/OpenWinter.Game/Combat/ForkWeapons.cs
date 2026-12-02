@@ -18,6 +18,8 @@ public static class ForkWeapons
     {
         if (weapon == null || otherEnd) return ForkSunder.Grip.Light;
         var t = w.Resources.TwoDA("baseitems");
+        if (SoulknifeRules.TwoHanded(w, wielder, weapon) is { } blade)   // a mind blade is its wielder's size
+            return blade ? ForkSunder.Grip.TwoHanded : weapon.BaseItem is 0 or SoulknifeRules.ThrownBlade ? ForkSunder.Grip.Light : ForkSunder.Grip.OneHanded;
         if (TwoHandedWeapons.NeedsBothHands(t, weapon.BaseItem, wielder.Size, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
         return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.Size ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
     }

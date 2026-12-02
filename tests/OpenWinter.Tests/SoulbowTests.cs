@@ -22,6 +22,8 @@ public class SoulbowTests
         Lucky = 1 << 7, Merciful = 1 << 8, Psibane = 1 << 9, Suppression = 1 << 10, Dislocator = 1 << 11;
     const int Fire = 256, Magical = 8;
 
+    const int Power = 2000;
+
     static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int soulbow, int soulknife = 0)
     {
         var f = new ModuleTransitionTests.Fixture();
@@ -44,6 +46,9 @@ public class SoulbowTests
             + "9 Psibane 2 0 **** **** **** **** 12\n"
             + "10 Suppression 2 0 **** **** **** **** 13\n"
             + "11 Dislocator 3 0 **** **** **** **** 14\n");
+        // Class 250 manifests: spell 2000 is a power, and nobody here is a manifester.
+        Table("fork_psionics", "2DA V2.0\n\n  Class Book Powers Ability\n0 250 t_sbbook t_sbpowers INT\n");
+        Table("t_sbpowers", $"2DA V2.0\n\n  Label Level FeatID RealSpellID\n0 power 1 100 {Power}\n");
         w.Resources.AddFirst(source);
         pc.Feats.Add(SoulbowRules.FeatMindArrow);
         pc.Classes.Clear();
@@ -325,7 +330,7 @@ public class SoulbowTests
     }
 
     [DataFact]
-    public void ASuppressionArrowDispelsThreeTimesADay()
+    public void ASuppressionArrowDispelsPowersThreeTimesADay()
     {
         var (f, pc, w, rules) = Setup(6); using var _ = f;
         var bow = Bow(w, pc);
@@ -334,16 +339,26 @@ public class SoulbowTests
         SoulbowRules.Choose(w, pc, Suppression, -1);
         Assert.False(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));     // nothing on the target to dispel
         var k = EffectConstants.Of(w);
-        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_HASTE"], SubType = k.Magical, Creator = foe.Id, SpellId = 78, CasterLevel = 0 }, k.Permanent, foe, 0);
+        var fx = w.System<EffectSystem>();
+        // a spell is not a power: dispel psionics leaves it alone, and no arrow is spent on it
+        fx.Apply(new Effect { Type = k["EFFECT_TYPE_HASTE"], SubType = k.Magical, Creator = foe.Id, SpellId = 78, CasterLevel = 1 }, k.Permanent, foe, 0);
+        Assert.False(SoulbowRules.IsPower(w, 78));
+        Assert.False(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));
+        Assert.True(SoulbowRules.IsPower(w, Power));
+        fx.Apply(new Effect { Type = k["EFFECT_TYPE_AC_INCREASE"], SubType = k.Magical, Creator = foe.Id, SpellId = Power, CasterLevel = 10 }, k.Permanent, foe, 0);
         for (int i = 0; i < 3; i++) Assert.True(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));
         Assert.False(SoulbowRules.TakeSuppression(Shot(rules, pc, foe, bow)));
         CreatureRules.Rest(w, pc);
-        // the arrow that hits dispels (level 10: d20 + 10 against 11 + 0 never fails)
-        var o = Loose(w, Shot(rules, pc, foe, bow), 19, 4, 20, 20, 20);
+        // the power check is d20 + 15 against 11 + 10: a 5 falls short
+        var o = Loose(w, Shot(rules, pc, foe, bow), 19, 5, 5, 5, 5, 5);
         Assert.True(o.Hit);
         Assert.Contains("Suppression", o.Feedback);
-        w.Step(1f / 30);                                                          // the dispel lands on the next update
-        Assert.DoesNotContain(foe.Effects, e => e.SpellId == 78);
+        Assert.Contains(foe.Effects, e => e.SpellId == Power);
+        // and a 6 dispels the power; the spell stays
+        o = Loose(w, Shot(rules, pc, foe, bow), 19, 6, 6, 6, 6, 6);
+        Assert.True(o.Hit);
+        Assert.DoesNotContain(foe.Effects, e => e.SpellId == Power);
+        Assert.Contains(foe.Effects, e => e.SpellId == 78);
     }
 
     [DataFact]
@@ -367,12 +382,144 @@ public class SoulbowTests
         Assert.True(o.Hit);
         Assert.NotNull(foe.Area);
         Assert.Equal(2, SoulbowRules.DislocationsLeft(w, pc));
-        // A hit: the save fails on a natural 1 and the target is gone from the area.
+        // A hit: the save fails on a natural 1 and the target is gone from the area, a mile off.
+        var stood = foe.Area;
         pc.Locals.Ints[SoulbowRules.DislocateLocal] = 1;
-        o = Loose(w, Shot(rules, pc, foe, bow), 19, 4, 1);
+        o = Loose(w, Shot(rules, pc, foe, bow), 19, 1, 1, 1, 1, 1, 1);
         Assert.True(o.Hit);
         Assert.Contains("Dislocator", o.Feedback);
         Assert.Equal(1, SoulbowRules.DislocationsLeft(w, pc));
         Assert.Null(foe.Area);
+        // It is back after a round a mile.
+        for (int i = 0; i < 4; i++) w.Step(1f);
+        Assert.Null(foe.Area);
+        for (int i = 0; i < 4; i++) w.Step(1f);
+        Assert.Same(stood, foe.Area);
+    }
+
+    [DataFact]
+    public void ADislocatedCreatureComesBackAfterALoad()
+    {
+        var (f, pc, w, rules) = Setup(10); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        CreatureRules.EnsureInit(w, foe); foe.BaseHitPoints = 500; foe.MaxHitPoints = 500; foe.CurrentHitPoints = 500;
+        SoulbowRules.Choose(w, pc, Dislocator, -1);
+        pc.Locals.Ints[SoulbowRules.DislocateLocal] = 1;
+        var stood = foe.Position;
+        Loose(w, Shot(rules, pc, foe, bow), 19, 1, 1, 1, 1, 1, 1);
+        Assert.Null(foe.Area);
+        var saved = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var warnings).ToJsonString();
+        Assert.Empty(warnings);
+        using var g = new ModuleTransitionTests.Fixture();
+        var w2 = g.Server.World;
+        var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(w2, System.Text.Json.Nodes.JsonNode.Parse(saved)!.AsObject());
+        Assert.Empty(restored.Warnings);
+        var foe2 = w2.Get<Creature>(foe.Id)!;
+        Assert.Null(foe2.Area);
+        for (int i = 0; i < 8; i++) w2.Step(1f);
+        Assert.Equal("old_area", foe2.Area?.ResRef);
+        Assert.True(Vector3.Distance(stood, foe2.Position) < 1f);
+    }
+
+    [DataFact]
+    public void ABurstAddsItsOwnElementToACritical()
+    {
+        var (f, pc, w, rules) = Setup(6); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        int FireOf(bool critical) => rules.Damage(Shot(rules, pc, foe, bow, Enumerable.Repeat(1, 30).ToArray()), critical).ByType.GetValueOrDefault(Fire);
+        SoulbowRules.Choose(w, pc, Flaming, -1);
+        int plain = FireOf(false), plainCritical = FireOf(true);
+        SoulbowRules.Choose(w, pc, FlamingBurst, -1);
+        Assert.Equal(plain, FireOf(false));
+        Assert.Equal(plainCritical + 2, FireOf(true));                             // x3: two d10, of fire
+        int physical = rules.Damage(Shot(rules, pc, foe, bow, Enumerable.Repeat(1, 30).ToArray()), true).ByType.Where(p => p.Key != Fire).Sum(p => p.Value);
+        SoulbowRules.Choose(w, pc, Flaming, -1);
+        Assert.Equal(physical, rules.Damage(Shot(rules, pc, foe, bow, Enumerable.Repeat(1, 30).ToArray()), true).ByType.Where(p => p.Key != Fire).Sum(p => p.Value));
+    }
+
+    [DataFact]
+    public void MercyAndLuckCanBeHeldBack()
+    {
+        var (f, pc, w, rules) = Setup(6); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        Assert.Equal(0, SoulbowRules.LuckyLeft(w, pc));
+        SoulbowRules.Choose(w, pc, Merciful | Lucky, -1);
+        Assert.Equal(1, SoulbowRules.LuckyLeft(w, pc));
+        int props = SoulbowRules.Properties(Shot(rules, pc, foe, bow), bow).Count();
+        Assert.Equal(SoulbowRules.HeldMerciful, SoulbowRules.Switch(pc, SoulbowRules.HeldMerciful));
+        Assert.False(SoulbowRules.Merciful(Shot(rules, pc, foe, bow)));
+        Assert.Equal(props - 1, SoulbowRules.Properties(Shot(rules, pc, foe, bow), bow).Count());   // the extra die goes too
+        Assert.Equal(SoulbowRules.HeldMerciful | SoulbowRules.HeldLucky, SoulbowRules.Switch(pc, SoulbowRules.HeldLucky));
+        Assert.False(SoulbowRules.TakeLucky(Shot(rules, pc, foe, bow)));
+        Assert.Equal(0, SoulbowRules.Switch(pc, 3));
+        Assert.True(SoulbowRules.Merciful(Shot(rules, pc, foe, bow)));
+        Assert.True(SoulbowRules.TakeLucky(Shot(rules, pc, foe, bow)));
+        Assert.Equal(0, SoulbowRules.LuckyLeft(w, pc));
+        CreatureRules.Rest(w, pc);
+        Assert.Equal(1, SoulbowRules.LuckyLeft(w, pc));
+        Assert.Equal(0, SoulbowRules.SuppressionsLeft(w, pc));
+        SoulbowRules.Choose(w, pc, Suppression, -1);
+        Assert.Equal(3, SoulbowRules.SuppressionsLeft(w, pc));
+    }
+
+    [DataFact]
+    public void ASpellOfAPowerScriptIsAPower()
+    {
+        var (f, _, w, _) = Setup(6); using var __ = f;
+        var source = new MemorySource("powers");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n  Label ImpactScript\r\n0 a psi_pow_thick\r\n1 b nw_s0_aid\r\n2 c ****\r\n"));
+        w.Resources.AddFirst(source);
+        Assert.Equal((true, false, false), (SoulbowRules.IsPower(w, 0), SoulbowRules.IsPower(w, 1), SoulbowRules.IsPower(w, 2)));
+    }
+
+    [DataFact]
+    public void AMindArrowNeedsOneHandAndIsItsMakersSize()
+    {
+        var (f, pc, w, rules) = Setup(2); using var _ = f;
+        Item Give(int baseItem, string tag)
+        {
+            var item = w.Items.FromTemplate(new GffStruct().SetInt("BaseItem", baseItem).SetInt("StackSize", 1));
+            item.Tag = tag;
+            w.Register(item);
+            pc.Inventory.Add(item);
+            item.Possessor = pc.Id;
+            return item;
+        }
+        pc.Feats.Add(32);                                                   // shields
+        var shield = Give(14, "shield");
+        var bow = Give(Longbow, SoulbowRules.BowTag);
+        Assert.True(w.Inventory.Equip(pc, bow, 4));
+        Assert.True(w.Inventory.Equip(pc, shield, 5));
+        Assert.Same(bow, pc.Equipment[EquipSlot.RightHand]);                // a shield beside it, put on after
+        Assert.True(w.Inventory.Unequip(pc, bow));
+        Assert.True(w.Inventory.Equip(pc, bow, 4));
+        Assert.Same(shield, pc.Equipment[EquipSlot.LeftHand]);              // or before
+        // feats for the mind blade go for its arrows, and for no other bow
+        var plain = rules.FeatAttackBonus(Shot(rules, pc, Foe(w, pc), bow), rules.Stats(bow));
+        pc.Feats.Add(3602);
+        Assert.Equal(plain + 1, rules.FeatAttackBonus(Shot(rules, pc, Foe(w, pc), bow), rules.Stats(bow)));
+        Assert.True(rules.HasWeaponFeat(pc, rules.Stats(bow), WeaponFeat.Focus));
+        Assert.False(rules.HasWeaponFeat(pc, rules.Stats(bow), WeaponFeat.Specialization));
+        // another longbow still takes both hands
+        var longbow = Give(Longbow, "longbow");
+        pc.Feats.Add(45); pc.Feats.Add(46);
+        Assert.True(w.Inventory.Equip(pc, longbow, 4));
+        Assert.False(pc.Equipment.ContainsKey(EquipSlot.LeftHand));
+        Assert.False(rules.HasWeaponFeat(pc, rules.Stats(longbow), WeaponFeat.Focus));
+        // the arrow is its maker's size
+        pc.Size = 2;
+        Assert.True(w.Inventory.Equip(pc, bow, 4));
+        var shot = Shot(rules, pc, Foe(w, pc), bow);
+        (int, int) Dice() { var d = ForkWeaponEnds.Of(shot, rules.Stats(bow)); return (d.NumDice, d.Die); }
+        Assert.Equal((1, 6), Dice());
+        pc.Size = 3;
+        Assert.Equal((1, 8), Dice());
+        pc.Size = 4;
+        Assert.Equal((2, 6), Dice());
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal((1, 8), Dice());
     }
 }

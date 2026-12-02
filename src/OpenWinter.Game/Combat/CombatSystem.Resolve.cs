@@ -216,6 +216,7 @@ public sealed partial class CombatSystem
                     if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
                 }
             }
+            SoulknifeHit(o);
             SoulbowHit(o);
             if (!o.Killed && tc != null && !IsNetThrow(a))
             {

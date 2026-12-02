@@ -78,7 +78,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (Has(c, TableFeat(s, kind))) return true;
         if (s.Unarmed) return false;
         foreach (int f in Overrides.Feats(s.BaseItem, kind)) if (Has(c, f)) return true;
-        return false;
+        return SoulbowRules.HasMindBladeFeat(_w, c, s.BaseItem, kind) || SoulknifeRules.HasBladeFeat(_w, c, s.BaseItem, kind);
     }
 
     TwoDA BaseItems => _w.Resources.TwoDA("baseitems");
@@ -227,8 +227,13 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
         // A phase arrow takes the whole round.
         if (SoulbowRules.Phasing(_w, c, main)) { count = 1; extra = 0; }
+        // A mind blade is thrown as a standard action, until Multiple Throw.
+        bool oneThrow = SoulknifeRules.OneThrow(_w, c, main);
+        if (oneThrow) { count = 1; extra = 0; off = null; }
+        // With Multiple Throw a blade shaped as two throws from the off hand too.
+        if (SoulknifeRules.PairedThrow(_w, c, main)) off = main;
 
-        if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } natural) return natural;
+        if (NaturalWeapons.Round(_w, this, c, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty || oneThrow) is { } natural) return natural;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
@@ -241,7 +246,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
             if (Has(c, CombatK.FeatImprovedTwoWeaponFighting))
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = Math.Max(step, 5) });
         }
-        if (!slowed && !dirty && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
+        if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
         return list;
     }
 
@@ -356,7 +361,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>
     public IEnumerable<ItemProperty> Props(AttackContext a, Item? item) =>
-        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a)).Concat(SoulbowRules.Properties(a, item));
+        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a)).Concat(SoulbowRules.Properties(a, item)).Concat(SoulknifeRules.Properties(a, item));
 
     /// <summary>The item whose weapon properties (enhancement, attack and damage bonuses, keen) an attack uses: the weapon, or gloves for an unarmed strike.</summary>
     public Item? WeaponItem(AttackContext a) => a.Weapon ?? (a.Attacker.Equipment.GetValueOrDefault(EquipSlot.Arms) is { BaseItem: CombatK.BaseGloves } g ? g : null);

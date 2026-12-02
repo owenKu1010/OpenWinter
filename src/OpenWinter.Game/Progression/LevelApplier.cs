@@ -88,6 +88,7 @@ public static class LevelApplier
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
         Rules.ManeuverFeats.Migrate(w, c);
+        Combat.SoulknifeRules.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
