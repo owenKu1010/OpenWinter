@@ -58,7 +58,12 @@ public sealed partial class CombatSystem
         string name = action.ToLowerInvariant();
         if (name is not ("trip" or "disarm" or "bullrush" or "overrun" or "grapple" or "sunder" or "sundershield")) return ManeuverUnknown;
         if (c == null || target == null) return ManeuverNoCreature;
-        if (!ForkManeuvers.Replaces(_world) || name == "grapple" && !GrappleReplaced) return ManeuverOldEngine;
+        var asked = name switch
+        {
+            "trip" => ForkManeuvers.Kind.Trip, "disarm" => ForkManeuvers.Kind.Disarm, "bullrush" => ForkManeuvers.Kind.BullRush,
+            "overrun" => ForkManeuvers.Kind.Overrun, "sunder" or "sundershield" => ForkManeuvers.Kind.SunderWeapon, _ => ForkManeuvers.Kind.None,
+        };
+        if (!ForkManeuvers.Replaces(_world, asked) || name == "grapple" && !GrappleReplaced) return ManeuverOldEngine;
         if (c == target || c.Area == null || c.Area != target.Area || HitPoints.IsDead(c) || HitPoints.IsDead(target) || !CanAttack(c)) return ManeuverCannot;
         switch (name)
         {

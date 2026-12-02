@@ -50,7 +50,7 @@ public sealed class ForkPlaneEnergy(World world)
 
     public void Step()
     {
-        bool on = world.Pnp(PnpRule.PlaneTraits);
+        bool on = world.Pnp(PnpRule.PlaneEnergy);
         long round = (long)(world.Time / RoundSeconds);
         foreach (uint gone in _places.Keys.Where(id => world.Get<Creature>(id) is not { IsDestroyed: false }).ToList()) _places.Remove(gone);
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => !x.IsDead && x.Area != null).ToList())

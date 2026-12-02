@@ -66,10 +66,10 @@ public sealed class ForkPlaneMagic(World world)
 
     /// <summary>The plane's magic trait where the creature is (0 under classic rules or with the rule off).</summary>
     public int TraitHere(Creature c) =>
-        c.Area is { } area && world.Pnp(PnpRule.PlaneTraits) ? ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitMagic) ?? Normal : Normal;
+        c.Area is { } area && world.Pnp(PnpRule.PlaneMagic) ? ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitMagic) ?? Normal : Normal;
 
     string Column(Creature c, string column) =>
-        c.Area is { } area && world.Pnp(PnpRule.PlaneTraits) ? ForkPlanes.Trait(world, area, column) : "";
+        c.Area is { } area && world.Pnp(PnpRule.PlaneMagic) ? ForkPlanes.Trait(world, area, column) : "";
 
     /// <summary>Whether a list (see the class notes) names the spell.</summary>
     public bool Names(string list, int spell, int level, Creature? caster)
@@ -121,7 +121,7 @@ public sealed class ForkPlaneMagic(World world)
         }
         int trait = TraitHere(caster);
         if (trait == Wild && caster.Area is { } spot && ForkPlaneHazards.Stable(spot, caster.Position)) trait = Normal;   // Limbo's stable places
-        int miles = world.Pnp(PnpRule.PlaneTraits) && caster.Area is { } here ? ForkPlaneHazards.SpireMiles(here) : 0;
+        int miles = world.Pnp(PnpRule.PlaneHazards) && caster.Area is { } here ? ForkPlaneHazards.SpireMiles(here) : 0;
         if (trait == Normal && miles == 0 && Column(caster, "Impeded").Length == 0) return Outcome.Go;
         int spell = info.SpellId, level = Math.Max(0, info.SpellLevel);
         if (miles > 0 && level >= ForkPlaneHazards.Restricted(miles))
