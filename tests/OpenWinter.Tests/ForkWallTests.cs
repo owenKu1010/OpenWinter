@@ -80,4 +80,27 @@ public class ForkWallTests
         Assert.True(Through(area));
         Assert.True(LineOfSight.Clear(w, area, new(15, 10, 0), new(25, 10, 0)));
     }
+
+    [DataFact]
+    public void PlayersSeeAWallAsABoxOfItsSize()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, client) = f.Join("Wall watcher");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        f.Server.Tick(.01f); ModuleTransitionTests.Fixture.Drain(client);
+        var p = new Placeable();
+        w.Register(p);
+        w.AddToArea(p, pc.Area!, pc.Position + new Vector3(3, 0, 0), 0);
+        f.Server.Tick(.01f);
+        List<OpenWinter.Net.SpawnMessage> Spawns() => ModuleTransitionTests.Fixture.Drain(client)
+            .Select(b => new OpenWinter.Net.MessageReader(b)).Where(r => r.Type == OpenWinter.Net.MessageType.Spawn)
+            .Select(OpenWinter.Net.SpawnMessage.Read).Where(s => s.ObjectId == p.Id).ToList();
+        Assert.Equal("", Assert.Single(Spawns()).Extra);           // an ordinary placeable first
+
+        Assert.True(w.System<ForkWall>().Make(p, 3, 2.5f, 0.1f, 10, 0));
+        f.Server.Tick(.01f);
+        var wall = Assert.Single(Spawns());                         // sent again, now as a wall (thin walls drawn at least 0.5 m)
+        Assert.Equal("{\"wall\":[3,2.5,0.5]}", wall.Extra);
+    }
 }

@@ -175,6 +175,7 @@ public sealed partial class GameServer : IWorldOutput
         }
         _dirty.Clear();
         _looks.Clear();
+        _placeableExtra.Clear();
         _nextLookCheck.Clear();
         _pendingLooks.Clear();
         _nextClock = 0;
@@ -1206,6 +1207,7 @@ public sealed partial class GameServer : IWorldOutput
         // Compare later mutations with the appearance actually sent in the spawn.
         // Another observer arriving must not replace an older observer's baseline.
         if (o is Creature) _looks.TryAdd(o.Id, AppearanceKey(spawn.Appearance));
+        if (o is Placeable) _placeableExtra[o.Id] = spawn.Extra;
         // How this player sees the creature (NWNX_Appearance).
         string portrait = spawn.Portrait;
         if (Nwnx.Plugins.AppearancePlugin.ForViewer(World, s.Creature, o, spawn.Appearance, ref portrait) is { } seen)
@@ -1331,6 +1333,9 @@ public sealed partial class GameServer : IWorldOutput
                 msg.Flags = (p.Static ? ObjectFlags.Static : 0) | (p.Useable ? ObjectFlags.Useable | ObjectFlags.Selectable : 0)
                     | (p.IsOpen || animState == 1 ? ObjectFlags.Open : 0) | (animState == 4 ? ObjectFlags.Activated : 0)
                     | (animState == 3 ? ObjectFlags.Dead : 0);
+                // 接口 241: a scripted wall is drawn as its own box of its size (metres), not the placeable's model.
+                if (WorldObjects.ForkWall.Of(p) is { } wall)
+                    msg.Extra = System.Text.Json.JsonSerializer.Serialize(new { wall = new[] { wall.Length, wall.Height, MathF.Max(wall.Thickness, WorldObjects.ForkWall.MinFootprint) } });
                 break;
             case Door d:
                 msg.Kind = ObjectKind.Door;
@@ -1387,6 +1392,8 @@ public sealed partial class GameServer : IWorldOutput
     }
 
     readonly Dictionary<uint, string> _looks = new();
+    /// <summary>The Extra last sent in a placeable's spawn (a wall's shape), to send it again when that changes.</summary>
+    readonly Dictionary<uint, string> _placeableExtra = new();
 
     /// <summary>Sends AppearanceMessage when a creature's look changed since it was last sent.</summary>
     void CheckAppearance(Creature c, SpawnMessage spawn)
@@ -1429,6 +1436,11 @@ public sealed partial class GameServer : IWorldOutput
             if (!watched) continue;
             var spawn = BuildSpawn(o);
             if (o is Creature) _pendingLooks.Add(o.Id);
+            // A placeable that became a wall (or stopped being one) after players saw it is sent again with its new shape.
+            bool reshaped = o is Placeable && _placeableExtra.TryGetValue(o.Id, out var sentExtra) && sentExtra != spawn.Extra;
+            if (reshaped)
+                foreach (var s in _sessions)
+                    if (s.Known.Remove(o.Id)) s.Send(new DespawnMessage { ObjectId = o.Id }.Write());
             var update = o is Creature c
                 ? new UpdateMessage
                 {
@@ -1466,6 +1478,7 @@ public sealed partial class GameServer : IWorldOutput
     void OnRemoved(GameObject o)
     {
         _looks.Remove(o.Id);
+        _placeableExtra.Remove(o.Id);
         _nextLookCheck.Remove(o.Id);
         _pendingLooks.Remove(o.Id);
         foreach (var s in _sessions)
