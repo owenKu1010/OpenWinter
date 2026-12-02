@@ -13,11 +13,13 @@ using OpenWinter.Editor.Storage;
 // Nothing is ever written beside the modules.
 
 if (args.Length > 0 && args[0] == "set-text") return OpenWinter.Editor.Tool.SetText.Run(args);
+if (args.Length > 3 && args[0] == "tiles-check") return OpenWinter.Editor.Tool.TilesCheck.Run(args);
 if (args.Length > 0 && args[0] == "convert") return OpenWinter.Editor.Tool.ConvertModule.Run(args);
 if (args.Length < 2 || args[0] != "roundtrip")
 {
     Console.Error.WriteLine("usage: openwinter-editor-tool roundtrip <module-or-folder>... [--work <folder>] [--out <report.txt>] [--no-probe]");
     Console.Error.WriteLine("       " + OpenWinter.Editor.Tool.SetText.Usage);
+    Console.Error.WriteLine("       " + OpenWinter.Editor.Tool.TilesCheck.Usage);
     Console.Error.WriteLine("       " + OpenWinter.Editor.Tool.ConvertModule.Usage);
     return 2;
 }
