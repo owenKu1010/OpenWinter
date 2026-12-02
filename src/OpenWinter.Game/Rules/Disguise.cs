@@ -49,7 +49,7 @@ public static class Disguise
             c.Locals.Touch(Body); c.Locals.Touch(Colors);
         }
         c.AppearanceType = model.AppearanceType;
-        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType);
+        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType) + c.SizeShift;
         c.Gender = model.Gender; c.Phenotype = model.Phenotype; c.Tail = model.Tail; c.Wings = model.Wings;
         Array.Copy(model.BodyParts, c.BodyParts, Math.Min(model.BodyParts.Length, c.BodyParts.Length));
         Array.Copy(model.Colors, c.Colors, Math.Min(model.Colors.Length, c.Colors.Length));
@@ -64,7 +64,7 @@ public static class Disguise
         if (!IsDisguised(c)) return;
         var ints = c.Locals.Ints;
         c.AppearanceType = ints[App];
-        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType);
+        c.Size = CreatureRules.AppearanceSize(w, c.AppearanceType) + c.SizeShift;
         c.Gender = (byte)ints[Gender]; c.Phenotype = (byte)ints[Pheno]; c.Tail = ints[Tail]; c.Wings = ints[Wings];
         if (c.Locals.Strings.TryGetValue(Body, out var body))
         {

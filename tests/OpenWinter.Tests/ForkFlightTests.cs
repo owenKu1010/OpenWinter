@@ -2,6 +2,7 @@ using System.Numerics;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Players;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using Xunit;
@@ -90,6 +91,49 @@ public class ForkFlightTests
         s.Pass(4);
         Assert.Equal(0, s.State);
         Assert.Equal(0f, s.Pc.FlightAltitude);
+    }
+
+    [DataFact]
+    public void TheFlightSubRuleLeftOutGroundsWingsAsClassicRulesDo()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        // On (nothing left out, or another part left out): takes off.
+        s.World.PnpOffChoice = 1 << (int)PnpRule.Swimming;
+        Assert.True(s.World.Pnp(PnpRule.Flight));
+        s.Want();
+        s.Pass(2);
+        Assert.Equal(ForkFlight.Flying, s.State);
+        // Off while aloft: comes down; and can't take off again.
+        s.World.PnpOffChoice = 1 << (int)PnpRule.Flight;
+        Assert.False(s.World.Pnp(PnpRule.Flight));
+        Assert.True(s.World.Pnp(PnpRule.Swimming));
+        s.Pass(4);
+        Assert.Equal(0, s.State);
+        Assert.Equal(0f, s.Pc.FlightAltitude);
+        Assert.Equal("You can't fly.", ForkFlight.Hindrance(s.World, s.Pc));
+        s.Want();
+        s.Pass(1);
+        Assert.Equal(0, s.State);
+        Assert.Equal(0, s.Get(CreatureRules.FlyLocal));
+        Assert.Null(ForkFlight.SpeedFactor(s.World, s.Pc));
+        // Back on: flies again when asked (a refused take-off isn't kept waiting).
+        s.World.PnpOffChoice = 0;
+        Assert.Null(ForkFlight.Hindrance(s.World, s.Pc));
+        s.Want();
+        s.Pass(2);
+        Assert.Equal(ForkFlight.Flying, s.State);
+    }
+
+    [DataFact]
+    public void TheFlightSubRuleDoesntTouchABareHeight()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        s.Pc.Locals.Ints.Remove(ForkFlight.SpeedLocal);
+        s.World.PnpOffChoice = 1 << (int)PnpRule.Flight;
+        s.Set(CreatureRules.FlyLocal, 30);
+        s.Pass(2);
+        Assert.Equal(30, s.Get(CreatureRules.FlyLocal));
+        Assert.True(CreatureRules.IsFlying(s.Pc));
     }
 
     [DataFact]
@@ -285,6 +329,27 @@ public class ForkFlightTests
         }
     }
 
+    [DataFact]
+    public void FeatherFallComesDownSlowlyAndUnhurt()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        s.Set(ForkFlight.HeightLocal, 90);
+        s.Want();
+        s.Pass(4);
+        HitPoints.Heal(s.World, s.Pc, 100);
+        int before = HitPoints.Current(s.Pc);
+        var k = EffectConstants.Of(s.World);
+        var effects = s.World.System<EffectSystem>();
+        effects.Apply(new Effect { Type = NwRules.EffectArcaneSpellFailure, Creator = s.Pc.Id, Tag = ForkFlight.FeatherTag }, k.Permanent, s.Pc, 0);
+        effects.Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+        s.Pass(3);
+        // 60 feet a round: after three seconds it is still well above the ground (a plain fall has landed by now).
+        Assert.True(s.Pc.FlightAltitude > 4, $"{s.Pc.FlightAltitude}");
+        s.Pass(8);
+        Assert.Equal(0f, s.Pc.FlightAltitude);
+        Assert.Equal(before, HitPoints.Current(s.Pc));
+    }
+
     sealed class Ones : IDice { public int Roll(int sides) => 1; }
 
     [DataFact]
@@ -334,5 +399,47 @@ public class ForkFlightTests
         s.Want();
         s.Pass(0.25f);
         Assert.Equal(walk * 2, Movement.MaxSpeed(s.World, s.Pc, out _), 2);
+    }
+
+    [DataFact]
+    public void TheStatusStripShowsAFlightOnlyWhileItLasts()
+    {
+        using var s = new Sky(speed: 40);
+        StatusRow? Row() => s.World.System<ForkStatus>().Rows(s.Pc).Own.FirstOrDefault(r => r.Id == ForkFlight.StatusId);
+        s.Pass(1);
+        Assert.Null(Row());                                         // on the ground: nothing
+        s.Con(14);                                                  // two safe rounds
+        s.Set(ForkFlight.TirelessLocal, 40);
+        s.Want();
+        s.Pass(2, moving: 4f);
+        var up = Row()!;
+        Assert.Equal("Flying", up.Title);
+        Assert.Equal(StatusKind.Bar, up.Kind);                      // tiring wings: rounds out of the safe ones
+        Assert.Equal(2, up.Max);
+        Assert.Equal($"{MathF.Round(s.Pc.FlightAltitude)} m", up.Value);
+        Assert.Contains("Fly speed: 40 ft.", up.Detail);
+        Assert.Contains("Maneuverability: average.", up.Detail);
+        Assert.Equal(StatusSeverity.Normal, up.Severity);
+        s.Pass(6, moving: 4f);                                      // the last safe round
+        Assert.Equal(StatusSeverity.Warning, Row()!.Severity);
+        var k = EffectConstants.Of(s.World);
+        s.Set(ForkFlight.HeightLocal, 90);
+        s.World.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+        s.Pass(3);
+        Assert.Null(Row());                                         // down again
+    }
+
+    [DataFact]
+    public void AFlierThatCantHoverIsWarnedWhenItLingers()
+    {
+        using var s = new Sky(ForkFlight.Poor, speed: 40);
+        StatusRow? Row() => s.World.System<ForkStatus>().Rows(s.Pc).Own.FirstOrDefault(r => r.Id == ForkFlight.StatusId);
+        s.Want();
+        s.Pass(6.5f, moving: 4f);                                   // a round moving: fine
+        Assert.Equal(StatusKind.Text, Row()!.Kind);                 // never tires: no bar
+        s.Pass(3.5f);                                               // half a round standing still
+        var row = Row()!;
+        Assert.Equal(StatusSeverity.Warning, row.Severity);
+        Assert.Contains("Too slow: move on or you will come down.", row.Detail);
     }
 }

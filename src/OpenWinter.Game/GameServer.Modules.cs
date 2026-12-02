@@ -43,7 +43,7 @@ public sealed partial class GameServer
                 var bic = ObjectSerializer.CreatureGff(old, actor, 0xFFFFFFFF, asCharacter: true);
                 // Native cross-module transfer uses character persistence: inventory locals survive,
                 // while the PC's module locals, effects and action queue do not.
-                bic.SetList("VarTable", []);
+                bic.SetList("VarTable", Rules.ForkRaceOverlay.Carried(actor));   // but a race laid over it stays
                 return (Session: s, Bic: bic, actor.VaultFile);
             }).ToList();
             if (transfers.Count == 0) throw new InvalidOperationException("No player characters to transfer.");
@@ -58,10 +58,12 @@ public sealed partial class GameServer
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
                 TurnBasedChoice = old.TurnBasedFixedByModule ? old.TurnBasedChoice : old.TurnBasedWanted,
+                IncarnumChoice = old.IncarnumFixedByModule ? old.IncarnumChoice : old.IncarnumWanted,
                 BuffInstant = old.BuffInstant,
                 NeutralClericsInflict = old.NeutralClericsInflict,
                 PnpOffChoice = old.PnpOffChoice,
                 CharGenRoll = old.CharGenRoll,
+                CampaignFrom = (old.Clock.DayNumber, old.Clock.HourOfDay, old.CampaignHours),
             };
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)

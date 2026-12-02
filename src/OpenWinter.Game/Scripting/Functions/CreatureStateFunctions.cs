@@ -71,6 +71,7 @@ static class CreatureStateFunctions
         if (mode < 0) return null;
         // Stealth (refused while attacking) and detect mode belong to the skills package.
         if (mode is ModeStealth or ModeDetect) { c.World.System<Skills.SkillSystem>().SetActionMode(cr, mode, on); return null; }
+        if (mode == ForkRun.Mode) { ForkRun.Set(c.World, cr, on); return null; }
         // Flurry of Blows doesn't take on a creature without monk levels, even with the feat (nwserver, combat_modes).
         if (on && mode == Combat.CombatK.ModeFlurry && CreatureRules.ClassLevel(cr, NwRules.ClassMonk) == 0) return null;
         if (mode == ModeDefensiveCast && !c.World.System<Combat.CombatSystem>().SetDefensiveCasting(cr, on)) return null;

@@ -54,8 +54,10 @@ public class BearWarriorTests
         target.LastMeleeHitAt = 10; target.LastMeleeHitBy = ally.Id;
         Assert.Equal(2, ForkClassRules.OpportunisticBonus(w, pc, target, 5));
         Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 11));           // too long ago
-        target.LastMeleeHitBy = pc.Id;
-        Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 5));            // its own hit doesn't count
+        target.HurtInMelee(pc.Id, 12);
+        Assert.Equal(2, ForkClassRules.OpportunisticBonus(w, pc, target, 5));            // its own hit doesn't hide the ally's
+        target.HurtInMelee(pc.Id, 13);
+        Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 11));           // nor counts itself
         target.LastMeleeHitBy = ally.Id;
         pc.Feats.Add(ForkClassRules.FeatOpportunistic4); pc.Feats.Add(ForkClassRules.FeatOpportunistic6);
         Assert.Equal(6, ForkClassRules.OpportunisticBonus(w, pc, target, 5));

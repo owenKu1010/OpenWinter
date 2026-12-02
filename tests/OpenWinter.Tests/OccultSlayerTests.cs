@@ -4,6 +4,7 @@ using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
+using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -58,10 +59,11 @@ public class OccultSlayerTests
         return (f, pc, w, rules);
     }
 
-    static Item Wield(World w, Creature c, int baseItem)
+    static Item Wield(World w, Creature c, int baseItem, bool fine = true)
     {
         var item = w.Items.FromTemplate(new GffStruct().SetInt("BaseItem", baseItem).SetInt("StackSize", 1));
         w.Register(item);
+        if (fine) item.Properties.Add(new ItemProperty { Type = ItemRules.PropAttackBonus, CostTable = 2, CostTableValue = 1, DurationType = ItemRules.DurationPermanent });
         c.Equipment[EquipSlot.RightHand] = item;
         item.Possessor = c.Id;
         return item;
@@ -125,6 +127,39 @@ public class OccultSlayerTests
         Assert.False(OccultSlayerRules.IsCaster(w, foe));
         foe.SpellAbilities.Add(new SpellAbility { Spell = SpellPlain, CasterLevel = 1 });
         Assert.True(OccultSlayerRules.IsCaster(w, foe));
+    }
+
+    [DataFact]
+    public void OnlyAMasterworkWeaponIsBondedByTheBook()
+    {
+        var (f, pc, w, _) = Setup(1); using var __ = f;
+        var item = Wield(w, pc, Longsword, fine: false);
+        Assert.Equal(OccultSlayerRules.NotMasterwork, OccultSlayerRules.Quote(w, pc));
+        Assert.Equal(OccultSlayerRules.NotMasterwork, OccultSlayerRules.Bond(w, pc));
+        Assert.False(OccultSlayerRules.IsBonded(w, pc, item));
+        void Only(int type, int value, int duration = ItemRules.DurationPermanent)
+        {
+            item.Properties.Clear();
+            item.Properties.Add(new ItemProperty { Type = type, CostTableValue = value, DurationType = duration });
+        }
+        int Row(string table, string word)
+        {
+            var t = w.Resources.TwoDA(table);
+            for (int i = 0; i < t.RowCount; i++) if (t.Get(i, "Label").Contains(word, StringComparison.OrdinalIgnoreCase)) return i;
+            return -1;
+        }
+        int good = Row("iprp_qualcost", "masterwork"), metal = Row("iprp_matcost", "adamant");
+        Assert.True(good > 0 && metal > 0, $"quality {good}, material {metal}");
+        Only(86, good); Assert.Equal(OccultSlayerRules.BondNow, OccultSlayerRules.Quote(w, pc));
+        Only(86, 1); Assert.Equal(OccultSlayerRules.NotMasterwork, OccultSlayerRules.Quote(w, pc));
+        Only(79, metal); Assert.Equal(OccultSlayerRules.BondNow, OccultSlayerRules.Quote(w, pc));
+        Only(ItemRules.PropEnhancement, 1, duration: 1); Assert.Equal(OccultSlayerRules.NotMasterwork, OccultSlayerRules.Quote(w, pc));   // a spell on it
+        Only(ItemRules.PropEnhancement, 1); Assert.Equal(OccultSlayerRules.BondNow, OccultSlayerRules.Quote(w, pc));
+        item.Properties.Clear();
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(OccultSlayerRules.BondNow, OccultSlayerRules.Bond(w, pc));
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.Equal(OccultSlayerRules.Bonded, OccultSlayerRules.Quote(w, pc));           // what is bonded stays so
     }
 
     [DataFact]

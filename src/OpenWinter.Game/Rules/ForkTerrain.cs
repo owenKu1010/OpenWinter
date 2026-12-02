@@ -83,6 +83,13 @@ public static class ForkTerrain
             high = Math.Max(high, here);
             low = Math.Min(low, here);
         }
+        if (local == DifficultLocal)
+            foreach (var p in Patches(area))
+            {
+                if (!p.Contains(at)) continue;
+                high = Math.Max(high, p.Level);
+                low = Math.Min(low, p.Level);
+            }
         if (low < 0 && (lowest || high == 0)) return low;
         return high > 0 ? high : area.Locals.Ints.GetValueOrDefault(local);
     }
@@ -113,6 +120,87 @@ public static class ForkTerrain
 
     /// <summary>The factor the ground puts on the creature's movement (1 on open ground and under classic rules).</summary>
     public static float SpeedFactor(World w, Creature c) => Difficulty(w, c) switch { 0 => 1f, 1 => 0.5f, _ => 0.25f };
+
+    // ------------------------------------------------------------------ patches a script lays down (request 146)
+
+    /// <summary>
+    /// The area's string local the patches are kept in, so they are saved with it: entries joined with ";", each
+    /// "id,c,x,y,radius,level" (a circle) or "id,r,x0,y0,x1,y1,level" (a rectangle), in metres. A patch counts like
+    /// a trigger with OW_DIFFICULT: 1 difficult, 2 very difficult, -1 a path.
+    /// </summary>
+    public const string PatchLocal = "OW_GROUND";
+
+    public readonly record struct Patch(int Id, bool Round, float X0, float Y0, float X1, float Y1, int Level)
+    {
+        public bool Contains(Vector3 at) => Round
+            ? (at.X - X0) * (at.X - X0) + (at.Y - Y0) * (at.Y - Y0) <= X1 * X1
+            : at.X >= X0 && at.X <= X1 && at.Y >= Y0 && at.Y <= Y1;
+
+        public override string ToString()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return Round ? string.Create(inv, $"{Id},c,{X0:0.##},{Y0:0.##},{X1:0.##},{Level}") : string.Create(inv, $"{Id},r,{X0:0.##},{Y0:0.##},{X1:0.##},{Y1:0.##},{Level}");
+        }
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Area, Tuple<string, Patch[]>> PatchCache = new();
+
+    /// <summary>The patches laid down in an area (read from its local; what cannot be read is left out).</summary>
+    public static Patch[] Patches(Area area)
+    {
+        string text = area.Locals.Strings.GetValueOrDefault(PatchLocal) ?? "";
+        if (text.Length == 0) return [];
+        if (PatchCache.TryGetValue(area, out var had) && ReferenceEquals(had.Item1, text)) return had.Item2;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var list = new List<Patch>();
+        foreach (string entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] f = entry.Split(',');
+            bool round = f.Length == 6 && f[1] == "c";
+            if (!round && !(f.Length == 7 && f[1] == "r")) continue;
+            if (!int.TryParse(f[0], out int id) || !int.TryParse(f[^1], out int level)) continue;
+            var n = new float[4];
+            bool ok = true;
+            for (int i = 2; i < f.Length - 1; i++) ok &= float.TryParse(f[i], System.Globalization.NumberStyles.Float, inv, out n[i - 2]);
+            if (ok) list.Add(new Patch(id, round, n[0], n[1], n[2], n[3], level));
+        }
+        var patches = list.ToArray();
+        PatchCache.AddOrUpdate(area, Tuple.Create(text, patches));
+        return patches;
+    }
+
+    static void Write(Area area, IEnumerable<Patch> patches)
+    {
+        string text = string.Join(';', patches.Select(p => p.ToString()));
+        if (text.Length == 0) area.Locals.Strings.Remove(PatchLocal); else area.Locals.Strings[PatchLocal] = text;
+        area.Locals.Touch(PatchLocal);
+    }
+
+    /// <summary>Lays down a round patch; the number to take it away with. A level of 0 lays nothing (0).</summary>
+    public static int AddPatch(Area area, Vector2 centre, float radius, int level) =>
+        radius > 0 ? Add(area, new Patch(0, true, centre.X, centre.Y, radius, 0, level)) : 0;
+
+    /// <summary>Lays down a rectangle between two corners.</summary>
+    public static int AddPatch(Area area, Vector2 a, Vector2 b, int level) =>
+        Add(area, new Patch(0, false, Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), level));
+
+    static int Add(Area area, Patch p)
+    {
+        if (p.Level == 0) return 0;
+        var now = Patches(area);
+        int id = now.Length == 0 ? 1 : now.Max(x => x.Id) + 1;
+        Write(area, now.Append(p with { Id = id, Level = Math.Clamp(p.Level, -1, Heavy) }));
+        return id;
+    }
+
+    /// <summary>Takes a patch away (0: all of them); how many went.</summary>
+    public static int RemovePatch(Area area, int id)
+    {
+        var now = Patches(area);
+        var left = id == 0 ? [] : now.Where(p => p.Id != id).ToArray();
+        if (left.Length != now.Length) Write(area, left);
+        return now.Length - left.Length;
+    }
 
     static Trigger[] Triggers(Area area) => area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();
 }

@@ -142,7 +142,7 @@ public static class HitPoints
         bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
-        if (Indestructible(target)) return 0;
+        if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -167,6 +167,9 @@ public static class HitPoints
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
             : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+        // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
+        if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
+            dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -193,13 +196,14 @@ public static class HitPoints
 
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
+        Combat.ForkDeeds.Hurt(world, target, damager, combat);
         // 九剑：冥想恢复被打断（规则上「一旦被打断，这次恢复就作废」）
         if (target is Creature { IsPC: true } meditating && PrcManeuvers.InterruptMeditation(meditating))
             world.Output?.FloatingText(meditating, "The meditation was interrupted; the recovery failed", false);
         if (target is Creature { IsPC: true } trader) world.System<Requests.BarterService>().Interrupt(trader);
         // A master hurt while its player controls the familiar takes control back first, so the player
         // character rules (dying, OnPlayerDying/Death, no corpse decay) apply to it.
-        if (target is Creature { FamiliarController: not null } possessedMaster)
+        if (target is Creature { FamiliarController: { PartyControl: false } } possessedMaster)
             world.System<Players.FamiliarPossession>().ReleaseControl(possessedMaster);
 
         // Temporary hit points go first, oldest effect first.
@@ -232,6 +236,8 @@ public static class HitPoints
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
+        // Hurt on a rock face: a Climb check or a fall (tabletop rules).
+        if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);
@@ -329,6 +335,7 @@ public static class HitPoints
                         if (bestEffect.Ints[2] <= 0) effects.Remove(target, bestEffect);
                     }
                 }
+                absorbed += Math.Min(physical - absorbed, ForkFeatGifts.StackedReduction(world, target));   // feats' x/–, on top
                 if (breakdown != null) breakdown.Reduction += absorbed;
                 foreach (var type in dealt.Keys.Where(t => (t & PhysicalTypes) != 0).ToList())
                 {
@@ -411,6 +418,7 @@ public static class HitPoints
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);
             var ctx = new EventContext().Set("Killer", killer);
+            Inventory.ForkStock.Drop(world, c);
             world.After(0, () =>
             {
                 world.RunEvent(c, "ScriptDeath", ctx);
@@ -418,7 +426,10 @@ public static class HitPoints
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned
                     && world.Get<Creature>(c.Master) is { } master)
+                {
+                    ForkCompanionLoss.Mark(world, master, c);
                     AssociateService.Remove(world, master, c);
+                }
                 if (c.IsPC)
                     world.RunEvent(world.Module, "Mod_OnPlrDeath", new EventContext().Set("PlayerDied", c.Id).Set("Killer", killer));
             });
@@ -426,6 +437,8 @@ public static class HitPoints
             // the killing blow's own log lines and after OnDeath (killxp3: GetXP in the victim's OnDeath still reads the
             // old value).
             world.System<KillRewards>().Died(c, killer);
+            Combat.HunterOfTheDeadRules.LeaveAura(world, c);
+            Combat.ForkDeeds.Died(world, c, killer);
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

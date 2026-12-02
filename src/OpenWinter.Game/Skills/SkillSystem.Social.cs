@@ -25,6 +25,7 @@ public sealed partial class SkillSystem
     public bool PickPocket(Creature thief, Creature victim)
     {
         if (victim == thief || victim.IsDestroyed || !CanUse(thief, SkillIds.PickPocket)) return false;
+        if (Rules.ForkTimeStop.HeldFrom(victim, thief)) { Tell(thief, Rules.ForkTimeStop.Refusal); return false; }
         var items = victim.Inventory.Where(i => !i.IsDestroyed && i.Pickpocketable && !i.Plot).ToList();
         if (items.Count == 0 && victim.Gold <= 0)
         {

@@ -44,6 +44,9 @@ if ($deps -notmatch '"OpenWinter.Editor/') {
   [System.IO.File]::WriteAllText($depsFile, $deps, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# 模组转换：在游戏主菜单的「模组转换」里（OpenWinter.Editor.dll，上面已复制）。说明放在包的根目录。
+Copy-Item (Join-Path $root "docs\MODULE_CONVERTER.zh.md") (Join-Path $app "模组转换工具说明.md") -Force
+
 # 界面译文表（OpenWinter 自己写死的英文）
 Copy-Item (Join-Path $root "localization") $app -Recurse -Force
 

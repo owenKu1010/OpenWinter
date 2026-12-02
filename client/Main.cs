@@ -252,6 +252,7 @@ public partial class Main : Node3D
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
+            if (!_args.ContainsKey("load")) world.IncarnumChoice = Settings.Current.Gameplay.IncarnumRules == 1;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -442,6 +443,16 @@ public partial class Main : Node3D
                 {
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
+                });
+        // The engine's incarnum (unfinished), next to the rules choice, the same way.
+        if (_server != null)
+            select.Incarnum = new CharacterSelectPanel.TurnBasedChooser(
+                () => _server.World.IncarnumWanted,
+                () => _server.World.IncarnumFixedByModule,
+                on =>
+                {
+                    _server.World.ChooseIncarnum(on);
+                    Settings.Update(s => s.Gameplay.IncarnumRules = on ? 1 : 0);
                 });
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
@@ -891,6 +902,10 @@ public partial class Main : Node3D
         gen.SetRace(1);
         await Wait(0.4);
         await Shot(dir, "02_race");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "02b_race_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Portrait);
         await Wait(1.5);
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
@@ -900,6 +915,10 @@ public partial class Main : Node3D
         gen.SetClass(10);
         await Wait(0.6);
         await Shot(dir, "04_class");
+        gen.ShowRefined(true);
+        await Wait(0.5);
+        await Shot(dir, "04b_class_refined");
+        gen.ShowRefined(false);
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Alignment);
         gen.SetAlignment(50, 85);
         await Wait(0.4);

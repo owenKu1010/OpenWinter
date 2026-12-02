@@ -23,7 +23,7 @@ public static class OccultSlayerRules
     const int MindAffecting = 0x10000;
 
     /// <summary>What a weapon's bonding would take (or why it can't be).</summary>
-    public const int BondNow = 1, BondByPractice = 2, NotSlayer = -1, WrongWeapon = -2, Bonded = -3, WrongType = -4, OldStillHeld = -5;
+    public const int BondNow = 1, BondByPractice = 2, NotSlayer = -1, WrongWeapon = -2, Bonded = -3, WrongType = -4, OldStillHeld = -5, NotMasterwork = -10;
 
     static bool Has(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
@@ -98,9 +98,30 @@ public static class OccultSlayerRules
     static bool Holds(World w, Creature c, string uuid) =>
         w.System<PersistenceSystem>().ByUuid(uuid) is Item item && w.System<InventorySystem>().Owner(item) == c;
 
+    /// <summary>Properties that are no magic: limits on who uses the item, weight, quality, material, looks, tools and traps.</summary>
+    static bool IsMundane(int type) => type is 55 or 62 or 63 or 64 or 65 or 66 or 70 or 79 or 80 or 81 or 83 or 86;
+
+    static bool LabelIs(World w, string table, int row, params string[] words)
+    {
+        var t = w.Resources.TwoDA(table);
+        return row >= 0 && row < t.RowCount && t.Get(row, "Label") is { Length: > 0 } label
+            && words.Any(x => label.Contains(x, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Masterwork or better: it has the quality, is of a material that is always masterwork (DMG 283-284), or has any lasting
+    /// magical property (a magic weapon is always masterwork).
+    /// </summary>
+    public static bool IsMasterwork(World w, Item item) => item.Properties.Any(p => p.DurationType == ItemRules.DurationPermanent && p.Type switch
+    {
+        86 => LabelIs(w, "iprp_qualcost", p.CostTableValue, "masterwork", "godlike"),
+        79 => LabelIs(w, "iprp_matcost", p.CostTableValue, "adamant", "mithr", "darkwood", "dragonhide"),
+        _ => !IsMundane(p.Type),
+    });
+
     /// <summary>
     /// What bonding the weapon in the main hand takes. The first is bonded at once; when it is lost another of the same type can
-    /// take its place, after a day of practice for each character level.
+    /// take its place, after a day of practice for each character level. By the book it has to be masterwork at least.
     /// </summary>
     public static int Quote(World w, Creature c)
     {
@@ -108,6 +129,7 @@ public static class OccultSlayerRules
         var item = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
         if (item == null || !Rules(w).IsWeapon(item) || item.StackSize > 1) return WrongWeapon;
         if (IsBonded(w, c, item)) return Bonded;
+        if (ForkClassRules.Pnp(w) && !IsMasterwork(w, item)) return NotMasterwork;
         int type = ChosenType(c);
         if (type == 0) return BondNow;
         if (type != item.BaseItem + 1) return WrongType;
@@ -167,6 +189,8 @@ public static class OccultSlayerRules
     public static bool Cloaks(World w, GameObject caster, SpellCastInfo info)
     {
         if (!IsDivination(w, info.SpellId) || !IsMagic(w, info.SpellId)) return false;
+        if (w.Get(info.Target) is Creature blind && blind != caster && ForkPsiClassRules.Blind(w, blind)
+            && (SpellTable.Hostile(w, info.SpellId) || caster is not Creature || !w.Factions.IsFriendOf(caster, blind))) return true;
         if (Cloaked(w, w.Get(info.Target)) is not { } c || c == caster) return false;
         if (!SpellTable.Hostile(w, info.SpellId) && caster is Creature && w.Factions.IsFriendOf(caster, c)) return false;
         return w.System<CombatSystem>().Dice.Roll(20) + Math.Max(1, info.CasterLevel) < 11 + DervishRules.Level(w, c, FeatCloak);
@@ -177,7 +201,7 @@ public static class OccultSlayerRules
     /// spell aimed at the slayer, which <see cref="Cloaks"/> has already judged.
     /// </summary>
     public static bool SeemsUndetectable(World w, GameObject? asking, GameObject o, int spell) =>
-        spell == SpellNondetection && asking != null && asking != o && o is Creature && Cloaked(w, o) != null
+        spell == SpellNondetection && asking != null && asking != o && o is Creature seen && (ForkPsiClassRules.Blind(w, seen) || Cloaked(w, o) != null)
         && !(asking.LastSpell is { } cast && cast.Target == o.Id && IsDivination(w, cast.SpellId));
 
     // ------------------------------------------------------------------ for the scripts

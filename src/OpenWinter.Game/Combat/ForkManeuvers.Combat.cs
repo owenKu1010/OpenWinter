@@ -42,16 +42,19 @@ public sealed partial class CombatSystem
         const string BadTarget = "You can't do that to this target.";
         if (target == null || target == c || target.Area == null || target.Area != c.Area || target.IsDestroyed || HitPoints.IsDead(target)
             || Creature is not { } r) return BadTarget;
+        if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         var main = r.Weapons(c).Main;
         if (main != null && r.Stats(main).Ranged && kind is not (ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun or ForkManeuvers.Kind.ChargeBullRush)) return "You need a melee weapon for that.";
-        if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null ? "There is nobody to help here." : null;
+        if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null && !Friendly(c, target) ? "There is nobody to help here." : null;
         if (_world.RefusesPvp(c, target)) return BadTarget;
+        if (kind == ForkManeuvers.Kind.Feint) return FeintPenalty(target) == null ? "The target can't be feinted." : null;
         if (kind is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun)
             return target.Size > c.Size + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
         if (kind is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush)
             return ChargeHindrance(c, target) ?? (kind == ForkManeuvers.Kind.ChargeBullRush && target.Size > c.Size + 1 ? "The target is too large." : null);
         if (kind == ForkManeuvers.Kind.Trip)
             return target.Size > c.Size + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
+        if (kind == ForkManeuvers.Kind.Grapple) return GrappleRefusal(c, target);
         if (kind == ForkManeuvers.Kind.Disarm)
             return DisarmedItem(target) is not { } held ? "The target holds no weapon." : !target.Disarmable || held.Plot ? "The target can't be disarmed." : null;
         if (main == null || r.Stats(main).Type == 1) return "You need a slashing or bludgeoning weapon to sunder.";
@@ -71,25 +74,29 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
-    /// Sunder: the target makes an attack of opportunity (unless the attacker has Improved Sunder), then opposed attack
-    /// rolls, then the weapon's damage, never a critical hit, to the item. Returns whether the roll was won.
+    /// Sunder, in place of one melee attack (PHB p.158 "You can use a melee attack..."): the target makes an attack of
+    /// opportunity (unless the attacker has Improved Sunder), then opposed attack rolls, then the weapon's damage, never
+    /// a critical hit, to the item. Returns whether the roll was won.
     /// </summary>
-    public bool Sunder(Creature c, Creature target, bool shield)
+    public bool Sunder(Creature c, Creature target, bool shield, int penalty = 0, float swing = 1f)
     {
         if (Creature is not { } r || SunderedItem(target, shield) is not { } item) return false;
-        SpendRound(c);
+        var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedSunder);
         // Judged before the sunder itself puts the target in combat: one taken unawares makes none.
-        bool provokes = !improved && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
-        if (HitPoints.IsDead(c) || item.IsDestroyed || r.Weapons(c).Main is not { } weapon) return false;
+        if (HitPoints.IsDead(c) || !CanAttack(c) || item.IsDestroyed || r.Weapons(c).Main is not { } weapon) return false;
 
         var theirWeapon = r.Weapons(target).Main;
-        int myRoll = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(c, target, weapon, false, Dice)) + SunderModifier(c, weapon, target, improved);
+        var a = Rules.Context(c, target, weapon, false, Dice);
+        a.Penalty = penalty;
+        int die = Dice.Roll(20), bonus = Rules.AttackBonus(a) + SunderModifier(c, weapon, target, improved) + (how?.Bonus ?? 0), myRoll = die + bonus;
         // The one attacked defends with what is struck at; behind a shield, with the weapon in hand.
         int theirRoll = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, shield ? theirWeapon : item, false, Dice))
             + SunderModifier(target, shield ? theirWeapon : item, c, false);
+        ShowStrike(a, myRoll > theirRoll, die, bonus, theirRoll, swing);
         if (myRoll <= theirRoll)
         {
             TellBoth(c, target, $"Sunder failed ({myRoll} vs. {theirRoll}).");
@@ -171,6 +178,48 @@ public sealed partial class CombatSystem
             ? s.LastSwingAt : double.NegativeInfinity;
         return 2 * _aids.Count(a => a.Friend == friend.Id && a.Foe == foe.Id && a.Attack == attack
             && _world.Time - a.Since < RoundSeconds && a.Since > swung);
+    }
+
+    // ------------------------------------------------------------------ aid another: skill checks
+
+    /// <summary>How long an offer of help with a skill check stands, and how near the helper must be when the check is made.</summary>
+    public const double SkillAidSeconds = 60;
+    public const float SkillAidReach = 3.048f;   // 10 feet
+    readonly List<(uint Helper, uint Friend, double Since)> _skillAids = new();
+
+    /// <summary>
+    /// Aid another on a friend nobody is fighting (PHB p.65 "Aid Another"): the helper stands ready, and makes the same
+    /// skill check against DC 10 when the friend next makes one; a success gives the friend +2. (The book has them
+    /// roll together; the game has no shared action, so the offer waits for the check.)
+    /// </summary>
+    public bool AidSkill(Creature c, Creature friend)
+    {
+        if (c == friend || !Friendly(c, friend) || !ForkClassRules.Pnp(_world)) return false;
+        _skillAids.RemoveAll(a => a.Helper == c.Id || _world.Time - a.Since >= SkillAidSeconds);
+        _skillAids.Add((c.Id, friend.Id, _world.Time));
+        TellBoth(c, friend, "Aid another: ready to help with the next skill check.");
+        return true;
+    }
+
+    /// <summary>
+    /// A skill check is being made: every helper standing ready within reach rolls the same skill against DC 10 (one
+    /// that can't use the skill can't help), +2 for each that makes it. The offers are used up.
+    /// </summary>
+    public int SkillAidBonus(Creature c, int skill)
+    {
+        if (_skillAids.Count == 0 || !ForkClassRules.Pnp(_world)) return 0;
+        int bonus = 0;
+        foreach (var aid in _skillAids.Where(a => a.Friend == c.Id).ToList())
+        {
+            _skillAids.Remove(aid);
+            if (_world.Time - aid.Since >= SkillAidSeconds || _world.Get(aid.Helper) is not Creature helper || helper.IsDestroyed || HitPoints.IsDead(helper)
+                || helper.Area == null || helper.Area != c.Area || System.Numerics.Vector3.Distance(helper.Position, c.Position) > SkillAidReach + Radius(helper) + Radius(c)
+                || !CreatureRules.HasSkill(_world, helper, skill)) continue;
+            int total = Dice.Roll(20) + CreatureRules.SkillRank(_world, helper, skill);
+            if (total >= 10) bonus += 2;
+            TellBoth(helper, c, total >= 10 ? $"Aid another: +2 to the skill check ({total} vs. DC 10)." : $"Aid another: no help with the skill check ({total} vs. DC 10).");
+        }
+        return bonus;
     }
 
     void SpendAid(AttackOutcome o)

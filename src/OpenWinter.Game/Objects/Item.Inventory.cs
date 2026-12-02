@@ -31,8 +31,10 @@ public sealed partial class Item
 
     /// <summary>NWNX_Item_SetBaseGoldPieceValue: the value of one item before AddCost, until it is worked out again.</summary>
     public int? BaseValueOverride;
-    /// <summary>NWNX_Item_SetWeight: the weight of one item in tenths of a pound, or -1. Not saved.</summary>
+    /// <summary>NWNX_Item_SetWeight: the weight of one item in tenths of a pound, or -1. Saved and copied with the item (a fork addition).</summary>
     public int WeightOverride = -1;
+    /// <summary>The save fields of <see cref="WeightOverride"/> and <see cref="BaseValueOverride"/> (absent: none).</summary>
+    public const string WeightField = "OwWeight", BaseValueField = "OwBaseValue";
 
     /// <summary>
     /// RemoveItemProperty reprices only after the running script: until <see cref="HeldAt"/> (world time) passes,

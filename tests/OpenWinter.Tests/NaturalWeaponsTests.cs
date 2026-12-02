@@ -168,4 +168,28 @@ public class NaturalWeaponsTests
         WaterDependency.Longing(w, c, 1200 + 7 * 24, swimming: false);
         Assert.Equal(0, ForkBonuses.ToSkill(w, c, Listen));
     }
+    [DataTheory]
+    [InlineData(false, false, -1, "72/0 72/5 72/10")]        // the slam in the place of the fist, with the iterative attacks
+    [InlineData(false, false, Longsword, "1/0 1/5 1/10")]
+    [InlineData(false, true, -1, "72/0 70/0")]               // a bite of its own: the routine, and the slam one more of it
+    [InlineData(true, false, -1, "-1/0 -1/5 -1/10")]
+    [InlineData(true, true, -1, "70/0")]                     // the row marked Classic
+    public void AFeatOrAClassGivesANaturalWeapon(bool classic, bool feat, int held, string plan)
+    {
+        const int Feat = 5400, Fire = 10, D6 = 7;
+        var w = Make(classic);
+        var source = new MemorySource("slams");
+        source.Set(ResKey.Of("fork_natural", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n Race Name BaseItem Count NumDice Die Secondary Armed Feat Class MinLevel DamageType DamageDice Iterative Classic\r\n"
+            + $"0 **** **** {Claw} 1 1 6 0 0 **** {Fighter} 10 {Fire} {D6} 1 ****\r\n1 **** **** {Bite} 1 1 8 0 0 {Feat} **** **** **** **** **** 1\r\n"
+            + $"2 **** **** {Bite} 1 1 8 0 0 **** **** **** **** **** **** 1\r\n3 **** **** {Bite} 1 1 8 0 0 **** {Fighter} 12 **** **** **** 1\r\n"));
+        w.Resources.AddFirst(source);
+        var c = Someone(w, 6, held);
+        if (feat) c.Feats.Add(Feat);
+        Assert.Equal(plan, Plan(w, c));
+        if (classic || feat || held >= 0) return;
+        var slam = NaturalWeapons.Single(w, Rules(w), c)!;
+        Assert.Equal(Claw, slam.BaseItem);
+        Assert.Contains(slam.Properties, p => p.Type == 16 && p.SubType == Fire && p.CostTableValue == D6);
+    }
 }

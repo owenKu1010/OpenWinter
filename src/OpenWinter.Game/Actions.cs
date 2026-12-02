@@ -446,7 +446,7 @@ public sealed class MoveAction : GameAction
             if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
             _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.CreatureRules.CanSwim(world, c), Rules.CreatureRules.IsFlying(c),
-                    Rules.CreatureRules.IsClimber(c), Rules.CreatureRules.IsBurrowing(c))
+                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c))
                 .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
             _noPath = _path == null;
             // No way round the creature it walked into: the move ends there after all.
@@ -697,15 +697,18 @@ public static class ActionQueues
         if (queue.Count == 0) return;
         // Dying empties the queue; a broken door does nothing by itself (nwserver, door_bashed: AC_0 closing itself).
         if (o is Creature { IsDead: true } or Door { Broken: true }) { Clear(world, o); return; }
+        // Held by a gate (World.ActGates): the queue waits as it is.
+        if (world.ActGates.Holds(o)) return;
+        using var acting = world.Acting(o);
         // Instantaneous actions (commands, speech) all complete in the same tick, like the original.
         for (int guard = 0; guard < 256 && queue.Count > 0; guard++)
         {
             var current = queue[0];
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
-            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature acting && acting.IsPC)
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { HasPlayer: true } noted)
             {
                 current.TurnNoted = true;
-                Combat.TurnEconomy.Note(world, acting, current.TurnCost);
+                Combat.TurnEconomy.Note(world, noted, current.TurnCost);
             }
             var status = current.Step(world, o, dt);
             if (status == ActionStatus.InProgress) return;

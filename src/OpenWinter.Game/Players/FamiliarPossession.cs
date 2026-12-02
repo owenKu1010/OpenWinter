@@ -54,6 +54,74 @@ public sealed class FamiliarPossession : IWorldSystem
         return true;
     }
 
+    /// <summary>
+    /// Party control: the player drives <paramref name="target"/> while her own character stays her player character
+    /// (<see cref="Creature.IsPC"/>, dying rules, module events, saves). Unlike possession, the character being hurt
+    /// does not take control back, the player may go from one companion straight to another, and the companion's
+    /// own inventory opens. Who may drive whom is the caller's to decide; <see cref="Release"/> gives control back.
+    /// </summary>
+    public bool ControlCompanion(PlayerSession session, Creature target)
+    {
+        if (session.IsDM || session.PlayerCreature is not { IsDestroyed: false } master) return false;
+        if (session.FamiliarMaster != null && !session.PartyControl) return false;
+        if (target == master || target == session.Creature || target.IsPC || target.Player != null || target.FamiliarController != null
+            || target.IsDead || target.IsDestroyed || target.Area == null) return false;
+        if (session.FamiliarMaster != null && session.Creature is { } previous && previous != master)
+        {
+            previous.Player = null;
+            Stop(previous);
+            _world.System<Rules.EffectSystem>().DriveRelock(previous);
+            _world.MarkChanged(previous);
+        }
+        session.PartyControl = true;
+        Take(session, master, target);
+        if (Dominates(_world, session, target)) _world.System<Rules.EffectSystem>().DriveUnlock(target);
+        if (target.Area is { } area && session.Area != area && _world.Output is GameServer server)
+            server.EnterArea(session, area, target.Position, target.Facing, alreadyPlaced: true);
+        return true;
+    }
+
+    /// <summary>
+    /// Who may take whom over, asked by <see cref="CanControl"/> after the engine's own conditions (a fork addition for
+    /// the line that owns party control); null lets anyone in the party. Not saved: set it again after a load.
+    /// </summary>
+    public Func<PlayerSession, Creature, bool>? ControlGate;
+
+    /// <summary>
+    /// <paramref name="session"/> could go over to <paramref name="target"/> now: <see cref="ControlCompanion"/> would
+    /// take it, it is in her character's party, and <see cref="ControlGate"/> agrees. The party roster reports it.
+    /// </summary>
+    public bool CanControl(PlayerSession session, Creature target)
+    {
+        if (session.IsDM || session.PlayerCreature is not { IsDestroyed: false } master) return false;
+        if (session.FamiliarMaster != null && !session.PartyControl) return false;
+        if (target == master || target == session.Creature || target.IsPC || target.Player != null || target.FamiliarController != null
+            || target.IsDead || target.IsDestroyed || target.Area == null || target.Faction != master.Faction) return false;
+        return ControlGate?.Invoke(session, target) ?? true;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="target"/> would take <paramref name="session"/>'s orders once she drives it (a fork
+    /// addition, request 191): it is commandable, or all that holds it is a domination by her own character or one of
+    /// her character's party (a dominated associate at the end of her chain of masters). Stun, paralysis, sleep and
+    /// the rest, and a script's SetCommandable(FALSE) from before the domination, still refuse.
+    /// <see cref="ControlCompanion"/> lifts that lock while she drives it and <see cref="Release"/> puts it back.
+    /// </summary>
+    public bool DrivableBy(PlayerSession session, Creature target)
+    {
+        if (target.Commandable) return true;
+        return Dominates(_world, session, target) && _world.System<Rules.EffectSystem>().HeldOnlyByDomination(target);
+    }
+
+    /// <summary>The creature is a dominated associate of the session's own character or of one in her chain of associates.</summary>
+    public static bool Dominates(World world, PlayerSession session, Creature target) =>
+        target.AssociateType == AssociateService.Dominated && session.PlayerCreature is { } own
+        && AssociateService.PlayerMaster(world, world.Get<Creature>(target.Master)) == own;
+
+    /// <summary>The creature <paramref name="session"/> drives under party control, or null.</summary>
+    public static Creature? Companion(PlayerSession session) =>
+        session is { PartyControl: true, FamiliarMaster: not null } ? session.Creature : null;
+
     void Take(PlayerSession session, Creature master, Creature familiar)
     {
         session.FamiliarMaster = master;
@@ -73,9 +141,15 @@ public sealed class FamiliarPossession : IWorldSystem
         (_world.Output as GameServer)?.SettleAreaEntry(session);
         var familiar = session.Creature;
         session.FamiliarMaster = null;
+        session.PartyControl = false;
         master.FamiliarController = null;
         master.PossessedFamiliar = GameObject.InvalidId;
-        if (familiar != null && familiar != master) { familiar.Player = null; Stop(familiar); }
+        if (familiar != null && familiar != master)
+        {
+            familiar.Player = null;
+            Stop(familiar);
+            _world.System<Rules.EffectSystem>().DriveRelock(familiar);
+        }
         master.Player = session;
         session.Creature = master;
         Stop(master);
@@ -97,6 +171,21 @@ public sealed class FamiliarPossession : IWorldSystem
         if (creature.Player is { FamiliarMaster: not null } session) Release(session);
         else if (creature.FamiliarController is { } owner) Release(owner);
     }
+
+    /// <summary>
+    /// The player's own character behind <paramref name="c"/> when it is a companion she drives under party control;
+    /// <paramref name="c"/> itself otherwise. Rules, story and saves ask this one.
+    /// </summary>
+    public static Creature Own(Creature c) => c.Player is { PartyControl: true, FamiliarMaster: { IsDestroyed: false } own } ? own : c;
+
+    /// <summary>A companion a player drives under party control (not her own character, not a possessed familiar).</summary>
+    public static bool Driven(Creature c) => c.Player is { PartyControl: true, FamiliarMaster: { } own } && own != c;
+
+    /// <summary>
+    /// The connection that is told what happens to <paramref name="c"/>: its own, or under party control the one of
+    /// the player whose character it is. A master whose familiar is possessed is told nothing, as in the original.
+    /// </summary>
+    public static PlayerSession? Told(Creature c) => c.Player ?? (c.FamiliarController is { PartyControl: true } s ? s : null);
 
     /// <summary>The connection a character belongs to, also while that player is controlling its familiar.</summary>
     public static PlayerSession? SessionOf(Creature creature) => creature.Player ?? creature.FamiliarController;
