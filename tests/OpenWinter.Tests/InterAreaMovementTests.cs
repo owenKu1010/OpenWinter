@@ -452,4 +452,47 @@ public sealed class InterAreaMovementTests
         Assert.True(positions[npc.Id].Count > seenBefore);
         Assert.True(Flat(positions[npc.Id][^1], arrivedAt) > 1f, "the player sees it walk on after arriving");
     }
+
+    /// <summary>Swordflight 2 starts by jumping the player onto a waypoint inside the rest zone; only its OnEnter lets her rest.</summary>
+    [DataTheory]
+    [InlineData("a")] // jumped within the area
+    [InlineData("b")] // and into it from another
+    public void AJumpIntoAnOrdinaryTriggerEntersItOnTheNextMove(string from)
+    {
+        var g = new Graph();
+        var zone = g.AddTrigger("a", new(15, 15), "b", new(15, 5), "ZONE");
+        zone.TriggerType = 0;
+        var c = g.Walker(from, new(5, 5));
+        int entered = 0;
+        g.World.TriggerEntered += (t, who) => { if (t == zone && who == c) entered++; };
+        g.World.Jump(c, new Location(g.Area("a").Id, new Vector3(15, 14.5f, 0), 0));
+        c.Actions.Add(new MoveAction { Target = new Vector3(15, 15.4f, 0), Range = 0.05f });
+        g.Run(c, 3, () => c.Actions.Count == 0);
+        Assert.Equal(1, entered);
+        Assert.Contains(c.Id, zone.Inside);
+
+        // Jumping out of it leaves it.
+        g.World.Jump(c, new Location(g.Area("a").Id, new Vector3(25, 25, 0), 0));
+        c.Actions.Add(new MoveAction { Target = new Vector3(25, 26, 0), Range = 0.05f });
+        g.Run(c, 3, () => c.Actions.Count == 0);
+        Assert.DoesNotContain(c.Id, zone.Inside);
+    }
+
+    /// <summary>Swordflight 3's deck: the arrival waypoint lies inside the transition back.</summary>
+    [DataTheory]
+    [InlineData("a")]
+    [InlineData("c")]
+    public void AJumpIntoATransitionTriggerDoesNotBounceBack(string from)
+    {
+        var g = new Graph();
+        var back = g.AddTrigger("a", new(15, 15), "b", new(15, 5), "BACK");
+        var c = g.Walker(from, new(5, 5));
+        int entered = 0;
+        g.World.TriggerEntered += (t, who) => { if (t == back && who == c) entered++; };
+        g.World.Jump(c, new Location(g.Area("a").Id, new Vector3(15, 14.5f, 0), 0));
+        c.Actions.Add(new MoveAction { Target = new Vector3(15, 15.4f, 0), Range = 0.05f });
+        g.Run(c, 3, () => c.Actions.Count == 0);
+        Assert.Equal(0, entered);
+        Assert.Contains(c.Id, back.Inside);
+    }
 }

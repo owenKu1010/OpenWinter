@@ -720,7 +720,8 @@ public static partial class CreatureRules
         var poly = Polymorph(w, c);
         var armour = c.Equipment.GetValueOrDefault(EquipSlot.Chest);
         p.Armour = armour != null ? ArmourItemAC(w, armour) : 0;
-        p.Shield = ShieldBaseAC(w, c);
+        bool bashed = Combat.ForkShieldBash.Lowered(w, c);
+        p.Shield = bashed ? 0 : ShieldBaseAC(w, c);
         if (p.Shield == 0) p.Shield = Combat.ForkClassRules.DoubleWeaponDefense(w, c);
 
         int dex = Modifier(AbilityScore(w, c, NwRules.AbilityDex, helpless: helplessDex));
@@ -759,6 +760,7 @@ public static partial class CreatureRules
             if (ip.Type == NwRules.IpAcBonus)
             {
                 int type = ItemAcType(w, item, slot), v = PropertyValue(w, ip);
+                if (bashed && slot == EquipSlot.LeftHand && type == NwRules.AcShield) continue;   // the shield is out of the way
                 // DND3R：装备自身的基础 AC 和它的附魔是**同一个**护甲（盾牌）加值。
                 // 比如 +1 全身甲 = 8 基础 + 1 附魔 = 护甲加值 9（而不是 8 和 1 两个池子）。
                 if (Combat.RulesToggles.PnpArmorBonus && slot == EquipSlot.Chest && type == NwRules.AcArmour) { if (item == armour) { p.Armour += v; continue; } }

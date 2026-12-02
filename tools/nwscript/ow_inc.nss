@@ -91,6 +91,74 @@ int OW_MakeHomePlane(object oCreature, string sPlane);
 // Whether oCreature is away from its home plane: OW_YES, OW_NO or OW_OLD_ENGINE.
 int OW_IsExtraplanar(object oCreature);
 
+// What OW_Age tells.
+const int OW_AGE_YEARS = 0;
+const int OW_AGE_CATEGORY = 1;      // 0 adult or younger, 1 middle age, 2 old, 3 venerable; -1 age has no effect here
+const int OW_AGE_PHYSICAL = 2;      // categories of physical penalties applied
+const int OW_AGE_MENTAL = 3;        // categories of mental bonuses applied
+const int OW_AGE_AGELESS = 4;       // the OW_AGELESS_* bits it has
+const int OW_AGE_EXPIRED = 5;       // 1 when it has reached the end of its years
+// What a creature is spared (OW_SetAgeless).
+const int OW_AGELESS_NO_PENALTIES = 1;  // no further physical penalties (those it has stay; the bonuses still come)
+const int OW_AGELESS_NO_DEATH = 2;      // doesn't die of old age
+const int OW_AGELESS_NO_MAGIC = 4;      // magical ageing does nothing
+// What the module's OW_AGE_SCRIPT finds in OW_AGE_EVENT on the creature it runs on (with OW_AGE_FROM and OW_AGE_TO).
+const int OW_AGE_EVENT_CATEGORY = 1;
+const int OW_AGE_EVENT_DIED = 2;
+
+// Something about oCreature's age (OW_AGE_*), or nDefault where the engine can't say.
+int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0);
+
+// Makes oCreature nYears older (younger with a negative number), crossing the age categories as the rules say.
+// bMagical: ageing by magic, which a creature spared it refuses. OW_YES done, OW_NO refused, -1 the years changed and
+// nothing follows from them (no age rules here), -2 not a creature, OW_OLD_ENGINE.
+int OW_AgeBy(object oCreature, int nYears, int bMagical = FALSE);
+
+// Says what oCreature is spared (OW_AGELESS_* bits; 0 nothing) and how many times as long its age categories take
+// (1.0 as its race's; 0.0 leaves that as it is). For class features like Timeless Body. OW_YES, OW_NO, OW_OLD_ENGINE.
+int OW_SetAgeless(object oCreature, int nBits, float fFactor = 0.0);
+
+// Orders (a class's brotherhood, an organisation): makes oCreature a member of sOrder ("" takes it out) with a
+// standing (a class level). NPCs can carry the same as variables: string OW_ORDER, int OW_ORDER_RANK.
+int OW_SetOrder(object oCreature, string sOrder, int nRank);
+
+// Whether oMember owes oAsker aid: OW_YES when both are of the same order, oMember's standing is the lower, it is an
+// NPC, alive and no enemy. 2 not of the order (or classic rules), 3 not lower, 4 enemies, -1 not creatures.
+int OW_OrderOwes(object oAsker, object oMember);
+
+// The nNth (from 0, nearest first) creature in oAsker's area that owes it aid; OBJECT_INVALID past the end.
+object OW_OrderMember(object oAsker, int nNth = 0);
+
+// Asks oMember for aid of nKind (your own number): the module's OW_ORDER_AID_SCRIPT runs on oMember, which carries
+// object OW_ORDER_ASKER and int OW_ORDER_AID; the script gives the aid, or refuses by setting int OW_ORDER_ANSWER = 2
+// on itself. OW_YES granted, 2-4 as OW_OrderOwes, 5 refused, 6 the module has no such script, -1 not creatures.
+int OW_OrderAsk(object oAsker, object oMember, int nKind = 0);
+
+// Tabletop rules: puts the player character oPC under oLord's will (MM Enslave, dominate person): its player still
+// sees but cannot order it, and it keeps by oLord and attacks oLord's enemies. sTag: the tag of an effect already on
+// oPC that it hangs on (dispelled, removed or run out, it ends); "" lasts until OW_Dominate(oPC, OBJECT_INVALID).
+// It also ends when oLord dies. EffectDominated on a player character does the same by itself for as long as it lasts.
+// OW_YES done, 2 classic rules, 3 not a player character (use EffectDominated), 4 oLord is oPC, dead or gone,
+// 5 it was not dominated (when ending), -1 not a creature. Old engine: OW_OLD_ENGINE (0).
+int OW_Dominate(object oPC, object oLord, string sTag = "");
+
+// The lord of a dominated player character, or OBJECT_INVALID.
+object OW_GetDominatedBy(object oPC);
+
+// Fatigue by the tabletop rules, in place of PRC's EffectFatigue / EffectExhausted. nLevel: 0 cures what a rest would,
+// 1 tires oCreature (fatigued, or exhausted when it is fatigued already), 2 exhausts it. Returns the level it is at
+// afterwards (0-2); -1 under classic rules (nothing was done: apply the PRC effect instead), -2 not a creature,
+// -3 it doesn't tire (undead, construct) or is dead. Old engine: OW_OLD_ENGINE (0), so test OW_ApiLevel() first.
+int OW_Fatigue(object oCreature, int nLevel = 1);
+
+// 0 fresh, 1 fatigued, 2 exhausted, whatever it is from (heat, thirst, PRC's effects too); -1 classic rules, -2 not a creature.
+int OW_GetFatigue(object oCreature);
+
+// Game hours and whole game days since the campaign began: they go on from one module of the campaign to the next and
+// never go back, whatever each module's own calendar says (0 on an old engine too).
+int OW_CampaignHours();
+int OW_CampaignDays();
+
 // The entries the module has to a plane now (0 on an old engine), and one of them (from 0; OBJECT_INVALID past the end).
 int OW_PlaneEntryCount(string sPlane);
 object OW_PlaneEntry(string sPlane, int nIndex);
@@ -107,6 +175,45 @@ int OW_PlaneDestinationCount(object oCreature);
 string OW_PlaneDestination(object oCreature, int nIndex);
 object OW_PlaneDestinationEntry();
 string OW_PlaneDestinationName();
+
+// A new empty area of sTileset, nWidth by nHeight tiles (1-64), painted from terrain: no .are of the module is needed.
+// sTerrain is a list of commands separated by ';', run in order over the set's default terrain:
+//   fill=T   rect=x0,y0,x1,y1,T   circle=cx,cy,r,T   at=x,y,T
+// Coordinates are tile corners (x east 0..nWidth, y north 0..nHeight). T is a terrain name of the tileset, or one of
+// ground, hill, water, rock, sand, snow (the nearest the set has); "+n" after it raises it n steps ("ground+1").
+// The engine picks tiles that join. OBJECT_INVALID when it cannot be made or on an old engine.
+object OW_TerrainArea(string sTileset, int nWidth, int nHeight, string sTerrain = "", string sTag = "", string sName = "");
+
+// Paints over the terrain oArea shows now (the commands of OW_TerrainArea), picks its tiles again and rebuilds its
+// walkmesh. OW_YES done, OW_NO not an area, -1 unknown tileset, -2 unreadable commands, -3 the set has no tiles for it,
+// OW_OLD_ENGINE.
+int OW_PaintTerrain(object oArea, string sTerrain);
+
+// A round edge to where oArea can be walked: nothing stands or moves further than fRadius metres from vCentre (its z
+// does not count). fRadius of 0 or less removes it. Saved with the area (float locals OW_BOUNDS_X, _Y, _R).
+// OW_YES, OW_NO not an area, OW_OLD_ENGINE.
+int OW_SetAreaBounds(object oArea, vector vCentre, float fRadius);
+
+// Lays down a patch of ground in oArea that counts like a trigger with OW_DIFFICULT: nLevel 1 difficult (half speed),
+// 2 very difficult (a quarter), -1 a path through difficult land. Round: within fRadius metres of vCentre. Returns the
+// patch's number (to take it away with), 0 nothing laid or OW_OLD_ENGINE, -1 not an area. Saved with the area.
+// Tabletop rules only; fliers, burrowers and swimmers are not hampered. It does not change the ground's height.
+int OW_GroundPatch(object oArea, vector vCentre, float fRadius, int nLevel = 1);
+
+// The same for a rectangle between two corners (their z does not count).
+int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLevel = 1);
+
+// Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
+int OW_GroundPatchRemove(object oArea, int nPatch = 0);
+
+// Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
+// (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
+// nSeverity 0 normal, 1 warning, 2 danger; sDetail is the lines the pointer shows, joined with "|". Texts are English
+// keys the client translates. Not saved: say it again after a load. OW_YES, OW_NO not a creature, OW_OLD_ENGINE.
+int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0);
+
+// Takes back a row told with OW_StatusSet; sId "" takes back all of them.
+int OW_StatusClear(object oCreature, string sId = "");
 
 int OW_ApiLevel()
 {
@@ -271,6 +378,110 @@ int OW_IsExtraplanar(object oCreature)
     return NWNXPopInt();
 }
 
+int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "Age");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_AgeBy(object oCreature, int nYears, int bMagical = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nYears);
+    NWNXPushInt(bMagical);
+    NWNXCall("NWNX_OpenWinter", "AgeBy");
+    return NWNXPopInt();
+}
+
+int OW_SetAgeless(object oCreature, int nBits, float fFactor = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nBits);
+    NWNXPushFloat(fFactor);
+    NWNXCall("NWNX_OpenWinter", "MakeAgeless");
+    return NWNXPopInt();
+}
+
+int OW_CampaignHours()
+{
+    NWNXCall("NWNX_OpenWinter", "CampaignHours");
+    return NWNXPopInt();
+}
+
+int OW_SetOrder(object oCreature, string sOrder, int nRank)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sOrder);
+    NWNXPushInt(nRank);
+    NWNXCall("NWNX_OpenWinter", "JoinOrder");
+    return NWNXPopInt();
+}
+
+int OW_OrderOwes(object oAsker, object oMember)
+{
+    NWNXPushObject(oAsker);
+    NWNXPushObject(oMember);
+    NWNXCall("NWNX_OpenWinter", "OrderOwes");
+    return NWNXPopInt();
+}
+
+object OW_OrderMember(object oAsker, int nNth = 0)
+{
+    NWNXPushObject(oAsker);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "OrderMember");
+    return NWNXPopObject();
+}
+
+int OW_OrderAsk(object oAsker, object oMember, int nKind = 0)
+{
+    NWNXPushObject(oAsker);
+    NWNXPushObject(oMember);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "OrderAsk");
+    return NWNXPopInt();
+}
+
+int OW_Dominate(object oPC, object oLord, string sTag = "")
+{
+    NWNXPushObject(oPC);
+    NWNXPushObject(oLord);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "Dominate");
+    return NWNXPopInt();
+}
+
+object OW_GetDominatedBy(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXCall("NWNX_OpenWinter", "DominatedBy");
+    return NWNXPopObject();
+}
+
+int OW_Fatigue(object oCreature, int nLevel = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "Fatigue");
+    return NWNXPopInt();
+}
+
+int OW_GetFatigue(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "FatigueLevel");
+    return NWNXPopInt();
+}
+
+int OW_CampaignDays()
+{
+    return OW_CampaignHours() / 24;
+}
+
 int OW_PlaneEntryCount(string sPlane)
 {
     NWNXPushString(sPlane);
@@ -324,3 +535,89 @@ string OW_PlaneDestination(object oCreature, int nIndex)
 
 object OW_PlaneDestinationEntry() { return GetLocalObject(GetModule(), "OW_PLANE_PICK_ENTRY"); }
 string OW_PlaneDestinationName() { return GetLocalString(GetModule(), "OW_PLANE_PICK_NAME"); }
+
+object OW_TerrainArea(string sTileset, int nWidth, int nHeight, string sTerrain = "", string sTag = "", string sName = "")
+{
+    NWNXPushString(sTileset);
+    NWNXPushInt(nWidth);
+    NWNXPushInt(nHeight);
+    NWNXPushString(sTerrain);
+    NWNXPushString(sTag);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "TerrainArea");
+    return NWNXPopObject();
+}
+
+int OW_PaintTerrain(object oArea, string sTerrain)
+{
+    NWNXPushObject(oArea);
+    NWNXPushString(sTerrain);
+    NWNXCall("NWNX_OpenWinter", "PaintTerrain");
+    return NWNXPopInt();
+}
+
+int OW_SetAreaBounds(object oArea, vector vCentre, float fRadius)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXCall("NWNX_OpenWinter", "AreaBounds");
+    return NWNXPopInt();
+}
+
+int OW_GroundPatch(object oArea, vector vCentre, float fRadius, int nLevel = 1)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "GroundPatch");
+    return NWNXPopInt();
+}
+
+int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLevel = 1)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "GroundPatch");
+    return NWNXPopInt();
+}
+
+int OW_GroundPatchRemove(object oArea, int nPatch = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nPatch);
+    NWNXCall("NWNX_OpenWinter", "GroundPatchRemove");
+    return NWNXPopInt();
+}
+
+int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXPushString(sIcon);
+    NWNXPushInt(nSeverity);
+    NWNXPushString(sTitle);
+    NWNXPushString(sValue);
+    NWNXPushString(sDetail);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "StatusSet");
+    return NWNXPopInt();
+}
+
+int OW_StatusClear(object oCreature, string sId = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "StatusClear");
+    return NWNXPopInt();
+}

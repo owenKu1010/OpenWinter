@@ -109,7 +109,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var cache = StatsCache.GetValue(bi, _ => new Dictionary<int, WeaponStats>());
         lock (cache)
         {
-            if (cache.TryGetValue(baseItem, out var s)) return s;
+            if (cache.TryGetValue(baseItem, out var s)) return ForkShieldBash.Stats(_w, s);
             int Feat(string col) => bi.ColumnIndex(col) >= 0 && !bi.IsEmpty(baseItem, col) ? bi.GetInt(baseItem, col, -1) : -1;
             int wield = bi.GetInt(baseItem, "WeaponWield", 0);
             bool ranged = !bi.IsEmpty(baseItem, "RangedWeapon");
@@ -142,26 +142,30 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 Monk = bi.ColumnIndex("IsMonkWeapon") >= 0 ? bi.GetInt(baseItem, "IsMonkWeapon", 0) != 0 : baseItem == CombatK.BaseKama,
             };
             cache[baseItem] = s;
-            return s;
+            return ForkShieldBash.Stats(_w, s);
         }
     }
 
     /// <summary>A held item that attacks: a ranged weapon or anything with a weapon type (shields and torches have type 0).</summary>
     public bool IsWeapon(Item? item) => item != null && (Stats(item).Ranged || BaseItems.GetInt(item.BaseItem, "WeaponType", 0) > 0);
 
-    /// <summary>The creature's weapons: main hand (null = unarmed), off hand (a second weapon, or a double weapon's other end), creature weapons.</summary>
+    /// <summary>The creature's weapons: main hand (null = unarmed), off hand (a second weapon, a double weapon's other end, or a shield that bashes), creature weapons.</summary>
     public (Item? Main, Item? Off, List<Item> CreatureWeapons) Weapons(Creature c)
     {
         var right = c.Equipment.GetValueOrDefault(EquipSlot.RightHand);
         var left = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         Item? main = IsWeapon(right) ? right : null;
         Item? off = null;
-        if (main != null && !Stats(main).Ranged)
+        // A shooter held in one hand (ForkWeaponRange) goes in either, beside a weapon or another of its kind.
+        bool leftArmed = IsWeapon(left) && (!Stats(left!).Ranged || ForkWeaponRange.OneHanded(_w, left!.BaseItem));
+        if (main != null && (!Stats(main).Ranged || ForkWeaponRange.OneHanded(_w, main.BaseItem)))
         {
             if (Stats(main).IsDouble) off = main;
-            else if (IsWeapon(left) && !Stats(left!).Ranged) off = left;
+            else if (leftArmed) off = left;
+            else if (ForkShieldBash.Bashing(_w, c, left)) off = left;
         }
-        else if (main == null && IsWeapon(left) && !Stats(left!).Ranged) main = left; // weapon only in the left hand
+        else if (main == null && leftArmed) main = left; // weapon only in the left hand
+        else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
         var creature = new List<Item>();
         if (main == null)
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
@@ -236,7 +240,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (off != null && !dirty)
         {
             list.Add(new PlannedAttack { Weapon = off, OffHand = true });
-            if (Has(c, CombatK.FeatImprovedTwoWeaponFighting))
+            // A crossbow without Rapid Reload is shot as often as CROSSBOW_ATTACKS says, in either hand.
+            if (Has(c, CombatK.FeatImprovedTwoWeaponFighting) && (!Stats(off).IsCrossbow || Has(c, CombatK.FeatRapidReload) || RI("CROSSBOW_ATTACKS", 1) > 1))
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = Math.Max(step, 5) });
         }
         if (!slowed && !dirty && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
@@ -307,7 +312,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t);
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att);
         a.Flanked = theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
     }
 

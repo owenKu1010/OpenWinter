@@ -4,7 +4,7 @@ namespace OpenWinter.Game.Scripting.Compiler;
 /// The in-process NWScript compiler behind ExecuteScriptChunk and CompileScript (an independent
 /// implementation of the language, producing NCS the VM runs).
 /// </summary>
-public static class NssCompiler
+public static partial class NssCompiler
 {
     /// <summary>
     /// Compiles <paramref name="source"/>; returns the NCS file, or null with <paramref name="error"/> worded like the
