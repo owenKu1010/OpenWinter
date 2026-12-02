@@ -163,6 +163,9 @@ public static class SpellbookRequests
         // 老存档/旧版本学会的招式可能只有法术没有专长：打开招式书时补齐（幂等）
         ManeuverLearning.SyncFeats(w, c, cls);
         var (knownMax, _, stanceMax) = PrcManeuvers.Budget(w, cls, classLevel);
+        var prestige = Progression.MartialPrestige.Bonus(c, cls);
+        knownMax += prestige.Maneuvers;
+        stanceMax += prestige.Stances;
         var (readyFeat, recoverFeat) = PrcManeuvers.Controls(w, cls);
         int readiedMax = PrcManeuvers.ReadiedMax(w, c, cls);
         var readied = PrcManeuvers.Readied(w, c, cls);

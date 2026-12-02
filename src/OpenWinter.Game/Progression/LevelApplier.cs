@@ -89,6 +89,8 @@ public static class LevelApplier
 
         // 招式：法术书里记了法术，同时把招式专长补上（施放走 use-feat）
         if (Rules.ManeuverLearning.Applies(w, cls)) Rules.ManeuverLearning.SyncFeats(w, c, cls);
+        foreach (var pick in plan.Spells)
+            if (pick.LearnInto >= 0 && Rules.ManeuverLearning.Applies(w, pick.LearnInto)) Rules.ManeuverLearning.SyncFeats(w, c, pick.LearnInto);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {

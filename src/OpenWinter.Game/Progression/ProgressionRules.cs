@@ -79,6 +79,9 @@ public static partial class ProgressionRules
         if (current == 0 && c.Classes.Count >= maxClasses) errors.Add(new("class", $"A character can have at most {maxClasses} classes."));
         int max = Classes(w).GetInt(cls, "MaxLevel");
         if (max > 0 && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
+        // classes.2da EpicLevel: levels past it are epic levels, open only once the character is past level 20 (a prestige class stops at 10 before then).
+        int epic = Classes(w).GetInt(cls, "EpicLevel", -1);
+        if (epic > 0 && current >= epic && total < 20) errors.Add(new("class", $"{name} levels past {epic} are epic: they need character level 21."));
         if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
         if (total > 0 || !IsPrestige(w, cls))
             foreach (var e in PrerequisiteErrors(w, c, cls, checkVariables)) errors.Add(e);
@@ -119,7 +122,7 @@ public static partial class ProgressionRules
                 case "VAR":
                     // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
                     if (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c)) break;
-                    if (checkVariables && c.Locals.Ints.GetValueOrDefault(p1) != i2) errors.Add(new("prereq", $"This class is not allowed here ({p1})."));
+                    if (checkVariables && c.Locals.Ints.GetValueOrDefault(p1) != i2 && !MartialPrestige.Met(w, c, p1)) errors.Add(new("prereq", $"This class is not allowed here ({p1})."));
                     break;
                 case "ARCSPELL":
                     if (HighestSpellLevel(w, c, arcaneOnly: true) < i1) errors.Add(new("prereq", $"Requires the ability to cast level {i1} arcane spells."));

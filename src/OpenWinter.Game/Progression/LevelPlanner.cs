@@ -287,6 +287,7 @@ public static partial class ProgressionRules
         if (PlanPowers(w, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
+        if (ManeuverPlanner.PlanPrestige(w, s, ch, plan, cls)) return;
         if (!CreatureRules.IsSpellCaster(w, cls)) { RejectSpells(w, ch, plan); return; }
         var pick = new SpellPick { Class = cls };
         if (HasKnownTable(w, cls))

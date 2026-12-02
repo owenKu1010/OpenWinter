@@ -79,6 +79,39 @@ public static partial class CreatureRules
         return mod > 0 ? (level + mod - 1) / mod : 0;
     }
 
+    /// <summary>
+    /// PRC's Practiced Spellcaster feats (prc_inc_castlvl.nss <c>PracticedSpellcasting</c>): one feat per class,
+    /// keyed here by the class's classes.2da Constant; the feat ids are PRC's.
+    /// </summary>
+    static readonly Dictionary<string, int> PracticedSpellcasterFeats = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CLASS_TYPE_BARD"] = 3121, ["CLASS_TYPE_SORCERER"] = 3124, ["CLASS_TYPE_WIZARD"] = 3125, ["CLASS_TYPE_CLERIC"] = 3122,
+        ["CLASS_TYPE_DRUID"] = 3123, ["CLASS_TYPE_PALADIN"] = 24086, ["CLASS_TYPE_RANGER"] = 24087, ["CLASS_TYPE_ASSASSIN"] = 24088,
+        ["CLASS_TYPE_BLACKGUARD"] = 24089, ["CLASS_TYPE_KNIGHT_WEAVE"] = 3312, ["CLASS_TYPE_OCULAR"] = 24090,
+        ["CLASS_TYPE_HEXBLADE"] = 24091, ["CLASS_TYPE_DUSKBLADE"] = 24092, ["CLASS_TYPE_HEALER"] = 24093,
+        ["CLASS_TYPE_KNIGHT_CHALICE"] = 24094, ["CLASS_TYPE_NENTYAR_HUNTER"] = 24095, ["CLASS_TYPE_VASSAL"] = 24096,
+        ["CLASS_TYPE_UR_PRIEST"] = 24097, ["CLASS_TYPE_SOLDIER_OF_LIGHT"] = 24098, ["CLASS_TYPE_SHADOWLORD"] = 24099,
+        ["CLASS_TYPE_JUSTICEWW"] = 24100, ["CLASS_TYPE_KNIGHT_MIDDLECIRCLE"] = 24101, ["CLASS_TYPE_SHAMAN"] = 24102,
+        ["CLASS_TYPE_SLAYER_OF_DOMIEL"] = 24103, ["CLASS_TYPE_SUEL_ARCHANAMACH"] = 24104, ["CLASS_TYPE_FAVOURED_SOUL"] = 24105,
+        ["CLASS_TYPE_SOHEI"] = 24106, ["CLASS_TYPE_CELEBRANT_SHARESS"] = 24160, ["CLASS_TYPE_WARMAGE"] = 24107,
+        ["CLASS_TYPE_DREAD_NECROMANCER"] = 24155, ["CLASS_TYPE_CULTIST"] = 24255, ["CLASS_TYPE_CULTIST_SHATTERED_PEAK"] = 24255,
+        ["CLASS_TYPE_ARCHIVIST"] = 24256, ["CLASS_TYPE_BEGUILER"] = 24257, ["CLASS_TYPE_BLIGHTER"] = 24258, ["CLASS_TYPE_HARPER"] = 24259,
+    };
+
+    /// <summary>
+    /// What Practiced Spellcaster adds to <paramref name="casterLevel"/> of <paramref name="cls"/>: up to 4, never past
+    /// the character's level (PRC: hit dice less the caster level, 0..4, when the creature has that class's feat).
+    /// It raises the caster level only, not spells known or spell levels. <paramref name="feat"/>: the feat (-1: none).
+    /// </summary>
+    public static int PracticedSpellcaster(World w, Creature c, int cls, int casterLevel, out int feat)
+    {
+        feat = -1;
+        if (!PracticedSpellcasterFeats.TryGetValue(w.Resources.TwoDA("classes").Get(cls, "Constant"), out int f)) return 0;
+        if (!HasFeat(w, c, f, ignoreUses: true)) return 0;
+        feat = f;
+        return Math.Clamp(c.TotalLevel - casterLevel, 0, 4);
+    }
+
     /// <summary>Caster level of a class for spell progression: class level plus prestige class levels that advance it.</summary>
     public static int CasterLevel(World w, Creature c, int cls)
     {

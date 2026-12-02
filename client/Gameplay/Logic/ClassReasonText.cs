@@ -17,6 +17,7 @@ public static class ClassReasonText
         R(@"^(.+) is a prestige class and cannot be taken at first level\.$", "{0}是进阶职业，1 级时不能选择。"),
         R(@"^A character can have at most (\d+) classes\.$", "一个角色最多只能兼 {0} 个职业。"),
         R(@"^(.+) has a maximum of (\d+) levels\.$", "{0}最多 {1} 级。"),
+        R(@"^(.+) levels past (\d+) are epic: they need character level 21\.$", "{0}超过 {1} 级属于传奇等级，角色要到 21 级才能继续。"),
         R(@"^Your alignment does not allow (.+) levels\.$", "你的阵营不能选择{0}。"),
         R(@"^Requires the feat (.+)\.$", "需要专长：{0}"),
         R(@"^Requires (\d+) ranks in (.+)\.$", "需要技能{1} {0} 级"),

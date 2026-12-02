@@ -177,6 +177,8 @@ public static class PrcManeuvers
     {
         var (_, readied, _) = Budget(w, cls, CreatureRules.ClassLevel(c, cls));
         int extra = c.Locals.Ints.TryGetValue($"PRC_ManeuverList_{cls}_ReadyModifier", out int m) ? m : 0;
+        // PRC8 keeps the prestige classes' readied maneuvers in a player's database, out of reach here: count them natively.
+        extra = Math.Max(extra, Progression.MartialPrestige.Bonus(c, cls).Readied);
         if (cls == 235 && CreatureRules.HasFeat(w, c, 4097, ignoreUses: true)) extra += 1;   // FEAT_EXTRA_READIED_MANEUVER
         return Math.Max(0, readied + extra);
     }
