@@ -20,7 +20,9 @@ public static class ForkIncantatrix
     const int CraftWand = 946, CraftStaff = 2928;
     const int MagicStaff = 45, MagicWand = 46, EnchantedWand = 106;
     const int WizardClass = 10;
-    const float Adjacent = 2.5f, SnatchRange = 9.144f, AreaReach = 3f, CooperativeSeconds = 6f;
+    internal const float Adjacent = 2.5f, SnatchRange = 9.144f;
+    internal const float AreaReach = 3f;
+    const float CooperativeSeconds = 6f;
     const int Extend = 2, Silent = 16, Still = 32, Quicken = 8;
 
     /// <summary>A sub-radial id that names a metamagic value instead of a spell.</summary>
@@ -263,7 +265,7 @@ public static class ForkIncantatrix
     }
 
     /// <summary>The creature's highest caster level, and whether that class casts divine spells (a creature without a class casts at its level).</summary>
-    static int BestCasterLevel(World w, Creature c, out bool divine)
+    internal static int BestCasterLevel(World w, Creature c, out bool divine)
     {
         int best = 0;
         divine = false;
