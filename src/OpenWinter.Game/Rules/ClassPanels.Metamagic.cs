@@ -1,4 +1,6 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Spells;
 
 namespace OpenWinter.Game.Rules;
 
@@ -14,6 +16,84 @@ public static partial class ClassPanels
     /// <summary>The name of metamagic bits as the incantatrix's choices show it (the feat's name, and "+2" or the shape after it).</summary>
     static string MetaName(World w, Creature c, int meta) =>
         ForkIncantatrix.Owned(w, c).FirstOrDefault(m => m.Meta == meta) is { Feat: > 0 } m ? FeatName(w, m.Feat) + m.Suffix : meta.ToString();
+
+    /// <summary>
+    /// Who the incantatrix can use her targeted abilities on right now, each with a button that uses the feat on that one:
+    /// the allies next to her for Cooperative Metamagic (the button then asks which metamagic) and the creatures other casters
+    /// summoned within 30 feet for Snatch Spell, with both caster levels the opposed check adds to its d20.
+    /// </summary>
+    static IEnumerable<PanelRow> IncantatrixTargets(World w, Creature pc)
+    {
+        var near = w.AllObjects.OfType<Creature>().Where(c => c != pc && c.Area == pc.Area && !c.IsDead).ToList();
+        string Name(Creature c) => c.DisplayName(w.Resources.Talk);
+        if (Has(w, pc, ForkIncantatrix.FeatCooperative))
+        {
+            bool spent = CreatureRules.MaxFeatUses(w, pc, ForkIncantatrix.FeatCooperative) >= 0
+                && CreatureRules.RemainingFeatUses(w, pc, ForkIncantatrix.FeatCooperative) <= 0;
+            var allies = near.Where(c => !w.Factions.IsEnemyOf(pc, c) && System.Numerics.Vector3.Distance(pc.Position, c.Position) <= ForkIncantatrix.Adjacent)
+                .OrderBy(c => System.Numerics.Vector3.Distance(pc.Position, c.Position)).ToList();
+            if (allies.Count == 0) yield return Text("Lend metamagic to", "No ally next to you");
+            foreach (var ally in allies)
+                yield return new(PanelRowKind.Action, "Lend metamagic to {0}")
+                {
+                    Feat = ForkIncantatrix.FeatCooperative, Target = ally.Id, Args = [Name(ally)], Disabled = spent ? NoUsesLeft : "",
+                };
+        }
+        // Metamagic effect: the creatures next to her wearing a lasting spell (the one cast last is the one it acts on) and the
+        // lasting areas within reach, each with the spell and the lowest Spellcraft DC her choices give (18 + 3 x modified level).
+        var lengthen = ForkIncantatrix.Choices(w, pc, ForkIncantatrix.FeatMetamagicEffect).ToList();
+        if (Has(w, pc, ForkIncantatrix.FeatMetamagicEffect) && lengthen.Count > 0)
+        {
+            bool spent = CreatureRules.MaxFeatUses(w, pc, ForkIncantatrix.FeatMetamagicEffect) >= 0
+                && CreatureRules.RemainingFeatUses(w, pc, ForkIncantatrix.FeatMetamagicEffect) <= 0;
+            int cost = lengthen.Min(m => ForkMetaMagic.TotalCost(w, pc, m.Meta));
+            string Dc(int spell) => ForkIncantatrix.Dc(Math.Max(0, SpellTable.Innate(w, spell)) + cost).ToString();
+            int temporary = EffectConstants.Of(w).Temporary;
+            int found = 0;
+            foreach (var c in near.Prepend(pc).Where(c => System.Numerics.Vector3.Distance(pc.Position, c.Position) <= ForkIncantatrix.Adjacent))
+            {
+                if (c.Effects.LastOrDefault(e => !e.Hidden && e.SpellId >= 0 && e.DurationType == temporary) is not { } last) continue;
+                found++;
+                yield return new(PanelRowKind.Action, "Lengthen {0} on {1}: Spellcraft DC {2}")
+                {
+                    Feat = ForkIncantatrix.FeatMetamagicEffect, Target = c.Id, Args = [SpellName(w, last.SpellId), Name(c), Dc(last.SpellId)],
+                    Disabled = spent ? NoUsesLeft : "",
+                };
+            }
+            foreach (var area in w.AllObjects.OfType<AreaOfEffect>().Where(a => a.Area == pc.Area && a.SpellId >= 0 && a.ExpiresAt > 0
+                         && System.Numerics.Vector3.Distance(pc.Position, a.Position) <= ForkIncantatrix.AreaReach))
+            {
+                found++;
+                yield return new(PanelRowKind.Action, "Lengthen the {0} area: Spellcraft DC {1}")
+                {
+                    Feat = ForkIncantatrix.FeatMetamagicEffect, At = [area.Position.X, area.Position.Y, area.Position.Z],
+                    Args = [SpellName(w, area.SpellId), Dc(area.SpellId)], Disabled = spent ? NoUsesLeft : "",
+                };
+            }
+            if (found == 0) yield return Text("Lasting spells next to you", "None");
+        }
+        if (Has(w, pc, ForkIncantatrix.FeatSnatchSpell))
+        {
+            bool spent = CreatureRules.MaxFeatUses(w, pc, ForkIncantatrix.FeatSnatchSpell) >= 0
+                && CreatureRules.RemainingFeatUses(w, pc, ForkIncantatrix.FeatSnatchSpell) <= 0;
+            int summoned = EffectConstants.Of(w)["ASSOCIATE_TYPE_SUMMONED"];
+            int mine = ForkIncantatrix.BestCasterLevel(w, pc, out _);
+            var summons = near.Where(c => c.AssociateType == summoned && w.Get(c.Master) is Creature m && m != pc
+                    && System.Numerics.Vector3.Distance(pc.Position, c.Position) <= ForkIncantatrix.SnatchRange)
+                .OrderBy(c => System.Numerics.Vector3.Distance(pc.Position, c.Position)).ToList();
+            if (summons.Count == 0) yield return Text("Summons to snatch", "None within 30 feet");
+            foreach (var s in summons)
+            {
+                var master = (Creature)w.Get(s.Master)!;
+                int theirs = ForkIncantatrix.BestCasterLevel(w, master, out bool divine) + (divine ? 2 : 0);
+                yield return new(PanelRowKind.Action, "Snatch {0} from {1}: d20+{2} against d20+{3}")
+                {
+                    Feat = ForkIncantatrix.FeatSnatchSpell, Target = s.Id, Args = [Name(s), Name(master), mine.ToString(), theirs.ToString()],
+                    Disabled = spent ? NoUsesLeft : "",
+                };
+            }
+        }
+    }
 
     /// <summary>
     /// The incantatrix's panel: which metamagic waits on her next spell (instant metamagic), which her next wand or staff gets
@@ -58,6 +138,7 @@ public static partial class ClassPanels
                     : max >= 0 && CreatureRules.RemainingFeatUses(w, pc, feat) <= 0 ? NoUsesLeft : "",
             });
         }
+        rows.AddRange(IncantatrixTargets(w, pc));
         if (Has(w, pc, ForkIncantatrix.FeatImprovedMetamagic))
             rows.Add(Text("Improved metamagic", "Each metamagic costs one level less (never below one)", PanelSeverity.Good));
         return new("class:incantatrix", "Incantatrix", rows);

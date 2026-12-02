@@ -2616,7 +2616,7 @@ Divination can't be given up.	预言系不能放弃。
 The classic rules don't have this ability.	经典规则没有这个能力。
 You have no uses of it left.	它没有剩余次数了。
 Choose one of your metamagic feats.	选择你的一个超魔专长。
-Instant metamagic: your next spell takes it without a higher slot.	瞬间超魔：你的下一个法术套用这个超魔，不占更高的法术位。
+Instant metamagic: your next spell takes it without a higher slot.	瞬时超魔：你的下一个法术套用这个超魔，不占更高的法术位。
 Choose an ally next to you who is about to cast.	选择你身边一个即将施法的盟友。
 Ready: the ally's next spell this round takes your metamagic if your Spellcraft check succeeds.	待命：如果你的法术辨识检定成功，这个盟友本轮的下一个法术会套用你的超魔。
 There is no lasting spell next to you there.	你身边那里没有持续中的法术。
@@ -2632,7 +2632,7 @@ You can't breathe air: get back into deep water.	你不能呼吸空气，快回�
 You are drowning!	你快溺水了！
 The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
-Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
+Your Sorcerous Knack is a different spell; that choice can't change.	你的术法娴熟选的是另一个法术，选定后不能更改。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
 Master gains {0} hit points	主人获得 {0} 点生命值
 What the master gains while this familiar is around.	这个魔宠在身边时主人获得的好处。
@@ -2745,14 +2745,14 @@ Send the dragon away	让龙离开
 Call the dragon	召唤龙
 Rest first.	先休息。
 Speak through the mind link	通过心灵连接交谈
-Spell knack	术士天赋
+Spell knack	术法娴熟
 No spell chosen	还没有选定法术
-Spell knack uses	术士天赋次数
+Spell knack uses	术法娴熟次数
 Incantatrix	超魔咒使
 Cooperative metamagic	合作超魔
 Metamagic effect	超魔效果
 Metamagic spell trigger	超魔触发
-Instant metamagic	瞬间超魔
+Instant metamagic	瞬时超魔
 Snatch spell	夺取法术
 On your next spell	下一个法术
 On your next wand or staff	下一次使用魔杖或法杖
@@ -2768,8 +2768,8 @@ Sudden Extend	突发延时
 Sudden Quicken	突发瞬发
 Sudden Silent	突发默发
 Sudden Still	突发定发
-Sudden Widen	突发扩展
-Sudden Enlarge	突发增远
+Sudden Widen	突发加宽
+Sudden Enlarge	突发扩大
 Nonlethal Substitution	非致命替换
 Your energy spells deal nonlethal damage	你的能量法术改为造成非致命伤害
 Sanctum	圣所
@@ -2805,6 +2805,10 @@ Your recklessness	你的无反顾点数
 -{0} armour class, +{0} melee attack (at most {1})	防御等级 -{0}，近战攻击 +{0}（最多 {1}）
 Not chosen yet (at most {0})	还没设定（最多 {0}）
 Set your recklessness	设定无反顾点数
+Recklessness -1	无反顾 -1
+Recklessness +1	无反顾 +1
+Recklessness to the most	无反顾调到最高
+No recklessness	不用无反顾
 Exotic Weapon Master	异种武器大师
 Flurry of Strikes	疾风连续之击
 On: one more attack, every attack at -2	开：多一次攻击，所有攻击 -2
@@ -3130,3 +3134,115 @@ You become a whirlwind.	你化为旋风。
 You take your humanoid form.	你回到类人形态。
 Only in whirlwind form.	只有旋风形态能用。
 You have already chosen your fey'ri gift.	你已经选过费瑞天赋了。
+Lend metamagic to	把超魔借给
+No ally next to you	身边没有盟友
+Lend metamagic to {0}	把超魔借给{0}
+Summons to snatch	可夺取的召唤物
+None within 30 feet	30 尺内没有
+Snatch {0} from {1}: d20+{2} against d20+{3}	从{1}手里夺取{0}：d20+{2} 对 d20+{3}
+Lengthen {0} on {1}: Spellcraft DC {2}	延长{1}身上的{0}：法术辨识 DC {2}
+Lengthen the {0} area: Spellcraft DC {1}	延长{0}的区域：法术辨识 DC {1}
+Lasting spells next to you	身边的持续法术
+
+# ---- 职业面板：灵刃、魂弓、亡者猎人、龙裔升华者、叠加等级 ----
++{0} (every Hit Die at its most)	+{0}（每个生命骰都取最大）
++{0} armour class (your Charisma bonus)	防御等级 +{0}（你的魅力调整值）
++{0} armour class from the blade's bonus	从心灵之刃的加值拿 +{0} 防御等级
++{0} levels count toward it	+{0} 级算进去
++{0} levels from your other classes	其他职业加 {0} 级
++{0} turn undead a day	每天多 {0} 次驱散不死
+Already charged.	已经蓄好了。
+Arrow abilities	箭矢能力
+Aura	灵光
+Bane against	克敌对象
+Blade abilities	心灵之刃能力
+Bladewind	刃旋风
+Borne	已带有
+Bow of the mind	心灵之弓
+Charge psychic strike	蓄积心灵打击
+Charged: +{0}d8 on your next hit against a creature with a mind	已蓄好：下一次命中有心智的生物 +{0}d8
+Choose arrow abilities	选择箭矢能力
+Choose blade abilities (8 hours)	选择心灵之刃能力（8 小时）
+Companion familiar	伙伴兼魔宠
+Defending	防御
+Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
+Dislocator arrows today	今天的放逐箭
+Dragon Ascendant	龙裔升华者
+Energy drain and ability loss	能量吸取与属性流失
+Extra Turning	额外驱散
+Extra hit points	额外生命值
+Form the bow again	重新凝聚心灵之弓
+Form the bow of the mind	凝聚心灵之弓
+Form the mind blade	凝聚心灵之刃
+Form the mind blade again	重新凝聚心灵之刃
+Held back: arrows deal lethal damage	已收起：箭矢造成致命伤害
+Held back: the reroll waits	已收起：重骰先留着
+Hunter of the Dead	亡者猎人
+Immune to	免疫
+In hand, +{0}	在手上，+{0}
+In hand, arrows +{0}	在手上，箭矢 +{0}
+Knife to the Soul	灵魂之刃
+Levels that add up	叠加的等级
+Lingering undead auras ahead	前方残留的不死灵光
+Lucky	幸运
+Merciful	仁慈
+Mind blade	心灵之刃
+Mind-affecting effects	影响心灵的效果
+Negative levels don't take hold	负向等级不会生效
+Negative levels go after a day, never made lasting	负向等级一天后消失，不会变成永久
+Next arrow	下一支箭
+No need to breathe	不用呼吸
+Nocked: the next arrow passes through walls and cover	已搭上：下一支箭穿过墙壁与掩蔽
+None chosen ({0} to spend)	还没选（可用 {0}）
+Not borne	未带有
+Not charged (+{0}d8 once charged)	未蓄积（蓄好后 +{0}d8）
+Not formed (+{0} once formed)	未凝聚（凝聚后 +{0}）
+Not formed (arrows +{0} once formed)	未凝聚（凝聚后箭矢 +{0}）
+Not nocked	未搭上
+Not used: every die is damage	未使用：每颗骰子都算伤害
+Null psionics field	无灵能力场
+On: arrows deal nonlethal damage	开启：箭矢造成非致命伤害
+One reroll left until you rest	休息前还有一次重骰
+Phase arrow	相位箭
+Polymorph and petrification by others	别人施加的变形与石化
+Psychic strike	心灵打击
+Reroll spent until you rest	重骰已用，休息后恢复
+Saves against undead's touches and drains are better	对抗不死生物的接触与吸取时豁免较高
+Scar of Unlife	不死之疤
+Sealed Life	封存生命
+Shape the mind blade	改变心灵之刃形状
+Smite Undead left today	今天剩余的惩击不死
+Soulknife	灵刃
+Soulbow	魂弓
+Spent	已用掉
+Spurn Death's Touch	拒斥死亡之触
+Suppression arrows today	今天的压制箭
+True Death	真正死亡
+Undead you destroy can't rise again	你摧毁的不死生物不能再起
+Wild shape	荒野变形
+Worth {0} of {1}	价值 {0}／{1}
+Your animal companion is also your familiar (+{0} levels)	你的动物伙伴同时是你的魔宠（+{0} 级）
+Your bow of the mind is a plain bow here: no bonus, no abilities, no phase arrow	心灵之弓在这里是普通的弓：没有加值、没有能力、不能射相位箭
+Your mind blade is a plain weapon here: no bonus, no abilities	心灵之刃在这里是普通武器：没有加值、没有能力
+{0} dice given up for {0} points of Intelligence	放弃 {0} 颗骰子换 {0} 点智力伤害
+{0} dice given up for {0} points of Wisdom	放弃 {0} 颗骰子换 {0} 点感知伤害
+{0} dice given up for {0} points of Charisma	放弃 {0} 颗骰子换 {0} 点魅力伤害
+{0} in sight	看得到 {0} 处
+{0}/epic	{0}/史诗
+{0}/magic	{0}/魔法
+{0} ft away, {1}° to the left	{0} 尺外，偏左 {1}°
+{0} ft away, {1}° to the right	{0} 尺外，偏右 {1}°
+# ---- 职业面板：奥术大祭司（A5） ----
+Arcane Hierophant	奥术大祭司
+Metal armor	金属护甲
+No divine spells or nature powers	不能施展神术和使用自然能力
+Counts as a druid for the companion	动物伙伴的德鲁伊等级
+Counts as a druid for wild shape	荒野变形的德鲁伊等级
+Familiar powers	魔宠能力
+Not here	不在身边
+Shared spells and Alertness	共享法术与警觉
+Within 5 feet	在 5 尺内，有效
+Too far away	太远，无效
+Summon animal companion	召唤动物伙伴
+Replaced by the companion	由动物伙伴取代
+May be called as well	照常可以召唤

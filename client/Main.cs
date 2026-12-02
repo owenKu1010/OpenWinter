@@ -379,10 +379,14 @@ public partial class Main : Node3D
         ClassPanel = ClassPanelWindow.Create();
         (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
         ClassPanel.SelectObject = id => _hudState?.Select(id);
+        ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
         ActionBar.ClassPanel = ClassPanel;
+        // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
+        hud.Status.User = ClassPanel.User;
+        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(rows, hud.Status.Press);
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });

@@ -229,12 +229,61 @@ public class ClassPanelTests
         Assert.Equal("1", Row(g, "Songs at once").Args[0]);
         Assert.Contains("Combine Songs", Row(g, "Songs at once").Value);
         Assert.Equal("3", Row(g, "Your recklessness").Args[0]);
+        Assert.Equal(3, Row(g, "Recklessness -1").Arg);          // the number goes to the script stored + 1, as it keeps it
+        Assert.Equal(1, Row(g, "No recklessness").Arg);
+        Assert.Equal(0, Row(g, "Set your recklessness").Arg);    // the plain button still opens the script's window
 
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         g = ClassPanels.WarChanter(w, pc)!;
         Assert.Equal(PanelRowKind.Action, Row(g, "Inspire Toughness").Kind);
         Assert.Equal("Lasts 10 rounds", Row(g, "Inspire Toughness").Value);
         Assert.False(HasRow(g, "Songs at once"));
+    }
+
+    [DataFact]
+    public void TheIncantatrixPanelListsWhoSheCanLendMetamagicToAndWhichSummonsSheCanSnatch()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Lender"); var (b, _) = f.Join("Friend");
+        var w = f.Server.World; var pc = a.Creature!; var friend = b.Creature!;
+        pc.Feats.AddRange([MaximizeFeat, ForkIncantatrix.FeatCooperative, ForkIncantatrix.FeatSnatchSpell]);
+        friend.Position = pc.Position + new System.Numerics.Vector3(30, 0, 0);
+
+        var g = ClassPanels.Incantatrix(w, pc)!;
+        Assert.Equal("No ally next to you", Row(g, "Lend metamagic to").Value);
+        Assert.Equal("None within 30 feet", Row(g, "Summons to snatch").Value);
+
+        friend.Position = pc.Position + new System.Numerics.Vector3(1, 0, 0);
+        var enemy = w.Creatures.FromBlueprint("nw_goblina")!;
+        var summon = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(enemy, pc.Area!, pc.Position + new System.Numerics.Vector3(8, 0, 0), 0);
+        w.AddToArea(summon, pc.Area!, pc.Position + new System.Numerics.Vector3(5, 0, 0), 0);
+        summon.Master = enemy.Id;
+        summon.AssociateType = OpenWinter.Game.Scripting.EffectConstants.Of(w)["ASSOCIATE_TYPE_SUMMONED"];
+
+        g = ClassPanels.Incantatrix(w, pc)!;
+        var lend = g.Rows.Where(r => r.Label == "Lend metamagic to {0}").ToList();
+        Assert.Contains(lend, r => r.Target == friend.Id && r.Feat == ForkIncantatrix.FeatCooperative);
+        Assert.DoesNotContain(lend, r => r.Target == pc.Id || r.Target == summon.Id);           // not herself, not a far one
+        var snatch = Row(g, "Snatch {0} from {1}: d20+{2} against d20+{3}");
+        Assert.Equal(summon.Id, snatch.Target);
+        Assert.Equal(ForkIncantatrix.FeatSnatchSpell, snatch.Feat);
+        Assert.Equal(4, snatch.Args.Length);
+        Assert.Equal(summon.Id, (uint)snatch.Wire().GetType().GetProperty("target")!.GetValue(snatch.Wire())!);   // goes to the client
+        // Metamagic effect: the lasting spell on a creature next to her, and a lasting area within reach.
+        pc.Feats.AddRange([12, ForkIncantatrix.FeatMetamagicEffect]);                          // Extend Spell
+        Assert.Equal("None", Row(ClassPanels.Incantatrix(w, pc)!, "Lasting spells next to you").Value);
+        friend.Effects.Add(new Effect { SpellId = 0, DurationType = EffectConstants.Of(w).Temporary });
+        g = ClassPanels.Incantatrix(w, pc)!;
+        var lengthen = Row(g, "Lengthen {0} on {1}: Spellcraft DC {2}");
+        Assert.Equal(friend.Id, lengthen.Target);
+        Assert.Equal(ForkIncantatrix.Dc(Math.Max(0, OpenWinter.Game.Spells.SpellTable.Innate(w, 0)) + ForkMetaMagic.TotalCost(w, pc, 2)).ToString(), lengthen.Args[2]);
+        Assert.False(HasRow(g, "Lasting spells next to you"));
+        var area = new AreaOfEffect { SpellId = 0, ExpiresAt = w.Time + 60 };
+        w.AddToArea(area, pc.Area!, pc.Position + new System.Numerics.Vector3(2, 0, 0), 0);
+        var spot = Row(ClassPanels.Incantatrix(w, pc)!, "Lengthen the {0} area: Spellcraft DC {1}");
+        Assert.Equal(3, spot.At.Length);
+        Assert.Equal(0u, spot.Target);
     }
 
     [DataFact]
@@ -297,6 +346,38 @@ public class ClassPanelTests
     }
 
     [DataFact]
+    public void TheSoulknifeSoulbowHunterAndAscendantPanelsReadTheirState()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Psion");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.Soulknife(w, pc));
+        pc.Feats.Add(SoulknifeRules.FeatMindBlade);
+        var g = ClassPanels.Soulknife(w, pc)!;
+        Assert.StartsWith("Not formed", Row(g, "Mind blade").Value);
+        Assert.Equal(SoulknifeRules.FeatMindBlade, Row(g, "Form the mind blade").Feat);
+
+        Assert.Null(ClassPanels.Soulbow(w, pc));
+        pc.Feats.Add(SoulbowRules.FeatMindArrow); pc.Feats.Add(SoulbowRules.FeatPhaseArrow);
+        Assert.Equal("Not nocked", Row(ClassPanels.Soulbow(w, pc)!, "Phase arrow").Value);
+        pc.Locals.Ints[SoulbowRules.PhaseLocal] = 1;
+        Assert.StartsWith("Nocked", Row(ClassPanels.Soulbow(w, pc)!, "Phase arrow").Value);
+
+        Assert.Null(ClassPanels.HunterOfTheDead(w, pc));
+        pc.Feats.Add(HunterOfTheDeadRules.FeatSealed);
+        g = ClassPanels.HunterOfTheDead(w, pc)!;
+        Assert.Equal("Not borne", Row(g, "Scar of Unlife").Value);
+        Assert.StartsWith("Negative levels go after a day", Row(g, "Sealed Life").Value);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal("Negative levels don't take hold", Row(ClassPanels.HunterOfTheDead(w, pc)!, "Sealed Life").Value);
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+
+        Assert.Null(ClassPanels.DragonAscendant(w, pc));
+        pc.Feats.Add(ForkDragons.FeatIronMind);
+        Assert.Contains("Mind-affecting effects", Row(ClassPanels.DragonAscendant(w, pc)!, "Immune to").Items);
+    }
+
+    [DataFact]
     public void TheBearWarriorElocaterAndKensaiPanelsReadTheirState()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -317,10 +398,13 @@ public class ClassPanelTests
 
         Assert.Null(ClassPanels.Kensai(w, pc));
         pc.Feats.Add(KensaiRules.FeatSignature); pc.Feats.Add(ClassPanels.FeatKensaiSurge);
-        pc.Locals.Ints["ZH_KS_SURGES"] = 2;
+        var k = w.Clock; int hours = ((k.Year * 12 + k.Month) * 28 + k.Day) * 24 + k.Hour;
+        pc.Locals.Ints["ZH_KS_SURGES"] = 2; pc.Locals.Ints["ZH_KS_SURGE_AT"] = hours;
         g = ClassPanels.Kensai(w, pc)!;
         Assert.True(HasRow(g, "Oath"));
         Assert.Equal("25", Row(g, "Power Surge check").Args[0]);
+        pc.Locals.Ints["ZH_KS_SURGE_AT"] = hours - 25;     // a day later the script starts over
+        Assert.Equal("15", Row(ClassPanels.Kensai(w, pc)!, "Power Surge check").Args[0]);
         pc.Effects.Add(new Effect { Tag = "ZH_KS_SURGE", DurationType = 1, ExpiresAt = w.Time + 12 });
         Assert.True(HasRow(ClassPanels.Kensai(w, pc)!, "Power Surge (+8 Strength) ends in"));
     }
@@ -444,5 +528,44 @@ public class ClassPanelTests
         Assert.Contains(thrall.CurrentHitPoints + "/" + CreatureRules.MaxHitPoints(w, thrall), Row(g, "Your thralls").Items[0]);   // its hit points
         Assert.Equal([thrall.Area == pc.Area ? thrall.Id : 0u], Row(g, "Your thralls").Objects);                                  // what a click selects
         Assert.Equal("60", Row(g, "Enslavement").Args[0]);
+    }
+
+    /// <summary>The notifies of one kind the client got since the last call.</summary>
+    static List<JsonElement> Notifies(OpenWinter.Net.LoopbackConnection client, string kind)
+    {
+        var list = new List<JsonElement>();
+        foreach (var m in ModuleTransitionTests.Fixture.Drain(client))
+        {
+            var r = new OpenWinter.Net.MessageReader(m);
+            if (r.Type != OpenWinter.Net.MessageType.Notify) continue;
+            var n = OpenWinter.Net.NotifyMessage.Read(r);
+            if (n.Kind == kind) list.Add(JsonDocument.Parse(n.Json).RootElement);
+        }
+        return list;
+    }
+
+    [DataFact]
+    public void ThePanelIsSentOnceAskedAndAgainOnlyWhenItChanges()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, client) = f.Join("Asker");
+        var pc = a.Creature!;
+        void Tick(int frames) { for (int i = 0; i < frames; i++) f.Server.Tick(1f / 30); }
+        bool Kensai(JsonElement panel) => panel.GetProperty("groups").EnumerateArray().Any(x => x.GetProperty("id").GetString() == "class:kensai");
+
+        Tick(40);
+        Assert.Empty(Notifies(client, ClassPanels.NotifyKind));                                // nobody asked yet
+
+        client.Send(new OpenWinter.Net.ClientRequestMessage { Kind = ClassPanels.NotifyKind, Json = "" }.Write());
+        Tick(1);
+        var first = Assert.Single(Notifies(client, ClassPanels.NotifyKind));
+        Assert.False(Kensai(first));
+
+        pc.Feats.Add(KensaiRules.FeatSignature);
+        Tick(40);
+        Assert.True(Kensai(Assert.Single(Notifies(client, ClassPanels.NotifyKind))));
+
+        Tick(40);
+        Assert.Empty(Notifies(client, ClassPanels.NotifyKind));                                // nothing changed, nothing sent
     }
 }

@@ -17,10 +17,21 @@ public partial class ClassPanelWindow : UiTheme.Window
     {
         /// <summary>For a list row: the object each item stands for (0 for none); a click on that item selects it.</summary>
         public uint[] Objects { get; init; } = [];
+        /// <summary>For an action row: the object the feat is used on (0: asks for a target as the action bar would).</summary>
+        public uint Target { get; init; }
+        /// <summary>For an action row: the spot the feat is used at ([x, y, z]; empty for none).</summary>
+        public float[] At { get; init; } = [];
+        /// <summary>What a press does instead of using the feat (a status-channel row with its own number, aim or act).</summary>
+        public Action? Press { get; init; }
+        /// <summary>For an action row: a number for the feat's script (use-feat's "arg"; 0: none).</summary>
+        public int Arg { get; init; }
     }
     public sealed record Group(string Id, string Title, Row[] Rows);
 
-    /// <summary>The notify that carries the panel. Provisional: the channel is 接口需求 #50 (with #38), and J names it.</summary>
+    /// <summary>
+    /// The notify that carries the panel, and the request that asks for it (OpenWinter.Game.Rules.ClassPanelFeed): once asked,
+    /// the server sends it again whenever it changes. It moves to the status channel once that can carry the panel's rows whole.
+    /// </summary>
     public const string NotifyKind = "class-panel";
 
     public AbilityUser? User;
@@ -28,15 +39,17 @@ public partial class ClassPanelWindow : UiTheme.Window
     /// <summary>Selects an object (a savant aboleth's thrall in its list), as clicking it in the world would.</summary>
     public Action<uint>? SelectObject;
     /// <summary>The groups last received (empty when the character has nothing to show).</summary>
-    public IReadOnlyList<Group> Groups => _groups;
+    public IReadOnlyList<Group> Groups => [.. _groups, .. _extra];
     /// <summary>Fired when the groups change (the action bar shows its button only when there is something to open).</summary>
     public event Action? Changed;
-    /// <summary>Asks the server for a fresh panel (set by whoever knows the request).</summary>
+    /// <summary>Asks the server for the panel and to keep sending it as it changes (set by whoever knows the request).</summary>
     public Action? Poll;
 
     Group[] _groups = [];
+    /// <summary>The groups the status channel sends (ForkStatus rows with a group), after the class groups.</summary>
+    Group[] _extra = [];
     string _raw = "";
-    double _serverTime, _elapsed, _nextPoll;
+    double _serverTime, _elapsed;
     VBoxContainer _list = null!;
     readonly List<(Label Label, double Until)> _timers = new();
 
@@ -73,6 +86,18 @@ public partial class ClassPanelWindow : UiTheme.Window
         Changed?.Invoke();
     }
 
+    /// <summary>Takes the status channel's rows that carry a group; each group is shown after the class groups, its timers counted from now.</summary>
+    public void SetStatusGroups(IReadOnlyList<StatusEntry> rows, Action<StatusEntry> press)
+    {
+        double clock = _serverTime + _elapsed;
+        var extra = rows.GroupBy(r => r.Group).Select(g => new Group(g.Key, g.First().GroupName.Length > 0 ? g.First().GroupName : g.Key,
+            g.Select(r => r.ToPanelRow(clock) with { Press = r.Feat >= 0 || r.Act.Length > 0 ? () => press(r) : null }).ToArray())).ToArray();
+        if (extra.Length == 0 && _extra.Length == 0) return;
+        _extra = extra;
+        Rebuild();
+        Changed?.Invoke();
+    }
+
     public static Group[] Parse(JsonElement groups)
     {
         if (groups.ValueKind != JsonValueKind.Array) return [];
@@ -89,6 +114,10 @@ public partial class ClassPanelWindow : UiTheme.Window
                 {
                     Objects = r.TryGetProperty("objects", out var o) && o.ValueKind == JsonValueKind.Array
                         ? o.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number ? x.GetUInt32() : 0u).ToArray() : [],
+                    Target = r.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.Number ? tg.GetUInt32() : 0,
+                    Arg = I(r, "arg"),
+                    At = r.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Array && at.GetArrayLength() == 3
+                        ? at.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [],
                 }).ToArray()
                 : [])).ToArray();
     }
@@ -120,12 +149,12 @@ public partial class ClassPanelWindow : UiTheme.Window
     {
         _timers.Clear();
         foreach (var child in _list.GetChildren()) { _list.RemoveChild(child); child.QueueFree(); }
-        if (_groups.Length == 0)
+        if (_groups.Length == 0 && _extra.Length == 0)
         {
             _list.AddChild(Wrapped(UiLanguage.T("Your classes have nothing to show here."), Palette.TextMuted));
             return;
         }
-        foreach (var g in _groups)
+        foreach (var g in Groups)
         {
             _list.AddChild(Ui.Section(UiLanguage.T(g.Title)));
             foreach (var row in g.Rows) _list.AddChild(Draw(row));
@@ -183,7 +212,7 @@ public partial class ClassPanelWindow : UiTheme.Window
                 var box = Ui.VBox(2);
                 var sw = new CheckButton
                 {
-                    Text = label, ButtonPressed = r.On, Disabled = r.Feat < 0 || r.Disabled.Length > 0,
+                    Text = label, ButtonPressed = r.On, Disabled = (r.Feat < 0 && r.Press == null) || r.Disabled.Length > 0,
                     TooltipText = UiLanguage.T(r.Disabled), SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 };
                 if (r.Max > 0) sw.Text = $"{label}  ({r.Current}/{r.Max})";
@@ -199,7 +228,7 @@ public partial class ClassPanelWindow : UiTheme.Window
                 var box = Ui.VBox(2);
                 var line = Ui.HBox(Palette.Space2);
                 var button = Ui.Button(label, () => Use(r));
-                button.Disabled = r.Feat < 0 || r.Disabled.Length > 0;
+                button.Disabled = (r.Feat < 0 && r.Press == null) || r.Disabled.Length > 0;
                 button.TooltipText = UiLanguage.T(r.Disabled);
                 button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 line.AddChild(button);
@@ -239,12 +268,22 @@ public partial class ClassPanelWindow : UiTheme.Window
     /// </summary>
     void Use(Row r)
     {
+        if (r.Press != null) { if (r.Disabled.Length == 0) r.Press(); return; }
         if (r.Feat < 0 || User == null) return;
         var subs = r.Sub < 0 ? Book?.Feat(r.Feat)?.Subs ?? [] : [];
-        if (subs.Length == 0) { User.Use(new BarSlot { Kind = "feat", Id = r.Feat, Sub = Math.Max(0, r.Sub) }); return; }
+        // A row that names its target (an ally to lend metamagic to, a summon to snatch) uses the feat on it straight away.
+        void Send(int sub)
+        {
+            if (r.Arg != 0 && r.At.Length == 0 && r.Target == 0) { User.UseFeatArg(r.Feat, sub, r.Arg); return; }
+            if (r.Arg != 0) { User.Session.Request("use-feat", r.At.Length == 3 ? new { feat = r.Feat, sub, arg = r.Arg, pos = r.At } : (object)new { feat = r.Feat, sub, arg = r.Arg, target = (long)r.Target }); return; }
+            if (r.At.Length == 3) User.Session.Request("use-feat", new { feat = r.Feat, sub, pos = r.At });
+            else if (r.Target != 0) User.Session.Request("use-feat", new { feat = r.Feat, sub, target = (long)r.Target });
+            else User.Use(new BarSlot { Kind = "feat", Id = r.Feat, Sub = sub });
+        }
+        if (subs.Length == 0) { Send(Math.Max(0, r.Sub)); return; }
         var menu = new PopupMenu();
         foreach (var s in subs) menu.AddItem(s.Name, s.Id);
-        menu.IdPressed += id => User.Use(new BarSlot { Kind = "feat", Id = r.Feat, Sub = (int)id });
+        menu.IdPressed += id => Send((int)id);
         menu.PopupHide += menu.QueueFree;
         AddChild(menu);
         menu.Popup(new Rect2I((Vector2I)GetGlobalMousePosition(), Vector2I.Zero));
@@ -255,7 +294,5 @@ public partial class ClassPanelWindow : UiTheme.Window
         if (!Visible) return;
         _elapsed += delta;
         foreach (var (label, until) in _timers) label.Text = Countdown(until - (_serverTime + _elapsed));
-        // An open panel asks again now and then, so what the dragon thinks or which song plays never lags far behind.
-        if (Poll != null && (_nextPoll -= delta) <= 0) { _nextPoll = 1; Poll(); }
     }
 }

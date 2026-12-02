@@ -129,7 +129,7 @@ public static partial class ClassPanels
 
     // ------------------------------------------------------------------ kensai (KensaiRules, kensai.py)
     public const int FeatKensaiSurge = 27291, FeatKensaiInstill = 27294;
-    const string KsItem = "ZH_KS_ITEM", KsEnh = "ZH_KS_ENH", KsSurges = "ZH_KS_SURGES", KsSurgeTag = "ZH_KS_SURGE";
+    const string KsItem = "ZH_KS_ITEM", KsEnh = "ZH_KS_ENH", KsSurges = "ZH_KS_SURGES", KsSurgeTag = "ZH_KS_SURGE", KsSurgeAt = "ZH_KS_SURGE_AT";
 
     /// <summary>
     /// The kensai: whether the oath holds (every ability needs a lawful kensai), whether the signature weapon is in hand, the power
@@ -160,7 +160,7 @@ public static partial class ClassPanels
             double ends = pc.Effects.Where(e => e.Tag == KsSurgeTag).Select(e => e.ExpiresAt).DefaultIfEmpty(0).Max();
             if (ends > w.Time) rows.Add(new(PanelRowKind.Timer, "Power Surge (+8 Strength) ends in") { Until = ends });
             rows.Add(Text("Power Surge check", "Concentration check DC {0} (15, +5 for each success in the day after the first)", PanelSeverity.Normal,
-                (15 + 5 * pc.Locals.Ints.GetValueOrDefault(KsSurges)).ToString()));
+                (15 + 5 * KensaiSurges(w, pc)).ToString()));
             rows.Add(Action(w, pc, FeatKensaiSurge, "Power Surge", disabled: oath ? "" : "Your oath is broken."));
         }
         if (Has(w, pc, FeatKensaiInstill))
@@ -172,5 +172,14 @@ public static partial class ClassPanels
             rows.Add(Action(w, pc, FeatKensaiInstill, "Instill", disabled: oath ? "" : "Your oath is broken."));
         }
         return new("class:kensai", "Kensai", rows);
+    }
+
+    /// <summary>Successful surges that still raise the DC: zh_cl_ks_surge forgets them 24 game hours after the first.</summary>
+    static int KensaiSurges(World w, Creature pc)
+    {
+        int times = pc.Locals.Ints.GetValueOrDefault(KsSurges);
+        var k = w.Clock;
+        int now = ((k.Year * 12 + k.Month) * 28 + k.Day) * 24 + k.Hour;
+        return times > 0 && now - pc.Locals.Ints.GetValueOrDefault(KsSurgeAt) >= 24 ? 0 : times;
     }
 }

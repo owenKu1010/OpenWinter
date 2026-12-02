@@ -169,6 +169,7 @@ public partial class ActionBar : Control
             Load();
             Book.Refresh();
             Session.Request("spellbook"); // spell names, icons and uses
+            ClassPanel?.Poll?.Invoke();   // the class panel, kept up to date from then on
         }
         int page = Input.IsKeyPressed(Key.Ctrl) ? 2 : Input.IsKeyPressed(Key.Shift) ? 1 : _basePage;
         if (ShownInRow(page)) page = _basePage;

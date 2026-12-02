@@ -43,14 +43,20 @@ public sealed record PanelRow(PanelRowKind Kind, string Label)
     public string[] Items { get; init; } = [];
     /// <summary>For a List row: the object each item stands for (0 for none), so the client can select it with a click.</summary>
     public uint[] Objects { get; init; } = [];
+    /// <summary>For an Action row: the object the feat is used on (0: the client asks for a target as usual).</summary>
+    public uint Target { get; init; }
+    /// <summary>For an Action row: the spot the feat is used at ([x, y, z]; empty for none).</summary>
+    public float[] At { get; init; } = [];
+    /// <summary>For an Action row: a number for the feat's script (use-feat's "arg", the local OW_UI_ARG on the user; 0: none).</summary>
+    public int Arg { get; init; }
     public PanelSeverity Severity { get; init; }
 
     /// <summary>The row as it goes to the client.</summary>
     public object Wire() => new
     {
         kind = Kind.ToString().ToLowerInvariant(), label = Label, value = Value, args = Args, current = Current, max = Max,
-        until = Until, on = On, feat = Feat, sub = Sub, disabled = Disabled, items = Items, objects = Objects,
-        severity = Severity.ToString().ToLowerInvariant(),
+        until = Until, on = On, feat = Feat, sub = Sub, disabled = Disabled, items = Items, objects = Objects, target = Target, at = At,
+        arg = Arg, severity = Severity.ToString().ToLowerInvariant(),
     };
 }
 
@@ -73,7 +79,7 @@ public static partial class ClassPanels
     public static readonly List<Source> Sources =
     [
         Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, DragonAscendant, Hierophant, StackedLevels,
     ];
 
     public static List<PanelGroup> Describe(World w, Creature pc)
@@ -84,6 +90,9 @@ public static partial class ClassPanels
             if (source(w, pc) is { Rows.Count: > 0 } g) groups.Add(g);
         return groups;
     }
+
+    /// <summary>The notify (and the request that asks for it) the panel goes out on; <see cref="ClassPanelFeed"/> sends it.</summary>
+    public const string NotifyKind = "class-panel";
 
     /// <summary>The whole panel as it goes to the client.</summary>
     public static object Wire(World w, Creature pc) => new { time = w.Time, groups = Describe(w, pc).Select(g => g.Wire()).ToArray() };

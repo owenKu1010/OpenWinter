@@ -565,6 +565,18 @@ public sealed class AbilityUser
         }
     }
 
+    /// <summary>
+    /// Uses a feat with a number for its script (use-feat's "arg", the local OW_UI_ARG on the user): a status row's button, or a
+    /// class's own menu (how many points, which dragon, which weapon). <paramref name="aim"/>: 0 none, 1 a creature, 2 a place
+    /// (the status channel's target); -1 aims as the feat itself does.
+    /// </summary>
+    public void UseFeatArg(int feat, int sub, int arg, int aim = -1)
+    {
+        var f = Book.Feat(feat);
+        int types = aim switch { 0 => TargetSelf, 1 => TargetCreature, 2 => TargetGround, _ => f?.TargetType ?? TargetSelf };
+        Aim(types, null, f?.Name ?? "the feat", (t, pos) => Session.Request("use-feat", Args(new() { ["feat"] = feat, ["sub"] = sub, ["arg"] = arg }, t, pos)));
+    }
+
     static Dictionary<string, object> Args(Dictionary<string, object> d, uint? target, System.Numerics.Vector3? pos)
     {
         if (pos is { } p) d["pos"] = new[] { p.X, p.Y, p.Z };
