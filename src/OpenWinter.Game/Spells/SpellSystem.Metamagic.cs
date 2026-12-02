@@ -89,6 +89,7 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        e = ForkEnergyDice.Adjust(_world, e, target);   // 接口 224: Energy Manipulation's dice
         // Spell turning in part: this one takes its share, the other party the rest.
         if (_shares.Count != 0 && _shares.FindIndex(s => s.Until > _world.Time && s.Creator == e.Creator && s.Spell == e.SpellId && s.Target == target.Id) is >= 0 and var at)
         {

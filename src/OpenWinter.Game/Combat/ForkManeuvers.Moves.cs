@@ -109,28 +109,27 @@ public sealed partial class CombatSystem
     /// <summary>
     /// The attack that ends a charge: +2, and the round is spent. What the creature's feats, race and form add
     /// (<see cref="ChargeOf"/>): more to hit, dice of damage on the first attack that hits or misses, and a pounce: the
-    /// whole round's attacks instead of one, or one with each weapon without the +2 (Two-Weapon Pounce). A script gives
-    /// a pounce with the local int <see cref="PounceRoundLocal"/> (this charge) or <see cref="PounceLocal"/> (every
-    /// charge), and <see cref="PounceDamageLocal"/> adds to the damage of each attack of the charge (request 223; MM
-    /// p.313 "Pounce"; XPH "Lion's Charge"); the charge spends the one-round locals, whatever happens. How many attacks
-    /// it made.
+    /// whole round's attacks instead of one, or one with each weapon without the +2 (Two-Weapon Pounce). Scripts give a
+    /// pounce too (request 223; MM p.313 "Pounce"; XPH "Lion's Charge"): local int <see cref="PounceRoundLocal"/> for
+    /// this charge, or a lasting <see cref="PounceLocal"/>; <see cref="PounceDamageLocal"/> is added to the damage of
+    /// each attack of the charge. The charge spends the one-round locals, whatever happens. How many attacks it made.
     /// </summary>
     public int ChargeAttack(Creature c, Creature target)
     {
         if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return 0;
         var charge = ChargeOf(c, target);
-        if (charge.Pounce == 0 && (c.Locals.Ints.GetValueOrDefault(PounceRoundLocal) != 0 || c.Locals.Ints.GetValueOrDefault(PounceLocal) != 0))
-            charge.Pounce = 1;
+        int pounce = charge.Pounce;
+        if (pounce == 0 && (c.Locals.Ints.GetValueOrDefault(PounceRoundLocal) != 0 || c.Locals.Ints.GetValueOrDefault(PounceLocal) != 0)) pounce = 1;
         int extra = Math.Max(0, c.Locals.Ints.GetValueOrDefault(PounceDamageLocal));
         c.Locals.Ints.Remove(PounceRoundLocal);
         c.Locals.Ints.Remove(PounceDamageLocal);
-        var plan = charge.Pounce == 0 ? null : Rules.PlanRound(c)
-            .Where(p => p.OpportunityTarget == GameObject.InvalidId && (p.Weapon == null || !r.Stats(p.Weapon).Ranged)).ToList();
-        if (charge.Pounce == 2 && plan != null)
+        var plan = pounce == 0 ? null : Rules.PlanRound(c)
+            .Where(p => p.OpportunityTarget == GameObject.InvalidId && !(p.Weapon != null && r.Stats(p.Weapon).Ranged)).ToList();
+        if (pounce == 2 && plan != null)
             plan = plan.Where(p => !p.Extra && p.Penalty == 0).GroupBy(p => p.OffHand).Select(g => g.First()).OrderBy(p => p.OffHand).ToList();
         SpendRound(c);
         BeginHostility(c, target);
-        int bonus = charge.Pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
+        int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
         bool hit = false;
         int number = 0;
         if (plan == null || plan.Count == 0)
@@ -138,7 +137,7 @@ public sealed partial class CombatSystem
             var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
-            a.ExtraDamage = extra;
+            a.ExtraDamage += extra;
             if (Resolve(a, 1f).Hit) hit = true;
             number = 1;
             plan = new();   // the one attack is the whole charge; the opening below still applies
@@ -150,7 +149,7 @@ public sealed partial class CombatSystem
             a.Penalty = plan[i].Penalty;
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
-            a.ExtraDamage = extra;
+            a.ExtraDamage += extra;
             a.AttackNumber = i + 1;
             if (Resolve(a, 1f).Hit) hit = true;
             number++;

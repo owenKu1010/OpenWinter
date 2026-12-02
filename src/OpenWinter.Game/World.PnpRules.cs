@@ -27,6 +27,7 @@ public enum PnpRule
     Environment = 19,
     /// <summary>Hunger, thirst and fatigue.</summary>
     Survival = 20,
+    /// <summary>Spell ranges by caster level. 32 as on zh-api (19 and 20 went to Environment and Survival).</summary>
     SpellRange = 32,
 }
 

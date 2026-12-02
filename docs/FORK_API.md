@@ -120,6 +120,13 @@
 | `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分、3 最高的显能者等级） | 点数（或等级，没有显能职业＝0）；没有生物＝2 |
 | `OpenWinter.DeadRounds` | 生物 | 死了几个整轮（6 秒一轮；活着或没有死亡时间＝−1），再取 1；没有生物＝2。ow_inc 的 `OW_DeadRounds`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.EffectInitiative` | 加值、类型 | 先攻加值效果（负数＝减值），再取 1。ow_inc 的 `OW_EffectInitiative`（见“先攻加值效果”） |
+| `OpenWinter.EffectSaveOnce` | 加值 | 持续期间用一次的豁免加值效果，再取 1。ow_inc 的 `OW_EffectSaveOnce`（见“持续期间用一次的加值”） |
+| `OpenWinter.EffectConfirmOnce` | （无） | 持续期间用一次的重击自动确认效果，再取 1。ow_inc 的 `OW_EffectConfirmOnce` |
+| `OpenWinter.EffectEnergyDice` | 骰数、距离（米） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
+| `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
+| `OpenWinter.EffectUndeadTraits` | 部分（相加，0＝全部） | 给非不死生物不死特性的效果，再取 1。ow_inc 的 `OW_EffectUndeadTraits`（见“不死特性效果”） |
+| `OpenWinter.UndeadTraits` | 生物、部分（0＝任一） | 生物有没有这部分不死特性（种族是不死生物，或带这效果），再取 1 或 0；之后 1。ow_inc 的 `OW_HasUndeadTraits` |
+| `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
 | `OpenWinter.SoulBind` | 尸体、宝石、效果 | 把尸体的灵魂困进宝石（效果只取它的施法者等级与法术），再取 1 困住或 0；之后 1。ow_inc 的 `OW_SoulBind`（见“困魂”） |
 | `OpenWinter.SoulBound` | 尸体 | 灵魂还困着＝1、否则 0（放出时清掉变量），再取 1。ow_inc 的 `OW_SoulBound` |
 | `OpenWinter.PsiTempPoints` | 生物、点数、秒数、标签 | 给暂时灵能点，再取 1 给了或 0（同标签留着的不少于它），之后 1。ow_inc 的 `OW_PsiTempPoints`（见“灵能点、灵能集中、显现选项”） |
@@ -616,6 +623,53 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 类型：OW_BONUS_UNTYPED 0 无类型、MORALE 1 士气、INSIGHT 2 洞察、LUCK 3 幸运、COMPETENCE 4 熟练、ENHANCEMENT 5 增强、CIRCUMSTANCE 6 环境、SACRED 7 神圣、PROFANE 8 邪恶。同类型只算最高的；无类型、环境与所有减值都相加。
 - 记在效果的第四个字符串：OW_INITIATIVE| 接 `加值|类型`。旧引擎没有这个接口时给一个什么都不做的效果。
 
+### 持续期间用一次的加值（EffectSaveOnce、EffectConfirmOnce）
+
+接口 219（CPsi 战争之魂：持续期间一次 +10 洞察豁免、一次重击威胁自动确认；两套规则都有）。
+
+- OW_EffectSaveOnce（加值）：不显示图示的效果。持续期间第一次「失败、而加上这个数就会成功」的豁免（自然骰 1 不算）自动加上去并成功，效果随即移除；等于让受术者挑在要紧的那一次用。身上有好几个时，用够用的最小那个。
+- OW_EffectConfirmOnce（）：不显示图示的效果。持续期间第一次重击威胁的确认骰没过、而目标不免疫重击时，直接确认，效果随即移除。
+- 两个都要单独套用（不要连结别的效果），给期限就到期消失；会被驱散、移除、存档。效果第四个字符串：OW_ONCE_FX| 接 `save|加值` 或 `confirm`。旧引擎给一个什么都不做的效果。
+- 跟需求 76 的生物变量 OW_AFTER_BONUS 分开算，变量先用。
+
+### 能量伤害骰增减（EffectEnergyDice）
+
+接口 224（CPsi 能量操控：一个寒冷、闪电、火焰或音波伤害的法术、异能或喷吐多或少 5 个伤害骰；两套规则都有）。
+
+- OW_EffectEnergyDice（骰数、距离＝0）：不显示图示的效果。距离 0：效果所在生物的下一个这类能力；给距离（米）：伤害落下时离带效果者这么近的任何生物（含自己）的下一个这类能力，几个都在范围内时用最近的。
+- 第一个碰到的能力把它用掉（效果移除），那个能力在 12 秒内打到的每个目标都改。对带效果者敌对、又有法术抗力的生物，先掷 d20＋效果的施法者等级对抗法术抗力，没过也算用掉。
+- 「可变伤害」＝能力的脚本掷的骰：引擎记下生物的脚本最后一次掷的 d2–d12（骰面与骰数），伤害前没掷骰的不动。多的骰另外掷了加上；少的照比例扣（10 骰少 5 骰＝减半），最少到 0 骰。只看这四种伤害类型。
+- 效果第四个字符串：OW_ENERGY_DICE| 接 `骰数|距离`。旧引擎给一个什么都不做的效果。
+
+### 暂时存在的物品（CreateTempItem）
+
+接口 225（《灵能全书》次级／高级／真实造物术、召唤护甲；两套规则都有）。
+
+- OW_CreateTempItem（目标、蓝图、期限、数量＝1、离身秒数＝0）：照 CreateItemOnObject 做出物品，物品上放一个不显示的暂时魔法效果，期限就是效果的期限；效果没了（到期、被驱散、被移除）物品就销毁，不管在哪。回物品，做不出来回无效物件。
+- 商店不收（卖不掉）。
+- 离身秒数大于 0：从身上脱下（不在任何装备栏）满这么久也消失，中途穿回去重算（召唤护甲：12.0，两轮）。要直接穿上就接着用 ActionEquipItem。
+- 期限依材质由脚本自己算（造物术的材质表照原书）；挑物品的对话或面板、鬼斧神工的「照制作技能完成」不在这个接口，等 K2 打造物品。
+- 效果第四个字符串：OW_TEMP_ITEM| 接离身秒数；物品变量 OW_TEMP_OFF 是引擎记脱下次数用的。旧引擎就是普通的 CreateItemOnObject，不会消失。
+
+### 不死特性效果（EffectUndeadTraits）
+
+接口 222（冥河帷幕之类：让不是不死生物的生物得到不死特性；两套规则都有）。
+
+- OW_EffectUndeadTraits（部分＝0）：不显示图示的效果，部分是下面几项相加，0＝全部。效果移除、到期、被驱散就没了。
+- 1 强韧：要过强韧豁免的东西都免疫（豁免回 2，免疫）。2 疲劳：不会疲乏、力竭。4 非致命：不受非致命伤害。8 无体质：体质不加也不减生命值（3.5 不死生物没有体质）。16 正负能量反转：法术的治疗变成同量的正能量伤害，负能量伤害变成治疗；种族本来就是不死生物的不改，留给脚本照旧处理。32 不呼吸：不会淹死、窒息。
+- 心灵、毒、睡眠、麻痹、震慑、疾病、死亡、重击、偷袭、属性减值、负等级用原版的 EffectImmunity，跟这个效果连结在一起。
+- OW_HasUndeadTraits（生物、部分＝0）：种族是不死生物，或带这效果的那部分，就是 TRUE。旧引擎只看种族。ow_inc 有常数 OW_UNDEAD_FORTITUDE、OW_UNDEAD_FATIGUE、OW_UNDEAD_NONLETHAL、OW_UNDEAD_NO_CON、OW_UNDEAD_INVERSION、OW_UNDEAD_NO_BREATH、OW_UNDEAD_ALL。
+- 效果第四个字符串：OW_UNDEAD_TRAITS| 接部分的数字。旧引擎给一个什么都不做的效果。
+
+### 祝圣与亵渎（UndeadCreationBlocked）
+
+接口 228、229（PH 3.5 p.212 祝圣术、《完美神力》p.58 神圣驱魔师崇圣存在，专长 27050；两套规则都有）。
+
+- 亵渎：生物身上有 PRC 亵渎术的效果（法术列 2342、3987、3988，或标签 EFFECT_DESECRATE_AURA），就算站在亵渎范围里或被亵渎术指定，两者不分。
+- 崇圣存在：20 尺内的不死生物攻击、伤害、豁免 −1。驱魔师自己被亵渎时不给这 −1；只有这种被压住的驱魔师在 20 尺内时两边抵消，不死生物身上亵渎术给的攻击、伤害、豁免加值也不算（亵渎给的暂时生命值不收回）。
+- OW_UndeadCreationBlocked（地点）：地点在祝圣术（法术列 2167）的范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 TRUE。用 CreateObject 之类自己做出不死生物的脚本先问它；旧引擎回 FALSE。
+- 引擎自己挡召唤：EffectSummonCreature 召出的生物种族是不死生物、出现点被挡时，不出现，召唤效果拿掉，原本的召唤物留着，召唤者收到「这里被祝圣了，不死生物无法出现。」。
+
 ### 困魂（SoulBind）
 
 接口 205（PHB 困魂术；两套规则都有）。
@@ -625,6 +679,14 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - OW_SoulBind（尸体、宝石、效果）：设好两个变量，并在宝石上放一个永久、魔法、不显示图示的效果（施法者等级与法术号取自给的效果，给法术脚本里做出来的任一效果即可），宝石记 OW_SOUL_WARD＝1；驱散魔法对宝石用就能驱掉。效果第四个字符串：OW_SOUL_BIND| 接尸体物件号。只设两个变量不呼叫它也行，那样只有摧毁宝石能放出。
 - OW_SoulBound（尸体）问还困不困；脚本直接读变量可能读到宝石已毁但还没清的旧值。
 - 宝石上的效果跟物品一起存档。
+
+### 对异界生物的效果（OW_VersusExtraplanarEffect）
+
+接口 210（魂融位面护卫“对抗异界生物”的豁免加值这类）。
+
+- OW_VersusExtraplanarEffect（效果）＝`VersusRacialTypeEffect(效果, RACIAL_TYPE_OUTSIDER)` 再加标签 `ZH_RACE:Extraplanar`。所有吃种族限定的效果（豁免、攻击、伤害、防御、技能、免疫）都适用；效果的标签被占用。
+- 桌面规则：只对不在母位面的生物生效（OpenWinter.IsExtraplanar 的判定：区域的 OW_PLANE 与生物的 OW_HOME_PLANE 不同，星界、以太、阴影位面上不算），不管种族；在自己位面上的外来者不算。经典规则：照 PRC8 对外来者。
+- 跟 `ZH_RACE:亚种` 同一套：标签以 `ZH_RACE:` 开头的种族效果改按标签判定。旧引擎没有这个判定时就是对外来者。
 
 ### 法术射程（fork_spellrange）
 
@@ -1021,6 +1083,12 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_SOUL_GEM` | 尸体：困住灵魂的宝石（局部物件） |
 | `OW_SOUL_WARD` | 宝石：1＝用 OW_SoulBind 困的，宝石上的效果没了就放出 |
 | `OW_SOUL_BIND` | 困魂放在宝石上的效果第四个字符串的开头（接竖线、尸体物件号） |
+| `OW_ENERGY_DICE` | 能量伤害骰增减效果第四个字符串的开头（接竖线、骰数、竖线、距离；接口 224） |
+| `OW_TEMP_ITEM` | 暂时存在的物品身上效果第四个字符串的开头（接竖线、离身秒数；接口 225） |
+| `OW_TEMP_OFF` | 暂时存在的物品：引擎记脱下次数（离身计时用） |
+| `OW_UNDEAD_TRAITS` | 不死特性效果第四个字符串的开头（接竖线、部分的数字；接口 222） |
+| `OW_RulesOnly` | `feat.2da` 的栏（接口 232）：空＝两套规则都能选，`PNP`＝只有 PnP 规则能选，`CLASSIC`＝只有经典规则能选（看模组变量 OW_RULES_CLASSIC）。建角、升级的专长选单不列另一套规则的，硬送会报先决条件不符；已经有的专长不移除 |
+| `OW_ONCE_FX` | 持续期间用一次的加值效果第四个字符串的开头（接竖线、`save`、竖线、加值，或 `confirm`；接口 219） |
 | `OW_PSI_TEMP` | 暂时灵能点效果第四个字符串的开头（接竖线、规则 p 或 c、剩余点数、给时的 PRC 点数池、标签） |
 | `PRC_PowerPoints` | PRC 的灵能点（经典规则；暂时灵能点加进这里） |
 | `OW_PSI_PICK_` | 后接灵能的法术号：该灵能选定的 Value |
@@ -1274,7 +1342,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_classfeat` | Feat Class | 专长强度看哪个职业的等级 |
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
 | `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
-| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加） |
+| `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen GoodEvil LawChaos | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加）；GoodEvil／LawChaos（可省）＝目标要是哪种阵营，写字母 G、N、E（L、N、C），可写几个，空或 `****` 不限（神圣驱魔师的邪恶异界生物：GoodEvil 写 E；接口 227） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
 | `fork_weaponrange` | BaseItem Feet Increments OneHand SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（空着＝10 个，投掷武器 5 个；PnP）；增量和最远距离都乘上远射、距离武器的倍数（编号 233，C# `ForkWeaponRange.MaxRange(w, 射手, 武器, 弹药, 投掷)`、`ForkShooting.RangeMultiplier`）；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
@@ -1366,7 +1434,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_prcsw_pnp` | Switch PnP Rules30 | 桌面规则下 PRC 模组开关读成的值（Rules30 `****`＝同 PnP；PnP `****`＝不管） |
 | `fork_ipprice` | Label Prop SubType Cost Items Kind Amount Base CL Spell | 物品属性照 3.5 DMG 估市价（需求 132，C# `ItemPricing`）。**引擎自带一份**（`ItemPricing.BuiltInText`），放了同名 2da 就整张取代。一种属性第一个对得上的行算：Prop＝itempropdef 行；SubType、Cost＝子类型、费用表值（`\|` 任一，`****` 任何）；Items＝`weapon` `ammo` `armor` `shield` `other`、baseitems 行号或 `****`；Kind：`plus`（Amount `****`＝强化值本身，多条取最高；有数＝特殊能力的等效加值）、`plusper`（等效加值＝floor(Amount×v)）、`gold`、`goldper`（Amount×v）、`square`（Amount×v²）、`slot`（Amount×环²，0 环当 ½）、`spell`（iprp_spells 照次数表）、`factor`（总价×Amount，使用限制）、`free`；v＝属性的值（费用表 Value 或 Amount 栏，没有就是费用表值）减 Base；CL＝最低施法者等级；Spell＝需要的法术，`;` 全要、`\|` 任一，spells.2da 行号或 Label |
 
-原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkPnpLA（PnP 的等级调整，见 Get2DAString 那节）、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`appearance` 的 ForkIncorporeal（1＝虚体）；`classes` 的 ForkPnpPreReq、ForkPnpAlignRestrict、ForkPnpAlignRstrctType（PnP 的先决表与阵营限制，见「职业先决表与阵营分 PnP／经典」那节）。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。
+原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkPnpLA（PnP 的等级调整，见 Get2DAString 那节）、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、OW_RulesOnly（`PNP`／`CLASSIC`＝只有这套规则能选，见变量表）、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`appearance` 的 ForkIncorporeal（1＝虚体）；`classes` 的 ForkPnpPreReq、ForkPnpAlignRestrict、ForkPnpAlignRstrctType（PnP 的先决表与阵营限制，见「职业先决表与阵营分 PnP／经典」那节）。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。
 
 ## 引擎代码接口（C#）
 

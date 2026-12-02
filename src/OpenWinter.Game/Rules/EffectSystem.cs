@@ -386,6 +386,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         bool alive = !HitPoints.IsDead(target);
+        e = ForkUndeadTraits.Invert(_world, e, target);   // 接口 222: healing hurts, negative energy heals
         if (e.Type == k.Heal) ApplyHeal(_world.System<Spells.SpellSystem>().AdjustHeal(e, target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
@@ -482,6 +483,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var k = K;
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
+        ForkTempItems.Removed(_world, e, target);   // 接口 225: a temporary item goes with its effect
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -491,9 +493,9 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Disappear && e.DurationType == k.Temporary && !target.IsDestroyed)
             Notify("appear", target, new { animation = e.Ints[0] });
         Unlock(k, e, target);
+        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
         if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
-        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master
@@ -1187,10 +1189,24 @@ public sealed partial class EffectSystem : IWorldSystem
             if (master.IsDestroyed || (stored && (!master.Effects.Contains(e)
                 || (e.DurationType == K.Temporary && _world.RuleTime >= e.ExpiresAt)))) return;
             int summoned = K["ASSOCIATE_TYPE_SUMMONED"];
+            // 接口 229: where consecration could stop an undead summon, the creature is made first and looked at.
+            Creature? early = null;
+            if (!adoption && ForkConsecration.AnyGuard(_world, area))
+            {
+                early = Scripting.Functions.ObjectFunctions.Spawn(_world,
+                    (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
+                if (early != null && early.Race == NwRules.RacialTypeUndead && ForkConsecration.UndeadCreationBlocked(_world, area, location.Position))
+                {
+                    _world.Destroy(early);
+                    if (stored) RemoveOnly(master, e);
+                    _world.Output?.SendMessage(master, ForkConsecration.Refusal);
+                    return;
+                }
+            }
             // A new summon replaces the master's current one.
-            foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed).ToList())
+            foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
                 Unsummon(old, e.Ints[2]);
-            Creature? c = adopted ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
+            Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;
             if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
