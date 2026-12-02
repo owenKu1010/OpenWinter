@@ -226,7 +226,7 @@ static class CreatureAppearanceFunctions
     }
 
     [NwFunc("GetAge")] static object? Age(Call c) => Cr(c, 0)?.Age ?? 0;
-    [NwFunc("SetAge")] static object? SetAge(Call c) { if (Cr(c, 0) is { } cr) cr.Age = c.I(1); return null; }
+    [NwFunc("SetAge")] static object? SetAge(Call c) { if (Cr(c, 0) is { } cr) { Rules.ForkAging.SetAge(c.World, cr, c.I(1)); Changed(c, cr); } return null; }
     [NwFunc("GetDeity")] static object? Deity(Call c) => Cr(c, 0)?.Deity ?? "";
     [NwFunc("SetDeity")] static object? SetDeity(Call c) { if (Cr(c, 0) is { } cr) cr.Deity = c.S(1); return null; }
     [NwFunc("GetSubRace")] static object? SubRace(Call c) => Cr(c, 0)?.Subrace ?? "";

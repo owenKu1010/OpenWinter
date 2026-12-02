@@ -44,6 +44,7 @@ public static partial class OpenWinterPlugin
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
         ["Familiars"] = w => FamiliarTables.ForNew(w),
+        ["Aging"] = w => w.Pnp(PnpRule.Aging),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
     };
 

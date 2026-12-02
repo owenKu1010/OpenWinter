@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using Godot;
 
@@ -151,6 +152,33 @@ public sealed class ChargenModel
             Colors = Arr("colors").Select(x => (byte)Math.Clamp(x, 0, 255)).ToArray(),
             Tail = I("tail"), Wings = I("wings"),
         };
+    }
+
+    /// <summary>
+    /// The ages a new character of that race and class may have under the aging rules (Player's Handbook p.109), and
+    /// where middle, old and venerable age begin; null when they aren't played or the race doesn't age.
+    /// </summary>
+    public (int Min, int Max, int[] Stages)? AgeRange(int race, int cls)
+    {
+        if (Races.GetValueOrDefault(race)?.Raw is not { } r || !r.TryGetProperty("aging", out var a) || a.ValueKind != JsonValueKind.Object) return null;
+        int[] Arr(string n) => a.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray() : Array.Empty<int>();
+        var min = Arr("min");
+        int group = Math.Clamp(Classes.GetValueOrDefault(cls)?.Int("ageGroup", 2) ?? 2, 1, 3);
+        int max = 0;
+        if (a.TryGetProperty("max", out var m) && m.TryGetInt32(out int mx)) max = mx;
+        return min.Length < 3 ? null : (min[group - 1], Math.Max(min[group - 1], max), Arr("stages"));
+    }
+
+    /// <summary>The line under the age box: the ages allowed and what each stage does.</summary>
+    public string AgeHint(int race, int cls) => AgeRange(race, cls) is var (min, max, st) && st.Length == 3
+        ? UiLanguage.F("Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.", min, max, st[0], st[1], st[2])
+        : "";
+
+    /// <summary>A sensible starting age: the race's usual one, kept within what the aging rules allow.</summary>
+    public int DefaultAge(int race, int cls)
+    {
+        int age = Races.GetValueOrDefault(race)?.Int("age") ?? 20;
+        return AgeRange(race, cls) is var (min, max, _) ? Math.Clamp(age, min, max) : age;
     }
 }
 
