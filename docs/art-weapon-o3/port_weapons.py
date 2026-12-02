@@ -3,8 +3,8 @@
 # （ReqFeat0；ReqFeat1 为通用的异种武器熟练 44），武器专攻等专长从相近武器的复制成自己的一套（FEAT_KINDS），接在熟练之后。
 # 物品蓝图从现成的蓝图改。另外：PRC8 擒抱的回合动作按钮（GRAPPLE_CHOICES）与改过的两支 PRC8 脚本（b4_work 的 make_nss.py 产生）。
 import glob, os, sys
-sys.path.insert(0, r'C:\game\逆向工程-ds\classgen')
-sys.path.insert(0, r'E:\Game\deepseek\遊戲漢化\nwn_kingmaker\tools')
+sys.path.insert(0, os.environ.get('ZH_CLASSGEN', 'classgen'))     # 资料脚本所在文件夹
+sys.path.insert(0, os.environ.get('ZH_KEYBIF_TOOLS', 'tools'))    # keybif / gff2 所在文件夹
 import keybif        # noqa: E402
 import gff2          # noqa: E402
 
