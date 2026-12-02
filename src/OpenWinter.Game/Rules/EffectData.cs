@@ -16,6 +16,8 @@ public sealed partial class Effect
     public int VersusGoodEvil;
     /// <summary>VersusTrapEffect: the effect only applies against traps.</summary>
     public bool VersusTraps;
+    /// <summary>OW_VersusCreature (接口 261): the one creature the effect applies against, InvalidId for all.</summary>
+    public uint VersusCreature = GameObject.InvalidId;
     /// <summary>The object the effect is applied to (InvalidId while it is only a value in a script).</summary>
     public uint Target = GameObject.InvalidId;
     /// <summary>Game time it was applied.</summary>
@@ -64,7 +66,7 @@ public sealed partial class Effect
             Objects = (uint[])Objects.Clone(), Vectors = (System.Numerics.Vector3[])Vectors.Clone(),
             IgnoreImmunity = IgnoreImmunity, ExpiresAt = ExpiresAt, UniqueId = UniqueId,
             LinkId = LinkId, VersusRace = VersusRace, VersusLawChaos = VersusLawChaos, VersusGoodEvil = VersusGoodEvil,
-            VersusTraps = VersusTraps, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
+            VersusTraps = VersusTraps, VersusCreature = VersusCreature, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
             CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess,
         };
