@@ -7,7 +7,7 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off and
+/// Flying under a creature's own power (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC, or the Flight sub-rule left out, turns it off and
 /// brings a flier down). <see cref="CreatureRules.FlyLocal"/> is only a height above the ground; this decides when a creature
 /// may take off, how high and fast it goes, and when it comes down. A script says what the creature can do and what it wants:
 /// <list type="bullet">
@@ -93,7 +93,7 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>Why the creature can't fly now (a message for its player), or null. Being in the air already is not asked.</summary>
     public static string? Hindrance(World w, Creature c)
     {
-        if (!ForkRaceGaps.Tabletop(w) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
+        if (!w.Pnp(PnpRule.Flight) || !HasWings(c) || c.Area == null || IsOut(c)) return "You can't fly.";
         if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
         if (c.LoadStage > 0) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
@@ -153,8 +153,8 @@ public sealed class ForkFlight : IWorldSystem
 
         if (!_flights.TryGetValue(c.Id, out var f)) _flights[c.Id] = f = NewFlight(c);
         if (f.Falling) { if (c.FlightAltitude <= 0) HitGround(c, f); return; }
-        // A switch to classic rules, or another ability that took its height away: it just isn't flying any more.
-        if (!c.IsDead && (!ForkRaceGaps.Tabletop(_world) || !HasWings(c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
+        // A switch to classic rules or the Flight sub-rule off, or another ability that took its height away: it just isn't flying any more.
+        if (!c.IsDead && (!_world.Pnp(PnpRule.Flight) || !HasWings(c) || !ints.ContainsKey(CreatureRules.FlyLocal) && Int(c, StateLocal) != Sinking))
         {
             Settle(c);
             return;

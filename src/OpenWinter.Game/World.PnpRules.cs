@@ -9,6 +9,7 @@ public enum PnpRule
 {
     Tumble = 0, Spellcraft = 1, Vision = 2, FiveFootStep = 3, WaterDependency = 4, Languages = 5, Grapple = 6, Metamagic = 7,
     RaceSpeed = 8, ClassSpeed = 9, ArmourSpeed = 10, DomainSlot = 11, Conversion = 12, AdamantineFists = 13, Swimming = 14, Familiars = 15,
+    Flight = 24,   // 16-23 are taken on other lines (16 RestHours, 17 CampaignTime, 18 PlaneTraits, ...)
 }
 
 public sealed partial class World
