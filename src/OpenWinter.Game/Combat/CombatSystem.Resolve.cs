@@ -56,6 +56,8 @@ public sealed partial class CombatSystem
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
+        // A ward on the target stops the attack before the roll (request 213).
+        bool warded = tc != null && Warded(o, tc);
         bool RollToHit()
         {
             o.Roll = a.FixedRoll is >= 1 and <= 20 ? a.FixedRoll : Dice.Roll(20);
@@ -64,10 +66,10 @@ public sealed partial class CombatSystem
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
-        bool hit = RollToHit();
-        if (!hit && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        bool hit = !warded && RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
-        if (!hit && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
+        if (!hit && !warded && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
             o.AttackBonus += after;
             hit = true;
@@ -153,6 +155,7 @@ public sealed partial class CombatSystem
             if (!DealsNoDamage(a))
             {
                 o.Damage = Rules.Damage(a, o.Critical);
+                AddSmiteOnce(o);   // request 211
                 if (o.Damage.Sneak > 0 && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
             }
         }
@@ -244,6 +247,7 @@ public sealed partial class CombatSystem
         Report(o);
         AttackResolved?.Invoke(o);
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
+        SpendSmiteOnce(att);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }

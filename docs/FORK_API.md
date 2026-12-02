@@ -90,6 +90,7 @@
 | `OpenWinter.Dismount` | 骑手 | 下坐骑，1 下了，0 本来没骑 |
 | `OpenWinter.MountOf` | 骑手 | 它骑的生物，没有就 OBJECT_INVALID |
 | `OpenWinter.RiderOf` | 坐骑 | 骑它的生物，没有就 OBJECT_INVALID |
+| `OpenWinter.NegativeLevel` | 目标、等级数、强韧 DC、来源 | 给负向等级，24 游戏小时后每级强韧豁免，失败就永久失去一级（见下「负向等级 24 小时后的豁免」）；回给了几级，免疫或已死回 0 |
 | `OpenWinter.Encase` | 生物、硬度、壳的生命值、秒数（0＝直到打破） | 把生物包进壳里（见下「包进壳里」），1 成功，0 不能 |
 | `OpenWinter.EncaseBreak` | 生物 | 把壳打开，1 成功，0 本来就没壳 |
 | `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
@@ -203,6 +204,24 @@
 ### 坐骑
 
 坐骑是独立的生物（第一阶段：只做规则，外观先不变）。桌面规则（PHB p.80「骑术」、p.157「骑乘战斗」）：ow_inc 的 OW_Mount(骑手, 坐骑) 让骑手骑上体型至少大一级、就在身旁（5 尺内）的生物，花一个移动动作。骑着时坐骑每帧都站在骑手脚下、朝同一方向，过区域转换也跟着走；骑手的陆地速度换成坐骑的。坐骑保有自己的生命值、攻击和回合。OW_Dismount 下来时骑手站到坐骑旁边；骑手或坐骑死亡、被摧毁也会下来。两边用本地字符串 OW_MOUNT／OW_RIDER 记着对方的 UUID，存档读档后照样骑着。事件 OW_ON_MOUNT_BEFORE（可拦）／_AFTER、OW_ON_DISMOUNT_BEFORE／_AFTER，都带 MOUNT；下马的 REASON：0 脚本、1 有人死了、2 被摧毁或不见了。区域本地整数 OW_NO_MOUNTING＝1 时不准骑（室内、洞穴）。经典规则（x3_inc_horse）这一阶段先回 0。C#：`ForkMountSystem`（`Mount`、`Dismount`、`MountOf`、`RiderOf`）。
+
+### 一次性斩击
+
+异能、法术给的一次斩击（《Complete Psionic》位面化身、至高荣耀；编号 211）：攻击者的本地整数 OW_SMITE_ONCE＝加的伤害，OW_SMITE_ALIGN＝对哪种阵营（ALIGNMENT_GOOD 4、ALIGNMENT_EVIL 5、ALIGNMENT_LAWFUL 2、ALIGNMENT_CHAOTIC 3、ALIGNMENT_NEUTRAL 1；0＝不限）。它的下一击（近战、远程都算）就用掉，中不中都一样；对象阵营不对也白白用掉（PHB p.44 斩击的规矩）。打中阵营相符的对象时，伤害加进武器那种伤害，重击照倍数乘，战斗讯息多一条「Smite」。只在桌面规则；经典规则不加也不清。异能结束时脚本自己删这两个变量。C#：`CombatSystem.SmiteOnceLocal`、`CombatSystem.OfAlignment`。
+
+### 被攻击前的守护
+
+桌面规则下，攻击骰之前先看目标身上的守护（编号 213）：
+- 目标本地整数 OW_WARD_SUMMONED＝阵营（ALIGNMENT_EVIL 5 等）：那种阵营的召唤生物碰不到它，用天生武器或空手的近战攻击直接失败（PHB p.266 防护邪恶第三项）。拿武器、远程攻击不受影响。
+- 目标本地整数 OW_WARD_NAUSEA_DC＞0：阵营符合 OW_WARD_NAUSEA_ALIGN（0＝邪恶）的攻击者先做强韧豁免，失败就反胃 1d4 轮，这一击也落空（《Complete Psionic》至高荣耀）。反胃是带标签 OW_NAUSEATED 的 EFFECT_TYPE_DAZED；反胃期间不再重复豁免。
+- 事件 OW_ON_ATTACKED_BEFORE／_AFTER：OBJECT_SELF＝被攻击的目标，带 ATTACKER；在 _BEFORE 用 `SkipEvent` 就让这一击失败。
+
+被挡下的攻击战斗讯息是「Warded」或「Nauseated」。给守护的脚本自己设、到期自己删这些变量。经典规则都不管。C#：`CombatSystem.Warded`（私有，在 `Resolve` 里）。
+
+### 负向等级 24 小时后的豁免
+
+ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216；DMG p.293「能量吸取与负向等级」，XPH p.167 碎魂）给目标超自然的 EFFECT_TYPE_NEGATIVELEVEL，标签 `OW_NEGLEVEL:<到期游戏小时>:<DC>`，存档读档都留着。24 个游戏小时后（每 3 秒查一次，休息跳时间也算），每一级各做一次强韧豁免：负向等级都会消失，每失败一次就永久失去一级。有经验值和升级纪录的角色：经验值降到下一级的中间（掉下的那一级照常降级）；没有升级纪录的生物：最后一个职业降一级，减掉一个生命骰份量的生命值。只有 1 级、降不了的，那一级留成永久负向等级（不带标签）。DC 0＝时间到就消失，不用豁免。到期前被复原术移除就全没了。负向等级达到总等级时照旧死亡。两种规则都有。回实际给了几级（免疫、已死回 0）。C#：`ForkNegativeLevelSystem`（`Give`、`Pending`、`SaveDue`）。
+
 
 ### 包进壳里
 
@@ -345,6 +364,14 @@
 | `OW_ONATTACK_EVENT` | 生物整数：自动发动的脚本跑的时候是哪种情况，1 攻击、2 冲锋、4 飞越（引擎设、跑完就清） |
 | `OW_ON_MOUNT` | **事件**（不是变量）：`OW_ON_MOUNT_BEFORE` 在骑上之前（OBJECT_SELF＝骑手，MOUNT），`SkipEvent` 就不骑（回 -5）；`OW_ON_MOUNT_AFTER` 在骑上之后 |
 | `OW_ON_DISMOUNT` | **事件**（不是变量）：`OW_ON_DISMOUNT_BEFORE`／`_AFTER` 在下坐骑之后（MOUNT、REASON：0 脚本、1 死亡、2 被摧毁或不见） |
+| `OW_SMITE_ONCE` | 生物整数：下一击一次性斩击加的伤害（编号 211，见「一次性斩击」）；打完就清 |
+| `OW_SMITE_ALIGN` | 生物整数：一次性斩击对哪种阵营（ALIGNMENT_*；0＝不限） |
+| `OW_WARD_SUMMONED` | 生物整数：这个阵营（ALIGNMENT_*）的召唤生物用天生武器碰不到它（防护邪恶第三项，编号 213，见「被攻击前的守护」）；0＝没有 |
+| `OW_WARD_NAUSEA_DC` | 生物整数：攻击它的某阵营生物要过的强韧 DC，失败反胃 1d4 轮（至高荣耀）；0＝没有 |
+| `OW_WARD_NAUSEA_ALIGN` | 生物整数：哪种阵营的攻击者要做反胃豁免（ALIGNMENT_*；0＝邪恶） |
+| `OW_NAUSEATED` | **效果标签**：守护给的反胃（EFFECT_TYPE_DAZED）；带着它就不再做反胃豁免 |
+| `OW_ON_ATTACKED` | **事件**（不是变量）：`OW_ON_ATTACKED_BEFORE` 在桌面规则下攻击骰之前（OBJECT_SELF＝被攻击的目标，ATTACKER），`SkipEvent` 就让这一击失败；`OW_ON_ATTACKED_AFTER` 随后 |
+| `OW_NEGLEVEL` | **效果标签**：`OW_NEGLEVEL:<到期游戏小时>:<DC>`，OW_NegativeLevel 给的负向等级，24 游戏小时后豁免（编号 216，见「负向等级 24 小时后的豁免」） |
 | `OW_ON_GRAPPLE_BEGIN` | **事件**（不是变量）：`OW_ON_GRAPPLE_BEGIN_BEFORE` 在擒抱检定赢了、真正抓住之前，`SkipEvent` 就不成立（当作检定失败）；`OW_ON_GRAPPLE_BEGIN_AFTER` 在抓住之后 |
 | `OW_ON_GRAPPLE_ACTION` | **事件**（不是变量）：`OW_ON_GRAPPLE_ACTION_BEFORE` 在特殊擒抱动作之前（ACTION、HOLDER、HELD），`SkipEvent` 就不做（心灵屏障、混沌盾的意志豁免）；`OW_ON_GRAPPLE_ACTION_AFTER` 在脚本跑完之后 |
 | `OW_ON_GRAPPLE_END` | **事件**：两个生物之间的擒抱结束。`REASON`＝`escape` 挣脱、`release` 放开、`apart` 被分开、`dead` 一方死亡或消失。HOLDER 是离开的那一方 |

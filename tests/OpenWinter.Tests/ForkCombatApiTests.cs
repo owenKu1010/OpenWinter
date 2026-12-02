@@ -1356,4 +1356,97 @@ public class ForkCombatApiTests
         s.W.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
         Assert.Equal(0, fx.Trigger(s.Pc, foe, ForkOnAttackSystem.WhenFlyOver));             // classic: used by hand
     }
+
+    // ------------------------------------------------------------------ 211: one smite; 213: wards; 216: negative levels
+
+    [DataFact]
+    public void AOneTimeSmiteAddsItsDamageToTheNextBlowOnAFoeOfThatAlignmentAndIsSpentHitOrMiss()
+    {
+        using var s = new Scene();
+        var evil = s.Foe(1.2f, 0);
+        evil.GoodEvil = 0;
+        var good = s.Foe(-1.2f, 0);
+        good.GoodEvil = 100;
+        AttackOutcome Swing(Creature t, int roll) { s.Roll(roll, 2, 2, 2, 2, 2); return s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, t, null, false, s.Combat.Dice)); }
+        void Smite() { s.Pc.Locals.Ints[CombatSystem.SmiteOnceLocal] = 7; s.Pc.Locals.Ints[CombatSystem.SmiteOnceAlignLocal] = NwRules.AlignEvil; }
+        bool Left() => s.Pc.Locals.Ints.ContainsKey(CombatSystem.SmiteOnceLocal);
+        int plain = Swing(evil, 15).Damage!.Total;
+        Smite();
+        var o = Swing(evil, 15);
+        Assert.Equal(plain + 7, o.Damage!.Total);
+        Assert.Contains("Smite", o.Feedback);
+        Assert.False(Left());
+        Assert.Equal(plain, Swing(evil, 15).Damage!.Total);                                // only once
+        Smite();
+        Assert.Equal(plain, Swing(good, 15).Damage!.Total);                                // wrong foe: used up for nothing
+        Assert.False(Left());
+        Smite();
+        Assert.False(Swing(evil, 1).Hit);                                                    // a miss uses it up too
+        Assert.False(Left());
+
+        s.Classic();
+        int classic = Swing(evil, 15).Damage!.Total;
+        Smite();
+        Assert.Equal(classic, Swing(evil, 15).Damage!.Total);
+    }
+
+    [DataFact]
+    public void AWardKeepsASummonedCreaturesTouchOffAndNauseatesAnEvilAttacker()
+    {
+        using var s = new Scene();
+        var imp = s.Foe(1.2f, 0);
+        imp.GoodEvil = 0;
+        imp.AssociateType = OpenWinter.Game.Society.AssociateService.Summoned;
+        AttackOutcome Swing(Creature a, Item? weapon, params int[] rolls) { s.Roll(rolls); return s.Combat.Resolve(s.Combat.Rules.Context(a, s.Pc, weapon, false, s.Combat.Dice)); }
+        s.Pc.Locals.Ints[CombatSystem.WardSummonedLocal] = NwRules.AlignEvil;
+        var o = Swing(imp, null, 20, 20, 2, 2, 2);
+        Assert.False(o.Hit);
+        Assert.Contains("Warded", o.Feedback);
+        var sword = s.Give(imp, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.True(Swing(imp, sword, 19, 2, 2, 2).Hit);                                     // a weapon gets through
+        imp.GoodEvil = 100;
+        Assert.True(Swing(imp, null, 19, 2, 2, 2).Hit);                                      // not of the warded alignment
+
+        s.Pc.Locals.Ints.Remove(CombatSystem.WardSummonedLocal);
+        s.Pc.Locals.Ints[CombatSystem.WardNauseaDcLocal] = 15;
+        Assert.True(Swing(imp, null, 19, 2, 2, 2).Hit);                                      // a good attacker makes no save
+        imp.GoodEvil = 0;
+        o = Swing(imp, null, 1, 3, 19, 2, 2, 2);                                             // the save fails: nauseated 3 rounds
+        Assert.False(o.Hit);
+        Assert.Contains("Nauseated", o.Feedback);
+        Assert.Contains(imp.Effects, e => e.Tag == CombatSystem.NauseatedTag);
+        Assert.True(Swing(imp, null, 19, 2, 2, 2).Hit);                                      // no second save while nauseated
+
+        s.Classic();
+        s.Pc.Locals.Ints[CombatSystem.WardSummonedLocal] = NwRules.AlignEvil;
+        Assert.True(Swing(imp, null, 19, 2, 2, 2).Hit);
+    }
+
+    [DataFact]
+    public void ANegativeLevelIsSavedAgainstADayLaterAndEachFailureTakesALevelForGood()
+    {
+        using var s = new Scene();
+        var nl = s.W.System<ForkNegativeLevelSystem>();
+        var foe = s.Foe(1.2f, 0);
+        foe.Classes.Add(new CreatureClass { Class = 4, Level = 5 });
+        Assert.Equal(2, nl.Give(foe, 2, 18, s.Pc));
+        Assert.Equal(2, nl.Pending(foe));
+        Assert.Equal(0, nl.SaveDue(foe));                                                    // not yet
+        s.W.Clock.AddHours(ForkNegativeLevelSystem.HoursToSave);
+        CreatureRules.MaxHitPoints(s.W, foe);
+        int hp = foe.BaseHitPoints;
+        s.Roll(1, 20);                                                                       // one fails, one is saved
+        Assert.Equal(1, nl.SaveDue(foe));
+        Assert.Equal(4, foe.TotalLevel);
+        Assert.Equal(hp - hp / 5, foe.BaseHitPoints);                                       // a hit die's worth
+        Assert.DoesNotContain(foe.Effects, e => e.Type == NwRules.EffectNegativeLevel);
+
+        // With no DC they simply go away after the day, on their own.
+        Assert.Equal(1, nl.Give(foe, 1, 0, s.Pc));
+        Assert.Contains(foe.Effects, e => e.Type == NwRules.EffectNegativeLevel);
+        s.W.Clock.AddHours(ForkNegativeLevelSystem.HoursToSave);
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);
+        Assert.DoesNotContain(foe.Effects, e => e.Type == NwRules.EffectNegativeLevel);
+        Assert.Equal(4, foe.TotalLevel);
+    }
 }

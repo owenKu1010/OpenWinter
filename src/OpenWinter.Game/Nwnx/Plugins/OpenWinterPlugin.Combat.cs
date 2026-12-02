@@ -64,6 +64,16 @@ public static partial class OpenWinterPlugin
     static void RiderOf(NwnxCall n) =>
         n.PushObject(n.PopObject<Creature>() is { } c && n.World.System<Combat.ForkMountSystem>().RiderOf(c) is { } r ? r.Id : GameObject.InvalidId);
 
+    /// <summary>NegativeLevel (push the target, the levels, the Fortitude DC, the creator; pops how many were given).</summary>
+    [NwnxFunc("OpenWinter", "NegativeLevel")]
+    static void NegativeLevel(NwnxCall n)
+    {
+        var creator = n.PopObject<GameObject>();
+        int dc = n.PopInt(), levels = n.PopInt();
+        var target = n.PopObject<GameObject>();
+        n.Push(target != null ? n.World.System<Combat.ForkNegativeLevelSystem>().Give(target, levels, dc, creator) : 0);
+    }
+
     /// <summary>Encase (push the creature, the hardness, the shell's hit points, the seconds, 0 = until broken; pops 1 done, 0 it can't).</summary>
     [NwnxFunc("OpenWinter", "Encase")]
     static void Encase(NwnxCall n)

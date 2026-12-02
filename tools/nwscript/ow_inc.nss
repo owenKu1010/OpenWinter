@@ -100,6 +100,12 @@ object OW_MountOf(object oRider);
 // The creature riding oMount, or OBJECT_INVALID.
 object OW_RiderOf(object oMount);
 
+// Gives oTarget nLevels negative levels from oCreator. 24 game hours later it makes a Fortitude save against nFortDc
+// for each: they go away either way, and each failure takes a level for good (a character's experience drops to the
+// middle of the level below; a monster loses a hit die). Restoration removes them before that. Kept in a saved game.
+// How many were given (0 immune or dead).
+int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator = OBJECT_SELF);
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -803,6 +809,16 @@ int OW_CarryDrop(object oCarried)
 {
     NWNXPushObject(oCarried);
     NWNXCall("NWNX_OpenWinter", "CarryDrop");
+    return NWNXPopInt();
+}
+
+int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator = OBJECT_SELF)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nLevels);
+    NWNXPushInt(nFortDc);
+    NWNXPushObject(oCreator);
+    NWNXCall("NWNX_OpenWinter", "NegativeLevel");
     return NWNXPopInt();
 }
 
