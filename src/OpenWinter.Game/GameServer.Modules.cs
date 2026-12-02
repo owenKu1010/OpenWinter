@@ -87,8 +87,8 @@ public sealed partial class GameServer
             foreach (var s in _sessions)
             {
                 if (s.Creature is not { } pc) continue;
-                foreach (var window in old.System<Players.NuiService>().Windows(pc).ToList())
-                    old.Output?.Notify("nui-close", pc, new { token = window.Token }, pc);
+                foreach (var owner in new[] { pc, s.PlayerCreature }.OfType<Creature>().Distinct())   // 接口 315
+                    old.System<Players.NuiService>().CloseAll(owner);
                 s.Send(new DialogMessage { Ended = true }.Write());
                 old.Output?.Notify("pause", pc, new { state = 0 }, pc);
                 old.Output?.Notify("cutscene", pc, new { enabled = false, leftClick = false }, pc);

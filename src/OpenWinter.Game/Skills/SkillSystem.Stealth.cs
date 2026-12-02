@@ -165,6 +165,7 @@ public sealed partial class SkillSystem
     public bool AlwaysPerceives(Creature observer, Creature target)
     {
         if (observer == target || observer.Player?.IsDM == true) return true;
+        if (Rules.ForkUnaware.Of(observer, target)) return false;   // 接口 287
         if (observer.Master == target.Id || target.Master == observer.Id) return true;
         if (observer.Master != GameObject.InvalidId && observer.Master == target.Master) return true;
         // Players see their party members (not measurable on nwserver; NPC factions are measured not to).

@@ -743,14 +743,36 @@ public static partial class CreatureRules
     /// <summary>The effect tag (TagEffect on EffectACIncrease) of an insight bonus to AC: the best one counts, and not while denied Dexterity.</summary>
     public const string InsightArmorTag = "OW_AC_INSIGHT";
 
-    /// <summary>The best insight bonus to AC from effects (<see cref="InsightArmorTag"/>) that applies against <paramref name="versus"/>.</summary>
-    public static int InsightArmor(World w, Creature c, GameObject? versus)
+    /// <summary>
+    /// A bonus for the next attack only (request 297): the effect tagged one of these on EffectACIncrease is removed
+    /// once an attack, of any kind, has met the bearer's AC. <see cref="NextArmorTag"/> counts as its own AC type;
+    /// <see cref="NextInsightTag"/> is an insight bonus that counts even while denied Dexterity and against touches.
+    /// </summary>
+    public const string NextArmorTag = "OW_AC_NEXT", NextInsightTag = "OW_AC_NEXT_INSIGHT";
+
+    /// <summary>The best insight bonus to AC from effects (<see cref="InsightArmorTag"/>, <see cref="NextInsightTag"/>) that applies against <paramref name="versus"/>.</summary>
+    public static int InsightArmor(World w, Creature c, GameObject? versus, bool deniedDex = false)
     {
         int best = 0;
         foreach (var e in Effects(c))
-            if (e.Type == NwRules.EffectAcIncrease && e.Tag == InsightArmorTag && EffectQueries.AppliesVersus(e, versus)) best = Math.Max(best, e.Ints[0]);
+            if (e.Type == NwRules.EffectAcIncrease && (e.Tag == NextInsightTag || !deniedDex && e.Tag == InsightArmorTag)
+                && EffectQueries.AppliesVersus(e, versus)) best = Math.Max(best, e.Ints[0]);
         return best;
     }
+
+    /// <summary>An attack by <paramref name="versus"/> has met this creature's AC: its next-attack bonuses are used up.</summary>
+    public static void UseUpNextArmor(World w, Creature c, GameObject? versus)
+    {
+        List<Effect>? used = null;
+        foreach (var e in c.Effects)
+            if ((e.Tag == NextArmorTag || e.Tag == NextInsightTag) && EffectQueries.AppliesVersus(e, versus)) (used ??= new()).Add(e);
+        if (used == null) return;
+        var links = used.Select(e => e.LinkId).Where(l => l.Length > 0).ToHashSet();
+        w.System<EffectSystem>().RemoveWhere(c, e => used.Contains(e) || links.Contains(e.LinkId));
+    }
+
+    /// <summary>An effect with this tag: the creature's natural armour doesn't count while it lasts (接口 305).</summary>
+    public const string NoNaturalArmorTag = "OW_NO_NATURAL_ARMOR";
 
     static ArmorClassParts ArmorClassCore(World w, Creature c, GameObject? versus, int damageType, bool helplessDex)
     {
@@ -784,7 +806,7 @@ public static partial class CreatureRules
             if (e.Ints[2] != 0 && e.Ints[2] != NwRules.AcVsDamageTypeAll && (e.Ints[2] & damageType) == 0) continue; // only versus some damage types
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
-            if (e.Type == NwRules.EffectAcIncrease && e.Tag == InsightArmorTag) continue;   // counted by the attack (InsightArmor)
+            if (e.Type == NwRules.EffectAcIncrease && e.Tag is InsightArmorTag or NextInsightTag) continue;   // counted by the attack (InsightArmor)
             int type = Math.Clamp(e.Ints[1], 0, 4);
             if (e.Type == NwRules.EffectAcDecrease)
             {
@@ -844,6 +866,7 @@ public static partial class CreatureRules
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
 
         p.Natural = natural + best[NwRules.AcNatural] + speedAc;
+        if (c.Effects.Any(e => e.Tag == NoNaturalArmorTag)) p.Natural = speedAc;
         if (pnpArmour)
         {
             // 同类型只取最高：护甲加值 = max(装备自带的基础+附魔, 其它护甲加值)，盾牌同理
@@ -1106,12 +1129,16 @@ public static partial class CreatureRules
     // ------------------------------------------------------------------ spell resistance, spell failure
 
     /// <summary>GetSpellResistance: best of effects, item properties and feats, less decreases.</summary>
-    public static int SpellResistance(World w, Creature c)
+    /// <param name="descriptors">Those of the spell asked about, for resistance that counts only against some (接口 288).</param>
+    public static int SpellResistance(World w, Creature c, int descriptors = 0)
     {
         int best = FamiliarStats.SpellResistance(w, c), dec = 0;
         foreach (var e in Effects(c))
         {
-            if (e.Type == NwRules.EffectSpellResistanceIncrease) best = Math.Max(best, e.Ints[0]);
+            if (e.Type == NwRules.EffectSpellResistanceIncrease)
+            {
+                if (ForkDescriptorResistance.Limit(e) is var limit && (limit == 0 || (limit & descriptors) != 0)) best = Math.Max(best, e.Ints[0]);
+            }
             else if (e.Type == NwRules.EffectSpellResistanceDecrease) dec += e.Ints[0];
         }
         foreach (var (_, _, p) in EquippedProperties(c))

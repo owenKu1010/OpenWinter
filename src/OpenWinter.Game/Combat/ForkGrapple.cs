@@ -45,6 +45,9 @@ public sealed partial class CombatSystem
         public GrappleOption Choice;
         public Vector3? MoveTo;
         public GrabOptions? Grab;
+        /// <summary>Who holds it with a field of force (<see cref="ForceGrapple"/>), with the grapple modifier of that hold.</summary>
+        public uint ForceBy = GameObject.InvalidId;
+        public int ForceBonus;
     }
 
     readonly Dictionary<uint, Grappler> _grapples = new();
@@ -69,7 +72,8 @@ public sealed partial class CombatSystem
     public bool InGrapple(Creature c) => _grapples.Count > 0 && _grapples.TryGetValue(c.Id, out var g) && g.Partners.Count > 0;
 
     /// <summary>Counts as grappling: in one, and not merely holding on with the limb that hit.</summary>
-    public bool IsGrappling(Creature c) => _grapples.Count > 0 && _grapples.TryGetValue(c.Id, out var g) && g.Partners.Count > 0 && g.Grab?.HoldOnly != true;
+    public bool IsGrappling(Creature c) => _grapples.Count > 0 && _grapples.TryGetValue(c.Id, out var g) && g.Partners.Count > 0
+        && (g.Grab?.HoldOnly != true || g.ForceBy != GameObject.InvalidId);
 
     public bool GrapplingWith(Creature c, GameObject other) => _grapples.Count > 0 && _grapples.TryGetValue(c.Id, out var g) && g.Partners.ContainsKey(other.Id);
 
@@ -189,6 +193,7 @@ public sealed partial class CombatSystem
     public string? GrappleRefusal(Creature c, Creature target, GrabOptions? grab = null)
     {
         if (c == target || target.Area == null || target.Area != c.Area || HitPoints.IsDead(target)) return "You can't do that to this target.";
+        if (ForceHolds(c, target)) return "You already hold it.";
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         if (InGrapple(c)) return "You are already grappling.";
         if (grab?.SmallerBy is { } by ? GrappleSize(target) + GrappleStep(target) > GrappleSize(c) + GrappleStep(c) - by : GrappleSize(target) > GrappleSize(c) + GrappleStep(c) + 1) return "The target is too large.";
@@ -198,7 +203,7 @@ public sealed partial class CombatSystem
         float room = GrappleRoom(c, target);
         if (_grapples.TryGetValue(target.Id, out var g))
             foreach (var (id, started) in g.Partners)
-                if (!started && _world.Get(id) is Creature other) room += GrappleRoom(other, target);
+                if (!started && id != g.ForceBy && _world.Get(id) is Creature other) room += GrappleRoom(other, target);
         return room > 4 ? "There is no room to grab the target." : null;
     }
 
@@ -213,7 +218,7 @@ public sealed partial class CombatSystem
     {
         var how = TakeScripted();
         if (!GrappleReplaced || GrappleRefusal(c, target, grab) is not null) return false;
-        bool joining = InGrapple(target), sure = joining || grab?.NoTouch == true || how?.NoTouch == true;
+        bool joining = Wrestled(target), sure = joining || grab?.NoTouch == true || how?.NoTouch == true;
         bool provokes = !joining && grab?.NoAoo != true && how?.NoAoo != true && !ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedGrapple) && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes && AttackOfOpportunity(target, c) is { Dealt: > 0 })
@@ -230,6 +235,7 @@ public sealed partial class CombatSystem
             bool touched = roll == 20 || roll != 1 && roll + bonus >= armor;
             if (touched && Rules.Concealment(a) is var pct and > 0 && Dice.Roll(100) <= pct) touched = false;
             ShowStrike(a, touched, roll, bonus, armor, swing);
+            CreatureRules.UseUpNextArmor(_world, target, c);
             if (!touched) { TellBoth(c, target, "Grapple: the touch misses."); return false; }
         }
         int my = GrappleBonus(c, foe: target) - penalty + (how?.Bonus ?? 0) + (grab == null ? 0 : grab.Bonus - HoldPenalty(c, grab));
@@ -366,6 +372,11 @@ public sealed partial class CombatSystem
             if (!_grapples.TryGetValue(x, out var g)) continue;
             g.Partners.Remove(y);
             if (g.PinnedBy == y) g.PinnedBy = GameObject.InvalidId;
+            if (g.ForceBy == y)
+            {
+                g.ForceBy = GameObject.InvalidId;
+                if (_world.Get(x) is Creature freed) ForgetForce(freed);
+            }
             if (g.Partners.Count > 0) continue;
             _grapples.Remove(x);
             if (_world.Get(x) is Creature c && c.Locals.Ints.Remove(GrappleSystem.PrcMarkLocal)) c.Locals.Ints.Remove(GrappleSystem.PrcLocal);
@@ -431,7 +442,7 @@ public sealed partial class CombatSystem
     /// <summary>A planned attack of a grappling creature: its choice instead (no off-hand attacks, no attacks of opportunity).</summary>
     bool TakeGrapple(Creature c, PlannedAttack planned, float swing)
     {
-        if (_grapples.Count == 0 || !_grapples.TryGetValue(c.Id, out var g) || g.Partners.Count == 0 || g.Grab?.HoldOnly == true) return false;
+        if (_grapples.Count == 0 || !_grapples.TryGetValue(c.Id, out var g) || !IsGrappling(c)) return false;
         _strikes.Remove(c.Id);
         if (planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId) return true;
         var s = State(c);
@@ -459,15 +470,21 @@ public sealed partial class CombatSystem
         if (foe == null) return;
         // Swallow Whole (request 231): what it grabbed, on its own first choice of the round.
         if (option == GrappleOption.Auto && pinner == null && first && g.Partners.GetValueOrDefault(foe.Id) && TrySwallow(c, foe, penalty)) return;
-        if (g.Grab?.HoldOnly == true) option = GrappleOption.Damage;
+        // A field of force is out of reach: all that can be done about it is to struggle free.
+        bool force = foe.Id == g.ForceBy || g.ForceBy != GameObject.InvalidId && option == GrappleOption.Move;
+        if (force) option = GrappleOption.Escape;
+        else if (g.Grab?.HoldOnly == true) option = GrappleOption.Damage;
         else if (pinner != null) option = GrappleOption.Escape;   // all a pinned creature can do
         else if (option == GrappleOption.Auto)
             option = !started ? GrappleOption.Escape
                 : !c.IsPC && !IsPinned(foe) && GrappleBonus(c, foe: foe) >= GrappleBonus(foe, resisting: true, foe: c) ? GrappleOption.Pin : GrappleOption.Damage;
         // Pinning someone leaves no hand for a weapon, for getting out of another's hold or for anyone else.
         if (Pinning(c) != null && option is GrappleOption.Attack or GrappleOption.Escape or GrappleOption.BreakPin or GrappleOption.DrawWeapon) option = GrappleOption.Damage;
-        State(c).SwingTarget = foe.Id;
-        State(c).LastSwingAt = _world.Time;
+        if (!force)
+        {
+            State(c).SwingTarget = foe.Id;
+            State(c).LastSwingAt = _world.Time;
+        }
         BeginHostility(c, foe);
         switch (option)
         {
@@ -496,7 +513,7 @@ public sealed partial class CombatSystem
     }
 
     bool GrappleCheck(Creature c, Creature foe, int penalty, int bonus, out int mine, out int theirs) =>
-        WinsOpposed(GrappleBonus(c, foe: foe) - penalty + bonus, GrappleBonus(foe, resisting: true, foe: c), out mine, out theirs);
+        WinsOpposed(GrappleBonus(c, foe: foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
 
     /// <summary>What it may strike with in a grapple: a light weapon in hand, a natural weapon, or a bare hand.</summary>
     Item? GrappleWeapon(Creature c)
@@ -599,7 +616,9 @@ public sealed partial class CombatSystem
         }
         // Everyone in it goes along, also those holding on to the ones it grapples.
         var all = new List<Creature>(others);
-        foreach (var o in others) foreach (var p in GrapplePartners(o)) if (p != c && !all.Contains(p)) all.Add(p);
+        foreach (var o in others) foreach (var p in GrapplePartners(o)) if (p != c && !all.Contains(p) && !ForceHolds(p, o)) all.Add(p);
+        foreach (var o in all)
+            if (!MayBeMoved(o, c, bonus: bonus - penalty)) return;
         bool moved = _world.System<GrappleSystem>().MoveTogether(c, all, to);
         ForkManeuvers.Tell(_world, c, moved ? "You drag your opponent along." : "You can't drag your opponent there.");
         if (moved && Vector2.Distance(new(c.Position.X, c.Position.Y), new(to.X, to.Y)) < 0.1f) g.MoveTo = null;
@@ -613,7 +632,7 @@ public sealed partial class CombatSystem
         bool won = true;
         foreach (var o in others)
         {
-            int their = GrappleBonus(o, resisting: true, foe: c), total = Dice.Roll(20) + their;
+            int their = Against(o, c), total = Dice.Roll(20) + their;
             best = Math.Max(best, total);
             if (mine < total || mine == total && modifier <= their) won = false;
         }
@@ -649,7 +668,7 @@ public sealed partial class CombatSystem
         int mine, theirs;
         if (PinnedBy(c) is { } pinner)
         {
-            if (!WinsOpposed(check, GrappleBonus(pinner, resisting: true, foe: c), out mine, out theirs)) { TellBoth(c, pinner, $"Grapple: still pinned ({mine} vs. {theirs})."); return false; }
+            if (!WinsOpposed(check, Against(pinner, c), out mine, out theirs)) { TellBoth(c, pinner, $"Grapple: still pinned ({mine} vs. {theirs})."); return false; }
             g.PinnedBy = GameObject.InvalidId;
             TellBoth(c, pinner, $"Grapple: the pin is broken ({mine} vs. {theirs}).");
             GrappleEscaped?.Invoke(pinner, c, true);
@@ -657,7 +676,7 @@ public sealed partial class CombatSystem
             return true;
         }
         var others = GrapplePartners(c).ToList();
-        bool won = others.Count == 1 ? WinsOpposed(check, GrappleBonus(others[0], resisting: true, foe: c), out mine, out theirs) : BeatsAll(c, check, others, out mine, out theirs);
+        bool won = others.Count == 1 ? WinsOpposed(check, Against(others[0], c), out mine, out theirs) : BeatsAll(c, check, others, out mine, out theirs);
         foreach (var o in others) ForkManeuvers.Tell(_world, o, won ? "Your opponent breaks free of your grapple." : $"Your opponent fails to break free ({mine} vs. {theirs}).");
         ForkManeuvers.Tell(_world, c, won ? $"You break free of the grapple ({mine} vs. {theirs})." : $"You fail to break free ({mine} vs. {theirs}).");
         if (won)
@@ -684,7 +703,7 @@ public sealed partial class CombatSystem
         foreach (var (id, g) in _grapples.ToList())
         {
             if (!_grapples.ContainsKey(id)) continue;
-            if (_world.Get(id) is not Creature c || c.IsDestroyed || HitPoints.IsDead(c) || c.Area == null || !GrappleReplaced)
+            if (_world.Get(id) is not Creature c || c.IsDestroyed || HitPoints.IsDead(c) || c.Area == null || !GrappleReplaced && g.ForceBy == GameObject.InvalidId)
             {
                 foreach (uint other in g.Partners.Keys.ToList()) Unlink(id, other, "dead");
                 _grapples.Remove(id);
@@ -692,14 +711,17 @@ public sealed partial class CombatSystem
                 continue;
             }
             if (g.PinnedBy != GameObject.InvalidId && _world.Time >= g.PinUntil) g.PinnedBy = GameObject.InvalidId;
+            if (g.ForceBy != GameObject.InvalidId) RememberForcePin(c, g);
             bool helpless = CombatVision.Helpless(c);
             foreach (var (other, started) in g.Partners.ToList())
             {
-                if (_world.Get(other) is not Creature o || o.IsDestroyed || HitPoints.IsDead(o) || o.Area != c.Area) { Unlink(id, other, "dead"); continue; }
+                bool afar = other == g.ForceBy;   // a field of force holds at any distance
+                if (_world.Get(other) is not Creature o || o.IsDestroyed || HitPoints.IsDead(o) || !afar && o.Area != c.Area) { Unlink(id, other, "dead"); continue; }
                 if (started && helpless) { Unlink(id, other, "release"); continue; }
+                if (afar || _grapples.GetValueOrDefault(other)?.ForceBy == id) continue;
                 if (Vector3.Distance(c.Position, o.Position) <= GrappleReach) continue;
                 // One that holds with a limb only walks where it likes and takes along what it holds.
-                if (started && g.Grab?.HoldOnly == true && _world.System<GrappleSystem>().Bring(o, c.Position)) continue;
+                if (started && g.Grab?.HoldOnly == true && MayBeMoved(o, c) && _world.System<GrappleSystem>().Bring(o, c.Position)) continue;
                 Unlink(id, other, "apart");
             }
             if (!_grapples.ContainsKey(id) || g.Partners.Count == 0 || _world.Time - g.LastAct < RoundSeconds || !CanAttack(c)) continue;

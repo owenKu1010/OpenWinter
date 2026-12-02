@@ -7,7 +7,7 @@ namespace OpenWinter.Game.Scripting.Functions;
 static class NuiFunctions
 {
     static NuiService Nui(Call c) => c.World.System<NuiService>();
-    static Creature? Pc(Call c, int i) => c.Obj<Creature>(i) is { IsPC: true } pc ? pc : null;
+    static Creature? Pc(Call c, int i) => c.Obj<Creature>(i) is { } pc && (pc.IsPC || pc.FamiliarController != null) ? pc : null;   // 接口 315
 
     [NwFunc("NuiCreate")]
     static object? Create(Call c) =>

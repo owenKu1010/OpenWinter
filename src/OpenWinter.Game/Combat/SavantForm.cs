@@ -160,7 +160,7 @@ public static class SavantForm
     {
         var way = new Vector2(c.Position.X - from.X, c.Position.Y - from.Y);
         if (way.LengthSquared() < 1e-4f) way = new Vector2(c.Position.X - caster.Position.X, c.Position.Y - caster.Position.Y);
-        if (way.LengthSquared() > 1e-4f)
+        if (way.LengthSquared() > 1e-4f && w.System<CombatSystem>().MayBeMoved(c, caster as Creature))
         {
             way = Vector2.Normalize(way) * 5 * FeetToMeters;
             for (int feet = 0; feet < MoveEarthFeet && Movement.StepTo(w, c, way); feet += 5) { }

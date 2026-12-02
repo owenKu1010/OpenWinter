@@ -101,6 +101,14 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c && Combat.ForkEncase.Encase(n.World, c, hardness, hp, seconds) ? 1 : 0);
     }
 
+    /// <summary>EncaseFlags (push the creature, the flags: 1 into the Ethereal Plane, 2 opaque; pops 1 set, 0 it has no shell). 接口 307.</summary>
+    [NwnxFunc("OpenWinter", "EncaseFlags")]
+    static void EncaseFlags(NwnxCall n)
+    {
+        int flags = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Combat.ForkEncase.SetFlags(c, flags) ? 1 : 0);
+    }
+
     /// <summary>EncaseBreak (push the creature; pops 1 its shell broke open, 0 it had none).</summary>
     [NwnxFunc("OpenWinter", "EncaseBreak")]
     static void EncaseBreak(NwnxCall n)
@@ -150,6 +158,24 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c
             ? n.World.System<CombatSystem>().MoveAttack(c, target, Point(before), Point(after))
             : CombatSystem.MoveAttackNoTarget);
+    }
+
+    /// <summary>SpendAction (push the creature, the TurnEconomy cost 1-6; pops 1 spent, 0 not there).</summary>
+    [NwnxFunc("OpenWinter", "SpendAction")]
+    static void SpendAction(NwnxCall n)
+    {
+        int cost = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && TurnEconomy.Spend(n.World, c, cost) ? 1 : 0);
+    }
+
+    /// <summary>MayBeMoved (push the target, the mover, telekinetic, bonus; pops 1 may be moved, 0 held).</summary>
+    [NwnxFunc("OpenWinter", "MayBeMoved")]
+    static void MayBeMoved(NwnxCall n)
+    {
+        int bonus = n.PopInt();
+        bool telekinetic = n.PopInt() != 0;
+        var mover = n.PopObject<GameObject>() as Creature;
+        n.Push(n.PopObject<Creature>() is not { } c || n.World.System<CombatSystem>().MayBeMoved(c, mover, telekinetic, bonus) ? 1 : 0);
     }
 
     /// <summary>ThrowMelee (push the thrower, the target; pops 1 hit, 2 missed, 0 classic, -1 no melee weapon, -2 too far, -3 no target).</summary>

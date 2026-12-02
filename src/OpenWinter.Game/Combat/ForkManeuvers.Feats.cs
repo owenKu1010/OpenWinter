@@ -112,13 +112,14 @@ public sealed partial class CombatSystem
             TellBoth(c, target, $"Awesome Blow: the target holds its ground (DC {o.Dealt}).");
             return false;
         }
+        if (!MayBeMoved(target, c)) return false;
         var way = Heading(c, target);
         int moved = 0;
         while (moved < 2 && Movement.StepTo(_world, target, way * Square)) moved++;
         if (moved < 2)
         {
-            var bump = new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(6) };
-            HitPoints.Damage(_world, target, c.Id, bump, 0, combat: true);
+            int crash = OpenWinter.Game.Rules.ForkGravity.FallHurt(target, Dice.Roll(6));
+            if (crash > 0) HitPoints.Damage(_world, target, c.Id, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = crash }, 0, combat: true);
         }
         if (!HitPoints.IsDead(target) && CanFall(target, c)) KnockProne(c, target);
         TellBoth(c, target, moved < 2 ? $"Awesome Blow: knocked {moved * 5} feet into something in the way." : "Awesome Blow: knocked 10 feet away.");
