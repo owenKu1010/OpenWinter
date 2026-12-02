@@ -551,7 +551,10 @@ public static class PrcSpellLists
             }
             var now = Known(w, c, cc.Class).ToList();
             // 其它 PRC 职业的已知法术完全由 PRC 的数组决定：整体替换，避免历史残留堆在书里。
-            for (int lvl = 0; lvl < 10; lvl++) cc.KnownSpells[lvl].Clear();
+            // 有 SpellKnownTable 的职业（诗人、术士等）是在升级界面里学的，学到的只在 cc.KnownSpells，
+            // PRC 的数组里没有：只能合并，整体替换会把整本书清空。
+            if (!Progression.ProgressionRules.HasKnownTable(w, cc.Class))
+                for (int lvl = 0; lvl < 10; lvl++) cc.KnownSpells[lvl].Clear();
             foreach (var (level, spell) in now)
                 if (level >= 0 && level <= 9 && !cc.KnownSpells[level].Contains(spell)) cc.KnownSpells[level].Add(spell);
         }

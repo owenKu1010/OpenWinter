@@ -201,6 +201,7 @@ public static partial class ProgressionRules
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
+        GreatAbilities.Gain(s, s.Feats.Except(c.Feats));
         PlanCastAdvance(w, c, s, ch, plan, cc);
         PlanSpells(w, c, s, ch, plan, cc, player);
         PlanExtraSpells(w, s, ch, plan, cc);
@@ -311,7 +312,7 @@ public static partial class ProgressionRules
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || NeverTaken(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
@@ -413,8 +414,11 @@ public static partial class ProgressionRules
                 // A player learns the row difference, whatever else it was granted. A creature levelled by its
                 // package fills up to the table's total (LevelUpHenchman from a blueprint with none known learns the
                 // whole row: parity suite package_spell_picks).
+                // A player who knows fewer than the table gave up to the level before (an earlier version emptied
+                // the list when the spellbook opened, and the save kept it empty) learns the missing ones as well.
+                int givenBefore = KnownCount(w, cls, knownLevel - 1, lvl);
                 int need = !fill
-                    ? KnownCount(w, cls, knownLevel, lvl) - KnownCount(w, cls, knownLevel - 1, lvl)
+                    ? KnownCount(w, cls, knownLevel, lvl) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
                     : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();

@@ -235,6 +235,7 @@ public sealed partial class World
     /// <summary>Runs an object's event script (the script named by one of its event fields).</summary>
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
+        EventContext.Keep(o, ctx);
         if (o is Area entered && !o.IsDestroyed)
         {
             entered.NoteEntryEvent(field, ctx);
@@ -284,7 +285,7 @@ public sealed partial class World
         {
             area.CreatureGrid.Update(c);
             NoteAILevel(c, EffectiveAILevel(c));
-            if (old == null) Rules.ForkBurrow.FromTable(this, c);
+            if (old == null) { Rules.ForkMonster.FromTable(this, c); Rules.ForkBurrow.FromTable(this, c); }
         }
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;

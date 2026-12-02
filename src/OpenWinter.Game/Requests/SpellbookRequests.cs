@@ -497,8 +497,12 @@ public static class SpellbookRequests
         }
         // The form's abilities are in the payload: a new form is a new book.
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
+        // Spell-like abilities come and go (a timed grant, ForkTempSpellLike) and get spent: the special abilities tab follows.
+        sb.Append("abil:");
+        foreach (var a in c.SpellAbilities) sb.Append(a.Spell).Append(a.Ready ? '+' : '-');
+        sb.Append(';');
         // What a cleric converts into follows alignment and the host's setting; the domain marks follow preparing.
-        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append('/').Append(c.DomainSlots.Count).Append(';');
+        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append(',').Append(w.PnpOff2).Append('/').Append(c.DomainSlots.Count).Append(';');
         // The stolen spells held (a new one, or one cast or lost, changes the book's stolen page).
         foreach (var h in ClassPanels.HeldStolen(w, c)) sb.Append("sth:").Append(h.Id).Append(';');
         // Sudden and Instant metamagic armed for the next spell, and their uses (the book's switches show them).

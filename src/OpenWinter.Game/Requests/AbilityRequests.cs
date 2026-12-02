@@ -47,6 +47,7 @@ public static class AbilityRequests
         (ModeDefensiveCast, -1, -1, true, "Defensive Casting"),
         (ModeDirtyFighting, CombatK.FeatDirtyFighting, -1, false, "Dirty Fighting"),
         (Rules.ForkRun.Mode, -1, -1, false, "Run"),
+        (Rules.ForkFlight.Mode, -1, -1, false, "Fly"),
     };
 
     /// <summary>Feats that turn a mode on and off instead of being used.</summary>
@@ -383,7 +384,9 @@ public static class AbilityRequests
         using var after = new Nwnx.NwnxEvent.AfterScope(ev);
         ActionQueues.Clear(r.World, r.Player);
         // On the action queue, so the player's next order (or a script's ClearAllActions) ends the fight.
-        r.Player.Actions.Add(new AttackAction { Target = t.Id });
+        // Flying by the Fly mode, an attack on a creature far enough below is a dive (which queues the attack itself).
+        if (!(t is Creature prey && Rules.ForkFlight.DiveOnAttack(r.World, r.Player, prey)))
+            r.Player.Actions.Add(new AttackAction { Target = t.Id });
         r.World.System<CombatSystem>().Attack(r.Player, t);
     }
 
@@ -398,6 +401,7 @@ public static class AbilityRequests
             return false;
         if (mode is ModeStealth or ModeDetect) return w.System<SkillSystem>().SetActionMode(c, mode, on);
         if (mode == Rules.ForkRun.Mode) return Rules.ForkRun.Set(w, c, on);
+        if (mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.SetMode(w, c, on);
         var def = Modes.FirstOrDefault(m => m.Mode == mode && m.Name != null);
         if (def.Name == null) return false;
         if (on && !Qualifies(w, c, def)) return false;
@@ -590,7 +594,7 @@ public static class AbilityRequests
             // scene rulesfollowpc), not Hide's.
             else if (m.Mode is ModeParry or ModeStealth or ModeDetect)
                 icon = Lower(skills.Get(m.Mode == ModeParry ? SkillIds.Parry : m.Mode == ModeStealth ? SkillIds.MoveSilently : SkillIds.Search, "Icon"));
-            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, _ => c.ActionModes.Contains(m.Mode) };
+            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
             list.Add(new { mode = m.Mode, name, icon, on, feat = m.Feat, combat = CombatModes.Contains(m.Mode) });
         }
         return list;
@@ -752,6 +756,7 @@ public static class AbilityRequests
     static bool Qualifies(World w, Creature c, (int Mode, int Feat, int Skill, bool Caster, string Name) m)
     {
         if (m.Mode == Rules.ForkRun.Mode && !Rules.ForkRaceGaps.Tabletop(w)) return false;   // running: tabletop rules only
+        if (m.Mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.HasMode(w, c);         // flying: a fly speed, tabletop rules
         if (m.Feat >= 0 && !CreatureRules.OwnsFeat(w, c, m.Feat)) return false;
         if (m.Skill >= 0 && !CreatureRules.HasSkill(w, c, m.Skill)) return false;
         if (m.Caster && !c.Classes.Any(cl => cl.Level > 0 && CreatureRules.IsSpellCaster(w, cl.Class))) return false;
@@ -929,6 +934,8 @@ public sealed class AbilitiesFeed : IWorldSystem
         foreach (var id in _sent.Keys.ToList())
         {
             if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            // Spells lost to an earlier version are offered again once the player's interface is up.
+            Progression.SpellRelearn.Offer(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

@@ -194,9 +194,9 @@ public static partial class CreatureRules
     }
 
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
-    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell)
+    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0)
     {
-        if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus);
+        if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus, extra: bonus);
         var resonance = Resonance(w, c, spell, versus);
         if (resonance is { Immune: true })
         {
@@ -205,7 +205,7 @@ public static partial class CreatureRules
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
         int extra = SpellSaveBonus(w, c, spell, versus, save) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
-            + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell));
+            + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus;
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         int result = RollSave(w, target, save, dc, saveType, versus, extra: extra);
         if (result == SaveSucceeded) Combat.ForkPsiClassRules.Withstood(w, c, save, dc, versus, spell);

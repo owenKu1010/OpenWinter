@@ -12,7 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// 5 or more and it falls to the ground below, 1d6 for every 10 feet (at least 1d6, at most 20d6). Damage taken while
 /// climbing asks for a check at once, and any fail is a fall. While climbing it loses its Dexterity bonus to AC and its
 /// shield's. Classic rules leave rock faces to the races with a climb speed. Not restored: catching a falling companion.
-/// Gravity (G1's ForkGravity, request 168) adds to the DC through <see cref="GravityDc"/> once it is merged.
+/// Gravity (G1's ForkGravity) adds to the DC through <see cref="GravityDc"/> and sets the fall's die (d10 heavy, d4 light;
+/// with none there is no fall).
 /// </summary>
 public static class ForkClimb
 {
@@ -22,8 +23,8 @@ public static class ForkClimb
     const int Bludgeoning = 1;
 
     public static Func<int> Dice = () => Random.Shared.Next(20) + 1;
-    /// <summary>What gravity adds to a climb's DC (+2 heavy, -2 light); the hook for ForkGravity, 0 until it is merged.</summary>
-    public static Func<World, Creature, int> GravityDc = (_, _) => 0;
+    /// <summary>What gravity adds to a climb's DC (+2 heavy, -2 light, where the skill doesn't carry it already).</summary>
+    public static Func<World, Creature, int> GravityDc = ForkGravity.ClimbDc;
 
     /// <summary>A player who may climb rock faces by the Climb skill: tabletop rules, no climb speed of its own.</summary>
     public static bool BySkill(World w, Creature c) =>
@@ -97,19 +98,20 @@ public static class ForkClimb
         if (dc == NoHolds || Dice() + Bonus(w, c) < dc) Fall(w, c);
     }
 
-    /// <summary>Falls off the rock face to the nearest ground: 1d6 for each 10 feet, at least 1d6.</summary>
+    /// <summary>Falls off the rock face to the nearest ground: 1d6 for each 10 feet, at least 1d6 (the die is gravity's, <see cref="ForkGravity.FallDie"/>).</summary>
     public static void Fall(World w, Creature c)
     {
         c.Locals.Ints.Remove(PassLocal);
         c.Locals.Ints.Remove(RoundLocal);
+        if (ForkGravity.Of(w, c) == Gravity.None) return;               // nothing pulls it down: it lets go and floats
         if (c.Area?.Walkmesh is not { } walk || walk.NearestWalkable(c.Position) is not { } ground) return;
         float feet = Math.Max(0f, c.Position.Z - ground.Z) / CreatureRules.FeetToMeters;
         c.Position = ground;
         c.Area.CreatureGrid.Update(c);
         w.MarkChanged(c);
         w.Output?.SendMessage(c, "You lose your hold and fall!");
-        int dice = Math.Clamp((int)(feet / 10f), 1, MaxFallDice), damage = 0;
-        for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, 7);
+        int dice = Math.Clamp((int)(feet / 10f), 1, MaxFallDice), damage = 0, die = ForkGravity.FallDie(w, c);
+        for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, die + 1);
         HitPoints.Damage(w, c, GameObject.InvalidId, new Dictionary<int, int> { [Bludgeoning] = damage }, 0, ignoreReductions: true);
     }
 }
