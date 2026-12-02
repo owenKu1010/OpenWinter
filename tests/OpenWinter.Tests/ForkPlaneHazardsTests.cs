@@ -222,4 +222,28 @@ public class ForkPlaneHazardsTests
 
         Assert.False(ForkPlanePortals.Use(w, new Placeable(), c));                    // a plain placeable is no portal
     }
+
+    /// <summary>Request 266: a player clicking a portal set by locals alone (no OnUsed, no dialogue) goes through.</summary>
+    [DataFact]
+    public void ClickingAPortalWithoutAScriptUsesIt()
+    {
+        var w = Make();
+        var here = Add(w, "outlands");
+        var baator = Add(w, "baator");
+        var gate = new Waypoint { Tag = "AVERNUS_GATE" };
+        gate.Locals.Ints[ForkPlanes.EntryLocal] = 1;
+        w.Register(gate);
+        w.AddToArea(gate, baator, new Vector3(9, 9, 0), 0);
+        var door = new Placeable { Tag = "PORTAL", Useable = true };
+        door.Locals.Strings[ForkPlanePortals.PortalLocal] = "baator";
+        door.Locals.Strings[ForkPlanePortals.ToLocal] = "AVERNUS_GATE";
+        w.Register(door);
+        w.AddToArea(door, here, new Vector3(2, 2, 0), 0);
+        var c = Put(w, here);
+
+        Assert.Equal(OpenWinter.Game.ActionStatus.Done,
+            new OpenWinter.Game.Conversations.InteractAction { Target = door.Id, Clicked = true }.Step(w, c, 0.1f));
+        Assert.Same(baator, c.Area);
+        Assert.Equal(new Vector3(9, 9, 0), c.Position);
+    }
 }

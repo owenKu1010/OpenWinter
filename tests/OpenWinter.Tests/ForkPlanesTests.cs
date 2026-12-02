@@ -247,7 +247,7 @@ public class ForkPlanesTests
         Assert.Empty(w.System<ForkPlaneSystem>().Encounters.TablesOf(sigil));
         Assert.DoesNotContain(ForkPlanes.Entries(w, "outlands"), e => e.Area == sigil);       // plane shift never lands in Sigil
         var doors = sigil.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
-        Assert.Equal(22, doors.Count);
+        Assert.Equal(23, doors.Count);                                   // 22, and the inn's door G8 added later
         Assert.Equal(20, doors.Count(d => d.Locals.Strings.ContainsKey(ForkPlanePortals.KeyLocal)));
         Assert.Equal(2, sigil.Objects.OfType<Store>().Count());
         var toOutlands = Assert.Single(doors, d => d.Locals.Strings.GetValueOrDefault(ForkPlanePortals.AreaLocal) == "owp_outlands");
