@@ -133,6 +133,8 @@ public partial class MenuStage : Node3D
             var area = AreaView.Build(plan.Area, content, out var env, out var sun);
             space.AddChild(area);
             // A filmic grade for the title screen: a little darker, richer contrast, softer colour.
+            env.SetMeta(Preferences.GraphicsApply.OwnGradeMeta, true);
+            Preferences.GraphicsApply.Reapply(env, sun);
             env.TonemapMode = Godot.Environment.ToneMapper.Aces;
             env.AdjustmentEnabled = true;
             bool night = plan.Area.IsNight;

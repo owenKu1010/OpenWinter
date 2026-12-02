@@ -45,6 +45,8 @@ public partial class ClassicCharGen
                     _n.PortraitId = -1;
                     _n.Portrait = "";
                     _n.SoundSet = DefaultSoundSet();
+                    if (_n.BodyParts.Length > 0) _n.BodyParts[0] = 1;
+                    RaceLooks();
                 }
                 SetHelp(A.Tlk(title), A.Tlk(text));
                 RefreshScreen?.Invoke();
@@ -69,8 +71,10 @@ public partial class ClassicCharGen
                 _n.PortraitId = -1;
                 _n.Portrait = "";
                 _n.BodyParts[0] = 1;
+                _n.Wings = _n.Tail = 0;
+                RaceLooks();
             }
-            if (Model!.Races.GetValueOrDefault(race) is { } r) SetHelp(r.Str("plural") is { Length: > 0 } pl ? pl : r.Name, r.Description);
+            if (Model!.Races.GetValueOrDefault(race) is { } r) SetHelp(r.Str("plural") is { Length: > 0 } pl ? pl : r.Name, RestoredLine(r) + r.Description);
             foreach (var (id, b) in rows) b.Selected = id == _n.Race;
         }
         // racialtypes row order (c05: Dwarf, Elf, Gnome, Halfling, Half-Elf, Half-Orc, Human).
@@ -88,6 +92,14 @@ public partial class ClassicCharGen
         Select(_n.Race);
         if (list != null && rows.Keys.ToList().IndexOf(_n.Race) is int idx and >= 0) list.Reveal(idx);
     }
+
+    /// <summary>The help text's first line for a class or race tagged as restored to its 3.5 book (the modern lists show a gold tag).</summary>
+    static string RestoredLine(ChargenEntry e) => e.Int("restored") switch
+    {
+        >= 2 => "【" + UiLanguage.T("Fully restored") + "】\n\n",
+        1 => "【" + UiLanguage.T("Mostly restored") + "】\n\n",
+        _ => "",
+    };
 
     // ------------------------------------------------------------------ portrait
 
@@ -151,7 +163,7 @@ public partial class ClassicCharGen
         void Select(int cls, bool describe)
         {
             selected = cls;
-            if (describe && Model.Classes.GetValueOrDefault(cls) is { } c) SetHelp(c.Name, c.Description);
+            if (describe && Model.Classes.GetValueOrDefault(cls) is { } c) SetHelp(c.Name, RestoredLine(c) + c.Description);
             foreach (var (id, b) in buttons) b.Selected = id == cls;
             // A class that can't be taken can be read about, but OK stays greyed (c13).
             Enable("OkButton", Available(cls));
@@ -399,7 +411,13 @@ public partial class ClassicCharGen
         {
             if (selected < 0) return;
             ChoosePackage(selected);
-            _afterAuto = () => Taken(MainStep.Packages);
+            // A package says nothing about languages: those are asked for all the same.
+            _afterAuto = () =>
+            {
+                if (!StepWanted(LevelStep.Languages) || _n.Level.Languages.Count == _plan?.LanguageSlots) { Taken(MainStep.Packages); return; }
+                LanguagesOnly = true;
+                OpenStep(LevelStep.Languages);
+            };
             Recommend("all");
         });
         // Configure Packages walks through the choices, the package's as the starting point (c24).

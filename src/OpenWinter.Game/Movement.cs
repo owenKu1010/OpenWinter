@@ -20,7 +20,7 @@ public static class Movement
     /// <summary>
     /// The speed a creature moves at now (m/s): its creaturespeed.2da rate times the effects' factor
     /// (CreatureRules.MovementSpeedFactor), times swimming's and the race's own (CreatureRules.RaceSpeedFactor). Slowed creatures can't run (measured: a slowed runner moves at a
-    /// quarter of its run speed); nor can EffectForceWalk or dazed ones, nor ones that asked to walk.
+    /// quarter of its run speed); nor can EffectForceWalk or dazed ones, nor ones that asked to walk, nor (tabletop rules) fatigued ones.
     /// <para>Movement stages (ruleset MOVEMENT_STAGE_PENALTY_*): stealth mode costs one, detect mode one more (not with
     /// Keen Sense), a player's load one (encumbered) or two (overloaded), and they add up. Stage 0 runs, stage 1 walks
     /// and each further stage halves the walk, with no rounding: a player runs at 4, encumbered or in stealth walks at 2,
@@ -32,22 +32,26 @@ public static class Movement
     {
         float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * (Rules.CreatureRules.IsBurrowing(c)
             ? Rules.CreatureRules.BurrowSpeedFactor(world, c)
-            : Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
-        bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
+            : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.ClimbSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c) * Rules.ForkRun.SpeedFactor(world, c) * Rules.ForkPsionics.SpeedOfThoughtFactor(world, c));
+        bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed)
+            || Rules.ForkRunGate.Walks(world, c);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;
         float speed = (stage == 0 ? c.RunRate : c.WalkRate * MathF.Pow(0.5f, stage - 1)) * factor;
         // A walking speed cap (NWNX_Creature_SetWalkRateCap) holds walking creatures to it whatever their speed effects.
         if (walking && c.Overrides?.WalkRateCap is float cap) speed = MathF.Min(speed, cap);
         // After a 5-foot step a fighter moves no further that round.
-        if (rooted && Combat.FiveFootStep.Rooted(world, c)) return 0;
+        if (rooted && (Combat.FiveFootStep.Rooted(world, c) || Combat.CombatSystem.GrappleRoots(world, c))) return 0;
         return speed;
     }
 
     public static void Step(World world, Creature c, float dt)
     {
         if (c.Area == null) return;
-        if (Rules.CreatureRules.StepAltitude(c, dt)) world.MarkChanged(c);
+        // Held by a gate (World.ActGates): it stays where it is and keeps its path.
+        if (world.ActGates.Holds(c)) return;
+        using var acting = world.Acting(c);
+        if (Rules.CreatureRules.StepAltitude(c, dt, world)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
             if (!c.IsDead && c.Commandable && world.Time <= c.DriveExpires && c.Actions.Count == 0)
@@ -84,11 +88,17 @@ public static class Movement
                     c.MoveBlockedBy = door.Id;
                     Stop(c);
                 }
+                else if (Rules.ForkWards.Barring(world, c, c.Position + new Vector3(step, 0)) is { } ward)
+                {
+                    // A ward it may not enter (Rules.ForkWards; PnP only): the move fails as blocked.
+                    c.MoveBlockedBy = ward.Id;
+                    Stop(c);
+                }
                 else if (TryMove(world, c, step) is { } p)
                 {
                     var to = length >= dist ? new Vector3(goal.X, goal.Y, p.Z) : p;
                     var blocking = PersonalSpace.Step(world, c, to);
-                    if (blocking is { IsPC: true } && !c.IsPC)
+                    if (blocking is { HasPlayer: true } && !c.HasPlayer)
                     {
                         // Nobody pushes a player, and the original's creatures went round one that came their way
                         // (summondoor): plan again round where she is now rather than give the move up.
@@ -143,6 +153,7 @@ public static class Movement
         if (!moved && c.Mode != MovementMode.Stand) c.IdleStance = !c.InCombat;
         if (moved) c.LastWalkAt = world.Time;
         if (moved) Nwnx.NwnxMovement.Moved(world, c);
+        if (moved) Rules.ForkRun.Moved(world, c, dt, walking);
         var mode = !moved ? MovementMode.Stand : c.MoveBackward ? MovementMode.Backward : walking ? MovementMode.Walk : MovementMode.Run;
         if (moved || before != c.Speed || mode != c.Mode)
         {
@@ -201,7 +212,7 @@ public static class Movement
     {
         if (c.Area == null) return false;
         var ground = Rules.CreatureRules.GroundFor(world, c);
-        float maxStep = Rules.CreatureRules.LedgeStep(c, MaxStep);
+        float maxStep = Rules.CreatureRules.LedgeStep(world, c, MaxStep);
         var end = c.Position + new Vector3(step, 0);
         if (ground.ClosedDoorBetween(c.Position, end, maxStep) != 0 || ground.Trace(c.Position, end, maxStep) < 0.999f) return false;
         if (Unblocked(world, c, TryMove(world, c, step)) is not { } p) return false;
@@ -219,15 +230,15 @@ public static class Movement
         float maxStep = Rules.CreatureRules.IsFlying(c) ? Rules.CreatureRules.FlyStep : MaxStep;
         var end = c.Position + new Vector3(step, 0);
         return ground.ClosedDoorBetween(c.Position, end, maxStep) == 0 && ground.Trace(c.Position, end, maxStep) >= 0.999f
-            && TryMove(world, c, step) is { } p && PersonalSpace.Free(world, c.Area, c, p.X, p.Y, p.Z);
+            && TryMove(world, c, step) is { } p && Rules.ForkWards.Barring(world, c, p) == null && PersonalSpace.Free(world, c.Area, c, p.X, p.Y, p.Z);
     }
 
     /// <summary>The step, unless a creature is in the way (idle ones are pushed aside).</summary>
     static Vector3? Unblocked(World world, Creature c, Vector3? next) =>
-        next is { } p && PersonalSpace.Step(world, c, p) == null ? p : null;
+        next is { } p && Rules.ForkWards.Barring(world, c, p) == null && PersonalSpace.Step(world, c, p) == null ? p : null;
 
     static Vector3? TryMove(World world, Creature c, Vector2 step) =>
-        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.LedgeStep(c, MaxStep));
+        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.LedgeStep(world, c, MaxStep));
 
     /// <summary>
     /// Where a step from <paramref name="from"/> lands on the ground, or null where the walkmesh doesn't let a creature

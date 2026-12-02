@@ -11,12 +11,18 @@ public enum Upscaler { Bilinear, Fsr1, Fsr2 }
 public enum Msaa { Off, X2, X4, X8 }
 public enum PostAntiAlias { Off, Fxaa, Smaa, Taa }
 public enum ShadowQuality { Off, Low, Medium, High, Ultra }
+/// <summary>Original: the look measured on the original. Enhanced: OpenWinter's own additions on top (each can be turned off).</summary>
+public enum VisualStyle { Original, Enhanced }
+public enum WaterQuality { Original, Simple, Full, Reflections }
+public enum LightShadowQuality { Off, Low, Medium, High }
+public enum AirQuality { Off, Low, High }
+public enum GrassQuality { Original, Low, Medium, High }
 public enum TextureFiltering { Bilinear, Aniso2, Aniso4, Aniso8, Aniso16 }
 
 /// <summary>Everything the player can change in Options, persisted as user://settings.json.</summary>
 public sealed class GameSettings
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public int Version { get; set; } = CurrentVersion;
     public GraphicsSettings Graphics { get; set; } = new();
     public AudioSettings Audio { get; set; } = new();
@@ -54,6 +60,8 @@ public sealed class GameSettings
     /// <summary>Fills missing sections and clamps every value into range.</summary>
     public void Normalize()
     {
+        // Version 2: the armour and shield bonus fix is on by default, and goes on once for settings saved before.
+        if (Version < 2 && Gameplay != null) Gameplay.PnpArmorBonus = true;
         Version = CurrentVersion;
         Graphics ??= new();
         Audio ??= new();
@@ -92,6 +100,24 @@ public sealed class GraphicsSettings
     public TextureFiltering TextureFiltering { get; set; } = TextureFiltering.Aniso8;
     public bool Ssao { get; set; } = true;
     public bool Glow { get; set; } = true;
+    /// <summary>Whether the enhanced style's options (<see cref="Water"/>, <see cref="LightShadows"/> and the softer light) are used.</summary>
+    public VisualStyle Style { get; set; } = VisualStyle.Original;
+    /// <summary>Enhanced style: how water is drawn.</summary>
+    public WaterQuality Water { get; set; } = WaterQuality.Reflections;
+    /// <summary>Enhanced style: how many torches, braziers and lamps near the player cast shadows.</summary>
+    public LightShadowQuality LightShadows { get; set; } = LightShadowQuality.Medium;
+    /// <summary>Enhanced style: light that shows in the air (volumetric fog).</summary>
+    public AirQuality Air { get; set; } = AirQuality.Low;
+    /// <summary>Enhanced style: how grass is drawn (shading and bending at Low; thicker and seen further above it).</summary>
+    public GrassQuality Grass { get; set; } = GrassQuality.Medium;
+    /// <summary>Enhanced style: a slight colour grade and darker corners.</summary>
+    public bool ColourGrade { get; set; } = true;
+    /// <summary>Enhanced style: rain splashes, softly landing snow and lightning that casts shadows.</summary>
+    public bool WeatherDetail { get; set; } = true;
+    /// <summary>Enhanced style: dawn and dusk skies fade into each other, and stars come out at night.</summary>
+    public bool SkyDetail { get; set; } = true;
+    /// <summary>Enhanced style: smoke, fire and mist fade out where they meet the ground and walls.</summary>
+    public bool SoftParticles { get; set; } = true;
     /// <summary>Cut a hole through walls and roofs between the camera and the player (the original's keyholing, on by default).</summary>
     public bool Keyholing { get; set; } = true;
     /// <summary>Exposure multiplier (0.5 - 1.5).</summary>
@@ -100,6 +126,28 @@ public sealed class GraphicsSettings
     public float Gamma { get; set; } = 2.2f;
 
     public static readonly int[] FrameCaps = { 0, 30, 60, 75, 90, 120, 144, 165, 240 };
+
+    /// <summary>Shadow-casting lights near the player (0: none), by style and quality.</summary>
+    [JsonIgnore]
+    public int ShadowedLights => Style != VisualStyle.Enhanced || Shadows == ShadowQuality.Off ? 0
+        : LightShadows switch { LightShadowQuality.Low => 2, LightShadowQuality.Medium => 4, LightShadowQuality.High => 8, _ => 0 };
+
+    /// <summary>How water is drawn, by style and quality.</summary>
+    [JsonIgnore]
+    public WaterQuality EffectiveWater => Style == VisualStyle.Enhanced ? Water : WaterQuality.Original;
+
+    [JsonIgnore]
+    public AirQuality EffectiveAir => Style == VisualStyle.Enhanced ? Air : AirQuality.Off;
+    [JsonIgnore]
+    public GrassQuality EffectiveGrass => Style == VisualStyle.Enhanced ? Grass : GrassQuality.Original;
+    [JsonIgnore]
+    public bool Graded => Style == VisualStyle.Enhanced && ColourGrade;
+    [JsonIgnore]
+    public bool DetailedWeather => Style == VisualStyle.Enhanced && WeatherDetail;
+    [JsonIgnore]
+    public bool DetailedSky => Style == VisualStyle.Enhanced && SkyDetail;
+    [JsonIgnore]
+    public bool SoftEdges => Style == VisualStyle.Enhanced && SoftParticles;
 
     internal void Normalize()
     {
@@ -116,6 +164,11 @@ public sealed class GraphicsSettings
         if (!Enum.IsDefined(Msaa)) Msaa = Msaa.X2;
         if (!Enum.IsDefined(PostAntiAlias)) PostAntiAlias = PostAntiAlias.Off;
         if (!Enum.IsDefined(Shadows)) Shadows = ShadowQuality.High;
+        if (!Enum.IsDefined(Style)) Style = VisualStyle.Original;
+        if (!Enum.IsDefined(Water)) Water = WaterQuality.Reflections;
+        if (!Enum.IsDefined(Air)) Air = AirQuality.Low;
+        if (!Enum.IsDefined(Grass)) Grass = GrassQuality.Medium;
+        if (!Enum.IsDefined(LightShadows)) LightShadows = LightShadowQuality.Medium;
         if (!Enum.IsDefined(TextureFiltering)) TextureFiltering = TextureFiltering.Aniso8;
     }
 
@@ -128,6 +181,15 @@ public sealed class GraphicsSettings
         PostAntiAlias = level == 0 ? PostAntiAlias.Fxaa : PostAntiAlias.Off;
         Ssao = level >= 2;
         Glow = level >= 1;
+        // What the enhanced style uses when it is on; the presets don't choose the style.
+        Water = level switch { 0 => WaterQuality.Original, 1 => WaterQuality.Simple, _ => WaterQuality.Reflections };
+        LightShadows = level switch { 0 => LightShadowQuality.Off, 1 => LightShadowQuality.Low, 2 => LightShadowQuality.Medium, _ => LightShadowQuality.High };
+        Air = level switch { 0 or 1 => AirQuality.Off, 2 => AirQuality.Low, _ => AirQuality.High };
+        Grass = level switch { 0 => GrassQuality.Original, 1 => GrassQuality.Low, 2 => GrassQuality.Medium, _ => GrassQuality.High };
+        ColourGrade = level >= 1;
+        WeatherDetail = level >= 1;
+        SkyDetail = level >= 1;
+        SoftParticles = level >= 1;
         TextureFiltering = level switch { 0 => TextureFiltering.Aniso2, 1 => TextureFiltering.Aniso4, 2 => TextureFiltering.Aniso8, _ => TextureFiltering.Aniso16 };
         RenderScale = level == 0 ? 0.77f : 1f;
     }
@@ -205,6 +267,13 @@ public sealed class InterfaceSettings
 {
     /// <summary>Interface scale (0 = automatic from the window height).</summary>
     public float UiScale { get; set; }
+    /// <summary>Scales the text only, not the layout (0.8-1.5).</summary>
+    public float FontScale { get; set; } = 1f;
+    public const int MaxFavoriteClasses = 8;
+    /// <summary>The classes starred on the class step, in the order they were starred.</summary>
+    public List<int> FavoriteClasses { get; set; } = new();
+    /// <summary>The spells ("s:123") and maneuvers ("m:45") the player put away from the lists (see HiddenSpells).</summary>
+    public List<string> HiddenSpells { get; set; } = new();
     public bool Glass { get; set; } = true;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
@@ -218,6 +287,8 @@ public sealed class InterfaceSettings
     public bool QuickbarKeyLabels { get; set; } = true;
     /// <summary>快捷施法窗口里在每个法术图标下方显示法术名。</summary>
     public bool QuickCastNames { get; set; } = true;
+    /// <summary>Close the quick cast window by itself after casting a spell or a quick buff.</summary>
+    public bool QuickCastAutoClose { get; set; } = true;
     /// <summary>快捷施法窗口的缩放倍率（0.6-1.6），作用在基准尺寸上。</summary>
     public float QuickCastScale { get; set; } = 1f;
     /// <summary>快捷施法的悬浮提示：0 = 完整法术卡，1 = 只显示法术名，2 = 不显示。</summary>
@@ -245,6 +316,8 @@ public sealed class InterfaceSettings
     public bool AutoCheckUpdates { get; set; } = true;
     /// <summary>The release the start-up prompt last asked about, so it asks once per version.</summary>
     public string LastPromptedUpdate { get; set; } = "";
+    /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
+    public bool HideAssetPackPrompt { get; set; }
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
@@ -263,11 +336,6 @@ public sealed class InterfaceSettings
     /// 开：专长表变干净、存档变小；关：不动旧专长。
     /// </summary>
     public bool ArchvFeatCleanup { get; set; } = true;
-
-    /// <summary>
-    /// 清理旧引擎的武术数据：招式专长去重 + 删掉已不存在于原生法术书的残留专长。
-    /// </summary>
-    public bool ManeuverFeatCleanup { get; set; } = true;
     /// <summary>The classic chat window's menu (right-click its bar): split into two windows side by side (server messages, combat and dice rolls in the right one).</summary>
     public bool ChatSplit { get; set; }
     /// <summary>Lines shown by the classic chat window (the left one when split) and by the right one when split; 0 leaves just the bar (the original saves both heights).</summary>
@@ -281,6 +349,9 @@ public sealed class InterfaceSettings
         ChatLines = Math.Clamp(ChatLines, 0, 60);
         ChatSecondaryLines = Math.Clamp(ChatSecondaryLines, 0, 60);
         ChatExcluded ??= new();
+        FontScale = float.IsNaN(FontScale) || FontScale <= 0 ? 1f : Math.Clamp(FontScale, 0.8f, 1.5f);
+        HiddenSpells = (HiddenSpells ?? new()).Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
+        FavoriteClasses = (FavoriteClasses ?? new()).Distinct().Take(MaxFavoriteClasses).ToList();
         UiScale = UiScale <= 0 || float.IsNaN(UiScale) ? 0 : Math.Clamp(UiScale, 0.75f, 2f);
         ChatFontSize = Math.Clamp(ChatFontSize, 11, 24);
         OverheadTextSize = OverheadTextSize <= 0 ? 16 : Math.Clamp(OverheadTextSize, 11, 30);
@@ -337,23 +408,36 @@ public sealed class GameplaySettings
     /// <summary>The rules a new single-player or hosted game starts with, chosen on the character selection screen:
     /// false = the tabletop (PnP) rules, true = the classic rules.</summary>
     public bool ClassicRules { get; set; }
+    /// <summary>Turn-based combat (unfinished: the scheduling core only, nothing in the game uses it yet). Off by default; a module that sets
+    /// OW_TURN_BASED itself decides, and it does nothing under the classic rules.</summary>
+    public bool TurnBased { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
-    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
-    public bool PnpArmorBonus { get; set; }
-    /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
-    public bool PnpFamiliars { get; set; }
+    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
+    public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
     public bool PnpExpertise { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+    /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells instead of cures (the host's).</summary>
+    public bool NeutralClericsInflict { get; set; }
+    /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>
+    public int PnpOff { get; set; }
+    /// <summary>The same for PnpRule 32–63 (bit 0 is rule 32); an older settings file has none (all on).</summary>
+    public int PnpOff2 { get; set; }
+    /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
+    public bool Workshop { get; set; } = true;
+    /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>
+    public bool PatchHaks { get; set; } = true;
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
+    /// <summary>The incarnum a new game starts with: 0 = PRC8's (the default), 1 = the engine's (World.IncarnumChoice); chosen on the character selection screen. Unfinished: it changes nothing yet.</summary>
+    public int IncarnumRules { get; set; }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -363,6 +447,7 @@ public sealed class GameplaySettings
         CameraKeySpeed = GameSettings.Clamp(CameraKeySpeed, 0.25f, 3f);
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
+        if (IncarnumRules is < 0 or > 1) IncarnumRules = 0;
     }
 }
 
@@ -372,6 +457,8 @@ public sealed class GameplaySettings
 /// </summary>
 public sealed class ConvenienceSettings
 {
+    /// <summary>Offers rolling (4d6, drop the lowest) among the ability score rules.</summary>
+    public bool CharGenRoll { get; set; }
     /// <summary>
     /// 戏法（0 环）无限次：0 环法术位只限制「能准备/学会几种」，不限制施放次数。
     /// 走本作施法系统的施法者（PC）都适用；超魔戏法仍按原规则吃高环位并消耗；

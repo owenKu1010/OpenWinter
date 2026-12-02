@@ -174,7 +174,7 @@ public abstract partial class CgFlow : Control
     }
 
     /// <summary>The information popup of a feat or spell (cg_spellinfo: its icon, name and description, OK).</summary>
-    protected void ShowInfo(string kind, int id, string icon)
+    protected void ShowInfo(string kind, int id, string icon, string before = "")
     {
         var p = ShowPopup("cg_spellinfo");
         if (p == null) return;
@@ -189,7 +189,7 @@ public abstract partial class CgFlow : Control
             body.Justify = false;
             if (p.Node("icon") is { } at && A.Texture(icon) is { } tex)
                 p.AddChild(new TextureRect { Texture = tex, Position = (at - new Vector2(16, 16)).Floor(), Size = new Vector2(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore });
-            Describe(kind, id, (name, desc) => { if (title != null) title.Text = CgKit.Clean(name); body.Text = desc; });
+            Describe(kind, id, (name, desc) => { if (title != null) title.Text = CgKit.Clean(name); body.Text = before + desc; });
         }
         foreach (var tag in new[] { "CloseButton", "OkButton" })
             if (p.Get<GuiButton>(tag) is { } b) b.Pressed += ClosePopup;
@@ -209,7 +209,7 @@ public abstract partial class CgFlow : Control
 
     // ------------------------------------------------------------------ level steps
 
-    protected enum LevelStep { Ability, Skills, Feats, School, Barred, Domains, Spells, Familiar, Companion }
+    protected enum LevelStep { Ability, Skills, Languages, Feats, School, Barred, CastAdvance, CastAdvanceDivine, Domains, Spells, Familiar, Companion }
 
     /// <summary>Whether a level step is part of this level (by the latest plan).</summary>
     protected virtual bool StepWanted(LevelStep s)
@@ -219,10 +219,14 @@ public abstract partial class CgFlow : Control
         {
             LevelStep.Ability => p?.AbilityIncrease == true,
             LevelStep.Skills => true,
+            LevelStep.Languages => p?.HasLanguages == true,
             // A level with no feat to choose has no feat screen (l06: a wizard 2 goes from skills to spells).
             LevelStep.Feats => p == null || p.GeneralSlots + p.BonusSlots > 0,
             LevelStep.School => p?.PickSchool == true,
             LevelStep.Barred => p?.BarredSchools > 0,
+            // A prestige level's "+1 level of an existing spellcasting class", asked when it could go to more than one class.
+            LevelStep.CastAdvance => p?.CastAdvanceChoices.Count > 1,
+            LevelStep.CastAdvanceDivine => p?.CastAdvanceDivineChoices.Count > 1,
             LevelStep.Domains => p?.PickDomains == true,
             LevelStep.Spells => p?.HasSpells == true,
             LevelStep.Familiar => p?.PickFamiliar == true,
@@ -256,9 +260,12 @@ public abstract partial class CgFlow : Control
         {
             case LevelStep.Ability: OpenAbilityIncrease(); break;
             case LevelStep.Skills: OpenSkills(); break;
+            case LevelStep.Languages: OpenLanguages(); break;
             case LevelStep.Feats: OpenFeats(); break;
             case LevelStep.School: OpenSchool(); break;
             case LevelStep.Barred: OpenBarredSchools(); break;
+            case LevelStep.CastAdvance: OpenCastAdvance(false); break;
+            case LevelStep.CastAdvanceDivine: OpenCastAdvance(true); break;
             case LevelStep.Domains: OpenDomains(); break;
             case LevelStep.Spells: OpenSpells(); break;
             case LevelStep.Familiar: OpenAssociate(false); break;

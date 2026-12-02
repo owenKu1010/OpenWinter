@@ -90,6 +90,7 @@ public sealed partial class EffectSystem
     void StartPolymorphNow(EffectConstants k, Effect e, Creature c, OpenWinter.Aurora.Formats.TwoDA table, int row)
     {
         CreatureRules.EnsureInit(_world, c);
+        ForkSizeChange.End(_world, c);                                   // a new shape is the size it is
         var prior = c.PolymorphForm;
         var p = new PolymorphState
         {
@@ -176,6 +177,7 @@ public sealed partial class EffectSystem
         }
         TellArmour(c);
         _world.MarkChanged(c);
+        if (c.HasPlayer) _world.System<Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>
@@ -185,7 +187,7 @@ public sealed partial class EffectSystem
     /// </summary>
     void TellArmour(Creature c)
     {
-        if (!c.IsPC) return;
+        if (!c.HasPlayer) return;
         int penalty = CreatureRules.ArmourCheckPenalty(_world, c), asf = CreatureRules.ArcaneSpellFailure(_world, c);
         _world.Output?.SendMessage(c, $"<c\u00FF\u00FF\u0001>Armor/Shield Applies: Skill Armor Check Penalty: {(penalty == 0 ? "0" : "-" + penalty)} Arcane Spell Failure: {asf}%</c>");
     }
@@ -258,7 +260,7 @@ public sealed partial class EffectSystem
             form.Ending = true;
             ShowChangeBack(c, form);
         }
-        _world.After(Math.Max(0, due - _world.Time), () =>
+        _world.After(Math.Max(0, due - _world.RuleTime), () =>
         {
             var still = link.Where(target.Effects.Contains).ToList();
             if (still.Count > 0) RemoveLinks(target, still);
@@ -288,7 +290,7 @@ public sealed partial class EffectSystem
     public void CancelPolymorph(Creature c, Effect polymorph)
     {
         if (!c.Effects.Contains(polymorph)) return;
-        DeferPolymorphEnd(c, c.Effects.Where(x => x.LinkId == polymorph.LinkId).ToList(), _world.Time + UnpolymorphDelay);
+        DeferPolymorphEnd(c, c.Effects.Where(x => x.LinkId == polymorph.LinkId).ToList(), _world.RuleTime + UnpolymorphDelay);
     }
 
     /// <summary>
@@ -366,6 +368,7 @@ public sealed partial class EffectSystem
         MoveHitPoints(c);
         TellArmour(c);
         _world.MarkChanged(c);
+        if (c.HasPlayer) _world.System<Requests.AbilitiesFeed>().Soon(c);
     }
 
     /// <summary>

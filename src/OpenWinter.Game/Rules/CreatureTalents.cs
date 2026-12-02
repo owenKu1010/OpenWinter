@@ -98,6 +98,8 @@ public static partial class CreatureRules
         foreach (var a in c.SpellAbilities)
             if (a.Ready)
                 foreach (var t in SpellInstances(a.Spell, NwRules.MetaNone, -1, false)) yield return t;
+        foreach (int power in ForkPsionics.UsableExtraPowers(w, c))
+            foreach (var t in SpellInstances(power, NwRules.MetaNone, -1, false)) yield return t;
 
         // Potions in the inventory (not equipped, not inside containers): one talent per item.
         var ipSpells = w.Resources.TwoDA("iprp_spells");
@@ -152,6 +154,7 @@ public static partial class CreatureRules
         }
         foreach (var a in c.SpellAbilities)
             if (a.Ready) yield return a.Spell;
+        foreach (int power in ForkPsionics.UsableExtraPowers(w, c)) yield return power;
     }
 
     /// <summary>

@@ -99,6 +99,9 @@ public static partial class ObjectSerializer
         Sync(s, "Charges", GffType.Byte, it.Charges, 0);
         Sync(s, "Cost", GffType.DWord, it.Cost, 0);
         Sync(s, "AddCost", GffType.DWord, it.AddCost, 0);
+        // What NWNX_Item_SetWeight and SetBaseGoldPieceValue set stays with the item (a fork addition, request 190).
+        Sync(s, Item.WeightField, GffType.Int, it.WeightOverride, -1);
+        Sync(s, Item.BaseValueField, GffType.Int, it.BaseValueOverride ?? -1, -1);
         Sync(s, "Identified", GffType.Byte, it.Identified ? 1 : 0, 1);
         Sync(s, "Stolen", GffType.Byte, it.Stolen ? 1 : 0, 0);
         Sync(s, "Cursed", GffType.Byte, it.Cursed ? 1 : 0, 0);
@@ -135,6 +138,11 @@ public static partial class ObjectSerializer
                 if (e.Has("Tag")) Str(e, "Tag", GffType.ExoString, p.Tag);
                 else if (!e.Has("CustomTag")) e.Fields.Add(new GffField("CustomTag", GffType.ExoString, p.Tag));
                 else Str(e, "CustomTag", GffType.ExoString, p.Tag);
+                Str(e, ItemProperty.BypassField, GffType.ExoString, p.Bypass);
+                // Which spell put it there (ForkItemSpells); absent when not known.
+                Sync(e, "OwSpell", GffType.Int, p.SpellId, -1);
+                Sync(e, "OwCasterLevel", GffType.Int, p.CasterLevel, 0);
+                if (p.CreatorName.Length > 0 || e.Has("OwCasterName")) Str(e, "OwCasterName", GffType.ExoString, p.CreatorName);
                 list.Add(e);
             }
             s.SetList("PropertiesList", list);
@@ -297,12 +305,20 @@ public static partial class ObjectSerializer
                     else e.SetList(knownLabel, cc.KnownSpells[lvl].Select(sp => new GffStruct(3).SetWord("Spell", sp)).ToList());
                 }
                 var memLabel = $"MemorizedList{lvl}";
-                var storedMem = e.GetList(memLabel).Select(m => ((int)m.GetInt("Spell"), (int)m.GetInt("SpellMetaMagic"), m.GetInt("Ready", 1) != 0)).ToList();
-                if (!storedMem.SequenceEqual(cc.Memorized[lvl]))
+                // A domain slot is only marked by SpellDomain on its entry: keep the mark when the list is written again.
+                var domainSlots = new HashSet<int>();
+                foreach (var (domainClass, domainLevel, domainSlot) in c.DomainSlots)
+                    if (domainClass == i && domainLevel == lvl) domainSlots.Add(domainSlot);
+                var storedEntries = e.GetList(memLabel);
+                var storedMem = storedEntries.Select(m => ((int)m.GetInt("Spell"), (int)m.GetInt("SpellMetaMagic"), m.GetInt("Ready", 1) != 0)).ToList();
+                bool sameDomain = storedEntries.Count == cc.Memorized[lvl].Count
+                    && storedEntries.Select((m, index) => (m.GetInt("SpellDomain") != 0) == domainSlots.Contains(index)).All(same => same);
+                if (!storedMem.SequenceEqual(cc.Memorized[lvl]) || !sameDomain)
                 {
                     if (cc.Memorized[lvl].Count == 0) e.Remove(memLabel);
-                    else e.SetList(memLabel, cc.Memorized[lvl].Select(m => new GffStruct(3).SetWord("Spell", m.Spell)
-                        .SetByte("SpellFlags", 1).Set("SpellMetaMagic", m.Meta > 65535 ? GffType.DWord : m.Meta > 255 ? GffType.Word : GffType.Byte, m.Meta > 65535 ? (object)(uint)m.Meta : m.Meta > 255 ? (object)(ushort)m.Meta : (object)(byte)m.Meta).SetInt("Ready", m.Ready ? 1 : 0)).ToList());
+                    else e.SetList(memLabel, cc.Memorized[lvl].Select((m, index) => new GffStruct(3).SetWord("Spell", m.Spell)
+                        .SetByte("SpellFlags", 1).Set("SpellMetaMagic", m.Meta > 65535 ? GffType.DWord : m.Meta > 255 ? GffType.Word : GffType.Byte, m.Meta > 65535 ? (object)(uint)m.Meta : m.Meta > 255 ? (object)(ushort)m.Meta : (object)(byte)m.Meta).SetInt("Ready", m.Ready ? 1 : 0)
+                        .SetByte("SpellDomain", domainSlots.Contains(index) ? 1 : 0)).ToList());
                 }
             }
             classes.Add(e);
@@ -340,10 +356,13 @@ public static partial class ObjectSerializer
         Sync(s, "refbonus", GffType.Short, c.RefBonus, 0);
         Sync(s, "willbonus", GffType.Short, c.WillBonus, 0);
         Sync(s, "Age", GffType.Int, c.Age, 0);
+        Sync(s, "OW_AgePhys", GffType.Byte, c.AgePhysical, 0);
+        Sync(s, "OW_AgeMent", GffType.Byte, c.AgeMental, 0);
+        Sync(s, "OW_AgeVer", GffType.Byte, c.AgeRules, 0);
         Str(s, "Subrace", GffType.ExoString, c.Subrace);
         Str(s, "Deity", GffType.ExoString, c.Deity);
         Sync(s, "SoundSetFile", GffType.Word, Rules.EffectSystem.Polymorph(c)?.OldSoundSet ?? c.SoundSet, 0);
-        Sync(s, "CreatureSize", GffType.Int, Rules.EffectSystem.Polymorph(c)?.OldSize ?? c.Size, 3);
+        Sync(s, "CreatureSize", GffType.Int, Rules.EffectSystem.Polymorph(c)?.OldSize ?? c.Size - c.SizeShift, 3);
         SyncFloat(s, "ChallengeRating", c.ChallengeRating, 0);
         Sync(s, "Disarmable", GffType.Byte, c.Disarmable ? 1 : 0, 1);
         Sync(s, "Lootable", GffType.Byte, c.Lootable ? 1 : 0, 0);

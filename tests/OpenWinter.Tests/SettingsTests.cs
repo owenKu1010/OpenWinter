@@ -13,6 +13,10 @@ public sealed class SettingsTests
         classic.Interface.Style = "classic";
         Assert.True(GameSettings.FromJson(classic.ToJson()).Interface.Classic);
         Assert.False(GameSettings.FromJson("{}").Interface.Classic);
+        // The armour bonus fix goes on once for settings from before it was the default, and then stays as chosen.
+        Assert.True(GameSettings.FromJson("{}").Gameplay.PnpArmorBonus);
+        Assert.True(GameSettings.FromJson("""{"Version":1,"Gameplay":{"PnpArmorBonus":false}}""").Gameplay.PnpArmorBonus);
+        Assert.False(GameSettings.FromJson("""{"Version":2,"Gameplay":{"PnpArmorBonus":false}}""").Gameplay.PnpArmorBonus);
         Assert.False(GameSettings.FromJson("""{"Interface":{"Style":"nonsense"}}""").Interface.Classic);
     }
 
@@ -163,5 +167,30 @@ public sealed class SettingsTests
         Assert.Equal("Num 5", new KeyBind("Kp5").Display());
         Assert.Equal("Page Up", new KeyBind("Pageup").Display());
         Assert.Equal("Mouse 4", new KeyBind("Mouse8").Display());
+    }
+
+    [Fact]
+    public void The_enhanced_look_is_off_until_chosen()
+    {
+        var g = GameSettings.FromJson("{}").Graphics;
+        Assert.Equal(VisualStyle.Original, g.Style);
+        Assert.Equal(AirQuality.Off, g.EffectiveAir);
+        Assert.False(g.Graded || g.DetailedWeather || g.DetailedSky || g.SoftEdges);
+        Assert.Equal(WaterQuality.Original, g.EffectiveWater);
+        Assert.Equal(GrassQuality.Original, g.EffectiveGrass);
+        Assert.Equal(0, g.ShadowedLights);
+        g.Style = VisualStyle.Enhanced;
+        Assert.Equal(WaterQuality.Reflections, g.EffectiveWater);
+        Assert.Equal(4, g.ShadowedLights);
+        Assert.Equal(AirQuality.Low, g.EffectiveAir);
+        Assert.Equal(GrassQuality.Medium, g.EffectiveGrass);
+        Assert.True(g.Graded && g.DetailedWeather && g.DetailedSky && g.SoftEdges);
+        g.Shadows = ShadowQuality.Off;
+        Assert.Equal(0, g.ShadowedLights);
+        g.ApplyPreset(0);
+        Assert.Equal(VisualStyle.Enhanced, g.Style);
+        Assert.Equal(WaterQuality.Original, g.EffectiveWater);
+        Assert.Equal(0, g.ShadowedLights);
+        Assert.DoesNotContain("EffectiveWater", new GameSettings().ToJson());
     }
 }

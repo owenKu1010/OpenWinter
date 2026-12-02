@@ -69,4 +69,21 @@ public sealed class ModelCache
             current = string.IsNullOrEmpty(current.Supermodel) ? null : Get(current.Supermodel);
         }
     }
+
+    /// <summary>
+    /// What an inherited animation's positions are scaled by: every model between the two counts, not only the last. A
+    /// kobold (scale 1) is a goblin (0.58) with the human's animations; at 1 it walks half a metre above the ground.
+    /// </summary>
+    public float AnimationScale(ModelData model, string animation)
+    {
+        float scale = 1f;
+        var current = model;
+        for (int depth = 0; current != null && depth < 8; depth++)
+        {
+            if (current.Animations.ContainsKey(animation)) return scale;
+            scale *= current.AnimationScale;
+            current = string.IsNullOrEmpty(current.Supermodel) ? null : Get(current.Supermodel);
+        }
+        return scale;
+    }
 }

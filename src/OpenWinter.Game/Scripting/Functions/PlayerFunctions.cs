@@ -145,7 +145,7 @@ static class PlayerFunctions
         int panel = c.I(1);
         // Not for the compass, level-up, gold or examine panels.
         if (panel is 3 or 9 or 10 or 11 or 12 or 13 or 14 or 15 || panel < 0 || panel > 22) return null;
-        if (panel == 0 && Pc(c, 0)?.Player is { } session) session.DeathPanelRespawn = true;
+        if (panel == 0 && Pc(c, 0) is { } pc) Players.DeathPanel.Opened(pc, respawn: true, waitForHelp: true, "");
         Tell(c, Pc(c, 0), "gui-panel", new { panel });
         return null;
     }
@@ -153,7 +153,7 @@ static class PlayerFunctions
     static object? PopUpDeathGUIPanel(Call c)
     {
         var help = c.S(4).Length > 0 ? c.S(4) : c.I(3) != 0 ? c.World.TlkStringOverridden(c.I(3)) : "";
-        if (Pc(c, 0)?.Player is { } session) session.DeathPanelRespawn = c.I(1, 1) != 0;
+        if (Pc(c, 0) is { } pc) Players.DeathPanel.Opened(pc, c.I(1, 1) != 0, c.I(2, 1) != 0, help);
         Tell(c, Pc(c, 0), "gui-death", new { respawn = c.I(1, 1) != 0, waitForHelp = c.I(2, 1) != 0, help });
         return null;
     }
@@ -203,6 +203,7 @@ static class PlayerFunctions
         var data = pc.PendingTargetingData;
         pc.PendingTargetingData = null;
         pc.AwaitingTarget = true;
+        pc.PickScript = ""; pc.PickRange = 0;
         Tell(c, pc, "targeting-mode", new
         {
             types = c.I(1, ObjectFunctions.TypeAll), cursor = c.I(2, 29), badCursor = c.I(3, 31),

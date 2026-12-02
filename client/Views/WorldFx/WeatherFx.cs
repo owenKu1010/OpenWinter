@@ -39,14 +39,24 @@ public partial class WeatherFx : Node
     DirectionalLight3D? _flash;
     float _fade = 6f;
     double _nextStrike;
-    static Shader? _shader;
+    static Shader? _shader, _detailShader;
+    RainSplashes? _splashes;
+    bool _detail;
+    double _secondFlash;
+
+    /// <summary>How much of the sky the weather covers now (0 clear, 1 full rain or snow): the stars go out behind it.</summary>
+    public static float Cover { get; private set; }
 
     public void Reset()
     {
+        Cover = 0;
         foreach (var l in _layers) Free(l);
         _layers.Clear();
         _flash?.QueueFree();
         _flash = null;
+        _splashes?.QueueFree();
+        _splashes = null;
+        Rendering.Water.SetRain(0);
         Current = 0;
         LightningChance = -1;
     }
@@ -84,6 +94,52 @@ public partial class WeatherFx : Node
         _nextStrike = Time.GetTicksMsec() / 1000.0 + GD.RandRange(4.0, 12.0);
     }
 
+    /// <summary>
+    /// The drops' shader; with the enhanced style's detail, drops are lit by the area (rain doesn't shine at night) and
+    /// fade out softly where they meet the ground and walls.
+    /// </summary>
+    static Shader ShaderFor(bool detail) => detail
+        ? _detailShader ??= new Shader { Code = ShaderCode.Replace("//DETAIL", "#define DETAIL") }
+        : _shader ??= new Shader { Code = ShaderCode };
+
+    /// <summary>The light falling on drops: the area's ambient light and some of its sun or moon.</summary>
+    Color DropLight()
+    {
+        if (Session.Area is not { Environment: { } env, SunLight: { } sun } || !IsInstanceValid(sun)) return Colors.White;
+        var c = env.AmbientLightColor + sun.LightColor * 0.5f;
+        return new Color(Math.Clamp(c.R, 0.12f, 1), Math.Clamp(c.G, 0.12f, 1), Math.Clamp(c.B, 0.14f, 1));
+    }
+
+    /// <summary>Follows the option, and gives the detail its light and the rain's strength.</summary>
+    void Detail()
+    {
+        bool detail = Preferences.GraphicsApply.Current.DetailedWeather;
+        if (detail != _detail)
+        {
+            _detail = detail;
+            foreach (var l in _layers) l.Material.Shader = ShaderFor(detail);
+        }
+        float rain = !detail ? 0f : _layers.Where(l => l.Material.GetShaderParameter("rain").AsBool()).Select(l => l.Level).DefaultIfEmpty(0f).Max();
+        Rendering.Water.SetRain(rain);
+        if (detail && _layers.Count > 0)
+        {
+            var light = DropLight();
+            foreach (var l in _layers) l.Material.SetShaderParameter("light", light);
+            if (_splashes != null) _splashes.Light = light;
+        }
+        if (rain > 0 && (_splashes == null || !IsInstanceValid(_splashes)))
+        {
+            _splashes = new RainSplashes { Session = Session };
+            Session.AddChild(_splashes);
+        }
+        else if (rain <= 0 && _splashes != null)
+        {
+            if (IsInstanceValid(_splashes)) _splashes.QueueFree();
+            _splashes = null;
+        }
+        if (_splashes != null) _splashes.Level = rain;
+    }
+
     /// <summary>The first emitter of the weather model (texture, colour, size, speed, flipbook).</summary>
     static EmitterData? Emitter(ClientContent content, string model) =>
         content.Models.Get(model)?.Parts.FirstOrDefault(p => p.Emitter != null)?.Emitter;
@@ -93,8 +149,8 @@ public partial class WeatherFx : Node
         var e = Emitter(content, model);
         bool rain = weather == 1;
         var tex = content.Textures.Get(e?.Texture is { Length: > 0 } t ? t : rain ? "fxpa_rain01" : "fxpa_fig8");
-        _shader ??= new Shader { Code = ShaderCode };
-        var mat = new ShaderMaterial { Shader = _shader };
+        var mat = new ShaderMaterial { Shader = ShaderFor(Preferences.GraphicsApply.Current.DetailedWeather) };
+        mat.SetShaderParameter("rain", rain);
         mat.SetShaderParameter("tex", tex?.Texture);
         mat.SetShaderParameter("additive", e?.Blend.Equals("Lighten", StringComparison.OrdinalIgnoreCase) ?? !rain);
         if (rain)
@@ -136,6 +192,7 @@ public partial class WeatherFx : Node
     {
         var cam = GetViewport().GetCamera3D();
         float step = (float)delta / _fade;
+        Cover = Density;
         for (int i = _layers.Count - 1; i >= 0; i--)
         {
             var l = _layers[i];
@@ -150,6 +207,7 @@ public partial class WeatherFx : Node
             if (cam != null) l.Material.SetShaderParameter("box_center", cam.GlobalPosition);
             if (l.Loop != null) l.Loop.VolumeDb = Mathf.LinearToDb(Math.Max(0.001f, l.Level * 0.6f));
         }
+        Detail();
         Storm(delta);
     }
 
@@ -158,6 +216,10 @@ public partial class WeatherFx : Node
     {
         if (_flash != null && IsInstanceValid(_flash) && _flash.LightEnergy > 0)
             _flash.LightEnergy = Math.Max(0, _flash.LightEnergy - (float)delta * 7f);
+        // With detail, a bolt flickers: a second, weaker flash right after the first.
+        if (_secondFlash > 0 && _flash != null && IsInstanceValid(_flash) && (_secondFlash -= delta) <= 0) _flash.LightEnergy = 2.4f;
+        // A light that casts shadows takes its share of the shadow map even when dark.
+        if (_flash != null && IsInstanceValid(_flash)) _flash.Visible = _flash.LightEnergy > 0;
         if (Current == 0 || LightningChance <= 0) return;
         double now = Time.GetTicksMsec() / 1000.0;
         if (now < _nextStrike) return;
@@ -174,6 +236,13 @@ public partial class WeatherFx : Node
             _flash = new DirectionalLight3D { Name = "LightningFlash", LightColor = new Color(0.8f, 0.85f, 1f), ShadowEnabled = false, LightEnergy = 0, RotationDegrees = new Vector3(-70, 20, 0) };
             Session.AddChild(_flash);
         }
+        bool detail = Preferences.GraphicsApply.Current.DetailedWeather;
+        _flash.ShadowEnabled = detail && Preferences.GraphicsApply.ShadowsOn;
+        _flash.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
+        _flash.DirectionalShadowMaxDistance = 50f;
+        _flash.LightVolumetricFogEnergy = 0.5f;
+        _flash.Visible = true;
+        _secondFlash = detail ? 0.18 : 0;
         _flash.LightEnergy = 3.2f;
         Flashes++;
         var content = Session.Content;
@@ -202,6 +271,12 @@ uniform bool stretch = true;
 uniform float sway = 0.0;
 uniform float level = 1.0;
 uniform vec2 frames = vec2(1.0);
+uniform bool rain = false;
+//DETAIL
+#ifdef DETAIL
+uniform vec4 light : source_color = vec4(1.0);
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
+#endif
 varying float fade;
 varying vec2 frame;
 
@@ -244,6 +319,13 @@ void fragment() {
         ALBEDO = c.rgb * color.rgb;
         ALPHA = a;
     }
+#ifdef DETAIL
+    ALBEDO *= light.rgb;
+    vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_texture, SCREEN_UV, 0.0).r, 1.0);
+    ALPHA *= clamp((VERTEX.z - behind.z / behind.w) / 0.35, 0.0, 1.0);
+    // Not right in front of the camera.
+    ALPHA *= smoothstep(0.3, 1.5, -VERTEX.z);
+#endif
 }
 ";
 }

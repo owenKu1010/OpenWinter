@@ -100,7 +100,7 @@ public sealed partial class SkillSystem
     /// </summary>
     public string KnowledgeNotes(Creature viewer, Creature target)
     {
-        if (viewer == target || target.IsPC || !viewer.IsPC) return "";
+        if (viewer == target || target.IsPC || !viewer.HasPlayer) return "";
         var (label, type) = KnowledgeFor(target.Race);
         int skill = Added(label);
         if (!Trained(viewer, skill)) return "";
@@ -247,7 +247,7 @@ public sealed partial class SkillSystem
         int byWisdom = scent ? Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Bonus(c, skill)) : 0;
         var roll = Check(c, skill, ground, byWisdom);
         bool tracker = scent || HasTrack(c);
-        var found = groups.Where(g => ground - g.Count / 3 is var dc && (tracker || dc <= 10) && roll.Total >= dc).Take(5).ToList();
+        var found = groups.Where(g => TrackDc(ground, g.Count, g.Nearest.Size, scent, PoorLight(area)) is var dc && (tracker || dc <= 10) && roll.Total >= dc).Take(5).ToList();
         if (found.Count == 0)
         {
             int wait = (int)((area.IsInterior ? _world.Clock.HourMs / 6 : _world.Clock.HourMs) / 1000);
@@ -263,6 +263,16 @@ public sealed partial class SkillSystem
         }
         return true;
     }
+
+    /// <summary>
+    /// The DC to follow a group's tracks (Player's Handbook, Survival): the ground's, one less for every three creatures, and by size
+    /// (tiny +2, small +1, large -1, huge -2); outdoors at night +3 (moonlight; the game has no moonless nights) when it is seen, not smelled.
+    /// </summary>
+    public static int TrackDc(int ground, int count, int size, bool scent, bool poorLight) =>
+        ground - count / 3 + (size switch { SkillIds.SizeTiny => 2, SkillIds.SizeSmall => 1, SkillIds.SizeLarge => -1, >= SkillIds.SizeHuge => -2, _ => 0 })
+        + (poorLight && !scent ? 3 : 0);
+
+    bool PoorLight(OpenWinter.Game.Areas.Area area) => !area.IsInterior && _world.Clock.IsNight;
 
     /// <summary>The eight-point direction of an offset (+X is east, +Y north).</summary>
     public static string Compass(System.Numerics.Vector3 d)

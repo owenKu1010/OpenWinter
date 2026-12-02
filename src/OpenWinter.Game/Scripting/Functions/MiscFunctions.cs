@@ -21,7 +21,12 @@ public static class MiscFunctions
 
     // ---- 2DA ---------------------------------------------------------------
 
-    [NwFunc("Get2DAString")] static object? Get2DAString(Call c) => c.World.Resources.TwoDA(c.S(0)).Get(c.I(2), c.S(1));
+    // ecl.2da's LA answers a race's ForkPnpLA under tabletop rules (request 208); classes.2da's PreReqTable and
+    // alignment columns their ForkPnp* (request 218).
+    [NwFunc("Get2DAString")] static object? Get2DAString(Call c) =>
+        Rules.ForkLevelAdjustment.TwoDAOverride(c.World, c.S(0), c.S(1), c.I(2))
+        ?? Rules.ForkPnpClassTables.TwoDAOverride(c.World, c.S(0), c.S(1), c.I(2))
+        ?? c.World.Resources.TwoDA(c.S(0)).Get(c.I(2), c.S(1));
     [NwFunc("Get2DAColumn")]
     static object? Get2DAColumn(Call c)
     {
@@ -186,11 +191,11 @@ public static class MiscFunctions
     public static (string Alias, bool IsBase) Classify(IResourceSource s, GamePaths paths)
     {
         var path = s.Description.Replace('\\', '/');
-        var user = paths.UserRoot.Replace('\\', '/').TrimEnd('/');
+        string User(string folder) => paths.UserFolder(folder).Replace('\\', '/').TrimEnd('/');
         var game = paths.GameRoot.Replace('\\', '/').TrimEnd('/');
         if (path.EndsWith(".hak", StringComparison.OrdinalIgnoreCase)) return ("HAK:", false);
-        if (path.Equals(user + "/development", StringComparison.OrdinalIgnoreCase)) return ("DEVELOPMENT:", false);
-        if (path.Equals(user + "/override", StringComparison.OrdinalIgnoreCase)) return ("OVERRIDE:", false);
+        if (path.Equals(User("development"), StringComparison.OrdinalIgnoreCase)) return ("DEVELOPMENT:", false);
+        if (path.Equals(User("override"), StringComparison.OrdinalIgnoreCase)) return ("OVERRIDE:", false);
         // NWNX_Util's resource folder (the user folder's nwnx, or the sandbox copy development runs write to).
         if (s is DirectorySource && Path.GetFileName(path.TrimEnd('/')).Equals("nwnx", StringComparison.OrdinalIgnoreCase)) return ("NWNX:", false);
         if (s is KeyBifSource || path.StartsWith(game + "/", StringComparison.OrdinalIgnoreCase)) return ("NWNDATA:", true);

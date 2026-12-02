@@ -342,7 +342,7 @@ static class AreaFunctions
     [NwFunc("NightToDay")] static object? NightToDay(Call c) => DayNight(c, false);
     static object? DayNight(Call c, bool night)
     {
-        if (c.Obj<Creature>(0) is { IsPC: true } pc) c.World.Output?.Notify("day-night", pc, new { night, transition = c.F(1) }, pc);
+        if (c.Obj<Creature>(0) is { HasPlayer: true } pc) c.World.Output?.Notify("day-night", pc, new { night, transition = c.F(1) }, pc);
         return null;
     }
 
@@ -367,10 +367,13 @@ static class AreaFunctions
         animLoop1 = (a.Tiles[i].AnimLoops & 1) != 0, animLoop2 = (a.Tiles[i].AnimLoops & 2) != 0, animLoop3 = (a.Tiles[i].AnimLoops & 4) != 0,
     };
 
-    static void TilesChanged(Call c, Area a, List<int> indices, int flags, bool geometry)
+    static void TilesChanged(Call c, Area a, List<int> indices, int flags, bool geometry) => TilesChanged(c.World, a, indices, flags, geometry);
+
+    /// <summary>Tiles of an area were changed: the walkmesh is built again when their shape did, and the clients are told.</summary>
+    internal static void TilesChanged(World world, Area a, List<int> indices, int flags, bool geometry)
     {
-        if (geometry) WalkmeshBuilder.Rebuild(c.World, a);
-        c.World.Output?.Notify("area-tiles", a, new { tileset = a.Tileset, flags, tiles = indices.Select(i => TileData(a, i)).ToList() });
+        if (geometry) WalkmeshBuilder.Rebuild(world, a);
+        world.Output?.Notify("area-tiles", a, new { tileset = a.Tileset, flags, tiles = indices.Select(i => TileData(a, i)).ToList() });
     }
 
     [NwFunc("SetTile")]
@@ -577,7 +580,7 @@ static class AreaFunctions
     static object? TextureOverride(Call c)
     {
         var data = new { old = c.S(0), @new = c.S(1) };
-        if (c.Obj<Creature>(2) is { IsPC: true } pc) c.World.Output?.Notify("texture-override", pc, data, pc);
+        if (c.Obj<Creature>(2) is { HasPlayer: true } pc) c.World.Output?.Notify("texture-override", pc, data, pc);
         else if (c.O(2) == GameObject.InvalidId) c.World.Output?.Notify("texture-override", null, data); // all players
         return null;
     }

@@ -43,6 +43,19 @@ public class CastConcentrationTests
     static CastSpellAction Cast(Creature c) => new() { Spell = 102, Cheat = true, Target = c.Id };
 
     [DataFact]
+    public void APlaceableCastingAPersonalSpellKeepsItsTarget()
+    {
+        // PRC's rod trick (incarnum melds, ActionCastSpellOnSelf): a placeable casts a personal-range spell at a creature.
+        var (world, c) = Setup("2DA V2.0\n\nLabel ConjTime CastTime CastAnim ConjAnim Range Innate ImpactScript\n102 Meld 0 0 self hand P 1 ****\n");
+        var rod = new Placeable();
+        world.AddToArea(rod, c.Area!, new Vector3(10, 11, 0), 0);
+        var cast = new CastSpellAction { Spell = 102, Cheat = true, Target = c.Id };
+        rod.Actions.Add(cast);
+        Tick(world, 3f);
+        Assert.Equal(c.Id, (cast.Info ?? rod.LastSpell)?.Target);
+    }
+
+    [DataFact]
     public void AHitWhileConjuringStopsTheCast()
     {
         var (world, c) = Setup();

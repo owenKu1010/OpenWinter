@@ -49,6 +49,8 @@ public partial class Main
         TakePortalJoin(); // a portal's Join: straight on to its server (Main.Portal.cs)
         bool capture = _args.Keys.Any(k => k.StartsWith("capture") || k is "look" or "bench" or "playtest");
         Settings.Initialize(GetTree(), locked: capture);
+        // A capture's window is rarely the focused one: the world must not stop for that, or nothing in the pictures moves.
+        if (capture) Settings.Preview(Settings.Current.Clone().Also(s => s.Gameplay.PauseOnFocusLoss = false));
         // Run-only override for nameplate comparisons; captured settings are never saved.
         if (int.TryParse(_args.GetValueOrDefault("text-bubble-mode"), out var bubbleMode))
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.TextBubbleMode = bubbleMode));
@@ -229,6 +231,30 @@ public partial class Main
         await Shot(dir, "40_menu");
         if (_args.ContainsKey("menu-only")) { GetTree().Quit(); return; }
         if (_args.ContainsKey("menu-editor")) { await CaptureMenuEditor(dir, menu); return; } // Editor/Main.Editor.cs
+        if (_args.TryGetValue("convert-folder", out var convertFolder))
+        {
+            // The module converter on a folder of copies: as found, both options ticked, forced, converted.
+            menu.Open("convert");
+            await Wait(0.8);
+            if (menu.Screen is UI.FrontEnd.ConvertScreen convert)
+            {
+                convert.List(convertFolder);
+                await Wait(0.5);
+                await Shot(dir, "55_convert");
+                var boxes = convert.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().ToList();
+                foreach (var box in boxes.Take(2)) if (!box.Disabled) box.ButtonPressed = true;
+                await Wait(0.5);
+                await Shot(dir, "56_convert_ticked");
+                boxes[2].ButtonPressed = true;
+                await Wait(0.5);
+                await Shot(dir, "57_convert_forced");
+                convert.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Convert").EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.0);
+                await Shot(dir, "58_converted");
+            }
+            GetTree().Quit();
+            return;
+        }
         if (_args.TryGetValue("start-module", out var startModule))
         {
             // New Game from the menu: the loader while the module starts, then character selection.

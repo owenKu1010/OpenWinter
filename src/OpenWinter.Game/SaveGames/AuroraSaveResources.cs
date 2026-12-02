@@ -80,6 +80,9 @@ static class AuroraSaveResources
     /// An area's GIT with its objects as they are now, each with its state (variables, effects, actions,
     /// transition), and with <paramref name="objectIds"/> their object ids (save games; not the combined area format).
     /// </summary>
+    /// <summary>A location area of effect's own effect and a shield's remaining pool in its AreaEffectList struct.</summary>
+    public const string PlacedEffectField = "OW_Effect", AbsorbLeftField = "OW_AbsorbLeft";
+
     internal static GffStruct Git(World world, Area area, Action<string> warn, bool objectIds = true, Func<GameObject, bool>? include = null)
     {
         var git = new GffStruct();
@@ -92,6 +95,7 @@ static class AuroraSaveResources
         foreach (var o in area.Objects)
         {
             if (o.IsDestroyed || o is Creature c && (c.FamiliarController != null || c.IsPC && c.Player?.FamiliarMaster == null)) continue;
+            if (Rules.ForkRemoteView.IsSensor(o)) continue;   // 接口 196: a remote-viewing sensor is never saved
             if (include != null && !include(o)) continue;
             try
             {
@@ -195,7 +199,14 @@ static class AuroraSaveResources
                 s.SetInt("AreaEffectId", aoe.AoeId);
                 s.SetDWord("CreatorId", aoe.Creator);
                 s.SetInt("SpellId", aoe.SpellId);
-                s.SetFloat("Duration", aoe.ExpiresAt > 0 ? (float)Math.Max(0, aoe.ExpiresAt - world.Time) : 0f);
+                s.SetFloat("Duration", aoe.ExpiresAt > 0 ? (float)Math.Max(0, aoe.ExpiresAt - world.RuleTime) : 0f);
+                // One placed at a location has no host whose effects bring it back: it keeps its own effect, and a
+                // shield what it still soaks up (attached ones come back with their host's effects).
+                if (aoe.AttachedTo == GameObject.InvalidId && aoe.PlacedBy is { } placed)
+                {
+                    s.SetStruct(PlacedEffectField, NativeEffects.Write(world, placed));
+                    s.SetInt(AbsorbLeftField, aoe.AbsorbLeft);
+                }
                 return ("AreaEffectList", s);
             }
         }

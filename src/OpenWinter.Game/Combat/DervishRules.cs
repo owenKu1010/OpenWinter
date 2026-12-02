@@ -40,11 +40,14 @@ public static class DervishRules
     {
         int bonus = 0, level = Level(w, c, FeatArmor);
         if (level > 0 && Unburdened(w, c, shieldToo: true) && CreatureRules.MovementSpeedFactor(w, c) > 0) bonus = 1 + (level - 1) / 4;
-        // The game has no fighting defensively or total defence: Expertise and Parry stand for them.
-        if (Owns(w, c, FeatParry) && (c.ActionModes.Contains(CombatK.ModeParry) || c.ActionModes.Contains(CombatK.ModeExpertise)
-            || c.ActionModes.Contains(CombatK.ModeImprovedExpertise) || RulesToggles.PnpExpertise && RulesToggles.ExpertiseStep(c) > 0)) bonus += 4;
+        if (Owns(w, c, FeatParry) && Defensive(w, c)) bonus += 4;
         return bonus;
     }
+
+    /// <summary>Fighting defensively or total defence; the classic game has neither: Expertise and Parry stand for them.</summary>
+    public static bool Defensive(World w, Creature c) =>
+        c.ActionModes.Contains(CombatK.ModeParry) || c.ActionModes.Contains(CombatK.ModeExpertise)
+        || c.ActionModes.Contains(CombatK.ModeImprovedExpertise) || RulesToggles.PnpExpertise && RulesToggles.ExpertiseStep(c) > 0 || ForkManeuvers.Defending(w, c);
 
     /// <summary>The dance's bonus on attack and damage rolls with a slashing weapon: +1, and +1 more at each odd level.</summary>
     public static int DanceBonus(World w, AttackContext a, WeaponStats s) =>
@@ -58,7 +61,7 @@ public static class DervishRules
     {
         int level = Level(w, c, FeatFast);
         if (level <= 0 || !Unburdened(w, c, shieldToo: false)) return 1f;
-        return 1f + (level + 1) / 3 * 5f / CreatureRules.RaceSpeedFeet(w, c);
+        return 1f + (level + 1) / 3 * 5f / CreatureRules.LandSpeedFeet(w, c);
     }
 
     public static int InitiativeBonus(World w, Creature c) => Owns(w, c, FeatReaction) ? 2 : 0;
@@ -98,7 +101,7 @@ public static class DervishRules
 
     /// <summary>How far the dancer may move in a round, in feet.</summary>
     static float SpeedFeet(World w, Creature c) =>
-        CreatureRules.RaceSpeedFeet(w, c) * SpeedFactor(w, c) * CreatureRules.MovementSpeedFactor(w, c);
+        CreatureRules.LandSpeedFeet(w, c) * SpeedFactor(w, c) * CreatureRules.MovementSpeedFactor(w, c);
 
     /// <summary>
     /// The dancer's five feet before a planned attack. False when she can't make them (no room, no movement left, or an

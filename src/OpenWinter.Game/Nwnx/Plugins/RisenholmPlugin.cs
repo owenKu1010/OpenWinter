@@ -459,7 +459,7 @@ public static class RisenholmPlugin
         var c = n.PopObject<Creature>(); bool walk = n.PopInt() != 0;
         if (c == null) return;
         n.State(c)["alwaysWalk"] = NwnxValue.Int(walk ? 1 : 0);
-        if (c.IsPC) n.World.Output?.Notify("nwnx-player", c, new { op = "always-walk", walk }, c);
+        if (c.HasPlayer) n.World.Output?.Notify("nwnx-player", c, new { op = "always-walk", walk }, c);
     }
 
     // ---- shelters

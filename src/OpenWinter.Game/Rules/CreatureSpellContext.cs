@@ -18,15 +18,33 @@ public static partial class CreatureRules
         ["T"] = (172, 400, 617),
     };
 
-    /// <summary>Spell Focus bonus to a spell's save DC for a caster (best of focus / greater / epic).</summary>
-    public static int SpellFocusBonus(World w, Creature c, int spell)
+    /// <summary>Spell Focus bonus to a spell's save DC for a caster (best of focus / greater / epic): +1, +2 and +3
+    /// by the 3.5 rules, whatever the module's ruleset.2da says; with the classic rules or the 3.0 ones, ruleset.2da's +2, +4 and +6.</summary>
+    public static int SpellFocusBonus(World w, Creature c, int spell) =>
+        SchoolFocus.TryGetValue(w.Resources.TwoDA("spells").Get(spell, "School"), out var f) ? FocusBonus(w, c, f) : 0;
+
+    static int FocusBonus(World w, Creature c, (int Focus, int Greater, int Epic) f)
     {
-        var school = w.Resources.TwoDA("spells").Get(spell, "School");
-        if (!SchoolFocus.TryGetValue(school, out var f)) return 0;
-        if (HasFeat(w, c, f.Epic, ignoreUses: true)) return Ruleset.Int(w, "FEAT_EPIC_SPELL_FOCUS_BONUS", 6);
-        if (HasFeat(w, c, f.Greater, ignoreUses: true)) return Ruleset.Int(w, "FEAT_GREATER_SPELL_FOCUS_BONUS", 4);
-        if (HasFeat(w, c, f.Focus, ignoreUses: true)) return Ruleset.Int(w, "FEAT_SPELL_FOCUS_BONUS", 2);
+        bool v35 = Combat.ForkClassRules.Pnp(w) && !ForkEdition.Is30(w);
+        if (HasFeat(w, c, f.Epic, ignoreUses: true)) return v35 ? 3 : Ruleset.Int(w, "FEAT_EPIC_SPELL_FOCUS_BONUS", 6);
+        if (HasFeat(w, c, f.Greater, ignoreUses: true)) return v35 ? 2 : Ruleset.Int(w, "FEAT_GREATER_SPELL_FOCUS_BONUS", 4);
+        if (HasFeat(w, c, f.Focus, ignoreUses: true)) return v35 ? 1 : Ruleset.Int(w, "FEAT_SPELL_FOCUS_BONUS", 2);
         return 0;
+    }
+
+    /// <summary>
+    /// 这个施法者**每个学派**的专攻 DC 加成（Focus / Greater / Epic 取最高一档；0 的不返回）。
+    /// 界面拿它把 DC 公式写全：法术专攻只影响对应学派，没法在「职业」这一层写成一个数。
+    /// </summary>
+    public static List<(int School, int Bonus)> SpellFocusBySchool(World w, Creature c)
+    {
+        var list = new List<(int, int)>();
+        foreach (var (letter, f) in SchoolFocus)
+        {
+            int bonus = FocusBonus(w, c, f);
+            if (bonus != 0) list.Add((Spells.SpellTable.SchoolOfLetter(letter), bonus));
+        }
+        return list;
     }
 
     /// <summary>
@@ -49,10 +67,10 @@ public static partial class CreatureRules
         if (level < 0) level = innate;
         int ability = manifest is { } book ? book.Ability
             : info.ClassType != NwRules.ClassInvalid
-            ? NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(info.ClassType, "SpellcastingAbil"))
+            ? PrcCastingAbility.DC(w, info.ClassType)
             : NwRules.AbilityCha;
         int mod = ability >= 0 ? AbilityModifier(w, c, ability) : 0;
-        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? 0 : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
+        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? ForkPsionics.DcBonus(c) : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
             + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId);
     }
 

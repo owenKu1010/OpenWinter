@@ -167,17 +167,45 @@ public sealed class GffStruct
     }
 }
 
+/// <summary>What <see cref="Gff.ReadStrict(byte[], out GffInfo)"/> found in a file's header and layout.</summary>
+/// <param name="EntryIndexed">
+/// Structs give their place in the field index table as an entry number, not the byte offset the format asks for
+/// (some third-party tools write module.ifo this way). <see cref="Gff.Write"/> never does.
+/// </param>
+public readonly record struct GffInfo(string FileType, string Version, bool EntryIndexed);
+
 /// <summary>GFF V3.2 reader and writer.</summary>
 public static class Gff
 {
     public static GffStruct Read(byte[] buf) => Read(buf, out _);
 
-    /// <summary>Reads a GFF file; malformed data throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>
+    /// Reads a GFF file; malformed data throws <see cref="InvalidDataException"/>. A file shorter than its header
+    /// reads as an empty struct, the version is not looked at, and a field of an unknown type reads as 0:
+    /// <see cref="ReadStrict(byte[], out GffInfo)"/> refuses all three.
+    /// </summary>
     public static GffStruct Read(byte[] buf, out string fileType)
     {
         fileType = buf.Length >= 4 ? Encoding.ASCII.GetString(buf, 0, 4) : "";
         if (buf.Length < 56) return new GffStruct();
-        return new Reader(buf).ReadStruct(0);
+        return new Reader(buf, strict: false).ReadStruct(0);
+    }
+
+    public static GffStruct ReadStrict(byte[] buf) => ReadStrict(buf, out _);
+
+    /// <summary>
+    /// Reads a GFF file and throws <see cref="InvalidDataException"/> for anything <see cref="Read(byte[], out string)"/>
+    /// lets pass: a file shorter than the 56-byte header, a version other than V3.2, a header table that runs past the
+    /// end of the file, no root struct, a field of an unknown type.
+    /// </summary>
+    public static GffStruct ReadStrict(byte[] buf, out GffInfo info)
+    {
+        if (buf.Length < 56) throw new InvalidDataException($"GFF: {buf.Length} bytes is shorter than the 56-byte header");
+        string version = Encoding.ASCII.GetString(buf, 4, 4);
+        if (version != "V3.2") throw new InvalidDataException($"GFF: version \"{version}\" is not V3.2");
+        var reader = new Reader(buf, strict: true);
+        info = new GffInfo(Encoding.ASCII.GetString(buf, 0, 4), version, reader.EntryIndexed);
+        return reader.ReadStruct(0);
     }
 
     /// <summary>
@@ -192,10 +220,15 @@ public static class Gff
         readonly long _structs, _fields, _labels, _data, _indices, _lists;
         // Each struct and field entry takes 12 bytes, so a well-formed file never reads more than this many.
         int _budget;
+        readonly bool _strict;
 
-        public Reader(byte[] b)
+        /// <summary>A struct's place in the field index table is an entry number rather than a byte offset.</summary>
+        public bool EntryIndexed { get; }
+
+        public Reader(byte[] b, bool strict)
         {
             _b = b;
+            _strict = strict;
             _structs = U(8);
             _fields = U(16);
             _labels = U(24);
@@ -203,6 +236,59 @@ public static class Gff
             _indices = U(40);
             _lists = U(48);
             _budget = b.Length / 12 + 1;
+            if (strict)
+            {
+                Table("struct", _structs, U(12) * 12L);
+                Table("field", _fields, U(20) * 12L);
+                Table("label", _labels, U(28) * 16L);
+                Table("field data", _data, U(36));
+                Table("field index", _indices, U(44));
+                Table("list index", _lists, U(52));
+                if (U(12) == 0) throw new InvalidDataException("GFF: no root struct");
+            }
+            EntryIndexed = FieldIndexScore(entries: false, out bool whole) is var bytes && !whole && FieldIndexScore(entries: true, out _) > bytes;
+        }
+
+        void Table(string name, long offset, long size)
+        {
+            if (offset + size > _b.Length) throw new InvalidDataException($"GFF: the {name} table ({size} bytes at {offset}) runs past the end of the file");
+        }
+
+        /// <summary>
+        /// How well one reading of the structs' field index offsets fits the file: the fields named, less one for each
+        /// named again, or -1 when a struct points outside a table. Every field belongs to exactly one struct, so the
+        /// right reading names each of them once (<paramref name="whole"/>) and the wrong one repeats and misses.
+        /// </summary>
+        int FieldIndexScore(bool entries, out bool whole)
+        {
+            whole = false;
+            long structs = U(12), fields = U(20), indexBytes = U(44);
+            if (_structs + structs * 12 > _b.Length || _fields + fields * 12 > _b.Length || _indices + indexBytes > _b.Length) return -1;
+            var seen = new bool[fields];
+            int named = 0, again = 0;
+            void Name(uint field, ref bool bad)
+            {
+                if (field >= fields) bad = true;
+                else if (seen[field]) again++;
+                else { seen[field] = true; named++; }
+            }
+            bool outside = false;
+            for (long i = 0; i < structs && !outside; i++)
+            {
+                var entry = _b.AsSpan((int)(_structs + i * 12), 12);
+                long data = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]), count = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+                if (count == 1) Name((uint)data, ref outside);
+                else if (count > 1)
+                {
+                    long at = entries ? data * 4 : data;
+                    if (at + count * 4 > indexBytes) return -1;
+                    var list = _b.AsSpan((int)(_indices + at), (int)(count * 4));
+                    for (int k = 0; k < list.Length && !outside; k += 4) Name(BinaryPrimitives.ReadUInt32LittleEndian(list[k..]), ref outside);
+                }
+            }
+            if (outside) return -1;
+            whole = named == fields && again == 0;
+            return named - again;
         }
 
         ReadOnlySpan<byte> At(long o, long size)
@@ -231,9 +317,10 @@ public static class Gff
             if (count == 1) ReadField(data, result, depth);
             else if (count > 1)
             {
-                At(_indices + data, count * 4L);
+                long list = _indices + (EntryIndexed ? data * 4L : data);
+                At(list, count * 4L);
                 for (uint i = 0; i < count; i++)
-                    ReadField(U(_indices + data + i * 4L), result, depth);
+                    ReadField(U(list + i * 4L), result, depth);
             }
             return result;
         }
@@ -268,7 +355,7 @@ public static class Gff
                 GffType.List => ReadList(_lists + BinaryPrimitives.ReadUInt32LittleEndian(rawSpan), depth + 1),
                 GffType.Orientation => new Quaternion(F(off), F(off + 4), F(off + 8), F(off + 12)),
                 GffType.Vector => new Vector3(F(off), F(off + 4), F(off + 8)),
-                _ => 0,
+                _ => _strict ? throw new InvalidDataException($"GFF: field \"{label}\" has unknown type {(uint)type}") : 0,
             };
             into.Fields.Add(new GffField(label, type, value));
         }
@@ -361,7 +448,7 @@ public static class Gff
                 case GffType.Int64: data = Data(b => b.Write(Convert.ToInt64(f.Value))); break;
                 case GffType.Double: data = Data(b => b.Write(Convert.ToDouble(f.Value))); break;
                 case GffType.ExoString:
-                    data = Data(b => { var s = Bin.Text.GetBytes((string)f.Value); b.Write(s.Length); b.Write(s); });
+                    data = Data(b => { var s = Text.Encode((string)f.Value); b.Write(s.Length); b.Write(s); });
                     break;
                 case GffType.ResRef:
                     data = Data(b => { var s = Bin.Text.GetBytes((string)f.Value); int n = Math.Min(s.Length, 255); b.Write((byte)n); b.Write(s, 0, n); });
@@ -370,7 +457,7 @@ public static class Gff
                     data = Data(b =>
                     {
                         var l = (LocString)f.Value;
-                        var parts = l.Strings.Select(kv => (kv.Key, Bytes: Bin.Text.GetBytes(kv.Value))).ToList();
+                        var parts = l.Strings.Select(kv => (kv.Key, Bytes: Text.Encode(kv.Value))).ToList();
                         int size = 8 + parts.Sum(p => 8 + p.Bytes.Length);
                         b.Write(size);
                         b.Write(l.StrRef);

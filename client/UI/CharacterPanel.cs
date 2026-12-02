@@ -195,7 +195,8 @@ public partial class CharacterPanel : UiTheme.Window
 
         // Level medallion, experience bar and the Level Up call to action.
         int level = I(d, "level"), xp = I(d, "xp"), next = I(d, "xpNext"), start = I(d, "xpLevel");
-        _canLevelUp = xp >= next && level < 40;
+        bool last = next < 0;
+        _canLevelUp = !last && xp >= next;
         row.AddChild(new LevelMedallion { Level = level, Glow = _canLevelUp, CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = UiLanguage.F("Character level {0}", level) });
         var lvl = Ui.VBox(6);
         lvl.CustomMinimumSize = new Vector2(280, 0);
@@ -206,7 +207,7 @@ public partial class CharacterPanel : UiTheme.Window
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
-        top.AddChild(Ui.Text(level >= 40 ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
+        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
         lvl.AddChild(top);
         var bar = new Bar
         {
@@ -216,7 +217,7 @@ public partial class CharacterPanel : UiTheme.Window
         bar.Set(Math.Max(0, xp - start), Math.Max(1, next - start));
         lvl.AddChild(bar);
         var bottom = Ui.HBox(8);
-        var hint = level >= 40 ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
+        var hint = last ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
         var hl = Ui.Text(hint, Ui.TextStyle.Caption, _canLevelUp ? Palette.AccentBright : Palette.TextMuted);
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -368,19 +369,28 @@ public partial class CharacterPanel : UiTheme.Window
                 ((HBoxContainer)row.GetChild(0)).AddChild(chevron);
 
                 var damageRow = DamageRow(weaponName, damage);
-                damageRow.Visible = open;
+                // 重击属性是这一手武器的二级行，和伤害行放在**同一个二级容器**里，
+                // 一起收纳 / 放出（副手的落在副手那一段）。用一个容器包住，折叠就只有一个开关，
+                // 不会出现「伤害收起了、重击还挂着」这种分叉。
+                // 数值由服务端 CreatureCombatRules.Critical() 算好，锐锋 / 精通重击 / 武器大师（Ki Critical、
+                // Increased Multiplier）/ NWNX 覆盖都已经在里面。
+                var detail = Ui.VBox(0);
+                detail.MouseFilter = MouseFilterEnum.Ignore;
+                detail.AddChild(damageRow);
+                detail.AddChild(CritRow(weaponName, I(weapon, "threat", 20), Math.Max(1, I(weapon, "mult", 2))));
+                detail.Visible = open;
                 row.MouseDefaultCursorShape = CursorShape.PointingHand;
                 row.GuiInput += e =>
                 {
                     if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
                     open = !open;
                     chevron.Text = open ? "▾" : "▸";
-                    damageRow.Visible = open;
+                    detail.Visible = open;
                     SaveDamageFold(main, open);
                     row.AcceptEvent();
                 };
                 list.AddChild(row);
-                list.AddChild(damageRow);
+                list.AddChild(detail);
             }
         }
         int bab = I(d, "bab"), attacks = Math.Max(1, I(d, "attacks"));
@@ -498,6 +508,48 @@ public partial class CharacterPanel : UiTheme.Window
             UiLanguage.F("{0} deals this damage on a hit.", weaponName));
         return row;
     }
+
+    /// <summary>
+    /// 这一手武器的重击属性：威胁范围（从哪一点 d20 起算重击）和倍数，显示在武器那一行下面。
+    /// 副手武器走同一个循环，所以副手的落在副手那一段里。
+    /// 数值由服务端算好（<c>CreatureCombatRules.Critical</c>：底材 + 锐锋 + 精通重击 + Ki Critical / Increased
+    /// Multiplier + NWNX 覆盖），装备、专长、效果一变人物界面就重新取一次，所以这里是实时的。
+    /// </summary>
+    static TipPanel CritRow(string weaponName, int threat, int mult)
+    {
+        var row = new TipPanel { MouseFilter = MouseFilterEnum.Stop };
+        var normal = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 6, 2);
+        row.AddThemeStyleboxOverride("panel", normal);
+        Hover(row, normal, Styles.Box(new Color(1, 1, 1, 0.05f), Palette.RadiusSmall, null, 0, 6, 2));
+        var h = Ui.HBox(8);
+        h.MouseFilter = MouseFilterEnum.Ignore;
+        h.AddChild(new Control { CustomMinimumSize = new Vector2(24, 0) });   // 与上方图标列对齐
+        string range = CritRange(threat);
+        var text = Ui.Text(UiLanguage.F("Critical: {0} / x{1}", range, mult), Ui.TextStyle.Small, Palette.TextSecondary, Palette.FontSmall);
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(text);
+        row.AddChild(h);
+        row.Tooltip = () => Tip.Card(UiLanguage.T("Weapon critical"),
+            UiLanguage.F("Critical: {0} / x{1}", range, mult),
+            UiLanguage.T("The lowest d20 attack roll that threatens a critical hit, and how many times the damage is multiplied when that critical is confirmed. Keen, Improved Critical, Ki Critical and Increased Multiplier are already counted."),
+            rows: new (string, string, Color?)[]
+            {
+                (UiLanguage.T("Threat range"), range, null),
+                (UiLanguage.T("Multiplier"), $"x{mult}", null),
+                (UiLanguage.T("Weapon"), weaponName, null),
+            });
+        return row;
+    }
+
+    /// <summary>重击威胁范围：服务端给的是「最低能威胁到的那一点 d20」（21 = 永远不会重击）。</summary>
+    static string CritRange(int threat) => threat switch
+    {
+        >= 21 => "—",
+        20 => "20",
+        1 => "1-20",
+        _ => $"{threat}-20",
+    };
 
     /// <summary>Remembers whether the main or off-hand damage row is open, so it survives closing the sheet.</summary>
     static void SaveDamageFold(bool main, bool open)

@@ -22,12 +22,42 @@ $data = Get-ChildItem -LiteralPath $app -Directory -Filter "data_OpenWinter.Clie
 if (-not $data) { throw "upstream zip has no data_OpenWinter.Client_* folder" }
 
 Copy-Item (Join-Path $root "client\.godot\mono\temp\bin\ExportRelease\OpenWinter.Client.dll") $data.FullName -Force
-foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn") {
+foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn", "Editor") {
   Copy-Item (Join-Path $root "src\OpenWinter.$p\bin\ExportRelease\net10.0\OpenWinter.$p.dll") $data.FullName -Force
 }
 
+# 上游的 deps.json 没有本分支新增的 OpenWinter.Editor，运行时会找不到：补上登记。
+$depsFile = Join-Path $data.FullName "OpenWinter.Client.deps.json"
+$deps = [System.IO.File]::ReadAllText($depsFile)
+if ($deps -notmatch '"OpenWinter.Editor/') {
+  $own = '"OpenWinter.Net.Nwn": "([^"]+)"'
+  $version = [regex]::Match($deps, $own).Groups[1].Value
+  if (-not $version) { throw "deps.json has no OpenWinter.Net.Nwn" }
+  $deps = [regex]::Replace($deps, $own, "`"OpenWinter.Editor`": `"$version`", `$0", 1)
+  $entry = "`"OpenWinter.Editor/$version`": { `"dependencies`": { `"OpenWinter.Aurora`": `"$version`" }, `"runtime`": { `"OpenWinter.Editor.dll`": {} } }, "
+  $library = "`"OpenWinter.Editor/$version`": { `"type`": `"project`", `"serviceable`": false, `"sha512`": `"`" }, "
+  $name = "`"OpenWinter.Net.Nwn/$version`": {"
+  $first = $deps.IndexOf($name); $last = $deps.LastIndexOf($name)
+  if ($first -lt 0 -or $first -eq $last) { throw "deps.json: unexpected layout" }
+  $deps = $deps.Insert($last, $library).Insert($first, $entry)
+  $null = $deps | ConvertFrom-Json
+  [System.IO.File]::WriteAllText($depsFile, $deps, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+# 模组转换：在游戏主菜单的「模组转换」里（OpenWinter.Editor.dll，上面已复制）。说明放在包的根目录。
+Copy-Item (Join-Path $root "docs\MODULE_CONVERTER.zh.md") (Join-Path $app "模组转换工具说明.md") -Force
+
 # 界面译文表（OpenWinter 自己写死的英文）
 Copy-Item (Join-Path $root "localization") $app -Recurse -Force
+
+# 便利性调整标记：只让「选项 → 便利性调整」页出现；页内开关仍默认全关。
+# 发行包必须保留这个文件，否则玩家看不到这一页。
+$mods = Join-Path $root "mods"
+if (Test-Path -LiteralPath $mods) {
+  $target = Join-Path $app "mods"
+  New-Item -ItemType Directory -Force $target | Out-Null
+  Copy-Item (Join-Path $mods "*") $target -Recurse -Force
+}
 
 # 语言设为 cn：读 lang\cn\data 的 dialog.tlk 与 ovr 里的中文字体。路径留空则由 OpenWinter 自动寻找。
 $cfg = [ordered]@{ language = "cn" }

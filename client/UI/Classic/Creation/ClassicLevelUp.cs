@@ -274,6 +274,8 @@ public partial class ClassicLevelUp : CgFlow
 
     protected override int DefaultAssociate(bool companion) => Math.Max(0, Int(companion ? "companion" : "familiar", 0));
 
+    protected override bool? FamiliarRule => _summary is { } s && s.TryGetProperty("pnpFamiliar", out var v) ? v.ValueKind == JsonValueKind.True : null;
+
     protected override string CurrentAssociateName(bool companion) => Str(companion ? "companionName" : "familiarName");
 
     /// <summary>

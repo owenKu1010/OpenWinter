@@ -14,7 +14,7 @@ static class BuiltinRequests
     [ClientRequest("inventory")]
     static void Inventory(Request r)
     {
-        if (r.Player.Player?.FamiliarMaster != null)
+        if (r.Player.Player is { FamiliarMaster: not null, PartyControl: false })
         {
             r.World.Output?.Notify("inventory-denied", r.Player, new { strref = 68708 }, r.Player);
             r.World.Output?.SendMessage(r.Player, r.World.Resources.TlkString(68708));
@@ -143,8 +143,13 @@ static class BuiltinRequests
     [ClientRequest("respawn")]
     static void Respawn(Request r)
     {
-        if (r.Player.Player is not { DeathPanelRespawn: true } session) return;
-        session.DeathPanelRespawn = false;
+        if (r.Player.Player is not { DeathPanelRespawn: true }) return;
+        // 接口 205: a soul held by Soul Bind can't come back; the panel stays up.
+        if (r.Player.IsDead && Rules.ForkSoulBind.IsBound(r.World, r.Player)) { Rules.ForkSoulBind.Refuse(r.World, r.Player, r.Player.Id); return; }
+        Players.DeathPanel.Close(r.Player);
+        // A raised player is nobody's target: clear any attack/pursuit still aimed at her before the module jumps
+        // her to its respawn point (Swordflight Ch 1: monsters followed the respawned player to the temple).
+        r.World.System<Combat.CombatSystem>().StopAttacksOn(r.Player);
         r.World.RunEvent(r.World.Module, "Mod_OnSpawnBtnDn", new Scripting.EventContext().Set("Respawner", r.Player.Id));
     }
 
@@ -175,6 +180,19 @@ static class BuiltinRequests
         // Only a pick the server asked for: scripts trust OnPlayerTarget to follow their EnterTargetingMode.
         if (!r.Player.AwaitingTarget) return;
         r.Player.AwaitingTarget = false;
-        PlayerEvents.TargetSelected(r.World, r.Player, r.Id("object"), r.Vec("position"));
+        r.World.LastPickFacing = r.Float("facing", r.Player.FacingDegrees);
+        string script = r.Player.PickScript;
+        if (script.Length == 0) { PlayerEvents.TargetSelected(r.World, r.Player, r.Id("object"), r.Vec("position")); return; }
+        // A pick a script asked for by name (request 190): that script runs on the player, the module's is left alone.
+        float range = r.Player.PickRange;
+        r.Player.PickScript = ""; r.Player.PickRange = 0;
+        uint target = r.Id("object"); var position = r.Vec("position");
+        if (target != GameObject.InvalidId && range > 0 && System.Numerics.Vector3.Distance(position, r.Player.Position) > range)
+        {
+            r.World.Output?.SendMessage(r.Player, PlayerEvents.PickTooFar);
+            target = GameObject.InvalidId;
+        }
+        r.World.LastTarget = new TargetSelection(r.Player.Id, target, position);
+        r.World.Scripts?.Run(script, r.Player.Id);
     }
 }

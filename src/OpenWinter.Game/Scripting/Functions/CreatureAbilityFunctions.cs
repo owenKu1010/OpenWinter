@@ -252,6 +252,10 @@ public sealed class UseFeatAction : GameAction
     public override int TurnCost => CostOverride != 0 ? CostOverride : 1;
     public uint Target = GameObject.InvalidId;
     public Location TargetLocation = Location.Invalid;
+    /// <summary>Used outside the action queue (<see cref="Rules.ForkFeatActions"/>): the feat's spell is cast instantly, from where the creature stands.</summary>
+    public bool AtOnce;
+    /// <summary>The feat's use has been spent: it went past its event and its checks.</summary>
+    public bool Started { get; private set; }
     // ACTION_CASTSPELL, or ACTION_ATTACKOBJECT once a combat feat has turned into an attack.
     public override int ActionType => _attack != null ? 3 : 4;
 
@@ -271,6 +275,7 @@ public sealed class UseFeatAction : GameAction
     /// </summary>
     public static void Order(World world, Creature self, int feat, int subFeat, uint target, Location location)
     {
+        if (subFeat > 0 && CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkManeuvers.Use(world, self, feat, target, subFeat)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
         if (world.Get(target) != null && IsMeleeFeat(world, feat) && CreatureRules.HasFeat(world, self, feat)
             && Combat.AttackAction.Retarget(world, self, target))
@@ -282,7 +287,13 @@ public sealed class UseFeatAction : GameAction
             }
             return;
         }
-        self.Actions.Add(new UseFeatAction { Feat = feat, Target = target, SubFeat = subFeat, TargetLocation = location });
+        // fork_feataction.2da: a free, swift or immediate feat happens at once; the others take the action the table names.
+        if (CreatureRules.OwnsFeat(world, self, feat) && Rules.ForkFeatActions.Use(world, self, feat, subFeat, target, location)) return;
+        self.Actions.Add(new UseFeatAction
+        {
+            Feat = feat, Target = target, SubFeat = subFeat, TargetLocation = location,
+            CostOverride = Rules.ForkFeatActions.Cost(world, self, feat, subFeat),
+        });
     }
 
     /// <summary>
@@ -317,7 +328,7 @@ public sealed class UseFeatAction : GameAction
             var why = SubFeat <= 0 ? "Pick the spell from the feat's list." : Combat.ForkCompanion.KnackRefusal(world, c, spell);
             if (why != null)
             {
-                if (c.IsPC) world.Output?.SendMessage(c, why);
+                if (c.HasPlayer) world.Output?.SendMessage(c, why);
                 return ActionStatus.Failed;
             }
             Combat.ForkCompanion.KnackChosen(c, spell);
@@ -327,6 +338,7 @@ public sealed class UseFeatAction : GameAction
         // not when it enters the queue. Other feat families remain unmeasured.
         if (Feat != NwRules.FeatTurnUndead || spell < 0)
             CreatureRules.AdjustFeatUses(world, c, Feat, -1);
+        Started = true;
         // Attack feats (knockdown, disarm, called shot, smite, stunning fist, ...) become the next attack, and the action
         // goes on as an attack (nwserver ai_feat_use: GetCurrentAction is ACTION_ATTACKOBJECT and the fight continues).
         // The other melee feats (Power Attack, Expertise...) start an ordinary attack the same way.
@@ -343,7 +355,7 @@ public sealed class UseFeatAction : GameAction
         _cast = new Spells.CastSpellAction
         {
             Spell = spell, Target = Target, TargetLocation = TargetLocation, FeatId = Feat, CasterLevel = casterLevel,
-            Class = -1, Cheat = true,
+            Class = -1, Cheat = true, Instant = AtOnce,
         };
         return _cast.Step(world, owner, dt);
     }

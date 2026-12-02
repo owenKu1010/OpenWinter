@@ -5,6 +5,7 @@ using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Scripting;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -58,6 +59,25 @@ public class ForkDragonTests
     }
 
     [DataFact]
+    public void ACompanionGrowsThroughTheAgesOfItsKind()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var c = Dragon(f, out var w, 4);
+        c.Race = 11;                                              // any dragon
+        Assert.False(ForkDragons.IsTrueDragon(w, c));
+        int str = CreatureRules.BaseAbility(w, c, NwRules.AbilityStr);
+        c.Locals.Ints[ForkDragons.KinLocal] = Race;
+        Assert.Equal(0, ForkDragons.Age(w, c));
+        Assert.Equal(0, ForkDragons.NaturalArmor(w, c));          // its blueprint has the wyrmling's already
+        Assert.Equal(str, CreatureRules.BaseAbility(w, c, NwRules.AbilityStr));
+        c.Classes[0].Level = 16;
+        Assert.Equal(4, ForkDragons.Age(w, c));
+        Assert.Equal(12, ForkDragons.NaturalArmor(w, c));
+        Assert.Equal(str + 8, CreatureRules.BaseAbility(w, c, NwRules.AbilityStr));
+        Assert.Equal(17, CreatureRules.SpellResistance(w, c));
+    }
+
+    [DataFact]
     public void OnlyATrueDragonGoesOnInTheDragonClass()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -108,6 +128,38 @@ public class ForkDragonTests
         Assert.Equal(CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha), ForkDragons.Deflection(w, pc));
     }
 
+    [DataFact]
+    public void ADragonAscendantFillsItsHitDiceAndKeepsItsForm()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 16);
+        int best = 16 * ProgressionRules.HitDie(w, ForkDragons.DragonClass), before = CreatureRules.HitPointBonus(w, pc);
+        pc.BaseHitPoints = best - 40;
+        Assert.Equal(0, ForkDragons.HitPoints(w, pc));
+        pc.Feats.Add(ForkDragons.FeatMoreHitPoints);
+        Assert.Equal(16, ForkDragons.HitPoints(w, pc));                  // one for each Hit Die
+        Assert.Equal(before + 16, CreatureRules.HitPointBonus(w, pc));
+        pc.Feats.Add(ForkDragons.FeatMoreHitPoints + 1);
+        pc.Feats.Add(ForkDragons.FeatMoreHitPoints + 2);
+        Assert.Equal(40, ForkDragons.HitPoints(w, pc));                  // 48 would pass the best its dice could roll
+        pc.BaseHitPoints = best - 140;
+        Assert.Equal(48, ForkDragons.HitPoints(w, pc));
+        pc.Feats.Add(ForkDragons.FeatFullHitPoints);
+        Assert.Equal(140, ForkDragons.HitPoints(w, pc));
+
+        Assert.False(CreatureRules.BreathesWater(w, pc));
+        pc.Feats.Add(ForkDragons.FeatImmortality);
+        Assert.True(CreatureRules.BreathesWater(w, pc));
+
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        pc.Feats.Add(ForkDragons.FeatTransmutationImmunity);
+        fx.Apply(new Effect { Type = NwRules.EffectPetrify, Creator = GameObject.InvalidId }, k.Permanent, pc, 0);
+        Assert.DoesNotContain(pc.Effects, e => e.Type == NwRules.EffectPetrify);
+        fx.Apply(new Effect { Type = NwRules.EffectPetrify, Creator = pc.Id }, k.Permanent, pc, 0);   // its own magic still works on it
+        Assert.Contains(pc.Effects, e => e.Type == NwRules.EffectPetrify);
+    }
+
     static void Classes(World w, string rows)
     {
         var source = new MemorySource("fork dragon classes");
@@ -128,5 +180,103 @@ public class ForkDragonTests
         Assert.Equal(-1, ForkDragons.Age(w, pc));
         Assert.Equal(0, ForkDragons.NaturalArmor(w, pc));
         Assert.Equal(0, ItemPropertyRules.ItemDamageReduction(w, pc, 0));
+    }
+
+    [DataFact]
+    public void ADragonCastsAsASorcererOfItsAgeOrAsItsPriestAfterTheTransformation()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 18);                            // a young adult: casts as a 1st-level sorcerer
+        Assert.Equal(1, ForkDragons.InnateCasterLevel(w, pc));
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer));   // no sorcerer level to hold the spellbook
+        pc.Classes.Add(new CreatureClass { Class = NwRules.ClassSorcerer, Level = 2 });
+        CreatureRules.EnsureInit(w, pc);
+        Assert.Equal(3, CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer));   // it stacks with levels taken
+        Assert.Equal(3, CreatureRules.KnownSpellLevel(w, pc, NwRules.ClassSorcerer));
+        Assert.Contains(CreatureRules.CasterLevelSources(w, pc, NwRules.ClassSorcerer), s => s.Levels == 1);
+
+        // the divine transformation of a dragon priesthood: the levels go to its divine class instead
+        const int Transformation = 2900;
+        var source = new MemorySource("fork castshift");
+        source.Set(ResKey.Of(ForkExtraCasterLevels.ShiftTable, ResType.TwoDA), Table($"2DA V2.0||   Feat|0 {Transformation}|"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        pc.Classes.Add(new CreatureClass { Class = NwRules.ClassCleric, Level = 1 });
+        CreatureRules.EnsureInit(w, pc);
+        Assert.Equal(3, CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer));
+        pc.Feats.Add(Transformation);
+        Assert.Equal(NwRules.ClassCleric, ForkExtraCasterLevels.DragonClass(w, pc));
+        Assert.Equal((2, 2), (CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer), CreatureRules.CasterLevel(w, pc, NwRules.ClassCleric)));
+
+        // other systems add theirs
+        Func<World, Creature, int, int> more = (_, _, cls) => cls == NwRules.ClassCleric ? 5 : 0;
+        ForkExtraCasterLevels.Providers.Add(more);
+        try { Assert.Equal(7, CreatureRules.CasterLevel(w, pc, NwRules.ClassCleric)); }
+        finally { ForkExtraCasterLevels.Providers.Remove(more); }
+    }
+
+    /// <summary>The module data A3 builds: the dragons' racial class casts with the sorcerer's tables.</summary>
+    static void SorcererTablesOnTheDragonRow(World w)
+    {
+        var lines = Encoding.Latin1.GetString(w.Resources.Read("classes", ResType.TwoDA)!).Replace("\r", "").Split('\n');
+        var header = System.Text.RegularExpressions.Regex.Split(lines.First(l => l.Contains("PreReqTable")).Trim(), "[ \t]+").ToList();
+        List<string> Cells(string line) => System.Text.RegularExpressions.Regex.Matches(line, "\"[^\"]*\"|[^ \t]+").Select(m => m.Value).ToList();
+        var sorcerer = lines.Select(Cells).First(c => c.Count == header.Count + 1 && c[0] == NwRules.ClassSorcerer.ToString());
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var cells = Cells(lines[i]);
+            if (cells.Count != header.Count + 1 || cells[0] != ForkDragons.DragonClass.ToString()) continue;
+            foreach (var col in new[] { "SpellCaster", "SpellGainTable", "SpellKnownTable", "SpellTableColumn", "SpellcastingAbil", "MemorizesSpells", "Arcane", "CanCastSpontaneously" })
+                if (header.IndexOf(col) is >= 0 and var at) cells[at + 1] = sorcerer[at + 1];
+            lines[i] = string.Join(" ", cells);
+        }
+        var source = new MemorySource("dragon row casts");
+        source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines)));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void APureDragonCastsWithItsRacialClassAndItsFirstSorcererLevelKeepsTheSpells()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 18);                            // a young adult: casts as a 1st-level sorcerer
+        Assert.Equal(NwRules.ClassSorcerer, ForkExtraCasterLevels.DragonClass(w, pc));   // the row can't cast yet
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));
+        SorcererTablesOnTheDragonRow(w);
+        CreatureRules.EnsureInit(w, pc);
+        Assert.Equal(ForkDragons.DragonClass, ForkExtraCasterLevels.DragonClass(w, pc));
+        Assert.Equal(1, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));      // its age, not its 18 Hit Dice
+        Assert.Equal(1, CreatureRules.KnownSpellLevel(w, pc, ForkDragons.DragonClass));
+        Assert.True(CreatureRules.SpellSlotBreakdown(w, pc, ForkDragons.DragonClass, 1).Total > 0);
+        pc.Race = 7;                                                  // a dragon the table doesn't know casts nothing with the row
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));
+        pc.Race = Race;
+
+        // the Hit Die that brings the age learns its spells at once
+        pc.Classes[0].Level = 15;
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));
+        var grow = ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass });
+        var pick = Assert.Single(grow.Spells);
+        Assert.Equal(-1, pick.LearnInto);
+        Assert.True(pick.PerLevel.Values.Sum() > 0);
+
+        // its first sorcerer level takes the spells it knew: one spellbook, nothing to choose again
+        pc.Classes[0].Level = 16;
+        int cantrip = pick.Choices[0][0];
+        pc.Classes[0].KnownSpells[0].Add(cantrip);
+        var first = ProgressionRules.Plan(w, pc, new LevelChoice { Class = NwRules.ClassSorcerer });
+        var after = first.After!.Classes;
+        Assert.Contains(cantrip, after.First(k => k.Class == NwRules.ClassSorcerer).KnownSpells[0]);
+        Assert.Empty(after.First(k => k.Class == ForkDragons.DragonClass).KnownSpells[0]);
+        Assert.DoesNotContain(cantrip, Assert.Single(first.Spells).Choices[0]);
+        LevelApplier.Apply(w, pc, new LevelChoice { Class = NwRules.ClassSorcerer }, first);
+        Assert.Contains(cantrip, pc.Classes.First(k => k.Class == NwRules.ClassSorcerer).KnownSpells[0]);
+        Assert.Empty(pc.Classes.First(k => k.Class == ForkDragons.DragonClass).KnownSpells[0]);
+        Assert.Equal(NwRules.ClassSorcerer, ForkExtraCasterLevels.DragonClass(w, pc));
+        Assert.Equal((2, 0), (CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer), CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass)));
+
+        // and later Hit Dice that bring an age teach the sorcerer
+        pc.Classes[0].Level = 15;
+        var later = ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass });
+        Assert.Equal(NwRules.ClassSorcerer, Assert.Single(later.Spells).LearnInto);
     }
 }

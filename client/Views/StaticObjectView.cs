@@ -60,6 +60,8 @@ public partial class StaticObjectView : ObjectView
             if (spawn.Kind == ObjectKind.Placeable) AreaView.AddCameraCollision(built.Root, data, built.Faces);
         }
         if (spawn.Kind == ObjectKind.Placeable) AddLight(view, spawn.Appearance.Type, (spawn.Flags & ObjectFlags.Static) != 0, content);
+        // A light-giving object doesn't stand in its own light.
+        if (view.GetNodeOrNull("PlaceableLight") == null) LightShadows.MarkCaster(view);
         // Doors use a whole-model camera-side fade; the keyhole never cuts them.
         if (spawn.Kind == ObjectKind.Placeable) Keyhole.Apply(view);
         return view;
@@ -89,7 +91,7 @@ public partial class StaticObjectView : ObjectView
         var colors = content.Resources.TwoDA("lightcolor");
         var c = new Color(colors.GetFloat(row, "RED"), colors.GetFloat(row, "GREEN"), colors.GetFloat(row, "BLUE"));
         if (c.R + c.G + c.B < 0.01f) return;
-        view.AddChild(new OmniLight3D
+        var light = new OmniLight3D
         {
             Name = "PlaceableLight",
             LightColor = c,
@@ -99,7 +101,9 @@ public partial class StaticObjectView : ObjectView
             ShadowEnabled = false,
             // The view lives in area (Z-up) space, turned with the placeable.
             Position = new Vector3(table.GetFloat(appearance, "LightOffsetX"), table.GetFloat(appearance, "LightOffsetY"), table.GetFloat(appearance, "LightOffsetZ")),
-        });
+        };
+        LightShadows.Register(light, source: true);
+        view.AddChild(light);
     }
 
     /// <summary>

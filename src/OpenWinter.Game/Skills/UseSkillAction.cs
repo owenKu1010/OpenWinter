@@ -170,12 +170,12 @@ public sealed partial class UseSkillAction : ApproachAction
                 if (TrapBefore(world, c, on ?? target, needsToMove: false)) return ActionStatus.Failed;
                 Face(world, c, Spot?.Position ?? target.Position);
                 float duration = skills.TrapSkillDuration(Skill, SubSkill);
-                _resolveAt = world.GameTime + LeadIn + duration;
+                _resolveAt = world.ActionGameTime + LeadIn + duration;
                 Nwnx.NwnxTimingBar.Start(world, c, TimingBarId, (int)MathF.Round(duration * 1000));
                 world.Output?.PlayAnimation(c, 12, 1, duration); // ANIMATION_LOOPING_GET_LOW
                 return ActionStatus.InProgress;
             }
-            if (world.GameTime < _resolveAt - 1e-4) return ActionStatus.InProgress;
+            if (world.ActionGameTime < _resolveAt - 1e-4) return ActionStatus.InProgress;
             var tev = SkillEvent(world, c, target, item);
             if (tev?.Before() == true) { tev.Add("ACTION_RESULT", false).After(); return ActionStatus.Failed; }
             bool done = Skill == SkillIds.DisableTrap

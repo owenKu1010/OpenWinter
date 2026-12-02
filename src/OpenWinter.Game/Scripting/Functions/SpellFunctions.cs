@@ -72,6 +72,7 @@ static class SpellFunctions
         if (c.Obj(1) == null) return null;
         // A path type above PROJECTILE_PATH_TYPE_ACCELERATING (4) makes the command do nothing (projectile_paths).
         if (c.I(5) > SpellTable.MaxScriptProjectilePath) return null;
+        if (c.I(3) == 0 && c.Self is Creature mind && Rules.ForkPsionics.ManifestAtOnce(c.World, mind, c.I(0), c.I(7, -1), c.O(1), Location.Invalid)) return null;
         Enqueue(c, new CastSpellAction
         {
             Spell = c.I(0), Target = c.O(1), MetaMagic = c.I(2, SpellSlots.MetaAny), Cheat = c.I(3) != 0, DomainLevel = c.I(4),
@@ -97,6 +98,7 @@ static class SpellFunctions
         var loc = c.L(1);
         if (c.World.Get(loc.Area) == null) return null;
         if (c.I(4) > SpellTable.MaxScriptProjectilePath) return null;
+        if (c.I(3) == 0 && c.Self is Creature mind && Rules.ForkPsionics.ManifestAtOnce(c.World, mind, c.I(0), c.I(6, -1), GameObject.InvalidId, loc)) return null;
         Enqueue(c, new CastSpellAction
         {
             Spell = c.I(0), TargetLocation = loc, MetaMagic = c.I(2, SpellSlots.MetaAny), Cheat = c.I(3) != 0,

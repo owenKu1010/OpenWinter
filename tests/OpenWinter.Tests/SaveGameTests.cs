@@ -466,6 +466,38 @@ public sealed class SaveGameTests : IDisposable
     }
 
     [DataFact]
+    public void LoadingClearsAKnockdownStuckByAnEarlierVersion()
+    {
+        var (world, server, client, pc) = StartGame();
+        var fx = world.System<OpenWinter.Game.Rules.EffectSystem>();
+        var k = EffectConstants.Of(world);
+        Creature Target(string tag, float x)
+        {
+            var c = new Creature { Tag = tag, MaxHitPoints = 100, CurrentHitPoints = 100 };
+            world.AddToArea(c, pc.Area!, pc.Position + new Vector3(x, 0, 0), 0);
+            OpenWinter.Game.Rules.CreatureRules.EnsureInit(world, c);
+            return c;
+        }
+        // Earlier versions kept a knockdown applied as instant for good, out of the effect list.
+        var stuck = Target("save_stuck_knockdown", 5);
+        fx.Apply(new Effect { Type = k.Knockdown }, k.Permanent, stuck, 0);
+        Assert.Single(stuck.Effects, e => e.Type == k.Knockdown).Hidden = true;
+        var lying = Target("save_lying_knockdown", 10);
+        fx.Apply(new Effect { Type = k.Knockdown }, k.Permanent, lying, 0);
+        Assert.False(stuck.Commandable);
+        var info = SaveGameService.Save(world, "Stuck knockdown");
+        SaveGameRequests.LoadInto(server, info.Folder);
+        _worlds.Add(server.World);
+        var stuck2 = server.World.Get<Creature>(stuck.Id)!;
+        var lying2 = server.World.Get<Creature>(lying.Id)!;
+        Assert.DoesNotContain(stuck2.Effects, e => e.Type == k.Knockdown);
+        Assert.True(stuck2.Commandable);
+        // A knockdown a script applied as permanent stays.
+        Assert.Single(lying2.Effects, e => e.Type == k.Knockdown);
+        Assert.False(lying2.Commandable);
+    }
+
+    [DataFact]
     public void QuickSaveOverwritesItsSlotAndManualSavesGetNewSlots()
     {
         var (world, server, client, _) = StartGame();
@@ -546,6 +578,34 @@ public sealed class SaveGameTests : IDisposable
         // LoadScreen travels with LoadArea.
         var load = LoadAreaMessage.Read(new MessageReader(messages.First(m => m.Type == MessageType.LoadArea).Data));
         Assert.Equal((int)server2.World.Areas.First(a => a.ResRef == load.ResRef).Are.GetInt("LoadScreenID"), load.LoadScreen);
+    }
+
+    /// <summary>
+    /// PRC8's "choose your new powers" window is NUI, which a save does not keep, and PRC's OnClientEnter skips a loaded
+    /// single-player game: after a load the engine runs PRC's own check (prc_amagsys_gain) for each player again.
+    /// </summary>
+    [Fact]
+    public void ALoadedGameAsksPrcForItsLearningWindowAgain()
+    {
+        if (TestData.Config == null) return;
+        var (world, server, client, pc) = StartGame();
+        var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(
+            "void main(){ SetLocalInt(OBJECT_SELF, \"prc_gain_ran\", GetLocalInt(OBJECT_SELF, \"prc_gain_ran\") + 1); }",
+            "prc_amagsys_gain", world.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(code != null, error);
+        var dir = Path.Combine(_root, "prc_scripts");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "prc_amagsys_gain.ncs"), code!);
+        world.Resources.AddFirst(new DirectorySource(dir));
+        Run(server, client, 1);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("prc_gain_ran"));
+        var info = SaveGameService.Save(world, "PRC window");
+
+        var loaded = SaveGameRequests.LoadInto(server, info.Folder);
+        _worlds.Add(loaded.World);
+        Run(server, client, 1);
+        var after = server.Sessions[0].Creature!;
+        Assert.Equal(1, after.Locals.Ints.GetValueOrDefault("prc_gain_ran"));
     }
 
     /// <summary>Lists differing JSON paths.</summary>

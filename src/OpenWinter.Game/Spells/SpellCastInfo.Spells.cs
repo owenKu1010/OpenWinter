@@ -15,7 +15,7 @@ public sealed partial class SpellCastInfo
     public int DomainLevel;
     /// <summary>Cast instantly (ActionCastSpell bInstantSpell).</summary>
     public bool Instant;
-    /// <summary>For an area of effect: what its spell's save DC gained when it was cast (SpellSystem.RunAreaEvent).</summary>
+    /// <summary>For an area of effect: what its spell's save DC gained when it was cast (SpellSystem.ShowArea).</summary>
     public int AreaDc;
 
     public SpellCastInfo Copy() => (SpellCastInfo)MemberwiseClone();

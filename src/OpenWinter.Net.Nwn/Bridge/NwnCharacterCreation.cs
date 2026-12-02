@@ -32,7 +32,7 @@ public sealed class NwnCharacterCreation(NwnRules rules, Action<NwnMessage> send
         {
             switch (kind)
             {
-                case "chargen-data": rules.Notify(kind, ChargenData.Static(w)); break;
+                case "chargen-data": rules.Notify(kind, ChargenData.Static(w, native: true)); break;
                 case "chargen-portraits": rules.Notify(kind, ChargenData.Portraits(w, Int(data, "race"), Int(data, "gender"))); break;
                 case "chargen-describe": rules.Notify(kind, ChargenData.Describe(w, Str(data, "kind"), Int(data, "id"))); break;
                 case "chargen-associate": rules.Notify(kind, ChargenRequests.AssociateSheet(w, data)); break;
@@ -94,6 +94,7 @@ public sealed class NwnCharacterCreation(NwnRules rules, Action<NwnMessage> send
     {
         var file = Gff.Write(bic, "BIC ");
         if (file.Length <= MaxFileBytes) return file;
+        bic.Remove("OW_AgeVer");   // the fork's own mark (aging rules): the original server does not read it
         foreach (var name in Defaulted)
             if (bic.Fields.FirstOrDefault(f => f.Label == name) is { } field && IsEmpty(field.Value)) bic.Remove(name);
         Trim(bic.GetList("SkillList"));

@@ -1,0 +1,197 @@
+using System.Text;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Progression;
+using OpenWinter.Game.Requests;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Spells;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>
+/// 接口 102: spells put on a class's list (fork_spelllist), extra spells known from a filtered list (fork_spellpick),
+/// extra slots at chosen levels (fork_extraslot) and the data-only casting columns of classes.2da (ForkDomainList,
+/// ForkSpellbookSpont, ForkBookFirst, ForkCasterOthers).
+/// </summary>
+public class ForkSpellListTests
+{
+    const int Cleric = 2, Druid = 3, Sorcerer = 9, Wizard = 10, CureLight = 32, MageArmor = 102;
+
+    static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup(params (int Class, int Level)[] classes)
+    {
+        var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Lists");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        for (int a = 0; a < 6; a++) pc.Abilities[a] = 24;
+        pc.Classes.Clear();
+        foreach (var (cls, level) in classes) pc.Classes.Add(new CreatureClass { Class = cls, Level = level });
+        CreatureRules.EnsureInit(w, pc);
+        pc.SpellSlotsLeft.Clear();
+        return (f, w, pc);
+    }
+
+    static void Table(World w, string name, string text)
+    {
+        var source = new MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n" + text.Replace("\n", "\r\n")));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+    }
+
+    /// <summary>Sets classes.2da cells, adding the columns that aren't there.</summary>
+    static void ClassCells(World w, params (int Row, string Column, string Value)[] cells)
+    {
+        var lines = Encoding.Latin1.GetString(w.Resources.Read("classes", ResType.TwoDA)!).Replace("\r", "").Split('\n');
+        int h = Array.FindIndex(lines, l => l.Contains("PreReqTable"));
+        var header = System.Text.RegularExpressions.Regex.Split(lines[h].Trim(), "[ \t]+").ToList();
+        foreach (var col in cells.Select(c => c.Column).Distinct()) if (!header.Contains(col)) header.Add(col);
+        lines[h] = "   " + string.Join(" ", header);
+        List<string> Cells(string line) => System.Text.RegularExpressions.Regex.Matches(line, "\"[^\"]*\"|[^ \t]+").Select(m => m.Value).ToList();
+        for (int i = h + 1; i < lines.Length; i++)
+        {
+            var c = Cells(lines[i]);
+            if (c.Count == 0 || !int.TryParse(c[0], out int row)) continue;
+            while (c.Count < header.Count + 1) c.Add("****");
+            foreach (var (r, col, v) in cells) if (r == row) c[header.IndexOf(col) + 1] = v;
+            lines[i] = string.Join(" ", c);
+        }
+        var source = new MemorySource("class cells");
+        source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines)));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+    }
+
+    /// <summary>A first-level cleric spell of a school that isn't on the sorcerer/wizard list.</summary>
+    static int ClericOnly(World w, string school)
+    {
+        var s = w.Resources.TwoDA("spells");
+        for (int i = 0; i < s.RowCount; i++)
+            if (s.Get(i, "Cleric") == "1" && s.Get(i, "Wiz_Sorc").Length == 0 && s.Get(i, "School") == school
+                && s.GetInt(i, "UserType", 1) == 1 && SpellTable.Exists(w, i)) return i;
+        throw new InvalidOperationException("no such spell");
+    }
+
+    [DataFact]
+    public void AListRowOpensASpellOnceTheClassHasTheLevels()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 1)); using var _ = f;
+        Table(w, "fork_spelllist", $"   Feat Class MinLevel Spell SpellLevel ToClass\n0  **** {Sorcerer} 2 {CureLight} 1 ARCANE\n");
+        Assert.Equal(-1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, CureLight));
+        Assert.DoesNotContain(CureLight, CreatureRules.ClassSpellsFor(w, pc, Sorcerer, 1));
+        pc.Classes[0].Level = 2;
+        Assert.Equal(1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, CureLight));
+        Assert.Contains(CureLight, CreatureRules.ClassSpellsFor(w, pc, Sorcerer, 1));
+        Assert.Single(CreatureRules.ClassSpellsFor(w, pc, Sorcerer, 1), s => s == MageArmor);
+        Assert.Equal(-1, ForkSpellLists.ListLevel(w, pc, Druid, CureLight));            // ARCANE: not a divine list
+        pc.Classes[0].KnownSpells[1].Add(CureLight);
+        Assert.NotNull(SpellSlots.Find(w, pc, CureLight, NwRules.MetaNone, Sorcerer, 0, false));
+    }
+
+    [DataFact]
+    public void AnExtraPickTakesANecromancySpellFromTheClericListAndKeepsIt()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
+        int necro = ClericOnly(w, "N");
+        Table(w, "fork_spellpick", $"   Class Level Feat Count ToClass School Descriptor Lists MaxLevel\n0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" ****\n");
+        var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { necro } } });
+        var pick = Assert.Single(plan.ExtraSpellPicks);
+        Assert.Equal((Sorcerer, 1), (pick.LearnInto, pick.Count));
+        Assert.Contains(necro, pick.Choices[1]);
+        Assert.DoesNotContain(pick.Choices.Values, l => l.Contains(CureLight));          // conjuration: not this school
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "extra-spells");
+        Assert.Equal(1, CreatureRules.SpellLevelFor(w, plan.After, Sorcerer, necro));
+
+        var wrong = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { CureLight } } });
+        Assert.Contains(wrong.Errors, e => e.Code == "extra-spells");
+        Assert.Contains(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).Errors, e => e.Code == "extra-spells");
+
+        LevelApplier.Apply(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { necro } } }, plan);
+        Assert.Contains(necro, pc.Classes[0].KnownSpells[1]);
+        Assert.Equal(1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
+        Assert.NotNull(SpellSlots.Find(w, pc, necro, NwRules.MetaNone, Sorcerer, 0, false));
+        Assert.Empty(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks);   // level 5: none
+    }
+
+    [DataFact]
+    public void ExtraSlotsGoToChosenLevelsAndOnlyOneToTheHighest()
+    {
+        var (f, w, pc) = Setup((Cleric, 4), (Wizard, 5)); using var _ = f;
+        pc.Classes[0].Domain1 = 0; pc.Classes[0].Domain2 = 1;
+        Table(w, "fork_extraslot", $"   Class Level Count CountArcane MinSpellLevel HighestOnce\n0  {Cleric} **** 2 1 3 1\n");
+
+        var unchosen = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 1 } });
+        Assert.Equal(new[] { Cleric, Wizard }, unchosen.ExtraSlots!.Targets);             // both cast 3rd-level spells
+        Assert.Contains(unchosen.Errors, e => e.Code == "extra-slots");                    // two classes: say which
+        var top = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlotClass = Cleric, ExtraSlots = { 3, 3 } });
+        Assert.Contains(top.Errors, e => e.Code == "extra-slots");
+        var arcane = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlotClass = Wizard, ExtraSlots = { 2 } });
+        Assert.Equal(1, arcane.ExtraSlots!.Count);                                         // CountArcane
+        Assert.DoesNotContain(arcane.Errors, e => e.Code == "extra-slots");
+
+        var ch = new LevelChoice { Class = Cleric, ExtraSlotClass = Cleric, ExtraSlots = { 3, 1 } };
+        var plan = ProgressionRules.Plan(w, pc, ch);
+        Assert.Equal((Cleric, 2, 3), (plan.ExtraSlots!.Target, plan.ExtraSlots.Count, plan.ExtraSlots.MaxLevel));
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "extra-slots");
+        LevelApplier.Apply(w, pc, ch, plan);
+        Assert.Equal(1, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 3).Chosen);
+        Assert.Equal(1, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 1).Chosen);
+        Assert.Equal(0, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 2).Chosen);
+
+        // the class is fixed now, and the highest level already has its one
+        var next = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlotClass = Wizard, ExtraSlots = { 1, 2 } });
+        Assert.True(next.ExtraSlots!.Fixed);
+        Assert.Contains(next.Errors, e => e.Code == "extra-slots");
+        var again = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 2 } });
+        Assert.Contains(again.Errors, e => e.Code == "extra-slots" && e.Message.Contains("highest"));
+    }
+
+    [DataFact]
+    public void ADomainListClassPicksOneDomainAndCastsItsSpells()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        ClassCells(w, (Cleric, "ForkDomainList", "1"));
+        var domains = w.Resources.TwoDA("domains");
+        var spells = w.Resources.TwoDA("spells");
+        int domain = -1, spell = -1, level = -1;
+        for (int d = 0; d < domains.RowCount && spell < 0; d++)
+            for (int l = 1; l <= 9 && spell < 0; l++)
+                if (domains.GetInt(d, $"Level_{l}", -1) is int s and >= 0 && spells.Get(s, "Cleric").Length == 0 && SpellTable.Exists(w, s))
+                    (domain, spell, level) = (d, s, l);
+        Assert.True(spell >= 0);
+
+        var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, Domain1 = domain });
+        Assert.Equal(1, plan.DomainCount);
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "domains");
+        Assert.Equal(-1, plan.After.Classes[0].Domain2);
+
+        pc.Classes.Add(new CreatureClass { Class = Cleric, Level = 17, Domain1 = domain });
+        Assert.Equal(level, CreatureRules.SpellLevelFor(w, pc, Cleric, spell));
+        Assert.Contains(spell, CreatureRules.ClassSpellsFor(w, pc, Cleric, level));
+        Assert.Contains(spell, SpellbookRequests.Preparable(w, pc, 0, level));
+    }
+
+    [DataFact]
+    public void OtherCasterLevelsAddHalfAndABookSorcererLearnsLikeAWizard()
+    {
+        var (f, w, pc) = Setup((Cleric, 3), (Wizard, 4)); using var _ = f;
+        ClassCells(w, (Cleric, "ForkCasterOthers", "2"),
+            (Sorcerer, "ForkSpellbookSpont", "1"), (Sorcerer, "SpellKnownTable", "****"), (Sorcerer, "ForkBookFirst", "2"));
+        Assert.Equal(3 + 4 / 2, SpellSlots.ClassCasterLevel(w, pc, Cleric));
+        Assert.Equal(4, SpellSlots.ClassCasterLevel(w, pc, Wizard));
+        Assert.Equal(3, CreatureRules.CasterLevel(w, pc, Cleric));                          // slots still go by its own levels
+
+        Assert.True(ProgressionRules.HasSpellbook(w, Sorcerer));
+        pc.Classes.Clear();
+        var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer });
+        var pick = Assert.Single(plan.Spells);
+        Assert.NotEmpty(pick.Granted[0]);
+        Assert.Equal(2, pick.PerLevel[1]);
+
+        pc.Classes.Add(new CreatureClass { Class = Sorcerer, Level = 1 });
+        pc.Classes[0].KnownSpells[1].Add(MageArmor);
+        CreatureRules.EnsureInit(w, pc);
+        Assert.NotNull(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Sorcerer, 0, false));
+    }
+}

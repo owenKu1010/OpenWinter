@@ -48,6 +48,12 @@ public sealed partial class World
     /// </summary>
     public bool BuffInstant;
 
+    /// <summary>Characters may be made with rolled ability scores (the host's convenience option; the marker file mods/chargen-roll.txt still does it too).</summary>
+    public bool CharGenRoll;
+
+    /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells (the host's setting) rather than cures.</summary>
+    public bool NeutralClericsInflict;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;
@@ -65,8 +71,20 @@ public sealed partial class World
     /// <summary>Seconds since the module started.</summary>
     public double Time { get; private set; }
     /// <summary>The world timer delayed commands run on: Time plus the jumps SetTime and SetCalendar made.</summary>
-    public double GameTime => Time + _skipped;
+    public double GameTime => RuleTime + _skipped;
     double _skipped;
+
+    /// <summary>
+    /// Seconds of rule time (a fork addition for turn-based combat): what effects, timers, heartbeats and the calendar run on. It is the
+    /// same as <see cref="Time"/> unless <see cref="RuleStep"/> is set, so that a turn-based encounter can hold it while animations play.
+    /// </summary>
+    public double RuleTime { get; private set; }
+    /// <summary>A save from before the two clocks has no rule time: it was the same as <see cref="Time"/>.</summary>
+    public void SyncRuleTime() => RuleTime = Time;
+    /// <summary>Turns the seconds of a step into the seconds the rule clock advances (null: all of them). Set only while a turn-based encounter holds the rules.</summary>
+    public Func<float, float>? RuleStep;
+    /// <summary>Time plus the jumps, on the action clock: what waits inside action queues run on.</summary>
+    public double ActionGameTime => Time + _skipped - _actorHeld;
 
     /// <summary>The clock jumped forward (SetTime, SetCalendar): everything due on the way comes due now.</summary>
     public void SkipTime(double seconds)
@@ -103,6 +121,17 @@ public sealed partial class World
     public void EnableScripts(NssDefinitions? definitions = null)
     {
         Scripts = new ScriptHost(this, definitions ?? ScriptHost.LoadDefinitions(Resources));
+        // A script replaced while running (ResMan.Replace) is read again the next time it runs. The resources can
+        // outlive this world, so they hold the host weakly and let go of it when it is gone.
+        var resources = Resources;
+        var host = new WeakReference<ScriptHost>(Scripts);
+        Action<ResKey>? forget = null;
+        forget = key =>
+        {
+            if (!host.TryGetTarget(out var scripts)) resources.Changed -= forget;
+            else if (key.Type == ResType.Ncs) scripts.Forget(key.ResRef);
+        };
+        resources.Changed += forget;
     }
 
     public void Register(GameObject o)
@@ -152,8 +181,10 @@ public sealed partial class World
             if (f.Label.StartsWith("Mod_On", StringComparison.Ordinal) && f.Value is string s) Module.Scripts[f.Label] = s;
         Module.Locals.LoadFrom(ifo);
         LoadRulesChoice();
+        LoadTurnBasedChoice();
         Register(Module);
         Clock.Load(ifo);
+        StartCampaignTime();
         Factions.Load(Resources);
 
         Loader = new AreaLoader(this) { Loaded = ObjectLoaded };
@@ -191,14 +222,31 @@ public sealed partial class World
         "ScriptSpellAt", "ScriptHeartbeat", "ScriptOnNotice", "ScriptAttacked", "ScriptDamaged", "ScriptEndRound", "ScriptOnBlocked",
     };
 
+    /// <summary>
+    /// The events a companion under party control does not run: the ones its AI answers by queueing actions, which
+    /// would fight the player driving it. Death, spawn and user-defined events still run.
+    /// </summary>
+    public static readonly HashSet<string> DrivenSkip = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ScriptHeartbeat", "ScriptOnNotice", "ScriptAttacked", "ScriptDamaged", "ScriptEndRound", "ScriptOnBlocked", "ScriptSpellAt",
+        "ScriptDialogue", "ScriptDisturbed", "ScriptRested",
+    };
+
     /// <summary>Runs an object's event script (the script named by one of its event fields).</summary>
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
-        if (o is Area entered && !o.IsDestroyed) entered.NoteEntryEvent(field, ctx);
+        EventContext.Keep(o, ctx);
+        if (o is Area entered && !o.IsDestroyed)
+        {
+            entered.NoteEntryEvent(field, ctx);
+            if (field == "OnEnter") Rules.ForkPlaces.Entered(this, entered, ctx.Obj("Entering"));
+        }
+        if (o is Door or Placeable && !o.IsDestroyed) o.NoteActor(field, ctx);
         if (Scripts == null || o.IsDestroyed) return 0;
         // A dead creature runs none of its combat and awareness events (nwserver ai_caster: an aura signalling the
         // corpses of the creatures it killed runs no OnSpellCastAt; ai_melee: corpses fire no OnHeartbeat).
         if (o is Creature { IsDead: true } && DeadSkip.Contains(field)) return 0;
+        if (o is Creature { IsControlled: true, IsPC: false } && DrivenSkip.Contains(field)) return 0;
         if (field != "ScriptSpawn") SpawnIfPending(o);
         var script = o.Script(field);
         // A caller may reuse its context for several objects/events, including nested callbacks.
@@ -210,6 +258,7 @@ public sealed partial class World
         if (nwnx != null && nwnx.Add("EVENT_TYPE", type).Add("EVENT_SCRIPT", script).Before()) return 0;
         if (script.Length == 0) { nwnx?.After(); return 0; }
         var scoped = ctx.Clone().Set("EventScriptType", type).Set("DirectEventScriptType", type);
+        using var shown = o is AreaOfEffect aoe ? Spells.SpellSystem.ShowArea(this, aoe) : null;
         try { return Scripts.Run(script, o.Id, scoped); }
         finally { ctx.CopyPayloadFrom(scoped); nwnx?.After(); }
     }
@@ -236,6 +285,7 @@ public sealed partial class World
         {
             area.CreatureGrid.Update(c);
             NoteAILevel(c, EffectiveAILevel(c));
+            if (old == null) { Rules.ForkMonster.FromTable(this, c); Rules.ForkBurrow.FromTable(this, c); }
         }
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
@@ -319,6 +369,7 @@ public sealed partial class World
         // Landing from a jump is a standing stop: the idle stance out of combat (Creature.IdleStance).
         if (o is Creature lander) lander.IdleStance = !lander.InCombat;
         var from = o.Area;
+        var fromPos = o.Position;
         var pos = loc.Position;
         if (o is Creature && area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z && MathF.Abs(z - pos.Z) > 0.5f) pos.Z = z;
         if (o.Area == area)
@@ -340,6 +391,7 @@ public sealed partial class World
         if (o is Creature landed && landed.Area == area) SeedTriggers(area, landed);
         AreaTransition?.Invoke(o, area);
         if (o is Creature mover && from != null && from != area) CreatureLeftArea?.Invoke(mover, from);
+        Rules.ForkSenseSpells.Jumped(this, o, from, fromPos);
     }
 
     /// <summary>
@@ -353,6 +405,9 @@ public sealed partial class World
         foreach (var t in triggers)
         {
             if (t.IsDestroyed || t.Area != area) continue;
+            // Only area transitions are held back (landing must not bounce the creature away). An ordinary trigger
+            // sees the arrival on the next step (Swordflight 2's rest zone around the start waypoint relies on it).
+            if (t.TriggerType != Trigger.TypeTransition) continue;
             if (t.Contains(c.Position)) { t.Inside.Add(c.Id); seeded++; }
             else t.Inside.Remove(c.Id);
         }
@@ -402,6 +457,8 @@ public sealed partial class World
         var removedFrom = o.Area;
         RemoveFromArea(o, exitEvent: false);
         o.IsDestroyed = true;
+        // A placeable's footprint goes with it.
+        if (o is Placeable && removedFrom is { Destroying: false }) WorldObjects.WalkmeshBuilder.Refresh(this, o, removedFrom);
         if (o is AreaOfEffect aoe) System<Rules.EffectSystem>().AreaObjectDestroyed(aoe, removedFrom);
         if (_byTag.TryGetValue(o.Tag, out var list)) list.Remove(o);
         ObjectRemoved?.Invoke(o);
@@ -420,6 +477,25 @@ public sealed partial class World
     /// <param name="persist">Whether this pending engine event survives a saved-game reload.</param>
     public void After(double seconds, Action action, bool persist = true) =>
         _timers.Enqueue((action, persist), (GameTime + Math.Max(0, seconds), NextEventSequence(seconds)));
+
+    readonly PriorityQueue<(Action Action, bool Persist), (double, long)> _actionTimers = new();
+
+    /// <summary>The action clock without anyone's held time: what <see cref="AfterAction"/> waits run on.</summary>
+    public double ActionTimeNow => Time + _skipped;
+
+    /// <summary>Whether a turn-based encounter is holding the rule clock (a fork addition).</summary>
+    public bool RuleHeld => RuleStep != null;
+
+    /// <summary>
+    /// Like <see cref="After"/> for a wait that is only what is seen (a blow landing after its swing, a missile in
+    /// flight): while a turn-based encounter holds the rule clock it runs on the action clock, so what someone does in
+    /// their turn lands in their turn. With no one holding the rule clock the two clocks run alike and this is After.
+    /// </summary>
+    public void AfterAction(double seconds, Action action, bool persist = true)
+    {
+        if (RuleStep == null) After(seconds, action, persist);
+        else _actionTimers.Enqueue((action, persist), (ActionTimeNow + Math.Max(0, seconds), NextEventSequence(seconds)));
+    }
 
     /// <summary>
     /// Order among queued events due at the same time. Like the original, events queued with no delay run first in
@@ -440,6 +516,9 @@ public sealed partial class World
     {
         for (int guard = 0; guard < 20000; guard++)
         {
+            // What waits on the action clock (only queued while a turn-based encounter holds the rules) goes first.
+            if (_actionTimers.TryPeek(out var seen, out var due) && due.Item1 <= ActionTimeNow) { _actionTimers.Dequeue(); seen.Action(); continue; }
+            if (Scripts != null && Scripts.TryRunDueOnActionClock()) continue;
             bool timer = _timers.TryPeek(out var action, out var at) && at.Item1 <= GameTime;
             if (Scripts != null && Scripts.TryPeekDue(out var key) && (!timer || key.CompareTo(at) < 0)) Scripts.RunNext();
             else if (timer) { _timers.Dequeue(); action.Action(); }
@@ -464,8 +543,11 @@ public sealed partial class World
 
     void StepCore(float dt)
     {
+        float rule = RuleStep?.Invoke(dt) ?? dt;
         Time += dt;
-        Clock.Advance(dt);
+        RuleTime += rule;
+        Clock.Advance(rule);
+        _actGates?.Begin(dt, rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).
         foreach (var area in Areas)
@@ -479,7 +561,9 @@ public sealed partial class World
                     Movement.Step(this, c, dt);
                     Combat.ForkCompanion.CheckShared(this, c);
                     Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.ForkFamiliarBond.Step(this, c);
                     Rules.CreatureRules.StepBurrow(this, c);
+                    Rules.CreatureRules.StepCling(this, c);
                     if (c.Position != before)
                     {
                         Triggers(area, c);
@@ -543,6 +627,8 @@ public sealed partial class World
     void Beat(GameObject o, string field)
     {
         if (o.IsDestroyed) return;
+        // Held by a gate: the beat stays due and fires when it is let go.
+        if (_actGates?.HoldsHeartbeat(o) == true) return;
         // On the game clock: a SetTime jump brings every heartbeat due at once (one beat each).
         if (o is Creature cr)
         {
@@ -605,11 +691,11 @@ public sealed partial class World
     /// at once, and went back to 0 about 2 s after she left).
     /// </summary>
     public int EffectiveAILevel(Creature c) =>
-        EffectiveAILevel(c, c.IsPC || c.Area != null && c.Area.Objects.Any(x => x is Creature { IsPC: true }));
+        EffectiveAILevel(c, c.HasPlayer || c.Area != null && c.Area.Objects.Any(x => x is Creature { IsPC: true }));
 
     /// <summary><see cref="EffectiveAILevel(Creature)"/> when the caller already knows whether the area has players.</summary>
     public int EffectiveAILevel(Creature c, bool players) =>
-        c.AILevel >= 0 ? c.AILevel : c.IsPC ? 4 : Get<Creature>(c.Master) is { IsPC: true } ? 3 : c.InCombat ? 2
+        c.AILevel >= 0 ? c.AILevel : c.HasPlayer ? 4 : Get<Creature>(c.Master) is { IsPC: true } ? 3 : c.InCombat ? 2
         : players || c.Area != null && c.Society.PlayersAtPass == c.Area.Id ? 1 : 0;
 
     long _aiLevelJoins;

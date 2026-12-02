@@ -18,21 +18,24 @@ public static partial class CreatureRules
 
     /// <summary>Scorn Earth (Elocater, feat 27071): hovers a foot over the ground, so it crosses water and lava and ignores the ground.</summary>
     public const int FeatScornEarth = 27071;
-    const float HoverHeight = 0.3f;
+    public const float HoverHeight = 0.3f;
+    /// <summary>How high over the ground a creature stands when it isn't flying: a foot with Scorn Earth.</summary>
+    public static float StandingHeight(Creature c) => !c.IsDead && c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0;
 
     /// <summary>The height (m) the creature is meant to be flying at; 0 when it is not, or is dead.</summary>
     public static float FlyHeight(Creature c) =>
-        c.IsDead || IsBurrowing(c) ? 0 : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
+        c.IsDead || IsBurrowing(c) ? 0 : IsClinging(c) ? ClingHeight(c) : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
 
     public static bool IsFlying(Creature c) => FlyHeight(c) > 0;
 
     /// <summary>Climbs or sinks the creature toward its flight height at 2 m/s; true when the height changed.</summary>
-    public static bool StepAltitude(Creature c, float dt)
+    public static bool StepAltitude(Creature c, float dt, World? world = null)
     {
         float want = FlyHeight(c);
         if (c.FlightAltitude == want) return false;
         float d = want - c.FlightAltitude;
-        c.FlightAltitude = Math.Abs(d) <= ClimbRate * dt ? want : c.FlightAltitude + Math.Sign(d) * ClimbRate * dt;
+        float rate = world != null && d < 0 && Combat.ForkPsiClassRules.Sinks(world, c) ? Combat.ForkPsiClassRules.SinkRate : ForkFlight.VerticalRate(c, d > 0, world) ?? ClimbRate;
+        c.FlightAltitude = Math.Abs(d) <= rate * dt ? want : c.FlightAltitude + Math.Sign(d) * rate * dt;
         return true;
     }
 }
