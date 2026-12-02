@@ -110,6 +110,38 @@ public class ForkScryTests
     }
 
     [DataFact]
+    public void ASensorLeftBehindByAViewCannotBeFoundOrHarmed()
+    {
+        var (w, area, pc) = Make();
+        var view = ForkRemoteView.Of(w);
+        var seer = Person(w, area, "Sharp", 41);
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = CombatK.EffectTrueSeeing, SubType = k.Magical }, k.Permanent, seer, 0);
+        var sensor = view.Start(pc, null, seer.Location, 0)!;
+        Assert.True(view.Configure(pc, 0, 5, 7, 5));                            // dispellable and breakable
+        sensor.Position = new Vector3(40.5f, 15, 0);
+        var perception = w.System<PerceptionSystem>();
+        perception.Update(seer);
+        Assert.Contains(sensor.Id, seer.Society.Seen);
+        Assert.True(view.End(pc, "manifested"));                                // 接口 313: it lingers
+        Assert.False(sensor.IsDestroyed || sensor.Destroying);
+        Assert.Null(view.SensorOf(pc));
+        perception.Update(seer);
+        Assert.DoesNotContain(sensor.Id, seer.Society.Seen);
+        Assert.DoesNotContain(sensor.Id, seer.Society.Heard);
+        Assert.False(view.Configure(sensor, 0, -1, 0, 5));
+        int whole = sensor.CurrentHitPoints;
+        HitPoints.Damage(w, sensor, seer.Id, 100, CombatK.DamageMagical);
+        Assert.Equal(whole, sensor.CurrentHitPoints);
+        foreach (var mark in sensor.Effects.Where(e => e.Tag == ForkRemoteView.SpellTag).ToList())
+            w.System<EffectSystem>().RemoveOnly(sensor, mark);                  // dispelling it changes nothing
+        view.Step(0.1f);
+        Assert.False(sensor.IsDestroyed || sensor.Destroying);
+        for (int i = 0; i <= ForkRemoteView.LingerSeconds; i++) w.Step(1f);
+        Assert.True(sensor.IsDestroyed || sensor.Destroying);
+    }
+
+    [DataFact]
     public void WindowsOfTheBodyAndTheSensorWorkDuringAView()
     {
         var (w, area, pc) = Make();
