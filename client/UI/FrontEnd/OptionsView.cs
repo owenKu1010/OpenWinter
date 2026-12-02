@@ -575,6 +575,11 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Aging, "Aging", "On: characters feel their age: at middle age, old age and venerable age the body loses 1, 2 and 3 points of Strength, Dexterity and Constitution and the mind gains 1 of Intelligence, Wisdom and Charisma each time. Off: age is only a number."),
         (Game.PnpRule.Environment, "Terrain and weather", "On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these."),
         (Game.PnpRule.Survival, "Hunger, thirst and fatigue", "On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither."),
+        (Game.PnpRule.CraftXp, "Item creation costs XP", "On: making a magic item costs experience, 1/25 of its market price. Off: no experience."),
+        (Game.PnpRule.CraftCasterLevel, "Item creation needs caster level", "On: each creation feat asks a caster level (potions 3rd, wands 5th, staves and rings 12th), and the item's caster level must let you cast the spell. Off: no caster level asked."),
+        (Game.PnpRule.CraftFeat, "Item creation needs the feat", "On: Brew Potion, Scribe Scroll, Craft Wand and the others are needed. Off: anyone can make items."),
+        (Game.PnpRule.CraftGold, "Item creation gold at half price", "On: the raw materials cost half the market price. Off: the whole price."),
+        (Game.PnpRule.CraftTime, "Item creation takes time", "On: a day of work for each 1000 gp of market price. Off: done at once."),
     ];
 
     void BuildPnpRules()

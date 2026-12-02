@@ -29,6 +29,7 @@ public enum PnpRule
     Survival = 20,
     /// <summary>Spell ranges by caster level. 32 as on zh-api (19 and 20 went to Environment and Survival).</summary>
     SpellRange = 32,
+    CraftXp = 26, CraftCasterLevel = 27, CraftFeat = 28, CraftGold = 29, CraftTime = 30,
 }
 
 public sealed partial class World
