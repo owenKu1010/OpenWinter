@@ -566,6 +566,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
         (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
+        (Game.PnpRule.SpellRange, "Spell ranges", "On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level."),
     ];
 
     void BuildPnpRules()

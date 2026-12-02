@@ -170,6 +170,12 @@ public static class HitPoints
         // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
+        // 接口 153: a shield the target stands in soaks up damage from outside it.
+        if (target.Area?.Objects.Any(o => o is AreaOfEffect { AbsorbLeft: > 0 }) == true)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            ForkAreaShields.Absorb(world, target, damager, dealt);
+        }
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -231,12 +237,17 @@ public static class HitPoints
         }
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
+        // So does a spell kept up by concentration (ForkConcentration).
+        if (target is Creature keeper && keeper.Locals.Strings.ContainsKey(ForkConcentration.Local)) ForkConcentration.TookDamage(world, keeper, total);
+        if (target is Creature singer) ForkSongs.TookDamage(world, singer, total);
         world.MarkChanged(target);
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
         // Hurt on a rock face: a Climb check or a fall (tabletop rules).
         if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
+        // So does it a fascinated one (PnP; ForkConditions).
+        if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);

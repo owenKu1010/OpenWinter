@@ -221,7 +221,14 @@ static class ObjectFunctions
             if (c.Self is { } from) origin = from.Position;
         }
         size *= (impact & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f;   // Widen Spell
-        var test = ShapeTest(shape, size, aim, origin, c.Self);
+        // A spell that came out of another creature or object: shapes that start at the caster start there.
+        var apex = c.Self;
+        if (c.World.Get(c.World.System<Spells.SpellSystem>().ImpactEmitter) is { } emitter && c.Self is { } self && emitter.Area == self.Area)
+        {
+            if (origin == self.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
+            apex = emitter;
+        }
+        var test = ShapeTest(shape, size, aim, origin, apex);
         var list = new List<uint>();
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))

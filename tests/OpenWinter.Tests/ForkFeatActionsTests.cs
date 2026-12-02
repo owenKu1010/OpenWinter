@@ -1,0 +1,125 @@
+using System.Numerics;
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Progression;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting.Functions;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>fork_feataction.2da: what a feat costs to use, and free, swift and immediate ones happening at once (PHB 3.5 action types).</summary>
+public class ForkFeatActionsTests
+{
+    const int Barbarian = 0, Rage = 293;
+
+    const string TableText = """
+        2DA V2.0
+
+            Feat Sub  Cost      Local    LocalCost
+        0   293  **** Swift     OW_T_OUT Free
+        1   293  7    Immediate ****     ****
+        2   294  **** Standard  ****     ****
+        """;
+
+    static (World, Creature) Make(bool classic = false)
+    {
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var src = new MemorySource("feat actions");
+        src.Set(ResKey.Of(ForkFeatActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(TableText.Replace("\r", "")));
+        rm.AddFirst(src);
+        rm.ClearCaches();
+        var w = new World(rm);
+        if (classic) w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, 6, Barbarian));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        var area = new Area { ResRef = "featact", Tag = "featact", Width = 1, Height = 1 };
+        area.Walkmesh.Add(new(0, 0, 0), new(10, 0, 0), new(10, 10, 0), 4, true);
+        area.Walkmesh.Add(new(0, 0, 0), new(10, 10, 0), new(0, 10, 0), 4, true);
+        w.Areas.Add(area);
+        w.AddToArea(c, area, new Vector3(5, 5, 0), 0, exact: true, enterEvent: false);
+        Assert.True(CreatureRules.HasFeat(w, c, Rage));
+        return (w, c);
+    }
+
+    [DataFact]
+    public void TheTableNamesTheCost()
+    {
+        var (w, c) = Make();
+        Assert.Equal(TurnEconomy.Swift, ForkFeatActions.Cost(w, c, Rage, 0));
+        Assert.Equal(TurnEconomy.Immediate, ForkFeatActions.Cost(w, c, Rage, 7));
+        Assert.Equal(TurnEconomy.Swift, ForkFeatActions.Cost(w, c, Rage, 8));          // a choice without a row of its own
+        Assert.Equal(TurnEconomy.Standard, ForkFeatActions.Cost(w, c, 294, 0));
+        Assert.Equal(TurnEconomy.None, ForkFeatActions.Cost(w, c, 295, 0));
+        // The local is read as the feat is used.
+        c.Locals.Ints["OW_T_OUT"] = 1;
+        Assert.Equal(TurnEconomy.Free, ForkFeatActions.Cost(w, c, Rage, 0));
+        Assert.Equal(TurnEconomy.Immediate, ForkFeatActions.Cost(w, c, Rage, 7));
+
+        var (classic, old) = Make(classic: true);
+        Assert.Equal(TurnEconomy.None, ForkFeatActions.Cost(classic, old, Rage, 0));
+    }
+
+    [DataFact]
+    public void ASwiftFeatHappensAtOnceAndIsNotQueued()
+    {
+        var (w, c) = Make();
+        int uses = CreatureRules.RemainingFeatUses(w, c, Rage);
+        Assert.True(uses > 0);
+        UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
+        Assert.Empty(c.Actions);
+        Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
+        Assert.True(TurnEconomy.Used(c, TurnEconomy.Swift));
+        Assert.False(TurnEconomy.Used(c, TurnEconomy.Standard));
+    }
+
+    [DataFact]
+    public void WithNoSwiftActionLeftItIsRefusedAndTheUseKept()
+    {
+        var (w, c) = Make();
+        CreatureRules.AdjustFeatUses(w, c, Rage, 0);
+        int uses = CreatureRules.RemainingFeatUses(w, c, Rage);
+        c.InCombat = true;
+        TurnEconomy.Note(w, c, TurnEconomy.Swift);
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 0, c.Id, Location.Invalid));
+        Assert.Empty(c.Actions);
+        Assert.Equal(uses, CreatureRules.RemainingFeatUses(w, c, Rage));
+
+        // Free while the local is set: the swift action being gone does not matter.
+        c.Locals.Ints["OW_T_OUT"] = 1;
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 0, c.Id, Location.Invalid));
+        Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
+    }
+
+    [DataFact]
+    public void OnlyAnImmediateOneCanBeUsedWhileHeld()
+    {
+        var (w, c) = Make();
+        int uses = CreatureRules.RemainingFeatUses(w, c, Rage);
+        Func<GameObject, ActHold> gate = o => o == c ? ActHold.Hold : ActHold.None;
+        w.ActGates.Add(gate);
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 0, c.Id, Location.Invalid));       // swift: not now
+        Assert.Equal(uses, CreatureRules.RemainingFeatUses(w, c, Rage));
+        Assert.False(TurnEconomy.Used(c, TurnEconomy.Swift));
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 7, c.Id, Location.Invalid));       // immediate
+        Assert.True(TurnEconomy.Used(c, TurnEconomy.Immediate));
+        w.ActGates.Remove(gate);
+    }
+
+    [DataFact]
+    public void TheClassicRulesQueueItAsBefore()
+    {
+        var (w, c) = Make(classic: true);
+        Assert.False(ForkFeatActions.Use(w, c, Rage, 0, c.Id, Location.Invalid));
+        UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
+        Assert.Single(c.Actions);
+    }
+}

@@ -86,6 +86,42 @@ public static class LineOfSight
         return true;
     }
 
+    /// <summary>
+    /// Where the sight line between two points meets what blocks sight, nearest first: how far along it (metres) and
+    /// whose footprint it is (0: the area's own walls and ground). <paramref name="also"/> adds the footprints of
+    /// objects that don't block sight themselves (a placeable, a see-through door).
+    /// </summary>
+    public static List<(float Distance, uint Owner)> Barriers(World world, Area area, Vector3 from, Vector3 to, float marginFrom = 0.3f, float marginTo = 0.3f, Func<GameObject, bool>? also = null)
+    {
+        var hits = new List<(float, uint)>();
+        var p0 = from + new Vector3(0, 0, EyeHeight);
+        var d = to + new Vector3(0, 0, EyeHeight) - p0;
+        float len = d.Length();
+        if (len < 1e-4f) return hits;
+        float tMin = Math.Clamp(marginFrom / len, 0, 1), tMax = Math.Clamp(1 - marginTo / len, 0, 1);
+        if (tMin >= tMax) return hits;
+        var wm = area.Walkmesh;
+        var blocks = SurfaceBlocks(world);
+        var doorSight = _doorSight.GetValue(world, static _ => new DoorSight());
+        var grid = GridFor(wm, blocks);
+        var tris = wm.Triangles;
+        var seen = new HashSet<int>();
+        foreach (long key in CellsAlong(new Vector2(p0.X, p0.Y), new Vector2(p0.X + d.X, p0.Y + d.Y)))
+        {
+            if (!grid.Cells.TryGetValue(key, out var list)) continue;
+            foreach (int i in list)
+            {
+                if (!seen.Add(i)) continue;
+                var t = tris[i];
+                bool counts = Blocks(world, t, blocks, doorSight)
+                    || (t.Owner != 0 && also != null && world.Get((uint)t.Owner) is { } o && o is not Door { IsOpen: true } && also(o));
+                if (counts && Intersect(p0, d, t.A, t.B, t.C, out float hit) && hit > tMin && hit < tMax) hits.Add((hit * len, (uint)t.Owner));
+            }
+        }
+        hits.Sort((x, y) => x.Item1.CompareTo(y.Item1));
+        return hits;
+    }
+
     static bool Blocks(World world, in Walkmesh.Triangle t, bool[] surfaceBlocks, DoorSight doorSight)
     {
         if (t.Owner != 0)

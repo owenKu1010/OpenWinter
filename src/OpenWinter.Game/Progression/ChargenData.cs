@@ -290,6 +290,16 @@ public static class ChargenData
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
+            // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
+            castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
+            // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
+            castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
+            // A known spell the class may trade at this level (SpellSwapPlanner): send spellSwapForget and spellSwapLearn.
+            spellSwap = p.CanSwapSpell ? new
+            {
+                known = p.SpellSwapKnown.ToDictionary(k => k.Key.ToString(), k => k.Value),
+                choices = p.SpellSwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
+            } : null,
             // 武术（ToB）：这一级的招式/架势名额（招式走上面 spells 那个 pick，这里只给界面显示用）
             maneuvers = new
             {
@@ -307,6 +317,11 @@ public static class ChargenData
                 own = tongues.Own.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
                 choices = tongues.Choices.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
             } : null,
+            // Extra spells known from a filtered list (fork_spellpick): send extraSpells, one list per entry.
+            extraSpells = p.ExtraSpellPicks.Select(x => new { learnInto = x.LearnInto, count = x.Count, maxLevel = x.MaxLevel, choices = x.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value) }).ToArray(),
+            // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
+            extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
+            domainCount = p.DomainCount,
             pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {

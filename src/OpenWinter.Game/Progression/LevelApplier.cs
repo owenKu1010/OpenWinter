@@ -51,7 +51,8 @@ public static class LevelApplier
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
-        if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = ch.Domain2; }
+        Rules.ForkExtraCasterLevels.MoveToSorcerer(w, c);
+        if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = plan.DomainCount == 1 ? -1 : ch.Domain2; }
         if (cc.Level == 1 && plan.PickSchool)
         {
             cc.School = ch.School;
@@ -87,6 +88,11 @@ public static class LevelApplier
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
+
+        // Extra spells known from a filtered list and extra slots at chosen levels (fork_spellpick, fork_extraslot).
+        ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
+
+        SpellSwapPlanner.Apply(cc, ch, plan);
 
         Rules.ManeuverFeats.Migrate(w, c);
         Combat.SoulknifeRules.Migrate(w, c);
@@ -141,10 +147,21 @@ public static class LevelApplier
             e.SetByte("EpicLevel", level > 20 ? 1 : 0);
             foreach (var (lvl, list) in learnt.OrderBy(k => k.Key))
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
+            // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
+            if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
+            if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);
+            if (plan.SpellSwapLevel >= 0)
+            {
+                // A spell traded at this level (SpellSwapPlanner): undone when the level is taken away.
+                e.SetByte("OwSwapLevel", plan.SpellSwapLevel);
+                e.SetWord("OwSwapOut", ch.SpellSwapForget);
+                e.SetWord("OwSwapIn", ch.SpellSwapLearn);
+            }
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
             history.Add(e);
+            foreach (var k in c.Classes) k.CastAdvance = null;
         }
 
         CreatureRules.SyncHitPoints(w, c);

@@ -78,6 +78,9 @@ public sealed class ItemFactory
                 Tag = p.Has("Tag") ? p.GetString("Tag") : p.GetString("CustomTag"),
                 DurationType = 2, // permanent
                 OnItem = true,
+                SpellId = (int)p.GetInt("OwSpell", -1),
+                CasterLevel = (int)p.GetInt("OwCasterLevel"),
+                CreatorName = p.GetString("OwCasterName"),
             });
         // An item without properties has nothing to identify.
         if (item.Properties.Count == 0) item.Identified = true;

@@ -14,6 +14,11 @@ public sealed class CreatureClass
     public int Domain1 = -1, Domain2 = -1, School = -1;
     /// <summary>The schools of magic this class gave up (a specialist, tabletop rules).</summary>
     public readonly List<int> Barred = new();
+    /// <summary>
+    /// The levels of this class that each raised one spellcasting class the player chose (class to levels), read from
+    /// the level history when first asked; null until then. See <c>CreatureRules.CastAdvances</c>.
+    /// </summary>
+    public Dictionary<int, int>? CastAdvance;
 }
 
 /// <summary>Rules data for creatures (from UTC/BIC fields). Derived values (AC, saves, attack) are computed by the rules layer.</summary>

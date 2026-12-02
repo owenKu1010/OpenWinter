@@ -116,6 +116,7 @@ public static partial class CreatureRules
             }
             case NwRules.FeatBardSongs:
                 if (OwnsFeat(w, c, NwRules.FeatExtraMusic)) uses += Ruleset.Int(w, "EXTRA_MUSIC_BONUS_USES", 4);
+                uses += ForkSongs.BardSongBonus(w, c);   // fork_songpool: other singing classes' levels (PnP)
                 break;
         }
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
