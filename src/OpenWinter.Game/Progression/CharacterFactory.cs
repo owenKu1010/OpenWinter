@@ -149,7 +149,7 @@ public static class CharacterFactory
     {
         foreach (var cc in c.Classes)
         {
-            if (!ProgressionRules.HasSpellbook(w, cc.Class)) continue;
+            if (!ProgressionRules.HasSpellbook(w, cc.Class) || !CreatureRules.MemorizesSpells(w, cc.Class)) continue;
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 int slots = CreatureRules.SpellSlots(w, c, cc.Class, lvl);
@@ -169,7 +169,8 @@ public static class CharacterFactory
         t.SetLocString("Description", new LocString(n.Description));
         t.SetDWord("Gold", 0);
         t.SetResRef("Conversation", "");
-        t.SetInt("Age", n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE"));
+        t.SetInt("Age", Rules.ForkAging.Starting(w, n.Race, n.Level.Class, n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE")));
+        t.SetByte("OW_AgeVer", Rules.ForkAging.Version);   // an age chosen under the aging rules: it counts
         t.SetByte("Gender", n.Gender);
         t.SetRowId("Race", n.Race);
         t.SetString("Subrace", n.Subrace);

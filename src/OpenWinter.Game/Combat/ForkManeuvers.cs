@@ -14,13 +14,20 @@ namespace OpenWinter.Game.Combat;
 public static class ForkManeuvers
 {
     public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm, BullRush, Overrun, Charge, ChargeBullRush, ImprovedBullRush, ImprovedOverrun, ShieldBash, ImprovedShieldBash,
-        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto }
+        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto, Feint, ImprovedFeint }
 
     /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
     public const string PrcVariable = "OW_PRC_MANEUVERS";
 
     /// <summary>The engine's own versions of the maneuvers PRC8 has are in use.</summary>
-    public static bool Replaces(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
+    public static bool Replaces(World w) => On(w) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
+
+    /// <summary>Whether this maneuver is played: the grapple and its choices go by their own part of the rules (<see cref="PnpRule.Grapple"/>).</summary>
+    public static bool Played(World w, Kind kind) =>
+        kind is Kind.Grapple or Kind.ImprovedGrapple || GrappleOptionOf(kind) != null ? ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Grapple) : On(w);
+
+    /// <summary>The maneuvers are played: tabletop rules, and their part of them (<see cref="PnpRule.Maneuvers"/>) not left out.</summary>
+    public static bool On(World w) => ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Maneuvers);
 
     public const string TotalDefenseTag = "OW_TOTAL_DEFENSE";
     /// <summary>spells.2da: PRC8's fighting defensively, an effect that lasts until it is turned off.</summary>
@@ -40,7 +47,7 @@ public static class ForkManeuvers
         or Kind.Grapple || GrappleOptionOf(kind) != null;
 
     /// <summary>Feats that only better a maneuver.</summary>
-    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple;
+    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple or Kind.ImprovedFeint;
 
     /// <summary>What a choice of the grapple menus has a grappling creature do.</summary>
     public static GrappleOption? GrappleOptionOf(Kind kind) => kind switch
@@ -77,8 +84,9 @@ public static class ForkManeuvers
     {
         var kind = KindOf(w, feat, sub);
         if (IsPassive(kind)) return false;
-        if (IsPrc(kind) && !Replaces(w)) return false;   // its script
-        if (!ForkClassRules.Pnp(w))
+        bool played = Played(w, kind);
+        if (IsPrc(kind) && !(played && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1)) return false;   // its script
+        if (!played)
         {
             if (kind == Kind.SunderWeapon) return false;
             Tell(w, c, "The classic rules have no such action.");
@@ -123,6 +131,7 @@ public static class ForkManeuvers
             return true;
         }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
+        if (kind == Kind.Feint) action.Cost = w.System<CombatSystem>().FeintCost(c);
         if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, action);
         else c.Actions.Insert(0, action);
         return true;
@@ -142,7 +151,7 @@ public static class ForkManeuvers
         ForkStances.DefensiveActive(w, c) || c.Effects.Any(e => e.SpellId == SpellFightingDefensively);
 
     /// <summary>Fighting defensively or in total defence, for class features that ask (tabletop rules).</summary>
-    public static bool Defending(World w, Creature c) => ForkClassRules.Pnp(w) && (InTotalDefense(c) || FightingDefensively(w, c));
+    public static bool Defending(World w, Creature c) => On(w) && (InTotalDefense(c) || FightingDefensively(w, c));
 
     /// <summary>
     /// A round of total defence: a dodge bonus for six seconds. It can't be combined with fighting defensively or with
@@ -188,11 +197,13 @@ public sealed class ForkManeuverAction : GameAction
     bool _started;
 
     public override int ActionType => Maneuver == ForkManeuvers.Kind.TotalDefense ? 36 : 3; // ACTION_WAIT, ACTION_ATTACKOBJECT
-    public override int TurnCost => TurnEconomy.Standard;
+    /// <summary>What it costs (TurnEconomy): a feint's cost depends on the feinter (<see cref="CombatSystem.FeintCost"/>).</summary>
+    public int Cost = TurnEconomy.Standard;
+    public override int TurnCost => Cost;
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature c || !ForkClassRules.Pnp(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        if (owner is not Creature c || !ForkManeuvers.On(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
         var combat = world.System<CombatSystem>();
         if (Maneuver == ForkManeuvers.Kind.TotalDefense)
         {
@@ -217,8 +228,9 @@ public sealed class ForkManeuverAction : GameAction
         }
         if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
         if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
-        if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
-        combat.AidAnother(c, target!);
+        if (Maneuver == ForkManeuvers.Kind.Feint) combat.Feint(c, target!);
+        else if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
+        else combat.AidAnother(c, target!);
         // A player's character goes on fighting afterwards; anyone else's attack is still queued behind this.
         if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !foe.IsDead) c.Actions.Add(new AttackAction { Target = foe.Id });
         return ActionStatus.Done;

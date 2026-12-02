@@ -49,6 +49,9 @@ public static class ForkDragons
     static int Value(World w, Creature c, string column) =>
         Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, column, 0) : 0;
 
+    /// <summary>The sorcerer caster level of its age (the Caster column; 0 none): see <see cref="ForkExtraCasterLevels"/>.</summary>
+    public static int InnateCasterLevel(World w, Creature c) => Value(w, c, "Caster");
+
     /// <summary>The age category, 0 wyrmling to 11 great wyrm, or -1 for anything but a true dragon.</summary>
     public static int Age(World w, Creature c) => Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, "Age", 0) : -1;
 
@@ -93,4 +96,28 @@ public static class ForkDragons
     public static bool Immune(World w, Creature c, int immunity) =>
         immunity == NwRules.ImmunityMind ? Has(w, c, FeatIronMind)
         : (immunity is NwRules.ImmunityAbilityDecrease or NwRules.ImmunityNegativeLevel) && Has(w, c, FeatLifewarding);
+
+    public const int FeatMoreHitPoints = 27374, FeatMoreHitPointsLast = 27378, FeatFullHitPoints = 27379,
+        FeatTransmutationImmunity = 27380, FeatImmortality = 27381;
+
+    /// <summary>
+    /// A Dragon Ascendant's extra hit points: one per Hit Die (the dragon's own and its class levels alike) for each
+    /// step it has taken, never past the most its Hit Dice could have rolled; the last step gives all of that.
+    /// </summary>
+    public static int HitPoints(World w, Creature c)
+    {
+        bool full = Has(w, c, FeatFullHitPoints);
+        int steps = 0;
+        for (int f = FeatMoreHitPoints; f <= FeatMoreHitPointsLast; f++)
+            if (Has(w, c, f)) steps++;
+        if (!full && steps == 0) return 0;
+        int room = Math.Max(0, c.Classes.Sum(k => k.Level * Progression.ProgressionRules.HitDie(w, k.Class)) - c.BaseHitPoints);
+        return full ? room : Math.Min(room, steps * c.TotalLevel);
+    }
+
+    /// <summary>Transmutation Immunity: nothing another creature does polymorphs or petrifies it; its own magic still works on it.</summary>
+    public static bool KeepsItsForm(World w, Creature c) => Has(w, c, FeatTransmutationImmunity);
+
+    /// <summary>Immortality: it no longer needs to breathe.</summary>
+    public static bool NeedsNoBreath(World w, Creature c) => Has(w, c, FeatImmortality);
 }

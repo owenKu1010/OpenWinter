@@ -1,0 +1,128 @@
+using System.Globalization;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// 接口 224: more or fewer damage dice on someone's next energy ability (CPsi Energy Manipulation: ±5 dice on one
+/// spell, power or breath of cold, electricity, fire or sonic damage). Both rule sets.
+/// OW_EffectEnergyDice(dice, range) makes an effect that shows nothing. With range 0 it changes the next such ability
+/// of the creature it is on; with a range (metres) the next one of any creature (itself included) that is that close
+/// to it when the damage comes. The first ability it meets uses it up (the effect is removed), on every target that
+/// ability hits within <see cref="Spells.SpellSystem.ContextSeconds"/>. Against a creature hostile to the effect's
+/// bearer that has spell resistance, the effect's caster level is rolled against it first (d20 + level); failed, it
+/// is still used up.
+/// "Variable damage" is what the ability's script rolled: the engine notes the last dice (d2…d100) the creature's
+/// script rolled (<see cref="NoteDice"/>), and damage with no dice rolled for it is left alone. More dice are rolled
+/// and added; fewer take that share of the damage off (5 of 10 dice: half), down to no dice at all.
+/// Kept in the effect's fourth string: <see cref="Mark"/>dice|range.
+/// </summary>
+public static class ForkEnergyDice
+{
+    public const string Mark = "OW_ENERGY_DICE|";
+    const int Cold = 32, Fire = 256, Electrical = 128, Sonic = 2048;
+
+    sealed class State
+    {
+        public readonly Dictionary<uint, (int Sides, int Count, double At)> Rolled = new();
+        public readonly List<(uint Creator, int Spell, int Dice, double Until)> Using = new();
+    }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, State> States = new();
+    static State Of(World w) => States.GetValue(w, _ => new State());
+
+    public static Effect Make(World w, int dice, float range)
+    {
+        var k = EffectConstants.Of(w);
+        var e = new Effect { Type = k.Icon, SubType = k.Magical };
+        e.Ints[0] = 0;   // no icon
+        e.Strings[3] = Mark + dice.ToString(CultureInfo.InvariantCulture) + "|" + Math.Max(0f, range).ToString(CultureInfo.InvariantCulture);
+        return e;
+    }
+
+    static (int Dice, float Range)? Read(Effect e)
+    {
+        if (e.Strings.Length < 4 || e.Strings[3] is not { } s || !s.StartsWith(Mark, StringComparison.Ordinal)) return null;
+        var p = s[Mark.Length..].Split('|');
+        if (p.Length < 2 || !int.TryParse(p[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int dice)
+            || !float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float range)) return null;
+        return (dice, range);
+    }
+
+    /// <summary>A script rolled dice (d6(n) and the like): kept as the dice of what the creature does next.</summary>
+    public static void NoteDice(World w, uint self, int sides, int count)
+    {
+        if (self == GameObject.InvalidId) return;
+        Of(w).Rolled[self] = (sides, Math.Max(1, count), w.Time);
+    }
+
+    public static bool IsEnergy(int damageType) => damageType is Cold or Fire or Electrical or Sonic;
+
+    /// <summary>EffectSystem, as damage from a spell lands: the damage with its dice changed, or the effect as it was.</summary>
+    public static Effect Adjust(World w, Effect e, GameObject target)
+    {
+        if (e.SpellId < 0 || e.Ints[0] <= 0 || !IsEnergy(e.Ints[1])) return e;
+        var st = Of(w);
+        double now = w.Time, window = Spells.SpellSystem.ContextSeconds;
+        if (!st.Rolled.TryGetValue(e.Creator, out var rolled) || now - rolled.At > window) return e;
+        st.Using.RemoveAll(u => u.Until <= now);
+        int dice;
+        int at = st.Using.FindIndex(u => u.Creator == e.Creator && u.Spell == e.SpellId);
+        if (at >= 0) dice = st.Using[at].Dice;
+        else
+        {
+            if (w.Get(e.Creator) is not Creature source || Find(w, source) is not var (bearer, carrier, wanted)) return e;
+            w.System<EffectSystem>().Remove(bearer, carrier);
+            dice = Resisted(w, bearer, source, carrier.CasterLevel) ? 0 : wanted;
+            st.Using.Add((e.Creator, e.SpellId, dice, now + window));
+        }
+        if (dice == 0) return e;
+        var copy = e.Clone();
+        if (dice > 0)
+            for (int i = 0; i < dice; i++) copy.Ints[0] += Random.Shared.Next(Math.Max(1, rolled.Sides)) + 1;
+        else
+        {
+            int less = Math.Min(-dice, rolled.Count);
+            copy.Ints[0] = copy.Ints[0] * (rolled.Count - less) / rolled.Count;
+        }
+        return copy;
+    }
+
+    /// <summary>The effect that changes this creature's ability: its own (no range), else the nearest in range.</summary>
+    static (GameObject Bearer, Effect Carrier, int Dice)? Find(World w, Creature source)
+    {
+        var k = EffectConstants.Of(w);
+        double now = w.RuleTime;
+        bool Live(Effect e) => !(e.DurationType == k.Temporary && e.ExpiresAt > 0 && e.ExpiresAt <= now);
+        foreach (var e in source.Effects)
+            if (Read(e) is { Range: <= 0 } own && Live(e)) return (source, e, own.Dice);
+        if (source.Area == null) return null;
+        (GameObject, Effect, int)? best = null;
+        float bestDistance = float.MaxValue;
+        foreach (var o in source.Area.Objects)
+        {
+            if (o is not Creature { IsDestroyed: false } bearer) continue;
+            float d = System.Numerics.Vector3.Distance(bearer.Position, source.Position);
+            foreach (var e in bearer.Effects)
+                if (Read(e) is { Range: > 0 } far && d <= far.Range && d < bestDistance && Live(e)) { best = (bearer, e, far.Dice); bestDistance = d; }
+        }
+        return best;
+    }
+
+    static bool Resisted(World w, GameObject bearer, Creature source, int casterLevel)
+    {
+        if (bearer == source || bearer is not Creature mine || !w.Factions.IsEnemy(mine, source)) return false;
+        int sr = CreatureRules.SpellResistance(w, source);
+        return sr > 0 && Random.Shared.Next(20) + 1 + Math.Max(0, casterLevel) < sr;
+    }
+
+    /// <summary>EffectEnergyDice (push the dice, the range in metres; pops OW_YES, then the effect).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "EffectEnergyDice")]
+    static void EffectCall(Nwnx.NwnxCall n)
+    {
+        float range = n.PopFloat();
+        int dice = n.PopInt();
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, Make(n.World, dice, range)));
+        n.Push(1);
+    }
+}

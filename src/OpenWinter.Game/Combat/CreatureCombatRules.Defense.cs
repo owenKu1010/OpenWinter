@@ -37,10 +37,20 @@ public sealed partial class CreatureCombatRules
         // helpless score of 3 (native touch_states), while only entanglement does so for weapons.
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(ForkWeaponEnds.Of(a, Stats(a.Weapon))), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
         int insight = ForkRaceWords.ArmorClass(_w, t);
+        // An insight bonus from an effect (Defensive Precognition) is lost with the Dexterity bonus; insight bonuses don't stack.
+        if (!a.TargetDeniedDex) insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker));
+        // Defending stacks with every other bonus, also against touch attacks.
+        insight += KensaiRules.DefendingBonus(_w, t);
         // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.
         if (a.Thrown && NetWeapon.IsPnpNet(_w, a.Weapon))
             parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
-        if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight;
+        // A phase arrow passes through armour and shield.
+        if (SoulbowRules.PhaseShot(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
+        // Brilliant energy passes through armour and shields (not natural armour).
+        if (KensaiRules.Brilliant(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
+        // A defending mind blade's bonus stacks with every other (Dungeon Master's Guide 225).
+        int defending = SoulknifeRules.Defending(_w, t);
+        if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight + defending;
         int dodge = parts.Dodge;
         if (a.TargetDeniedDex)
         {
@@ -63,8 +73,8 @@ public sealed partial class CreatureCombatRules
         if (eaStep > 0) ac += eaStep;
         else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
         else if (InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise)) ac += RI("EXPERTISE_AC_BONUS", 5);
-        if (a.Attacker.IsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
-        return ac + ForkManeuvers.ArmorModifier(_w, a);
+        if (a.Attacker.CountsAsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
+        return ac + defending + ForkManeuvers.ArmorModifier(_w, a) + ForkShooting.CoverArmor(_w, a);
     }
 
     /// <summary>
@@ -73,10 +83,14 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public int Concealment(AttackContext a)
     {
+        // A seeking weapon's arrows veer to their target.
+        if (SoulbowRules.IgnoresConcealment(a) || KensaiRules.Seeks(a)) return 0;
         int kind = a.Ranged ? CombatK.MissVsRanged : CombatK.MissVsMelee;
         int best = 0;
+        bool steadfast = ForkPsiSenses.SteadfastSight(a.Attacker);           // 接口 175: illusions don't mislead it
         foreach (var e in a.Target.Effects)
-            if (e.Type == CombatK.EffectConcealment && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Attacker))
+            if (e.Type == CombatK.EffectConcealment && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Attacker)
+                && !(steadfast && ForkPsiSenses.IllusionConcealment(_w, e)))
                 best = Math.Max(best, e.Ints[0]);
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
@@ -87,6 +101,8 @@ public sealed partial class CreatureCombatRules
         foreach (var e in a.Attacker.Effects)
             if (e.Type == CombatK.EffectMissChance && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Target))
                 best = Math.Max(best, e.Ints[0]);
+        // Improved Precise Shot and its like: concealment short of total doesn't count.
+        if (best is > 0 and < 50 && ForkShooting.IgnoresConcealment(_w, a)) best = 0;
         return Math.Clamp(best, 0, 100);
     }
 
@@ -101,6 +117,8 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         int range = s.CritThreat;
         bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
+        // Tabletop: a keen arrow, bolt or bullet widens the shot's range as a keen weapon does (Psionic Keen Edge on ammunition).
+        keen |= a.Ranged && !a.Thrown && ForkClassRules.Pnp(_w) && Props(a.Ammo).Any(p => p.Type == CombatK.IpKeen);
         bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical);
         if (RulesToggles.PnpCritNoStack)
         {

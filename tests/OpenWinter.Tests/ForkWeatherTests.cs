@@ -19,6 +19,7 @@ public class ForkWeatherTests
         pc.MaxHitPoints = pc.CurrentHitPoints = 1000;
         pc.Abilities[NwRules.AbilityStr] = pc.Abilities[NwRules.AbilityDex] = 14;
         CreatureRules.SyncHitPoints(w, pc);
+        ForkSurroundingsTests.Steady(w, pc);
         var weather = w.System<ForkWeatherSystem>();
         weather.Dice = _ => 1;                                  // a save of 1 always fails, and damage is 1
         return (w, pc, weather);
@@ -137,7 +138,7 @@ public class ForkWeatherTests
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
         weather.Pass(pc, interval);
         Assert.Equal(2, Nonlethal.Of(pc));
-        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));   // the same cold, not a second fatigue
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));  // a save failed while hypothermic: moderate (Frostburn)
         Nonlethal.Clear(w, pc);
         weather.Pass(pc, 1);
         Assert.Equal(2, Nonlethal.Of(pc));
@@ -151,6 +152,9 @@ public class ForkWeatherTests
         weather.Pass(pc, 1);
         Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));
         Nonlethal.Reduce(w, pc, 1);
+        weather.Pass(pc, 1);
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));  // moderate hypothermia stays until treated (Frostburn)
+        weather.Treat(pc, 30);
         weather.Pass(pc, 1);
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));   // only the other kind is left
     }
@@ -198,9 +202,18 @@ public class ForkWeatherTests
         for (int i = 0; i < 5; i++) weather.Pass(pc, 100);
         Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
         area.Locals.Ints.Remove("OW_COLD");
-        area.Locals.Ints["OW_HEAT"] = 3;                                 // too hot even for it
-        weather.Pass(pc, 100);
-        Assert.True(HitPoints.Current(pc) < hp);
+        area.Locals.Ints["OW_HEAT"] = 3;                                 // level 3: not too hot for it (Sandstorm)
+        for (int i = 0; i < 3; i++) weather.Pass(pc, weather.Seconds(60));
+        Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        area.Locals.Ints["OW_HEAT"] = 200;                               // unearthly: in part
+        weather.Pass(pc, weather.Seconds(10) - 1);
+        Assert.Equal(hp, HitPoints.Current(pc));
+        weather.Pass(pc, 1);
+        Assert.Equal((1, hp - 1), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        Nonlethal.Clear(w, pc);
+        area.Locals.Ints["OW_HEAT"] = 3;                                 // cooled: it can heal
+        weather.Pass(pc, 1);
+        Assert.Equal((0, 0), (Nonlethal.Of(pc), ForkFatigue.Level(w, pc)));
     }
 
     [DataFact]
@@ -211,7 +224,9 @@ public class ForkWeatherTests
         var area = pc.Area!;
         int hp = HitPoints.Current(pc);
         area.Locals.Ints["OW_COLD"] = 3;
-        weather.Pass(pc, weather.Seconds(1));
+        weather.Pass(pc, weather.Seconds(10) - 1);
+        Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+        weather.Pass(pc, 1);
         Assert.Equal((1, hp - 1), (Nonlethal.Of(pc), HitPoints.Current(pc)));
 
         area.Locals.Ints["OW_COLD"] = 2;
@@ -222,6 +237,8 @@ public class ForkWeatherTests
 
         area.Locals.Ints.Remove("OW_COLD");
         Nonlethal.Clear(w, pc);
+        Assert.Equal(2, ForkWeatherSystem.Hypothermia(pc));             // the cold while knocked out made it worse: it needs treating
+        weather.Treat(pc, 30);
         weather.Pass(pc, 1);
         Assert.Equal(0, ForkFatigue.Level(w, pc));
         area.Locals.Ints["OW_DUST"] = 1;

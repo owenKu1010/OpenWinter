@@ -69,6 +69,10 @@ namespace OpenWinter.Game.Objects
         public SpellTargetingData? PendingTargetingData;
         /// <summary>EnterTargetingMode is waiting for this player's pick; OnPlayerTarget runs only for an awaited pick.</summary>
         public bool AwaitingTarget;
+        /// <summary>The awaited pick runs this script on the player instead of the module's OnPlayerTarget (request 190); "" for the module's.</summary>
+        public string PickScript = "";
+        /// <summary>How far from the player an awaited pick may be, in metres (0: anywhere); see <see cref="PickScript"/>.</summary>
+        public float PickRange;
 
         public bool ExploresMinimap = true;
         /// <summary>SetPCLike/SetPCDislike: players this one dislikes.</summary>
@@ -108,6 +112,8 @@ namespace OpenWinter.Game
         /// <summary>Data for GetLastGuiEvent* and GetTargetingModeSelected* (see <see cref="PlayerEvents"/>).</summary>
         public GuiEvent? LastGuiEvent;
         public TargetSelection? LastTarget;
+        /// <summary>The facing the last pick was made with, in degrees (the picker's own when the client sent none).</summary>
+        public float LastPickFacing;
         /// <summary>SetTlkOverride strings by strref.</summary>
         public readonly Dictionary<int, string> TlkOverrides = new();
 

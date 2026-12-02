@@ -58,8 +58,8 @@ public sealed class GrappleSystem : IWorldSystem
     public Creature? HeldBy(Creature holder) => _byHeld.Values.FirstOrDefault(h => h.Holder == holder)?.Held ?? Fights.GrappleHeldBy(holder);
     public bool IsHolding(Creature c) => HeldBy(c) != null;
 
-    /// <summary>The size modifier of a grapple check: tiny -8, small -4, medium 0, large +4, huge +8.</summary>
-    public static int SizeModifier(int size) => size switch { <= 1 => -8, 2 => -4, 4 => 4, >= 5 => 8, _ => 0 };
+    /// <summary>The size modifier of a grapple check: tiny -8, small -4, medium 0, large +4, huge +8, gargantuan +12, colossal +16.</summary>
+    public static int SizeModifier(int size) => size switch { <= 1 => -8, 2 => -4, 4 => 4, 5 => 8, 6 => 12, >= 7 => 16, _ => 0 };
 
     /// <summary>The grapple check's modifier: base attack bonus, Strength modifier and size.</summary>
     public static int Bonus(World w, Creature c) =>
@@ -75,7 +75,8 @@ public sealed class GrappleSystem : IWorldSystem
     {
         if (holder == target || holder.IsDead || target.IsDead || holder.Area == null || holder.Area != target.Area) return false;
         // Asked for by a script after its touch attack hit: no touch, no attack of opportunity.
-        if (Replaced) return Fights.GrappleAttempt(holder, target, 0, 1f, new Combat.GrabOptions { NoTouch = true, NoAoo = true });
+        // The holder's own fork_grab row goes with it (a constricting tail).
+        if (Replaced) return Fights.GrappleAttempt(holder, target, 0, 1f, Fights.GrabAsked(holder));
         if (!Tabletop(_world) || _byHeld.ContainsKey(target.Id) || IsHolding(holder) || HolderOf(holder) != null) return false;
         Unmark(holder); Unmark(target);   // a mark without a hold is left over from a save
         if (holder.Locals.Ints.GetValueOrDefault(PrcLocal) != 0 || target.Locals.Ints.GetValueOrDefault(PrcLocal) != 0) return false;

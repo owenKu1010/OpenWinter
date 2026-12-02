@@ -197,7 +197,7 @@ public sealed class EncounterSystem : IWorldSystem
     public bool CanTrigger(Encounter e, Creature c)
     {
         if (!e.Active || e.State.Triggered || c.IsDMAvatar || c.IsDead) return false;
-        if (e.State.PlayerOnly && !c.IsPC) return false;
+        if (e.State.PlayerOnly && !c.HasPlayer) return false;
         // Measured: an encounter of the commoner faction never spawned for the player, and NPCs set off only
         // encounters whose faction is hostile to them.
         return _world.Factions.Standing(e.State.Faction, c) <= FactionTable.HostileTo;
