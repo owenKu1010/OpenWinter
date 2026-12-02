@@ -227,6 +227,14 @@ public static partial class CreatureRules
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
                     learntInto.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        // The class this level raised by choice learnt the level's spells (a level recorded without OwLearnInto).
+        var raisedClasses = entry.Has("OwLearnInto") ? new List<CreatureClass>() : new[] { CastAdvanceField, CastAdvanceDivineField }.Where(entry.Has)
+            .Select(f => c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(f))).OfType<CreatureClass>().ToList();
+        if (raisedClasses.Count > 0)
+            for (int lvl = 0; lvl < 10; lvl++)
+                foreach (var k in entry.GetList($"KnownList{lvl}"))
+                    raisedClasses.FirstOrDefault(r => r.KnownSpells[lvl].Contains((int)k.GetInt("Spell")))?.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        foreach (var k in c.Classes) k.CastAdvance = null;
         if (entry.Has("OwSpSwapClass"))
             SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));

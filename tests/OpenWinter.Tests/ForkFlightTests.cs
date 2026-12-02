@@ -112,6 +112,23 @@ public class ForkFlightTests
     }
 
     [DataFact]
+    public void ACreatureMayFlyUnderTheLoadItsWingsBear()
+    {
+        using var s = new Sky(ForkFlight.Good, 60);
+        s.Pc.LoadStage = 1;
+        Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));                 // light load only, as before
+        s.Set(ForkFlight.LoadLocal, 1);                                      // dragon shaman's wings: medium load too
+        Assert.Null(ForkFlight.Hindrance(s.World, s.Pc));
+        Assert.Equal(60, ForkFlight.WingSpeed(null, s.Pc));                         // no medium speed: the fly speed
+        s.Set(ForkFlight.LoadedSpeedLocal, 40);
+        Assert.Equal(40, ForkFlight.WingSpeed(null, s.Pc));
+        s.Pc.LoadStage = 2;
+        Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));
+        s.Pc.LoadStage = 0;
+        Assert.Equal(60, ForkFlight.WingSpeed(null, s.Pc));
+    }
+
+    [DataFact]
     public void OnlyGoodFliersHover()
     {
         using (var s = new Sky(ForkFlight.Average)) { s.Want(); s.Pass(16); Assert.Equal(0, s.State); }

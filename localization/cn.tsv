@@ -1326,6 +1326,7 @@ placeable	可放置物
 trigger	触发区
 You cannot cast that spell now.	你现在无法施放该法术。
 You cannot cast spells while silenced.	你处于沉默状态，无法施法。
+You cannot do that inside the cocoon.	你被包在茧里，做不到这件事。
 Target is affected by the spell.	目标受到了法术影响。
 Target is not affected by the spell.	目标没有受到法术影响。
 You are affected by the spell.	你受到了法术影响。
@@ -1471,6 +1472,10 @@ Critical Hit	重击
 Devastating Critical	毁灭性重击
 Defensive Roll	防御翻滚
 Deflect Arrows	拨挡箭矢
+Psychic Strike	灵能打击
+Lucky Arrow	幸运重掷
+Suppression	压制
+Dislocator	移位
 Disarmed	已被卸除武器
 Cannot be disarmed	无法被卸除武器
 Immune to Knockdown	免疫击倒
@@ -2443,6 +2448,8 @@ On: good clerics convert into cures, evil ones into inflict spells, druids into 
 On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
 Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
+Spell ranges	法术射程
+On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level.	开：近距、中距、远距法术的射程看施法者等级（25 尺＋每两级 5 尺、100 尺＋每级 10 尺、400 尺＋每级 40 尺）。关：照游戏表上的固定射程。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 

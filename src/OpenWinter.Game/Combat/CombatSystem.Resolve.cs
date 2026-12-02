@@ -38,6 +38,8 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
+        if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         NoteShieldBash(a);
         o.Animation = a.Animation ?? Animation(a);
         // Native grunts accompany attempts, including misses, without a fixed
@@ -55,18 +57,22 @@ public sealed partial class CombatSystem
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
+        // A ward on the target stops the attack before the roll (request 213).
+        bool warded = tc != null && Warded(o, tc);
         bool RollToHit()
         {
-            o.Roll = Dice.Roll(20);
+            o.Roll = a.FixedRoll is >= 1 and <= 20 ? a.FixedRoll : Dice.Roll(20);
             // A script's modifier for this natural roll (NWNX_Creature_SetAttackRollOverride) also takes away its
             // automatic hit or miss.
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
-        bool hit = RollToHit();
-        if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        bool hit = !warded && RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
+        if (!hit && !warded && a.FixedRoll == 0 && SoulknifeRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Blade"); }
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
-        if (!hit && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
+        if (!hit && !warded && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
             o.AttackBonus += after;
             hit = true;
@@ -90,12 +96,14 @@ public sealed partial class CombatSystem
                 if (r <= pct) { o.Concealed = true; hit = false; o.Feedback.Add($"Target Concealed: {pct}%"); }
             }
         }
+        // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
+        if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
-        if (hit)
+        if (hit && !a.NoCritical)
         {
             var (threat, _) = Rules.Critical(a);
             if (o.Roll >= threat)
@@ -151,6 +159,7 @@ public sealed partial class CombatSystem
             if (!DealsNoDamage(a))
             {
                 o.Damage = Rules.Damage(a, o.Critical);
+                AddSmiteOnce(o);   // request 211
                 if (o.Damage.Sneak > 0 && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
             }
         }
@@ -184,6 +193,7 @@ public sealed partial class CombatSystem
         var att = a.Attacker;
         var t = a.Target;
         var tc = t as Creature;
+        SoulbowRules.Loosed(a, hit);
         if (hit)
         {
             if (o.Damage != null)
@@ -196,8 +206,10 @@ public sealed partial class CombatSystem
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
                 ForkDeeds.Blow(a);
-                // A merciful weapon's blow lands on a cushion of hit points, and what got through counts as nonlethal.
-                var soft = tc != null && KensaiRules.Merciful(a) ? tc : null;
+                // A merciful mind arrow or weapon: the damage lands on a cushion of hit points that is taken away again, and
+                // what got through counts as nonlethal.
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
@@ -228,6 +240,8 @@ public sealed partial class CombatSystem
                     Engage(att, t);
                 }
             }
+            SoulknifeHit(o);
+            SoulbowHit(o);
             if (!o.Killed && tc != null && !IsNetThrow(a))
             {
                 SpecialAttackHit(o);
@@ -239,6 +253,7 @@ public sealed partial class CombatSystem
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
+            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
 
@@ -254,7 +269,9 @@ public sealed partial class CombatSystem
         o.Landed = true;
         Report(o);
         AttackResolved?.Invoke(o);
+        OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
+        SpendSmiteOnce(att);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
@@ -382,7 +399,7 @@ public sealed partial class CombatSystem
     /// <summary>Deflect Arrows: once per round a creature that sees the shot coming may deflect a ranged hit (Reflex save).</summary>
     bool TryDeflect(AttackContext a, CombatState tState)
     {
-        if (a.Target is not Creature tc || a.TargetDeniedDex || !HasFeat(tc, CombatK.FeatDeflectArrows) || !CanAttack(tc)) return false;
+        if (a.Target is not Creature tc || a.TargetDeniedDex || !HasFeat(tc, CombatK.FeatDeflectArrows) || !CanAttack(tc, defending: true)) return false;
         if (tState.Deflections > 0) return false;
         tState.Deflections++;
         return SavingThrow(tc, NwRules.SaveReflex, RI("DEFLECT_ARROWS_DC", 20), NwRules.SaveTypeAll, a.Attacker) != 0;
@@ -397,7 +414,7 @@ public sealed partial class CombatSystem
     {
         riposte = false;
         var a = o.Context;
-        if (a.Target is not Creature tc || !tc.ActionModes.Contains(CombatK.ModeParry) || a.TargetDeniedDex || !CanAttack(tc)) return false;
+        if (a.Target is not Creature tc || !tc.ActionModes.Contains(CombatK.ModeParry) || a.TargetDeniedDex || !CanAttack(tc, defending: true)) return false;
         bool parryAll = tc.Overrides?.ParryAllAttacks == true || OverrideSystem.ParryAllAttacks || Nwnx.Plugins.NwnxTweaks.Of(_world).ParryAllAttacks;
         if (!parryAll && tState.Parries >= Math.Max(1, CreatureRules.AttacksPerRound(_world, tc))) return false;
         tState.Parries++;
@@ -438,7 +455,7 @@ public sealed partial class CombatSystem
         bool great = HasFeat(att, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(att, CombatK.FeatCleave)) return;
         var s = State(att);
-        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + KensaiRules.ExtraCleaves(_world, att)) return;
+        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, att) + KensaiRules.ExtraCleaves(_world, att)) return;
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.Cleaves++;

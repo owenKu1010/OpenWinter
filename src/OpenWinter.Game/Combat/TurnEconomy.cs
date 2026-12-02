@@ -71,6 +71,9 @@ public static class TurnEconomy
         foreach (int cost in new[] { Standard, Move, Swift, Immediate, FullRound })
             if (Key(cost) is { Length: > 0 } k) c.Locals.Ints.Remove(k);
         foreach (string m in PrcMarkers) c.Locals.Ints.Remove(m);
+        // 接口 217: the feats used at once this round (fork_feataction PerRound).
+        foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(Rules.ForkFeatActions.RoundPrefix, StringComparison.Ordinal)).ToList())
+            c.Locals.Ints.Remove(key);
         c.Locals.Ints.Remove(ExtraSwift);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
     }

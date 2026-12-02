@@ -301,9 +301,11 @@ public sealed class PerceptionSystem : IWorldSystem
             if (!refreshed) { skills.RefreshDice(c); refreshed = true; }
             bool recheck = s.MustRecheck.Remove(t.Id);
             bool wasSeen = !recheck && s.Seen.Contains(t.Id), wasHeard = !recheck && s.Heard.Contains(t.Id);
-            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature
-            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing);
-            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible));
+            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature;
+            // 接口 156: true seeing within a range (clear sight) for those it reaches.
+            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing) || Rules.ForkAuras.TrueSightReaches(c, dist);
+            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible)
+                || Rules.ForkPsiSenses.SteadfastSight(c));   // 接口 175
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             float see = Rules.ForkDimSight.Range(_world, c, t, dimSight, sight);   // poor light (tabletop rules)
@@ -444,6 +446,8 @@ public sealed class PerceptionSystem : IWorldSystem
             if (seen.Contains(id)) events.Add((id, "PerceptionSeen"));
             listed.Add(id);
         }
+        // 接口 196: a player's character notes the creatures it comes to see (Rules.ForkKnownCreatures).
+        if (c.IsPC) foreach (var (target, key) in events) if (key == "PerceptionSeen" && _world.Get(target) is { } newlySeen) Rules.ForkKnownCreatures.Saw(_world, c, newlySeen);
         s.Seen.Clear(); s.Seen.UnionWith(seen);
         s.Heard.Clear(); s.Heard.UnionWith(heard);
         foreach (var (target, key) in events)

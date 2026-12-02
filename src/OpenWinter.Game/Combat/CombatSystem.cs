@@ -351,6 +351,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
+        bonus += ForkInitiative.Bonus(_world, c);   // 接口 202: initiative bonus effects
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }
@@ -733,9 +734,13 @@ public sealed partial class CombatSystem : IWorldSystem
         StepThreats();
     }
 
-    /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
-    public static bool CanAttack(Creature c)
+    /// <summary>
+    /// Creatures that are helpless, dazed, frightened, turned or knocked down don't attack; nor does a calmed one
+    /// (接口 156), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
+    /// </summary>
+    public static bool CanAttack(Creature c, bool defending = false)
     {
+        if (!defending && OpenWinter.Game.Rules.ForkConditions.Pacified(c)) return false;
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
@@ -931,6 +936,7 @@ public sealed partial class CombatSystem : IWorldSystem
         // shot itself puts its target in combat.
         var broadcast = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_BROADCAST_ATTACK_OF_OPPORTUNITY", c)?.Add("TARGET_OBJECT_ID", target).Add("MOVEMENT", false);
         bool provoke = broadcast?.Before() != true;
+        if (!a.Ranged) OpenWinter.Game.Rules.ForkContingency.Attacked(_world, target);
         if (provoke && (a.Ranged || ForkWeapons.ProvokesLikeAShot(_world, a.Weapon)) && a.Kind == AttackKind.Normal) ProvokeShot(c);
         broadcast?.After();
         if (c.IsDead) return;

@@ -19,7 +19,7 @@ public sealed partial class InventorySystem
             int slot = originalSlot == EquipSlot.LeftHand && Rules.IsTwoHanded(item.BaseItem, c)
                 ? EquipSlot.RightHand : originalSlot;
             bool legal = (Rules.EquipableSlots(item.BaseItem) & slot) != 0 && HasProficiency(c, item)
-                && Rules.FitsWielder(item.BaseItem, c.Size);
+                && Fits(c, item);
             if (!legal)
             {
                 c.Inventory.Add(item);
