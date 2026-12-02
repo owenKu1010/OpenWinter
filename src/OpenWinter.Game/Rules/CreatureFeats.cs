@@ -88,6 +88,7 @@ public static partial class CreatureRules
     public static int MaxFeatUses(World w, Creature c, int feat)
     {
         if (!Combat.ForkClassRules.DomainFeatAllowed(w, c, feat)) return 0;
+        if (Combat.ForkStack.ArmourForbids(w, c, feat)) return 0;
         var feats = w.Resources.TwoDA("feat");
         int f = HighestOwnedFeat(w, c, feat);
         if (f < 0) return 0;

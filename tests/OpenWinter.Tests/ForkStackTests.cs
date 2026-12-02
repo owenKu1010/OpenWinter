@@ -1,0 +1,399 @@
+using System.Numerics;
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Progression;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Skills;
+using OpenWinter.Game.Spells;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>
+/// 奥术大祭司（《荒野族裔》p.108-109）用的 fork_stack.2da / fork_asf.2da：职业等级叠到动物伙伴、荒野变形，
+/// 动物伙伴兼魔宠，非金属轻中甲不计奥术失败，德鲁伊的护甲限制（PnP 才有），以及先决 DIVSPELL。
+/// </summary>
+public class ForkStackTests
+{
+    const int Druid = 3, Ranger = 7, Wizard = 10, Hierophant = 60;
+    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501;
+
+    static World Make(bool classic = false, bool tables = true, string? rows = null)
+    {
+        var rm = new ResMan(new GamePaths("", ""));
+        var src = new MemorySource("fork stack");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Set("classes", """
+    Name Label SpellCaster Arcane MemorizesSpells SpellGainTable SpellcastingAbil FeatsTable
+0   -1 0 **** **** **** **** **** ****
+3   -1 Druid 1 0 1 cls_spgn **** cls_feat_druid
+7   -1 Ranger 1 0 1 cls_spgn **** ****
+10  -1 Wizard 1 1 1 cls_spgn **** ****
+60  -1 Hierophant 0 0 **** **** **** cls_feat_hiero
+""");
+        Set("cls_spgn", "    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 **** ****\n1   3 2 **** ****\n2   3 2 1 ****\n3   3 3 2 ****\n4   3 3 2 1\n");
+        Set("cls_feat_druid", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Comp {Companion} 3 1\n1   WS {WildShape} 3 5\n2   WS2 {WildShape2} 3 6\n3   WS3 {WildShape3} 3 7\n");
+        Set("cls_feat_hiero", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Asf {IgnoreAsf} 3 1\n");
+        var feat = new StringBuilder("    LABEL SPELLID\n");
+        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n");
+        Set("feat", feat.ToString());
+        Set("parts_chest", "    ACBONUS\n0   0\n1   1\n2   2\n3   3\n4   4\n5   5\n");
+        Set("armor", "    ARCANEFAILURE%\n0   0\n1   5\n2   10\n3   20\n4   20\n5   30\n");
+        if (tables)
+        {
+            Set(ForkStack.Table, rows != null ? "    Class What Base Match\n" + rows : $"""
+    Class What Base Match
+0   {Hierophant} COMPANION **** ****
+1   {Hierophant} COMPFAMILIAR **** ****
+2   {Hierophant} FEATS {Druid} Shape
+3   {Hierophant} DRUIDARMOR **** ****
+""");
+            Set(ForkStack.FailureTable, $"    Feat MaxAC Metal\n0   {IgnoreAsf} 5 0\n");
+        }
+        Set("spells", "    Label HostileSetting ImpactScript\n0   Bless 0 ****\n1   Hold 1 ****\n");
+        rm.Add(src);
+        var w = new World(rm);
+        if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        return w;
+    }
+
+    static Creature Make(World w, params (int Class, int Level)[] classes)
+    {
+        var c = new Creature();
+        c.Abilities[NwRules.AbilityInt] = 16;
+        c.Abilities[NwRules.AbilityWis] = 16;
+        foreach (var (cls, level) in classes) c.Classes.Add(new CreatureClass { Class = cls, Level = level });
+        CreatureRules.EnsureInit(w, c);
+        w.Register(c);
+        return c;
+    }
+
+    static void Wear(Creature c, int torso, int metal = 0)
+    {
+        var item = new Item { BaseItem = 16, Template = new GffStruct(0).SetByte("ArmorPart_Torso", (byte)torso) };
+        if (metal != 0) item.Locals.Ints[ForkWeatherSystem.MetalLocal] = metal;
+        c.Equipment[EquipSlot.Chest] = item;
+    }
+
+    [Fact]
+    public void HierophantLevelsAddToTheCompanionButNotTheFamiliar()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
+        Assert.Equal(7, CreatureRules.AssociateLevel(w, c, NwRules.AssociateCompanion));
+        Assert.Equal(3, CreatureRules.AssociateLevel(w, c, NwRules.AssociateFamiliar));
+        Assert.Equal(6, CreatureRules.AssociateLevel(w, Make(w, (Ranger, 4), (Wizard, 3), (Hierophant, 2)), NwRules.AssociateCompanion));
+    }
+
+    [Fact]
+    public void WithoutTheTablesNothingChanges()
+    {
+        var w = Make(tables: false);
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
+        Assert.Equal(3, CreatureRules.AssociateLevel(w, c, NwRules.AssociateCompanion));
+        Assert.Empty(ForkStack.DueFeats(w, c, Hierophant));
+        Assert.Equal(0, ForkStack.FamiliarPowerLevel(w, c));
+        Wear(c, 5);
+        Assert.False(ForkStack.ArmourForbidden(w, c));
+        Assert.Equal(30, CreatureRules.ArcaneSpellFailure(w, c));
+    }
+
+    [Fact]
+    public void WildShapeComesAtDruidPlusHierophantLevel()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 3));           // counts as a 6th-level druid
+        Assert.Equal([WildShape, WildShape2], ForkStack.DueFeats(w, c, Hierophant));
+        c.Feats.Add(WildShape);
+        Assert.Equal([WildShape2], ForkStack.DueFeats(w, c, Hierophant));
+        Assert.Equal([WildShape2], ForkStack.DueFeats(w, c, Druid));          // a druid level taken later counts the same
+        Assert.Empty(ForkStack.DueFeats(w, c, Wizard));
+        Assert.DoesNotContain(Companion, ForkStack.DueFeats(w, c, Hierophant));
+    }
+
+    [Fact]
+    public void NoDruidLevelsNoWildShape()
+    {
+        var w = Make();
+        var c = Make(w, (Ranger, 4), (Wizard, 3), (Hierophant, 10));
+        Assert.Empty(ForkStack.DueFeats(w, c, Hierophant));
+    }
+
+    [Fact]
+    public void LevelUpGrantsTheStackedFeats()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 1));
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = Hierophant }, player: false, checkVariables: false);
+        Assert.Contains(WildShape, plan.GrantedFeats);                      // druid 3 + hierophant 2
+        Assert.DoesNotContain(WildShape2, plan.GrantedFeats);
+    }
+
+    [Fact]
+    public void TheWildShapeScriptReadsTheSumAsDruidLevels()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Hierophant, 4));
+        Assert.Equal(0, ForkStack.ScriptLevels(c, Druid));
+        using (ForkStack.ScriptScope(w, c, WildShape))
+        {
+            Assert.Equal(4, ForkStack.ScriptLevels(c, Druid));
+            Assert.Equal(0, ForkStack.ScriptLevels(c, Wizard));
+            Assert.Equal(0, ForkStack.ScriptLevels(Make(w, (Druid, 3)), Druid));
+        }
+        Assert.Equal(0, ForkStack.ScriptLevels(c, Druid));
+        Assert.Null(ForkStack.ScriptScope(w, c, Plain));
+        Assert.Null(ForkStack.ScriptScope(w, c, -1));
+    }
+
+    [Theory]
+    [InlineData(2, 0, 0)]        // leather: ignored
+    [InlineData(3, 0, 0)]        // hide: ignored
+    [InlineData(4, 0, 20)]       // chain shirt and heavier count as metal
+    [InlineData(2, 1, 10)]       // an item marked as metal
+    [InlineData(4, -1, 0)]       // a medium armour marked as not metal (dragonhide)
+    public void NonMetalLightAndMediumArmourHasNoArcaneFailure(int torso, int metal, int expected)
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 1));
+        c.Feats.Add(IgnoreAsf);
+        Wear(c, torso, metal);
+        Assert.Equal(expected, CreatureRules.ArcaneSpellFailure(w, c));
+        c.Feats.Remove(IgnoreAsf);
+        Assert.NotEqual(0, CreatureRules.ArcaneSpellFailure(w, c));
+    }
+
+    [Fact]
+    public void MetalArmourTakesTheNaturePowersAwayUnderTabletopRulesOnly()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 5), (Wizard, 3), (Hierophant, 1));
+        c.Feats.Add(WildShape);
+        Wear(c, 3);
+        Assert.False(ForkStack.ArmourForbidden(w, c));
+        Assert.False(ForkStack.ArmourForbids(w, c, WildShape));
+        Wear(c, 5);
+        Assert.True(ForkStack.ArmourForbidden(w, c));
+        Assert.True(ForkStack.ArmourForbids(w, c, WildShape));
+        Assert.False(ForkStack.ArmourForbids(w, c, Plain));
+        Assert.Equal(0, CreatureRules.MaxFeatUses(w, c, WildShape));
+        Assert.False(ForkStack.ArmourForbidden(w, Make(w, (Druid, 5))));     // a plain druid has no row: left alone
+
+        var classic = Make(classic: true);
+        var d = Make(classic, (Druid, 5), (Wizard, 3), (Hierophant, 1));
+        Wear(d, 5);
+        Assert.False(ForkStack.ArmourForbidden(classic, d));
+    }
+
+    [Fact]
+    public void AMetalShieldCountsToo()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Hierophant, 1));
+        var shield = new Item { BaseItem = 14, Template = new GffStruct(0) };
+        c.Equipment[EquipSlot.LeftHand] = shield;
+        Assert.False(ForkStack.ArmourForbidden(w, c));                      // shields carry no material of their own
+        shield.Locals.Ints[ForkWeatherSystem.MetalLocal] = 1;
+        Assert.True(ForkStack.ArmourForbidden(w, c));
+    }
+
+    [Fact]
+    public void TheCompanionGainsAFamiliarsPowers()
+    {
+        var w = Make();
+        var master = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));     // arcane 3 + hierophant 4 = 7
+        Assert.Equal(7, ForkStack.FamiliarPowerLevel(w, master));
+        var beast = Make(w);
+        beast.Abilities[NwRules.AbilityInt] = 2;
+        beast.Master = master.Id;
+        beast.AssociateType = NwRules.AssociateCompanion;
+        ForkStack.Empower(w, master, beast);
+        Assert.Equal(9, beast.Abilities[NwRules.AbilityInt]);               // PHB p.53: master level 7-8
+        Assert.Contains(212, beast.Feats);
+        Assert.Equal(19, beast.Race);
+        Assert.Equal(0, CreatureRules.SpellResistance(w, beast));           // from master level 11
+
+        master.Classes.First(x => x.Class == Hierophant).Level = 8;
+        Assert.Equal(16, CreatureRules.SpellResistance(w, beast));
+        Assert.Equal(0, ForkStack.FamiliarPowerLevel(w, Make(w, (Druid, 3), (Wizard, 3))));
+    }
+
+    [Fact]
+    public void TheFamiliarIsGivenUpUnderTabletopRulesOnly()
+    {
+        var w = Make();
+        Assert.True(ForkStack.NoFamiliar(w, Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 1))));
+        Assert.False(ForkStack.NoFamiliar(w, Make(w, (Druid, 3), (Wizard, 3))));
+        var classic = Make(classic: true);
+        Assert.False(ForkStack.NoFamiliar(classic, Make(classic, (Druid, 3), (Wizard, 3), (Hierophant, 1))));
+    }
+
+    [Fact]
+    public void SharedSpellsEndFiveFeetApartUnderTabletopRulesOnly()
+    {
+        var w = Make();
+        var master = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 1));
+        var beast = Make(w);
+        beast.Master = master.Id;
+        beast.AssociateType = NwRules.AssociateCompanion;
+        Assert.Equal(ForkCompanion.Touch, ForkStack.SharedReach(w, beast));
+        Assert.Null(ForkStack.SharedReach(w, master));
+
+        var classic = Make(classic: true);
+        var m2 = Make(classic, (Druid, 3), (Wizard, 3), (Hierophant, 1));
+        var b2 = Make(classic);
+        b2.Master = m2.Id;
+        b2.AssociateType = NwRules.AssociateCompanion;
+        Assert.Equal(float.MaxValue, ForkStack.SharedReach(classic, b2));
+    }
+
+    [Fact]
+    public void DivineSpellLevelIsCountedApartFromArcane()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 5));
+        Assert.Equal(3, ProgressionRules.HighestSpellLevel(w, c, arcaneOnly: true));
+        Assert.Equal(2, ProgressionRules.HighestSpellLevel(w, c, arcaneOnly: false, divineOnly: true));
+        Assert.Equal(-1, ProgressionRules.HighestSpellLevel(w, Make(w, (Wizard, 5)), arcaneOnly: false, divineOnly: true));
+    }
+
+    /// <summary>A hierophant and their animal companion, standing this far apart.</summary>
+    static (Creature Master, Creature Beast) Pair(World w, float apart)
+    {
+        var area = new Area { ResRef = "stack", Width = 8, Height = 8 };
+        w.Register(area);
+        w.Areas.Add(area);
+        var master = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
+        var beast = Make(w);
+        beast.Master = master.Id;
+        beast.AssociateType = NwRules.AssociateCompanion;
+        foreach (var c in new[] { master, beast }) c.MaxHitPoints = c.CurrentHitPoints = 20;
+        w.AddToArea(master, area, new Vector3(10, 10, 0), 0);
+        w.AddToArea(beast, area, new Vector3(10 + apart, 10, 0), 0);
+        return (master, beast);
+    }
+
+    static SpellCastInfo Spell(Creature caster, int spell, Creature target) => new()
+    {
+        SpellId = spell, CasterLevel = 5, ClassType = Druid, SpellLevel = 1, Target = target.Id, TargetLocation = target.Location,
+    };
+
+    [Theory]
+    [InlineData(1f, true)]
+    [InlineData(5f, false)]
+    public void ASpellOnOneselfIsSharedWithTheCompanionWithinReach(float apart, bool shared)
+    {
+        var w = Make();
+        var (master, beast) = Pair(w, apart);
+        ForkStack.Share(w, master, Spell(master, 0, beast), 0, -1);       // cast on the companion itself: nothing to share
+        ForkStack.Share(w, master, Spell(master, 0, master), 0, WildShape); // an ability, not a spell
+        Assert.Empty(beast.Locals.Objects);
+        ForkStack.Share(w, master, Spell(master, 0, master), 0, -1);
+        Assert.Equal(shared, beast.Locals.Objects.ContainsValue(master.Id));
+        Assert.Equal(shared, ForkStack.Alert(w, master));                  // Alertness comes with the same five feet
+    }
+
+    [Fact]
+    public void ADeadCompanionSharesNothing()
+    {
+        var w = Make();
+        var (master, beast) = Pair(w, 1);
+        beast.IsDead = true;
+        Assert.Null(ForkStack.CompanionOf(w, master));
+        Assert.False(ForkStack.Alert(w, master));
+    }
+
+    [Fact]
+    public void AHarmlessSpellOfTheMastersFindsAnAnimal()
+    {
+        const int Animal = 8, MagicalBeast = 19;
+        var w = Make();
+        var (master, beast) = Pair(w, 1);
+        beast.Race = Animal;
+        ForkStack.Empower(w, master, beast);
+        ForkStack.Empower(w, master, beast);                               // twice keeps the first kind
+        Assert.Equal(MagicalBeast, ForkStack.ScriptRace(beast));
+        using (ForkStack.HarmlessScope(w, master, 0))
+        {
+            Assert.Equal(Animal, ForkStack.ScriptRace(beast));
+            using (ForkStack.HarmlessScope(w, master, 1)) Assert.Equal(MagicalBeast, ForkStack.ScriptRace(beast));   // a hostile spell inside
+            Assert.Equal(Animal, ForkStack.ScriptRace(beast));
+        }
+        Assert.Equal(MagicalBeast, ForkStack.ScriptRace(beast));
+        using (ForkStack.HarmlessScope(w, Make(w, (Druid, 5)), 0)) Assert.Equal(MagicalBeast, ForkStack.ScriptRace(beast)); // someone else's spell
+        Assert.Equal(MagicalBeast, beast.Race);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALevelGainedReachesTheCompanionAndSendsTheFamiliarAway(bool classic)
+    {
+        var w = Make(classic);
+        var (master, beast) = Pair(w, 1);
+        beast.Abilities[NwRules.AbilityInt] = 2;
+        var familiar = Make(w);
+        familiar.Master = master.Id;
+        familiar.AssociateType = NwRules.AssociateFamiliar;
+        ForkStack.LevelGained(w, master);
+        Assert.Equal(9, beast.Abilities[NwRules.AbilityInt]);
+        Assert.Equal(!classic, familiar.IsDestroyed);
+        Assert.False(beast.IsDestroyed);
+    }
+
+    [Fact]
+    public void TheArmourStopsEveryDivineSpellOrOnlyTheRowsOwn()
+    {
+        var w = Make();
+        var all = Make(w, (Druid, 3), (Ranger, 4), (Hierophant, 1));
+        Assert.False(ForkStack.ArmourStopsSpells(w, all, Druid));
+        Wear(all, 5);
+        Assert.True(ForkStack.ArmourStopsSpells(w, all, Druid));
+        Assert.True(ForkStack.ArmourStopsSpells(w, all, Ranger));
+        Assert.False(ForkStack.ArmourForbids(w, all, NwRules.FeatAnimalCompanion));   // extraordinary: still answers
+
+        var only = Make(rows: $"0   {Druid} DRUIDARMOR {Druid} ****\n");
+        var druid = Make(only, (Druid, 3), (Ranger, 4));
+        Wear(druid, 5);
+        Assert.True(ForkStack.ArmourStopsSpells(only, druid, Druid));
+        Assert.False(ForkStack.ArmourStopsSpells(only, druid, Ranger));
+        Assert.True(ForkStack.ArmourForbids(only, druid, WildShape));
+    }
+
+    /// <summary>The whole way through a cast: the slot is spent and the spell lost in metal, not in hide, and not under the classic rules.</summary>
+    [DataTheory]
+    [InlineData(5, false, true)]
+    [InlineData(3, false, false)]
+    [InlineData(5, true, false)]
+    public void ADivineSpellIsLostInMetalArmour(int torso, bool classic, bool lost)
+    {
+        const int Barkskin = 3;
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Druid");
+        var w = f.Server.World;
+        w.EnableScripts();
+        var src = new MemorySource("stack rows");
+        src.Set(ResKey.Of(ForkStack.Table, ResType.TwoDA), Encoding.UTF8.GetBytes($"2DA V2.0\n\n    Class What Base Match\n0   {Druid} DRUIDARMOR {Druid} ****\n"));
+        w.Resources.Add(src);
+        if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = Druid, Level = 10 });
+        pc.Abilities[NwRules.AbilityWis] = 20;
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].Memorized[2].Add((Barkskin, 0, true));
+        int ac = w.Resources.TwoDA("parts_chest").GetInt(torso, "ACBONUS", 0);
+        Wear(pc, torso, ac >= 4 ? 0 : -1);
+        if (torso == 5) pc.Equipment[EquipSlot.Chest].Locals.Ints[ForkWeatherSystem.MetalLocal] = 1;
+        pc.Actions.Add(new CastSpellAction { Spell = Barkskin, Target = pc.Id });
+        for (int i = 0; i < 8 * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate);
+        Assert.False(pc.Classes[0].Memorized[2][0].Ready);
+        Assert.Equal(!lost, pc.Effects.Any(e => e.SpellId == Barkskin));
+    }
+}

@@ -22,6 +22,11 @@ public static partial class CreatureRules
         ? ClassLevel(c, NwRules.ClassWizard) + ClassLevel(c, NwRules.ClassSorcerer)
         : Math.Max(ClassLevel(c, NwRules.ClassDruid), ClassLevel(c, NwRules.ClassRanger));
 
+    /// <summary>The same with the levels of classes that stack with them (fork_stack.2da COMPANION / FAMILIAR).</summary>
+    public static int AssociateLevel(World w, Creature c, int associateType) => AssociateLevel(c, associateType)
+        + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
+            : Combat.ForkStack.Levels(w, c, associateType == NwRules.AssociateFamiliar ? Combat.ForkStack.Familiar : Combat.ForkStack.Companion));
+
     /// <summary>
     /// "Summoned a creature" (dialog.tlk 68518) to a player whose summon or familiar just appeared: measured on nwmain
     /// (visual scenes castlines3, castlines4) for the Summon Familiar feat, SummonFamiliar, EffectSummonCreature and a
@@ -43,6 +48,11 @@ public static partial class CreatureRules
         EnsureInit(w, master);
         if (master.Area is not { } area) return null;
         bool familiar = associateType == NwRules.AssociateFamiliar;
+        if (familiar && Combat.ForkStack.NoFamiliar(w, master))       // tabletop rules: the companion took the familiar's place
+        {
+            if (master.IsPC) w.Output?.SendMessage(master, Combat.ForkStack.NoFamiliarMessage);
+            return null;
+        }
         int type = familiar ? master.FamiliarType : master.CompanionType;
         bool pnp = familiar && FamiliarTables.IsPnp(w, master);
         string table = familiar ? FamiliarTables.For(w, master) : "hen_companion";
@@ -53,7 +63,7 @@ public static partial class CreatureRules
         if (baseRef.Length == 0) return null;
 
         Creature? summoned = null;
-        for (int lvl = Math.Clamp(AssociateLevel(master, associateType), 1, 40); lvl >= 1 && summoned == null; lvl--)
+        for (int lvl = Math.Clamp(AssociateLevel(w, master, associateType), 1, 40); lvl >= 1 && summoned == null; lvl--)
             summoned = w.Creatures.FromBlueprint($"{baseRef}{lvl:00}".ToLowerInvariant());
         summoned ??= w.Creatures.FromBlueprint(baseRef.ToLowerInvariant());
         if (summoned == null) return null;
@@ -66,6 +76,7 @@ public static partial class CreatureRules
         summoned.Master = master.Id;
         summoned.AssociateType = associateType;
         summoned.Faction = master.Faction;
+        if (!familiar) Combat.ForkStack.Empower(w, master, summoned);
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;

@@ -218,9 +218,9 @@ static class CreatureStatFunctions
         return Cr(c, 1) is { } cr && pos >= 1 && pos <= cr.Classes.Count ? cr.Classes[pos - 1].Level : 0;
     }
 
-    [NwFunc("GetLevelByClass")] static object? LevelByClass(Call c) => Cr(c, 1) is { } cr ? CreatureRules.ClassLevel(cr, c.I(0)) : 0;
+    [NwFunc("GetLevelByClass")] static object? LevelByClass(Call c) => Cr(c, 1) is { } cr ? CreatureRules.ClassLevel(cr, c.I(0)) + Combat.ForkStack.ScriptLevels(cr, c.I(0)) : 0;
 
-    [NwFunc("GetRacialType")] static object? Race(Call c) => Cr(c, 0) is { } cr ? (int)cr.Race : NwRules.RacialTypeInvalid;
+    [NwFunc("GetRacialType")] static object? Race(Call c) => Cr(c, 0) is { } cr ? Combat.ForkStack.ScriptRace(cr) : NwRules.RacialTypeInvalid;
 
     [NwFunc("GetIsPlayableRacialType")]
     static object? Playable(Call c) =>

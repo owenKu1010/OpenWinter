@@ -764,6 +764,7 @@ public sealed partial class CastSpellAction : GameAction
             }
             world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
+            if (caster is Creature master) Combat.ForkStack.Share(world, master, info, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);
@@ -935,6 +936,14 @@ public sealed partial class CastSpellAction : GameAction
             if (applies) chance += e.Ints[0];
         }
         chance = Math.Clamp(chance, 0, 100);
+        // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
+        if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
+            && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
+            && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
+        {
+            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);
+            return true;
+        }
         return chance > 0 && Random.Shared.Next(100) < chance;
     }
 

@@ -9,6 +9,7 @@ public static partial class ProgressionRules
     static string NeedsSkill(World w, int skill, int ranks) => $"Requires {ranks} ranks in {SkillName(w, skill)}.";
     static string NeedsAttack(int bonus) => $"Requires a base attack bonus of +{bonus}.";
     static string NeedsArcane(int level) => $"Requires the ability to cast level {level} arcane spells.";
+    static string NeedsDivine(int level) => $"Requires the ability to cast level {level} divine spells.";
     static string NeedsSpells(int level) => $"Requires the ability to cast level {level} spells.";
     const string NeedsSchool = "Cannot have given up that school of magic.";
     static string NeedsLanguage(World w, int language) => $"Requires the language {ForkLanguages.Name(w, language)}.";
@@ -49,6 +50,7 @@ public static partial class ProgressionRules
                 case "BAB": Add("bab", "", i1, NeedsAttack(i1)); break;
                 case "ARCSPELL": Add("arcane", "", i1, NeedsArcane(i1)); break;
                 case "SPELL": Add("spell", "", i1, NeedsSpells(i1)); break;
+                case "DIVSPELL": Add("divine", "", i1, NeedsDivine(i1)); break;
                 case "NOBARRED": Add("school", $"{i1}", 0, NeedsSchool); break;
                 case "LANG": Add("language", $"{i1}", 0, NeedsLanguage(w, i1)); break;
                 case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
@@ -68,7 +70,7 @@ public static partial class ProgressionRules
                     switch (m.Success ? m.Groups[1].Value.ToUpperInvariant() : "")
                     {
                         case "ARCSPELL": Add("arcane", "", level, NeedsArcane(level)); break;
-                        case "DIVSPELL": Add("divine", "", level, $"Requires the ability to cast level {level} divine spells."); break;
+                        case "DIVSPELL": Add("divine", "", level, NeedsDivine(level)); break;
                         case "ALLSPELL": Add("spell", "", level, NeedsSpells(level)); break;
                         case "PSIPOWER": Add("power", "", level, $"Requires the ability to manifest level {level} powers."); break;
                         case "SNEAKLEVEL": Add("sneak", "", level, $"Requires sneak attack +{level}d6."); break;
