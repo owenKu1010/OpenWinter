@@ -1282,6 +1282,7 @@ public sealed partial class GameServer : IWorldOutput
                     Tail = c.Tail, Wings = c.Wings,
                     // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
                     MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
+                    Motion = Rules.CreatureRules.Motion(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;

@@ -97,7 +97,11 @@ static class CommandFunctions
     {
         if (c.Self is { } o) ActionQueues.Clear(c.World, o);
         // bClearCombatState: out of combat at once (nwscript.nss; not measurable in a player-less parity area).
-        if (c.I(0) != 0 && c.Self is Creature cr) cr.InCombat = false;
+        if (c.I(0) != 0 && c.Self is Creature { InCombat: true } cr)
+        {
+            cr.InCombat = false;
+            c.World.Systems.OfType<CombatSystem>().FirstOrDefault()?.TellLeft(cr);
+        }
         return null;
     }
     [NwFunc("SetCommandable")]

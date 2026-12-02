@@ -153,10 +153,10 @@ public static class WalkmeshBuilder
         var surfaces = rm.TwoDA("surfacemat");
         var wm = area.Walkmesh;
         wm.Clear();
-        var set = Ini.Parse(rm.Read(area.Tileset, ResType.Set) ?? Array.Empty<byte>());
+        var set = rm.Tileset(area.Tileset);
         for (int i = 0; i < area.Tiles.Length; i++)
         {
-            var model = world.Models.Get(set.Get($"TILE{area.Tiles[i].Id}", "Model"));
+            var model = world.Models.Get(set?.ModelOf(area.Tiles[i].Id) ?? "");
             if (model != null) Add(wm, surfaces, model, AreaLoader.TileTransform(area, i, area.Tiles[i]), onlyWalkmeshNodes: true, owner: 0);
         }
         var placeables = rm.TwoDA("placeables");

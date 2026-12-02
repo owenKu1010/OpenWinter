@@ -84,7 +84,7 @@ public sealed partial class World
     /// <summary>Turns the seconds of a step into the seconds the rule clock advances (null: all of them). Set only while a turn-based encounter holds the rules.</summary>
     public Func<float, float>? RuleStep;
     /// <summary>Time plus the jumps, on the action clock: what waits inside action queues run on.</summary>
-    public double ActionGameTime => Time + _skipped;
+    public double ActionGameTime => Time + _skipped - _actorHeld;
 
     /// <summary>The clock jumped forward (SetTime, SetCalendar): everything due on the way comes due now.</summary>
     public void SkipTime(double seconds)
@@ -121,6 +121,17 @@ public sealed partial class World
     public void EnableScripts(NssDefinitions? definitions = null)
     {
         Scripts = new ScriptHost(this, definitions ?? ScriptHost.LoadDefinitions(Resources));
+        // A script replaced while running (ResMan.Replace) is read again the next time it runs. The resources can
+        // outlive this world, so they hold the host weakly and let go of it when it is gone.
+        var resources = Resources;
+        var host = new WeakReference<ScriptHost>(Scripts);
+        Action<ResKey>? forget = null;
+        forget = key =>
+        {
+            if (!host.TryGetTarget(out var scripts)) resources.Changed -= forget;
+            else if (key.Type == ResType.Ncs) scripts.Forget(key.ResRef);
+        };
+        resources.Changed += forget;
     }
 
     public void Register(GameObject o)
@@ -492,6 +503,7 @@ public sealed partial class World
         Time += dt;
         RuleTime += rule;
         Clock.Advance(rule);
+        _actGates?.Begin(dt);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).
         foreach (var area in Areas)
@@ -570,6 +582,8 @@ public sealed partial class World
     void Beat(GameObject o, string field)
     {
         if (o.IsDestroyed) return;
+        // Held by a gate: the beat stays due and fires when it is let go.
+        if (_actGates?.HoldsHeartbeat(o) == true) return;
         // On the game clock: a SetTime jump brings every heartbeat due at once (one beat each).
         if (o is Creature cr)
         {
