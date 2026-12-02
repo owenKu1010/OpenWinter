@@ -104,7 +104,8 @@ public partial class ModuleBrowser : VBoxContainer
         var actions = Ui.HBox(Palette.Space2);
         actions.Alignment = AlignmentMode.End;
         detail.AddChild(actions);
-        _play = Ui.Primary(PlayText, () => { if (_selected != null) Play?.Invoke(_selected); });
+        AddPackChoice(actions);
+        _play = Ui.Primary(PlayText, () => { if (_selected != null) Launch(_selected); });
         _play.CustomMinimumSize = new Vector2(200, 46);
         Styles.NwnButtonFrame(_play, primary: true);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);
@@ -196,9 +197,9 @@ public partial class ModuleBrowser : VBoxContainer
                 if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb)
                 {
                     Select(module);
-                    if (mb.DoubleClick) Play?.Invoke(module);
+                    if (mb.DoubleClick) Launch(module);
                 }
-                else if (e.IsActionPressed("ui_accept")) Play?.Invoke(module);
+                else if (e.IsActionPressed("ui_accept")) Launch(module);
             };
             card.FocusEntered += () => Select(module);
             if (!m.Official)

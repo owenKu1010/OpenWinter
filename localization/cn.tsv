@@ -5054,3 +5054,8 @@ Survival and time	生存与时间
 Planes	位面
 Item creation	物品制作
 That action is turned off in the PnP sub-rules.	这个动作已在 PnP 子规则中关闭。
+# 开新游戏：使用拓展包
+Use the class and race expansion pack	使用拓展包（3版职业和种族）
+A module folder can't take the expansion pack: pack it into a .mod file first.	文件夹形式的模组不能直接用拓展包：请先打包成 .mod 文件。
+Preparing the expansion pack edition. The first time takes a while…	正在生成拓展包版，第一次需要一点时间……
+The expansion pack edition is ready. Read this, then press Play again.	拓展包版已经生成。看完下面的提示后，再按一次「开始游戏」。
