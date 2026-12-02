@@ -293,4 +293,54 @@ public class ForkBonusesTests
         Assert.Equal((3, -2, -9, 13), (i["str"], i["will"], i["what"], i["score"]));
         Assert.Equal((1, 2, 10), (i["take"], i["again"], i["after"]));
     }
+
+    [DataFact]
+    public void AbilityChecksGoThroughOneDoor()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        int Check(int ability, bool rolled = false) => OpenWinter.Game.Combat.ForkClassRules.AbilityCheck(w, c, ability, rolled);
+        Assert.Equal(0, Check(NwRules.AbilityStr));
+        Give(w, c, "sigil/str", "Check:Str", "racial", 2);
+        Give(w, c, "favor/all", "check:all", "luck", 1);
+        Assert.Equal(3, Check(NwRules.AbilityStr));
+        Assert.Equal(1, Check(NwRules.AbilityDex));
+        Assert.Equal(3, ForkBonuses.Total(w, c, "Check:Str"));
+        Assert.Equal(1, ForkBonuses.Total(w, c, "Check:Cha"));
+        // The ability itself is not raised by a bonus to its checks.
+        Assert.Equal(10, Str(w, c));
+        // Initiative is a Dexterity check.
+        var combat = w.System<OpenWinter.Game.Combat.CombatSystem>();
+        int before = combat.Initiative(c);
+        Give(w, c, "quick/dex", "Check:Dex", "competence", 4);
+        Assert.Equal(before + 4, combat.Initiative(c));
+
+        // What is declared for one roll waits for a roll of one of its abilities, and is spent by it.
+        c.Locals.Ints[ForkOnceBonus.CheckBonus] = 5;
+        c.Locals.Strings[ForkOnceBonus.CheckList] = "2";
+        Assert.Equal(3, Check(NwRules.AbilityStr, rolled: true));
+        Assert.Equal(1, Check(NwRules.AbilityCon));
+        Assert.Equal(5, c.Locals.Ints[ForkOnceBonus.CheckBonus]);
+        Assert.Equal(6, Check(NwRules.AbilityCon, rolled: true));
+        Assert.False(c.Locals.Ints.ContainsKey(ForkOnceBonus.CheckBonus));
+        Assert.Equal(ForkOnceBonus.Check, c.Locals.Ints[ForkOnceBonus.Used]);
+        Assert.Equal(1, Check(NwRules.AbilityCon, rolled: true));
+        // Devil's Favor on "the next check" goes to an ability check too.
+        c.Locals.Ints[ForkRaceFeats.FavorLocal] = ForkRaceFeats.FavorCheck;
+        Assert.Equal(3, Check(NwRules.AbilityCon, rolled: true));
+        Assert.Equal(1, Check(NwRules.AbilityCon, rolled: true));
+
+        // Scripts read the same number.
+        var registry = w.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        int Ask(GameObject? o, int ability)
+        {
+            registry.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.Object(o?.Id ?? GameObject.InvalidId));
+            registry.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.Int(ability));
+            registry.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.Int(0));
+            Assert.True(registry.Call("OpenWinter", "AbilityCheckBonus"));
+            return (int)registry.Stack.Pop()!.Value.Value!;
+        }
+        Assert.Equal(3, Ask(c, NwRules.AbilityStr));
+        Assert.Equal(0, Ask(c, 9));
+        Assert.Equal(0, Ask(null, NwRules.AbilityStr));
+    }
 }

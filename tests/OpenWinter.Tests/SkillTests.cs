@@ -475,6 +475,35 @@ public class SkillTests
         Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
     }
 
+    /// <summary>Request 201: the Water Breathing spell (its effects carry the spell's row) is breathing water; when it ends the breath starts over.</summary>
+    [DataFact]
+    public void TheWaterBreathingSpellHoldsOffTheDrowningAndTheBreathStartsOverWhenItEnds()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("diver", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Abilities[NwRules.AbilityCon] = 10;
+        var swimming = f.World.System<SwimmingSystem>();
+        var effects = f.World.System<EffectSystem>();
+        var k = EffectConstants.Of(f.World);
+        var ints = player.Locals.Ints;
+        swimming.Round(player, 1, 20);                                   // under the water
+        for (int i = 0; i < 10; i++) swimming.Round(player, 1, 1);
+        Assert.Equal(11, ints[CreatureRules.LocalBreath]);
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_SPELL_IMMUNITY"], Ints = { [0] = 3182 }, SpellId = CreatureRules.WaterBreathingSpell }, k.Temporary, player, 600);
+        Assert.True(CreatureRules.BreathesWater(f.World, player));
+        for (int i = 0; i < 40; i++) swimming.Round(player, 1, 1);       // far past twice Constitution
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        Assert.Equal(0, ints[CreatureRules.LocalBreath]);
+        Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == CreatureRules.WaterBreathingSpell));
+        Assert.False(CreatureRules.BreathesWater(f.World, player));
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_SPELL_IMMUNITY"], Ints = { [0] = 3182 }, SpellId = 18072 }, k.Temporary, player, 600);   // Swimming the Styx (request 203)
+        Assert.True(CreatureRules.BreathesWater(f.World, player));
+        Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == 18072));
+        swimming.Round(player, 1, 1);                                    // still under: the count starts at one
+        Assert.Equal(1, ints[CreatureRules.LocalBreath]);
+    }
+
     [Theory]
     [InlineData(9, 1, true)]
     [InlineData(9, 0, false)]
@@ -1213,6 +1242,35 @@ public class SkillTests
         Assert.Equal(10, f.Skills.NightModifier(watcher, sneak));
         f.World.Clock.Hour = 18; // the dusk hour itself isn't night
         Assert.Equal(0, f.Skills.NightModifier(watcher, sneak));
+    }
+
+    [DataFact]
+    public void ACreaturesOwnLightCountsByItsFeetAtNight()
+    {
+        var f = FlatArea();
+        var watcher = f.Spawn("watcher", 10, 10, Commoner);
+        var sneak = f.Spawn("sneak", 13, 10, Hostile);                    // 3 m: about 10 feet
+        f.World.Clock.Hour = 22;
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, watcher, 0, 5, 0, "sigil");                  // a candle: shadowy 5 feet
+        Assert.Equal(5, ForkLight.Feet(watcher));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));         // the hider is past its edge
+        ForkLight.Set(f.World, watcher, 0, 10, 0, "sigil");                 // the same source: replaced, not added
+        Assert.Equal(new ForkLight.Glow(0, 10, 0xFFFFFF), ForkLight.Of(watcher));
+        Assert.Equal(0, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, watcher, 20, 40, 0xFF8000, "torch");         // the farther source counts
+        Assert.Equal(40, ForkLight.Feet(watcher));
+        ForkLight.Set(f.World, watcher, 0, 0, 0, "torch");
+        ForkLight.Set(f.World, watcher, 0, 0, 0, "sigil");                  // both feet 0: gone
+        Assert.Null(ForkLight.Of(watcher));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, sneak, 0, 5, 0x80FF80, "sigil");             // a lit hider
+        Assert.Equal(5, f.Skills.NightModifier(watcher, sneak));
+
+        var w = new MessageWriter(MessageType.Appearance);
+        new Appearance { GlowBright = 0, GlowShadowy = 5, GlowRgb = 0x80FF80 }.Write(w);
+        var back = Appearance.Read(new MessageReader(w.ToArray()));
+        Assert.Equal((0, 5, 0x80FF80), (back.GlowBright, back.GlowShadowy, back.GlowRgb));
     }
 
     [DataFact]

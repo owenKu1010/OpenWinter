@@ -55,7 +55,7 @@ public static class LegalCharacterCheck
                 Class = cls,
                 Ability = e.Has("LvlStatAbility") ? (int)e.GetInt("LvlStatAbility") : -1,
                 Domain1 = final?.Domain1 ?? -1, Domain2 = final?.Domain2 ?? -1, School = final?.School ?? -1,
-                Barred = new(final?.Barred ?? []), NoBarred = final == null || final.Barred.Count == 0,
+                Barred = new(final?.Barred ?? []), NoBarred = final == null || final.Barred.Count == 0, AnyDomains = true,
             };
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;
@@ -75,7 +75,7 @@ public static class LegalCharacterCheck
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             // Alignment may have shifted in play since the level was taken.
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment")) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });
-            if (e.GetInt("LvlStatHitDie") > ProgressionRules.HitDie(w, cls)) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{ProgressionRules.HitDie(w, cls)}.", i + 1));
+            if (e.GetInt("LvlStatHitDie") > plan.HitDie) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
             carried = Math.Max(0, plan.SkillPointsLeft);
             s = plan.After;
             s.RulesInitialised = true;

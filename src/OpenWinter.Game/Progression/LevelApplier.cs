@@ -30,6 +30,7 @@ public static class LevelApplier
     /// </summary>
     public static int HitPointsForLevel(World w, int newCharacterLevel, int die, bool alwaysMax, Random rng)
     {
+        if (die <= 0) return 0;
         if (alwaysMax || newCharacterLevel <= Ruleset.Int(w, "MIN_LEVEL_FOR_MAX_HP", 3)) return die;
         int low = Math.Max(1, die / 2);
         return low + rng.Next(die - low + 1);
@@ -127,7 +128,7 @@ public static class LevelApplier
             t.SetString("CompanionName", c.CompanionName);
         }
 
-        int hd = hitDie ?? HitPointsForLevel(w, level, ProgressionRules.HitDie(w, cls), opts.AlwaysMaxHitPoints, opts.Random);
+        int hd = hitDie ?? HitPointsForLevel(w, level, plan.HitDie, opts.AlwaysMaxHitPoints, opts.Random);
         c.BaseHitPoints += hd;
         SetShort(t, "HitPoints", c.BaseHitPoints);
         SetWord(t, "SkillPoints", Math.Max(0, plan.SkillPointsLeft));

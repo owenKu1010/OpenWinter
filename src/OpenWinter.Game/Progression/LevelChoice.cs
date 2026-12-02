@@ -23,6 +23,8 @@ public sealed class LevelChoice
     public List<int> Barred = new();
     /// <summary>Set when replaying a character made without barred schools: don't ask for them.</summary>
     public bool NoBarred;
+    /// <summary>Set when replaying a character made before its race had a say in the domains (fork_race_domain).</summary>
+    public bool AnyDomains;
     public int Familiar = -1, Companion = -1;
     /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
     public bool PnpFamiliars;

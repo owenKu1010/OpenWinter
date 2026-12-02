@@ -94,7 +94,7 @@ public sealed partial class ForkWeatherSystem
         floats[SunLocal] = hours;
         c.Locals.Touch(SunLocal);
         int each = BurnHours * (c.Locals.Ints.GetValueOrDefault(DarkSkinLocal) != 0
-            || _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpSunburn", 0) != 0 ? 2 : 1);
+            || _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpSunburn", 0) != 0 ? 2 : 1);
         int stage = Hurt(c, SunburnLocal);
         if (stage < MildBurn && hours >= each) Burn(c, MildBurn, 1, "The sun burns your skin.");
         else if (stage == MildBurn && hours >= 2 * each) Burn(c, SevereBurn, Dice(6) + Dice(6), "You are badly sunburnt.");
@@ -164,7 +164,7 @@ public sealed partial class ForkWeatherSystem
     /// Light_Sensitivity or Light_Blindness (drow, duergar, orcs, kobolds and the like).
     /// </summary>
     public bool LightSensitive(Creature c) => c.Locals.Ints.GetValueOrDefault(LightSensitiveLocal) != 0
-        || _world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpLightSensitive", 0) != 0
+        || _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpLightSensitive", 0) != 0
         || Has(c, LightSensitivityFeat, "Light_Sensitivity") || Has(c, LightBlindnessFeat, "Light_Blindness");
 
     void Dazzle(Creature c)

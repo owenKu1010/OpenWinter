@@ -45,7 +45,7 @@ public sealed partial class CombatSystem
             if (Distance2(c, caster) > (Shoots(c) ? MaxAttackRange(c, caster) : MeleeReach(c, caster))) continue;
             s.Ready = null;
             bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
-            var a = Rules.Context(c, caster, NaturalWeapons.Single(_world, r, c), false, Dice);
+            var a = Rules.Context(c, caster, OpportunityWeapon(r, c), false, Dice);
             a.ViciousStrike = true;
             Resolve(a);
             if (idle && !c.IsDead && !caster.IsDead && !HitPoints.IsDead(caster))
