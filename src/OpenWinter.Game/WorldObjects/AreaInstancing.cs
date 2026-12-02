@@ -53,6 +53,65 @@ public static class AreaInstancing
         return area;
     }
 
+    /// <summary>The source resref of an area painted from terrain (<see cref="CreateTerrain"/>): no ARE or GIT stands behind it.</summary>
+    public const string TerrainSource = "ow_terrain";
+    /// <summary>The most tiles a painted area has on a side. Toolset areas stop at 32; nothing in the engine or the wire does.</summary>
+    public const int MaxTerrainSize = 64;
+
+    /// <summary>
+    /// An empty area of a tileset, its tiles picked from the terrain a script painted (request 167): no ARE or GIT of the
+    /// module is behind it. <paramref name="terrain"/> is <see cref="TerrainPainter.Paint"/>'s commands over the set's
+    /// default terrain. Null when the tileset is unknown, the size is outside 1-32, the commands cannot be read or the
+    /// set has no tiles for it.
+    /// </summary>
+    public static Area? CreateTerrain(World world, string tileset, int width, int height, string terrain, string newTag, string newName)
+    {
+        if (width is < 1 or > MaxTerrainSize || height is < 1 or > MaxTerrainSize || world.Resources.Tileset(tileset) is not { } set) return null;
+        var grid = new TerrainGrid(width, height, new TileCorner(TerrainPainter.Default(set), 0));
+        if (!TerrainPainter.Paint(set, grid, terrain, out _) || TerrainPainter.Solve(set, grid) is not { } tiles) return null;
+        var are = new GffStruct();
+        are.SetString("Tag", newTag);
+        are.SetLocString("Name", new LocString(newName));
+        are.SetResRef("Tileset", tileset.ToLowerInvariant());
+        are.SetInt("Width", width);
+        are.SetInt("Height", height);
+        are.SetList("Tile_List", tiles.Select(t => new GffStruct(1).SetInt("Tile_ID", t.Id).SetInt("Tile_Orientation", t.Orientation)
+            .SetInt("Tile_Height", t.Height)).ToList());
+        var area = Loader(world).Load(TerrainSource, are, new GffStruct());
+        area.SourceResRef = TerrainSource;
+        area.ResRef = NextResRef(world);
+        Finish(world, area, newTag, newName);
+        return area;
+    }
+
+    /// <summary>
+    /// Repaints part of an area's terrain (<see cref="TerrainPainter.Paint"/>'s commands over the corners its tiles show
+    /// now), picks the tiles again, rebuilds the walkmesh and tells the clients. 1 done (also when nothing changed),
+    /// -1 the area's tileset is unknown, -2 the commands cannot be read, -3 the set has no tiles for it (nothing changed).
+    /// </summary>
+    public static int PaintTerrain(World world, Area area, string terrain)
+    {
+        if (world.Resources.Tileset(area.Tileset) is not { } set) return -1;
+        var grid = TerrainPainter.Read(set, area.Width, area.Height, i => i < area.Tiles.Length
+            ? new TerrainTile(area.Tiles[i].Id, area.Tiles[i].Orientation, area.Tiles[i].Height) : new TerrainTile(-1, 0, 0));
+        if (!TerrainPainter.Paint(set, grid, terrain, out _)) return -2;
+        if (TerrainPainter.Solve(set, grid) is not { } tiles || tiles.Length != area.Tiles.Length) return -3;
+        var changed = new List<int>();
+        for (int i = 0; i < tiles.Length; i++)
+        {
+            ref var t = ref area.Tiles[i];
+            // A tile already of the right shape stays as it is (features and hand-set tiles are not reshuffled).
+            if (set.Tile(t.Id) is { } now && set.Tile(tiles[i].Id) is { } want && t.Height == tiles[i].Height
+                && now.Rotated(t.Orientation).Corners.Matches(want.Rotated(tiles[i].Orientation).Corners)) continue;
+            t.Id = tiles[i].Id; t.Orientation = (byte)tiles[i].Orientation; t.Height = (sbyte)tiles[i].Height;
+            changed.Add(i);
+        }
+        if (changed.Count == 0) return 1;
+        Scripting.Functions.AreaFunctions.TilesChanged(world, area, changed, 4, geometry: true);
+        area.ResetPathfinders();
+        return 1;
+    }
+
     /// <summary>
     /// Makes an area built from data (JsonToObject of the combined area format) a run-time instance with the next
     /// "nw_N" resref. Its objects come with their saved state; no spawn scripts run.

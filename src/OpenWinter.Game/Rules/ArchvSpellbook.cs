@@ -256,7 +256,7 @@ public static class ArchvSpellbook
     public static int LoreDc(World w, int spell)
     {
         var spells = w.Resources.TwoDA("spells");
-        int level = spells.GetInt(spell, "Cleric", 0);
+        int level = Spells.ForkSpellLevels.ColumnLevel(w, spell, "Cleric");
         if (level <= 0) level = spells.GetInt(spell, "Innate", 0);
         return 15 + Math.Max(0, level);
     }

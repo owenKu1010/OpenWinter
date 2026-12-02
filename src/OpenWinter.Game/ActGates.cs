@@ -12,6 +12,15 @@ public enum ActHold
     Hold = 1,
     /// <summary>Its heartbeat does not fire; the first one comes when it is let go.</summary>
     Heartbeat = 2,
+    /// <summary>
+    /// Delayed and assigned commands it is to run (DelayCommand, AssignCommand) wait: while it is held so they come
+    /// due as much later as it was held, in the order they had. They stay in the saved queue.
+    /// </summary>
+    Commands = 4,
+    /// <summary>What its player asks for that would act at once (equip, drop, use, cast, trade) is refused with a line saying so; looking things up still works.</summary>
+    Requests = 8,
+    /// <summary>Stopped altogether (time stop): all of the above.</summary>
+    Everything = Hold | Heartbeat | Commands | Requests,
 }
 
 /// <summary>
@@ -40,7 +49,12 @@ public sealed class ActGates
 
     public bool Remove(Func<GameObject, ActHold> gate) => _gates.Remove(gate);
 
+    /// <summary>Whether this gate is registered (after a load there are none: whoever owns one looks and adds it again).</summary>
     public bool Asks(Func<GameObject, ActHold> gate) => _gates.Contains(gate);
+
+    public bool HoldsCommands(GameObject o) => _now.Count != 0 && (_now.GetValueOrDefault(o.Id) & ActHold.Commands) != 0;
+
+    public bool HoldsRequests(GameObject o) => _now.Count != 0 && (_now.GetValueOrDefault(o.Id) & ActHold.Requests) != 0;
 
     /// <summary>What the gates say of an object right now (theirs combined).</summary>
     public ActHold Ask(GameObject o)
@@ -61,10 +75,11 @@ public sealed class ActGates
     public double Held(GameObject o) => _held.Count == 0 ? 0 : _held.GetValueOrDefault(o.Id);
 
     /// <summary>Asks the gates about every object for the step of <paramref name="dt"/> seconds that begins.</summary>
-    internal void Begin(float dt)
+    internal void Begin(float dt, float rule)
     {
         _now.Clear();
         if (_gates.Count == 0) return;
+        HashSet<uint>? waiting = null;
         foreach (var area in _world.Areas)
             foreach (var o in area.Objects)
             {
@@ -72,10 +87,12 @@ public sealed class ActGates
                 var hold = Ask(o);
                 if (hold == ActHold.None) continue;
                 _now[o.Id] = hold;
+                if ((hold & ActHold.Commands) != 0) (waiting ??= new()).Add(o.Id);
                 if ((hold & ActHold.Hold) == 0) continue;
                 _held[o.Id] = _held.GetValueOrDefault(o.Id) + dt;
                 if (o is Creature c) (_combat ??= _world.Systems.OfType<CombatSystem>().FirstOrDefault())?.Held(c, dt);
             }
+        if (waiting != null) _world.Scripts?.Postpone(waiting, rule, dt);
     }
 }
 

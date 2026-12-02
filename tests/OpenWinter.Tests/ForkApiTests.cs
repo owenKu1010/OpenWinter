@@ -13,6 +13,7 @@ namespace OpenWinter.Tests;
 /// <summary>OpenWinter's own script interface: asking for it, its script include and its register (docs/FORK_API.md).</summary>
 public class ForkApiTests
 {
+    internal static string RootPath => Root();
     static string Root()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

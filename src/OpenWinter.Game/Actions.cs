@@ -705,7 +705,7 @@ public static class ActionQueues
         {
             var current = queue[0];
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
-            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { IsPC: true } noted)
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { HasPlayer: true } noted)
             {
                 current.TurnNoted = true;
                 Combat.TurnEconomy.Note(world, noted, current.TurnCost);

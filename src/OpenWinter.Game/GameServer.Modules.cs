@@ -62,6 +62,7 @@ public sealed partial class GameServer
                 NeutralClericsInflict = old.NeutralClericsInflict,
                 PnpOffChoice = old.PnpOffChoice,
                 CharGenRoll = old.CharGenRoll,
+                CampaignFrom = (old.Clock.DayNumber, old.Clock.HourOfDay, old.CampaignHours),
             };
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)

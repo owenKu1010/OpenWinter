@@ -19,6 +19,8 @@ public sealed class PlayerSession
     public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
     public Creature? Creature;
     public Creature? FamiliarMaster;
+    /// <summary>The creature being driven instead of <see cref="FamiliarMaster"/> is a companion under party control, not a possessed familiar.</summary>
+    public bool PartyControl;
     public Creature? PlayerCreature => FamiliarMaster ?? Creature;
     public Area? Area;
     public bool IsDM;
@@ -166,6 +168,7 @@ public sealed partial class GameServer : IWorldOutput
             s.Area = null;
             s.Creature = null;
             s.FamiliarMaster = null;
+            s.PartyControl = false;
             s.PendingEntry = null;
             s.IsAreaLoading = false;
             s.CommittingArea = false;
@@ -290,6 +293,12 @@ public sealed partial class GameServer : IWorldOutput
             if (s.IsAreaLoading && request.Kind is not ("inventory" or "character" or "journal" or "abilities" or "item-info" or "player-list" or "quickbar" or "spellbook" or "examine")) return;
         }
         if (s.IsAreaLoading && r.Type is MessageType.MoveInput or MessageType.DriveInput or MessageType.ActionRequest or MessageType.DialogReply) return;
+        // A dominated player character is not moved or ordered by its player (request 151).
+        if (s.Creature is { } own && Players.ForkDomination.Is(own) && r.Type is MessageType.MoveInput or MessageType.DriveInput or MessageType.ActionRequest)
+        {
+            own.DriveInput = null;
+            return;
+        }
         switch (r.Type)
         {
             case MessageType.Hello when !s.HelloReceived:

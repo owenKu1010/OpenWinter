@@ -191,6 +191,8 @@ public static class AssociateService
         {
             case CommandUnsummonSummoned or CommandUnsummonFamiliar or CommandUnsummonCompanion:
                 associate.Society.LastAssociateCommand = command;
+                // Sent away by its master: the next animal companion takes the ceremony (request 172).
+                if (world.Get<Creature>(associate.Master) is { } owner) Rules.ForkCompanionLoss.Mark(world, owner, associate);
                 Unsummon(world, master, associate);
                 break;
             case CommandReleaseDomination:

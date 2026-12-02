@@ -54,7 +54,15 @@ public sealed partial class Creature : GameObject
     public PlayerSession? Player;
     public PlayerSession? FamiliarController;
     public uint PossessedFamiliar = InvalidId;
-    public bool IsPC => Player != null;
+    /// <summary>
+    /// A player's own character. It stays one while its player drives a companion (party control), and the companion
+    /// being driven is not one. Under familiar possession it is as the original has it: the familiar is, its master is not.
+    /// </summary>
+    public bool IsPC => Player is { } p ? !(p.PartyControl && p.FamiliarMaster is { } own && own != this) : FamiliarController is { PartyControl: true };
+    /// <summary>A connection is driving this creature right now: its input, camera and panels are this creature's.</summary>
+    public bool IsControlled => Player != null;
+    /// <summary>A player's own character or the creature a player is driving: what is told to it reaches a connection, and it moves and acts on a player's orders.</summary>
+    public bool HasPlayer => Player != null || FamiliarController is { PartyControl: true };
     /// <summary>A player character at 0 to -9 hit points: lying down and uncommandable, not yet dead (docs/DEATH_AND_DYING.md).</summary>
     public bool IsDying => IsPC && !IsDead && CurrentHitPoints <= 0;
 

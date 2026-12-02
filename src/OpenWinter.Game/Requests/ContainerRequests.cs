@@ -35,7 +35,7 @@ public sealed class ContainerService : IWorldSystem
 
     void Open(Creature pc, GameObject holder)
     {
-        if (!pc.IsPC) return;
+        if (!pc.HasPlayer) return;
         if (OpenFor(pc) is { } previous && previous != holder) Close(pc);
         _open[pc.Id] = holder.Id;
         _openedAt[pc.Id] = pc.Position;
@@ -99,7 +99,7 @@ public sealed class ContainerService : IWorldSystem
     public void RefreshViewers(GameObject container)
     {
         foreach (var pcId in _open.Where(pair => pair.Value == container.Id).Select(pair => pair.Key).ToArray())
-            if (_world.Get<Creature>(pcId) is { IsPC: true, IsDestroyed: false } pc) Send(pc, container);
+            if (_world.Get<Creature>(pcId) is { HasPlayer: true, IsDestroyed: false } pc) Send(pc, container);
     }
 
     public void Close(Creature pc, bool notifyClient = true)

@@ -120,7 +120,7 @@ public sealed class PickUpItemAction : ItemAction, IGroundReach
         }
         if (owner is Creature creature)
         {
-            float duration = creature.IsPC ? PlayerDuration : Duration;
+            float duration = creature.HasPlayer ? PlayerDuration : Duration;
             _notice.Update(world, creature, item.Id, duration - _elapsed);
             if ((_elapsed += dt) < duration) return ActionStatus.InProgress;
         }
@@ -205,14 +205,14 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
         }
         if (owner is Creature creature)
         {
-            float duration = creature.IsPC ? PlayerDuration : Duration;
+            float duration = creature.HasPlayer ? PlayerDuration : Duration;
             _notice.Update(world, creature, item.Id, duration - _elapsed);
             if ((_elapsed += dt) < duration) return ActionStatus.InProgress;
         }
         // The original lays a put-down item at facing 0 (east), whichever way its dropper faces (parity/visual,
         // scene grounddrop: dropped facing north, GetFacing 0 and the blade pointing east).
         if (!world.Inventory.Drop(item, Destination ?? owner.Location with { FacingDegrees = 0 }, owner)) return Fail(world, "ActionPutDownItem");
-        if (owner is Creature { IsPC: true } player)
+        if (owner is Creature { HasPlayer: true } player)
         {
             world.Output?.Notify("item-placed", player, new { item = item.Id, sound = world.Inventory.Rules.InventorySound(item) }, player);
             world.Output?.Notify("inventory-open", player, world.Inventory.InventoryView(player), player);
