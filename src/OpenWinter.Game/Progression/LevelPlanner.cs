@@ -65,6 +65,8 @@ public sealed class LevelPlan
     public int SkillPointsLeft => SkillPointsAvailable - SkillPointsSpent;
     public readonly List<SkillOption> Skills = new();
     public int GeneralFeatSlots, BonusFeatSlots;
+    /// <summary>Of <see cref="BonusFeatSlots"/>, those owed from levels before (fork_classextend), and the bonus slots the choice uses.</summary>
+    public int OwedBonusFeats, BonusFeatsUsed;
     public readonly List<int> GrantedFeats = new();
     /// <summary>Every feat the class grants at the level, with those the creature already has.</summary>
     public readonly List<int> AllGrantedFeats = new();
@@ -286,7 +288,15 @@ public static partial class ProgressionRules
                 s.Feats.Add(f);
             }
         plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
-        plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
+        foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
+        {
+            plan.AllGrantedFeats.Add(f);
+            plan.GrantedFeats.Add(f);
+            s.Feats.Add(f);
+        }
+        plan.BonusFeatSlots = ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level);
+        plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
+        plan.BonusFeatSlots += plan.OwedBonusFeats;
 
         var feats = FeatTable(w);
         var have = new HashSet<int>(s.Feats);
@@ -366,6 +376,7 @@ public static partial class ProgressionRules
         {
             // Unused slots are only allowed when nothing is left to pick for them.
             int bonusUsed = onlyBonus + Math.Min(either, Math.Max(0, bonusSlots - onlyBonus));
+            plan.BonusFeatsUsed = bonusUsed;
             int generalUsed = onlyGeneral + (either - Math.Min(either, Math.Max(0, bonusSlots - onlyBonus)));
             bool generalLeft = plan.GeneralFeatChoices.Any(f => !withChosen.Contains(f));
             bool bonusLeft = plan.BonusFeatChoices.Any(f => !withChosen.Contains(f));

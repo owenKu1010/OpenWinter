@@ -232,6 +232,30 @@ const int OW_AGE_EVENT_DIED = 2;
 // Something about oCreature's age (OW_AGE_*), or nDefault where the engine can't say.
 int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0);
 
+// ---- Class features past the class's table (fork_classextend.2da, tabletop rules; ApiLevel 10) ----
+const string OW_CLASSEXTEND_BONUS_FEAT = "BONUS_FEAT";
+// The number sEffect (a label of fork_classextend.2da: "rage_per_day", "trap_sense") has reached at oCreature's level
+// in nClass, or nDefault without a row (classic rules, no table, old engine).
+int OW_ClassExtend(object oCreature, int nClass, string sEffect, int nDefault = 0);
+// The picks of sEffect oCreature still owes for nClass: bonus feats (OW_CLASSEXTEND_BONUS_FEAT) and rows with Pick 1
+// (a new favoured enemy). Ask at login, after a rest and after a level-up, and offer them. 0 when none or old engine.
+int OW_ClassExtendOwed(object oCreature, int nClass, string sEffect);
+// Takes nFeat as one owed bonus feat of nClass. OW_YES taken, OW_NO not allowed (not a bonus feat of the class,
+// already had, prerequisites unmet), -1 nothing owed, -2 not a creature, OW_OLD_ENGINE.
+int OW_ClassExtendPick(object oCreature, int nClass, int nFeat);
+// Settles one owed pick of sEffect once the script has given it. OW_YES, -1 nothing owed, -2 not a creature, OW_OLD_ENGINE.
+int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect);
+
+// Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
+// while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
+// harm and can't act; a player keeps the camera. It is kept in saved games and characters (logged out, the time waits).
+// GetArea still answers the area it stands in. OW_YES, OW_NO (dead, a DM, not a creature, no time), OW_OLD_ENGINE.
+int OW_SendAway(object oCreature, float fSeconds);
+// Brings oCreature back now. OW_YES, OW_NO it wasn't away, OW_OLD_ENGINE.
+int OW_ComeBack(object oCreature);
+// The seconds oCreature is still away; 0.0 when it isn't (the local float OW_AWAY_LEFT).
+float OW_AwayLeft(object oCreature);
+
 // Makes oCreature nYears older (younger with a negative number), crossing the age categories as the rules say.
 // bMagical: ageing by magic, which a creature spared it refuses. OW_YES done, OW_NO refused, -1 the years changed and
 // nothing follows from them (no age rules here), -2 not a creature, OW_OLD_ENGINE.
@@ -2619,4 +2643,66 @@ int OW_ThrowMelee(object oThrower, object oTarget)
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "ThrowMelee");
     return NWNXPopInt();
+}
+
+int OW_ClassExtend(object oCreature, int nClass, string sEffect, int nDefault = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sEffect);
+    NWNXCall("NWNX_OpenWinter", "ClassExtend");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_ClassExtendOwed(object oCreature, int nClass, string sEffect)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sEffect);
+    NWNXCall("NWNX_OpenWinter", "ClassExtendOwed");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : 0;
+}
+
+int OW_ClassExtendPick(object oCreature, int nClass, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "ClassExtendPick");
+    return NWNXPopInt();
+}
+
+int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sEffect);
+    NWNXCall("NWNX_OpenWinter", "ClassExtendPaid");
+    return NWNXPopInt();
+}
+
+int OW_SendAway(object oCreature, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "SendAway");
+    return NWNXPopInt();
+}
+
+int OW_ComeBack(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ComeBack");
+    return NWNXPopInt();
+}
+
+float OW_AwayLeft(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "AwayLeft");
+    return NWNXPopFloat();
 }

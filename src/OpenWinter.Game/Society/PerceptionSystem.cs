@@ -283,6 +283,7 @@ public sealed class PerceptionSystem : IWorldSystem
         {
             if (o is not Creature t || t == c || t.IsDestroyed) continue;
             if (t.IsDMUndetectable) continue; // hidden DM avatars are never perceived
+            if (t.SentAway) continue;         // sent away for a while (ForkSendAway)
             // Ethereal creatures are hidden from foes only: the original's player sees an ethereal merchant
             // (parity/visual scene conditions, row f).
             if (Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo && !Rules.CreatureRules.SeesEthereal(_world, c)) continue;
