@@ -1326,6 +1326,7 @@ placeable	可放置物
 trigger	触发区
 You cannot cast that spell now.	你现在无法施放该法术。
 You cannot cast spells while silenced.	你处于沉默状态，无法施法。
+You cannot do that inside the cocoon.	你被包在茧里，做不到这件事。
 Target is affected by the spell.	目标受到了法术影响。
 Target is not affected by the spell.	目标没有受到法术影响。
 You are affected by the spell.	你受到了法术影响。

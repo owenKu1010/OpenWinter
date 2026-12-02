@@ -327,6 +327,10 @@ public sealed partial class CastSpellAction : GameAction
         // 接口 156: a calmed creature casts no hostile spell.
         if (Spell >= 0 && Rules.ForkConditions.Pacified(owner) && SpellTable.Hostile(world, Spell))
             return Feedback(world, owner, "你心神安定，不能施放敌对法术。");
+        if (!Fake && owner is Creature shut && Combat.ForkEncase.Encased(shut)
+            && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
+                SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
+            return Feedback(world, owner, "You cannot do that inside the cocoon.");
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
         return true;

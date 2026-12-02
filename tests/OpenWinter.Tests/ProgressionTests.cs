@@ -240,6 +240,38 @@ public class ProgressionTests
     }
 
     [DataFact]
+    public void AnOldCharactersShortSkillListGrowsWhenItBuysASkillAddedAtTheEndOfTheTable()
+    {
+        // Request 206: skills.2da gets a row past the ones an old saved character has (Sense Motive after the 60).
+        var f = LevelFixture();
+        var w = f.World;
+        var c = f.Pc;
+        var skills = w.Resources.TwoDA("skills");
+        int row = skills.RowCount;
+        string raw = System.Text.Encoding.ASCII.GetString(w.Resources.Read("skills", ResType.TwoDA)!).TrimEnd();
+        string Line(int r, Func<string, string> cell) => "\r\n" + r + " " + string.Join(" ", skills.Columns.Select(cell));
+        var source = new MemorySource("addedskill");
+        source.Set(ResKey.Of("skills", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(raw + Line(row, col => col switch
+        {
+            "Label" => "SenseMotive", "Name" => "0", "KeyAbility" => "WIS", "Untrained" => "1", "AllClassesCanUse" => "1",
+            "ArmorCheckPenalty" or "HostileSkill" or "Constant" => "0", _ => "****",
+        }) + "\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.Invalidate(ResKey.Of("skills", ResType.TwoDA));
+        Assert.Equal(row + 1, w.Resources.TwoDA("skills").RowCount);
+        Array.Resize(ref c.Skills, row);                                                     // the old, shorter list
+
+        c.Experience = CreatureRules.XPForLevel(w, 2);
+        var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 });
+        ch.Skills.Clear();
+        ch.Skills[row] = 1;
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+        Assert.Equal(2, c.TotalLevel);
+        Assert.Equal(row + 1, c.Skills.Length);
+        Assert.Equal(1, c.Skills[row]);
+    }
+
+    [DataFact]
     public void LevelUpAppliesAndFiresOnPlayerLevelUp()
     {
         var f = LevelFixture();
