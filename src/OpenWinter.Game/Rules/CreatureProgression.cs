@@ -187,6 +187,19 @@ public static partial class CreatureRules
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
                     cc.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        // The class this level raised by choice learnt the level's spells.
+        if (entry.Has(CastAdvanceField) && c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(CastAdvanceField)) is { } raised)
+            for (int lvl = 0; lvl < 10; lvl++)
+                foreach (var k in entry.GetList($"KnownList{lvl}"))
+                    raised.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        foreach (var k in c.Classes) k.CastAdvance = null;
+        // A spell traded at this level comes back (Progression.SpellSwapPlanner).
+        if (cc.Level > 0 && entry.Has("OwSwapLevel") && (int)entry.GetInt("OwSwapLevel") is >= 0 and < 10 and var swapLevel)
+        {
+            cc.KnownSpells[swapLevel].Remove((int)entry.GetInt("OwSwapIn"));
+            int back = (int)entry.GetInt("OwSwapOut");
+            if (!cc.KnownSpells[swapLevel].Contains(back)) cc.KnownSpells[swapLevel].Add(back);
+        }
         history.RemoveAt(history.Count - 1);
         return true;
     }

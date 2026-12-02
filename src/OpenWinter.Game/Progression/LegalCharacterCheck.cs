@@ -71,6 +71,8 @@ public static class LegalCharacterCheck
                 var learnt = e.GetList($"KnownList{lvl}").Select(k => (int)k.GetInt("Spell")).Where(sp => !granted.Contains((lvl, sp))).ToList();
                 if (learnt.Count > 0) ch.Spells[lvl] = learnt;
             }
+            ch.CastAdvance = e.Has(CreatureRules.CastAdvanceField) ? (int)e.GetInt(CreatureRules.CastAdvanceField) : LevelChoice.CastAdvanceOldWay;
+            if (e.Has("OwSwapLevel")) { ch.SpellSwapForget = (int)e.GetInt("OwSwapOut"); ch.SpellSwapLearn = (int)e.GetInt("OwSwapIn"); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             // Alignment may have shifted in play since the level was taken.
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment")) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });

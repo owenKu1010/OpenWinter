@@ -58,6 +58,20 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        // Spell turning in part: this one takes its share, the other party the rest.
+        if (_shares.Count != 0 && _shares.FindIndex(s => s.Until > _world.Time && s.Creator == e.Creator && s.Spell == e.SpellId && s.Target == target.Id) is >= 0 and var at)
+        {
+            var share = _shares[at];
+            int all = e.Ints[0];
+            e = e.Clone();
+            e.Ints[0] = (int)(all * share.Share);
+            if (all - e.Ints[0] > 0 && _world.Get(share.Other) is { } other)
+            {
+                var rest = e.Clone();
+                rest.Ints[0] = all - e.Ints[0];
+                _world.After(0, () => { if (!other.IsDestroyed) _world.System<EffectSystem>().Apply(rest, EffectConstants.Of(_world).Instant, other, 0); }, persist: false);
+            }
+        }
         // Nonlethal Substitution: a spell's energy damage counts as nonlethal (marked here, counted when it lands).
         if (e.SpellId >= 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && ForkMetaMagic.CastsNonlethal(_world, _world.Get(e.Creator)))
         {

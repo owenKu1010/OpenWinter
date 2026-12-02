@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 6 | `ItemSpellInfo`、`ItemSpellCaster`、`ItemSpellRemove`；`DetectBlocked`、`DetectBlockedAt`；`CastAdvance`；升级换已知法术与进阶职业选施法职业（`classes` 的 ForkSpellSwap、ForkCastAdvance）；PRC 认不得的职业的豁免难度 |
 | 5 | `CurrentCast`、`CastInfo`、`CastDC` |
 | 4 | `Grant` 的期限可加条件 |
 | 3 | `Grant`、`Revoke`、`Granted` |
@@ -45,6 +46,31 @@
 | `OpenWinter.CurrentCast` | 无（看正在跑的脚本） | 施放编号（正整数），−1 没有施放，0 旧引擎（见下） |
 | `OpenWinter.CastInfo` | 施放编号、名称 | 状态，再取数值（见下） |
 | `OpenWinter.CastDC` | 施放编号、目标 | 状态，再取对这个目标的豁免难度 |
+| `OpenWinter.ItemSpellInfo` | 物品、第几个法术（0 起）、名称 | 状态，再取数值（见“物品上的法术”） |
+| `OpenWinter.ItemSpellCaster` | 物品、第几个法术 | 状态，再取施法者名字、施法者对象（已不在则无效对象） |
+| `OpenWinter.ItemSpellRemove` | 物品、第几个法术 | 1 已结束（等同被驱散），2 没有这个法术 |
+| `OpenWinter.DetectBlocked` | 施法者、要侦测的对象 | 1 被挡住，2 侦测得到（见“侦测类法术”） |
+| `OpenWinter.DetectBlockedAt` | 区域、起点向量、终点向量 | 1 被挡住，2 侦测得到 |
+| `OpenWinter.CastAdvance` | 生物、进阶职业、施法职业 | 状态，再取这个进阶职业照玩家的选择加给该施法职业几级（见“进阶职业加施法等级”） |
+| `OpenWinter.SpellTurning` | 生物、法术等级数、施法者等级、标签、1＝只挡一个法术、持续秒数（0＝用完为止） | 1。给生物法术反转（见“法术反转”），取代原有的；等级数 0＝清掉 |
+| `OpenWinter.SpellTurningLeft` | 生物 | 状态，再取还能反转的法术等级数（没有＝0） |
+| `OpenWinter.SpellTurningEnd` | 生物、标签（""＝不论） | 1＝清掉了，2＝没有（或标签不符） |
+| `OpenWinter.SpellEmitter` | 施法者、发出者（生物或可放置物）、法术个数、持续秒数（0＝不限）、1＝用发出者自己的感官、标签 | 1＝设好，2＝不行。之后施法者的法术改由发出者发出（见“法术由别处发出”），取代原有的 |
+| `OpenWinter.SpellEmitterOf` | 施法者 | 状态（2＝没有），再取剩余个数、标签、发出者 |
+| `OpenWinter.SpellEmitterEnd` | 施法者、标签（""＝不论） | 1＝清掉了，2＝没有 |
+| `OpenWinter.HeldCharge` | 持有者 | 状态（2＝没有），再取法术号、标签、施法者：持有者握着的接触法术 |
+| `OpenWinter.HeldChargeEnd` | 持有者、被碰的生物（无效物件＝丢掉） | 1＝放出（或丢掉）了，2＝没有、或被脚本拦下 |
+| `OpenWinter.LongCastLeft` | 施法者 | 状态，再取长施法还剩几秒（没有＝0） |
+| `OpenWinter.LongCastSkip` | 施法者、1＝不管表与人数（主持人用） | 1＝时间已快转、法术随即放出，2＝不行 |
+| `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分） | 点数；没有生物＝2 |
+| `OpenWinter.PowerPointsSpend` | 生物、点数（负数＝把花掉的还回去） | 1＝已扣，2＝不够、一点没扣 |
+| `OpenWinter.PsionicFocus` | 生物、做什么（0 问、1 消耗、2 直接取得、3 专注检定 DC 20 取得、4 失去） | 1＝集中着／已消耗／已取得／已失去，2＝否 |
+| `OpenWinter.IsPsionic` | 生物 | 1＝灵能生物，2＝不是 |
+| `OpenWinter.PowerChoose` | 生物、灵能的法术号、选项的 Value | 1＝已选，2＝这个灵能没有这个选项 |
+| `OpenWinter.ContingencyStore` | 生物、标签、法术、条件、条件数值、保存秒数（0＝不限）、施法者等级（0＝引擎算）、难度（0＝引擎算）、超魔、职业（-1）、法术环数（-1）、目标地点的区域（无效＝自己）、坐标 | 1＝存好，2＝不行。存一个条件成立时由引擎放出的法术（见“触发术”），同标签的被取代 |
+| `OpenWinter.ContingencyInfo` | 生物、标签、要问什么（Spell、CasterLevel、SaveDC、MetaMagic、Class、SpellLevel、Condition、Value、Left） | 状态（2＝没有），再取数值 |
+| `OpenWinter.ContingencyEnd` | 生物、标签（""＝全部） | 1＝清掉了，2＝没有 |
+| `OpenWinter.ContingencyFire` | 生物、标签 | 1＝放出了，2＝没有、生物已死、或被脚本拦下 |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -82,6 +108,111 @@
 | Feat | 来自哪个专长，−1＝不是 |
 | DomainLevel | 领域位的环位，0＝不是 |
 | PowerPoints | 灵能花的点数 |
+
+### 物品上的法术（ItemSpellInfo）
+
+法术脚本用 `AddItemProperty` 加到物品上的属性，引擎记下是哪次施放加的：法术、施法者等级、施法者与名字。同一次施放加的几条属性算一个法术；永久属性与没有法术来源的属性不算。存档会保留法术、施法者等级、施法者名字（施法者对象只在本次运行有效）。`ow_inc` 的 OW_ItemSpellInfo、OW_ItemSpellCasterName、OW_ItemSpellCaster、OW_ItemSpellRemove。
+
+| 名称 | 数值 |
+|---|---|
+| Count | 物品上有几个法术（不看“第几个”） |
+| Spell | spells.2da 行号 |
+| CasterLevel | 施放时的施法者等级 |
+| Remaining | 剩余秒数（取几条属性里最长的），−1＝永久 |
+| Properties | 这个法术加了几条属性 |
+| ItemCasterLevel | 物品自己的施法者等级（不看“第几个”）：物品变量 `OW_ITEM_CL`；没设就取“施放法术”属性在 iprp_spells 的 CasterLvl 与增强／攻击加值×3 中最高的；法术留下的属性不算 |
+
+- 限制：还没有画面显示；临时属性的剩余时间目前不随存档保存（读档后变永久，是原有的缺口）。
+- 驱散物品上的法术：脚本逐个取 CasterLevel 做驱散检定，成功就 `ItemSpellRemove`。
+
+### 侦测类法术（DetectBlocked）
+
+PHB 3.5：侦测魔法、侦测邪恶、侦测死灵之类穿得过薄墙，被 1 尺石头、1 寸普通金属、薄铅或 3 尺木头泥土挡住。`OW_DetectBlocked(施法者, 目标)` 回 TRUE＝被挡住；经典规则下等于没有视线。
+
+- 区域的墙：视线上第一个到最后一个挡视线的面之间，量“没有可走地面”的长度，达到门槛就挡。门槛（米）依序取：区域浮点变量 OW_DETECT_THICK、模块的 OW_DETECT_THICK、`fork_detect.2da`（Tileset、Thickness）里该地块集那一行、0.3（一尺石头）。设 0＝任何墙都挡（铅墙），设很大＝都不挡。木造地块集建议写 0.9。
+- 门与可放置物：对象整数变量 OW_DETECT_BLOCK，1＝挡，2＝永不挡；没设时，关着的门看 `doortypes`／`genericdoors` 的 ForkDetectBlock 栏（1＝挡，金属门用），可放置物不挡。开着的门不挡。
+- 限制：厚度是在行走网格上量的，不是量模型；两道墙之间隔着水或深坑也算墙，需要时给区域设 OW_DETECT_THICK。
+
+### 法术反转（SpellTurning）
+
+3.5《玩家手册》p.292。两套规则都生效。脚本用 OW_SpellTurning(生物, 等级数, 施法者等级, 标签, 只挡一个, 秒数) 给池；一个生物同时只有一个池，新的取代旧的。
+
+- 反转什么：只以这个生物为目标、施法者不是它自己、射程不是接触也不是自身、而且 spells.2da 的 TargetType 不能点地面（0x04，即范围法术）的法术与类法术（物品与专长放出的也算）。法术等级取这次施放的环数，没有就取 Innate。
+- 完全反转：池扣掉法术等级，法术改以施法者为目标，施法者等级、豁免难度、超魔都照施法者的。反转回来的法术在敌我判定上把施法者当成自己的敌人（GetIsReactionTypeFriendly、GetIsEnemy 等对自己会答“敌对”），所以原版脚本不用改。
+- 部分反转（池剩的比法术等级少）：穿过的比例＝（法术等级－池）／法术等级。伤害按这个比例两边分；其余效果只落在一方，目标按这个比例的机率中。
+- 共鸣（施法者自己也有反转，d%）：01–70 法术消失；71–80 双方都完整生效；81–97 双方的反转失效 1d4 分钟，法术照常命中；98–100 原书是双双被抛到异界，这里改成双方的反转都结束、法术消失。
+- 只挡一个：第一个被反转的法术之后池就清掉（心灵反射）。到期时间用游戏时间，随存档保留；休息、死亡不清，要清由脚本用 OW_SpellTurningEnd。
+- 反转时发事件 OW_ON_SPELL_TURNED，脚本可跳过。
+
+### 法术由别处发出（SpellEmitter）
+
+《荒野族裔》p.109 动物渠道、植物渠道；《玩家手册》p.53 魔宠传递接触法术。两套规则都生效。脚本用 OW_SpellEmitter(施法者, 发出者, 个数, 秒数, 用发出者的感官, 标签) 指定；一个施法者同时只有一个发出者，新的取代旧的。不进存档；发出者死亡、消失、与施法者不同区域就结束。
+
+- 哪些法术走发出者：施法者施放的法术、类法术与专长法术。射程“自身”的、以施法者自己为目标的、物品放的、假施法不走，也不扣个数。
+- 施法者照样付动作、法术位、专注与法术失败率；施法者等级、豁免难度、超魔照施法者。施法者不用走近目标，但要对发出者有无阻挡的直线，否则这次施法被拒（不花法术位）。
+- 射程、到目标的直线都从发出者量；超出或被挡就被拒。目标是物件时还要看得见：选“发出者的感官”就由发出者看（动物），否则由施法者看（植物）。
+- 投射物从发出者飞出；法术脚本里从施法者位置出发的锥形、线形（GetFirstObjectInShape 的 SHAPE_SPELLCONE，或原点传施法者位置／零向量）改从发出者出发。脚本里其他用 OBJECT_SELF 位置自己算的东西不会变。
+- 射程“接触”的法术由发出者握着（握持电荷，PHB p.176）：目标就在发出者 2.5 米内（或就是发出者）当场放出；否则握着，发出者是生物＝它下一次近战命中的生物吃到，是可放置物＝第一个走到 2.5 米内的活生物吃到。一个持有者只握一个，新的取代旧的。OW_HeldCharge 查，OW_HeldChargeEnd 主动放出或丢掉。
+- 事件：OW_ON_SPELL_EMITTER（法术要走发出者之前，可跳过＝照常从施法者放、不扣个数）、OW_ON_SPELL_EMITTER_END（用完、到期、消失、清除、被取代）、OW_ON_HELD_CHARGE（握着的法术要放出，可跳过＝继续握着）。
+- 限制：握着的电荷没有时限，休息不清；远程接触攻击的检定仍由施法者掷。
+
+### 长施法时间（LongCast）
+
+3.5《玩家手册》第 10 章：施法时间以分钟、小时计的法术。只在 PnP 生效，经典规则照原来的秒数。资料表 fork_casttime（见“资料表”）列出法术或专长与秒数。
+
+- 过程：照常吟唱，吟唱结束后继续施法到表上的时间为止；长施法一开始法术位就花掉，法术脚本到时间才跑。物品放的、假施法、瞬发（迅捷专长、触发术放出）不受影响。
+- 中断：这个施法动作被移出动作队列（移动、攻击、下别的指令、ClearAllActions），或受伤后专注检定失败，法术就丢了、法术位不还。
+- 快转：表上 Skip＝1、施法者不在战斗中、游戏里只有一名玩家时，OW_LongCastSkip 把剩下的时间一次过完（模块时钟前进、到期的效果与计时器照常到期），法术随即放出。施法者或模块设了 OW_LONGCAST_AUTO 就自动快转。多人时由主持人脚本用 bForce。
+- 施法中施法者身上有 OW_LONGCAST_LEFT（剩余秒数，进位）与 OW_LONGCAST_SPELL，界面可读。开始时发事件 OW_ON_LONG_CAST，跳过＝照原来的秒数放。
+- 限制：进行中的施法不进存档，读档后施法没了、法术位已花。等待期间没有循环动画，客户端也还没有进度条与“快转”按钮。
+
+### 触发术（Contingency）
+
+3.5《玩家手册》p.213 触发术、《城主指南》p.196 咒法师的触发咒法。两套规则都生效。脚本在法术已经照常付过法术位之后，用 OW_ContingencyStore 把它存在生物身上；同一个标签只有一份，新的取代旧的，不同标签可以并存。
+
+- 存什么：法术号、职业、环数、施法者等级、豁免难度、超魔（都是当时那次施法的）、目标（生物自己，或记住的地点）、保存多久、条件与数值。
+- 条件（ow_inc 的 OW_CONTINGENCY_*）：1 生命降到 N% 以下；2 被近战攻击（不论中不中）；3 被别人的法术指定；4 进入战斗；5 倒地、睡着或濒死；6 被擒抱；7 被魅惑、困惑、恐惧、支配、麻痹、晕眩、震慑；8 只能由脚本放。2、3 当下就放，其余每秒看一次。
+- 放出：以生物自己为施法者立刻生效，用存的施法者等级、难度、超魔；不花动作、不引发借机攻击、不花法术位，放完就没了。OW_ContingencyFire 可由玩家或脚本主动放。
+- 放出前发事件 OW_ON_CONTINGENCY，跳过＝这次不放、继续留着。
+- 存在生物的局部变量里，随存档、换区、换服保留；休息、死亡都不清（书上只给持续时间）。死掉的生物不会触发。要清由脚本用 OW_ContingencyEnd。
+- 限制：被指定的那个法术照常生效（触发的法术先生效）；记住的地点用区域物件号，读档后区域号变了就改放在自己身上。
+
+### 灵能点、灵能集中、显现选项（Psionics）
+
+《扩展灵能手册》。灵能点与显现只在 PnP 生效；灵能集中两套规则同一个入口。
+
+- 灵能点：显能职业的点数之外，种族栏 ForkPnpPowerPoints、专长表（有该专长就加 Points）、生物变量加点，全部进同一个池，休息回满。没有显能职业也可以有点数。脚本用 OW_PowerPointsOf 查、OW_PowerPointsSpend 扣（不够就不扣、回 FALSE）。
+- 灵能集中（第 37 页）：OW_PsionicFocus 问、消耗、取得、失去。状态仍放在 PRC8 的生物变量 PRC_PsionicFocus，经典规则下 PRC8 自己的脚本照常读写；PnP 下休息会失去。睡着、昏迷、死亡时不算集中。取得（3）只有灵能生物能做，整轮动作由脚本自己扣。
+- 每次变化发事件：跳过「取得」＝不给；跳过「消耗」＝算已付、集中留着（一次集中付两样的专长用这个）。
+- 灵能生物（第 166 页灵能克星等）：种族栏 ForkPsionic＝1、生物变量标记，或 PnP 下有显能职业、有灵能点。
+- 显现选项：灵能表的 Choices 指向一张小表（Label 字符串号、Value）；玩家在法术书里选（请求 psi-choice，{spell, value}），没选＝第一行。Augment2＝第二种强化每档点数（请求 psi-augment 的 second）；两种强化连同基本花费不超过显能者等级，第二种用第一种剩下的。
+- 迅捷、即时灵能：灵能表 Action 填 Swift 或 Immediate。不排队、不引发借机攻击、不做专注检定，扣动作与点数后当场跑脚本；这一轮没有该动作就拒绝、不扣点。即时的可以在别人的回合用。
+- 专长给本职技能：有表上专长的角色，升该职业（Class 空＝任何职业）时把 Skill 当本职技能。只在 PnP。
+- 法术书回应：顶层 powerPoints（points、maxPoints、innate；没有点数＝null）与 psionicFocus；灵能条目多 choices、choice、augment2、action。
+
+### 升级时换已知法术（ForkSpellSwap）
+
+PHB 3.5 术士 4 级起每逢偶数级、吟游诗人 5 级起每 3 级，可把一个已知法术换成同环的另一个，被换的法术要比能施展的最高环低两环以上。`classes.2da` 的 ForkSpellSwap 栏写 `起始级:每几级:低几环`（例：窃法者 `12:3:2`；“每几级”0＝只有起始级一次，“低几环”省略＝2）。写了栏的职业两套规则都生效；没写时术士（`4:2:2`）、吟游诗人（`5:3:2`）只在 PnP 生效。只对有已知法术表的职业有效。
+
+- 升级请求多两个字段：`spellSwapForget`、`spellSwapLearn`（spells.2da 行号，都不给＝不换）。升级计划回 `spellSwap.known`（各环可放弃的）、`spellSwap.choices`（各环可改学的）；这一级新学的法术不能当场换掉。
+- 等级记录（LvlStatList）多 `OwSwapLevel`、`OwSwapOut`、`OwSwapIn`；降级时换回来，合法角色检查认得。
+- 限制：客户端升级画面还没有这一页，要等界面做了玩家才选得到；NPC 自动升级不换。
+
+### 进阶职业加施法等级（ForkCastAdvance、CastAdvance）
+
+3.5 的“既有施法职业 +1 级”每级只加**一个**职业，由玩家选。`classes.2da` 的 ForkCastAdvance 栏写 `1` 的进阶职业在 PnP 下照此办；写 `1:N` 还要求被加的职业已能施展 N 环法术。哪几级有加、限奥术或神术，照旧看 ArcSpellLvlMod／DivSpellLvlMod（或 ArcCastProg／DivCastProg）：两栏都有＝奥术神术都可选。没写这一栏、或经典规则：照旧，第一个奥术职业与第一个神术职业两边都加。
+
+- 升级请求多一个字段 `castAdvance`（classes.2da 行号）。不给时引擎自己选：只有一个符合就选它，多个就选施法者等级最高的。升级计划回 `castAdvance.choices`（可选的职业，施法者等级高的在前）与 `castAdvance.chosen`。
+- 被选的职业：施法者等级、法术位随之增加；有已知法术表的（术士、吟游诗人等）当场照它的表多学法术，学进该职业；之后它自己升级也从加过的那一行往下算。法术书职业不因此多抄法术。
+- 等级记录多 `OwCastAdvance`（被加的职业）；降级时收回等级与当级学的法术。旧角色没有这一栏的级数照旧算（加给第一个同类职业，不补学法术），合法角色检查不会因此判不合法。
+- `OW_CastAdvance(生物, 进阶职业, 施法职业)`＝照选择加了几级。引擎内另有 `CreatureRules.LastCastAdvance`（该进阶职业最近一级加给谁，额外法术位之类跟着它）、`CastAdvanceTargets`、`CasterLevelSources`。
+- 限制：客户端升级画面还没有选项，目前都是引擎自动选；“要先会某个法术”的条件没有做；像秘术神使那样奥术、神术各加一个的职业不要写这一栏。
+
+### PRC 脚本的豁免难度（PRC_DC_BASE_OVERRIDE）
+
+PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2da 栏，其余查 `cls_spell_*` 表。用自己的 spells.2da 栏（classes.2da 的 SpellTableColumn）又没有 `cls_spell_*` 表的职业，PRC 会算成 0 环。这类职业的法术跑冲击脚本时，引擎把自己算的难度放进施法者的 `PRC_DC_BASE_OVERRIDE`（PRC 留给模块的变量，PRC 仍会再加它自己的专长与目标修正），脚本跑完拿掉；两套规则都做。模块自己设了 `PRC_DC_BASE_OVERRIDE` 或 `PRC_DC_TOTAL_OVERRIDE`、或是物品施放，引擎不动。
+
+- 限制：只有冲击脚本本身看得到；延迟指令、区域效果的心跳请用 OW_CastDC。
 
 ### 加值（Grant）
 
@@ -162,6 +293,12 @@
 | `OW_SUDDEN_META` `OW_INSTANT_META` | 等着套到下一个法术的超魔 |
 | `OW_PSI_AUGMENT` | 每次灵能多花的点数 |
 | `OW_PSI_ML` `OW_PSI_LEVEL` `OW_PSI_AUGMENT_USED` | 引擎写给灵能脚本：显能者等级、位阶、实际强化 |
+| `OW_PSI_AUGMENT2` | 每次灵能第二种强化多花的点数 |
+| `OW_PSI_AUGMENT2_USED` | 引擎写给灵能脚本：第二种强化实际用的点数 |
+| `OW_PSI_CHOICE` | 引擎写给灵能脚本：这次显现选的 Value（没有选项＝0） |
+| `OW_PSI_PICK_` | 后接灵能的法术号：该灵能选定的 Value |
+| `OW_PSI_BONUS` | 生物变量：额外的灵能点上限 |
+| `OW_PSIONIC` | 生物变量：非 0＝算灵能生物 |
 | `OW_FOREIGN_DC` `OW_DOC` | 物品：异文难度；可伪造的文件 |
 | `OW_FORGED` `OW_FORGERY_CHECK` `OW_DECIPHERED_` | 物品：伪造品与伪造检定；生物：后接物品标签＝已解读 |
 | `OW_TERRAIN` | 区域或触发区，字符串：地形种类（`none` 也算回答） |
@@ -185,6 +322,20 @@
 | `OW_HENCH_NO_CHOICE` | 模块：1＝玩家不能替队友选升级 |
 | `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |
 | `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
+| `OW_ITEM_CL` | 物品：物品自己的施法者等级（`ItemSpellInfo` 的 ItemCasterLevel） |
+| `OW_DETECT_THICK` | 区域或模块，浮点：多厚的墙（米）挡住侦测类法术；0＝任何墙都挡 |
+| `OW_DETECT_BLOCK` | 门或可放置物：1＝挡住侦测类法术，2＝永不挡 |
+| `OW_TURN_LEVELS` `OW_TURN_CL` `OW_TURN_ONE` `OW_TURN_UNTIL` `OW_TURN_TAG` `OW_TURN_OFF` | 生物：法术反转的池（剩余法术等级、施法者等级、只挡一个、到期的游戏秒、标签字符串、共鸣后失效到何时）。由 `SpellTurning` 写，随存档保留；脚本只读 |
+| `OW_ON_SPELL_TURNED` | NWNX 事件（无 BEFORE／AFTER），对象＝有反转的生物：SPELL_ID、CASTER、SPELL_LEVEL、LEVELS_TURNED、PARTIAL、TAG。跳过＝这个法术不反转、不扣池 |
+| `OW_ON_SPELL_EMITTER` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：EMITTER、SPELL_ID、TARGET、TOUCH、TAG。跳过＝这次照常从施法者放 |
+| `OW_ON_SPELL_EMITTER_END` | NWNX 事件，对象＝施法者：EMITTER、TAG、REASON（used、expired、gone、cleared、replaced） |
+| `OW_ON_HELD_CHARGE` | NWNX 事件，对象＝持有者：CASTER、SPELL_ID、TARGET、TAG。跳过＝电荷继续握着 |
+| `OW_LONGCAST_LEFT` `OW_LONGCAST_SPELL` | 生物：长施法还剩几秒（进位）、是哪个法术。引擎写，结束或中断就清；脚本只读 |
+| `OW_LONGCAST_AUTO` | 生物或模块：1＝长施法能快转时自动快转 |
+| `OW_ON_LONG_CAST` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：SPELL_ID、FEAT_ID、SECONDS、CAN_SKIP。跳过＝照原来的秒数放 |
+| `OW_CONT_TAGS` `OW_CONT_` | 生物，字符串：身上存着的触发法术的标签（用 `\|` 隔开）。每个标签另有一个字符串存内容，名字是 OW_CONT_ 接上标签。引擎写，脚本只读，用 `ContingencyInfo` 查 |
+| `OW_ON_CONTINGENCY` | NWNX 事件（无 BEFORE／AFTER），对象＝身上存着法术的生物：TAG、SPELL_ID、CONDITION（脚本主动放＝0）。跳过＝不放、继续留着 |
+| `OW_ON_PSIONIC_FOCUS` | NWNX 事件（无 BEFORE／AFTER），对象＝该生物：CHANGE（gain、expend、lose）。跳过 gain＝不给；跳过 expend＝算已付、集中留着 |
 
 ## 变量：内部
 
@@ -235,7 +386,9 @@
 | `fork_dragon` | Race HD Age 属性、Natural、DR、SR 等 | 真龙种族的年龄阶段 |
 | `fork_language` | Name 等 | 语言 |
 | `fork_psionics` | Class Book Powers Ability | 灵能职业 |
-| `fork_powers` | Spell Script Augment | 有脚本的灵能 |
+| `fork_powers` | Spell Script Augment Augment2 Choices Action | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift 或 Immediate（空＝标准动作）。后三栏可不填 |
+| `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
+| `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |
 | `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加 |
@@ -246,8 +399,11 @@
 | `fork_weaponuse` | BaseItem Trip Disarm Drop | 武器可否绊摔、卸除加值、被反绊时可否丢下 |
 | `fork_stable` | Race Feat Bonus | 特别稳固的种族或专长（抵抗绊摔等） |
 | `fork_defend` | Class MinLevel | 防御式战斗与全力防御加上等级的职业 |
+| `fork_detect` | Tileset Thickness | 该地块集多厚的墙（米）挡住侦测类法术；没列＝0.3 |
+| `fork_feataction` | Feat Sub Cost Local LocalCost | 使用专长花什么动作（只在 PnP 读）。Sub＝子选项（`****`＝专长本身，或没有自己那一行的子选项）；Cost＝Standard、Move、Swift、Immediate、Free、FullRound；Local、LocalCost 可不填：使用者身上这个整数变量不为 0 时改用 LocalCost（按下去那一刻读，在专长脚本跑之前）。Free、Swift、Immediate 的专长不排队、不打断正在做的事：先记掉本轮的动作再当场生效（附带的法术瞬发、不走近目标），玩家点、快捷栏、`ActionUseFeat` 都一样；本轮那种动作已用掉就拒绝，不扣次数；回合制里别人的回合只有 Immediate 能用。其余消耗照旧排队，开始时记那种动作。近战攻击类专长不受这张表影响。脚本里不要再自己记 OW_SwiftActionUsed 等，否则会算两次 |
+| `fork_casttime` | Spell Feat Seconds Skip | 施法时间比一轮长的法术与专长（只在 PnP 读）。Spell＝spells.2da 行号，或 Feat＝专长号（该专长放的法术）；Seconds＝施法时间（秒，10 分钟＝600）；Skip＝1 可在安全处快转 |
 
-原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。
+原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（每级只加一个施法职业）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
 
 ## 引擎代码接口（C#）
 

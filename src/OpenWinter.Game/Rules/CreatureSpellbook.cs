@@ -90,19 +90,102 @@ public static partial class CreatureRules
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
         bool first = IsFirstCasterOfKind(w, c, cls);
         foreach (var other in c.Classes)
-        {
-            if (other.Class == cls) continue;
-            var (chose, picked) = SpellcastingChoice(w, c, other.Class, cls);
-            if (picked)
-            {
-                // The feat decides, whichever kind of progression the table gives.
-                int matching = CastLevels(w, other.Class, other.Level, arcane);
-                lvl += matching > 0 ? matching : CastLevels(w, other.Class, other.Level, !arcane);
-            }
-            else if (!chose && first) lvl += CastLevels(w, other.Class, other.Level, arcane);
-        }
+            if (other.Class != cls) lvl += LevelsFrom(w, c, other, cls, arcane, first);
         return lvl;
     }
+
+    /// <summary>The levels one of the creature's other classes adds to <paramref name="cls"/>'s spell progression.</summary>
+    static int LevelsFrom(World w, Creature c, CreatureClass other, int cls, bool arcane, bool first)
+    {
+        var (chose, picked) = SpellcastingChoice(w, c, other.Class, cls);
+        if (picked)
+        {
+            // The feat decides, whichever kind of progression the table gives.
+            int matching = CastLevels(w, other.Class, other.Level, arcane);
+            return matching > 0 ? matching : CastLevels(w, other.Class, other.Level, !arcane);
+        }
+        if (chose) return 0;
+        if (AdvancesOneClass(w, other.Class))
+        {
+            // Each level went to the class chosen for it; levels from before the choice existed go the old way.
+            var given = CastAdvances(c, other);
+            int unrecorded = Math.Max(0, AdvancingLevels(w, other.Class, other.Level) - given.Values.Sum());
+            return given.GetValueOrDefault(cls) + (first && CastLevels(w, other.Class, other.Level, arcane) > 0 ? unrecorded : 0);
+        }
+        return first ? CastLevels(w, other.Class, other.Level, arcane) : 0;
+    }
+
+    /// <summary>classes.2da column: "1" — each level that advances spellcasting raises one class the player picks; "1:N" — one that already casts spells of level N.</summary>
+    public const string CastAdvanceColumn = "ForkCastAdvance";
+    /// <summary>The level history field naming the class a level raised.</summary>
+    public const string CastAdvanceField = "OwCastAdvance";
+
+    /// <summary>
+    /// Whether the class's "+1 level of existing spellcasting class" goes to one class chosen level by level (DMG 3.5
+    /// loremaster, thaumaturgist and the rest), rather than to the first arcane and the first divine class both. The
+    /// tabletop rules only, for a class that writes <see cref="CastAdvanceColumn"/>.
+    /// </summary>
+    public static bool AdvancesOneClass(World w, int provider) =>
+        w.Resources.TwoDA("classes").Get(provider, CastAdvanceColumn) is { Length: > 0 } v && v[0] == '1' && Combat.ForkClassRules.Pnp(w);
+
+    /// <summary>The spell level a class must already cast to be raised by <paramref name="provider"/> (0: any).</summary>
+    public static int CastAdvanceMinSpellLevel(World w, int provider)
+    {
+        var parts = w.Resources.TwoDA("classes").Get(provider, CastAdvanceColumn).Split(':');
+        return parts.Length > 1 && int.TryParse(parts[1], out int n) ? n : 0;
+    }
+
+    /// <summary>How many of a class's first <paramref name="level"/> levels advance spellcasting, of either kind.</summary>
+    public static int AdvancingLevels(World w, int provider, int level) =>
+        Math.Max(CastLevels(w, provider, level, true), CastLevels(w, provider, level, false));
+
+    /// <summary>The levels of one of the creature's classes that were given to a chosen class (class to levels), from the level history.</summary>
+    public static Dictionary<int, int> CastAdvances(Creature c, CreatureClass provider)
+    {
+        if (provider.CastAdvance != null) return provider.CastAdvance;
+        var given = new Dictionary<int, int>();
+        foreach (var e in c.Template.GetList("LvlStatList"))
+            if (e.Has(CastAdvanceField) && (int)e.GetInt("LvlStatClass") == provider.Class)
+                given[(int)e.GetInt(CastAdvanceField)] = given.GetValueOrDefault((int)e.GetInt(CastAdvanceField)) + 1;
+        return provider.CastAdvance = given;
+    }
+
+    /// <summary>The levels <paramref name="provider"/> gave <paramref name="target"/> by the player's choice.</summary>
+    public static int CastAdvanceLevels(Creature c, int provider, int target) =>
+        c.Classes.FirstOrDefault(k => k.Class == provider) is { } p ? CastAdvances(c, p).GetValueOrDefault(target) : 0;
+
+    /// <summary>The class <paramref name="provider"/>'s latest level raised, or -1: where what else the class gives a caster (bonus slots) belongs.</summary>
+    public static int LastCastAdvance(Creature c, int provider)
+    {
+        var history = c.Template.GetList("LvlStatList");
+        for (int i = history.Count - 1; i >= 0; i--)
+            if (history[i].Has(CastAdvanceField) && (int)history[i].GetInt("LvlStatClass") == provider) return (int)history[i].GetInt(CastAdvanceField);
+        return -1;
+    }
+
+    /// <summary>The classes a level of <paramref name="provider"/> may raise: spellcasters of a kind its table advances, casting spells of the level it asks.</summary>
+    public static List<int> CastAdvanceTargets(World w, Creature c, int provider)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        int min = CastAdvanceMinSpellLevel(w, provider);
+        var list = new List<int>();
+        foreach (var k in c.Classes)
+        {
+            if (k.Class == provider || k.Level <= 0 || !IsSpellCaster(w, k.Class)) continue;
+            bool arcane = classes.GetInt(k.Class, "Arcane") != 0;
+            if (CastLevels(w, provider, 60, arcane) <= 0) continue;
+            if (min > 0 && Progression.ProgressionRules.MaxSpellLevel(w, k.Class, CasterLevel(w, c, k.Class)) < min) continue;
+            list.Add(k.Class);
+        }
+        return list.OrderByDescending(k => CasterLevel(w, c, k)).ToList();
+    }
+
+    /// <summary>
+    /// The row of the class's spells-known table the creature stands on: its class level, and the levels other classes
+    /// gave it by choice (those learn spells as they are taken; levels added the old way never did).
+    /// </summary>
+    public static int KnownSpellLevel(World w, Creature c, int cls) =>
+        ClassLevel(c, cls) + c.Classes.Where(k => k.Class != cls && AdvancesOneClass(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
 
     /// <summary>
     /// <see cref="CasterLevel"/> 的来源明细：本职职业多少级、每个进阶职业各按 Arc/DivCastProg 表加了几级。
@@ -120,15 +203,7 @@ public static partial class CreatureRules
         foreach (var other in c.Classes)
         {
             if (other.Class == cls) continue;
-            var (chose, picked) = SpellcastingChoice(w, c, other.Class, cls);
-            int add;
-            if (picked)
-            {
-                int matching = CastLevels(w, other.Class, other.Level, arcane);
-                add = matching > 0 ? matching : CastLevels(w, other.Class, other.Level, !arcane);
-            }
-            else if (!chose && first) add = CastLevels(w, other.Class, other.Level, arcane);
-            else add = 0;
+            int add = LevelsFrom(w, c, other, cls, arcane, first);
             if (add > 0) list.Add((Progression.ProgressionRules.ClassName(w, other.Class), add));
         }
         return list;
@@ -144,10 +219,10 @@ public static partial class CreatureRules
         var classes = w.Resources.TwoDA("classes");
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
         var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
-        if (first == null || first.Class != cls) return 0;
+        bool isFirst = first != null && first.Class == cls;
         int lvl = 0;
-        foreach (var other in c.Classes.Where(x => x.Class >= FirstNewClassRow))
-            lvl += CastLevels(w, other.Class, other.Level, arcane);
+        foreach (var other in c.Classes.Where(x => x.Class >= FirstNewClassRow && x.Class != cls))
+            lvl += AdvancesOneClass(w, other.Class) ? LevelsFrom(w, c, other, cls, arcane, isFirst) : isFirst ? CastLevels(w, other.Class, other.Level, arcane) : 0;
         return lvl;
     }
 
@@ -533,6 +608,7 @@ public static partial class CreatureRules
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         c.SpellSlotsLeft.Clear();
         ForkPsionics.Rest(c);
+        if (Combat.ForkClassRules.Pnp(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
         foreach (var a in c.SpellAbilities) a.Ready = true;
     }
 }

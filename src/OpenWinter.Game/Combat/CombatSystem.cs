@@ -838,6 +838,7 @@ public sealed partial class CombatSystem : IWorldSystem
         // shot itself puts its target in combat.
         var broadcast = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_BROADCAST_ATTACK_OF_OPPORTUNITY", c)?.Add("TARGET_OBJECT_ID", target).Add("MOVEMENT", false);
         bool provoke = broadcast?.Before() != true;
+        if (!a.Ranged) OpenWinter.Game.Rules.ForkContingency.Attacked(_world, target);
         if (provoke && a.Ranged && a.Kind == AttackKind.Normal) ProvokeShot(c);
         broadcast?.After();
         if (c.IsDead) return;

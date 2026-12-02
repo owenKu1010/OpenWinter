@@ -33,6 +33,15 @@ public sealed class LevelChoice
     public List<int> Languages = new();
     /// <summary>武术（军道/剑圣）：升级时用一个新招式换掉一个已知招式（法术 id，-1 = 不换）。</summary>
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
+    /// <summary>A spontaneous caster trading a known spell for another of the same level (spells.2da rows; -1: no trade). See <see cref="SpellSwapPlanner"/>.</summary>
+    public int SpellSwapForget = -1, SpellSwapLearn = -1;
+    /// <summary>
+    /// The spellcasting class this level raises, for a class whose levels raise one the player picks (classes.2da
+    /// ForkCastAdvance). -1: the engine picks (the only one, else the highest caster level); <see cref="CastAdvanceOldWay"/>: none recorded.
+    /// </summary>
+    public int CastAdvance = -1;
+    /// <summary>A level taken before the choice existed: it stays unrecorded and counts the old way.</summary>
+    public const int CastAdvanceOldWay = -2;
 
     public int SkillRanks(int skill) => Skills.GetValueOrDefault(skill);
 
@@ -55,6 +64,9 @@ public sealed class LevelChoice
             foreach (var v in tongues.EnumerateArray().Take(31)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
         c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
+        c.SpellSwapForget = Int(e, "spellSwapForget", -1);
+        c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
+        c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -109,6 +121,8 @@ public sealed class LevelChoice
         companion = Companion, companionName = CompanionName,
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
+        spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
+        castAdvance = CastAdvance,
     };
 }
 

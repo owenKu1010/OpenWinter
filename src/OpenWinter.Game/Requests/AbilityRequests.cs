@@ -213,6 +213,16 @@ public static class AbilityRequests
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
         // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
         if (turnCost == 0) turnCost = Rules.PrcManeuvers.TurnCostForFeat(w, pc, feat);
+        // fork_feataction.2da says what a data feat costs; a free, swift or immediate one happens at once and is not queued.
+        if (Rules.ForkFeatActions.Cost(w, pc, feat, sub) is not Combat.TurnEconomy.None and var tabled)
+        {
+            turnCost = tabled;
+            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
+            {
+                w.System<AbilitiesFeed>().Soon(pc);
+                return;
+            }
+        }
         bool queueFeat = false;
         string? featWhy = null;
         if (Combat.TurnEconomy.Check(w, pc, turnCost, r.Bool("pnp")) is { } blockedFeat)

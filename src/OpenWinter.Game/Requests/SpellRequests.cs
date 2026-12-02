@@ -38,6 +38,8 @@ static class SpellRequests
         }
         else if (r.Element("pos") != null) action.TargetLocation = new Location(r.Player.Area.Id, r.Vec("pos"), 0);
         else action.Target = r.Player.Id;
+        // A swift or immediate psionic power is not queued: it happens now (fork_powers.2da Action).
+        if (!action.FormAbility && Rules.ForkPsionics.ManifestAtOnce(r.World, r.Player, spell, action.Class, action.Target, action.TargetLocation)) return;
         // PnP 回合选项：一轮一个标准动作；瞬发（法术位自带、自动瞬发或突发瞬发）算迅捷动作；全力攻击中途不能再施法
         int castCost = action.WouldQuicken(r.World, r.Player) ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
         action.TurnCostOverride = castCost;
