@@ -6,7 +6,7 @@ using OpenWinter.Game.Rules;
 namespace OpenWinter.Game.Progression;
 
 /// <summary>
-/// What PRC8's level-up check (prc_enforce_feat, prc_enforce_psi) asks of some classes beyond the 2DAs: it takes back a
+/// What PRC8's level-up check (prc_enforce_feat, prc_enforce_mark, prc_enforce_psi) asks of some classes beyond the 2DAs: it takes back a
 /// level whose feats don't fit. The "Recommended" choices follow it; a player's own choices are left alone.
 /// </summary>
 public static class PrcRecommend
@@ -31,11 +31,14 @@ public static class PrcRecommend
 
     /// <summary>
     /// Whether a feat should be picked first (1), left out (-1) or neither (0) for the class level being taken.
-    /// <paramref name="owned"/> holds the feats the character has and those already picked.
+    /// <paramref name="owned"/> holds the feats the character has and those already picked; <paramref name="casterLevel"/>
+    /// and <paramref name="spellLevel"/> are the highest caster level and spell level the character has after the level.
     /// </summary>
-    public static int Weigh(int cls, int level, int feat, IReadOnlyCollection<int> owned, bool caster, (int Minor, int Major) auras,
-        int dexterity = int.MaxValue)
+    public static int Weigh(int cls, int level, int feat, IReadOnlyCollection<int> owned, int casterLevel, (int Minor, int Major) auras,
+        int dexterity = int.MaxValue, int spellLevel = 9, Markers? markers = null)
     {
+        // A prestige class that advances another class's casting takes one marker feat naming it (prc_enforce_mark).
+        if (markers is { } m && m.All.Contains(feat)) return owned.Any(m.All.Contains) || feat != m.Best ? -1 : 1;
         foreach (var (group, want) in Groups(cls, level, auras))
         {
             if (!group(feat)) continue;
@@ -45,7 +48,9 @@ public static class PrcRecommend
         }
         // Azure Enmity needs a favoured enemy; item creation feats a caster level.
         if (feat == AzureEnmity && !owned.Any(f => f is >= 261 and < 287)) return -1;
-        if (!caster && IsItemCreation(feat)) return -1;
+        if (CraftingLevel(feat) is > 0 and var craft && craft > casterLevel) return -1;
+        // Complete Mage's reserve feats need a spell level (prc_enforce_feat ReserveFeats).
+        if (ReserveSpellLevel(feat) is > 0 and var reserve && reserve > spellLevel) return -1;
         // PRC's 3.5 two-weapon switch.
         if (feat == TwoWeaponFighting && dexterity < 15 || feat == ImprovedTwoWeaponFighting && dexterity < 17) return -1;
         return 0;
@@ -57,8 +62,54 @@ public static class PrcRecommend
 
     static bool IsDragonAura(int f) => f is >= 3953 and <= 3959 or >= 1895 and <= 1898 or 1837 or 1838;
 
-    /// <summary>Brew Potion, Scribe Scroll, Craft Wand; PRC: wondrous items, arms and armor, rods, staves, rings.</summary>
-    static bool IsItemCreation(int f) => f is >= 944 and <= 946 or >= 2925 and <= 2929;
+    /// <summary>
+    /// The caster level an item creation feat needs (prc_enforce_feat CraftingFeats): Brew Potion, Scribe Scroll, Craft Wand;
+    /// PRC: wondrous items, arms and armor, rods, staves, rings. 0 for other feats.
+    /// </summary>
+    static int CraftingLevel(int f) => f switch
+    {
+        945 => 1, 944 or 2925 => 3, 946 or 2926 => 5, 2927 => 9, 2928 or 2929 => 12, _ => 0,
+    };
+
+    /// <summary>The spell level a reserve feat needs (prc_enforce_feat ReserveFeats; Holy Warrior also wants the War domain). 0 for other feats.</summary>
+    static int ReserveSpellLevel(int f) => f switch
+    {
+        24738 or 24739 or 24741 or 24744 or 24746 or 24749 or 24750 or 24758 => 2,
+        24740 or 24742 or 24743 or 24751 or 24752 or 24755 or 24757 or 24760 => 3,
+        24736 or 24745 or 24754 or 24756 or 24759 => 4,
+        24737 or 24747 => 5,
+        _ => 0,
+    };
+
+    /// <summary>A prestige class's marker feats, and the one that advances the character's best class of those it names.</summary>
+    public sealed record Markers(IReadOnlySet<int> All, int Best);
+
+    /// <summary>
+    /// The marker feats of a prestige class (its feat table's bonus-only FEAT_&lt;class&gt;_SPELLCASTING_/_INVOKING_/_MYSTERY_/_MANIFEST_
+    /// feats, each needing a level of the class it advances), or null where it has none. Best is the marker of the
+    /// character's class with the most levels, or -1.
+    /// </summary>
+    public static Markers? MarkersOf(World w, Creature c, int cls)
+    {
+        var table = CreatureRules.ClassTable(w, cls, "FeatsTable");
+        var feats = w.Resources.TwoDA("feat");
+        var all = new HashSet<int>();
+        int best = -1, bestLevel = 0;
+        for (int r = 0; r < table.RowCount; r++)
+        {
+            if (table.GetInt(r, "List", -1) != 2) continue;
+            int f = table.GetInt(r, "FeatIndex", -1);
+            var label = feats.Get(f, "LABEL");
+            int target = feats.GetInt(f, "MinLevelClass", -1);
+            if (f < 0 || target < 0 || !MarkerTags.Any(t => label.Contains(t, StringComparison.OrdinalIgnoreCase))) continue;
+            all.Add(f);
+            int have = CreatureRules.ClassLevel(c, target);
+            if (have >= Math.Max(1, feats.GetInt(f, "MinLevel", 1)) && have > bestLevel) (best, bestLevel) = (f, have);
+        }
+        return all.Count > 0 ? new Markers(all, best) : null;
+    }
+
+    static readonly string[] MarkerTags = { "_SPELLCASTING_", "_INVOKING_", "_MYSTERY_", "_MANIFEST_" };
 
     /// <summary>Feats of which the class knows an exact number at a level.</summary>
     static IEnumerable<(Func<int, bool> Group, int Want)> Groups(int cls, int level, (int Minor, int Major) auras)
