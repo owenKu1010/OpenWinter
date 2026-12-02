@@ -1118,6 +1118,27 @@ public class ForkManeuversTests
         Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, null));
         Assert.Equal(full + 4, s.Combat.GrappleBonus(s.Pc));
         Assert.True(foe.CurrentHitPoints <= before - 7);
+        s.Combat.EndGrapple(s.Pc);
+
+        // The creature's own dice take the row's place, and constrict an OW_GRAB creature without a row.
+        s.Pc.Locals.Strings[CombatSystem.ConstrictLocal] = "1d4";
+        s.Roll(20, 1, 3);
+        before = foe.CurrentHitPoints;
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, null));
+        Assert.Equal(before - 3, foe.CurrentHitPoints);
+        s.Combat.EndGrapple(s.Pc);
+        s.Pc.Feats.Remove(ConstrictFeat);
+        s.Pc.Locals.Strings[CombatSystem.ConstrictLocal] = "2d6";
+        s.Pc.Locals.Ints[CombatSystem.ConstrictStrLocal] = 4;                              // twice Strength
+        int str = CreatureRules.AbilityModifier(s.W, s.Pc, NwRules.AbilityStr);
+        foreach (bool asked in new[] { false, true })
+        {
+            s.Roll(20, 1, 3, 4);
+            before = foe.CurrentHitPoints;
+            Assert.True(asked ? s.W.System<GrappleSystem>().Begin(s.Pc, foe) : s.Combat.ImprovedGrab(s.Pc, foe, null));
+            Assert.Equal(before - Math.Max(1, 7 + 2 * str), foe.CurrentHitPoints);
+            s.Combat.EndGrapple(s.Pc);
+        }
     }
 
     [DataFact]

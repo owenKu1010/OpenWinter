@@ -112,6 +112,11 @@ public sealed partial class CombatSystem
     public const string BonusLocal = "OW_GRAPPLE_BONUS", EscapeLocal = "OW_GRAPPLE_ESCAPE", ResistLocal = "OW_GRAPPLE_RESIST";
     /// <summary>1: this creature's hits start no grapple (Improved Grab and the like are a choice). 1: it holds with the limb that hit where its fork_grab row leaves the choice (HoldOnly 2).</summary>
     public const string GrabOffLocal = "OW_GRAB_OFF", GrabHoldLocal = "OW_GRAB_HOLD";
+    /// <summary>
+    /// Creature locals: constriction dice like 2d6 for a grab it has anyway (OW_GRAB or a fork_grab row), over the row's
+    /// own, and the Strength that goes with them in halves, as fork_grab's ConstrictStr.
+    /// </summary>
+    public const string ConstrictLocal = "OW_CONSTRICT", ConstrictStrLocal = "OW_CONSTRICT_STR";
 
     /// <summary>
     /// The grapple check's modifier: base attack bonus, Strength, the special size modifier (4 a size from Medium, -16 to
@@ -272,8 +277,13 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>The grab of a creature whose script asks for a grapple after its own attack hit: its fork_grab row, or a bare one.</summary>
-    public GrabOptions GrabAsked(Creature c) =>
-        GrabRow(c, trip: false) >= 0 && GrabOf(c) is { } grab ? grab : new GrabOptions { NoTouch = true, NoAoo = true };
+    public GrabOptions GrabAsked(Creature c)
+    {
+        if (GrabRow(c, trip: false) >= 0 && GrabOf(c) is { } grab) return grab;
+        var bare = new GrabOptions { NoTouch = true, NoAoo = true };
+        if (c.Locals.Ints.GetValueOrDefault(ForkClassRules.GrabLocal) == 1) Constricting(c, bare);
+        return bare;
+    }
 
     GrabOptions? GrabOf(Creature c, int hit = HitNatural)
     {
@@ -283,11 +293,28 @@ public sealed partial class CombatSystem
             int hold = t.GetInt(i, "HoldOnly", 0), by = t.GetInt(i, "SmallerBy", 1);
             var grab = new GrabOptions { NoTouch = true, NoAoo = true, HoldOnly = hold == 1 || hold == 2 && c.Locals.Ints.GetValueOrDefault(GrabHoldLocal) == 1,
                 SmallerBy = by < 0 ? null : by, Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0) };
-            var dice = t.Get(i, "Constrict").ToLowerInvariant().Split('d');
-            if (dice.Length == 2 && int.TryParse(dice[0], out int n) && int.TryParse(dice[1], out int die)) (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
+            if (ConstrictOf(t.Get(i, "Constrict")) is var (n, die)) (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
+            Constricting(c, grab);
             return grab;
         }
-        return hit == HitNatural && c.Locals.Ints.GetValueOrDefault(ForkClassRules.GrabLocal) == 1 ? new GrabOptions { NoTouch = true, NoAoo = true, SmallerBy = 1 } : null;
+        if (hit != HitNatural || c.Locals.Ints.GetValueOrDefault(ForkClassRules.GrabLocal) != 1) return null;
+        var own = new GrabOptions { NoTouch = true, NoAoo = true, SmallerBy = 1 };
+        Constricting(c, own);
+        return own;
+    }
+
+    static (int Count, int Die)? ConstrictOf(string spec)
+    {
+        var dice = spec.Trim().ToLowerInvariant().Split('d');
+        return dice.Length == 2 && int.TryParse(dice[0], out int n) && int.TryParse(dice[1], out int die) && n > 0 && die > 0 ? (n, die) : null;
+    }
+
+    /// <summary>The creature's own constriction (<see cref="ConstrictLocal"/>), when it names dice, in place of the grab's.</summary>
+    static void Constricting(Creature c, GrabOptions grab)
+    {
+        if (ConstrictOf(c.Locals.Strings.GetValueOrDefault(ConstrictLocal) ?? "") is not var (n, die)) return;
+        (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
+        grab.ConstrictStrHalves = c.Locals.Ints.GetValueOrDefault(ConstrictStrLocal);
     }
 
     bool GrappleRefused(Creature c, Creature target)

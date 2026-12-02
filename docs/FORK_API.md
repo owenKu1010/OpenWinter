@@ -1280,6 +1280,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAB` | 1＝天生武器命中后自动擒抱较小的生物（PnP 且有擒抱资料时走新的擒抱：免接触、免借机，照 `fork_grab` 的缺省值） |
 | `OW_GRAB_OFF` | 1＝这个生物命中后不自动抓（玩家或脚本关掉精通擒拿） |
 | `OW_GRAB_HOLD` | 1＝`fork_grab` 里 HoldOnly 为 2 的列改用「只用命中的肢体抓」（检定 −20、自己不算被擒抱）；没设就照一般擒抱 |
+| `OW_CONSTRICT` | 生物字符串：缠勒伤害骰（如 `1d8`、`2d6`，同 fork_grab 的 Constrict）。只给本来就会擒拿的生物（OW_GRAB＝1 或有 fork_grab 列），盖过列上的缠勒；擒抱成功当下与之后每次擒抱伤害成功都加这份钝击伤害（至少 1）。写法不对当没设；已经抓住的那次擒抱照开始时的值。只在 PnP 擒抱 |
+| `OW_CONSTRICT_STR` | 生物整数：OW_CONSTRICT 加几个「半份」力量调整（同 ConstrictStr：2＝1 倍、3＝1.5 倍；没设＝不加）。没设 OW_CONSTRICT 时不看 |
 | `OW_GRAPPLE_BONUS` `OW_GRAPPLE_ESCAPE` `OW_GRAPPLE_RESIST` | 脚本加的擒抱加值：全部擒抱检定／只加挣脱／只加抵抗别人的检定。脚本自己设、自己清（法术效果、架势、专注状态这类表里写不出的条件用这个） |
 | `OW_ONHIT_SCRIPT` | **物品**字符串（武器、弹药；徒手时看手套）：用它打出伤害（大于 0）时跑这个脚本。OBJECT_SELF＝攻击者，`GetSpellTargetObject()`＝目标，`GetSpellCastItem()`＝这件物品。两种规则都有。放在**生物**身上时（可用 ; 分隔几个脚本）：这个生物不管用什么打出伤害都跑，`GetSpellCastItem()`＝武器，徒手为 OBJECT_INVALID；给“下一次武器命中”的异能与法术用 |
 | `OW_ONHIT_ONCE` | 生物整数：1＝生物身上的 OW_ONHIT_SCRIPT 只跑在下一次打出伤害的攻击上，跑完两个变量一起清掉 |
