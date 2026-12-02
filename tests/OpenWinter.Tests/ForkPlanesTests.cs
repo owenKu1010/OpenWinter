@@ -168,6 +168,31 @@ public class ForkPlanesTests
         Assert.Same(hell, ForkPlanes.Ensure(w, "baator"));
     }
 
+    /// <summary>The plane areas of zh_planes.hak (made out of the repo, by 專案資料/g8_planes/areas/gen); skipped where it isn't.</summary>
+    const string PlaneHak = @"E:\Claude\Openwinter\專案資料\g8_planes\areas\zh_planes.hak";
+
+    [DataFact]
+    public void ABuiltInPlaneWithoutAnAreaInTheModuleGetsItsOwnFromThePlaneHak()
+    {
+        if (!File.Exists(PlaneHak)) return;
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        rm.AddFirst(new ErfSource(PlaneHak));
+        var w = new World(rm);
+        Add(w, "town");
+        Assert.Equal("owp_ysgard", ForkPlanes.Info(w, "ysgard")["Area"]);
+        Assert.Equal("", ForkPlanes.Info(w, "material")["Area"]);
+        Assert.True(ForkPlanes.Reachable(w, "ysgard"));                 // Ysgard's area is on the base game's rural tileset
+
+        var ysgard = ForkPlanes.Ensure(w, "ysgard");
+        Assert.NotNull(ysgard);
+        Assert.Equal("ysgard", ForkPlanes.Of(w, ysgard!));
+        Assert.Equal((8, 8), (ysgard!.Width, ysgard.Height));
+        var entry = Assert.Single(ForkPlanes.Entries(w, "ysgard"));
+        Assert.Equal(new Vector3(40, 40, 0), entry.Position with { Z = 0 });
+        Assert.Same(ysgard, ForkPlanes.Ensure(w, "ysgard"));            // the second time, the one already made
+    }
+
     [DataFact]
     public void TravelGoesToTheEntryNotesTheWayBackAndIsBarredByAnAnchor()
     {

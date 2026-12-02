@@ -61,8 +61,13 @@ public static partial class ForkPlanes
         "Special", "Subtype", "Area",
     ];
 
-    static PlaneInfo Plane(string id, PlaneKind kind, params (string, string)[] traits) =>
-        new(id, kind, traits.ToDictionary(t => t.Item1, t => t.Item2, StringComparer.OrdinalIgnoreCase));
+    /// <summary>A built-in plane; one off the Material Plane gets the area owp_&lt;id&gt; (zh_planes.hak; a resref keeps to 16 characters), used once that resource is there.</summary>
+    static PlaneInfo Plane(string id, PlaneKind kind, params (string, string)[] traits)
+    {
+        var map = traits.ToDictionary(t => t.Item1, t => t.Item2, StringComparer.OrdinalIgnoreCase);
+        if (kind != PlaneKind.Material) map.TryAdd("Area", "owp_" + id);
+        return new(id, kind, map);
+    }
 
     /// <summary>
     /// The planes of the Great Wheel as the DMG 3.5 lists them (p.151–167, the table of plane descriptions), for a module
