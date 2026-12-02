@@ -90,7 +90,7 @@
 | Swimming、Burrowing、SpiderClimb、BreathesWater | 1 是，0 否 |
 | Nonlethal | 累计的非致命伤害 |
 
-`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。 另外，PnP 子规则（PnpRule）的每个名字都能问（需求 173）：Tumble、Spellcraft、Vision、FiveFootStep、WaterDependency、Languages、Grapple、Metamagic、RaceSpeed、ClassSpeed、ArmourSpeed、DomainSlot、Conversion、AdamantineFists、Swimming、Familiars、RestHours、CampaignTime、DamageReduction、SpellSwap（自发施法者 PnP 换法术，第 18 位）、PlaneTraits、Flight、Maneuvers、Positioning、Aging——回这一项现在算不算（经典规则下永远 0；OW_PNP_OFF 关掉的回 0）。以后 PnpRule 新增的名字（例如位面线的 PlaneTraits）自动能问，不用再改这里；引擎还没有那个名字时 OW_Rule(名字, 默认) 回默认值。Familiars 这个名字沿用原来的回答（新魔宠用不用 PnP 表）。 Aging 是 PnP 子规则「年龄」（年龄段调整属性）。
+`Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。 另外，PnP 子规则（PnpRule）的每个名字都能问（需求 173）：Tumble、Spellcraft、Vision、FiveFootStep、WaterDependency、Languages、Grapple、Metamagic、RaceSpeed、ClassSpeed、ArmourSpeed、DomainSlot、Conversion、AdamantineFists、Swimming、Familiars、RestHours、CampaignTime、DamageReduction、SpellSwap（自发施法者 PnP 换法术，第 18 位）、PlaneTraits、Flight、Maneuvers（战斗动作）、Positioning（位置夹击与掩蔽，还没做，永远照总开关回答）、Aging——回这一项现在算不算（经典规则下永远 0；OW_PNP_OFF 关掉的回 0）。以后 PnpRule 新增的名字（例如位面线的 PlaneTraits）自动能问，不用再改这里；引擎还没有那个名字时 OW_Rule(名字, 默认) 回默认值。Familiars 这个名字沿用原来的回答（新魔宠用不用 PnP 表）。 Aging 是 PnP 子规则「年龄」（年龄段调整属性）。
 
 ### 施放（CurrentCast）
 
@@ -179,7 +179,7 @@
 | `OW_GRAB` | 1＝天生武器命中后自动擒抱较小的生物（PnP 且有擒抱资料时走新的擒抱：免接触、免借机，照 `fork_grab` 的缺省值） |
 | `OW_SUNDER` | 生物：每轮第一击改成击破的机率（1–100；-1＝不做）。没设：有精通击破武器 30，其余看模组的 `OW_NPC_SUNDER`（没设 5，-1＝不做）；玩家的同伴、智力 3 以下的没设就不做；最重一击过不了硬度时不尝试。只在 PnP 且 `fork_maneuver` 有 `SunderWeapon` 列时 |
 | `OW_NPC_SUNDER` | 模组：没有人操控的生物每轮第一击改成击破的机率（1–100；没设 5；-1＝都不做）。生物自己的 `OW_SUNDER` 优先 |
-| `OW_GRAPPLE_REQ` | 物件：要擒抱的目标 |
+| `OW_GRAPPLE_REQ` | 物件：要擒抱的目标（PnP 新擒抱时带上要求者自己的 `fork_grab` 列：缠勒、体型限制、加值） |
 | `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
 | `OW_DROP_WEAPON` | 立刻放下手中武器 |
 | `OW_TRIP_DROP` | 1＝绊摔失败时可丢下武器 |
@@ -331,12 +331,12 @@
 | `fork_plane_area` | Area Plane | 区域 ResRef 属于哪个位面（给不能改的模组） |
 | `fork_itemhp` | BaseItem Hardness HP | 物品的硬度与生命值（击破） |
 | `fork_maneuver` | Feat Spell Kind | 哪个专长、或选单专长的哪个选项（Spell）是哪个战斗动作（Kind 含 BullRush Overrun Charge ChargeBullRush ImprovedBullRush ImprovedOverrun ShieldBash ImprovedShieldBash；擒抱：Grapple ImprovedGrapple GrappleDamage GrappleAttack GrappleEscape GrapplePin GrappleBreakPin GrappleMove GrappleUseWeapon GrappleDraw GrappleRelease GrappleAuto。**有 Grapple 这一列，PnP 下擒抱才由引擎接手；没有就照 PRC8**） |
-| `fork_grapplemod` | Feat Race Check Escape Resist | 擒抱检定的额外加值：有该专长或属于该种族时，Check 加在所有擒抱检定，Escape 只加在挣脱，Resist 只加在抵抗别人的检定。可没有这张表 |
+| `fork_grapplemod` | Feat Race Check Escape Resist Dice SmallDice DamageType | 擒抱检定的额外加值：有该专长或属于该种族时，Check 加在所有擒抱检定，Escape 只加在挣脱，Resist 只加在抵抗别人的检定。可没有这张表；Dice（如 `1d6`，比中型小时用 SmallDice）＝擒抱中造成伤害时另加的伤害骰，DamageType 缺省 2 穿刺（盔甲尖刺、刺修罗的天生利刺） |
 | `fork_grab` | Feat Race Class Level Appearance HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip | 精通擒拿（Improved Grab）与缠勒（Constrict）：有 Feat 的生物天生武器命中后免接触、免借机直接做擒抱检定。HoldOnly 1＝只用那个肢体抓（检定 −20，自己不算被擒抱）；SmallerBy＝目标至少要小几级（缺省 1；0＝同体型也行）；Bonus＝检定加值；Constrict＝擒抱检定成功时的缠勒伤害骰（如 `2d6`）；ConstrictStr＝加几个「半份」力量调整（2＝1 倍、3＝1.5 倍）。可没有这张表，这时只认 `OW_GRAB`。谁有：Feat、Race、Class＋Level、Appearance（填了的都要符合；熊、大猫、灰色撕裂兽、双足飞龙、软泥用外形）。Trip 1 的列不是擒抱，是狼的咬：天生武器命中后免接触、免借机直接比绊摔，输了不会被反绊 |
 | `fork_weaponuse` | BaseItem Trip Disarm Drop TwoHand Bash BashLight | 武器可否绊摔、卸除加值、被反绊时可否丢下；TwoHand 1＝桌面规则下当双手武器（刺链）；Bash＝盾击的中型伤害骰（轻盾 3、重盾 4，没有这一栏的盾不能盾击），BashLight 1＝当轻武器 |
 | `fork_stable` | Race Feat Appearance Bonus Overrun | 特别稳固的种族或专长（抵抗绊摔、冲撞、冲越）；Overrun 0＝对冲越不算（矮人）；Appearance＝四足的外形（熊、猫、狼、马、蜘蛛、龙等），四足种族（半人马、狮人、蛛化精灵、半羊人）用 Race |
-| `fork_bodymod` | Feat Race Class Level Appearance Spell Local Moves Side Bonus Ability Size | 种族、专长、职业等级、外形、法术、局部变数给对抗检定的加值（PnP）。Feat／Race／Class＋Level／Appearance／Spell 填了的都要符合；Local＝生物身上不为 0 的局部整数。Moves＝字母 g 擒抱 b 冲撞 o 冲越 t 绊摔 d 卸除；Side 0 双方、1 发动、2 抵抗；Bonus（有 Local 而 Bonus 空＝用变数的值）；Ability 0–5＝再加该属性调整值；Size＝体型当成大几级（强壮体格），也算进「对手太大」的上限 |
-| `fork_charge` | Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group | 冲锋的额外内容（PnP）。Attack＝+2 之外再加的攻击；AC＝−2 之外再扣的 AC；Dice（如 2d6）与 Flat＝冲锋第一击的额外伤害；Powerful＝强力冲锋（按体型 中 1d8／大 2d6／超大 3d6／巨 4d6／超巨 6d6，每多一列算大一级）；Pounce 1＝冲锋后整轮攻击、2＝两手各一击且没有 +2；Need 1＝目标失去敏捷加值、2＝只拿轻型武器、3＝轻型武器且副手没武器、4＝徒手；Npc 1＝没人操控的生物开打先冲锋；Group 相同的列只算第一列 |
+| `fork_bodymod` | Feat Race Class Level Appearance Spell Local Moves Side Bonus Ability Size Each EachLocal | 种族、专长、职业等级、外形、法术、局部变数给对抗检定的加值（PnP）。Feat／Race／Class＋Level／Appearance／Spell 填了的都要符合；Local＝生物身上不为 0 的局部整数。Moves＝字母 g 擒抱 b 冲撞 o 冲越 t 绊摔 d 卸除；Side 0 双方、1 发动、2 抵抗；Bonus（有 Local 而 Bonus 空＝用变数的值）；Ability 0–5＝再加该属性调整值；Size＝体型当成大几级（强壮体格），也算进「对手太大」的上限 Each × 生物变量 EachLocal 的值再加上去（塑魂每点精魄的加值）。 |
+| `fork_charge` | Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group EachAttack EachFlat EachLocal | 冲锋的额外内容（PnP）。Attack＝+2 之外再加的攻击；AC＝−2 之外再扣的 AC；Dice（如 2d6）与 Flat＝冲锋第一击的额外伤害；Powerful＝强力冲锋（按体型 中 1d8／大 2d6／超大 3d6／巨 4d6／超巨 6d6，每多一列算大一级）；Pounce 1＝冲锋后整轮攻击、2＝两手各一击且没有 +2；Need 1＝目标失去敏捷加值、2＝只拿轻型武器、3＝轻型武器且副手没武器、4＝徒手；Npc 1＝没人操控的生物开打先冲锋；Group 相同的列只算第一列 EachAttack、EachFlat × 生物变量 EachLocal 的值加到攻击与伤害（钴蓝冲锋）。 |
 | `fork_defend` | Class MinLevel | 防御式战斗与全力防御加上等级的职业 |
 | `fork_splvl_pnp` `fork_splvl_30` | SpellID Class Level | 桌面规则下法术在各职业的环级与 spells.2da 不同的地方（Class＝classes.2da 行号、Label 或 spells.2da 栏名；Level `****`＝该职业没有）；3.0 表在 `OW_RULES_30` 时先看 |
 | `fork_dom_pnp` `fork_dom_30` | Domain Level SpellID | 桌面规则下领域在各环给的法术与 domains.2da 不同的地方（Domain＝domains.2da 行号或 Label；Level 1–9；SpellID `****`＝该环没有领域法术）；3.0 表在 `OW_RULES_30` 时先看 |

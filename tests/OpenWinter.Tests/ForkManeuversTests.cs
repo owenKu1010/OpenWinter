@@ -929,6 +929,8 @@ public class ForkManeuversTests
             "2DA V2.0\r\n\r\n   Feat Spell Kind\r\n0  **** 3475 Grapple\r\n1  2804 **** ImprovedGrapple\r\n2  **** 3481 GrappleRelease\r\n3  **** 19470 GrapplePin\r\n4  **** 19471 GrappleMove\r\n5  **** 19472 GrappleAuto\r\n6  **** 20030 GrappleEscape\r\n"));
         source.Set(ResKey.Of("fork_grab", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
             "2DA V2.0\r\n\r\n   Feat HoldOnly SmallerBy Bonus Constrict ConstrictStr\r\n0  9100 1 1 0 **** ****\r\n1  9101 0 1 4 2d6 2\r\n"));
+        source.Set(ResKey.Of("fork_grapplemod", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Race Check Escape Resist Dice SmallDice DamageType\r\n0  9102 **** 0 0 0 1d6 1d4 ****\r\n"));
         s.W.Resources.AddFirst(source);
         s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 500;
         return s;
@@ -1119,6 +1121,40 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void ArmorSpikesHurtMoreInAGrappleAndAScriptsGrabConstrictsByItsRow()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        int Hurt()
+        {
+            s.Roll(20, 20, 1, 6, 6, 6, 6, 6, 6, 6, 6);                                     // every damage die its highest
+            int before = foe.CurrentHitPoints;
+            Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+            s.Combat.EndGrapple(s.Pc);
+            return before - foe.CurrentHitPoints;
+        }
+        int bare = Hurt();
+        s.Pc.Feats.Add(9102);                                                              // spikes: 1d6 piercing more
+        Assert.Equal(bare + 6, Hurt());
+        s.Pc.Size -= 1;                                                                    // a Small one's are 1d4
+        s.Pc.Feats.Remove(9102);
+        int small = Hurt();
+        s.Pc.Feats.Add(9102);
+        Assert.Equal(small + 4, Hurt());
+        s.Pc.Size += 1;
+        s.Pc.Feats.Remove(9102);
+
+        // A script's grapple after its own touch hit: the holder's fork_grab row comes with it, constriction and all.
+        foe.Size = s.Pc.Size - 1;
+        s.Pc.Feats.Add(ConstrictFeat);
+        s.Roll(20, 1, 3, 4);
+        int was = foe.CurrentHitPoints;
+        Assert.True(s.W.System<GrappleSystem>().Begin(s.Pc, foe));
+        Assert.True(foe.CurrentHitPoints <= was - 7);
+    }
+
+    [DataFact]
     public void AGrappleEndsWhenTheyComeApartAndALoadedGameKeepsNothingOfOne()
     {
         using var s = Grapples();
@@ -1141,14 +1177,15 @@ public class ForkManeuversTests
         var s = Strikes();
         var source = new MemorySource("fork bodies");
         source.Set(ResKey.Of("fork_bodymod", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0\n\n   Feat Race Class Level Appearance Spell Local Moves Side Bonus Ability Size\n"
+            "2DA V2.0\n\n   Feat Race Class Level Appearance Spell Local Moves Side Bonus Ability Size Each EachLocal\n"
             + "0  9200 **** **** **** **** **** **** gbotd 0 **** **** 1\n"
             + "1  9201 **** **** **** **** **** **** t 0 4 **** ****\n"
             + "2  **** 76 **** **** **** **** **** d 2 4 **** ****\n"
             + "3  **** **** **** **** **** **** Steady gbotd 2 **** **** ****\n"
-            + "4  **** **** **** **** **** **** **** g 0 9 **** ****\n"));
+            + "4  **** **** **** **** **** **** **** g 0 9 **** ****\n"
+            + "5  9208 **** **** **** **** **** **** g 0 2 **** **** 2 Meld9208\n"));
         source.Set(ResKey.Of("fork_charge", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0\n\n   Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group\n"
+            "2DA V2.0\n\n   Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group EachAttack EachFlat EachLocal\n"
             + "0  9202 **** **** **** **** **** **** **** **** 2d6 3 **** **** **** **** horn\n"
             + "1  9203 **** **** **** **** **** **** 2 2 **** **** **** **** **** **** ****\n"
             + "2  9204 **** **** **** **** **** **** **** **** **** **** **** 1 **** **** ****\n"
@@ -1156,7 +1193,8 @@ public class ForkManeuversTests
             + "4  9206 **** **** **** **** **** **** **** **** **** **** **** 2 **** **** ****\n"
             + "5  9207 **** **** **** **** **** **** **** **** **** **** 1 **** **** **** ****\n"
             + "6  **** **** **** **** 97 **** **** **** **** **** **** **** 1 **** 1 ****\n"
-            + "7  9202 **** **** **** **** **** **** **** **** 2d6 3 **** **** **** **** horn\n"));
+            + "7  9202 **** **** **** **** **** **** **** **** 2d6 3 **** **** **** **** horn\n"
+            + "8  9209 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** 1 1 Feat9209\n"));
         source.Set(ResKey.Of("fork_grab", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
             "2DA V2.0\n\n   Feat Race Class Level Appearance HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip\n"
             + "0  **** **** **** **** 13 0 1 0 **** **** ****\n1  **** **** **** **** 181 **** **** **** **** **** 1\n"));
@@ -1188,6 +1226,18 @@ public class ForkManeuversTests
         Assert.Equal(grapple + 8, s.Combat.GrappleBonus(s.Pc, resisting: true));
         Assert.Equal(grapple, s.Combat.GrappleBonus(s.Pc));
         s.Pc.Locals.Ints.Remove("Steady");
+
+        s.Pc.Feats.Add(9208);                                                              // a soulmeld: +2, and 2 more for each point of essentia in it
+        Assert.Equal(grapple + 2, s.Combat.GrappleBonus(s.Pc));
+        s.Pc.Locals.Ints["Meld9208"] = 3;
+        Assert.Equal(grapple + 8, s.Combat.GrappleBonus(s.Pc));
+        s.Pc.Feats.Remove(9208); s.Pc.Locals.Ints.Remove("Meld9208");
+        s.Pc.Feats.Add(9209);                                                              // an essentia feat: nothing with nothing in it
+        ForkBodyMods.Charge Rush() => ForkBodyMods.ChargeOf(s.W, s.Pc, foe, false, false, false, false);
+        Assert.Equal((0, 0), (Rush().Attack, Rush().Flat));
+        s.Pc.Locals.Ints["Feat9209"] = 2;
+        Assert.Equal((2, 2), (Rush().Attack, Rush().Flat));
+        s.Pc.Feats.Remove(9209); s.Pc.Locals.Ints.Remove("Feat9209");
 
         Assert.Equal(0, ForkBodyMods.Bonus(s.W, foe, ForkBodyMods.Disarm, true));
         foe.Race = Chitine;
