@@ -13,6 +13,7 @@ public static partial class CreatureRules
         var table = w.Resources.TwoDA("iprp_feats");
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusFeat && table.GetInt(p.SubType, "FeatIndex", -1) is int f && f >= 0) yield return f;
+        if (PrcDruidShifting.GrantsTrueForm(w, c)) yield return PrcDruidShifting.FeatTrueForm;
     }
 
     /// <summary>Every feat the creature has, own and bonus, without duplicates.</summary>

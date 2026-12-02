@@ -341,6 +341,8 @@ public sealed class GameplaySettings
     public bool HideRulesNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
     public bool PnpArmorBonus { get; set; }
+    /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>
+    public bool PnpItemNoStack { get; set; }
     /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
     public bool PnpFamiliars { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>

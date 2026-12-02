@@ -123,6 +123,7 @@ public static class AbilityRequests
         Combat.TurnEconomy.PnpMode = pnp;
         Combat.RulesToggles.PnpTurnRules = pnp;
         Combat.RulesToggles.PnpArmorBonus = r.Bool("armor");
+        Combat.RulesToggles.PnpItemNoStack = r.Bool("itemNoStack");
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
@@ -905,6 +906,8 @@ public sealed class AbilitiesFeed : IWorldSystem
             if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             // Spells lost to an earlier version are offered again once the player's interface is up.
             Progression.SpellRelearn.Offer(_world, pc);
+            // Great Ability ranks taken under an earlier version count in the scores once.
+            Rules.GreatAbility.Repair(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

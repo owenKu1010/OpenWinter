@@ -257,6 +257,7 @@ public static partial class ProgressionRules
             else if (isGeneral) onlyGeneral++;
             else onlyBonus++;
             s.Feats.Add(f);
+            Rules.GreatAbility.Gain(s, [f]);     // 超凡属性：分数本身 +1（预览里看得到）
         }
         // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
         var group = ForkIncantatrix.PickOne(w, cls, cc.Level);

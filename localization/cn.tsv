@@ -2142,3 +2142,5 @@ This character knows fewer spells than its class gives. Choose the missing ones;
 Relearn spells  —  {0}	重新学习法术  —  {0}
 Learn	学习
 No spells are owed to this class.	这个职业没有需要补选的法术。
+Item bonuses do not stack	装备加值不叠加
+3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap.	3.5 规则：装备上的属性、豁免、技能加值，同一项只算最高的一件。例如 +6 敏捷腰带加 +6 敏捷护腕只得 +6，不是 +12；两件 +3 抗力披风只得 +3。法术不受影响。关闭时同原版：各件相加，再受上限限制。

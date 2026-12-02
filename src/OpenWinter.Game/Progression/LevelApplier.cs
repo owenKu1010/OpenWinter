@@ -75,6 +75,9 @@ public static class LevelApplier
         // creature had already (nwserver nwnx_creature_levels: a rogue level lists Light Armour Proficiency again).
         var listed = ch.Feats.Concat(plan.AllGrantedFeats).Distinct().ToList();
         c.Feats.AddRange(gained);
+        // Great Strength … Great Charisma raise the score itself, as the original's level-up does.
+        GreatAbility.Gain(c, gained);
+        if (c.IsPC) c.Locals.Ints[GreatAbility.AppliedLocal] = 1;
 
         var learnt = new Dictionary<int, List<int>>();
         foreach (var pick in plan.Spells.Where(p => p.Class == cls))

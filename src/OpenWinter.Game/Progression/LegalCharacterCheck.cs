@@ -34,6 +34,9 @@ public static class LegalCharacterCheck
             int cls = (int)e.GetInt("LvlStatClass");
             int lvl = classLevels[cls] = classLevels.GetValueOrDefault(cls) + 1;
             if (e.Has("LvlStatAbility") && e.GetInt("LvlStatAbility") is >= 0 and <= 5) start[e.GetInt("LvlStatAbility")]--;
+            // Great Strength … Great Charisma raised the stored score too (the planner below adds them back).
+            foreach (var f in e.GetList("FeatList"))
+                if (Rules.GreatAbility.AbilityOf((int)f.GetInt("Feat")) is var ga and >= 0) start[ga]--;
             var probe = new Creature();
             ProgressionRules.ApplyStatGain(w, probe, cls, lvl);
             for (int a = 0; a < 6; a++) start[a] -= probe.Abilities[a] - 10;

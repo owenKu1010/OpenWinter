@@ -32,6 +32,12 @@ public static class RulesToggles
     /// <summary>PNP 护甲/盾牌加值：装备的基础 AC 与附魔合并成「一个」护甲（盾牌）加值，同类型只取最高。</summary>
     public static bool PnpArmorBonus;
 
+    /// <summary>
+    /// PNP 装备加值不叠加：装备上的属性、豁免、技能加值（腰带、护腕、披风……）同一项只取最高的一件；
+    /// 关闭时同原版，各件相加再受上限。法术效果照旧（本来就同法术取最高）。
+    /// </summary>
+    public static bool PnpItemNoStack;
+
     /// <summary>PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）而不是 NWN 的 hen_familiar（皮克精等）。</summary>
     public static bool PnpFamiliars;
 

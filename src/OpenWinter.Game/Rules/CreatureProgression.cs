@@ -175,7 +175,7 @@ public static partial class CreatureRules
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
-            c.Feats.Remove(feat);
+            if (c.Feats.Remove(feat)) GreatAbility.Lose(c, [feat]);
             c.FeatUses.Remove(feat);
         }
         if (entry.Has("LvlStatAbility"))
