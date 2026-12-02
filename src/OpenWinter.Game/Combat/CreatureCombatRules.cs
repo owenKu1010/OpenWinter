@@ -315,7 +315,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att) || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t);
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att) || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
         a.Flanked = ForkClassRules.Pnp(_w)
             ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)
@@ -402,7 +402,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     static IEnumerable<ItemProperty> Props(Item? item)
     {
         if (item == null) yield break;
-        foreach (var p in item.Properties) if (p.Valid) yield return p;
+        foreach (var p in item.Properties) if (p.Valid && Inventory.ItemPropertyEffects.Active(p)) yield return p;
     }
 
     /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>

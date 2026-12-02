@@ -185,6 +185,23 @@
 | `OpenWinter.GrappleState` | 生物 | 0 擒抱不归引擎管（经典规则、`OW_PRC_MANEUVERS`、`fork_maneuver` 没有 Grapple 列），1 没在擒抱，2 擒抱中，3 压制着别人，4 被压制 |
 | `OpenWinter.ProvokeAoO` | 生物 | 打借机的数量（0 没人或旧引擎），−1 经典规则，−2 不是生物（见下） |
 | `OpenWinter.FeatLevel` | 生物、专长 | `fork_featlevel` 算给这个专长的职业等级合计（见下） |
+| `OpenWinter.SkillRankFor` | 生物、技能、用途 | 为这个用途做检定时的技能级数（见下「技能检定的用途」），−1 不能用这个技能 |
+| `OpenWinter.Bury` | 生物、种类、磅数 | 把生物埋进雪（0）或碎石（1）下（见下「埋住」），1 成功，0 不能埋 |
+| `OpenWinter.DigOut` | 挖的人、被埋的、有没有工具 | 挖一分钟，回还压着的磅数，0 已挖出，−1 没被埋或挖不了 |
+| `OpenWinter.Carry` | 带者、被带者、秒数（0＝直到放下） | 把生物卷起带着走（见下「卷起带走」），1 成功，0 不能 |
+| `OpenWinter.CarryDrop` | 被带者 | 把它放下（挣脱了），1 成功，0 没人带它 |
+| `OpenWinter.Mount` | 骑手、坐骑 | 骑上坐骑（见下「坐骑」），1 骑上，0 经典规则，-1 不能，-2 坐骑不够大，-3 太远，-4 这区域不准骑，-5 脚本拦下 |
+| `OpenWinter.Dismount` | 骑手 | 下坐骑，1 下了，0 本来没骑 |
+| `OpenWinter.MountOf` | 骑手 | 它骑的生物，没有就 OBJECT_INVALID |
+| `OpenWinter.RiderOf` | 坐骑 | 骑它的生物，没有就 OBJECT_INVALID |
+| `OpenWinter.NegativeLevel` | 目标、等级数、强韧 DC、来源 | 给负向等级，24 游戏小时后每级强韧豁免，失败就永久失去一级（见下「负向等级 24 小时后的豁免」）；回给了几级，免疫或已死回 0 |
+| `OpenWinter.Encase` | 生物、硬度、壳的生命值、秒数（0＝直到打破） | 把生物包进壳里（见下「包进壳里」），1 成功，0 不能 |
+| `OpenWinter.EncaseBreak` | 生物 | 把壳打开，1 成功，0 本来就没壳 |
+| `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
+| `OpenWinter.SuppressItem` | 物品、秒数 | 压制物品的所有属性这么久（0＝马上恢复），1 成功，0 不是物品 |
+| `OpenWinter.Volley` | 射手、目标 1–4、箭数、1＝分开掷骰 | 多重射击（只在 PnP）：回命中的箭数；0 经典规则，−1 手上不是射击武器，−2 目标超过 30 尺，−3 没目标 |
+| `OpenWinter.MoveAttack` | 攻击者、目标、先去的位置、之后去的位置（区域无效＝略过那段） | 跳跃攻击／游走射击（只在 PnP）：排进一个整轮动作，1 已排入，0 经典规则，−1 没目标，−2 不能攻击 |
+| `OpenWinter.ThrowMelee` | 投掷者、目标 | 把主手的近战武器丢出去（只在 PnP）：1 命中，2 没中，0 经典规则，−1 手上不是近战武器，−2 超过 50 尺，−3 没目标 |
 | `OpenWinter.GrapplePartner` | 生物、序号（从 0） | 跟它擒抱的生物；压制它的或被它压制的排第一；超过个数回 OBJECT_INVALID |
 | `OpenWinter.NearestTree` | 位置、最远距离（米）、第几棵（1＝最近） | 树（`fork_trees` 列出外观的可放置物），没有＝OBJECT_INVALID。只认可放置物，图块集自带的树不算 |
 | `OpenWinter.TreesWithin` | 位置、半径（米） | 状态，再取棵数 |
@@ -661,6 +678,86 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 桌面规则（DMG p.224）：物品的伤害加成属性（含对阵营、对种族的）里有骰的（iprp_damagecost NumDice 大于 0，例如火焰 1d6）重击时只掷一次，不乘倍；固定数值的照样乘。经典规则照原版，每倍都再掷。职业放进武器的能力（fork_weaponability 表）也是物品属性，一样适用。
 
+### 倒地与起身
+
+桌面规则（PHB p.142、p.154、p.311）：倒地＝身上有击倒效果的期间。最后一个击倒效果结束时生物起身：花一个移动动作（记进本轮的动作经济），威胁它的敌人各打一次借机。生物变量 OW_STANDUP_COST 改花费、OW_STANDUP_NO_AOO 免借机。倒地时自己的近战攻击 −4，近战打它的 +4、远程打它的 −4；OW_PRONE_NO_PENALTY 免掉前两项。冲锋原本不能穿过困难地形（地形区域）与任何站着的生物，OW_CHARGE_THROUGH 可放行。经典规则照原版（倒地只有原版的 +4／−4，没有起身动作）。C#：`ForkProne`。
+
+攀爬、平衡检定：引擎没有这两项技能，也还没有攀爬／平衡的检定流程；要做时用下面的「用途」接口让效果只加在这类检定上。
+
+### 技能检定的用途
+
+技能加减效果（EffectSkillIncrease／EffectSkillDecrease，含全部技能）用 TagEffect 标成 OW_VS:用途 后，平常的技能级数（GetSkillRank、引擎的一般检定）不算它；只有呼叫端带同一个用途时才算。`ow_inc` 的 OW_SkillRankFor(生物, 技能, 用途) 取这种级数；旧引擎回 0，脚本要改用 GetSkillRank。引擎目前带用途的地方：佯攻用「sense_motive」（佯攻者的唬骗、被佯攻者那边的察言观色都算标了这个用途的效果；察言观色那边看 skills.2da 标签 SenseMotive 那列（编号 206），没有那列就看全部技能或 OW_SENSE_MOTIVE_SKILL 指的那列）。例：思维隐匿＝唬骗 +10 标 OW_VS:sense_motive；分神术的察言观色 −4＝全部技能 −4 标 OW_VS:sense_motive。C#：`CreatureRules.SkillRank(w, c, skill, purpose)`、`CreatureRules.PurposeSkillBonus`。
+
+### 困惑
+
+桌面规则（PHB p.212）：困惑的生物（玩家也一样）每次心跳（约一轮）由引擎掷 d%，不跑 statescripts.2da 的脚本：01–10 攻击让它困惑的人（效果的创造者），11–20 照常行动（引擎不插手），21–50 胡言乱语（清掉动作、什么都不做），51–70 跑离让它困惑的人，71–100 攻击最近的生物。创造者不在同区域或已死时，01–10 与 51–70 改成攻击最近的生物。掷出的数留在 OW_CONFUSION_ROLL。没做的：被攻击时自动回打攻击者。经典规则照原版脚本（NW_G0_confuse）。C#：`ForkConfusion`。
+
+### 埋住
+
+桌面规则（SRD 雪崩、塌方；《霜烬》冰山术）：ow_inc 的 OW_Bury(生物, 种类, 磅数) 把生物埋住，它不能移动；每分钟（十轮）受 1d6 非致命伤害，昏迷后每分钟做 DC 15 体质检定，失败受 1d6 致命伤害；醒着时每分钟自动试一次 DC 25 力量检定爬出来。别人用 OW_DigOut(挖的人, 被埋的, 有没有工具) 挖：每次算挖一分钟，徒手清掉挖的人重载量（encumbrance.2da 的 Heavy，按力量）的五倍，有工具加倍，压着的磅数归零就放出来；时间由呼叫的脚本自己排。死亡、离开区域时解除。同一生物再埋一次取较重的磅数。经典规则：倒地一轮、减速一分钟，不算磅数。C#：`ForkBury`。
+
+### 卷起带走
+
+旋风、漩涡这类（MM 3.5 气元素、水元素）：ow_inc 的 OW_Carry(带者, 被带者, 秒数) 让被带者每帧都待在带者身旁（几个就围一圈），自己不能移动，但照样能被攻击。带者每轮为每个被带者跑一次 OW_CARRY_SCRIPT（伤害、反射豁免挣脱都写在脚本里，挣脱就调 OW_CarryDrop）。带者死亡、换区域、时间到、定身效果被拿掉时放下；被带者不能再带别人。存档不保留：读档后各自站在原地。两种规则都一样。C#：`ForkCarrySystem`（`Carry`、`Drop`、`CarrierOf`、`CarriedBy`）。
+
+### 气势凶猛这类自动发动
+
+桌面规则（MM p.309「气势凶猛」：龙攻击、冲锋或从敌人头上飞过时自动生效）：fork_onattack.2da 的列，或生物自己的本地字符串 OW_ONATTACK_SCRIPT（配 OW_ONATTACK_WHEN 位元，0＝全部；OW_ONATTACK_COOLDOWN 秒，0＝一轮），在它对敌人挥出每一击（含借机攻击）、开始冲锋、或飞行高度 1 米以上时身体正下方有敌人（每半秒查一次）时，以它为 OBJECT_SELF 跑脚本。同一列冷却内不再发动（默认一轮一次，三种情况共用）。脚本跑的时候它的本地物件 OW_ONATTACK_TARGET＝那个敌人，本地整数 OW_ONATTACK_EVENT＝1 攻击／2 冲锋／4 飞越。范围、意志豁免、24 小时免疫、对同类无效都由脚本自己做。经典规则不自动发动（照旧主动使用）。C#：`ForkOnAttackSystem`（`Trigger`）。
+
+### 坐骑
+
+坐骑是独立的生物（第一阶段：只做规则，外观先不变）。桌面规则（PHB p.80「骑术」、p.157「骑乘战斗」）：ow_inc 的 OW_Mount(骑手, 坐骑) 让骑手骑上体型至少大一级、就在身旁（5 尺内）的生物，花一个移动动作。骑着时坐骑每帧都站在骑手脚下、朝同一方向，过区域转换也跟着走；骑手的陆地速度换成坐骑的。坐骑保有自己的生命值、攻击和回合。OW_Dismount 下来时骑手站到坐骑旁边；骑手或坐骑死亡、被摧毁也会下来。两边用本地字符串 OW_MOUNT／OW_RIDER 记着对方的 UUID，存档读档后照样骑着。事件 OW_ON_MOUNT_BEFORE（可拦）／_AFTER、OW_ON_DISMOUNT_BEFORE／_AFTER，都带 MOUNT；下马的 REASON：0 脚本、1 有人死了、2 被摧毁或不见了。区域本地整数 OW_NO_MOUNTING＝1 时不准骑（室内、洞穴）。经典规则（x3_inc_horse）这一阶段先回 0。C#：`ForkMountSystem`（`Mount`、`Dismount`、`MountOf`、`RiderOf`）。
+
+### 一次性斩击
+
+异能、法术给的一次斩击（《Complete Psionic》位面化身、至高荣耀；编号 211）：攻击者的本地整数 OW_SMITE_ONCE＝加的伤害，OW_SMITE_ALIGN＝对哪种阵营（ALIGNMENT_GOOD 4、ALIGNMENT_EVIL 5、ALIGNMENT_LAWFUL 2、ALIGNMENT_CHAOTIC 3、ALIGNMENT_NEUTRAL 1；0＝不限）。它的下一击（近战、远程都算）就用掉，中不中都一样；对象阵营不对也白白用掉（PHB p.44 斩击的规矩）。打中阵营相符的对象时，伤害加进武器那种伤害，重击照倍数乘，战斗讯息多一条「Smite」。只在桌面规则；经典规则不加也不清。异能结束时脚本自己删这两个变量。C#：`CombatSystem.SmiteOnceLocal`、`CombatSystem.OfAlignment`。
+
+### 被攻击前的守护
+
+桌面规则下，攻击骰之前先看目标身上的守护（编号 213）：
+- 目标本地整数 OW_WARD_SUMMONED＝阵营（ALIGNMENT_EVIL 5 等）：那种阵营的召唤生物碰不到它，用天生武器或空手的近战攻击直接失败（PHB p.266 防护邪恶第三项）。拿武器、远程攻击不受影响。
+- 目标本地整数 OW_WARD_NAUSEA_DC＞0：阵营符合 OW_WARD_NAUSEA_ALIGN（0＝邪恶）的攻击者先做强韧豁免，失败就反胃 1d4 轮，这一击也落空（《Complete Psionic》至高荣耀）。反胃是带标签 OW_NAUSEATED 的 EFFECT_TYPE_DAZED；反胃期间不再重复豁免。
+- 事件 OW_ON_ATTACKED_BEFORE／_AFTER：OBJECT_SELF＝被攻击的目标，带 ATTACKER；在 _BEFORE 用 `SkipEvent` 就让这一击失败。
+
+被挡下的攻击战斗讯息是「Warded」或「Nauseated」。给守护的脚本自己设、到期自己删这些变量。经典规则都不管。C#：`CombatSystem.Warded`（私有，在 `Resolve` 里）。
+
+### 负向等级 24 小时后的豁免
+
+ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216；DMG p.293「能量吸取与负向等级」，XPH p.167 碎魂）给目标超自然的 EFFECT_TYPE_NEGATIVELEVEL，标签 `OW_NEGLEVEL:<到期游戏小时>:<DC>`，存档读档都留着。24 个游戏小时后（每 3 秒查一次，休息跳时间也算），每一级各做一次强韧豁免：负向等级都会消失，每失败一次就永久失去一级。有经验值和升级纪录的角色：经验值降到下一级的中间（掉下的那一级照常降级）；没有升级纪录的生物：最后一个职业降一级，减掉一个生命骰份量的生命值。只有 1 级、降不了的，那一级留成永久负向等级（不带标签）。DC 0＝时间到就消失，不用豁免。到期前被复原术移除就全没了。负向等级达到总等级时照旧死亡。两种规则都有。回实际给了几级（免疫、已死回 0）。C#：`ForkNegativeLevelSystem`（`Give`、`Pending`、`SaveDue`）。
+
+
+### 包进壳里
+
+星质茧（XPH p.94）这类：ow_inc 的 OW_Encase(生物, 硬度, 生命值, 秒数) 把生物包进壳里。壳在的时候，打这个生物的所有伤害（武器、法术、脚本的 ApplyEffect 伤害都算）都打在壳上：每次先减硬度，剩下的扣壳的生命值，扣到 0 壳就破、生物出来，那一下多出来的伤害不算。里面的生物不能移动，只能做纯精神的动作：灵能异能、类法术能力、没有语言和姿势成分的法术（无声法术＋静止法术可以），不能用物品；不行时玩家收到「你被包在茧里，做不到这件事。」。没做的：伤害以外的效果（定身、状态）照样落在生物身上；攻击掷骰仍对生物的 AC。两种规则都一样。C#：`ForkEncase`。
+
+### 特殊擒抱动作
+
+夺心魔吸脑（MM p.187）这类只在擒抱里才能做的动作：模组在 fork_grappleaction.2da 列出来，脚本（AI、玩家的选单）用 ow_inc 的 OW_GrappleAction(抓的人, Label) 叫。引擎检查：在擒抱里、专长、要不要先压制、附着的肢体数（OW_GRAPPLE_LIMBS，几根触手黏上由生物自己的脚本记），然后发 OW_ON_GRAPPLE_ACTION_BEFORE 事件（订阅者可拦：心灵屏障之类），记下花掉的动作，跑那一列的脚本（伤害、死亡由脚本自己做），最后发 _AFTER。经典规则没有桌面擒抱，回 0。C#：`CombatSystem.GrappleAction`。
+
+### 压制物品属性
+
+解除魔法、解除灵能对物品（PHB p.223、XPH p.92：1d4 轮）：ow_inc 的 OW_SuppressItem(物品, 秒数)。期间这件物品的属性全部不算：穿戴者的加值、免疫、武器的强化、命中效果、伤害属性、护甲的命中施法都停；时间到自动恢复，存档保留。0 秒＝马上恢复；重复压制取较长的。没做的：物品价值、鉴定显示仍照原属性；脱下再穿上到下一次检查（最多一秒）之间属性会短暂生效。两种规则都一样。C#：`ForkItemSuppression`。
+
+### 多重射击
+
+多重射击（PHB p.97）：ow_inc 的 OW_Volley(射手, 目标1, 箭数, 分开, 目标2–4)。一个标准动作射 2 支箭（基本攻击 +11 三支、+16 四支，箭数超过就压到上限），目标都要在 30 尺内；一次攻击检定 −4，每多一支再 −2；精准伤害（偷袭、死亡攻击）和重击只算第一支。分开＝强化多重射击（XPH p.47）：箭轮流射给各目标，每支自己掷骰、都算精准伤害。每支箭照样耗弹药。谁能用（专长、fork_maneuver）由叫的脚本决定，引擎只照上面算。经典规则不发这些专长，回 0。C#：`CombatSystem.Volley`。
+
+### 跳跃攻击与游走射击
+
+跳跃攻击、游走射击（PHB p.100）：ow_inc 的 OW_MoveAttack(攻击者, 目标, 先去的位置, 之后去的位置)，不要的那段给 GetLocation(OBJECT_INVALID)。排进一个整轮动作：先走到第一个位置，近战武器再走到目标身边，打一下（这一轮的其他攻击作废），再走到第二个位置；全程不超过速度，走满就停在原地。近战时，打完离开目标触及范围不引它的借机攻击（OW_SPRING_FROM）；射击武器只是让「移动—射击—移动」合法，离开别人的触及照样引借机。谁能用由叫的脚本决定。经典规则的跳跃攻击仍是原本的专长，回 0。C#：`CombatSystem.MoveAttack`、`ForkMoveAttackAction`。
+
+### 被破坏物品的残骸
+
+破坏武器（PHB p.158）把物品打到 0 生命值时原本直接消失。物品设了 OW_KEEP_REMAINS＝1 就留下残骸（完美战力 p.50：剑圣的独门兵器可以从残骸修复、重新浸透不用再付经验）：同一件物品、属性与 UUID 都在，标 OW_ITEM_RUINED＝1，从身上卸下、不能装备；用原本的修理（工艺检定、价格五分之一）修好后恢复。每次破坏前先跑模组字串 OW_ON_ITEM_DESTROYED 指的脚本（OBJECT_SELF＝物品），职业脚本可以在这里记下要接回的力量。一叠里的一件照旧只少一件。经典规则没有破坏武器，不受影响。C#：`ForkSunder.Damage`、`ForkSunder.Ruined`。
+
+### 虚体、幽冥、投掷与返回
+
+虚体生物（MM p.310）：生物整数 OW_INCORPOREAL＝1，或外观表 `appearance` 的 ForkIncorporeal 栏＝1。不是虚体的攻击者用武器打它：非魔法武器（没有强化加值；射击时弓或箭有强化都算魔法）直接穿过，魔法武器一半机会落空（命中后掷 d100，50 以下算穿过）；幽冥武器（物品整数 OW_GHOST_TOUCH＝1）照常命中。虚体打虚体照常。没做的：法术与其他伤害来源的 50%、虚体无视护甲与天生护甲、穿墙。
+
+投掷近战武器（PHB p.113 临时武器）：ow_inc 的 OW_ThrowMelee(投掷者, 目标)，一个标准动作，射程增量 10 尺、最远五个，−4；武器有投掷能力（OW_THROWING＝1，DMG p.226）就不扣。用敏捷算攻击、力量算伤害，照一般投掷。丢出去的武器落在目标脚边，有返回能力（OW_RETURNING＝1）就回到手上。返回的一般投掷武器（匕首、飞斧）也不会用掉；简化处理：直接留在手上，没照书上「下一轮开始前才回来」。
+
+跳舞（DMG p.225，脱手自己攻击 4 轮）还没做。以上只在 PnP；经典规则原版没有这些，不受影响。C#：`ForkIncorporeal`、`CombatSystem.ThrowMelee`、`CombatSystem.Returns`。
+
 ## 原版接口的补充
 
 原版就有、以前在 OpenWinter 没有作用的接口。沿用原版名字，不加 ApiLevel。
@@ -752,8 +849,30 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_FEINT_BONUS` | 整数：佯攻时加在自己唬骗上的加值（可负）。PnP 佯攻＝唬骗对抗目标的察言观色＋基本攻击加值；对非人形 −4、动物智力（1–2）−8，无智力（智力 0、构装、蠕虫、软泥、或 `OW_MINDLESS`）不能佯攻；成功写 `OW_FEINT_BY` |
 | `OW_FEINT_TAKE10` | 整数：1＝佯攻固定取 10 |
 | `OW_FEINT_COST` | 整数：佯攻花的动作（`TurnEconomy`：1 标准、2 移动、3 迅捷、5 自由），盖过默认（标准；有 fork_maneuver 的 ImprovedFeint 专长为移动） |
-| `OW_SENSE_MOTIVE` | 整数：察言观色加减值。引擎没有察言观色技能：被佯攻者掷 d20＋基本攻击加值＋感知调整值＋这个值（＋模块整数 `OW_SENSE_MOTIVE_SKILL` 指的 skills.2da 列的级数，有设才算） |
-| `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（加它的级数）；没设就不加 |
+| `OW_SENSE_MOTIVE` | 整数：察言观色加减值。被佯攻者掷 d20＋基本攻击加值＋察言观色＋这个值。察言观色＝skills.2da 标签 `SenseMotive` 那列的技能级数（含感知、技能效果；桌面规则，编号 206）；模块没有那列：感知调整值＋模块整数 `OW_SENSE_MOTIVE_SKILL` 指的列的级数（有设才算） |
+| `OW_VS` | 效果标签前缀：技能加减效果的标签写成 OW_VS:用途（多个用逗号隔开，不分大小写）时，平常的技能级数不算它，只有带同一用途的检定才算（见下「技能检定的用途」） |
+| `OW_STANDUP_COST` | 生物整数：PnP 下倒地后起身花的动作，用 TurnEconomy 的编号（0 或没设＝移动动作，5＝自由动作，3＝迅捷） |
+| `OW_STANDUP_NO_AOO` | 生物整数：1＝PnP 下起身不引发借机攻击（速起之类） |
+| `OW_PRONE_NO_PENALTY` | 生物整数：1＝PnP 下倒地不受罚：自己的近战攻击不 −4，近战打它的也不 +4（远程打它的 −4 照算） |
+| `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
+| `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
+| `OW_NO_DEX_AC` | 效果标签：效果在身上期间，生物对所有人失去敏捷对 AC 的加值（雪盲、目盲之类）；直觉闪避也保不住。两种规则都算。引擎代码可往 `ForkDeniedDex.Hooks` 加自己的判断（例如按自己的标签） |
+| `OW_BURIED` | 效果标签：PnP 下把被埋的生物定在原地的效果；经典下是倒地与减速的效果（见下「埋住」） |
+| `OW_BURIED_KIND` | 生物整数：埋住它的东西，0 雪、1 碎石（其他数字由呼叫者自定） |
+| `OW_BURIED_LEFT` | 生物整数：还压在它身上的磅数，0 或没有＝没被埋 |
+| `OW_CARRIED_BY` | 效果标签：被带者身上定住它的效果（每轮续一次，读档后自然消失；拿掉它就等于放下） |
+| `OW_CARRIER` | 生物物件：被带者的带者 |
+| `OW_MOUNT` | 生物字符串：它骑着的坐骑的 UUID（引擎写，别自己改） |
+| `OW_RIDER` | 生物字符串：骑着它的骑手的 UUID（引擎写，别自己改） |
+| `OW_NO_MOUNTING` | 区域整数 1：这里不准骑坐骑 |
+| `OW_CARRY_SCRIPT` | 生物字符串：带者每轮为它带着的每个生物跑一次的脚本（OBJECT_SELF＝带者） |
+| `OW_CARRYING` | 生物物件：上面那个脚本跑的时候，带者身上记着这次轮到的被带者 |
+| `OW_ENCASED` | 效果标签：把被包住的生物定在壳里的效果（时间到就消失，壳也跟着没了） |
+| `OW_ENCASE_HP` | 生物整数：壳剩下的生命值 |
+| `OW_ENCASE_HARDNESS` | 生物整数：壳的硬度 |
+| `OW_GRAPPLE_ACTION_HELD` | 特殊擒抱动作的脚本跑的时候，抓的人身上的本地物件：被抓的那个 |
+| `OW_GRAPPLE_LIMBS` | 生物整数：现在附着在对手身上的肢体数（夺心魔的触手），生物自己的脚本记，fork_grappleaction 的 Limbs 看它 |
+| `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（感知调整值＋它的级数）；有设就盖过标签 `SenseMotive` 那列，给旧模块用 |
 | `OW_MINDLESS` | 整数：1＝无智力（不能被佯攻） |
 | `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击） |
 | `OW_ONHURT_SCRIPT` | 字符串：这个生物被攻击打出伤害时跑这个脚本。OBJECT_SELF＝受伤者，`GetLastDamager()`＝攻击者。照专长挂的用 `fork_onhurt` |
@@ -761,7 +880,33 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `OW_SHOT_RULES_OFF` | 模块：1＝不算「射进近战 −4」与掩蔽（射程增量照旧） |
 | `OW_SHOT_RANGE` | 射手、武器或弹药：射程增量的百分比（200＝距离武器；跟专长的倍数相加：1.5 倍加 2 倍＝2.5 倍） |
 | `OW_SHOT_NO_MELEE` `OW_SHOT_NO_COVER` `OW_SHOT_NO_CONCEAL` | 射手、武器或弹药：1＝射进近战不 −4／无视掩蔽（完全掩蔽除外）／无视未达完全的隐蔽 |
+| `OW_SHOT_PHASE` | 射手、武器或弹药：1＝相位射击（魂之弓相位箭，CPsi p.37），墙和门不算掩蔽（连完全掩蔽也穿过）；挡在中间的生物照样给软掩蔽。引擎的远程攻击本来就不看视线，所以这只改掩蔽；法术墙（区域效果）目前也不挡一般射击 |
+| `OW_SUPPRESSED_UNTIL` | 物品整数：属性被压制到哪个游戏时间（秒）；引擎自己设、到时自己清，存档保留 |
+| `OW_SPRING_FROM` | 生物物件：跳跃攻击后移开时，被打的那个；它不对这个生物做借机攻击。引擎在动作中设、结束清 |
+| `OW_KEEP_REMAINS` | 物品整数：1＝被破坏（物品生命值归零）时不消失，变成残骸（OW_ITEM_RUINED）。模组或职业脚本自己设（剑圣的独门兵器） |
+| `OW_ITEM_RUINED` | 物品整数：引擎设，1＝已成残骸：卸下、不能装备；属性与 UUID 原样留着。照原本的修理流程修好就清掉；脚本删掉这个变数也算修好 |
+| `OW_ON_ITEM_DESTROYED` | 模组字串：武器或盾牌被破坏时跑的脚本（OBJECT_SELF＝那件物品），在它消失或变成残骸之前；脚本可以自己处理（例如自己 DestroyObject 或设 OW_KEEP_REMAINS） |
+| `OW_INCORPOREAL` | 生物整数：1＝虚体（MM p.310），−1＝一律不是（不管外观表）。没设就看 `appearance` 的 ForkIncorporeal 栏 |
+| `OW_GHOST_TOUCH` | 物品整数：1＝幽冥武器（DMG p.225），打虚体照常命中；射击时弓或箭有都算 |
+| `OW_THROWING` | 物品整数：1＝投掷能力（DMG p.226），近战武器丢出去不受 −4 |
+| `OW_RETURNING` | 物品整数：1＝返回能力（DMG p.226），丢出去会回到手上；一般投掷武器（匕首、飞斧）也不会用掉 |
+| `OW_ONATTACK_SCRIPT` | 生物字符串：攻击、冲锋、飞越敌人时自动跑的脚本（见「气势凶猛这类自动发动」） |
+| `OW_ONATTACK_WHEN` | 生物整数：OW_ONATTACK_SCRIPT 在哪些情况跑，位元 1 攻击、2 冲锋、4 飞越；0＝全部 |
+| `OW_ONATTACK_COOLDOWN` | 生物整数：OW_ONATTACK_SCRIPT 的冷却秒数；0＝一轮 |
+| `OW_ONATTACK_TARGET` | 生物物件：自动发动的脚本跑的时候，触发它的那个敌人（引擎设、跑完就清） |
+| `OW_ONATTACK_EVENT` | 生物整数：自动发动的脚本跑的时候是哪种情况，1 攻击、2 冲锋、4 飞越（引擎设、跑完就清） |
+| `OW_ON_MOUNT` | **事件**（不是变量）：`OW_ON_MOUNT_BEFORE` 在骑上之前（OBJECT_SELF＝骑手，MOUNT），`SkipEvent` 就不骑（回 -5）；`OW_ON_MOUNT_AFTER` 在骑上之后 |
+| `OW_ON_DISMOUNT` | **事件**（不是变量）：`OW_ON_DISMOUNT_BEFORE`／`_AFTER` 在下坐骑之后（MOUNT、REASON：0 脚本、1 死亡、2 被摧毁或不见） |
+| `OW_SMITE_ONCE` | 生物整数：下一击一次性斩击加的伤害（编号 211，见「一次性斩击」）；打完就清 |
+| `OW_SMITE_ALIGN` | 生物整数：一次性斩击对哪种阵营（ALIGNMENT_*；0＝不限） |
+| `OW_WARD_SUMMONED` | 生物整数：这个阵营（ALIGNMENT_*）的召唤生物用天生武器碰不到它（防护邪恶第三项，编号 213，见「被攻击前的守护」）；0＝没有 |
+| `OW_WARD_NAUSEA_DC` | 生物整数：攻击它的某阵营生物要过的强韧 DC，失败反胃 1d4 轮（至高荣耀）；0＝没有 |
+| `OW_WARD_NAUSEA_ALIGN` | 生物整数：哪种阵营的攻击者要做反胃豁免（ALIGNMENT_*；0＝邪恶） |
+| `OW_NAUSEATED` | **效果标签**：守护给的反胃（EFFECT_TYPE_DAZED）；带着它就不再做反胃豁免 |
+| `OW_ON_ATTACKED` | **事件**（不是变量）：`OW_ON_ATTACKED_BEFORE` 在桌面规则下攻击骰之前（OBJECT_SELF＝被攻击的目标，ATTACKER），`SkipEvent` 就让这一击失败；`OW_ON_ATTACKED_AFTER` 随后 |
+| `OW_NEGLEVEL` | **效果标签**：`OW_NEGLEVEL:<到期游戏小时>:<DC>`，OW_NegativeLevel 给的负向等级，24 游戏小时后豁免（编号 216，见「负向等级 24 小时后的豁免」） |
 | `OW_ON_GRAPPLE_BEGIN` | **事件**（不是变量）：`OW_ON_GRAPPLE_BEGIN_BEFORE` 在擒抱检定赢了、真正抓住之前，`SkipEvent` 就不成立（当作检定失败）；`OW_ON_GRAPPLE_BEGIN_AFTER` 在抓住之后 |
+| `OW_ON_GRAPPLE_ACTION` | **事件**（不是变量）：`OW_ON_GRAPPLE_ACTION_BEFORE` 在特殊擒抱动作之前（ACTION、HOLDER、HELD），`SkipEvent` 就不做（心灵屏障、混沌盾的意志豁免）；`OW_ON_GRAPPLE_ACTION_AFTER` 在脚本跑完之后 |
 | `OW_ON_GRAPPLE_END` | **事件**：两个生物之间的擒抱结束。`REASON`＝`escape` 挣脱、`release` 放开、`apart` 被分开、`dead` 一方死亡或消失。HOLDER 是离开的那一方 |
 | `OW_ON_GRAPPLE_PIN` | **事件**：HOLDER 压制了 HELD |
 | `OW_ON_GRAPPLE_ESCAPE` | **事件**：HELD 靠自己的检定挣脱 HOLDER；`PIN_ONLY` 1＝只挣开压制、仍在擒抱中 |
@@ -1009,7 +1154,7 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 `OW_PNP_OFF`（模块：关掉的 PnP 子规则，World.PnpRules.cs） `OW_SPK_F_`（生物：自发施法者换掉的法术 `OW_SPK_F_<职业>_<法术>`=1，Rules/SpontaneousLearning.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
 `OW_Barred1` `OW_Barred2` `OW_AgePhys` `OW_AgeMent` `OW_AgeVer`（角色档：年龄已带来的身体、心智阶段 0–3，与年龄是否已按年龄规则选定；ForkAging.cs） `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_GreatAbility`（升级记录条目：该级的超凡属性专长已计入属性） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_DECIPHER_RANKS_` `OW_DISG_APP` `OW_DISG_BODY` `OW_DISG_CHECK` `OW_DISG_COLORS` `OW_DISG_GENDER` `OW_DISG_MODEL`
-`OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS`
+`OW_DISG_ON` `OW_DISG_PHENO` `OW_DISG_TAIL` `OW_DISG_WINGS` `OW_BURIED_AREA`（被埋时所在区域）
 `OW_DRY_CHECK` `OW_DRY_COUNT` `OW_DRY_ROUND` `OW_SEA_AT` `OW_SOAK_AT` `OW_WET_AT` `OW_NATURAL_STR`
 `OW_AIR_COUNT` `OW_AIR_ROUND` `OW_SWIM_BREATH` `OW_SWIM_DROWN` `OW_SWIM_OK` `OW_SWIM_ROUND` `OW_SWIM_UNDER`
 `OW_ExpertiseStep` `OW_PowerAttackStep` `OW_FullRoundActionUsed` `OW_ImmediateActionUsed` `OW_MoveActionUsed`
@@ -1103,6 +1248,8 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `fork_stable` | Race Feat Appearance Bonus Overrun | 特别稳固的种族或专长（抵抗绊摔、冲撞、冲越）；Overrun 0＝对冲越不算（矮人）；Appearance＝四足的外形（熊、猫、狼、马、蜘蛛、龙等），四足种族（半人马、狮人、蛛化精灵、半羊人）用 Race |
 | `fork_bodymod` | Feat Race Class Level Appearance Spell Local Moves Side Bonus Ability Size Each EachLocal | 种族、专长、职业等级、外形、法术、局部变数给对抗检定的加值（PnP）。Feat／Race／Class＋Level／Appearance／Spell 填了的都要符合；Local＝生物身上不为 0 的局部整数。Moves＝字母 g 擒抱 b 冲撞 o 冲越 t 绊摔 d 卸除；Side 0 双方、1 发动、2 抵抗；Bonus（有 Local 而 Bonus 空＝用变数的值）；Ability 0–5＝再加该属性调整值；Size＝体型当成大几级（强壮体格），也算进「对手太大」的上限 Each × 生物变量 EachLocal 的值再加上去（塑魂每点精魄的加值）。 |
 | `fork_charge` | Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group EachAttack EachFlat EachLocal | 冲锋的额外内容（PnP）。Attack＝+2 之外再加的攻击；AC＝−2 之外再扣的 AC；Dice（如 2d6）与 Flat＝冲锋第一击的额外伤害；Powerful＝强力冲锋（按体型 中 1d8／大 2d6／超大 3d6／巨 4d6／超巨 6d6，每多一列算大一级）；Pounce 1＝冲锋后整轮攻击、2＝两手各一击且没有 +2；Need 1＝目标失去敏捷加值、2＝只拿轻型武器、3＝轻型武器且副手没武器、4＝徒手；Npc 1＝没人操控的生物开打先冲锋；Group 相同的列只算第一列 EachAttack、EachFlat × 生物变量 EachLocal 的值加到攻击与伤害（钴蓝冲锋）。 |
+| `fork_onattack` | Feat Race Script When Cooldown | 攻击、冲锋、飞过敌人头上时自动发动的能力（龙的气势凶猛，MM p.309；编号 207）：Feat／Race＝谁有（空＝不限）；Script＝跑在该生物身上；When＝位元 1 攻击、2 冲锋、4 飞过敌人头上（空＝三种都算）；Cooldown＝同一生物这一列再次发动前的秒数（空＝一轮）。见「气势凶猛这类自动发动」。可没有这张表 |
+| `fork_grappleaction` | Label Name Feat Script NeedsPin Limbs Action | 模组列出的特殊擒抱动作（夺心魔的吸脑，MM p.187），脚本用 OW_GrappleAction(抓的人, Label) 叫：Name＝dialog.tlk 字串（给选单用）；Feat＝抓的人要有这个专长（没填谁都行）；Script＝跑在抓的人身上，被抓的在它的本地物件 OW_GRAPPLE_ACTION_HELD；NeedsPin 1＝要先压制住对方；Limbs＝抓的人的 OW_GRAPPLE_LIMBS 至少要这么多；Action＝花掉什么动作（TurnEconomy 编号，没填＝标准动作）。只在桌面擒抱有用。可没有这张表 |
 | `fork_defend` | Class MinLevel | 防御式战斗与全力防御加上等级的职业 |
 | `fork_detect` | Tileset Thickness | 该地块集多厚的墙（米）挡住侦测类法术；没列＝0.3 |
 | `fork_feataction` | Feat Sub Cost Local LocalCost LocalFeat PerRound | 使用专长花什么动作（只在 PnP 读）。Sub＝子选项（`****`＝专长本身，或没有自己那一行的子选项）；Cost＝Standard、Move、Swift、Immediate、Free、FullRound；Local、LocalCost 可不填：使用者身上这个整数变量不为 0 时改用 LocalCost（按下去那一刻读，在专长脚本跑之前）。LocalFeat 可不填：使用者有这个专长（专长编号）时也改用 LocalCost，不看变量。PerRound 可不填：Free、Swift、Immediate 时每轮最多用几次（`****`＝不限），用满了就拒绝、不扣次数，新一轮重算（计数在使用者变量 OW_FEAT_ROUND_＋专长编号）。Free、Swift、Immediate 的专长不排队、不打断正在做的事：先记掉本轮的动作再当场生效（附带的法术瞬发、不走近目标），玩家点、快捷栏、`ActionUseFeat` 都一样；本轮那种动作已用掉就拒绝，不扣次数；回合制里别人的回合只有 Immediate 能用。其余消耗照旧排队，开始时记那种动作。近战攻击类专长不受这张表影响。脚本里不要再自己记 OW_SwiftActionUsed 等，否则会算两次 |
@@ -1133,7 +1280,7 @@ PnP 才有（经典规则拒绝）。玩家在模式列切换「Run」（开了�
 | `fork_dom_pnp` `fork_dom_30` | Domain Level SpellID | 桌面规则下领域在各环给的法术与 domains.2da 不同的地方（Domain＝domains.2da 行号或 Label；Level 1–9；SpellID `****`＝该环没有领域法术）；3.0 表在 `OW_RULES_30` 时先看 |
 | `fork_prcsw_pnp` | Switch PnP Rules30 | 桌面规则下 PRC 模组开关读成的值（Rules30 `****`＝同 PnP；PnP `****`＝不管） |
 
-原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。
+原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkIncorporeal（`appearance` 的栏，1＝虚体）、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。
 
 ## 引擎代码接口（C#）
 

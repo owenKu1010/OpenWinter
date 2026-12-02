@@ -11,10 +11,12 @@ public sealed partial class CombatSystem
     /// </summary>
     bool ConsumeAmmo(AttackContext a)
     {
-        if (Creature is not { } r || a.Weapon == null) return true;
+        if (Creature is not { } r || a.Weapon == null || a.NoAmmo) return true;
         var c = a.Attacker;
         if (a.Thrown)
         {
+            // A returning weapon flies back to the hand (DMG p.226; tabletop only).
+            if (Returns(a.Weapon)) return true;
             UseOne(c, a.Weapon, EquipSlot.Index(EquipSlot.RightHand));
             return true;
         }

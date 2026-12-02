@@ -1,0 +1,150 @@
+using System.Numerics;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// Riding a mount that stays a creature of its own (request 56, stage 1: the rules; the look is left as it is). Tabletop
+/// rules (PHB p.80 "Ride", p.157 "Mounted Combat"): a creature mounts one at least a size larger than itself that is next
+/// to it (a move action); while it rides, the mount stands under it every frame and the rider moves at the mount's land
+/// speed. The mount keeps its own hit points, attacks and turn. The rider gets off when <see cref="Dismount"/> is called,
+/// when either of them dies or is destroyed; through an area transition the mount goes along. The pair is kept in the rider's local
+/// string <see cref="MountLocal"/> and the mount's local string <see cref="RiderLocal"/> (each other's UUID), so it
+/// survives a saved game. Under classic rules (x3_inc_horse) these functions do nothing for now.
+/// </summary>
+public sealed class ForkMountSystem : IWorldSystem
+{
+    /// <summary>Rider's local string: the UUID of the creature it rides.</summary>
+    public const string MountLocal = "OW_MOUNT";
+    /// <summary>Mount's local string: the UUID of the creature riding it.</summary>
+    public const string RiderLocal = "OW_RIDER";
+    /// <summary>Area local int 1: nobody may mount here (indoors, a cave).</summary>
+    public const string NoMountingLocal = "OW_NO_MOUNTING";
+    public const string MountEvent = "OW_ON_MOUNT", DismountEvent = "OW_ON_DISMOUNT";
+    public const int OldRules = 0, Mounted = 1, CantMount = -1, TooSmall = -2, TooFar = -3, NotHere = -4, Refused = -5;
+    public const int ReasonScript = 0, ReasonDeath = 1, ReasonApart = 2;
+    const float ReachMetres = 5 * CreatureRules.FeetToMeters;
+    const float RescanSeconds = 1f;
+
+    readonly World _world;
+    readonly Dictionary<uint, uint> _mountOf = new();   // rider -> mount
+    float _rescan;
+
+    public ForkMountSystem(World world) { _world = world; }
+    public int Order => 57;
+
+    public Creature? MountOf(Creature rider) => _mountOf.TryGetValue(rider.Id, out var m) ? _world.Get<Creature>(m) : null;
+
+    public Creature? RiderOf(Creature mount)
+    {
+        foreach (var (rider, m) in _mountOf)
+            if (m == mount.Id) return _world.Get<Creature>(rider);
+        return null;
+    }
+
+    bool Busy(Creature c) => _mountOf.ContainsKey(c.Id) || _mountOf.ContainsValue(c.Id);
+
+    /// <summary>
+    /// <paramref name="rider"/> gets on <paramref name="mount"/>. 1 mounted, 0 classic rules, -1 it can't (dead, the same
+    /// creature, either already riding or ridden, different areas), -2 the mount isn't at least a size larger, -3 not next
+    /// to it, -4 the area forbids it (<see cref="NoMountingLocal"/>), -5 an OW_ON_MOUNT_BEFORE script skipped it.
+    /// </summary>
+    public int Mount(Creature rider, Creature mount)
+    {
+        if (!ForkClassRules.Pnp(_world)) return OldRules;
+        if (rider == mount || rider.IsDead || mount.IsDead || rider.IsDestroyed || mount.IsDestroyed || rider.Area == null
+            || rider.Area != mount.Area || Busy(rider) || Busy(mount)) return CantMount;
+        if (CreatureRules.CreatureSize(_world, mount) <= CreatureRules.CreatureSize(_world, rider)) return TooSmall;
+        if (rider.Area.Locals.Ints.GetValueOrDefault(NoMountingLocal) != 0) return NotHere;
+        float reach = ReachMetres + 0.15f * (Math.Max(1, rider.Size) + Math.Max(1, mount.Size));
+        if (Vector2.Distance(new(rider.Position.X, rider.Position.Y), new(mount.Position.X, mount.Position.Y)) > reach) return TooFar;
+        var ev = Nwnx.NwnxEvent.Begin(_world, MountEvent, rider)?.AddObject("MOUNT", mount.Id);
+        if (ev != null && !ev.Before()) return Refused;
+        TurnEconomy.Note(_world, rider, TurnEconomy.Move);
+        Link(rider, mount);
+        Place(rider, mount);
+        ev?.After();
+        return Mounted;
+    }
+
+    /// <summary>The rider gets off and stands beside its mount. False when it wasn't riding.</summary>
+    public bool Dismount(Creature rider) => Dismount(rider, ReasonScript);
+
+    bool Dismount(Creature rider, int reason)
+    {
+        if (!_mountOf.Remove(rider.Id, out var mountId)) return false;
+        var mount = _world.Get<Creature>(mountId);
+        rider.Locals.Strings.Remove(MountLocal);
+        mount?.Locals.Strings.Remove(RiderLocal);
+        if (mount is { Area: not null } && mount.Area == rider.Area && !rider.IsDestroyed)
+        {
+            float angle = mount.Facing + MathF.PI / 2;
+            rider.Position = mount.Position + new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0) * (0.15f * (Math.Max(1, rider.Size) + Math.Max(1, mount.Size)));
+            mount.Area.CreatureGrid.Update(rider);
+            _world.MarkChanged(rider);
+        }
+        var ev = Nwnx.NwnxEvent.Begin(_world, DismountEvent, rider)?.AddObject("MOUNT", mountId).Add("REASON", reason.ToString());
+        ev?.Before();
+        ev?.After();
+        return true;
+    }
+
+    void Link(Creature rider, Creature mount)
+    {
+        var p = _world.System<PersistenceSystem>();
+        _mountOf[rider.Id] = mount.Id;
+        rider.Locals.Strings[MountLocal] = p.GetUuid(mount);
+        mount.Locals.Strings[RiderLocal] = p.GetUuid(rider);
+    }
+
+    /// <summary>The mount stands where its rider is, facing the same way.</summary>
+    void Place(Creature rider, Creature mount)
+    {
+        if (rider.Area == null) return;
+        if (mount.Area != rider.Area)
+        {
+            _world.AddToArea(mount, rider.Area, rider.Position, rider.Facing, true);
+            return;
+        }
+        if (Vector3.DistanceSquared(mount.Position, rider.Position) < 0.0001f && mount.Facing == rider.Facing) return;
+        mount.Position = rider.Position;
+        mount.Facing = rider.Facing;
+        rider.Area.CreatureGrid.Update(mount);
+        _world.MarkChanged(mount);
+    }
+
+    /// <summary>After a saved game is loaded the pairs are found again from the locals.</summary>
+    void Rescan()
+    {
+        var p = _world.System<PersistenceSystem>();
+        foreach (var o in _world.AllObjects.ToList())
+        {
+            if (o is not Creature rider || rider.IsDestroyed || _mountOf.ContainsKey(rider.Id)) continue;
+            if (rider.Locals.Strings.GetValueOrDefault(MountLocal) is not { Length: > 0 } uuid) continue;
+            if (p.ByUuid(uuid) is Creature mount && !mount.IsDestroyed && !_mountOf.ContainsValue(mount.Id)) _mountOf[rider.Id] = mount.Id;
+            else rider.Locals.Strings.Remove(MountLocal);
+        }
+    }
+
+    public void Step(float dt)
+    {
+        if ((_rescan -= dt) <= 0)
+        {
+            _rescan = RescanSeconds;
+            Rescan();
+        }
+        if (_mountOf.Count == 0) return;
+        foreach (var (riderId, mountId) in _mountOf.ToList())
+        {
+            var rider = _world.Get<Creature>(riderId);
+            var mount = _world.Get<Creature>(mountId);
+            if (rider == null) { _mountOf.Remove(riderId); mount?.Locals.Strings.Remove(RiderLocal); continue; }
+            if (mount == null || mount.IsDestroyed || rider.IsDestroyed) { Dismount(rider, ReasonApart); continue; }
+            if (rider.IsDead || mount.IsDead) { Dismount(rider, ReasonDeath); continue; }
+            if (rider.Area == null || mount.Area == null) { Dismount(rider, ReasonApart); continue; }
+            Place(rider, mount);
+        }
+    }
+}

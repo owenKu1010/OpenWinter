@@ -112,7 +112,7 @@ public static class EffectImmunity
         if (target is Creature c)
             foreach (var item in c.Equipment.Values)
                 foreach (var ip in item.Properties)
-                    if (ItemPropertyRules.GrantsImmunity(k, ip, immunityType)) return true;
+                    if (Inventory.ItemPropertyEffects.Active(ip) && ItemPropertyRules.GrantsImmunity(k, ip, immunityType)) return true;
         return false;
     }
 

@@ -714,7 +714,8 @@ public sealed partial class InventorySystem : IWorldSystem
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
               && Rules.FitsWielder(item.BaseItem, c.WieldSize) // too big or too small to wield
-              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
+              && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
