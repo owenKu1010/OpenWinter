@@ -516,6 +516,13 @@ public sealed partial class CastSpellAction : GameAction
         {
             var counter = IsPower ? null : world.System<SpellSystem>().TryCounter(owner, _info);
             if (counter != null) return Lose(world, owner, "countered");
+            // An Occult Slayer's readied strike at whoever casts here, a spell or a spell-like ability, on the defensive or not.
+            if (owner is Creature watched && (IsPower || Combat.OccultSlayerRules.IsMagic(world, Spell)))
+            {
+                _startingConjure = true;
+                try { world.System<Combat.CombatSystem>().StrikeCaster(watched); }
+                finally { _startingConjure = false; }
+            }
             // Casting a spell provokes attacks of opportunity, for players and NPCs alike, from a class slot or as a
             // cheat cast (nwserver strike_back: an NPC wizard's second Magic Missile next to a creature its first had
             // hurt drew its attack, cheat cast or not), but not in Defensive Casting mode (strike_back adj.def), nor a
@@ -600,7 +607,7 @@ public sealed partial class CastSpellAction : GameAction
         // Concentration -1 cast 2 of 14 level-9 spells, so the spell's level isn't added; Concentration 36 always
         // and a UseConcentration 0 spell always).
         if (!Fake && !IsItem && owner is Creature tangled && SpellTable.UsesConcentration(world, Spell)
-            && EffectQueries.Has(tangled, NwRules.EffectEntangle)
+            && (EffectQueries.Has(tangled, NwRules.EffectEntangle) || NetWeapon.Hampers(world, tangled))
             && !CreatureRules.SkillCheck(world, tangled, SkillConcentration, EntangledConcentrationDC))
             return Lose(world, owner, "entangled");
         if (!Fake && owner is Creature c && UsesSlot && FailureRoll(world, c))

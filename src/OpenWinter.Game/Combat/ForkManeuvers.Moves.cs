@@ -33,6 +33,7 @@ public sealed partial class CombatSystem
     public string? ChargeHindrance(Creature c, Creature t)
     {
         if (ForkFatigue.BlocksCharge(_world, c)) return "You are too tired to charge.";
+        if (NetWeapon.Hampers(_world, c)) return "You can't charge while caught in a net.";
         if (CreatureRules.IsHelpless(c) || Movement.MaxSpeed(_world, c, out _, rooted: false) <= 0) return "You can't move.";
         float run = RunUp(c, t);
         if (run < 10 * Foot) return "You are too close to charge.";
@@ -158,8 +159,7 @@ public sealed partial class CombatSystem
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        int mine = Dice.Roll(20) + BodyCheck(c, false) + (improved ? 4 : 0), theirs = Dice.Roll(20) + BodyCheck(target, true);
-        if (mine > theirs)
+        if (WinsOpposed(BodyCheck(c, false) + (improved ? 4 : 0), BodyCheck(target, true, overrun: true), out int mine, out int theirs))
         {
             if (CanFall(target, c)) KnockProne(c, target);
             TellBoth(c, target, $"Overrun: ridden down ({mine} vs. {theirs}).");
@@ -167,7 +167,7 @@ public sealed partial class CombatSystem
             return true;
         }
         TellBoth(c, target, $"Overrun failed ({mine} vs. {theirs}).");
-        bool down = CanFall(c, target) && Dice.Roll(20) + SizeCheck(target, false) > Dice.Roll(20) + SizeCheck(c, true);
+        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _);
         bool back = Movement.StepTo(_world, c, -way * Square);
         if (down || !back && CanFall(c, target))
         {

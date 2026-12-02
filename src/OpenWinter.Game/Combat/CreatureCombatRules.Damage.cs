@@ -19,7 +19,7 @@ public sealed partial class CreatureCombatRules
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
-        int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a);
+        int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0);
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
 
@@ -27,7 +27,8 @@ public sealed partial class CreatureCombatRules
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
             + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c)
-            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a));
+            + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
+            + HunterOfTheDeadRules.SmiteDamage(a);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -54,6 +55,7 @@ public sealed partial class CreatureCombatRules
         SneakAttack(a, d, baseType);
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
+        if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
 
         // Penalties.
         int penalty = 0;
@@ -179,6 +181,7 @@ public sealed partial class CreatureCombatRules
                 return (t.GetInt(pick.CostTableValue, "NumDice"), t.GetInt(pick.CostTableValue, "Die"));
             }
         }
+        if (s.Wield == ForkShieldBash.WieldShield && s.NumDice == 1) return ForkShieldBash.Dice(s.Die, c.Size);
         return (s.NumDice, s.Die);
     }
 
@@ -220,7 +223,7 @@ public sealed partial class CreatureCombatRules
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
-        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
+        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
         return str;
     }
 
@@ -247,7 +250,7 @@ public sealed partial class CreatureCombatRules
     bool UsesTwoHands(Creature c, WeaponStats s)
     {
         if (s.Unarmed || s.Creature) return false;
-        if (TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
+        if (TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
         if (s.Wield != WieldOneHandedItem) return false;
         var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         if (off == null) return true;

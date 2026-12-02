@@ -59,6 +59,7 @@ public sealed partial class GameServer
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
                 TurnBasedChoice = old.TurnBasedFixedByModule ? old.TurnBasedChoice : old.TurnBasedWanted,
+                IncarnumChoice = old.IncarnumFixedByModule ? old.IncarnumChoice : old.IncarnumWanted,
                 BuffInstant = old.BuffInstant,
                 NeutralClericsInflict = old.NeutralClericsInflict,
                 PnpOffChoice = old.PnpOffChoice,
