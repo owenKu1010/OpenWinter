@@ -66,7 +66,7 @@ public static partial class ProgressionRules
         {
             if (!list.Any(x => x.Kind == kind && x.Key == key && x.Value == value)) list.Add(new(kind, key, value, text));
         }
-        var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
+        var t = Sub(w, ForkPnpClassTables.PreReqTable(w, cls));   // tabletop rules: ForkPnpPreReq when filled
         for (int r = 0; r < t.RowCount; r++)
         {
             string type = t.Get(r, "ReqType").ToUpperInvariant(), p1 = t.Get(r, "ReqParam1");

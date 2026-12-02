@@ -285,7 +285,7 @@ public sealed partial class World
         {
             area.CreatureGrid.Update(c);
             NoteAILevel(c, EffectiveAILevel(c));
-            if (old == null) Rules.ForkBurrow.FromTable(this, c);
+            if (old == null) { Rules.ForkMonster.FromTable(this, c); Rules.ForkBurrow.FromTable(this, c); }
         }
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;

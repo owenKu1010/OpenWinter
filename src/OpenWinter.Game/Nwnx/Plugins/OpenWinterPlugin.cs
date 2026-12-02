@@ -219,6 +219,31 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
+    /// TempSpellLike (push the creature, the spells.2da row, the uses, the seconds, and optionally the caster level and a
+    /// source name; pops 1 granted, 2 not a creature or nothing to grant): that many ready uses of the spell-like ability
+    /// until the time is up (<see cref="ForkTempSpellLike"/>). Caster level 0: the creature's hit dice.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TempSpellLike")]
+    static void TempSpellLike(NwnxCall n)
+    {
+        string source = "";
+        int level = 0;
+        if (n.Args.Peek()?.Type == NwnxType.String) source = n.PopString();   // pushed last, so popped first
+        if (n.Args.Peek()?.Type == NwnxType.Int) level = n.PopInt();
+        float seconds = n.PopFloat();
+        int uses = n.PopInt(), spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkTempSpellLike.Give(n.World, c, spell, uses, seconds, level, source) : ForkTempSpellLike.NotApplicable);
+    }
+
+    /// <summary>EndTempSpellLike (push the creature, then the source name, "" for all; pops the status, then how many granted uses were taken off).</summary>
+    [NwnxFunc("OpenWinter", "EndTempSpellLike")]
+    static void EndTempSpellLike(NwnxCall n)
+    {
+        string source = n.PopString();
+        Answer(n, n.PopObject<Creature>() is { } c ? ForkTempSpellLike.End(n.World, c, source) : null);
+    }
+
+    /// <summary>
     /// Light (push the creature, bright feet, shadowy feet, colour 0xRRGGBB, source; pops 1 done, 2 not a creature): the
     /// creature's own light from that source, replaced if set again, both feet 0 to take it away (<see cref="ForkLight"/>).
     /// </summary>
