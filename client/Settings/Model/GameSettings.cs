@@ -22,7 +22,7 @@ public enum TextureFiltering { Bilinear, Aniso2, Aniso4, Aniso8, Aniso16 }
 /// <summary>Everything the player can change in Options, persisted as user://settings.json.</summary>
 public sealed class GameSettings
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public int Version { get; set; } = CurrentVersion;
     public GraphicsSettings Graphics { get; set; } = new();
     public AudioSettings Audio { get; set; } = new();
@@ -60,6 +60,8 @@ public sealed class GameSettings
     /// <summary>Fills missing sections and clamps every value into range.</summary>
     public void Normalize()
     {
+        // Version 2: the armour and shield bonus fix is on by default, and goes on once for settings saved before.
+        if (Version < 2 && Gameplay != null) Gameplay.PnpArmorBonus = true;
         Version = CurrentVersion;
         Graphics ??= new();
         Audio ??= new();
@@ -409,8 +411,8 @@ public sealed class GameplaySettings
     public bool TurnBased { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
-    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
-    public bool PnpArmorBonus { get; set; }
+    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
+    public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>

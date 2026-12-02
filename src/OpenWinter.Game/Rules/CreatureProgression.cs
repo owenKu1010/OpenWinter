@@ -175,6 +175,7 @@ public static partial class CreatureRules
         int ci = ClassIndex(c, cls);
         if (ci < 0) return false;
 
+        Progression.GreatAbilities.Migrate(w, c);
         var cc = c.Classes[ci];
         cc.Level--;
         if (cc.Level <= 0) c.Classes.RemoveAt(ci);
@@ -185,7 +186,7 @@ public static partial class CreatureRules
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
-            c.Feats.Remove(feat);
+            if (c.Feats.Remove(feat) && Progression.GreatAbilities.Ability(feat) is >= 0 and var great) c.Abilities[great]--;
             c.FeatUses.Remove(feat);
         }
         if (entry.Has("LvlStatAbility"))

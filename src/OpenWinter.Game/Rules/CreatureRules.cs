@@ -741,6 +741,7 @@ public static partial class CreatureRules
         int[] best = new int[5], worst = new int[5];
         int dodge = 0, dodgePenalty = 0;
         bool grace = HasUnearthlyGrace(w, c);
+        bool pnpArmour = Combat.RulesToggles.PnpArmorBonus && !w.ClassicRules;   // the original adds them
         foreach (var e in Effects(c))
         {
             if (e.Type != NwRules.EffectAcIncrease && e.Type != NwRules.EffectAcDecrease) continue;
@@ -767,8 +768,8 @@ public static partial class CreatureRules
                 if (bashed && slot == EquipSlot.LeftHand && type == NwRules.AcShield) continue;   // the shield is out of the way
                 // DND3R：装备自身的基础 AC 和它的附魔是**同一个**护甲（盾牌）加值。
                 // 比如 +1 全身甲 = 8 基础 + 1 附魔 = 护甲加值 9（而不是 8 和 1 两个池子）。
-                if (Combat.RulesToggles.PnpArmorBonus && slot == EquipSlot.Chest && type == NwRules.AcArmour) { if (item == armour) { p.Armour += v; continue; } }
-                if (Combat.RulesToggles.PnpArmorBonus && slot == EquipSlot.LeftHand && type == NwRules.AcShield
+                if (pnpArmour && slot == EquipSlot.Chest && type == NwRules.AcArmour) { if (item == armour) { p.Armour += v; continue; } }
+                if (pnpArmour && slot == EquipSlot.LeftHand && type == NwRules.AcShield
                     && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) && item == sh) { p.Shield += v; continue; }
                 if (type == NwRules.AcDodge) dodge += v; else best[type] = Math.Max(best[type], v);
             }
@@ -802,7 +803,7 @@ public static partial class CreatureRules
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
 
         p.Natural = natural + best[NwRules.AcNatural] + speedAc;
-        if (Combat.RulesToggles.PnpArmorBonus)
+        if (pnpArmour)
         {
             // 同类型只取最高：护甲加值 = max(装备自带的基础+附魔, 其它护甲加值)，盾牌同理
             p.Armour = Math.Max(p.Armour, best[NwRules.AcArmour]);

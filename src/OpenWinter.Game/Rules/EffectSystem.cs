@@ -713,6 +713,27 @@ public sealed partial class EffectSystem : IWorldSystem
         _world.MarkChanged(target);
     }
 
+    /// <summary>
+    /// After loading a save: earlier versions kept a knockdown applied as instant for good and out of the effect
+    /// list, leaving the creature down. Those go; knockdowns a script applied as permanent are listed and stay.
+    /// </summary>
+    public int ClearStuckKnockdowns()
+    {
+        var k = K;
+        int cleared = 0;
+        foreach (var o in _world.AllObjects.ToList())
+            foreach (var e in o.Effects.Where(e => IsStuckKnockdown(k, e)).ToList())
+            {
+                RemoveOnly(o, e);
+                cleared++;
+            }
+        return cleared;
+    }
+
+    /// <summary>A knockdown left by an instant application before those became three-second knockdowns.</summary>
+    public static bool IsStuckKnockdown(EffectConstants k, Effect e) =>
+        e.Type == k.Knockdown && e.Hidden && !e.Innate && e.DurationType == k.Permanent;
+
     /// <summary>Removes every listed effect matching <paramref name="match"/> (with their links). Returns how many effects went.</summary>
     public int RemoveWhere(GameObject target, Func<Effect, bool> match, bool includeHidden = false) =>
         RemoveLinks(target, target.Effects.Where(e => (includeHidden || !e.Hidden) && match(e)).ToList());
