@@ -1,6 +1,11 @@
 namespace OpenWinter.Content;
 
-public enum TextureFormat { Rgba8, Rgb8, L8, Dxt1, Dxt3, Dxt5 }
+public enum TextureFormat
+{
+    Rgba8, Rgb8, L8, Dxt1, Dxt3, Dxt5,
+    /// <summary>Two-channel block compression (BC5, "ATI2"): the x and y of a normal map.</summary>
+    Bc5,
+}
 
 /// <summary>Decoded texture pixels, rows top to bottom, with an optional mip chain.</summary>
 public sealed class TextureData

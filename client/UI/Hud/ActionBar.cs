@@ -277,6 +277,20 @@ public partial class ActionBar : Control
     {
         if (Main != null) { Main.UseSlot(page, index); return; }
         if (_ownerId != Session.ControlledId || !_sync.Ready || _bars[page][index] is not { } s) return;
+        if (s.Kind == "item" && Book.ResolveItem(s) is { } carried && ItemPowerChoice.Asks(s.Paired, s.Prop, carried.Powers.Length)
+            && User.Interaction.OpenMenu is { } open)
+        {
+            // Not the first power every time: ask which, from the slot, and use what is picked.
+            open(new RadialEntry { Label = carried.Name, Look = new SlotLook(carried.Name, carried.Icon, "bag", -1, false, carried.Usable, "", "") },
+                SlotRect(index).GetCenter(), () => carried.Powers.Select(p => new RadialEntry
+                {
+                    Label = p.Name, Glyph = "potion", Disabled = !carried.Usable || !p.Ready,
+                    Look = new SlotLook(p.Name, p.Icon.Length > 0 ? [p.Icon] : carried.Icon, "potion", p.Uses, false, carried.Usable && p.Ready, "Item power", ""),
+                    Slot = new BarSlot { Kind = "item", Item = carried.Item, Prop = p.Index, Name = carried.Name },
+                    Act = () => User.Use(new BarSlot { Kind = "item", Item = carried.Item, Prop = p.Index, Name = carried.Name }),
+                }).ToList());
+            return;
+        }
         User.Use(s);
     }
 

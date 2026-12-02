@@ -8,11 +8,14 @@ namespace OpenWinter.Game.Rules;
 /// game days. Past them, once a game day, a Constitution check against DC 10 + the days over: a failed one costs 1 point of
 /// Constitution (never the last one). Every game hour spent in the water gives 1d4 points back. The lost points are the
 /// creature local OW_CON_DMG, which the race_skin script puts on the creature as an ability decrease.
+/// ForkSeaDays (the aquatic half-elf: 7): more game days than that out of the water and it longs for the sea, -1 to every
+/// skill of Wisdom until it is in the water again.
 /// A fork simplification: only deep water counts as immersion (shallow water the creature can walk in isn't told apart).
 /// </summary>
 public sealed class WaterDependency : IWorldSystem
 {
-    public const string LocalWetAt = "OW_WET_AT", LocalChecked = "OW_DRY_CHECK", LocalDamage = "OW_CON_DMG", LocalSoaked = "OW_SOAK_AT";
+    public const string LocalWetAt = "OW_WET_AT", LocalChecked = "OW_DRY_CHECK", LocalDamage = "OW_CON_DMG", LocalSoaked = "OW_SOAK_AT",
+        LocalSeaAt = "OW_SEA_AT", LongingSource = "race/sea";
     const float Interval = 1f;
     readonly World _world;
     float _wait;
@@ -32,11 +35,12 @@ public sealed class WaterDependency : IWorldSystem
     {
         if ((_wait += dt) < Interval) return;
         _wait = 0;
-        if (_world.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return;
+        if (!_world.Pnp(PnpRule.WaterDependency)) return;
         long now = Hours(_world);
         foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.IsPC).ToList())
         {
             if (c.IsDestroyed || c.Area == null) continue;
+            Longing(_world, c, now, CreatureRules.IsSwimming(_world, c));
             int days = DaysOf(_world, c);
             if (days <= 0) continue;
             var ints = c.Locals.Ints;
@@ -62,6 +66,30 @@ public sealed class WaterDependency : IWorldSystem
             if (LosesAPoint(Random.Shared.Next(1, 21), CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]), over) && damage < c.Abilities[NwRules.AbilityCon] - 1)
                 Change(c, damage + 1, "You have gone too long without water: Constitution -1.");
         }
+    }
+
+    /// <summary>Puts the longing for the sea on the creature or takes it off.</summary>
+    public static void Longing(World w, Creature c, long now, bool swimming)
+    {
+        int days = w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSeaDays", 0);
+        if (days <= 0) return;
+        if (swimming || !c.Locals.Ints.ContainsKey(LocalSeaAt))
+        {
+            if (c.Locals.Ints.GetValueOrDefault(LocalSeaAt, -1) != (int)now) Set(c, LocalSeaAt, (int)now);
+            if (ForkBonuses.Revoke(w, c, LongingSource)) w.Output?.SendMessage(c, "The water stills your longing for the sea.");
+            return;
+        }
+        if (now - c.Locals.Ints[LocalSeaAt] <= days * 24L) return;
+        bool fresh = false;
+        var skills = w.Resources.TwoDA("skills");
+        for (int s = 0; s < skills.RowCount; s++)
+        {
+            if (!skills.Get(s, "KeyAbility").Equals("WIS", StringComparison.OrdinalIgnoreCase)) continue;
+            var before = c.SessionBonuses;
+            ForkBonuses.Grant(w, c, LongingSource, "Skill:" + s, "untyped", -1, "Session");
+            fresh |= !ReferenceEquals(before, c.SessionBonuses);
+        }
+        if (fresh) w.Output?.SendMessage(c, "You long for the sea: -1 to Wisdom skills.");
     }
 
     static void Set(Creature c, string name, int value)

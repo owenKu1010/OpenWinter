@@ -414,7 +414,7 @@ public partial class DialogPanel : Control
                 // Continue / End: quiet spaced capitals, distinct from spoken replies.
                 _label.AddThemeFontOverride("normal_font", Fonts.UiBold);
                 _label.AddThemeFontSizeOverride("normal_font_size", 12);
-                _label.Text = kind == ReplyKind.Continue ? "C O N T I N U E    ›" : "E N D   C O N V E R S A T I O N";
+                _label.Text = kind == ReplyKind.Continue ? UiLanguage.T("C O N T I N U E") + "    ›" : UiLanguage.T("E N D   C O N V E R S A T I O N");
             }
             Recolor();
             MouseEntered += () => { _hover = true; Recolor(); };

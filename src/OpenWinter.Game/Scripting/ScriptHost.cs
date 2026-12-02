@@ -84,9 +84,12 @@ public sealed partial class ScriptHost : IScriptEngine
     readonly HashSet<string> _missingLogged = new();
     readonly Dictionary<string, NcsProgram?> _programs = new(StringComparer.OrdinalIgnoreCase);
     readonly Stack<EventContext> _events = new();
-    readonly PriorityQueue<(ScriptSituation Situation, uint Self), (double, long)> _scheduled = new();
+    readonly PriorityQueue<(ScriptSituation Situation, uint Self, IReadOnlyList<(uint, string, int)>? Shown), (double, long)> _scheduled = new();
+    public readonly ShownLocals Shown = new();
     long _seq;
     int _depth;
+    /// <summary>The event value that carries <see cref="ScriptSituation.Swap"/> to the effects a delayed command makes and the commands it delays in turn.</summary>
+    public const string SwapKey = "EnergySwap";
 
     public World World { get; }
     public NssDefinitions Definitions { get; }
@@ -195,6 +198,8 @@ public sealed partial class ScriptHost : IScriptEngine
     public void Run(ScriptSituation s, uint self, EventContext? ev = null)
     {
         _events.Push(ev ?? CurrentEvent.Clone());
+        // Only the energy swap goes with it: a delayed command is in no spell event (GetSpellId, the effects' spell ids).
+        if (s.Swap is { } swap) CurrentEvent.Set(SwapKey, swap);
         _depth++;
         try { VM.Run(s, self); }
         catch (ScriptException e)
@@ -214,7 +219,7 @@ public sealed partial class ScriptHost : IScriptEngine
     /// Zero delays run in the order given; real delays that fall due together run newest first, as in the original.
     /// </summary>
     public void Schedule(double delaySeconds, ScriptSituation s, uint self) =>
-        _scheduled.Enqueue((s, self), (World.GameTime + Math.Max(0, delaySeconds), _seq = World.NextEventSequence(delaySeconds)));
+        _scheduled.Enqueue((s, self, Shown.Capture()), (World.GameTime + Math.Max(0, delaySeconds), _seq = World.NextEventSequence(delaySeconds)));
 
     /// <summary>The due time and order of the next command, if it is due (the world runs it in turn with engine events).</summary>
     public bool TryPeekDue(out (double, long) key) => _scheduled.TryPeek(out _, out key) && key.Item1 <= World.GameTime;
@@ -225,6 +230,7 @@ public sealed partial class ScriptHost : IScriptEngine
         var item = _scheduled.Dequeue();
         if (World.Get(item.Self) is not { } owner) return; // owner destroyed: the command is dropped
         World.SpawnIfPending(owner);
+        using var shown = Shown.Show(World, item.Shown);
         Run(item.Situation, item.Self);
     }
 

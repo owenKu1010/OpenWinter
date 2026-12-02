@@ -361,7 +361,7 @@ public static class Gff
                 case GffType.Int64: data = Data(b => b.Write(Convert.ToInt64(f.Value))); break;
                 case GffType.Double: data = Data(b => b.Write(Convert.ToDouble(f.Value))); break;
                 case GffType.ExoString:
-                    data = Data(b => { var s = Bin.Text.GetBytes((string)f.Value); b.Write(s.Length); b.Write(s); });
+                    data = Data(b => { var s = Text.Encode((string)f.Value); b.Write(s.Length); b.Write(s); });
                     break;
                 case GffType.ResRef:
                     data = Data(b => { var s = Bin.Text.GetBytes((string)f.Value); int n = Math.Min(s.Length, 255); b.Write((byte)n); b.Write(s, 0, n); });
@@ -370,7 +370,7 @@ public static class Gff
                     data = Data(b =>
                     {
                         var l = (LocString)f.Value;
-                        var parts = l.Strings.Select(kv => (kv.Key, Bytes: Bin.Text.GetBytes(kv.Value))).ToList();
+                        var parts = l.Strings.Select(kv => (kv.Key, Bytes: Text.Encode(kv.Value))).ToList();
                         int size = 8 + parts.Sum(p => 8 + p.Bytes.Length);
                         b.Write(size);
                         b.Write(l.StrRef);

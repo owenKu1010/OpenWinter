@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Rules;
 /// Tabletop abilities a module's scripts switch on with creature locals (a fork addition); each does nothing without
 /// its local, and the module local <c>OW_RULES_CLASSIC</c> turns them all off.
 ///
-/// OW_REROLL: the next failed saving throw or skill check is rolled again.
+/// OW_REROLL: 1, the next failed saving throw or skill check is rolled again; 2, the next attack roll that misses is.
 /// OW_SMITE (count) with OW_SMITE_EVIL (1 against evil, -1 against good): that many spells also deal 2d6 damage to a
 /// creature of that alignment they target.
 /// OW_ITEM_SPELLS (string): spell items whose spell label starts with it ignore their class limitation.
@@ -25,10 +25,12 @@ public static partial class CreatureRules
     public static bool HasForkAbility(World w, GameObject? o, string local) =>
         o is Creature c && c.Locals.Ints.GetValueOrDefault(local) != 0 && Tabletop(w);
 
-    /// <summary>Spends an armed reroll, if there is one.</summary>
-    public static bool TakeReroll(World w, Creature c)
+    public const int RerollChecks = 1, RerollAttack = 2;
+
+    /// <summary>Spends a reroll armed for this kind of roll, if there is one.</summary>
+    public static bool TakeReroll(World w, Creature c, int kind = RerollChecks)
     {
-        if (!HasForkAbility(w, c, LocalReroll)) return false;
+        if (!HasForkAbility(w, c, LocalReroll) || (c.Locals.Ints[LocalReroll] == RerollAttack) != (kind == RerollAttack)) return false;
         c.Locals.Ints.Remove(LocalReroll);
         c.Locals.Touch(LocalReroll);
         if (c.IsPC) w.Output?.SendMessage(c, "The power of chaos rewrites the result; roll again.");
@@ -55,7 +57,7 @@ public static partial class CreatureRules
 
     /// <summary>Whether a resurrection effect from this spell fails on the creature.</summary>
     public static bool ResurrectionRefused(World w, GameObject target, int spell) =>
-        spell >= 0 && HasForkAbility(w, target, LocalHellbound)
+        Combat.HunterOfTheDeadRules.Destroyed(target, spell) || spell >= 0 && HasForkAbility(w, target, LocalHellbound)
         && w.Resources.TwoDA("spells").Get(spell, "Label").Replace("_", "").Equals("RaiseDead", StringComparison.OrdinalIgnoreCase);
 
     const float SmiteReach = 5f;

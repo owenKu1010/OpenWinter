@@ -35,7 +35,7 @@ public sealed partial class CombatSystem
     public bool Threatens(Creature c, Creature other)
     {
         if (c == other || c.IsDead || other.IsDead || c.Plot || c.Area == null || c.Area != other.Area) return false;
-        if (!c.InCombat || !CanAttack(c)) return false;
+        if (!c.InCombat || !CanAttack(c) || IsGrappling(c)) return false;
         if (Creature is { } r && r.Weapons(c).Main is { } main && r.Stats(main).Ranged) return false;
         if (!_world.Factions.IsEnemyOf(c, other)) return false;
         if (!CombatHooks.CanSee(_world, c, other)) return false;
@@ -89,7 +89,7 @@ public sealed partial class CombatSystem
             s.ExtraOpportunities.RemoveAt(i--);
             if (_world.Get(id) is not Creature caster || caster.IsDead || caster.Area != c.Area || Distance2(c, caster) > MeleeReach(c, caster)
                 || Creature is not { } r || !CanAttack(c)) continue;
-            var a = Rules.Context(c, caster, r.Weapons(c).Main, false, Dice);
+            var a = Rules.Context(c, caster, NaturalWeapons.Single(_world, r, c), false, Dice);
             a.Kind = AttackKind.Opportunity;
             a.AttackNumber = s.NextAttack + ++s.OpportunitySwings;
             s.LastSwingAt = now;
@@ -182,7 +182,7 @@ public sealed partial class CombatSystem
         Counters(s);
         if (s.AttacksOfOpportunity >= MaxAttacksOfOpportunity(c) || Creature is not { } r) return null;
         s.AttacksOfOpportunity++;
-        var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+        var a = Rules.Context(c, target, NaturalWeapons.Single(_world, r, c), false, Dice);
         a.Kind = AttackKind.Opportunity;
         bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
         var outcome = Resolve(a);

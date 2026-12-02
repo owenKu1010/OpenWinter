@@ -60,7 +60,7 @@ public sealed partial class EffectSystem
         e.Ints[1] = second >= 0 ? second : table.Get(row, "Script_2").Length > 0 ? 2 : 0;
         e.Ints[2] = second >= 0 ? Roll(table, row, 2) : 0;
         e.Ints[3] = dc;
-        e.NextTick = _world.Time + PoisonSecondaryDelay;
+        e.NextTick = _world.RuleTime + PoisonSecondaryDelay;
         // Script_1 runs on the poisoned creature as the poison lands (Sassone Leaf: 2d12 acid; Carrion Crawler:
         // paralysis whose creator is the creature itself). A death it causes leaves the poison on the corpse
         // (death_keeps), so Land runs it while the poison is being applied.
@@ -99,13 +99,13 @@ public sealed partial class EffectSystem
         long dayMs = 24 * _world.Clock.HourMs;
         e.Ints[3] = (int)(totalMs / dayMs);
         e.Ints[4] = (int)(totalMs % dayMs);
-        e.NextTick = _world.Time + DiseasePoll;
+        e.NextTick = _world.RuleTime + DiseasePoll;
     }
 
     /// <summary>Polled while a disease lasts: once the module clock reaches its next check, the creature saves or suffers.</summary>
     void DiseaseTick(EffectConstants k, Effect e, GameObject target)
     {
-        e.NextTick = _world.Time + DiseasePoll;
+        e.NextTick = _world.RuleTime + DiseasePoll;
         var clock = _world.Clock;
         if (clock.TotalMs < e.Ints[3] * 24 * clock.HourMs + e.Ints[4]) return;
         if (target is not Creature c || c.IsDead) return;

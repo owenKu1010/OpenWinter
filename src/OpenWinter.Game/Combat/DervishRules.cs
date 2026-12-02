@@ -58,7 +58,7 @@ public static class DervishRules
     {
         int level = Level(w, c, FeatFast);
         if (level <= 0 || !Unburdened(w, c, shieldToo: false)) return 1f;
-        return 1f + (level + 1) / 3 * 5f / CreatureRules.RaceSpeedFeet(w, c);
+        return 1f + (level + 1) / 3 * 5f / CreatureRules.LandSpeedFeet(w, c);
     }
 
     public static int InitiativeBonus(World w, Creature c) => Owns(w, c, FeatReaction) ? 2 : 0;
@@ -98,7 +98,7 @@ public static class DervishRules
 
     /// <summary>How far the dancer may move in a round, in feet.</summary>
     static float SpeedFeet(World w, Creature c) =>
-        CreatureRules.RaceSpeedFeet(w, c) * SpeedFactor(w, c) * CreatureRules.MovementSpeedFactor(w, c);
+        CreatureRules.LandSpeedFeet(w, c) * SpeedFactor(w, c) * CreatureRules.MovementSpeedFactor(w, c);
 
     /// <summary>
     /// The dancer's five feet before a planned attack. False when she can't make them (no room, no movement left, or an

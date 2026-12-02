@@ -116,7 +116,7 @@ public static class MostDamagingWeapon
     public static int MeleeScore(World world, CreatureCombatRules combat, Creature c, Item? weapon, GameObject? versus, bool offHand)
     {
         var a = Context(world, c, weapon, versus, offHand, ranged: false);
-        var s = combat.Stats(weapon);
+        var s = ForkWeaponEnds.Of(a, combat.Stats(weapon));
         int baseType = versus != null ? combat.PhysicalType(a, s) : PhysicalBits(s.Type);
         int damage = combat.WeaponDice(a, s) + combat.StrengthDamage(a, s) + Math.Max(0, combat.Enhancement(a));
         foreach (var (bits, amount) in combat.ItemDamageBonuses(combat.WeaponItem(a), a, baseType))

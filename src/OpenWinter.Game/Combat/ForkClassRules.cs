@@ -295,8 +295,9 @@ public static class ForkClassRules
     /// starts a grapple against a smaller creature, with the grapple system's own rules (opposed checks, crushing every round,
     /// escape; tabletop rules only). The two dice are the holder's and the held creature's d20 rolls.
     /// </summary>
-    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice)
+    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice, Item? weapon = null)
     {
+        if (w.System<CombatSystem>() is { GrappleReplaced: true } combat) return !target.IsDead && combat.ImprovedGrab(attacker, target, weapon);
         if (attacker.Locals.Ints.GetValueOrDefault(GrabLocal) != 1 || target.IsDead || target == attacker || target.Size >= attacker.Size) return false;
         var grapples = w.System<GrappleSystem>();
         if (grapples.HolderOf(target) != null) return false;
@@ -363,7 +364,7 @@ public static class ForkClassRules
     /// It only matters once some property is on the other end; until then both ends are alike, as in the original.
     /// </summary>
     public static bool EndsDiffer(World w, Item? weapon) =>
-        weapon != null && Pnp(w) && Flag(w, weapon, "Double") && weapon.Properties.Any(p => p.Valid && OnOtherEnd(p));
+        weapon != null && Pnp(w) && Flag(w, weapon, "Double") && weapon.Properties.Any(p => p.Valid && OnOtherEnd(p) && !KensaiRules.IsPower(p));
 
     /// <summary>
     /// The weapon properties an attack uses: all of them, or, once the ends differ, those of the end that strikes. The
@@ -372,11 +373,19 @@ public static class ForkClassRules
     /// </summary>
     public static IEnumerable<ItemProperty> EndProperties(World w, Creature attacker, Item weapon, bool offHand, bool extra)
     {
-        bool differ = EndsDiffer(w, weapon);
-        bool other = differ && (offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1));
+        bool differ = EndsDiffer(w, weapon), other = OtherEndStrikes(w, attacker, weapon, offHand, extra);
+        bool signature = KensaiRules.IsSignature(w, attacker, weapon);
         foreach (var p in weapon.Properties)
-            if (p.Valid && (!differ || OnOtherEnd(p) == other)) yield return p;
+        {
+            if (!p.Valid) continue;
+            // A signature weapon's powers work for its owner only, and each end has its own.
+            if (KensaiRules.IsPower(p) ? signature && (!Pnp(w) || OnOtherEnd(p) == other) : !differ || OnOtherEnd(p) == other) yield return p;
+        }
     }
+
+    /// <summary>The attack strikes with a double weapon's other end.</summary>
+    public static bool OtherEndStrikes(World w, Creature attacker, Item weapon, bool offHand, bool extra) =>
+        (offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1)) && Pnp(w) && Flag(w, weapon, "Double");
 
     /// <summary>
     /// Turns a double weapon round: each permanent property moves to the other end, keeping whatever else its tag says.
@@ -393,6 +402,7 @@ public static class ForkClassRules
             if (p.DurationType == Permanent) p.Tag = OnOtherEnd(p) ? p.Tag[OtherEndTag.Length..].TrimStart(':') : p.Tag.Length == 0 ? OtherEndTag : OtherEndTag + ":" + p.Tag;
             if (OnOtherEnd(p)) other++; else first++;
         }
+        KensaiRules.SwapEnds(weapon);
         w.MarkChanged(weapon);
         return (first, other);
     }

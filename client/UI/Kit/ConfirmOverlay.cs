@@ -12,7 +12,8 @@ public partial class ConfirmOverlay : PanelContainer
     Action? _confirm;
     public Action? Cancelled;
 
-    public static ConfirmOverlay Show(Control host, string title, string message, string confirmText, Action confirm, Control? extra = null, bool danger = false)
+    /// <param name="cancel">是否给「取消」按钮；纯告知类弹窗传 false，只留一个确认键。</param>
+    public static ConfirmOverlay Show(Control host, string title, string message, string confirmText, Action confirm, Control? extra = null, bool danger = false, bool cancel = true)
     {
         foreach (var old in host.GetChildren().OfType<ConfirmOverlay>()) old.QueueFree();
         var o = new ConfirmOverlay { _confirm = confirm, MouseFilter = MouseFilterEnum.Stop };
@@ -36,7 +37,8 @@ public partial class ConfirmOverlay : PanelContainer
         if (extra != null) v.AddChild(extra);
         var buttons = Ui.HBox(8);
         buttons.Alignment = BoxContainer.AlignmentMode.End;
-        buttons.AddChild(Ui.Ghost("Cancel", o.Cancel));
+        // 纯告知类弹窗（cancel: false）不留「取消」，只留一个确认键。
+        if (cancel) buttons.AddChild(Ui.Ghost(UiLanguage.T("Cancel"), o.Cancel));
         var ok = Ui.Primary(confirmText, o.Confirm);
         if (danger) ok.Modulate = new Color(1f, 0.75f, 0.7f);
         buttons.AddChild(ok);

@@ -15,6 +15,25 @@ public static class GameTheme
     public static Theme Theme => _theme ??= Build();
 
     /// <summary>
+    /// 字号变了（选项 → 界面 → 字体大小）：重建主题，并把它换给已经存在的窗口 / 顶层控件。
+    /// 新控件立刻用新字号；已经画出来的旧控件要等窗口重建（重开、或面板自己刷新）才变——
+    /// 字号是逐个控件写死的（<c>Ui.Style</c> 的 <c>add_theme_font_size_override</c>），没法在运行时统一乘一个倍数。
+    /// </summary>
+    public static void Rebuild(SceneTree? tree)
+    {
+        var old = _theme;
+        _theme = null;
+        var theme = Theme;
+        if (tree == null) return;
+        tree.Root.Theme = theme;
+        foreach (var node in tree.Root.FindChildren("*", "", true, false))
+        {
+            if (node is Control c && c.Theme == old) c.Theme = theme;
+            else if (node is Window w && w.Theme == old) w.Theme = theme;
+        }
+    }
+
+    /// <summary>
     /// Installs the theme on the root window and on every top-level control as it's added: controls under a
     /// CanvasLayer (the HUD, menus) don't inherit the window's theme, so each subtree's root gets it directly.
     /// </summary>

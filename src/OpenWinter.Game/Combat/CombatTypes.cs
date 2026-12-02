@@ -86,6 +86,8 @@ public sealed class AttackContext
     public int SpecialAttack;
     /// <summary>FEAT_* used for a special attack (smite, stunning fist, quivering palm...), or -1.</summary>
     public int SpecialFeat = -1;
+    /// <summary>The attack is (also) a Hunter of the Dead's Smite Undead.</summary>
+    public bool SmiteUndead;
     /// <summary>Touch attack: armour, shield and natural armour don't count.</summary>
     public bool Touch;
     /// <summary>Swing animation to send instead of the weapon's ("" = none).</summary>
@@ -100,6 +102,8 @@ public sealed class AttackContext
     public int Mighty;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>
     public bool ExtraAttack;
+    /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
+    public bool ViciousStrike;
 
     // ---- situation (rules fill these in Prepare)
     /// <summary>The target can't use its Dexterity bonus (flat-footed, helpless, can't see the attacker).</summary>

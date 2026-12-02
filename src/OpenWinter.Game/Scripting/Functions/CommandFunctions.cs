@@ -18,23 +18,35 @@ static class CommandFunctions
         o.Actions.Add(a);
     }
 
+    /// <summary>The action a script stored. Within an energy-substituted spell it keeps the swap for the damage it deals later.</summary>
+    static ScriptSituation? Stored(Call c, int arg)
+    {
+        if (c.A(arg) is not { } s) return null;
+        if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
+        else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) s.Swap = (aoe.Creator, aoe.SwapEnergy); }
+        else if (Spells.SpellSystem.Substituted(c.Self) is { } mark) s.Swap = mark;
+        else if (c.Event.Values.ContainsKey("SpellId") && c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, c.Event.Int("SpellId")) is not 0 and var energy)
+            s.Swap = (c.SelfId, energy);
+        return s;
+    }
+
     [NwFunc("DelayCommand")]
     static object? Delay(Call c)
     {
-        if (c.A(1) is { } s) c.Host.Schedule(c.F(0), s, c.SelfId);
+        if (Stored(c, 1) is { } s) c.Host.Schedule(c.F(0), s, c.SelfId);
         return null;
     }
     [NwFunc("AssignCommand")]
     static object? Assign(Call c)
     {
         // Waypoints and sound objects never run assigned commands (audio_scripts).
-        if (c.A(1) is { } s && c.World.Get(c.O(0)) is { } o and not (Waypoint or Sound)) c.Host.Schedule(0, s, o.Id);
+        if (Stored(c, 1) is { } s && c.World.Get(c.O(0)) is { } o and not (Waypoint or Sound)) c.Host.Schedule(0, s, o.Id);
         return null;
     }
     [NwFunc("ActionDoCommand")]
     static object? DoCommand(Call c)
     {
-        if (c.A(0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s });
+        if (Stored(c, 0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s });
         return null;
     }
     [NwFunc("ExecuteScript")]
@@ -124,7 +136,11 @@ static class CommandFunctions
     [NwFunc("PlayAnimation")]
     static object? Anim(Call c)
     {
-        if (c.Self is { } o) c.World.Output?.PlayAnimation(o, c.I(0), c.F(1, 1), c.F(2));
+        if (c.Self is { } o)
+        {
+            WorldObjects.PlaceableAnimations.Apply(c.World, o, c.I(0));
+            c.World.Output?.PlayAnimation(o, c.I(0), c.F(1, 1), c.F(2));
+        }
         return null;
     }
     [NwFunc("ActionMoveToObject")]
@@ -345,14 +361,17 @@ static class CommandFunctions
     }
 
     static uint Ev(Call c, string key) => c.World.Get(c.Event.Obj(key)) != null ? c.Event.Obj(key) : GameObject.InvalidId;
+    /// <summary>The event's actor; in any other event, or none, the one the object remembers.</summary>
+    static uint Ev(Call c, string key, uint? remembered) =>
+        Ev(c, key) is var id && id != GameObject.InvalidId ? id : c.World.Get(remembered ?? GameObject.InvalidId)?.Id ?? GameObject.InvalidId;
     [NwFunc("GetEnteringObject")] static object? Entering(Call c) => Ev(c, "Entering");
     [NwFunc("GetExitingObject")] static object? Exiting(Call c) => Ev(c, "Exiting");
-    [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy");
+    [NwFunc("GetLastUsedBy")] static object? UsedBy(Call c) => Ev(c, "UsedBy", c.Self?.LastUser);
     [NwFunc("GetClickingObject")] static object? Clicking(Call c) => Ev(c, "Clicking");
     [NwFunc("GetLastSpeaker")] static object? Speaker(Call c) => Ev(c, "Speaker");
     [NwFunc("GetPCSpeaker")] static object? PcSpeaker(Call c) => ConversationFunctions.Speaker(c)?.Id ?? GameObject.InvalidId;
-    [NwFunc("GetLastOpenedBy")] static object? OpenedBy(Call c) => Ev(c, "OpenedBy");
-    [NwFunc("GetLastClosedBy")] static object? ClosedBy(Call c) => Ev(c, "ClosedBy");
+    [NwFunc("GetLastOpenedBy")] static object? OpenedBy(Call c) => Ev(c, "OpenedBy", c.Self?.LastOpener);
+    [NwFunc("GetLastClosedBy")] static object? ClosedBy(Call c) => Ev(c, "ClosedBy", c.Self?.LastCloser);
     [NwFunc("GetLastLocked")] static object? Locked(Call c) => Ev(c, "LockedBy");
     [NwFunc("GetLastUnlocked")] static object? Unlocked(Call c) => Ev(c, "UnlockedBy");
     [NwFunc("GetLastDisturbed")] static object? Disturbed(Call c) => Ev(c, "Disturber");
@@ -361,7 +380,7 @@ static class CommandFunctions
     [NwFunc("GetLastPCToCancelCutscene")]
     static object? CancelCutscene(Call c) =>
         c.World.Get(c.World.Module.LastCutsceneCanceller)?.Id ?? GameObject.InvalidId;
-    [NwFunc("GetPlaceableLastClickedBy")] static object? PlcClicked(Call c) => Ev(c, "Clicking");
+    [NwFunc("GetPlaceableLastClickedBy")] static object? PlcClicked(Call c) => c.Self is Placeable ? Ev(c, "Clicking") : GameObject.InvalidId; // a door or trigger: nobody (click_lastused)
     // Inside OnSpellCastAt the event's values; elsewhere what the object last received (nwserver ai_queries).
     static bool InSpellCastAt(Call c) => c.Event.Values.ContainsKey("SpellHarmful");
     [NwFunc("GetLastSpellCaster")]

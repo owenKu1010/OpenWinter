@@ -7,37 +7,47 @@ namespace OpenWinter.Game.Rules;
 public static partial class CreatureRules
 {
     /// <summary>
-    /// The highest character level: 40, or 41-60 from NWNX_MAXLEVEL_MAX as the NWNX_MaxLevel plugin reads it (the
-    /// levels' XP then comes from exptable.2da rows beyond 40, and feats and ability increases follow their usual
-    /// progression).
+    /// The highest character level. The original's cap of 40 is lifted: without one set, the levels end where their
+    /// experience no longer fits (<see cref="NoLevelCap"/>). NWNX_MAXLEVEL_MAX sets a cap of 40 or more.
     /// </summary>
     public static readonly int MaxLevel = MaxLevelFrom(Environment.GetEnvironmentVariable("NWNX_MAXLEVEL_MAX"));
 
     public const int StandardMaxLevel = 40;
 
-    /// <summary>The level cap a NWNX_MAXLEVEL_MAX value gives: 41 to 60 raise it; anything else leaves 40.</summary>
-    public static int MaxLevelFrom(string? value) =>
-        int.TryParse(value?.Trim(), out int n) && n > StandardMaxLevel && n <= 60 ? n : StandardMaxLevel;
+    /// <summary>The last level whose experience is a 32-bit number: what "no cap" comes to.</summary>
+    public const int NoLevelCap = 2072;
 
-    /// <summary>XP needed to reach a character level (exptable.2da); a level the table has no row for can't be reached.</summary>
+    /// <summary>The last level exptable.2da decides; the ones after it go by the Epic Level Handbook's formula.</summary>
+    public const int LastTableLevel = 20;
+
+    /// <summary>The level cap a NWNX_MAXLEVEL_MAX value gives: 40 or more; without a usable one there is none.</summary>
+    public static int MaxLevelFrom(string? value) =>
+        int.TryParse(value?.Trim(), out int n) && n is >= StandardMaxLevel and <= NoLevelCap ? n : NoLevelCap;
+
+    /// <summary>
+    /// XP needed to reach a character level: exptable.2da up to level 20 (a level it has no experience for can't be
+    /// reached), then level x (level - 1) / 2 x 1000 (Epic Level Handbook, table 1-2).
+    /// </summary>
     public static int XPForLevel(World w, int level)
     {
         if (level <= 1) return 0;
+        if (level > LastTableLevel) return level > NoLevelCap ? int.MaxValue : level * (level - 1) / 2 * 1000;
         var t = w.Resources.TwoDA("exptable");
         int row = level - 1;
-        return row >= t.RowCount ? int.MaxValue : t.GetInt(row, "XP", int.MaxValue);
+        // 0xFFFFFFFF, the original's mark for a level that isn't there, reads as -1.
+        return row < t.RowCount && t.GetInt(row, "XP", -1) is >= 0 and var xp ? xp : int.MaxValue;
     }
 
     /// <summary>The highest level an amount of XP allows.</summary>
     public static int LevelForXP(World w, int xp)
     {
         int level = 1;
-        while (level < MaxLevel && XPForLevel(w, level + 1) <= xp) level++;
+        while (level < MaxLevel && XPForLevel(w, level + 1) is var need and < int.MaxValue && need <= xp) level++;
         return level;
     }
 
     /// <summary>True when the creature has enough XP for its next level (the level-up itself is the player's choice).</summary>
-    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && c.Experience >= XPForLevel(w, c.TotalLevel + 1);
+    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && XPForLevel(w, c.TotalLevel + 1) is var need and < int.MaxValue && c.Experience >= need;
 
     /// <summary>
     /// SetXP: sets experience. Raising it only makes level-ups available; lowering it below the
@@ -202,6 +212,7 @@ public static partial class CreatureRules
         w.System<EffectSystem>().RemoveWhere(c, e => e.SubType != k.Unyielding && !(e.SubType == k.Supernatural && e.DurationType == k.Permanent));
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
+        ForkBonuses.Rested(w, c);
         SyncHitPoints(w, c);
         Nonlethal.Clear(w, c);
         // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
