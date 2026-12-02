@@ -4,10 +4,11 @@ namespace OpenWinter.Game.Combat;
 
 /// <summary>
 /// Turn-based combat (a fork addition, off unless the module variable <see cref="Switch"/> is 1; never under the classic rules).
-/// So far only the scheduling core: it keeps one encounter's <see cref="ForkTurnOrder"/> and the combatants' budgets and saves
-/// them with the game. Nothing in the engine starts an encounter or asks it anything yet, so the world runs as without it.
+/// It keeps one encounter's <see cref="ForkTurnOrder"/> and the combatants' budgets, saves them with the game, and holds the
+/// rule clock to the turn under way (ForkTurnBased.Clock.cs). Nothing in the engine starts an encounter yet, so the world
+/// runs as without it.
 /// </summary>
-public sealed class ForkTurnBased : IWorldSystem
+public sealed partial class ForkTurnBased : IWorldSystem
 {
     /// <summary>The module variable (docs/FORK_API.md); the host sets it on the character selection screen (<see cref="World.ChooseTurnBased"/>).</summary>
     public const string Switch = "OW_TURN_BASED";
@@ -16,7 +17,10 @@ public sealed class ForkTurnBased : IWorldSystem
     ForkTurnOrder? _order;
     uint _area;
 
-    public ForkTurnBased(World world) => _world = world;
+    public ForkTurnBased(World world)
+    {
+        _world = world;
+    }
 
     public static bool Enabled(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(Switch) == 1;
 
@@ -24,7 +28,7 @@ public sealed class ForkTurnBased : IWorldSystem
     public ForkTurnOrder? Order => _order;
     public bool InEncounter(Creature c) => _order?.Find(c.Id) != null;
 
-    public void Step(float dt) { }
+
 
     /// <summary>A creature's used actions, as <see cref="TurnEconomy"/> keeps them.</summary>
     sealed class Flags(World w, Creature c) : ITurnFlags
@@ -47,6 +51,8 @@ public sealed class ForkTurnBased : IWorldSystem
         _order = new ForkTurnOrder();
         _order.Start(fighters.Select(x => (x.Creature.Id, combat.InitiativeModifier(x.Creature), x.Aware)), combat.Dice);
         foreach (var (c, _) in fighters) TurnEconomy.ResetForEncounter(c);
+        _ruleStart = _world.RuleTime;
+        HoldRules(true);
         return true;
     }
 
@@ -70,6 +76,7 @@ public sealed class ForkTurnBased : IWorldSystem
             if (_world.Get<Creature>(e.Id) is { } c) TurnEconomy.NewRound(c);
         _order = null;
         _area = 0;
+        HoldRules(false);
     }
 
     /// <summary>
