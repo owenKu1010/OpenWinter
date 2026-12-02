@@ -37,6 +37,23 @@ public static class ForkWeaponRange
     /// <summary>The farthest a base item shoots in metres; 0 when the table doesn't say (or the rules are classic).</summary>
     public static float MaxRange(World w, int baseItem) => Increment(w, baseItem) * Math.Max(0, PnpValue(w, baseItem, "Increments"));
 
+    /// <summary>How many range increments a weapon reaches when the table leaves Increments empty (PHB p.158).</summary>
+    public const int DefaultIncrements = 10, ThrownIncrements = 5;
+
+    /// <summary>
+    /// The farthest this shooter reaches with this weapon in metres (request 233): Increments (when empty 10, or 5 for a
+    /// thrown weapon) of the range increment, multiplied as the increment is (<see cref="ForkShooting.RangeMultiplier(World, Creature, Item?, Item?, bool)"/>:
+    /// Far Shot, Distance). 0 when the table has no increment for it (or the rules are classic).
+    /// </summary>
+    public static float MaxRange(World w, Creature shooter, Item weapon, Item? ammo, bool thrown)
+    {
+        float increment = Increment(w, weapon.BaseItem);
+        if (increment <= 0) return 0;
+        int count = PnpValue(w, weapon.BaseItem, "Increments");
+        if (count <= 0) count = thrown ? ThrownIncrements : DefaultIncrements;
+        return increment * count * ForkShooting.RangeMultiplier(w, shooter, weapon, ammo, thrown);
+    }
+
     /// <summary>What an attack's distance does to its roll: 0 or less.</summary>
     public static int AttackModifier(World w, AttackContext a)
     {

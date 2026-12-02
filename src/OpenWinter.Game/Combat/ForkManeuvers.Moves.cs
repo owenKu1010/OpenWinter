@@ -76,15 +76,50 @@ public sealed partial class CombatSystem
         effects.Apply(e, k.Temporary, c, RoundSeconds);
     }
 
-    /// <summary>The single attack that ends a charge: +2, and the round is spent.</summary>
-    public void ChargeAttack(Creature c, Creature target)
+    /// <summary>Creature local int: its next charge ends in a full attack (Pounce for one round), spent by the charge.</summary>
+    public const string PounceRoundLocal = "OW_POUNCE_ROUND";
+    /// <summary>Creature local int: every charge it makes ends in a full attack (a monster's Pounce).</summary>
+    public const string PounceLocal = "OW_POUNCE";
+    /// <summary>Creature local int: circumstance bonus to the damage of each attack of its next charge, spent by it.</summary>
+    public const string PounceDamageLocal = "OW_POUNCE_DMG";
+
+    /// <summary>
+    /// The attack that ends a charge: +2, and the round is spent. With Pounce (local int <see cref="PounceRoundLocal"/>
+    /// for this charge, or a lasting <see cref="PounceLocal"/>) every melee attack of a full round, each +2 (request 223;
+    /// MM p.313 "Pounce"; XPH "Lion's Charge"); <see cref="PounceDamageLocal"/> is added to the
+    /// damage of each attack of the charge. The charge spends the one-round locals, whatever happens. How many attacks
+    /// it made.
+    /// </summary>
+    public int ChargeAttack(Creature c, Creature target)
     {
-        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return;
+        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return 0;
         SpendRound(c);
         BeginHostility(c, target);
-        var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
-        a.Modifier += 2;
-        Resolve(a, 1f);
+        bool pounce = c.Locals.Ints.GetValueOrDefault(PounceRoundLocal) != 0 || c.Locals.Ints.GetValueOrDefault(PounceLocal) != 0;
+        int bonus = Math.Max(0, c.Locals.Ints.GetValueOrDefault(PounceDamageLocal));
+        c.Locals.Ints.Remove(PounceRoundLocal);
+        c.Locals.Ints.Remove(PounceDamageLocal);
+        if (!pounce)
+        {
+            var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+            a.Modifier += 2;
+            a.ExtraDamage = bonus;
+            Resolve(a, 1f);
+            return 1;
+        }
+        int number = 0;
+        foreach (var p in Rules.PlanRound(c))
+        {
+            if (c.IsDead || target.IsDead || HitPoints.IsDead(target)) break;
+            if (p.OpportunityTarget != GameObject.InvalidId || p.Weapon != null && r.Stats(p.Weapon).Ranged) continue;
+            var a = Rules.Context(c, target, p.Weapon, p.OffHand, Dice);
+            a.Penalty = p.Penalty;
+            a.Modifier += 2;
+            a.ExtraDamage = bonus;
+            a.AttackNumber = ++number;
+            Resolve(a, 1f);
+        }
+        return number;
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>

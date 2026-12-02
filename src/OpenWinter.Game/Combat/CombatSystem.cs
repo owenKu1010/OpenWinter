@@ -664,7 +664,7 @@ public sealed partial class CombatSystem : IWorldSystem
 
             var main = Creature?.Weapons(c).Main;
             bool ranged = main != null && (Creature?.Stats(main).Ranged ?? false);
-            float reach = ranged ? RangedReachOf(main) : MeleeReach(c, target);
+            float reach = ranged ? RangedReachOf(c, main) : MeleeReach(c, target);
             float stand = ranged ? RangedDistance(c, target) : MeleeDistance(c, target);
             float dist = Distance2(c, target);
             // Rounds then follow one another while the fight lasts, wherever the target goes.
@@ -732,10 +732,10 @@ public sealed partial class CombatSystem : IWorldSystem
         StepThreats();
     }
 
-    /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
+    /// <summary>Creatures that are helpless, dazed, frightened, turned, knocked down or pacified don't attack.</summary>
     public static bool CanAttack(Creature c)
     {
-        if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
+        if (c.IsDead || ForkPacified.Is(c) || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
         return true;
@@ -783,7 +783,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// 3.3 m from a goblin, 4.1 m from a red dragon).
     /// </summary>
     public float MaxAttackRange(Creature c, GameObject target) =>
-        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : TableReach(w)) : MeleeDistance(c, target) + 1.5f;
+        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : TableReach(c, w)) : MeleeDistance(c, target) + 1.5f;
 
     /// <summary>Measured ranged closing distance: authored PrefAttackDist plus target HITDIST, kept inside the ranged reach.</summary>
     public float RangedDistance(Creature c, GameObject target)
@@ -794,17 +794,24 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!float.IsFinite(pref) || pref < 0) pref = 30f;
         float hit = target is Creature t ? HitDistance(t) : 0f;
         // Stand inside the ranged reach, or an authored PrefAttackDist beyond it would stall the attacker.
-        return Math.Min(pref + hit, RangedReachOf(main) - 0.5f);
+        return Math.Min(pref + hit, RangedReachOf(c, main) - 0.5f);
     }
 
     /// <summary>How far a ranged weapon reaches: 40 m, or what a module set for its base item (NWNX_Weapon, parity suite nwnx_weapon).</summary>
-    float RangedReachOf(Item? weapon) =>
+    float RangedReachOf(Creature c, Item? weapon) =>
         NetWeapon.IsPnpNet(_world, weapon) ? NetWeapon.RangeMetres :
-        weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : TableReach(weapon);
+        weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : TableReach(c, weapon);
 
-    /// <summary>The ranged reach, or the weapon's own (fork_weaponrange Increments).</summary>
-    float TableReach(Item? weapon) =>
-        weapon != null && ForkWeaponRange.MaxRange(_world, weapon.BaseItem) is > 0 and var metres ? metres : RangedReach;
+    /// <summary>
+    /// The ranged reach, or the weapon's own (fork_weaponrange: Increments, default 10 or 5 thrown, of the increment as
+    /// Far Shot and Distance multiply it; request 233).
+    /// </summary>
+    float TableReach(Creature c, Item? weapon)
+    {
+        if (weapon == null || Creature is not { } r) return RangedReach;
+        bool thrown = r.Stats(weapon).Thrown;
+        return ForkWeaponRange.MaxRange(_world, c, weapon, thrown ? null : r.AmmoFor(c, weapon), thrown) is > 0 and var metres ? metres : RangedReach;
+    }
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
     public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f;
@@ -856,7 +863,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (CreatureRules.MovementSpeedFactor(_world, c) > 0) return s.Target;
         var main = Creature?.Weapons(c).Main;
         bool ranged = main != null && (Creature?.Stats(main).Ranged ?? false);
-        return Distance2(c, t) <= (ranged ? RangedReachOf(main) : MeleeReach(c, t)) ? s.Target : GameObject.InvalidId;
+        return Distance2(c, t) <= (ranged ? RangedReachOf(c, main) : MeleeReach(c, t)) ? s.Target : GameObject.InvalidId;
     }
 
     void RunEndRound(Creature c) => _world.RunEvent(c, "ScriptEndRound", new EventContext());

@@ -106,6 +106,19 @@ object OW_RiderOf(object oMount);
 // How many were given (0 immune or dead).
 int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator = OBJECT_SELF);
 
+// Pacified (Serenity): while this effect is on a creature it can't attack or cast hostile spells, powers and abilities,
+// but moves and defends as usual; its fear and confusion are held off. Remove it when the creature is harmed.
+// (An effect tagged OW_PACIFIED: any effect given that tag with TagEffect does the same.)
+effect OW_EffectPacified();
+
+// oSwallower swallows oVictim whole at once, with no grapple check (Swallow Whole: the creature's local ints OW_SWALLOW,
+// OW_SWALLOW_DAMAGE, OW_SWALLOW_DAMAGE2, OW_SWALLOW_TYPE2, OW_SWALLOW_AC, OW_SWALLOW_CUT, OW_SWALLOW_HOLD say how).
+// The victim's local object OW_SWALLOWED_BY is its swallower while inside. 1 swallowed, 0 it can't.
+int OW_Swallow(object oSwallower, object oVictim);
+
+// Lets oVictim out of whoever swallowed it. 1 done, 0 it wasn't inside anyone.
+int OW_SwallowExpel(object oVictim);
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -819,6 +832,26 @@ int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator =
     NWNXPushInt(nFortDc);
     NWNXPushObject(oCreator);
     NWNXCall("NWNX_OpenWinter", "NegativeLevel");
+    return NWNXPopInt();
+}
+
+effect OW_EffectPacified()
+{
+    return TagEffect(EffectVisualEffect(VFX_DUR_MIND_AFFECTING_POSITIVE), "OW_PACIFIED");
+}
+
+int OW_Swallow(object oSwallower, object oVictim)
+{
+    NWNXPushObject(oSwallower);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "Swallow");
+    return NWNXPopInt();
+}
+
+int OW_SwallowExpel(object oVictim)
+{
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "SwallowExpel");
     return NWNXPopInt();
 }
 

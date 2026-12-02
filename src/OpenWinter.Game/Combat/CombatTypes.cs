@@ -98,6 +98,9 @@ public sealed class AttackContext
     public int AttackNumber = 1;
     /// <summary>An insight bonus to this attack roll and its damage (Opportunistic Strike), 0 for none.</summary>
     public int Insight;
+    /// <summary>Extra damage on every damage roll of this attack (multiplied on a critical hit), 0 for none: a charge's
+    /// circumstance bonus (Lion's Charge).</summary>
+    public int ExtraDamage;
     /// <summary>Dice of extra damage (d6) a prepared Mighty Attack adds to this attack, 0 for none.</summary>
     public int Mighty;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>

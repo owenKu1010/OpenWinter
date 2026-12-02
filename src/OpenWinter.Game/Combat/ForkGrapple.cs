@@ -403,6 +403,8 @@ public sealed partial class CombatSystem
         Creature? pinner = PinnedBy(c), foe = pinner ?? (g.Partners.ContainsKey(g.Target) ? _world.Get(g.Target) as Creature : null)
             ?? GrappleHeldBy(c) ?? GrapplePartners(c).FirstOrDefault();
         if (foe == null) return;
+        // Swallow Whole (request 231): what it grabbed, on its own first choice of the round.
+        if (option == GrappleOption.Auto && pinner == null && first && g.Partners.GetValueOrDefault(foe.Id) && TrySwallow(c, foe, penalty)) return;
         if (g.Grab?.HoldOnly == true) option = GrappleOption.Damage;
         else if (pinner != null) option = GrappleOption.Escape;   // all a pinned creature can do
         else if (option == GrappleOption.Auto)
