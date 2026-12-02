@@ -38,7 +38,7 @@ public sealed partial class CreatureCombatRules
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(ForkWeaponEnds.Of(a, Stats(a.Weapon))), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
         int insight = ForkRaceWords.ArmorClass(_w, t);
         // An insight bonus from an effect (Defensive Precognition) is lost with the Dexterity bonus; insight bonuses don't stack.
-        if (!a.TargetDeniedDex) insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker));
+        insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker, a.TargetDeniedDex));
         // Defending stacks with every other bonus, also against touch attacks.
         insight += KensaiRules.DefendingBonus(_w, t);
         // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.

@@ -406,6 +406,7 @@ public static partial class ObjectSerializer
         Sync(s, "TrapType", GffType.Byte, p.TrapType, t.GetInt("TrapType"));
         Sync(s, "TrapDetectDC", GffType.Byte, p.TrapDetectDC, t.GetInt("TrapDetectDC"));
         Sync(s, "TrapDisarmDC", GffType.Byte, p.TrapDisarmDC, t.GetInt("TrapDisarmDC"));
+        Sync(s, "Hardness", GffType.Byte, p.Hardness, t.GetInt("Hardness"));
         Sync(s, "HP", GffType.Short, p.HitPoints, 0);
         Sync(s, "CurrentHP", GffType.Short, p.CurrentHitPoints, 0);
         long anim = t.GetInt("AnimationState");

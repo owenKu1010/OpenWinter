@@ -141,7 +141,8 @@ public sealed partial class CombatSystem
         if (a.Target is not Creature t) return 10;
         var p = CreatureRules.ArmorClass(_world, t, a.Attacker);
         int dex = a.TargetDeniedDex ? Math.Min(0, p.Dex) : p.Dex, dodge = a.TargetDeniedDex ? 0 : p.Dodge;
-        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + ForkManeuvers.ArmorModifier(_world, a) + ShieldWard(t);
+        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + CreatureRules.InsightArmor(_world, t, a.Attacker, a.TargetDeniedDex)
+            + ForkManeuvers.ArmorModifier(_world, a) + ShieldWard(t);
     }
 
     /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
@@ -219,7 +220,7 @@ public sealed partial class CombatSystem
         int bonus = Rules.AttackBonus(a), armor = TouchArmor(a), roll = how?.NoTouch == true ? 20 : Dice.Roll(20);
         bool touched = how?.NoTouch == true || roll == 20 || roll != 1 && roll + bonus >= armor;
         if (touched && how?.NoTouch != true && Rules.Concealment(a) is var pct and > 0 && Dice.Roll(100) <= pct) touched = false;
-        if (how?.NoTouch != true) ShowStrike(a, touched, roll, bonus, armor, swing);
+        if (how?.NoTouch != true) { ShowStrike(a, touched, roll, bonus, armor, swing); CreatureRules.UseUpNextArmor(_world, target, c); }
         if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
 
         if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, defending: true), out int mine, out int theirs))
@@ -289,7 +290,7 @@ public sealed partial class CombatSystem
         bool won = roll + bonus > theirs;
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
-        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null);
+        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && how?.Drop != true);
         if (how?.NoCounter == true || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
         int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, false);
@@ -298,6 +299,24 @@ public sealed partial class CombatSystem
         TellBoth(c, target, $"Disarmed in return ({back} vs. {keep}).");
         LoseWeapon(c, weapon, target, bareHanded: false);
         return false;
+    }
+
+    /// <summary>
+    /// A disarm by a force (telekinesis): d20 + <paramref name="bonus"/> against the target's opposed attack roll, from
+    /// any area and under either rules; no attack of opportunity, no try in return, and the weapon falls to the ground.
+    /// </summary>
+    public int ForceDisarm(Creature c, Creature target, int bonus)
+    {
+        if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c)
+            || Creature == null || DisarmedItem(target) is not { } item || !target.Disarmable || item.Plot) return ManeuverCannot;
+        BeginHostility(c, target);
+        bool melee = ForkWeapons.IsMelee(_world, item);
+        var held = melee ? item : null;
+        int mine = Dice.Roll(20) + bonus;
+        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, target) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
+        bool won = mine > theirs;
+        TellBoth(c, target, won ? $"Disarm: disarmed ({mine} vs. {theirs})." : $"Disarm failed ({mine} vs. {theirs}).");
+        return won && LoseWeapon(target, item, c, bareHanded: false) ? ManeuverDone : ManeuverFailed;
     }
 
     /// <summary>The weapon goes (NWNX_ON_DISARM around it; a skip keeps it): to the ground, or to whoever took it bare-handed.</summary>

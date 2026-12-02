@@ -57,6 +57,7 @@ public sealed partial class CombatSystem
         o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
         if (!IsCoupDeGraceTarget(t)) o.AttackBonus += ForkLuck.TakeLuck(_world, att, ForkLuck.Attack);   // request 100: luck declared before the roll
         o.ArmorClass = Rules.ArmorClass(a);
+        if (tc != null) CreatureRules.UseUpNextArmor(_world, tc, att);          // request 297
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
         // A ward on the target stops the attack before the roll (request 213).
@@ -217,6 +218,7 @@ public sealed partial class CombatSystem
             if (o.Damage != null)
             {
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
+                if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
                 ApplyHardness(t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
@@ -402,13 +404,23 @@ public sealed partial class CombatSystem
             || e.Type == CombatK.EffectSanctuary || e.Type == CombatK.EffectEthereal;
     }
 
+    /// <summary>Creature local int: its unarmed blows do this many times their damage to doors and placeables, before hardness (2 = double).</summary>
+    public const string UnarmedObjectLocal = "OW_UNARMED_OBJECT_TIMES";
+
+    static void UnarmedAgainstObject(AttackContext a, DamageRoll d)
+    {
+        int times = a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectLocal);
+        if (times <= 1 || !a.Unarmed || a.Target is not (Door or Placeable)) return;
+        foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] *= Math.Min(times, 100);
+    }
+
     /// <summary>Doors and placeables subtract their hardness from each hit.</summary>
     static void ApplyHardness(GameObject t, DamageRoll d)
     {
         int hardness = t switch
         {
-            Placeable p => (int)p.Template.GetInt("Hardness"),
-            Door door => (int)door.Template.GetInt("Hardness"),
+            Placeable p => p.Hardness,
+            Door door => door.Hardness,
             _ => 0,
         };
         if (hardness <= 0) return;

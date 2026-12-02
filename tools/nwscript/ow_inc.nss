@@ -55,7 +55,10 @@ int OW_Granted(object oCreature, string sTo, int nDefault = 0);
 // "sundershield"; nBonus is added to the maneuver's check. sOptions, separated by semicolons:
 //   "no-aoo" draws no attack of opportunity; "no-touch" (or "hit") needs no touch attack; "no-counter" nothing is tried
 //   in return when it fails; "follow" a bull rusher goes along (and so may push farther than 5 feet);
-//   "not-grappled" a grapple held with one limb: -20 on its checks, and the holder isn't grappled itself
+//   "not-grappled" a grapple held with one limb: -20 on its checks, and the holder isn't grappled itself;
+//   "drop" a disarmed weapon falls to the ground even when the disarmer is bare-handed; "force" (disarm only) a
+//   disarm by telekinesis and the like: d20 + nBonus is the whole check, from any area, under either rules, nothing
+//   provoked or tried in return, and the weapon falls to the ground
 // OW_OLD_ENGINE (0): do it the old way (classic rules, or the module keeps PRC's maneuvers). OW_YES done, OW_NO failed,
 // below 0 it couldn't be tried: -1 no such action, -2 not creatures, -3 not possible now, -4 no such option.
 int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "");
@@ -125,6 +128,25 @@ int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator =
 // (An effect tagged OW_PACIFIED: any effect given that tag with TagEffect does the same.)
 effect OW_EffectPacified();
 
+// The milder one: no weapon or natural attacks, no attacks of opportunity and no maneuvers made with the body, but
+// hostile spells and powers still work. (An effect tagged OW_NO_PHYSICAL.)
+effect OW_EffectNoPhysical();
+
+// Before a script pushes, drags or flings oTarget: 1 it may be moved, 0 it holds its ground. Only a creature with the
+// local int OW_ANCHORED not 0 ever holds: oMover's Strength check (plus nBonus; nBonus alone if oMover is no creature)
+// against its own (plus its local int OW_ANCHOR_BONUS). bTelekinetic TRUE: telekinesis never moves it.
+int OW_MayBeMoved(object oTarget, object oMover = OBJECT_SELF, int bTelekinetic = FALSE, int nBonus = 0);
+
+// Makes oCreature pay an action of this round: OW_ACTION_*. 1 paid, 0 it has none left (its player is told why). A
+// standard or full-round action also ends this round's attacks. Always 1 outside combat and in the classic game.
+int OW_SpendAction(object oCreature, int nAction);
+const int OW_ACTION_STANDARD = 1;
+const int OW_ACTION_MOVE = 2;
+const int OW_ACTION_SWIFT = 3;
+const int OW_ACTION_IMMEDIATE = 4;
+const int OW_ACTION_FREE = 5;
+const int OW_ACTION_FULL_ROUND = 6;
+
 // oSwallower swallows oVictim whole at once, with no grapple check (Swallow Whole: the creature's local ints OW_SWALLOW,
 // OW_SWALLOW_DAMAGE, OW_SWALLOW_DAMAGE2, OW_SWALLOW_TYPE2, OW_SWALLOW_AC, OW_SWALLOW_CUT, OW_SWALLOW_HOLD say how).
 // The victim's local object OW_SWALLOWED_BY is its swallower while inside. 1 swallowed, 0 it can't.
@@ -175,6 +197,17 @@ const int OW_GRAPPLE_GRAPPLING = 2;
 const int OW_GRAPPLE_PINNING = 3;
 const int OW_GRAPPLE_PINNED = 4;
 int OW_GrappleState(object oCreature);
+
+// A grapple by a field of force (telekinesis), under either rules: oTarget is grappled and can only struggle free,
+// against nBonus (the force's whole grapple modifier); no distance parts them, oHolder isn't in the grapple, and it is
+// saved with the game. Opposed checks, no touch, nothing provoked; calling again sets the new modifier. sOptions,
+// separated by semicolons: "sure" no check; "pin" pins it for a round (takes hold first if need be); "check" only the
+// opposed check against one already held (damage and the like are the script's). OW_YES done, OW_NO the check failed,
+// below 0 it couldn't be tried: -2 not creatures, -3 not possible, -4 no such option.
+int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions = "");
+
+// Lets go of the hold by force on oTarget (only oHolder's, when named). OW_YES released, OW_NO there was none.
+int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -663,6 +696,24 @@ int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBon
     NWNXPushInt(nBonus);
     NWNXPushString(sOptions);
     NWNXCall("NWNX_OpenWinter", "CombatManeuver");
+    return NWNXPopInt();
+}
+
+int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions = "")
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nBonus);
+    NWNXPushString(sOptions);
+    NWNXCall("NWNX_OpenWinter", "ForceGrapple");
+    return NWNXPopInt();
+}
+
+int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ForceRelease");
     return NWNXPopInt();
 }
 
@@ -2920,6 +2971,29 @@ int OW_NegativeLevel(object oTarget, int nLevels, int nFortDc, object oCreator =
 effect OW_EffectPacified()
 {
     return TagEffect(EffectVisualEffect(VFX_DUR_MIND_AFFECTING_POSITIVE), "OW_PACIFIED");
+}
+
+effect OW_EffectNoPhysical()
+{
+    return TagEffect(EffectVisualEffect(VFX_DUR_CESSATE_NEUTRAL), "OW_NO_PHYSICAL");
+}
+
+int OW_MayBeMoved(object oTarget, object oMover = OBJECT_SELF, int bTelekinetic = FALSE, int nBonus = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oMover);
+    NWNXPushInt(bTelekinetic);
+    NWNXPushInt(nBonus);
+    NWNXCall("NWNX_OpenWinter", "MayBeMoved");
+    return NWNXPopInt();
+}
+
+int OW_SpendAction(object oCreature, int nAction)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAction);
+    NWNXCall("NWNX_OpenWinter", "SpendAction");
+    return NWNXPopInt();
 }
 
 int OW_Swallow(object oSwallower, object oVictim)

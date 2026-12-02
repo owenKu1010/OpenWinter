@@ -112,6 +112,7 @@ public static class ForkClimb
         w.Output?.SendMessage(c, "You lose your hold and fall!");
         int dice = Math.Clamp((int)(feet / 10f), 1, MaxFallDice), damage = 0, die = ForkGravity.FallDie(w, c);
         for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, die + 1);
-        HitPoints.Damage(w, c, GameObject.InvalidId, new Dictionary<int, int> { [Bludgeoning] = damage }, 0, ignoreReductions: true);
+        damage = ForkGravity.FallHurt(c, damage);
+        if (damage > 0) HitPoints.Damage(w, c, GameObject.InvalidId, new Dictionary<int, int> { [Bludgeoning] = damage }, 0, ignoreReductions: true);
     }
 }

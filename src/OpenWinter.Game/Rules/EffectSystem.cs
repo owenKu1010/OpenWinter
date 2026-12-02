@@ -212,6 +212,7 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             if (durationType == k.Temporary) PersistLanding(leaf);
             if (!Admit(k, leaf, target)) continue;
+            if (!hidden && leaf.Type == NwRules.EffectAbilityDecrease && target is Creature hurt && !AbilityDamageTaken(leaf, hurt)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
             // permanently if ability-decrease immunity is present on application.
             // Constitution is applied separately on the following update.
@@ -262,6 +263,24 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[1] = Math.Min(e.Ints[1], room);
         }
         return true;
+    }
+
+    /// <summary>
+    /// NWNX event on a creature as an ability decrease is about to take hold: ABILITY, AMOUNT, SPELL_ID, CREATOR,
+    /// DURATION_TYPE, SUB_TYPE, TAG. Skipping it keeps the decrease off; a number set as its result is the amount instead.
+    /// </summary>
+    public const string AbilityDamageEvent = "OW_ON_ABILITY_DAMAGE";
+
+    /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
+    bool AbilityDamageTaken(Effect e, Creature c)
+    {
+        if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
+        ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
+            .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);
+        if (ev.Fire()) return false;
+        if (ev.HasResult && int.TryParse(ev.Result, out int amount))
+            e.Ints[1] = Math.Min(amount, CreatureRules.AbilityScore(_world, c, e.Ints[0]) - 3);   // never below 3, as before
+        return e.Ints[1] > 0;
     }
 
     bool CurseAbilityImmune(Effect e, GameObject target) => !e.IgnoreImmunity
