@@ -307,4 +307,43 @@ public class PsionicsTests
         Classic(w);
         Assert.Equal(0, ForkPsionics.TalentPoints(w, pc));
     }
+
+    /// <summary>接口 240: a forced wild surge (chaos rift) raises the manifester level, its augmentation is free, and it risks enervation.</summary>
+    [DataFact]
+    public void AForcedSurgeAugmentsForNothingAndRisksEnervation()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork surge powers");
+        Table(source, "fork_powers", $"  Spell Script Augment Base\n0 {PowerA} s_a 1 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Levels(pc, (Psion, 5));
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].KnownSpells[1].Add(PowerA);
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 10;
+        pc.Feats.Add(ForkPsionics.FeatOverchannel);
+        pc.Locals.Ints[ForkPsionics.LocalOverchannel] = 1;
+        pc.Locals.Ints[ForkPsionics.LocalForcedSurge] = 2;
+
+        var surged = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        // manifester level 5 + 2, no overchannel; 1 + 6 augmented, 2 of them free
+        Assert.Equal((7, 6, 5, 0, 2), (surged.CasterLevel, surged.Augment, surged.Points, surged.Overchannel, surged.Surge));
+
+        int left = ForkPsionics.PointsLeft(w, pc);
+        ForkPsionics.Publish(w, pc, surged, _ => 10);                  // 10 is not under 5% x 2
+        Assert.Equal((2, 0, left), (pc.Locals.Ints[ForkPsionics.LocalSurgeUsed], pc.Locals.Ints[ForkPsionics.LocalEnervated], ForkPsionics.PointsLeft(w, pc)));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == OpenWinter.Game.Combat.CombatK.EffectDazed);
+
+        ForkPsionics.Publish(w, pc, surged, _ => 9);                   // enervated: dazed, and no wilder levels, so 7 points
+        Assert.Equal((1, left - 7), (pc.Locals.Ints[ForkPsionics.LocalEnervated], ForkPsionics.PointsLeft(w, pc)));
+        Assert.Contains(pc.Effects, e => e.Type == OpenWinter.Game.Combat.CombatK.EffectDazed);
+
+        // the surge gone: overchannel again, and the locals say no surge
+        pc.Locals.Ints.Remove(ForkPsionics.LocalForcedSurge);
+        var plain = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((6, 0, 6), (plain.CasterLevel, plain.Surge, plain.Points));
+        pc.MaxHitPoints = pc.CurrentHitPoints = 40;
+        ForkPsionics.Publish(w, pc, plain, _ => 0);
+        Assert.Equal((0, 0), (pc.Locals.Ints[ForkPsionics.LocalSurgeUsed], pc.Locals.Ints[ForkPsionics.LocalEnervated]));
+    }
 }

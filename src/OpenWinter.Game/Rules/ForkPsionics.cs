@@ -564,20 +564,22 @@ public static class ForkPsionics
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
         if (row >= powers.RowCount) return null;                     // not written yet
-        int own = ManifesterLevel(w, c, cls), over = Overchannel(w, c, own);
-        int ml = own + over, cost = BaseCost(w, spell, level), step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
+        int own = ManifesterLevel(w, c, cls), surge = ForcedSurge(c), over = surge > 0 ? 0 : Overchannel(w, c, own);
+        int ml = own + over + surge, cost = BaseCost(w, spell, level), step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
         var (options, extra) = Chosen(w, c, level, over);
         if (cost + extra > ml) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
         cost += extra;
         int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
         // The second kind takes what the first left: the whole cost stays within the manifester level.
         int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), ml - cost - augment)) / step2 * step2 : 0;
-        if (cost > ml || cost + augment + augment2 > PointsLeft(w, c)) return null;
+        // A wild surge's levels augment for nothing (XPH p.33): only what goes past them is paid.
+        int paid = cost + augment + augment2 - Math.Min(surge, augment + augment2);
+        if (cost > ml || paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
-            CasterLevel = ml, Points = cost + augment + augment2, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
-            Amount = AmountOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over,
+            CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
+            Amount = AmountOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
         };
     }
 
@@ -631,6 +633,37 @@ public static class ForkPsionics
             for (int die = 0; die < 2 * power.Overchannel - 1; die++) damage += (random ?? (n => Random.Shared.Next(n)))(8) + 1;
             HitPoints.Damage(w, c, c.Id, damage, CombatK.DamageMagical);
         }
+        if (power.Surge > 0 || c.Locals.Ints.ContainsKey(LocalSurgeUsed)) Enervation(w, c, power, random);
+    }
+
+    /// <summary>
+    /// A forced wild surge (接口 240, chaos rift): the manifester levels a script has put on the creature
+    /// (OW_FORCED_SURGE). While it is set, every power it manifests is a wild surge of that many levels (XPH p.33):
+    /// the levels add to its manifester level, augmenting up to them costs nothing, it can't overchannel, and each
+    /// manifestation risks psychic enervation (5% a level): dazed for a round and the loss of power points equal to its
+    /// wilder level (its manifester level when it has no wilder levels).
+    /// </summary>
+    public const string LocalForcedSurge = "OW_FORCED_SURGE";
+    public const int ClassWilder = 148;
+    /// <summary>The chance of psychic enervation and its result: OW_PSI_SURGE (the levels) and OW_PSI_ENERVATED (1) for scripts.</summary>
+    public const string LocalSurgeUsed = "OW_PSI_SURGE", LocalEnervated = "OW_PSI_ENERVATED";
+    public const string EnervatedMessage = "狂野冲动反噬：你心灵衰竭，陷入恍惚，失去了一些灵能点。";
+
+    public static int ForcedSurge(Creature c) => Math.Clamp(c.Locals.Ints.GetValueOrDefault(LocalForcedSurge), 0, 20);
+
+    static void Enervation(World w, Creature c, Spells.SpellSlot power, Func<int, int>? random)
+    {
+        bool hit = power.Surge > 0 && (random ?? (n => Random.Shared.Next(n)))(100) < 5 * power.Surge;
+        c.Locals.Ints[LocalSurgeUsed] = power.Surge;
+        c.Locals.Touch(LocalSurgeUsed);
+        c.Locals.Ints[LocalEnervated] = hit ? 1 : 0;
+        c.Locals.Touch(LocalEnervated);
+        if (!hit) return;
+        int wilder = CreatureRules.ClassLevel(c, ClassWilder), loss = Math.Min(wilder > 0 ? wilder : power.CasterLevel, PointsLeft(w, c));
+        if (loss > 0) Spend(w, c, loss);
+        var k = Scripting.EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Scripting.Effect { Type = CombatK.EffectDazed, SubType = k.Supernatural, Creator = c.Id }, k.Temporary, c, 6f);
+        if (c.IsPC) w.Output?.SendMessage(c, EnervatedMessage);
     }
 
     public static void Rest(Creature c)

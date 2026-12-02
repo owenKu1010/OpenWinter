@@ -1151,6 +1151,13 @@ public sealed partial class EffectSystem : IWorldSystem
         });
     }
 
+    /// <summary>
+    /// 接口 246: a master's local int; 1 when EffectSummonCreature is applied keeps the summons it already has (several at
+    /// once: an extra elemental servant, a second planar champion, one animated plant per three levels). A script sets it
+    /// just before applying the effect and clears it after; how many is the script's own count.
+    /// </summary>
+    public const string SummonKeepLocal = "OW_SUMMON_KEEP";
+
     void Summon(Effect e, Location location, GameObject? owner, int durationType, float duration)
     {
         if (_world.Get(location.Area) is not Area area || owner == null) return;
@@ -1161,6 +1168,8 @@ public sealed partial class EffectSystem : IWorldSystem
         // creature. Rejected adoption must not replace a current summon.
         if (adoption && (adopted == null || _world.Get<Creature>(adopted.Master) != null)) return;
         e.SummonedObject = GameObject.InvalidId;
+        // 接口 246: the master's OW_SUMMON_KEEP 1 when the effect is applied: this one joins the summons it has.
+        bool keep = owner.Locals.Ints.GetValueOrDefault(SummonKeepLocal) == 1;
         bool stored = durationType != K.Instant;
         if (stored)
         {
@@ -1206,9 +1215,10 @@ public sealed partial class EffectSystem : IWorldSystem
                     return;
                 }
             }
-            // A new summon replaces the master's current one.
-            foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
-                Unsummon(old, e.Ints[2]);
+            // A new summon replaces the master's current one (unless it is to be kept with them).
+            if (!keep)
+                foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
+                    Unsummon(old, e.Ints[2]);
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;

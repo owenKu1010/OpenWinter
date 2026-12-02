@@ -49,4 +49,37 @@ public class ForkTempSpellLikeTests
         Assert.Equal(0, ForkTempSpellLike.Count(world, c));
         Assert.Single(c.SpellAbilities);
     }
+
+    /// <summary>接口 242: uses that come back every round, each a swift action.</summary>
+    [DataFact]
+    public void AnAbilityEachRoundIsReadyAgainEveryRoundAndSwift()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame();
+        var world = new World(rm);
+        var area = new Area(); world.Register(area); world.Areas.Add(area);
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        world.AddToArea(c, area, Vector3.Zero, 0, exact: true, enterEvent: false);
+        var cast = new OpenWinter.Game.Spells.CastSpellAction { Spell = Darkness, FromPlayer = true };
+
+        Assert.Equal(ForkTempSpellLike.Granted, ForkTempSpellLike.Give(world, c, Darkness, 1, 60f));
+        Assert.False(cast.WouldQuicken(world, c));                                 // a plain grant takes its usual action
+        ForkTempSpellLike.End(world, c, "");
+
+        Assert.Equal(ForkTempSpellLike.Granted, ForkTempSpellLike.GiveEachRound(world, c, Darkness, 1, 15f, source: "step"));
+        var a = Assert.Single(c.SpellAbilities);
+        Assert.True(a.Swift && a.Ready);
+        Assert.True(cast.WouldQuicken(world, c));                                  // a swift action
+        a.Ready = false;                                                          // used this round
+        for (int i = 0; i < 50; i++) world.Step(0.1f);
+        Assert.False(a.Ready);
+        for (int i = 0; i < 15; i++) world.Step(0.1f);                            // the next round starts
+        Assert.True(a.Ready);
+        a.Ready = false;
+        for (int i = 0; i < 65; i++) world.Step(0.1f);
+        Assert.True(a.Ready);
+        for (int i = 0; i < 40; i++) world.Step(0.1f);                            // 15 seconds are up
+        Assert.Empty(c.SpellAbilities);
+        Assert.Equal(0, ForkTempSpellLike.Count(world, c));
+    }
 }
