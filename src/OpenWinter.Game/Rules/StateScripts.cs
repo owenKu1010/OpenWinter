@@ -62,9 +62,12 @@ public static class StateScripts
     /// <summary>Runs the state script for the creature's state, if it has one that runs (after its OnHeartbeat).</summary>
     public static void Run(World world, Creature c)
     {
-        if (world.Scripts == null || c.IsDead || c.IsDying || c.IsDestroyed) return;
+        if (c.IsDead || c.IsDying || c.IsDestroyed) return;
         int row = Row(c);
         if (row < 0 || row == Dazed || row == Dominated) return;
+        // Tabletop rules: the engine rolls confusion's d% table itself (request 114).
+        if (row == RowOf(CombatK.EffectConfused) && ForkConfusion.Act(world, c)) return;
+        if (world.Scripts == null) return;
         string script = world.Resources.TwoDA("statescripts").Get(row, "SCRIPTNAME");
         if (string.IsNullOrEmpty(script) || script == "****") return;
         world.Scripts.Run(script.ToLowerInvariant(), c.Id, new Scripting.EventContext());

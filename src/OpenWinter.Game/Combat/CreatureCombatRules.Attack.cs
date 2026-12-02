@@ -229,11 +229,12 @@ public sealed partial class CreatureCombatRules
             + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a);
         if (a.Target is Creature t)
         {
-            if (HasEffect(t, CombatK.EffectKnockdown))
+            if (HasEffect(t, CombatK.EffectKnockdown) && !(!a.Ranged && ForkProne.NoPenalty(_w, t)))
                 m += a.Ranged ? RI("PRONE_RANGED_TARGET_BONUS", -4) : RI("PRONE_MELEE_TARGET_BONUS", 4);
             if (HasEffect(t, CombatK.EffectBlindness) && !a.AttackerUnseen) m += RI("BLIND_TARGET_BONUS", 2);
             if (a.Ranged && t.MoveDirection != System.Numerics.Vector3.Zero) m -= Math.Abs(RI("MOVING_TARGET_PENALTY", 2));
         }
+        m += ForkProne.AttackerPenalty(_w, a);
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
         return m + ForkManeuvers.AttackModifier(_w, a);
     }

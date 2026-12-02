@@ -489,6 +489,7 @@ public sealed partial class EffectSystem : IWorldSystem
         Unlock(k, e, target);
         // Driven by its dominator's player: with the other state gone the domination alone does not hold it.
         if (DrivenThrall(target) is { } driven) DriveUnlock(driven);
+        if (e.Type == k.Knockdown && target is Creature { IsDestroyed: false } risen) _world.After(0, () => Combat.ForkProne.StandUp(_world, risen));
         // The last domination by its master ends: the creature leaves the service (and the master reads TLK 61909).
         if (e.Type == k["EFFECT_TYPE_DOMINATED"] && target is Creature freed && freed.AssociateType == Society.AssociateService.Dominated
             && freed.Master == e.Creator && _world.Get<Creature>(e.Creator) is { } master

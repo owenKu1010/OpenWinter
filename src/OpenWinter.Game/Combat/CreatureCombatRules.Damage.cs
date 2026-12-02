@@ -424,6 +424,7 @@ public sealed partial class CreatureCombatRules
     bool SneakSituation(AttackContext a, out int sneak, out int death)
     {
         sneak = death = 0;
+        if (a.NoPrecision) return false;
         if (!(a.TargetDeniedDex || a.FlatFooted || a.Flanked) || a.Target is not Creature) return false;
         if (a.Ranged && a.Distance > RF("MAX_RANGED_SNEAK_ATTACK_DISTANCE", 10f)) return false;
         (sneak, death) = SneakDice(a.Attacker, a.Weapon);
