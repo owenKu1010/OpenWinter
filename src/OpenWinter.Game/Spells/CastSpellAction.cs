@@ -297,6 +297,8 @@ public sealed partial class CastSpellAction : GameAction
         if (owner is Creature under && Rules.CreatureRules.IsBurrowing(under)) return Feedback(world, owner, "You can't do that while burrowing.");
         if (target is Creature below && below != owner && Rules.CreatureRules.IsBurrowing(below)) return Feedback(world, owner, "You can't reach it under the ground.");
 
+        if (Rules.ForkTimeStop.HeldFrom(target is Item { Area: null } carried ? world.Inventory.Owner(carried) : target, owner)) return Feedback(world, owner, Rules.ForkTimeStop.Refusal);
+
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
         {
@@ -322,6 +324,9 @@ public sealed partial class CastSpellAction : GameAction
                 _polymorphFree = true;
             }
         }
+        // 接口 156: a calmed creature casts no hostile spell.
+        if (Spell >= 0 && Rules.ForkConditions.Pacified(owner) && SpellTable.Hostile(world, Spell))
+            return Feedback(world, owner, "你心神安定，不能施放敌对法术。");
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
         return true;
@@ -404,6 +409,7 @@ public sealed partial class CastSpellAction : GameAction
             LongLeft = Rules.ForkCastTimes.Begin(world, owner, Spell, FeatId, _conjureSeconds + _castSeconds);
             if (LongLeft <= 0) return false;
             // The spell is committed from here: breaking off loses it.
+            if (StaticRefuses(world, owner)) { LongLeft = 0; return false; }   // StartCast loses it, unspent
             Spend(world, owner);
             if (Rules.ForkCastTimes.Auto(world, owner)) Rules.ForkCastTimes.Skip(world, owner);
             return true;
@@ -663,7 +669,7 @@ public sealed partial class CastSpellAction : GameAction
         // Concentration -1 cast 2 of 14 level-9 spells, so the spell's level isn't added; Concentration 36 always
         // and a UseConcentration 0 spell always).
         if (!Fake && !IsItem && owner is Creature tangled && SpellTable.UsesConcentration(world, Spell)
-            && EffectQueries.Has(tangled, NwRules.EffectEntangle)
+            && (EffectQueries.Has(tangled, NwRules.EffectEntangle) || NetWeapon.Hampers(world, tangled))
             && !CreatureRules.SkillCheck(world, tangled, SkillConcentration, EntangledConcentrationDC))
             return Lose(world, owner, "entangled");
         if (!Fake && owner is Creature c && UsesSlot && FailureRoll(world, c))
@@ -673,6 +679,8 @@ public sealed partial class CastSpellAction : GameAction
         // An aura near the caster that disturbs casting (Rules.ForkInterference; PnP only).
         if (!Fake && !IsItem && owner is Creature disturbed && Rules.ForkInterference.Check(world, disturbed, Rules.ForkInterference.KindSpell, Spell, _info?.SpellLevel ?? 0))
             return Lose(world, owner, "interfered");
+        // A psionic static field's surcharge (Rules.ForkPsiSenses.PayStatic; PnP only): unpaid, nothing is spent.
+        if (StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
@@ -798,6 +806,16 @@ public sealed partial class CastSpellAction : GameAction
 
     // ------------------------------------------------------------------ rules
 
+    bool? _staticRefused;
+
+    /// <summary>接口 195: whether a static field stops this power (rolled once a cast; a paid surcharge goes onto the slot).</summary>
+    bool StaticRefuses(World world, GameObject owner)
+    {
+        if (_staticRefused is { } known) return known;
+        if (Fake || !IsPower || _slot == null || owner is not Creature c) return false;
+        return (_staticRefused = !Rules.ForkPsiSenses.PayStatic(world, c, _slot)).Value;
+    }
+
     void Spend(World world, GameObject owner)
     {
         if (_spent) return;
@@ -829,6 +847,7 @@ public sealed partial class CastSpellAction : GameAction
                 "celestial" => "只有特定的天界生物才能施展这个法术。",
                 "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),
+                "catapsi" => Rules.ForkPsionics.StaticFailed,
                 _ => "Spell interrupted.",
             });
         return false;

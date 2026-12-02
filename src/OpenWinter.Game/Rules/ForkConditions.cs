@@ -18,13 +18,19 @@ namespace OpenWinter.Game.Rules;
 /// each second a hostile creature newly within <see cref="ThreatFeet"/> ft. (a potential threat) gives it a new saving
 /// throw against the effect's DC, when the effect was given one. An ally shaking it free: a script's
 /// OW_EndCondition. Under the classic rules only the game's own effects work (dazed, the penalties).</item>
+/// <item>Calmed (calm emotions, aura of calm; 接口 156): can't attack (it still parries and deflects arrows) or cast
+/// a hostile spell (spells.2da HostileSetting 1), but moves, talks and does anything else. Being attacked, taking
+/// damage or a hostile spell aimed at it ends it at once (NWNX event <see cref="CalmEndEvent"/>). The same under both
+/// rules; ow_inc links it to a harmless visual effect.</item>
 /// </list>
 /// ow_inc builds the link (so spell, caster level and creator come from the spell's script as usual) and the engine
 /// marks every linked effect: its fourth string is <see cref="Mark"/>KIND|DC|SAVE. The whole link goes when it ends.
 /// </summary>
 public static class ForkConditions
 {
-    public const string Fascinated = "FASCINATED", Sickened = "SICKENED", Mark = "OW_COND:";
+    public const string Fascinated = "FASCINATED", Sickened = "SICKENED", Calmed = "CALMED", Mark = "OW_COND:";
+    /// <summary>NWNX event on the creature whose calm ended: REASON (DAMAGE, ATTACK, SPELL, SCRIPT), BY.</summary>
+    public const string CalmEndEvent = "OW_ON_CALM_END";
     /// <summary>NWNX event on the creature whose fascination ended: REASON (DAMAGE, ATTACK, SPELL, THREAT, SCRIPT), BY.</summary>
     public const string EndEvent = "OW_ON_FASCINATION_END";
     public const float ThreatFeet = 30;
@@ -69,7 +75,7 @@ public static class ForkConditions
         if (marked.Count == 0) return false;
         var links = marked.Select(e => e.LinkId).Where(l => l.Length > 0).ToHashSet();
         w.System<EffectSystem>().RemoveWhere(c, e => Is(e, kind) || links.Contains(e.LinkId));
-        if (kind == Fascinated) NwnxEvent.Begin(w, EndEvent, c)?.Add("REASON", reason).Add("BY", by).Fire();
+        if (kind is Fascinated or Calmed) NwnxEvent.Begin(w, kind == Calmed ? CalmEndEvent : EndEvent, c)?.Add("REASON", reason).Add("BY", by).Fire();
         return true;
     }
 
@@ -79,17 +85,26 @@ public static class ForkConditions
     public static void TookDamage(World w, GameObject c, GameObject? by)
     {
         if (Fascinatable(w, c)) End(w, c, Fascinated, "DAMAGE", by);
+        if (Calm(c)) End(w, c, Calmed, "DAMAGE", by);
     }
+
+    static bool Calm(GameObject? c) => c is Creature { IsDead: false } && Has(c, Calmed);
+
+    /// <summary>A calmed creature can't attack (CombatSystem.CanAttack) or cast a hostile spell (CastSpellAction).</summary>
+    public static bool Pacified(GameObject c) => Calm(c);
 
     /// <summary>Someone attacked the object (CombatSystem).</summary>
     public static void Attacked(World w, Creature attacker, GameObject target)
     {
         if (Fascinatable(w, target)) End(w, target, Fascinated, "ATTACK", attacker);
+        if (Calm(target)) End(w, target, Calmed, "ATTACK", attacker);
     }
 
     /// <summary>A spell's EventSpellCastAt reached the object (SpellSystem.Landed): a hostile one not of the fascinating spell ends it.</summary>
     public static void SpellLanded(World w, GameObject target, uint caster, int spell, bool harmful)
     {
+        if (harmful && Calm(target) && !target.Effects.Any(e => Is(e, Calmed) && e.SpellId == spell && spell >= 0))
+            End(w, target, Calmed, "SPELL", w.Get(caster));
         if (!harmful || !Fascinatable(w, target)) return;
         if (target.Effects.Any(e => Is(e, Fascinated) && e.SpellId == spell && spell >= 0)) return;
         End(w, target, Fascinated, "SPELL", w.Get(caster));

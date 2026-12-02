@@ -13,6 +13,11 @@ public static partial class ProgressionRules
     static string NeedsArcane(int level) => $"Requires the ability to cast level {level} arcane spells.";
     static string NeedsSpells(int level) => $"Requires the ability to cast level {level} spells.";
     const string NeedsScar = "Requires having once lost a level or ability points to an undead's draining.";
+    const string NeedsDuel = "Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.";
+    const string NeedsIllithid = "Requires having slain an illithid, alone or in a party of no more than six.";
+    const string NeedsOrdeal = "Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.";
+    const string NeedsPsiPoint = "Requires a power point reserve of at least 1.";
+    static string NeedsPowers(int level) => $"Requires the ability to manifest level {level} powers.";
     const string NeedsSchool = "Cannot have given up that school of magic.";
     static string NeedsLanguage(World w, int language) => $"Requires the language {ForkLanguages.Name(w, language)}.";
     static string NeedsLanguages(World w, int among, int count) =>
@@ -75,6 +80,11 @@ public static partial class ProgressionRules
                 case "SPELL": Add("spell", "", i1, NeedsSpells(i1)); break;
                 case "NOBARRED": Add("school", $"{i1}", 0, NeedsSchool); break;
                 case "UNLIFESCAR": Add("scar", "", 0, NeedsScar); break;
+                case "BLADEDUEL": Add("duel", "", 0, NeedsDuel); break;
+                case "ILLITHIDSLAIN": Add("illithid", "", 0, NeedsIllithid); break;
+                case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
+                case "PSIPOINT": if (Combat.ForkClassRules.Pnp(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
+                case "PSILEVEL": if (Combat.ForkClassRules.Pnp(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
                 case "LANG": Add("language", $"{i1}", 0, NeedsLanguage(w, i1)); break;
                 case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;

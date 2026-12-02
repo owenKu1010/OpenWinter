@@ -50,6 +50,7 @@ public sealed partial class CombatSystem
                 WorldObjects.VoiceService.Play(_world, att, 11 + (voice - 1) % 3, caption: false);
         }
 
+        a.Modifier += ForkPsiClassRules.Unsteady(_world, att);
         o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
@@ -92,6 +93,7 @@ public sealed partial class CombatSystem
             }
         }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
+        if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
@@ -189,31 +191,33 @@ public sealed partial class CombatSystem
         {
             if (o.Damage != null)
             {
-                if (tc != null) DefensiveRoll(o, tc);
+                if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 ApplyHardness(t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
-                // A merciful mind arrow: the damage lands on a cushion of hit points that is taken away again, and what
-                // got through counts as nonlethal.
-                var soft = tc != null && SoulbowRules.Merciful(a) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                ForkDeeds.Blow(a);
+                // A merciful mind arrow or weapon: the damage lands on a cushion of hit points that is taken away again, and
+                // what got through counts as nonlethal.
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
                 if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
-                if (soft != null) soft.CurrentHitPoints = before + 10000;
+                if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
                     unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
                 if (soft != null)
                 {
-                    int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);
+                    int through = Math.Max(0, before + MercyCushion - soft.CurrentHitPoints);
                     soft.CurrentHitPoints = before;
                     Nonlethal.Add(_world, soft, through);
                     _world.MarkChanged(soft);
                 }
+                ForkDeeds.Blow(null);
                 o.Killed = HitPoints.IsDead(t);
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
-                if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }
+                if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) tc.HurtInMelee(att.Id, _world.Time);
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
                 if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice, a.Weapon);
                 // A grab that a weapon's or a bare hand's blow starts (fork_grab Hit; tabletop grapple only).
@@ -258,8 +262,8 @@ public sealed partial class CombatSystem
         o.Landed = true;
         Report(o);
         AttackResolved?.Invoke(o);
-        ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
+        ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
@@ -338,8 +342,10 @@ public sealed partial class CombatSystem
     {
         var d = o.Damage!;
         if (o.Context.TargetDeniedDex || d.Total < HitPoints.Current(t) + CreatureRules.TemporaryHitPoints(t)) return;
-        if (!CreatureRules.HasFeat(_world, t, CombatK.FeatDefensiveRoll)) return;
-        CreatureRules.AdjustFeatUses(_world, t, CombatK.FeatDefensiveRoll, -1);
+        // The Thief-Acrobat's rolls (a fork addition) are a pool of their own, as another class's are.
+        int feat = CreatureRules.HasFeat(_world, t, ForkRogueClassRules.FeatRoll) ? ForkRogueClassRules.FeatRoll : CombatK.FeatDefensiveRoll;
+        if (!CreatureRules.HasFeat(_world, t, feat)) return;
+        CreatureRules.AdjustFeatUses(_world, t, feat, -1);
         if (SavingThrow(t, NwRules.SaveReflex, d.Total, NwRules.SaveTypeAll, o.Context.Attacker) == 0) return;
         foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] /= 2;
         foreach (var k in d.Unresisted.Keys.ToList()) d.Unresisted[k] /= 2;
@@ -385,7 +391,7 @@ public sealed partial class CombatSystem
     /// <summary>Deflect Arrows: once per round a creature that sees the shot coming may deflect a ranged hit (Reflex save).</summary>
     bool TryDeflect(AttackContext a, CombatState tState)
     {
-        if (a.Target is not Creature tc || a.TargetDeniedDex || !HasFeat(tc, CombatK.FeatDeflectArrows) || !CanAttack(tc)) return false;
+        if (a.Target is not Creature tc || a.TargetDeniedDex || !HasFeat(tc, CombatK.FeatDeflectArrows) || !CanAttack(tc, defending: true)) return false;
         if (tState.Deflections > 0) return false;
         tState.Deflections++;
         return SavingThrow(tc, NwRules.SaveReflex, RI("DEFLECT_ARROWS_DC", 20), NwRules.SaveTypeAll, a.Attacker) != 0;
@@ -400,7 +406,7 @@ public sealed partial class CombatSystem
     {
         riposte = false;
         var a = o.Context;
-        if (a.Target is not Creature tc || !tc.ActionModes.Contains(CombatK.ModeParry) || a.TargetDeniedDex || !CanAttack(tc)) return false;
+        if (a.Target is not Creature tc || !tc.ActionModes.Contains(CombatK.ModeParry) || a.TargetDeniedDex || !CanAttack(tc, defending: true)) return false;
         bool parryAll = tc.Overrides?.ParryAllAttacks == true || OverrideSystem.ParryAllAttacks || Nwnx.Plugins.NwnxTweaks.Of(_world).ParryAllAttacks;
         if (!parryAll && tState.Parries >= Math.Max(1, CreatureRules.AttacksPerRound(_world, tc))) return false;
         tState.Parries++;
@@ -441,7 +447,7 @@ public sealed partial class CombatSystem
         bool great = HasFeat(att, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(att, CombatK.FeatCleave)) return;
         var s = State(att);
-        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, att)) return;
+        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, att) + KensaiRules.ExtraCleaves(_world, att)) return;
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.Cleaves++;
@@ -533,7 +539,10 @@ public sealed partial class CombatSystem
     {
         var a = o.Context;
         if (o.Killed || a.Target is not Creature tc || !ForkClassRules.BreachesResistance(_world, a.Attacker, a.Ranged, a.Distance)) return;
-        var e = MakeEffect("SPELL_RESISTANCE_DECREASE", a.Attacker, 1);
+        // One effect that grows: everything comes back at once, twelve hours after the last hit.
+        int worn = tc.Effects.Where(x => x.Tag == "ZH_BreachPR").Sum(x => x.Ints[0]);
+        _world.System<EffectSystem>().RemoveWhere(tc, x => x.Tag == "ZH_BreachPR");
+        var e = MakeEffect("SPELL_RESISTANCE_DECREASE", a.Attacker, worn + 1);
         e.Tag = "ZH_BreachPR";
         ApplyEffect(e, tc, 12 * _world.Clock.HourMs / 1000f);
     }

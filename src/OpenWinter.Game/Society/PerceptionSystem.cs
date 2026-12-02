@@ -27,7 +27,7 @@ namespace OpenWinter.Game.Society;
 /// </summary>
 public sealed class PerceptionSystem : IWorldSystem
 {
-    const string BlindsenseLocal = "OW_BLINDSENSE";
+    public const string BlindsenseLocal = "OW_BLINDSENSE";
 
     public const float Interval = 4f;
     // Native creaturevispc callbacks change within 0.061-0.212s of door commands.
@@ -256,16 +256,21 @@ public sealed class PerceptionSystem : IWorldSystem
     {
         var s = c.Society;
         var area = c.Area;
-        if (area == null || c.IsDestroyed) return;
+        if (area == null || c.IsDestroyed || c.OutOfTime) return;
         if (SocietyService.IsDead(c)) return; // the dead perceive nothing new
-        if (c.HasPlayer) RefreshDoors(PlayerSightFor(area));
+        if (c.HasPlayer)
+        {
+            RefreshDoors(PlayerSightFor(area));
+            Combat.ForkDeeds.Tick(_world, c);
+            Combat.ForkPsiClassRules.Tick(_world, c);
+        }
         var skills = _world.System<Skills.SkillSystem>();
         if (c.DetectAlertPending) { c.DetectAlertPending = false; c.DetectAlert = true; }
 
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, Rules.ForkSenses.PinpointFeet(_world, c) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
@@ -296,9 +301,11 @@ public sealed class PerceptionSystem : IWorldSystem
             if (!refreshed) { skills.RefreshDice(c); refreshed = true; }
             bool recheck = s.MustRecheck.Remove(t.Id);
             bool wasSeen = !recheck && s.Seen.Contains(t.Id), wasHeard = !recheck && s.Heard.Contains(t.Id);
-            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature
-            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing);
-            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible));
+            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature;
+            // 接口 156: true seeing within a range (clear sight) for those it reaches.
+            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing) || Rules.ForkAuras.TrueSightReaches(c, dist);
+            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible)
+                || Rules.ForkPsiSenses.SteadfastSight(c));   // 接口 175
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             float see = Rules.ForkDimSight.Range(_world, c, t, dimSight, sight);   // poor light (tabletop rules)
@@ -332,7 +339,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && Rules.ForkSenses.PinpointFeet(_world, c) is > 0 and var sense
+            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);
@@ -439,6 +446,8 @@ public sealed class PerceptionSystem : IWorldSystem
             if (seen.Contains(id)) events.Add((id, "PerceptionSeen"));
             listed.Add(id);
         }
+        // 接口 196: a player's character notes the creatures it comes to see (Rules.ForkKnownCreatures).
+        if (c.IsPC) foreach (var (target, key) in events) if (key == "PerceptionSeen" && _world.Get(target) is { } newlySeen) Rules.ForkKnownCreatures.Saw(_world, c, newlySeen);
         s.Seen.Clear(); s.Seen.UnionWith(seen);
         s.Heard.Clear(); s.Heard.UnionWith(heard);
         foreach (var (target, key) in events)

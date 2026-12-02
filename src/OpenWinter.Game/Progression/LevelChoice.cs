@@ -35,7 +35,7 @@ public sealed class LevelChoice
     public List<int> Languages = new();
     /// <summary>武术（军道/剑圣）：升级时用一个新招式换掉一个已知招式（法术 id，-1 = 不换）。</summary>
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
-    /// <summary>A spontaneous caster trading a known spell for another of the same level (spells.2da rows; -1: no trade). See <see cref="SpellSwapPlanner"/>.</summary>
+    /// <summary>自发施法换法术：忘掉哪个、换成哪个（同环）；-1 = 不换。</summary>
     public int SpellSwapForget = -1, SpellSwapLearn = -1;
     /// <summary>
     /// The spellcasting class this level raises, for a class whose levels raise one the player picks (classes.2da

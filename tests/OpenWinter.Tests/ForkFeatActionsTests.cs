@@ -22,10 +22,12 @@ public class ForkFeatActionsTests
     const string TableText = """
         2DA V2.0
 
-            Feat Sub  Cost      Local    LocalCost
-        0   293  **** Swift     OW_T_OUT Free
-        1   293  7    Immediate ****     ****
-        2   294  **** Standard  ****     ****
+            Feat Sub  Cost      Local    LocalCost LocalFeat PerRound
+        0   293  **** Swift     OW_T_OUT Free      ****      ****
+        1   293  7    Immediate ****     ****      ****      ****
+        2   294  **** Standard  ****     ****      ****      ****
+        3   293  9    Swift     ****     Free      293       1
+        4   293  10   Swift     ****     Free      9999      ****
         """;
 
     static (World, Creature) Make(bool classic = false)
@@ -121,5 +123,24 @@ public class ForkFeatActionsTests
         Assert.False(ForkFeatActions.Use(w, c, Rage, 0, c.Id, Location.Invalid));
         UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
         Assert.Single(c.Actions);
+    }
+
+    [DataFact]
+    public void AFeatTheUserHasChangesTheCostAndAFreeOneMayBeLimitedARound()
+    {
+        var (w, c) = Make();
+        Assert.Equal(TurnEconomy.Free, ForkFeatActions.Cost(w, c, Rage, 9));          // has the feat in LocalFeat (接口 217)
+        Assert.Equal(TurnEconomy.Swift, ForkFeatActions.Cost(w, c, Rage, 10));        // hasn't
+        Assert.Equal(1, ForkFeatActions.PerRound(w, Rage, 9));
+        Assert.Null(ForkFeatActions.PerRound(w, Rage, 0));
+        int uses = CreatureRules.RemainingFeatUses(w, c, Rage);
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 9, c.Id, Location.Invalid));
+        Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 9, c.Id, Location.Invalid));       // once a round: refused
+        Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
+        TurnEconomy.NewRound(c);
+        CreatureRules.AdjustFeatUses(w, c, Rage, 1);
+        Assert.True(ForkFeatActions.Use(w, c, Rage, 9, c.Id, Location.Invalid));
+        Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
     }
 }

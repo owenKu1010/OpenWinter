@@ -17,6 +17,8 @@ public sealed class SpellPick
     /// <summary>The class that learns the picks, when it isn't the one levelling (a prestige class raising a manifester); -1 for the levelling class.</summary>
     public int LearnInto = -1;
     public int MaxLevel = -1;
+    /// <summary>The any-level picks are Advanced Learning (warmage, beguiler, dread necromancer), not a spellbook.</summary>
+    public bool AdvancedLearning;
     /// <summary>Learnable spells per level (not yet known, on the class list, not of an opposed school).</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
     /// <summary>Spells learnt automatically (a wizard's cantrips).</summary>
@@ -76,17 +78,19 @@ public sealed class LevelPlan
     public readonly List<(int Spell, int Level, bool Stance)> KnownManeuvers = new();
     /// <summary>这个职业这一级能不能换招式（军道 236 / 剑圣 235）。</summary>
     public bool CanSwapManeuvers;
-    /// <summary>This level lets the class trade a known spell (<see cref="SpellSwapPlanner"/>): what it may give up and what it may take, by spell level.</summary>
-    public bool CanSwapSpell;
-    public readonly Dictionary<int, List<int>> SpellSwapKnown = new(), SpellSwapChoices = new();
     /// <summary>The spellcasting class this level raises by choice (-1 none), and the classes it could raise.</summary>
     public int CastAdvance = -1;
     public readonly List<int> CastAdvanceChoices = new();
     /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
     public int CastAdvanceDivine = -1;
     public readonly List<int> CastAdvanceDivineChoices = new();
-    /// <summary>The spell level of the trade the choice makes, -1 none.</summary>
-    public int SpellSwapLevel = -1;
+    /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
+    public bool CanSwapSpells;
+    public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
+    /// <summary>可被换掉的已知法术（法术 id、环）。</summary>
+    public readonly List<(int Spell, int Level)> SwappableSpells = new();
+    /// <summary>换进来的候选：每环还没学会的职业法术。</summary>
+    public readonly Dictionary<int, List<int>> SwapChoices = new();
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
     public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
@@ -198,10 +202,9 @@ public static partial class ProgressionRules
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
         PlanCastAdvance(w, c, s, ch, plan, cc);
-        PlanSpells(w, s, ch, plan, cc, player);
+        PlanSpells(w, c, s, ch, plan, cc, player);
         PlanExtraSpells(w, s, ch, plan, cc);
         PlanExtraSlots(w, s, ch, plan, cc);
-        PlanSpellSwap(w, s, ch, plan, cc);
 
         // Familiar and animal companion types come with the feats that summon them, and can be chosen again at every
         // level of a class that grants the feat (the original's level-up offers a wizard 2 the familiar again: menu
@@ -358,12 +361,15 @@ public static partial class ProgressionRules
         }
     }
 
-    static void PlanSpells(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
+    static void PlanSpells(World w, Creature before, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
     {
         int cls = ch.Class;
         if (PlanPowers(w, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
+        // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
+        if (player && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
+        if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0) plan.Errors.Add(new("spell-swap", "No known spell can be exchanged at this level."));
         // The class that learns: the one levelling, or the one this level raises by choice (3.5: the raised class
         // gains spells known as if it had gained the level). A spellbook isn't added to that way.
         var levelling = cc;
@@ -537,8 +543,6 @@ public static partial class ProgressionRules
             cc.CastAdvance![pick] = cc.CastAdvance.GetValueOrDefault(pick) + 1;
         }
     }
-
-    static void PlanSpellSwap(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc) => SpellSwapPlanner.Plan(w, s, ch, plan, cc);
 
     /// <summary>
     /// The fork's own psionics (tabletop rules): a manifesting level, or a prestige level raising a manifesting class,

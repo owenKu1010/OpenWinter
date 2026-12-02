@@ -64,6 +64,8 @@ public sealed partial class Creature
     public long AILevelJoin;
     /// <summary>Master of an associate (henchman, summon, familiar, companion, dominated).</summary>
     public uint Master = GameObject.InvalidId;
+    /// <summary>Time is stopped for it (<see cref="Rules.ForkTimeStop"/>).</summary>
+    public bool OutOfTime;
     public int AssociateType;
     public bool StealthMode, DetectMode;
     /// <summary>

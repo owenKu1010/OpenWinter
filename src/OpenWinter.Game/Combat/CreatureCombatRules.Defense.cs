@@ -39,11 +39,15 @@ public sealed partial class CreatureCombatRules
         int insight = ForkRaceWords.ArmorClass(_w, t);
         // An insight bonus from an effect (Defensive Precognition) is lost with the Dexterity bonus; insight bonuses don't stack.
         if (!a.TargetDeniedDex) insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker));
+        // Defending stacks with every other bonus, also against touch attacks.
+        insight += KensaiRules.DefendingBonus(_w, t);
         // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.
         if (a.Thrown && NetWeapon.IsPnpNet(_w, a.Weapon))
             parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
         // A phase arrow passes through armour and shield.
         if (SoulbowRules.PhaseShot(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
+        // Brilliant energy passes through armour and shields (not natural armour).
+        if (KensaiRules.Brilliant(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
         // A defending mind blade's bonus stacks with every other (Dungeon Master's Guide 225).
         int defending = SoulknifeRules.Defending(_w, t);
         if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight + defending;
@@ -79,11 +83,14 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public int Concealment(AttackContext a)
     {
-        if (SoulbowRules.IgnoresConcealment(a)) return 0;
+        // A seeking weapon's arrows veer to their target.
+        if (SoulbowRules.IgnoresConcealment(a) || KensaiRules.Seeks(a)) return 0;
         int kind = a.Ranged ? CombatK.MissVsRanged : CombatK.MissVsMelee;
         int best = 0;
+        bool steadfast = ForkPsiSenses.SteadfastSight(a.Attacker);           // 接口 175: illusions don't mislead it
         foreach (var e in a.Target.Effects)
-            if (e.Type == CombatK.EffectConcealment && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Attacker))
+            if (e.Type == CombatK.EffectConcealment && (e.Ints[1] == CombatK.MissNormal || e.Ints[1] == kind) && EffectQueries.AppliesVersus(e, a.Attacker)
+                && !(steadfast && ForkPsiSenses.IllusionConcealment(_w, e)))
                 best = Math.Max(best, e.Ints[0]);
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)

@@ -56,6 +56,8 @@ public sealed partial class AreaOfEffect : GameObject
     public int CasterLevel;
     /// <summary>The energy its damage has instead (Energy Substitution on the spell that made it); 0: none.</summary>
     public int SwapEnergy;
+    /// <summary>The spell cast that made it, when that cast changes what it does.</summary>
+    internal Spells.SpellSystem.ImpactCtx? Cast;
     /// <summary>Game time it disappears (temporary effects); 0 = permanent.</summary>
     public double ExpiresAt;
     /// <summary>Objects currently inside, in entry order (GetFirst/NextInPersistentObject).</summary>

@@ -2545,6 +2545,7 @@ A plain light from the camera, so dark areas can be read. Off shows the area's o
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
 You are too tired to run.	你太累了，跑不动。
+You can't charge while caught in a net.	你被网缠住了，不能冲锋。
 You can't move.	你不能移动。
 You are too close to charge.	离得太近，不能冲锋。
 Your target is too far away to charge.	目标太远，冲锋够不到。
@@ -2623,6 +2624,18 @@ Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.	需要曾只用匕首、库克力弯刀或拳刃，单独打败一名旗鼓相当的对手。
+Requires having slain an illithid, alone or in a party of no more than six.	需要曾杀死一只灵吸怪（独自，或在不超过六人的队伍里）。
+Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.	需要曾独自在地下探索、一周内赚到半级所需的经验，或一整年不见阳光。
+Requires a power point reserve of at least 1.	需要至少 1 点灵能点。
+Requires the ability to manifest level {level} powers.	需要能够显现 {level} 级异能。
+You sense an illithid within 60 feet.	你感应到 60 尺内有灵吸怪。
+You no longer sense an illithid.	你不再感应到灵吸怪。
+Stand Tough	屹立不倒
+New incarnum (not finished yet)	新魂能系统（还没做完）
+Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，仍然用 PRC8 原有的魂能。默认关闭。已有的存档照原来的。模组自己设定了就以模组为准；经典规则下无效。
+This module sets the incarnum system itself.	这个模组自己设定了魂能系统，不能更改。
+The new incarnum has no effect under the classic rules.	经典规则下新魂能系统无效。
 Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
 Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
 Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
@@ -2635,6 +2648,67 @@ Install PRC8	装 PRC8
 Class and race expansion pack	职业和种族拓展包
 Convert even with problems	有问题也照转
 No modules found	没有找到模组
+Advanced Learning: add a spell of level {0} from the wider list to the spells you know.	高阶学习：从扩展名单里选一个 {0} 级法术，加入已知法术。
+Exchange a known spell:	换掉一个已知法术：
+(no exchange)	（不换）
+(choose the new spell)	（选新法术）
+Exchange a known spell	换掉一个已知法术
+Forget {0} → learn {1}	忘掉 {0} → 学会 {1}
+Spell exchange	换法术
+On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells.	开：术士、吟游诗人、天佑者等只在职业规定的等级换一个已知法术（术士 4 级起每个偶数级），换成同环的，且要比能施放的最高环低至少 2 环。关：每个学到新法术的等级都能换一个同环的。
+Spells known: every spell on the class list is learnt as soon as its spell level opens. Advanced Learning: at the class levels in the class table, pick one extra spell from the wider list in the level-up screen, no higher than the highest spell level you know.	已知法术：职业法术表上的法术，开放到哪一环就整环学会。高阶学习：到职业表列出的等级时，在升级界面从扩展名单多选一个法术，环位不超过已知的最高环。
+Rules switch	规则开关
+PnP (default): prestige classes that raise this class's caster level open new spell levels too.	PnP（默认）：推高本职施法者等级的进阶职业，也会开放新的法术环。
+Classic: spell levels open by class level only; prestige classes add spell slots, not spells known.	经典：法术环只按本职等级开放；进阶职业只加法术位，不加已知法术。
+Spells known: choose every new spell known yourself in the level-up screen; no PRC window opens.	已知法术：每个新的已知法术都在升级界面亲自挑选，不会弹出 PRC 窗口。
+PnP (default): at class level {0} and every {1} levels after, up to level {2}, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级、最高到 {2} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
+PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：不能换法术。推高本职施法者等级的进阶职业也会加已知法术。
+Classic (or the PnP option "Spell exchange" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known.	经典（或关掉 PnP 选项「换法术」）：每个学到新法术的等级都能把一个已知法术换成同环的另一个。经典规则下进阶职业只加法术位，不加已知法术。
+# C 线 2026-12-02：建角「已完善」分页与金框标签
+Refined classes	已完善职业
+All races	全部种族
+Refined races	已完善种族
+Fully restored	完全还原
+Mostly restored	大部分还原
+Every rule of the 3.5 book is in.	3.5 原书的规则全部做进游戏了。
+Most rules of the 3.5 book are in; a few differ or wait for a system.	3.5 原书的规则大部分做进游戏了；少数有差异或等系统。
+Classes we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的职业：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Races we have implemented to the 3.5 book: gold tag "Fully restored" has every rule, "Mostly restored" most of them.	照 3.5 原书实做的种族：金框「完全还原」是规则全部做到，「大部分还原」是大部分做到。
+Half of the other {0} levels {1}	其余 {0} 级的一半 {1}
+Practiced Spellcaster {0}	熟练施法者 {0}
+Archmage Spell Power {0}	大法师法术威能 {0}
+Draconic Power {0}	龙族威能 {0}
+Mystic Phoenix stance {0}	秘凤仪式 {0}
+Druid, cleric and half ranger levels {0}	德鲁伊、牧师及一半游侠等级 {0}
+Druid levels {0}	德鲁伊等级 {0}
+Only for some spells (not in the total): {0}	仅对部分法术生效（不计入总数）：{0}
+Shadow Weave	暗影织网
+Fire Adept	火焰专精
+Bloodline of Fire	火焰血脉
+Fire Mephling	火焰魔灵
+Air Mephling	风之魔灵
+Water Mephling	水之魔灵
+Earth Mephling	土之魔灵
+Drift Magic	漂移魔法
+Gnome Domain Power	侏儒领域威能
+Illusion Domain Power	幻术领域威能
+Chaos Domain Power	混乱领域威能
+Law Domain Power	守序领域威能
+Storm Magic	风暴魔法
+Frozen Magic	冰冻魔法
+Cormanthyran Moon Magic	科曼瑟月光魔法
+Shield Dwarf Warder	盾矮人守护者
+Acidic Splatter	酸液飞溅
+Fiery Burst	火焰迸发
+Storm Bolt	风暴闪电
+Winter's Blast	冬日冲击
+Clap of Thunder	雷鸣
+Divination Power	预言威能
+The spell is stored in your weapon.	法术存进了你的武器。
+The spell is stored in the weapon.	法术存进了那把武器。
+Your weapon lets its stored spell go.	武器里储存的法术释放了出来。
+You can't affect it while time is stopped.	时间停止期间你影响不到它。
 Rest takes eight hours	休息八小时
 On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
 Campaign calendar	战役日历延续

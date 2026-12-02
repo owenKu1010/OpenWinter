@@ -173,7 +173,9 @@ public static class ForkClassRules
         c.Equipment.TryGetValue(EquipSlot.RightHand, out var main);
         c.Equipment.TryGetValue(EquipSlot.LeftHand, out var off);
         if (!IsBlade(w, main) || off != null && !IsBlade(w, off)) return 0;
-        return Math.Max(0, CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt));
+        int bonus = Math.Max(0, CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt));
+        // no more than a point for each level of the class (fork_classfeat.2da)
+        return DervishRules.Level(w, c, FeatUnfettered) is > 0 and var level ? Math.Min(bonus, level) : bonus;
     }
 
     /// <summary>Bleeding Wound: the attacker has chosen to trade 1d6 sneak damage for a bleeding wound, and strikes with a dagger-type weapon.</summary>
@@ -321,7 +323,7 @@ public static class ForkClassRules
     /// </summary>
     public static int OpportunisticBonus(World w, Creature c, Creature target, double since)
     {
-        if (target.LastMeleeHitBy == c.Id || target.LastMeleeHitAt < since) return 0;
+        if ((target.LastMeleeHitBy == c.Id ? target.OtherMeleeHitAt : target.LastMeleeHitAt) < since) return 0;
         if (Owns(w, c, FeatOpportunistic6)) return 6;
         if (Owns(w, c, FeatOpportunistic4)) return 4;
         return Owns(w, c, FeatOpportunistic2) ? 2 : 0;
@@ -460,9 +462,9 @@ public static class ForkClassRules
     public static bool PsionicallyFocused(Creature c) =>
         c.Locals.Ints.GetValueOrDefault(PsionicFocusLocal) != 0 && !c.IsDead && !c.Effects.Any(e => e.Type == CombatK.EffectSleep);
 
-    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does.</summary>
+    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does, unless it is let through.</summary>
     public static bool CerebralImmunity(World w, Creature c, int immunity) =>
-        immunity == NwRules.ImmunityMind && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
+        immunity == NwRules.ImmunityMind && c.Locals.Ints.GetValueOrDefault(ForkPsiClassRules.OpenMindLocal) == 0 && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
 
     /// <summary>Breach Power Resistance: while focused, a melee hit, or a ranged one within 30 feet, wears the target's resistance down.</summary>
     public static bool BreachesResistance(World w, Creature attacker, bool ranged, float distance) =>

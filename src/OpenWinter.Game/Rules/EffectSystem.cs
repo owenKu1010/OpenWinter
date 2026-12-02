@@ -68,9 +68,10 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>ApplyEffectToObject.</summary>
     public void Apply(Effect effect, int durationType, GameObject target, float duration)
     {
-        if (!effect.IsValid || target.IsDestroyed) return;
+        if (!effect.IsValid || target.IsDestroyed || _world.System<ForkTimeStop>().Intercept(effect, durationType, target, duration)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
+        foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
 
@@ -220,6 +221,7 @@ public sealed partial class EffectSystem : IWorldSystem
             added.Add(leaf);
             Combat.HunterOfTheDeadRules.Landed(_world, target, leaf);
         }
+        if (target is Creature stopper && added.Any(e => e.Type == k["EFFECT_TYPE_TIMESTOP"])) _world.System<ForkTimeStop>().Landed(stopper);
         // Clients show some conditions on the body (GameServer.ConditionFlags).
         if (added.Count > 0) _world.MarkChanged(target);
         foreach (var leaf in added)
@@ -242,8 +244,9 @@ public sealed partial class EffectSystem : IWorldSystem
     /// </summary>
     bool Admit(EffectConstants k, Effect e, GameObject target)
     {
-        // The dedicated server doesn't keep a time stop at all, and nothing freezes (nwserver, cond_timestop).
-        if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return false;
+        // The dedicated server doesn't keep a time stop at all, and nothing freezes (nwserver, cond_timestop);
+        // under the tabletop rules it works (ForkTimeStop).
+        if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
         if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
@@ -386,7 +389,9 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
-            if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
+            // 接口 205: a soul held by Soul Bind can't come back.
+            if (target is Creature { IsDead: true } && ForkSoulBind.IsBound(_world, target)) ForkSoulBind.Refuse(_world, target, e.Creator);
+            else if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
                 HitPoints.Resurrect(_world, target);
         }
         else if (e.Type == k.VisualEffect)
@@ -472,6 +477,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         Removed(e, target);
+        ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -886,6 +892,7 @@ public sealed partial class EffectSystem : IWorldSystem
             for (int i = 0; i < drainSteps; i++)
             {
                 if (_world.Get<Creature>(id) is not { IsDying: true } c) { _dyingDrain.Remove(id); break; }
+                if (c.OutOfTime) break;
                 // One point each time (dyingbleed D: +0.5 ran from -9 to 1 as fast as +1 did).
                 ChangeDying(c, drain.Change);
             }
@@ -901,6 +908,25 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var aoe in _aoes.ToList()) StepAreaOfEffect(aoe, now);
         ForkHiddenAreas.Search(_world, _aoes);
         StepSwarms();
+    }
+
+    /// <summary>Time Stop: no time passed for the effects on these creatures, what they carry and the areas of effect they made.</summary>
+    internal void Postpone(HashSet<uint> held, double seconds)
+    {
+        var k = K;
+        foreach (var o in _tracked)
+        {
+            if (!held.Contains(o.Id)) continue;
+            foreach (var e in o.Effects)
+            {
+                if (e.DurationType == k.Temporary) { e.AppliedAt += seconds; e.ExpiresAt += seconds; }
+                if (e.NextTick > 0) e.NextTick += seconds;
+            }
+        }
+        foreach (var item in _tempProperties)
+            if (_world.Inventory.Owner(item) is { } owner && held.Contains(owner.Id))
+                foreach (var p in item.Properties) if (p.DurationType == k.Temporary) p.ExpiresAt += seconds;
+        foreach (var aoe in _aoes) if (aoe.ExpiresAt > 0 && held.Contains(aoe.Creator)) aoe.ExpiresAt += seconds;
     }
 
     // ---------------------------------------------------------------- areas of effect
@@ -927,6 +953,7 @@ public sealed partial class EffectSystem : IWorldSystem
             SpellId = e.SpellId,
             CasterLevel = e.CasterLevel,
             SwapEnergy = Math.Max(0, e.SwapEnergy),
+            Cast = e.Cast,
             ExpiresAt = expiresAt,
         };
         aoe.Scripts["OnObjEnter"] = e.Strings[0].Length > 0 ? e.Strings[0] : table.Get(row, "ONENTER");
@@ -994,6 +1021,13 @@ public sealed partial class EffectSystem : IWorldSystem
             // Total cover: what is under the ground is out of it (but its own), and is tested again when it comes up.
             if (o is Creature under && under.Id != aoe.AttachedTo && CreatureRules.IsBurrowing(under))
             {
+                aoe.LastSeen[o.Id] = new Vector3(float.NaN);
+                continue;
+            }
+            // Out of time: as it was before, and tested again when time goes on.
+            if (o is Creature { OutOfTime: true })
+            {
+                if (aoe.Inside.Contains(o.Id)) inside.Add(o.Id);
                 aoe.LastSeen[o.Id] = new Vector3(float.NaN);
                 continue;
             }

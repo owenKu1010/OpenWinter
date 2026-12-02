@@ -13,6 +13,7 @@ public enum PnpRule
     RestHours = 16,
     /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
     CampaignTime = 17,
+    SpellSwap = 18,
     SpellRange = 19,
 }
 
