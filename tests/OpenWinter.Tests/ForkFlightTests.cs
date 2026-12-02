@@ -324,6 +324,31 @@ public class ForkFlightTests
     }
 
     sealed class Ones : IDice { public int Roll(int sides) => 1; }
+    sealed class Top : IDice { public int Roll(int sides) => sides; }
+
+    /// <summary>接口 168: a fall rolls gravity's die (d10 heavy, d4 light) and does nothing where nothing pulls.</summary>
+    [DataFact]
+    public void AFallRollsTheGravitysDie()
+    {
+        foreach (var (gravity, die) in new[] { (0, 6), (1, 10), (2, 4), (3, 0) })
+        {
+            using var s = new Sky(ForkFlight.Perfect, speed: 60);
+            s.Set(ForkFlight.HeightLocal, 50);                         // one die: a d10 still leaves the flier alive
+            s.Want();
+            s.Pass(4);
+            float high = s.Pc.FlightAltitude;
+            Assert.Equal(1, ForkFlight.FallDice(high, false));
+            HitPoints.Heal(s.World, s.Pc, 500);
+            s.Flight.Dice = new Top();
+            int before = HitPoints.Current(s.Pc);
+            s.Pc.Area!.Locals.Ints[ForkGravity.GravityLocal] = gravity;
+            Assert.Equal(die, ForkGravity.FallDie(s.World, s.Pc));
+            var k = EffectConstants.Of(s.World);
+            s.World.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+            s.Pass(3);
+            Assert.Equal(ForkFlight.FallDice(high, false) * die, before - HitPoints.Current(s.Pc));
+        }
+    }
 
     [DataFact]
     public void ADiveNeedsHeightAndDistanceAndDoublesItsFirstBlowOnly()

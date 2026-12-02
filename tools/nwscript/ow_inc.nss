@@ -2199,3 +2199,51 @@ int OW_StatusClear(object oCreature, string sId = "")
     NWNXCall("NWNX_OpenWinter", "StatusClear");
     return NWNXPopInt();
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// gravity (ApiLevel 8)
+// 接口 168. The gravity of a place (OW_GRAVITY on a trigger or the area, OW_PLANE_GRAVITY, or the plane's trait; always
+// normal under classic rules), and the die a fall rolls there. The engine's own falls already use it; a pit or trap
+// script calls OW_FallDamage. On an old engine: normal gravity, d6.
+const int OW_GRAVITY_NORMAL = 0;
+const int OW_GRAVITY_HEAVY = 1;
+const int OW_GRAVITY_LIGHT = 2;
+const int OW_GRAVITY_NONE = 3;
+const int OW_GRAVITY_OBJECTIVE = 4;
+const int OW_GRAVITY_SUBJECTIVE = 5;
+
+// OW_GRAVITY_NORMAL ... OW_GRAVITY_SUBJECTIVE at lAt.
+int OW_GravityAt(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "GravityAt");
+    if (NWNXPopInt() != OW_YES) return OW_GRAVITY_NORMAL;
+    return NWNXPopInt();
+}
+
+// The die of falling damage for every 10 feet where oCreature is: 6, 10 in heavy gravity, 4 in light, 0 in none (no fall).
+int OW_FallDie(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "FallDie");
+    if (NWNXPopInt() != OW_YES) return 6;
+    return NWNXPopInt();
+}
+
+// Rolls the damage of a fall of fFeet for oCreature: one of OW_FallDie for every 10 feet, at most 20 (0 when it doesn't fall).
+int OW_FallDamage(object oCreature, float fFeet)
+{
+    int nDie = OW_FallDie(oCreature);
+    int nDice = FloatToInt(fFeet / 10.0);
+    if (nDice > 20) nDice = 20;
+    int nDamage = 0;
+    int i;
+    if (nDie <= 0) return 0;
+    for (i = 0; i < nDice; i++) nDamage += Random(nDie) + 1;
+    return nDamage;
+}
+
+// Subjective directional gravity: the DC of the Wisdom check to change "down" after nRoundsInRow rounds in a row of
+// doing it (16, 6 more each), and the feet a creature falls toward its own "down" in a round (150 the first, then 300).
+int OW_GravityChangeDownDc(int nRoundsInRow) { return 16 + 6 * (nRoundsInRow < 0 ? 0 : nRoundsInRow); }
+int OW_SubjectiveFallFeet(int bFirstRound) { return bFirstRound ? 150 : 300; }

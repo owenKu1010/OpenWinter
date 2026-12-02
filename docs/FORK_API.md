@@ -112,6 +112,8 @@
 | `OpenWinter.EffectUndeadTraits` | 部分（相加，0＝全部） | 给非不死生物不死特性的效果，再取 1。ow_inc 的 `OW_EffectUndeadTraits`（见“不死特性效果”） |
 | `OpenWinter.UndeadTraits` | 生物、部分（0＝任一） | 生物有没有这部分不死特性（种族是不死生物，或带这效果），再取 1 或 0；之后 1。ow_inc 的 `OW_HasUndeadTraits` |
 | `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
+| `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
+| `OpenWinter.FallDie` | 生物 | 它所在处每 10 尺坠落伤害的骰面：6，重力重 10、轻 4、无重力 0（不会掉）；再取 1。ow_inc：OW_FallDie、OW_FallDamage（见“重力”） |
 | `OpenWinter.SoulBind` | 尸体、宝石、效果 | 把尸体的灵魂困进宝石（效果只取它的施法者等级与法术），再取 1 困住或 0；之后 1。ow_inc 的 `OW_SoulBind`（见“困魂”） |
 | `OpenWinter.SoulBound` | 尸体 | 灵魂还困着＝1、否则 0（放出时清掉变量），再取 1。ow_inc 的 `OW_SoulBound` |
 | `OpenWinter.PsiTempPoints` | 生物、点数、秒数、标签 | 给暂时灵能点，再取 1 给了或 0（同标签留着的不少于它），之后 1。ow_inc 的 `OW_PsiTempPoints`（见“灵能点、灵能集中、显现选项”） |
@@ -629,6 +631,16 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 崇圣存在：20 尺内的不死生物攻击、伤害、豁免 −1。驱魔师自己被亵渎时不给这 −1；只有这种被压住的驱魔师在 20 尺内时两边抵消，不死生物身上亵渎术给的攻击、伤害、豁免加值也不算（亵渎给的暂时生命值不收回）。
 - OW_UndeadCreationBlocked（地点）：地点在祝圣术（法术列 2167）的范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 TRUE。用 CreateObject 之类自己做出不死生物的脚本先问它；旧引擎回 FALSE。
 - 引擎自己挡召唤：EffectSummonCreature 召出的生物种族是不死生物、出现点被挡时，不出现，召唤效果拿掉，原本的召唤物留着，召唤者收到「这里被祝圣了，不死生物无法出现。」。
+
+### 重力（GravityAt、FallDie）
+
+接口 168（DMG 3.5 第 5 章位面特性“重力”；只在 PnP，经典规则下永远正常）。重力从哪里读见变量表 OW_GRAVITY。
+
+- 负重：玩家的负重等级按所在处重力算携带重量：重力重×2、轻×0.5、无重力×0。物品本身的重量（检视、GetWeight）不变，只影响“负重／超重”。
+- 坠落：引擎自己的坠落（攀爬失手、翅膀撑不住）每 10 尺一颗骰：正常 d6、重 d10、轻 d4，最多 20 颗；无重力不受伤。
+- 脚本：OW_GravityAt（地点）读重力；OW_FallDie（生物）读骰面；OW_FallDamage（生物, 尺数）照它掷一次坠落伤害（不足 10 尺 0；无重力 0），陷阱、坑洞脚本用它，伤害自己套。
+- 主观定向（给以后的飞行／坠落用）：OW_GravityChangeDownDc（连续第几轮）＝感知检定 DC 16，连续每轮 +6；OW_SubjectiveFallFeet（是否第一轮）＝第一轮 150 尺、之后每轮 300 尺。
+- 射程按重力缩放在射击那边（接口 233），不在这里。
 
 ### 困魂（SoulBind）
 
