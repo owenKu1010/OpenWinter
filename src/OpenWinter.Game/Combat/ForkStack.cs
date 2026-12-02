@@ -120,14 +120,31 @@ public static class ForkStack
     // ------------------------------------------------------------------ the druid's armour
     /// <summary>
     /// Tabletop rules: a character of a class held to the druid's armour who wears metal armour, or carries a shield
-    /// marked as metal, loses divine spells and the class's supernatural and spell-like abilities.
+    /// marked as metal, loses divine spells and the class's supernatural and spell-like abilities, while wearing it
+    /// and for 24 hours after (PHB p.35: the game clock's hours, kept on the creature as OW_DRUIDARMOR_UNTIL).
     /// </summary>
     public static bool ArmourForbidden(World w, Creature c)
     {
         if (w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || Levels(w, c, DruidArmor) <= 0) return false;
         return c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && Offends(w, worn, EquipSlot.Chest)
-            || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand);
+            || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand)
+            || c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal) > w.Clock.TotalHours;
     }
+
+    /// <summary>The game hour (GameClock.TotalHours) until which armour taken off still holds the creature's powers back.</summary>
+    public const string ArmourUntilLocal = "OW_DRUIDARMOR_UNTIL";
+    public const int ArmourHours = 24;
+
+    /// <summary>Armour or a shield the creature's vows forbid came off: the powers come back 24 game hours later.</summary>
+    public static void Unequipped(World w, Creature c, Item item, int bit)
+    {
+        if (bit is not (EquipSlot.Chest or EquipSlot.LeftHand) || !Offends(w, item, bit)
+            || w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || Levels(w, c, DruidArmor) <= 0) return;
+        c.Locals.Ints[ArmourUntilLocal] = (int)Math.Min(int.MaxValue, w.Clock.TotalHours + ArmourHours);
+        if (c.IsPC) w.Output?.SendMessage(c, ArmourAfterMessage);
+    }
+
+    public const string ArmourAfterMessage = "Your nature powers return 24 hours after you took off the metal.";
 
     /// <summary>Whether the armour stops the spells of this (divine) class: a row without Base stops them all.</summary>
     public static bool ArmourStopsSpells(World w, Creature c, int spellClass)
@@ -298,4 +315,64 @@ public static class ForkStack
     public static float? SharedReach(World w, Creature companion) =>
         MasterOf(w, companion) is { } master && FamiliarPowerLevel(w, master) > 0
             ? ForkClassRules.Pnp(w) ? ForkCompanion.Touch : float.MaxValue : null;
+
+    // ------------------------------------------------------------------ deliver touch spells (PHB p.53)
+    /// <summary>Master's local int: 1 = the companion familiar delivers the master's touch spells (set by the class's toggle feat).</summary>
+    public const string DeliverLocal = "OW_DELIVER_TOUCH";
+    /// <summary>The tag of the emitter and the held charge (Rules.ForkSpellEmitter).</summary>
+    public const string DeliverTag = "OW_DELIVER_TOUCH";
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, Dictionary<uint, uint>> _deliverTo = new();
+
+    /// <summary>
+    /// A cast is starting (before Rules.ForkSpellEmitter.Begin). A master of 3rd level or more who has asked for it and
+    /// is touching the companion familiar as a touch spell is cast at another makes the companion its toucher: the
+    /// companion holds the charge. The master casting any other spell loses a charge the companion still holds for them.
+    /// Both rule sets.
+    /// </summary>
+    public static void BeforeCast(World w, GameObject owner, int spell, GameObject? target)
+    {
+        if (owner is not Creature master || FamiliarPowerLevel(w, master) <= 0) return;
+        ForkSpellEmitter.Clear(w, master, DeliverTag);     // one left from a cast that never went off
+        var companion = CompanionOf(w, master);
+        if (companion != null && ForkSpellEmitter.Held(w, companion) is { Tag: DeliverTag } c && c.Caster == master.Id)
+        {
+            ForkSpellEmitter.Drop(w, companion);
+            _deliverTo.GetOrCreateValue(w).Remove(companion.Id);
+        }
+        if (companion == null || master.Locals.Ints.GetValueOrDefault(DeliverLocal) == 0 || FamiliarPowerLevel(w, master) < 3) return;
+        if (target == null || target == master || target == companion || ForkSpellEmitter.Get(w, master) != null) return;
+        if (!SpellTable.Table(w).Get(spell, "Range").Trim().Equals("T", StringComparison.OrdinalIgnoreCase)) return;
+        if (companion.Area == null || companion.Area != master.Area || Vector3.Distance(master.Position, companion.Position) > ForkCompanion.Touch) return;
+        ForkSpellEmitter.Set(w, master, companion, 1, 0, emitterSenses: true, DeliverTag);
+    }
+
+    /// <summary>
+    /// The companion took the charge and the target was out of its reach: it goes after the target, attacking a foe
+    /// (the hit delivers it) or walking up to anyone else, who gets the charge when the companion reaches them.
+    /// </summary>
+    public static void Delivering(World w, GameObject holder, GameObject? target, int spell)
+    {
+        if (holder is not Creature companion || target is not Creature { IsDead: false } to || ForkSpellEmitter.Held(w, companion) is not { Tag: DeliverTag }) return;
+        ActionQueues.Clear(w, companion);
+        if (SpellTable.Hostile(w, spell)) { companion.Actions.Add(new AttackAction { Target = to.Id }); return; }
+        companion.Actions.Add(new MoveAction { TargetObject = to.Id, Target = to.Position, Run = true, Range = 1f });
+        _deliverTo.GetOrCreateValue(w)[companion.Id] = to.Id;
+        w.After(0.5, () => WatchDelivery(w, companion.Id), persist: false);
+    }
+
+    static void WatchDelivery(World w, uint id)
+    {
+        var map = _deliverTo.GetOrCreateValue(w);
+        if (!map.TryGetValue(id, out var toId)) return;
+        if (w.Get(id) is not Creature { IsDead: false } companion || ForkSpellEmitter.Held(w, companion) is not { Tag: DeliverTag }
+            || w.Get(toId) is not Creature { IsDead: false } to || to.Area != companion.Area) { map.Remove(id); return; }
+        if (Vector3.Distance(companion.Position, to.Position) <= ForkSpellEmitter.Reach)
+        {
+            map.Remove(id);
+            ForkSpellEmitter.Deliver(w, companion, to);
+            return;
+        }
+        w.After(0.5, () => WatchDelivery(w, id), persist: false);
+    }
 }

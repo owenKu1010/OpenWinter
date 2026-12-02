@@ -56,7 +56,7 @@ public class ForkStackTests
 """);
             Set(ForkStack.FailureTable, $"    Feat MaxAC Metal\n0   {IgnoreAsf} 5 0\n");
         }
-        Set("spells", "    Label HostileSetting ImpactScript\n0   Bless 0 ****\n1   Hold 1 ****\n");
+        Set("spells", "    Label HostileSetting ImpactScript Range\n0   Bless 0 **** T\n1   Hold 1 **** T\n2   Ray 1 **** S\n");
         rm.Add(src);
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
@@ -88,7 +88,59 @@ public class ForkStackTests
         var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
         Assert.Equal(7, CreatureRules.AssociateLevel(w, c, NwRules.AssociateCompanion));
         Assert.Equal(3, CreatureRules.AssociateLevel(w, c, NwRules.AssociateFamiliar));
-        Assert.Equal(6, CreatureRules.AssociateLevel(w, Make(w, (Ranger, 4), (Wizard, 3), (Hierophant, 2)), NwRules.AssociateCompanion));
+        Assert.Equal(4, CreatureRules.AssociateLevel(w, Make(w, (Ranger, 4), (Wizard, 3), (Hierophant, 2)), NwRules.AssociateCompanion));
+    }
+
+    /// <summary>PHB p.35: the powers stay away for 24 hours after the metal armour comes off (tabletop rules only).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheNaturePowersComeBack24HoursAfterTheArmourComesOff(bool classic)
+    {
+        var w = Make(classic);
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
+        Wear(c, 5);
+        var armour = c.Equipment[EquipSlot.Chest];
+        c.Equipment.Remove(EquipSlot.Chest);
+        ForkStack.Unequipped(w, c, armour, EquipSlot.Chest);
+        Assert.Equal(!classic, ForkStack.ArmourForbidden(w, c));
+        w.Clock.AddHours(23);
+        Assert.Equal(!classic, ForkStack.ArmourForbidden(w, c));
+        w.Clock.AddHours(1);
+        Assert.False(ForkStack.ArmourForbidden(w, c));
+        Wear(c, 3, -1);                                                   // hide armour coming off leaves nothing behind
+        var hide = c.Equipment[EquipSlot.Chest];
+        c.Equipment.Remove(EquipSlot.Chest);
+        ForkStack.Unequipped(w, c, hide, EquipSlot.Chest);
+        Assert.False(ForkStack.ArmourForbidden(w, c));
+    }
+
+    /// <summary>The druid's own row: only druid spells and druid feats, and the hierophant row is not needed for it.</summary>
+    [Fact]
+    public void ADruidAloneIsHeldToMetalArmourByItsOwnRow()
+    {
+        var w = Make(rows: $"0   {Druid} DRUIDARMOR {Druid} ****\n");
+        var druid = Make(w, (Druid, 5));
+        Wear(druid, 5);
+        Assert.True(ForkStack.ArmourStopsSpells(w, druid, Druid));
+        Assert.True(ForkStack.ArmourForbids(w, druid, WildShape));
+        Assert.False(ForkStack.ArmourForbids(w, druid, Companion));       // calling the companion is extraordinary
+        var wizard = Make(w, (Wizard, 5));
+        Wear(wizard, 5);
+        Assert.False(ForkStack.ArmourForbidden(w, wizard));
+    }
+
+    /// <summary>PHB p.48: a ranger's companion is that of a druid of half his level, stacking with druid levels; classic rules keep the greater.</summary>
+    [Theory]
+    [InlineData(false, 0, 7, 3)]
+    [InlineData(false, 4, 5, 6)]
+    [InlineData(true, 0, 7, 7)]
+    [InlineData(true, 4, 5, 5)]
+    public void ARangerCountsHalfHisLevelsUnderTabletopRules(bool classic, int druid, int ranger, int expected)
+    {
+        var w = Make(classic, tables: false);
+        var c = druid > 0 ? Make(w, (Druid, druid), (Ranger, ranger)) : Make(w, (Ranger, ranger));
+        Assert.Equal(expected, CreatureRules.AssociateLevel(w, c, NwRules.AssociateCompanion));
     }
 
     [Fact]
@@ -364,6 +416,51 @@ public class ForkStackTests
         Assert.True(ForkStack.ArmourStopsSpells(only, druid, Druid));
         Assert.False(ForkStack.ArmourStopsSpells(only, druid, Ranger));
         Assert.True(ForkStack.ArmourForbids(only, druid, WildShape));
+    }
+
+    /// <summary>PHB p.53 deliver touch spells: asked for, touching the companion, a touch spell at another creature.</summary>
+    [Fact]
+    public void TheCompanionTakesATouchSpellOnlyWhenAskedAndTouching()
+    {
+        var w = Make();
+        var (master, beast) = Pair(w, 1f);
+        var ally = Make(w);
+        ally.MaxHitPoints = ally.CurrentHitPoints = 20;
+        w.AddToArea(ally, master.Area!, new Vector3(20, 10, 0), 0);
+        ForkStack.BeforeCast(w, master, 0, ally);
+        Assert.Null(ForkSpellEmitter.Get(w, master));                      // not asked for
+        master.Locals.Ints[ForkStack.DeliverLocal] = 1;
+        ForkStack.BeforeCast(w, master, 2, ally);
+        Assert.Null(ForkSpellEmitter.Get(w, master));                      // not a touch spell
+        ForkStack.BeforeCast(w, master, 0, beast);
+        Assert.Null(ForkSpellEmitter.Get(w, master));                      // on the companion itself
+        ForkStack.BeforeCast(w, master, 0, ally);
+        Assert.Equal(beast.Id, ForkSpellEmitter.Get(w, master)?.Emitter);
+        Assert.Equal(ForkStack.DeliverTag, ForkSpellEmitter.Get(w, master)?.Tag);
+        beast.Position = new Vector3(15, 10, 0);
+        ForkStack.BeforeCast(w, master, 0, ally);
+        Assert.Null(ForkSpellEmitter.Get(w, master));                      // no longer touching
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void TheCompanionGoesToDeliverAndAnotherSpellLosesTheCharge(int spell, bool attacks)
+    {
+        var w = Make();
+        var (master, beast) = Pair(w, 1f);
+        var other = Make(w);
+        other.MaxHitPoints = other.CurrentHitPoints = 20;
+        w.AddToArea(other, master.Area!, new Vector3(20, 10, 0), 0);
+        ForkSpellEmitter.Hold(w, beast, master, Spell(master, spell, other), null, ForkStack.DeliverTag);
+        ForkStack.Delivering(w, beast, other, spell);
+        Assert.Equal(attacks, beast.Actions.OfType<AttackAction>().Any(a => a.Target == other.Id));
+        Assert.Equal(!attacks, beast.Actions.OfType<MoveAction>().Any(a => a.TargetObject == other.Id));
+        ForkStack.BeforeCast(w, master, 2, other);                         // the master casts something else
+        Assert.Null(ForkSpellEmitter.Held(w, beast));
+        ForkSpellEmitter.Hold(w, beast, master, Spell(master, spell, other), null, ForkStack.DeliverTag);
+        ForkStack.BeforeCast(w, master, 0, master);                        // or a spell on themself
+        Assert.Null(ForkSpellEmitter.Held(w, beast));
     }
 
     /// <summary>The whole way through a cast: the slot is spent and the spell lost in metal, not in hide, and not under the classic rules.</summary>

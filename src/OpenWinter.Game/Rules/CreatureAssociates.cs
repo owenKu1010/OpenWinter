@@ -22,8 +22,15 @@ public static partial class CreatureRules
         ? ClassLevel(c, NwRules.ClassWizard) + ClassLevel(c, NwRules.ClassSorcerer)
         : Math.Max(ClassLevel(c, NwRules.ClassDruid), ClassLevel(c, NwRules.ClassRanger));
 
-    /// <summary>The same with the levels of classes that stack with them (fork_stack.2da COMPANION / FAMILIAR).</summary>
-    public static int AssociateLevel(World w, Creature c, int associateType) => AssociateLevel(c, associateType)
+    /// <summary>
+    /// The same with the levels of classes that stack with them (fork_stack.2da COMPANION / FAMILIAR). Under the tabletop
+    /// rules a companion follows the druid level plus half the ranger level (PHB 3.5 p.48: a ranger's effective druid
+    /// level is half his ranger level, and it stacks with druid levels); the classic rules keep the greater of the two.
+    /// </summary>
+    public static int AssociateLevel(World w, Creature c, int associateType) =>
+        (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
+            ? ClassLevel(c, NwRules.ClassDruid) + ClassLevel(c, NwRules.ClassRanger) / 2
+            : AssociateLevel(c, associateType))
         + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
             : Combat.ForkStack.Levels(w, c, associateType == NwRules.AssociateFamiliar ? Combat.ForkStack.Familiar : Combat.ForkStack.Companion));
 

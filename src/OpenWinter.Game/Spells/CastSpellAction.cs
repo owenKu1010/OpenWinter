@@ -337,13 +337,19 @@ public sealed partial class CastSpellAction : GameAction
 
     ActionStatus Approach(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature || Target == owner.Id) return ActionStatus.Done;
+        if (owner is not Creature) return ActionStatus.Done;
+        if (Target == owner.Id)
+        {
+            if (!_emitterAsked && !Fake && !IsItem) { _emitterAsked = true; Combat.ForkStack.BeforeCast(world, owner, Spell, owner); }   // a held charge is lost
+            return ActionStatus.Done;
+        }
         var point = AimPoint(world);
         float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
             _emitterAsked = true;
+            Combat.ForkStack.BeforeCast(world, owner, Spell, TargetObject(world));   // companion familiar delivers touch spells
             var (emitter, refusal) = Rules.ForkSpellEmitter.Begin(world, owner, Spell, TargetObject(world), point, range);
             if (refusal != null) { Feedback(world, owner, refusal); return ActionStatus.Failed; }
             _emitter = emitter?.Id ?? GameObject.InvalidId;
@@ -759,6 +765,7 @@ public sealed partial class CastSpellAction : GameAction
                     if (world.Get(Target) is { } touched && touched.Area == emitter.Area
                         && (touched == emitter || Vector3.Distance(touched.Position, emitter.Position) <= Rules.ForkSpellEmitter.Reach))
                         Rules.ForkSpellEmitter.Deliver(world, emitter, touched);
+                    else if (tag == Combat.ForkStack.DeliverTag) Combat.ForkStack.Delivering(world, emitter, world.Get(Target), Spell);
                     return;
                 }
             }
