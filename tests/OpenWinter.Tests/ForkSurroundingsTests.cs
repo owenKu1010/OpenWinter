@@ -357,6 +357,33 @@ public class ForkSurroundingsTests
         Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkGravity.Tag);
     }
 
+    sealed class HeavyPlanes : IPlaneRules, IWorldSystem
+    {
+        public void Step(float dt) { }
+        public string Of(OpenWinter.Game.Areas.Area area) => "acheron";
+        public string HomeOf(Creature c) => ForkPlaneRules.Material;
+        public void SetHome(Creature c, string plane) { }
+        public bool IsExtraplanar(Creature c) => true;
+        public int? Trait(string plane, int trait) => plane == "acheron" && trait == ForkGravity.PlaneTrait ? (int)Gravity.Heavy : null;
+        public IReadOnlyList<GameObject> Entries(string plane) => [];
+        public int Travel(Creature leader, string plane, GameObject? entry, int flags, float radius) => ForkPlaneRules.NoSuchPlane;
+        public IReadOnlyList<PlaneDestination> Destinations(Creature c) => [];
+    }
+
+    [DataFact]
+    public void WithoutAMarkTheGravityIsThePlanesTrait()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, _) = Start(f);
+        Assert.Equal(Gravity.Normal, ForkGravity.Of(w, pc));                // no planes system: normal
+        w.Systems.Add(new HeavyPlanes());
+        Assert.Equal(Gravity.Heavy, ForkGravity.Of(w, pc));                 // the plane's gravity trait
+        pc.Area!.Locals.Strings["OW_PLANE_GRAVITY"] = "light";              // the area's word over the plane's trait
+        Assert.Equal(Gravity.Light, ForkGravity.Of(w, pc));
+        pc.Area.Locals.Ints["OW_GRAVITY"] = 3;                             // and the mark over both
+        Assert.Equal(Gravity.None, ForkGravity.Of(w, pc));
+    }
+
     [DataFact]
     public void ChangingDownInSubjectiveGravityGetsHarderEachRound()
     {

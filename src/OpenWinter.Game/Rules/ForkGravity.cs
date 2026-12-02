@@ -12,8 +12,8 @@ public enum Gravity { Normal, Heavy, Light, None, Objective, Subjective }
 /// Gravity (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off), for planes and for what Genesis makes.
 /// Never guessed: the local int OW_GRAVITY of a trigger, or else of the area, is a <see cref="Gravity"/>: 1 heavy, 2 light, 3 none,
 /// 4 objective directional, 5 subjective directional; 0 or nothing is normal. Without it, the area's local string OW_PLANE_GRAVITY
-/// (the planes system's word: heavy, light, none, objective, subjective, or the number). The gravity of a plane itself, kept by the
-/// planes system, is read once both are together (its ForkPlanes).
+/// (the planes system's word: heavy, light, none, objective, subjective, or the number); without that, the gravity trait of the
+/// area's plane, which the planes system keeps (<see cref="IPlaneRules.Trait"/>, trait <see cref="PlaneTrait"/>).
 /// Heavy: -2 on attacks and on Balance, Climb, Jump, Ride, Swim and Tumble; things weigh twice as much, ranges are halved, and
 /// falling does 1d10 a 10 feet (at most 20d10). Light: -2 on attacks and on Balance, Ride, Swim and Tumble, +2 on Climb and Jump;
 /// things weigh half as much, ranges are doubled, falling does 1d4 a 10 feet (at most 20d4). None: creatures float, nothing weighs
@@ -26,6 +26,8 @@ public enum Gravity { Normal, Heavy, Light, None, Objective, Subjective }
 public static class ForkGravity
 {
     public const string GravityLocal = "OW_GRAVITY", PlaneLocal = "OW_PLANE_GRAVITY", Tag = "OW_GRAVITY";
+    /// <summary>The planes system's number for the gravity trait (<see cref="IPlaneRules.Trait"/>; its values are a <see cref="Gravity"/>).</summary>
+    public const int PlaneTrait = 2;
     public const int MaxFallDice = 20, ChangeDownDc = 16, ChangeDownEach = 6, FirstFallFeet = 150, FallFeet = 300;
 
     /// <summary>The gravity at a place; always normal under classic rules.</summary>
@@ -34,7 +36,10 @@ public static class ForkGravity
         if (!w.Pnp(PnpRule.Environment)) return Gravity.Normal;
         int marked = ForkTerrain.Marked(area, at, GravityLocal);
         if (marked > 0) return marked <= (int)Gravity.Subjective ? (Gravity)marked : Gravity.Normal;
-        return Parse(area.Locals.Strings.GetValueOrDefault(PlaneLocal));
+        if (area.Locals.Strings.GetValueOrDefault(PlaneLocal) is { Length: > 0 } word) return Parse(word);
+        var planes = ForkPlaneRules.Of(w);
+        int? trait = planes.Trait(planes.Of(area), PlaneTrait);
+        return trait is > 0 and <= (int)Gravity.Subjective ? (Gravity)trait.Value : Gravity.Normal;
     }
 
     /// <summary>
