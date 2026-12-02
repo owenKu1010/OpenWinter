@@ -1191,14 +1191,14 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_SUN` `OW_SUNSHADE` `OW_DARK_SKIN` | 区域或触发区：有日晒；穿着的物品：遮阳；生物：深色皮肤（晒伤时间加倍） |
 | `OW_SUN_HOURS` `OW_SUNBURN` `OW_SUNBURN_NL` | 生物，引擎写：今天晒了几小时；晒伤程度；晒伤造成的非致命伤害 |
 | `OW_GLARE` `OW_EYES` | 区域：1 白沙眩光、2 雪地；穿着的物品：护目 |
-| `OW_GLARE_HOURS` `OW_SNOW_HOURS` `OW_SNOW_CHECKS` `OW_SNOW_BLIND` | 生物，引擎写：眩目剩余时间；雪地无护目走了几小时；雪盲豁免次数；雪盲效果标签 |
+| `OW_GLARE_HOURS` `OW_SNOW_HOURS` `OW_SNOW_CHECKS` `OW_SNOW_BLIND` | 生物，引擎写：眩目剩余时间；雪地无护目走了几小时；雪盲豁免次数；雪盲效果标签（身上有就失去敏捷对 AC 的加值，`ForkDeniedDex`） |
 | `OW_LIGHT_SENSITIVE` | 生物：光敏（眩光减值加倍） |
 | `OW_HYPOTHERMIA` `OW_FROSTBITE` | 生物，引擎写：失温程度（也是效果标签）；冻伤效果标签 |
 | `OW_FIRE` `OW_WARM_WATER` | 区域或触发区：有火（失温、冻伤治疗较易，烘干较快）；温水（冻伤治疗 −5） |
 | `OW_WET` | 生物：脚本设了＝湿身（对寒冷豁免 DC +10，出水一小时后干） |
 | `OW_ALTITUDE_DAMAGE` `OW_ALTITUDE_HEAL` | 生物，引擎写：高山病造成的属性伤害点数；下次恢复一点的时间 |
 | `OW_DEHYDRATED_LETHAL` `OW_DEHYDRATION_CARE` `OW_THIRST_HP` | 生物，引擎写：脱水已伤及生命；脱水照料进度；口渴失去的生命 |
-| `OW_REHYDRATE` | 生物：脚本设了＝解除脱水（补水、治疗法术） |
+| `OW_REHYDRATE` | 生物：脚本设了＝解除脱水；医疗术、群体医疗术、补水术落地时引擎自己设（`SpellSystem.SpellLanded`，按 spells.2da Label，`ForkWeatherSystem.RehydrateLabels` 可加） |
 | `OW_CREATE_LEVEL` `OW_MADE_FOOD` `OW_MADE_FOOD_HOURS` | 施法者：造水、造食的施法者等级；剩下的造出食物（半份数）与放了几小时（一天后坏） |
 | `OW_UNDERGROWTH` | 区域或触发区：1＝灌木丛（森林地形本来就算，−1＝不算：沼泽、雪、碎石）；有林地行者专长的不减速 |
 | `OW_GRAVITY` `OW_PLANE_GRAVITY` `OW_GRAVITY_ON` | 区域或触发区（整数）：重力 1 重、2 轻、3 无、4 客观定向、5 主观定向；区域（字符串）：位面线给的重力字（heavy、light、none、objective、subjective）；都没有时问位面系统该区域所在位面的重力特性（`IPlaneRules.Trait`，第 2 号）；生物，引擎写：已套用的重力 |

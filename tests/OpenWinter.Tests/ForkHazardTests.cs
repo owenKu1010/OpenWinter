@@ -191,7 +191,13 @@ public class ForkHazardTests
         Nonlethal.Clear(w, pc);
         weather.Pass(pc, 1);
         Assert.Equal((1, true), (Nonlethal.Of(pc), ForkWeatherSystem.Dehydrated(pc)));   // dehydrated: water alone doesn't do it
-        pc.Locals.Ints["OW_REHYDRATE"] = 1;
+        var spells = w.System<OpenWinter.Game.Spells.SpellSystem>();
+        var table = w.Resources.TwoDA("spells");
+        int heal = Enumerable.Range(0, table.RowCount).First(r => table.Get(r, "Label") == "Heal");
+        spells.Landed(pc, pc.Id, heal + 1, false);                       // some other spell: nothing
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_REHYDRATE"));
+        spells.Landed(pc, pc.Id, heal, false);                           // the heal spell rehydrates
+        Assert.Equal(1, pc.Locals.Ints["OW_REHYDRATE"]);
         weather.Pass(pc, 1);
         Nonlethal.Clear(w, pc);
         weather.Pass(pc, 1);
