@@ -177,7 +177,7 @@ public sealed partial class NwnAbilities
             ["level"] = level,
             ["xp"] = xp,
             ["xpLevel"] = XpFor(level),
-            ["xpNext"] = level < 40 ? XpFor(level + 1) : xp,
+            ["xpNext"] = level < 40 ? XpFor(level + 1) : -1,
             ["classes"] = classes,
             ["abilities"] = abilities,
             ["hp"] = _maxHp > 0 ? _hp : s?.HitPoints?.CurrentHp ?? 0,

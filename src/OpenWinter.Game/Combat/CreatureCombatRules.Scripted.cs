@@ -46,6 +46,7 @@ public sealed partial class CreatureCombatRules
             }
             else ab += TwoWeaponModifier(a);
         }
+        else ab += TwoWeaponModifier(a);
         return ab;
     }
 

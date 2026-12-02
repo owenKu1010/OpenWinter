@@ -109,7 +109,7 @@ public sealed class TwoDA
         return -1;
     }
 
-    static List<string> Tokenize(string line)
+    internal static List<string> Tokenize(string line)
     {
         var tokens = new List<string>();
         int i = 0, n = line.Length;

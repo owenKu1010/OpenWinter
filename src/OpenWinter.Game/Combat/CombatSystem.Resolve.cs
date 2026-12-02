@@ -38,6 +38,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        NoteShieldBash(a);
         o.Animation = a.Animation ?? Animation(a);
         // Native grunts accompany attempts, including misses, without a fixed
         // cooldown. Measurements support approximate rates of 50% melee / 40%
@@ -63,6 +64,12 @@ public sealed partial class CombatSystem
         }
         bool hit = RollToHit();
         if (!hit && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
+        if (!hit && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
+        {
+            o.AttackBonus += after;
+            hit = true;
+        }
 
         if (hit && tc != null && !a.TargetDeniedDex && !tState.EpicDodgeUsed && HasFeat(tc, CombatK.FeatEpicDodge))
         {
@@ -83,6 +90,7 @@ public sealed partial class CombatSystem
             }
         }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
+        if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
@@ -130,8 +138,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
-        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
+        Engage(att, t);
+        if (tc != null) Engage(tc, att);
         BreakConcealingEffects(att);
         // OnPhysicalAttacked comes with the swing, before any damage lands (so it fires for a killing blow too).
         TellAttacked(att, t);
@@ -152,7 +160,7 @@ public sealed partial class CombatSystem
             // The swing is seen now (animation, sounds); the blow lands later.
             o.Pending = true;
             Report(o);
-            _world.After(impactDelay, () => Impact(o, hit, riposte));
+            _world.AfterAction(impactDelay, () => Impact(o, hit, riposte));
             return o;
         }
         Impact(o, hit, riposte);
@@ -192,14 +200,14 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
-                if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice);
+                if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice, a.Weapon);
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
                 if (o.Dealt > 0 && !att.IsDead)
                 {
                     State(att).LastHostile = _world.Time;
-                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+                    Engage(att, t);
                 }
             }
             if (!o.Killed && tc != null && !IsNetThrow(a))
@@ -263,8 +271,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
-        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
+        Engage(att, t);
+        if (t is Creature struck) Engage(struck, att);
         BreakConcealingEffects(att);
         TellAttacked(att, t);
         // The original says who was killed (after the experience it gives) before it prints the attack.
@@ -273,7 +281,7 @@ public sealed partial class CombatSystem
         o.Killed = HitPoints.IsDead(t);
         if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
         // Floated over the attacker for its player, not written to the chat window (parity/visual scene coupdegrace).
-        if (att is { IsPC: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
+        if (att is { HasPlayer: true } && a.ShowFeedback) _world.Output?.Notify("float-text", att, new { text = "*" + CoupDeGraceText + "*" }, att);
         Report(o);
         AttackResolved?.Invoke(o);
         return o;
@@ -725,6 +733,8 @@ public sealed partial class CombatSystem
     {
         if (a.Kind == AttackKind.Whirlwind) return "whirlwind";
         var stance = StanceOf(a.Attacker);
+        if (a.Ranged && a.Weapon is { } held && ForkWeaponRange.OneHanded(_world, held.BaseItem)
+            && a.Attacker.Equipment.GetValueOrDefault(EquipSlot.LeftHand) == held) return WeaponStances.Dual + "slasho";
         if (a.Ranged) return stance.Shot.Length > 0 ? stance.Shot : a.Thrown ? "throwr" : "bowshot";
         var baseItems = _world.Resources.TwoDA("baseitems");
         int roll = Random.Shared.Next(1 << 20);
@@ -742,6 +752,6 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.Size, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
     }
 }

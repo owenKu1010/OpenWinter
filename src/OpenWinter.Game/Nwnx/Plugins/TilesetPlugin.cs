@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.WorldObjects;
@@ -16,17 +15,12 @@ static class TilesetPlugin
 {
     const string P = "Tileset";
 
-    static readonly ConditionalWeakTable<World, Dictionary<string, Ini?>> _sets = new();
-
-    /// <summary>A tileset's .set file, parsed once per world; null when there is none.</summary>
-    public static Ini? SetFile(World world, string tileset)
-    {
-        if (tileset.Length == 0) return null;
-        var cache = _sets.GetValue(world, _ => new Dictionary<string, Ini?>(StringComparer.OrdinalIgnoreCase));
-        if (!cache.TryGetValue(tileset, out var ini))
-            cache[tileset] = ini = world.Resources.Read(tileset, ResType.Set) is { } bytes ? Ini.Parse(bytes) : null;
-        return ini;
-    }
+    /// <summary>
+    /// A tileset's .set file as written, null when there is none: the one <see cref="ResMan.Tileset"/> keeps, so a
+    /// replaced .set is read anew. The plugin answers from the text and not from the typed model because NWNX does:
+    /// a section past the declared count still reads, a missing key is 0 or "".
+    /// </summary>
+    public static Ini? SetFile(World world, string tileset) => world.Resources.Tileset(tileset)?.Raw;
 
     [NwnxFunc(P, "GetTilesetData")]
     static void Data(NwnxCall n)

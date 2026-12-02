@@ -171,7 +171,7 @@ public sealed class SettingsTests
         var g = GameSettings.FromJson("{}").Graphics;
         Assert.Equal(VisualStyle.Original, g.Style);
         Assert.Equal(AirQuality.Off, g.EffectiveAir);
-        Assert.False(g.Graded || g.DetailedWeather);
+        Assert.False(g.Graded || g.DetailedWeather || g.DetailedSky || g.SoftEdges);
         Assert.Equal(WaterQuality.Original, g.EffectiveWater);
         Assert.Equal(GrassQuality.Original, g.EffectiveGrass);
         Assert.Equal(0, g.ShadowedLights);
@@ -180,7 +180,7 @@ public sealed class SettingsTests
         Assert.Equal(4, g.ShadowedLights);
         Assert.Equal(AirQuality.Low, g.EffectiveAir);
         Assert.Equal(GrassQuality.Medium, g.EffectiveGrass);
-        Assert.True(g.Graded && g.DetailedWeather);
+        Assert.True(g.Graded && g.DetailedWeather && g.DetailedSky && g.SoftEdges);
         g.Shadows = ShadowQuality.Off;
         Assert.Equal(0, g.ShadowedLights);
         g.ApplyPreset(0);
