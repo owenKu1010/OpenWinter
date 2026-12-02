@@ -986,7 +986,8 @@ public static partial class CreatureRules
         int total = SkillRankBase(c, skill);
         int ability = NwRules.AbilityFromLabel(skills.Get(skill, "KeyAbility"));
         total += SkillAbilityModifier(w, c, skill, ability, owned);
-        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill);
+        total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill)
+            + ForkFavored.SkillBonus(w, c, skill, owned);
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;

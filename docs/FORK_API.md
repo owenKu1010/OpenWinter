@@ -76,6 +76,9 @@
 | `OpenWinter.TerrainAt` | 区域、x、y（米） | 同上，问一个位置。包装 `OW_GetTerrainAt`。 |
 | `OpenWinter.CeilingHeight` | 区域 | 天花板离地几米（浮点；需求 58）。包装 `OW_GetCeilingHeight`。 |
 | `OpenWinter.PassiveAgain` | 生物 | 一秒内把它在 fork_passive 表里的列再跑一次（原因 9）；1，0＝不是生物。包装 `OW_PassiveAgain`。 |
+| `OpenWinter.FamiliarPick` | 主人、列、开关 | 替主人的魔宠选 `fork_familiar` 的一个可选列（开关 0＝取消），下次召唤起算（需求 108）。1 完成、2 经典规则、3 不是它现在能选的列、4 那一组已选满、-1 不是生物。包装 `OW_FamiliarPick`。 |
+| `OpenWinter.FamiliarOption` | 主人、第几个（从 0） | 主人现在能选的第几个可选列的列号，过了最后一个回 -1。包装 `OW_FamiliarOption`。 |
+| `OpenWinter.FamiliarPicks` | 主人、组 | 那一组主人能选几个；组填 0＝回魔宠召唤时用的等级（含 `LEVELS` 列算进来的职业）。包装 `OW_FamiliarPicks`。 |
 | `OpenWinter.StatusSet` | 生物、列代号、图示代号（可空）、严重度 0–2、标题、值、详情行（用 `\|` 隔开）、持续秒数（0＝到清除为止） | 1；2 不是生物或没给代号。在这名生物的玩家的状态列上报一笔（只送本人；同代号覆盖）。文字是英文键，客户端翻译。不进存档，读档后要重报。`ow_inc`：`OW_StatusSet`。 |
 | `OpenWinter.StatusClear` | 生物、列代号（空＝脚本报过的全部） | 1；2 不是生物。`ow_inc`：`OW_StatusClear`。 |
 | `OpenWinter.CurrentCast` | 无（看正在跑的脚本） | 施放编号（正整数），−1 没有施放，0 旧引擎（见下） |
@@ -281,7 +284,7 @@
 | `OW_SPEED_ICE` | 生物：整数，尺。站在冰雪地形（`Frozen`）上时陆地速度加这么多（PnP；需求 124，Frostburn 滑冰术 +60）。离开冰雪就没有；不分加值类型，脚本自己取最大的写进去。 |
 | `OW_CEILING_M` | 区域：浮点（或整数），米。这张地图的天花板高度，盖过 `fork_ceiling` 表；没设又不在表里＝3 米。夹在 1.5–60 之间（需求 58）。 |
 | `OW_CLING_HEIGHT` | 生物：整数，十分之一米。倒挂在天花板时的高度，引擎在它上去时量好写入、下来时删掉；只读。 |
-| `OW_PASSIVE_FEAT` `OW_PASSIVE_HAS` `OW_PASSIVE_WHY` | 生物：只在 `fork_passive` 的脚本执行期间有。专长编号；1＝给、0＝收回；原因 1 进入世界（加入、读档、生成）2 得到专长 3 等级变了 4 休息完 5 复活 6 变形结束 7 失去专长 8 规则切换 9 脚本要求（`OpenWinter.PassiveAgain`）。 |
+| `OW_PASSIVE_FEAT` `OW_PASSIVE_HAS` `OW_PASSIVE_WHY` | 生物：只在 `fork_passive` 的脚本执行期间有。专长编号；1＝给、0＝收回；原因 1 进入世界（加入、读档、生成）2 得到专长 3 等级变了 4 休息完 5 复活 6 变形结束 7 失去专长 8 规则切换 9 脚本要求（`OpenWinter.PassiveAgain`）10 守护神变了（Deity 字段与上次看到的不同）。 |
 | `OW_STOCKED` | 商店：字符串，`fork_storestock` 已经补进去的物品蓝图（`\|a\|b\|`）。引擎写，随存档；删掉＝下次打开再补一次。 |
 | `OW_DROPS_DONE` | 生物：整数 1＝死亡时已经照 `fork_drops` 给过掉落。死前由脚本设成 1＝这只不掉。 |
 | `OW_REST_LENGTH` | 生物（整数）：上一次完整休息代表几个游戏小时（需求 177），`CreatureRules.Rest` 在清掉 `OW_UNTIL_REST_*` 之前写（玩家休息、NPC 休息、`ForceRest`、DM 强制休息都算）。桌面规则＝`OW_REST_HOURS`（没设或 ≤0 当 8，不看子规则 `RestHours` 开没开）；经典规则不写并清掉。C#：`ForkRestTime.Length(world)`、`ForkRestTime.LastHours(creature)`。跟着“休息后清掉的标记”做事的系统（例如疲乏）用它决定这次休息够不够长。被打断的休息不算休息，不会写。 |
@@ -289,6 +292,9 @@
 | `OW_REST_WAIT` | 生物（整数）：休息完成、等其他玩家时的游戏秒数（+1），引擎写，推进后清掉。 |
 | `OW_CAMPAIGN_HOUR0` | 模块（整数）：战役时间的起算点（见 `OpenWinter.CampaignHours`），引擎写。 |
 | `OW_FEATHER_FALL` | 效果标签（`TagEffect`）：生物身上有这个标签的效果时，坠落每轮下降 60 尺（不是立刻坠地），落地不掷伤害（需求 145，羽落术）。只看标签，效果类型不限；效果到期就恢复正常坠落。只管飞行系统（`ForkFlight`）的坠落。 |
+| `OW_CL_BONUS` `OW_PSI_ML_BONUS` | **效果标签**（`TagEffect`），后面接冒号与整数 n，例 `"OW_CL_BONUS:1"`：生物身上有这种标签的效果时，它用职业施放的法术以高 n 级的施法者等级施放／显现的灵能以高 n 级的显能者等级显现（需求 212，死亡丧钟）。效果没了（到期、驱散、休息、死亡）加值就没了，所以期限由效果的持续时间定。几个这种效果：正的只算最高，负的全加；结果最低 1 级。只改这次施放的等级（灵能连带可花的点数上限）；每日法术位、灵能点、能学到的最高环不变；物品与类法术能力不受影响。PnP 与经典都读。 |
+| `OW_FAMILIAR_PICKS` | 生物（主人），字符串：替魔宠选了 `fork_familiar` 的哪几列，逗号分隔的列号。会存档。请用 `OpenWinter.FamiliarPick` 改，不要直接写。 |
+| `OW_FAMILIAR_ROW` | 生物（魔宠）：只在 `fork_familiar` 的 Script 执行期间有，是哪一列叫的。 |
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
@@ -370,7 +376,11 @@
 | `fork_terrain` | Tileset Terrain | 地砖集当作哪种地形 |
 | `fork_burrow` | ResRef Appearance Burrow Tremor Hunts | 天生会掘地的怪物（需求 57）：非玩家生物进入世界时（PnP），身上没有 `OW_BURROW` 就照这张表补 `OW_BURROW`、`OW_TREMOR`（尺）、`OW_BURROW_HUNTS`。先比蓝图，再比外观列（蓝图栏 `****` 的列）；已有的变量不盖。存档里已经在场的生物不补。 |
 | `fork_ceiling` | Tileset Meters | 地砖集的天花板高度（米；需求 58）。倒挂的高度、够不够得着都用它；区域变量 `OW_CEILING_M` 优先。 |
-| `fork_passive` | Feat Script Pnp | 专长给的常驻能力（需求 120）：持有 Feat 的生物在进入世界、得到专长、等级变化、休息完、复活、变形结束、规则切换时以自己为 OBJECT_SELF 跑 Script；不再持有时再跑一次让脚本收回。Pnp：1 只在 PnP、2 只在经典、`****` 都跑。引擎每秒看一次，所以最多晚一秒。原因见 `OW_PASSIVE_WHY`。脚本自己给效果加标签、先拆再给（重跑不叠），用 `SupernaturalEffect` 免驱散与休息。死着的时候不跑。 |
+| `fork_passive` | Feat Script Pnp | 专长给的常驻能力（需求 120）：持有 Feat 的生物在进入世界、得到专长、等级变化、休息完、复活、变形结束、规则切换、改换守护神时以自己为 OBJECT_SELF 跑 Script；不再持有时再跑一次让脚本收回。Pnp：1 只在 PnP、2 只在经典、`****` 都跑。引擎每秒看一次，所以最多晚一秒。原因见 `OW_PASSIVE_WHY`。脚本自己给效果加标签、先拆再给（重跑不叠），用 `SupernaturalEffect` 免驱散与休息。死着的时候不跑。 |
+| `fork_favored` | Feat Class（选填 Deity） | 专长让一个职业成为本命职业（需求 128；Frostburn 赫尔德之印记）：持有 Feat 的生物，Class 的等级不算进兼职经验惩罚，种族原本的本命职业照旧。Deity 有填＝守护神要是其中之一才算（写法同先决条件的 `DEITY`：`|` 分隔、底线代空白、不分大小写），改信就失去。PnP 与经典都读。 |
+| `fork_familiar` | Feat Class MinLevel Kind Value Param Script Group Range | 主人的职业、专长对魔宠的改动（需求 108；只在 PnP 读，经典的魔宠照原版）。一列一项。谁适用：Feat 有填＝主人要有那个专长；Class 有填＝主人要有那个职业至少 MinLevel 级（没填算 1）。Kind：`LEVELS` Class 的等级算进魔宠等级（原本只算法师、术士）；`RACE` 魔宠的种族类型改成 racialtypes 第 Value 列（异怪等）；`SIZE` 体型加 Value 级（负数缩小）；`APPEARANCE` 外观改成 appearance 第 Value 列；`SCRIPT` 本身不做事，只跑 Script；`MASTERSAVE` 魔宠活着且在 Range 尺内（没填 5）时主人对法术的豁免加 Value，Param 有填＝只对那些描述符的法术（`prc_spells` Descriptor 的位，十六进位，`0x10000` 影响心灵），几列取最高；`PICKS` Group 那一组主人可以选 Value 个（适用的几列取最高）。Script：任何 Kind 都可填，魔宠出现、自己的生成脚本跑完后以魔宠为 OBJECT_SELF 跑，期间有 `OW_FAMILIAR_ROW`（模板、特殊能力由它套）。Group 有填的非 `PICKS` 列是「可选项」：主人用 `OpenWinter.FamiliarPick` 选了才算，选择存在主人身上，每次召唤时读，所以重新召唤前可以重选；条件不再符合的选择不算。 |
+| `fork_synergy` | Skill FromSkill（选填 Ranks Bonus Feat Pnp） | 技能协同（需求 128）：FromSkill 的基础级数达 Ranks（没填＝5）时 Skill 加 Bonus（没填＝2）；Feat 有填＝要有这专长才算（吟游诗人逸闻知识配历史知识 5 级）。Pnp：1 只在 PnP、2 只在经典、`****` 都算。多列相加。 |
+| `cls_pres_*`（原版的职业先决条件表） | LABEL ReqType ReqParam1 ReqParam2（选填 ReqParam3） | 新增的 ReqType（需求 85、123、194；旧的类型意义不变，没写新类型的表结果与以前相同）。`SPELLDESC`：P1＝描述符位（`prc_spells.2da` 的 Descriptor，十六进位，可相加）、P2＝要会几个、P3＝其中一个至少几环（选填）；算已知法术、整表准备型职业在有法术位的环级的全部法术、领域法术。`NOTRACE`：P1 种族不能选。`MODVAR`：模组上的整数变量 P1 要等于 P2（`VAR` 看的是角色自己的变量，照旧）。`DOMAIN`：要有领域 P1。`GENDER`：P1 性别（0 男 1 女…），多列＝其中之一。`DEITY`：P1 守护神名，一格可用 `|` 列多个、底线代空白、不分大小写，多列＝其中之一；NPC 也看。编号组：`FEATGRP` `CLASSGRP` `RACEGRP` `DOMAINGRP`（P1＝编号、P2＝组号）、`SKILLGRP`（P1 技能、P2 组号、P3 级数），同组号的列算一组，各组分开算；`GRPNEED`（P1 组号、P2 至少几个）没写＝一个。原有的 `FEATOR` `RACE` `CLASSOR` 仍是各自一组「其中之一」。 |
 | `fork_storestock` | Module Store Item Price Count | 给不能改的模组的商店补货（需求 60）：Module＝模组标签或名字，Store＝商店标签或蓝图（结尾 `*` 当前缀），`****`＝任何。商店第一次打开时补 Item；Price＝单价（`****` 用物品自己的），Count＝数量（−1 或 `****`＝卖不完）。补过记在商店的 `OW_STOCKED`。两种规则都作用。 |
 | `fork_drops` | Module ResRef Appearance Race Tag Item Chance Count NoSummons | 怪物死亡掉落（需求 60）：ResRef、Tag 可用结尾 `*`；四个条件栏 `****`＝不限，全是 `****` 的列不算。死时照 Chance（百分比，`****`＝100）把 Count 个 Item 放进尸体，一具只给一次（`OW_DROPS_DONE`）。NoSummons＝1 不算召唤物、魔宠、伙伴、随从。玩家角色不掉。变形的生物死时先变回，所以比的是本来的外观。 |
 | `fork_itemhp` | BaseItem Hardness HP | 物品的硬度与生命值（击破） |
@@ -440,6 +450,13 @@
 | `fork_splvl_pnp.2da`、`fork_splvl_30.2da`；`ForkSpellLevels.ClassLevel(w, spell, cls)`、`Override(w, cls, spell)`、`ForClass(w, cls)`、`ColumnLevel(w, spell, column)` | 桌面规则下法术在各职业的环级（需求 134）。表只写与 `spells.2da` 不同的地方，三栏：`SpellID`、`Class`、`Level`。`Class` 可写 `classes.2da` 行号、`classes.2da` 的 Label（只那个职业，如 `Sorcerer`）、或 `spells.2da` 的职业栏名（读那一栏的所有职业，如 `Wiz_Sorc`＝法师与术士）；`Level` 写 `****` 表示从该职业的表上拿掉，原本没有的法术写上环级就是加进去；同一法术同一职业写多行时后面的算。`OW_RULES_CLASSIC` 下完全不读，照 2DA；`OW_RULES_30` 下先看 `fork_splvl_30`，没写的再看 `fork_splvl_pnp`。`CreatureRules.SpellLevelForClass`（`GetSpellLevelByClass`、施法 DC、法术槽、转换施法都问它）与 `ProgressionRules.ClassSpells`（升级选法、可准备的法术）都先读这张表，PRC 的 `cls_spell_*` 职业也一样（加进去的法术不必在 `cls_spell_*` 里有行）。按栏问的规则（是不是奥术表上的、龙裔天赋的 Wiz_Sorc 环、卷宗抄录 DC 的 Cleric 环）走 `ColumnLevel`，只有 `Class` 写栏名的行才算。角色已学会或已准备、但表上被拿掉的法术照原来所在的环继续可用（`CreatureRules.SpellLevelFor`），升级选法不再出现。限制：环级改了的已学法术仍记在旧环的清单里（施放时按新环算）；`Innate`（卷轴、魔杖、类法术能力用的环）不在这张表里；表在世界第一次问时读一次；NWN 原版客户端桥（`OpenWinter.Net.Nwn` 的 `NwnAbilities`）自己读 `spells.2da`，还没跟这张表；卷宗目录（`cls_spell_archv`）的奥术／神术判定照 PRC 原表不变。 |
 | `fork_dom_pnp.2da`、`fork_dom_30.2da`；`ForkDomainSpells.Spell(w, domain, level)`、`Grants(w, domain1, domain2, level, spell)` | 桌面规则下领域法术（需求 149）。表只写与 `domains.2da` 不同的地方，三栏：`Domain`（`domains.2da` 行号或 Label）、`Level`（1–9）、`SpellID`（`****`＝该环没有）。写了 `spells.2da` 里还没有的法术的那一行当作没写（资料可以先于法术交）。经典规则不读；`OW_RULES_30` 时先读 3.0 表。已走它的：可准备清单、领域法术位的准备与施放、每日次数计数。限制：NWN 原版客户端桥 `NwnAbilities` 还没跟；已准备在领域位里、后来被表换掉的法术不再能从该位施放。 |
 | `fork_prcsw_pnp.2da`；`ForkPrcSwitches.TryRead(w, name, out value)`；模组变量 `OW_PRCSWITCH_KEEP_<开关名>` | PRC 的模组开关在桌面规则下读成照书的值（需求 136）。PRC 脚本用 `GetLocalInt(GetModule(), "PRC_PNP_…")` 读开关，模组多半没设。表三栏：`Switch`（开关名，区分大小写）、`PnP`（3.5 下读到的值）、`Rules30`（`OW_RULES_30` 下读到的值，`****`＝同 `PnP`）；`PnP` 写 `****`＝这个开关不管。只影响脚本对模组物件的 `GetLocalInt`，模组自己的变量不改；`OW_RULES_CLASSIC` 下不读表，照模组原值。模组想让某个开关照自己的值，设模组变量 `OW_PRCSWITCH_KEEP_<开关名>`＝1。限制：只管整数开关；引擎自己直接读模组变量的地方（不经脚本）不受影响；已在身上的效果不变，之后施放才照新值；表在第一次读时读一次；原有的 `PRC_PNP_RACIAL_SPEED`／`PRC_PNP_ARMOR_SPEED` 特例照旧（不必写进表）。 |
+| `ProgressionRules.Prerequisites(w, c, cls, player = true, checkVariables = true)` → `List<ClassPrerequisite>`；`ClassPrerequisite`；`PrerequisiteCheck`；`ProgressionRules.Refusals(条件)` | 职业先决条件的结构化资料（需求 199）：`ClassErrors` 现在就是它的 `Refusals`，所以两边不会对不上。每项：`Row`（表的行号；-1＝职业本身的规则 `EXISTS` `PLAYERCLASS` `LEVELCAP` `FIRSTLEVEL` `CLASSCOUNT` `CLASSMAX` `ALIGNMENT`）、`Type`、`Param1`–`Param3`、`Name`（专长／技能／职业／种族等的名字）、`Need`（要多少）、`Have`（现在多少）、`Met`、`Waived`（这次不问：没开变量检查、非玩家的语言列等）、`Check`（`Engine` 引擎判断、`Script` 靠脚本设的变量、`None` 引擎不判断）、`Group` `GroupNeed` `GroupHave` `GroupMet`（「其中之一／其中 N 个」的组）、`Source`（`class` `table` `character` `module`：这项读的是哪里）、`Code`、`Text`（没达成时的英文讯息）、`Blocks`（这项现在挡不挡）。首级角色问进阶职业时只有职业规则那几项会挡（与 `ClassErrors` 相同），表的各项仍列出。 |
+| `ProgressionRules.SpellsHeld(w, c)` → 法术→最高环级；`SpellsOfDescriptor(w, c, bits)` → `(Count, Highest)`；`HasDeity(c, 格)` | `SPELLDESC`、`DEITY` 先决条件与 `fork_favored` 的 Deity 栏用的读法，别的系统可直接问。 |
+| `ProgressionRules.Requirements(w, cls)` 的新 `Kind` | `spelldesc`（Key＝描述符位、Value＝数量）、`notrace`、`modvar`（Key＝变量名、Value＝值）、`domain`、`GENDER`、`DEITY`、`group`（Key＝`组号|成员名…`、Value＝要几个）。旧的不变。 |
+| `ProgressionRules.Plan(...).After` 接着再 `Plan` | 规划的复本可以一级接一级算下去，结果与真的升级相同（需求 198）：复本带着等级记录（`LvlStatList`，20 级前的基本攻击加值与豁免靠它）、没用完的技能点（`SkillPoints`）、性别、守护神；同一专长再选只存一份。复本没有的：生命值（要掷骰）、魔宠与动物伙伴的类型选择以外的召唤物状态、物品与效果。复本不是玩家角色，所以只对玩家问的语言类先决条件（`LANG` `UNLIFESCAR` `LANGPICK`）在复本上视为不问。 |
+| `ForkFavored.Classes(w, c)`、`ForkFavored.SkillBonus(w, c, skill, 专长)`；`ForkPassive.DeityChanged`（10） | `fork_favored`、`fork_synergy` 的读法（需求 128）；守护神改变时 `fork_passive` 的列以原因 10 再跑一次（需求 123）。 |
+| `ForkLevelBoost.Caster(c)`、`ForkLevelBoost.Manifester(c)` | `OW_CL_BONUS`／`OW_PSI_ML_BONUS` 效果标签现在合计加几级（需求 212）。`SpellSlots.Find`、`SpellSlots.CheatCasterLevel`、`ForkPsionics.FindPower` 已经加进去；`SpellSlots.ClassCasterLevel`、`ForkPsionics.ManifesterLevel` 不含。 |
+| `ForkFamiliar.Level(w, master)`、`Rows`、`Options`、`Allowed(w, master, group)`、`Pick(w, master, row, on)`、`MasterSaveBonus(w, master, spell)` | `fork_familiar` 的读法（需求 108）：魔宠召唤等级、现在算数的列、可选的列、一组能选几个、选或取消、主人豁免加值。`CreatureRules.SummonAssociate` 召唤魔宠时用 `Level`，并在进场前改种族类型、体型、外观，进场后跑各列的 Script；`CreatureRules.SpellSaveBonus` 已含 `MasterSaveBonus`。`CreatureRules.AssociateLevel` 照旧只算法师、术士。 |
 
 ## 保留
 

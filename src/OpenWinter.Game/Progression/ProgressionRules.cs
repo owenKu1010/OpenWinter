@@ -71,24 +71,9 @@ public static partial class ProgressionRules
     /// </summary>
     public static List<RuleError> ClassErrors(World w, Creature c, int cls, bool player, bool checkVariables = true)
     {
-        var errors = new List<RuleError>();
-        if (!ClassExists(w, cls)) { errors.Add(new("class", "That class does not exist.")); return errors; }
-        string name = ClassName(w, cls);
-        if (player && !IsPlayerClass(w, cls)) errors.Add(new("class", $"{name} is not available to players."));
-        int total = c.TotalLevel, current = CreatureRules.ClassLevel(c, cls);
-        if (total >= CreatureRules.MaxLevel) errors.Add(new("class", "The maximum level has been reached."));
-        if (total == 0 && IsPrestige(w, cls)) errors.Add(new("class", $"{name} is a prestige class and cannot be taken at first level."));
-        // A player's own multiclass limit (NWNX_Creature_SetMulticlassLimit) lowers the server's for classes not yet taken.
-        int maxClasses = MaxClasses(w);
-        if (c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc) maxClasses = Math.Min(maxClasses, mc.MulticlassLimit);
-        if (current == 0 && c.Classes.Count >= maxClasses) errors.Add(new("class", $"A character can have at most {maxClasses} classes."));
-        int max = Classes(w).GetInt(cls, "MaxLevel");
-        // A class open to the original's highest character level has no limit of its own.
-        if (max is > 0 and < CreatureRules.StandardMaxLevel && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
-        if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
-        if (total > 0 || !IsPrestige(w, cls))
-            foreach (var e in PrerequisiteErrors(w, c, cls, checkVariables)) errors.Add(e);
-        return errors;
+        // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
+        bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
+        return Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
     }
 
     /// <summary>
@@ -99,87 +84,11 @@ public static partial class ProgressionRules
     /// bonuses, without ability modifiers or effects; other save types are met). Measured on nwserver
     /// (parity suite prog_prereq); ALIGN rows block nothing there (ReqParam1 1, ReqParam2 0 under any
     /// alignment), so they are met here too.
+    /// This fork adds SPELLDESC, NOTRACE, MODVAR, DOMAIN, GENDER, DEITY and the numbered groups FEATGRP, CLASSGRP,
+    /// RACEGRP, DOMAINGRP, SKILLGRP with GRPNEED (docs/FORK_API.md); <see cref="Prerequisites"/> gives every row measured.
     /// </summary>
-    public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true)
-    {
-        var errors = new List<RuleError>();
-        var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
-        if (t.RowCount == 0) return errors;
-        var groups = new Dictionary<string, (bool Met, List<string> Names)>();
-        for (int r = 0; r < t.RowCount; r++)
-        {
-            string type = t.Get(r, "ReqType").ToUpperInvariant();
-            string p1 = t.Get(r, "ReqParam1"), p2 = t.Get(r, "ReqParam2");
-            int i1 = t.GetInt(r, "ReqParam1", -1), i2 = t.GetInt(r, "ReqParam2", 0);
-            switch (type)
-            {
-                case "FEAT":
-                    if (!HasPrerequisiteFeat(w, c, i1)) errors.Add(new("prereq", NeedsFeat(w, i1)));
-                    break;
-                case "SKILL":
-                    if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", NeedsSkill(w, i1, i2)));
-                    break;
-                case "BAB":
-                    if (Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)) < i1) errors.Add(new("prereq", NeedsAttack(i1)));
-                    break;
-                case "VAR":
-                    // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
-                    if (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c)) break;
-                    if (checkVariables && c.Locals.Ints.GetValueOrDefault(p1) != i2) errors.Add(new("prereq", $"This class is not allowed here ({p1})."));
-                    break;
-                case "ARCSPELL":
-                    if (HighestSpellLevel(w, c, arcaneOnly: true) < i1) errors.Add(new("prereq", NeedsArcane(i1)));
-                    break;
-                case "SPELL":
-                    if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", NeedsSpells(i1)));
-                    break;
-                case "NOBARRED":
-                    if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", NeedsSchool));
-                    break;
-                case "LANG":
-                    // tabletop rules: the language (fork_language.2da row ReqParam1) must have been learnt; NPCs aren't asked
-                    if (c.IsPC && ForkLanguages.Missing(w, c, i1))
-                        errors.Add(new("prereq", NeedsLanguage(w, i1)));
-                    break;
-                case "UNLIFESCAR":
-                    // Hunter of the Dead: drained by an undead once; NPCs aren't asked
-                    if (c.IsPC && !Combat.HunterOfTheDeadRules.Scarred(w, c)) errors.Add(new("prereq", NeedsScar));
-                    break;
-                case "LANGPICK":
-                    if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
-                        errors.Add(new("prereq", NeedsLanguages(w, i1, i2)));
-                    break;
-                case "CLASSNOT":
-                    if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", NotClass(w, i1)));
-                    break;
-                case "FEATOR":
-                case "RACE":
-                case "CLASSOR":
-                {
-                    bool met = type switch
-                    {
-                        "FEATOR" => HasPrerequisiteFeat(w, c, i1),
-                        "RACE" => c.IsRace(i1), // an elf subrace counts as an elf
-                        _ => CreatureRules.ClassLevel(c, i1) > 0,
-                    };
-                    string what = type switch { "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
-                    var g = groups.TryGetValue(type, out var found) ? found : (Met: false, Names: new List<string>());
-                    g.Names.Add(what);
-                    groups[type] = (g.Met || met, g.Names);
-                    break;
-                }
-                case "SAVE":
-                    if (i1 is >= 1 and <= 3 && CreatureRules.PrerequisiteSave(w, c, i1) < i2)
-                        errors.Add(new("prereq", NeedsSave(i1, i2)));
-                    break;
-                    // ALIGN: met (prog_prereq); any other type: ignored.
-            }
-        }
-        foreach (var (type, g) in groups)
-            if (!g.Met)
-                errors.Add(new("prereq", NeedsOne(type, g.Names)));
-        return errors;
-    }
+    public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true) =>
+        Refusals(TablePrerequisites(w, c, cls, checkVariables));
 
     /// <summary>
     /// A feat a class requires: the creature's own, or for a player one on its creature skin, where PRC8 puts the feats its

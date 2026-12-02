@@ -246,6 +246,17 @@ float OW_GetCeilingHeight(object oArea);
 // Runs oCreature's fork_passive.2da rows again within a second (reason 9). OW_YES, or OW_NO not a creature.
 int OW_PassiveAgain(object oCreature);
 
+// fork_familiar.2da choices for oMaster's familiar (tabletop rules). Picks row nRow, or with bOn FALSE takes the pick
+// back; it counts from the next summoning. 1 done, 2 classic rules, 3 not a choice open to it, 4 the group is full,
+// -1 not a creature.
+int OW_FamiliarPick(object oMaster, int nRow, int bOn = TRUE);
+
+// The row of the nIndex-th (from 0) choice open to oMaster for its familiar, -1 past the last.
+int OW_FamiliarOption(object oMaster, int nIndex);
+
+// How many rows of group nGroup oMaster may pick for its familiar; with nGroup 0, the level its familiar is summoned at.
+int OW_FamiliarPicks(object oMaster, int nGroup = 0);
+
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
 // nSeverity 0 normal, 1 warning, 2 danger; sDetail is the lines the pointer shows, joined with "|". Texts are English
@@ -709,6 +720,31 @@ int OW_PassiveAgain(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "PassiveAgain");
+    return NWNXPopInt();
+}
+
+int OW_FamiliarPick(object oMaster, int nRow, int bOn = TRUE)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nRow);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "FamiliarPick");
+    return NWNXPopInt();
+}
+
+int OW_FamiliarOption(object oMaster, int nIndex)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "FamiliarOption");
+    return NWNXPopInt();
+}
+
+int OW_FamiliarPicks(object oMaster, int nGroup = 0)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nGroup);
+    NWNXCall("NWNX_OpenWinter", "FamiliarPicks");
     return NWNXPopInt();
 }
 

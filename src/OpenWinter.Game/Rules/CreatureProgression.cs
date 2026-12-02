@@ -125,13 +125,16 @@ public static partial class CreatureRules
     /// classes with classes.2da XPPenalty (not prestige classes) and leaving out the race's favoured class
     /// (racialtypes.2da Favored; "****" means the highest class). Measured once: an elf wizard 1 / rogue 1 /
     /// fighter 3 gets 80% (killxp, killxp2).
+    /// A class a feat makes favoured (fork_favored.2da) is left out as well; the race keeps its own.
     /// </summary>
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
         var races = w.Resources.TwoDA("racialtypes");
         int favored = c.Race < races.RowCount ? ForkRacePnp.RaceInt(w, c.Race, "Favored", "ForkPnpFavored", -1) : -1;
-        var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        // A feat may make a class a favoured one besides the race's (fork_favored.2da).
+        var byFeat = ForkFavored.Classes(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && !byFeat.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
         if (favored < 0 && counted.Count > 0) counted.RemoveAt(0);

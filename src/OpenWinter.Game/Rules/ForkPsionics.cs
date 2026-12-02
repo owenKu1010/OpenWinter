@@ -128,7 +128,8 @@ public static class ForkPsionics
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
         if (row >= powers.RowCount) return null;                     // not written yet
-        int ml = ManifesterLevel(w, c, cls), cost = 2 * level - 1, step = powers.GetInt(row, "Augment");
+        // A manifester level raised for a while (ForkLevelBoost) counts for this power, not for what the class gives.
+        int ml = Math.Max(1, ManifesterLevel(w, c, cls) + ForkLevelBoost.Manifester(c)), cost = 2 * level - 1, step = powers.GetInt(row, "Augment");
         int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
         if (cost > ml || cost + augment > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot

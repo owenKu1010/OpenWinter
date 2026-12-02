@@ -53,7 +53,8 @@ public static partial class CreatureRules
         if (baseRef.Length == 0) return null;
 
         Creature? summoned = null;
-        for (int lvl = Math.Clamp(AssociateLevel(master, associateType), 1, 40); lvl >= 1 && summoned == null; lvl--)
+        int level = familiar ? ForkFamiliar.Level(w, master) : AssociateLevel(master, associateType);
+        for (int lvl = Math.Clamp(level, 1, 40); lvl >= 1 && summoned == null; lvl--)
             summoned = w.Creatures.FromBlueprint($"{baseRef}{lvl:00}".ToLowerInvariant());
         summoned ??= w.Creatures.FromBlueprint(baseRef.ToLowerInvariant());
         if (summoned == null) return null;
@@ -69,9 +70,11 @@ public static partial class CreatureRules
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;
+        if (familiar) ForkFamiliar.Shape(w, master, summoned);
         w.Inventory.FireSpawnAcquires(summoned);
         w.AddToArea(summoned, area, pos, master.Facing);
         w.RunEvent(summoned, "ScriptSpawn", new Scripting.EventContext());
+        if (familiar) ForkFamiliar.Arrived(w, master, summoned);
         if (!familiar) ForkCompanionLoss.Clear(master);
         SummonedLine(w, master);
         if (familiar)
