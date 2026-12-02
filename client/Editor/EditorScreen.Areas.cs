@@ -12,6 +12,7 @@ namespace OpenWinter.Client.Editor;
 /// <summary>Whole areas: a new one, and the shown one made larger or smaller.</summary>
 public partial class EditorScreen
 {
+    Button _changeTileset = null!;
     Button _newArea = null!, _resizeArea = null!, _copyArea = null!, _deleteArea = null!;
     /// <summary>Said in front of what the status line says of the area shown next.</summary>
     string? _shownNote;
@@ -42,6 +43,9 @@ public partial class EditorScreen
         var rest = new GridContainer { Columns = 3 };
         rest.AddThemeConstantOverride("h_separation", 6);
         rest.AddThemeConstantOverride("v_separation", 4);
+        _changeTileset = Tool(rest, "Tileset…", ChangeTileset, "Puts the shown area on another tileset. Its ground becomes plain ground of the new set, to paint again; the objects stay where they are.");
+        _scriptWizard = Tool(rest, "Script wizard…", () => ScriptWizardForm(false), "Writes a script from steps chosen in a form: give gold or an item, move a quest on, set a variable, send to a waypoint.");
+        _plotWizard = Tool(rest, "Plot wizard…", PlotWizardForm, "Makes a quest in one go: its journal quest, a conversation for whoever gives it, and the scripts that run it.");
         NewBlueprintTools(rest);
         SheetTool(rest);
         FactionTool(rest);
@@ -57,6 +61,7 @@ public partial class EditorScreen
         bool can = _module != null && !_readOnly && !_saving;
         _newArea.Disabled = !can;
         _resizeArea.Disabled = !can || _area?.Are == null;
+        _changeTileset.Disabled = !can || _area?.Are == null;
         _copyArea.Disabled = !can || _area?.Are == null;
         _deleteArea.Disabled = !can || _area == null;
         RefreshScriptTools();
@@ -128,6 +133,35 @@ public partial class EditorScreen
             _history.Do(made.Command);
             if (_index?.Areas.FirstOrDefault(a => a.ResRef == made.ResRef) is { } area) ShowArea(area);
             _status.Text = F("Area {0} added: {1} × {2} tiles. Not saved yet.", made.ResRef, (int)width.Value, (int)height.Value);
+            return null;
+        };
+    }
+
+    void ChangeTileset()
+    {
+        if (_module == null || _readOnly || _saving || _area?.Are is not { } item) return;
+        var area = _area;
+        GffDocument are;
+        try { are = _module.Gff(item); }
+        catch (Exception e) when (e is GffFormatException or IOException) { _status.Text = T("This area's tile list could not be read."); return; }
+        var tilesets = Tilesets().Where(t => !t.ResRef.Equals(area.Tileset, StringComparison.OrdinalIgnoreCase)).ToList();
+        var form = _form = EditorForm.Show(this, "Change tileset", "Change");
+        var pick = form.Row("Tileset", new OptionButton { AutoTranslateMode = AutoTranslateModeEnum.Disabled });
+        foreach (var (resRef, name) in tilesets) pick.AddItem(name + "  ·  " + resRef);
+        form.Note(F("Now {0}. The ground becomes plain ground of the new tileset, to paint again; the objects stay where they are.", area.Tileset));
+        form.Accept = () =>
+        {
+            if (_module == null || _readOnly || _saving || _area != area) return T("The module cannot be changed now.");
+            if (pick.Selected < 0 || pick.Selected >= tilesets.Count) return T("Choose one from the list.");
+            string to = tilesets[pick.Selected].ResRef;
+            if (TilesetOf(to) is not var (set, solver)) return T("This tileset could not be read.");
+            var result = AreaTileset.Change(are, AreaGit(), set, solver, to, "Change tileset\t" + area.Name);
+            if (result.Command == null) return T(result.Error ?? "");
+            CancelStroke();
+            _history.Do(result.Command); // the history's change shows the area again
+            _status.Text = F("The area is on the tileset {0} now: plain ground to paint again. Not saved yet.", to)
+                + (result.Doors + result.Others > 0 ? " " + F("Look over {0} doors and {1} objects above or below the ground: a door fits only a tile's doorway.", result.Doors, result.Others) : "");
+            GD.Print($"[editor] tileset {area.Tileset} -> {to}: doors {result.Doors}, others {result.Others}");
             return null;
         };
     }
@@ -241,12 +275,14 @@ public partial class EditorScreen
     {
         if (_module == null || _index == null || _area == null) return;
         var now = _index.Areas.FirstOrDefault(a => a.ResRef == _area.ResRef);
+        bool retiled = false;
         if (now?.Are != null)
         {
             try
             {
                 var root = _module.Gff(now.Are).Root;
-                if (root.GetUInt("Width") != (uint)now.Width || root.GetUInt("Height") != (uint)now.Height)
+                retiled = !string.Equals(System.Text.Encoding.Latin1.GetString(root.GetRaw("Tileset") ?? []), now.Tileset, StringComparison.OrdinalIgnoreCase);
+                if (retiled || root.GetUInt("Width") != (uint)now.Width || root.GetUInt("Height") != (uint)now.Height)
                 {
                     RebuildIndex();
                     now = _index.Areas.FirstOrDefault(a => a.ResRef == _area.ResRef);
@@ -254,7 +290,12 @@ public partial class EditorScreen
             }
             catch (Exception e) when (e is GffFormatException or IOException) { }
         }
-        if (now != null) { _area = now; return; }
+        if (now != null)
+        {
+            _area = now;
+            if (retiled) ShowArea(now, keepCamera: true); // another tileset: its tiles are other models
+            return;
+        }
         // The area was taken out of the module: another is shown in its place.
         _area = null;
         _tiles = null;
@@ -276,6 +317,7 @@ public partial class EditorScreen
     public EditorForm? DevForm => _form != null && IsInstanceValid(_form) && !_form.IsQueuedForDeletion() ? _form : null;
     public void DevNewArea() => NewArea();
     public void DevResizeArea() => ResizeArea();
+    public void DevChangeTileset() => ChangeTileset();
     public void DevCopyArea() => CopyArea();
     public void DevDeleteArea() => DeleteArea();
     public string DevEntryArea => _index?.EntryArea ?? "";

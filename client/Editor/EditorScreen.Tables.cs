@@ -1,6 +1,7 @@
 using System.Globalization;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Editor.Commands;
+using OpenWinter.Aurora.Resources;
 using Godot;
 using static OpenWinter.Client.UI.Kit.UiLanguage;
 
@@ -20,7 +21,7 @@ public partial class EditorScreen
     Control _tablePanel = null!;
     Tree _tableTree = null!;
     Label _tableState = null!;
-    Button _openTable = null!, _setCell = null!, _addRow = null!, _removeRow = null!, _addColumn = null!;
+    Button _openTable = null!, _setCell = null!, _addRow = null!, _removeRow = null!, _addColumn = null!, _removeColumn = null!, _renameColumn = null!;
 
     Control TablePanel()
     {
@@ -53,7 +54,11 @@ public partial class EditorScreen
         _removeRow.TooltipText = "Takes the last row away.";
         _addColumn = Ui.Ghost("Add column…", AddTableColumn);
         _addColumn.TooltipText = "A column after the others, blank in every row.";
-        foreach (var b in new[] { _setCell, _addRow, _removeRow, _addColumn }) Small(b, tools);
+        _renameColumn = Ui.Ghost("Rename column…", RenameTableColumn);
+        _renameColumn.TooltipText = "Another name for the chosen cell's column.";
+        _removeColumn = Ui.Ghost("Remove column", RemoveTableColumn);
+        _removeColumn.TooltipText = "Takes the chosen cell's column away from every row.";
+        foreach (var b in new[] { _setCell, _addRow, _removeRow, _addColumn, _renameColumn, _removeColumn }) Small(b, tools);
         _tableTree = MakeTree(1);
         _tableTree.SelectMode = Tree.SelectModeEnum.Single;
         _tableTree.ColumnTitlesVisible = true;
@@ -88,6 +93,8 @@ public partial class EditorScreen
         _addRow.Disabled = !open;
         _removeRow.Disabled = !open || _table!.Rows.Count == 0;
         _addColumn.Disabled = !open;
+        _renameColumn.Disabled = !open || _tableAt.Column < 0;
+        _removeColumn.Disabled = !open || _tableAt.Column < 0 || _table!.Columns.Count < 2;
     }
 
     void AskTable()
@@ -97,6 +104,8 @@ public partial class EditorScreen
         var name = form.Row("Table", new LineEdit { AutoTranslateMode = AutoTranslateModeEnum.Disabled, MaxLength = 16, PlaceholderText = "appearance" });
         var mine = _module.Archive.Items.Where(i => i.Type == TableEdit.TwoDa).Select(i => i.Name).OrderBy(n => n).ToList();
         form.Note(mine.Count > 0 ? F("In the module: {0}", string.Join(", ", mine)) : T("The module has no tables of its own yet."));
+        var haks = HakTables();
+        if (haks.Count > 0) form.Note(F("From the haks: {0}", string.Join(", ", haks)));
         form.Accept = () => OpenTable(name.Text.Trim().ToLowerInvariant());
         name.GrabFocus();
     }
@@ -238,6 +247,43 @@ public partial class EditorScreen
         column.GrabFocus();
     }
 
+    /// <summary>The tables the module's haks bring, by name.</summary>
+    List<string> HakTables() => Stage.Read(rm => rm.Sources.OfType<ErfSource>()
+        .Where(s => s.Description.EndsWith(".hak", StringComparison.OrdinalIgnoreCase))
+        .SelectMany(s => s.Keys).Where(k => k.Type == TableEdit.TwoDa).Select(k => k.ResRef.ToLowerInvariant())
+        .Distinct().OrderBy(n => n).ToList()) ?? [];
+
+    void RenameTableColumn()
+    {
+        int c = _tableAt.Column;
+        if (!TableOpenToChange || c < 0 || _tableName is not { } name) return;
+        var form = _form = EditorForm.Show(this, "Rename column", "Rename");
+        var column = form.Row("Name", new LineEdit { Text = _table!.Columns[c], AutoTranslateMode = AutoTranslateModeEnum.Disabled, MaxLength = 32 });
+        form.Note(T("Scripts and the game find a column by its name: one renamed is no longer found by the old one."));
+        form.Accept = () =>
+        {
+            if (!TableOpenToChange || _tableName != name || c >= _table!.Columns.Count) return T("The table is no longer shown.");
+            string old = _table.Columns[c];
+            if (TableEdit.RenameColumn(_module!, name, _table, c, column.Text.Trim(), "Rename column") is not { } command) return T("A column name is one word the table does not have yet.");
+            _history.Do(command);
+            _status.Text = F("Column {0} is now {1}. Not saved yet.", old, column.Text.Trim());
+            return null;
+        };
+        column.GrabFocus();
+        column.SelectAll();
+    }
+
+    void RemoveTableColumn()
+    {
+        int c = _tableAt.Column;
+        if (!TableOpenToChange || c < 0 || _tableName is not { } name) return;
+        string old = _table!.Columns[c];
+        if (TableEdit.RemoveColumn(_module!, name, _table, c, "Remove column") is not { } command) return;
+        _tableAt = (_tableAt.Row, Math.Min(c, _table.Columns.Count - 2));
+        _history.Do(command);
+        _status.Text = F("Column {0} removed. Not saved yet.", old);
+    }
+
     /// <summary>After any change: the table follows the file, and goes when the file has gone.</summary>
     void SyncTable()
     {
@@ -264,6 +310,8 @@ public partial class EditorScreen
             case "row": AddTableRow(); break;
             case "remove": RemoveTableRow(); break;
             case "column": AddTableColumn(); break;
+            case "rename": RenameTableColumn(); break;
+            case "uncolumn": RemoveTableColumn(); break;
         }
     }
     public string DevTable => _table is not { } t ? "(closed)" : $"{t.Rows.Count} rows, {t.Columns.Count} cols; " + (_tableAt.Row >= 0 && _tableAt.Column >= 0 ? t.Rows[_tableAt.Row][_tableAt.Column] : "");

@@ -1326,6 +1326,140 @@ from haks.
 - Not checked: by hand; play from here, hak and import in Godot (unit tests only); "New
   module…" on the chooser; the saved module in the original toolset or the game.
 
+## Stage 20: the rest of what the original toolset did
+
+- **Numbers worked out.** On a creature, changing Constitution or race, or adding,
+  levelling or removing a class, works out the hit points (the first level's whole die,
+  then half the die plus one, with the Constitution bonus, at least 1 a level) and the
+  challenge rating (Monster Manual table 4-4 and the DMG's NPC rules: NPC-class levels count
+  one less, racial levels by the race's rate). On an item, changing its base item, extra
+  cost, stack size or armour part, or adding or removing a property, works out the cost as
+  `ItemRules` does. Each is part of the same Undo step. Only properties that the base
+  item's column of `itemprops.2da` allows are offered. Code: `Reckon`, `ReckonCommand` in
+  `src/OpenWinter.Editor/Commands/Reckon.cs`.
+- **Local variables.** Every sheet has a Variables part (`VarTable`): Variable… adds or
+  changes an int, float or string variable; Remove takes one away. Object and location
+  variables are shown, not typed. Code: `VarEdit`.
+- **Build module** (module tools) compiles every script as one step, then lists the scripts
+  that do not compile and the scripts, conversations and start area that the module's files
+  name but neither the module nor the game has. Code: `ModuleBuild`.
+- **Items in items.** A creature's worn or carried item, or a placeable's, opens its own
+  sheet with Open item; Back returns to what holds it. A bag (an item with a Contents list, or
+  a base item marked Container) shows and takes its contents.
+- **Area light colours**: sun and moon ambient, diffuse and fog colours, typed as `#RRGGBB`.
+- **Custom talk table.** Talk table… (module sheet) writes one entry of the module's own
+  `.tlk` (string reference 16777216 + entry) at once, only in the user's `tlk` folder; a
+  table of the same name among the game's files is read, never written over. Not undoable.
+  Code: `TlkFile` (TLK V3.0 as its public description gives it).
+- **2DA**: Rename column… and Remove column; the Open 2DA form also lists the tables that
+  the module's haks bring.
+- **Palette categories**: the Category… form can rename the chosen category, or delete it
+  when nothing is under it and no blueprint of the module is in it.
+- **Journal numbers follow.** Changing an entry's number changes the conversation lines that
+  set the quest to the old number, and `AddJournalQuestEntry("tag", old…)` calls written out
+  in script sources, in the same Undo step. A script being typed is left alone and named.
+  Build the module afterwards to compile the changed scripts. Code: `JournalEdit.Renumber`.
+- **Conversations and the journal to another module.** Export ERF has "Conversations and the
+  journal". Import ERF also takes a `.mod` of the same folder; a `module.ifo` never comes in,
+  and a journal's quests join the module's journal by tag (`JournalEdit.Merge`).
+
+Not done: scripts that name a quest's old tag are still not changed on a retag; Build module
+does not check items, sounds or other resources a file names.
+
+### What was run
+
+- Tests: `Stage20Tests` (7), `ReckonTests`, `VarEditTests` and the build test in `ModuleToolsTests` pass.
+- In Godot, Chinese, on a copy of a module (`--editor-capture dir --editor-twenty`):
+  - The acolyte at Con 20 went from 17/26/17 hit points and CR 2 to 18/33/33 and CR 3.
+  - The variable `nTest` int 7 was set.
+  - Item aarcl008: Armor Bonus +1 was added and the cost went from 1500 to 2156. Only properties that fit armour were listed.
+  - The area's day fog colour was set to #336699.
+  - In the gender table, a column was renamed and then removed; undoing both restored the table.
+  - Journal entry renumber: 1 line in 1 conversation followed it.
+  - A placeable category was renamed.
+  - Build: 1241 scripts compiled, 2 do not compile, 6 resources are missing (2.4 s).
+  - A talk table entry was written; the test file was deleted afterwards.
+- `--editor-imports`: a hak was added to the list, and another `.mod` was imported (3 new, the rest kept).
+- `--toolset --toolset-new name`: a new module was made and opened; the test file was deleted afterwards.
+- `--editor-play-here`: the game started on a play copy and came back to the editor.
+- Not checked:
+  - In Godot, opening the full sheet of an item held inside a module creature. The test creature held only game blueprints, so the "open a copy" message was shown instead.
+  - That play-from-here starts the player at the camera spot (only that the game started).
+  - Opening the saved module in the original toolset or the game.
+  - Trying everything by hand.
+
+## Stage 21: test play, checks, and the toolset parts that were still missing
+
+- Test play:
+  - Before the game starts, the editor warns about a missing start area or start point, and missing scripts, conversations, items, creatures, sounds and haks (`ModuleBuild.StartProblems`).
+  - The editor is kept during play and comes back with Undo intact.
+- Renaming a quest tag also follows `AddJournalQuestEntry("tag", …)` in scripts. Scripts open with unsaved typing are skipped and named (`JournalEdit.Retag`).
+- Creatures:
+  - Adding a class recomputes saves and granted feats.
+  - New fields: build, portrait, sound set, tail, wings, remains, colours, body parts, and the 13 event scripts.
+  - Spells known or ready for each class and level, and special abilities with a caster level (`SpellEdit`).
+- Items:
+  - "Change property…" replaces a property in its place.
+  - Wearing checks `EquipableSlots`, and warns when no feat named in `ReqFeat0`–`ReqFeat4` is held.
+- Giving an item to a placeable ticks "Holds items".
+- A module blueprint can be copied under a new name, stores and encounters included.
+- Conversations:
+  - Lines can be dragged among lines of the same parent.
+  - A line's sound can be played.
+  - DelayEntry and DelayReply can be set for the whole conversation.
+  - Text can be written in any language; the others stay as they are.
+- The journal can also be written in any language.
+- "Replace in all scripts" changes every script and leaves the changed ones open as unsaved typing.
+- Store goods and encounter creatures:
+  - Ctrl or Shift selects several; they can then be dragged, stepped up or down, or removed together (`ListOrder`).
+- Areas:
+  - "Tileset…" lays the whole area as plain ground of another tileset and counts the doors and the objects off the ground to look over (`AreaTileset`).
+  - Painting ground warns about doors on the painted tiles.
+- The module description takes several lines.
+- Script wizard (`ScriptWizard`):
+  - From the tool grid, or "Wizard…" beside a line's "Shown when" and "Runs" boxes.
+  - Up to four steps: gold, experience, items, a local or plot variable, a quest entry, a waypoint jump, a full heal, a spoken line.
+  - Or up to four tests for a condition, each can be negated, combined with all or any.
+  - The script is compiled before it is stored. From a conversation line, its name goes into the box.
+- Not done here (see Stage 22 for the first two):
+  - A plot wizard that builds a quest, its conversation and its scripts together.
+  - A preview of armour parts on the body.
+  - Script debugging. It needs virtual machine hooks; asked for in `接口需求.md` no. 234.
+- Tests: `Stage21Tests` (7).
+- In Godot, Chinese, on a copy of a module (`--editor-capture dir --editor-twentyone`):
+  - A spell and a special ability were added.
+  - A property was changed in place.
+  - Both wizard scripts compiled against the game's `nwscript.nss`.
+  - Journal text written in Chinese left the first language unchanged.
+  - The tileset was changed from tin01 to tti01; 3 doors and 13 objects were counted. The view redrew, and Undo put tin01 back.
+- Not checked:
+  - Dragging with the mouse.
+  - Playing sounds.
+  - That the editor is kept across test play. Stage 20 only checked that the game started.
+  - Trying everything by hand.
+
+## Stage 22: the plot wizard and the figure beside the sheet
+
+- Plot wizard (`PlotWizard`), from the tool grid or the journal's "Plot wizard…":
+  - Makes a fetch quest in one step, undone as one: the player brings an item with a tag, or, with no item, the quest is ready when a script sets the variable `<tag>_ok` to 1 on the character.
+  - The journal gets the quest with two entries: 1 the task, 2 its end (which closes the quest).
+  - A conversation of the quest's tag. Its first lines, tried in order:
+    1. thanks, once the quest is over (`<tag>_end`);
+    2. the hand-in, when the player is ready (`<tag>_rdy`), whose answer runs `<tag>_win`;
+    3. the question while it is under way (`<tag>_on`);
+    4. the offer, whose answers accept (runs `<tag>_go`) or decline.
+  - `<tag>_new` (not started yet) is written for the designer's own use.
+  - The scripts are plain wizard scripts and are compiled before they are stored. The state is the game's own journal state (`NW_JOURNAL_ENTRY` plus the tag), which `AddJournalQuestEntry` keeps.
+  - The tag is at most 12 letters, so that every name stays within 16. A tag already used by a quest, a conversation or one of the scripts is refused.
+  - The conversation still has to be given to the giver.
+- A figure beside the sheet:
+  - A creature's sheet shows the creature as it is built, with what it wears.
+  - An item's sheet shows the item worn by a plain human: armour, a helmet, a cloak, or a weapon or shield in hand. Items that are not worn show nothing.
+  - Drag to turn the figure; the wheel brings it nearer. It is built again only when the look changes.
+- Item sheets now have boxes for the armour parts (19), the model parts of other items (3) and the six colours, where the item has those fields (`ItemEdit.FieldsOf`). Changing the chest part works the cost out again, as before.
+- Tests: `Stage22Tests` (5).
+- In Godot, Chinese, on a copy of a module (`--editor-capture dir --editor-twentytwo`): see the handoff for the run.
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:

@@ -62,13 +62,38 @@ public partial class EditorScreen
             pick.AddItem(cats[i].Path);
             if (cats[i].Id == now) pick.Selected = i;
         }
+        var what = form.Row("Do", new OptionButton());
+        foreach (var w in new[] { "Put the blueprint in it", "Rename the category", "Delete the category" }) what.AddItem(w);
         var fresh = form.Row("New category", new LineEdit { AutoTranslateMode = AutoTranslateModeEnum.Disabled, MaxLength = 32, PlaceholderText = T("(none)") });
-        form.Note(T("A new category goes beside the one chosen above, and the blueprint goes in it. The module then keeps its own copy of the palette."));
+        form.Note(T("A new category goes beside the one chosen above, and the blueprint goes in it. To rename, type the new name above. Only a category with nothing under it and no blueprint of the module in it can be deleted. The module then keeps its own copy of the palette."));
         form.Accept = () =>
         {
             if (_module == null || _readOnly || _blueprint != chosen) return T("The blueprint is no longer chosen.");
             var at = cats[Math.Max(pick.Selected, 0)];
             string typed = fresh.Text.Trim();
+            string paletteName = kind.Palette + PaletteEdit.Custom;
+            if (what.Selected == 2)
+            {
+                int using_ = _module.Archive.Items.Count(i => i.Type == kind.Type && CategoryOf(i) == at.Id);
+                if (using_ > 0) return F("{0} blueprints of the module are in this category: put them in another first.", using_);
+                if (CustomPalette(kind) is not { } bytes || PaletteEdit.RemoveCategory(bytes, at.Id) is not { } fewer) return T("Only a category with nothing under it can be deleted.");
+                _history.Do(new SetResourceCommand(_module, paletteName, Itp, fewer, "Delete category"));
+                _status.Text = F("Category {0} deleted. Not saved yet.", at.Path);
+                _stock.Clear();
+                return null;
+            }
+            if (what.Selected == 1)
+            {
+                if (typed.Length == 0) return T("Type the new name under New category.");
+                byte[] named;
+                try { named = TextCodec.Encode(typed, _module.TextEncoding); }
+                catch (EncoderFallbackException) { return F("{0} cannot hold this text.", EncodingName(_module.TextEncoding)); }
+                if (CustomPalette(kind) is not { } bytes || PaletteEdit.RenameCategory(bytes, at.Id, named) is not { } renamed) return T("The category could not be renamed.");
+                _history.Do(new SetResourceCommand(_module, paletteName, Itp, renamed, "Rename category"));
+                _status.Text = F("Category {0} is now {1}. Not saved yet.", at.Path, typed);
+                _stock.Clear();
+                return null;
+            }
             if (typed.Length == 0)
             {
                 if (PaletteEdit.SetCategory(root, at.Id, "Set category") is not { } set) return T("It is so already.");

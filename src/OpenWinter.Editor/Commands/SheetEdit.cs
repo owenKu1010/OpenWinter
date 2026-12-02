@@ -21,6 +21,8 @@ public enum SheetKind
     ResRef,
     /// <summary>A row of one of the game's tables, chosen by name.</summary>
     Choice,
+    /// <summary>A colour kept as 0x00BBGGRR, shown and typed as #RRGGBB.</summary>
+    Colour,
 }
 
 /// <summary>
@@ -37,7 +39,8 @@ public static class SheetEdit
     /// <summary>What a box shows for the field: a number, "1" or "0" for a tick, or the text. What the file leaves out shows as 0 or as no text.</summary>
     public static string Shown(GffStruct node, SheetField f, Func<byte[], string> decode, Func<GffLocString, string> name) => node.Find(f.Field)?.Value switch
     {
-        null => f.Kind is SheetKind.Text or SheetKind.Name or SheetKind.ResRef ? "" : "0",
+        null => f.Kind is SheetKind.Text or SheetKind.Name or SheetKind.ResRef ? "" : f.Kind == SheetKind.Colour ? "#000000" : "0",
+        uint v when f.Kind == SheetKind.Colour => ColourText(v),
         GffLocString loc => name(loc),
         byte[] raw => f.Type == GffType.ResRef ? Encoding.Latin1.GetString(raw) : decode(raw),
         uint v when f.Type == GffType.Float => BitConverter.UInt32BitsToSingle(v).ToString("0.###", CultureInfo.InvariantCulture),
@@ -47,6 +50,17 @@ public static class SheetEdit
         uint v => v.ToString(CultureInfo.InvariantCulture),
         _ => "",
     };
+
+    /// <summary>A colour of the game (0x00BBGGRR) as #RRGGBB.</summary>
+    public static string ColourText(uint bgr) => "#" + (bgr & 0xFF).ToString("X2", CultureInfo.InvariantCulture) + ((bgr >> 8) & 0xFF).ToString("X2", CultureInfo.InvariantCulture) + ((bgr >> 16) & 0xFF).ToString("X2", CultureInfo.InvariantCulture);
+
+    /// <summary>#RRGGBB (the # may be left out) as the game keeps a colour; null when it is no colour.</summary>
+    public static uint? ColourValue(string typed)
+    {
+        string t = typed.Trim().TrimStart('#');
+        if (t.Length != 6 || !uint.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb)) return null;
+        return ((rgb >> 16) & 0xFF) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16);
+    }
 
     /// <summary>
     /// The change that puts what was typed into the field, or null when the box still shows
@@ -59,6 +73,11 @@ public static class SheetEdit
     {
         if (typed == was) return null;
         var field = node.Find(f.Field);
+        if (f.Kind == SheetKind.Colour)
+        {
+            uint bgr = ColourValue(typed) ?? throw new FieldEditException("{0} is no colour: type it as #RRGGBB.", typed);
+            return field?.Value is uint had && had == bgr ? null : new SetFieldCommand(node, f.Field, GffType.Dword, bgr, label);
+        }
         if (f.Kind == SheetKind.Name)
         {
             var loc = field?.Value as GffLocString ?? new GffLocString();
@@ -118,7 +137,44 @@ public static class CreatureEdit
         Tick("NoPermDeath", "Body stays", "The creature's body does not fade when it dies."),
         Tick("Disarmable", "Can be disarmed", "The creature's weapon can be struck from its hand."),
         Tick("Lootable", "Leaves a body to loot", "What the creature carried can be taken from its body."),
+        // the look
+        new("Phenotype", GffType.Int, SheetKind.Choice, "Build", "Normal or large, of phenotype.2da.", "phenotype"),
+        new("PortraitId", GffType.Word, SheetKind.Choice, "Portrait", "The picture of the creature, of portraits.2da.", "portraits", "BaseResRef"),
+        new("SoundSetFile", GffType.Word, SheetKind.Choice, "Sound set", "The voice the creature speaks and shouts with, of soundset.2da.", "soundset", "STRREF"),
+        new("Tail_New", GffType.Dword, SheetKind.Choice, "Tail", "Of tailmodel.2da; row 0 is none.", "tailmodel", "LABEL"),
+        new("Wings_New", GffType.Dword, SheetKind.Choice, "Wings", "Of wingmodel.2da; row 0 is none.", "wingmodel", "LABEL"),
+        new("BodyBag", GffType.Byte, SheetKind.Choice, "Remains", "What is left to loot when the body is gone, of bodybag.2da.", "bodybag"),
+        N("Color_Skin", GffType.Byte, "Skin colour", "A place in the skin colour palette."),
+        N("Color_Hair", GffType.Byte, "Hair colour", "A place in the hair colour palette."),
+        N("Color_Tattoo1", GffType.Byte, "Tattoo colour 1", "A place in the tattoo colour palette."),
+        N("Color_Tattoo2", GffType.Byte, "Tattoo colour 2", "A place in the tattoo colour palette."),
+        N("Appearance_Head", GffType.Byte, "Head", "The head model, for a body drawn in parts."),
+        N("BodyPart_Neck", GffType.Byte, "Neck", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_Torso", GffType.Byte, "Chest", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_Belt", GffType.Byte, "Belt", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_Pelvis", GffType.Byte, "Pelvis", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LShoul", GffType.Byte, "Left shoulder", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RShoul", GffType.Byte, "Right shoulder", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LBicep", GffType.Byte, "Left bicep", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RBicep", GffType.Byte, "Right bicep", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LFArm", GffType.Byte, "Left forearm", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RFArm", GffType.Byte, "Right forearm", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LHand", GffType.Byte, "Left hand", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RHand", GffType.Byte, "Right hand", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LThigh", GffType.Byte, "Left thigh", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RThigh", GffType.Byte, "Right thigh", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LShin", GffType.Byte, "Left shin", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RShin", GffType.Byte, "Right shin", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_LFoot", GffType.Byte, "Left foot", "The model of the part, for a body drawn in parts."),
+        N("BodyPart_RFoot", GffType.Byte, "Right foot", "The model of the part, for a body drawn in parts."),
+        // the scripts the game runs on the creature's events
+        S("ScriptSpawn", "On spawn"), S("ScriptHeartbeat", "On heartbeat"), S("ScriptOnNotice", "On perception"),
+        S("ScriptDialogue", "On conversation"), S("ScriptAttacked", "On physically attacked"), S("ScriptDamaged", "On damaged"),
+        S("ScriptSpellAt", "On spell cast at"), S("ScriptDisturbed", "On disturbed"), S("ScriptEndRound", "On end of combat round"),
+        S("ScriptOnBlocked", "On blocked"), S("ScriptRested", "On rested"), S("ScriptDeath", "On death"), S("ScriptUserDefine", "On user defined"),
     ];
+
+    static SheetField S(string field, string label) => new(field, GffType.ResRef, SheetKind.ResRef, label, "The script the game runs on this event.");
 
     public static List<GffStruct> ClassesOf(GffStruct creature) => creature.GetList(Classes);
     public static List<GffStruct> FeatsOf(GffStruct creature) => creature.GetList(Feats);
@@ -219,6 +275,55 @@ public static class ItemEdit
         new("Plot", GffType.Byte, SheetKind.Flag, "Plot", "The item cannot be sold or destroyed."),
         new("Stolen", GffType.Byte, SheetKind.Flag, "Stolen", "Stores that do not take stolen goods refuse it."),
         new("Cursed", GffType.Byte, SheetKind.Flag, "Cursed", "The item cannot be dropped or given away."),
+    ];
+
+    /// <summary>The parts armour puts on the body in place of its own, per BioWare's item format.</summary>
+    public static readonly SheetField[] ArmorFields =
+    [
+        new("ArmorPart_Neck", GffType.Byte, SheetKind.Number, "Neck", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_Torso", GffType.Byte, SheetKind.Number, "Chest", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_Belt", GffType.Byte, SheetKind.Number, "Belt", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_Pelvis", GffType.Byte, SheetKind.Number, "Pelvis", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LShoul", GffType.Byte, SheetKind.Number, "Left shoulder", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RShoul", GffType.Byte, SheetKind.Number, "Right shoulder", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LBicep", GffType.Byte, SheetKind.Number, "Left bicep", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RBicep", GffType.Byte, SheetKind.Number, "Right bicep", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LFArm", GffType.Byte, SheetKind.Number, "Left forearm", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RFArm", GffType.Byte, SheetKind.Number, "Right forearm", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LHand", GffType.Byte, SheetKind.Number, "Left hand", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RHand", GffType.Byte, SheetKind.Number, "Right hand", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LThigh", GffType.Byte, SheetKind.Number, "Left thigh", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RThigh", GffType.Byte, SheetKind.Number, "Right thigh", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LShin", GffType.Byte, SheetKind.Number, "Left shin", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RShin", GffType.Byte, SheetKind.Number, "Right shin", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_LFoot", GffType.Byte, SheetKind.Number, "Left foot", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_RFoot", GffType.Byte, SheetKind.Number, "Right foot", "The armour's model of the part; 0 leaves the body's own showing."),
+        new("ArmorPart_Robe", GffType.Byte, SheetKind.Number, "Robe", "A robe drawn over the whole body, hiding the parts it covers; 0 for none."),
+    ];
+
+    public static readonly SheetField[] ColorFields =
+    [
+        new("Cloth1Color", GffType.Byte, SheetKind.Number, "Cloth colour 1", "A place in the palette of that material, for the parts of the item made of it."),
+        new("Cloth2Color", GffType.Byte, SheetKind.Number, "Cloth colour 2", "A place in the palette of that material, for the parts of the item made of it."),
+        new("Leather1Color", GffType.Byte, SheetKind.Number, "Leather colour 1", "A place in the palette of that material, for the parts of the item made of it."),
+        new("Leather2Color", GffType.Byte, SheetKind.Number, "Leather colour 2", "A place in the palette of that material, for the parts of the item made of it."),
+        new("Metal1Color", GffType.Byte, SheetKind.Number, "Metal colour 1", "A place in the palette of that material, for the parts of the item made of it."),
+        new("Metal2Color", GffType.Byte, SheetKind.Number, "Metal colour 2", "A place in the palette of that material, for the parts of the item made of it."),
+    ];
+
+    public static readonly SheetField[] ModelFields =
+    [
+        new("ModelPart1", GffType.Byte, SheetKind.Number, "Model part 1", "A model of the item; weapons are made of three, other items of one."),
+        new("ModelPart2", GffType.Byte, SheetKind.Number, "Model part 2", "A model of the item; weapons are made of three, other items of one."),
+        new("ModelPart3", GffType.Byte, SheetKind.Number, "Model part 3", "A model of the item; weapons are made of three, other items of one."),
+    ];
+
+    /// <summary>The sheet's boxes for an item: the common ones, then its armour parts or models and its colours where it has them.</summary>
+    public static SheetField[] FieldsOf(GffStruct item) =>
+    [
+        .. Fields,
+        .. item.Find("ArmorPart_Torso") != null ? ArmorFields : item.Find("ModelPart1") != null ? ModelFields : [],
+        .. item.Find("Cloth1Color") != null ? ColorFields : [],
     ];
 
     public static List<GffStruct> PropertiesOf(GffStruct item) => item.GetList(Properties);
@@ -407,7 +512,11 @@ public static class HoldEdit
         entry.Set("Repos_PosX", GffType.Word, (uint)(count % 10));
         entry.Set("Repos_Posy", GffType.Word, (uint)(count / 10));
         if (dropped is { } d) entry.Set("Dropable", GffType.Byte, d ? 1u : 0u);
-        return new InsertStructCommand(holder, Carried, count, entry, label);
+        var insert = new InsertStructCommand(holder, Carried, count, entry, label);
+        // A placeable given items opens as a container, or the items could never be taken.
+        if (FixtureEdit.IsPlaceable(holder) && holder.GetUInt("HasInventory") == 0)
+            return new CompositeCommand(label, [insert, new SetFieldCommand(holder, "HasInventory", GffType.Byte, 1u, label)]);
+        return insert;
     }
 
     /// <summary>Takes a carried or held item away; null when there is no such entry.</summary>
@@ -445,6 +554,8 @@ public static class PlaceEdit
     static SheetField R(string field, string label, string tip) => new(field, GffType.Float, SheetKind.Real, label, tip);
     static SheetField S(string field, string label, string tip) => new(field, GffType.ResRef, SheetKind.ResRef, label, tip);
     static SheetField Tick(string field, string label, string tip) => new(field, GffType.Byte, SheetKind.Flag, label, tip);
+
+    static SheetField C(string field, string label, string tip) => new(field, GffType.Dword, SheetKind.Colour, label, tip);
 
     public static readonly SheetField[] ModuleFields =
     [
@@ -497,6 +608,12 @@ public static class PlaceEdit
         N("ChanceLightning", GffType.Int, "Lightning (%)", "The chance of lightning."),
         N("WindPower", GffType.Int, "Wind", "0 none, 1 weak, 2 strong."),
         N("SunFogAmount", GffType.Byte, "Day fog", "How thick the fog is by day, 0 to 15."),
+        C("SunAmbientColor", "Day ambient light", "The light that falls everywhere by day, as #RRGGBB."),
+        C("SunDiffuseColor", "Day sunlight", "The light of the sun, as #RRGGBB."),
+        C("SunFogColor", "Day fog colour", "The colour of the fog by day, as #RRGGBB."),
+        C("MoonAmbientColor", "Night ambient light", "The light that falls everywhere by night, as #RRGGBB."),
+        C("MoonDiffuseColor", "Night moonlight", "The light of the moon, as #RRGGBB."),
+        C("MoonFogColor", "Night fog colour", "The colour of the fog by night, as #RRGGBB."),
         N("MoonFogAmount", GffType.Byte, "Night fog", "How thick the fog is by night, 0 to 15."),
         N("ShadowOpacity", GffType.Byte, "Shadow strength", "How dark shadows are, 0 to 100."),
         N("ModSpotCheck", GffType.Int, "Spot modifier", "Added to every Spot check in the area."),

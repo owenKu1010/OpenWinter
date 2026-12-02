@@ -103,6 +103,7 @@ public partial class EditorForm : Control
         switch (_rows.GetChildOrNull<Control>(row * 2 + 1))
         {
             case SpinBox box: box.Value = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); return true;
+            case TextEdit edit: edit.Text = value; return true;
             case LineEdit line: line.Text = value; line.EmitSignal(LineEdit.SignalName.TextChanged, value); return true; // as typing does
             case OptionButton list:
                 for (int i = 0; i < list.ItemCount; i++)

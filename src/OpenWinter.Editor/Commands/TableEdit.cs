@@ -143,4 +143,24 @@ public static class TableEdit
         for (int r = 0; r < t.Rows.Count; r++) t.Rows[r] = [.. t.Rows[r], ""];
         return Write(module, name, t, label);
     }
+
+    /// <summary>Takes a column away from every row. Null when there is no such column, or it is the last one.</summary>
+    public static IEditCommand? RemoveColumn(ModuleFile module, string name, TableText table, int column, string label)
+    {
+        if (column < 0 || column >= table.Columns.Count || table.Columns.Count < 2) return null;
+        var t = table.Clone();
+        t.Columns.RemoveAt(column);
+        for (int r = 0; r < t.Rows.Count; r++) t.Rows[r] = t.Rows[r].Where((_, c) => c != column).ToArray();
+        return Write(module, name, t, label);
+    }
+
+    /// <summary>Another name for a column. Null when the name is taken, not one word, or the same.</summary>
+    public static IEditCommand? RenameColumn(ModuleFile module, string name, TableText table, int column, string newName, string label)
+    {
+        if (column < 0 || column >= table.Columns.Count || newName.Length == 0 || newName.Any(char.IsWhiteSpace) || !Fits(newName)) return null;
+        if (table.Columns.Where((_, c) => c != column).Any(c => c.Equals(newName, StringComparison.OrdinalIgnoreCase)) || table.Columns[column] == newName) return null;
+        var t = table.Clone();
+        t.Columns[column] = newName;
+        return Write(module, name, t, label);
+    }
 }

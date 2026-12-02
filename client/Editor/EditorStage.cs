@@ -64,6 +64,9 @@ public partial class EditorStage : Node3D
     StandardMaterial3D? _cornerMaterial;
     Mesh? _corner;
 
+    /// <summary>Back from a test play: this camera shows the view again.</summary>
+    public void TakeCamera() { if (_camera != null && IsInstanceValid(_camera)) _camera.MakeCurrent(); }
+
     public override void _Ready()
     {
         _camera = new Camera3D { Current = true, Fov = 50, Far = 600 };

@@ -98,7 +98,11 @@ public partial class EditorScreen
         _goods.SetColumnExpandRatio(1, 2);
         _goods.SetColumnClipContent(0, true);
         _goods.SetColumnClipContent(1, true);
-        _goods.ItemSelected += () => { if (!_fillingGoods) GoodsChosen(); };
+        _goods.SelectMode = Tree.SelectModeEnum.Multi;
+        _goods.MultiSelected += (_, _, _) => { if (!_fillingGoods) GoodsChosen(); };
+        // Goods dragged onto others of the same page go there; Ctrl or Shift chooses several.
+        _goods.SetDragForwarding(Callable.From<Vector2, Variant>(GoodsDragData), Callable.From<Vector2, Variant, bool>((at, data) => GoodsDropOnto(at, data) >= 0),
+            Callable.From<Vector2, Variant>(DropGoods));
         _goods.GuiInput += e =>
         {
             if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
@@ -325,6 +329,13 @@ public partial class EditorScreen
     void RemoveGoods()
     {
         if (!StoreOpenToChange || ChosenGoods() is not { Index: >= 0 } row) return;
+        if (ChosenGoodsAll() is { Count: > 1 } many)
+        {
+            var parts = many.OrderDescending().Select(i => StoreEdit.Remove(_shop!, row.Page, i, "Remove goods")).OfType<IEditCommand>().ToList();
+            _history.Do(new CompositeCommand("Remove goods", parts));
+            _status.Text = F("{0} items taken out of the store. Not saved yet.", parts.Count);
+            return;
+        }
         if (StoreEdit.Remove(_shop!, row.Page, row.Index, "Remove goods") is not { } command) return;
         _history.Do(command);
         _status.Text = T("Item taken out of the store. Not saved yet.");
@@ -410,9 +421,57 @@ public partial class EditorScreen
         };
     }
 
+    /// <summary>The goods chosen on the page of the row with the focus, by their place on it.</summary>
+    List<int> ChosenGoodsAll()
+    {
+        var all = new List<int>();
+        if (ChosenGoods() is not { Index: >= 0 } focus) return all;
+        for (var item = _goods.GetNextSelected(null); item != null; item = _goods.GetNextSelected(item))
+            if (_goodsRows.TryGetValue(item.GetInstanceId(), out var row) && row.Page == focus.Page && row.Index >= 0) all.Add(row.Index);
+        if (all.Count == 0) all.Add(focus.Index);
+        return all;
+    }
+
+    Variant GoodsDragData(Vector2 at)
+    {
+        if (!StoreOpenToChange || ChosenGoods() is not { Index: >= 0 } || ChosenGoodsAll() is not { Count: > 0 } all) return default;
+        _goods.SetDropModeFlags((int)Tree.DropModeFlagsEnum.OnItem);
+        _goods.SetDragPreview(Ui.Text(F("{0} items", all.Count), Ui.TextStyle.Small, Palette.TextSecondary));
+        return true;
+    }
+
+    int GoodsDropOnto(Vector2 at, Variant data)
+    {
+        if (data.VariantType != Variant.Type.Bool || !StoreOpenToChange || ChosenGoods() is not { Index: >= 0 } focus) return -1;
+        return _goods.GetItemAtPosition(at) is { } item && _goodsRows.TryGetValue(item.GetInstanceId(), out var row) && row.Page == focus.Page && row.Index >= 0
+            && !ChosenGoodsAll().Contains(row.Index) ? row.Index : -1;
+    }
+
+    void DropGoods(Vector2 at, Variant data)
+    {
+        _goods.SetDropModeFlags((int)Tree.DropModeFlagsEnum.Disabled);
+        int onto = GoodsDropOnto(at, data);
+        if (onto < 0 || ChosenGoods() is not { } focus) return;
+        var list = StoreEdit.GoodsOf(_shop!, focus.Page);
+        if (ListOrder.Drop(list, ChosenGoodsAll(), onto, "Move goods") is not { } command) return;
+        var moved = focus.Goods;
+        _history.Do(command);
+        _goodsAt = (focus.Page, moved == null ? onto : list.IndexOf(moved));
+        SyncStore();
+        _status.Text = T("Items moved. Not saved yet.");
+    }
+
     void MoveGoods(int by)
     {
         if (!StoreOpenToChange || ChosenGoods() is not { Index: >= 0 } row) return;
+        if (ChosenGoodsAll() is { Count: > 1 } many)
+        {
+            if (ListOrder.Step(StoreEdit.GoodsOf(_shop!, row.Page), many, by, "Move goods") is not { } step) return;
+            _goodsAt = (row.Page, row.Index + by);
+            _history.Do(step);
+            _status.Text = F("{0} items moved. Not saved yet.", many.Count);
+            return;
+        }
         if (StoreEdit.Move(_shop!, row.Page, row.Index, by, "Move goods") is not { } command) return;
         _goodsAt = (row.Page, row.Index + by);
         _history.Do(command);

@@ -200,4 +200,23 @@ public sealed class ModuleToolsTests
         Assert.Equal(50, FactionEdit.Feeling(fac, 0, 2));
         Assert.Equal(100, FactionEdit.Feeling(fac, 3, 2));
     }
+    [Fact]
+    public void Build_lists_the_scripts_conversations_and_areas_named_but_not_there()
+    {
+        var wolf = Gff("UTC ", r =>
+        {
+            r.Set("ScriptHeartbeat", GffType.ResRef, "nw_c2_default1"u8.ToArray()); // the game's
+            r.Set("ScriptDeath", GffType.ResRef, "wolf_dies"u8.ToArray()); // the module's source
+            r.Set("ScriptSpawn", GffType.ResRef, "gone_spawn"u8.ToArray());
+            r.Set("Conversation", GffType.ResRef, "wolf_talk"u8.ToArray());
+            r.Set("TemplateResRef", GffType.ResRef, "wolf"u8.ToArray()); // no script field
+        });
+        using var m = ModuleFile.Open(Module(("wolf", 2027, wolf), ("wolf_dies", ScriptEdit.Nss, "void main(){}"u8.ToArray())));
+        var missing = ModuleBuild.MissingResources(m, (name, type) => name == "nw_c2_default1" && type == ScriptEdit.Ncs, Ext);
+        Assert.Equal(["module.ifo Mod_Entry_Area town", "wolf.utc ScriptSpawn gone_spawn", "wolf.utc Conversation wolf_talk"], missing.Select(x => $"{x.From} {x.Field} {x.Name}"));
+        Assert.Equal(ModuleBuild.Dlg, missing[2].Type);
+        Assert.Equal(ScriptEdit.Ncs, ModuleBuild.Wants("Mod_OnModLoad"));
+        Assert.Equal(ModuleBuild.Are, ModuleBuild.Wants("Mod_Entry_Area"));
+        Assert.Equal(0, ModuleBuild.Wants("TemplateResRef"));
+    }
 }

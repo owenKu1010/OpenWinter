@@ -105,12 +105,28 @@ public partial class EditorScreen
     Button _play = null!, _playHere = null!;
 
     /// <summary>
-    /// Plays the module in the game. The game reads the saved file, and the editor is closed
-    /// while it runs, so changes not saved are saved first (or the play is called off).
+    /// Plays the module in the game, first warning of hak files or a talk table not on this
+    /// computer and, when the play starts at the module's start, of a start that is not there.
     /// </summary>
     void TestPlay(bool here)
     {
         if (_module == null || _saving || Play == null || (_leaving != null && IsInstanceValid(_leaving))) return;
+        var warnings = new List<string>();
+        var addOns = MissingAddOns();
+        if (addOns.Count > 0) warnings.Add(F("Not on this computer: {0}. What they hold will be absent from the game.", string.Join(", ", addOns)));
+        if (!here) warnings.AddRange(StartProblems());
+        GD.Print($"[editor] before play: {string.Join(" / ", warnings)}");
+        if (warnings.Count == 0) { PlayNow(here); return; }
+        _leaving = EditorModal.Show(this, "Test play", string.Join("\n\n", warnings), ("Play anyway", () => PlayNow(here)), ("Cancel", null));
+    }
+
+    /// <summary>
+    /// The game reads the saved file, so changes not saved are saved first (or the play is
+    /// called off). The editor is set aside while the game runs and comes back as it was.
+    /// </summary>
+    void PlayNow(bool here)
+    {
+        if (_module == null || _saving || Play == null) return;
         if (here && _area?.Are == null) { _status.Text = T("Show an area first."); return; }
         string path = ModulePath;
         string? area = _area?.ResRef;
@@ -128,11 +144,19 @@ public partial class EditorScreen
         }
         if (!_dirty && !DraftsPending) { Go(); return; }
         if (_readOnly) return;
-        _leaving = EditorModal.Show(this, "Test play", T("The game plays the module as it is saved, and the editor closes while it runs. The changes are saved first."),
+        _leaving = EditorModal.Show(this, "Test play", T("The game plays the module as it is saved, so the changes are saved first. The editor comes back as it was when the game ends."),
             ("Save and play", () => Save(Go)), ("Cancel", null));
     }
 
     public void DevTestPlay(bool here = false) => TestPlay(here);
+    public bool DevCanUndo => _history.CanUndo;
+
+    /// <summary>Put back after a test play: the same area, camera, panels and Undo history.</summary>
+    public void BackFromPlay()
+    {
+        Stage.TakeCamera();
+        _status.Text = T("Back from the game: the editor is as it was, Undo included.");
+    }
 
     public override void _Notification(int what)
     {

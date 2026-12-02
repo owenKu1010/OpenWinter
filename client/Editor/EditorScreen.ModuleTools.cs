@@ -15,7 +15,7 @@ namespace OpenWinter.Client.Editor;
 /// </summary>
 public partial class EditorScreen
 {
-    Button _deleteBlueprint = null!, _exportErf = null!, _importErf = null!;
+    Button _deleteBlueprint = null!, _exportErf = null!, _importErf = null!, _buildModule = null!;
 
     static readonly ushort[] BlueprintTypes = [2027, 2025, 2044, 2042, 2040, 2051, 2035, 2032, 2058];
     static readonly ushort[] ScriptTypes = [2009, 2010, 2029];
@@ -24,6 +24,7 @@ public partial class EditorScreen
     {
         _exportErf = Tool(row, "Export ERF…", ExportErf, "Writes resources of the module (the shown area, a blueprint, all blueprints, all scripts and conversations, or everything) to an .erf file, to bring into another module.");
         _importErf = Tool(row, "Import ERF…", ImportErf, "Brings every resource of an .erf (or .hak, or .mod) file into this module, as one change.");
+        _buildModule = Tool(row, "Build module", BuildModule, "Compiles every script of the module, and lists the scripts that do not compile and the scripts, conversations and areas the module's files name that neither the module nor the game has.");
     }
 
     void DeleteBlueprintTool(Container row) =>
@@ -35,7 +36,7 @@ public partial class EditorScreen
         bool can = _module != null && !_readOnly && !_saving;
         _deleteBlueprint.Disabled = _category.Disabled = !can || _blueprint is not { Stock: false };
         _exportErf.Disabled = _module == null || _saving;
-        _importErf.Disabled = !can;
+        _importErf.Disabled = _buildModule.Disabled = !can;
     }
 
     string ErfFolder => System.IO.Path.Combine(Paths.UserRoot.Length > 0 ? Paths.UserRoot : System.IO.Path.GetTempPath(), "erf");
@@ -78,6 +79,54 @@ public partial class EditorScreen
         _status.Text = T("Hak moved up. Not saved yet.");
     }
 
+    // ---- the module's own talk table ----
+
+    /// <summary>The name in the module sheet's box for the custom talk table, as typed.</summary>
+    string CustomTlkName() =>
+        _sheetBoxes.FirstOrDefault(b => b.Field.Field == ModuleTools.CustomTlk) is { Field: not null } box ? box.Typed().Trim() : "";
+
+    /// <summary>Writes one entry of the module's own talk table: the file is written at once, outside the module.</summary>
+    void EditTalkTable()
+    {
+        if (_module == null || !SheetOpenToChange || _sheetKind != 'm') return;
+        string name = CustomTlkName();
+        if (!ModuleTools.IsHakName(name)) { _status.Text = T("Type the name of the module's talk table in the box Custom talk table first: 1 to 16 letters, digits, '_' or '-'."); return; }
+        // Written only in the user's own tlk folder: a table of the same name among the game's files is read, never written over.
+        string path = System.IO.Path.Combine(Paths.UserRoot.Length > 0 ? Paths.UserRoot : System.IO.Path.GetTempPath(), "tlk", name + ".tlk");
+        string from = File.Exists(path) ? path : Paths.Tlk(name) ?? path;
+        TlkFile tlk;
+        try { tlk = File.Exists(from) ? TlkFile.Read(File.ReadAllBytes(from), _module.Text) : new TlkFile(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { _status.Text = F("Could not read the file: {0}", e.Message); return; }
+        var form = _form = EditorForm.Show(this, "Talk table", "Write");
+        TextEdit text = null!;
+        SpinBox entry = null!;
+        entry = form.Number("Entry", 0, 65535, Math.Max(tlk.Entries.Count, 0), () => Say());
+        text = form.Row("Text", new TextEdit { CustomMinimumSize = new Vector2(0, 120), WrapMode = TextEdit.LineWrappingMode.Boundary, AutoTranslateMode = AutoTranslateModeEnum.Disabled });
+        void Say()
+        {
+            int n = (int)entry.Value;
+            text.Text = tlk.Get(n);
+            form.Note(F("String reference {0}. {1} has {2} entries; it is written at once, and Undo does not take it back.", TlkFile.CustomBase + (uint)n, path, tlk.Entries.Count));
+        }
+        Say();
+        form.Accept = () =>
+        {
+            if (_module == null) return T("No module is open.");
+            int n = (int)entry.Value;
+            tlk.Set(n, text.Text);
+            try
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, tlk.Write(t => TextCodec.Encode(t, _module.TextEncoding)));
+            }
+            catch (System.Text.EncoderFallbackException) { return F("{0} cannot hold this text.", EncodingName(_module.TextEncoding)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return F("Could not write the file: {0}", e.Message); }
+            _status.Text = F("Entry {0} written to {1}: string reference {2}.", n, path, TlkFile.CustomBase + (uint)n);
+            GD.Print($"[editor] tlk {path}: entry {n}, {tlk.Entries.Count} entries");
+            return null;
+        };
+    }
+
     // ---- deleting a blueprint ----
 
     void DeleteBlueprint(bool ask)
@@ -111,6 +160,7 @@ public partial class EditorScreen
             1 => _blueprint is { Stock: false } b ? items.Where(i => i.Type == BlueprintPalette.Of(b.Kind).Type && i.Name.Equals(b.Name, StringComparison.OrdinalIgnoreCase)).ToList() : [],
             2 => items.Where(i => BlueprintTypes.Contains(i.Type)).ToList(),
             3 => items.Where(i => ScriptTypes.Contains(i.Type)).ToList(),
+            4 => items.Where(i => i.Type is 2029 or JournalEdit.Jrl).ToList(),
             _ => items.Where(i => i.Type != AreaEdit.Ifo).ToList(),
         };
     }
@@ -120,7 +170,7 @@ public partial class EditorScreen
         if (_module == null || _saving) return;
         var form = _form = EditorForm.Show(this, "Export ERF", "Export");
         var what = form.Row("What", new OptionButton { AutoTranslateMode = AutoTranslateModeEnum.Disabled });
-        foreach (var label in new[] { "The shown area", "The chosen blueprint", "All blueprints", "All scripts and conversations", "Everything but module.ifo" }) what.AddItem(T(label));
+        foreach (var label in new[] { "The shown area", "The chosen blueprint", "All blueprints", "All scripts and conversations", "Conversations and the journal", "Everything but module.ifo" }) what.AddItem(T(label));
         what.Selected = _blueprint is { Stock: false } ? 1 : 0;
         string stem = System.IO.Path.GetFileNameWithoutExtension(ModulePath);
         var file = form.Row("File", new LineEdit { AutoTranslateMode = AutoTranslateModeEnum.Disabled, Text = System.IO.Path.Combine(ErfFolder, stem + "_export.erf") });
@@ -152,12 +202,15 @@ public partial class EditorScreen
         var form = _form = EditorForm.Show(this, "Import ERF", "Import");
         var found = form.Row("Found", new OptionButton { AutoTranslateMode = AutoTranslateModeEnum.Disabled });
         var files = Directory.Exists(ErfFolder) ? Directory.GetFiles(ErfFolder, "*.erf").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList() : [];
+        string modules = System.IO.Path.GetDirectoryName(ModulePath) ?? "";
+        if (Directory.Exists(modules))
+            files.AddRange(Directory.GetFiles(modules, "*.mod").Where(f => !string.Equals(System.IO.Path.GetFullPath(f), System.IO.Path.GetFullPath(ModulePath), StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
         found.AddItem(files.Count == 0 ? T("(no .erf files in the erf folder)") : T("(type a file below)"));
         foreach (var f in files) found.AddItem(System.IO.Path.GetFileName(f));
         var file = form.Row("File", new LineEdit { AutoTranslateMode = AutoTranslateModeEnum.Disabled, PlaceholderText = ErfFolder });
         found.ItemSelected += i => { if (i > 0) file.Text = files[(int)i - 1]; };
         var replace = form.Row("", new CheckBox { Text = T("Replace what the module has of the same name"), FocusMode = FocusModeEnum.None });
-        form.Note(T("Every resource of the file comes in, as one change that Undo takes back."));
+        form.Note(T("Every resource of the file comes in, as one change that Undo takes back. A module (.mod) can be the file too: its module.ifo stays out, and its journal's quests join this module's journal."));
         form.Accept = () =>
         {
             if (_module == null || _readOnly) return T("No module is open to change.");
@@ -173,10 +226,71 @@ public partial class EditorScreen
         };
     }
 
+    // ---- building ----
+
+    /// <summary>Compiles every script of the module, as one change, and says what does not compile and what is missing.</summary>
+    void BuildModule()
+    {
+        if (_module == null || _readOnly || _saving) return;
+        if (!StoreDrafts()) return;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var compiled = new List<(string, byte[])>();
+        var findings = new List<ScriptFinding>();
+        int includes = 0;
+        foreach (var item in _module.Archive.Items.Where(i => i.Type == ScriptEdit.Nss).ToList())
+        {
+            var (ncs, finding) = Compile(item.Name, _module.Archive.Read(item));
+            if (ncs != null) compiled.Add((item.Name, ncs));
+            else if (finding!.IsNoEntry) includes++;
+            else findings.Add(finding);
+        }
+        var command = ScriptEdit.Store(_module, "", null, compiled, "Build module");
+        if (command != null) _history.Do(command);
+        var missing = ModuleBuild.MissingResources(_module, (name, type) => Stage.Read(rm => rm.Contains(name, type) ? "1" : "") == "1", ResType.Extension);
+        _built = (findings, missing);
+        var text = new System.Text.StringBuilder();
+        text.Append(F("{0} scripts compiled, {1} files of functions, {2} do not compile.", compiled.Count, includes, findings.Count));
+        foreach (var f in findings.Take(8)) text.Append('\n').Append("  ").Append(FindingText(f));
+        if (findings.Count > 8) text.Append('\n').Append("  …");
+        text.Append("\n\n").Append(missing.Count == 0 ? T("Every script, conversation, area, item, creature and sound the module's files name is there.") : F("{0} resources named but not there:", missing.Count));
+        foreach (var m in missing.Take(10)) text.Append('\n').Append("  ").Append(F("{0}, {1}: {2}", m.From, m.Field, m.Name + "." + ResType.Extension(m.Type)));
+        if (missing.Count > 10) text.Append('\n').Append("  …");
+        var start = StartProblems();
+        text.Append("\n\n").Append(start.Count == 0 ? T("The starting area is there and the starting point is in it.") : string.Join("\n", start));
+        if (findings.Count > 0) ShowFindings(findings);
+        _status.Text = F("Module built: {0} compiled, {1} do not compile, {2} missing.", compiled.Count, findings.Count, missing.Count) + " " + T(command != null ? "Not saved yet." : "Nothing in the module changed.");
+        GD.Print($"[editor] build: {compiled.Count} compiled, {includes} includes, {findings.Count} broken, {missing.Count} missing in {watch.ElapsedMilliseconds} ms");
+        _leaving = EditorModal.Show(this, "Build module", text.ToString(), ("Close", null));
+    }
+
+    (List<ScriptFinding> Broken, List<ModuleBuild.Missing> Missing) _built = ([], []);
+
+    /// <summary>What is wrong with where the module starts, translated.</summary>
+    List<string> StartProblems() => _module == null ? [] : ModuleBuild.StartProblems(_module).Select(p => p.Args.Length == 0 ? T(p.Text) : F(p.Text, p.Args)).ToList();
+
+    /// <summary>The module's hak files and its own talk table that are not on this computer.</summary>
+    List<string> MissingAddOns()
+    {
+        var missing = new List<string>();
+        if (_module?.Archive.Find("module", PlayCopy.Ifo) is not { } item) return missing;
+        var ifo = (_module.Opened(item) ?? _module.Gff(item)).Root;
+        var haks = ifo.GetList("Mod_HakList").Select(h => System.Text.Encoding.Latin1.GetString(h.GetRaw("Mod_Hak") ?? []).TrimEnd('\0')).ToList();
+        string old = System.Text.Encoding.Latin1.GetString(ifo.GetRaw("Mod_Hak") ?? []).TrimEnd('\0');
+        if (old.Length > 0) haks.Add(old);
+        foreach (var hak in haks.Where(h => h.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            if (!File.Exists(Paths.Hak(hak))) missing.Add(hak + ".hak");
+        string tlk = System.Text.Encoding.Latin1.GetString(ifo.GetRaw(ModuleTools.CustomTlk) ?? []).TrimEnd('\0');
+        if (tlk.Length > 0 && Paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
+        return missing;
+    }
+
     // ---- development runs ----
 
     public void DevDeleteBlueprint() => DeleteBlueprint(false);
     public void DevExportErf() => ExportErf();
     public void DevImportErf() => ImportErf();
+    public void DevTalkTable() => EditTalkTable();
+    public string DevBuild() { BuildModule(); return $"{_built.Broken.Count} broken, {_built.Missing.Count} missing: " + string.Join("; ", _built.Missing.Take(5).Select(m => m.From + " " + m.Field + " " + m.Name)); }
+    public string DevChecks => $"start: {string.Join(" / ", StartProblems())}; add-ons missing: {string.Join(", ", MissingAddOns())}";
     public string DevModuleTools => $"delete {!_deleteBlueprint.Disabled}, export {!_exportErf.Disabled}, import {!_importErf.Disabled}";
 }

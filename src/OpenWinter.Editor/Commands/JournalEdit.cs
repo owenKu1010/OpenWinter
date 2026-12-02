@@ -131,9 +131,12 @@ public static class JournalEdit
     /// The changes that make the module's conversation lines call a quest by another tag:
     /// every line whose Quest is the old tag (capitals and small letters alike) gets the
     /// new one. Only conversations whose bytes have the old tag are opened as trees.
-    /// Scripts are not touched: a tag there is text like any other.
+    /// Script sources follow where the tag is written out in a journal call
+    /// (Add/RemoveJournalQuestEntry("tag", …)) or in the journal's local variable name
+    /// "NW_JOURNAL_ENTRYtag"; a script with typed text not stored yet is named in <c>Skipped</c>.
     /// </summary>
-    public static (List<IEditCommand> Commands, int Lines, int Dialogs) Retag(ModuleFile module, byte[] from, byte[] to, string label)
+    public static (List<IEditCommand> Commands, int Lines, int Dialogs, List<string> Scripts, List<string> Skipped) Retag(
+        ModuleFile module, byte[] from, byte[] to, string label, Func<string, bool>? typed = null)
     {
         var parts = new List<IEditCommand>();
         var dialogs = new HashSet<ErfItem>();
@@ -142,7 +145,92 @@ public static class JournalEdit
             parts.Add(new SetFieldCommand(line, LineQuest, GffType.String, to, label));
             dialogs.Add(item);
         }
-        return (parts, parts.Count, dialogs.Count);
+        int lines = parts.Count;
+        var scripts = new List<string>();
+        var skipped = new List<string>();
+        if (from.Length > 0 && !from.SequenceEqual(to))
+        {
+            string old = System.Text.RegularExpressions.Regex.Escape(module.Text(from)), now = module.Text(to);
+            var call = new System.Text.RegularExpressions.Regex(
+                "((?:Add|Remove)JournalQuestEntry\\s*\\(\\s*\"|\"NW_JOURNAL_ENTRY)" + old + "\"",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            Follow(module, from, call, m => m.Groups[1].Value + now + "\"", typed, label, parts, scripts, skipped);
+        }
+        return (parts, lines, dialogs.Count, scripts, skipped);
+    }
+
+    /// <summary>Script sources that name <paramref name="tag"/> and match <paramref name="call"/> get it replaced, one change each.</summary>
+    static void Follow(ModuleFile module, byte[] tag, System.Text.RegularExpressions.Regex call, System.Text.RegularExpressions.MatchEvaluator with,
+        Func<string, bool>? typed, string label, List<IEditCommand> parts, List<string> scripts, List<string> skipped)
+    {
+        byte[] lower = tag.Select(Lower).ToArray();
+        foreach (var item in module.Archive.Items.Where(i => i.Type == ScriptEdit.Nss).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            byte[] raw;
+            try { raw = module.Archive.Read(item); }
+            catch (IOException) { continue; }
+            if (!ScriptEdit.HasName(raw, lower)) continue;
+            var source = ScriptEdit.Read(module, raw);
+            if (!call.IsMatch(source.Text)) continue;
+            if (typed?.Invoke(item.Name) == true) { skipped.Add(item.Name); continue; }
+            string changed = call.Replace(source.Text, with);
+            if (ScriptEdit.Write(module, changed, source.CrLf, source.Kind) is not { } bytes) { skipped.Add(item.Name); continue; }
+            parts.Add(new SetResourceCommand(module, item.Name, ScriptEdit.Nss, bytes, label));
+            scripts.Add(item.Name);
+        }
+    }
+
+    /// <summary>
+    /// The changes that make the module follow an entry's new number: conversation lines that
+    /// set the quest to the old number get the new one, and script sources that call
+    /// AddJournalQuestEntry("tag", old…) with the number written out get it too. A script with
+    /// typed text not stored yet is left alone and named in <c>Skipped</c>; its compiled file
+    /// is not made again here.
+    /// </summary>
+    public static (List<IEditCommand> Commands, int Lines, int Dialogs, List<string> Scripts, List<string> Skipped) Renumber(
+        ModuleFile module, byte[] tag, uint from, uint to, Func<string, bool>? typed, string label)
+    {
+        var parts = new List<IEditCommand>();
+        var dialogs = new HashSet<ErfItem>();
+        int lines = 0;
+        var scripts = new List<string>();
+        var skipped = new List<string>();
+        if (tag.Length == 0 || from == to) return (parts, 0, 0, scripts, skipped);
+        foreach (var (item, _, _, line) in Calling(module, tag))
+            if (line.GetUInt(LineEntry, uint.MaxValue) == from)
+            {
+                parts.Add(new SetFieldCommand(line, LineEntry, GffType.Dword, to, label));
+                dialogs.Add(item);
+                lines++;
+            }
+        var call = new System.Text.RegularExpressions.Regex(
+            "(AddJournalQuestEntry\\s*\\(\\s*\"" + System.Text.RegularExpressions.Regex.Escape(module.Text(tag)) + "\"\\s*,\\s*)" + from + "(?![0-9])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        Follow(module, tag, call, m => m.Groups[1].Value + to, typed, label, parts, scripts, skipped);
+        return (parts, lines, dialogs.Count, scripts, skipped);
+    }
+
+    /// <summary>
+    /// Brings the quests of another journal into this one, as one change: a quest whose tag
+    /// this journal lacks goes after the others; one it has is put in place of its own when
+    /// <paramref name="replace"/>, else left. Command null when nothing comes in.
+    /// </summary>
+    public static (IEditCommand? Command, int Added, int Replaced, int Kept) Merge(GffDocument mine, GffStruct theirs, bool replace, string label)
+    {
+        var root = mine.Root.Clone();
+        var quests = ListOf(root, Quests);
+        int added = 0, replaced = 0, kept = 0;
+        foreach (var quest in theirs.GetList(Quests))
+        {
+            byte[] tag = (quest.GetRaw("Tag") ?? []).Select(Lower).ToArray();
+            int at = quests.FindIndex(q => (q.GetRaw("Tag") ?? []).Select(Lower).SequenceEqual(tag));
+            if (at < 0) { quests.Add(quest.Clone()); added++; }
+            else if (replace) { quests[at] = quest.Clone(); replaced++; }
+            else kept++;
+        }
+        if (added + replaced == 0) return (null, 0, 0, kept);
+        Number(root);
+        return (new SwapFieldsCommand(mine.Root, root.Fields, label), added, replaced, kept);
     }
 
     static byte Lower(byte b) => b is >= (byte)'A' and <= (byte)'Z' ? (byte)(b | 0x20) : b;

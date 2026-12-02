@@ -175,13 +175,35 @@ public partial class EditorScreen
     /// </summary>
     void CopyBlueprintToModule()
     {
-        if (_readOnly || _saving || _module == null || _blueprint is not { Stock: true } blueprint) return;
+        if (_readOnly || _saving || _module == null || _blueprint is not { } blueprint) return;
+        if (blueprint.Stock) { CopyBlueprint(blueprint, blueprint.Name); return; }
+        // One of the module's own: copied under a name typed for it, as a store or an
+        // encounter is made again with other goods or creatures.
+        var form = _form = EditorForm.Show(this, "Copy blueprint", "Copy");
+        var name = form.Row("New name", new LineEdit { Text = blueprint.Name, AutoTranslateMode = AutoTranslateModeEnum.Disabled, MaxLength = 16 });
+        form.Note(T("Letters, digits and _, at most 16. A name the module has already gets a number added."));
+        form.Accept = () =>
+        {
+            string typed = name.Text.Trim().ToLowerInvariant();
+            if (typed.Length == 0 || typed.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '_'))) return T("Letters, digits and _, at most 16. A name the module has already gets a number added.");
+            CopyBlueprint(blueprint, typed);
+            return null;
+        };
+        name.GrabFocus();
+        name.SelectAll();
+    }
+
+    void CopyBlueprint(Blueprint blueprint, string newName)
+    {
+        if (_module == null) return;
         var kind = BlueprintPalette.Of(blueprint.Kind);
         string name;
         try
         {
-            if (Stage.Read(rm => rm.Read(blueprint.Name, kind.Type)) is not { } bytes) { _status.Text = F("This resource could not be read: {0}", blueprint.Name); return; }
-            (var command, name) = ResourceEdit.CopyBlueprint(_module, blueprint.Name, kind.Type, bytes, "Copy blueprint to module	" + blueprint.Name);
+            byte[]? bytes = blueprint.Stock ? Stage.Read(rm => rm.Read(blueprint.Name, kind.Type))
+                : _module.Archive.Find(blueprint.Name, kind.Type) is { } own ? _module.Gff(own).Serialize() : null;
+            if (bytes == null) { _status.Text = F("This resource could not be read: {0}", blueprint.Name); return; }
+            (var command, name) = ResourceEdit.CopyBlueprint(_module, newName, kind.Type, bytes, (blueprint.Stock ? "Copy blueprint to module	" : "Copy blueprint	") + blueprint.Name);
             _history.Do(command);
         }
         catch (Exception e) when (e is GffFormatException or IOException or InvalidDataException or EndOfStreamException or ArgumentException)
@@ -191,6 +213,7 @@ public partial class EditorScreen
         }
         if (_module.Archive.Find(name, kind.Type) is { } item) ShowResource(item, $"{name}.{kind.Extension}");
         _status.Text = F("Copied {0} into the module as {1}. It is under Blueprints, In this module; change its fields here. Not saved yet.", blueprint.Name, name);
+        GD.Print($"[editor] copied blueprint {blueprint.Name} as {name}");
     }
 
     /// <summary>

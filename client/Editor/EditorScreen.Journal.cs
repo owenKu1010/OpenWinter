@@ -26,6 +26,7 @@ public partial class EditorScreen
     Tree _journal = null!;
     Label _journalState = null!, _journalTagLabel = null!, _journalPriorityLabel = null!, _journalXpLabel = null!, _journalIdLabel = null!;
     TextEdit _journalText = null!;
+    OptionButton _journalLanguage = null!;
     LineEdit _journalTag = null!, _journalXp = null!, _journalId = null!;
     OptionButton _journalPriority = null!;
     CheckBox _journalEnd = null!;
@@ -80,7 +81,9 @@ public partial class EditorScreen
         _journalDown.TooltipText = "Alt+Down.";
         _whereUsed = Ui.Ghost("Where used", ListQuestUses);
         _whereUsed.TooltipText = "Lists the conversation lines that move the chosen quest on and the script lines that name its tag. A click on one shows it.";
-        foreach (var b in new[] { _addQuest, _addEntry, _deleteJournalRow, _journalUp, _journalDown, _whereUsed }) Small(b, tools);
+        _journalPlotWizard = Ui.Ghost("Plot wizard…", PlotWizardForm);
+        _journalPlotWizard.TooltipText = "Makes a quest in one go: its journal quest, a conversation for whoever gives it, and the scripts that run it.";
+        foreach (var b in new[] { _addQuest, _addEntry, _deleteJournalRow, _journalUp, _journalDown, _whereUsed, _journalPlotWizard }) Small(b, tools);
 
         _journal = MakeTree(2);
         _journal.SetColumnExpandRatio(0, 5);
@@ -106,6 +109,16 @@ public partial class EditorScreen
 
         var strip = Ui.VBox(6);
         col.AddChild(strip);
+        var languages = Ui.HBox(8);
+        strip.AddChild(languages);
+        languages.AddChild(Ui.Text("Language", Ui.TextStyle.Small, Palette.TextSecondary));
+        _journalLanguage = new OptionButton { FocusMode = FocusModeEnum.None, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+            TooltipText = T("The language the text below is shown and written in. A quest or entry holds a text for each language; the others stay as they are.") };
+        _journalLanguage.AddThemeFontSizeOverride("font_size", 14);
+        _journalLanguage.AddItem(T("As stored first"), -1);
+        foreach (var (id, name) in Languages) _journalLanguage.AddItem(T(name), (int)id);
+        _journalLanguage.ItemSelected += _ => JournalChosen();
+        languages.AddChild(_journalLanguage);
         _journalText = new TextEdit
         {
             CustomMinimumSize = new Vector2(0, 96), WrapMode = TextEdit.LineWrappingMode.Boundary, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
@@ -165,6 +178,7 @@ public partial class EditorScreen
         var row = ChosenJournalRow();
         bool quest = row is { Entry: < 0 }, entry = row is { Entry: >= 0 };
         _addQuest.Disabled = !open;
+        _journalPlotWizard.Disabled = !open;
         _addEntry.Disabled = !open || row == null;
         _deleteJournalRow.Disabled = !open || row == null;
         _whereUsed.Disabled = _module == null || !_journalPanel.Visible || row == null;
@@ -272,6 +286,8 @@ public partial class EditorScreen
         _journalPanel.Visible && _journal.GetSelected() is { } item && _journalRows.TryGetValue(item.GetInstanceId(), out var row) ? row : null;
 
     /// <summary>A row was chosen: the strip shows it, the property panel every field of it.</summary>
+    uint? JournalLanguage() => _journalLanguage.Selected > 0 ? (uint)_journalLanguage.GetItemId(_journalLanguage.Selected) : null;
+
     void JournalChosen()
     {
         if (_module == null) return;
@@ -281,7 +297,9 @@ public partial class EditorScreen
         {
             _journalAt = (r.Quest, r.Entry);
             bool quest = r.Entry < 0;
-            _journalText.Text = JournalText(r.Node, quest ? "Name" : "Text");
+            _journalText.Text = JournalLanguage() is { } language
+                ? r.Node.Find(quest ? "Name" : "Text")?.Value is GffLocString held && held.Texts.FirstOrDefault(t => t.Id == language) is { } one ? _module.Text(one.Raw) : ""
+                : JournalText(r.Node, quest ? "Name" : "Text");
             _journalText.PlaceholderText = "";
             if (quest)
             {
@@ -381,12 +399,13 @@ public partial class EditorScreen
         }
         var parts = new List<IEditCommand>();
         const string label = "Change journal";
-        (int Lines, int Dialogs)? retagged = null;
+        (int Lines, int Dialogs, List<string> Scripts, List<string> Skipped)? retagged = null;
+        (int Lines, int Dialogs, List<string> Scripts, List<string> Skipped)? renumbered = null;
         try
         {
             string field = quest ? "Name" : "Text";
             var loc = row.Node.Find(field)?.Value as GffLocString ?? new GffLocString();
-            if (FieldEdit.WithText(loc, FieldEdit.FirstLanguage(loc), text, _module!.TextEncoding, _module.Text) is { } changed)
+            if (FieldEdit.WithText(loc, JournalLanguage() ?? FieldEdit.FirstLanguage(loc), text, _module!.TextEncoding, _module.Text) is { } changed)
                 parts.Add(new SetFieldCommand(row.Node, field, GffType.LocString, changed, label));
             if (quest)
             {
@@ -402,9 +421,9 @@ public partial class EditorScreen
                     byte[] now = TextCodec.Encode(tag, _module.TextEncoding);
                     parts.Add(new SetFieldCommand(row.Node, "Tag", GffType.String, now, label));
                     // The conversation lines that call the quest by its old tag follow.
-                    var follow = JournalEdit.Retag(_module, row.Node.GetRaw("Tag") ?? [], now, label);
+                    var follow = JournalEdit.Retag(_module, row.Node.GetRaw("Tag") ?? [], now, label, script => _drafts.ContainsKey(script));
                     parts.AddRange(follow.Commands);
-                    retagged = (follow.Lines, follow.Dialogs);
+                    retagged = (follow.Lines, follow.Dialogs, follow.Scripts, follow.Skipped);
                 }
                 uint priority = (uint)Math.Max(_journalPriority.Selected, 0);
                 if (priority != row.Node.GetUInt("Priority", uint.MaxValue)) parts.Add(new SetFieldCommand(row.Node, "Priority", GffType.Dword, priority, label));
@@ -420,7 +439,19 @@ public partial class EditorScreen
                     _status.Text = F("Another entry of this quest already has the number {0}.", id);
                     return;
                 }
-                if (id != row.Node.GetUInt("ID", uint.MaxValue)) parts.Add(new SetFieldCommand(row.Node, "ID", GffType.Dword, id, label));
+                uint was = row.Node.GetUInt("ID", uint.MaxValue);
+                if (id != was)
+                {
+                    parts.Add(new SetFieldCommand(row.Node, "ID", GffType.Dword, id, label));
+                    // Conversation lines and scripts that set the quest to the old number follow.
+                    byte[] questTag = _journalDoc.Root.GetList(JournalEdit.Quests)[row.Quest].GetRaw("Tag") ?? [];
+                    if (was != uint.MaxValue)
+                    {
+                        var follow = JournalEdit.Renumber(_module, questTag, was, id, script => _drafts.ContainsKey(script), label);
+                        parts.AddRange(follow.Commands);
+                        renumbered = (follow.Lines, follow.Dialogs, follow.Scripts, follow.Skipped);
+                    }
+                }
                 uint end = _journalEnd.ButtonPressed ? 1u : 0u;
                 if (end != row.Node.GetUInt("End", uint.MaxValue)) parts.Add(new SetFieldCommand(row.Node, "End", GffType.Word, end, label));
             }
@@ -432,9 +463,25 @@ public partial class EditorScreen
         }
         if (parts.Count == 0) { _status.Text = T("Nothing to apply: the journal already holds this."); return; }
         _history.Do(new CompositeCommand(label + "\tmodule.jrl", parts));
-        _status.Text = retagged is { } r
-            ? F("Quest changed; {0} conversation lines in {1} conversations follow the new tag. Scripts that name the old one are not changed: look for it with \"In all scripts\". Not saved yet.", r.Lines, r.Dialogs)
-            : T(quest ? "Quest changed. Not saved yet." : "Entry changed. Not saved yet.");
+        if (retagged is { } r)
+        {
+            string said = F("Quest changed; {0} conversation lines in {1} conversations and {2} scripts follow the new tag.", r.Lines, r.Dialogs, r.Scripts.Count);
+            if (r.Scripts.Count > 0) said += " " + T("Build the module to compile the scripts again.");
+            if (r.Skipped.Count > 0) said += " " + F("Not changed, being typed or not writable: {0}.", string.Join(", ", r.Skipped));
+            _status.Text = said + " " + T("Not saved yet.");
+            GD.Print($"[editor] retag: {r.Lines} lines, {r.Dialogs} dialogs, scripts {string.Join(",", r.Scripts)}");
+            return;
+        }
+        if (renumbered is { } n)
+        {
+            string said = F("Entry changed; {0} conversation lines in {1} conversations and {2} scripts follow the new number.", n.Lines, n.Dialogs, n.Scripts.Count);
+            if (n.Scripts.Count > 0) said += " " + T("Build the module to compile the scripts again.");
+            if (n.Skipped.Count > 0) said += " " + F("Not changed, being typed or not writable: {0}.", string.Join(", ", n.Skipped));
+            _status.Text = said + " " + T("Not saved yet.");
+            GD.Print($"[editor] renumber: {n.Lines} lines, {n.Dialogs} dialogs, scripts {string.Join(",", n.Scripts)}");
+            return;
+        }
+        _status.Text = T(quest ? "Quest changed. Not saved yet." : "Entry changed. Not saved yet.");
     }
 
     // ---- where a quest is called ----
@@ -530,6 +577,8 @@ public partial class EditorScreen
         return $"{_questUses.Count} listed: " + string.Join(" | ", Enumerable.Range(0, Math.Min(_journalUses.ItemCount, 6)).Select(i => _journalUses.GetItemText(i)));
     }
     public bool DevGoToQuestUse(int at) { if (at >= _questUses.Count) return false; GoToQuestUse(at); return true; }
+    public void DevJournalLanguage(int at) { _journalLanguage.Selected = at; JournalChosen(); }
+    public string DevJournalText => _journalText.Text;
     public void DevAddQuest() => AddQuest();
     public void DevAddJournalEntry() => AddJournalEntry();
     public void DevDeleteJournalRow() => DeleteJournalRow();

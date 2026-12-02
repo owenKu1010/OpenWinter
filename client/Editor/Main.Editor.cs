@@ -113,6 +113,10 @@ public partial class Main
         if (_args.ContainsKey("editor-hold")) await CaptureEditorHold(dir, editor);
         if (_args.ContainsKey("editor-place")) await CaptureEditorPlace(dir, editor);
         if (_args.ContainsKey("editor-more")) await CaptureEditorMore(dir, editor);
+        if (_args.ContainsKey("editor-twenty")) await CaptureEditorTwenty(dir, editor);
+        if (_args.ContainsKey("editor-twentyone")) await CaptureEditorTwentyOne(dir, editor);
+        if (_args.ContainsKey("editor-twentytwo")) await CaptureEditorTwentyTwo(dir, editor);
+        if (_args.TryGetValue("editor-imports", out var importFile)) await CaptureEditorImports(dir, editor, importFile);
 
         if (_args.ContainsKey("editor-save"))
         {
@@ -137,7 +141,7 @@ public partial class Main
                 await Shot(dir, "editor_5b_saved_again");
             }
             if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs")
-                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more"))
+                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more") && !_args.ContainsKey("editor-twenty") && !_args.ContainsKey("editor-twentyone") && !_args.ContainsKey("editor-twentytwo") && !_args.ContainsKey("editor-imports"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
@@ -453,18 +457,52 @@ public partial class Main
 
     // The game starts by loading the scene anew, as leaving a game does; these outlive that.
     static string? _playModule, _editAfterPlay, _playCapture, _areaAfterPlay;
+    // The editor set aside while the game runs: out of the tree, so it neither draws nor
+    // runs, and it comes back with its area, camera, panels and Undo history.
+    static EditorScreen? _parkedEditor;
+    static EditorStage? _parkedStage;
 
-    /// <summary>Leaves the editor and starts the game on the module; leaving the game opens the editor on it again.</summary>
+    /// <summary>Sets the editor aside and starts the game on the module; leaving the game brings the editor back.</summary>
     void PlayFromEditor(string playPath, string modulePath)
     {
         _playModule = playPath;
         _editAfterPlay = modulePath;
         _areaAfterPlay = _editor?.ShownArea;
-        _editor?.QueueFree();
-        _editorStage?.QueueFree();
+        if (_editor != null && _editorStage != null)
+        {
+            _editor.GetParent()?.RemoveChild(_editor);
+            _editorStage.GetParent()?.RemoveChild(_editorStage);
+            _parkedEditor = _editor;
+            _parkedStage = _editorStage;
+        }
         _editor = null;
         _editorStage = null;
         GetTree().ReloadCurrentScene();
+    }
+
+    /// <summary>The editor set aside for a test play, put back; false when there is none for this module.</summary>
+    bool UnparkEditor(string module)
+    {
+        var editor = _parkedEditor;
+        var stage = _parkedStage;
+        _parkedEditor = null;
+        _parkedStage = null;
+        if (editor == null || stage == null || !IsInstanceValid(editor) || !IsInstanceValid(stage)
+            || !string.Equals(editor.ModulePath, Path.GetFullPath(module), StringComparison.OrdinalIgnoreCase))
+        {
+            if (editor != null && IsInstanceValid(editor)) editor.Free();
+            if (stage != null && IsInstanceValid(stage)) stage.Free();
+            return false;
+        }
+        _editorStage = stage;
+        AddChild(stage);
+        _editor = editor;
+        editor.Closed = CloseEditor;
+        editor.Play = PlayFromEditor;
+        _frontLayer.AddChild(editor);
+        editor.BackFromPlay();
+        _areaAfterPlay = null;
+        return true;
     }
 
     /// <summary>At the start: a test play asked for by the editor becomes this run's module.</summary>
@@ -486,7 +524,7 @@ public partial class Main
             _toolset = true;
             GetWindow().Title = UI.Kit.UiLanguage.T("OpenWinter module editor");
         }
-        ShowEditor(module);
+        if (!UnparkEditor(module)) ShowEditor(module);
         if (_playCapture is { } dir) { _playCapture = null; _ = CaptureEditorPlayBack(dir); }
         return true;
     }
@@ -514,7 +552,7 @@ public partial class Main
     {
         await Wait(8);
         await Shot(dir, "play_2_back");
-        GD.Print($"[editor] back in the editor: {_editor != null}, module {_editor?.ModulePath}");
+        GD.Print($"[editor] back in the editor: {_editor != null}, module {_editor?.ModulePath}, area {_editor?.ShownArea}, undo {_editor?.DevCanUndo}");
         GetTree().Quit();
     }
 
@@ -632,6 +670,23 @@ public partial class Main
         await Wait(4);
         await Shot(dir, "toolset_1_modules");
         GD.Print($"[editor] toolset: title '{GetWindow().Title}', modules shown {_chooser != null}, editor open {_editor != null}");
+        // --toolset-new name: the New module button, its dialog filled in and confirmed.
+        if (_args.TryGetValue("toolset-new", out var fresh) && _chooser is { } chooser)
+        {
+            AskNewModule(chooser);
+            await Wait(0.5);
+            var dialog = chooser.GetChildren().OfType<ConfirmationDialog>().LastOrDefault();
+            if (dialog?.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().FirstOrDefault() is { } box)
+            {
+                box.Text = fresh;
+                await Shot(dir, "toolset_2_new_module");
+                dialog.EmitSignal(AcceptDialog.SignalName.Confirmed);
+                await Wait(8);
+                await Shot(dir, "toolset_3_new_module_open");
+                GD.Print($"[editor] new module: editor open {_editor != null}, path {_editor?.ModulePath}, unsaved {_editor?.Dirty}");
+            }
+            else GD.Print("[editor] new module: no dialog");
+        }
         GetTree().Quit();
     }
 }

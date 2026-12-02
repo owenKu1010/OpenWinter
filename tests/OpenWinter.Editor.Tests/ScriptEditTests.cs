@@ -252,7 +252,7 @@ public sealed class ScriptEditTests : IDisposable
         string path = Module(("one", DialogEdit.Dlg, Talk("Q_Rats", "q_rats2", "").ToBytes()), ("two", DialogEdit.Dlg, Talk("other").ToBytes()),
             ("s", Nss, A("void main() { AddJournalQuestEntry(\"q_rats\", 1, OBJECT_SELF); }")));
         using var module = ModuleFile.Open(path);
-        var (commands, lines, dialogs) = JournalEdit.Retag(module, A("q_rats"), A("q_mice"), "Change journal");
+        var (commands, lines, dialogs, _, _) = JournalEdit.Retag(module, A("q_rats"), A("q_mice"), "Change journal");
         Assert.Equal((1, 1), (lines, dialogs));
         Assert.Null(module.Opened(module.Archive.Find("two", DialogEdit.Dlg)!)); // never read as a tree
         var stack2 = new CommandStack();

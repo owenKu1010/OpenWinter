@@ -79,6 +79,29 @@ public static class PaletteEdit
         return (doc.Serialize(), (byte)free);
     }
 
+    static GffStruct? CategoryNode(GffDocument doc, byte id) =>
+        All(doc.Root.GetList("MAIN")).FirstOrDefault(n => n.Find("RESREF") == null && Num(n, "ID") is uint v && v == id);
+
+    /// <summary>The palette with category <paramref name="id"/> named anew. Null when it is not there.</summary>
+    public static byte[]? RenameCategory(byte[] palette, byte id, byte[] name)
+    {
+        var doc = GffDocument.Load(palette);
+        if (CategoryNode(doc, id) is not { } node) return null;
+        node.Fields.RemoveAll(f => f.Label == "STRREF");
+        node.Set("NAME", GffType.String, name);
+        return doc.Serialize();
+    }
+
+    /// <summary>The palette without category <paramref name="id"/>. Null when it is not there or still holds anything.</summary>
+    public static byte[]? RemoveCategory(byte[] palette, byte id)
+    {
+        var doc = GffDocument.Load(palette);
+        var main = doc.Root.GetList("MAIN");
+        if (CategoryNode(doc, id) is not { } node || node.GetList("LIST").Count > 0 || !Holds(main, node, out var owner)) return null;
+        owner.Remove(node);
+        return doc.Serialize();
+    }
+
     /// <summary>Puts a blueprint in a category. Null when it is there already.</summary>
     public static IEditCommand? SetCategory(GffStruct blueprint, byte id, string label) =>
         Num(blueprint, PaletteId) is uint now && now == id ? null : new SetFieldCommand(blueprint, PaletteId, GffType.Byte, (uint)id, label);

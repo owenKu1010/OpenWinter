@@ -116,6 +116,8 @@ public static class ModuleTools
     /// A resource the module has already is replaced when <paramref name="replace"/>, else left
     /// as the module has it.
     /// </summary>
+    const ushort Ifo = 2014;
+
     public static ImportPlan Import(ModuleFile module, string path, bool replace, Func<ushort, string> extension, string label)
     {
         using var erf = ErfArchive.Open(path);
@@ -124,7 +126,19 @@ public static class ModuleTools
         foreach (var item in erf.Items)
         {
             string file = item.Name + "." + extension(item.Type);
+            // A module's own description never comes in: the module keeps its own.
+            if (item.Type == Ifo) { kept.Add(file); continue; }
             var data = erf.Read(item);
+            if (item.Type == JournalEdit.Jrl && module.Archive.Find(item.Name, item.Type) is { } journal)
+            {
+                // Journals are joined quest by quest rather than one put in place of the other.
+                var merged = JournalEdit.Merge(module.Gff(journal), GffDocument.Load(data).Root, replace, label);
+                if (merged.Command != null) parts.Add(merged.Command);
+                if (merged.Added > 0) added.Add($"{file} +{merged.Added}");
+                if (merged.Replaced > 0) replaced.Add($"{file} {merged.Replaced}");
+                if (merged.Kept > 0) kept.Add($"{file} {merged.Kept}");
+                continue;
+            }
             if (module.Archive.Find(item.Name, item.Type) != null)
             {
                 if (!replace) { kept.Add(file); continue; }

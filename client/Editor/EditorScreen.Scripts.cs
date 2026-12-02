@@ -120,7 +120,9 @@ public partial class EditorScreen
         var close = Ui.Ghost("Close", HideFind);
         var everywhere = Ui.Ghost("In all scripts", FindEverywhere);
         everywhere.TooltipText = "Lists every line of the module's scripts that has this text; a click on a line of the list goes there.";
-        foreach (var b in new[] { next, everywhere, _replaceOne, _replaceAll, close })
+        var replaceEverywhere = Ui.Ghost("Replace in all scripts", ReplaceEverywhere);
+        replaceEverywhere.TooltipText = "Puts the replacement in place of this text in every script of the module. The scripts changed are open to look over, and are stored and compiled as any script typed in.";
+        foreach (var b in new[] { next, everywhere, _replaceOne, _replaceAll, replaceEverywhere, close })
         {
             b.FocusMode = FocusModeEnum.None;
             b.AddThemeFontSizeOverride("font_size", 13);
@@ -132,6 +134,7 @@ public partial class EditorScreen
         bar.MoveChild(everywhere, 3);
         bar.AddChild(_replaceOne);
         bar.AddChild(_replaceAll);
+        bar.AddChild(replaceEverywhere);
         bar.AddChild(close);
         col.AddChild(bar);
 
@@ -180,11 +183,14 @@ public partial class EditorScreen
     /// <summary>The button under the list of areas that adds a script.</summary>
     Button ScriptTool(Container row) =>
         _newScript = Tool(row, "New script…", NewScript, "Adds a script to the module: one an event runs, one a conversation asks, or a file of functions for other scripts.");
+    Button _scriptWizard = null!;
 
     void RefreshScriptTools()
     {
         bool can = _module != null && !_readOnly && !_saving;
         _newScript.Disabled = !can;
+        _scriptWizard.Disabled = !can;
+        _plotWizard.Disabled = !can;
         _store.Disabled = !can || _script == null;
         _check.Disabled = _module == null || _script == null;
         _deleteScript.Disabled = !can || _script == null;
@@ -458,6 +464,56 @@ public partial class EditorScreen
         ShowFindings(found, true);
         _status.Text = lines == 0 ? F("\"{0}\" is in none of the module's scripts.", find)
             : F("\"{0}\" is on {1} lines of {2} scripts.", find, lines, scripts) + (lines > FindLimit ? " " + F("The first {0} are listed.", FindLimit) : "");
+    }
+
+    /// <summary>
+    /// The replacement put in place of the found text in every script of the module, as the
+    /// scripts' typed text: each changed one is then like a script typed in, to look over, and
+    /// Store or Save compiles and keeps it. Asks first, with how many scripts it changes.
+    /// </summary>
+    void ReplaceEverywhere()
+    {
+        string find = _findText.Text, with = _replaceText.Text;
+        if (_module == null || _readOnly || _saving || find.Length == 0) return;
+        var texts = new List<(ErfItem Item, string Text)>();
+        foreach (var item in _module.Archive.Items.Where(i => i.Type == ScriptEdit.Nss).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            string text;
+            if (_drafts.TryGetValue(item.Name, out var draft)) text = draft.Text;
+            else
+            {
+                try { text = ScriptEdit.Read(_module, _module.Archive.Read(item)).Text; }
+                catch (IOException) { continue; }
+            }
+            if (text.Contains(find, StringComparison.Ordinal)) texts.Add((item, text));
+        }
+        if (texts.Count == 0) { _status.Text = F("\"{0}\" is in none of the module's scripts.", find); return; }
+        int places = texts.Sum(t => CountOf(t.Text, find));
+        _leaving = EditorModal.Show(this, "Replace in all scripts", F("\"{0}\" becomes \"{1}\" in {2} places of {3} scripts: {4}.", find, with, places, texts.Count, string.Join(", ", texts.Take(12).Select(t => t.Item.Name)) + (texts.Count > 12 ? "…" : "")),
+            ("Replace", () =>
+            {
+                foreach (var (item, text) in texts)
+                {
+                    if (!_drafts.TryGetValue(item.Name, out var draft))
+                    {
+                        var source = ScriptEdit.Read(_module, _module.Archive.Read(item));
+                        _drafts[item.Name] = draft = new Draft { Name = item.Name, Stored = source.Text, Text = source.Text, CrLf = source.CrLf, Kind = source.Kind };
+                    }
+                    draft.Text = text.Replace(find, with, StringComparison.Ordinal);
+                    if (draft == _script) LoadScriptText(draft.Text);
+                }
+                RefreshScriptState();
+                RefreshScriptTools();
+                FindEverywhere();
+                _status.Text = F("Replaced in {0} places of {1} scripts. They are typed in, not stored: Store or Save compiles and keeps them.", places, texts.Count);
+                GD.Print($"[editor] replaced everywhere: {places} in {texts.Count}");
+            }), ("Cancel", null));
+        static int CountOf(string text, string find)
+        {
+            int n = 0;
+            for (int at = text.IndexOf(find, StringComparison.Ordinal); at >= 0; at = text.IndexOf(find, at + find.Length, StringComparison.Ordinal)) n++;
+            return n;
+        }
     }
 
     // ---- a script renamed ----
@@ -786,6 +842,7 @@ public partial class EditorScreen
 
     public bool DevOpenScript(string name, int line = 0) => OpenScript(name, line);
     public void DevNewScript() => NewScript();
+    public void DevScriptWizard(bool asks) => ScriptWizardForm(asks);
     public void DevNewScriptKind(int kind) { if (_newScriptKind != null && IsInstanceValid(_newScriptKind)) _newScriptKind.Selected = kind; }
     public string DevScript => _script == null ? "none" : $"{_script.Name} lines {_code.GetLineCount()} dirty {_script.Dirty} caret {_code.GetCaretLine() + 1}";
     public string DevScriptText => _code.Text;

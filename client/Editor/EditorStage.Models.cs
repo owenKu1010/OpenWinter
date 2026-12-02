@@ -61,6 +61,11 @@ public partial class EditorStage
     {
         var s = o.Node;
         if (o.Kind == AreaObjectKind.Item) return new Appearance { Type = Number(s, "BaseItem"), Equipment = { ItemLook(s, 0) } };
+        return CreatureLook(s);
+    }
+
+    Appearance CreatureLook(GffStruct s)
+    {
         var look = new Appearance
         {
             Type = Number(s, "Appearance_Type"), Gender = (byte)Number(s, "Gender"), Phenotype = (byte)Number(s, "Phenotype"),
@@ -74,8 +79,34 @@ public partial class EditorStage
         return look;
     }
 
+    public ClientContent? Content => _content;
+    /// <summary>Where an item is worn, by preference: the chest, the head, the back, then the hands.</summary>
+    static readonly int[] WornSlots = [0x2, 0x1, 0x40, 0x10, 0x20];
+
+    /// <summary>
+    /// The look a sheet shows: a creature as it stands, or an item worn by a plain human, so
+    /// that armour parts, colours and helmets show on a body. Null when there is nothing to
+    /// draw: the game's files are not read, or the item is not worn where it shows.
+    /// </summary>
+    public Appearance? SheetLook(GffStruct s, bool item)
+    {
+        if (_content == null) return null;
+        if (!item) return CreatureLook(s);
+        string slots = _content.Resources.TwoDA("baseitems").Get(Number(s, "BaseItem"), "EquipableSlots");
+        int mask = slots.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && int.TryParse(slots.AsSpan(2), System.Globalization.NumberStyles.HexNumber, null, out int m) ? m : 0;
+        int slot = WornSlots.FirstOrDefault(b => (mask & b) != 0);
+        if (slot == 0) return null;
+        return new Appearance
+        {
+            Type = 6, // human
+            BodyParts = Enumerable.Repeat((ushort)1, CreatureFactory.BodyPartFields.Length).ToArray(),
+            Colors = [2, 2, 0, 0],
+            Equipment = { ItemLook(s, slot) },
+        };
+    }
+
     /// <summary>One number for everything a look is made of: when it changes, the model is built again.</summary>
-    static int Fingerprint(Appearance a)
+    internal static int Fingerprint(Appearance a)
     {
         var hash = new HashCode();
         hash.Add(a.Type); hash.Add(a.Gender); hash.Add(a.Phenotype); hash.Add(a.Tail); hash.Add(a.Wings);

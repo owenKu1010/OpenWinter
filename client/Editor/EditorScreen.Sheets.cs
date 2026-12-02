@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using OpenWinter.Aurora.Resources;
+using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Editor.Browse;
 using OpenWinter.Editor.Commands;
@@ -36,7 +37,9 @@ public partial class EditorScreen
     HFlowContainer _sheetTicks = null!;
     Tree _sheetList = null!;
     Label _sheetKicker = null!, _sheetName = null!, _sheetState = null!;
-    Button _openSheet = null!, _applySheet = null!, _addClass = null!, _classLevel = null!, _addFeat = null!, _skillRank = null!, _addProperty = null!, _removeSheetRow = null!, _wear = null!, _addHeld = null!, _dropped = null!, _addHak = null!, _raiseHak = null!;
+    Button _openSheet = null!, _applySheet = null!, _addClass = null!, _classLevel = null!, _addFeat = null!, _skillRank = null!, _addProperty = null!, _removeSheetRow = null!, _wear = null!, _addHeld = null!, _dropped = null!, _addHak = null!, _raiseHak = null!, _setVariable = null!, _openHeld = null!, _editTlk = null!, _addSpell = null!, _addAbility = null!, _changeProperty = null!;
+    /// <summary>The sheets above the shown one, when it shows an item held by one of them: the nearest last.</summary>
+    readonly Stack<(GffStruct Node, char Kind, string Title, (char, int) At)> _sheetUp = new();
 
     // ---- layout ----
 
@@ -63,8 +66,8 @@ public partial class EditorScreen
         _applySheet = Ui.Primary("Apply", ApplySheet);
         _applySheet.TooltipText = "Puts what the boxes hold into the creature or item, as one change. Enter in a box does the same.";
         Small(_applySheet, head);
-        var back = Ui.Button("Back to the area", HideSheet);
-        back.TooltipText = "Shows the area again.";
+        var back = Ui.Button("Back", SheetBack);
+        back.TooltipText = "Shows the sheet of what holds this item again, or the area.";
         Small(back, head);
 
         _sheetGrid = new GridContainer { Columns = 6 };
@@ -85,7 +88,7 @@ public partial class EditorScreen
         _addFeat.TooltipText = "Gives the creature a feat of feat.2da.";
         _skillRank = Ui.Ghost("Skill ranks…", ChangeSkillRank);
         _skillRank.TooltipText = "The creature's ranks in a skill; 0 takes the skill off the list.";
-        _addProperty = Ui.Ghost("Add property…", AddItemProperty);
+        _addProperty = Ui.Ghost("Add property…", () => AddItemProperty());
         _addProperty.TooltipText = "Insert. Gives the item a property: what it is, what of, and how much.";
         _wear = Ui.Ghost("Wear…", WearItem);
         _wear.TooltipText = "Puts an item in one of the creature's slots, in place of what is there.";
@@ -93,13 +96,25 @@ public partial class EditorScreen
         _addHeld.TooltipText = "Gives the creature an item to carry, or puts one in the placeable.";
         _dropped = Ui.Ghost("Left at death", ToggleDropped);
         _dropped.TooltipText = "Marks the chosen carried item as left behind when the creature dies, or not.";
+        _openHeld = Ui.Ghost("Open item", OpenHeldItem);
+        _openHeld.TooltipText = "Shows the sheet of the chosen worn, carried or held item: its numbers, properties and, for a bag, what is in it.";
         _removeSheetRow = Ui.Ghost("Remove", RemoveSheetRow);
         _removeSheetRow.TooltipText = "Delete. Takes the chosen class, feat, property or item away, or sets the chosen skill to no ranks.";
         _addHak = Ui.Ghost("Add hak…", AddHak);
         _addHak.TooltipText = "Puts a hak at the end of the module's hak list. The editor reads it when the module is opened again.";
         _raiseHak = Ui.Ghost("Move up", RaiseHak);
         _raiseHak.TooltipText = "Moves the chosen hak one place up: the game looks in the haks higher on the list first.";
-        foreach (var b in new[] { _addClass, _classLevel, _addFeat, _skillRank, _addProperty, _wear, _addHeld, _dropped, _addHak, _raiseHak, _removeSheetRow }) Small(b, tools);
+        _setVariable = Ui.Ghost("Variable…", SetVariable);
+        _setVariable.TooltipText = "Gives the object a local variable it starts with (int, float or string), or changes the chosen one. Scripts read it with GetLocalInt, GetLocalFloat and GetLocalString.";
+        _editTlk = Ui.Ghost("Talk table…", EditTalkTable);
+        _editTlk.TooltipText = "Writes texts into the module's own talk table (the custom talk table named above), which the module's fields name by string reference 16777216 and up.";
+        _addSpell = Ui.Ghost("Add spell…", AddSheetSpell);
+        _addSpell.TooltipText = "Gives one of the creature's classes a spell it knows, or one it has ready, at a spell level.";
+        _addAbility = Ui.Ghost("Special ability…", AddSheetAbility);
+        _addAbility.TooltipText = "Gives the creature a spell it casts as a special ability, at a caster level.";
+        _changeProperty = Ui.Ghost("Change property…", () => AddItemProperty(true));
+        _changeProperty.TooltipText = "Puts another property in place of the chosen one, where it stands.";
+        foreach (var b in new[] { _addClass, _classLevel, _addFeat, _skillRank, _addSpell, _addAbility, _addProperty, _changeProperty, _wear, _addHeld, _dropped, _openHeld, _addHak, _raiseHak, _editTlk, _setVariable, _removeSheetRow }) Small(b, tools);
 
         _sheetList = MakeTree(2);
         _sheetList.SetColumnExpandRatio(0, 5);
@@ -112,7 +127,14 @@ public partial class EditorScreen
             if (key.Keycode == Key.Delete) { RemoveSheetRow(); _sheetList.AcceptEvent(); }
             else if (key.Keycode == Key.Insert && _sheetIsItem) { AddItemProperty(); _sheetList.AcceptEvent(); }
         };
-        col.AddChild(_sheetList);
+        var below = Ui.HBox(8);
+        below.SizeFlagsVertical = SizeFlags.ExpandFill;
+        col.AddChild(below);
+        _sheetList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        below.AddChild(_sheetList);
+        _sheetPreview = new CreaturePreview { CustomMinimumSize = new Vector2(220, 0), SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false,
+            TooltipText = "How the creature looks, or how the item looks worn by a plain human. Drag to turn it; the wheel brings it nearer." };
+        below.AddChild(_sheetPreview);
         return panel;
     }
 
@@ -151,7 +173,7 @@ public partial class EditorScreen
     static char SheetKindOf(GffStruct node) => CreatureEdit.IsCreature(node) ? 'c' : ItemEdit.IsItem(node) ? 'i' : FixtureEdit.IsDoor(node) ? 'd' : FixtureEdit.IsPlaceable(node) ? 'p'
         : PlaceEdit.IsModule(node) ? 'm' : PlaceEdit.IsArea(node) ? 'a'
         : MarkerEdit.IsTrigger(node) ? 't' : MarkerEdit.IsSound(node) ? 's' : MarkerEdit.IsWaypoint(node) ? 'w' : ' ';
-    SheetField[] SheetFields => _sheetKind switch { 'c' => CreatureEdit.Fields, 'i' => ItemEdit.Fields, 'd' => FixtureEdit.DoorFields, 'm' => PlaceEdit.ModuleFields,
+    SheetField[] SheetFields => _sheetKind switch { 'c' => CreatureEdit.Fields, 'i' => _sheet is { } item ? ItemEdit.FieldsOf(item) : ItemEdit.Fields, 'd' => FixtureEdit.DoorFields, 'm' => PlaceEdit.ModuleFields,
         't' => MarkerEdit.TriggerFields, 's' => MarkerEdit.SoundFields, 'w' => MarkerEdit.WaypointFields,
         'a' => _sheetSound == null ? PlaceEdit.AreaFields : [.. PlaceEdit.AreaFields, .. PlaceEdit.SoundFields], _ => FixtureEdit.PlaceableFields };
 
@@ -169,12 +191,18 @@ public partial class EditorScreen
         bool open = SheetOpenToChange;
         var (kind, _) = ChosenSheetRow();
         _addClass.Visible = _classLevel.Visible = _addFeat.Visible = _skillRank.Visible = _sheetCreature;
-        _addProperty.Visible = _sheetIsItem;
-        _removeSheetRow.Visible = _sheetList.Visible = _sheetKind is not ('d' or 'a' or 't' or 's' or 'w');
-        _addHak.Visible = _raiseHak.Visible = _sheetKind == 'm';
+        _addProperty.Visible = _changeProperty.Visible = _sheetIsItem;
+        _addSpell.Visible = _addAbility.Visible = _sheetCreature;
+        _addSpell.Disabled = _addAbility.Disabled = !open;
+        _changeProperty.Disabled = !open || kind != 'p';
+        _removeSheetRow.Visible = _sheetList.Visible = true;
+        _addHak.Visible = _raiseHak.Visible = _editTlk.Visible = _sheetKind == 'm';
+        _editTlk.Disabled = !open;
         _wear.Visible = _dropped.Visible = _sheetCreature;
-        _addHeld.Visible = _sheetCreature || _sheetKind == 'p';
-        _applySheet.Disabled = _addClass.Disabled = _addFeat.Disabled = _skillRank.Disabled = _addProperty.Disabled = _wear.Disabled = _addHeld.Disabled = _addHak.Disabled = !open;
+        _addHeld.Visible = _sheetCreature || _sheetKind == 'p' || _sheetIsItem && _sheet != null && IsBag(_sheet);
+        _openHeld.Visible = _sheetCreature || _sheetKind == 'p' || _sheetIsItem;
+        _openHeld.Disabled = !open || kind is not ('e' or 'v');
+        _applySheet.Disabled = _setVariable.Disabled = _addClass.Disabled = _addFeat.Disabled = _skillRank.Disabled = _addProperty.Disabled = _wear.Disabled = _addHeld.Disabled = _addHak.Disabled = !open;
         _raiseHak.Disabled = !open || kind != 'h';
         _dropped.Disabled = !open || kind != 'v';
         _classLevel.Disabled = !open || kind != 'c';
@@ -197,7 +225,9 @@ public partial class EditorScreen
             if (label < 0) label = t.ColumnIndex("Lable"); // as iprp_paramtable.2da spells it
             for (int row = 0; row < t.RowCount; row++)
             {
-                string name = named >= 0 && uint.TryParse(t.Get(row, named), out uint strRef) ? rm.TlkString(strRef) ?? "" : "";
+                string text = named >= 0 ? t.Get(row, named) : "";
+                // A column of talk-table numbers, or of names as they are (portraits.2da BaseResRef).
+                string name = uint.TryParse(text, out uint strRef) ? rm.TlkString(strRef) ?? "" : text == "****" ? "" : text;
                 if (name.Length == 0 && label >= 0) name = t.Get(row, label);
                 if (name.Length > 0) all.Add((row, name.ReplaceLineEndings(" ").Trim()));
             }
@@ -217,6 +247,21 @@ public partial class EditorScreen
         var t = rm.TwoDA(table);
         return t.ColumnIndex(column) < 0 ? "" : t.Get(row, column);
     }) ?? "";
+
+    /// <summary>A cell for the reckoning of hit points, challenge rating and price; "#3" is the fourth column.</summary>
+    string ReckonCell(string table, int row, string column) => table.Length == 0 || row < 0 ? "" : Stage.Read(rm =>
+    {
+        var t = rm.TwoDA(table);
+        if (row >= t.RowCount) return "";
+        if (column.StartsWith('#')) return int.TryParse(column.AsSpan(1), out int n) && n >= 0 && n < t.Columns.Length ? t.Get(row, n) : "";
+        return t.ColumnIndex(column) < 0 || t.IsEmpty(row, column) ? "" : t.Get(row, column);
+    }) ?? "";
+
+    /// <summary>The change, then the hit points, challenge rating or price that follow from it.</summary>
+    IEditCommand Reckoned(IEditCommand change, GffStruct node, IReadOnlyCollection<string>? keep = null) => ReckonCommand.After(change, node, ReckonCell, keep);
+
+    /// <summary>Fields of the sheet a change of which changes what is reckoned.</summary>
+    static readonly HashSet<string> ReckonedFrom = ["Con", "Race", "BaseItem", "AddCost", "StackSize", "ArmorPart_Torso"];
 
     int CellRow(string table, int row, string column) => int.TryParse(Cell(table, row, column), NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : -1;
 
@@ -269,6 +314,7 @@ public partial class EditorScreen
         string title = _shownTitle;
         HideScript();
         HideDialog();
+        _sheetUp.Clear();
         _sheet = target.Node;
         _sheetKind = SheetKindOf(target.Node);
         _sheetPlaced = target.Placed;
@@ -291,6 +337,7 @@ public partial class EditorScreen
     {
         if (_sheetPanel == null || !_sheetPanel.Visible) return;
         _sheetPanel.Visible = false;
+        _sheetUp.Clear();
         _sheet = null;
         _sheetSound = null;
         _sheetItem = null;
@@ -339,6 +386,16 @@ public partial class EditorScreen
                 _sheetBoxes.Add((f, () => row.ToString(CultureInfo.InvariantCulture), was, v => { row = int.Parse(v, CultureInfo.InvariantCulture); Say(); }));
                 continue;
             }
+            if (f.Field.EndsWith("Description", StringComparison.Ordinal))
+            {
+                // A description runs over several lines, as the game shows it.
+                var lines = new TextEdit { Text = was, Editable = open, TooltipText = T(f.Tip), SizeFlagsHorizontal = SizeFlags.ExpandFill, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+                    CustomMinimumSize = new Vector2(96, 96), WrapMode = TextEdit.LineWrappingMode.Boundary };
+                lines.AddThemeFontSizeOverride("font_size", 14);
+                _sheetGrid.AddChild(lines);
+                _sheetBoxes.Add((f, () => lines.Text, was, v => lines.Text = v));
+                continue;
+            }
             var box = new LineEdit { Text = was, Editable = open, TooltipText = T(f.Tip), SizeFlagsHorizontal = SizeFlags.ExpandFill, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
                 CustomMinimumSize = new Vector2(96, 0), MaxLength = f.Kind == SheetKind.ResRef ? 16 : 0 };
             box.AddThemeFontSizeOverride("font_size", 14);
@@ -382,12 +439,21 @@ public partial class EditorScreen
             int skilled = 0;
             foreach (var (row, name) in TableRows("skills"))
                 if (CreatureEdit.Rank(node, row) is > 0 and var rank) { Line(part, 's', row, name, F("{0} ranks", rank)); skilled++; }
+            part = Part("Spells");
+            foreach (var k in SpellEdit.Spells(node))
+                Line(part, 'k', SpellEdit.Code(k), TableName("spells", k.Spell),
+                    TableName("classes", CreatureEdit.ClassOf(classes[k.Class])) + "  ·  " + F("level {0}", k.Level) + "  ·  " + T(k.Memorized ? "ready" : "known"));
+            var abilities = SpellEdit.AbilitiesOf(node);
+            part = Part("Special abilities");
+            for (int i = 0; i < abilities.Count; i++)
+                Line(part, 'a', i, TableName("spells", (int)abilities[i].GetUInt("Spell")), F("caster level {0}", (int)abilities[i].GetUInt("SpellCasterLevel")));
             part = Part("Worn");
             foreach (var e in HoldEdit.WornOf(node)) Line(part, 'e', (int)e.Id, HeldText(e), T(HoldEdit.SlotName(e.Id) is { Length: > 0 } slot ? slot : "(unknown slot)"));
             var carried = HoldEdit.CarriedOf(node);
             part = Part("Carried");
             for (int i = 0; i < carried.Count; i++) Line(part, 'v', i, HeldText(carried[i]), carried[i].GetUInt("Dropable") != 0 ? T("left at death") : "");
-            _sheetState.Text = F("level {0}", classes.Sum(CreatureEdit.LevelOf)) + "  ·  " + F("{0} feats", feats.Count) + "  ·  " + F("{0} skills with ranks", skilled) + "  ·  " + F("{0} items", HoldEdit.WornOf(node).Count + carried.Count);
+            var saves = Reckon.Saves(node, ReckonCell);
+            _sheetState.Text = F("level {0}", classes.Sum(CreatureEdit.LevelOf)) + "  ·  " + F("saves {0}/{1}/{2}", saves.Fortitude, saves.Reflex, saves.Will) + "  ·  " + F("{0} feats", feats.Count) + "  ·  " + F("{0} skills with ranks", skilled) + "  ·  " + F("{0} items", HoldEdit.WornOf(node).Count + carried.Count);
         }
         else if (_sheetKind == 'p')
         {
@@ -408,8 +474,14 @@ public partial class EditorScreen
             _sheetState.Text = F("{0} haks", haks.Count);
         }
         else if (!_sheetIsItem) _sheetState.Text = "";
-        else
+        else if (_sheetIsItem)
         {
+            if (IsBag(node))
+            {
+                var inside = HoldEdit.CarriedOf(node);
+                var bag = Part("Contents");
+                for (int i = 0; i < inside.Count; i++) Line(bag, 'v', i, HeldText(inside[i]), "");
+            }
             var list = ItemEdit.PropertiesOf(node);
             var part = Part("Item properties");
             for (int i = 0; i < list.Count; i++)
@@ -419,14 +491,39 @@ public partial class EditorScreen
             }
             _sheetState.Text = F("{0} properties", list.Count);
         }
+        var vars = VarEdit.Of(node);
+        var varPart = Part("Variables");
+        for (int i = 0; i < vars.Count; i++)
+        {
+            var v = VarEdit.Read(vars[i], _module!.Text);
+            Line(varPart, 'l', i, v.Name, VarEdit.TypeName(v.Type) + "  ·  " + v.Value);
+        }
+        if (vars.Count > 0) _sheetState.Text += (_sheetState.Text.Length > 0 ? "  ·  " : "") + F("{0} variables", vars.Count);
         if (chosen != null)
         {
             chosen.Select(0);
             _sheetList.ScrollToItem(chosen);
         }
         _fillingSheet = false;
+        RefreshSheetPreview();
         RefreshSheetTools();
     }
+
+    CreaturePreview _sheetPreview = null!;
+
+    /// <summary>Shows the creature, or the item worn, beside the sheet; built again only when the look changes.</summary>
+    void RefreshSheetPreview()
+    {
+        var look = _sheet is { } node && (_sheetCreature || _sheetIsItem) ? Stage.SheetLook(node, _sheetIsItem) : null;
+        _sheetPreview.Visible = look != null;
+        if (look == null) return;
+        _sheetPreview.Content ??= Stage.Content;
+        if (_sheetPreview.Shown is { } was && EditorStage.Fingerprint(was) == EditorStage.Fingerprint(look)) return;
+        _sheetPreview.Show(look);
+    }
+
+    /// <summary>For the capture: whether the sheet shows a figure, and of which look.</summary>
+    public string DevSheetPreview => _sheetPreview.Visible && _sheetPreview.Shown is { } a ? $"type {a.Type}, worn {a.Equipment.Count}, torso {(a.Equipment.FirstOrDefault()?.ArmorParts is { Length: > 2 } p ? p[2] : -1)}" : "none";
 
     /// <summary>What a property is and how much, as the game's tables name it.</summary>
     (string What, string More) PropertyText(ItemEdit.Property p)
@@ -474,17 +571,20 @@ public partial class EditorScreen
         if (!SheetOpenToChange || _sheet is not { } node) return;
         var parts = new List<IEditCommand>();
         string label = _sheetKind switch { 'c' => "Change creature", 'i' => "Change item", 'd' => "Change door", 'm' => "Change module", 'a' => "Change area", 't' => "Change trigger", 's' => "Change sound", 'w' => "Change waypoint", _ => "Change placeable" };
+        var typedFields = new List<string>();
         foreach (var (f, typed, was, _) in _sheetBoxes)
         {
             try
             {
-                if (SheetEdit.Change(SheetNode(f), f, typed(), was, _module!.TextEncoding, _module.Text, BlueprintNew.Language(_module), label) is { } change) parts.Add(change);
+                if (SheetEdit.Change(SheetNode(f), f, typed(), was, _module!.TextEncoding, _module.Text, BlueprintNew.Language(_module), label) is { } change) { parts.Add(change); typedFields.Add(f.Field); }
             }
             catch (FieldEditException e) { _status.Text = T(f.Label) + ": " + F(e.Format, e.Args); return; }
             catch (EncoderFallbackException) { _status.Text = T(f.Label) + ": " + F("{0} cannot hold this text.", EncodingName(_module!.TextEncoding)); return; }
         }
         if (parts.Count == 0) { _status.Text = T("Nothing to apply: the sheet already holds this."); return; }
-        _history.Do(new CompositeCommand(label, parts));
+        IEditCommand whole = new CompositeCommand(label, parts);
+        if ((_sheetCreature || _sheetIsItem) && typedFields.Any(ReckonedFrom.Contains)) whole = Reckoned(whole, node, typedFields);
+        _history.Do(whole);
         if (_sheetKind == 'a') RebuildIndex(); // the list of areas shows the new name
         _status.Text = F(_sheetKind switch { 'c' => "Creature changed: {0} fields. Not saved yet.", 'i' => "Item changed: {0} fields. Not saved yet.", 'd' => "Door changed: {0} fields. Not saved yet.",
             'm' => "Module changed: {0} fields. Not saved yet.", 'a' => "Area changed: {0} fields. Not saved yet.",
@@ -506,8 +606,8 @@ public partial class EditorScreen
             if (cls.Row < 0) return T("Choose one from the list.");
             if (CreatureEdit.AddClass(creature, cls.Row, (int)level.Value, "Add class") is not { } command) return T("The creature has levels of this class already.");
             _sheetAt = ('c', CreatureEdit.ClassesOf(creature).Count);
-            _history.Do(command);
-            _status.Text = F("{0} added. Not saved yet.", TableName("classes", cls.Row));
+            int given = DoWithFeats(command, creature);
+            _status.Text = F("{0} added. Not saved yet.", TableName("classes", cls.Row)) + Given(given);
             return null;
         };
     }
@@ -526,10 +626,47 @@ public partial class EditorScreen
             if (!SheetStill(creature) || now < 0) return T("The sheet is no longer shown.");
             if (CreatureEdit.SetLevel(creature, now, (int)level.Value, "Change class level") is not { } command) return null;
             _sheetAt = ('c', now);
-            _history.Do(command);
-            _status.Text = F("Level {0} now. Not saved yet.", (int)level.Value);
+            int given = DoWithFeats(command, creature);
+            _status.Text = F("Level {0} now. Not saved yet.", (int)level.Value) + Given(given);
             return null;
         };
+    }
+
+    /// <summary>
+    /// A change of classes as one step with what follows from it: the feats the new levels
+    /// give by themselves, then hit points and challenge rating. The number of feats given.
+    /// </summary>
+    int DoWithFeats(IEditCommand command, GffStruct creature)
+    {
+        command.Do();
+        var feats = Reckon.GrantedFeats(creature, ReckonCell);
+        command.Undo();
+        var parts = new List<IEditCommand> { command };
+        // Each feat is added after the ones before it, so the list grows one entry at a time.
+        var adding = new FeatsAdded(creature, feats, command.Label);
+        if (feats.Count > 0) parts.Add(adding);
+        _history.Do(Reckoned(new CompositeCommand(command.Label, parts), creature));
+        return feats.Count;
+    }
+
+    string Given(int feats) => feats > 0 ? " " + F("{0} feats the class levels give were added.", feats) : "";
+
+    /// <summary>Adds feats to a creature, and takes the same ones away on Undo.</summary>
+    sealed class FeatsAdded(GffStruct creature, List<int> feats, string label) : IEditCommand
+    {
+        readonly List<IEditCommand> _done = [];
+        public string Label => label;
+        public void Do()
+        {
+            _done.Clear();
+            foreach (int feat in feats)
+                if (CreatureEdit.AddFeat(creature, feat, label) is { } add) { add.Do(); _done.Add(add); }
+        }
+        public void Undo()
+        {
+            for (int i = _done.Count - 1; i >= 0; i--) _done[i].Undo();
+            _done.Clear();
+        }
     }
 
     void AddSheetFeat()
@@ -546,6 +683,48 @@ public partial class EditorScreen
             _sheetAt = ('f', CreatureEdit.FeatsOf(creature).Count);
             _history.Do(command);
             _status.Text = F("{0} added. Not saved yet.", TableName("feat", feat.Row, "FEAT"));
+            return null;
+        };
+    }
+
+    void AddSheetSpell()
+    {
+        if (!SheetOpenToChange || !_sheetCreature || _sheet is not { } creature) return;
+        var form = _form = EditorForm.Show(this, "Add spell", "Add");
+        var cls = form.Row("Class", new OptionButton { AutoTranslateMode = AutoTranslateModeEnum.Disabled });
+        var classes = CreatureEdit.ClassesOf(creature);
+        for (int i = 0; i < classes.Count; i++) cls.AddItem(TableName("classes", CreatureEdit.ClassOf(classes[i])), i);
+        var level = form.Number("Spell level", 0, 9, 1);
+        var ready = form.Row("List", new CheckBox { Text = T("Ready (memorized), not only known"), FocusMode = FocusModeEnum.None });
+        var spell = ChoiceList(form, "Spell", TableRows("spells"), () => { }, -1, 260);
+        form.Note(T("Type part of a spell's name, then choose it."));
+        form.Accept = () =>
+        {
+            if (!SheetStill(creature)) return T("The sheet is no longer shown.");
+            if (spell.Row < 0) return T("Choose one from the list.");
+            if (SpellEdit.AddSpell(creature, Math.Max(cls.Selected, 0), (int)level.Value, spell.Row, ready.ButtonPressed, 0, "Add spell") is not { } command)
+                return T("The class knows this spell at this level already.");
+            _history.Do(command);
+            _status.Text = F("{0} added. Not saved yet.", TableName("spells", spell.Row));
+            return null;
+        };
+    }
+
+    void AddSheetAbility()
+    {
+        if (!SheetOpenToChange || !_sheetCreature || _sheet is not { } creature) return;
+        var form = _form = EditorForm.Show(this, "Special ability", "Add");
+        var spell = ChoiceList(form, "Spell", TableRows("spells"), () => { }, -1, 260);
+        var level = form.Number("Caster level", 1, 60, Math.Max(1, CreatureEdit.ClassesOf(creature).Sum(CreatureEdit.LevelOf)));
+        form.Note(T("The creature casts it as if it were a caster of this level, once for each time it is in the list."));
+        form.Accept = () =>
+        {
+            if (!SheetStill(creature)) return T("The sheet is no longer shown.");
+            if (spell.Row < 0) return T("Choose one from the list.");
+            if (SpellEdit.AddAbility(creature, spell.Row, (int)level.Value, "Add special ability") is not { } command) return null;
+            _sheetAt = ('a', SpellEdit.AbilitiesOf(creature).Count);
+            _history.Do(command);
+            _status.Text = F("{0} added. Not saved yet.", TableName("spells", spell.Row));
             return null;
         };
     }
@@ -572,10 +751,13 @@ public partial class EditorScreen
         };
     }
 
-    void AddItemProperty()
+    void AddItemProperty(bool change = false)
     {
         if (!SheetOpenToChange || !_sheetIsItem || _sheet is not { } item) return;
-        var form = _form = EditorForm.Show(this, "Add property", "Add");
+        var (rowKind, rowAt) = ChosenSheetRow();
+        if (change && (rowKind != 'p' || rowAt >= ItemEdit.PropertiesOf(item).Count)) return;
+        var had = change ? ItemEdit.Read(ItemEdit.PropertiesOf(item)[rowAt]) : (ItemEdit.Property?)null;
+        var form = _form = EditorForm.Show(this, change ? "Change property" : "Add property", change ? "Apply" : "Add");
         Chooser type = null!, sub = null!;
         OptionButton cost = null!, param = null!;
         string subTable = "", costTable = "", paramTable = "";
@@ -602,7 +784,8 @@ public partial class EditorScreen
         }
         ItemEdit.Property Chosen() => new(type.Row, subTable.Length > 0 ? Math.Max(sub.Row, 0) : 0, costIndex,
             cost.ItemCount > 0 ? cost.GetItemId(cost.Selected) : 0, paramIndex, param.ItemCount > 0 ? param.GetItemId(param.Selected) : 0);
-        type = ChoiceList(form, "Property", TableRows("itempropdef"), () =>
+        int baseItem = (int)item.GetUInt("BaseItem");
+        type = ChoiceList(form, "Property", TableRows("itempropdef").Where(r => Reckon.PropertyFits(baseItem, r.Row, ReckonCell)).ToList(), () =>
         {
             subTable = Cell("itempropdef", type.Row, "SubTypeResRef");
             sub.Set(TableRows(subTable));
@@ -612,7 +795,7 @@ public partial class EditorScreen
             FillOptions(cost, costTable.Equals("iprp_base1", StringComparison.OrdinalIgnoreCase) ? "" : costTable);
             ParamOf(CellRow("itempropdef", type.Row, "Param1ResRef"));
             Say();
-        }, -1, 130);
+        }, had?.Type ?? -1, 130);
         sub = ChoiceList(form, "Of", [], () =>
         {
             if (CellRow(subTable, sub.Row, "Param1ResRef") is >= 0 and var own) ParamOf(own); // a subtype with a parameter table of its own
@@ -622,6 +805,19 @@ public partial class EditorScreen
         param = form.Row("With", new OptionButton { AutoTranslateMode = AutoTranslateModeEnum.Disabled, Disabled = true });
         cost.ItemSelected += _ => Say();
         param.ItemSelected += _ => Say();
+        if (had is { } was)
+        {
+            // The form opens on the property as it is: its kind, what of, how much and with what.
+            subTable = Cell("itempropdef", was.Type, "SubTypeResRef");
+            sub.Set(TableRows(subTable));
+            sub.Row = subTable.Length > 0 ? was.Subtype : -1;
+            costIndex = was.CostTable;
+            costTable = was.CostTable == 255 ? "" : Cell("iprp_costtable", was.CostTable, "Name");
+            FillOptions(cost, costTable.Equals("iprp_base1", StringComparison.OrdinalIgnoreCase) ? "" : costTable);
+            if (cost.GetItemIndex(was.CostValue) is >= 0 and var c) cost.Selected = c;
+            ParamOf(was.Param == 255 ? -1 : was.Param);
+            if (param.GetItemIndex(was.ParamValue) is >= 0 and var pv) param.Selected = pv;
+        }
         Say();
         form.Accept = () =>
         {
@@ -629,10 +825,46 @@ public partial class EditorScreen
             if (type.Row < 0) return T("Choose what the property is.");
             if (subTable.Length > 0 && sub.Row < 0) return T("Choose what the property is of, in the second list.");
             var p = Chosen();
+            if (change)
+            {
+                if (SpellEdit.ChangeProperty(item, rowAt, p, "Change property") is not { } changed) return null;
+                _sheetAt = ('p', rowAt);
+                _history.Do(Reckoned(changed, item));
+                _status.Text = F("{0} put in place. Not saved yet.", PropertyText(p).What);
+                return null;
+            }
             if (ItemEdit.Add(item, p, "Add property") is not { } command) return T("The item has this very property already.");
             _sheetAt = ('p', ItemEdit.PropertiesOf(item).Count);
-            _history.Do(command);
+            _history.Do(Reckoned(command, item));
             _status.Text = F("{0} added. Not saved yet.", PropertyText(p).What);
+            return null;
+        };
+    }
+
+    /// <summary>A local variable to add, or the chosen one to change.</summary>
+    void SetVariable()
+    {
+        if (!SheetOpenToChange || _sheet is not { } node) return;
+        var (kind, at) = ChosenSheetRow();
+        var had = kind == 'l' && at < VarEdit.Of(node).Count ? VarEdit.Read(VarEdit.Of(node)[at], _module!.Text) : (VarEdit.Variable?)null;
+        var form = _form = EditorForm.Show(this, had == null ? "Add variable" : "Change variable", "Apply");
+        var name = form.Row("Name", new LineEdit { Text = had?.Name ?? "", AutoTranslateMode = AutoTranslateModeEnum.Disabled });
+        var type = form.Row("Type", new OptionButton());
+        foreach (var t in new[] { VarEdit.Int, VarEdit.Float, VarEdit.String }) type.AddItem(VarEdit.TypeName(t), t);
+        type.Selected = had is { Type: >= 1 and <= 3 } h ? h.Type - 1 : 0;
+        var value = form.Row("Value", new LineEdit { Text = had is { Type: >= 1 and <= 3 } k ? k.Value : "", AutoTranslateMode = AutoTranslateModeEnum.Disabled });
+        form.Note(T("A variable of the same name is put in place of."));
+        form.Accept = () =>
+        {
+            if (!SheetStill(node)) return T("The sheet is no longer shown.");
+            IEditCommand command;
+            try { command = VarEdit.Set(node, name.Text, type.GetItemId(type.Selected), value.Text, t => TextCodec.Encode(t, _module!.TextEncoding), _module!.Text, "Set variable"); }
+            catch (FieldEditException e) { return F(e.Format, e.Args); }
+            catch (EncoderFallbackException) { return F("{0} cannot hold this text.", EncodingName(_module!.TextEncoding)); }
+            _history.Do(command);
+            _sheetAt = ('l', VarEdit.IndexOf(node, name.Text.Trim(), _module.Text));
+            SyncSheet();
+            _status.Text = F("Variable {0} set. Not saved yet.", name.Text.Trim());
             return null;
         };
     }
@@ -650,11 +882,14 @@ public partial class EditorScreen
             'e' => HoldEdit.TakeOff(node, (uint)at, "Take off item"),
             'v' => HoldEdit.Remove(node, at, "Remove item"),
             'h' => ModuleTools.RemoveHak(node, at, "Remove hak"),
+            'l' => VarEdit.Remove(node, at, "Remove variable"),
+            'k' => SpellEdit.RemoveSpell(node, at, "Remove spell"),
+            'a' => SpellEdit.RemoveAbility(node, at, "Remove special ability"),
             _ => null,
         };
         if (command == null) return;
-        _history.Do(command);
-        _status.Text = T(kind switch { 'c' => "Class taken away. Not saved yet.", 'f' => "Feat taken away. Not saved yet.", 's' => "Skill set to no ranks. Not saved yet.", 'e' or 'v' => "Item taken away. Not saved yet.", 'h' => "Hak taken off the list. Not saved yet.", _ => "Property taken away. Not saved yet." });
+        _history.Do(kind is 'c' or 'p' ? Reckoned(command, node) : command);
+        _status.Text = T(kind switch { 'c' => "Class taken away. Not saved yet.", 'f' => "Feat taken away. Not saved yet.", 's' => "Skill set to no ranks. Not saved yet.", 'e' or 'v' => "Item taken away. Not saved yet.", 'h' => "Hak taken off the list. Not saved yet.", 'l' => "Variable taken away. Not saved yet.", 'k' => "Spell taken away. Not saved yet.", 'a' => "Special ability taken away. Not saved yet.", _ => "Property taken away. Not saved yet." });
     }
 
     // ---- what is worn, carried and held ----
@@ -716,17 +951,21 @@ public partial class EditorScreen
         }, (entry, name) =>
         {
             uint to = HoldEdit.Slots[Math.Max(slot.Selected, 0)].Slot;
+            int baseItem = ItemBlueprint(Encoding.Latin1.GetString(HoldEdit.ResRefOf(entry)), out var root) != null && root != null ? (int)root.GetUInt("BaseItem") : -1;
+            if (baseItem >= 0 && !SpellEdit.FitsSlot(baseItem, to, ReckonCell)) return F("{0} cannot go in the slot {1}.", name, T(HoldEdit.SlotName(to)));
             if (HoldEdit.Wear(creature, to, entry, "Wear item") is not { } command) return T("There is no such slot.");
             _sheetAt = ('e', (int)to);
             _history.Do(command);
             _status.Text = F("{0} put in the slot {1}. Not saved yet.", name, T(HoldEdit.SlotName(to)));
+            if (baseItem >= 0 && SpellEdit.LackingFeats(creature, baseItem, ReckonCell) is { Count: > 0 } lack)
+                _status.Text += " " + F("The creature lacks the feat to use it well: {0}.", string.Join(" / ", lack.Select(f => TableName("feat", f, "FEAT"))));
             return null;
         });
     }
 
     void AddHeldItem()
     {
-        if (!SheetOpenToChange || !(_sheetCreature || _sheetKind == 'p') || _sheet is not { } holder) return;
+        if (!SheetOpenToChange || !(_sheetCreature || _sheetKind == 'p' || _sheetIsItem && IsBag(_sheet!)) || _sheet is not { } holder) return;
         CheckBox? dropped = null;
         bool creature = _sheetCreature;
         AskHeldItem("Add item", false, form =>
@@ -735,8 +974,9 @@ public partial class EditorScreen
         }, (entry, name) =>
         {
             _sheetAt = ('v', HoldEdit.CarriedOf(holder).Count);
+            bool closed = FixtureEdit.IsPlaceable(holder) && holder.GetUInt("HasInventory") == 0;
             _history.Do(HoldEdit.Add(holder, entry, dropped?.ButtonPressed, "Add item"));
-            _status.Text = F("{0} added. Not saved yet.", name);
+            _status.Text = F("{0} added. Not saved yet.", name) + (closed ? " " + T("Holds items is ticked, so the placeable opens as a container.") : "");
             return null;
         });
     }
@@ -751,14 +991,69 @@ public partial class EditorScreen
         _status.Text = T(on ? "The item is left behind at death. Not saved yet." : "The item is not left behind at death. Not saved yet.");
     }
 
+    /// <summary>A bag: an item of a kind that holds others (baseitems.2da Container), or one that holds some.</summary>
+    bool IsBag(GffStruct item) => HoldEdit.CarriedOf(item).Count > 0 || ReckonCell("baseitems", (int)item.GetUInt("BaseItem"), "Container") == "1";
+
+    /// <summary>
+    /// Shows the sheet of the chosen worn, carried or held item. An item kept whole (in a placed
+    /// object) is shown where it is, and Back returns to its holder; one named by blueprint
+    /// shows the module's blueprint.
+    /// </summary>
+    void OpenHeldItem()
+    {
+        var (kind, at) = ChosenSheetRow();
+        if (_module == null || !SheetOpenToChange || _sheet is not { } holder || kind is not ('e' or 'v')) return;
+        var entry = kind == 'e' ? HoldEdit.WornOf(holder).FirstOrDefault(e => e.Id == (uint)at) : at < HoldEdit.CarriedOf(holder).Count ? HoldEdit.CarriedOf(holder)[at] : null;
+        if (entry == null) return;
+        if (ItemEdit.IsItem(entry))
+        {
+            _sheetUp.Push((holder, _sheetKind, _sheetName.Text, (kind, at)));
+            _sheet = entry;
+            _sheetKind = 'i';
+            _sheetKicker.Text = "ITEM";
+            _sheetName.Text = HeldText(entry);
+            _sheetAt = (' ', -1);
+            FillSheet();
+            _status.Text = T("The item's sheet: Back shows what holds it again.");
+            return;
+        }
+        string resRef = Encoding.Latin1.GetString(HoldEdit.ResRefOf(entry));
+        if (_module.Archive.Find(resRef, Uti) is not { } file) { _status.Text = F("{0} is an item blueprint of the game: open a copy of it in the module to change it.", resRef); return; }
+        HideSheet();
+        ShowResource(file, resRef + ".uti");
+        OpenSheet();
+    }
+
+    /// <summary>Back: the holder's sheet when an item it holds is shown, else the area.</summary>
+    void SheetBack()
+    {
+        if (_sheetUp.Count == 0 || !_sheetPanel.Visible) { HideSheet(); return; }
+        var (node, kind, title, at) = _sheetUp.Pop();
+        _sheet = node;
+        _sheetKind = kind;
+        _sheetKicker.Text = kind switch { 'c' => "CREATURE", 'i' => "ITEM", _ => "PLACEABLE" };
+        _sheetName.Text = title;
+        _sheetAt = at;
+        FillSheet();
+    }
+
+    static bool Holds(GffStruct holder, GffStruct item) =>
+        HoldEdit.WornOf(holder).Any(e => ReferenceEquals(e, item)) || HoldEdit.CarriedOf(holder).Any(e => ReferenceEquals(e, item));
+
     // ---- after a change of the history ----
 
     /// <summary>The creature or item may hold other things now, or be gone: the sheet is built anew.</summary>
     void SyncSheet()
     {
         if (_module == null || !_sheetPanel.Visible || _sheet == null) { RefreshSheetTools(); return; }
-        bool there = _sheetPlaced ? _selectedObject != null && ReferenceEquals(_selectedObject.Node, _sheet)
-            : _sheetItem != null && _module.Archive.Items.Contains(_sheetItem) && _module.Opened(_sheetItem) is { } doc && ReferenceEquals(doc.Root, _sheet);
+        var top = _sheetUp.Count > 0 ? _sheetUp.Last().Node : _sheet;
+        bool there = _sheetPlaced ? _selectedObject != null && ReferenceEquals(_selectedObject.Node, top)
+            : _sheetItem != null && _module.Archive.Items.Contains(_sheetItem) && _module.Opened(_sheetItem) is { } doc && ReferenceEquals(doc.Root, top);
+        if (there && _sheetUp.Count > 0)
+        {
+            var chain = _sheetUp.Reverse().Select(u => u.Node).Append(_sheet).ToList();
+            for (int i = 0; i + 1 < chain.Count && there; i++) there = Holds(chain[i], chain[i + 1]);
+        }
         if (!there) { HideSheet(); return; }
         FillSheet();
     }
@@ -781,6 +1076,9 @@ public partial class EditorScreen
     public string DevPropertyFields => _sheet == null || ItemEdit.PropertiesOf(_sheet).LastOrDefault() is not { } last ? "none"
         : last.Id + ": " + string.Join(" ", last.Fields.Select(f => f.Label + ":" + f.Type + "=" + f.Value));
     public void DevHideSheet() => HideSheet();
+    /// <summary>Development: a field of the shown sheet's struct as it stands, a float shown as one.</summary>
+    public string DevFieldValue(string field) => _sheet?.Find(field) is not { } f ? "-"
+        : f.Type == GffType.Float && f.Value is uint bits ? BitConverter.UInt32BitsToSingle(bits).ToString(CultureInfo.InvariantCulture) : f.Value.ToString() ?? "";
     public string DevSheet => !_sheetPanel.Visible || _sheet == null ? "hidden"
         : $"{_sheetKicker.Text} {_sheetName.Text}; {_sheetState.Text}; " + string.Join(" ", _sheetBoxes.Select(b => b.Field.Field + "=" + b.Typed()));
     public string DevSheetRows => string.Join(" | ", _sheetRows.Values.Select(r => r.Kind + r.Index.ToString(CultureInfo.InvariantCulture))) + " :: "
@@ -811,12 +1109,18 @@ public partial class EditorScreen
             case "feat": AddSheetFeat(); break;
             case "skill": ChangeSkillRank(); break;
             case "property": AddItemProperty(); break;
+            case "change property": AddItemProperty(true); break;
+            case "spell": AddSheetSpell(); break;
+            case "ability": AddSheetAbility(); break;
             case "remove": RemoveSheetRow(); break;
             case "wear": WearItem(); break;
             case "hold": AddHeldItem(); break;
             case "dropped": ToggleDropped(); break;
             case "hak": AddHak(); break;
             case "raise": RaiseHak(); break;
+            case "open": OpenHeldItem(); break;
+            case "back": SheetBack(); break;
+            case "variable": SetVariable(); break;
         }
     }
 }

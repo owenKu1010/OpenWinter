@@ -3403,3 +3403,318 @@ Brings every resource of an .erf (or .hak, or .mod) file into this module, as on
 Moves the chosen hak one place up: the game looks in the haks higher on the list first.	把选中的 hak 上移一位：游戏会先找清单上面的 hak。
 Puts a hak at the end of the module's hak list. The editor reads it when the module is opened again.	把一个 hak 加到模组 hak 清单的最后。重新打开模组时编辑器才会读取它。
 {0} other resources name {1}: {2}. They will name a blueprint the module no longer has, unless the game has one of that name. Delete it all the same? Undo brings it back.	有 {0} 个其他资源用到 {1}：{2}。删除后它们指向的蓝图模组里就没有了，除非游戏里有同名的。仍要删除吗？撤销可以恢复。
+
+# ---- 工具集 第 20 階段 ----
+A variable needs a name.	变量要有名字。
+A variable of the same name is put in place of.	同名的变量会被取代。
+Add variable	添加变量
+Another name for the chosen cell's column.	给选中格子所在的列换个名字。
+Build module	构建模块
+Build the module to compile the scripts again.	请构建模块，重新编译这些脚本。
+Category {0} deleted. Not saved yet.	分类 {0} 已删除。尚未保存。
+Category {0} is now {1}. Not saved yet.	分类 {0} 已改名为 {1}。尚未保存。
+Change class level	修改职业等级
+Change item	修改物品
+Change skill ranks	修改技能级数
+Change variable	修改变量
+Column {0} is now {1}. Not saved yet.	列 {0} 已改名为 {1}。尚未保存。
+Column {0} removed. Not saved yet.	列 {0} 已移除。尚未保存。
+Conversations and the journal	对话与日志
+Day ambient light	白天环境光
+Day fog colour	白天雾色
+Day sunlight	阳光
+Delete category	删除分类
+Delete the category	删除这个分类
+Do	操作
+Entry changed; {0} conversation lines in {1} conversations and {2} scripts follow the new number.	条目已修改；{1} 个对话里的 {0} 行台词和 {2} 个脚本已跟着改成新编号。
+Entry {0} written to {1}: string reference {2}.	条目 {0} 已写入 {1}：字符串编号 {2}。
+Every script, conversation and area the module's files name is there.	模块文件提到的脚本、对话和区域都在。
+From the haks: {0}	来自 hak：{0}
+Module built: {0} compiled, {1} do not compile, {2} missing.	模块已构建：编译 {0} 个，{1} 个编译失败，缺少 {2} 个。
+Night ambient light	夜晚环境光
+Night fog colour	夜晚雾色
+Night moonlight	月光
+Not changed, being typed or not writable: {0}.	正在编辑或无法写入，没有修改：{0}。
+Only a category with nothing under it can be deleted.	只能删除底下什么都没有的分类。
+Only int, float and string variables can be typed.	只能输入 int、float、string 三种变量。
+Open item	打开物品
+Put the blueprint in it	把蓝图放进去
+Remove class	移除职业
+Remove column	移除列
+Remove feat	移除专长
+Remove property	移除属性
+Remove variable	移除变量
+Rename category	重命名分类
+Rename column	重命名列
+Rename column…	重命名列…
+Rename the category	重命名这个分类
+Scripts and the game find a column by its name: one renamed is no longer found by the old one.	脚本和游戏是按名字找列的：改名之后，用旧名字就找不到了。
+Set variable	设置变量
+Shows the sheet of the chosen worn, carried or held item: its numbers, properties and, for a bag, what is in it.	显示选中的穿戴、携带或装着的物品的资料卡：数值、属性；如果是袋子，还有里面的东西。
+Shows the sheet of what holds this item again, or the area.	回到装着这件物品的资料卡，或回到区域。
+Takes the chosen cell's column away from every row.	把选中格子所在的列从每一行移除。
+Talk table	对话表
+Talk table…	对话表…
+The category could not be renamed.	这个分类无法改名。
+The colour of the fog by day, as #RRGGBB.	白天的雾色，格式 #RRGGBB。
+The colour of the fog by night, as #RRGGBB.	夜晚的雾色，格式 #RRGGBB。
+The item's sheet: Back shows what holds it again.	物品的资料卡：按“返回”回到装着它的东西。
+The light of the moon, as #RRGGBB.	月光的颜色，格式 #RRGGBB。
+The light of the sun, as #RRGGBB.	阳光的颜色，格式 #RRGGBB。
+The light that falls everywhere by day, as #RRGGBB.	白天照亮各处的环境光，格式 #RRGGBB。
+The light that falls everywhere by night, as #RRGGBB.	夜晚照亮各处的环境光，格式 #RRGGBB。
+Type the new name under New category.	请在“新分类”里输入新名字。
+Variable taken away. Not saved yet.	变量已移除。尚未保存。
+Variable {0} set. Not saved yet.	变量 {0} 已设置。尚未保存。
+Variables	变量
+Variable…	变量…
+Write	写入
+{0} blueprints of the module are in this category: put them in another first.	模块有 {0} 个蓝图在这个分类里：请先把它们放到别的分类。
+{0} is an item blueprint of the game: open a copy of it in the module to change it.	{0} 是游戏自带的物品蓝图：要修改，请先在模块里打开它的副本。
+{0} is no colour: type it as #RRGGBB.	{0} 不是颜色：请按 #RRGGBB 输入。
+{0} is no number.	{0} 不是数字。
+{0} is no whole number.	{0} 不是整数。
+{0} resources named but not there:	有 {0} 个资源被提到却不存在：
+{0} scripts compiled, {1} files of functions, {2} do not compile.	编译了 {0} 个脚本，{1} 个函数库文件，{2} 个编译失败。
+{0} variables	{0} 个变量
+A new category goes beside the one chosen above, and the blueprint goes in it. To rename, type the new name above. Only a category with nothing under it and no blueprint of the module in it can be deleted. The module then keeps its own copy of the palette.	新分类放在上面所选分类的旁边，蓝图会放进去。要改名，就在上面输入新名字。只有底下什么都没有、也没有模块蓝图在里面的分类才能删除。之后模块会保留自己的一份调色板。
+Compiles every script of the module, and lists the scripts that do not compile and the scripts, conversations and areas the module's files name that neither the module nor the game has.	编译模块的所有脚本，并列出编译失败的脚本，以及模块文件提到、但模块和游戏里都没有的脚本、对话和区域。
+Every resource of the file comes in, as one change that Undo takes back. A module (.mod) can be the file too: its module.ifo stays out, and its journal's quests join this module's journal.	文件里的每个资源都会导入，算作一次修改，可以用撤销取消。文件也可以是模块（.mod）：它的 module.ifo 不会导入，它日志里的任务会并进本模块的日志。
+Gives the object a local variable it starts with (int, float or string), or changes the chosen one. Scripts read it with GetLocalInt, GetLocalFloat and GetLocalString.	给对象一个开局就有的局部变量（int、float 或 string），或修改选中的那个。脚本用 GetLocalInt、GetLocalFloat、GetLocalString 读取。
+String reference {0}. {1} has {2} entries; it is written at once, and Undo does not take it back.	字符串编号 {0}。{1} 有 {2} 个条目；会立刻写入，撤销不能取消。
+Type the name of the module's talk table in the box Custom talk table first: 1 to 16 letters, digits, '_' or '-'.	请先在“自定义对话表”框里输入模块对话表的名字：1 到 16 个字母、数字、“_”或“-”。
+Writes texts into the module's own talk table (the custom talk table named above), which the module's fields name by string reference 16777216 and up.	把文字写进模块自己的对话表（上面填的自定义对话表），模块的字段用 16777216 起的字符串编号引用它们。
+
+# ---- 工具集 第 21 階段 ----
+Tileset…	图块集…
+Puts the shown area on another tileset. Its ground becomes plain ground of the new set, to paint again; the objects stay where they are.	把显示中的区域换到另一个图块集。地面变成新图块集的平地，要重新绘制；物件留在原处。
+Change tileset	更换图块集
+Change	更改
+Now {0}. The ground becomes plain ground of the new tileset, to paint again; the objects stay where they are.	目前是 {0}。地面会变成新图块集的平地，要重新绘制；物件留在原处。
+The area is on the tileset {0} now: plain ground to paint again. Not saved yet.	区域现在用图块集 {0}：平地，要重新绘制。尚未保存。
+Look over {0} doors and {1} objects above or below the ground: a door fits only a tile's doorway.	请检查 {0} 扇门和 {1} 个高于或低于地面的物件：门只能装在图块的门洞上。
+The area is on this tileset already.	区域已经在用这个图块集。
+This tileset has no tiles for plain ground.	这个图块集没有平地图块。
+{0} doors stand on the tiles painted: see that the ground there still has their doorway.	有 {0} 扇门在刚绘制的图块上：请确认那里的地面还有门洞。
+Copy blueprint	复制蓝图
+New name	新名字
+Letters, digits and _, at most 16. A name the module has already gets a number added.	字母、数字和 _，最多 16 个。模块已有的名字会自动加上编号。
+English	英语
+French	法语
+German	德语
+Italian	意大利语
+Spanish	西班牙语
+Polish	波兰语
+Chinese (simplified)	简体中文
+Chinese (traditional)	繁体中文
+Korean	韩语
+Japanese	日语
+The language the text above is shown and written in. A line holds a text for each language; the others stay as they are.	上面文字显示和写入用的语言。每句台词每种语言各有一段文字；其他语言保持不变。
+As stored first	按存储的第一种
+The line in another language it has, to write beside.	这句台词在另一种语言的文字，方便对照着写。
+Wizard…	向导…
+Writes a condition script from tests chosen in a form and puts it in the box.	用表单里选的检查写出条件脚本，并填进框里。
+Writes a script of steps chosen in a form, run when the line is said, and puts it in the box.	用表单里选的步骤写出脚本（说出这句时执行），并填进框里。
+A sound (.wav) played as the line is said; empty: none.	说出这句时播放的声音（.wav）；空：不播放。
+Plays the sound named beside, from the module or the game.	播放旁边填的声音，从模块或游戏里找。
+Wait (creature)	等待（生物）
+Milliseconds the creature's lines stay before the next; 0: as the game reckons.	生物的台词停留多少毫秒才到下一句；0：由游戏决定。
+Wait (answers)	等待（回答）
+Milliseconds the player's answers stay before the next; 0: as the game reckons.	玩家的回答停留多少毫秒才到下一句；0：由游戏决定。
+No sound named {0} could be played.	无法播放名为 {0} 的声音。
+Playing {0}.	正在播放 {0}。
+Creatures moved. Not saved yet.	生物已移动。尚未保存。
+{0} creatures moved. Not saved yet.	已移动 {0} 个生物。尚未保存。
+{0} creatures taken out of the encounter. Not saved yet.	已从遭遇中移除 {0} 个生物。尚未保存。
+Items moved. Not saved yet.	物品已移动。尚未保存。
+{0} items moved. Not saved yet.	已移动 {0} 件物品。尚未保存。
+{0} items taken out of the store. Not saved yet.	已从商店中移除 {0} 件物品。尚未保存。
+The language the text below is shown and written in. A quest or entry holds a text for each language; the others stay as they are.	下面文字显示和写入用的语言。任务或条目每种语言各有一段文字；其他语言保持不变。
+Quest changed; {0} conversation lines in {1} conversations and {2} scripts follow the new tag.	任务已更改；{1} 段对话中的 {0} 句台词和 {2} 个脚本跟着用新标签。
+Every script, conversation, area, item, creature and sound the module's files name is there.	模块文件提到的每个脚本、对话、区域、物品、生物和声音都在。
+The starting area is there and the starting point is in it.	起始区域存在，起始点也在区域里。
+Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way. A blueprint of the module is copied under a name you type.	把选中的游戏蓝图变成本模块的蓝图（用新名字），这样就能改它的字段，用它放置的物件都照这样开始。模块自己的蓝图会用你输入的名字复制一份。
+Not on this computer: {0}. What they hold will be absent from the game.	这台电脑上没有：{0}。游戏里会缺少它们的内容。
+The game plays the module as it is saved, so the changes are saved first. The editor comes back as it was when the game ends.	游戏玩的是保存后的模块，所以会先保存改动。游戏结束后编辑器会恢复原样。
+Back from the game: the editor is as it was, Undo included.	已从游戏返回：编辑器恢复原样，撤销记录也在。
+Replace in all scripts	在所有脚本中替换
+Puts the replacement in place of this text in every script of the module. The scripts changed are open to look over, and are stored and compiled as any script typed in.	在模块的每个脚本里把这段文字换成替换文字。改过的脚本可以打开检查，会像手动输入的脚本一样存储和编译。
+Replaced in {0} places of {1} scripts. They are typed in, not stored: Store or Save compiles and keeps them.	已在 {1} 个脚本中替换 {0} 处。只是输入，还没存储：按“存储”或“保存”会编译并保留。
+Script wizard…	脚本向导…
+Writes a script from steps chosen in a form: give gold or an item, move a quest on, set a variable, send to a waypoint.	用表单里选的步骤写脚本：给金币或物品、推进任务、设变量、传送到路径点。
+Add spell…	添加法术…
+Gives one of the creature's classes a spell it knows, or one it has ready, at a spell level.	给生物的某个职业添加一个已知或已准备的法术，指定法术环级。
+Special ability…	特殊能力…
+Gives the creature a spell it casts as a special ability, at a caster level.	给生物一个以特殊能力施放的法术，指定施法者等级。
+Change property…	更改属性…
+Puts another property in place of the chosen one, where it stands.	用另一个属性替换选中的属性，位置不变。
+Special abilities	特殊能力
+Add spell	添加法术
+Spell level	法术环级
+List	列表
+Ready (memorized), not only known	已准备（记忆），不只是已知
+Type part of a spell's name, then choose it.	输入法术名的一部分，再选择。
+The class knows this spell at this level already.	这个职业在这一环已经知道这个法术。
+Special ability	特殊能力
+Caster level	施法者等级
+The creature casts it as if it were a caster of this level, once for each time it is in the list.	生物以这个施法者等级施放它，列表里有几次就能施放几次。
+Add special ability	添加特殊能力
+Change property	更改属性
+Remove spell	移除法术
+Remove special ability	移除特殊能力
+Spell taken away. Not saved yet.	法术已移除。尚未保存。
+Special ability taken away. Not saved yet.	特殊能力已移除。尚未保存。
+ready	已准备
+known	已知
+caster level {0}	施法者等级 {0}
+{0} put in place. Not saved yet.	已换上 {0}。尚未保存。
+{0} cannot go in the slot {1}.	{0} 不能放进 {1} 栏位。
+The creature lacks the feat to use it well: {0}.	生物缺少熟练使用它的专长：{0}。
+Holds items is ticked, so the placeable opens as a container.	已勾选“存放物品”，可放置物会作为容器打开。
+Condition wizard	条件向导
+Script wizard	脚本向导
+Acts on	作用对象
+The player speaking (a conversation)	正在对话的玩家（对话）
+The one coming in (an area's or trigger's On Enter)	进入者（区域或触发器的进入事件）
+The one using it (a placeable's On Used)	使用者（可放置物的使用事件）
+The object itself	物件自己
+Test {0}	检查 {0}
+Step {0}	步骤 {0}
+Not	非
+Any one test is enough (else all of them)	任一检查符合即可（否则要全部符合）
+Writes a script that answers whether the line shows. It is a script like any other, to read and change after.	写出判断这句是否显示的脚本。它和其他脚本一样，之后可以阅读和修改。
+Writes a script that does the steps in order. It is a script like any other, to read and change after.	写出依次执行这些步骤的脚本。它和其他脚本一样，之后可以阅读和修改。
+Choose at least one.	至少选一项。
+The script written does not compile; this is a fault of the wizard.	写出的脚本无法编译；这是向导的错误。
+Script {0} written by the wizard. Not saved yet.	向导已写出脚本 {0}。尚未保存。
+Take gold	拿走金币
+Give an item	给物品
+How many	数量
+Take an item	拿走物品
+Item tag	物品标签
+Set a variable on the character	在角色身上设变量
+Variable	变量
+Move a quest on	推进任务
+Quest tag	任务标签
+Send to a waypoint	传送到路径点
+Waypoint tag	路径点标签
+Heal fully	完全治疗
+Say a line aloud	大声说一句话
+Set a plot variable on the module	在模块上设剧情变量
+Has an item	持有物品
+A variable on the character is	角色身上的变量等于
+Has at least this much gold	金币至少有这么多
+Is at least of this level	等级至少为
+A quest is at least at this entry	任务至少到这个条目
+Is female	是女性
+A plot variable on the module is	模块上的剧情变量等于
+A step lacks the name it acts on.	有步骤缺少要作用的名字。
+An item blueprint's name is 16 letters at most.	物品蓝图名最多 16 个字母。
+An amount is more than 0.	数量要大于 0。
+A test lacks the name it asks of.	有检查缺少要检查的名字。
+The module has no module.ifo.	模块没有 module.ifo。
+No starting area is chosen.	没有选择起始区域。
+The starting area {0} is not in the module.	起始区域 {0} 不在模块里。
+The starting point ({0}, {1}) is outside the starting area {2}, which is {3} by {4} m.	起始点（{0}, {1}）在起始区域 {2} 之外，该区域是 {3} × {4} 米。
+Build	体型
+Normal or large, of phenotype.2da.	正常或肥胖，来自 phenotype.2da。
+The picture of the creature, of portraits.2da.	生物的头像，来自 portraits.2da。
+Sound set	声音组
+The voice the creature speaks and shouts with, of soundset.2da.	生物说话和喊叫用的声音，来自 soundset.2da。
+Of tailmodel.2da; row 0 is none.	来自 tailmodel.2da；第 0 行是无。
+Of wingmodel.2da; row 0 is none.	来自 wingmodel.2da；第 0 行是无。
+Remains	遗骸
+What is left to loot when the body is gone, of bodybag.2da.	尸体消失后留下可搜刮的东西，来自 bodybag.2da。
+Skin colour	肤色
+A place in the skin colour palette.	肤色调色板中的位置。
+Hair colour	发色
+A place in the hair colour palette.	发色调色板中的位置。
+Tattoo colour 1	纹身颜色 1
+A place in the tattoo colour palette.	纹身调色板中的位置。
+Tattoo colour 2	纹身颜色 2
+The head model, for a body drawn in parts.	头部模型，用于分部件绘制的身体。
+The model of the part, for a body drawn in parts.	这个部件的模型，用于分部件绘制的身体。
+Chest	胸部
+Pelvis	骨盆
+Left shoulder	左肩
+Right shoulder	右肩
+Left bicep	左上臂
+Right bicep	右上臂
+Left forearm	左前臂
+Right forearm	右前臂
+Left thigh	左大腿
+Right thigh	右大腿
+Left shin	左小腿
+Right shin	右小腿
+Left foot	左脚
+Right foot	右脚
+On spawn	生成时
+On perception	察觉时
+On conversation	对话时
+On physically attacked	受物理攻击时
+On damaged	受伤时
+On spell cast at	被施法时
+On disturbed	被打扰时
+On end of combat round	战斗回合结束时
+On blocked	受阻时
+On rested	休息时
+On death	死亡时
+On user defined	用户定义时
+The script the game runs on this event.	游戏在这个事件执行的脚本。
+
+# ---- 工具集 第 22 階段 ----
+Plot wizard…	剧情向导…
+Makes a quest in one go: its journal quest, a conversation for whoever gives it, and the scripts that run it.	一次做好一个任务：日志里的任务、给任务者的对话，以及推动它的脚本。
+Make	制作
+Lower-case letters, digits and _, 12 at most	小写字母、数字和 _，最多 12 个
+Name in the journal	日志中的名称
+Journal: the task	日志：任务内容
+Journal: when it is done	日志：完成之后
+Giver offers	给任务者提出委托
+Player accepts	玩家接受
+I will do it.	我去办。
+Player declines	玩家拒绝
+Not now.	现在不行。
+Giver asks how it goes	给任务者询问进展
+Have you done it yet?	办好了吗？
+Player: not yet	玩家：还没有
+Not yet.	还没有。
+Giver sees it done	给任务者看到已办好
+You have done it!	你办到了！
+Player hands it in	玩家交付
+Here it is.	给你。
+Giver, afterwards	给任务者，完成之后
+Thank you again.	再次感谢你。
+Item to bring (tag)	要带回的物品（标签）
+Empty: the quest is ready when a script sets a variable	留空：由脚本设置变量后任务即可交付
+Reward	奖励
+Makes a journal quest with two entries, a conversation of the same name for the giver, and six scripts that run it. Give the conversation to the giver afterwards. All of it can be changed like anything else.	会制作一个有两条记录的日志任务、一个给任务者用的同名对话，以及推动它的六个脚本。之后请把对话指定给给任务者。这些都能像其他内容一样修改。
+Makes the quest {0}, the conversation {0} and the scripts {0}_new, _rdy, _on, _end, _go and _win.	会制作任务 {0}、对话 {0}，以及脚本 {0}_new、_rdy、_on、_end、_go 和 _win。
+The script {0} does not compile; this is a fault of the wizard.	脚本 {0} 无法编译；这是向导的错误。
+Quest {0} made: its journal quest, its conversation and six scripts. Give the conversation to the giver. Not saved yet.	已制作任务 {0}：日志任务、对话和六个脚本。请把对话指定给给任务者。尚未保存。
+How the creature looks, or how the item looks worn by a plain human. Drag to turn it; the wheel brings it nearer.	生物的样子，或物品穿在普通人类身上的样子。拖动可旋转；滚轮可拉近。
+The quest needs a tag.	任务需要标签。
+The tag is at most 12 letters: its scripts add up to four more, and names are at most 16.	标签最多 12 个字符：脚本名会再加最多四个字符，而名称最多 16 个。
+The tag is made of lower-case letters a to z, digits and _.	标签只能由小写字母 a 到 z、数字和 _ 组成。
+The quest needs a name for the journal.	任务需要日志中的名称。
+The journal needs both entries: the task, and its end.	日志需要两条记录：任务内容和完成之后。
+The conversation needs the line that offers the quest.	对话需要提出委托的那句话。
+Gold and experience are 0 or more.	金币和经验须为 0 或以上。
+An item tag is at most 32 letters.	物品标签最多 32 个字符。
+The journal already has a quest with this tag.	日志中已有这个标签的任务。
+The module already has a script of one of the names the quest's scripts take.	模组中已有与任务脚本同名的脚本。
+Plot wizard	剧情向导
+Robe	长袍
+Cloth colour 1	布料颜色 1
+Cloth colour 2	布料颜色 2
+Leather colour 1	皮革颜色 1
+Leather colour 2	皮革颜色 2
+Metal colour 1	金属颜色 1
+Metal colour 2	金属颜色 2
+Model part 1	模型部件 1
+Model part 2	模型部件 2
+Model part 3	模型部件 3
+The armour's model of the part; 0 leaves the body's own showing.	护甲在这个部位的模型；0 表示显示身体本身的部件。
+A robe drawn over the whole body, hiding the parts it covers; 0 for none.	覆盖全身的长袍，会遮住它盖到的部件；0 表示没有。
+A place in the palette of that material, for the parts of the item made of it.	该材质调色板中的位置，用于物品上以这种材质制成的部分。
+A model of the item; weapons are made of three, other items of one.	物品的模型；武器由三个组成，其他物品只有一个。

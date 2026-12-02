@@ -42,7 +42,7 @@ public partial class EditorScreen
         var change = add;
         _addWaypoint = Tool(add, "Add waypoint", AddWaypoint, "Puts a new waypoint on the ground in the middle of the view.");
         _place = Tool(add, "Place blueprint", PlaceBlueprint, "Puts the chosen blueprint into the area, in the middle of the view. Choose one under Blueprints; a double click there, or dragging it into the view, places it too.");
-        _copyBlueprint = Tool(add, "Copy to module", CopyBlueprintToModule, "Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way.");
+        _copyBlueprint = Tool(add, "Copy to module", CopyBlueprintToModule, "Makes the chosen blueprint of the game a blueprint of this module, under a new name, so that its fields can be changed and every object placed from it starts that way. A blueprint of the module is copied under a name you type.");
         DeleteBlueprintTool(add);
         CategoryTool(add);
         _duplicate = Tool(change, "Duplicate", DuplicateSelected, "A copy of the selected object beside it. Ctrl+D");
@@ -82,7 +82,7 @@ public partial class EditorScreen
         bool can = _module != null && !_readOnly && !_saving && AreaGit() != null;
         _addWaypoint.Disabled = !can;
         _place.Disabled = !can || _blueprint == null;
-        _copyBlueprint.Disabled = _module == null || _readOnly || _saving || _blueprint is not { Stock: true };
+        _copyBlueprint.Disabled = _module == null || _readOnly || _saving || _blueprint == null;
         _duplicate.Disabled = _delete.Disabled = !can || _selectedObject == null;
         _turnLeft.Disabled = _turnRight.Disabled = !can || _selectedObject == null || ObjectEdit.Facing(_selectedObject.Node) == null;
         _entryCopy.Disabled = _entryRemove.Disabled = _module == null || _readOnly || _saving || _entryRow == null;

@@ -379,22 +379,25 @@ public partial class EditorScreen
         GffDocument are;
         try { are = _module.Gff(_area.Are); }
         catch (Exception e) when (e is GffFormatException or IOException) { RefreshGround(); return; }
-        int changed = stroke.Changed().Count();
+        var changedTiles = stroke.Changed().ToList();
+        int changed = changedTiles.Count;
         if (stroke.Command(are, "Paint ground\t" + _area.Name) is not { } command)
         {
             _status.Text = T("The ground there is already so: nothing changed.");
             return;
         }
-        int lifted = 0;
+        int lifted = 0, doors = 0;
         if (AreaGit() is { } git)
         {
+            doors = AreaTileset.DoorsOn(git, changedTiles, (int)are.Root.GetUInt("Width"));
             var (lift, count) = stroke.LiftObjects(git, command.Label);
             if (lift != null) command = new CompositeCommand(command.Label, [command, lift]);
             lifted = count;
         }
         _history.Do(command); // the history's change reads the ground again
         _status.Text = F("Ground painted: {0} tiles changed. Not saved yet.", changed)
-            + (lifted > 0 ? " " + F("{0} objects went up or down with the ground under them.", lifted) : "");
+            + (lifted > 0 ? " " + F("{0} objects went up or down with the ground under them.", lifted) : "")
+            + (doors > 0 ? " " + F("{0} doors stand on the tiles painted: see that the ground there still has their doorway.", doors) : "");
     }
 
     /// <summary>Gives up a stroke under way. True when there was one.</summary>

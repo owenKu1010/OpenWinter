@@ -79,7 +79,10 @@ public partial class EditorScreen
         _spawns.SetColumnExpandRatio(1, 2);
         _spawns.SetColumnExpandRatio(2, 2);
         for (int c = 0; c < 3; c++) _spawns.SetColumnClipContent(c, true);
-        _spawns.ItemSelected += () => { if (!_fillingFoes) FoeChosen(); };
+        _spawns.SelectMode = Tree.SelectModeEnum.Multi;
+        _spawns.MultiSelected += (_, _, _) => { if (!_fillingFoes) FoeChosen(); };
+        _spawns.SetDragForwarding(Callable.From<Vector2, Variant>(FoeDragData), Callable.From<Vector2, Variant, bool>((at, data) => FoeDropOnto(at, data) >= 0),
+            Callable.From<Vector2, Variant>(DropFoes));
         _spawns.GuiInput += e =>
         {
             if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
@@ -300,6 +303,13 @@ public partial class EditorScreen
 
     void RemoveFoe()
     {
+        if (ChosenFoes() is { Count: > 1 } many && EncounterOpenToChange)
+        {
+            var parts = many.OrderDescending().Select(i => EncounterEdit.Remove(_encounter!, i, "Remove creature")).OfType<IEditCommand>().ToList();
+            _history.Do(new CompositeCommand("Remove creature", parts));
+            _status.Text = F("{0} creatures taken out of the encounter. Not saved yet.", parts.Count);
+            return;
+        }
         if (!EncounterOpenToChange || EncounterEdit.Remove(_encounter!, ChosenFoe(), "Remove creature") is not { } command) return;
         _history.Do(command);
         _status.Text = T("Creature taken out of the encounter. Not saved yet.");
@@ -335,8 +345,50 @@ public partial class EditorScreen
         _status.Text = T("Encounter changed. Not saved yet.");
     }
 
+    /// <summary>Every creature row chosen, by its place in the list.</summary>
+    List<int> ChosenFoes()
+    {
+        var all = new List<int>();
+        if (ChosenFoe() is var focus && focus < 0) return all;
+        for (var item = _spawns.GetNextSelected(null); item != null; item = _spawns.GetNextSelected(item))
+            if (_spawnRows.TryGetValue(item.GetInstanceId(), out int at) && at >= 0) all.Add(at);
+        if (all.Count == 0) all.Add(focus);
+        return all;
+    }
+
+    Variant FoeDragData(Vector2 at)
+    {
+        if (!EncounterOpenToChange || ChosenFoes() is not { Count: > 0 } all) return default;
+        _spawns.SetDropModeFlags((int)Tree.DropModeFlagsEnum.OnItem);
+        _spawns.SetDragPreview(Ui.Text(F("{0} creatures", all.Count), Ui.TextStyle.Small, Palette.TextSecondary));
+        return true;
+    }
+
+    int FoeDropOnto(Vector2 at, Variant data) =>
+        data.VariantType == Variant.Type.Bool && EncounterOpenToChange && _spawns.GetItemAtPosition(at) is { } item && _spawnRows.TryGetValue(item.GetInstanceId(), out int onto)
+            && onto >= 0 && !ChosenFoes().Contains(onto) ? onto : -1;
+
+    void DropFoes(Vector2 at, Variant data)
+    {
+        _spawns.SetDropModeFlags((int)Tree.DropModeFlagsEnum.Disabled);
+        int onto = FoeDropOnto(at, data);
+        if (onto < 0 || _encounter is not { } encounter) return;
+        var list = EncounterEdit.CreaturesOf(encounter);
+        if (ListOrder.Drop(list, ChosenFoes(), onto, "Move creature") is not { } command) return;
+        _history.Do(command);
+        _status.Text = T("Creatures moved. Not saved yet.");
+    }
+
     void MoveFoe(int by)
     {
+        if (ChosenFoes() is { Count: > 1 } many && EncounterOpenToChange)
+        {
+            if (ListOrder.Step(EncounterEdit.CreaturesOf(_encounter!), many, by, "Move creature") is not { } step) return;
+            _spawnAt = ChosenFoe() + by;
+            _history.Do(step);
+            _status.Text = F("{0} creatures moved. Not saved yet.", many.Count);
+            return;
+        }
         int at = ChosenFoe();
         if (!EncounterOpenToChange || EncounterEdit.Move(_encounter!, at, by, "Move creature") is not { } command) return;
         _spawnAt = at + by;

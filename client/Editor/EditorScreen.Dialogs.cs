@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Editor.Commands;
@@ -34,7 +35,8 @@ public partial class EditorScreen
     TextEdit _lineText = null!;
     LineEdit _lineSpeaker = null!, _lineCondition = null!, _lineAction = null!;
     Button _addLine = null!, _deleteLine = null!, _lineUp = null!, _lineDown = null!, _markLine = null!, _linkLine = null!, _goLine = null!,
-        _applyLine = null!, _newDialog = null!, _deleteDialog = null!, _openCondition = null!, _openAction = null!;
+        _applyLine = null!, _newDialog = null!, _deleteDialog = null!, _openCondition = null!, _openAction = null!,
+        _wizardCondition = null!, _wizardAction = null!;
     string _linePath = "";
     bool _fillingLines;
     /// <summary>The rows that show a line, in the order shown.</summary>
@@ -50,8 +52,14 @@ public partial class EditorScreen
     /// <summary>What the items of the two lists stand for: a quest's tag ("" for none) and an entry's number.</summary>
     readonly List<string> _questTags = [];
     readonly List<uint> _questEntryIds = [];
-    LineEdit _dialogEnd = null!, _dialogAbort = null!;
+    LineEdit _dialogEnd = null!, _dialogAbort = null!, _delayEntry = null!, _delayReply = null!, _lineSound = null!;
     CheckBox _dialogNoZoom = null!;
+    /// <summary>The language a line's text is shown and written in, and the line's text in another language beside it.</summary>
+    OptionButton _lineLanguage = null!;
+    Label _otherLanguage = null!;
+    AudioStreamPlayer? _soundPlayer;
+    /// <summary>The languages a text can be written in: the game's language number times two (the masculine form).</summary>
+    static readonly (uint Id, string Name)[] Languages = [(0, "English"), (2, "French"), (4, "German"), (6, "Italian"), (8, "Spanish"), (10, "Polish"), (260, "Chinese (simplified)"), (258, "Chinese (traditional)"), (256, "Korean"), (262, "Japanese")];
     Button _openEnd = null!, _openAbort = null!, _applyWhole = null!;
 
     // ---- layout ----
@@ -140,6 +148,8 @@ public partial class EditorScreen
             if (item.Collapsed) _foldedLines.Add(path); else _foldedLines.Remove(path);
         };
         _lines.GuiInput += LinesKey;
+        // A line dragged onto another under the same line takes its place there.
+        _lines.SetDragForwarding(Callable.From<Vector2, Variant>(LineDragData), Callable.From<Vector2, Variant, bool>(LineCanDrop), Callable.From<Vector2, Variant>(LineDrop));
         col.AddChild(_lines);
 
         var strip = Ui.VBox(6);
@@ -156,6 +166,22 @@ public partial class EditorScreen
         {
             if (e is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.Enter or Key.KpEnter }) { _lineText.AcceptEvent(); ApplyLine(); }
         };
+        var languages = Ui.HBox(8);
+        strip.AddChild(languages);
+        languages.AddChild(Ui.Text("Language", Ui.TextStyle.Small, Palette.TextSecondary));
+        _lineLanguage = new OptionButton { FocusMode = FocusModeEnum.None, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+            TooltipText = T("The language the text above is shown and written in. A line holds a text for each language; the others stay as they are.") };
+        _lineLanguage.AddThemeFontSizeOverride("font_size", 14);
+        _lineLanguage.AddItem(T("As stored first"), -1);
+        foreach (var (id, name) in Languages) _lineLanguage.AddItem(T(name), (int)id);
+        _lineLanguage.ItemSelected += _ => LineChosen();
+        languages.AddChild(_lineLanguage);
+        _otherLanguage = Ui.Text("", Ui.TextStyle.Small, Palette.TextMuted);
+        _otherLanguage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _otherLanguage.ClipText = true;
+        _otherLanguage.TooltipText = T("The line in another language it has, to write beside.");
+        _otherLanguage.MouseFilter = MouseFilterEnum.Stop;
+        languages.AddChild(_otherLanguage);
         strip.AddChild(_lineText);
         strip.AddChild(LinePreviewRow());
         _lineText.TextChanged += RefreshLinePreview;
@@ -180,9 +206,15 @@ public partial class EditorScreen
         _lineCondition = Box("Shown when", "A script that answers whether this line shows here; empty: always. It belongs to this place, so a link has its own.", 130, out _);
         _openCondition = Ui.Ghost("Open", () => OpenLineScript(_lineCondition.Text));
         Small(_openCondition, row);
+        _wizardCondition = Ui.Ghost("Wizard…", () => LineWizard(true));
+        _wizardCondition.TooltipText = T("Writes a condition script from tests chosen in a form and puts it in the box.");
+        Small(_wizardCondition, row);
         _lineAction = Box("Runs", "A script run when the line is said or chosen; empty: none.", 130, out _);
         _openAction = Ui.Ghost("Open", () => OpenLineScript(_lineAction.Text));
         Small(_openAction, row);
+        _wizardAction = Ui.Ghost("Wizard…", () => LineWizard(false));
+        _wizardAction.TooltipText = T("Writes a script of steps chosen in a form, run when the line is said, and puts it in the box.");
+        Small(_wizardAction, row);
         _applyLine = Ui.Primary("Apply", ApplyLine);
         _applyLine.TooltipText = "Ctrl+Enter in the text, Enter in the boxes.";
         Small(_applyLine, row);
@@ -206,6 +238,12 @@ public partial class EditorScreen
         _lineQuest = List("Journal", "When the line is said or chosen, the player's journal gets this quest at the entry beside it. The quests are those of the module's journal.", 2);
         _lineQuest.ItemSelected += at => FillQuestEntries(at >= 0 && at < _questTags.Count ? _questTags[(int)at] : "", null);
         _lineQuestEntry = List("Entry", "The entry of the quest the journal shows from this line on.", 3);
+        into = quest;
+        _lineSound = Box("Sound", "A sound (.wav) played as the line is said; empty: none.", 110, out _);
+        _lineSound.MaxLength = 16;
+        var play = Ui.Ghost("Play", () => PlaySound(_lineSound.Text));
+        play.TooltipText = "Plays the sound named beside, from the module or the game.";
+        Small(play, quest);
 
         // The conversation as a whole, shown while no line is chosen.
         var whole = Ui.HBox(8);
@@ -219,6 +257,8 @@ public partial class EditorScreen
         _dialogAbort = Box("When it is broken off", "A script run when the player leaves the conversation before its end; empty: none.", 130, out _);
         _openAbort = Ui.Ghost("Open", () => OpenLineScript(_dialogAbort.Text));
         Small(_openAbort, whole);
+        _delayEntry = Box("Wait (creature)", "Milliseconds the creature's lines stay before the next; 0: as the game reckons.", 60, out _);
+        _delayReply = Box("Wait (answers)", "Milliseconds the player's answers stay before the next; 0: as the game reckons.", 60, out _);
         _dialogNoZoom = new CheckBox { Text = T("No zoom"), TooltipText = T("The camera stays where it is when the conversation starts."), FocusMode = FocusModeEnum.None };
         _dialogNoZoom.AddThemeFontSizeOverride("font_size", 14);
         whole.AddChild(_dialogNoZoom);
@@ -266,6 +306,8 @@ public partial class EditorScreen
         _speakerLabel.Modulate = line is { Entry: false } ? new Color(1, 1, 1, 0.4f) : Colors.White;
         _openCondition.Disabled = !IsModuleScript(_lineCondition.Text);
         _openAction.Disabled = !IsModuleScript(_lineAction.Text);
+        _wizardCondition.Disabled = !(open && line != null) || _readOnly;
+        _wizardAction.Disabled = !own || _readOnly;
         _lineRow.Visible = _questRow.Visible = line != null;
         _lineText.Visible = line != null;
         _wholeRow.Visible = line == null;
@@ -361,6 +403,68 @@ public partial class EditorScreen
         return _module!.Text(loc, id => Stage.Read(rm => rm.TlkString(id)));
     }
 
+    /// <summary>The language chosen to write in; null for the one the line holds first.</summary>
+    uint? LineLanguage(GffStruct node) => _lineLanguage.Selected > 0 ? (uint)_lineLanguage.GetItemId(_lineLanguage.Selected) : null;
+
+    /// <summary>A line's text in one language (masculine or feminine form); "" when it has none in it.</summary>
+    string TextIn(GffStruct node, uint language) =>
+        node.Find("Text")?.Value is GffLocString loc && loc.Texts.FirstOrDefault(t => t.Id == language) is { } text ? _module!.Text(text.Raw) : "";
+
+    /// <summary>Beside the text: the line in the first other language it holds.</summary>
+    void ShowOtherLanguage(Line? line)
+    {
+        _otherLanguage.Text = "";
+        if (line?.Node.Find("Text")?.Value is not GffLocString loc || loc.Texts.Count == 0) return;
+        uint shown = LineLanguage(line.Node) ?? FieldEdit.FirstLanguage(loc);
+        if (loc.Texts.FirstOrDefault(t => t.Id != shown) is not { } other) return;
+        string name = Languages.FirstOrDefault(l => l.Id == (other.Id & ~1u)).Name ?? F("language {0}", other.Id / 2);
+        _otherLanguage.Text = T(name) + ": " + _module!.Text(other.Raw).ReplaceLineEndings(" ");
+    }
+
+    /// <summary>Plays a sound of the module or the game, as the line would.</summary>
+    void PlaySound(string typed)
+    {
+        string name = typed.Trim().ToLowerInvariant();
+        if (name.Length == 0 || _module == null) return;
+        byte[]? data = _module.Archive.Find(name, 4) is { } own ? _module.Archive.Read(own) : Stage.Read(rm => rm.Read(name, 4));
+        if (OpenWinter.Client.Audio.AudioLoader.Decode(data) is not { } stream) { _status.Text = F("No sound named {0} could be played.", name); return; }
+        if (_soundPlayer == null || !IsInstanceValid(_soundPlayer)) AddChild(_soundPlayer = new AudioStreamPlayer());
+        _soundPlayer.Stream = stream;
+        _soundPlayer.Play();
+        _status.Text = F("Playing {0}.", name);
+        GD.Print($"[editor] played sound {name}");
+    }
+
+    // ---- dragging lines ----
+
+    Variant LineDragData(Vector2 at)
+    {
+        if (!DialogOpenToChange || _lines.GetItemAtPosition(at) is not { } item || !_lineRows.ContainsKey(item.GetInstanceId())) return default;
+        _lines.SetDropModeFlags((int)Tree.DropModeFlagsEnum.OnItem);
+        _lines.SetDragPreview(Ui.Text(item.GetText(0), Ui.TextStyle.Small, Palette.TextSecondary));
+        return (long)item.GetInstanceId();
+    }
+
+    /// <summary>The two rows of a drag, when they are lines under the same line.</summary>
+    (TreeItem From, Line Dragged, Line Onto)? LineDropPair(Vector2 at, Variant data)
+    {
+        if (data.VariantType != Variant.Type.Int || _lines.GetItemAtPosition(at) is not { } onto) return null;
+        var from = _lineOrder.FirstOrDefault(i => (long)i.GetInstanceId() == data.AsInt64());
+        if (from == null || from == onto || !_lineRows.TryGetValue(from.GetInstanceId(), out var a) || !_lineRows.TryGetValue(onto.GetInstanceId(), out var b)) return null;
+        return a.Spot.Owner == b.Spot.Owner && a.Spot.Index == b.Spot.Index ? (from, a, b) : null;
+    }
+
+    bool LineCanDrop(Vector2 at, Variant data) => DialogOpenToChange && LineDropPair(at, data) != null;
+
+    void LineDrop(Vector2 at, Variant data)
+    {
+        _lines.SetDropModeFlags((int)Tree.DropModeFlagsEnum.Disabled);
+        if (LineDropPair(at, data) is not var (from, dragged, onto)) return;
+        from.Select(0);
+        _linePath = from.GetMetadata(0).AsString();
+        MoveLine(onto.Spot.Position - dragged.Spot.Position);
+    }
+
     static string Name(GffStruct node, string field) => node.GetRaw(field) is { Length: > 0 } raw ? Encoding.Latin1.GetString(raw) : "";
 
     /// <summary>Builds the tree anew from the file and chooses the row at <paramref name="choose"/>, or the nearest above it.</summary>
@@ -454,7 +558,7 @@ public partial class EditorScreen
         if (_module == null || _dialogDoc == null || _lines.GetSelected() is not { } item) return;
         _linePath = item.GetMetadata(0).VariantType == Variant.Type.String ? item.GetMetadata(0).AsString() : "";
         var line = ChosenLine();
-        _lineText.Text = line == null ? "" : LineText(line.Node);
+        _lineText.Text = line == null ? "" : LineLanguage(line.Node) is uint chosen ? TextIn(line.Node, chosen) : LineText(line.Node);
         _lineText.PlaceholderText = line == null ? T("Choose a line above to change it, or add one.")
             : line.Link ? T("A link: the text is changed at the line's own place.") : "";
         _lineSpeaker.Text = line is { Entry: true } ? _module.Text(line.Node.GetRaw("Speaker") ?? []) : "";
@@ -464,6 +568,10 @@ public partial class EditorScreen
         _dialogEnd.Text = Name(_dialogDoc.Root, "EndConversation");
         _dialogAbort.Text = Name(_dialogDoc.Root, "EndConverAbort");
         _dialogNoZoom.ButtonPressed = _dialogDoc.Root.GetUInt("PreventZoomIn") != 0;
+        _delayEntry.Text = _dialogDoc.Root.GetUInt("DelayEntry").ToString(CultureInfo.InvariantCulture);
+        _delayReply.Text = _dialogDoc.Root.GetUInt("DelayReply").ToString(CultureInfo.InvariantCulture);
+        _lineSound.Text = line is { Link: false } ? Name(line.Node, "Sound") : "";
+        ShowOtherLanguage(line);
         string title = _dialog + ".dlg";
         if (line == null) ShowStruct(title + "  ·  " + T("the whole conversation"), _dialogDoc.Root);
         else ShowStruct(title + "  ·  " + (line.Entry ? F("creature's line {0}", line.Index) : F("answer {0}", line.Index)), line.Node);
@@ -738,6 +846,11 @@ public partial class EditorScreen
         if (abort != Name(root, "EndConverAbort")) parts.Add(new SetFieldCommand(root, "EndConverAbort", GffType.ResRef, Encoding.Latin1.GetBytes(abort), label));
         uint zoom = _dialogNoZoom.ButtonPressed ? 1u : 0u;
         if (zoom != root.GetUInt("PreventZoomIn")) parts.Add(new SetFieldCommand(root, "PreventZoomIn", GffType.Byte, zoom, label));
+        foreach (var (box, field) in new[] { (_delayEntry, "DelayEntry"), (_delayReply, "DelayReply") })
+        {
+            if (!uint.TryParse(box.Text.Trim().Length == 0 ? "0" : box.Text.Trim(), out uint wait)) { _status.Text = F("\"{0}\" is not a whole number of milliseconds.", box.Text.Trim()); return; }
+            if (wait != root.GetUInt(field)) parts.Add(new SetFieldCommand(root, field, GffType.Dword, wait, label));
+        }
         if (parts.Count == 0) { _status.Text = T("Nothing to apply: the conversation already holds this."); return; }
         _history.Do(new CompositeCommand(label + "\t" + _dialog, parts));
         _status.Text = T("Conversation changed. Not saved yet.");
@@ -759,6 +872,21 @@ public partial class EditorScreen
     }
 
     /// <summary>Puts what the strip holds into the chosen line, as one change.</summary>
+    /// <summary>The wizard opened from a line's box: the script it writes goes in the box and the line is applied.</summary>
+    void LineWizard(bool condition)
+    {
+        if (!DialogOpenToChange || ChosenLine() == null) return;
+        string stem = (_dialogName.Text.Replace(".dlg", "") + (condition ? "_if" : "_do")).ToLowerInvariant();
+        if (stem.Length > ResourceEdit.NameSize - 2) stem = stem[..(ResourceEdit.NameSize - 2)];
+        string suggested = stem;
+        for (int n = 1; _module!.Archive.Find(suggested, ScriptEdit.Nss) != null && n < 100; n++) suggested = stem + n.ToString("00");
+        ScriptWizardForm(condition, suggested, name =>
+        {
+            (condition ? _lineCondition : _lineAction).Text = name;
+            ApplyLine();
+        });
+    }
+
     void ApplyLine()
     {
         if (!DialogOpenToChange || ChosenLine() is not { } line) return;
@@ -778,7 +906,9 @@ public partial class EditorScreen
                 if (ScriptName(_lineAction.Text) is not { } action) return;
                 if (action != Name(line.Node, "Script")) parts.Add(new SetFieldCommand(line.Node, "Script", GffType.ResRef, Encoding.Latin1.GetBytes(action), "Change line"));
                 var loc = line.Node.Find("Text")?.Value as GffLocString ?? new GffLocString();
-                if (FieldEdit.WithText(loc, FieldEdit.FirstLanguage(loc), text, _module!.TextEncoding, _module.Text) is { } changed)
+                if (ScriptName(_lineSound.Text) is not { } sound) return;
+                if (sound != Name(line.Node, "Sound")) parts.Add(new SetFieldCommand(line.Node, "Sound", GffType.ResRef, Encoding.Latin1.GetBytes(sound), "Change line"));
+                if (FieldEdit.WithText(loc, LineLanguage(line.Node) ?? FieldEdit.FirstLanguage(loc), text, _module!.TextEncoding, _module.Text) is { } changed)
                     parts.Add(new SetFieldCommand(line.Node, "Text", GffType.LocString, changed, "Change line"));
                 if (line.Entry && speaker != _module.Text(line.Node.GetRaw("Speaker") ?? []))
                     parts.Add(new SetFieldCommand(line.Node, "Speaker", GffType.String, TextCodec.Encode(speaker, _module.TextEncoding), "Change line"));
