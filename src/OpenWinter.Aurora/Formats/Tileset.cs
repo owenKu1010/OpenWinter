@@ -111,6 +111,12 @@ public sealed class Tileset
 
     /// <summary>The tile of that id, or null when the tileset has none.</summary>
     public TilesetTile? Tile(int id) => id >= 0 && id < Tiles.Count ? Tiles[id] : null;
+
+    /// <summary>
+    /// The model of the tile of that id, "" when it names none. An area asks by the id alone, so a [TILEn] section
+    /// past the count [TILES] declares still answers, as it does in the original.
+    /// </summary>
+    public string ModelOf(int id) => Tile(id)?.Model ?? (id >= 0 ? Raw.Get("TILE" + id, "Model") : "");
 }
 
 /// <summary>A terrain or a crosser: its name in the file and the talk table entry of the name shown (-1 for none).</summary>

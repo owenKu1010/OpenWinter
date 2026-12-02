@@ -9,6 +9,24 @@ public enum PnpRule
 {
     Tumble = 0, Spellcraft = 1, Vision = 2, FiveFootStep = 3, WaterDependency = 4, Languages = 5, Grapple = 6, Metamagic = 7,
     RaceSpeed = 8, ClassSpeed = 9, ArmourSpeed = 10, DomainSlot = 11, Conversion = 12, AdamantineFists = 13, Swimming = 14, Familiars = 15,
+    /// <summary>A finished rest moves the calendar on by the hours it stands for (request 159).</summary>
+    RestHours = 16,
+    /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
+    CampaignTime = 17,
+    Flight = 24,   // 18-23: SpellSwap, Environment, Survival, Aging, Maneuvers, Positioning
+    DamageReduction = 25,
+    /// <summary>The combat maneuvers (sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another, shield bash, repair) and what goes with them; grapple is <see cref="Grapple"/>.</summary>
+    Maneuvers = 22,
+    /// <summary>Flanking by position and cover. Kept for them: nothing reads it yet.</summary>
+    Positioning = 23,
+    Aging = 21,   // 18–25 are shared out between the new-system lines; crafting takes 26–30
+    /// <summary>The planes have their traits (G8). 18 is SpellSwap on zh; the master line gave this 31.</summary>
+    PlaneTraits = 31,
+    SpellSwap = 18,
+    /// <summary>Terrain and weather: difficult ground, gravity, cold and heat, sun, cold water, dust and altitude.</summary>
+    Environment = 19,
+    /// <summary>Hunger, thirst and fatigue.</summary>
+    Survival = 20,
 }
 
 public sealed partial class World

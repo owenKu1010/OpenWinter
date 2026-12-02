@@ -58,12 +58,17 @@ public sealed partial class SpellSystem : IWorldSystem
 
     void RunImpactScript(GameObject caster, SpellCastInfo info, Item? item, string? impactScript, int full)
     {
+        var (later, critical) = (_laterRay, _rayCritical);
+        (_laterRay, _rayCritical) = (false, false);
         caster.LastSpell = info;
         info.CastAt = _world.ActionClock(caster);
         if (item != null) info.CastItem = item.Id;
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
+        if (Combat.KensaiRules.Stores(_world, caster, info)) return;
         if (script.Length == 0 || _world.Scripts == null) return;
+        if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
+        if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
@@ -79,9 +84,10 @@ public sealed partial class SpellSystem : IWorldSystem
         var locals = caster is Creature lc && info.CastItem == GameObject.InvalidId
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
-        PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full));
+        var outerCast = _running;
+        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical);
         try { _world.Scripts.Run(script, caster.Id, ctx); }
-        finally { ImpactMeta = outer; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
+        finally { _running = outerCast; ImpactMeta = outer; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
@@ -91,7 +97,7 @@ public sealed partial class SpellSystem : IWorldSystem
         // Persistent Spell: what the spell put on its targets lasts a day (fork_metamagic.2da).
         if (persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds, knownAreas);
         // The module's own abilities (zh_ scripts) are not spells a smite can ride on.
-        if (info.CastItem == GameObject.InvalidId && !script.StartsWith("zh_", StringComparison.OrdinalIgnoreCase)) Smite(caster, info);
+        if (!later && info.CastItem == GameObject.InvalidId && !script.StartsWith("zh_", StringComparison.OrdinalIgnoreCase)) Smite(caster, info);
     }
 
     void Smite(GameObject caster, SpellCastInfo info)

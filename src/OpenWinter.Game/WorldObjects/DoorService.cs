@@ -37,7 +37,7 @@ public static class DoorService
 
     static void Feedback(World world, GameObject? by, string text)
     {
-        if (by is Creature { IsPC: true } pc) world.Output?.FloatingText(pc, text, false);
+        if (by is Creature { HasPlayer: true } pc) world.Output?.FloatingText(pc, text, false);
     }
 
     /// <summary>
@@ -294,7 +294,7 @@ public static class DoorService
         {
             if (target is Door)
             {
-                if (c.IsPC) world.Output?.SendMessage(c,
+                if (c.HasPlayer) world.Output?.SendMessage(c,
                     l.Lock.KeyFeedback.Length > 0 ? l.Lock.KeyFeedback : world.Resources.TlkString(7944));
                 world.RunEvent(target, "OnFailToOpen", new EventContext().Set("Clicking", c.Id));
             }
@@ -348,14 +348,14 @@ public static class DoorService
         // used by a Commoner through ActionInteractObject or DoPlaceableObjectAction, went off and ran no OnUsed; used
         // by a Hostile creature it stayed trapped and ran OnUsed. Without a faction table no NPC set one off.)
         if (!p.HasInventory) TrapSystem.TrySpring(world, p, by);
-        else if (!by.IsPC && TrapSystem.TrySpringOnNpcUse(world, p, by)) return false;
+        else if (!by.HasPlayer && TrapSystem.TrySpringOnNpcUse(world, p, by)) return false;
         if (p.IsDestroyed) return false;
         // A player using a placeable: NWNX_ON_OBJECT_USE, OBJECT_SELF the player.
-        var use = by.IsPC ? Nwnx.NwnxEvent.Begin(world, "NWNX_ON_OBJECT_USE", by)?.Add("OBJECT", p) : null;
+        var use = by.HasPlayer ? Nwnx.NwnxEvent.Begin(world, "NWNX_ON_OBJECT_USE", by)?.Add("OBJECT", p) : null;
         use?.Before();
         using var used = new Nwnx.NwnxEvent.AfterScope(use);
         // A container opens for a player; anyone else just uses it.
-        if (p.HasInventory && by.IsPC)
+        if (p.HasInventory && by.HasPlayer)
         {
             // NWNX_ON_PLACEABLE_OPEN, OBJECT_SELF the placeable: a skip keeps it shut (BEFORE_SKIPPED in the _AFTER half).
             var open = Nwnx.NwnxEvent.Begin(world, "NWNX_ON_PLACEABLE_OPEN", p)?.Add("OBJECT", by);

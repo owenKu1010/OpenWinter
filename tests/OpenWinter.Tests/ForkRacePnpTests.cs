@@ -171,4 +171,35 @@ public class ForkRacePnpTests
         c.Abilities[NwRules.AbilityCon] = con;
         return c;
     }
+
+    [DataFact]
+    public void AnAreaWithoutAirSuffocatesWhatBreathes()
+    {
+        var w = Make(false);
+        var area = new OpenWinter.Game.Areas.Area { Width = 1, Height = 1 };
+        w.Register(area); w.Areas.Add(area);
+        area.Locals.Ints[SwimmingSystem.LocalNoAir] = 1;
+        var c = With(6, 12); var dead = With(6, 12); dead.Race = 24;
+        foreach (var x in new[] { c, dead }) { w.Register(x); x.MaxHitPoints = x.CurrentHitPoints = 8; w.AddToArea(x, area, default, 0); }
+        c.Locals.Ints["OW_WATERBREATH"] = 1;                 // no help without water
+        var swimming = new SwimmingSystem(w);
+        swimming.Step(1);
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(SwimmingSystem.LocalAirCount));
+        Assert.False(dead.Locals.Ints.ContainsKey(SwimmingSystem.LocalAirCount));
+        swimming.Step(1);                                     // the same round: counted once
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(SwimmingSystem.LocalAirCount));
+        for (int i = 1; i < 24; i++) swimming.AirlessRound(c, 1);
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.AirlessRound(c, 20);
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.AirlessRound(c, 1);
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        Assert.True(c.CurrentHitPoints <= 0);
+        area.Locals.Ints.Remove(SwimmingSystem.LocalNoAir);   // air again: the count is forgotten
+        swimming.Step(1);
+        Assert.False(c.Locals.Ints.ContainsKey(SwimmingSystem.LocalAirCount));
+        Assert.False(c.Locals.Ints.ContainsKey(CreatureRules.LocalDrowning));
+        c.Locals.Ints[SwimmingSystem.LocalNoBreath] = 1;
+        Assert.False(SwimmingSystem.Breathes(c));
+    }
 }

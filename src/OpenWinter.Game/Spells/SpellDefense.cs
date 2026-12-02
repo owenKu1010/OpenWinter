@@ -62,7 +62,9 @@ public static class SpellDefense
     /// <summary>EffectSpellImmunity (this spell or all spells) and item immunity to the spell, its school, or its level.</summary>
     public static bool Immune(World w, GameObject target, GameObject? caster, int spell, int school, int level, bool feedback)
     {
-        bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1));
+        bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1))
+            || CreatureRules.WrongTypeForSpell(w, target, spell)       // Charm Person on what isn't a humanoid
+            || ForkNondetection.StopsSpell(w, target, caster, school, caster?.LastSpell?.CasterLevel ?? 0);
         if (!immune && target is Creature c)
         {
             foreach (var (_, _, p) in CreatureRules.EquippedProperties(c))
@@ -168,7 +170,7 @@ public static class SpellDefense
     public static void Feedback(World w, GameObject target, GameObject? other, string text)
     {
         if (w.Output == null) return;
-        if (target is Creature { IsPC: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SpellResistance);
-        if (other is Creature { IsPC: true } opc && opc != target) w.Output.SendFeedback(opc, text, FeedbackKind.SpellResistance);
+        if (target is Creature { HasPlayer: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SpellResistance);
+        if (other is Creature { HasPlayer: true } opc && opc != target) w.Output.SendFeedback(opc, text, FeedbackKind.SpellResistance);
     }
 }

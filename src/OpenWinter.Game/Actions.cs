@@ -446,7 +446,7 @@ public sealed class MoveAction : GameAction
             if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
             _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.CreatureRules.CanSwim(world, c), Rules.CreatureRules.IsFlying(c),
-                    Rules.CreatureRules.IsClimber(c), Rules.CreatureRules.IsBurrowing(c))
+                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c))
                 .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
             _noPath = _path == null;
             // No way round the creature it walked into: the move ends there after all.
@@ -705,7 +705,7 @@ public static class ActionQueues
         {
             var current = queue[0];
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
-            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { IsPC: true } noted)
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { HasPlayer: true } noted)
             {
                 current.TurnNoted = true;
                 Combat.TurnEconomy.Note(world, noted, current.TurnCost);

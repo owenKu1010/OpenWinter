@@ -9,8 +9,8 @@ namespace OpenWinter.Tests;
 
 /// <summary>
 /// Prestige classes that advance spellcasting (classes.2da ArcSpellLvlMod / DivSpellLvlMod) raise the base class's
-/// caster level and so its spells per day, but not its spells known: those follow the base class's own level
-/// (parity suite prestige_casting).
+/// caster level and so its spells per day. Under classic rules not its spells known: those follow the base class's own
+/// level (parity suite prestige_casting); under PnP rules a player's spells known follow the caster level.
 /// </summary>
 public class PrestigeCastingTests
 {
@@ -51,10 +51,15 @@ public class PrestigeCastingTests
         Assert.True(CreatureRules.SpellSlots(w, c, Sorcerer, 3) > slots3);
         Assert.Equal(known, sorc.KnownSpells.Sum(l => l.Count));
 
-        // The next sorcerer level reads cls_spkn_sorc at class level 7, not the caster level's rows: a player learns
-        // row 6 to 7, a creature levelled by its package fills up to row 7's totals.
+        // Classic rules (parity): the next sorcerer level reads cls_spkn_sorc at class level 7, not the caster level's
+        // rows: a player learns row 6 to 7. PnP (3.5, PRC's new spellbook): spells known follow the caster level, 8 to 9.
+        // A creature levelled by its package fills up to row 7's totals either way.
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
         var player = ProgressionRules.Plan(w, c, new LevelChoice { Class = Sorcerer }, player: true);
         Assert.Equal(KnownGain(w, Sorcerer, 6, 7), player.Spells.Single().PerLevel.Values.Sum());
+        w.Module.Locals.Ints.Remove(OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable);
+        var pnp = ProgressionRules.Plan(w, c, new LevelChoice { Class = Sorcerer }, player: true);
+        Assert.Equal(KnownGain(w, Sorcerer, 8, 9), pnp.Spells.Single().PerLevel.Values.Sum());
         var npc = ProgressionRules.Plan(w, c, new LevelChoice { Class = Sorcerer }, player: false);
         foreach (var (lvl, n) in npc.Spells.Single().PerLevel)
             Assert.Equal(ProgressionRules.KnownCount(w, Sorcerer, 7, lvl) - sorc.KnownSpells[lvl].Count, n);

@@ -23,6 +23,8 @@ public sealed class LevelChoice
     public List<int> Barred = new();
     /// <summary>Set when replaying a character made without barred schools: don't ask for them.</summary>
     public bool NoBarred;
+    /// <summary>Set when replaying a character made before its race had a say in the domains (fork_race_domain).</summary>
+    public bool AnyDomains;
     public int Familiar = -1, Companion = -1;
     /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
     public bool PnpFamiliars;
@@ -33,6 +35,8 @@ public sealed class LevelChoice
     public List<int> Languages = new();
     /// <summary>武术（军道/剑圣）：升级时用一个新招式换掉一个已知招式（法术 id，-1 = 不换）。</summary>
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
+    /// <summary>自发施法换法术：忘掉哪个、换成哪个（同环）；-1 = 不换。</summary>
+    public int SpellSwapForget = -1, SpellSwapLearn = -1;
 
     public int SkillRanks(int skill) => Skills.GetValueOrDefault(skill);
 
@@ -55,6 +59,8 @@ public sealed class LevelChoice
             foreach (var v in tongues.EnumerateArray().Take(31)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
         c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
+        c.SpellSwapForget = Int(e, "spellSwapForget", -1);
+        c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -109,6 +115,7 @@ public sealed class LevelChoice
         companion = Companion, companionName = CompanionName,
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
+        spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
     };
 }
 

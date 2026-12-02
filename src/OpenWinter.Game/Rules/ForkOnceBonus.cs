@@ -1,0 +1,87 @@
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// One-time bonuses a script arms on a creature with local variables (request 76; tabletop rules only).
+/// <para>After the roll: <see cref="AfterBonus"/> N with <see cref="AfterKinds"/> (1 attack rolls, touch attacks
+/// included; 2 saving throws; 4 initiative). An attack or save that failed and that N more would have made is a
+/// success and the bonus is spent; when N would not be enough, or the die showed 1, it stays. Initiative simply
+/// adds it and spends it.</para>
+/// <para>Before the roll: <see cref="SkillBonus"/> N on the next check of one of <see cref="SkillList"/>
+/// ("3,14"; empty: any skill); <see cref="CheckBonus"/> N on the next ability check of one of
+/// <see cref="CheckList"/> ("0,2": Strength, Constitution; empty: any).</para>
+/// When one is spent the variables are cleared, the player reads the text given (or a plain line), the kind is left
+/// in <see cref="Used"/> and the script named in <see cref="UsedScript"/> runs on the creature.
+/// </summary>
+public static class ForkOnceBonus
+{
+    public const string AfterBonus = "OW_AFTER_BONUS", AfterKinds = "OW_AFTER_KINDS", AfterText = "OW_AFTER_TEXT",
+        SkillBonus = "OW_SKILL_ONCE", SkillList = "OW_SKILL_ONCE_SKILLS", SkillText = "OW_SKILL_ONCE_TEXT",
+        CheckBonus = "OW_CHECK_ONCE", CheckList = "OW_CHECK_ONCE_ABILITIES", CheckText = "OW_CHECK_ONCE_TEXT",
+        Used = "OW_ONCE_USED", UsedScript = "OW_ONCE_SCRIPT";
+    public const int Attack = 1, Save = 2, Initiative = 4, Skill = 8, Check = 16;
+
+    static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
+
+    /// <summary>The bonus armed for this kind of roll, without spending it; 0: none.</summary>
+    public static int Armed(World w, Creature c, int kind) =>
+        c.Locals.Ints.GetValueOrDefault(AfterBonus) is var n and > 0 && (c.Locals.Ints.GetValueOrDefault(AfterKinds) & kind) != 0 && Tabletop(w) ? n : 0;
+
+    /// <summary>
+    /// A roll that failed: whether the armed bonus turns it into a success (<paramref name="shortBy"/> is how much
+    /// the total fell short). Spends it when it does. A natural 1 is not asked.
+    /// </summary>
+    public static int TakeAfter(World w, Creature c, int kind, int shortBy)
+    {
+        int n = Armed(w, c, kind);
+        if (n <= 0 || shortBy > n) return 0;
+        Spend(w, c, kind, n, AfterBonus, AfterKinds, AfterText);
+        return n;
+    }
+
+    /// <summary>Initiative: adds the armed bonus and spends it.</summary>
+    public static int TakeInitiative(World w, Creature c)
+    {
+        int n = Armed(w, c, Initiative);
+        if (n > 0) Spend(w, c, Initiative, n, AfterBonus, AfterKinds, AfterText);
+        return n;
+    }
+
+    /// <summary>The bonus declared for the next check of this skill; spends it.</summary>
+    public static int TakeSkill(World w, Creature c, int skill)
+    {
+        int n = c.Locals.Ints.GetValueOrDefault(SkillBonus);
+        if (n <= 0 || !Tabletop(w)) return 0;
+        string list = c.Locals.Strings.GetValueOrDefault(SkillList) ?? "";
+        if (list.Length > 0 && !list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(s => int.TryParse(s, out int id) && id == skill)) return 0;
+        Spend(w, c, Skill, n, SkillBonus, SkillList, SkillText);
+        return n;
+    }
+
+    /// <summary>
+    /// The bonus declared for the next check of this ability (request 64; <see cref="CheckList"/> "0,2", empty: any
+    /// ability); spends it.
+    /// </summary>
+    public static int TakeCheck(World w, Creature c, int ability)
+    {
+        int n = c.Locals.Ints.GetValueOrDefault(CheckBonus);
+        if (n <= 0 || !Tabletop(w)) return 0;
+        string list = c.Locals.Strings.GetValueOrDefault(CheckList) ?? "";
+        if (list.Length > 0 && !list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(s => int.TryParse(s, out int id) && id == ability)) return 0;
+        Spend(w, c, Check, n, CheckBonus, CheckList, CheckText);
+        return n;
+    }
+
+    static void Spend(World w, Creature c, int kind, int n, string bonus, string other, string text)
+    {
+        string line = c.Locals.Strings.GetValueOrDefault(text) ?? "";
+        c.Locals.Ints.Remove(bonus); c.Locals.Touch(bonus);
+        if (c.Locals.Ints.Remove(other)) c.Locals.Touch(other);
+        if (c.Locals.Strings.Remove(other)) c.Locals.Touch(other);
+        if (c.Locals.Strings.Remove(text)) c.Locals.Touch(text);
+        c.Locals.Ints[Used] = kind; c.Locals.Touch(Used);
+        if (c.HasPlayer) w.Output?.SendMessage(c, line.Length > 0 ? line : $"Insight: +{n} on this roll.");
+        if (c.Locals.Strings.GetValueOrDefault(UsedScript) is { Length: > 0 } script) w.Scripts?.Run(script, c.Id);
+    }
+}

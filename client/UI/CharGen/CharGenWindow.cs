@@ -319,7 +319,7 @@ public partial class CharGenWindow : UiTheme.Window
                 if (_n.Level.Languages.Count < p.LanguageSlots) list.Add("Choose all of your languages.");
                 break;
             case Step.Feats: if (p != null) list.AddRange(p.ErrorsFor("feats", "feat-prereq", "feats-unspent")); break;
-            case Step.Spells: if (p != null) list.AddRange(p.ErrorsFor("spells")); break;
+            case Step.Spells: if (p != null) list.AddRange(p.ErrorsFor("spells", "spell-swap")); break;
             case Step.Details: if (_n.FirstName.Trim().Length == 0) list.Add("Enter a first name."); break;
             case Step.Finish:
                 list.AddRange(_identity.Select(e => e.Message));
@@ -387,7 +387,7 @@ public partial class CharGenWindow : UiTheme.Window
                 break;
             case Step.Feats:
                 content.AddChild(_steps.Feats());
-                StepHelp("Feats", "Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.");
+                StepHelp("Feats", "Select a feat to read about it; double-click to add or remove it. The switch shows those whose requirements you don't meet yet, in grey.");
                 break;
             case Step.Spells:
                 content.AddChild(_steps.Spells());
@@ -515,12 +515,22 @@ public partial class CharGenWindow : UiTheme.Window
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var raceTabs = Ui.HBox(6);
+        var raceGroup = new ButtonGroup();
+        foreach (var (text, only) in new[] { ("All races", false), ("Refined races", true) })
+        {
+            var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = raceGroup, ButtonPressed = _restoredRacesOnly == only, FocusMode = FocusModeEnum.None, Name = only ? "RestoredRacesTab" : "AllRacesTab" };
+            tab.Pressed += () => { if (_restoredRacesOnly != only) { _restoredRacesOnly = only; _raceCards.ScrollToTop(); Render(); } };
+            raceTabs.AddChild(tab);
+        }
+        column.AddChild(raceTabs);
+        if (_restoredRacesOnly) column.AddChild(Ui.Text("Races we have implemented to the 3.5 book: gold tag \"Fully restored\" has every rule, \"Mostly restored\" most of them.", Ui.TextStyle.Caption, Palette.AccentBright));
         column.AddChild(_raceCards.Header(canHide: false, "Search races: Chinese name, pinyin initials, English", filters: true, kindChips: false, races: true));
         column.AddChild(scroll);
         _raceCards.KeepScroll(scroll);
         _f.Content.AddChild(column);
         var raceTable = Session.Content?.Resources.TwoDA("racialtypes");
-        foreach (var r in m.Races.Values.OrderBy(r => r.Id))
+        foreach (var r in m.Races.Values.Where(r => !_restoredRacesOnly || r.Int("restored") > 0).OrderBy(r => _restoredRacesOnly ? -r.Int("restored") : 0).ThenBy(r => r.Id))
         {
             int fav = r.Int("favored", -1);
             var card = SelectCard.Create(r.Name, fav >= 0 ? UiLanguage.F("Favoured class: {0}", m.ClassName(fav)) : "Favoured class: any");
@@ -532,6 +542,7 @@ public partial class CharGenWindow : UiTheme.Window
             for (int i = 0; i < 6 && i < adj.Length; i++)
                 if (adj[i] != 0) chips.AddChild(Chip.Create($"{UiLanguage.T(ChargenModel.AbilityShort[i])} {ChargenModel.Signed(adj[i])}", adj[i] > 0 ? Palette.Success : Palette.Danger));
             if (chips.GetChildCount() == 0) chips.AddChild(Chip.Create("No adjustments", Palette.TextSecondary));
+            if (Chip.Restored(r.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
             card.Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
             card.Body.AddChild(chips);
             card.Selected = r.Id == _n.Race;
@@ -621,9 +632,19 @@ public partial class CharGenWindow : UiTheme.Window
 
     readonly ClassCards _classCards = new(), _raceCards = new();
 
-    enum ClassTab { All, Base, Prestige }
+    enum ClassTab { All, Base, Prestige, Restored }
 
     ClassTab _classTab = ClassTab.Base;
+    /// <summary>The race list shows only the races tagged as restored to their book.</summary>
+    bool _restoredRacesOnly;
+
+    /// <summary>For screenshots: the race list and class list on their "refined" tabs (true) or back on all races and base classes.</summary>
+    public void ShowRefined(bool on)
+    {
+        _restoredRacesOnly = on;
+        _classTab = on ? ClassTab.Restored : ClassTab.Base;
+        Render();
+    }
 
     /// <summary>Where the portrait and package lists were scrolled to, for the redraw after a pick.</summary>
     readonly Dictionary<string, int> _scrolls = new();
@@ -763,7 +784,7 @@ public partial class CharGenWindow : UiTheme.Window
         // Tabs: every class, the classes to start with, and the prestige classes (not takeable at level 1, listed so a new player can see what the game offers).
         var tabs = Ui.HBox(6);
         var group = new ButtonGroup();
-        foreach (var (text, which) in new[] { ("All classes", ClassTab.All), ("Base classes", ClassTab.Base), ("Prestige classes", ClassTab.Prestige) })
+        foreach (var (text, which) in new[] { ("All classes", ClassTab.All), ("Base classes", ClassTab.Base), ("Prestige classes", ClassTab.Prestige), ("Refined classes", ClassTab.Restored) })
         {
             var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _classTab == which, FocusMode = FocusModeEnum.None, Name = $"{which}Tab" };
             tab.Pressed += () => { if (_classTab != which) { _classTab = which; _classCards.ScrollToTop(); Render(); } };
@@ -771,15 +792,22 @@ public partial class CharGenWindow : UiTheme.Window
         }
         column.AddChild(tabs);
         if (FavoriteBar() is { } favorites) column.AddChild(favorites);
+        if (_classTab == ClassTab.Restored) column.AddChild(Ui.Text("Classes we have implemented to the 3.5 book: gold tag \"Fully restored\" has every rule, \"Mostly restored\" most of them.", Ui.TextStyle.Caption, Palette.AccentBright));
         if (_classTab != ClassTab.Base) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
         column.AddChild(scroll);
         _classCards.KeepScroll(scroll);
         _f.Content.AddChild(column);
-        foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && (_classTab == ClassTab.All || c.Bool("prestige") == (_classTab == ClassTab.Prestige))).OrderBy(c => c.Name))
+        foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && _classTab switch
+            {
+                ClassTab.All => true,
+                ClassTab.Restored => c.Int("restored") > 0,
+                _ => c.Bool("prestige") == (_classTab == ClassTab.Prestige),
+            }).OrderBy(c => _classTab == ClassTab.Restored ? -c.Int("restored") : 0).ThenBy(c => c.Name))
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
             if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
             card.Trailing.AddChild(FavoriteStar(c.Id));
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
@@ -802,7 +830,7 @@ public partial class CharGenWindow : UiTheme.Window
             grid.AddChild(card);
         }
         _classCards.Apply();
-        if (_classTab != ClassTab.Prestige && m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
+        if (_classTab is ClassTab.All or ClassTab.Base && m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
     }
 
     void ShowClass(ChargenEntry c)
@@ -1381,7 +1409,15 @@ public partial class CharGenWindow : UiTheme.Window
         }
         Field("First name", _n.FirstName, t => _n.FirstName = t, placeholder: "Required", required: true);
         Field("Last name", _n.LastName, t => _n.LastName = t, placeholder: "Optional");
-        Field("Age", _n.Age >= 0 ? _n.Age.ToString() : (_model!.Races.GetValueOrDefault(_n.Race)?.Int("age") ?? 20).ToString(), t => _n.Age = int.TryParse(t, out var a) ? a : -1, 4);
+        Field("Age", _n.Age >= 0 ? _n.Age.ToString() : _model!.DefaultAge(_n.Race, _n.Level.Class).ToString(), t => _n.Age = int.TryParse(t, out var a) ? a : -1, 4);
+        if (_model!.AgeHint(_n.Race, _n.Level.Class) is { Length: > 0 } ageHint)
+        {
+            grid.AddChild(new Control());
+            var hint = Ui.Text(ageHint, Ui.TextStyle.Caption, Palette.TextSecondary);
+            hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            hint.CustomMinimumSize = new Vector2(340, 0);
+            grid.AddChild(hint);
+        }
         Field("Deity", _n.Deity, t => _n.Deity = t, 64, "None");
         Field("Subrace", _n.Subrace, t => _n.Subrace = t, 64, "None");
         form.AddChild(Ui.Section("Description"));

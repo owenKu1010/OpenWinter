@@ -240,7 +240,7 @@ static class AreaPlugin
         if (a == null) { n.Push(""); return; }
         if (x < 0 || y < 0) return;
         int i = TileAt(a, x, y);
-        n.Push(i < 0 ? "" : TilesetPlugin.SetFile(n.World, a.Tileset)?.Get($"TILE{a.Tiles[i].Id}", "Model") ?? "");
+        n.Push(i < 0 ? "" : n.World.Resources.Tileset(a.Tileset)?.ModelOf(a.Tiles[i].Id) ?? "");
     }
 
     [NwnxFunc(P, "GetTileAnimationLoop")]

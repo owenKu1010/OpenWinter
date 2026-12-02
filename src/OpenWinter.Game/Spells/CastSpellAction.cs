@@ -281,12 +281,14 @@ public sealed partial class CastSpellAction : GameAction
             if (where == null || where.Area != owner.Area) return false;
             // Like the original, a creature can only cast at another creature it sees (measured on NPCs;
             // players pick their targets from what they see).
-            if (owner is Creature { IsPC: false } seer && target is Creature other && other != seer && !seer.Society.Seen.Contains(other.Id)) return false;
+            if (owner is Creature { HasPlayer: false } seer && target is Creature other && other != seer && !seer.Society.Seen.Contains(other.Id)) return false;
         }
         else if (TargetLocation.Area != owner.Area.Id) return false;
 
         if (owner is Creature under && Rules.CreatureRules.IsBurrowing(under)) return Feedback(world, owner, "You can't do that while burrowing.");
         if (target is Creature below && below != owner && Rules.CreatureRules.IsBurrowing(below)) return Feedback(world, owner, "You can't reach it under the ground.");
+
+        if (Rules.ForkTimeStop.HeldFrom(target is Item { Area: null } carried ? world.Inventory.Owner(carried) : target, owner)) return Feedback(world, owner, Rules.ForkTimeStop.Refusal);
 
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
@@ -447,6 +449,9 @@ public sealed partial class CastSpellAction : GameAction
         }
         int word = _slot is { Kind: not SlotKind.Ability } && FeatId < 0 && !IsItem && owner is Creature wc ? Rules.ForkRaceWords.TakeMeta(world, wc, Spell, meta | held) : 0;   // Naenhoon
         meta |= word;
+        // An enhanced plane's free metamagic (G8 planes): scripts see it, as a slot's own; quicken still once a round.
+        if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
+            meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
@@ -511,11 +516,19 @@ public sealed partial class CastSpellAction : GameAction
         }
         _sinceConjure = 0;
         _hits = null;
+        if (owner is Creature runner && !IsItem) ForkRun.Stop(world, runner);          // a run ends with a cast
 
         if (!Fake && !IsItem)
         {
             var counter = IsPower ? null : world.System<SpellSystem>().TryCounter(owner, _info);
             if (counter != null) return Lose(world, owner, "countered");
+            // An Occult Slayer's readied strike at whoever casts here, a spell or a spell-like ability, on the defensive or not.
+            if (owner is Creature watched && (IsPower || Combat.OccultSlayerRules.IsMagic(world, Spell)))
+            {
+                _startingConjure = true;
+                try { world.System<Combat.CombatSystem>().StrikeCaster(watched); }
+                finally { _startingConjure = false; }
+            }
             // Casting a spell provokes attacks of opportunity, for players and NPCs alike, from a class slot or as a
             // cheat cast (nwserver strike_back: an NPC wizard's second Magic Missile next to a creature its first had
             // hurt drew its attack, cheat cast or not), but not in Defensive Casting mode (strike_back adj.def), nor a
@@ -593,21 +606,34 @@ public sealed partial class CastSpellAction : GameAction
                 dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
             if (!CreatureRules.SkillCheck(world, caster, SkillConcentration, dc))
                 return Lose(world, owner, "defensive-casting");
-            if (caster.IsPC) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
+            if (caster.HasPlayer) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
         }
         // An entangled caster makes one Concentration check against a flat 15 as conjuring ends, for spells that
         // use concentration; failing uses the spell up (nwserver cast_concentration ent*:
         // Concentration -1 cast 2 of 14 level-9 spells, so the spell's level isn't added; Concentration 36 always
         // and a UseConcentration 0 spell always).
         if (!Fake && !IsItem && owner is Creature tangled && SpellTable.UsesConcentration(world, Spell)
-            && EffectQueries.Has(tangled, NwRules.EffectEntangle)
+            && (EffectQueries.Has(tangled, NwRules.EffectEntangle) || NetWeapon.Hampers(world, tangled))
             && !CreatureRules.SkillCheck(world, tangled, SkillConcentration, EntangledConcentrationDC))
             return Lose(world, owner, "entangled");
         if (!Fake && owner is Creature c && UsesSlot && FailureRoll(world, c))
             return Lose(world, owner, "failure");
         if (!Fake && owner is Creature deaf && DeafFailure(world, deaf))
             return Lose(world, owner, "deaf");
+        // The plane's magic traits (G8 planes): dead, limited, impeded and wild magic.
+        var aimedAt = (_info?.Target, _info?.TargetLocation);
+        var planar = !Fake && FeatId < 0 && _info != null && owner is Creature pc
+            ? world.System<Rules.ForkPlaneSystem>().Magic.Check(pc, _info, IsItem) : Rules.ForkPlaneMagic.Outcome.Go;
+        if (planar == Rules.ForkPlaneMagic.Outcome.Lost) return Lose(world, owner, "failure");
+        if (planar == Rules.ForkPlaneMagic.Outcome.Kept) return Lose(world, owner, "failure", spend: false);
+        if (_info != null && aimedAt != (_info.Target, _info.TargetLocation)) (Target, TargetLocation) = (_info.Target, _info.TargetLocation);
         Spend(world, owner);
+        if (planar == Rules.ForkPlaneMagic.Outcome.Free)
+        {
+            Refund(world, owner);
+            _spent = true;   // nothing more to spend for this cast
+            DecrementCharges = false;
+        }
 
         var row = SpellTable.Table(world);
         int anim = SpellTable.CastAnimation(row.Get(Spell, "CastAnim"));
@@ -700,7 +726,7 @@ public sealed partial class CastSpellAction : GameAction
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);
-        if (_flight > 0.001f) world.After(_flight, Impact);
+        if (_flight > 0.001f) world.AfterAction(_flight, Impact);
         else Impact();
     }
 
@@ -905,7 +931,7 @@ public sealed partial class CastSpellAction : GameAction
 
     static bool Feedback(World world, GameObject owner, string text)
     {
-        if (owner is Creature { IsPC: true } pc) world.Output?.SendMessage(pc, text);
+        if (owner is Creature { HasPlayer: true } pc) world.Output?.SendMessage(pc, text);
         return false;
     }
 }

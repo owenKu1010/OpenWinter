@@ -179,17 +179,23 @@ public sealed partial class ResMan : IDisposable
     /// Full server-side lookup order for a module: development folder, haks
     /// (in module order, first wins), the module itself, then the base game.
     /// </summary>
-    public static ResMan ForModule(GamePaths paths, string modulePath)
+    public static ResMan ForModule(GamePaths paths, string modulePath) =>
+        ForModule(paths, Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath));
+
+    /// <summary>
+    /// The same lookup order around a module held by any source: one kept in memory (the toolset trying out what is
+    /// being edited), a folder, an archive. The source belongs to the manager from here on: it is disposed with it,
+    /// and when this throws (no module.ifo in it).
+    /// </summary>
+    public static ResMan ForModule(GamePaths paths, IResourceSource module)
     {
         var rm = new ResMan(paths);
-        IResourceSource? module = null;
         try
         {
             var dev = paths.UserFolder("development");
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
             rm.AddPatchHaks();
-            module = Directory.Exists(modulePath) ? new DirectorySource(modulePath) : new ErfSource(modulePath);
-            var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", modulePath));
+            var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", module.Description));
             foreach (var hak in ModuleHaks(ifo))
             {
                 var path = paths.Hak(hak);
@@ -270,6 +276,7 @@ public sealed partial class ResMan : IDisposable
     {
         foreach (var source in _sources.OfType<IDisposable>().Distinct()) source.Dispose();
         _sources.Clear();
+        _replaced.Clear();
         _twoDAs.Clear();
         _tilesets.Clear();
     }
@@ -304,6 +311,7 @@ public sealed partial class ResMan : IDisposable
     public bool Contains(ResKey key)
     {
         key = Redirect(key);
+        if (_replaced.ContainsKey(key)) return true;
         foreach (var s in _sources)
             if (s.Contains(key)) return true;
         return false;
@@ -314,6 +322,7 @@ public sealed partial class ResMan : IDisposable
     public byte[]? Read(ResKey key)
     {
         key = Redirect(key);
+        if (_replaced.TryGetValue(key, out var replaced)) return replaced;
         foreach (var s in _sources)
             if (s.Contains(key)) return s.Read(key);
         return null;
@@ -334,6 +343,8 @@ public sealed partial class ResMan : IDisposable
     public IEnumerable<ResKey> All(ushort type)
     {
         var seen = new HashSet<ResKey>();
+        foreach (var k in _replaced.Keys)
+            if (k.Type == type && seen.Add(k)) yield return k;
         foreach (var s in _sources)
             foreach (var k in s.Keys)
                 if (k.Type == type && seen.Add(k)) yield return k;

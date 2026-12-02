@@ -252,7 +252,7 @@ static partial class CreaturePlugin
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? spells.TargetLocationOf(target) : loc,
         };
-        w.After(Math.Max(0, flight), () =>
+        w.AfterAction(Math.Max(0, flight), () =>
         {
             if (c.IsDestroyed) return;
             c.LastItemCasterLevel = casterLevel;
