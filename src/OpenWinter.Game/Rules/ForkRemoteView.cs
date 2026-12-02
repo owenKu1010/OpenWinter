@@ -20,17 +20,33 @@ namespace OpenWinter.Game.Rules;
 /// of the body's power points (<see cref="PoolOf"/>). Their scripts run on the sensor; OW_ViewBody gives the body.</item>
 /// </list>
 /// Views are not saved: a sensor is never written to a save.
+/// 接口 312: starting a view raises <see cref="ForkScry.Event"/>; a handler that skips it ends the view ("blocked").
+/// 接口 314: only creatures with True Seeing or See Invisibility perceive a sensor. <see cref="Configure"/>
+/// (OW_ViewSensorSet) lets others notice it by an Intelligence check, lets it be dispelled and lets it be attacked.
 /// </summary>
 public sealed class ForkRemoteView : IWorldSystem
 {
     /// <summary>NWNX event on the body as a view ends: SENSOR, SUBJECT, REASON (time, ended, released, gone, body, replaced).</summary>
     public const string EndEvent = "OW_ON_VIEW_END";
     public const string SensorTag = "OW_VIEW_SENSOR";
+    /// <summary>接口 314: the tag of the dispellable effect a sensor holds its view by.</summary>
+    public const string SpellTag = "OW_SENSOR_SPELL";
+    /// <summary>接口 314: NWNX event on a creature that noticed a sensor (SENSOR), and the local it keeps it in.</summary>
+    public const string NoticedEvent = "OW_ON_SENSOR_NOTICED", NoticedLocal = "OW_NOTICED_SENSOR";
+    public const int NoticeIntelligence = 12;
+    public const float NoticeFeet = 40;
+    const string NoticedText = "你察觉到附近有一个窥探用的感应器。";
+
+    /// <summary>The d20 of a notice check (1-20). Tests set it.</summary>
+    public static Func<int>? Dice;
 
     sealed class View
     {
         public uint Body, Sensor, Subject = GameObject.InvalidId;
-        public double Until;
+        public double Until, NextLook;
+        public int NoticeDc, HitPoints, Whole;
+        public bool Dispellable;
+        public readonly HashSet<uint> Looked = new();
     }
 
     readonly World _w;
@@ -77,12 +93,19 @@ public sealed class ForkRemoteView : IWorldSystem
             return null;
         }
         _w.Jump(sensor, where, teleport: false);
-        _views[body.Id] = new View
+        var view = new View
         {
             Body = body.Id, Sensor = sensor.Id, Subject = subject?.Id ?? GameObject.InvalidId,
             Until = seconds > 0 ? _w.GameTime + seconds : 0,
         };
-        return sensor;
+        _views[body.Id] = view;
+        int spell = body.LastSpell is { } cast && Math.Abs(_w.ActionClock(body) - cast.CastAt) < 0.5 ? cast.SpellId : -1;
+        if (ForkScry.Notify(_w, body, subject, where, spell, sensor, ForkScry.KindView))   // 接口 312
+        {
+            if (_views.GetValueOrDefault(body.Id) == view) End(body, "blocked");
+            return null;
+        }
+        return _views.GetValueOrDefault(body.Id) == view ? sensor : null;   // a handler may have ended it
     }
 
     Creature MakeSensor(Creature body)
@@ -111,6 +134,56 @@ public sealed class ForkRemoteView : IWorldSystem
         return s;
     }
 
+    /// <summary>
+    /// 接口 314: what can be done to the sensor of a body's view (or the view a sensor belongs to).
+    /// <paramref name="noticeDc"/> above 0: each creature with Intelligence 12 or more within 40 ft. rolls d20 + its
+    /// Intelligence modifier against it once. <paramref name="casterLevel"/> above 0: the view hangs on a magical effect
+    /// of that spell and level on the sensor, and dispelling it ends the view. <paramref name="hitPoints"/> above 0: the
+    /// sensor stops being ethereal and that much damage ends the view. False when there is no view.
+    /// </summary>
+    public bool Configure(Creature bodyOrSensor, int noticeDc, int spell, int casterLevel, int hitPoints)
+    {
+        var body = BodyOf(bodyOrSensor) ?? bodyOrSensor;
+        if (!_views.TryGetValue(body.Id, out var v) || _w.Get(v.Sensor) is not Creature sensor) return false;
+        var k = EffectConstants.Of(_w);
+        var fx = _w.System<EffectSystem>();
+        v.NoticeDc = Math.Max(0, noticeDc);
+        v.Looked.Clear();
+        v.NextLook = 0;
+        foreach (var e in sensor.Effects.Where(e => e.Tag == SpellTag).ToList()) fx.RemoveOnly(sensor, e);
+        v.Dispellable = casterLevel > 0;
+        v.HitPoints = Math.Max(0, hitPoints);
+        sensor.Plot = !(v.Dispellable || v.HitPoints > 0);
+        sensor.IsImmortal = !sensor.Plot;
+        if (v.Dispellable)
+            fx.Apply(new Effect { Type = k.VisualEffect, SubType = k.Magical, Tag = SpellTag, SpellId = spell, CasterLevel = casterLevel, Creator = body.Id },
+                k.Permanent, sensor, 0);
+        if (v.HitPoints > 0)
+        {
+            foreach (var e in sensor.Effects.Where(e => e.Tag == SensorTag && e.Type == Combat.CombatK.EffectEthereal).ToList()) fx.RemoveOnly(sensor, e);
+            sensor.BaseHitPoints = sensor.MaxHitPoints = sensor.CurrentHitPoints = v.HitPoints + 1;
+            v.Whole = sensor.CurrentHitPoints;
+        }
+        return true;
+    }
+
+    /// <summary>接口 314: those near enough to notice a sensor roll for it, each once a view.</summary>
+    void Notice(View v, Creature body, Creature sensor)
+    {
+        if (sensor.Area is not { } area) return;
+        foreach (var c in area.Objects.OfType<Creature>().ToList())
+        {
+            if (c == body || c == sensor || c.IsDead || IsSensor(c) || CreatureRules.AbilityScore(_w, c, NwRules.AbilityInt) < NoticeIntelligence
+                || System.Numerics.Vector3.Distance(c.Position, sensor.Position) > NoticeFeet * CreatureRules.FeetToMeters
+                || !v.Looked.Add(c.Id)) continue;
+            int roll = Dice?.Invoke() ?? Random.Shared.Next(1, 21);
+            if (roll + CreatureRules.AbilityModifier(_w, c, NwRules.AbilityInt) < v.NoticeDc) continue;
+            c.Locals.Objects[NoticedLocal] = sensor.Id;
+            if (c.HasPlayer) _w.Output?.SendMessage(c, NoticedText);
+            Nwnx.NwnxEvent.Begin(_w, NoticedEvent, c)?.Add("SENSOR", sensor).Fire();
+        }
+    }
+
     /// <summary>Whether a power may start at a sensor (fork_powers Remote = 1).</summary>
     public static bool Remote(World w, int spell)
     {
@@ -127,6 +200,7 @@ public sealed class ForkRemoteView : IWorldSystem
         var sensor = _w.Get(v.Sensor) as Creature;
         if (sensor != null)
         {
+            _w.System<NuiService>().CloseAll(sensor);   // 接口 315: what was opened on the sensor goes with it
             if (sensor.Player is { FamiliarMaster: not null } session) _w.System<FamiliarPossession>().Release(session);
             _bodies.Remove(sensor);
             _w.Destroy(sensor);
@@ -145,6 +219,9 @@ public sealed class ForkRemoteView : IWorldSystem
             if (body == null || body.IsDestroyed || body.IsDead) { if (body != null) End(body, "body"); else _views.Remove(v.Body); continue; }
             if (sensor == null || sensor.IsDestroyed || sensor.Player == null) { End(body, "released"); continue; }
             if (v.Until > 0 && _w.GameTime >= v.Until) { End(body, "time"); continue; }
+            if (v.Dispellable && !sensor.Effects.Any(e => e.Tag == SpellTag)) { End(body, "dispelled"); continue; }
+            if (v.HitPoints > 0 && (sensor.IsDead || v.Whole - sensor.CurrentHitPoints >= v.HitPoints)) { End(body, "destroyed"); continue; }
+            if (v.NoticeDc > 0 && _w.GameTime >= v.NextLook) { v.NextLook = _w.GameTime + 1; Notice(v, body, sensor); }
             if (v.Subject == GameObject.InvalidId) continue;
             if (_w.Get(v.Subject) is not { IsDestroyed: false, Area: not null } subject || subject is Creature { IsDead: true }) { End(body, "gone"); continue; }
             if (subject.Area != sensor.Area || System.Numerics.Vector3.Distance(subject.Position, sensor.Position) > 1.5f) _w.Jump(sensor, subject.Location, teleport: false);
@@ -162,6 +239,14 @@ public sealed class ForkRemoteView : IWorldSystem
         var subject = n.PopObject();
         var body = n.PopObject<Creature>();
         n.Push(Nwnx.NwnxValue.Object(body != null ? Of(n.World).Start(body, subject, at, seconds)?.Id ?? GameObject.InvalidId : GameObject.InvalidId));
+    }
+
+    /// <summary>ViewSensorSet (push the body or its sensor, the notice DC, the spell, the caster level, the hit points; pops 1 when done, 2 when there is no view).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "ViewSensorSet")]
+    static void ViewSensorSetCall(Nwnx.NwnxCall n)
+    {
+        int hitPoints = n.PopInt(), casterLevel = n.PopInt(), spell = n.PopInt(), dc = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Of(n.World).Configure(c, dc, spell, casterLevel, hitPoints) ? 1 : 2);
     }
 
     /// <summary>ViewEnd (push the body or its sensor; pops 1 when a view ended, 2 when there was none).</summary>

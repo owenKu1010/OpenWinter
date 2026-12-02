@@ -149,6 +149,8 @@
 | `OpenWinter.EffectConfirmOnce` | （无） | 持续期间用一次的重击自动确认效果，再取 1。ow_inc 的 `OW_EffectConfirmOnce` |
 | `OpenWinter.EffectEnergyDice` | 骰数、距离（米） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
 | `OpenWinter.VersusCreature` | 效果、生物 | 效果改成只对那个生物算，再取 1。ow_inc 的 `OW_VersusCreature`（见“只对某个生物有效的效果”） |
+| `OpenWinter.MarkUnaware` | 效果、要藏起来的生物 | 效果改成身上带着它的生物察觉不到那个生物，再取 1。ow_inc 的 `OW_EffectUnaware`（见“单一观察者察觉不到某生物”） |
+| `OpenWinter.MarkWaterWalk` | 效果、1 标记或 0 取消 | 效果改成身上带着它的生物能在水面行走，再取 1。ow_inc 的 `OW_EffectWaterWalk`（见“水面行走”） |
 | `OpenWinter.FavoredEnemyBonus` | 生物、对象 | 对那个对象的宿敌加值（武器伤害；规则书里每种宿敌各自的，经典规则 1＋游侠等级÷5），不是宿敌取 0。ow_inc 的 `OW_FavoredEnemyBonus`（见“对某个对象的数值”） |
 | `OpenWinter.SkillRankVersus` | 生物、技能、对象 | 含只对那个对象才算的加值（宿敌、种族对种族、只对某生物的效果等）的技能总值，用不了的技能取 -1。ow_inc 的 `OW_SkillRankVersus` |
 | `OpenWinter.EffectMinimizeNext` | （无） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
@@ -159,6 +161,7 @@
 | `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
 | `OpenWinter.FallDie` | 生物 | 它所在处每 10 尺坠落伤害的骰面：6，重力重 10、轻 4、无重力 0（不会掉）；再取 1。ow_inc：OW_FallDie、OW_FallDamage（见“重力”） |
 | `OpenWinter.MakeWall` | 放置物、长、高、厚（米）、生命值（0＝用它自己的）、秒数（0＝到被打破或移除为止） | 1；0 尺寸不对；-1 不是放置物。接口 241（XPH 星质墙）：把放置物变成一段直墙，见“脚本造的墙” |
+| `OpenWinter.WallBlocks` | 墙、挡移动（0／1）、挡视线（0／1） | 1；0 还不是墙；-1 不是放置物。接口 291（XPH 能量墙），见“脚本造的墙” |
 | `OpenWinter.SoulBind` | 尸体、宝石、效果 | 把尸体的灵魂困进宝石（效果只取它的施法者等级与法术），再取 1 困住或 0；之后 1。ow_inc 的 `OW_SoulBind`（见“困魂”） |
 | `OpenWinter.SoulBound` | 尸体 | 灵魂还困着＝1、否则 0（放出时清掉变量），再取 1。ow_inc 的 `OW_SoulBound` |
 | `OpenWinter.PsiTempPoints` | 生物、点数、秒数、标签 | 给暂时灵能点，再取 1 给了或 0（同标签留着的不少于它），之后 1。ow_inc 的 `OW_PsiTempPoints`（见“灵能点、灵能集中、显现选项”） |
@@ -284,6 +287,12 @@
 | `OpenWinter.ViewEnd` | 身体或它的感应器 | 1＝结束了一次观看，2＝没在看。ow_inc 的 `OW_ViewEnd` |
 | `OpenWinter.ViewBody` | 感应器 | 它的身体；别的物件＝无效物件。ow_inc 的 `OW_ViewBody` |
 | `OpenWinter.ViewSensor` | 身体 | 正在用的感应器；没有＝无效物件。ow_inc 的 `OW_ViewSensor` |
+| `OpenWinter.NotifyScry` | 窥视者、被看的物件或无效物件、地点、法术号或 -1 | 1＝有脚本跳过事件挡下了。ow_inc 的 `OW_NotifyScry`（见“远程观看与认识的生物”） |
+| `OpenWinter.ViewSensorSet` | 身体或感应器、察觉 DC、法术号、施法者等级、生命值 | 1＝设好了，2＝没在看。ow_inc 的 `OW_ViewSensorSet` |
+| `OpenWinter.ItemLinkSet` | 物品、生物、关联种类（0 解除） | 1＝做了，2＝不行。ow_inc 的 `OW_ItemLinkSet`（见“物品与生物的关联”） |
+| `OpenWinter.ItemLinkCreature` | 物品 | 关联的生物；没有或不在模组里＝无效物件。ow_inc 的 `OW_ItemLinkCreature` |
+| `OpenWinter.ItemLinkKind` | 物品或持有的生物、生物 | 关联种类（生物取身上最亲近的一件），0＝无关。ow_inc 的 `OW_ItemLinkKind` |
+| `OpenWinter.MarkRangedWind` | 效果、攻击减值（-1＝射不出去，0＝取消） | 效果改成带远程风力，再取 1。ow_inc 的 `OW_EffectRangedWind`（见“只影响远程的风”） |
 | `OpenWinter.KnownCreature` | 生物、做什么（0 个数、1 记下生物、2 删掉第几个、3 选第几个、4 问选了第几个）、第几个（0 起）、要记的生物 | 个数（或第几个）、那项的名字、它在模块里对应的生物（没有＝无效物件），再取 1；没有生物＝2。ow_inc 的 `OW_KnownCreatureCount` `OW_KnownCreatureAdd` `OW_KnownCreatureRemove` `OW_KnownCreaturePick` `OW_KnownCreaturePicked` `OW_KnownCreatureName` `OW_KnownCreatureObject` |
 | `OpenWinter.QueueCastTarget` | 施法者、目标（无效物件＝清掉） | 无。给它下一次施法多指定一个目标（见“多目标施法”） |
 | `OpenWinter.CastTargetCount` | 施法号 | 施法者在第一个目标之外挑了几个；−1＝没给清单（照旧由脚本挑） |
@@ -778,6 +787,7 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 - 暂时灵能点（接口 215，XPH 食心）：OW_PsiTempPoints（生物、点数、秒数（0＝直到移除）、标签）。每次给的是一个不显示图示的效果（第四个字符串 OW_PSI_TEMP| 开头），跟一般效果一样会到期、被移除、存档。同标签不叠：不少于旧的剩余就取代，比较小就作废；不同标签相加。桌面规则：算进灵能点、先花暂时的（最早到期的先花），到期剩下的收回；OW_PsiTempPointsLeft 问剩多少。经典规则：直接加进 PRC 的局部 PRC_PowerPoints，效果没了时把没花掉的扣回（那之后点数池掉了多少算先花暂时的；点数池比给时还多＝休息补满过，不扣）。
 - 强制狂野冲动（接口 240，CPsi 混沌裂隙）：生物局部整数 OW_FORCED_SURGE＝冲动的等级（混沌裂隙是每 3 个显能者等级 1 级）。有值时它显现的每个灵能都照 XPH 狂念者的狂野冲动：显能者等级加这么多，强化到这么多点不花点数（超过的照付），不能超载；每次显现有 5%×等级的机率心灵衰竭：恍惚 1 轮，失去等于狂念者等级的灵能点（没有狂念者等级就用这次的显能者等级，是本接口自订）。引擎写给灵能脚本 OW_PSI_SURGE（这次的冲动等级，没有＝0）、OW_PSI_ENERVATED（1＝衰竭了）。放、清由区域效果的进出脚本做（意志豁免、异能抗力脚本自己判）；ow_inc：OW_SetForcedSurge（生物、等级，0＝清掉）、OW_ChaosRiftSurge（显能者等级）。两套规则都看，经典规则下 PRC 自己的灵能不走引擎就不受影响。
 - 脚本造的墙（接口 241，XPH 星质墙）：OpenWinter.MakeWall 把一个放置物变成一段直墙，以它站的点为中心、沿它的朝向摆，长、高、厚照给的。不管模型是什么，引擎在行走网格里给它一个自己的方块：走、飞、爬都过不去，也挡视线（太薄的墙在网格里至少算 0.5 米厚，免得一步跨过去）。玩家看到的也是这个方块，不是放置物原来的模型：服务器在生成消息的 Extra 里送 {"wall":[长,高,厚]}（厚至少 0.5 米），OpenWinter 客户端照尺寸画一块银蓝色、半透明、微微发光的墙；已经在场的放置物变成墙后会重新生成给在场的玩家。蓝图随便给一个放置物即可（原版 NWN 客户端连进来看到的是蓝图的模型）。它不再是静态的，有自己的生命值，可以被攻击、打破；打破或移除后路就通了；时间到自己消失。形状与剩余秒数存在它身上的局部字符串 OW_WALL，随存档，读档或重建地块时引擎照这个把方块放回去。ow_inc：OW_MakeWall（同上）、OW_CreateWall（放置物蓝图、中心地点（墙沿地点的朝向摆）、长、高、厚、每 10 尺一格的生命值、秒数：每 10 尺造一段，各有生命值，传回造了几段）、OW_CreateWallRing（蓝图、中心、半径、高、厚、每格生命值、秒数：围成一圈，球、半球都用这个，因为地面上能挡路的就是这一圈）。星质墙每 10 尺方格每寸厚 10 点生命值、每 4 级厚 1 寸，由灵能脚本自己算。两套规则都一样。
+- 只挡一样的墙（接口 291，XPH 能量墙：不透明但走得过去）：先 MakeWall，再用 OpenWinter.WallBlocks 分别设定挡不挡移动、挡不挡视线。不挡移动的墙走、飞、寻路都当它不在；不挡视线的墙照样挡路但看得过去。走得过去又看不过去的墙，客户端画成几乎不透明。穿墙时的伤害等由能力脚本自己做（例如触发区）。设定跟墙一起存档（墙字符串的第五个数：1 可穿过、2 可看穿、3 两样）。ow_inc：OW_WallBlocks，或 OW_MakeWall、OW_CreateWall、OW_CreateWallRing 最后两个参数 bBlocksMovement、bBlocksSight（默认都 TRUE）。两套规则都一样。
 - 别的生物的显能者等级（XPH 赠予能量）：OW_PowerPointsOf 的 3。死了多久（XPH 灵能复活）：生物死时记下局部浮点 OW_DIED_AT（游戏时间秒数），OW_DeadRounds 给死了几整轮。
 - 迅捷、即时灵能：灵能表 Action 填 Swift 或 Immediate。不排队、不引发借机攻击、不做专注检定，扣动作与点数后当场跑脚本；这一轮没有该动作就拒绝、不扣点。即时的可以在别人的回合用。
 - 专长给本职技能：有表上专长的角色，升该职业（Class 空＝任何职业）时把 Skill 当本职技能。只在 PnP。
@@ -866,10 +876,29 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - OW_ViewFrom（生物、观看的生物或无效物件、地点、秒数）：在那个地点或那个生物身上放一个看不见、碰不到、不会动的感应器（标签 OW_VIEW_SENSOR，是一个生物），玩家像附身魔宠一样接管它：镜头、看见与听见的都到那里（别的区域也行），身体留在原地不能行动。放在生物身上就一直跟着它，进别的区域也跟。只有玩家自己的角色、没在控制别的东西时才能开；已有的观看先结束。秒数 0＝直到结束。
 - 结束：时间到、脚本 OW_ViewEnd、玩家放手（unpossess-familiar）、身体受伤（同魔宠）、死亡或离开、跟的生物不在了或死了。结束时在身体上发 NWNX 事件 OW_ON_VIEW_END（SENSOR、SUBJECT、REASON＝time 时间到、ended 脚本结束、released 放手、gone 目标不在、body 身体出事、replaced 被新的取代）。OW_ViewBody 由感应器找身体，OW_ViewSensor 由身体找感应器。
 - 可在感应器发动的异能（fork_powers 的 Remote＝1）：感应器只会身体已知异能里的这些，由它在原地显现，用身体的显现者等级、属性与专长，扣身体的灵能点。异能脚本跑在感应器上，要身体用 OW_ViewBody。
+- 窥视事件（接口 312，XPH 侦测遥视、遥视陷阱）：开始观看时发 NWNX 事件 OW_ON_SCRY，发在被看的生物或物件上（只看地点时发在区域上），以及整数变量 OW_SCRY_WATCH（尺）罩得到那个点的每个生物上。数据：VIEWER、TARGET、SENSOR、SPELL_ID（-1＝不知道）、KIND（view＝感应器观看，script＝脚本自己的窥视）、AREA、POS_X、POS_Y、POS_Z。处理脚本跳过事件＝挡下：OW_ViewFrom 给无效物件，已开的观看以 blocked 结束。不走感应器的窥视由脚本用 OW_NotifyScry 发。观看中跟着生物移动不再重发。
+- 感应器能被看见的只有带真知术或识破隐形的生物（遥视陷阱：识破隐形者认得出半实体视点）；任何生物都听不见它。
+- OW_ViewSensorSet（接口 314，PHB 探知的感应器；开始观看后呼叫）：察觉 DC 大于 0＝40 尺内智力 12 以上的生物各掷一次 d20＋智力调整值，过了就记物件变量 OW_NOTICED_SENSOR、发 NWNX 事件 OW_ON_SENSOR_NOTICED（SENSOR），玩家另收到一行提示；施法者等级大于 0＝感应器上挂一个该法术与等级的魔法效果（标签 OW_SENSOR_SPELL），被解除时观看以 dispelled 结束；生命值大于 0＝感应器不再是灵界状态，受到这么多伤害时以 destroyed 结束。
+- NUI 面板（接口 315）：观看或附身魔宠、生物时，身体上开的与感应器上开的面板都照常显示，点击与绑定回到开它的那个生物，NuiGetEventPlayer 给的就是它。感应器上的面板在观看结束时关掉。
 - 感应器不进存档：存档时略过，读档后没有观看。
 - 认识的生物：玩家角色看见的生物（经感应器看见的也算）都记下，问清单时把队友补进去，脚本也可用 OW_KnownCreatureAdd 加。遥视、窥视术、传讯这类“认识的生物”法术用：玩家在法术书里挑（请求 creature-pick：{pick}＝选第几个、{forget}＝删掉第几个；引擎回 known-creatures：picked、creatures 列表的 index、name、area、here、party），脚本用 OW_KnownCreaturePick；法术脚本用 OW_KnownCreaturePicked、OW_KnownCreatureObject 读出来。
 - 记在生物变量：OW_KNOWN（个数）、OW_KNOWN_ 接序号（字符串 `物件号|标签|名字`）、OW_KNOWN_PICK（选中的序号＋1），随生物存档。超过 100 个丢最旧的。找不到同一个物件时，用同标签同名字的第一个生物；都没有＝无效物件（仍留在清单上）。
 - 脚本：OW_KnownCreatureCount、OW_KnownCreatureAdd、OW_KnownCreatureRemove、OW_KnownCreaturePick、OW_KnownCreaturePicked、OW_KnownCreatureName、OW_KnownCreatureObject。
+
+### 物品与生物的关联（ItemLink）
+
+接口 319（XPH 遥视术、PHB 探知：持有目标的画像、物品、身体部分会改变熟悉度与豁免）。两套规则都有。只有脚本会设，引擎不自动标记。
+
+- OW_ItemLinkSet（物品、生物、种类）：种类 1 画像（豁免 -2）、2 私人物品或衣物（-4）、3 身体部分（-10）、0 解除。记在物品变量 OW_LINK_CREATURE（字符串 `物件号|标签|名字`）与 OW_LINK_KIND，随物品存档。
+- OW_ItemLinkKind（物品或生物、目标）：这件物品，或这个生物身上穿戴与携带（含容器里）的最亲近一件。豁免调整值由法术脚本自己套。
+
+### 只影响远程的风（RangedWind）
+
+接口 318（XPH 御风术；DMG 风力表）。两套规则都有。只影响远程武器攻击（含投掷），射线等接触攻击不算。
+
+- OW_EffectRangedWind（效果、风力）：身上带着它的生物，它射出的和射向它的远程攻击都受影响。大于 0＝攻击减值（强风 2、烈风 4）；-1＝射不中（暴风以上）；0＝取消。随效果存档。
+- 整个区域：区域整数变量 OW_RANGED_WIND，写法相同。局部的风用区域效果的进出脚本给生物上效果。
+- 几股风不叠加，取最重的一股。
 
 ### 最近的事（Trace）
 
@@ -933,6 +962,32 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - OW_VersusCreature（效果、生物）：效果里 VersusRacialTypeEffect 能套的部分（技能、豁免、攻击、伤害、AC、隐蔽、免疫等）改成只在对方是那个生物时算，跟「对某种族」一样（`EffectQueries.AppliesVersus`），不算进角色表上的平常数值。给 OBJECT_INVALID＝又对谁都算。回传改好的副本，原效果不变。
 - 技能检定的对方：脚本的 GetIsSkillSuccessful 用 OBJECT_SELF（对话里就是说话的 NPC）；引擎自己对某人的检定用那个人。豁免用 WillSave 等的 oSaveVersus。
 - 跟效果一起存档（`Effect.VersusCreature`）。旧引擎原样传回效果（变成对谁都算）。
+
+### 单一观察者察觉不到某生物（MarkUnaware）
+
+接口 287（XPH 遮蔽心灵／群体遮蔽心灵：从目标的意识里抹掉施法者的一切信息；两套规则都有）。
+
+- OW_EffectUnaware（要藏起来的生物）：回传一个效果，套在观察者身上。效果在身上期间，观察者任何感官都察觉不到那个生物：视觉、听觉、盲感、盲视、嗅觉、震颤感知、借别人的眼睛、同一队伍都不算数。群体版给每个目标各套一个。
+- 套上的当下观察者就从感知里丢掉它（照常给“听不到”“看不见”的 OnPerception），之后不能攻击它、不能对它施法（正在打的立刻停），藏匿检定也不掷。玩家观察者看不到它的模型，也收不到它说的话。
+- 只对这一个观察者：别人照常察觉它；范围效果照样打到它；它打观察者时算看不见的攻击者（观察者措手不及、攻击方 +2）。观察者挨打后效果不会自己解除，能力要“攻击就结束”由脚本自己移除。
+- 结束方式跟一般效果一样（时间到、解除魔法、RemoveEffect），结束后下一次感知照常重新察觉。跟效果一起存档（`Effect.UnawareOf`），认的是那个对象。旧引擎回传一个什么都不做的效果。
+
+### 区域风向（OW_AreaWind）
+
+接口 304（XPH 星质蔓生怪、星质形态的逆风顺风限制；两套规则都有）。引擎早已有 NWNX_Area 的 GetAreaWind，ow_inc 补一个直接取向量的包装。
+
+- OW_AreaWind（区域）：回传脚本用 SetAreaWind 设的风：吹去的方向，长度＝风力大小。没设过（区域档的风力没有方向）、旧引擎＝零向量。
+- 顺风、逆风：拿移动方向与这个向量做内积，正＝顺风，负＝逆风。
+
+### 水面行走（MarkWaterWalk）
+
+接口 302（XPH 身体平衡；两套规则都有）。
+
+- OW_EffectWaterWalk（效果、开＝真）：回传同一个效果的副本；身上带着它的生物把深水当地面走。长期的直接设生物整数变量 OW_WATERWALK＝1。
+- 走路速度、走路动作照常；不算游泳：不掷游泳检定、不会溺水、水里才有的效果（离水即干渴的种族补水等）不算在水里。会游泳的生物带着它时也是在水面走。飞行中不受影响。
+- 客户端把它画在水面（地块地面高度下 0.15 米，游泳者是下 1 米）。服务器上的位置仍是水域走网格的高度（有的地块是水底），距离、视线跟游泳者一样算。
+- 效果结束时还在深水上、又不会游泳的生物，移到最近的地面（40 米内）；会游泳的原地改成游泳。直接拿掉变量 OW_WATERWALK 不会搬人。
+- 跟效果一起存档（`Effect.WaterWalk`）。旧引擎原样传回效果，要过水仍靠游泳速度（游过去）。
 
 ### 暂时存在的物品（CreateTempItem）
 
@@ -1329,6 +1384,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SYSVER_` | 生物，前缀：后接系统代号，该角色这套系统的等级是在哪个版本下拿的：1 新版、2 PRC8 版（接口 285，引擎写，脚本只读） |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
+| `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
 | `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
 | `OW_CLIMB` | 大于 0＝蛛行 |
@@ -1341,7 +1397,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TYPE` | 生物（字符串）：生物类型，Humanoid、Aberration、Animal、Construct、Dragon、Elemental、Fey、Giant、MagicalBeast、MonstrousHumanoid、Ooze、Outsider、Plant、Undead、Vermin 之一。种族用 ForkPnpType；都没写就照种族行（或 ForkRaceKin）推。PnP |
 | `OW_CREATURE_TYPE` | 生物：非 0＝它的生物类型改成这个 `racialtypes` 行（16 元素、24 亡灵…；不能是 0）。职业／专长给的用 `fork_creaturetype`。两种规则都认 |
 | `OW_PACT` `OW_PACT_` | 引擎自己用：`fork_race_pact` 的惩罚记成标签 `OW_PACT_<行>` 的超自然临时效果（到期自动收回，脚本可按标签移除来提前解除）；生物区域变量 `OW_PACT`＝受过罚的记号。PnP |
-| `OW_NONDETECT` `OW_NONDETECT_SELF` | 生物：身上防侦测的施法者等级；`OW_NONDETECT_SELF` 非 0＝自己施的（难度 15＋等级，否则 11＋等级）。专长给的用 `fork_nondetect`。PnP |
+| `OW_NONDETECT` `OW_NONDETECT_SELF` | 生物或物品（物品见接口 309，两套规则；对它施放的预言系法术与 OW_CanDivine 认）：身上防侦测的施法者等级；`OW_NONDETECT_SELF` 非 0＝自己施的（难度 15＋等级，否则 11＋等级）。专长给的用 `fork_nondetect`。PnP |
 | `OW_RACE_OVERLAY` | 生物：盖在身上的种族，值＝`racialtypes` 行号＋1，0＝没有；由 `OpenWinter.RaceOverlay` 写，脚本只读。盖上时：本族的种族专长拿掉、换上那一行的；那一行的属性调整加在本族的上面；天赋职业、亲族（`IsRace`、针对种族的效果）两边都算；每级额外技能点改照那一行；那一行的自动语言加进会的语言（原本会的不拿掉，例：龙语）；亚种保留本族的、再加那一行的（例：龙血）；种族领域（`fork_race_domain`）两边都认，选的领域合本族或那一行任一边即可；其余种族特性栏一律改读那一行，那一行没写就等于没有：没有头、天生武器（`fork_natural` 的 Race 列）、稳固（`fork_stable` 的 Race 列）、黑暗视觉、昏暗视觉、盲视、带光倍数、闭气、离水窒息、水分依赖、渴、寒热豁免、高原适应、遗言、看见以太、种族法术与豁免（fork_magic）、种族本职技能、矮人穿甲不减速、每日次数。照本族不变（《龙族种族》p.10）：体型与触及、正常专长节奏、外观、行走／游泳／攀爬速度、类型、种族生命骰与等级调整。进存档，换模组也带着。种族外皮脚本自己用 `CreatureInfo` 的 RaceOverlay 判断该给哪一族的效果。PnP |
 | `OW_SIZE_LARGER` `OW_SIZE_SMALLER` | 效果标签：`OpenWinter.SizeChange` 放的两个属性效果。脚本可用标签查或移除（移掉一个另一个跟着走，体型还原），不要自己造同标签的效果 |
 | `OW_OVERLAY_FEAT_DEBT` `OW_OVERLAY_SKILL_DEBT` | 生物：盖上种族时本族多给、还没退的专长数（首级额外专长）与技能点数（每级额外技能点，先扣未用的点，扣不完的记在这里）。退哪个专长、哪些技能由脚本让玩家选（`NWNX_Creature` 的移除专长、设技能等级），退完脚本把数减掉。换模组也带着 |
@@ -1525,6 +1581,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PSI_STATIC_DC` `OW_PSI_STATIC_BY` | 抑能力场：意志豁免难度（整数）与来源（局部物件），见“灵能生物的负向等级、能量爪、坚定感知、抑能力场” |
 | `OW_ON_VIEW_END` | 身体上的 NWNX 事件：观看结束（SENSOR、SUBJECT、REASON），见“远程观看与认识的生物” |
 | `OW_VIEW_SENSOR` | 远程观看感应器的标签，也是它身上效果的标签 |
+| `OW_ON_SCRY` | NWNX 事件：有人从远处窥视（接口 312），见“远程观看与认识的生物” |
+| `OW_SCRY_WATCH` | 生物整数：这么多尺内有人窥视时它也收到事件 |
+| `OW_SENSOR_SPELL` | 可解除的感应器身上效果的标签（接口 314） |
+| `OW_ON_SENSOR_NOTICED` | 生物上的 NWNX 事件：察觉到一个感应器（SENSOR） |
+| `OW_NOTICED_SENSOR` | 生物物件变量：最近察觉到的感应器 |
+| `OW_RANGED_WIND` | 区域整数：只影响远程攻击的风（减值，-1 射不中），见“只影响远程的风” |
+| `OW_LINK_CREATURE` | 物品字符串：关联的生物（接口 319） |
+| `OW_LINK_KIND` | 物品整数：关联种类 1 画像、2 私人物品、3 身体部分 |
 | `OW_PSI_` | 前缀：身体上以它开头的局部整数（灵能设定）照抄到远程观看的感应器上 |
 | `OW_KNOWN` `OW_KNOWN_` `OW_KNOWN_PICK` | 生物：认识的生物个数、各项（`物件号|标签|名字`）、选中的序号＋1 |
 | `OW_PSI_BONUS` | 生物变量：额外的灵能点上限 |
@@ -1603,7 +1667,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POSSESSED_BY` `OW_POSSESSING` `OW_POSSESSION_TAG` `OW_POSSESSION_FACTION` `OW_POSSESSION_LEFT` | 附身（需求 98）：宿主身上的附身者（对象）、附身者身上的宿主（对象）、宿主身上挂靠的效果标签（字符串）、宿主原本的阵营＋1（整数，生物附身生物期间）、附身者身体已离场（整数 1）。由 `ForkPossession` 写，随存档；不要自己改，用 `OpenWinter.Possess`／`Unpossess`。 |
 | `OW_POSSESS_BAR_` `OW_POSSESS_BAR_ALL` | 宿主：到游戏历第几小时为止那个附身者（`OW_POSSESS_BAR_` 接附身者对象编号的十六进制）或任何附身者不得附身它（整数）。用 `OpenWinter.PossessionBar` 设。 |
 | `OW_PASSAGE_` `OW_PASSAGE_NEXT` | 穿墙通道（需求 92）：区域字符串 `OW_PASSAGE_` 接编号＝起点 xyz、朝向、深度、宽度、剩余秒数、能用的生物编号；模组整数 `OW_PASSAGE_NEXT`＝最后发出的编号。由 `ForkPassage` 写，随存档；不要自己改，用 `OpenWinter.Passage`。 |
-| `OW_WALL` `OW_WALL_AREA` | 脚本造的墙（接口 241）：放置物字符串 `OW_WALL`＝长、高、厚（米）、剩余秒数（0＝不会到期）；区域整数 `OW_WALL_AREA`＝1 表示这区域造过墙（读档后去那里找）。由 `ForkWall` 写，用 `OpenWinter.MakeWall`。 |
+| `OW_WALL` `OW_WALL_AREA` | 脚本造的墙（接口 241）：放置物字符串 `OW_WALL`＝长、高、厚（米）、剩余秒数（0＝不会到期）、可选的第五个数（接口 291：1 可穿过、2 可看穿、3 两样）；区域整数 `OW_WALL_AREA`＝1 表示这区域造过墙（读档后去那里找）。由 `ForkWall` 写，用 `OpenWinter.MakeWall`。 |
 | `OW_SUMMON_KEEP` | 召唤者整数（接口 246）：套用 `EffectSummonCreature` 那一刻是 1，新召唤物就不赶走原来的，可以同时有好几个（元素侍者多一个、异界同伴第二名、活化植物每 3 级一株）；每个各照自己的效果到期、离开。召唤时读，召唤完就可以清掉；上限由脚本自己算；之后没设的召唤照旧把全部赶走。ow_inc：OW_SummonExtra（召唤者、蓝图、地点、秒数、视觉效果：由召唤者自己套用，用完清掉） |
 | `OW_POSSESSION` | 效果标签：附身者身体上「瘫着、离场」的效果（`ForkPossession` 下，结束时拿掉）。 |
 | `OW_POSSESSION_SAVE` | 生物：对附身的意志豁免加值（整数，可负）。另加 `fork_magic`／`fork_class_magic` 的 Kind `POSSESSION` 行。PnP |

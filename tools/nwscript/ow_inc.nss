@@ -1457,7 +1457,7 @@ int OW_DetectAlignment(object oViewer, object oTarget, int nAxis)
 
 // Whether a divination by oDiviner (caster level nCasterLevel, 0: its current spell's) works on oTarget: an area of
 // effect (its creator's subtle magic), the spells oSpellCaster put on oTarget (e.g. GetEffectCreator), or with no
-// oSpellCaster the creature itself (nondetection). Rolled once for each cast, target and spell caster.
+// oSpellCaster the creature itself, or an item with OW_NONDETECT on it (接口 309, both rule sets). Rolled once for each cast, target and spell caster.
 int OW_CanDivine(object oDiviner, object oTarget, int nCasterLevel = 0, object oSpellCaster = OBJECT_INVALID)
 {
     NWNXPushObject(oDiviner);
@@ -2028,6 +2028,87 @@ object OW_ViewSensor(object oCreature)
     return NWNXPopObject();
 }
 
+// 接口 312-315. Looking from afar: the NWNX event OW_ON_SCRY runs on what is looked at (the creature or object; the
+// area for a bare spot) and on every creature whose local int OW_SCRY_WATCH (feet) reaches the spot (VIEWER, TARGET,
+// SENSOR, SPELL_ID, KIND: view or script, AREA, POS_X, POS_Y, POS_Z); skipping it stops the scrying. OW_ViewFrom raises
+// it itself. Only creatures with True Seeing or See Invisibility perceive a sensor. NUI windows made on the body or the
+// sensor work during a view (and a possession); those on the sensor close when it ends.
+
+// For a scrying of your own that uses no sensor: raises OW_ON_SCRY. TRUE when a handler stopped it (then give up).
+int OW_NotifyScry(object oViewer, object oTarget, location lAt, int nSpell = -1)
+{
+    NWNXPushObject(oViewer);
+    NWNXPushObject(oTarget);
+    NWNXPushLocation(lAt);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "NotifyScry");
+    return NWNXPopInt();
+}
+
+// What can be done to the sensor of a view (call after OW_ViewFrom). nNoticeDC above 0: each creature with
+// Intelligence 12 or more within 40 ft. rolls an Intelligence check against it once (on success: local object
+// OW_NOTICED_SENSOR and the NWNX event OW_ON_SENSOR_NOTICED on it, SENSOR). nCasterLevel above 0: dispelling the
+// magical effect of nSpell on the sensor ends the view (REASON dispelled). nHitPoints above 0: the sensor is no longer
+// ethereal and that much damage ends the view (REASON destroyed). OW_YES, OW_NO (no view), OW_OLD_ENGINE.
+int OW_ViewSensorSet(object oBodyOrSensor, int nNoticeDC = 20, int nSpell = -1, int nCasterLevel = 0, int nHitPoints = 0)
+{
+    NWNXPushObject(oBodyOrSensor);
+    NWNXPushInt(nNoticeDC);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nHitPoints);
+    NWNXCall("NWNX_OpenWinter", "ViewSensorSet");
+    return NWNXPopInt();
+}
+
+// 接口 319. Items tied to a creature (kept on the item, saved with it).
+const int OW_LINK_LIKENESS = 1;     // a portrait or picture of it
+const int OW_LINK_POSSESSION = 2;   // something it owned or wore
+const int OW_LINK_BODY = 3;         // a part of its body: hair, nails ...
+
+// Ties oItem to oCreature (nKind: OW_LINK_*; 0 unties). OW_YES, OW_NO, OW_OLD_ENGINE.
+int OW_ItemLinkSet(object oItem, object oCreature, int nKind)
+{
+    NWNXPushObject(oItem);
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "ItemLinkSet");
+    return NWNXPopInt();
+}
+
+// The creature oItem is tied to; OBJECT_INVALID when none or not in the module.
+object OW_ItemLinkCreature(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "ItemLinkCreature");
+    return NWNXPopObject();
+}
+
+// How oItemOrHolder is tied to oCreature: for an item its own tie, for a creature the closest among what it carries and
+// wears. OW_LINK_* or 0.
+int OW_ItemLinkKind(object oItemOrHolder, object oCreature)
+{
+    NWNXPushObject(oItemOrHolder);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ItemLinkKind");
+    return NWNXPopInt();
+}
+
+// 接口 318. Wind that tells only on ranged weapon attacks (DMG: strong -2, severe -4, windstorm and worse impossible).
+const int OW_WIND_IMPOSSIBLE = -1;
+
+// e carries the wind: ranged weapon attacks by or at its holder take nWind off the attack roll, or with
+// OW_WIND_IMPOSSIBLE miss (0 unmarks). For a whole area set its local int OW_RANGED_WIND the same way. Winds don't add
+// up. Saved with the effect. On an old engine e comes back as it was.
+effect OW_EffectRangedWind(effect e, int nWind)
+{
+    NWNXPushEffect(e);
+    NWNXPushInt(nWind);
+    NWNXCall("NWNX_OpenWinter", "MarkRangedWind");
+    if (NWNXPopInt() != OW_YES) return e;
+    return NWNXPopEffect();
+}
+
 // Creatures a character knows of (kept on the creature, saved with it).
 // nWhat: 0 count, 1 add, 2 remove, 3 pick, 4 the picked one.
 void OW_KnownCreature_(object oCreature, int nWhat, int nIndex, object oTarget)
@@ -2185,6 +2266,46 @@ effect OW_VersusCreature(effect e, object oTarget)
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "VersusCreature");
     if (NWNXPopInt() != OW_YES) return e;
+    return NWNXPopEffect();
+}
+
+// 接口 304: the wind a script set on oArea (SetAreaWind): the direction it blows toward, as long as its magnitude.
+// [0,0,0] where none was set (the wind power of an area file has no direction), and on an engine without it.
+vector OW_AreaWind(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_Area", "GetAreaWind");
+    NWNXPopFloat();                         // pitch
+    NWNXPopFloat();                         // yaw
+    float fMagnitude = NWNXPopFloat();
+    vector vDirection = NWNXPopVector();
+    return VectorNormalize(vDirection) * fMagnitude;
+}
+
+// 接口 302 (XPH Body Equilibrium): e's holder walks on deep water: at its walking speed and in its walking motion, no
+// Swim check, drawn on the surface; saved with the effect. One that can't swim and loses it over deep water is put on
+// the nearest ground. bOn FALSE unmarks. For a lasting one set the creature's int local OW_WATERWALK instead. On an
+// old engine e comes back as it was (OW_SWIM still gets it across, swimming).
+effect OW_EffectWaterWalk(effect e, int bOn = TRUE)
+{
+    NWNXPushEffect(e);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "MarkWaterWalk");
+    if (NWNXPopInt() != OW_YES) return e;
+    return NWNXPopEffect();
+}
+
+// 接口 287 (XPH Cloud Mind): an effect for the observer: while on it, none of its senses reaches oUnseen (sight,
+// hearing, blindsense, blindsight, scent, tremorsense), it can't attack it or cast at it, and a player observer isn't
+// shown it. Apply it to the observer (one per observer for the mass version); it ends like any effect and is saved.
+// Others perceive oUnseen as before; areas of effect still catch it. On an old engine: an effect that does nothing.
+effect OW_EffectUnaware(object oUnseen)
+{
+    effect eMark = EffectVisualEffect(VFX_DUR_CESSATE_NEUTRAL);
+    NWNXPushEffect(eMark);
+    NWNXPushObject(oUnseen);
+    NWNXCall("NWNX_OpenWinter", "MarkUnaware");
+    if (NWNXPopInt() != OW_YES) return eMark;
     return NWNXPopEffect();
 }
 
@@ -3608,9 +3729,20 @@ int OW_ChaosRiftSurge(int nManifesterLevel)
 // A wall is a placeable the engine gives a box of its own in the walkmesh: it blocks walking, flying, climbing and
 // sight, has its own hit points and can be broken, and goes away when its time runs out (saved with the game).
 
+// Which of walking and sight a wall stops (接口 291). 1 done, 0 not a wall, -1 not a placeable or an old engine.
+int OW_WallBlocks(object oWall, int bMovement, int bSight)
+{
+    NWNXPushObject(oWall);
+    NWNXPushInt(bMovement);
+    NWNXPushInt(bSight);
+    NWNXCall("NWNX_OpenWinter", "WallBlocks");
+    return NWNXPopInt();
+}
+
 // Turns oPlaceable into a straight wall, centred on it and lying along its facing (metres). nHitPoints 0 keeps its
-// own; fSeconds 0.0 stands until broken or destroyed. 1 done, 0 bad sizes, -1 not a placeable.
-int OW_MakeWall(object oPlaceable, float fLength, float fHeight, float fThickness, int nHitPoints, float fSeconds = 0.0)
+// own; fSeconds 0.0 stands until broken or destroyed. bBlocksMovement FALSE: creatures pass through it (an opaque
+// energy wall); bBlocksSight FALSE: seen through. 1 done, 0 bad sizes, -1 not a placeable.
+int OW_MakeWall(object oPlaceable, float fLength, float fHeight, float fThickness, int nHitPoints, float fSeconds = 0.0, int bBlocksMovement = TRUE, int bBlocksSight = TRUE)
 {
     NWNXPushObject(oPlaceable);
     NWNXPushFloat(fLength);
@@ -3619,12 +3751,14 @@ int OW_MakeWall(object oPlaceable, float fLength, float fHeight, float fThicknes
     NWNXPushInt(nHitPoints);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "MakeWall");
-    return NWNXPopInt();
+    int nMade = NWNXPopInt();
+    if (nMade == 1 && (!bBlocksMovement || !bBlocksSight)) OW_WallBlocks(oPlaceable, bBlocksMovement, bBlocksSight);
+    return nMade;
 }
 
 // A straight wall of sResRef placeables centred on lCentre along its facing, one for each 10-foot square, each with
 // nHpPerSquare hit points. Returns how many pieces were made.
-int OW_CreateWall(string sResRef, location lCentre, float fLength, float fHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0)
+int OW_CreateWall(string sResRef, location lCentre, float fLength, float fHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0, int bBlocksMovement = TRUE, int bBlocksSight = TRUE)
 {
     object oArea = GetAreaFromLocation(lCentre);
     vector vCentre = GetPositionFromLocation(lCentre);
@@ -3639,7 +3773,7 @@ int OW_CreateWall(string sResRef, location lCentre, float fLength, float fHeight
     {
         float fAt = (IntToFloat(i) + 0.5) * fPiece - fLength / 2.0;
         object oPiece = CreateObject(OBJECT_TYPE_PLACEABLE, sResRef, Location(oArea, vCentre + vAlong * fAt, fFacing));
-        if (OW_MakeWall(oPiece, fPiece, fHeight, fThickness, nHpPerSquare, fSeconds) == 1) nMade++;
+        if (OW_MakeWall(oPiece, fPiece, fHeight, fThickness, nHpPerSquare, fSeconds, bBlocksMovement, bBlocksSight) == 1) nMade++;
         else DestroyObject(oPiece);
     }
     return nMade;
@@ -3647,7 +3781,7 @@ int OW_CreateWall(string sResRef, location lCentre, float fLength, float fHeight
 
 // A ring of wall round lCentre (a sphere or hemisphere: on the ground the ring is what stands in the way), pieces of
 // at most 10 feet, each with nHpPerSquare hit points. Returns how many pieces were made.
-int OW_CreateWallRing(string sResRef, location lCentre, float fRadius, float fHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0)
+int OW_CreateWallRing(string sResRef, location lCentre, float fRadius, float fHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0, int bBlocksMovement = TRUE, int bBlocksSight = TRUE)
 {
     object oArea = GetAreaFromLocation(lCentre);
     vector vCentre = GetPositionFromLocation(lCentre);
@@ -3661,7 +3795,7 @@ int OW_CreateWallRing(string sResRef, location lCentre, float fRadius, float fHe
         float fAngle = IntToFloat(i) * fStep;
         vector vAt = vCentre + Vector(cos(fAngle) * fRadius, sin(fAngle) * fRadius, 0.0);
         object oPiece = CreateObject(OBJECT_TYPE_PLACEABLE, sResRef, Location(oArea, vAt, fAngle + 90.0));
-        if (OW_MakeWall(oPiece, fChord, fHeight, fThickness, nHpPerSquare, fSeconds) == 1) nMade++;
+        if (OW_MakeWall(oPiece, fChord, fHeight, fThickness, nHpPerSquare, fSeconds, bBlocksMovement, bBlocksSight) == 1) nMade++;
         else DestroyObject(oPiece);
     }
     return nMade;

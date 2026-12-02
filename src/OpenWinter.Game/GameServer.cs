@@ -989,7 +989,7 @@ public sealed partial class GameServer : IWorldOutput
         s.PortalWaypoint = "";
         if (area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z) { if (MathF.Abs(z - pos.Z) > 1.5f) pos.Z = z; }
         // An entry point off the walkable ground (inside a building's footprint) moves to the nearest ground, as in the original.
-        else if ((Rules.CreatureRules.CanSwim(World, creature) ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
+        else if ((Rules.ForkWaterWalk.Crosses(World, creature) ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
         World.Register(creature);
         World.LockSystems();                                            // the replaced systems' versions stay as they are now
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
@@ -1166,7 +1166,9 @@ public sealed partial class GameServer : IWorldOutput
 
     bool ConcealedFrom(PlayerSession s, Creature t)
     {
-        if (s.IsDM || s.Creature is not { } viewer || viewer == t || !Concealed(t) || t.IsDead) return false;
+        if (s.IsDM || s.Creature is not { } viewer || viewer == t) return false;
+        if (Rules.ForkUnaware.Of(viewer, t)) return true;   // 接口 287: even a party member or a corpse
+        if (!Concealed(t) || t.IsDead) return false;
         if (viewer.Area == null || viewer.Area != t.Area) return false;
         if (World.System<Skills.SkillSystem>().AlwaysPerceives(viewer, t)) return false;
         // Until the viewer's first perception update in this area there is nothing to show yet.
@@ -1338,7 +1340,8 @@ public sealed partial class GameServer : IWorldOutput
                 msg.Portrait = Portraits.Display(World, c);
                 msg.Flags = (!c.IsDead || c.SelectableWhenDead || World.System<Rules.CorpseSystem>().LootFor(c) != null ? ObjectFlags.Selectable : 0)
                     | (World.System<Rules.CorpseSystem>().LootFor(c) != null ? ObjectFlags.Useable : 0) | (c.IsDead ? ObjectFlags.Dead : 0) | (Convo.IsInConversation(c) ? ObjectFlags.Talking : 0)
-                    | (c.IsDead ? 0 : ConditionFlags(c)) | (c.IsDying ? ObjectFlags.Dying : 0);
+                    | (c.IsDead ? 0 : ConditionFlags(c)) | (c.IsDying ? ObjectFlags.Dying : 0)
+                    | (Rules.ForkWaterWalk.OnWater(World, c) ? ObjectFlags.OnWater : 0);
                 break;
             case Placeable p:
                 msg.Kind = ObjectKind.Placeable;
@@ -1350,7 +1353,11 @@ public sealed partial class GameServer : IWorldOutput
                     | (animState == 3 ? ObjectFlags.Dead : 0);
                 // 接口 241: a scripted wall is drawn as its own box of its size (metres), not the placeable's model.
                 if (WorldObjects.ForkWall.Of(p) is { } wall)
-                    msg.Extra = System.Text.Json.JsonSerializer.Serialize(new { wall = new[] { wall.Length, wall.Height, MathF.Max(wall.Thickness, WorldObjects.ForkWall.MinFootprint) } });
+                {
+                    float thick = MathF.Max(wall.Thickness, WorldObjects.ForkWall.MinFootprint);
+                    // 接口 291: a wall that lets something through says which (the client draws one walked through but not seen through solid)
+                    msg.Extra = System.Text.Json.JsonSerializer.Serialize(new { wall = wall.Open == 0 ? new[] { wall.Length, wall.Height, thick } : new[] { wall.Length, wall.Height, thick, wall.Open } });
+                }
                 break;
             case Door d:
                 msg.Kind = ObjectKind.Door;
@@ -1595,6 +1602,7 @@ public sealed partial class GameServer : IWorldOutput
         foreach (var s in _sessions)
         {
             if (volume != 2 && !Hears(s, speaker, volume)) continue;
+            if (!s.IsDM && s.Creature is { } deaf && Rules.ForkUnaware.Of(deaf, speaker.Id)) continue;   // 接口 287
             string said = s.IsDM || s.Creature is not { } listener ? Progression.ForkSpeech.Understood(World, text, language)
                 : Progression.ForkSpeech.For(World, speaker, listener, text, language);
             if (!s.IsDM && s.Creature is { } who && speaker is Creature liar && Rules.ForkLies.Hunch(World, who, liar)) said += "　*他好像在隐瞒什么*";

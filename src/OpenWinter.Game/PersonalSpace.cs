@@ -161,7 +161,7 @@ namespace OpenWinter.Game
 
         /// <summary>The ground of <paramref name="area"/> (which may not be the creature's own yet) as it can use it.</summary>
         static Walkmesh View(World world, Area area, Creature c) =>
-            Rules.CreatureRules.CanSwim(world, c) ? area.Walkmesh.Swimming : area.Walkmesh;
+            Rules.ForkWaterWalk.Crosses(world, c) ? area.Walkmesh.Swimming : area.Walkmesh;
 
         static float? Ground(Walkmesh wm, float x, float y, float nearZ) =>
             wm.GroundHeight(x, y, nearZ, 2f) ?? wm.HighestGround(x, y);

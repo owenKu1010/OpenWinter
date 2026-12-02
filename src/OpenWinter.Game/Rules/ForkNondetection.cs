@@ -13,6 +13,9 @@ namespace OpenWinter.Game.Rules;
 /// (**** or 0: the creature's hit dice, as a deep gnome's), Self 1 the harder 15. The creature locals OW_NONDETECT (the
 /// level) and OW_NONDETECT_SELF (1) are for a spell script. The best difficulty counts.
 ///
+/// Items (接口 309, sequester; both rule sets): an item with the same locals has the same difficulty, against a
+/// Divination spell cast at it and OW_CanDivine. Only the locals, no feats or table.
+///
 /// What it stops: a spell of the Divination school cast at the creature (through spell resistance, as an immunity), and
 /// See Invisibility and True Seeing on an observer: checked once for each such effect and creature, and failing, that
 /// effect doesn't show the observer this creature (invisible, hiding).
@@ -44,21 +47,28 @@ public static class ForkNondetection
         return best;
     }
 
+    /// <summary>The same for an item (接口 309): its own locals, under both rule sets.</summary>
+    public static int Difficulty(Item item) =>
+        item.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level
+            ? (item.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level : 0;
+
     static int Roll() => Dice?.Invoke() ?? Random.Shared.Next(1, 21);
 
     /// <summary>The caster level check of one divination against the creature: true when the divination gets through.</summary>
     public static bool GetsThrough(World w, Creature target, int casterLevel) =>
         Difficulty(w, target) is not (> 0 and var dc) || Roll() + casterLevel >= dc;
 
-    /// <summary>A Divination spell cast at a creature whose nondetection it fails to beat: it does nothing to it.</summary>
+    /// <summary>A Divination spell cast at a creature or item whose nondetection it fails to beat: it does nothing to it.</summary>
     public static bool StopsSpell(World w, GameObject target, GameObject? caster, int school, int casterLevel)
     {
-        if (school != Spells.SpellTable.SchoolDivination || target is not Creature c || Difficulty(w, c) == 0) return false;
+        if (school != Spells.SpellTable.SchoolDivination) return false;
+        int dc = target switch { Creature c => Difficulty(w, c), Item i => Difficulty(i), _ => 0 };
+        if (dc == 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         if (by == target) return false;                         // its own divinations
         if (casterLevel <= 0) casterLevel = by?.LastSpell?.CasterLevel ?? 0;
         if (casterLevel <= 0) casterLevel = (by as Creature)?.TotalLevel ?? 0;
-        return !GetsThrough(w, c, casterLevel);
+        return Roll() + casterLevel < dc;
     }
 
     /// <summary>

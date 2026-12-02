@@ -311,6 +311,7 @@ public sealed partial class CastSpellAction : GameAction
             // Like the original, a creature can only cast at another creature it sees (measured on NPCs;
             // players pick their targets from what they see).
             if (owner is Creature { HasPlayer: false } seer && target is Creature other && other != seer && !seer.Society.Seen.Contains(other.Id)) return false;
+            if (owner is Creature mind && target is Creature erased && Rules.ForkUnaware.Of(mind, erased)) return false;   // 接口 287
         }
         else if (TargetLocation.Area != owner.Area.Id) return false;
 

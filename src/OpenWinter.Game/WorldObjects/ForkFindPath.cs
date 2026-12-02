@@ -33,7 +33,7 @@ public static class ForkFindPath
     public static List<Vector3>? Leg(World w, Creature c, Location target)
     {
         if (Next(w, c, target, out _, out _) is not { } next || c.Area is not { } area) return null;
-        var finder = area.PathfinderFor(passClosedDoors: true, swim: Rules.CreatureRules.CanSwim(w, c), fly: Rules.CreatureRules.IsFlying(c),
+        var finder = area.PathfinderFor(passClosedDoors: true, swim: Rules.ForkWaterWalk.Crosses(w, c), fly: Rules.CreatureRules.IsFlying(c),
             climb: Rules.CreatureRules.Climbs(w, c), burrow: Rules.CreatureRules.IsBurrowing(c));
         var path = finder.FindPath(c.Position, next.Position);
         if (path == null) return null;
