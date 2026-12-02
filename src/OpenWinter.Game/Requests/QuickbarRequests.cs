@@ -53,7 +53,10 @@ public static class QuickbarRequests
         bool localCache = r.Player.Player?.FamiliarMaster == null;
         // The native possessed familiar starts with an empty bar, not generated player defaults.
         // Its edits belong to that creature and must never migrate a named player's disk cache.
-        if (!localCache) slots ??= new QuickbarSlot?[BicQuickbar.Slots];
+        // Fork: a companion driven under party control that was never given a bar gets the generated first one.
+        bool fill = Players.FamiliarPossession.Driven(r.Player) && !saved && (slots == null || slots.All(s => s == null));
+        if (fill) slots = null;
+        else if (!localCache) slots ??= new QuickbarSlot?[BicQuickbar.Slots];
         bool authoritative = saved || !localCache;
         r.World.Output?.Notify("quickbar", r.Player, new { present = slots != null, slots, authoritative, localCache }, r.Player);
     }
