@@ -6,18 +6,31 @@ namespace OpenWinter.Editor.Commands;
 
 /// <summary>
 /// A quest made in one go: a journal quest with an entry for the task and one for its end, a
-/// conversation for whoever gives it, and the scripts the conversation runs. The quest is a
-/// fetch quest: the player brings an item with a tag, or, without one, the quest is ready
-/// when a variable on the character named after the quest is 1 (set by any other script).
+/// conversation for whoever gives it, and the scripts the conversation runs. Three kinds:
+/// fetch (the player brings an item with a tag, or, without one, the quest is ready when a
+/// variable on the character named after the quest is 1, set by any other script); kill
+/// (a creature placed with a tag is dead or gone); escort (a creature with a tag joins the
+/// player as henchman on taking the quest, and the quest is ready when it stands alive near
+/// the giver; it leaves on the hand-in).
 /// Everything made is ordinary: a journal quest, a conversation and scripts, to be changed
 /// afterwards like any other. The quest's state is the game's own journal state
 /// (NW_JOURNAL_ENTRY plus the tag), which AddJournalQuestEntry keeps.
 /// </summary>
 public static class PlotWizard
 {
-    /// <summary>What the wizard asks: texts are as typed, the tag names the quest, its conversation and the start of its scripts.</summary>
+    public enum Kind { Fetch, Kill, Escort }
+
+    /// <summary>How near the giver an escorted creature is to stand, in metres.</summary>
+    public const int EscortNear = 10;
+
+    /// <summary>
+    /// What the wizard asks: texts are as typed, the tag names the quest, its conversation and
+    /// the start of its scripts. <paramref name="Target"/> is the item's tag for a fetch quest,
+    /// the creature's for the others. The texts are written in <paramref name="Language"/>.
+    /// </summary>
     public sealed record Plot(string Tag, string Name, string Task, string Done, string Offer, string Accept, string Decline,
-        string Asking, string NotYet, string Ready, string HandIn, string Thanks, string ItemTag = "", int Gold = 0, int Xp = 0);
+        string Asking, string NotYet, string Ready, string HandIn, string Thanks, string Target = "", int Gold = 0, int Xp = 0,
+        Kind What = Kind.Fetch, uint Language = 0);
 
     /// <summary>Script and conversation names are at most 16 letters; the longest suffix is four.</summary>
     public const int MaxTag = 12;
@@ -40,7 +53,8 @@ public static class PlotWizard
         if (p.Task.Trim().Length == 0 || p.Done.Trim().Length == 0) return "The journal needs both entries: the task, and its end.";
         if (p.Offer.Trim().Length == 0) return "The conversation needs the line that offers the quest.";
         if (p.Gold < 0 || p.Xp < 0) return "Gold and experience are 0 or more.";
-        if (p.ItemTag.Trim().Length > 32) return "An item tag is at most 32 letters.";
+        if (p.Target.Trim().Length > 32) return "A tag is at most 32 letters.";
+        if (p.What != Kind.Fetch && p.Target.Trim().Length == 0) return "A kill or escort quest needs the tag of its creature.";
         if (questTaken(tag)) return "The journal already has a quest with this tag.";
         if (dialogTaken(tag)) return "The module already has a conversation of this name.";
         var n = Names(tag);
@@ -52,13 +66,21 @@ public static class PlotWizard
     /// <summary>The six scripts: four conditions for the conversation's lines and two actions.</summary>
     public static List<(string Name, string Source)> Scripts(Plot p)
     {
-        string tag = p.Tag.Trim(), item = p.ItemTag.Trim();
+        string tag = p.Tag.Trim(), target = p.Target.Trim();
         var n = Names(tag);
         var started = new Test(Ask.JournalAtLeast, tag, 1);
         var ended = new Test(Ask.JournalAtLeast, tag, 2);
-        var has = item.Length > 0 ? new Test(Ask.HasItem, item) : new Test(Ask.IntIs, ReadyVariable(p), 1);
+        var has = p.What switch
+        {
+            Kind.Kill => new Test(Ask.IsDead, target),
+            Kind.Escort => new Test(Ask.IsNear, target, EscortNear),
+            _ => target.Length > 0 ? new Test(Ask.HasItem, target) : new Test(Ask.IntIs, ReadyVariable(p), 1),
+        };
+        var start = new List<Step> { new(Act.Journal, tag, 1) };
+        if (p.What == Kind.Escort) start.Insert(0, new Step(Act.Follow, target));
         var finish = new List<Step>();
-        if (item.Length > 0) finish.Add(new Step(Act.TakeItem, item));
+        if (p.What == Kind.Fetch && target.Length > 0) finish.Add(new Step(Act.TakeItem, target));
+        if (p.What == Kind.Escort) finish.Add(new Step(Act.Leave, target));
         if (p.Gold > 0) finish.Add(new Step(Act.GiveGold, "", p.Gold));
         if (p.Xp > 0) finish.Add(new Step(Act.GiveXp, "", p.Xp));
         finish.Add(new Step(Act.Journal, tag, 2));
@@ -69,15 +91,15 @@ public static class PlotWizard
             (n.Ready, Condition([started, ended with { Not = true }, has], Who.Speaker, false)),
             (n.Under, Condition([started, ended with { Not = true }], Who.Speaker, false)),
             (n.Finished, Condition([ended], Who.Speaker, false)),
-            (n.Start, Action([new Step(Act.Journal, tag, 1)], Who.Speaker, Note("the player takes the quest."))),
+            (n.Start, Action(start, Who.Speaker, Note("the player takes the quest."))),
             (n.Finish, Action(finish, Who.Speaker, Note("the player hands it in."))),
         ];
     }
 
-    static GffLocString Text(string typed, Func<string, byte[]> encode)
+    static GffLocString Text(string typed, uint language, Func<string, byte[]> encode)
     {
         var loc = new GffLocString();
-        if (typed.Trim().Length > 0) loc.Texts.Add(new GffLocText { Id = 0, Raw = encode(typed.Trim()) });
+        if (typed.Trim().Length > 0) loc.Texts.Add(new GffLocText { Id = language, Raw = encode(typed.Trim()) });
         return loc;
     }
 
@@ -95,7 +117,7 @@ public static class PlotWizard
         var doc = DialogEdit.New();
         int Entry(string text, string condition)
         {
-            var (command, spot) = DialogEdit.Add(doc, DialogOwner.Start, 0, Text(text, encode), "")!.Value;
+            var (command, spot) = DialogEdit.Add(doc, DialogOwner.Start, 0, Text(text, p.Language, encode), "")!.Value;
             command.Do();
             var pointer = doc.Root.GetList(DialogEdit.Starts)[spot.Position];
             if (condition.Length > 0) Set(pointer, "Active", condition);
@@ -103,7 +125,7 @@ public static class PlotWizard
         }
         GffStruct Reply(int entry, string text, string action)
         {
-            var (command, spot) = DialogEdit.Add(doc, DialogOwner.Entry, entry, Text(text, encode), "")!.Value;
+            var (command, spot) = DialogEdit.Add(doc, DialogOwner.Entry, entry, Text(text, p.Language, encode), "")!.Value;
             command.Do();
             var pointer = doc.Root.GetList(DialogEdit.Entries)[entry].GetList("RepliesList")[spot.Position];
             var line = doc.Root.GetList(DialogEdit.Replies)[(int)pointer.GetUInt("Index")];
@@ -133,10 +155,10 @@ public static class PlotWizard
     public static GffDocument Journal(GffDocument? journal, Plot p, Func<string, byte[]> encode)
     {
         var doc = journal ?? JournalEdit.New();
-        var (add, quest) = JournalEdit.AddQuest(doc, Text(p.Name, encode), p.Tag.Trim(), "");
+        var (add, quest) = JournalEdit.AddQuest(doc, Text(p.Name, p.Language, encode), p.Tag.Trim(), "");
         add.Do();
-        JournalEdit.AddEntry(doc, quest, Text(p.Task, encode), "")!.Value.Command.Do();
-        JournalEdit.AddEntry(doc, quest, Text(p.Done, encode), "")!.Value.Command.Do();
+        JournalEdit.AddEntry(doc, quest, Text(p.Task, p.Language, encode), "")!.Value.Command.Do();
+        JournalEdit.AddEntry(doc, quest, Text(p.Done, p.Language, encode), "")!.Value.Command.Do();
         var entries = doc.Root.GetList(JournalEdit.Quests)[quest].GetList(JournalEdit.Entries);
         entries[1].Set("End", GffType.Word, 1u);
         return doc;

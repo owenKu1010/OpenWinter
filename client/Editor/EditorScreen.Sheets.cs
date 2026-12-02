@@ -73,7 +73,15 @@ public partial class EditorScreen
         _sheetGrid = new GridContainer { Columns = 6 };
         _sheetGrid.AddThemeConstantOverride("h_separation", 8);
         _sheetGrid.AddThemeConstantOverride("v_separation", 4);
-        col.AddChild(_sheetGrid);
+        _sheetGrid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // A creature's boxes run taller than a short window: they scroll, at most half the panel
+        // high, so the list of fields and the figure below them stay in sight.
+        var gridScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        gridScroll.AddChild(_sheetGrid);
+        col.AddChild(gridScroll);
+        void FitGrid() => gridScroll.CustomMinimumSize = new Vector2(0, Math.Min(_sheetGrid.GetCombinedMinimumSize().Y, Math.Max(160, panel.Size.Y * 0.5f)));
+        _sheetGrid.MinimumSizeChanged += FitGrid;
+        panel.Resized += FitGrid;
         _sheetTicks = new HFlowContainer();
         _sheetTicks.AddThemeConstantOverride("h_separation", 12);
         col.AddChild(_sheetTicks);
@@ -512,6 +520,9 @@ public partial class EditorScreen
     CreaturePreview _sheetPreview = null!;
 
     /// <summary>Shows the creature, or the item worn, beside the sheet; built again only when the look changes.</summary>
+    /// <summary>Development: the figure beside the sheet, to be turned with the mouse.</summary>
+    public CreaturePreview DevSheetFigure => _sheetPreview;
+
     void RefreshSheetPreview()
     {
         var look = _sheet is { } node && (_sheetCreature || _sheetIsItem) ? Stage.SheetLook(node, _sheetIsItem) : null;

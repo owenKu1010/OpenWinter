@@ -58,6 +58,16 @@ public partial class EditorScreen
     OptionButton _lineLanguage = null!;
     Label _otherLanguage = null!;
     AudioStreamPlayer? _soundPlayer;
+
+    /// <summary>Development: the conversation's lines, to be dragged with the mouse.</summary>
+    public Tree DevLineTree => _lines;
+
+    /// <summary>Development: plays a sound as the line's Play button does; true when it is playing, with its length in seconds.</summary>
+    public (bool Playing, double Length) DevPlaySound(string name)
+    {
+        PlaySound(name);
+        return _soundPlayer is { } p && IsInstanceValid(p) && p.Stream != null ? (p.Playing, p.Stream.GetLength()) : (false, 0);
+    }
     /// <summary>The languages a text can be written in: the game's language number times two (the masculine form).</summary>
     static readonly (uint Id, string Name)[] Languages = [(0, "English"), (2, "French"), (4, "German"), (6, "Italian"), (8, "Spanish"), (10, "Polish"), (260, "Chinese (simplified)"), (258, "Chinese (traditional)"), (256, "Korean"), (262, "Japanese")];
     Button _openEnd = null!, _openAbort = null!, _applyWhole = null!;

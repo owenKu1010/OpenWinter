@@ -35,7 +35,7 @@ public partial class Main
         await Wait(0.3);
         if (editor.DevForm is { } plot)
         {
-            GD.Print($"[editor] plot: tag {plot.DevSet(0, "ow_ring")} name {plot.DevSet(1, "失落的戒指")} task {plot.DevSet(2, "旅店老板丢了戒指，要我找回来。")} done {plot.DevSet(3, "我把戒指还给了老板。")} offer {plot.DevSet(4, "你能帮我找回戒指吗？")} item {plot.DevSet(12, "ow_ring")}");
+            GD.Print($"[editor] plot: tag {plot.DevSet(2, "ow_ring")} name {plot.DevSet(3, "失落的戒指")} task {plot.DevSet(4, "旅店老板丢了戒指，要我找回来。")} done {plot.DevSet(5, "我把戒指还给了老板。")} offer {plot.DevSet(6, "你能帮我找回戒指吗？")} item {plot.DevSet(14, "ow_ring")}");
             await Shot(dir, "twentytwo_4_plot_wizard");
             GD.Print($"[editor] plot taken {plot.DevTake()}; note '{plot.DevNote}'; {editor.DevStatus}");
             await Wait(0.5);
@@ -55,6 +55,24 @@ public partial class Main
             await Shot(dir, "twentytwo_6_plot_dialog");
         }
         else GD.Print("[editor] plot dialog: none");
+
+        // A kill quest written in simplified Chinese, and an escort quest.
+        foreach (var (tag, kind, target, offer) in new[] { ("ow_wolf", "#1", "ow_wolf_big", "林子里那头大狼得除掉。"), ("ow_lost", "#2", "ow_lost_boy", "我儿子迷路了，带他回来好吗？") })
+        {
+            editor.DevPlotWizard();
+            await Wait(0.3);
+            if (editor.DevForm is not { } form) { GD.Print($"[editor] plot {tag}: no form"); continue; }
+            GD.Print($"[editor] plot {tag}: kind {form.DevSet(0, kind)} language {form.DevSet(1, "#6")} tag {form.DevSet(2, tag)} name {form.DevSet(3, tag)} task {form.DevSet(4, offer)} done {form.DevSet(5, "完成了。")} offer {form.DevSet(6, offer)} target {form.DevSet(14, target)}");
+            if (tag == "ow_lost") await Shot(dir, "twentytwo_7_escort_wizard");
+            GD.Print($"[editor] plot {tag} taken {form.DevTake()}; note '{form.DevNote}'; {editor.DevStatus}");
+            await Wait(0.3);
+        }
+        if (editor.DevOpenDialog("ow_lost"))
+        {
+            await Wait(0.5);
+            GD.Print($"[editor] escort dialog: {editor.DevDialog}");
+            await Shot(dir, "twentytwo_8_escort_dialog");
+        }
         GD.Print($"[editor] can undo {editor.DevCanUndo}");
     }
 }

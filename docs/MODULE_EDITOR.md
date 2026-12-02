@@ -1460,6 +1460,21 @@ does not check items, sounds or other resources a file names.
 - Tests: `Stage22Tests` (5).
 - In Godot, Chinese, on a copy of a module (`--editor-capture dir --editor-twentytwo`): see the handoff for the run.
 
+## Stage 23: what stage 22 left simple
+
+- The plot wizard makes three kinds of quest (`PlotWizard.Kind`):
+  - fetch, as before;
+  - kill: ready when the creature with the tag given is dead, or is nowhere (`!GetIsObjectValid(GetObjectByTag(..)) || GetIsDead(..)`). The creature is to be placed in an area: one that is spawned later counts as gone until it is there;
+  - escort: taking the quest makes the creature the player's henchman (`AddHenchman`); the quest is ready when the creature stands alive within 10 m of the giver, in the same area; handing it in lets it go (`RemoveHenchman`).
+- The wizard writes its texts in the language chosen in the form ("Written in"); it starts on the module's own language, that of its first area's name.
+- The script wizard has the steps and tests this needed, for any script: "A creature joins as henchman", "A henchman leaves", "A creature is dead or gone", "A creature is near the speaker".
+- Part numbers above 255 (`SheetKind.Part`): Enhanced Edition keeps them in a word field named like the byte one with `x` before it (`xArmorPart_Torso`). The armour parts and model parts of items, and the head and body parts of creatures, show the wide number when there is one. A number above 255 is written as 255 in the byte and in full in the wide field; once a wide field is there, it keeps every number. 0 to 65535.
+- Tests: `Stage22Tests` (8).
+- The sheet's boxes scroll, at most half the panel high: with the part numbers a creature's boxes ran taller than a 900-pixel window and pushed the list of fields and the figure out of sight.
+- Checked by running the editor and the game:
+  - `--editor-twentytwo --editor-mouse`, with mouse events through the window: the figure beside a creature's sheet turned by dragging; a player's answer dragged over the one above it changes places and Undo puts it back; a line's sound plays (`it_coins`); two goods of a store picked with a click and a Ctrl-click and dragged onto the fourth move together, and Undo puts them back. While a drag is on, Godot follows the real pointer, not the events sent: the capture moves the pointer along (`Input.WarpMouse`).
+  - `--editor-play <folder> --editor-play-here --editor-quest`: the wizard makes a kill quest whose creature is nowhere, with 77 gold; its conversation goes to the first creature of the area; "Play here" plays a plain character (no vault holds `ow_nobody_pc`). In the game the giver offers, the answer takes the quest (the journal shows it), the next talk sees it done, handing it in gives the 77 gold, and the talk after that is the thanks, a one-liner spoken over the giver as the original does with a first line that has no answers. Back in the editor Undo is still there and takes the conversation off the creature.
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:

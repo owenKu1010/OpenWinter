@@ -111,4 +111,72 @@ public sealed class Stage22Tests
         sword.Set("ModelPart1", GffType.Byte, 11u);
         Assert.Equal(ItemEdit.Fields.Length + 3, ItemEdit.FieldsOf(sword).Length);
     }
+
+    [Fact]
+    public void Kill_and_escort_quests_ask_of_their_creature()
+    {
+        bool None(string _) => false;
+        Assert.NotNull(PlotWizard.Refusal(Plot(item: "") with { What = PlotWizard.Kind.Kill }, None, None, None));
+        Assert.NotNull(PlotWizard.Refusal(Plot(item: "") with { What = PlotWizard.Kind.Escort }, None, None, None));
+
+        var kill = PlotWizard.Scripts(Plot(item: "ow_wolf") with { What = PlotWizard.Kind.Kill }).ToDictionary(s => s.Name, s => s.Source);
+        Assert.Contains("GetIsDead(GetObjectByTag(\"ow_wolf\"))", kill["ow_ring_rdy"]);
+        Assert.DoesNotContain("oItem", kill["ow_ring_win"]);
+
+        var escort = PlotWizard.Scripts(Plot(item: "ow_boy") with { What = PlotWizard.Kind.Escort }).ToDictionary(s => s.Name, s => s.Source);
+        Assert.Contains("GetDistanceBetween(GetObjectByTag(\"ow_boy\"), OBJECT_SELF) <= 10.0", escort["ow_ring_rdy"]);
+        Assert.Contains("AddHenchman(oPC, GetObjectByTag(\"ow_boy\"));", escort["ow_ring_go"]);
+        Assert.Contains("RemoveHenchman(oPC, GetObjectByTag(\"ow_boy\"));", escort["ow_ring_win"]);
+        Assert.DoesNotContain("oItem", escort["ow_ring_win"]);
+        foreach (string source in escort.Values.Concat(kill.Values)) Assert.Equal(source.Count(c => c == '('), source.Count(c => c == ')'));
+    }
+
+    [Fact]
+    public void The_texts_are_written_in_the_chosen_language()
+    {
+        var plot = Plot() with { Language = 260 };
+        var dialog = GffDocument.Load(PlotWizard.Dialog(plot, Ascii).ToBytes()).Root;
+        Assert.All(dialog.GetList(DialogEdit.Entries).Concat(dialog.GetList(DialogEdit.Replies)),
+            line => Assert.Equal(260u, ((GffLocString)line.Find("Text")!.Value!).Texts.Single().Id));
+        var quest = PlotWizard.Journal(null, plot, Ascii).Root.GetList(JournalEdit.Quests).Single();
+        Assert.Equal(260u, ((GffLocString)quest.Find("Name")!.Value!).Texts.Single().Id);
+        Assert.All(quest.GetList(JournalEdit.Entries), e => Assert.Equal(260u, ((GffLocString)e.Find("Text")!.Value!).Texts.Single().Id));
+    }
+
+    [Fact]
+    public void Part_numbers_above_255_go_into_the_wide_field()
+    {
+        var armour = new GffStruct();
+        armour.Set("ArmorPart_Torso", GffType.Byte, 14u);
+        var torso = ItemEdit.ArmorFields.Single(f => f.Field == "ArmorPart_Torso");
+        Assert.Equal(SheetKind.Part, torso.Kind);
+        string Shown() => SheetEdit.Shown(armour, torso, Encoding.ASCII.GetString, _ => "");
+        IEditCommand? Change(string typed) => SheetEdit.Change(armour, torso, typed, Shown(), TextKind.Ascii, Encoding.ASCII.GetString, 0, "part");
+
+        Assert.Equal("14", Shown());
+        Change("20")!.Do();
+        Assert.Null(armour.Find("xArmorPart_Torso"));
+        var wide = Change("300")!;
+        wide.Do();
+        Assert.Equal(255u, armour.GetUInt("ArmorPart_Torso"));
+        Assert.Equal(300u, armour.GetUInt("xArmorPart_Torso"));
+        Assert.Equal("300", Shown());
+        Change("12")!.Do(); // the wide field, once there, keeps the number too
+        Assert.Equal(12u, armour.GetUInt("ArmorPart_Torso"));
+        Assert.Equal(12u, armour.GetUInt("xArmorPart_Torso"));
+        Assert.Null(Change("12"));
+        Assert.Throws<FieldEditException>(() => Change("70000"));
+        Assert.Throws<FieldEditException>(() => Change("-1"));
+
+        var creature = new GffStruct();
+        creature.Set("BodyPart_Torso", GffType.Byte, 1u);
+        var chest = CreatureEdit.Fields.Single(f => f.Field == "BodyPart_Torso");
+        Assert.Equal(SheetKind.Part, chest.Kind);
+        var undo = SheetEdit.Change(creature, chest, "256", "1", TextKind.Ascii, Encoding.ASCII.GetString, 0, "part")!;
+        undo.Do();
+        Assert.Equal(256u, creature.GetUInt("xBodyPart_Torso"));
+        undo.Undo();
+        Assert.Null(creature.Find("xBodyPart_Torso"));
+        Assert.Equal(1u, creature.GetUInt("BodyPart_Torso"));
+    }
 }

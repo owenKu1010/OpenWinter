@@ -97,7 +97,7 @@ public partial class EditorForm : Control
 
     public string DevNote => _note.Text;
 
-    /// <summary>Development: fills in the field of a row (0 is the first). A list takes the entry whose text ends with the value.</summary>
+    /// <summary>Development: fills in the field of a row (0 is the first). A list takes the entry whose text ends with the value, or the one at #n.</summary>
     public bool DevSet(int row, string value)
     {
         switch (_rows.GetChildOrNull<Control>(row * 2 + 1))
@@ -105,6 +105,10 @@ public partial class EditorForm : Control
             case SpinBox box: box.Value = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); return true;
             case TextEdit edit: edit.Text = value; return true;
             case LineEdit line: line.Text = value; line.EmitSignal(LineEdit.SignalName.TextChanged, value); return true; // as typing does
+            case OptionButton list when value.StartsWith('#') && int.TryParse(value[1..], out int at) && at >= 0 && at < list.ItemCount:
+                list.Selected = at;
+                list.EmitSignal(OptionButton.SignalName.ItemSelected, at);
+                return true;
             case OptionButton list:
                 for (int i = 0; i < list.ItemCount; i++)
                     if (list.GetItemText(i).EndsWith(value, StringComparison.OrdinalIgnoreCase)) { list.Selected = i; return true; }
@@ -119,6 +123,11 @@ public partial class EditorForm : Control
                         return true;
                     }
                 return false;
+            case BoxContainer boxes when boxes.GetChildren().OfType<SpinBox>().ToArray() is { Length: > 0 } spins: // several numbers in a row: "a,b"
+                string[] parts = value.Split(',');
+                for (int i = 0; i < parts.Length && i < spins.Length; i++)
+                    if (parts[i].Trim().Length > 0) spins[i].Value = double.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture);
+                return true;
             default: return false;
         }
     }

@@ -4326,3 +4326,21 @@ You become a whirlwind.	你化为旋风。
 You take your humanoid form.	你回到类人形态。
 Only in whirlwind form.	只有旋风形态能用。
 You have already chosen your fey'ri gift.	你已经选过费瑞天赋了。
+Fetch: the player brings an item	寻物：玩家带回一件物品
+Kill: a creature is to die	击杀：要杀死一个生物
+Escort: a creature follows the player to the giver	护送：一个生物跟着玩家回到委托人身边
+Kind of quest	任务类型
+Written in	书写语言
+Item or creature (tag)	物品或生物（标签）
+The tag of the creature to kill, placed in an area	要杀死的生物的标签，须放在某个区域里
+The tag of the creature to bring back, placed in an area	要带回的生物的标签，须放在某个区域里
+A tag is at most 32 letters.	标签最多 32 个字母。
+A kill or escort quest needs the tag of its creature.	击杀或护送任务需要填写生物的标签。
+A creature joins as henchman	一个生物加入成为随从
+Creature tag	生物标签
+A henchman leaves	一个随从离开
+A creature is dead or gone	一个生物已死或已不在
+A creature is near the speaker	一个生物在说话者附近
+Metres	米
+A distance is more than 0.	距离要大于 0。
+{0} is no part number: type a whole number from 0 to 65535.	{0} 不是部件编号：请输入 0 到 65535 的整数。

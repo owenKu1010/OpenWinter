@@ -514,6 +514,7 @@ public partial class EditorScreen
     // ---- development runs ----
 
     public bool DevOpenStore() => OpenStore();
+    public Tree DevGoodsTree => _goods;
     public void DevHideStore() => HideStore();
     public string DevStore => !_storePanel.Visible || _shop == null ? "hidden"
         : $"{_storeName.Text}; {_storeState.Text}; at {_goodsAt}; numbers {string.Join(",", _storeNumbers.Select(b => b.Text))} black {_storeBlack.ButtonPressed}";

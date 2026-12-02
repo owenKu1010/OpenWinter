@@ -116,6 +116,7 @@ public partial class Main
         if (_args.ContainsKey("editor-twenty")) await CaptureEditorTwenty(dir, editor);
         if (_args.ContainsKey("editor-twentyone")) await CaptureEditorTwentyOne(dir, editor);
         if (_args.ContainsKey("editor-twentytwo")) await CaptureEditorTwentyTwo(dir, editor);
+        if (_args.ContainsKey("editor-mouse")) await CaptureEditorMouse(dir, editor, stage);
         if (_args.TryGetValue("editor-imports", out var importFile)) await CaptureEditorImports(dir, editor, importFile);
 
         if (_args.ContainsKey("editor-save"))
@@ -141,7 +142,7 @@ public partial class Main
                 await Shot(dir, "editor_5b_saved_again");
             }
             if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs")
-                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more") && !_args.ContainsKey("editor-twenty") && !_args.ContainsKey("editor-twentyone") && !_args.ContainsKey("editor-twentytwo") && !_args.ContainsKey("editor-imports"))
+                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more") && !_args.ContainsKey("editor-twenty") && !_args.ContainsKey("editor-twentyone") && !_args.ContainsKey("editor-twentytwo") && !_args.ContainsKey("editor-mouse") && !_args.ContainsKey("editor-imports"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
@@ -511,6 +512,8 @@ public partial class Main
         if (_playModule is not { } play) return;
         _playModule = null;
         _args["module"] = play;
+        // The quest capture plays a character no vault holds: the game makes a plain one and skips choosing.
+        if (_playCapture != null && _args.ContainsKey("editor-quest")) _args["character"] = "ow_nobody_pc";
         if (_playCapture != null) _ = CaptureEditorPlayGame(_playCapture);
     }
 
@@ -535,13 +538,17 @@ public partial class Main
         if (_playCapture != null || _editAfterPlay != null) return;
         Directory.CreateDirectory(dir);
         await Wait(8);
+        if (_args.ContainsKey("editor-quest") && !await PrepareEditorQuest()) { GetTree().Quit(); return; }
         _playCapture = dir;
         GD.Print("[editor] test play pressed");
         _editor?.DevTestPlay(_args.ContainsKey("editor-play-here"));
+        await Wait(1);
+        if (_editor?.DevModal is { } modal) GD.Print($"[editor] before play asked; played anyway {modal.DevAnswer("Play anyway")}");
     }
 
     async Task CaptureEditorPlayGame(string dir)
     {
+        if (_args.ContainsKey("editor-quest")) { await PlayEditorQuest(dir); return; }
         await Wait(40);
         await Shot(dir, "play_1_game");
         GD.Print($"[editor] in the game: module {_args.GetValueOrDefault("module")}, server {_server != null}");
@@ -550,6 +557,7 @@ public partial class Main
 
     async Task CaptureEditorPlayBack(string dir)
     {
+        if (_args.ContainsKey("editor-quest")) { await CheckEditorQuestBack(dir); return; }
         await Wait(8);
         await Shot(dir, "play_2_back");
         GD.Print($"[editor] back in the editor: {_editor != null}, module {_editor?.ModulePath}, area {_editor?.ShownArea}, undo {_editor?.DevCanUndo}");

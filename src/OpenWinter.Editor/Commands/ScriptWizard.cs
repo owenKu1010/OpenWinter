@@ -13,8 +13,8 @@ public static class ScriptWizard
     /// <summary>Who the script acts on: the player character speaking, the one who came in, or the one who used the object.</summary>
     public enum Who { Speaker, Entering, User, Self }
 
-    public enum Act { GiveGold, TakeGold, GiveXp, GiveItem, TakeItem, SetInt, Journal, Jump, Heal, Speak, Plot }
-    public enum Ask { HasItem, IntIs, GoldAtLeast, LevelAtLeast, JournalAtLeast, IsFemale, PlotIs }
+    public enum Act { GiveGold, TakeGold, GiveXp, GiveItem, TakeItem, SetInt, Journal, Jump, Heal, Speak, Plot, Follow, Leave }
+    public enum Ask { HasItem, IntIs, GoldAtLeast, LevelAtLeast, JournalAtLeast, IsFemale, PlotIs, IsDead, IsNear }
 
     /// <summary>One step: what, and its words and number (a resource name or tag, a variable's name, an amount).</summary>
     public sealed record Step(Act What, string Text = "", int Number = 0);
@@ -33,6 +33,8 @@ public static class ScriptWizard
         (Act.Heal, "Heal fully", "", ""),
         (Act.Speak, "Say a line aloud", "Text", ""),
         (Act.Plot, "Set a plot variable on the module", "Variable", "Value"),
+        (Act.Follow, "A creature joins as henchman", "Creature tag", ""),
+        (Act.Leave, "A henchman leaves", "Creature tag", ""),
     ];
 
     public static readonly (Ask Ask, string Name, string Text, string Number)[] Asks =
@@ -44,6 +46,8 @@ public static class ScriptWizard
         (Ask.JournalAtLeast, "A quest is at least at this entry", "Quest tag", "Entry"),
         (Ask.IsFemale, "Is female", "", ""),
         (Ask.PlotIs, "A plot variable on the module is", "Variable", "Value"),
+        (Ask.IsDead, "A creature is dead or gone", "Creature tag", ""),
+        (Ask.IsNear, "A creature is near the speaker", "Creature tag", "Metres"),
     ];
 
     static string Quote(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n") + "\"";
@@ -60,7 +64,7 @@ public static class ScriptWizard
     /// <summary>A refusal of a step: a name it needs and lacks, or a number out of reach. Null when it can be written.</summary>
     public static string? Refusal(Step s) => s.What switch
     {
-        Act.GiveItem or Act.TakeItem or Act.SetInt or Act.Journal or Act.Jump or Act.Plot when s.Text.Trim().Length == 0 => "A step lacks the name it acts on.",
+        Act.GiveItem or Act.TakeItem or Act.SetInt or Act.Journal or Act.Jump or Act.Plot or Act.Follow or Act.Leave when s.Text.Trim().Length == 0 => "A step lacks the name it acts on.",
         Act.GiveItem when s.Text.Trim().Length > 16 => "An item blueprint's name is 16 letters at most.",
         Act.GiveGold or Act.TakeGold or Act.GiveXp when s.Number <= 0 => "An amount is more than 0.",
         _ => null,
@@ -68,7 +72,8 @@ public static class ScriptWizard
 
     public static string? Refusal(Test t) => t.What switch
     {
-        Ask.HasItem or Ask.IntIs or Ask.JournalAtLeast or Ask.PlotIs when t.Text.Trim().Length == 0 => "A test lacks the name it asks of.",
+        Ask.HasItem or Ask.IntIs or Ask.JournalAtLeast or Ask.PlotIs or Ask.IsDead or Ask.IsNear when t.Text.Trim().Length == 0 => "A test lacks the name it asks of.",
+        Ask.IsNear when t.Number <= 0 => "A distance is more than 0.",
         _ => null,
     };
 
@@ -85,6 +90,8 @@ public static class ScriptWizard
         Act.Heal => $"    ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectHeal(GetMaxHitPoints({pc})), {pc});",
         Act.Speak => $"    SpeakString({Quote(s.Text)});",
         Act.Plot => $"    SetLocalInt(GetModule(), {Quote(s.Text.Trim())}, {N(s.Number)});",
+        Act.Follow => $"    AddHenchman({pc}, GetObjectByTag({Quote(s.Text.Trim())}));",
+        Act.Leave => $"    RemoveHenchman({pc}, GetObjectByTag({Quote(s.Text.Trim())}));",
         _ => "",
     };
 
@@ -99,6 +106,9 @@ public static class ScriptWizard
             Ask.JournalAtLeast => $"GetLocalInt({pc}, \"NW_JOURNAL_ENTRY\" + {Quote(t.Text.Trim())}) >= {N(t.Number)}",
             Ask.IsFemale => $"GetGender({pc}) == GENDER_FEMALE",
             Ask.PlotIs => $"GetLocalInt(GetModule(), {Quote(t.Text.Trim())}) == {N(t.Number)}",
+            // A creature that was never placed counts as gone: the quest's target is to be placed in an area.
+            Ask.IsDead => $"(!GetIsObjectValid(GetObjectByTag({Quote(t.Text.Trim())})) || GetIsDead(GetObjectByTag({Quote(t.Text.Trim())})))",
+            Ask.IsNear => $"(GetIsObjectValid(GetObjectByTag({Quote(t.Text.Trim())})) && !GetIsDead(GetObjectByTag({Quote(t.Text.Trim())})) && GetArea(GetObjectByTag({Quote(t.Text.Trim())})) == GetArea(OBJECT_SELF) && GetDistanceBetween(GetObjectByTag({Quote(t.Text.Trim())}), OBJECT_SELF) <= {N(t.Number)}.0)",
             _ => "TRUE",
         };
         return t.Not ? "!(" + c + ")" : c;

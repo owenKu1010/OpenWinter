@@ -7,7 +7,7 @@ using static OpenWinter.Client.UI.Kit.UiLanguage;
 
 namespace OpenWinter.Client.Editor;
 
-/// <summary>The plot wizard: a fetch quest made in one go, with its journal quest, its giver's conversation and its scripts.</summary>
+/// <summary>The plot wizard: a fetch, kill or escort quest made in one go, with its journal quest, its giver's conversation and its scripts.</summary>
 public partial class EditorScreen
 {
     Button _plotWizard = null!, _journalPlotWizard = null!;
@@ -22,6 +22,19 @@ public partial class EditorScreen
             if (max > 0) box.MaxLength = max;
             return form.Row(label, box);
         }
+        var kind = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
+        kind.AddItem(T("Fetch: the player brings an item"), (int)PlotWizard.Kind.Fetch);
+        kind.AddItem(T("Kill: a creature is to die"), (int)PlotWizard.Kind.Kill);
+        kind.AddItem(T("Escort: a creature follows the player to the giver"), (int)PlotWizard.Kind.Escort);
+        form.Row("Kind of quest", kind);
+        var language = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
+        uint moduleLanguage = BlueprintNew.Language(_module);
+        foreach (var (id, languageName) in Languages)
+        {
+            language.AddItem(T(languageName), (int)id);
+            if (id == (moduleLanguage & ~1u)) language.Selected = language.ItemCount - 1;
+        }
+        form.Row("Written in", language);
         var tag = Box("Quest tag", "", T("Lower-case letters, digits and _, 12 at most"), PlotWizard.MaxTag);
         var name = Box("Name in the journal", "");
         var task = Box("Journal: the task", "");
@@ -34,7 +47,13 @@ public partial class EditorScreen
         var ready = Box("Giver sees it done", T("You have done it!"));
         var handIn = Box("Player hands it in", T("Here it is."));
         var thanks = Box("Giver, afterwards", T("Thank you again."));
-        var item = Box("Item to bring (tag)", "", T("Empty: the quest is ready when a script sets a variable"), 32);
+        var item = Box("Item or creature (tag)", "", T("Empty: the quest is ready when a script sets a variable"), 32);
+        kind.ItemSelected += at => item.PlaceholderText = (PlotWizard.Kind)kind.GetItemId((int)at) switch
+        {
+            PlotWizard.Kind.Kill => T("The tag of the creature to kill, placed in an area"),
+            PlotWizard.Kind.Escort => T("The tag of the creature to bring back, placed in an area"),
+            _ => T("Empty: the quest is ready when a script sets a variable"),
+        };
         var reward = new HBoxContainer();
         var gold = new SpinBox { MinValue = 0, MaxValue = 9999999, Step = 1, Rounded = true, Prefix = T("Gold"), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var xp = new SpinBox { MinValue = 0, MaxValue = 9999999, Step = 1, Rounded = true, Prefix = T("Experience"), SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -48,7 +67,8 @@ public partial class EditorScreen
         {
             if (_module == null || _readOnly || _saving) return T("The module cannot be changed now.");
             var plot = new PlotWizard.Plot(tag.Text.Trim().ToLowerInvariant(), name.Text, task.Text, done.Text, offer.Text, accept.Text, decline.Text,
-                asking.Text, notYet.Text, ready.Text, handIn.Text, thanks.Text, item.Text.Trim(), (int)gold.Value, (int)xp.Value);
+                asking.Text, notYet.Text, ready.Text, handIn.Text, thanks.Text, item.Text.Trim(), (int)gold.Value, (int)xp.Value,
+                (PlotWizard.Kind)kind.GetItemId(kind.Selected), (uint)language.GetItemId(language.Selected));
             var journalItem = _module.Archive.Find(JournalEdit.File, JournalEdit.Jrl);
             GffDocument? journal = null;
             try { if (journalItem != null) journal = _module.Gff(journalItem); }
@@ -79,7 +99,7 @@ public partial class EditorScreen
             }
             catch (EncoderFallbackException) { return EncodingRefusal(); }
             _history.Do(new CompositeCommand(label, parts));
-            GD.Print($"[editor] plot wizard made {plot.Tag}: {parts.Count} changes");
+            GD.Print($"[editor] plot wizard made {plot.Tag} ({plot.What}, language {plot.Language}): {parts.Count} changes");
             if (_journalPanel.Visible) OpenJournal();
             _status.Text = F("Quest {0} made: its journal quest, its conversation and six scripts. Give the conversation to the giver. Not saved yet.", plot.Tag);
             return null;
