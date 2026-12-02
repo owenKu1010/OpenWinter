@@ -1,4 +1,5 @@
 using OpenWinter.Game;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
@@ -168,6 +169,7 @@ public class ForkSurroundingsTests
         Assert.Contains(pc.Effects, e => e.Tag == ForkWeatherSystem.SnowBlindTag && e.Type == k["EFFECT_TYPE_MOVEMENT_SPEED_DECREASE"] && e.Ints[0] == 50);
         Assert.Contains(pc.Effects, e => e.Tag == ForkWeatherSystem.SnowBlindTag && e.Type == k["EFFECT_TYPE_SKILL_DECREASE"] && e.Ints[0] == SkillIds.Tumble && e.Ints[1] == 4);
         Assert.Contains(pc.Effects, e => e.Tag == ForkWeatherSystem.SnowBlindTag && e.Type == k["EFFECT_TYPE_MISS_CHANCE"] && e.Ints[0] == 20);
+        Assert.True(ForkDeniedDex.Denied(w, pc));                       // blind: no Dexterity to AC
         pc.Area.Are.SetDWord("Flags", 1);                               // indoors: an hour
         weather.Pass(pc, Hours(w, 1.1));
         Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkWeatherSystem.SnowBlindTag);
