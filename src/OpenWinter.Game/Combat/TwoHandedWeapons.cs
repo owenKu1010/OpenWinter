@@ -57,7 +57,7 @@ public static class TwoHandedWeapons
     /// <summary>1 for a weapon the tabletop rules hold in two hands though its table row doesn't say so, else 0.</summary>
     public static int Larger(World w, int baseItem)
     {
-        if (baseItem < 0 || !ForkClassRules.Pnp(w)) return 0;
+        if (baseItem < 0 || !ForkManeuvers.On(w)) return 0;
         var t = w.Resources.TwoDA("fork_weaponuse");
         for (int i = 0; i < t.RowCount; i++)
             if (t.GetInt(i, "BaseItem", -1) == baseItem) return t.GetInt(i, "TwoHand", 0) == 1 ? 1 : 0;

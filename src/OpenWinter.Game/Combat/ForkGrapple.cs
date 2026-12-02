@@ -56,7 +56,8 @@ public sealed partial class CombatSystem
     public event Action<Creature, Creature, string>? GrappleEnded;
 
     /// <summary>The tabletop grapple of this file is the one in use.</summary>
-    public bool GrappleReplaced => ForkManeuvers.Replaces(_world) && ForkManeuvers.Lists(_world, ForkManeuvers.Kind.Grapple);
+    public bool GrappleReplaced => ForkClassRules.Pnp(_world) && _world.Pnp(PnpRule.Grapple) && _world.Module.Locals.Ints.GetValueOrDefault(ForkManeuvers.PrcVariable) != 1
+        && ForkManeuvers.Lists(_world, ForkManeuvers.Kind.Grapple);
 
     // ------------------------------------------------------------------ what others ask
 
@@ -98,6 +99,8 @@ public sealed partial class CombatSystem
     public static bool GrappleRoots(World w, Creature c) => w.System<CombatSystem>().IsGrappling(c);
 
     int GrappleSize(Creature c) => CreatureRules.CreatureSize(_world, c);
+    /// <summary>Sizes a powerful build adds where being larger helps: the check, whom it can grapple, and whether an Improved Grab can take it.</summary>
+    int GrappleStep(Creature c) => ForkBodyMods.SizeStep(_world, c, ForkBodyMods.Grapple);
 
     /// <summary>
     /// The grapple check's modifier: base attack bonus, Strength, the special size modifier (4 a size from Medium, -16 to
@@ -107,8 +110,8 @@ public sealed partial class CombatSystem
     public int GrappleBonus(Creature c, bool escaping = false, bool resisting = false)
     {
         int m = CreatureRules.BaseAttackBonus(_world, c) + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr)
-            + Math.Clamp(4 * (GrappleSize(c) - MediumSize), -16, 16) + (ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedGrapple) ? 4 : 0)
-            + ForkClassRules.AbilityCheckPenalty(c);
+            + Math.Clamp(4 * (GrappleSize(c) + GrappleStep(c) - MediumSize), -16, 16) + (ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedGrapple) ? 4 : 0)
+            + ForkClassRules.AbilityCheckPenalty(c) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Grapple, resisting);
         var t = _world.Resources.TwoDA("fork_grapplemod");
         for (int i = 0; i < t.RowCount; i++)
         {
@@ -129,7 +132,7 @@ public sealed partial class CombatSystem
         if (c == target || target.Area == null || target.Area != c.Area || HitPoints.IsDead(target)) return "You can't do that to this target.";
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         if (InGrapple(c)) return "You are already grappling.";
-        if (grab?.SmallerBy is { } by ? GrappleSize(target) > GrappleSize(c) - by : GrappleSize(target) > GrappleSize(c) + 1) return "The target is too large.";
+        if (grab?.SmallerBy is { } by ? GrappleSize(target) + GrappleStep(target) > GrappleSize(c) + GrappleStep(c) - by : GrappleSize(target) > GrappleSize(c) + GrappleStep(c) + 1) return "The target is too large.";
         // PRC8's own grapple has one of them: the two never hold the same creature.
         foreach (var x in new[] { c, target })
             if (!InGrapple(x) && x.Locals.Ints.GetValueOrDefault(GrappleSystem.PrcLocal) != 0 && !x.Locals.Ints.ContainsKey(GrappleSystem.PrcMarkLocal)) return "The target is already held.";
@@ -186,9 +189,12 @@ public sealed partial class CombatSystem
     /// Improved Grab: an attack with a natural weapon that hurt starts a grapple as a free action, with no attack of
     /// opportunity and no touch, on a creature at least a size smaller. Who has it: the local OW_GRAB = 1, or a feat of
     /// fork_grab.2da (Feat, HoldOnly, SmallerBy, Bonus, Constrict as dice like 2d6, ConstrictStr in halves of Strength).
+    /// The table's rows name who the way fork_bodymod.2da's do (Feat, Race, Class, Appearance: the bears, the great cats,
+    /// the wyvern), and a row with Trip 1 is the wolf's bite instead: a free trip, no touch, nothing provoked, no trip back.
     /// </summary>
     public bool ImprovedGrab(Creature attacker, Creature target, Item? weapon)
     {
+        if (GrabRow(attacker, trip: true) >= 0 && !HasKnockdown(target) && !InGrapple(attacker)) { TripOnHit(attacker, target); return false; }
         if (GrabOf(attacker) is not { } grab) return false;
         grab.Weapon = weapon;
         return GrappleAttempt(attacker, target, 0, 1f, grab);
@@ -197,9 +203,8 @@ public sealed partial class CombatSystem
     GrabOptions? GrabOf(Creature c)
     {
         var t = _world.Resources.TwoDA("fork_grab");
-        for (int i = 0; i < t.RowCount; i++)
+        if (GrabRow(c, trip: false) is >= 0 and var i)
         {
-            if (t.GetInt(i, "Feat", -1) is not (>= 0 and var feat) || !HasFeat(c, feat)) continue;
             var grab = new GrabOptions { NoTouch = true, NoAoo = true, HoldOnly = t.GetInt(i, "HoldOnly", 0) == 1, SmallerBy = t.GetInt(i, "SmallerBy", 1),
                 Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0) };
             var dice = t.Get(i, "Constrict").ToLowerInvariant().Split('d');
@@ -207,6 +212,15 @@ public sealed partial class CombatSystem
             return grab;
         }
         return c.Locals.Ints.GetValueOrDefault(ForkClassRules.GrabLocal) == 1 ? new GrabOptions { NoTouch = true, NoAoo = true, SmallerBy = 1 } : null;
+    }
+
+    /// <summary>The creature's first row of fork_grab.2da: its grab, or its trip on a hit.</summary>
+    int GrabRow(Creature c, bool trip)
+    {
+        var t = _world.Resources.TwoDA("fork_grab");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Trip", 0) == 1 == trip && ForkBodyMods.Fits(_world, t, i, c)) return i;
+        return -1;
     }
 
     Grappler Link(Creature c, Creature target, GrabOptions? grab)

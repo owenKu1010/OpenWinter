@@ -16,6 +16,10 @@ public enum PnpRule
     Flight = 24,   // 18-23 are taken on other lines (18 PlaneTraits, ...)
     PlaneTraits = 18,
     DamageReduction = 25,
+    /// <summary>The combat maneuvers (sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another, shield bash, repair) and what goes with them; grapple is <see cref="Grapple"/>.</summary>
+    Maneuvers = 22,
+    /// <summary>Flanking by position and cover. Kept for them: nothing reads it yet.</summary>
+    Positioning = 23,
 }
 
 public sealed partial class World

@@ -100,6 +100,9 @@ public sealed class AttackContext
     public int Insight;
     /// <summary>Dice of extra damage (d6) a prepared Mighty Attack adds to this attack, 0 for none.</summary>
     public int Mighty;
+    /// <summary>Dice of extra damage this attack alone does (what a charge adds: <see cref="ForkBodyMods.Charge"/>), with a flat amount.</summary>
+    public List<(int Count, int Die)>? ExtraDice;
+    public int ExtraFlat;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>
     public bool ExtraAttack;
     /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
