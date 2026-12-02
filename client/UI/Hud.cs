@@ -26,6 +26,8 @@ public partial class Hud : CanvasLayer
     public ActionQueuePanel Queue = null!;
     public TargetFrame Target = null!;
     public Toasts Toasts = null!;
+    /// <summary>The small status strip (the status channel's rows without a group), under the target frame; both interfaces show it.</summary>
+    public StatusStrip Status = null!;
     public AreaTitle AreaTitle = null!;
     public HudMenu Menu = null!;
     /// <summary>Top-right column: the area/clock pill, then the minimap when one is added.</summary>
@@ -84,6 +86,8 @@ public partial class Hud : CanvasLayer
         AddChild(top);
         Target = new TargetFrame { Session = Session, State = State, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         top.AddChild(Target);
+        Status = new StatusStrip { Session = Session, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = false };
+        top.AddChild(Status);
         Toasts = new Toasts();
         top.AddChild(Toasts);
 
