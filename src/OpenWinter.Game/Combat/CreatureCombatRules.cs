@@ -308,7 +308,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t);
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t);
         a.Flanked = theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
     }
 

@@ -9,10 +9,10 @@ namespace OpenWinter.Game.Rules;
 /// of which give no Hit Die. fork_monclass.2da has a row per class level: Class, Level, HD (0: the level gives no hit
 /// points, skill points, feat or ability increase; attack and saves are the class's own tables, which repeat the row),
 /// then what the creature has by that level in all: Str..Cha, Natural, DR, DRPower, SR, Cold, Fire, PoisonSave (100:
-/// immune). Race, on any row of the class, names the race it is for. A character that has levels in such a class has
+/// immune), and DRBypass (what overcomes the reduction by the book, <see cref="DamageReductionBypass"/>). Race, on any row of the class, names the race it is for. A character that has levels in such a class has
 /// what the table says under either rules, as true dragons do; that it must be finished before another class is
-/// taken, that no other race takes it, and that an old character with the race's Hit Dice counts as having finished
-/// it are tabletop rules only. Nothing here applies while polymorphed.
+/// taken, that no other race takes it, and that an old character with the race's Hit Dice in its racial class has what
+/// the class gives by that many Hit Dice (all of it with all of them) are tabletop rules only. Nothing here applies while polymorphed.
 /// </summary>
 public static class ForkMonsterClass
 {
@@ -70,22 +70,40 @@ public static class ForkMonsterClass
         foreach (var cc in c.Classes)
             if (cc.Level > 0 && all.TryGetValue(cc.Class, out var rows)) return (cc.Class, Math.Min(CreatureRules.ClassLevel(c, cc.Class), rows.Top));
         if (!Tabletop(w)) return (-1, 0);
-        // An old character, given the race's Hit Dice at once: it has all the class would have given it.
+        // An old character, given the race's Hit Dice in the racial class: with all of them it has all the class would
+        // have given it; with some (the user, 2026-12-02: give them) it has what the class gives by that many Hit Dice.
         foreach (var (cls, rows) in all)
-            if (rows.Race == c.Race && rows.RacialClass >= 0 && rows.RacialDice > 0 && CreatureRules.ClassLevel(c, rows.RacialClass) >= rows.RacialDice)
-                return (cls, rows.Top);
+            if (rows.Race == c.Race && rows.RacialClass >= 0 && rows.RacialDice > 0 && CreatureRules.ClassLevel(c, rows.RacialClass) is > 0 and var have)
+                return (cls, have >= rows.RacialDice ? rows.Top : LevelForDice(w, rows, have));
         return (-1, 0);
     }
 
-    static int Value(World w, Creature c, string column)
+    /// <summary>The highest level of the class whose Hit Dice add up to no more than these (levels without one come along).</summary>
+    static int LevelForDice(World w, ClassRows rows, int dice)
     {
-        if (c.PolymorphForm != null) return 0;
+        var t = w.Resources.TwoDA(Table);
+        int sum = 0, best = 0;
+        foreach (var (level, r) in rows.Rows)
+        {
+            sum += t.GetInt(r, "HD", 1) == 0 ? 0 : 1;
+            if (sum > dice) break;
+            best = level;
+        }
+        return best;
+    }
+
+    static int Value(World w, Creature c, string column) =>
+        Row(w, c) is var at and >= 0 ? w.Resources.TwoDA(Table).GetInt(at, column, 0) : 0;
+
+    /// <summary>The table row for the level the creature counts as having, or -1 (no monster class, or polymorphed).</summary>
+    static int Row(World w, Creature c)
+    {
+        if (c.PolymorphForm != null) return -1;
         var (cls, level) = Of(w, c);
-        if (cls < 0) return 0;
-        var rows = Classes(w)[cls].Rows;
+        if (cls < 0) return -1;
         int at = -1;
-        foreach (var (l, r) in rows) { if (l > level) break; at = r; }
-        return at >= 0 ? w.Resources.TwoDA(Table).GetInt(at, column, 0) : 0;
+        foreach (var (l, r) in Classes(w)[cls].Rows) { if (l > level) break; at = r; }
+        return at;
     }
 
     /// <summary>Hit Dice: the creature's levels less those of a monster class that give none.</summary>
@@ -123,6 +141,26 @@ public static class ForkMonsterClass
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
     public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
     public static int SpellResistance(World w, Creature c) => Value(w, c, "SR");
+
+    /// <summary>
+    /// What overcomes the class's damage reduction by the book, as the DRBypass column writes it (the damage reduction
+    /// table's way: magic epic good evil lawful chaotic silver coldiron adamantine bludgeoning piercing slashing, "+" all of
+    /// them, "|" any one, "-" nothing: "silver|good" for a chain devil's 5/silver or good); null when the row leaves it
+    /// empty or writes something else. Until the damage reduction that tells a blow's traits is in the engine, the hit
+    /// still meets DRPower (<see cref="DamageReduction"/>); this is the text for it to read then, and for scripts now.
+    /// </summary>
+    public static string? DamageReductionBypass(World w, Creature c)
+    {
+        if (Row(w, c) is not (>= 0 and var at)) return null;
+        var text = w.Resources.TwoDA(Table).Get(at, "DRBypass").Trim().ToLowerInvariant();
+        return ValidBypass(text) ? text : null;
+    }
+
+    static readonly HashSet<string> BypassNames = new() { "magic", "epic", "good", "evil", "lawful", "chaotic", "silver", "coldiron", "adamantine", "bludgeoning", "piercing", "slashing" };
+
+    /// <summary>"-", or names joined by "+" and "|".</summary>
+    public static bool ValidBypass(string text) =>
+        text == "-" || text.Length > 0 && text.Split('|').All(any => any.Split('+').All(n => BypassNames.Contains(n.Trim())));
 
     /// <summary>Damage reduction against a hit of this power; DRPower is the enhancement that overcomes it (0 or empty: none does).</summary>
     public static int DamageReduction(World w, GameObject o, int power) =>

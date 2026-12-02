@@ -46,6 +46,7 @@ public static class AbilityRequests
         (ModeImprovedExpertise, CombatK.FeatImprovedExpertise, -1, false, "Improved Expertise"),
         (ModeDefensiveCast, -1, -1, true, "Defensive Casting"),
         (ModeDirtyFighting, CombatK.FeatDirtyFighting, -1, false, "Dirty Fighting"),
+        (Rules.ForkRun.Mode, -1, -1, false, "Run"),
     };
 
     /// <summary>Feats that turn a mode on and off instead of being used.</summary>
@@ -382,6 +383,7 @@ public static class AbilityRequests
         if (mode == ModeDetect && CreatureRules.HasFeat(w, c, SkillIds.FeatKeenSense, ignoreUses: true))
             return false;
         if (mode is ModeStealth or ModeDetect) return w.System<SkillSystem>().SetActionMode(c, mode, on);
+        if (mode == Rules.ForkRun.Mode) return Rules.ForkRun.Set(w, c, on);
         var def = Modes.FirstOrDefault(m => m.Mode == mode && m.Name != null);
         if (def.Name == null) return false;
         if (on && !Qualifies(w, c, def)) return false;
@@ -730,6 +732,7 @@ public static class AbilityRequests
 
     static bool Qualifies(World w, Creature c, (int Mode, int Feat, int Skill, bool Caster, string Name) m)
     {
+        if (m.Mode == Rules.ForkRun.Mode && !Rules.ForkRaceGaps.Tabletop(w)) return false;   // running: tabletop rules only
         if (m.Feat >= 0 && !CreatureRules.OwnsFeat(w, c, m.Feat)) return false;
         if (m.Skill >= 0 && !CreatureRules.HasSkill(w, c, m.Skill)) return false;
         if (m.Caster && !c.Classes.Any(cl => cl.Level > 0 && CreatureRules.IsSpellCaster(w, cl.Class))) return false;

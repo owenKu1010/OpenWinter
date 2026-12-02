@@ -13,7 +13,7 @@ public enum NightSight { None = 0, LowLight = 1, Dark = 2, AdvancedLowLight = 3 
 /// A fork addition, tabletop rules (the module local OW_RULES_CLASSIC turns the distances off): darkvision reaches only
 /// as far as the race says. racialtypes.2da ForkDarkvision is feet, or "30;6=60;9=120" for a range that grows with hit dice
 /// (no column: 60 feet, the usual); the Darkvision spell's effect gives 60. ForkLowLight 2 marks a better low-light vision
-/// (drawn brighter; sight by distance isn't modelled for low-light). ForkBlindsight (feet): the creature perceives
+/// (drawn brighter, and it sees farther in poor light: <see cref="ForkDimSight"/>). ForkBlindsight (feet): the creature perceives
 /// invisible creatures and the ones darkness hides within that distance.
 /// </summary>
 public static partial class CreatureRules

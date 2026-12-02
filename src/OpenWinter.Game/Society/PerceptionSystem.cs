@@ -266,6 +266,7 @@ public sealed class PerceptionSystem : IWorldSystem
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
         hearing = MathF.Max(hearing, Rules.ForkSenses.PinpointFeet(_world, c) * Rules.CreatureRules.FeetToMeters);
+        float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -300,7 +301,8 @@ public sealed class PerceptionSystem : IWorldSystem
             bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible));
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
-            bool inSight = c.IsPC ? dist < sight : dist <= sight;
+            float see = Rules.ForkDimSight.Range(_world, c, t, dimSight, sight);   // poor light (tabletop rules)
+            bool inSight = c.IsPC ? dist < see : dist <= see;
             bool lookable = !blind && !invisible && ward == SanctuaryNone && inSight && roomsAllow;
             bool los = (lookable || wasSeen || wasHeard) && (c.IsPC ? PlayerSees(c, t) : NpcSees(c, t));
             // Interior and underground areas: behind an obstruction it is heard only along a sound path.

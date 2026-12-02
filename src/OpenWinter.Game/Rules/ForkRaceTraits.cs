@@ -151,16 +151,17 @@ public static partial class CreatureRules
     /// <summary>Climb speed in feet (the creature's own OW_CLIMB_SPEED, else its race's ForkPnpClimb); 0 for those that have none.</summary>
     public static int ClimbSpeed(World w, Creature c) => Math.Max(OwnInt(w, c, ClimbSpeedLocal), TraitInt(w, c, "ForkPnpClimb")) is > 0 and var feet ? feet + ForkFeatGifts.Climb(w, c) : 0;
 
-    /// <summary>The creature goes where climbers go: a spider climber (OW_CLIMB) or one with a climb speed.</summary>
-    public static bool Climbs(World w, Creature c) => IsClimber(c) || !c.IsDead && ClimbSpeed(w, c) > 0;
+    /// <summary>The creature goes where climbers go: a spider climber (OW_CLIMB), one with a climb speed, or (tabletop) a player climbing by the skill (<see cref="ForkClimb"/>).</summary>
+    public static bool Climbs(World w, Creature c) => IsClimber(c) || !c.IsDead && ClimbSpeed(w, c) > 0 || ForkClimb.BySkill(w, c);
 
     /// <summary>The creature is on a rock face or ledge only a climber can stand on.</summary>
     public static bool IsClimbing(World w, Creature c) =>
         c.Area is { } area && Climbs(w, c) && !IsBurrowing(c) && !IsFlying(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
+        && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null      // deep water is swum, not climbed
         && area.Walkmesh.Climbing.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 
     /// <summary>What climbing does to the movement rate: the climb speed against a walker's 30 while on a rock face; 1 elsewhere and for spider climbers.</summary>
     public static float ClimbSpeedFactor(World w, Creature c) =>
-        IsClimber(c) || ClimbSpeed(w, c) is not (> 0 and var feet) || !IsClimbing(w, c) ? 1f : feet / WalkerFeet;
+        IsClimber(c) ? 1f : ClimbSpeed(w, c) is not (> 0 and var feet) ? ForkClimb.SpeedFactor(w, c) : !IsClimbing(w, c) ? 1f : feet / WalkerFeet;
 }

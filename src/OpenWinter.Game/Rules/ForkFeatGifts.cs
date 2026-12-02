@@ -27,6 +27,10 @@ public static class ForkFeatGifts
     public static int Fly(World w, Creature c) => Sum(w, c, "Fly");
     public static int Swim(World w, Creature c) => Sum(w, c, "Swim");
     public static int Climb(World w, Creature c) => Sum(w, c, "Climb");
+    /// <summary>Added to the running multiple, and keeps the Dexterity bonus while running (the Run feat: 1).</summary>
+    public static int Run(World w, Creature c) => Sum(w, c, "Run");
+    /// <summary>Bonus to the Constitution checks to keep running (Endurance: 4).</summary>
+    public static int RunCheck(World w, Creature c) => Sum(w, c, "RunCheck");
 
     /// <summary>Damage reduction x/– from feats, added on top of the best other reduction.</summary>
     public static int StackedReduction(World w, GameObject o) => o is Creature c ? Math.Max(0, Sum(w, c, "DR")) : 0;

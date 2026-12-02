@@ -150,10 +150,10 @@ public class ForkRaceSystemsTests
     }
 
     static readonly (string, string) MonsterTable = ("fork_monclass",
-        "Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave\r\n"
-        + $"0 {Fighter} 1 1 {Human} {Outsider} 2 0 0 0 0 0 0 0 0 **** 0 0 0 0\r\n"
-        + $"1 {Fighter} 2 0 **** **** **** 2 0 0 0 0 0 1 0 **** 0 0 0 4\r\n"
-        + $"2 {Fighter} 3 1 **** **** **** 4 0 0 0 0 0 3 5 2 12 10 100 100\r\n");
+        "Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave DRBypass\r\n"
+        + $"0 {Fighter} 1 1 {Human} {Outsider} 2 0 0 0 0 0 0 0 0 **** 0 0 0 0 ****\r\n"
+        + $"1 {Fighter} 2 0 **** **** **** 2 0 0 0 0 0 1 0 **** 0 0 0 4 sword\r\n"
+        + $"2 {Fighter} 3 1 **** **** **** 4 0 0 0 0 0 3 5 2 12 10 100 100 Silver|good\r\n");
 
     static (World, Creature) Monster(bool classic)
     {
@@ -199,6 +199,11 @@ public class ForkRaceSystemsTests
         Assert.True(CreatureRules.SpellResistance(w, c) >= 12);
         Assert.Equal(5, ForkMonsterClass.DamageReduction(w, c, 1));
         Assert.Equal(0, ForkMonsterClass.DamageReduction(w, c, 2));           // a +2 weapon overcomes it
+        Assert.Equal("silver|good", ForkMonsterClass.DamageReductionBypass(w, c));
+        c.Classes.Single().Level = 2;
+        Assert.Null(ForkMonsterClass.DamageReductionBypass(w, c));            // "sword" is no trait
+        c.Classes.Single().Level = 3;
+        Assert.True(ForkMonsterClass.ValidBypass("-") && ForkMonsterClass.ValidBypass("good+silver|coldiron"));
         Assert.Equal(10, ForkMonsterClass.Resistance(w, c, OpenWinter.Game.Combat.CombatK.DamageCold));
         Assert.True(ForkMonsterClass.Resistance(w, c, OpenWinter.Game.Combat.CombatK.DamageFire) > 1000);
         Assert.Equal(0, ForkMonsterClass.Resistance(w, c, OpenWinter.Game.Combat.CombatK.DamageAcid));
@@ -225,6 +230,9 @@ public class ForkRaceSystemsTests
         Assert.Equal(3, ForkMonsterClass.HitDice(w, old));
         Assert.Null(ForkMonsterClass.Refusal(w, old, Wizard));
         Assert.NotNull(ForkMonsterClass.Refusal(w, old, Fighter));
+        old.Classes[0].Level = 1;                                              // part of them: what that many Hit Dice give
+        Assert.Equal((Fighter, 2), ForkMonsterClass.Of(w, old));
+        Assert.Equal(1, ForkMonsterClass.NaturalArmor(w, old));
 
         var (classic, mine) = Monster(classic: true);
         Assert.Null(ForkMonsterClass.Refusal(classic, elf, Fighter));
