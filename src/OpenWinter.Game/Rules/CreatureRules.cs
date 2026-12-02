@@ -985,7 +985,7 @@ public static partial class CreatureRules
             foreach (var f in table.ForSkill(skill)) if (f.BypassArmorCheckPenalty && owned.Contains(f.Feat)) { bypass = true; break; }
             if (!bypass) total -= ArmourCheckPenalty(w, c);
         }
-        if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill);
+        if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill) + ForkPlaneAlignment.Penalty(w, c, ability);
 
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Skill, penalty: false);

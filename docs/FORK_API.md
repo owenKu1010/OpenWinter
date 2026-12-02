@@ -228,6 +228,23 @@
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
+| `OW_PLANE` | 区域，字符串：所在位面的代号（不分大小写；没写查 `fork_plane_area`，再没有就是 `material` 物质位面）。经典规则下一样回答。脚本请用 `OW_AreaPlane` |
+| `OW_PLANE_` | 区域，字符串：后接特性栏名的大写（如 `OW_PLANE_GRAVITY`）＝这个区域跟所在位面不同的那一项；同名前缀也是动态插入的位面区域的标签（`OW_PLANE_FIRE`） |
+| `OW_HOME_PLANE` | 生物，字符串：母位面代号。没写：元素生物照亚种、非原生的异界生物算 `outer`、其余 `material`。脚本请用 `OW_HomePlane`／`OW_MakeHomePlane` |
+| `OW_PLANE_NAME` | 区域，字符串：没有资料表给名字的位面（如游戏中造出的半位面），“去哪里”清单显示的名字 |
+| `OW_PLANE_ENTRY` | 路径点：整数非 0（或标签就叫这个）＝所在位面的入口 |
+| `OW_PLANE_RETURN` | 生物，位置：离开物质位面时的出发点，回物质位面没指定入口就回这里 |
+| `OW_PLANE_SEEN_` | 生物，整数：后接位面代号大写（如 `OW_PLANE_SEEN_BAATOR`）＝玩家去过这个位面（引擎每秒替在场玩家记一次，脚本也可先设）；高等异界传送到去过的位面落点精准。母位面一律算去过 |
+| `OW_FORK_` | 物品标签前缀：后接位面代号大写（如 `OW_FORK_BAATOR`）＝该位面的音叉，PnP 的异界传送要身上带着才能选那个位面 |
+| `OW_FORK_GIVEN` | 生物，整数：非 0＝已经给过母位面音叉（玩家的法术书或已准备的法术里有异界传送／高等异界传送时，引擎给一次；经典规则不给）。蓝图 `zh_g8_fork00`–`26`，标签 `OW_FORK_<位面>`，见 `Rules/ForkPlaneForks.cs` |
+| `OW_FORK_STOCKED` | 商店，整数：非 0＝引擎已经放过音叉（每家店卖未调音的 `zh_g8_forkb`；物质位面以外的店另卖当地与物质位面的音叉，外域的店卖全部；无限量）。设 1 可以不让这家店卖 |
+| `OW_FORK_ROLLED` | 生物，整数：非 0＝引擎已经替这个异界生物掷过要不要带母位面音叉（不是玩家、不是谁的跟班召唤物）。设 1 可以不让它带 |
+| `OW_PLANE_FORK_DROP` | 模块，整数：异界生物带音叉的机率（百分比），没设＝10 |
+| `OW_PLANE_SHELTER` | 触发范围（或区域），整数：1＝里面不受位面的元素与能量主导（气囊、有人住的较温和区块等）。见 `Rules/ForkPlaneEnergy.cs` |
+| `OW_PLANE_IMMUNE` | 生物，整数：1＝位面的元素与能量主导伤不到它（治疗照拿）。母位面就是该位面的生物本来就不受伤 |
+| `OW_PLANE_BREATH` | 生物，整数：引擎记的憋气轮数（水主导位面上不能水下呼吸的生物；回到有空气处清掉） |
+| `OW_PLANE_POSITIVE` | 效果标签：重度正能量主导给的临时生命值（`OW_PLANE_POSITIVE_BLIND`＝进去时的目盲）；离开后 1d20 轮消退 |
+| `OW_PLANE_ALLOWED` | 区域，字符串（也是 fork_planes.2da 的 Allowed 栏）：受限魔法的位面上还能用的法术，`;` 分隔：`all`、描述符（fire、light 等，按 PRC8 prc_spells.2da）、子学派（shadow 等）、学派（evocation 等）、`positive`／`negative`、`level-N`（N 级以下）。`OW_PLANE_ENHANCED`／`OW_PLANE_IMPEDED` 用同样写法，`OW_PLANE_ENHANCEDAS` 写超魔（empower、extend、maximize、quicken、silent、still、enlarge、widen）。见 `Rules/ForkPlaneMagic.cs` |
 | `OW_WARM` `OW_SCARF` `OW_METAL` | 穿着的物品：冬衣；掩口布；身甲 1 金属、−1 非金属 |
 | `OW_WATER` `OW_WATER_MAX` `OW_FOOD` | 携带的物品：饮水份数、装满的份数、食物份数 |
 | `OW_COLD_SAVE` `OW_HEAT_SAVE` | 对寒冷、炎热检定的加值 |
@@ -305,6 +322,8 @@
 | `fork_race_uses` | Race Feat PerHD（选填 Uses） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加 |
 | `fork_subtype` | Subtype Appearance | 元素子类 |
 | `fork_terrain` | Tileset Terrain | 地砖集当作哪种地形 |
+| `fork_planes` | Plane Kind Name Gravity Time Morphic Element Energy GoodEvil LawChaos Magic Enhanced EnhancedAs Impeded Special Subtype Area | 位面定义；同名的列取代内建的：《城主指南》3.5 第 151–167 页巨轮的 27 个位面（material；ethereal、shadow、astral；air、earth、fire、water、positive、negative；ysgard、limbo、pandemonium、abyss、carceri、hades、gehenna、baator、acheron、mechanus、arcadia、celestia、bytopia、elysium、beastlands、arborea、outlands）。Name＝显示名（英文，cn.tsv 翻译）。Kind：Material／Transitive／Inner／Outer／Demiplane。Special＝各位面页其余规则，“;”分隔：class+10（能量主导位面：用该能量的职业能力如驱散不死生物按 +10 级）、trap（诱陷：每周意志检定 DC 10+待的周数，失败就离不开）、revive（战死者次日黎明复生）、no-material（法术除力场外碰不到物质位面）；目前只记资料，效果后续分期做。Area＝模组没有这个位面的区域时插入的地图 |
+| `fork_plane_area` | Area Plane | 区域 ResRef 属于哪个位面（给不能改的模组） |
 | `fork_itemhp` | BaseItem Hardness HP | 物品的硬度与生命值（击破） |
 | `fork_maneuver` | Feat Spell Kind | 哪个专长、或选单专长的哪个选项（Spell）是哪个战斗动作（Kind 含 BullRush Overrun Charge ChargeBullRush ImprovedBullRush ImprovedOverrun ShieldBash ImprovedShieldBash；擒抱：Grapple ImprovedGrapple GrappleDamage GrappleAttack GrappleEscape GrapplePin GrappleBreakPin GrappleMove GrappleUseWeapon GrappleDraw GrappleRelease GrappleAuto。**有 Grapple 这一列，PnP 下擒抱才由引擎接手；没有就照 PRC8**） |
 | `fork_grapplemod` | Feat Race Check Escape Resist | 擒抱检定的额外加值：有该专长或属于该种族时，Check 加在所有擒抱检定，Escape 只加在挣脱，Resist 只加在抵抗别人的检定。可没有这张表 |
@@ -326,6 +345,7 @@
 |---|---|
 | `Rules.IAgeRules`、`ForkAgeRules.Of(world)`、`AgeInfo`、`ForkAgeRules.Raise(w, c, 事件, 原段, 新段)` | 年龄脚本函数问的契约（需求 157）。年龄系统写一个实现 `IAgeRules` 的世界系统（`Info`、`AgeBy`、`SetAgeless`），引擎自动找到；没有时 `ForkAgeRules.Bare` 只改岁数、年龄段回 −1、`SetAgeless` 只写变量。年龄系统在生物跨年龄段或寿终时叫 `ForkAgeRules.Raise`：模组字符串变量 `OW_AGE_SCRIPT` 指的脚本在该生物身上跑，期间生物带 `OW_AGE_EVENT`（1 跨段、2 寿终）、`OW_AGE_FROM`、`OW_AGE_TO`，跑完清掉。结果与位常数在 `ForkAgeRules`（`Done`、`Refused`、`NotApplicable`；`NoPenalties`、`NoAgeDeath`、`NoMagicalAgeing`；`CategoryChanged`、`DiedOfAge`）。限制：年龄规则本身（G7 的 `ForkAging`）还没并进来，接上之前函数只有 Bare 的答案。 |
 | `Rules.IPlaneRules`、`ForkPlaneRules.Of(world)`、`PlaneDestination` | 位面脚本函数问的契约（需求 147、148）。位面系统写一个实现 `IPlaneRules` 的世界系统（`IWorldSystem`，构造函数收 `World`），引擎自动找到；没有时 `ForkPlaneRules.Bare` 只照 `OW_PLANE`／`OW_HOME_PLANE` 回答：没有特性、没有入口、`Travel` 回 -1。结果与旗标常数在 `ForkPlaneRules`（`Done`、`NoSuchPlane`、`Blocked`、`Unwilling`、`BadArgument`；`Precise`、`WithPlayers`、`IgnoreAnchor`） |
+| `Rules.ForkPlaneSystem` | 位面系统本身（G8）：随世界自动建立，脚本的位面函数都问它。`OW_PlaneTrait`／`OW_PlaneTraitOf` 的特性编号与值：1 种类（0 物质、1 过渡、2 内层、3 外层、4 半位面）；2 重力（0 正常、1 重、2 轻、3 无、4 客观指向、5 主观指向）；3 时间（0 正常、1 流速不同、2 不稳定、3 静滞）；4 可变性（0 允许变动、1 高度变动、2 魔力变动、3 神力变动、4 静止、5 有知觉）；5 元素主导（0 无、1 气、2 土、3 火、4 水、5 混合、6 散乱）；6 能量主导（0 无、1 弱正、2 强正、3 弱负、4 强负、5 混合）；7 善恶、8 守序混乱（0 无、1 弱善／弱守序、2 强善／强守序、3 弱恶／弱混乱、4 强恶／强混乱、5 弱中立、6 强中立）；9 魔法（0 正常、1 狂乱、2 死魔、3 限制）。资料表写了别的值、或编号不在这里＝不知道。“去哪里”清单＝模组有区域或能插入区域的位面，加上只有区域标着的位面（如游戏中造出的半位面），不含所在位面。引擎代码要一块区域的特性（区域自己的 `OW_PLANE_<特性>` 优先，可写单字或编号，没有才看位面）用 `ForkPlaneSystem.TraitOf(w, area, 编号)`；重力专用 `ForkPlanes.GravityCode(w, area)`，不认得当 0（G1 重力系统用） |
 | `Text.Encode(string, TextMode)` | 字符串写成字节。`Auto`（默认）：读得出是译文的整串写 UTF-8，否则同 `Mixed`；`Mixed`：能放进 Windows-1252 的字符写单字节、其余写 UTF-8（旧写法）；`Utf8`、`Gbk`、`Big5`、`Windows1252`：整串按该编码，编码里没有的字符写成 `?`。颜色码 `<cRGB>` 的三个字节在各模式下都照原样。GFF 的 `ExoString`、`LocString` 用 `Auto` 写。 |
 | `CombatSystem.GrappleReplaced` | PnP 且 `fork_maneuver` 有 Grapple 列：擒抱由引擎的新系统处理 |
 | `CombatSystem.GrappleAttempt(c, target, penalty, swing, grab)`、`ImprovedGrab(attacker, target, weapon)`、`GrabOptions` | 发起擒抱（接触、借机、对抗检定、伤害）；怪物命中后的抓取。`GrabOptions`：NoTouch、NoAoo、HoldOnly、Bonus、SmallerBy、Weapon、Constrict 三栏 |

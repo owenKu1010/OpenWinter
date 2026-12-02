@@ -2443,6 +2443,35 @@ Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
 Flight	飞行
 On: races and abilities with wings fly by the book: fly speed, maneuverability, tiring, gliding, falling and diving. Off: winged races leap instead, as under the classic rules. Spells and abilities that only lift you off the ground stay either way.	开：有翅膀的种族和能力照规则书飞行：飞行速度、机动性、疲劳、滑翔、坠落和俯冲。关：有翅膀的种族改为飞跃，与经典规则相同。只让你离地的法术和能力不受影响。
+Material Plane	物质位面
+Ethereal Plane	灵界
+Plane of Shadow	幽影界
+Astral Plane	星界
+Elemental Plane of Air	气元素位面
+Elemental Plane of Earth	土元素位面
+Elemental Plane of Fire	火元素位面
+Elemental Plane of Water	水元素位面
+Positive Energy Plane	正能量位面
+Negative Energy Plane	负能量位面
+Ysgard	约瑟园
+Ever-Changing Chaos of Limbo	混沌海
+Pandemonium	喧癫空隧
+Abyss	无底深渊
+Carceri	卡瑟利
+Hades	哈迪斯
+Gehenna	焦炎地狱
+Baator	巴托九狱
+Acheron	修罗场
+Mechanus	机械境
+Arcadia	世外桃源
+Celestia	天堂山
+Bytopia	双生天堂
+Elysium	极乐境
+Beastlands	万兽园
+Arborea	奔放之野
+Outlands	外域
+Plane traits	位面特性
+On: the planes have their traits: gravity, time, elemental and energy dominance, alignment, and spells enhanced or impeded. Off: every plane plays like the Material Plane. Which plane you are on, and travel between planes, stay either way.	开：各位面有自己的特性：重力、时间、元素与能量主导、阵营倾向、法术增强或受阻。关：每个位面都按物质位面处理。在哪个位面、位面之间的旅行两种都照常。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 
@@ -2626,6 +2655,28 @@ Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+The plane's fire burns you.	位面之火灼烧着你。
+The plane's water sears you.	位面之水灼伤了你。
+There is no air here: you hold your breath.	这里没有空气：你屏住了呼吸。
+The brilliance of the plane blinds you.	位面的强光让你目盲。
+Positive energy bursts out of you.	正能量从你体内爆裂而出。
+You crumble to ash.	你化为了灰烬。
+The void drains your life.	虚空吸走了你的生命。
+The magic here is dead: your spell fails.	此地魔法已死：你的法术失败了。
+The magic here does not allow that spell.	此地的魔法不容许这个法术。
+The plane impedes your spell, and it fails.	位面阻碍了你的法术，法术失败了。
+Wild magic turns your spell back on you!	狂野魔法让你的法术反弹到你自己身上！
+Wild magic opens a pit beneath you!	狂野魔法在你脚下裂开一个深坑！
+Wild magic: your spell fails and debris rains down.	狂野魔法：你的法术失败，碎石纷纷落下。
+Wild magic sends your spell astray!	狂野魔法让你的法术偏离了目标！
+Wild magic: your spell works and costs you nothing.	狂野魔法：你的法术生效，而且没有任何消耗。
+Wild magic: your spell fails, and healing washes over everyone near.	狂野魔法：你的法术失败，治愈之力笼罩了附近所有人。
+Wild magic: your spell fails, and darkness and silence fall.	狂野魔法：你的法术失败，黑暗与寂静降临。
+Wild magic: your spell fails, and gravity turns over.	狂野魔法：你的法术失败，重力倒转了。
+Wild magic: your spell works, amid a burst of glittering dust.	狂野魔法：你的法术生效，周围爆出一阵闪光尘。
+Wild magic: nothing happens, and the spell is spent.	狂野魔法：什么也没发生，法术仍被消耗。
+Wild magic: nothing happens, but the spell is not spent.	狂野魔法：什么也没发生，但法术没有被消耗。
+Wild magic surges through your spell!	狂野魔法涌入你的法术！
 New incarnum (not finished yet)	新魂能系统（还没做完）
 Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，仍然用 PRC8 原有的魂能。默认关闭。已有的存档照原来的。模组自己设定了就以模组为准；经典规则下无效。
 This module sets the incarnum system itself.	这个模组自己设定了魂能系统，不能更改。
