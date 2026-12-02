@@ -120,8 +120,9 @@ public partial class NewsScroll : VBoxContainer
         foreach (var (version, date, items) in Changelog)
         {
             sb.Append($"\n[b]{Esc(version)}[/b]  [color=#aba596]{Esc(date)}[/color]\n");
-            // A no-break space: an ordinary one lets a line of Chinese wrap right after the bullet.
-            foreach (var item in items) sb.Append($"• {Esc(item)}\n");
+            // A real list, so the text wraps beside its bullet. A bullet typed in front of the line is left on a
+            // line of its own, with an ordinary or a no-break space: Chinese has no spaces to wrap at.
+            sb.Append($"[ul bullet=•]{string.Join('\n', items.Select(Esc))}[/ul]\n");
         }
         sb.Append("\n[color=#aba596]更早的版本见 [url=releases]GitHub 发布页[/url]。[/color]");
         return sb.ToString();
