@@ -117,7 +117,8 @@ public sealed partial class SpellSystem : IWorldSystem
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
-            .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
+            .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full))
+            .Set("SpellCast", info);
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;

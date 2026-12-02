@@ -244,6 +244,7 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) tc.HurtInMelee(att.Id, _world.Time);
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
+                if (o.Damage.Steal != 0 && tc != null) ForkSpellthief.OnSneakHit(_world, att, tc, o.Damage.Steal);
                 if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice, a.Weapon);
                 // A grab that a weapon's or a bare hand's blow starts (fork_grab Hit; tabletop grapple only).
                 else if (!a.Ranged && o.Dealt > 0 && tc != null && !tc.IsDead && GrappleReplaced) ImprovedGrab(att, tc, a.Weapon, GrabHitKind(att, a.Weapon, false));

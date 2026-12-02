@@ -121,7 +121,7 @@ public static partial class CreatureRules
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus, save: save) + PartySaveBonus(w, c, spell) + FeatSaveBonusFor(w, c, 0, spell)
         + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + Combat.OccultSlayerRules.SaveBonus(w, c, spell)
-        + ForkFamiliar.MasterSaveBonus(w, c, spell) + ForkMetaconcert.SaveBonus(w, c, spell);
+        + ForkFamiliar.MasterSaveBonus(w, c, spell) + ForkMetaconcert.SaveBonus(w, c, spell) + ForkSpellthief.Spellgrace(w, c);
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
@@ -196,7 +196,7 @@ public static partial class CreatureRules
     }
 
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
-    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0)
+    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0, SpellCastInfo? cast = null)
     {
         if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus, extra: bonus);
         var resonance = Resonance(w, c, spell, versus);
@@ -210,6 +210,8 @@ public static partial class CreatureRules
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus;
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         int result = RollSave(w, target, save, dc, saveType, versus, extra: extra);
+        // Absorb Spell: a Spellthief that saved against a spell aimed at it may take the spell instead of its effect.
+        if (result == SaveSucceeded && ForkSpellthief.Absorb(w, c, CasterOf(w, versus), spell, cast)) return SaveImmune;
         if (result == SaveSucceeded) Combat.ForkPsiClassRules.Withstood(w, c, save, dc, versus, spell);
         return result;
     }

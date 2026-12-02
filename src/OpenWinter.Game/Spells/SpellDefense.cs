@@ -152,9 +152,9 @@ public static class SpellDefense
     /// GetReflexAdjustedDamage: a reflex save halves the damage; Evasion makes a successful save take none,
     /// Improved Evasion also halves it on a failed save. Immunity to the save type takes no damage.
     /// </summary>
-    public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1)
+    public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1, SpellCastInfo? cast = null)
     {
-        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell);
+        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell, cast: cast);
         if (result == CreatureRules.SaveImmune) return 0;
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)

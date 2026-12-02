@@ -395,8 +395,13 @@ public sealed partial class CreatureCombatRules
         var owned = c.Feats.Concat(CreatureRules.BonusFeats(_w, c)).ToHashSet();
         int sneak = 0;
         foreach (var chain in CombatK.SneakAttackChains)
-            for (int i = chain.Length - 1; i >= 0; i--)
-                if (owned.Contains(chain[i])) { sneak += i + 1; break; }
+        {
+            int dice = 0;
+            for (int i = chain.Length - 1; i >= 0 && dice == 0; i--)
+                if (owned.Contains(chain[i])) dice = i + 1;
+            if (dice > 0 && chain == CombatK.SneakAttackChains[0]) dice = Rules.ForkSpellthief.SneakDice(_w, c, dice);   // stacks with the other classes'
+            sneak += dice;
+        }
         sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon) + Prc35Rules.SneakDice(_w, c, weapon);
         int death = 0;
         for (int i = CombatK.DeathAttackChain.Length - 1; i >= 0; i--)
@@ -413,6 +418,9 @@ public sealed partial class CreatureCombatRules
         if (!SneakAttackApplies(a, out int sneak, out int death)) return;
         // Bleeding Wound: one die less sneak damage, a wound that bleeds after the blow.
         if (sneak + death > 1 && ForkClassRules.BleedingChosen(_w, a.Attacker, a.Weapon)) { sneak--; d.Bleed = true; }
+        // Spellthief: sneak dice given up to steal from the target when the blow lands.
+        var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
+        if (steal != 0) { sneak -= cost; d.Steal = steal; }
         int amount = a.Dice.Roll(sneak + death, 6);
         d.Add(baseType, amount);
         d.Sneak = amount;

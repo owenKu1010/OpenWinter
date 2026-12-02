@@ -32,6 +32,7 @@ Exit	退出
 False	否
 Finish	完成
 General	常规
+Give up a stolen spell first.	请先放弃一个窃得的法术。
 Information	信息
 Join	加入
 Later	稍后
@@ -63,6 +64,7 @@ Take	拿取
 Take All	全部拿取
 Take all	全部拿取
 Target	目标
+That is too far away.	距离太远了。
 True	是
 Type	类型
 Unknown	未知
@@ -90,6 +92,12 @@ Quit to Desktop	退出到桌面
 Exit to the main menu?	要返回主菜单吗？
 Quit to the desktop?	要退出到桌面吗？
 Progress since your last save will be lost.	上次存档之后的进度将会丢失。
+You cannot see it.	你看不见它。
+You hold more stolen spells than you can. Give some up before you use any.	你持有的窃得法术超过上限，要先放弃一些才能使用。
+You sense magic ahead.	你感应到前方有魔法。
+You stop detecting magic.	你停止侦测魔法。
+You use stolen spell energy as an immediate action.	你以直觉动作使用窃得的法术能量。
+You use stolen spell energy with the spell's usual action.	你以法术原本的动作使用窃得的法术能量。
 You will leave the server.	你将离开服务器。
 Saving is only available in single player.	只有单人游戏可以存档。
 Exit to the main menu? Progress since your last save will be lost.	要返回主菜单吗？上次存档之后的进度将会丢失。
@@ -114,6 +122,7 @@ The East Road	东方大道
 Choose an adventure	选择冒险
 Search modules	搜索模块
 Modules from your modules folder and the official campaign	来自 modules 文件夹与官方战役的模块
+Your arcane sight ends.	奥术视觉结束了。
 Your modules	你的模块
 Official campaign	官方战役
 Custom module	自制模块
@@ -4930,3 +4939,18 @@ Your character has died.	你的角色死了，操作已交还。
 Double-click to take control	双击操作它
 Your character: double-click to go back	你的角色：双击换回自己
 You are controlling a companion: double-click your character's portrait to go back	正在操作队友：双击你角色的头像换回自己
+Choose a stolen spell.	请选择一个窃得的法术。
+Stolen spell energy is spent before your own spell slots.	施放盗法者法术时先消耗窃得的法术。
+Stolen spell energy is spent only when your own spell slots run out.	自己的法术位用完才消耗窃得的法术。
+That stolen spell is gone.	那个窃得的法术已经没有了。
+There was nothing to steal.	没有可以窃取的东西。
+You absorb spells you save against.	豁免成功时会吸收法术。
+You let the stolen spells go.	你放弃了全部窃得的法术。
+You no longer absorb spells.	不再吸收法术。
+You sense no magic.	你没有感应到魔法。
+Your next sneak attack gives up 1d6 to steal a spell effect.	下一次偷袭会少掷 1d6，用来窃取法术效果。
+Your next sneak attack gives up 1d6 to steal a spell-like ability.	下一次偷袭会少掷 1d6，用来窃取类法术能力。
+Your next sneak attack gives up 1d6 to steal a spell.	下一次偷袭会少掷 1d6，用来窃取法术。
+Your next sneak attack gives up 1d6 to steal energy resistance.	下一次偷袭会少掷 1d6，用来窃取能量抗力。
+Your next sneak attack gives up 3d6 to steal spell resistance.	下一次偷袭会少掷 3d6，用来窃取法术抗力。
+Your sneak attacks steal nothing now.	偷袭不再窃取任何东西。

@@ -258,6 +258,7 @@ static class SpellFunctions
     {
         // nDamage, oTarget, nDC, nSaveType, oSaveVersus
         if (c.Obj(1) is not { } target) return c.I(0);
-        return SpellDefense.ReflexAdjustedDamage(c.World, c.I(0), target, c.I(2), c.I(3), c.Obj(4), CurrentSpell(c));
+        return SpellDefense.ReflexAdjustedDamage(c.World, c.I(0), target, c.I(2), c.I(3), c.Obj(4), CurrentSpell(c),
+            c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo);
     }
 }

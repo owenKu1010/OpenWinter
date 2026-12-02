@@ -1125,10 +1125,10 @@ public static partial class CreatureRules
     }
 
     /// <summary>GetArcaneSpellFailure: armour and shield failure plus item adjustments, 0-100.</summary>
-    public static int ArcaneSpellFailure(World w, Creature c)
+    public static int ArcaneSpellFailure(World w, Creature c, bool skipArmour = false)
     {
         int asf = 0;
-        if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ArmourItemAC(w, armour) is var ac
+        if (!skipArmour && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ArmourItemAC(w, armour) is var ac
             && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ac) && !Combat.MinstrelEdgeRules.IgnoresArmourFailure(w, c, ac))
             asf += w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%");
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
