@@ -93,6 +93,49 @@ public class ForkFlightTests
     }
 
     [DataFact]
+    public void TheFlightSubRuleLeftOutGroundsWingsAsClassicRulesDo()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        // On (nothing left out, or another part left out): takes off.
+        s.World.PnpOffChoice = 1 << (int)PnpRule.Swimming;
+        Assert.True(s.World.Pnp(PnpRule.Flight));
+        s.Want();
+        s.Pass(2);
+        Assert.Equal(ForkFlight.Flying, s.State);
+        // Off while aloft: comes down; and can't take off again.
+        s.World.PnpOffChoice = 1 << (int)PnpRule.Flight;
+        Assert.False(s.World.Pnp(PnpRule.Flight));
+        Assert.True(s.World.Pnp(PnpRule.Swimming));
+        s.Pass(4);
+        Assert.Equal(0, s.State);
+        Assert.Equal(0f, s.Pc.FlightAltitude);
+        Assert.Equal("You can't fly.", ForkFlight.Hindrance(s.World, s.Pc));
+        s.Want();
+        s.Pass(1);
+        Assert.Equal(0, s.State);
+        Assert.Equal(0, s.Get(CreatureRules.FlyLocal));
+        Assert.Null(ForkFlight.SpeedFactor(s.World, s.Pc));
+        // Back on: flies again when asked (a refused take-off isn't kept waiting).
+        s.World.PnpOffChoice = 0;
+        Assert.Null(ForkFlight.Hindrance(s.World, s.Pc));
+        s.Want();
+        s.Pass(2);
+        Assert.Equal(ForkFlight.Flying, s.State);
+    }
+
+    [DataFact]
+    public void TheFlightSubRuleDoesntTouchABareHeight()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        s.Pc.Locals.Ints.Remove(ForkFlight.SpeedLocal);
+        s.World.PnpOffChoice = 1 << (int)PnpRule.Flight;
+        s.Set(CreatureRules.FlyLocal, 30);
+        s.Pass(2);
+        Assert.Equal(30, s.Get(CreatureRules.FlyLocal));
+        Assert.True(CreatureRules.IsFlying(s.Pc));
+    }
+
+    [DataFact]
     public void HitDiceLoadFatigueAndGrapplesForbidTakingOff()
     {
         using var s = new Sky();

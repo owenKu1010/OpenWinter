@@ -6,14 +6,16 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// What is in the air. A greater dust storm (OW_DUST): 1d3 nonlethal damage a round, and choking: after twice the Constitution
 /// score in rounds (ten times with a worn item that has the local int OW_SCARF) a Constitution check each round, DC 10 and
-/// 1 more each time, or 0 hit points, then -1, then death. Out of the dust the breath comes back.
+/// 1 more each time, or 0 hit points, then -1, then death; a round in combat counts two. Out of the dust the breath comes back.
 /// Altitude (OW_ALTITUDE): 1, a high pass: a Fortitude save each hour (DC 15, 1 more for each one before) or fatigue until
 /// the creature comes down; the acclimated (the local int OW_ACCLIMATED, or the racialtypes.2da column ForkPnpAltitude) make none.
-/// 2, a high peak: that for everybody, and a save every six hours or a point off every ability, which rest gives back; +4 for the acclimated.
+/// 2, a high peak: that for everybody, and a save every six hours or a point of damage to every ability (+4 for the acclimated);
+/// the damage heals a point a day, not by resting (the count is the creature's local int OW_ALTITUDE_DAMAGE).
 /// </summary>
 public sealed partial class ForkWeatherSystem
 {
-    public const string ScarfLocal = "OW_SCARF", AltitudeLocal = "OW_ALTITUDE", AcclimatedLocal = "OW_ACCLIMATED", SicknessTag = "OW_ALTITUDE";
+    public const string ScarfLocal = "OW_SCARF", AltitudeLocal = "OW_ALTITUDE", AcclimatedLocal = "OW_ACCLIMATED", SicknessTag = "OW_ALTITUDE",
+        SicknessLocal = "OW_ALTITUDE_DAMAGE", SicknessHealLocal = "OW_ALTITUDE_HEAL";
     const int ScarfRounds = 10, BreathDc = 10, AcclimatedBonus = 4, HighPeak = 2;
 
     sealed class Storm
@@ -42,7 +44,8 @@ public sealed partial class ForkWeatherSystem
         if ((s.Since += seconds) < Round) return;
         s.Since = 0;
         Nonlethal.Add(_world, c, Dice(3));
-        if (CreatureRules.NeedsBreath(_world, c) && ++s.Rounds > BreathInDust(c)) Choke(c, s);
+        s.Rounds += _world.System<Skills.SkillSystem>().InCombat(c) ? 2 : 1;
+        if (CreatureRules.NeedsBreath(_world, c) && s.Rounds > BreathInDust(c)) Choke(c, s);
     }
 
     /// <summary>Rounds the creature goes without breathing in the dust.</summary>
@@ -74,6 +77,7 @@ public sealed partial class ForkWeatherSystem
 
     void Altitude(Creature c, double seconds)
     {
+        Mend(c, seconds);
         int height = Math.Min(Mark(c, AltitudeLocal), HighPeak);
         if (height == 0 || !CreatureRules.NeedsBreath(_world, c))
         {
@@ -98,15 +102,50 @@ public sealed partial class ForkWeatherSystem
         if ((a.SinceSick += seconds) < Seconds(360)) return;
         a.SinceSick = 0;
         if (!Fails(c, BaseDc + a.SickChecks++, bonus)) return;
+        SetHurt(c, SicknessLocal, Hurt(c, SicknessLocal) + 1);
+        Sicken(c);
+        Tell(c, "The height makes you ill.");
+    }
+
+    /// <summary>The ability damage of altitude sickness heals a point a day, and is put back if a rest took it away.</summary>
+    void Mend(Creature c, double seconds)
+    {
+        int damage = Hurt(c, SicknessLocal);
+        var floats = c.Locals.Floats;
+        if (damage == 0)
+        {
+            if (floats.Remove(SicknessHealLocal)) c.Locals.Touch(SicknessHealLocal);
+            return;
+        }
+        float hours = floats.GetValueOrDefault(SicknessHealLocal) + (float)(seconds * 1000 / _world.Clock.HourMs);
+        if (hours >= 24)
+        {
+            hours -= 24;
+            SetHurt(c, SicknessLocal, --damage);
+        }
+        if (damage > 0) floats[SicknessHealLocal] = hours;
+        else floats.Remove(SicknessHealLocal);
+        c.Locals.Touch(SicknessHealLocal);
+        Sicken(c);
+    }
+
+    /// <summary>Makes the ability damage of altitude sickness on the creature what its count says.</summary>
+    void Sicken(Creature c)
+    {
+        int damage = Hurt(c, SicknessLocal);
+        var fx = _world.System<EffectSystem>();
+        var have = c.Effects.Where(e => e.Tag == SicknessTag).ToList();
+        if (have.Count == 6 && have.All(e => e.Ints[1] == damage)) return;
+        if (have.Count > 0) fx.RemoveWhere(c, e => e.Tag == SicknessTag);
+        if (damage == 0) return;
         var k = EffectConstants.Of(_world);
         for (int ability = NwRules.AbilityStr; ability < NwRules.AbilityStr + 6; ability++)
         {
             var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Extraordinary, Creator = c.Id, Tag = SicknessTag };
             e.Ints[0] = ability;
-            e.Ints[1] = 1;
-            _world.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
+            e.Ints[1] = damage;
+            fx.Apply(e, k.Permanent, c, 0);
         }
-        Tell(c, "The height makes you ill.");
     }
 
     bool Fails(Creature c, int dc, int bonus) =>

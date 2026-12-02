@@ -65,6 +65,8 @@ public static class ChargenData
                 restored = (int)Restoration.OfRace(races.Get(r, "Label")),
                 appearance = races.GetInt(r, "Appearance"),
                 age = races.GetInt(r, "AGE"),
+                // The aging rules' starting ages (null when not played or the race doesn't age): least age by class group, most, stage thresholds.
+                aging = Rules.ForkAging.ChargenInfo(w, r),
                 // The help panel's title (racialtypes NamePlural), the default description (Biography) and the name
                 // generator's letter tables (NameGenTableA, NameGenTableB: + "m"/"f" for first names, "l" for last).
                 plural = Tlk(w, "racialtypes", r, "NamePlural"),
@@ -100,6 +102,7 @@ public static class ChargenData
                 alignments = Alignments.Select(a => ProgressionRules.AlignmentAllowed(w, c, a.LawChaos, a.GoodEvil)).ToArray(),
                 packages = Enumerable.Range(0, packages.RowCount).Where(p => packages.GetInt(p, "ClassID", -1) == c && packages.GetInt(p, "PlayerClass") == 1).ToArray(),
                 defaultPackage = PackageBuilder.DefaultPackage(w, c),
+                ageGroup = Rules.ForkAging.ClassGroup(w, c),   // which of a race's starting ages (1–3)
             }).ToArray(),
             alignments = Alignments.Select(a => new { lawChaos = a.LawChaos, goodEvil = a.GoodEvil, name = a.Name }).ToArray(),
             skills = Enumerable.Range(0, skills.RowCount).Where(s => ProgressionRules.SkillExists(w, s)).Select(s => new
@@ -197,9 +200,15 @@ public static class ChargenData
                 id = r,
                 name = Tlk(w, table, r, "STRREF") is { Length: > 0 } n ? n : t.Get(r, "NAME"),
                 description = Tlk(w, table, r, "DESCRIPTION"),
+                benefit = AssociateBenefit(w, table, r),
                 appearance = AssociateAppearance(w, t.Get(r, "BASERESREF")),
             }).ToArray();
     }
+
+    /// <summary>What a tabletop familiar gives its master ({ kind, param, amount, name }); null for the other tables.</summary>
+    static object? AssociateBenefit(World w, string table, int row) =>
+        table == FamiliarTables.Pnp && FamiliarTables.MasterBonus(w, row) is var (kind, param, amount)
+            ? new { kind, param, amount, name = kind == "sk" ? ProgressionRules.SkillName(w, param) : "" } : null;
 
     /// <summary>
     /// How a familiar or companion looks, for the wizard's 3D preview: its first-level blueprint

@@ -1398,6 +1398,8 @@ You are fatigued.	你感到疲乏。
 You are exhausted.	你精疲力竭。
 You are no longer fatigued.	你不再疲乏。
 The cold wears you down.	寒冷令你体力不支。
+You are numb with cold and cannot move.	你冻得全身麻木，动弹不得。
+Warmth returns to your limbs.	你的四肢又有了暖意。
 The heat wears you down.	炎热令你体力不支。
 Your metal armour is freezing cold.	你的金属护甲冷得刺骨。
 Your metal armour is searing hot.	你的金属护甲烫得灼人。
@@ -1408,6 +1410,8 @@ You drink some of your water.	你喝了些带着的水。
 You are parched with thirst.	你渴得难受。
 You eat some of your provisions.	你吃了些带着的干粮。
 You are weak with hunger.	你饿得没有力气。
+You are being cared for. Drink plenty.	有人在照料你，记得多喝水。
+You are no longer dehydrated.	你不再脱水了。
 Loaded: Quick Save	已读取：快速存档
 Loaded: Auto Save	已读取：自动存档
 Game Saved	游戏已保存
@@ -1700,7 +1704,7 @@ PnP (experimental)	PnP（试验）
 Loose warblade recovery	放宽的军道恢复
 On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action.	开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。
 Armour and shield bonus fix	护甲 / 盾牌加值修正
-Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。
+Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top. Classic rules ignore it.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。经典规则不受此项影响。
 On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on).	开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。
 Critical threat ranges do not stack	重击范围扩大不叠加
 3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all "double the range" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的斗气灭（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
@@ -2176,6 +2180,14 @@ You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
+Your fingers and toes are frostbitten.	你的手指和脚趾冻伤了。
+Feeling returns to your fingers and toes.	你的手指和脚趾恢复了知觉。
+The steam scalds you.	滚烫的蒸汽烫伤了你。
+The sun burns your skin.	烈日晒伤了你的皮肤。
+You are badly sunburnt.	你被晒得严重灼伤。
+The glare dazzles you.	刺眼的反光让你目眩。
+The glare off the snow has blinded you.	雪地的反光让你得了雪盲。
+Your eyes have recovered from the glare.	你的眼睛从强光中恢复过来了。
 
 # ---- 击破、全力防御、协助他人、修理 ----
 The classic rules have no such action.	经典规则没有这个动作。
@@ -2443,6 +2455,39 @@ On: good clerics convert into cures, evil ones into inflict spells, druids into 
 On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
 Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
+Flight	飞行
+On: races and abilities with wings fly by the book: fly speed, maneuverability, tiring, gliding, falling and diving. Off: winged races leap instead, as under the classic rules. Spells and abilities that only lift you off the ground stay either way.	开：有翅膀的种族和能力照规则书飞行：飞行速度、机动性、疲劳、滑翔、坠落和俯冲。关：有翅膀的种族改为飞跃，与经典规则相同。只让你离地的法术和能力不受影响。
+Material Plane	物质位面
+Ethereal Plane	灵界
+Plane of Shadow	幽影界
+Astral Plane	星界
+Elemental Plane of Air	气元素位面
+Elemental Plane of Earth	土元素位面
+Elemental Plane of Fire	火元素位面
+Elemental Plane of Water	水元素位面
+Positive Energy Plane	正能量位面
+Negative Energy Plane	负能量位面
+Ysgard	约瑟园
+Ever-Changing Chaos of Limbo	混沌海
+Pandemonium	喧癫空隧
+Abyss	无底深渊
+Carceri	卡瑟利
+Hades	哈迪斯
+Gehenna	焦炎地狱
+Baator	巴托九狱
+Acheron	修罗场
+Mechanus	机械境
+Arcadia	世外桃源
+Celestia	天堂山
+Bytopia	双生天堂
+Elysium	极乐境
+Beastlands	万兽园
+Arborea	奔放之野
+Outlands	外域
+Plane traits	位面特性
+On: the planes have their traits: gravity, time, elemental and energy dominance, alignment, and spells enhanced or impeded. Off: every plane plays like the Material Plane. Which plane you are on, and travel between planes, stay either way.	开：各位面有自己的特性：重力、时间、元素与能量主导、阵营倾向、法术增强或受阻。关：每个位面都按物质位面处理。在哪个位面、位面之间的旅行两种都照常。
+Aging	年龄
+On: characters feel their age: at middle age, old age and venerable age the body loses 1, 2 and 3 points of Strength, Dexterity and Constitution and the mind gains 1 of Intelligence, Wisdom and Charisma each time. Off: age is only a number.	开：角色会受年龄影响：到中年、老年、古稀时，力量、敏捷、体质各减 1、2、3 点（累计），智力、感知、魅力每次各加 1 点。关：年龄只是一个数字。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 
@@ -2582,6 +2627,14 @@ The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
 Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
+Master gains {0} hit points	主人获得 {0} 点生命值
+What the master gains while this familiar is around.	这个魔宠在身边时主人获得的好处。
+Stored spells ({0})	已收起的法术（{0}）
+Stored maneuvers ({0})	已收起的招式（{0}）
+Hide stored	不显示已收起的
+Hold Ctrl and click a spell (or maneuver) to hide it.	按住 Ctrl 点一个法术（或招式）把它收起来
+Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 Ctrl 点一个法术（或招式）把它放回列表
+Your familiar is already with you.	你的魔宠已经在你身边了。
 Your weapon takes both hands: the other hand's item is put away.	你的武器要用双手：另一只手的东西收起来了。
 Shield bash: on	盾击：开
 Shield bash: off	盾击：关
@@ -2618,6 +2671,28 @@ Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+The plane's fire burns you.	位面之火灼烧着你。
+The plane's water sears you.	位面之水灼伤了你。
+There is no air here: you hold your breath.	这里没有空气：你屏住了呼吸。
+The brilliance of the plane blinds you.	位面的强光让你目盲。
+Positive energy bursts out of you.	正能量从你体内爆裂而出。
+You crumble to ash.	你化为了灰烬。
+The void drains your life.	虚空吸走了你的生命。
+The magic here is dead: your spell fails.	此地魔法已死：你的法术失败了。
+The magic here does not allow that spell.	此地的魔法不容许这个法术。
+The plane impedes your spell, and it fails.	位面阻碍了你的法术，法术失败了。
+Wild magic turns your spell back on you!	狂野魔法让你的法术反弹到你自己身上！
+Wild magic opens a pit beneath you!	狂野魔法在你脚下裂开一个深坑！
+Wild magic: your spell fails and debris rains down.	狂野魔法：你的法术失败，碎石纷纷落下。
+Wild magic sends your spell astray!	狂野魔法让你的法术偏离了目标！
+Wild magic: your spell works and costs you nothing.	狂野魔法：你的法术生效，而且没有任何消耗。
+Wild magic: your spell fails, and healing washes over everyone near.	狂野魔法：你的法术失败，治愈之力笼罩了附近所有人。
+Wild magic: your spell fails, and darkness and silence fall.	狂野魔法：你的法术失败，黑暗与寂静降临。
+Wild magic: your spell fails, and gravity turns over.	狂野魔法：你的法术失败，重力倒转了。
+Wild magic: your spell works, amid a burst of glittering dust.	狂野魔法：你的法术生效，周围爆出一阵闪光尘。
+Wild magic: nothing happens, and the spell is spent.	狂野魔法：什么也没发生，法术仍被消耗。
+Wild magic: nothing happens, but the spell is not spent.	狂野魔法：什么也没发生，但法术没有被消耗。
+Wild magic surges through your spell!	狂野魔法涌入你的法术！
 Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.	需要曾只用匕首、库克力弯刀或拳刃，单独打败一名旗鼓相当的对手。
 Requires having slain an illithid, alone or in a party of no more than six.	需要曾杀死一只灵吸怪（独自，或在不超过六人的队伍里）。
 Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.	需要曾独自在地下探索、一周内赚到半级所需的经验，或一整年不见阳光。
@@ -2699,6 +2774,17 @@ Storm Bolt	风暴闪电
 Winter's Blast	冬日冲击
 Clap of Thunder	雷鸣
 Divination Power	预言威能
+Right-click wheel	右键轮盘
+Classic is the right-click menu of NWN:EE (its own art, 8 directions, a 56 px disc); Modern is OpenWinter's own wheel (sectors with text labels). Nothing else changes either way; it takes effect at once.	经典是原版 NWN:EE 的右键菜单（原版美术、8 个方位、56 px 圆盘）；现代是 OpenWinter 自己的轮盘（扇形加文字标签）。其余界面两边都不变，改完立刻生效。
+
+Relearn spells	重新学习法术
+This character knows fewer spells than its class gives. Choose the missing ones; closing the window asks again the next time you play.	这个角色已知的法术比职业该有的少。请把缺的补选回来；关掉窗口的话，下次进游戏会再问。
+Relearn spells  —  {0}	重新学习法术  —  {0}
+Learn	学习
+No spells are owed to this class.	这个职业没有需要补选的法术。
+Pounce: a full attack at the end of the charge.	猛扑：冲锋后整轮攻击。
+Combat maneuvers	战斗动作
+On: sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules, with what races, feats and monsters add to them. Off: the ones PRC8 has are its own, and the others are not there.	开：击破、绊摔、卸除、冲撞、冲越、冲锋、全力防御、协助他人、盾击照桌面规则，并算上种族、专长、怪物的加成。关：PRC8 有的照 PRC8，其余没有。
 The spell is stored in your weapon.	法术存进了你的武器。
 The spell is stored in the weapon.	法术存进了那把武器。
 Your weapon lets its stored spell go.	武器里储存的法术释放了出来。
@@ -2707,5 +2793,12 @@ Rest takes eight hours	休息八小时
 On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
 Campaign calendar	战役日历延续
 On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Terrain and weather	地形与天候
+On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these.	开：困难地形会减速，重力可能变重或变轻，寒冷、炎热、日晒、冰水、沙尘暴和稀薄空气会伤害没有防护的人。关：这些都没有。
+Hunger, thirst and fatigue	饥渴与疲乏
+On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither.	开：角色要吃要喝，艰苦会让人疲乏、力竭，要休息才恢复。关：两者都没有。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
+Damage reduction	伤害减免
+On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
+Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。

@@ -67,6 +67,9 @@ public class PnpSubRuleTests
         w.PnpOffChoice = null;
         w.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.Languages;        // the module's own
         Assert.False(w.Pnp(PnpRule.Languages));
+        w.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.PlaneTraits;      // bit 31, the sign bit
+        Assert.False(w.Pnp(PnpRule.PlaneTraits));
+        Assert.True(w.Pnp(PnpRule.Languages));
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         foreach (var rule in Enum.GetValues<PnpRule>()) Assert.False(w.Pnp(rule));
     }
