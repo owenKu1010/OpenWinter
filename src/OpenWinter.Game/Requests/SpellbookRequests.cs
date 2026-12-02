@@ -436,7 +436,7 @@ public static class SpellbookRequests
         // The form's abilities are in the payload: a new form is a new book.
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
         // What a cleric converts into follows alignment and the host's setting; the domain marks follow preparing.
-        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append('/').Append(c.DomainSlots.Count).Append(';');
+        sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append(',').Append(w.PnpOff2).Append('/').Append(c.DomainSlots.Count).Append(';');
         return sb.ToString();
     }
 

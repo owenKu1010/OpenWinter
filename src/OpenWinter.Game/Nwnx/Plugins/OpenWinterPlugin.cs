@@ -14,7 +14,7 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 public static partial class OpenWinterPlugin
 {
     /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered.</summary>
-    public const int ApiLevel = 7;
+    public const int ApiLevel = 9;
 
     /// <summary>ApiLevel (pops the level, at least 1).</summary>
     [NwnxFunc("OpenWinter", "ApiLevel")]

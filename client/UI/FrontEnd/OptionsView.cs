@@ -584,8 +584,9 @@ public partial class OptionsView : VBoxContainer
         _content.AddChild(note);
         foreach (var (rule, name, text) in PnpRules)
         {
-            int bit = 1 << (int)rule;
-            Toggle(UiLanguage.T(name), UiLanguage.T(text), (g.PnpOff & bit) == 0, on => g.PnpOff = on ? g.PnpOff & ~bit : g.PnpOff | bit);
+            var r = rule;
+            Toggle(UiLanguage.T(name), UiLanguage.T(text), !Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, r),
+                on => (g.PnpOff, g.PnpOff2) = Game.World.PnpWith(g.PnpOff, g.PnpOff2, r, !on));
         }
     }
 
@@ -599,7 +600,7 @@ public partial class OptionsView : VBoxContainer
         {
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
-            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2,
             ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack,
         }));
         _status.Text = "The rules are on the clipboard.";
@@ -616,7 +617,7 @@ public partial class OptionsView : VBoxContainer
                 || format.ValueKind != System.Text.Json.JsonValueKind.String || format.GetString() != RulesFormat) throw new FormatException();
             bool Is(string key, bool now) => r.TryGetProperty(key, out var v) && v.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False ? v.GetBoolean() : now;
             int Of(string key, int now, int max) =>
-                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && n >= 0 && n <= max ? n : now;
+                r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n >= 0 && n <= max || max == int.MaxValue) ? n : now;
             var g = _work.Gameplay;
             g.PnpCharGenRule = Of("chargen", g.PnpCharGenRule, 3);
             _work.Interface.TurnRules = Of("turnRules", _work.Interface.TurnRules, 1);
@@ -626,7 +627,8 @@ public partial class OptionsView : VBoxContainer
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
             int Bits(string key, int now, int mask) =>   // a mask may use bit 31 (PlaneTraits), so no n >= 0 test
                 r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n & ~mask) == 0 ? n : now;
-            g.PnpOff = Bits("pnpOff", g.PnpOff, PnpRules.Aggregate(0, (m, r) => m | 1 << (int)r.Rule));   // the bits in use, not the first Length
+            g.PnpOff = Bits("pnpOff", g.PnpOff, PnpRules.Where(x => (int)x.Rule < 32).Aggregate(0, (m, x) => m | 1 << (int)x.Rule));   // the bits in use, not the first Length
+            g.PnpOff2 = Bits("pnpOff2", g.PnpOff2, PnpRules.Where(x => (int)x.Rule >= 32).Aggregate(0, (m, x) => m | 1 << ((int)x.Rule - 32)));
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);

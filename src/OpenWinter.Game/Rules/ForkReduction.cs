@@ -152,6 +152,43 @@ public static partial class ForkReduction
         return (found.Amount, found.Text, found.Bypass);
     }
 
+    /// <summary>What a script wrote overcomes a damage reduction property (<see cref="ItemProperty.Bypass"/>), or null: its power decides.</summary>
+    public static ReductionBypass? Of(ItemProperty ip) => ip.Bypass.Length > 0 ? ReductionBypass.Parse(ip.Bypass) : null;
+
+    /// <summary>
+    /// A copy of a damage reduction effect, or of a damage reduction property, that <paramref name="text"/> overcomes
+    /// (<see cref="ReductionBypass.Parse"/>; "" goes back to its power). Every reduction linked in an effect gets it.
+    /// Null when there is no reduction in it or the text can't be read (<see cref="BypassNotReduction"/>,
+    /// <see cref="BypassUnreadable"/>). Written in the classic game too, where only the power counts.
+    /// </summary>
+    public static (object? Copy, int Result) WithBypass(World w, object reduction, string text)
+    {
+        bool unreadable = text.Length > 0 && ReductionBypass.Parse(text) == null;
+        switch (reduction)
+        {
+            case Effect e:
+                int type = EffectConstants.Of(w).DamageReduction;
+                if (!e.Leaves.Any(l => l.Type == type)) return (null, BypassNotReduction);
+                if (unreadable) return (null, BypassUnreadable);
+                var copy = e.Copy();
+                foreach (var leaf in copy.Leaves.Where(l => l.Type == type)) leaf.Strings[BypassString] = text;
+                return (copy, 1);
+            case ItemProperty ip when ip.Valid && ip.Type == IpReduction:
+                if (unreadable) return (null, BypassUnreadable);
+                // A new property, as a script's ItemProperty* functions make: not the one on an item it was read from.
+                var changed = ip.Clone();
+                changed.Bypass = text;
+                changed.Id = new ItemProperty().Id;
+                changed.OnItem = false;
+                return (changed, 1);
+            default:
+                return (null, BypassNotReduction);
+        }
+    }
+
+    /// <summary>Results of <see cref="WithBypass"/>.</summary>
+    public const int BypassNotReduction = -1, BypassUnreadable = -2;
+
     /// <summary>A spell's damage reduction being applied: what the book says overcomes it, unless the effect says itself.</summary>
     public static void Stamp(World w, Effect e)
     {
@@ -264,7 +301,7 @@ public static partial class ForkReduction
         if (c.Equipment.TryGetValue(EquipSlot.CreatureArmour, out var hide))
             foreach (var p in hide.Properties)
                 if (p.Valid && p.Type == IpReduction)
-                    Add(Hide(w, c, w.Resources.TwoDA("iprp_soakcost").GetInt(p.CostTableValue, "Amount", 0))?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
+                    Add(Of(p) ?? Hide(w, c, w.Resources.TwoDA("iprp_soakcost").GetInt(p.CostTableValue, "Amount", 0))?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }

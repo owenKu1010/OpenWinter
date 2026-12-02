@@ -172,6 +172,60 @@ int OW_Dominate(object oPC, object oLord, string sTag = "");
 // The lord of a dominated player character, or OBJECT_INVALID.
 object OW_GetDominatedBy(object oPC);
 
+// Tabletop rules: oPossessor's soul takes oHost's body (magic jar, a ghost's malevolence; not domination). nDC above 0:
+// oHost rolls a Will save first (against nSpell when 0 or more; plus OW_POSSESSION_SAVE and fork_class_magic rows of
+// Kind POSSESSION), and a save keeps oPossessor out of it for nBarHours more hours. A player's possessor drives the
+// host as a familiar (her body lies still); a player character host fights for oPossessor as a dominated one; another
+// host goes over to oPossessor's faction. bLeaves: a creature possessor's body leaves the scene and comes back beside
+// the host at the end. sTag: an effect already on oHost it hangs on; "" lasts until OW_Unpossess. It ends when either
+// dies or is gone. OW_YES done, 2 classic rules, 3 not a pair that can be, 4 barred, 5 resisted, 6 immune,
+// -1 not creatures, OW_OLD_ENGINE.
+int OW_Possess(object oPossessor, object oHost, int nDC = 0, int nSpell = -1, string sTag = "", int bLeaves = TRUE, int nBarHours = 0);
+
+// Ends the possession oCreature is in, host or possessor (an exorcism), and keeps that possessor out of that host for
+// nBarHours hours. OW_YES ended, OW_NO it was in none, -1 not a creature, OW_OLD_ENGINE.
+int OW_Unpossess(object oCreature, int nBarHours = 0);
+
+// Who possesses oCreature, or OBJECT_INVALID.
+object OW_GetPossessor(object oCreature);
+
+// Whom oCreature possesses, or OBJECT_INVALID.
+object OW_GetPossessed(object oCreature);
+
+// oHost can't be possessed by oPossessor (OBJECT_INVALID: by anyone) for nHours hours of the calendar; 0 lifts it.
+// OW_YES, -1 not a creature, OW_OLD_ENGINE.
+int OW_SetPossessionBar(object oHost, object oPossessor, int nHours);
+
+// A passage through walls and closed doors (passwall, phase door): walkable ground from lFrom along its facing, fDepth
+// metres deep, fWidth wide, for fSeconds (0.0 until OW_PassageClose). oOnly: the one creature who may use it (more with
+// OW_PassageAllow); OBJECT_INVALID: everyone. One closed to others is there only while one who may use it is within
+// 2 m of it. Whoever is inside when it closes comes out at the nearer end. A save keeps it. Its number (above 0);
+// 0 bad sizes or OW_OLD_ENGINE; -1 lFrom not in an area.
+int OW_Passage(location lFrom, float fDepth, float fWidth = 1.5, float fSeconds = 0.0, object oOnly = OBJECT_INVALID);
+
+// Lets oCreature use passage nPassage too. OW_YES, OW_NO no such passage, -1 not a creature, OW_OLD_ENGINE.
+int OW_PassageAllow(int nPassage, object oCreature);
+
+// Closes passage nPassage. OW_YES, OW_NO no such passage, OW_OLD_ENGINE.
+int OW_PassageClose(int nPassage);
+
+// The passage lAt is in, or 0.
+int OW_PassageAt(location lAt);
+
+// Find the path: where oCreature should make for next on its way to lTarget (lTarget itself in its area, else the
+// door or trigger leading there through the fewest areas); an invalid location when no way leads there.
+location OW_PathNext(object oCreature, location lTarget);
+
+// How many doors or triggers lie between oCreature and lTarget, -1 no way.
+int OW_PathTransitions(object oCreature, location lTarget);
+
+// The facing (degrees) oCreature should walk now towards lTarget (the first bend of its path), -1.0 no way.
+float OW_PathDirection(object oCreature, location lTarget);
+
+// The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
+// doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
+object OW_PathTrap(object oCreature, location lTarget, int nNth = 0);
+
 // Fatigue by the tabletop rules, in place of PRC's EffectFatigue / EffectExhausted. nLevel: 0 cures what a rest would,
 // 1 tires oCreature (fatigued, or exhausted when it is fatigued already), 2 exhausts it. Returns the level it is at
 // afterwards (0-2); -1 under classic rules (nothing was done: apply the PRC effect instead), -2 not a creature,
@@ -560,6 +614,116 @@ object OW_GetDominatedBy(object oPC)
 {
     NWNXPushObject(oPC);
     NWNXCall("NWNX_OpenWinter", "DominatedBy");
+    return NWNXPopObject();
+}
+
+int OW_Possess(object oPossessor, object oHost, int nDC = 0, int nSpell = -1, string sTag = "", int bLeaves = TRUE, int nBarHours = 0)
+{
+    NWNXPushObject(oPossessor);
+    NWNXPushObject(oHost);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nSpell);
+    NWNXPushString(sTag);
+    NWNXPushInt(bLeaves);
+    NWNXPushInt(nBarHours);
+    NWNXCall("NWNX_OpenWinter", "Possess");
+    return NWNXPopInt();
+}
+
+int OW_Unpossess(object oCreature, int nBarHours = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nBarHours);
+    NWNXCall("NWNX_OpenWinter", "Unpossess");
+    return NWNXPopInt();
+}
+
+object OW_GetPossessor(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PossessedBy");
+    return NWNXPopObject();
+}
+
+object OW_GetPossessed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "Possessing");
+    return NWNXPopObject();
+}
+
+int OW_SetPossessionBar(object oHost, object oPossessor, int nHours)
+{
+    NWNXPushObject(oHost);
+    NWNXPushObject(oPossessor);
+    NWNXPushInt(nHours);
+    NWNXCall("NWNX_OpenWinter", "PossessionBar");
+    return NWNXPopInt();
+}
+
+int OW_Passage(location lFrom, float fDepth, float fWidth = 1.5, float fSeconds = 0.0, object oOnly = OBJECT_INVALID)
+{
+    NWNXPushLocation(lFrom);
+    NWNXPushFloat(fDepth);
+    NWNXPushFloat(fWidth);
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oOnly);
+    NWNXCall("NWNX_OpenWinter", "Passage");
+    return NWNXPopInt();
+}
+
+int OW_PassageAllow(int nPassage, object oCreature)
+{
+    NWNXPushInt(nPassage);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PassageAllow");
+    return NWNXPopInt();
+}
+
+int OW_PassageClose(int nPassage)
+{
+    NWNXPushInt(nPassage);
+    NWNXCall("NWNX_OpenWinter", "PassageClose");
+    return NWNXPopInt();
+}
+
+int OW_PassageAt(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "PassageAt");
+    return NWNXPopInt();
+}
+
+location OW_PathNext(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathNext");
+    return NWNXPopLocation();
+}
+
+int OW_PathTransitions(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathTransitions");
+    return NWNXPopInt();
+}
+
+float OW_PathDirection(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathDirection");
+    return NWNXPopFloat();
+}
+
+object OW_PathTrap(object oCreature, location lTarget, int nNth = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "PathTrap");
     return NWNXPopObject();
 }
 
