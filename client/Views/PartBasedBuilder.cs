@@ -33,14 +33,15 @@ public static partial class PartBasedBuilder
         var appearance = content.Resources.TwoDA("appearance");
         string race = appearance.Get(a.Type, "RACE").ToLowerInvariant();
         if (race.Length == 0) return null;
-        string prefix = $"p{(a.Gender == 1 ? 'f' : 'm')}{race}{a.Phenotype}";
-        var baseModel = content.Models.Get(prefix) ?? content.Models.Get($"p{(a.Gender == 1 ? 'f' : 'm')}{race}0");
+        char sex = OpenWinter.Game.Rules.ForkRaceLooks.PartGender(appearance, a.Type, a.Gender); // request 275
+        string prefix = $"p{sex}{race}{a.Phenotype}";
+        var baseModel = content.Models.Get(prefix) ?? content.Models.Get($"p{sex}{race}0");
         if (baseModel == null) return null;
         prefix = baseModel.Name.ToLowerInvariant();
         // The mounted and jousting phenotypes are only skeletons: phenotype.2da DefaultPhenoType says whose parts
         // they wear. Without this a mounted rider had no body, only what it held and wore on its head.
         int borrowed = content.Resources.TwoDA("phenotype").GetInt(a.Phenotype, "DefaultPhenoType", 0);
-        string spare = $"p{(a.Gender == 1 ? 'f' : 'm')}{race}{borrowed}";
+        string spare = $"p{sex}{race}{borrowed}";
         (ModelData? Model, string ResRef) PartOf(string name) =>
             content.Models.Get($"{prefix}_{name}") is { } own ? (own, $"{prefix}_{name}") : (content.Models.Get($"{spare}_{name}"), $"{spare}_{name}");
 
@@ -122,7 +123,7 @@ public static partial class PartBasedBuilder
                     AttachHeld(model, item, content, creatureColors, HeldScale(a, content));
                     break;
                 case SlotHead:
-                    AttachItem(model, item, content, "head_g", creatureColors, appearance.GetFloat(a.Type, a.Gender == 1 ? "HELMET_SCALE_F" : "HELMET_SCALE_M", 1));
+                    AttachItem(model, item, content, "head_g", creatureColors, appearance.GetFloat(a.Type, sex == 'f' ? "HELMET_SCALE_F" : "HELMET_SCALE_M", 1));
                     break;
                 case SlotCloak:
                     var cloakNumber = item.ModelParts.Length > 0 ? item.ModelParts[0] : 1;

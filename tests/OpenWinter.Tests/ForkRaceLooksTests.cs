@@ -25,6 +25,15 @@ public class ForkRaceLooksTests
     }
 
     [Fact]
+    public void AnAppearanceCanWearOneGendersPartsForBoth()
+    {
+        var appearance = Table("LABEL RACE MODELTYPE ForkPartGender\n0 Human h P ****\n1 Gith q P m\n2 Other o P F\n");
+        Assert.Equal(('m', 'f'), (ForkRaceLooks.PartGender(appearance, 0, 0), ForkRaceLooks.PartGender(appearance, 0, 1)));
+        Assert.Equal(('m', 'm'), (ForkRaceLooks.PartGender(appearance, 1, 0), ForkRaceLooks.PartGender(appearance, 1, 1)));
+        Assert.Equal('f', ForkRaceLooks.PartGender(appearance, 2, 0));
+    }
+
+    [Fact]
     public void ARaceChoosesAmongItsOwnHeads()
     {
         var t = Table("LABEL Race Gender Heads Head Skin Wings Tail Scale\n" +
