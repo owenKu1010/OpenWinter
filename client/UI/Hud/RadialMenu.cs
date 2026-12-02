@@ -961,7 +961,9 @@ public partial class RadialMenu : Control
                 (5, Category("Issue Command", "command", Commands)),
                 (6, Category("Special Abilities", "feat", () => SpecialAbilities(t, true))),
                 (7, Category("Emotes", "emote", Emotes)));
-            if (Fact("canUnpossessFamiliar"))
+            if (Fact("controlling"))
+                list[4] = ControlBackEntry();
+            else if (Fact("canUnpossessFamiliar"))
                 list[4] = FamiliarEntry(false);
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
@@ -1039,6 +1041,11 @@ public partial class RadialMenu : Control
                 if (list[5].Hidden)
                     list[5] = Icon(new RadialEntry { Label = Tlk(6835, "Barter"), Glyph = "party", Act = () => Session.Request("barter-request", new { target = t.ObjectId }) }, "ir_barter");
             }
+            // Fork: party control. The player's own character while she drives a companion: back to it. Another companion
+            // of hers seen from the one she drives (not commandable from there, so the plain ring): take it over. Her own
+            // associate's full ring holds the entry in its NW ring instead (AssociateActions).
+            if (Fact("controlOwner")) PutFree(list, ControlBackEntry());
+            else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
         {
@@ -1208,7 +1215,30 @@ public partial class RadialMenu : Control
             case 4: ring[3] = Order(t, -10, 1569, "Unsummon", "ir_unsummon"); break;
             case 5: ring[3] = Order(t, -12, 6393, "Release from Domination", "ir_reldom"); break;
         }
+        // Fork: party control takes a place the original leaves empty (after the henchman's orders when there is none).
+        if (Fact("canControl")) PutFree(ring, ControlEntry(t));
         return ring;
+    }
+
+    /// <summary>Fork: take direct control of one of the player's own companions (party control, docs/FORK_API.md OW_PARTY_CONTROL).</summary>
+    RadialEntry ControlEntry(ObjectView t) => Icon(new RadialEntry
+    {
+        Label = "Take control", Glyph = "character",
+        Act = () => Session.Request("party-control", new { target = t.ObjectId }),
+    }, "ife_possess");
+
+    /// <summary>Fork: give up the companion and go back to the player's own character.</summary>
+    RadialEntry ControlBackEntry() => Icon(new RadialEntry
+    {
+        Label = "Back to my character", Glyph = "character",
+        Act = () => Session.Request("party-control-release"),
+    }, "ife_unpossess");
+
+    /// <summary>Puts an entry in the first empty place of a ring, or after its entries when it has none.</summary>
+    static void PutFree(List<RadialEntry> ring, RadialEntry entry)
+    {
+        if (ring.FindIndex(r => r.Hidden) is var free and >= 0) ring[free] = entry;
+        else ring.Add(entry);
     }
 
     /// <summary>

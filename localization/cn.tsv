@@ -3122,11 +3122,37 @@ Hunger, thirst and fatigue	饥渴与疲乏
 On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither.	开：角色要吃要喝，艰苦会让人疲乏、力竭，要休息才恢复。关：两者都没有。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
-This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
-This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 Damage reduction	伤害减免
 On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
 Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。
+You can't do that.	你不能这么做。
+Party control is off here.	这里不能操作队友。
+A Dungeon Master possesses creatures another way.	地下城主请用自己的附身方式。
+You can't control that.	你不能操作这个对象。
+Not while your character is down.	你的角色倒下时不能操作队友。
+That isn't your companion.	这不是你的队友。
+You can't control that companion.	这种队友不能操作。
+Someone is controlling it already.	已经有人在操作它了。
+Your companion is dead.	队友已经死亡。
+Your companion isn't here.	队友不在这里。
+Not now.	现在不行。
+Not during a conversation.	对话中不能切换操作。
+Your character is down.	你的角色倒下了，操作已交还。
+Your companion is gone.	队友已不在，操作已交还。
+That is no longer your companion.	它已不是你的队友，操作已交还。
+Your companion has left the area.	队友离开了这个区域，操作已交还。
+Not while you possess your familiar.	附身魔宠时不能操作队友。
+Your companion is not in its own mind.	队友正受他人支配或魅惑，不能操作。
+Your companion has been taken over.	队友被他人支配或魅惑了，操作已交还。
+Not while your will is not your own.	你正受他人支配，不能操作队友。
+Your will is not your own.	你受他人支配了，操作已交还。
+Take control	操作
+Back to my character	换回自己
+Party control (not finished yet)	操作队友（还没做完）
+This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
+Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
+This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
 Spellcasting class this level raises	这一级提升的施法职业
 Arcane spellcasting class this level raises	这一级提升的奥术施法职业

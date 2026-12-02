@@ -30,6 +30,9 @@ public partial class CharacterSelectPanel : Control
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
+    /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
+    public TurnBasedChooser? PartyControl;
+    CheckBox _partyControl = null!;
     /// <summary>The engine's incarnum instead of PRC8's (unfinished), offered the same way.</summary>
     public TurnBasedChooser? Incarnum;
     CheckBox _incarnum = null!;
@@ -167,6 +170,9 @@ public partial class CharacterSelectPanel : Control
         _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
         Bottom(_turnBased);
+        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
+        Bottom(_partyControl);
         _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
         Bottom(_incarnum);
@@ -216,6 +222,19 @@ public partial class CharacterSelectPanel : Control
         _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
             : classic ? "Turn-based combat has no effect under the classic rules."
             : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
+        RefreshPartyControl();
+    }
+
+    /// <summary>The party control switch follows the game; greyed when the module sets it.</summary>
+    void RefreshPartyControl()
+    {
+        _partyControl.Visible = PartyControl != null;
+        if (PartyControl == null) return;
+        bool fixedByModule = PartyControl.FixedByModule();
+        _partyControl.SetPressedNoSignal(PartyControl.On());
+        _partyControl.Disabled = fixedByModule;
+        _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
+            : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
     }
 
     void RefreshIncarnum()

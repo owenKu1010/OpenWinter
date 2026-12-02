@@ -411,6 +411,9 @@ public sealed class GameplaySettings
     /// <summary>Turn-based combat (unfinished: the scheduling core only, nothing in the game uses it yet). Off by default; a module that sets
     /// OW_TURN_BASED itself decides, and it does nothing under the classic rules.</summary>
     public bool TurnBased { get; set; }
+    /// <summary>Party control (a fork addition, not finished): the player may take direct control of her own companions.
+    /// Off until it is finished; a module that sets OW_PARTY_CONTROL itself decides. Works under both rule sets.</summary>
+    public bool PartyControl { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
     /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>

@@ -173,6 +173,7 @@ public class PartyControlTests
         using var f = new ModuleTransitionTests.Fixture(); var (s, client) = f.Join("Alice");
         var w = f.Server.World; var master = s.Creature!; var a = Companion(w, master); var b = Companion(w, master);
         var control = w.System<FamiliarPossession>();
+        ForkPartyControl.Choose(w, true);                           // G6 hooks its rules into ControlGate; they need party control on
         System.Text.Json.JsonElement Member(Creature c)
         {
             ModuleTransitionTests.Fixture.Drain(client);
