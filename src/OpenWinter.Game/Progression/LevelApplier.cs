@@ -97,6 +97,7 @@ public static class LevelApplier
         ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
 
         Rules.ManeuverFeats.Migrate(w, c);
+        Combat.SoulknifeRules.Migrate(w, c);
 
         void Learn(CreatureClass cc, int lvl, IEnumerable<int> spells)
         {
