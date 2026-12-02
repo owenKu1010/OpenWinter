@@ -290,6 +290,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
+        rank += ForkVersusCreature.SkillBonus(w, c, skill, versus);   // 接口 261
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;
         rank += ForkLuck.TakeLuck(w, c, ForkLuck.Skill);   // request 100

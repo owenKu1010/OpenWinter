@@ -232,7 +232,7 @@ static class EffectFunctions
     /// Effect types that take versus filters. The original keeps a race and alignment in these effects'
     /// integers; on any other type VersusAlignmentEffect and VersusRacialTypeEffect change nothing.
     /// </summary>
-    static bool TakesVersus(Effect e) => e.Type is 15 or 40 or 41 or 42 or 43 or 46 or 47 or 50 or 51 or 54 or 55 or 56 or 57 or 63 or 72 or 81;
+    internal static bool TakesVersus(Effect e) => e.Type is 15 or 40 or 41 or 42 or 43 or 46 or 47 or 50 or 51 or 54 or 55 or 56 or 57 or 63 or 72 or 81;
 
     [NwFunc("VersusAlignmentEffect")]
     static object? VersusAlignment(Call c)

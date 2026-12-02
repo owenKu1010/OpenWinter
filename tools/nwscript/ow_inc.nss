@@ -2039,6 +2039,22 @@ effect OW_EffectMinimizeNext()
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// an effect only against one creature (ApiLevel 10)
+// 接口 261 (CPsi Attraction and other charms: Bluff, Diplomacy, Intimidate and Sense Motive bonuses only toward the
+// creature charmed). Every part of e that VersusRacialTypeEffect would take (skills, saves, attack, damage, AC,
+// concealment, immunity...) then counts only where oTarget is the other side, as a race versus does, and not in the
+// plain rank. Skill checks take the other side from the script asking: GetIsSkillSuccessful's OBJECT_SELF (a
+// conversation's speaker). Kept in saves. OBJECT_INVALID: against anyone again. On an old engine e comes back as it was.
+effect OW_VersusCreature(effect e, object oTarget)
+{
+    NWNXPushEffect(e);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "VersusCreature");
+    if (NWNXPopInt() != OW_YES) return e;
+    return NWNXPopEffect();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // items that exist for a while (ApiLevel 8)
 // 接口 225 (Minor/Major/True Creation, Summon Armor). Makes the item on oTarget as CreateItemOnObject does and puts on
 // it a hidden temporary magical effect for fDuration seconds: when the effect goes (time up, dispelled, removed) the
