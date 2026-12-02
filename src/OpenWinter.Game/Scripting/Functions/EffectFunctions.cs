@@ -23,6 +23,7 @@ static class EffectFunctions
         bool hasSpell = c.Event.Values.ContainsKey("SpellId");
         e.SpellId = hasSpell ? c.Event.Int("SpellId") : -1;
         e.CasterLevel = c.Event.Int("CasterLevel");
+        e.Cast = c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo;
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)
         {

@@ -228,6 +228,7 @@ public static class HitPoints
         }
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
+        if (total > 0 && target is Creature watcher) ForkSpellthief.TookDamage(world, watcher, total);
         world.MarkChanged(target);
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
@@ -293,6 +294,7 @@ public static class HitPoints
                 int best = ItemPropertyRules.ItemDamageResistance(world, target, type);
                 foreach (var e in EffectQueries.Active(target, k.DamageResistance, source))
                     if ((e.Ints[0] & type) != 0 && e.Ints[1] > best && (ranged || e.Ints[3] == 0)) { best = e.Ints[1]; bestEffect = e; }
+                if (best > 0) best = Math.Max(0, best - ForkSpellthief.ResistanceLoss(world, target, type));   // stolen by a Spellthief
                 int absorbed = Math.Min(amount, best);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {

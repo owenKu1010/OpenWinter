@@ -40,6 +40,9 @@ static class SpellRequests
         else action.Target = r.Player.Id;
         // PnP 回合选项：一轮一个标准动作；瞬发（法术位自带、自动瞬发或突发瞬发）算迅捷动作；全力攻击中途不能再施法
         int castCost = action.WouldQuicken(r.World, r.Player) ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
+        // A 20th-level Spellthief may pay with stolen energy as an immediate action.
+        bool immediate = Rules.ForkSpellthief.PaysImmediately(r.World, r.Player, action);
+        if (immediate) castCost = Combat.TurnEconomy.Immediate;
         action.TurnCostOverride = castCost;
         bool queued = false;
         string? why = null;
@@ -50,6 +53,7 @@ static class SpellRequests
             queued = true;
             why = blocked;
         }
+        if (immediate && !queued) { Rules.ForkSpellthief.CastNow(r.World, r.Player, action); return; }
         if (action.Queued(r.World, r.Player))
         {
             if (queued)

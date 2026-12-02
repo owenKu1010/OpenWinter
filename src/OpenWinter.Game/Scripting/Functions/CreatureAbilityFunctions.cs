@@ -272,6 +272,7 @@ public sealed class UseFeatAction : GameAction
     public static void Order(World world, Creature self, int feat, int subFeat, uint target, Location location)
     {
         if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
+        if (CreatureRules.OwnsFeat(world, self, feat) && ForkSpellthief.Use(world, self, feat, subFeat, target, location)) return;
         if (world.Get(target) != null && IsMeleeFeat(world, feat) && CreatureRules.HasFeat(world, self, feat)
             && Combat.AttackAction.Retarget(world, self, target))
         {

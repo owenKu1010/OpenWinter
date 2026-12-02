@@ -106,7 +106,7 @@ public static partial class CreatureRules
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell)
-        + Combat.ForkCompanion.ForceSaveBonus(w, c, spell);
+        + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + ForkSpellthief.Spellgrace(w, c);
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
@@ -136,7 +136,7 @@ public static partial class CreatureRules
     }
 
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
-    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell)
+    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, SpellCastInfo? cast = null)
     {
         if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus);
         var resonance = Resonance(w, c, spell, versus);
@@ -146,7 +146,10 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
-        return RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0));
+        int result = RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0));
+        // Absorb Spell: a Spellthief that saved against a spell aimed at it may take the spell instead of its effect.
+        if (result == SaveSucceeded && ForkSpellthief.Absorb(w, c, CasterOf(w, versus), spell, cast)) return SaveImmune;
+        return result;
     }
 
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };

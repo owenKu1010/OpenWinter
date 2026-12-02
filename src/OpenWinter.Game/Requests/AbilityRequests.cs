@@ -203,17 +203,18 @@ public static class AbilityRequests
             if (maneuverWhy.Length > 0) w.Output?.SendMessage(pc, maneuverWhy);
             return;
         }
-        if (!CreatureRules.HasFeat(w, pc, feat))
+        if (!CreatureRules.HasFeat(w, pc, feat) && !ForkSpellthief.Running(w, pc, feat))
         {
             w.Output?.SendMessage(pc, $"You have no uses of {FeatName(w, feat)} left.");
             return;
         }
         int sub = r.Int("sub", 0);
-        if (sub != 0 && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        if (sub != 0 && !ForkSpellthief.IsAbility(feat) && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
         // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
+        if (ForkSpellthief.IsAbility(feat)) turnCost = ForkSpellthief.TurnCost(w, pc, feat, sub, w.Get(r.Id("target")));
         if (turnCost == 0) turnCost = Rules.PrcManeuvers.TurnCostForFeat(w, pc, feat);
         bool queueFeat = false;
         string? featWhy = null;
@@ -228,6 +229,8 @@ public static class AbilityRequests
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
         if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
+        // A Spellthief's choices (what the next sneak attack steals) happen at once too; what takes an action is queued as one.
+        if (ForkSpellthief.Use(w, pc, feat, sub, target, location, nextRound: queueFeat)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction
         {
             Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
@@ -761,6 +764,15 @@ public static class AbilityRequests
             if (user != null)
                 foreach (var m in ForkIncantatrix.Choices(w, user, feat))
                     list.Add((ForkIncantatrix.SubMeta | m.Meta, FeatName(w, m.Feat) + m.Suffix, Lower(w.Resources.TwoDA("feat").Get(m.Feat, "ICON")), FeatTargetType(w, feat)));
+            return list;
+        }
+        if (ForkSpellthief.IsAbility(feat))
+        {
+            // Stolen spells are aimed as the spell is; the other choices are made on the spot.
+            if (user != null)
+                foreach (var o in ForkSpellthief.SubOptions(w, user, feat))
+                    list.Add((o.Id, o.Name, o.Spell >= 0 ? Lower(w.Resources.TwoDA("spells").Get(o.Spell, "IconResRef")) : "",
+                        o.Spell >= 0 ? SpellTargetType(w, o.Spell) : ForkSpellthief.IsSteal(feat) && o.Id >= ForkSpellthief.SubSpell ? TargetSelf | TargetCreature : TargetSelf));
             return list;
         }
         if (feat == CombatK.FeatCalledShot)

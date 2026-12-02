@@ -46,6 +46,9 @@ public sealed partial class Effect
     /// <summary>An innate effect a creature has from its feats or race (NWNX_Feat, NWNX_Race); always <see cref="Hidden"/>.</summary>
     public bool Innate;
 
+    /// <summary>The spell cast whose script made the effect (null outside one).</summary>
+    public SpellCastInfo? Cast;
+
     public bool IsValid => Type > 0;
 
     /// <summary>The effects a link applies (the effect itself when it is not a link).</summary>
@@ -64,7 +67,7 @@ public sealed partial class Effect
             LinkId = LinkId, VersusRace = VersusRace, VersusLawChaos = VersusLawChaos, VersusGoodEvil = VersusGoodEvil,
             VersusTraps = VersusTraps, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
-            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate,
+            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, Cast = Cast,
         };
         if (withLinks) foreach (var leaf in Linked) e.Linked.Add(leaf.Copy(false));
         return e;

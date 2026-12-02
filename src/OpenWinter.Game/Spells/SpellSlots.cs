@@ -29,6 +29,8 @@ public sealed class SpellSlot
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
     public string? Script;
+    /// <summary>A Spellthief pays for this spell with the energy of a stolen one instead of a slot.</summary>
+    public Rules.ForkSpellthief.Stolen? Stolen;
 }
 
 /// <summary>
@@ -248,8 +250,12 @@ public static class SpellSlots
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
         if (slotLevel > 9) return null;
         // 无限戏法：自发型的 0 环池用完也能继续放
-        if (CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0 && !FreeCantrip(w, c, level, m)) return null;
-        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m };
+        if (Rules.ForkSpellthief.KnownSpellLocked(w, c, spell)) return null;   // stolen from it within the last minute
+        bool free = FreeCantrip(w, c, level, m), empty = CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0;
+        // A Spellthief may burn a stolen spell of that level or higher instead of a slot.
+        var fuel = free ? null : Rules.ForkSpellthief.Fuel(w, c, cc.Class, slotLevel, empty);
+        if (empty && !free && fuel == null) return null;
+        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, Stolen = fuel };
     }
 
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>
@@ -276,6 +282,8 @@ public static class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.Stolen != null && Rules.ForkSpellthief.Take(w, c, slot.Stolen.Id) != null) break;
+                slot.Stolen = null;
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
@@ -307,6 +315,7 @@ public static class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.Stolen != null) { Rules.ForkSpellthief.GiveBack(w, c, slot.Stolen); break; }
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = left + 1;
                 break;

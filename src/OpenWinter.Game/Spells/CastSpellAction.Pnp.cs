@@ -37,7 +37,7 @@ public sealed partial class CastSpellAction
 
     /// <summary>A prepared quickened spell can't go off yet: the caster's quickened spell this round is used.</summary>
     bool QuickMustWait(World w, GameObject owner) =>
-        _slot != null && FeatId < 0 && !IsItem && !Fake && (_slot.Meta & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
+        (_slot != null || StolenId > 0) && FeatId < 0 && !IsItem && !Fake && ((_slot?.Meta ?? SlotlessMeta) & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
     bool FullRoundSpontaneous(World w) =>

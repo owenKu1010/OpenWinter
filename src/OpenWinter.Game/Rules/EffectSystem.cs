@@ -112,7 +112,7 @@ public sealed partial class EffectSystem : IWorldSystem
         landed.RemoveAll(IsTransientVisual);
         Land(landed, target, durationType, duration, hidden: false);
         foreach (var leaf in instants)
-            if (!EffectImmunity.Blocks(_world, target, leaf)) ApplyInstant(leaf, target, durationType, duration);
+            if (!ForkSpellthief.Absorbed(target, leaf) && !EffectImmunity.Blocks(_world, target, leaf)) ApplyInstant(leaf, target, durationType, duration);
     }
 
     /// <summary>
@@ -130,6 +130,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Whether the target refuses an effect; a player kept safe by an immunity is told so.</summary>
     bool Refused(GameObject target, Effect e)
     {
+        if (ForkSpellthief.Absorbed(target, e)) return true;
         int by = EffectImmunity.BlockedBy(_world, target, e);
         if (by == EffectImmunity.NotBlocked) return false;
         if (by >= 0 && target is Creature { IsPC: true } pc
@@ -444,6 +445,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         Removed(e, target);
+        ForkSpellthief.AuraEnded(_world, target, e);
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);

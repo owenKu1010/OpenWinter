@@ -62,7 +62,7 @@ public sealed partial class SpellSystem : IWorldSystem
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (script.Length == 0 || _world.Scripts == null) return;
-        var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel);
+        var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel).Set("SpellCast", info);
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
