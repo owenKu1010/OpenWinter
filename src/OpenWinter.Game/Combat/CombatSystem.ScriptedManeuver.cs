@@ -15,6 +15,10 @@ public sealed partial class CombatSystem
     public sealed class ScriptedManeuver
     {
         public bool NoAoo, NoTouch, NoCounter, NotGrappled;
+        /// <summary>The weapon a disarm takes falls to the ground, even for a bare-handed disarmer.</summary>
+        public bool Drop;
+        /// <summary>A disarm by a force: the bonus is its whole check, from any area, in either game.</summary>
+        public bool Force;
         /// <summary>The bull rusher goes along with the one pushed (which is what pushes farther than 5 feet).</summary>
         public bool Follow;
         /// <summary>Added to the maneuver's own check.</summary>
@@ -38,7 +42,8 @@ public sealed partial class CombatSystem
     /// A maneuver at a script's bidding, at once and whatever the creature's actions: "trip", "disarm", "bullrush",
     /// "overrun", "grapple", "sunder", "sundershield". Options, separated by semicolons: no-aoo, no-touch (hit means the
     /// same: the blow has landed), no-counter (lost, nothing is tried in return), follow (bull rush: goes along),
-    /// not-grappled (grapple: holds with one limb at -20 and isn't grappled itself). 0 when the old engine's ways are in
+    /// not-grappled (grapple: holds with one limb at -20 and isn't grappled itself), drop (disarm: the weapon falls to
+    /// the ground), force (disarm: <see cref="ForceDisarm"/>). 0 when the old engine's ways are in
     /// use (classic rules, OW_PRC_MANEUVERS; for a grapple also fork_maneuver without a Grapple row), 1 done, 2 failed,
     /// negative when it couldn't be tried.
     /// </summary>
@@ -53,11 +58,15 @@ public sealed partial class CombatSystem
                 case "no-counter": how.NoCounter = true; break;
                 case "follow": how.Follow = true; break;
                 case "not-grappled": how.NotGrappled = true; break;
+                case "drop": how.Drop = true; break;
+                case "force": how.Force = true; break;
                 default: return ManeuverBadOption;
             }
         string name = action.ToLowerInvariant();
         if (name is not ("trip" or "disarm" or "bullrush" or "overrun" or "grapple" or "sunder" or "sundershield")) return ManeuverUnknown;
+        if (how.Force && name != "disarm") return ManeuverBadOption;
         if (c == null || target == null) return ManeuverNoCreature;
+        if (how.Force) return ForceDisarm(c, target, bonus);
         var asked = name switch
         {
             "trip" => ForkManeuvers.Kind.Trip, "disarm" => ForkManeuvers.Kind.Disarm, "bullrush" => ForkManeuvers.Kind.BullRush,
@@ -92,7 +101,7 @@ public sealed partial class CombatSystem
 
     /// <summary>For scripts: 0 the old engine's grapple is in use, 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.</summary>
     public int GrappleStateOf(Creature c) =>
-        !GrappleReplaced ? 0 : !InGrapple(c) ? 1 : IsPinned(c) ? 4 : Pinning(c) != null ? 3 : 2;
+        !GrappleReplaced && !InGrapple(c) ? 0 : !InGrapple(c) ? 1 : IsPinned(c) ? 4 : Pinning(c) != null ? 3 : 2;
 
     Nwnx.NwnxEvent? GrappleEvent(string name, Creature holder, Creature held) =>
         Nwnx.NwnxEvent.Begin(_world, name, holder)?.Add("HOLDER", holder).Add("HELD", held);

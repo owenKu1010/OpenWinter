@@ -71,6 +71,9 @@ public sealed partial class EffectSystem : IWorldSystem
         if (!effect.IsValid || target.IsDestroyed || _world.System<ForkTimeStop>().Intercept(effect, durationType, target, duration)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
+        // 接口 307: no slipping into the Ethereal Plane out of a shell that reaches there.
+        if (target is Creature shelled && leaves.Any(l => l.Type == Combat.CombatK.EffectEthereal)
+            && Combat.ForkEncase.Has(shelled, Combat.ForkEncase.Ethereal)) return;
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
@@ -212,6 +215,7 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             if (durationType == k.Temporary) PersistLanding(leaf);
             if (!Admit(k, leaf, target)) continue;
+            if (!hidden && leaf.Type == NwRules.EffectAbilityDecrease && target is Creature hurt && !AbilityDamageTaken(leaf, hurt)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
             // permanently if ability-decrease immunity is present on application.
             // Constitution is applied separately on the following update.
@@ -262,6 +266,24 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[1] = Math.Min(e.Ints[1], room);
         }
         return true;
+    }
+
+    /// <summary>
+    /// NWNX event on a creature as an ability decrease is about to take hold: ABILITY, AMOUNT, SPELL_ID, CREATOR,
+    /// DURATION_TYPE, SUB_TYPE, TAG. Skipping it keeps the decrease off; a number set as its result is the amount instead.
+    /// </summary>
+    public const string AbilityDamageEvent = "OW_ON_ABILITY_DAMAGE";
+
+    /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
+    bool AbilityDamageTaken(Effect e, Creature c)
+    {
+        if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
+        ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
+            .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);
+        if (ev.Fire()) return false;
+        if (ev.HasResult && int.TryParse(ev.Result, out int amount))
+            e.Ints[1] = Math.Min(amount, CreatureRules.AbilityScore(_world, c, e.Ints[0]) - 3);   // never below 3, as before
+        return e.Ints[1] > 0;
     }
 
     bool CurseAbilityImmune(Effect e, GameObject target) => !e.IgnoreImmunity
@@ -422,6 +444,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         double now = _world.RuleTime;
+        ForkUnaware.Applied(_world, e, target);   // 接口 287: the one it hides is lost at once
         if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, e.DurationType == k.Temporary ? e.Duration : -1f, e.UniqueId));
         else if (e.Type == k.Beam)
@@ -491,6 +514,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkMetaconcert.Removed(_world, e, target);   // 接口 244: a member leaves its metaconcert with its share
         ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
         ForkSpellthief.AuraEnded(_world, target, e);
+        ForkWaterWalk.Removed(_world, e, target);   // 接口 302: back to shore when it can't swim
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -1138,7 +1162,11 @@ public sealed partial class EffectSystem : IWorldSystem
     /// one link at a time, on d20 + caster level against 11 + the effect's caster level. Best takes the first one
     /// in list order that fails to resist. USE_CREATURE_LEVEL means the caster level of the spell that made the
     /// dispel, and outside a spell nothing is dispelled. The effects go on the next update, not at once.
+    /// 接口 292 (XPH Dispelling Buffer): the target's local int <see cref="DispelDcLocal"/> raises the DC of every
+    /// check against its effects, and the effects of the spell named in <see cref="DispelLastLocal"/> are checked last.
     /// </summary>
+    public const string DispelDcLocal = "OW_DISPEL_DC", DispelLastLocal = "OW_DISPEL_LAST";
+
     void Dispel(Effect e, GameObject target, bool best)
     {
         var k = K;
@@ -1153,9 +1181,12 @@ public sealed partial class EffectSystem : IWorldSystem
                 .GroupBy(x => x.LinkId)
                 .Select(g => (Level: g.Max(x => x.CasterLevel), Effects: g.ToList()))
                 .ToList();
+            int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal);
+            if (target.Locals.Ints.GetValueOrDefault(DispelLastLocal) is > 0 and var last)
+                groups = groups.OrderBy(g => g.Effects.Any(x => x.SpellId == last) ? 1 : 0).ToList();
             foreach (var g in groups)
             {
-                if (Random.Shared.Next(1, 21) + level < 11 + g.Level) continue;
+                if (Random.Shared.Next(1, 21) + level < 11 + g.Level + harder) continue;
                 // A dispelled polymorph stays listed until the creature changes back.
                 if (IsPolymorphLink(k, g.Effects)) DeferPolymorphEnd(target, target.Effects.Where(x => x.LinkId == g.Effects[0].LinkId).ToList(), due);
                 else RemoveLinks(target, g.Effects);

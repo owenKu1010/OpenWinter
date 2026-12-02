@@ -200,6 +200,7 @@ public sealed partial class CombatSystem
         var way = Heading(c, target);
         if (mine > theirs)
         {
+            if (!MayBeMoved(target, c)) return false;
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;

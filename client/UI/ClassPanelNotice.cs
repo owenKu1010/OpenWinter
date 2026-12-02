@@ -56,7 +56,7 @@ public partial class ClassPanelNotice : PanelContainer
         Line(column, how, Palette.Text);
 
         var bottom = Ui.HBox(Palette.Space2);
-        var never = new CheckBox { Text = UiLanguage.T("Don't remind me again"), FocusMode = FocusModeEnum.None };
+        var never = new CheckBox { Text = UiLanguage.T("Don't remind me again until the next update"), FocusMode = FocusModeEnum.None };
         bottom.AddChild(never);
         bottom.AddChild(Ui.Spacer());
         void Done(bool open)

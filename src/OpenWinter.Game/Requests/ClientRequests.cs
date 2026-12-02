@@ -78,7 +78,7 @@ public static class ClientRequests
         "barter-request", "barter-withdraw", "cancel-polymorph", "cast-buff-set", "cast-spell", "container-equip", "container-put",
         "container-take", "container-take-all", "container-unequip", "counterspell", "craft", "drop", "drop-gold", "equip", "equip-ground",
         "equip-pair", "expertise", "graft-begin", "graft-remove", "ground-item-carry", "henchman-manual", "item-move", "item-split", "item-use", "levelup-apply",
-        "lock-object", "party-control", "party-control-release", "party-invite", "party-kick", "party-leader", "pickup", "possess-familiar", "power-attack", "psi-augment", "prc-psi",
+        "lock-object", "party-control", "party-control-release", "party-control-standin", "party-invite", "party-kick", "party-leader", "pickup", "possess-familiar", "power-attack", "psi-augment", "prc-psi",
         "ready-maneuvers", "recover-maneuver", "rest", "scribe-scroll", "spell-memorize", "status-act", "store-buy", "store-identify",
         "store-sell", "tile-action", "unequip", "unpossess-familiar", "use-feat", "use-item", "use-skill", "voice-chat",
     };

@@ -239,7 +239,7 @@ public sealed partial class CreatureCombatRules
         }
         m += ForkProne.AttackerPenalty(_w, a);
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
-        return m + ForkManeuvers.AttackModifier(_w, a);
+        return m + ForkManeuvers.AttackModifier(_w, a) - ForkRangedWind.Penalty(a);   // 接口 318
     }
 
     /// <summary>The attack roll modifier of a special attack (knockdown, disarm, called shot, sap, stunning fist, smite).</summary>

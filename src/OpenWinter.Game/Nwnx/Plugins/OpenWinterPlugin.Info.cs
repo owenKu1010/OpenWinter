@@ -176,12 +176,35 @@ public static partial class OpenWinterPlugin
         int index = n.PopInt();
         var combat = n.World.System<CombatSystem>();
         Creature? found = null;
-        if (n.PopObject<Creature>() is { } c && index >= 0 && combat.GrappleReplaced)
+        if (n.PopObject<Creature>() is { } c && index >= 0)
         {
             var first = combat.PinnedBy(c) ?? combat.Pinning(c);
             found = combat.GrapplePartners(c).OrderBy(p => p == first ? 0 : 1).Skip(index).FirstOrDefault();
         }
         n.PushObject(found?.Id ?? GameObject.InvalidId);
+    }
+
+    /// <summary>
+    /// ForceGrapple (push the holder, the target, the grapple modifier, then the options; pops
+    /// <see cref="CombatSystem.ForceGrapple"/>'s answer).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "ForceGrapple")]
+    static void ForceGrapple(NwnxCall n)
+    {
+        string options = n.PopString();
+        int bonus = n.PopInt();
+        var target = n.PopObject<Creature>();
+        var holder = n.PopObject<Creature>();
+        n.Push(n.World.System<CombatSystem>().ForceGrapple(holder, target, bonus, options));
+    }
+
+    /// <summary>ForceRelease (push the holder or OBJECT_INVALID for anyone, then the one held; pops 1 released, 0 not held).</summary>
+    [NwnxFunc("OpenWinter", "ForceRelease")]
+    static void ForceRelease(NwnxCall n)
+    {
+        var held = n.PopObject<Creature>();
+        var holder = n.PopObject<Creature>();
+        n.Push(held != null && n.World.System<CombatSystem>().ForceRelease(held, holder) ? 1 : 0);
     }
 
     /// <summary>CreatureInfo (push the creature, then the name; pops the status, then the number).</summary>

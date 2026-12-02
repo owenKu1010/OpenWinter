@@ -8,7 +8,7 @@ namespace OpenWinter.Client.UI.FrontEnd;
 /// The start-up suggestion on the main menu: when CEP 1, 2, 3 or Project Q is in neither the user's hak folder, the
 /// game's data folders nor the Steam Workshop subscriptions, lists every pack with whether it was found, and for the
 /// missing ones what installing it changes and a button to its Workshop page. The list scrolls, so a small window
-/// still shows the buttons. "不再提醒" is kept in the settings. A fork addition.
+/// still shows the buttons. "下次更新前不再提醒" is kept in the settings until another release runs. A fork addition.
 /// </summary>
 public partial class AssetPackPrompt : Control
 {
@@ -82,7 +82,7 @@ public partial class AssetPackPrompt : Control
 
         var row = Ui.HBox(Palette.Space2);
         col.AddChild(row);
-        _never = new CheckBox { Text = "不再提醒", FocusMode = FocusModeEnum.All, Disabled = Settings.Locked };
+        _never = new CheckBox { Text = "下次更新前不再提醒", FocusMode = FocusModeEnum.All, Disabled = Settings.Locked };
         row.AddChild(_never);
         row.AddChild(Ui.Spacer());
         var ok = Ui.Primary("知道了", Close);

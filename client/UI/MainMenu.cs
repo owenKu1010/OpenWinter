@@ -60,10 +60,10 @@ public partial class MainMenu : Control
         _atmosphere = new Atmosphere();
         AddChild(_atmosphere);
         StartStage();
+        // Another release than at the last start: everything ticked "don't remind me again" comes back.
+        if (!Settings.Locked && Settings.Current.Interface.LastRunRelease != OpenWinter.Content.ForkRelease.Current)
+            Settings.Update(s => s.RearmNotices(OpenWinter.Content.ForkRelease.Current));
         FrontEnd.UpdateInstaller.PromptOnce(this);
-        var userArgs = OS.GetCmdlineUserArgs();   // --show-pack-prompt(-missing): show it anyway, for screenshots
-        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
-            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
 
         // Left column: title, menu, footer.
         var column = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 92, OffsetRight = 92 + 470, OffsetTop = 0, OffsetBottom = 0 };
@@ -212,6 +212,13 @@ public partial class MainMenu : Control
             i++;
         }
         Callable.From(() => (_continue is { Visible: true } ? _continue : _entries["new"]).GrabFocus()).CallDeferred();
+
+        // The start-up popups, added last so they are over the menu for the mouse and the keys too. What this release
+        // brought comes first (it is on top). --show-pack-prompt(-missing), --show-release-notes: show anyway, for screenshots.
+        var userArgs = OS.GetCmdlineUserArgs();
+        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
+            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
+        FrontEnd.ReleaseNotesPrompt.ShowOnce(this, force: userArgs.Contains("--show-release-notes"));
     }
 
     /// <summary>The changelog scroll takes the room left of the menu, and hides when there is too little or a screen is open.</summary>

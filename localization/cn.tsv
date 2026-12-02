@@ -1169,6 +1169,7 @@ Download and install	下载并安装
 Update now?	现在更新？
 Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.	将从 GitHub 下载 {0:0} MB，把 {1} 安装到：\n{2}\n\n存档和设置会复制过去，然后启动新版本。当前版本会保留。尚未存档的进度会丢失。
 New version available: {0}.	有新版本：{0}。
+Highlights:	更新重点：
 Downloading… {0}%	下载中… {0}%
 Verifying and installing…	校验并安装中…
 Installed, but it could not be started. Run it from: {0}	已安装，但无法自动启动。请从这里运行：{0}
@@ -1900,7 +1901,7 @@ No difficult ground, fatigue or dangers from the surroundings of that kind.	没�
 Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).	部分职业能力改用游戏里好操作的做法（例如龙之邻改为召唤幼龙跟随）。
 Psionics are still in development: for now they are the same under both rules.	灵能仍在开发中：目前两种规则相同。
 See the player's manual for the full list. Don't switch for a character already in play.	详细内容请看玩家手册。已经在玩的角色请不要换规则。
-Don't remind me again	以后不再提醒
+Don't remind me again until the next update	下次更新前不再提醒
 
 # ---- 选项：D&D 3.5 规则集 / 便利性调整 / 清理旧引擎数据 ----
 Context radial: original style	右键轮盘：用原版样式
@@ -4692,6 +4693,10 @@ Not while your will is not your own.	你正受他人支配，不能操作队友�
 Your will is not your own.	你受他人支配了，操作已交还。
 Take control	操作
 Back to my character	换回自己
+Have my character follow	让我的角色跟随
+Leave my character here	让我的角色原地待命
+My character: hold fire	让我的角色不还手
+My character: fight back	让我的角色还手
 Party control (not finished yet)	操作队友（还没做完）
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
 Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
