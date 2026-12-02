@@ -196,20 +196,22 @@ public class SoulknifeEnhancementTests
         Choose(pc, Soulbreaker);
         o = Strike(w, Hit(rules, pc, foe, blade), 20, 20);
         Assert.True(o.Critical);
-        Assert.Contains(foe.Effects, e => e.Tag == SoulknifeRules.SoulbreakerTag);
+        Assert.Contains(foe.Effects, e => e.Tag?.StartsWith(ForkNegativeLevelSystem.Tag + ":", StringComparison.Ordinal) == true && e.Tag.EndsWith(":18", StringComparison.Ordinal));
     }
 
     [DataFact]
-    public void MindfeederPointsDoNotStackAndRunOut()
+    public void MindfeederGivesTemporaryPowerPointsThatDoNotStack()
     {
-        var (f, pc, w, _) = Setup(20); using var _f = f;
-        Assert.Equal(7, SoulknifeRules.Feed(w, pc, 7));
-        Assert.Equal(7, pc.Locals.Ints[ForkPsionics.LocalBonus]);
-        Assert.Equal(0, SoulknifeRules.Feed(w, pc, 5));                      // the higher stands
-        Assert.Equal(3, SoulknifeRules.Feed(w, pc, 10));
-        Assert.Equal(10, pc.Locals.Ints[ForkPsionics.LocalBonus]);
-        SoulknifeRules.Starve(w, pc, 10);
-        Assert.Equal(0, pc.Locals.Ints[ForkPsionics.LocalBonus]);
-        Assert.False(pc.Locals.Ints.ContainsKey(SoulknifeRules.FedPointsLocal));
+        var (f, pc, w, rules) = Setup(20); using var _f = f;
+        var blade = Blade(w, pc);
+        var foe = Foe(w, pc);
+        Choose(pc, Mindfeeder);
+        var o = Strike(w, Hit(rules, pc, foe, blade), 20, 20);
+        Assert.True(o.Critical);
+        Assert.Contains("Mindfeeder", o.Feedback);
+        Assert.Equal(o.Dealt, ForkPsiTemp.Left(w, pc));
+        Assert.False(ForkPsiTemp.Give(w, pc, o.Dealt - 1, SoulknifeRules.FeedSeconds, SoulknifeRules.FeedTag));   // the higher stands
+        Assert.True(ForkPsiTemp.Give(w, pc, o.Dealt + 5, SoulknifeRules.FeedSeconds, SoulknifeRules.FeedTag));
+        Assert.Equal(o.Dealt + 5, ForkPsiTemp.Left(w, pc));
     }
 }

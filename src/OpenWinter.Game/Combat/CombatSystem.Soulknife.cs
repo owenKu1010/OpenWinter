@@ -72,22 +72,10 @@ public sealed partial class CombatSystem
             }
         }
         if (SoulknifeRules.Flagged(a, SoulknifeRules.FlagMindfeeder) && !me.IsDead && SoulknifeRules.Feeds(t)
-            && SoulknifeRules.Feed(_world, me, o.Dealt) is > 0)
-        {
-            int fed = o.Dealt;
-            o.Feedback.Add("Mindfeeder");
-            _world.After(SoulknifeRules.FeedSeconds, () =>
-            {
-                // Only the points this feeding gave: a later, higher one has replaced them.
-                if (!me.IsDestroyed && me.Locals.Ints.GetValueOrDefault(SoulknifeRules.FedPointsLocal) == fed) SoulknifeRules.Starve(_world, me, fed);
-            }, persist: false);
-        }
-        if (SoulknifeRules.Flagged(a, SoulknifeRules.FlagSoulbreaker) && !t.IsDead)
-        {
-            o.Feedback.Add("Soulbreaker");
-            var level = MakeEffect("NEGATIVELEVEL", me, 1);
-            level.Tag = SoulknifeRules.SoulbreakerTag;
-            ApplyEffect(level, t, -1);
-        }
+            && ForkPsiTemp.Give(_world, me, o.Dealt, SoulknifeRules.FeedSeconds, SoulknifeRules.FeedTag, me.Id))
+            o.Feedback.Add("Mindfeeder");   // 接口 215: they don't stack, go in 10 minutes, are saved with the game
+        if (SoulknifeRules.Flagged(a, SoulknifeRules.FlagSoulbreaker) && !t.IsDead
+            && _world.System<ForkNegativeLevelSystem>().Give(t, 1, SoulknifeRules.SoulbreakerDc, me) > 0)
+            o.Feedback.Add("Soulbreaker");  // 接口 216: after 24 hours a Fortitude save DC 18 or the level is lost for good
     }
 }

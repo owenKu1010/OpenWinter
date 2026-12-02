@@ -138,13 +138,13 @@ public static class SoulknifeRules
     public const string DefendLocal = "ZH_SK_DEFEND";
     /// <summary>The lucky reroll, spent today (the engine clears OW_UNTIL_REST_ variables at rest).</summary>
     public const string LuckyLocal = "OW_UNTIL_REST_ZH_SK_LUCKY";
-    /// <summary>The temporary power points a mindfeeder blade gave, still on the creature (added to OW_PSI_BONUS, or PRC8's points).</summary>
-    public const string FedPointsLocal = "ZH_SK_FED_PP";
+    /// <summary>The tag of a mindfeeder blade's temporary power points (接口 215 ForkPsiTemp).</summary>
+    public const string FeedTag = "ZH_SK_MINDFEEDER";
     public const int FlagLucky = 10, FlagSuppression = 13, FlagVicious = 15, FlagDefending = 16, FlagMightyCleaving = 17, FlagSundering = 18,
         FlagMindcrusher = 19, FlagBodyfeeder = 20, FlagMindfeeder = 21, FlagSoulbreaker = 22;
     public const int MindcrusherDc = 17, SoulbreakerDc = 18;
-    /// <summary>The tags of bodyfeeder's temporary hit points and soulbreaker's negative levels.</summary>
-    public const string BodyfeederTag = "ZH_SK_BODYFEEDER", SoulbreakerTag = "ZH_SK_SOULBREAKER";
+    /// <summary>The tag of bodyfeeder's temporary hit points.</summary>
+    public const string BodyfeederTag = "ZH_SK_BODYFEEDER";
     /// <summary>Bodyfeeder's hit points and mindfeeder's power points last 10 minutes.</summary>
     public const float FeedSeconds = 600f;
     /// <summary>PRC8's power points (psi_inc_ppoints POWER_POINT_VARNAME), read under the classic rules.</summary>
@@ -267,36 +267,6 @@ public static class SoulknifeRules
         if (ForkClassRules.Pnp(w)) ForkPsionics.Spend(w, c, taken);
         else { c.Locals.Ints[PrcPowerPoints] -= taken; c.Locals.Touch(PrcPowerPoints); }
         return taken;
-    }
-
-    /// <summary>
-    /// Mindfeeder's temporary power points (Expanded Psionics Handbook 166): they don't stack, the higher stands. Under the
-    /// tabletop rules they are OW_PSI_BONUS points, under the classic ones PRC8's points beyond its maximum; this returns how
-    /// many were added (to be taken back when they run out).
-    /// </summary>
-    public static int Feed(World w, Creature c, int points)
-    {
-        int had = c.Locals.Ints.GetValueOrDefault(FedPointsLocal), more = points - had;
-        if (more <= 0) return 0;
-        string local = ForkClassRules.Pnp(w) ? ForkPsionics.LocalBonus : PrcPowerPoints;
-        c.Locals.Ints[local] = c.Locals.Ints.GetValueOrDefault(local) + more;
-        c.Locals.Ints[FedPointsLocal] = points;
-        c.Locals.Touch(local);
-        c.Locals.Touch(FedPointsLocal);
-        return more;
-    }
-
-    /// <summary>Mindfeeder's points run out: those still there of what it gave go.</summary>
-    public static void Starve(World w, Creature c, int points)
-    {
-        int had = c.Locals.Ints.GetValueOrDefault(FedPointsLocal);
-        if (had <= 0) return;
-        int gone = Math.Min(had, points);
-        string local = ForkClassRules.Pnp(w) ? ForkPsionics.LocalBonus : PrcPowerPoints;
-        c.Locals.Ints[local] = Math.Max(0, c.Locals.Ints.GetValueOrDefault(local) - gone);
-        if (had - gone <= 0) c.Locals.Ints.Remove(FedPointsLocal); else c.Locals.Ints[FedPointsLocal] = had - gone;
-        c.Locals.Touch(local);
-        c.Locals.Touch(FedPointsLocal);
     }
 
     /// <summary>
@@ -451,7 +421,6 @@ public static class SoulknifeRules
     /// </summary>
     public static void Migrate(World w, Creature c)
     {
-        MarkFreeDraw(c);
         if (!AnyPrc(c)) return;            // nothing of PRC8's: no tables read
         var feats = w.Resources.TwoDA("feat");
         Migrate(w, c, fork => feats.RowCount > fork && !feats.IsEmpty(fork, "LABEL"));
@@ -475,21 +444,5 @@ public static class SoulknifeRules
         }
         foreach (var (prc, fork) in Drops)
             if (made(fork)) c.Feats.RemoveAll(f => f == prc);
-        MarkFreeDraw(c);
-    }
-
-    /// <summary>
-    /// Free Draw (5th level; Expanded Psionics Handbook 27): the mind blade is formed as a free action. fork_feataction.2da
-    /// changes a feat's cost by a local int, so the feat is marked with <see cref="FreeDrawLocal"/> as the character comes in
-    /// or levels.
-    /// </summary>
-    public const string FreeDrawLocal = "ZH_SK_FREEDRAW";
-
-    static void MarkFreeDraw(Creature c)
-    {
-        bool has = c.Feats.Contains(FeatFreeDraw);
-        if (has == (c.Locals.Ints.GetValueOrDefault(FreeDrawLocal) != 0)) return;
-        if (has) c.Locals.Ints[FreeDrawLocal] = 1; else c.Locals.Ints.Remove(FreeDrawLocal);
-        c.Locals.Touch(FreeDrawLocal);
     }
 }
