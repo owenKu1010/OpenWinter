@@ -36,10 +36,13 @@ public sealed partial class CreatureCombatRules
         // Weapon combat retains Dexterity under paralysis/stun/sleep; scripted touch attacks use the
         // helpless score of 3 (native touch_states), while only entanglement does so for weapons.
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(ForkWeaponEnds.Of(a, Stats(a.Weapon))), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
-        int insight = ForkRaceWords.ArmorClass(_w, t);
+        // Defending stacks with every other bonus, also against touch attacks.
+        int insight = ForkRaceWords.ArmorClass(_w, t) + KensaiRules.DefendingBonus(_w, t);
         // A thrown net only has to touch (tabletop rules): armour, shield and natural armour don't count.
         if (a.Thrown && NetWeapon.IsPnpNet(_w, a.Weapon))
             parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
+        // Brilliant energy passes through armour and shields (not natural armour).
+        if (KensaiRules.Brilliant(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
         if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight;
         int dodge = parts.Dodge;
         if (a.TargetDeniedDex)
@@ -73,6 +76,8 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public int Concealment(AttackContext a)
     {
+        // A seeking weapon's arrows veer to their target.
+        if (KensaiRules.Seeks(a)) return 0;
         int kind = a.Ranged ? CombatK.MissVsRanged : CombatK.MissVsMelee;
         int best = 0;
         foreach (var e in a.Target.Effects)

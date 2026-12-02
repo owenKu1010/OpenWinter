@@ -269,6 +269,7 @@ public static partial class CreatureRules
         int oldLc = c.LawfulChaotic, oldGe = c.GoodEvil;
         c.LawfulChaotic = lc;
         c.GoodEvil = ge;
+        Combat.KensaiRules.Wielded(w, c);
         if (!c.IsPC || w.Output == null) return;
         if (ge != oldGe) w.Output.SendMessage(c, $"Your alignment has shifted towards {(ge > oldGe ? "Good" : "Evil")}.");
         if (lc != oldLc) w.Output.SendMessage(c, $"Your alignment has shifted towards {(lc > oldLc ? "Law" : "Chaos")}.");

@@ -189,8 +189,19 @@ public sealed partial class CombatSystem
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
                 ForkDeeds.Blow(a);
+                // A merciful weapon's blow lands on a cushion of hit points, and what got through counts as nonlethal.
+                var soft = tc != null && KensaiRules.Merciful(a) ? tc : null;
+                int before = soft?.CurrentHitPoints ?? 0;
+                if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
                     unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
+                if (soft != null)
+                {
+                    int through = Math.Max(0, before + MercyCushion - soft.CurrentHitPoints);
+                    soft.CurrentHitPoints = before;
+                    Nonlethal.Add(_world, soft, through);
+                    _world.MarkChanged(soft);
+                }
                 ForkDeeds.Blow(null);
                 o.Killed = HitPoints.IsDead(t);
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
@@ -415,7 +426,7 @@ public sealed partial class CombatSystem
         bool great = HasFeat(att, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(att, CombatK.FeatCleave)) return;
         var s = State(att);
-        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1)) return;
+        if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + KensaiRules.ExtraCleaves(_world, att)) return;
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.Cleaves++;
