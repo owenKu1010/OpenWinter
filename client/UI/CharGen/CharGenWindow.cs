@@ -141,6 +141,7 @@ public partial class CharGenWindow : UiTheme.Window
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
                     Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = part => Recommend(part),
                     Request = (kind, data) => Session.Request(kind, data),
+                    ExplainLanguages = () => SetDescription(LanguageRuleSwitch.Title, UiLanguage.T(LanguageRuleSwitch.Explanation)),
                 };
                 if (_n.Race < 0) Defaults();
                 Render();
@@ -296,7 +297,7 @@ public partial class CharGenWindow : UiTheme.Window
     bool StepShown(Step s) => s switch
     {
         Step.Options => _plan?.HasOptions == true,
-        Step.Languages => _plan?.HasLanguages == true,
+        Step.Languages => _plan?.HasLanguages == true || _plan != null && LanguageRuleSwitch.Available,
         Step.Spells => _plan?.HasSpells == true,
         _ => true,
     };
