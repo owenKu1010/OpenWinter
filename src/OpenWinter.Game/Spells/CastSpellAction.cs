@@ -45,6 +45,12 @@ public sealed partial class CastSpellAction : GameAction
     public List<uint>? ExtraTargets;
     /// <summary>Caster level for slotless casts (feat spells), or -1 to work it out.</summary>
     public int CasterLevel = -1;
+    /// <summary>
+    /// A script's copy of a spell (接口 259, <see cref="Rules.ForkCastAs"/>): slotless, costs nothing, as if cast from
+    /// <see cref="CopyClass"/>'s list (invalid: none) at <see cref="CopyLevel"/> (-1: that list's level, else innate).
+    /// </summary>
+    public bool Copy;
+    public int CopyClass = NwRules.ClassInvalid, CopyLevel = -1;
     /// <summary>Item whose cast-spell property is being used (ActionUseItemOnObject/AtLocation).</summary>
     public uint ItemId = GameObject.InvalidId;
     public ItemProperty? ItemProperty;
@@ -570,14 +576,14 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         if (_slot is { Kind: SlotKind.Ability, Ability.Swift: true }) meta |= NwRules.MetaQuicken;   // 接口 242: no casting time
-        int cls = _slot?.Class ?? (Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
-        int level = _slot?.SpellLevel ?? -1;
+        int cls = _slot?.Class ?? (Copy ? CopyClass : Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
+        int level = _slot?.SpellLevel ?? (Copy ? CopyLevel : -1);
         if (level >= 0) level = Math.Min(9, level + Rules.ForkMetaMagic.HeightenBy(word));
         if (level < 0 && DomainLevel > 0 && FeatId < 0 && !IsItem) level = DomainLevel;
         if (level < 0 && cls != NwRules.ClassInvalid) level = CreatureRules.SpellLevelForClass(world, cls, Spell);
         if (level < 0) level = SpellTable.Innate(world, Spell);
         // A cheat cast is at caster level 10 with a save DC of 13 + the innate level, whoever casts it.
-        bool cheat = _slot == null && Cheat && FeatId < 0 && !IsItem && owner is Creature;
+        bool cheat = _slot == null && Cheat && !Copy && FeatId < 0 && !IsItem && owner is Creature;
         int casterLevel = CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel
             ?? (cheat ? CheatCasterLevel : SpellSlots.CheatCasterLevel(world, owner, Spell));
         _info = new SpellCastInfo
@@ -592,6 +598,7 @@ public sealed partial class CastSpellAction : GameAction
             Spontaneous = _slot?.Spontaneous ?? false,
             DomainLevel = _slot is { Domain: true } ? _slot.SpellLevel - Rules.ForkMetaMagic.HeightenBy(_slot.Meta) : 0,   // the domain's own level; SpellSaveDC adds Heighten's
             Instant = Instant,
+            Copied = Copy,
             CastItem = IsItem ? ItemId : GameObject.InvalidId,
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,

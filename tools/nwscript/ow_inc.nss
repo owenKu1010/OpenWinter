@@ -1099,6 +1099,101 @@ int OW_TakeOverConcentration(object oTaker, object oFrom)
     return NWNXPopInt();
 }
 
+// ---------------------------------------------------------------- a copy of a spell (接口 259)
+// oCaster casts nSpell once at nCasterLevel, at once and for nothing: no slot, no power points, nothing known, no casting
+// time. Aimed at oTarget, or at lTarget when oTarget is OBJECT_INVALID. Save DC: 10 + nSpellLevel (-1: the spell's level
+// in nClass's list, else innate) + nClass's casting ability (CLASS_TYPE_INVALID: Charisma). 1 cast, 0 not.
+int OW_CastAs(object oCaster, int nSpell, object oTarget, location lTarget, int nCasterLevel, int nClass = CLASS_TYPE_INVALID, int nSpellLevel = -1)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nSpell);
+    NWNXPushObject(oTarget);
+    NWNXPushLocation(lTarget);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "CastAs");
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------- a telepathic link across areas (接口 258)
+// For fSeconds, what oA or oB says aloud (talk, whisper) reaches the other's player wherever it is, marked 〔心灵传讯〕,
+// as plain words whatever the language. One link a creature: a new one ends the old. fSeconds 0 ends both their links.
+// It ends early when either is gone or dead. 1 done, 0 not.
+int OW_TelepathyLink(object oA, object oB, float fSeconds)
+{
+    NWNXPushObject(oA);
+    NWNXPushObject(oB);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "TelepathyLink");
+    return NWNXPopInt();
+}
+
+// The creature at the other end of oCreature's telepathic link, or OBJECT_INVALID.
+object OW_TelepathyPartner(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TelepathyPartner");
+    return NWNXPopObject();
+}
+
+// ---------------------------------------------------------------- psicrystals (接口 257)
+// oCrystal becomes oMaster's psicrystal (OBJECT_INVALID: no one's): its master's base attack bonus, the better base saves
+// and skill ranks, half its master's hit points, +1 natural armour and Intelligence (from 6) every two manifester levels
+// past 2. Making it a follower (AddHenchman etc.) is the script's. A master has one: a new one ends the old's bond. 1 done.
+int OW_PsicrystalBond(object oCrystal, object oMaster)
+{
+    NWNXPushObject(oCrystal);
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "PsicrystalBond");
+    return NWNXPopInt();
+}
+
+// A master's psicrystal, a psicrystal's master, else OBJECT_INVALID.
+object OW_PsicrystalOf(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PsicrystalOf");
+    return NWNXPopObject();
+}
+
+// oMaster's psicrystal keeps up what oMaster kept up with OW_Concentrate; hits on the psicrystal now break it. 1 taken over.
+int OW_PsicrystalConcentrate(object oMaster)
+{
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "PsicrystalConcentrate");
+    return NWNXPopInt();
+}
+
+// ---- acting first and turning time back (接口 256)
+// oCreature acts first next round: its initiative becomes the highest and stays so (turn-based mode; in real time the
+// order only shows). bOn = FALSE takes it back. 1 done.
+int OW_ActNext(object oCreature, int bOn = TRUE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "ActNext");
+    return NWNXPopInt();
+}
+
+// Every creature in oArea (an area, or an object in it) goes back to the start of the previous round: place, hit points,
+// effects, the dead alive again. The engine notes areas with a player in them every round; notes aren't saved.
+// Returns how many creatures went back (0: no note of the area).
+int OW_TimeRewind(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_OpenWinter", "TimeRewind");
+    return NWNXPopInt();
+}
+
+// Notes oArea (an area, or an object in it) now, as each round does on its own. 1 done.
+int OW_TimeSnapshot(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_OpenWinter", "TimeSnapshot");
+    return NWNXPopInt();
+}
+
 // Effect tag: a healing spell (Cure_*, Heal, Mass_Heal, fork_healspells) landing on the object removes the effect.
 const string OW_HEALABLE = "OW_HEALABLE";
 
