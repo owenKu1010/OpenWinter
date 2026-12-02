@@ -53,6 +53,9 @@ public sealed class LevelSteps
         return (false, null);
     }
 
+    /// <summary>Shows the language system's explanation (character creation).</summary>
+    public Action? ExplainLanguages;
+
     /// <summary>
     /// 每步的滚动位置。选一个法术/专长会整步重绘，重绘后靠它把列表滚回原来的位置，
     /// 否则光标在表尾时点一下就被弹回第一排。
@@ -125,6 +128,23 @@ public sealed class LevelSteps
     {
         var box = Ui.VBox(10);
         box.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        bool offered = LanguageRuleSwitch.Available;
+        if (offered)
+        {
+            var row = Ui.HBox(Palette.Space3);
+            var use = new CheckBox { Text = UiLanguage.T(LanguageRuleSwitch.Question), ButtonPressed = LanguageRuleSwitch.On, FocusMode = Control.FocusModeEnum.None, Name = "LanguageRule" };
+            use.Toggled += on => { LanguageRuleSwitch.Set(on); Changed?.Invoke(); };
+            row.AddChild(use);
+            row.AddChild(Ui.Ghost(LanguageRuleSwitch.Explain, () => ExplainLanguages?.Invoke()));
+            box.AddChild(row);
+            if (!LanguageRuleSwitch.On)
+            {
+                var note = Ui.Text(UiLanguage.T(LanguageRuleSwitch.Off), Ui.TextStyle.Secondary);
+                note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                box.AddChild(note);
+                return box;
+            }
+        }
         var plan = Plan();
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var chosen = Choice().Languages;
