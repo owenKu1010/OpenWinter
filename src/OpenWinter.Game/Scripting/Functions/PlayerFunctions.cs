@@ -203,6 +203,7 @@ static class PlayerFunctions
         var data = pc.PendingTargetingData;
         pc.PendingTargetingData = null;
         pc.AwaitingTarget = true;
+        pc.PickScript = ""; pc.PickRange = 0;
         Tell(c, pc, "targeting-mode", new
         {
             types = c.I(1, ObjectFunctions.TypeAll), cursor = c.I(2, 29), badCursor = c.I(3, 31),

@@ -35,7 +35,7 @@ public static class CreatureLight
 
     public readonly record struct Spec(Color Color, float Radius, bool Shadow);
 
-    /// <summary>The light of the brightest light-giving equipped item, if any.</summary>
+    /// <summary>The light of the brightest light-giving equipped item, or the creature's own light if it reaches farther.</summary>
     public static Spec? For(Appearance a, ClientContent content)
     {
         Spec? best = null;
@@ -46,7 +46,26 @@ public static class CreatureLight
             var spec = found with { Radius = found.Radius * item.LightScale };
             if (best is not { } b || Brightness(spec.Color) > Brightness(b.Color)) best = spec;
         }
+        if (Glow(a) is { } glow && (best is not { } held || glow.Radius > held.Radius)) best = glow;
         return best;
+    }
+
+    /// <summary>
+    /// The model radius of the original's lights is about two thirds of the metres in their name (Yello_20m: 13.3).
+    /// </summary>
+    public const float ModelRadiusPerMetre = 13.3f / 20f;
+
+    /// <summary>
+    /// The light the creature gives off itself (fork OpenWinter.Light), drawn like a torch's: the colour at the torch's
+    /// strength (1.75 for full), half as strong with no bright radius (a candle's), the radius from the farther edge.
+    /// </summary>
+    public static Spec? Glow(Appearance a)
+    {
+        int feet = Math.Max(a.GlowBright, a.GlowShadowy);
+        if (feet <= 0) return null;
+        float strength = a.GlowBright > 0 ? 1.75f : 0.875f;
+        var color = new Color((a.GlowRgb >> 16 & 0xFF) / 255f * strength, (a.GlowRgb >> 8 & 0xFF) / 255f * strength, (a.GlowRgb & 0xFF) / 255f * strength);
+        return new Spec(color, feet * 0.3048f * ModelRadiusPerMetre, true);
     }
 
     static float Brightness(Color c) => c.R + c.G + c.B;

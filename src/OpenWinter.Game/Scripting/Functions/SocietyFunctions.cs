@@ -203,7 +203,8 @@ static partial class SocietyFunctions
         var target = c.Obj(0);
         var source = c.ObjOrSelf(1);
         if (target == null || source == null) return 0;
-        int r = Factions(c).ReputationOf(source, target);
+        // A spell turned back on its caster treats the caster as its enemy.
+        int r = source == target && c.World.System<Spells.SpellSystem>().TurnedOnSelf(source.Id) ? 0 : Factions(c).ReputationOf(source, target);
         return r >= 0 && test(r) ? 1 : 0;
     }
 
@@ -221,6 +222,7 @@ static partial class SocietyFunctions
     {
         var target = c.Obj(0); var source = c.ObjOrSelf(1);
         if (source == null || target == null) return false;
+        if (source == target && c.World.System<Spells.SpellSystem>().TurnedOnSelf(source.Id)) return false;
         bool pcPair = source is Creature { IsPC: true } && target is Creature { IsPC: true };
         return (pcPair || Factions(c).FactionOf(source) == Factions(c).FactionOf(target))
             && Friend(Factions(c).ReputationOf(source, target));

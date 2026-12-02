@@ -9,7 +9,11 @@ public sealed record TypeRef(string Name, string? StructName = null)
     public override string ToString() => StructName != null ? "struct " + StructName : Name;
 }
 
-public abstract record Node(int Line, string File);
+public abstract record Node(int Line, string File)
+{
+    /// <summary>From 1; 0 where the node was not built from source.</summary>
+    public int Column { get; init; }
+}
 
 public abstract record Expr(int Line, string File) : Node(Line, File);
 public sealed record IntLit(int Line, string File, int Value) : Expr(Line, File);
@@ -29,7 +33,7 @@ public sealed record CondExpr(int Line, string File, Expr Cond, Expr Then, Expr 
 
 public abstract record Stmt(int Line, string File) : Node(Line, File);
 public sealed record BlockStmt(int Line, string File, List<Stmt> Body) : Stmt(Line, File);
-public sealed record VarDeclStmt(int Line, string File, TypeRef Type, List<(string Name, Expr? Init, int Line)> Vars, bool Const) : Stmt(Line, File);
+public sealed record VarDeclStmt(int Line, string File, TypeRef Type, List<(string Name, Expr? Init, int Line, int Column)> Vars, bool Const) : Stmt(Line, File);
 public sealed record ExprStmt(int Line, string File, Expr Expr) : Stmt(Line, File);
 public sealed record IfStmt(int Line, string File, Expr Cond, Stmt Then, Stmt? Else) : Stmt(Line, File);
 public sealed record WhileStmt(int Line, string File, Expr Cond, Stmt Body) : Stmt(Line, File);
@@ -55,15 +59,120 @@ public sealed class NssParser
     readonly HashSet<string> _engineTypes;
     readonly Func<string, string?> _include;
     readonly HashSet<string> _included;
+    // What NssCompiler.Analyze collects on the way; null when only compiling.
+    readonly List<NssSymbol>? _symbols;
+    readonly List<NssInclude>? _includes;
+    // Where NssCompiler.Analyze gathers errors; with it a syntax error is noted and parsing goes on. Null: it throws.
+    readonly NssErrors? _errors;
+    string _function = "";
+    readonly List<(TypeRef Type, Token Name)> _params = new();
 
     public readonly List<Node> Decls = new();
 
-    NssParser(List<Token> tokens, HashSet<string> engineTypes, Func<string, string?> include, HashSet<string> included)
+    NssParser(List<Token> tokens, HashSet<string> engineTypes, Func<string, string?> include, HashSet<string> included,
+        List<NssSymbol>? symbols = null, List<NssInclude>? includes = null, NssErrors? errors = null)
     {
+        _errors = errors;
         _t = tokens;
         _engineTypes = engineTypes;
         _include = include;
         _included = included;
+        _symbols = symbols;
+        _includes = includes;
+    }
+
+    /// <summary>
+    /// Parses as the plain overload does, and notes what is declared and included on the way; what was seen before a
+    /// syntax error stays in the lists.
+    /// </summary>
+    public static List<Node> Parse(string source, string file, IEnumerable<string> engineTypes, Func<string, string?> include,
+        List<NssSymbol> symbols, List<NssInclude> includes)
+    {
+        var types = new HashSet<string>(engineTypes, StringComparer.Ordinal);
+        var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file };
+        var p = new NssParser(NssLexer.Tokenize(source, file, types), types, include, included, symbols, includes);
+        p.TopLevel();
+        return p.Decls;
+    }
+
+    /// <summary>
+    /// Parses as above, but goes on past errors, noting them in <paramref name="errors"/>: after one in a statement
+    /// at the next statement, after one in a declaration at the next declaration.
+    /// </summary>
+    internal static List<Node> Parse(string source, string file, IEnumerable<string> engineTypes, Func<string, string?> include,
+        List<NssSymbol> symbols, List<NssInclude> includes, NssErrors errors)
+    {
+        var types = new HashSet<string>(engineTypes, StringComparer.Ordinal);
+        var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file };
+        var p = new NssParser(NssLexer.Tokenize(source, file, types, errors), types, include, included, symbols, includes, errors);
+        p.TopLevel();
+        return p.Decls;
+    }
+
+    /// <summary>
+    /// Notes a syntax error unless it only follows from one already noted: the token before it stands on a line that
+    /// has an error (an unfinished string, say, makes the next line look wrong too).
+    /// </summary>
+    void Report(NssCompileException e)
+    {
+        var before = _t[Math.Max(Math.Min(_p, _t.Count - 1) - 1, 0)];
+        if (_errors!.Has(before.File, before.Line)) _errors.MarkSyntax(e.File, e.Line);
+        else _errors.Add(e, syntax: true);
+    }
+
+    /// <summary>Adds a declaration; one that ends past a syntax error is marked as not to be type-checked.</summary>
+    void Declare(Node d)
+    {
+        Decls.Add(d);
+        if (_errors != null && _errors.SyntaxBefore(d.File, _t[Math.Max(_p - 1, 0)].Line)) _errors.Unchecked.Add(d);
+    }
+
+    /// <summary>Skips to where the next declaration starts: past a semicolon or a balanced closing brace.</summary>
+    void SkipDeclaration()
+    {
+        for (int depth = 0; Cur.Kind != TokenKind.End; _p++)
+        {
+            if (Cur.Kind != TokenKind.Operator) continue;
+            if (Cur.Text == "{") depth++;
+            else if (Cur.Text == "}" && --depth <= 0) { _p++; return; }
+            else if (Cur.Text == ";" && depth == 0) { _p++; return; }
+        }
+    }
+
+    /// <summary>Skips to where the next statement of the block starts: past a semicolon, or up to the block's closing brace.</summary>
+    void SkipStatement()
+    {
+        for (int depth = 0; Cur.Kind != TokenKind.End; _p++)
+        {
+            if (Cur.Kind != TokenKind.Operator) continue;
+            if (Cur.Text == "{") depth++;
+            else if (Cur.Text == "}") { if (depth == 0) return; if (--depth == 0) { _p++; return; } }
+            else if (Cur.Text == ";" && depth == 0) { _p++; return; }
+        }
+    }
+
+    void Note(Token at, NssSymbolKind kind, string type, string signature, string container = "") =>
+        _symbols?.Add(new NssSymbol(at.Text, kind, type, signature, at.File, at.Line, at.Column, false, container));
+
+    static bool IsOp(Token t, string text) => t.Kind == TokenKind.Operator && t.Text == text;
+
+    /// <summary>The source between two tokens, respaced.</summary>
+    string Text(int from, int to)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = from; i < to; i++)
+        {
+            var t = _t[i];
+            if (i > from)
+            {
+                var b = _t[i - 1];
+                bool words = t.Kind != TokenKind.Operator && b.Kind != TokenKind.Operator;
+                if (words || IsOp(b, ",") || IsOp(t, "=") || IsOp(b, "=")) sb.Append(' ');
+            }
+            if (t.Kind == TokenKind.String) sb.Append("\"").Append(t.Text.Replace("\"", "\\" + "\"").Replace("\n", "\\" + "n")).Append("\"");
+            else sb.Append(t.Text);
+        }
+        return sb.ToString();
     }
 
     public static List<Node> Parse(string source, string file, IEnumerable<string> engineTypes, Func<string, string?> include)
@@ -92,7 +201,7 @@ public sealed class NssParser
         _p++;
         return true;
     }
-    NssCompileException Error(string message, Token? at = null) => new((at ?? Cur).File, (at ?? Cur).Line, message);
+    NssCompileException Error(string message, Token? at = null) => new((at ?? Cur).File, (at ?? Cur).Line, message, (at ?? Cur).Column);
     void Expect(string text, string message)
     {
         if (!Accept(text)) throw Error(message);
@@ -118,29 +227,56 @@ public sealed class NssParser
     {
         while (Cur.Kind != TokenKind.End)
         {
+            if (_errors == null) { Declaration(); continue; }
+            try { Declaration(); }
+            catch (NssCompileException e)
+            {
+                Report(e);
+                SkipDeclaration();
+            }
+        }
+    }
+
+    void Declaration()
+    {
+        {
             if (Cur.Kind == TokenKind.Include)
             {
                 var name = Cur.Text;
                 var at = Cur;
                 _p++;
-                if (name.Equals("nwscript", StringComparison.OrdinalIgnoreCase) || !_included.Add(name)) continue;
-                var src = _include(name) ?? throw new NssCompileException(at.File, at.Line, "FILE NOT FOUND");
-                var inner = new NssParser(NssLexer.Tokenize(src, name, _engineTypes), _engineTypes, _include, _included);
+                if (name.Equals("nwscript", StringComparison.OrdinalIgnoreCase) || !_included.Add(name))
+                {
+                    _includes?.Add(new NssInclude(name, at.File, at.Line, true));
+                    return;
+                }
+                var src = _include(name);
+                _includes?.Add(new NssInclude(name, at.File, at.Line, src != null));
+                if (src == null)
+                {
+                    var missing = new NssCompileException(at.File, at.Line, "FILE NOT FOUND", at.Column);
+                    if (_errors == null) throw missing;
+                    // What the file would have declared is unknown from here on.
+                    _errors.Add(missing, syntax: true);
+                    return;
+                }
+                var inner = new NssParser(NssLexer.Tokenize(src, name, _engineTypes, _errors), _engineTypes, _include, _included, _symbols, _includes, _errors);
                 inner.TopLevel();
                 Decls.AddRange(inner.Decls);
-                continue;
+                return;
             }
-            if (Cur.Kind == TokenKind.Define) { _p++; continue; }
-            if (Accept(";")) continue;
+            if (Cur.Kind == TokenKind.Define) { _p++; return; }
+            if (Accept(";")) return;
             var start = Cur;
             bool isConst = Accept("const");
             if (Is("struct") && Peek().Kind == TokenKind.Identifier && Peek(2).Text == "{")
             {
                 var structName = Peek();
                 _p += 2;
-                Decls.Add(StructBody(start, structName));
-                continue;
+                Declare(StructBody(start, structName));
+                return;
             }
+            int from = _p;
             var type = ParseType();
             if (Cur.Kind != TokenKind.Identifier) throw Error("FUNCTION DEFINITION MISSING NAME");
             var name1 = Cur;
@@ -148,18 +284,35 @@ public sealed class NssParser
             {
                 _p += 2;
                 var ps = Params();
-                if (Accept(";")) { Decls.Add(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, null)); continue; }
+                string signature = _symbols != null ? Text(from, _p) : "";
+                if (Accept(";"))
+                {
+                    // A prototype stands until the implementation is seen, which then is where the function is.
+                    if (_symbols != null && !_symbols.Exists(s => s.Kind == NssSymbolKind.Function && s.Name == name1.Text))
+                        Note(name1, NssSymbolKind.Function, type.ToString(), signature);
+                    Declare(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, null) { Column = start.Column });
+                    return;
+                }
                 if (!Is("{")) throw Error("NO SEMICOLON AFTER EXPRESSION");
-                Decls.Add(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, Block()));
-                continue;
+                if (_symbols != null)
+                {
+                    _symbols.RemoveAll(s => s.Kind == NssSymbolKind.Function && s.Name == name1.Text);
+                    Note(name1, NssSymbolKind.Function, type.ToString(), signature);
+                    foreach (var (pt, pn) in _params) Note(pn, NssSymbolKind.Parameter, pt.ToString(), pt + " " + pn.Text, name1.Text);
+                }
+                _function = name1.Text;
+                try { Declare(new FunctionDecl(start.Line, start.File, type, name1.Text, ps, Block()) { Column = start.Column }); }
+                finally { _function = ""; }
+                return;
             }
-            Decls.Add(new GlobalDecl(start.Line, start.File, VarList(start, type, isConst)));
+            Declare(new GlobalDecl(start.Line, start.File, VarList(start, type, isConst)) { Column = start.Column });
         }
     }
 
     StructDecl StructBody(Token start, Token name)
     {
         Expect("{", "NO LEFT BRACE ON STRUCTURE");
+        Note(name, NssSymbolKind.Struct, "struct " + name.Text, "struct " + name.Text);
         var fields = new List<(TypeRef, string)>();
         while (!Accept("}"))
         {
@@ -167,23 +320,26 @@ public sealed class NssParser
             do
             {
                 if (Cur.Kind != TokenKind.Identifier) throw Error("BAD VARIABLE NAME");
+                Note(Cur, NssSymbolKind.Field, ft.ToString(), ft + " " + Cur.Text, name.Text);
                 fields.Add((ft, _t[_p++].Text));
             } while (Accept(","));
             Expect(";", "NO SEMICOLON AFTER EXPRESSION");
         }
         Expect(";", "NO SEMICOLON AFTER STRUCTURE");
-        return new StructDecl(start.Line, start.File, name.Text, fields);
+        return new StructDecl(start.Line, start.File, name.Text, fields) { Column = start.Column };
     }
 
     List<Param> Params()
     {
         var ps = new List<Param>();
+        _params.Clear();
         if (Accept(")")) return ps;
         do
         {
             if (Is("void") && Peek().Text == ")") { _p++; break; }
             var pt = ParseType();
             if (Cur.Kind != TokenKind.Identifier) throw Error("MALFORMED PARAMETER LIST");
+            _params.Add((pt, Cur));
             var pn = _t[_p++].Text;
             Expr? def = Accept("=") ? Expression() : null;
             ps.Add(new Param(pt, pn, def));
@@ -194,16 +350,19 @@ public sealed class NssParser
 
     VarDeclStmt VarList(Token start, TypeRef type, bool isConst)
     {
-        var vars = new List<(string, Expr?, int)>();
+        var vars = new List<(string, Expr?, int, int)>();
         do
         {
             if (Cur.Kind != TokenKind.Identifier) throw Error("BAD VARIABLE NAME");
             var n = _t[_p++];
+            if (_symbols != null)
+                Note(n, _function.Length > 0 ? NssSymbolKind.Local : isConst ? NssSymbolKind.Constant : NssSymbolKind.Global,
+                    type.ToString(), (isConst ? "const " : "") + type + " " + n.Text, _function);
             Expr? init = Accept("=") ? Expression() : null;
-            vars.Add((n.Text, init, n.Line));
+            vars.Add((n.Text, init, n.Line, n.Column));
         } while (Accept(","));
         Expect(";", "NO SEMICOLON AFTER EXPRESSION");
-        return new VarDeclStmt(start.Line, start.File, type, vars, isConst);
+        return new VarDeclStmt(start.Line, start.File, type, vars, isConst) { Column = start.Column };
     }
 
     // ---- statements ----
@@ -216,17 +375,23 @@ public sealed class NssParser
         while (!Is("}"))
         {
             if (Cur.Kind == TokenKind.End) throw Error("UNEXPECTED END COMPOUND STATEMENT");
-            body.Add(Statement());
+            if (_errors == null) { body.Add(Statement()); continue; }
+            try { body.Add(Statement()); }
+            catch (NssCompileException e)
+            {
+                Report(e);
+                SkipStatement();
+            }
         }
         _p++;
-        return new BlockStmt(start.Line, start.File, body);
+        return new BlockStmt(start.Line, start.File, body) { Column = start.Column };
     }
 
     Stmt Statement()
     {
         var t = Cur;
         if (Is("{")) return Block();
-        if (Accept(";")) return new EmptyStmt(t.Line, t.File);
+        if (Accept(";")) return new EmptyStmt(t.Line, t.File) { Column = t.Column };
         if (Is("const") || IsTypeStart())
         {
             bool isConst = Accept("const");
@@ -240,14 +405,14 @@ public sealed class NssParser
             Expect(")", "NO RIGHT BRACKET ON EXPRESSION");
             var then = Statement();
             Stmt? els = Accept("else") ? Statement() : null;
-            return new IfStmt(t.Line, t.File, c, then, els);
+            return new IfStmt(t.Line, t.File, c, then, els) { Column = t.Column };
         }
         if (Accept("while"))
         {
             Expect("(", "NO LEFT BRACKET ON EXPRESSION");
             var c = Expression();
             Expect(")", "NO RIGHT BRACKET ON EXPRESSION");
-            return new WhileStmt(t.Line, t.File, c, Statement());
+            return new WhileStmt(t.Line, t.File, c, Statement()) { Column = t.Column };
         }
         if (Accept("do"))
         {
@@ -257,7 +422,7 @@ public sealed class NssParser
             var c = Expression();
             Expect(")", "NO RIGHT BRACKET ON EXPRESSION");
             Expect(";", "NO SEMICOLON AFTER EXPRESSION");
-            return new DoStmt(t.Line, t.File, body, c);
+            return new DoStmt(t.Line, t.File, body, c) { Column = t.Column };
         }
         if (Accept("for"))
         {
@@ -268,7 +433,7 @@ public sealed class NssParser
             Expect(";", "NO SEMICOLON AFTER EXPRESSION");
             Expr? step = Is(")") ? null : Expression();
             Expect(")", "NO RIGHT BRACKET ON EXPRESSION");
-            return new ForStmt(t.Line, t.File, init, cond, step, Statement());
+            return new ForStmt(t.Line, t.File, init, cond, step, Statement()) { Column = t.Column };
         }
         if (Accept("switch"))
         {
@@ -276,31 +441,31 @@ public sealed class NssParser
             var v = Expression();
             Expect(")", "NO RIGHT BRACKET ON EXPRESSION");
             var block = Block();
-            return new SwitchStmt(t.Line, t.File, v, block.Body);
+            return new SwitchStmt(t.Line, t.File, v, block.Body) { Column = t.Column };
         }
         if (Accept("case"))
         {
             var v = Expression();
             Expect(":", "NO COLON AFTER CASE LABEL");
-            return new CaseStmt(t.Line, t.File, v);
+            return new CaseStmt(t.Line, t.File, v) { Column = t.Column };
         }
         if (Accept("default"))
         {
             Expect(":", "NO COLON AFTER DEFAULT LABEL");
-            return new CaseStmt(t.Line, t.File, null);
+            return new CaseStmt(t.Line, t.File, null) { Column = t.Column };
         }
-        if (Accept("break")) { Expect(";", "NO SEMICOLON AFTER EXPRESSION"); return new BreakStmt(t.Line, t.File); }
-        if (Accept("continue")) { Expect(";", "NO SEMICOLON AFTER EXPRESSION"); return new ContinueStmt(t.Line, t.File); }
+        if (Accept("break")) { Expect(";", "NO SEMICOLON AFTER EXPRESSION"); return new BreakStmt(t.Line, t.File) { Column = t.Column }; }
+        if (Accept("continue")) { Expect(";", "NO SEMICOLON AFTER EXPRESSION"); return new ContinueStmt(t.Line, t.File) { Column = t.Column }; }
         if (Accept("return"))
         {
             Expr? v = Is(";") ? null : Expression();
             Expect(";", "NO SEMICOLON AFTER EXPRESSION");
-            return new ReturnStmt(t.Line, t.File, v);
+            return new ReturnStmt(t.Line, t.File, v) { Column = t.Column };
         }
         if (Is("else")) throw Error("ELSE WITHOUT CORRESPONDING IF");
         var e = Expression();
         Expect(";", "NO SEMICOLON AFTER EXPRESSION");
-        return new ExprStmt(t.Line, t.File, e);
+        return new ExprStmt(t.Line, t.File, e) { Column = t.Column };
     }
 
     // ---- expressions (C precedence) ----
@@ -316,7 +481,7 @@ public sealed class NssParser
         {
             var op = _t[_p++];
             var right = Assignment();
-            return new AssignExpr(op.Line, op.File, op.Text, left, right);
+            return new AssignExpr(op.Line, op.File, op.Text, left, right) { Column = op.Column };
         }
         return left;
     }
@@ -330,7 +495,7 @@ public sealed class NssParser
             var a = Assignment();
             Expect(":", "NO COLON IN CONDITIONAL EXPRESSION");
             var b = Assignment();
-            return new CondExpr(q.Line, q.File, c, a, b);
+            return new CondExpr(q.Line, q.File, c, a, b) { Column = q.Column };
         }
         return c;
     }
@@ -350,7 +515,7 @@ public sealed class NssParser
         {
             var op = _t[_p++];
             var right = Binary(level + 1);
-            left = new BinaryExpr(op.Line, op.File, op.Text, left, right);
+            left = new BinaryExpr(op.Line, op.File, op.Text, left, right) { Column = op.Column };
         }
         return left;
     }
@@ -362,12 +527,12 @@ public sealed class NssParser
         {
             _p++;
             var operand = Unary();
-            return t.Text == "+" ? operand : new UnaryExpr(t.Line, t.File, t.Text, operand);
+            return t.Text == "+" ? operand : new UnaryExpr(t.Line, t.File, t.Text, operand) { Column = t.Column };
         }
         if (Cur.Kind == TokenKind.Operator && Cur.Text is "++" or "--")
         {
             _p++;
-            return new IncDecExpr(t.Line, t.File, t.Text, Unary(), true);
+            return new IncDecExpr(t.Line, t.File, t.Text, Unary(), true) { Column = t.Column };
         }
         return Postfix();
     }
@@ -381,12 +546,12 @@ public sealed class NssParser
             if (Accept("."))
             {
                 if (Cur.Kind != TokenKind.Identifier) throw Error("UNDEFINED FIELD IN STRUCTURE");
-                e = new MemberExpr(t.Line, t.File, e, _t[_p++].Text);
+                e = new MemberExpr(t.Line, t.File, e, _t[_p++].Text) { Column = t.Column };
             }
             else if (Cur.Kind == TokenKind.Operator && Cur.Text is "++" or "--")
             {
                 _p++;
-                e = new IncDecExpr(t.Line, t.File, t.Text, e, false);
+                e = new IncDecExpr(t.Line, t.File, t.Text, e, false) { Column = t.Column };
             }
             else return e;
         }
@@ -397,13 +562,13 @@ public sealed class NssParser
         var t = Cur;
         switch (t.Kind)
         {
-            case TokenKind.Int: _p++; return new IntLit(t.Line, t.File, t.IntValue);
-            case TokenKind.Float: _p++; return new FloatLit(t.Line, t.File, t.FloatValue);
-            case TokenKind.String: _p++; return new StringLit(t.Line, t.File, t.Text);
+            case TokenKind.Int: _p++; return new IntLit(t.Line, t.File, t.IntValue) { Column = t.Column };
+            case TokenKind.Float: _p++; return new FloatLit(t.Line, t.File, t.FloatValue) { Column = t.Column };
+            case TokenKind.String: _p++; return new StringLit(t.Line, t.File, t.Text) { Column = t.Column };
             case TokenKind.Identifier:
                 _p++;
-                if (t.Text == "OBJECT_SELF") return new ObjectLit(t.Line, t.File, true);
-                if (t.Text == "OBJECT_INVALID") return new ObjectLit(t.Line, t.File, false);
+                if (t.Text == "OBJECT_SELF") return new ObjectLit(t.Line, t.File, true) { Column = t.Column };
+                if (t.Text == "OBJECT_INVALID") return new ObjectLit(t.Line, t.File, false) { Column = t.Column };
                 if (Accept("("))
                 {
                     var args = new List<Expr>();
@@ -412,9 +577,9 @@ public sealed class NssParser
                         do args.Add(Assignment()); while (Accept(","));
                         Expect(")", "NO RIGHT BRACKET ON EXPRESSION");
                     }
-                    return new CallExpr(t.Line, t.File, t.Text, args);
+                    return new CallExpr(t.Line, t.File, t.Text, args) { Column = t.Column };
                 }
-                return new NameExpr(t.Line, t.File, t.Text);
+                return new NameExpr(t.Line, t.File, t.Text) { Column = t.Column };
             case TokenKind.Operator when t.Text == "(":
             {
                 _p++;
@@ -425,10 +590,10 @@ public sealed class NssParser
             case TokenKind.Operator when t.Text == "[":
             {
                 _p++;
-                Expr x = Is("]") ? new FloatLit(t.Line, t.File, 0) : Expression(), y = new FloatLit(t.Line, t.File, 0), z = new FloatLit(t.Line, t.File, 0);
+                Expr x = Is("]") ? new FloatLit(t.Line, t.File, 0) { Column = t.Column } : Expression(), y = new FloatLit(t.Line, t.File, 0) { Column = t.Column }, z = new FloatLit(t.Line, t.File, 0) { Column = t.Column };
                 if (Accept(",")) { y = Expression(); if (Accept(",")) z = Expression(); }
                 Expect("]", "NO RIGHT BRACKET ON VECTOR");
-                return new VectorLit(t.Line, t.File, x, y, z);
+                return new VectorLit(t.Line, t.File, x, y, z) { Column = t.Column };
             }
             case TokenKind.End: throw Error("UNEXPECTED END OF FILE");
             default: throw Error("NO SEMICOLON AFTER EXPRESSION");

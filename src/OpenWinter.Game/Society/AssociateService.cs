@@ -180,17 +180,22 @@ public static class AssociateService
     /// </summary>
     public static bool CommandableBy(World world, Creature player, Creature associate) =>
         world.PlayerPartyControl && associate.CommandingPlayer != GameObject.InvalidId
-            ? world.CommandingPlayer(associate) == player
-            : associate.Master == player.Id;
+            ? world.CommandingPlayer(associate) == Players.FamiliarPossession.Own(player)
+            : associate.Master == Players.FamiliarPossession.Own(player).Id;
 
     public static bool Command(World world, Creature master, Creature associate, int command)
     {
-        if (associate == master || associate.IsDestroyed || !CommandableBy(world, master, associate) || master.IsDead) return false;
+        // Driving a companion, the player orders the others as their master, her own character.
+        if (associate == master) return false;
+        master = Players.FamiliarPossession.Own(master);
+        if (associate.IsDestroyed || !CommandableBy(world, master, associate) || master.IsDead) return false;
         if (world.Get<Creature>(associate.Master) == null || !Offers(associate.AssociateType, command)) return false;
         switch (command)
         {
             case CommandUnsummonSummoned or CommandUnsummonFamiliar or CommandUnsummonCompanion:
                 associate.Society.LastAssociateCommand = command;
+                // Sent away by its master: the next animal companion takes the ceremony (request 172).
+                if (world.Get<Creature>(associate.Master) is { } owner) Rules.ForkCompanionLoss.Mark(world, owner, associate);
                 Unsummon(world, master, associate);
                 break;
             case CommandReleaseDomination:

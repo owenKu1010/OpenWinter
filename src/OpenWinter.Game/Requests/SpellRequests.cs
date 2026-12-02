@@ -23,6 +23,9 @@ static class SpellRequests
             DomainLevel = r.Int("domain", 0), Spontaneous = r.Bool("spontaneous"), FromPlayer = true,
             FormAbility = r.Bool("form"),
         };
+        // 玩家多挑的目标（灼热射线各道、分裂射线、连锁法术次要目标）；有带清单才算，空清单 = 其余都打第一个
+        if (r.Element("targets") is { ValueKind: System.Text.Json.JsonValueKind.Array } extra)
+            action.ExtraTargets = extra.EnumerateArray().Take(Rules.ForkCastTargets.Max).Select(e => e.TryGetUInt32(out uint u) ? u : GameObject.InvalidId).ToList();
         // Current classic/modern HUD requests omit the domain argument. Resolve
         // that UI choice against the player's own prepared slots only; script
         // ActionCastSpell and an explicit domain=0 retain native exact semantics.
@@ -38,6 +41,8 @@ static class SpellRequests
         }
         else if (r.Element("pos") != null) action.TargetLocation = new Location(r.Player.Area.Id, r.Vec("pos"), 0);
         else action.Target = r.Player.Id;
+        // A swift or immediate psionic power is not queued: it happens now (fork_powers.2da Action).
+        if (!action.FormAbility && Rules.ForkPsionics.ManifestAtOnce(r.World, r.Player, spell, action.Class, action.Target, action.TargetLocation)) return;
         // PnP 回合选项：一轮一个标准动作；瞬发（法术位自带、自动瞬发或突发瞬发）算迅捷动作；全力攻击中途不能再施法
         int castCost = action.WouldQuicken(r.World, r.Player) ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
         action.TurnCostOverride = castCost;
@@ -131,8 +136,11 @@ static class SpellRequests
     static void Rest(Request r)
     {
         // Not while the player may not act (dying, dazed, a script's SetCommandable).
-        if (!ActionQueues.Accepts(r.Player) || r.Player.IsDying) return;
-        ActionQueues.Clear(r.World, r.Player);
-        r.Player.Actions.Add(new RestAction());
+        // Driving a companion, the button rests her own character: the companion would rest as creatures do, at
+        // once and past the module's rest script, the no-rest areas and the hours between rests.
+        var who = OpenWinter.Game.Players.FamiliarPossession.Own(r.Player);
+        if (!ActionQueues.Accepts(who) || who.IsDying) return;
+        ActionQueues.Clear(r.World, who);
+        who.Actions.Add(new RestAction());
     }
 }

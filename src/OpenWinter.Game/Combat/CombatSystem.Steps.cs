@@ -42,7 +42,7 @@ public sealed partial class CombatSystem
         s.StepTimes.Clear();
         // Not a player's character (visual scene difficulty: shooting a crossbow 1.4 m from a bandit fighting her,
         // the player drew no attack of opportunity at any difficulty).
-        s.BackStep = ranged && !c.IsPC && target is Objects.Creature && Distance2(c, target) < BackStepRange(c, target) - 0.05f;
+        s.BackStep = ranged && !c.HasPlayer && target is Objects.Creature && Distance2(c, target) < BackStepRange(c, target) - 0.05f;
         // An archer steps back as often as a melee attacker steps round (archer_backoff: from 1.5 m two or three steps
         // in its first round), but while its target fights it in melee now and then only one (archer_backoff, seven
         // runs: 5.1-7.4 m, 6.2 on average, 27 s after the first shot from 1.5 m, the passive target having taken up the fight).

@@ -112,6 +112,23 @@ public class ForkFlightTests
     }
 
     [DataFact]
+    public void ACreatureMayFlyUnderTheLoadItsWingsBear()
+    {
+        using var s = new Sky(ForkFlight.Good, 60);
+        s.Pc.LoadStage = 1;
+        Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));                 // light load only, as before
+        s.Set(ForkFlight.LoadLocal, 1);                                      // dragon shaman's wings: medium load too
+        Assert.Null(ForkFlight.Hindrance(s.World, s.Pc));
+        Assert.Equal(60, ForkFlight.WingSpeed(null, s.Pc));                         // no medium speed: the fly speed
+        s.Set(ForkFlight.LoadedSpeedLocal, 40);
+        Assert.Equal(40, ForkFlight.WingSpeed(null, s.Pc));
+        s.Pc.LoadStage = 2;
+        Assert.NotNull(ForkFlight.Hindrance(s.World, s.Pc));
+        s.Pc.LoadStage = 0;
+        Assert.Equal(60, ForkFlight.WingSpeed(null, s.Pc));
+    }
+
+    [DataFact]
     public void OnlyGoodFliersHover()
     {
         using (var s = new Sky(ForkFlight.Average)) { s.Want(); s.Pass(16); Assert.Equal(0, s.State); }
@@ -283,6 +300,27 @@ public class ForkFlightTests
             Assert.Equal(0, s.State);
             Assert.Equal(ForkFlight.FallDice(high, glides), before - HitPoints.Current(s.Pc));
         }
+    }
+
+    [DataFact]
+    public void FeatherFallComesDownSlowlyAndUnhurt()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        s.Set(ForkFlight.HeightLocal, 90);
+        s.Want();
+        s.Pass(4);
+        HitPoints.Heal(s.World, s.Pc, 100);
+        int before = HitPoints.Current(s.Pc);
+        var k = EffectConstants.Of(s.World);
+        var effects = s.World.System<EffectSystem>();
+        effects.Apply(new Effect { Type = NwRules.EffectArcaneSpellFailure, Creator = s.Pc.Id, Tag = ForkFlight.FeatherTag }, k.Permanent, s.Pc, 0);
+        effects.Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+        s.Pass(3);
+        // 60 feet a round: after three seconds it is still well above the ground (a plain fall has landed by now).
+        Assert.True(s.Pc.FlightAltitude > 4, $"{s.Pc.FlightAltitude}");
+        s.Pass(8);
+        Assert.Equal(0f, s.Pc.FlightAltitude);
+        Assert.Equal(before, HitPoints.Current(s.Pc));
     }
 
     sealed class Ones : IDice { public int Roll(int sides) => 1; }

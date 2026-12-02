@@ -14,6 +14,11 @@ public sealed class CreatureClass
     public int Domain1 = -1, Domain2 = -1, School = -1;
     /// <summary>The schools of magic this class gave up (a specialist, tabletop rules).</summary>
     public readonly List<int> Barred = new();
+    /// <summary>
+    /// The levels of this class that each raised one spellcasting class the player chose (class to levels), read from
+    /// the level history when first asked; null until then. See <c>CreatureRules.CastAdvances</c>.
+    /// </summary>
+    public Dictionary<int, int>? CastAdvance;
 }
 
 /// <summary>Rules data for creatures (from UTC/BIC fields). Derived values (AC, saves, attack) are computed by the rules layer.</summary>
@@ -35,6 +40,10 @@ public sealed partial class Creature
     public string Subrace = "", Deity = "";
     public int SoundSet;
     public int Size = 3;
+    /// <summary>The step a passing size change (ForkSizeChange) has put Size off the creature's own; never saved.</summary>
+    public int SizeShift;
+    /// <summary>The size its weapons are held at: they change size with it, so its own.</summary>
+    public int WieldSize => Size - SizeShift;
     public float ChallengeRating;
     public bool Disarmable = true, Lootable, IsDestroyable = true, IsRaiseable = true, NoPermDeath, Interruptable = true;
     public int DecayTime = 5000;
@@ -55,6 +64,8 @@ public sealed partial class Creature
     public long AILevelJoin;
     /// <summary>Master of an associate (henchman, summon, familiar, companion, dominated).</summary>
     public uint Master = GameObject.InvalidId;
+    /// <summary>Time is stopped for it (<see cref="Rules.ForkTimeStop"/>).</summary>
+    public bool OutOfTime;
     public int AssociateType;
     public bool StealthMode, DetectMode;
     /// <summary>

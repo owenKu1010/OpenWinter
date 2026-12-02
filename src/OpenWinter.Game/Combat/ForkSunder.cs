@@ -12,6 +12,14 @@ namespace OpenWinter.Game.Combat;
 public static class ForkSunder
 {
     public const string DamageLocal = "OW_ITEM_DAMAGE";
+    /// <summary>Item local int 1: when destroyed it stays as its remains (<see cref="RuinedLocal"/>) instead of vanishing.</summary>
+    public const string KeepRemainsLocal = "OW_KEEP_REMAINS";
+    /// <summary>Item local int 1: broken to pieces; can't be equipped until repaired. Its properties and UUID stay.</summary>
+    public const string RuinedLocal = "OW_ITEM_RUINED";
+    /// <summary>Module local string: a script run on every item destroyed this way (OBJECT_SELF the item), just before it goes.</summary>
+    public const string DestroyedScriptLocal = "OW_ON_ITEM_DESTROYED";
+
+    public static bool Ruined(Item item) => item.Locals.Ints.GetValueOrDefault(RuinedLocal) != 0;
 
     public enum Build { None, Blade, Hafted, MetalHafted, Launcher, LightShield, HeavyShield, TowerShield }
     /// <summary>The tabletop's three grips, which set an item's hit points.</summary>
@@ -68,7 +76,7 @@ public static class ForkSunder
     {
         const int Medium = 3;
         var t = w.Resources.TwoDA("baseitems");
-        if (TwoHandedWeapons.NeedsBothHands(t, item.BaseItem, Medium)) return Grip.TwoHanded;
+        if (TwoHandedWeapons.NeedsBothHands(w, item.BaseItem, Medium)) return Grip.TwoHanded;
         return t.GetInt(item.BaseItem, "WeaponSize") >= Medium ? Grip.OneHanded : Grip.Light;
     }
 
@@ -99,8 +107,9 @@ public static class ForkSunder
             Build.TowerShield => (5, 20),
             _ => (5, byGrip),
         };
+        if (SoulknifeRules.Durability(item) is { } blade) (hardness, hp) = (blade.Hardness, blade.HitPoints);
         var table = w.Resources.TwoDA("fork_itemhp");
-        for (int i = 0; i < table.RowCount; i++)
+        for (int i = SoulknifeRules.IsBladeItem(item) ? table.RowCount : 0; i < table.RowCount; i++)
             if (table.GetInt(i, "BaseItem", -1) == item.BaseItem)
             {
                 hardness = table.GetInt(i, "Hardness", hardness);
@@ -137,7 +146,9 @@ public static class ForkSunder
 
     /// <summary>
     /// Deals <paramref name="damage"/> to an item: what passes its hardness wears it down, and at no hit points it is
-    /// destroyed (one of a stack). Plot items take none. Returns what got through and whether it was destroyed.
+    /// destroyed (one of a stack). Plot items take none. Returns what got through and whether it was destroyed. The module's
+    /// <see cref="DestroyedScriptLocal"/> script runs first; an item marked <see cref="KeepRemainsLocal"/> becomes its
+    /// remains instead of vanishing (request 161: a kensai's signature weapon, CW p.50), repaired the usual way.
     /// </summary>
     public static (int Dealt, bool Destroyed) Damage(World w, Item item, int damage, Item? weapon)
     {
@@ -146,6 +157,19 @@ public static class ForkSunder
         if (dealt <= 0) return (0, false);
         int taken = DamageTaken(item) + dealt;
         if (taken < d.HitPoints) { SetDamage(item, taken); return (dealt, false); }
+        if (w.Module.Locals.Strings.GetValueOrDefault(DestroyedScriptLocal) is { Length: > 0 } script && w.Scripts != null)
+            w.Scripts.Run(script, item.Id);
+        if (item.IsDestroyed) return (dealt, true);
+        if (item.StackSize == 1 && item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0)
+        {
+            // The remains: the same item, same properties, off the body and unusable until repaired (CW p.50).
+            SetDamage(item, d.HitPoints);
+            item.Locals.Ints[RuinedLocal] = 1;
+            item.Locals.Touch(RuinedLocal);
+            if (w.Get(item.Possessor) is Creature owner && Inventory.InventorySystem.SlotOf(owner, item) >= 0) w.Inventory.Unequip(owner, item, force: true);
+            w.MarkChanged(item);
+            return (dealt, true);
+        }
         SetDamage(item, 0);
         if (item.StackSize > 1) { item.StackSize--; w.MarkChanged(item); }
         else w.Inventory.DestroyItem(item);
@@ -185,6 +209,7 @@ public static class ForkSunder
         {
             w.Inventory.AddGold(c, -cost);
             SetDamage(item, 0);
+            if (item.Locals.Ints.Remove(RuinedLocal)) item.Locals.Touch(RuinedLocal);
             return $"Repaired ({roll} vs. DC {dc}) for {cost} gold.";
         }
         if (dc - roll < 5) return $"The repair makes no progress ({roll} vs. DC {dc}).";

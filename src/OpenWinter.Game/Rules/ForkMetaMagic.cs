@@ -190,6 +190,20 @@ public static partial class ForkMetaMagic
     }
 
     /// <summary>
+    /// The metamagic a spontaneous caster adds without taking the full round (PHB p.88; Book of Exalted Deeds exalted
+    /// arcanist Quick Consecrate and Quick Purify): fork_metaquick.2da (Feat, Meta). Tabletop rules only. Returns METAMAGIC bits.
+    /// </summary>
+    public static int QuickSpontaneous(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA("fork_metaquick");
+        int bits = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+                bits |= t.GetInt(r, "Meta", 0);
+        return bits;
+    }
+
+    /// <summary>
     /// The creature local the Sudden ... abilities (Complete Arcane) set: METAMAGIC bits, each one bit, that the next spell cast from a slot
     /// gets for free.
     /// </summary>

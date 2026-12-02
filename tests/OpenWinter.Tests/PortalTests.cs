@@ -60,7 +60,7 @@ public sealed class PortalTests
         Assert.False(d.GetProperty("password").GetBoolean());
         Assert.True(d.GetProperty("localCharacters").GetBoolean()); // this test server is a local vault
         Assert.Equal(1, d.GetProperty("minLevel").GetInt32());
-        Assert.Equal(40, d.GetProperty("maxLevel").GetInt32());
+        Assert.Equal(OpenWinter.Game.Rules.CreatureRules.MaxLevel, d.GetProperty("maxLevel").GetInt32());
         // Asking did not log anyone in.
         Assert.Single(server.Sessions, s => s.Creature != null);
     }

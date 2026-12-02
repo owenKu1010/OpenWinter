@@ -1,0 +1,153 @@
+using System.Numerics;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Society;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// What distance and what stands in the way do to a shot (tabletop rules only; PHB p.140 "Shooting or Throwing into a
+/// Melee", p.150-152 "Cover", p.158 range increments; Far Shot, Precise Shot, Improved Precise Shot; DMG "Distance").
+/// The range increment itself is <see cref="ForkWeaponRange"/>'s; this is the one place that says what multiplies it and
+/// which shots ignore the penalties. Who ignores what: fork_shooting.2da (Feat, Kind, Value, Thrown), Kind one of Range
+/// (Value percent of the increment for what is shot, Thrown for what is thrown: Far Shot 150 and 200), NoMeleePenalty,
+/// NoCover, NoConcealment, Phase (a Soulbow's phase arrow, CPsi p.37: through walls and doors); or a local of the same meaning on the shooter, its weapon or the ammunition. A class with a
+/// rule of its own answers here.
+/// </summary>
+public static class ForkShooting
+{
+    public const string Table = "fork_shooting";
+    /// <summary>Module local, 1: no penalty for shooting into a melee and no cover (the range increment stays).</summary>
+    public const string OffLocal = "OW_SHOT_RULES_OFF";
+    /// <summary>On the shooter, the weapon or the ammunition: percent of the range increment (200: a Distance weapon); 1: no -4 into a melee; 1: no cover; 1: no concealment short of total.</summary>
+    public const string RangeLocal = "OW_SHOT_RANGE", NoMeleeLocal = "OW_SHOT_NO_MELEE", NoCoverLocal = "OW_SHOT_NO_COVER", NoConcealLocal = "OW_SHOT_NO_CONCEAL";
+    /// <summary>On the shooter, the weapon or the ammunition, 1: the shot passes through walls and doors (request 93), so they give no cover; creatures in the way still do.</summary>
+    public const string PhaseLocal = "OW_SHOT_PHASE";
+    const float Foot = 0.3048f;
+
+    static bool On(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(OffLocal) != 1;
+
+    static IEnumerable<GameObject> Sources(AttackContext a)
+    {
+        yield return a.Attacker;
+        if (a.Weapon != null) yield return a.Weapon;
+        if (a.Ammo != null) yield return a.Ammo;
+    }
+
+    static bool Flag(World w, AttackContext a, string local, string kind)
+    {
+        foreach (var o in Sources(a)) if (o.Locals.Ints.GetValueOrDefault(local) == 1) return true;
+        var t = w.Resources.TwoDA(Table);
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.Get(i, "Kind") == kind && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, a.Attacker, feat, ignoreUses: true)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// What an attack's range increment is multiplied by: 1, and every source adds what it has over 1 (PHB p.304: two
+    /// doublings triple), so Far Shot and a Distance bow together give 2.5.
+    /// </summary>
+    public static float RangeMultiplier(World w, AttackContext a)
+    {
+        if (!a.Ranged || !ForkClassRules.Pnp(w)) return 1;
+        float m = 1;
+        foreach (var o in Sources(a)) if (o.Locals.Ints.GetValueOrDefault(RangeLocal) is > 100 and var pct) m += (pct - 100) / 100f;
+        var t = w.Resources.TwoDA(Table);
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, a.Attacker, feat, ignoreUses: true)
+                && t.GetInt(i, a.Thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
+        return m;
+    }
+
+    public static bool IgnoresMeleePenalty(World w, AttackContext a) => Flag(w, a, NoMeleeLocal, "NoMeleePenalty");
+    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover");
+    /// <summary>A phase shot: walls and doors don't stand in its way.</summary>
+    public static bool Phases(World w, AttackContext a) => a.Ranged && Flag(w, a, PhaseLocal, "Phase");
+    /// <summary>Concealment short of total (under 50%) doesn't make this shot miss.</summary>
+    public static bool IgnoresConcealment(World w, AttackContext a) => a.Ranged && ForkClassRules.Pnp(w) && Flag(w, a, NoConcealLocal, "NoConcealment");
+
+    /// <summary>The side of a creature's space in feet (PHB p.149).</summary>
+    public static int SpaceFeet(int size) => size switch { <= 3 => 5, 4 => 10, 5 => 15, 6 => 20, _ => 30 };
+
+    /// <summary>
+    /// Shooting or throwing at a target engaged in melee with a friend of the shooter: -4. Engaged: the two are enemies,
+    /// one threatens the other, and the friend is within 10 feet of the target. -2 when the target is two sizes larger
+    /// than the friend, nothing when three.
+    /// </summary>
+    public static int IntoMeleePenalty(World w, AttackContext a)
+    {
+        if (!a.Ranged || a.Target is not Creature t || t.Area == null || !On(w)) return 0;
+        var combat = w.System<CombatSystem>();
+        int worst = 0, size = CreatureRules.CreatureSize(w, t);
+        float near = (10 + (SpaceFeet(size) - 5) / 2f) * Foot;
+        foreach (var o in t.Area.Objects)
+        {
+            if (o is not Creature f || f == a.Attacker || f == t || f.IsDead) continue;
+            if (Vector2.Distance(new(f.Position.X, f.Position.Y), new(t.Position.X, t.Position.Y)) > near) continue;
+            if (w.Factions.IsEnemyOf(a.Attacker, f) || !w.Factions.IsEnemyOf(f, t)) continue;
+            if (!combat.Threatens(f, t) && !combat.Threatens(t, f)) continue;
+            int larger = size - CreatureRules.CreatureSize(w, f);
+            worst = Math.Min(worst, larger >= 3 ? 0 : larger == 2 ? -2 : -4);
+            if (worst == -4) break;
+        }
+        return worst != 0 && IgnoresMeleePenalty(w, a) ? 0 : worst;
+    }
+
+    /// <summary>
+    /// The cover a target has from a shooter: a creature in the line of fire gives soft cover; a wall that hides part of
+    /// the target (some but not all of the lines between the two bodies are blocked) gives cover. Lines run between the
+    /// middle and both shoulders of each, not the corners of 5-foot squares, since creatures stand anywhere.
+    /// </summary>
+    /// <param name="walls">False for a shot that passes through walls: only creatures in the way count.</param>
+    public static ForkCover.Degree CoverOf(World w, Creature attacker, GameObject target, bool walls = true)
+    {
+        if (attacker.Area == null || attacker.Area != target.Area) return ForkCover.Degree.None;
+        Vector2 from = new(attacker.Position.X, attacker.Position.Y), to = new(target.Position.X, target.Position.Y);
+        var along = to - from;
+        if (along.LengthSquared() < 1e-4f) return ForkCover.Degree.None;
+        along = Vector2.Normalize(along);
+        if (!walls) return SoftCover(w, attacker, target, from, to, along);
+        var side = new Vector2(-along.Y, along.X);
+        float mine = Shoulder(w, attacker), theirs = target is Creature tc ? Shoulder(w, tc) : 0.4f;
+        var best = ForkCover.Degree.Total;
+        bool any = false;
+        foreach (float i in new[] { 0f, -1f, 1f })
+        {
+            var a = from + side * (i * mine);
+            int blocked = 0;
+            foreach (float j in new[] { 0f, -1f, 1f })
+            {
+                var b = to + side * (j * theirs);
+                if (!LineOfSight.Clear(w, attacker.Area, new Vector3(a, attacker.Position.Z), new Vector3(b, target.Position.Z))) blocked++;
+            }
+            if (blocked < 3) any = true;
+            var here = blocked == 0 ? ForkCover.Degree.None : blocked == 3 ? ForkCover.Degree.Total : ForkCover.Degree.Cover;
+            if (here < best) best = here;
+        }
+        if (!any) return ForkCover.Degree.Total;
+        if (best != ForkCover.Degree.None) return best;
+        return SoftCover(w, attacker, target, from, to, along);
+    }
+
+    static ForkCover.Degree SoftCover(World w, Creature attacker, GameObject target, Vector2 from, Vector2 to, Vector2 along)
+    {
+        // Soft cover: anybody whose body the line between the two middles goes through.
+        var line = new ForkCover.Wall(from, to);
+        foreach (var o in attacker.Area!.Objects)
+            if (o is Creature c && c != attacker && c != target && !c.IsDead && ForkCover.DistanceTo(new(c.Position.X, c.Position.Y), line) < Shoulder(w, c)
+                && Vector2.Dot(new Vector2(c.Position.X, c.Position.Y) - from, along) is > 0 and var d && d < Vector2.Distance(from, to))
+                return ForkCover.Degree.Soft;
+        return ForkCover.Degree.None;
+    }
+
+    /// <summary>Half the width of a creature's body in metres: a quarter of its space, 0.4 m for Medium and smaller.</summary>
+    static float Shoulder(World w, Creature c) => SpaceFeet(CreatureRules.CreatureSize(w, c)) * Foot / 4 + 0.02f;
+
+    /// <summary>What cover adds to the target's armour class against this shot: 4, or 0.</summary>
+    public static int CoverArmor(World w, AttackContext a)
+    {
+        if (!a.Ranged || !On(w) || a.Target is not Creature) return 0;
+        var cover = CoverOf(w, a.Attacker, a.Target, walls: !Phases(w, a));
+        return cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
+    }
+}
