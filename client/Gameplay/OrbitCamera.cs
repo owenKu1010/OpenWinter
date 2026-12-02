@@ -242,7 +242,8 @@ public partial class OrbitCamera : Camera3D
     public void Snap()
     {
         _glide = null;
-        if (Target == null) return;
+        // A cutscene's camera call can come before the player's new view exists: the old one is freed by then.
+        if (Target == null || !IsInstanceValid(Target)) return;
         var focus = Target.GlobalPosition + Vector3.Up * HeightOffset;
         var offset = Offset();
         _armDistance = offset.Length();
