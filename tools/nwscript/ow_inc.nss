@@ -70,6 +70,44 @@ int OW_HearsVoice(object oListener, object oSource);
 // engine: move the creature yourself then.
 float OW_JumpArc(object oCreature, location lTarget);
 
+// --- Planes (ApiLevel 6) ---
+const int OW_PLANE_PRECISE = 1;         // arrive at the entry exactly (no scatter)
+const int OW_PLANE_WITH_PLAYERS = 2;    // the other players near the leader go too
+const int OW_PLANE_IGNORE_ANCHOR = 4;   // a dimensional anchor doesn't hold
+
+// The plane oArea (or the area of anything in one) lies on: "material" when it says nothing. An old engine reads the
+// area's OW_PLANE itself.
+string OW_AreaPlane(object oArea);
+
+// A trait of the plane oAreaOrCreature is on, or nDefault where the engine can't say (the numbers are the plane
+// system's, docs/FORK_API.md).
+int OW_PlaneTrait(object oAreaOrCreature, int nTrait, int nDefault = 0);
+int OW_PlaneTraitOf(string sPlane, int nTrait, int nDefault = 0);
+
+// The plane a creature is native to ("material" unless told otherwise), and telling it. OW_YES, OW_NO, OW_OLD_ENGINE.
+string OW_HomePlane(object oCreature);
+int OW_MakeHomePlane(object oCreature, string sPlane);
+
+// Whether oCreature is away from its home plane: OW_YES, OW_NO or OW_OLD_ENGINE.
+int OW_IsExtraplanar(object oCreature);
+
+// The entries the module has to a plane now (0 on an old engine), and one of them (from 0; OBJECT_INVALID past the end).
+int OW_PlaneEntryCount(string sPlane);
+object OW_PlaneEntry(string sPlane, int nIndex);
+
+// Takes oLeader and its party to sPlane, at oEntry or (OBJECT_INVALID) the plane's own entry; the plane's area is
+// created when the module has none. OW_YES gone, -1 no such plane, -2 blocked, -3 unwilling, -4 bad argument,
+// OW_OLD_ENGINE.
+int OW_PlaneTravel(object oLeader, string sPlane, object oEntry = OBJECT_INVALID, int nFlags = 0, float fRadius = 9.0);
+
+// The "where to" list of oCreature for a destination panel: how many lines, and line nIndex (from 0). OW_PlaneDestination
+// returns the plane ("" past the end or on an old engine); the entry and the name to show are then in
+// OW_PlaneDestinationEntry() and OW_PlaneDestinationName(). Hand the choice to OW_PlaneTravel.
+int OW_PlaneDestinationCount(object oCreature);
+string OW_PlaneDestination(object oCreature, int nIndex);
+object OW_PlaneDestinationEntry();
+string OW_PlaneDestinationName();
+
 int OW_ApiLevel()
 {
     NWNXCall("NWNX_OpenWinter", "ApiLevel");
@@ -178,3 +216,111 @@ float OW_JumpArc(object oCreature, location lTarget)
     NWNXCall("NWNX_OpenWinter", "JumpArc");
     return NWNXPopFloat();
 }
+
+string OW_AreaPlane(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_OpenWinter", "AreaPlane");
+    string sPlane = NWNXPopString();
+    if (sPlane != "") return sPlane;
+    if (GetObjectType(oArea) != 0) oArea = GetArea(oArea);
+    sPlane = GetLocalString(oArea, "OW_PLANE");
+    return sPlane == "" ? "material" : sPlane;
+}
+
+int OW_PlaneTrait(object oAreaOrCreature, int nTrait, int nDefault = 0)
+{
+    NWNXPushObject(oAreaOrCreature);
+    NWNXPushInt(nTrait);
+    NWNXCall("NWNX_OpenWinter", "PlaneTrait");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_PlaneTraitOf(string sPlane, int nTrait, int nDefault = 0)
+{
+    NWNXPushString(sPlane);
+    NWNXPushInt(nTrait);
+    NWNXCall("NWNX_OpenWinter", "PlaneTraitOf");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+string OW_HomePlane(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "HomePlane");
+    string sPlane = NWNXPopString();
+    return sPlane == "" ? "material" : sPlane;
+}
+
+int OW_MakeHomePlane(object oCreature, string sPlane)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sPlane);
+    NWNXCall("NWNX_OpenWinter", "MakeHomePlane");
+    return NWNXPopInt();
+}
+
+int OW_IsExtraplanar(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "IsExtraplanar");
+    return NWNXPopInt();
+}
+
+int OW_PlaneEntryCount(string sPlane)
+{
+    NWNXPushString(sPlane);
+    NWNXCall("NWNX_OpenWinter", "PlaneEntryCount");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : 0;
+}
+
+object OW_PlaneEntry(string sPlane, int nIndex)
+{
+    NWNXPushString(sPlane);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "PlaneEntry");
+    return NWNXPopObject();
+}
+
+int OW_PlaneTravel(object oLeader, string sPlane, object oEntry = OBJECT_INVALID, int nFlags = 0, float fRadius = 9.0)
+{
+    NWNXPushObject(oLeader);
+    NWNXPushString(sPlane);
+    NWNXPushObject(oEntry);
+    NWNXPushInt(nFlags);
+    NWNXPushFloat(fRadius);
+    NWNXCall("NWNX_OpenWinter", "PlaneTravel");
+    return NWNXPopInt();
+}
+
+int OW_PlaneDestinationCount(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PlaneDestinationCount");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : 0;
+}
+
+string OW_PlaneDestination(object oCreature, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "PlaneDestination");
+    int nStatus = NWNXPopInt();
+    string sPlane = NWNXPopString();
+    object oEntry = NWNXPopObject();
+    string sName = NWNXPopString();
+    SetLocalObject(GetModule(), "OW_PLANE_PICK_ENTRY", nStatus == OW_YES ? oEntry : OBJECT_INVALID);
+    SetLocalString(GetModule(), "OW_PLANE_PICK_NAME", nStatus == OW_YES ? sName : "");
+    return nStatus == OW_YES ? sPlane : "";
+}
+
+object OW_PlaneDestinationEntry() { return GetLocalObject(GetModule(), "OW_PLANE_PICK_ENTRY"); }
+string OW_PlaneDestinationName() { return GetLocalString(GetModule(), "OW_PLANE_PICK_NAME"); }
