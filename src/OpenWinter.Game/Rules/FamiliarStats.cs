@@ -23,15 +23,18 @@ public static class FamiliarStats
     static readonly string[] Stacking = { "Alienist", "Fleshwarper" };
 
     /// <summary>The master's level for its familiar: the levels of the classes that gave it one, and of those that add to them.</summary>
-    public static int Level(World w, Creature master)
+    public static int Level(World w, Creature master) => CountedClasses(w, master).Sum(cls => CreatureRules.ClassLevel(master, cls));
+
+    /// <summary>The classes whose levels <see cref="Level"/> counts.</summary>
+    public static List<int> CountedClasses(World w, Creature master)
     {
-        int level = 0;
+        var list = new List<int>();
         var classes = w.Resources.TwoDA("classes");
         foreach (var cc in master.Classes)
             if (ProgressionRules.ClassFeats(w, cc.Class).TryGetValue(NwRules.FeatSummonFamiliar, out var f) && f.Granted > 0 && f.Granted <= cc.Level
                 || Stacking.Contains(classes.Get(cc.Class, "Label"), StringComparer.OrdinalIgnoreCase))
-                level += cc.Level;
-        return level;
+                list.Add(cc.Class);
+        return list;
     }
 
     /// <summary>The master of a tabletop familiar; null for any other creature.</summary>

@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
+using OpenWinter.Game.Rules;
+
 namespace OpenWinter.Game.Progression;
 
 /// <summary>What a class asks for, whoever wants it (the class step's starred classes), in the words its refusals use.</summary>
@@ -62,6 +64,8 @@ public static partial class ProgressionRules
     {
         var list = new List<ClassRequirement>();
         var groups = new Dictionary<string, List<string>>();
+        var numbered = new Dictionary<int, List<string>>();
+        var counts = new Dictionary<int, int>();
         bool scripted = false;
         void Add(string kind, string key, int value, string text)
         {
@@ -71,9 +75,20 @@ public static partial class ProgressionRules
         for (int r = 0; r < t.RowCount; r++)
         {
             string type = t.Get(r, "ReqType").ToUpperInvariant(), p1 = t.Get(r, "ReqParam1");
-            int i1 = t.GetInt(r, "ReqParam1", -1), i2 = t.GetInt(r, "ReqParam2", 0);
+            int i1 = t.GetInt(r, "ReqParam1", -1), i2 = t.GetInt(r, "ReqParam2", 0), i3 = t.GetInt(r, "ReqParam3", 0);
             switch (type)
             {
+                case "SPELLDESC": Add("spelldesc", p1, Math.Max(1, i2), NeedsDescriptor(CreatureRules.Hex(p1), Math.Max(1, i2), i3)); break;
+                case "NOTRACE": Add("notrace", $"{i1}", 0, NotRace(w, i1)); break;
+                case "MODVAR": Add("modvar", p1, i2, NeedsModule(p1)); break;
+                case "DOMAIN": Add("domain", $"{i1}", 0, NeedsDomain(w, i1)); break;
+                case "FEATGRP" or "CLASSGRP" or "RACEGRP" or "DOMAINGRP" or "SKILLGRP":
+                {
+                    var names = numbered.TryGetValue(i2, out var found) ? found : numbered[i2] = [];
+                    names.Add(MemberName(w, type, i1, i3));
+                    break;
+                }
+                case "GRPNEED": counts[i1] = Math.Max(1, i2); break;
                 case "FEAT": Add("feat", $"{i1}", 0, NeedsFeat(w, i1)); break;
                 case "SKILL": Add("skill", $"{i1}", i2, NeedsSkill(w, i1, i2)); break;
                 case "BAB": Add("bab", "", i1, NeedsAttack(i1)); break;
@@ -94,10 +109,14 @@ public static partial class ProgressionRules
                 case "ALIGNMENT": Add("alignment", "", AlignmentCells(p1), NeedsAlignment(AlignmentCells(p1))); break;
                 case "DR": Add("reduction", $"{i2}", i1, NeedsReduction(i1, i2)); break;
                 case "ABILITY" when i1 is >= 0 and <= 5: Add("ability", $"{i1}", i2, NeedsAbility(i1, i2)); break;
-                case "FEATOR" or "RACE" or "CLASSOR":
+                case "FEATOR" or "RACE" or "CLASSOR" or "GENDER" or "DEITY":
                 {
                     var names = groups.TryGetValue(type, out var found) ? found : groups[type] = [];
-                    string what = type switch { "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
+                    string what = type switch
+                    {
+                        "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), "GENDER" => GenderName(i1),
+                        "DEITY" => string.Join(" or ", DeityNames(p1)), _ => ClassName(w, i1),
+                    };
                     if (!names.Contains(what)) names.Add(what);
                     break;
                 }
@@ -117,7 +136,10 @@ public static partial class ProgressionRules
                     break;
             }
         }
-        foreach (var (type, names) in groups) Add(type, string.Join("|", names), 0, NeedsOne(type, names));
+        foreach (var (type, names) in groups)
+            Add(type, string.Join("|", names), 0, type switch { "GENDER" => NeedsGender(names), "DEITY" => NeedsDeity(names), _ => NeedsOne(type, names) });
+        foreach (var (group, names) in numbered)
+            Add("group", $"{group}|{string.Join("|", names)}", counts.GetValueOrDefault(group, 1), NeedsSome(counts.GetValueOrDefault(group, 1), names));
         if (scripted) Add("script", $"{cls}", 0, "Has more conditions of its own: see the class's description.");
         return list;
     }

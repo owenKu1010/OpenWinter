@@ -1073,6 +1073,14 @@ public class ForkCombatApiTests
         Assert.Equal(45.72f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
         bow.Locals.Ints["OW_SHOT_RANGE"] = 200;                                           // with Distance: 2.5 times
         Assert.Equal(76.2f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        var far = s.Foe(9f, 0);
+        int penalty = Shot(s, bow, far);
+        s.Pc.Area!.Locals.Ints[ForkGravity.GravityLocal] = 2;                               // light gravity: twice as far
+        Assert.Equal(152.4f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        s.Pc.Area.Locals.Ints[ForkGravity.GravityLocal] = 1;                                // heavy: half
+        Assert.Equal(38.1f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        Assert.True(Shot(s, bow, far) <= penalty - 2);                                      // 3.8 m increments: one more
+        s.Pc.Area.Locals.Ints.Remove(ForkGravity.GravityLocal);
 
         s.Classic();
         Assert.Equal(40f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);                         // classic: as it was

@@ -240,12 +240,16 @@ public sealed class ItemRules
     /// </summary>
     public int CarryStrength(Creature c) => global::OpenWinter.Game.Rules.CreatureRules.AbilityScore(_world, c, 0);
 
-    /// <summary>0 = normal, 1 = encumbered, 2 = overloaded (encumbrance.2da by strength; values are tenths of a pound).</summary>
+    /// <summary>
+    /// 0 = normal, 1 = encumbered, 2 = overloaded (encumbrance.2da by strength; values are tenths of a pound). The load
+    /// weighs what gravity makes it where she is (接口 168: twice in heavy, half in light, nothing in none); the items'
+    /// own weights stay.
+    /// </summary>
     public int Encumbrance(Creature c)
     {
         var t = _world.Resources.TwoDA("encumbrance");
         int str = Math.Clamp(CarryStrength(c), 0, Math.Max(0, t.RowCount - 1));
-        int carried = CarriedTenths(c);
+        int carried = (int)Math.Min(int.MaxValue, CarriedTenths(c) * (double)global::OpenWinter.Game.Rules.ForkGravity.WeightFactor(_world, c));
         int normal = t.GetInt(str, "Normal", int.MaxValue), heavy = t.GetInt(str, "Heavy", int.MaxValue);
         return carried > heavy ? 2 : carried > normal ? 1 : 0;
     }

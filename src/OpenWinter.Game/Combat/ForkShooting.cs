@@ -50,7 +50,10 @@ public static class ForkShooting
     public static float RangeMultiplier(World w, AttackContext a) =>
         a.Ranged ? RangeMultiplier(w, a.Attacker, a.Weapon, a.Ammo, a.Thrown) : 1;
 
-    /// <summary>The same before any attack: what a shooter's range increment with this weapon (and ammunition) is multiplied by.</summary>
+    /// <summary>
+    /// The same before any attack: what a shooter's range increment with this weapon (and ammunition) is multiplied by,
+    /// times <see cref="ForkGravity.RangeFactor"/> where it stands (request 168).
+    /// </summary>
     public static float RangeMultiplier(World w, Creature shooter, Item? weapon, Item? ammo, bool thrown)
     {
         if (!ForkClassRules.Pnp(w)) return 1;
@@ -62,7 +65,8 @@ public static class ForkShooting
             if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, shooter, feat, ignoreUses: true)
                 && t.GetInt(i, thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
         if (SoulbowRules.Distant(w, shooter, weapon, thrown)) m += 1;   // a Distance mind arrow doubles it (and the farthest reach)
-        return m;
+        // The plane's gravity where the shooter stands (request 168; DMG p.149): heavy halves it, light doubles it.
+        return m * ForkGravity.RangeFactor(w, shooter);
     }
 
     public static bool IgnoresMeleePenalty(World w, AttackContext a) => Flag(w, a, NoMeleeLocal, "NoMeleePenalty");
