@@ -301,6 +301,8 @@ public sealed class PerceptionSystem : IWorldSystem
             // (parity/visual scene conditions, row f).
             bool sensor = Rules.ForkRemoteView.IsSensor(t);   // 接口 314: seen only by those who see the invisible, never heard
             if (sensor && !trueSeeing && !Has(c, EffectSeeInvisible)) continue;
+            // One left behind by a view that is over (kept a while for what it still has to do) is nobody's to find.
+            if (sensor && Rules.ForkRemoteView.BodyOf(t) is { } owner && Rules.ForkRemoteView.Of(_world).SensorOf(owner) != t) continue;
             if (!sensor && Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo && !Rules.CreatureRules.SeesEthereal(_world, c)) continue;
             // under the ground: a foe has no way to notice it (friends still know where it is)
             if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
