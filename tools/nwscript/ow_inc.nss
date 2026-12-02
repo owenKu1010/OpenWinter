@@ -375,7 +375,8 @@ object OW_PlaneEntry(string sPlane, int nIndex);
 
 // Takes oLeader and its party to sPlane, at oEntry or (OBJECT_INVALID) the plane's own entry; the plane's area is
 // created when the module has none. OW_YES gone, -1 no such plane, -2 blocked, -3 unwilling, -4 bad argument,
-// OW_OLD_ENGINE.
+// OW_OLD_ENGINE. nFlags: 1 arrive at the entry exactly, 2 take the other players within fRadius, 4 a dimensional anchor
+// doesn't hold, 8 only between the Material Plane and an Inner Plane (a gem dragon's planar travel, MM II; else -2).
 int OW_PlaneTravel(object oLeader, string sPlane, object oEntry = OBJECT_INVALID, int nFlags = 0, float fRadius = 9.0);
 
 // The "where to" list of oCreature for a destination panel: how many lines, and line nIndex (from 0). OW_PlaneDestination
