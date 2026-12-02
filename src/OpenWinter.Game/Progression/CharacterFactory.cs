@@ -106,6 +106,9 @@ public static class CharacterFactory
 
         LevelApplier.Apply(w, c, n.Level, plan);
         ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
+        // Request 21: the race's model scale, kept on the character (a pure look; size and reach stay the race's)
+        if (ForkRaceLooks.Defaults(w.Resources.TwoDA(ForkRaceLooks.Table), n.Race, n.Gender).Scale is { } scale)
+            c.Locals.Floats[ForkRaceLooks.ScaleLocal] = scale;
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;
