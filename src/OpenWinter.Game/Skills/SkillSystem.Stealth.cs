@@ -351,7 +351,9 @@ public sealed partial class SkillSystem
         foreach (var key in _shown.Keys.Where(k => !live.Contains(k)).ToList())
         {
             _shown.Remove(key);
-            if (_world.Get<Creature>(key.Pc) is { } pc && _world.Get(key.Target) is { } t)
+            // Not for a viewer nobody plays any more (party control moved on): its player now sees through another
+            // creature, and "no longer hidden" from this one would show what that one can't perceive.
+            if (_world.Get<Creature>(key.Pc) is { IsControlled: true } pc && _world.Get(key.Target) is { } t)
                 _world.Output.Notify("stealth-visibility", t, new { target = t.Id, stealth = false, seen = true, heard = true }, pc);
         }
     }

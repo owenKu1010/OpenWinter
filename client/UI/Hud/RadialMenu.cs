@@ -1080,7 +1080,14 @@ public partial class RadialMenu : Control
             // Fork: party control. The player's own character while she drives a companion: back to it. Another companion
             // of hers seen from the one she drives (not commandable from there, so the plain ring): take it over. Her own
             // associate's full ring holds the entry in its NW ring instead (AssociateActions).
-            if (Fact("controlOwner")) PutFree(list, ControlBackEntry());
+            if (Fact("controlOwner"))
+            {
+                PutFree(list, ControlBackEntry());
+                PutFree(list, StandInEntry(Fact("standInStay") ? "Have my character follow" : "Leave my character here",
+                    "command", new { stay = !Fact("standInStay") }));
+                PutFree(list, StandInEntry(Fact("standInAttack") ? "My character: hold fire" : "My character: fight back",
+                    "attack", new { attack = !Fact("standInAttack") }));
+            }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
@@ -1269,6 +1276,12 @@ public partial class RadialMenu : Control
         Label = "Back to my character", Glyph = "character",
         Act = () => Session.Request("party-control-release"),
     }, "ife_unpossess");
+
+    /// <summary>Fork: what the character left behind does while its player drives a companion.</summary>
+    RadialEntry StandInEntry(string label, string glyph, object wish) => new()
+    {
+        Label = label, Glyph = glyph, Act = () => Session.Request("party-control-standin", wish),
+    };
 
     /// <summary>Puts an entry in the first empty place of a ring, or after its entries when it has none.</summary>
     static void PutFree(List<RadialEntry> ring, RadialEntry entry)
