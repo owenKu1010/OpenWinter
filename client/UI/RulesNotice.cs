@@ -79,7 +79,7 @@ public partial class RulesNotice : Control
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
 
         var bottom = Ui.HBox(Palette.Space3);
-        var never = new CheckBox { Text = UiLanguage.T("Don't remind me again"), FocusMode = FocusModeEnum.None };
+        var never = new CheckBox { Text = UiLanguage.T("Don't remind me again until the next update"), FocusMode = FocusModeEnum.None };
         bottom.AddChild(never);
         bottom.AddChild(Ui.Spacer());
         var ok = Ui.Primary("OK", () => { Closed?.Invoke(never.ButtonPressed); QueueFree(); });

@@ -57,6 +57,23 @@ public sealed class GameSettings
 
     public GameSettings Clone() => FromJson(ToJson());
 
+    /// <summary>
+    /// Every "don't remind me again" holds for one release: when the program running is another one than at the last
+    /// start, the notices come back, so that nobody misses a new one for having ticked an old one. False when it is the
+    /// same release (nothing changed). Options the player set on purpose, such as the update check itself, stay.
+    /// </summary>
+    public bool RearmNotices(string release)
+    {
+        if (Interface.LastRunRelease == release) return false;
+        Interface.LastRunRelease = release;
+        Interface.HideAssetPackPrompt = false;
+        Interface.LastPromptedUpdate = "";
+        Interface.HideNotesRelease = "";
+        Gameplay.HideRulesNotice = false;
+        Gameplay.HideClassPanelNotice = false;
+        return true;
+    }
+
     /// <summary>Fills missing sections and clamps every value into range.</summary>
     public void Normalize()
     {
@@ -318,6 +335,10 @@ public sealed class InterfaceSettings
     public string LastPromptedUpdate { get; set; } = "";
     /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
     public bool HideAssetPackPrompt { get; set; }
+    /// <summary>The release whose highlights, shown after an update, were ticked "don't remind me again".</summary>
+    public string HideNotesRelease { get; set; } = "";
+    /// <summary>The release that ran at the last start; see <see cref="GameSettings.RearmNotices"/>.</summary>
+    public string LastRunRelease { get; set; } = "";
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
