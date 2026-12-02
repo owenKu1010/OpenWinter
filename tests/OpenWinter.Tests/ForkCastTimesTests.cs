@@ -19,13 +19,13 @@ public class ForkCastTimesTests
     const string Spells = "2DA V2.0\n\nLabel ConjTime CastTime CastAnim ConjAnim Range Innate ImpactScript\n102 Slow 1500 1000 self hand P 1 ****\n103 Hurried 1500 1000 self hand P 1 ****\n";
     const string Times = "2DA V2.0\n\n  Spell Feat Seconds Skip\n0 102 **** 20 0\n1 103 **** 600 1\n2 **** 77 30 0\n";
 
-    static (World, Creature) Setup(bool classic = false)
+    static (World, Creature) Setup(bool classic = false, string times = Times)
     {
         var resources = new ResMan(TestData.Paths);
         resources.AddBaseGame(includeUserOverride: false);
         var source = new MemorySource("cast times");
         source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(Spells));
-        source.Set(ResKey.Of(ForkCastTimes.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(Times));
+        source.Set(ResKey.Of(ForkCastTimes.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(times));
         resources.AddFirst(source);
         resources.ClearCaches();
         var world = new World(resources);
@@ -56,6 +56,19 @@ public class ForkCastTimesTests
         Assert.Equal(default, ForkCastTimes.Of(w, 5, -1));
         var (classic, _) = Setup(classic: true);
         Assert.Equal(default, ForkCastTimes.Of(classic, Slow, -1));
+    }
+
+    [DataFact]
+    public void ARowWithALocalCountsOnlyWhileTheCasterHasIt()
+    {
+        // 接口 180: the animal companion called back after it was lost takes 24 hours.
+        const string withLocal = "2DA V2.0\n\n  Spell Feat Seconds Skip Local\n0 102 **** 20 0 ****\n1 **** 199 86400 1 OW_COMPANION_LOST\n";
+        var (w, c) = Setup(times: withLocal);
+        Assert.Equal((20f, false), ForkCastTimes.Of(w, Slow, -1, c));            // an empty Local: as ever
+        Assert.Equal(default, ForkCastTimes.Of(w, 5, 199, c));
+        Assert.Equal(default, ForkCastTimes.Of(w, 5, 199));                      // no caster: never
+        c.Locals.Ints["OW_COMPANION_LOST"] = 1;
+        Assert.Equal((86400f, true), ForkCastTimes.Of(w, 5, 199, c));
     }
 
     [DataFact]

@@ -7,8 +7,8 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// fork_casttime.2da: spells and feats whose casting takes longer than a round (PHB 3.5 ch.10: Identify 1 hour,
 /// Planar Binding 10 minutes, Speak with Dead 10 minutes...), a fork addition under the tabletop rules only. Columns:
-/// Spell (a spells.2da row) or Feat (a feat whose spell it is), Seconds (the casting time) and Skip (1: the time may be
-/// passed at once in a safe place).
+/// Spell (a spells.2da row) or Feat (a feat whose spell it is), Seconds (the casting time), Skip (1: the time may be
+/// passed at once in a safe place) and the optional Local (the row counts only while the caster's int local of that name isn't 0).
 /// <para>
 /// The caster conjures as ever, then keeps casting for the rest of the time: the slot is spent as the long casting
 /// begins, the script runs only at its end, and anything that takes the cast out of the action queue (moving,
@@ -31,13 +31,17 @@ public static class ForkCastTimes
     public const string Event = "OW_ON_LONG_CAST";
 
     /// <summary>The casting time the table gives the spell (or the feat it comes from), and whether it may be passed at once; 0 seconds with no row or under the classic rules.</summary>
-    public static (float Seconds, bool Skip) Of(World w, int spell, int feat)
+    /// <remarks>A row whose optional Local column is filled counts only for a caster whose int local of that name isn't 0
+    /// (the druid's animal companion called back after it was lost: Local OW_COMPANION_LOST); without one, never.</remarks>
+    public static (float Seconds, bool Skip) Of(World w, int spell, int feat, GameObject? caster = null)
     {
         if (!Combat.ForkClassRules.Pnp(w)) return default;
         var t = w.Resources.TwoDA(Table);
         int bySpell = -1;
         for (int i = 0; i < t.RowCount; i++)
         {
+            if (t.Get(i, "Local").Trim() is { Length: > 0 } local and not "****"
+                && (caster == null || caster.Locals.Ints.GetValueOrDefault(local) == 0)) continue;
             if (feat >= 0 && t.GetInt(i, "Feat", -1) == feat) return Row(t, i);
             if (bySpell < 0 && spell >= 0 && t.GetInt(i, "Spell", -1) == spell && t.GetInt(i, "Feat", -1) < 0) bySpell = i;
         }
@@ -49,7 +53,7 @@ public static class ForkCastTimes
     /// <summary>A long casting begins: the seconds it takes beyond the usual, or 0 when a script kept it short.</summary>
     public static float Begin(World w, GameObject caster, int spell, int feat, float usual)
     {
-        var (seconds, skip) = Of(w, spell, feat);
+        var (seconds, skip) = Of(w, spell, feat, caster);
         float extra = seconds - usual;
         if (extra <= 0) return 0;
         var ev = NwnxEvent.Begin(w, Event, caster);
@@ -74,7 +78,7 @@ public static class ForkCastTimes
     {
         if (caster is not Creature c || Casting(c) is not { } cast) return "No long casting is under way.";
         if (force) return null;
-        if (!Of(w, cast.Spell, cast.FeatId).Skip) return "That casting cannot be hurried.";
+        if (!Of(w, cast.Spell, cast.FeatId, c).Skip) return "That casting cannot be hurried.";
         if (c.InCombat) return "Not while in combat.";
         if (Players.FamiliarPossession.Players(w).Count() > 1) return "Not with other players in the game.";
         return null;

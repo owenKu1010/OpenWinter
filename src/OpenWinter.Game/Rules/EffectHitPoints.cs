@@ -235,6 +235,8 @@ public static class HitPoints
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
+        // So does it a fascinated one (PnP; ForkConditions).
+        if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);
