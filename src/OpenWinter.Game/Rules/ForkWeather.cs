@@ -84,17 +84,20 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     public void Pass(Creature c, double seconds)
     {
         ForkFatigue.Step(_world, c);
-        if (!ForkRaceGaps.Tabletop(_world) || ForkFatigue.Immune(c) || c.IsDead)
+        bool environment = _world.Pnp(PnpRule.Environment), survival = _world.Pnp(PnpRule.Survival);
+        if (!environment && !survival || ForkFatigue.Immune(c) || c.IsDead)
         {
             Forget(c);
             return;
         }
+        if (!environment || !survival) Forget(c, !environment, !survival);
         if (c.Area == null) return;
-        int cold = Cold(c), heat = Heat(c, out int degrees);
+        int degrees = 0, cold = environment ? Cold(c) : 0, heat = environment ? Heat(c, out degrees) : 0;
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
         bool exposed = cold > 0 || heat > 0;
-        var (parched, starved) = Cared(c) ? Needs(c, seconds, heat) : (false, false);
+        var (parched, starved) = survival && Cared(c) ? Needs(c, seconds, heat) : (false, false);
         Settle(c, exposed && !(endures && Math.Max(cold, heat) <= EndureLevel), parched, starved);
+        if (!environment) return;
         if (Hurt(c, DamageLocal) == 0)
         {
             if (Hypothermia(c) == 1) Chill(c, 0);              // the mild kind is the damage; worse needs treating
@@ -356,16 +359,38 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         _hunger.Wants.Remove(id);
     }
 
-    void Forget(Creature c)
+    /// <summary>
+    /// Leaves off what the weather has done to the creature: the surroundings (cold, heat, sun, water, dust, altitude; the
+    /// Environment sub-rule) and its wants (thirst and hunger; the Survival sub-rule).
+    /// </summary>
+    void Forget(Creature c, bool environment = true, bool survival = true)
     {
-        Drop(c.Id);
-        Chill(c, 0);
-        Frostbite(c, false);
-        foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal, WorseLocal, ThirstWoundLocal, SunburnLocal, SunburnDamageLocal, SnowBlindChecksLocal })
+        if (environment)
+        {
+            _exposed.Remove(c.Id);
+            _dust.Remove(c.Id);
+            _air.Remove(c.Id);
+            _wet.Remove(c.Id);
+            _sky.Remove(c.Id);
+            Chill(c, 0);
+            Frostbite(c, false);
+            if (c.Effects.Any(e => e.Tag is GlareTag or SnowBlindTag))
+                _world.System<EffectSystem>().RemoveWhere(c, e => e.Tag is GlareTag or SnowBlindTag);
+        }
+        if (survival)
+        {
+            _thirst.Wants.Remove(c.Id);
+            _hunger.Wants.Remove(c.Id);
+        }
+        string[] hurts = [.. environment ? new[] { DamageLocal, WorseLocal, SunburnLocal, SunburnDamageLocal, SnowBlindChecksLocal } : [],
+            .. survival ? new[] { ThirstDamageLocal, HungerDamageLocal, ThirstWoundLocal } : []];
+        foreach (var local in hurts)
             if (c.Locals.Ints.ContainsKey(local)) SetHurt(c, local, 0);
-        _world.System<EffectSystem>().RemoveWhere(c, e => e.Tag is GlareTag or SnowBlindTag);
-        foreach (var local in new[] { DryLocal, HungerLocal, CareLocal, SunLocal, GlareLeftLocal, SnowGlareLocal, WetLocal })
+        string[] floats = [.. environment ? new[] { SunLocal, GlareLeftLocal, SnowGlareLocal, WetLocal } : [],
+            .. survival ? new[] { DryLocal, HungerLocal, CareLocal } : []];
+        foreach (var local in floats)
             if (c.Locals.Floats.Remove(local)) c.Locals.Touch(local);
-        foreach (int cause in new[] { ForkFatigue.Weather, ForkFatigue.Thirst, ForkFatigue.Altitude }) ForkFatigue.SetCause(_world, c, cause, false);
+        int[] causes = [.. environment ? new[] { ForkFatigue.Weather, ForkFatigue.Altitude } : [], .. survival ? new[] { ForkFatigue.Thirst } : []];
+        foreach (int cause in causes) ForkFatigue.SetCause(_world, c, cause, false);
     }
 }

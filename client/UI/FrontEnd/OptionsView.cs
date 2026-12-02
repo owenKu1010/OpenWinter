@@ -566,6 +566,8 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
         (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
+        (Game.PnpRule.Environment, "Terrain and weather", "On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these."),
+        (Game.PnpRule.Survival, "Hunger, thirst and fatigue", "On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither."),
     ];
 
     void BuildPnpRules()
@@ -616,7 +618,7 @@ public partial class OptionsView : VBoxContainer
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
-            g.PnpOff = Of("pnpOff", g.PnpOff, (1 << PnpRules.Length) - 1);
+            g.PnpOff = Of("pnpOff", g.PnpOff, PnpRules.Aggregate(0, (m, r) => m | 1 << (int)r.Rule));   // the bits in use, not the first Length
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);

@@ -426,4 +426,68 @@ public class ForkSurroundingsTests
         var outsider = new Creature { Race = 20 };
         Assert.False(weather.NeedsFood(elemental) || weather.NeedsFood(outsider) || weather.NeedsWater(elemental) || weather.NeedsWater(outsider));
     }
+
+    [DataFact]
+    public void TheEnvironmentSubRuleLeavesOutTerrainGravityAndWeatherButNotThirst()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        (area.Locals.Ints[ForkTerrain.DifficultLocal], area.Locals.Ints[ForkGravity.GravityLocal]) = (1, 1);
+        (area.Locals.Ints["OW_COLD"], area.Locals.Ints[ForkWeatherSystem.DryAreaLocal]) = (1, 1);
+        w.PnpOffChoice = 1 << (int)PnpRule.Environment;
+        Assert.False(w.Pnp(PnpRule.Environment));
+        Assert.True(w.Pnp(PnpRule.Survival));
+        Assert.Equal(0, ForkTerrain.Difficulty(w, pc, pc.Position));
+        Assert.Equal(Gravity.Normal, ForkGravity.Of(w, pc));
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.False(ForkWeatherSystem.Frostbitten(pc));
+        Assert.Equal(0, ForkWeatherSystem.Hypothermia(pc));
+        Assert.True(pc.Locals.Floats.ContainsKey(ForkWeatherSystem.DryLocal));      // the thirst still counts
+        ForkFatigue.Tire(w, pc);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
+
+        w.PnpOffChoice = 0;
+        Assert.Equal(1, ForkTerrain.Difficulty(w, pc, pc.Position));
+        Assert.Equal(Gravity.Heavy, ForkGravity.Of(w, pc));
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.True(ForkWeatherSystem.Frostbitten(pc));
+    }
+
+    [DataFact]
+    public void TheSurvivalSubRuleLeavesOutHungerThirstAndFatigueButNotTheCold()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        (area.Locals.Ints["OW_COLD"], area.Locals.Ints[ForkWeatherSystem.DryAreaLocal]) = (1, 1);
+        ForkFatigue.Tire(w, pc);
+        w.PnpOffChoice = 1 << (int)PnpRule.Survival;
+        weather.Pass(pc, 1);
+        Assert.Equal(0, ForkFatigue.Level(w, pc));                                   // what was there is gone
+        ForkFatigue.Tire(w, pc);
+        Assert.Equal(0, ForkFatigue.Level(w, pc));
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.False(pc.Locals.Floats.ContainsKey(ForkWeatherSystem.DryLocal));
+        Assert.True(ForkWeatherSystem.Frostbitten(pc));                              // the cold still bites
+
+        w.PnpOffChoice = 0;
+        ForkFatigue.Tire(w, pc);
+        Assert.True(ForkFatigue.Level(w, pc) >= ForkFatigue.Fatigued);
+        weather.Pass(pc, weather.Seconds(60));
+        Assert.True(pc.Locals.Floats.ContainsKey(ForkWeatherSystem.DryLocal));
+    }
+
+    [DataFact]
+    public void TheClassicRulesLeaveOutBothSubRules()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, _) = Start(f);
+        pc.Area!.Locals.Ints[ForkTerrain.DifficultLocal] = 1;
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(w.Pnp(PnpRule.Environment) || w.Pnp(PnpRule.Survival));
+        Assert.Equal(0, ForkTerrain.Difficulty(w, pc, pc.Position));
+        ForkFatigue.Tire(w, pc);
+        Assert.Equal(0, ForkFatigue.Level(w, pc));
+    }
 }

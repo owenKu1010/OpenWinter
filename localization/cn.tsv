@@ -2679,5 +2679,9 @@ Rest takes eight hours	休息八小时
 On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
 Campaign calendar	战役日历延续
 On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Terrain and weather	地形与天候
+On: difficult ground slows you, gravity can be heavy or light, and cold, heat, sun, icy water, dust storms and thin air harm those not protected. Off: none of these.	开：困难地形会减速，重力可能变重或变轻，寒冷、炎热、日晒、冰水、沙尘暴和稀薄空气会伤害没有防护的人。关：这些都没有。
+Hunger, thirst and fatigue	饥渴与疲乏
+On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither.	开：角色要吃要喝，艰苦会让人疲乏、力竭，要休息才恢复。关：两者都没有。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。

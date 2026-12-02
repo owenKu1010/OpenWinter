@@ -13,6 +13,10 @@ public enum PnpRule
     RestHours = 16,
     /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
     CampaignTime = 17,
+    /// <summary>Terrain and weather: difficult ground, gravity, cold and heat, sun, cold water, dust and altitude.</summary>
+    Environment = 19,
+    /// <summary>Hunger, thirst and fatigue.</summary>
+    Survival = 20,
 }
 
 public sealed partial class World
