@@ -149,6 +149,41 @@ public class ForkRaceSystemsTests
         Assert.Empty(ForkRaceOverlay.Carried(other));
     }
 
+    [DataFact]
+    public void ARaceLaidOverKeepsMovementTypeAndLanguagesAndTakesTheRest()
+    {
+        // Races of the Dragon p.10: size, movement, languages known, type stay; the other racial traits are the new row's
+        var w = Make(classic: false, ("racialtypes",
+            "Label FeatsTable ExtraSkillPointsPerLevel ExtraFeatsAtFirstLevel ForkPnpType ForkSubtype ForkPnpClimb ForkWaterDays ForkLangAuto ForkPnpBreath\r\n"
+            + "0 SeaKin **** 0 0 MonstrousHumanoid Aquatic 20 7 1 4\r\n"
+            + "1 Dragonborn **** 0 0 Humanoid Dragonblood **** **** 5 ****\r\n"));
+        var c = new Creature { Race = 0 };
+        c.Locals.Ints[OpenWinter.Game.Progression.ForkLanguages.Local] = 1 << 1;
+        Assert.Equal(7, WaterDependency.DaysOf(w, c));
+        Assert.Equal(ForkRaceOverlay.Done, ForkRaceOverlay.Lay(w, c, 1));
+        Assert.Equal(0, WaterDependency.DaysOf(w, c));                         // the sea-kin's water dependency goes
+        Assert.Equal(20, CreatureRules.ClimbSpeed(w, c));                      // its climb speed stays
+        Assert.Equal("MonstrousHumanoid", CreatureRules.CreatureType(w, c));        // and its type
+        Assert.True(ForkRaceGaps.HasSubtype(w, c, "Aquatic") && ForkRaceGaps.HasSubtype(w, c, "Dragonblood"));
+        Assert.Equal(1 << 1 | 1 << 5, c.Locals.Ints[OpenWinter.Game.Progression.ForkLanguages.Local]);   // keeps its tongue, learns the row's
+    }
+
+    [DataFact]
+    public void AMonsterFliesByItsLocals()
+    {
+        // MM: a dragon flies 150 ft. (poor); fork_monster.2da (request 200) writes these locals when it enters the world
+        var w = Make(classic: false);
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        Assert.False(ForkFlight.HasWings(w, c));
+        c.Locals.Ints[ForkFlight.SpeedLocal] = 150;
+        c.Locals.Ints[ForkFlight.ManeuverLocal] = ForkFlight.Poor;
+        Assert.Equal((150, ForkFlight.Poor, false), (ForkFlight.SpeedFeet(w, c), ForkFlight.Maneuver(w, c), ForkFlight.CanHover(w, c)));
+        c.Locals.Ints[ForkFlight.HoverLocal] = 1;                                    // the Hover feat
+        Assert.True(ForkFlight.CanHover(w, c));
+        c.Locals.Ints[ForkFlight.SpeedLocal] = 0;                                    // a script grounds it
+        Assert.False(ForkFlight.HasWings(w, c));
+    }
+
     static readonly (string, string) MonsterTable = ("fork_monclass",
         "Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave DRBypass\r\n"
         + $"0 {Fighter} 1 1 {Human} {Outsider} 2 0 0 0 0 0 0 0 0 **** 0 0 0 0 ****\r\n"
@@ -266,8 +301,11 @@ public class ForkRaceSystemsTests
         Assert.DoesNotContain(c.Effects, e => e.Tag == ForkSizeChange.LargerTag || e.Tag == ForkSizeChange.SmallerTag);
         Assert.Equal(5, CreatureRules.ReachFeet(w, c));
 
-        Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, -1, 60));
+        var pixie = new Creature { Race = Human, Size = 2 };
+        w.Register(pixie);
+        Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, -1, 60, pixie.Id, 6));
         Assert.Equal((2, -1, 3), (c.Size, c.SizeShift, c.WieldSize));
+        Assert.All(c.Effects.Where(e => e.Tag == ForkSizeChange.SmallerTag), e => Assert.Equal((pixie.Id, 6), (e.Creator, e.CasterLevel)));  // dispel checks the caster's level
         effects.Remove(c, c.Effects.First(e => e.Tag == ForkSizeChange.SmallerTag));   // one is dispelled: the other goes too
         Assert.Equal((3, 0), (c.Size, c.SizeShift));
         Assert.DoesNotContain(c.Effects, e => e.Tag == ForkSizeChange.SmallerTag);
@@ -421,6 +459,11 @@ public class ForkRaceSystemsTests
         Assert.Equal(!classic, Refused(Air, Death));
         Assert.False(Refused(Death, Animal));
         Assert.Equal(classic ? 0 : 2, ForkRaceDomain.For(w, Elf).Only.Count);
+        c.Race = Human;
+        c.Locals.Ints[ForkRaceOverlay.Local] = Elf + 1;              // an elf laid over a human counts as both
+        Assert.False(Refused(Animal, Death));
+        Assert.False(Refused(Death, Air));
+        Assert.Null(ForkRaceDomain.Error(w, c, Animal, Death));
     }
 
     [DataTheory]

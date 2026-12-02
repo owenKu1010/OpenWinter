@@ -47,7 +47,7 @@ public static partial class CreatureRules
     {
         // A knight's Armor Mastery: medium armour from 4th level, heavy from 9th.
         if (ClassLevel(c, ClassKnight) >= (armour < HeavyArmour ? 4 : 9) && world.Resources.TwoDA("classes").Get(ClassKnight, "Label") == "Knight") return false;
-        string race = world.Resources.TwoDA("racialtypes").Get(c.Race, "Label");
+        string race = world.Resources.TwoDA("racialtypes").Get(ForkRaceOverlay.TraitRace(c), "Label");   // a trait: a race laid over takes it away
         return !race.Contains("Dwar", StringComparison.OrdinalIgnoreCase) && race != "Wildren";   // Dwarf, Gold_Dwarf, Fireblood_Dwarves
     }
 

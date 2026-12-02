@@ -42,7 +42,7 @@ public static class NaturalWeapons
             int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1), cls = t.GetInt(r, "Class", -1);
             if (race < 0 && feat < 0 && cls < 0) continue;
             if (!tabletop && t.GetInt(r, "Classic", 0) == 0) continue;
-            if (race >= 0 && race != c.Race) continue;
+            if (race >= 0 && race != Rules.ForkRaceOverlay.TraitRace(c)) continue;   // a race laid over takes its own away
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
             kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0));

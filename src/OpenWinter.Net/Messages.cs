@@ -195,11 +195,14 @@ public sealed class Appearance
     public bool MonkeyGrip;
     /// <summary>Equipped visuals as (slot, base item, model parts, colours).</summary>
     public List<ItemVisual> Equipment = new();
+    /// <summary>Light the creature gives off itself (fork OpenWinter.Light): bright and shadowy radius in feet (0 none), colour 0xRRGGBB.</summary>
+    public int GlowBright, GlowShadowy, GlowRgb;
 
     public void Write(MessageWriter w)
     {
         w.I32(Type).I32(GenericDoorType).U8(Gender).U8(Phenotype).U16s(BodyParts).Bytes(Colors).I32(Tail).I32(Wings).F32(Scale).Bool(MonkeyGrip).I32(Equipment.Count);
         foreach (var e in Equipment) e.Write(w);
+        w.I32(GlowBright).I32(GlowShadowy).I32(GlowRgb);
     }
 
     public static Appearance Read(MessageReader r)
@@ -207,6 +210,9 @@ public sealed class Appearance
         var a = new Appearance { Type = r.I32(), GenericDoorType = r.I32(), Gender = r.U8(), Phenotype = r.U8(), BodyParts = r.U16s(), Colors = r.Bytes(), Tail = r.I32(), Wings = r.I32(), Scale = r.F32(), MonkeyGrip = r.Bool() };
         int n = r.Count(22);
         for (int i = 0; i < n; i++) a.Equipment.Add(ItemVisual.Read(r));
+        a.GlowBright = r.I32();
+        a.GlowShadowy = r.I32();
+        a.GlowRgb = r.I32();
         return a;
     }
 }

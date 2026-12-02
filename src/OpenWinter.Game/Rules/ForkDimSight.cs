@@ -31,6 +31,7 @@ public static class ForkDimSight
         int scale = CreatureRules.LowLightScale(w, c);
         float m = sight * Math.Min(100, pct) / 100f * scale;
         if (CarriesLight(w, c)) m = Math.Max(m, LightFeet * CreatureRules.TorchLightScale(w, c) * scale * CreatureRules.FeetToMeters);
+        if (ForkLight.Feet(c) is > 0 and var own) m = Math.Max(m, own * scale * CreatureRules.FeetToMeters);   // its own glow
         if (CreatureRules.NightSightOf(w, c) == NightSight.Dark)
             m = Math.Max(m, (float)Math.Min(CreatureRules.DarkvisionFeetOf(w, c), 100_000) * CreatureRules.FeetToMeters);
         return Math.Min(sight, m);
@@ -38,7 +39,7 @@ public static class ForkDimSight
 
     /// <summary>The range at which the observer sees this target: the usual range for one carrying a light.</summary>
     public static float Range(World w, Creature observer, Creature target, float observerRange, float sight) =>
-        observerRange >= sight || CarriesLight(w, target) ? sight : observerRange;
+        observerRange >= sight || CarriesLight(w, target) || ForkLight.Feet(target) > 0 ? sight : observerRange;
 
     /// <summary>Carries a light: a VFX_DUR_LIGHT_* visual effect on it.</summary>
     public static bool CarriesLight(World w, Creature c)

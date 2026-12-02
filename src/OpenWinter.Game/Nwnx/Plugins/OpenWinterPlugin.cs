@@ -200,15 +200,34 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
-    /// SizeChange (push the creature, +1 or -1, then the seconds; pops 1 done, 2 it can't be (not a creature,
-    /// polymorphed, no such size), 3 the opposite change was on it and both ended).
+    /// SizeChange (push the creature, +1 or -1, the seconds, and optionally the caster and its caster level; pops 1 done,
+    /// 2 it can't be (not a creature, polymorphed, no such size), 3 the opposite change was on it and both ended).
     /// </summary>
     [NwnxFunc("OpenWinter", "SizeChange")]
     static void SizeChange(NwnxCall n)
     {
+        int level = 0;
+        uint caster = GameObject.InvalidId;
+        if (n.Args.Peek()?.Type == NwnxType.Int)                           // the caster and its level were pushed after the seconds
+        {
+            level = n.PopInt();
+            caster = n.PopObject()?.Id ?? GameObject.InvalidId;
+        }
         float seconds = n.PopFloat();
         int step = n.PopInt();
-        n.Push(n.PopObject<Creature>() is { } c ? ForkSizeChange.Change(n.World, c, step, seconds) : ForkSizeChange.NotApplicable);
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSizeChange.Change(n.World, c, step, seconds, caster, level) : ForkSizeChange.NotApplicable);
+    }
+
+    /// <summary>
+    /// Light (push the creature, bright feet, shadowy feet, colour 0xRRGGBB, source; pops 1 done, 2 not a creature): the
+    /// creature's own light from that source, replaced if set again, both feet 0 to take it away (<see cref="ForkLight"/>).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "Light")]
+    static void Light(NwnxCall n)
+    {
+        string source = n.PopString();
+        int rgb = n.PopInt(), shadowy = n.PopInt(), bright = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkLight.Set(n.World, c, bright, shadowy, rgb, source) : 2);
     }
 
     /// <summary>

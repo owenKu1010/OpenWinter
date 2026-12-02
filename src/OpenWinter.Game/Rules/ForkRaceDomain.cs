@@ -3,7 +3,8 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// A race's hold on a cleric's domains (fork_race_domain.2da: Race, Must, Only). Must is a domain one of the
 /// two picks has to be (an air genasi takes Air); Only lists, with ';' between, the domains both picks have to
-/// come from. A race may have several rows. Tabletop rules only, and only when the domains are picked.
+/// come from. A race may have several rows. Tabletop rules only, and only when the domains are picked. A character
+/// with a race laid over it counts as both (Races of the Dragon p.10; B2, 2026-12-02): the picks may answer either.
 /// </summary>
 public static class ForkRaceDomain
 {
@@ -34,6 +35,10 @@ public static class ForkRaceDomain
         if (only.Count > 0 && (!only.Contains(d1) || !only.Contains(d2))) return "Your race cannot take that domain.";
         return null;
     }
+
+    /// <summary>What is wrong with the creature's two picks, or null: its race's rows, or those of the race laid over it.</summary>
+    public static string? Error(World w, Objects.Creature c, int d1, int d2) =>
+        Error(w, c.Race, d1, d2) is { } wrong && !(ForkRaceOverlay.Of(c) is >= 0 and var over && Error(w, over, d1, d2) == null) ? wrong : null;
 
     /// <summary>
     /// The two domains a package fills in: its own (<paramref name="d1"/>, <paramref name="d2"/>) for a race with no say,

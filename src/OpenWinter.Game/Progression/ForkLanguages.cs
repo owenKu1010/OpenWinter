@@ -57,7 +57,7 @@ public static class ForkLanguages
 
     /// <summary>Speak Language is a class skill for the creature whatever its class (its race's ForkLangClassSkill).</summary>
     public static bool ClassSkill(World w, Creature c) =>
-        Tabletop(w) && w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkLangClassSkill", 0) != 0;
+        Tabletop(w) && w.Resources.TwoDA("racialtypes").GetInt(Rules.ForkRaceOverlay.TraitRace(c), "ForkLangClassSkill", 0) != 0;
 
     /// <summary>An existing character gets the languages its race has from birth; none is taken away.</summary>
     public static void GrantRaceAuto(World w, Creature c)

@@ -1146,6 +1146,7 @@ public sealed partial class GameServer : IWorldOutput
         if (World.System<Skills.SkillSystem>().AlwaysPerceives(viewer, t)) return false;
         // Until the viewer's first perception update in this area there is nothing to show yet.
         if (viewer.Society.PerceptionArea != viewer.Area.Id) return true;
+        if (Players.ForkSeesWith.Perceives(World, viewer, t) is (true, _) or (_, true)) return false;   // shared eyes (OW_SEES_WITH)
         return !viewer.Society.Seen.Contains(t.Id) && !viewer.Society.Heard.Contains(t.Id);
     }
 
@@ -1292,6 +1293,8 @@ public sealed partial class GameServer : IWorldOutput
                     MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
+                if (Rules.ForkLight.Of(c) is { } glow)
+                    (msg.Appearance.GlowBright, msg.Appearance.GlowShadowy, msg.Appearance.GlowRgb) = (glow.Bright, glow.Shadowy, glow.Rgb);
                 msg.WalkSpeed = c.WalkRate;
                 msg.RunSpeed = c.RunRate;
                 msg.Portrait = Portraits.Display(World, c);

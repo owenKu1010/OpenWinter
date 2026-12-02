@@ -53,7 +53,7 @@ public static class ForkWeapons
         var t = w.Resources.TwoDA("fork_stable");
         int best = 0;
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "Race", -1) == c.Race && !t.IsEmpty(i, "Race")
+            if (t.GetInt(i, "Race", -1) == Rules.ForkRaceOverlay.TraitRace(c) && !t.IsEmpty(i, "Race")
                 || t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) best = Math.Max(best, t.GetInt(i, "Bonus", 4));
         return best;
     }

@@ -53,6 +53,10 @@ public static partial class CreatureRules
     static int TraitInt(World w, Creature c, string column) =>
         ForkRaceGaps.Tabletop(w) ? w.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), column, 0) : 0;
 
+    /// <summary>A tabletop-only racialtypes.2da number of the creature's own race, whatever is laid over it (movement stays).</summary>
+    static int OwnRaceInt(World w, Creature c, string column) =>
+        ForkRaceGaps.Tabletop(w) ? w.Resources.TwoDA("racialtypes").GetInt(c.Race, column, 0) : 0;
+
     static int OwnInt(World w, Creature c, string local) => ForkRaceGaps.Tabletop(w) ? c.Locals.Ints.GetValueOrDefault(local) : 0;
 
     /// <summary>
@@ -107,7 +111,7 @@ public static partial class CreatureRules
         if (!ForkRaceGaps.Tabletop(w)) return "";
         if (c.Locals.Strings.TryGetValue(TypeLocal, out var own) && own.Length > 0) return own;
         if (ForkCreatureType.Name(w, c) is { Length: > 0 } changed) return changed;
-        return w.Resources.TwoDA("racialtypes").Get(ForkRaceOverlay.TraitRace(c), "ForkPnpType");
+        return w.Resources.TwoDA("racialtypes").Get(c.Race, "ForkPnpType");   // a race laid over keeps the type
     }
 
     /// <summary>The type a stock RACIAL_TYPE_* row stands for.</summary>
@@ -149,7 +153,7 @@ public static partial class CreatureRules
     }
 
     /// <summary>Climb speed in feet (the creature's own OW_CLIMB_SPEED, else its race's ForkPnpClimb); 0 for those that have none.</summary>
-    public static int ClimbSpeed(World w, Creature c) => Math.Max(OwnInt(w, c, ClimbSpeedLocal), TraitInt(w, c, "ForkPnpClimb")) is > 0 and var feet ? feet + ForkFeatGifts.Climb(w, c) : 0;
+    public static int ClimbSpeed(World w, Creature c) => Math.Max(OwnInt(w, c, ClimbSpeedLocal), OwnRaceInt(w, c, "ForkPnpClimb")) is > 0 and var feet ? feet + ForkFeatGifts.Climb(w, c) : 0;
 
     /// <summary>The creature goes where climbers go: a spider climber (OW_CLIMB), one with a climb speed, or (tabletop) a player climbing by the skill (<see cref="ForkClimb"/>).</summary>
     public static bool Climbs(World w, Creature c) => IsClimber(c) || !c.IsDead && ClimbSpeed(w, c) > 0 || ForkClimb.BySkill(w, c);

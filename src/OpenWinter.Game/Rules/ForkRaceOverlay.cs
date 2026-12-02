@@ -10,7 +10,11 @@ namespace OpenWinter.Game.Rules;
 /// racialtypes.2da row plus one; it goes into the character's file with its other locals and, unlike them, crosses to
 /// another module. Laid over: the race's feats (its own go, the row's come), the row's ability adjustments on top of
 /// its own, the row's favoured classes and kin beside its own, the row's extra skill points per level instead of its
-/// own, and the fork's racialtypes columns that <see cref="TraitRace"/> reads. Size, looks and speed stay.
+/// own, the row's automatic languages beside the ones it speaks, its subtypes beside its own, and every other racial
+/// column (<see cref="TraitRace"/>: senses, breath, water and thirst, cold and heat, Final Utterance, race spells and
+/// resistances in fork_magic, race class skills, a dwarf's armour not slowing it). Kept, as Races of the Dragon p.10
+/// has it (B2, 2026-12-02): size and reach, looks, land speed and the swim and climb speeds, languages already known,
+/// racial hit dice and level adjustment, type, favoured class (the row's is added).
 /// </summary>
 public static class ForkRaceOverlay
 {
@@ -61,6 +65,8 @@ public static class ForkRaceOverlay
         if (feats > 0 && levels > 0) c.Locals.Ints[FeatDebtLocal] = feats;
 
         c.Locals.Ints[Local] = race + 1;
+        if (ForkLanguages.RaceAuto(w, race) is not 0 and var langs)          // keeps what it speaks and learns the row's (Draconic)
+            c.Locals.Ints[ForkLanguages.Local] = c.Locals.Ints.GetValueOrDefault(ForkLanguages.Local) | langs;
         CreatureRules.SyncHitPoints(w, c);                       // Constitution may have changed
         return Done;
     }

@@ -58,7 +58,7 @@ public static partial class CreatureRules
             int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
             string local = t.Get(r, "Local");
             if (race < 0 && feat < 0 && local.Length == 0) continue;
-            if (race >= 0 && c.Race != race) continue;
+            if (race >= 0 && ForkRaceOverlay.TraitRace(c) != race) continue;
             if (feat >= 0 && !HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (local.Length > 0 && c.Locals.Ints.GetValueOrDefault(local) == 0) continue;
             yield return (t, r);

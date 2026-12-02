@@ -74,7 +74,9 @@ public static class ForkRaceGaps
     {
         if (subtype.Length == 0) return false;
         if (c.Locals.Strings.GetValueOrDefault(SubtypeLocal) is { Length: > 0 } own && Names(own, subtype)) return true;
-        if (Names(w.Resources.TwoDA("racialtypes").Get(ForkRaceOverlay.TraitRace(c), "ForkSubtype"), subtype)) return true;
+        var races = w.Resources.TwoDA("racialtypes");
+        // a race laid over keeps its own subtypes and adds the row's (the dragonborn's Dragonblood)
+        if (Names(races.Get(c.Race, "ForkSubtype"), subtype) || ForkRaceOverlay.Of(c) is >= 0 and var over && Names(races.Get(over, "ForkSubtype"), subtype)) return true;
         var t = w.Resources.TwoDA("fork_subtype");
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Appearance", -1) == c.AppearanceType && t.Get(r, "Subtype").Equals(subtype, StringComparison.OrdinalIgnoreCase))

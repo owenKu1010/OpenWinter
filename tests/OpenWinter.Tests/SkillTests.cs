@@ -1152,6 +1152,35 @@ public class SkillTests
     }
 
     [DataFact]
+    public void ACreaturesOwnLightCountsByItsFeetAtNight()
+    {
+        var f = FlatArea();
+        var watcher = f.Spawn("watcher", 10, 10, Commoner);
+        var sneak = f.Spawn("sneak", 13, 10, Hostile);                    // 3 m: about 10 feet
+        f.World.Clock.Hour = 22;
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, watcher, 0, 5, 0, "sigil");                  // a candle: shadowy 5 feet
+        Assert.Equal(5, ForkLight.Feet(watcher));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));         // the hider is past its edge
+        ForkLight.Set(f.World, watcher, 0, 10, 0, "sigil");                 // the same source: replaced, not added
+        Assert.Equal(new ForkLight.Glow(0, 10, 0xFFFFFF), ForkLight.Of(watcher));
+        Assert.Equal(0, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, watcher, 20, 40, 0xFF8000, "torch");         // the farther source counts
+        Assert.Equal(40, ForkLight.Feet(watcher));
+        ForkLight.Set(f.World, watcher, 0, 0, 0, "torch");
+        ForkLight.Set(f.World, watcher, 0, 0, 0, "sigil");                  // both feet 0: gone
+        Assert.Null(ForkLight.Of(watcher));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, sneak));
+        ForkLight.Set(f.World, sneak, 0, 5, 0x80FF80, "sigil");             // a lit hider
+        Assert.Equal(5, f.Skills.NightModifier(watcher, sneak));
+
+        var w = new MessageWriter(MessageType.Appearance);
+        new Appearance { GlowBright = 0, GlowShadowy = 5, GlowRgb = 0x80FF80 }.Write(w);
+        var back = Appearance.Read(new MessageReader(w.ToArray()));
+        Assert.Equal((0, 5, 0x80FF80), (back.GlowBright, back.GlowShadowy, back.GlowRgb));
+    }
+
+    [DataFact]
     public void DarkvisionSeesOnlyAsFarAsItsRangeAtNightAndClassicRulesHaveNoLimit()
     {
         var f = FlatArea();

@@ -122,7 +122,7 @@ public static partial class ProgressionRules
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
             if (!Valid(ch.Domain1) || !Valid(ch.Domain2)) plan.Errors.Add(new("domains", "Choose two domains."));
             else if (ch.Domain1 == ch.Domain2) plan.Errors.Add(new("domains", "Choose two different domains."));
-            else if (!ch.AnyDomains && Rules.ForkRaceDomain.Error(w, s.Race, ch.Domain1, ch.Domain2) is { } wrong) plan.Errors.Add(new("domains", wrong));
+            else if (!ch.AnyDomains && Rules.ForkRaceDomain.Error(w, s, ch.Domain1, ch.Domain2) is { } wrong) plan.Errors.Add(new("domains", wrong));
             cc.Domain1 = ch.Domain1;
             cc.Domain2 = ch.Domain2;
         }
@@ -434,6 +434,7 @@ public static partial class ProgressionRules
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
         };
         Array.Copy(c.Abilities, s.Abilities, 6);
+        if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };

@@ -27,12 +27,12 @@ public static partial class CreatureRules
     public static bool IsFlying(Creature c) => FlyHeight(c) > 0;
 
     /// <summary>Climbs or sinks the creature toward its flight height at 2 m/s; true when the height changed.</summary>
-    public static bool StepAltitude(Creature c, float dt)
+    public static bool StepAltitude(Creature c, float dt, World? world = null)
     {
         float want = FlyHeight(c);
         if (c.FlightAltitude == want) return false;
         float d = want - c.FlightAltitude;
-        float rate = ForkFlight.VerticalRate(c, d > 0) ?? ClimbRate;
+        float rate = ForkFlight.VerticalRate(c, d > 0, world) ?? ClimbRate;
         c.FlightAltitude = Math.Abs(d) <= rate * dt ? want : c.FlightAltitude + Math.Sign(d) * rate * dt;
         return true;
     }

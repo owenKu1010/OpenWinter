@@ -7,7 +7,10 @@ namespace OpenWinter.Game.Rules;
 /// A size category changed for a while (enlarge, reduce; OpenWinter.SizeChange). The creature holds two tagged magical
 /// effects (Strength and Dexterity, +2 and -2 one way or the other) and its size is one step off for as long as they
 /// last: dispelled, rested away or run out, the size goes back. What it wields changes size with it, so it is held
-/// as before and rolls the dice of the new size. The saved character keeps its own size.
+/// as before and rolls the dice of the new size. The saved character keeps its own size. The model is drawn twice as
+/// large a step up (enlarge person: height doubled; the user's choice by B2, 2026-12-02), half a step down. The effects
+/// carry the caster and its caster level, so dispel magic checks against the real caster's level (B2: a pixie's
+/// change size is a spell-like ability at its hit dice; the script passes them).
 /// </summary>
 public static class ForkSizeChange
 {
@@ -15,7 +18,7 @@ public static class ForkSizeChange
     public const int Done = 1, NotApplicable = 2, Countered = 3;
     public const int Smallest = 1, Largest = 5, Large = 4;
     /// <summary>How much larger the model is drawn a step up; a step down is its inverse.</summary>
-    public const float ScaleStep = 1.5f;
+    public const float ScaleStep = 2f;
 
     static bool Ours(Effect e) => e.Tag is LargerTag or SmallerTag;
 
@@ -28,7 +31,7 @@ public static class ForkSizeChange
     }
 
     /// <summary>Changes the size by a step (+1, -1) for the seconds. 1 done; 2 can't be (polymorphed, no such size); 3 the opposite change was on and both ended.</summary>
-    public static int Change(World w, Creature c, int step, float seconds, uint creator = GameObject.InvalidId)
+    public static int Change(World w, Creature c, int step, float seconds, uint creator = GameObject.InvalidId, int casterLevel = 0)
     {
         if (step is not (1 or -1) || seconds <= 0 || c.PolymorphForm != null) return NotApplicable;
         CreatureRules.EnsureInit(w, c);
@@ -47,7 +50,8 @@ public static class ForkSizeChange
         foreach (var (type, ability) in new[] { (NwRules.EffectAbilityIncrease, step > 0 ? NwRules.AbilityStr : NwRules.AbilityDex),
                                                 (NwRules.EffectAbilityDecrease, step > 0 ? NwRules.AbilityDex : NwRules.AbilityStr) })
         {
-            var e = new Effect { Type = type, SubType = k.Magical, Creator = creator == GameObject.InvalidId ? c.Id : creator, Tag = tag };
+            var e = new Effect { Type = type, SubType = k.Magical, Creator = creator == GameObject.InvalidId ? c.Id : creator, Tag = tag,
+                                CasterLevel = Math.Max(0, casterLevel) };
             e.Ints[0] = ability;
             e.Ints[1] = 2;
             effects.Apply(e, k.Temporary, c, seconds);

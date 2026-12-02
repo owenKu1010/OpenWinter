@@ -29,7 +29,7 @@ public static partial class CreatureRules
         if (c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision)) return NightSight.Dark;
         if (ForkSenses.Darkvision(world, c, 0) > 0) return NightSight.Dark;                 // a class's or a feat's (fork_darkvision)
         if (!HasFeat(world, c, FeatLowLightVision, ignoreUses: true)) return ForkSenses.LowLight(world, c) ? NightSight.LowLight : NightSight.None;
-        return ForkRacePnp.RaceInt(world, c.Race, "ForkLowLight", "ForkPnpLowLight") >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
+        return ForkRacePnp.RaceInt(world, ForkRaceOverlay.TraitRace(c), "ForkLowLight", "ForkPnpLowLight") >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
     }
 
     /// <summary>The feet from a ForkDarkvision value: "90", or "30;6=60;9=120" (30, 60 from 6 hit dice, 120 from 9).</summary>
@@ -57,7 +57,7 @@ public static partial class CreatureRules
         int feet = 0;
         if (feat)
         {
-            var spec = world.Resources.TwoDA("racialtypes").Get(c.Race, "ForkDarkvision");
+            var spec = world.Resources.TwoDA("racialtypes").Get(ForkRaceOverlay.TraitRace(c), "ForkDarkvision");
             feet = spec.Length > 0 ? DarkvisionFeet(spec, c.TotalLevel) : StandardDarkvisionFeet;
         }
         return ForkSenses.Darkvision(world, c, Math.Max(own, effect ? Math.Max(feet, StandardDarkvisionFeet) : feet) + ForkRaceFeats.Darkvision(world, c));
@@ -66,15 +66,15 @@ public static partial class CreatureRules
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
     public static int BlindsightFeet(World world, Creature c)
     {
-        int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
+        int feet = world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkBlindsight", 0);
         // Echolocation (ForkPnpBlindWater): under tabletop rules the race's own blindsight works only while the creature is in the water.
-        if (world.Pnp(PnpRule.Vision) && world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) feet = 0;
+        if (world.Pnp(PnpRule.Vision) && world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) feet = 0;
         return feet > 0 && !world.Pnp(PnpRule.Vision) ? int.MaxValue : Math.Max(Math.Max(feet, ForkRaceFeats.Blindsight(world, c)), ForkSenses.BlindsightFeet(world, c));
     }
 
     /// <summary>How many times as far a light the creature carries reaches: the race's ForkTorchLight (2 for a fire hobgoblin), 1 otherwise and under classic rules.</summary>
     public static int TorchLightScale(World world, Creature c) =>
-        world.Pnp(PnpRule.Vision) ? Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkTorchLight", 1)) : 1;
+        world.Pnp(PnpRule.Vision) ? Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkTorchLight", 1)) : 1;
 
     /// <summary>Whether the observer sees a creature this far away (meters) without any light: low-light sight always, darkvision within its range.</summary>
     public static bool SeesInTheDark(World world, Creature observer, float meters) => NightSightOf(world, observer) switch

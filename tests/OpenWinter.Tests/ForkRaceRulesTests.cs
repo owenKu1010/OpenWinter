@@ -52,7 +52,7 @@ public class ForkRaceRulesTests
         var plain = new Creature { Race = Plain };
         var other = ForkLanguages.ForNew(w, plain, -1)!;
         Assert.Empty(other.Own);
-        Assert.Equal(20, other.Choices.Count);                          // a row that says nothing: as before
+        Assert.Equal(19, other.Choices.Count);                          // a row that says nothing: all but the secret one
         Assert.False(ForkLanguages.ClassSkill(w, plain));
         Assert.Null(ForkLanguages.ForNew(Make(classic: true), c, -1));
     }

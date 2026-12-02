@@ -184,7 +184,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     public int SaveBonus(Creature c, bool cold)
     {
         int bonus = c.Locals.Ints.GetValueOrDefault(cold ? ColdSaveLocal : HeatSaveLocal)
-            + _world.Resources.TwoDA("racialtypes").GetInt(c.Race, cold ? "ForkPnpColdSave" : "ForkPnpHeatSave", 0);
+            + _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), cold ? "ForkPnpColdSave" : "ForkPnpHeatSave", 0);
         bool warm = Warm(c);
         bool armoured = c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && CreatureRules.ArmourItemAC(_world, worn) > 0;
         if (cold && warm) bonus += WarmBonus;

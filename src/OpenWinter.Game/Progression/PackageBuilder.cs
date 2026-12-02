@@ -48,7 +48,7 @@ public static class PackageBuilder
             ch.Ability = a >= 0 ? a : NwRules.AbilityStr;
         }
         var domains = w.Resources.TwoDA("domains");
-        if (plan.PickDomains && (ch.Domain1 < 0 || ch.Domain2 < 0 || ch.Domain1 == ch.Domain2 || Rules.ForkRaceDomain.Error(w, c.Race, ch.Domain1, ch.Domain2) != null))
+        if (plan.PickDomains && (ch.Domain1 < 0 || ch.Domain2 < 0 || ch.Domain1 == ch.Domain2 || Rules.ForkRaceDomain.Error(w, c, ch.Domain1, ch.Domain2) != null))
         {
             var valid = Enumerable.Range(0, domains.RowCount).Where(d => domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0).ToList();
             int d1 = packages.GetInt(pkg, "Domain1", -1), d2 = packages.GetInt(pkg, "Domain2", -1);
