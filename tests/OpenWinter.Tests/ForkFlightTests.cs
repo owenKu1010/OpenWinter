@@ -2,6 +2,7 @@ using System.Numerics;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Requests;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using Xunit;
@@ -345,6 +346,45 @@ public class ForkFlightTests
         rules.Prepare(first);
         rules.Prepare(second);
         Assert.Equal(2 * rules.Damage(second, false).Total, rules.Damage(first, false).Total);
+    }
+
+    [DataFact]
+    public void APlayerTakesOffAndLandsByTheFlyMode()
+    {
+        using var s = new Sky(ForkFlight.Good);
+        Assert.True(ForkFlight.HasMode(s.World, s.Pc));
+        Assert.True(AbilityRequests.SetMode(s.World, s.Pc, ForkFlight.Mode, true));
+        s.Pass(8);
+        Assert.Equal(ForkFlight.Flying, s.State);
+        Assert.True(ForkFlight.ModeOn(s.Pc));
+        Assert.True(AbilityRequests.SetMode(s.World, s.Pc, ForkFlight.Mode, false));
+        s.Pass(6);
+        Assert.Equal(0, s.State);
+        Assert.False(ForkFlight.ModeOn(s.Pc));
+        s.Set(ForkFlight.OwnedLocal, 1);                                          // a feat of its own takes off and lands
+        Assert.False(ForkFlight.HasMode(s.World, s.Pc));
+        Assert.False(AbilityRequests.SetMode(s.World, s.Pc, ForkFlight.Mode, true));
+        s.Set(ForkFlight.OwnedLocal, 0);
+        s.World.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;                       // classic: wings are only a look
+        Assert.False(ForkFlight.HasMode(s.World, s.Pc));
+    }
+
+    [DataFact]
+    public void AFlyModeAttackFromHighAboveIsADive()
+    {
+        using var s = new Sky(ForkFlight.Average);
+        var foe = s.World.Creatures.FromBlueprint("nw_goblina")!;
+        s.World.AddToArea(foe, s.Pc.Area!, s.Pc.Position + new Vector3(9, 0, 0), 0);
+        s.Set(ForkFlight.DiveAnyWeaponLocal, 1);
+        Assert.False(ForkFlight.DiveOnAttack(s.World, s.Pc, foe));               // on the ground
+        Assert.True(ForkFlight.SetMode(s.World, s.Pc, true));
+        s.Pass(0.25f);
+        s.Pc.FlightAltitude = 4.5f;
+        foe.Position = s.Pc.Position + new Vector3(9, 0, 0);
+        Assert.True(ForkFlight.DiveOnAttack(s.World, s.Pc, foe));
+        Assert.IsType<AttackAction>(Assert.Single(s.Pc.Actions));
+        foe.Position = s.Pc.Position + new Vector3(2, 0, 0);
+        Assert.False(ForkFlight.DiveOnAttack(s.World, s.Pc, foe));               // too close: an ordinary attack
     }
 
     [DataFact]

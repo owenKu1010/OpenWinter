@@ -169,6 +169,21 @@ public class ForkRaceSystemsTests
     }
 
     [DataFact]
+    public void TabletopRulesReadTheBooksLevelAdjustment()
+    {
+        // Fiend Folio p.138: a shyft is +3; PRC8's ecl.2da keeps +1 for classic play
+        var w = Make(classic: false, ("racialtypes", "Label ForkPnpLA\r\n0 Shyft 3\r\n1 Plain ****\r\n"), ("ecl", "LA\r\n0 1\r\n1 2\r\n"));
+        Assert.Equal((3, 2), (ForkLevelAdjustment.OfRace(w, 0), ForkLevelAdjustment.OfRace(w, 1)));
+        Assert.Equal("3", ForkLevelAdjustment.TwoDAOverride(w, "ECL", "LA", 0));       // what Get2DAString answers
+        Assert.Null(ForkLevelAdjustment.TwoDAOverride(w, "ecl", "LA", 1));
+        Assert.Null(ForkLevelAdjustment.TwoDAOverride(w, "ecl", "Label", 0));
+        Assert.Equal(3, ForkLevelAdjustment.Of(w, new Creature { Race = 0 }));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(1, ForkLevelAdjustment.OfRace(w, 0));
+        Assert.Null(ForkLevelAdjustment.TwoDAOverride(w, "ecl", "LA", 0));
+    }
+
+    [DataFact]
     public void AMonsterFliesByItsLocals()
     {
         // MM: a dragon flies 150 ft. (poor); fork_monster.2da (request 200) writes these locals when it enters the world
