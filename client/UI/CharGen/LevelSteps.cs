@@ -440,6 +440,11 @@ public sealed class LevelSteps
         ((MarginContainer)content.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         // 招式模式：把招式表里的条目全列出来（不可选的置灰）；否则用浮现法术候选。
         var maneuverMode = plan.ManeuverSlots + plan.StanceSlots > 0;
+        string stowKind = maneuverMode ? HiddenSpells.Maneuver : HiddenSpells.Spell;
+        var stowRow = Ui.HBox(8);
+        stowRow.AddChild(HiddenSpells.ToggleChip(stowKind, () => Changed?.Invoke()));
+        stowRow.AddChild(Ui.Text(UiLanguage.T("Hold Ctrl and click a spell (or maneuver) to hide it."), Ui.TextStyle.Caption, Palette.TextMuted));
+        box.AddChild(stowRow);
         // 架势集合：优先用服务端下发的全量条目（含已选），回退到 stanceSpells。
         var stanceSet = plan.ManeuverEntries.Count > 0
             ? plan.ManeuverEntries.Where(e => e.Stance).Select(e => e.Spell).ToHashSet()
@@ -456,7 +461,8 @@ public sealed class LevelSteps
             grid.AddThemeConstantOverride("h_separation", 8);
             grid.AddThemeConstantOverride("v_separation", 8);
             content.AddChild(grid);
-            foreach (var sp in options.OrderBy(Model.SpellName))
+            // One already picked stays in the list, or it couldn't be taken back.
+            foreach (var sp in options.Where(x => !HiddenSpells.LeftOut(stowKind, x) || ch.Spells.GetValueOrDefault(lvl)?.Contains(x) == true).OrderBy(Model.SpellName))
             {
                 bool on = ch.Spells.GetValueOrDefault(lvl)?.Contains(sp) == true;
                 bool isStance = stanceSet.Contains(sp);
@@ -468,6 +474,7 @@ public sealed class LevelSteps
                     ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
                 card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 card.Selected = on;
+                if (HiddenSpells.IsHidden(stowKind, sp)) card.Modulate = new Color(1f, 1f, 1f, 0.35f);
                 if (on) card.Trailing.AddChild(Chip.Create("Learnt", Palette.Accent, solid: true, fontSize: 10));
                 // 招式 / 架势各占各的名额；已满的那一类直接置灰不可选。
                 if (maneuverMode && !on)
@@ -481,7 +488,12 @@ public sealed class LevelSteps
                 }
                 int level = lvl, spell = sp;
                 card.MouseEntered += () => Describe?.Invoke("spell", spell);
-                if (!card.Disabled) card.Pressed += () => { Describe?.Invoke("spell", spell); Toggle((level, spell)); };
+                if (!card.Disabled) card.Pressed += () =>
+                {
+                    if (Input.IsKeyPressed(Key.Ctrl)) { HiddenSpells.Toggle(stowKind, spell); Changed?.Invoke(); return; }
+                    Describe?.Invoke("spell", spell);
+                    Toggle((level, spell));
+                };
                 grid.AddChild(card);
             }
         }
@@ -591,6 +603,19 @@ public sealed class LevelSteps
         return box;
     }
 
+    /// <summary>What a tabletop familiar gives its master, as the server read it from the module's table; null when nothing.</summary>
+    static string? AssociateBenefit(ChargenEntry e)
+    {
+        if (!e.Raw.TryGetProperty("benefit", out var b) || b.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
+        int amount = b.GetProperty("amount").GetInt32();
+        string kind = b.GetProperty("kind").GetString() ?? "";
+        if (kind == "hp") return UiLanguage.F("Master gains {0} hit points", amount);
+        string name = kind == "sv"
+            ? b.GetProperty("param").GetInt32() switch { 1 => UiLanguage.T("Fortitude"), 2 => UiLanguage.T("Reflex"), _ => UiLanguage.T("Will") }
+            : NwnText.Strip(b.GetProperty("name").GetString() ?? "");
+        return name.Length == 0 ? null : $"{name} +{amount}";
+    }
+
     /// <summary>
     /// A familiar or animal companion: the choices as cards on the left, a turnable 3D preview of the
     /// chosen creature (its level-1 blueprint) on the right, and its name.
@@ -624,13 +649,17 @@ public sealed class LevelSteps
         ((MarginContainer)grid.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         foreach (var e in table.Values.OrderBy(e => e.Name))
         {
-            var card = SelectCard.Create(e.Name, null, ChargenModel.Icon(Content, e.Icon), 28, pad: 10);
+            string? benefit = AssociateBenefit(e);
+            var card = SelectCard.Create(e.Name, benefit, ChargenModel.Icon(Content, e.Icon), 28, pad: 10);
             card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             card.Selected = e.Id == value;
             if (ChargenModel.AssociateLook(e) == null) card.Trailing.AddChild(Chip.Create("No model", Palette.TextMuted, fontSize: 10));
             var entry = e;
             card.Pressed += () => { set(entry.Id); Changed?.Invoke(); };
-            if (e.Description.Length > 0) card.Tooltip = () => Tip.Card(entry.Name, title, Tip.Trim(NwnText.Strip(entry.Description), 420), width: 320);
+            if (benefit != null || e.Description.Length > 0)
+                card.Tooltip = () => Tip.Card(entry.Name, title,
+                    e.Description.Length > 0 ? Tip.Trim(NwnText.Strip(entry.Description), 420)
+                        : UiLanguage.T("What the master gains while this familiar is around."), width: 320);
             grid.AddChild(card);
         }
 

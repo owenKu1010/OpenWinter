@@ -144,6 +144,8 @@ static class BuiltinRequests
     static void Respawn(Request r)
     {
         if (r.Player.Player is not { DeathPanelRespawn: true }) return;
+        // 接口 205: a soul held by Soul Bind can't come back; the panel stays up.
+        if (r.Player.IsDead && Rules.ForkSoulBind.IsBound(r.World, r.Player)) { Rules.ForkSoulBind.Refuse(r.World, r.Player, r.Player.Id); return; }
         Players.DeathPanel.Close(r.Player);
         // A raised player is nobody's target: clear any attack/pursuit still aimed at her before the module jumps
         // her to its respawn point (Swordflight Ch 1: monsters followed the respawned player to the temple).

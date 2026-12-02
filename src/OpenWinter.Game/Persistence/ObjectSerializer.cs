@@ -138,6 +138,11 @@ public static partial class ObjectSerializer
                 if (e.Has("Tag")) Str(e, "Tag", GffType.ExoString, p.Tag);
                 else if (!e.Has("CustomTag")) e.Fields.Add(new GffField("CustomTag", GffType.ExoString, p.Tag));
                 else Str(e, "CustomTag", GffType.ExoString, p.Tag);
+                Str(e, ItemProperty.BypassField, GffType.ExoString, p.Bypass);
+                // Which spell put it there (ForkItemSpells); absent when not known.
+                Sync(e, "OwSpell", GffType.Int, p.SpellId, -1);
+                Sync(e, "OwCasterLevel", GffType.Int, p.CasterLevel, 0);
+                if (p.CreatorName.Length > 0 || e.Has("OwCasterName")) Str(e, "OwCasterName", GffType.ExoString, p.CreatorName);
                 list.Add(e);
             }
             s.SetList("PropertiesList", list);
@@ -351,6 +356,9 @@ public static partial class ObjectSerializer
         Sync(s, "refbonus", GffType.Short, c.RefBonus, 0);
         Sync(s, "willbonus", GffType.Short, c.WillBonus, 0);
         Sync(s, "Age", GffType.Int, c.Age, 0);
+        Sync(s, "OW_AgePhys", GffType.Byte, c.AgePhysical, 0);
+        Sync(s, "OW_AgeMent", GffType.Byte, c.AgeMental, 0);
+        Sync(s, "OW_AgeVer", GffType.Byte, c.AgeRules, 0);
         Str(s, "Subrace", GffType.ExoString, c.Subrace);
         Str(s, "Deity", GffType.ExoString, c.Deity);
         Sync(s, "SoundSetFile", GffType.Word, Rules.EffectSystem.Polymorph(c)?.OldSoundSet ?? c.SoundSet, 0);

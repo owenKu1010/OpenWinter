@@ -29,6 +29,10 @@ public static partial class OpenWinterPlugin
         ["FlyManeuver"] = (w, c) => ForkFlight.HasWings(w, c) ? ForkFlight.Maneuver(w, c) : 0,
         ["FlyHover"] = (w, c) => ForkFlight.HasWings(w, c) && ForkFlight.CanHover(w, c) ? 1 : 0,
         ["LightFeet"] = (_, c) => ForkLight.Feet(c),
+        ["LevelAdjustment"] = ForkLevelAdjustment.Of,
+        ["FlyMode"] = (w, c) => ForkFlight.HasMode(w, c) ? ForkFlight.ModeOn(c) ? 2 : 1 : 0,
+        ["TempSpellLikeUses"] = (w, c) => ForkTempSpellLike.Count(w, c),
+        ["TempSpellLikeSeconds"] = (w, c) => (int)MathF.Ceiling(ForkTempSpellLike.Remaining(w, c)),
         ["NoHands"] = (w, c) => ForkNoHands.Has(w, c) ? 1 : 0,
         ["FlyHeight"] = (_, c) => (int)MathF.Round(CreatureRules.FlyHeight(c) * 10),
         ["Swimming"] = (w, c) => CreatureRules.IsSwimming(w, c) ? 1 : 0,
@@ -76,6 +80,7 @@ public static partial class OpenWinterPlugin
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
         ["Familiars"] = w => FamiliarTables.ForNew(w),
+        ["Aging"] = w => w.Pnp(PnpRule.Aging),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
     };
 

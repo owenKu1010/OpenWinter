@@ -224,6 +224,7 @@ public partial class Main : Node3D
             world.BuffInstant = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.BuffInstant;
             world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
+            world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             {
                 void Convenience(Preferences.GameSettings s)
@@ -236,6 +237,7 @@ public partial class Main : Node3D
                     _server.World.BuffInstant = Mods.Enabled(Mods.Convenience) && s.Convenience.BuffInstant;
                     _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
+                    _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                 }
                 Settings.Changed += Convenience;
@@ -463,6 +465,8 @@ public partial class Main : Node3D
         UI.Classic.Creation.ClassicCreation.Wire(hud, _session, select, chargen, _server != null);
         var levelUp = UI.CharGen.LevelUpWindow.Create(_session);
         hud.AddChild(levelUp);
+        // Spells an earlier version lost: the server offers them again once the player is in the game.
+        hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;

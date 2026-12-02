@@ -120,7 +120,12 @@ public sealed partial class SkillSystem
     public bool SearchCheck(Creature c, GameObject trapObject)
     {
         if (trapObject is not ITrappable { IsTrapped: true } t || !t.Trap.Detectable) return false;
-        int dc = t.TrapDetectDCValue;
+        return SearchCheck(c, t.TrapDetectDCValue);
+    }
+
+    /// <summary>The same Search roll against any detect DC (a trap's, a hidden area of effect's: 接口 142).</summary>
+    public bool SearchCheck(Creature c, int dc)
+    {
         if (dc > Rule("MAX_NON_ROGUE_DETECT_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0) return false;
         int bonus = Bonus(c, SkillIds.Search);
         if (!c.DetectMode && !HasFeat(c, SkillIds.FeatKeenSense) && !ForkSenses.AutoSearch(_world, c)) bonus /= 2;

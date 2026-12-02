@@ -929,6 +929,8 @@ public class ForkManeuversTests
             "2DA V2.0\r\n\r\n   Feat Spell Kind\r\n0  **** 3475 Grapple\r\n1  2804 **** ImprovedGrapple\r\n2  **** 3481 GrappleRelease\r\n3  **** 19470 GrapplePin\r\n4  **** 19471 GrappleMove\r\n5  **** 19472 GrappleAuto\r\n6  **** 20030 GrappleEscape\r\n"));
         source.Set(ResKey.Of("fork_grab", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
             "2DA V2.0\r\n\r\n   Feat HoldOnly SmallerBy Bonus Constrict ConstrictStr\r\n0  9100 1 1 0 **** ****\r\n1  9101 0 1 4 2d6 2\r\n"));
+        source.Set(ResKey.Of("fork_grapplemod", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Race Check Escape Resist Dice SmallDice DamageType\r\n0  9102 **** 0 0 0 1d6 1d4 ****\r\n"));
         s.W.Resources.AddFirst(source);
         s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 500;
         return s;
@@ -1119,6 +1121,40 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void ArmorSpikesHurtMoreInAGrappleAndAScriptsGrabConstrictsByItsRow()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        int Hurt()
+        {
+            s.Roll(20, 20, 1, 6, 6, 6, 6, 6, 6, 6, 6);                                     // every damage die its highest
+            int before = foe.CurrentHitPoints;
+            Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+            s.Combat.EndGrapple(s.Pc);
+            return before - foe.CurrentHitPoints;
+        }
+        int bare = Hurt();
+        s.Pc.Feats.Add(9102);                                                              // spikes: 1d6 piercing more
+        Assert.Equal(bare + 6, Hurt());
+        s.Pc.Size -= 1;                                                                    // a Small one's are 1d4
+        s.Pc.Feats.Remove(9102);
+        int small = Hurt();
+        s.Pc.Feats.Add(9102);
+        Assert.Equal(small + 4, Hurt());
+        s.Pc.Size += 1;
+        s.Pc.Feats.Remove(9102);
+
+        // A script's grapple after its own touch hit: the holder's fork_grab row comes with it, constriction and all.
+        foe.Size = s.Pc.Size - 1;
+        s.Pc.Feats.Add(ConstrictFeat);
+        s.Roll(20, 1, 3, 4);
+        int was = foe.CurrentHitPoints;
+        Assert.True(s.W.System<GrappleSystem>().Begin(s.Pc, foe));
+        Assert.True(foe.CurrentHitPoints <= was - 7);
+    }
+
+    [DataFact]
     public void AGrappleEndsWhenTheyComeApartAndALoadedGameKeepsNothingOfOne()
     {
         using var s = Grapples();
@@ -1129,5 +1165,209 @@ public class ForkManeuversTests
         s.Combat.GrappleStep();
         Assert.False(s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(foe));
         Assert.False(Marked(foe));
+    }
+
+    // ------------------------------------------------------------------ what race, feats and form add (fork_bodymod, fork_charge)
+
+    const int BuildFeat = 9200, TripperFeat = 9201, RhinoFeat = 9202, RecklessFeat = 9203, PounceFeat = 9204, LightPounceFeat = 9205, PairFeat = 9206, PowerfulFeat = 9207;
+    const int Lion = 97, Wolf = 181, Bear = 13, Chitine = 76;
+
+    static Scene Bodies()
+    {
+        var s = Strikes();
+        var source = new MemorySource("fork bodies");
+        source.Set(ResKey.Of("fork_bodymod", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Race Class Level Appearance Spell Local Moves Side Bonus Ability Size Each EachLocal\n"
+            + "0  9200 **** **** **** **** **** **** gbotd 0 **** **** 1\n"
+            + "1  9201 **** **** **** **** **** **** t 0 4 **** ****\n"
+            + "2  **** 76 **** **** **** **** **** d 2 4 **** ****\n"
+            + "3  **** **** **** **** **** **** Steady gbotd 2 **** **** ****\n"
+            + "4  **** **** **** **** **** **** **** g 0 9 **** ****\n"
+            + "5  9208 **** **** **** **** **** **** g 0 2 **** **** 2 Meld9208\n"));
+        source.Set(ResKey.Of("fork_charge", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group EachAttack EachFlat EachLocal\n"
+            + "0  9202 **** **** **** **** **** **** **** **** 2d6 3 **** **** **** **** horn\n"
+            + "1  9203 **** **** **** **** **** **** 2 2 **** **** **** **** **** **** ****\n"
+            + "2  9204 **** **** **** **** **** **** **** **** **** **** **** 1 **** **** ****\n"
+            + "3  9205 **** **** **** **** **** **** **** **** **** **** **** 1 3 **** ****\n"
+            + "4  9206 **** **** **** **** **** **** **** **** **** **** **** 2 **** **** ****\n"
+            + "5  9207 **** **** **** **** **** **** **** **** **** **** 1 **** **** **** ****\n"
+            + "6  **** **** **** **** 97 **** **** **** **** **** **** **** 1 **** 1 ****\n"
+            + "7  9202 **** **** **** **** **** **** **** **** 2d6 3 **** **** **** **** horn\n"
+            + "8  9209 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** 1 1 Feat9209\n"));
+        source.Set(ResKey.Of("fork_grab", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Race Class Level Appearance HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip\n"
+            + "0  **** **** **** **** 13 0 1 0 **** **** ****\n1  **** **** **** **** 181 **** **** **** **** **** 1\n"));
+        source.Set(ResKey.Of("fork_stable", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Race Feat Appearance Bonus Overrun\n0  **** 9001 **** 4 0\n1  **** **** 97 4 1\n"));
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Spell Kind\n0  **** 3475 Grapple\n1  **** 3480 Charge\n"));
+        s.W.Resources.AddFirst(source);
+        return s;
+    }
+
+    [DataFact]
+    public void RaceFeatsAndLocalsAddToTheOpposedChecksAndPowerfulBuildCountsASizeLarger()
+    {
+        using var s = Bodies();
+        var foe = s.Foe(1.2f, 0);
+        int trip = s.Combat.BodyCheck(s.Pc, defending: false), held = s.Combat.BodyCheck(s.Pc, defending: true), grapple = s.Combat.GrappleBonus(s.Pc);
+        Assert.Equal(0, ForkBodyMods.Bonus(s.W, s.Pc, ForkBodyMods.Grapple, false));       // a row that names nobody fits nobody
+
+        s.Pc.Feats.Add(TripperFeat);
+        Assert.Equal(trip + 4, s.Combat.BodyCheck(s.Pc, defending: false));
+        Assert.Equal(held + 4, s.Combat.BodyCheck(s.Pc, defending: true));
+        Assert.Equal(trip, s.Combat.BodyCheck(s.Pc, defending: false, move: ForkBodyMods.BullRush));
+        s.Pc.Feats.Remove(TripperFeat);
+
+        s.Pc.Locals.Ints["Steady"] = 8;                                                    // the local's own value, resisting only
+        Assert.Equal(held + 8, s.Combat.BodyCheck(s.Pc, defending: true));
+        Assert.Equal(trip, s.Combat.BodyCheck(s.Pc, defending: false));
+        Assert.Equal(grapple + 8, s.Combat.GrappleBonus(s.Pc, resisting: true));
+        Assert.Equal(grapple, s.Combat.GrappleBonus(s.Pc));
+        s.Pc.Locals.Ints.Remove("Steady");
+
+        s.Pc.Feats.Add(9208);                                                              // a soulmeld: +2, and 2 more for each point of essentia in it
+        Assert.Equal(grapple + 2, s.Combat.GrappleBonus(s.Pc));
+        s.Pc.Locals.Ints["Meld9208"] = 3;
+        Assert.Equal(grapple + 8, s.Combat.GrappleBonus(s.Pc));
+        s.Pc.Feats.Remove(9208); s.Pc.Locals.Ints.Remove("Meld9208");
+        s.Pc.Feats.Add(9209);                                                              // an essentia feat: nothing with nothing in it
+        ForkBodyMods.Charge Rush() => ForkBodyMods.ChargeOf(s.W, s.Pc, foe, false, false, false, false);
+        Assert.Equal((0, 0), (Rush().Attack, Rush().Flat));
+        s.Pc.Locals.Ints["Feat9209"] = 2;
+        Assert.Equal((2, 2), (Rush().Attack, Rush().Flat));
+        s.Pc.Feats.Remove(9209); s.Pc.Locals.Ints.Remove("Feat9209");
+
+        Assert.Equal(0, ForkBodyMods.Bonus(s.W, foe, ForkBodyMods.Disarm, true));
+        foe.Race = Chitine;
+        Assert.Equal(4, ForkBodyMods.Bonus(s.W, foe, ForkBodyMods.Disarm, true));
+        Assert.Equal(0, ForkBodyMods.Bonus(s.W, foe, ForkBodyMods.Disarm, false));
+
+        s.Pc.Feats.Add(BuildFeat);
+        Assert.Equal(s.Pc.Size + 1, s.Combat.ManeuverSize(s.Pc, ForkBodyMods.Trip));
+        Assert.Equal(trip + 4, s.Combat.BodyCheck(s.Pc, defending: false));
+        Assert.Equal(grapple + 4, s.Combat.GrappleBonus(s.Pc));
+        foe.Size = s.Pc.Size + 2;                                                          // two sizes larger: within reach of the powerful build alone
+        Assert.Null(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.Trip, foe));
+        s.Pc.Feats.Remove(BuildFeat);
+        Assert.NotNull(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.Trip, foe));
+    }
+
+    [DataFact]
+    public void AChargeTakesItsDiceItsBonusAndItsPounceFromTheTable()
+    {
+        using var s = Bodies();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 5000;
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var plain = s.Combat.ChargeOf(s.Pc, foe);
+        Assert.True(plain.Attack == 0 && plain.Armor == 0 && plain.Dice.Count == 0 && plain.Pounce == 0 && !plain.Npc);
+
+        int used = 0;
+        int Hit() { int before = foe.CurrentHitPoints; var dice = new ScriptedDice(1, new[] { 18 }.Concat(Enumerable.Repeat(1, 80)).ToArray()); s.Combat.Dice = dice; foe.InCombat = false; s.Combat.ChargeAttack(s.Pc, foe); used = 81 - dice.Remaining; return before - foe.CurrentHitPoints; }
+        int dealt = Hit();
+        Assert.True(dealt > 0);
+        s.Pc.Feats.Add(RhinoFeat);                                                         // 2d6 + 3, once: the second row is the same group
+        var horn = s.Combat.ChargeOf(s.Pc, foe);
+        Assert.True(horn.Dice.Count == 1 && horn.Dice[0] == (2, 6) && horn.Flat == 3);
+        int plainUsed = used, hornDealt = Hit();
+        Assert.True(hornDealt == dealt + 5, $"dealt {dealt} used {plainUsed}; horn {hornDealt} used {used}");
+        s.Pc.Feats.Remove(RhinoFeat);
+
+        s.Pc.Feats.Add(RecklessFeat);
+        var reckless = s.Combat.ChargeOf(s.Pc, foe);
+        Assert.True(reckless.Attack == 2 && reckless.Armor == 2);
+        s.Fight(s.Pc, foe);                                                                // not flat-footed: the penalty is a dodge one
+        int armor = s.Armor(foe, s.Pc);
+        s.Combat.BeginCharge(s.Pc, foe);
+        var slow = s.Pc.Effects.Where(e => e.Type == NwRules.EffectAcDecrease).ToList();
+        Assert.True(slow.Count == 1 && slow[0].Ints[0] == 4 && armor - 4 == s.Armor(foe, s.Pc), $"effects {slow.Count} amount {(slow.Count > 0 ? slow[0].Ints[0] : -1)} armor {armor} now {s.Armor(foe, s.Pc)}");
+        s.Pc.Effects.Clear();
+        s.Pc.Feats.Remove(RecklessFeat);
+
+        s.Pc.Feats.Add(PowerfulFeat);                                                      // Medium: 1d8; a size up, 2d6
+        Assert.Equal((1, 8), s.Combat.ChargeOf(s.Pc, foe).Dice[0]);
+        s.Pc.Size++;
+        Assert.Equal((2, 6), s.Combat.ChargeOf(s.Pc, foe).Dice[0]);
+        s.Pc.Size -= 2;
+        Assert.Empty(s.Combat.ChargeOf(s.Pc, foe).Dice);
+        s.Pc.Size++;
+        s.Pc.Feats.Remove(PowerfulFeat);
+
+        // A pounce: every attack of the round. All of them miss on a 1, one die each.
+        int Swings() { var dice = new ScriptedDice(1, Enumerable.Repeat(1, 40).ToArray()); s.Combat.Dice = dice; s.Combat.ChargeAttack(s.Pc, foe); return 40 - dice.Remaining; }
+        int one = Swings();
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(Dagger));
+        Assert.Equal(one, Swings());                                                       // a charge is one attack, whatever the hands hold
+        s.Pc.Feats.Add(LightPounceFeat);                                                   // needs a light weapon and nothing in the other hand
+        Assert.Equal(0, s.Combat.ChargeOf(s.Pc, foe).Pounce);
+        s.Pc.Feats.Add(PairFeat);
+        Assert.Equal(2, s.Combat.ChargeOf(s.Pc, foe).Pounce);
+        Assert.Equal(2 * one, Swings());
+        s.Pc.Feats.Add(PounceFeat);                                                        // the full attack is the better of the two
+        Assert.Equal(1, s.Combat.ChargeOf(s.Pc, foe).Pounce);
+        Assert.True(Swings() >= 2 * one);
+    }
+
+    [DataFact]
+    public void TheLionOpensWithAChargeTheWolfTripsWithItsBiteAndTheBearGrabs()
+    {
+        using var s = Bodies();
+        var lion = s.Foe(8f, 0);
+        lion.AppearanceType = Lion;
+        Assert.True(s.Combat.ChargeOf(lion, s.Pc).Npc);
+        Assert.Null(s.Combat.ManeuverRefusal(lion, ForkManeuvers.Kind.Charge, s.Pc));
+        Assert.True(s.Combat.NpcCharges(lion, s.Pc));
+        Assert.False(s.Combat.NpcCharges(s.Pc, lion));                                     // nobody charges for the player
+        Assert.Equal(4, ForkWeapons.Stability(s.W, lion));                                 // four legs
+        Assert.Equal(4, ForkWeapons.Stability(s.W, lion, overrun: true));
+        s.Classic();
+        Assert.False(s.Combat.NpcCharges(lion, s.Pc));
+        s.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        lion.AppearanceType = 0;
+        Assert.False(s.Combat.NpcCharges(lion, s.Pc));
+
+        var wolf = s.Unaware = s.Foe(1.2f, 0);
+        wolf.AppearanceType = Wolf;
+        s.Roll(1, 20);                                                                     // the trip fails, and nothing comes back
+        Assert.False(s.Combat.ImprovedGrab(wolf, s.Pc, null));
+        Assert.False(Down(s.Pc) || Down(wolf) || s.Combat.InGrapple(wolf));
+        s.Roll(20, 1);
+        Assert.False(s.Combat.ImprovedGrab(wolf, s.Pc, null));
+        Assert.True(Down(s.Pc));
+        s.Pc.Effects.Clear();
+
+        wolf.AppearanceType = Bear;
+        wolf.Size = s.Pc.Size + 1;
+        s.Roll(20, 1);
+        Assert.True(s.Combat.ImprovedGrab(wolf, s.Pc, null));
+        Assert.True(s.Combat.InGrapple(s.Pc));
+    }
+
+    [DataFact]
+    public void TheManeuversAreAPartOfTheTabletopRulesThatCanBeLeftOutAndTheGrappleGoesByItsOwn()
+    {
+        using var s = Grapples();
+        var foe = s.Foe(1.2f, 0);
+        int off = 1 << (int)PnpRule.Maneuvers;
+        Assert.True(ForkManeuvers.On(s.W) && ForkManeuvers.Replaces(s.W) && s.Combat.GrappleReplaced);            // on
+        ForkManeuvers.BeginTotalDefense(s.W, s.Pc);
+        Assert.True(ForkManeuvers.Defending(s.W, s.Pc));
+
+        s.W.PnpOffChoice = off;                                                                                   // off: as without them
+        Assert.False(ForkManeuvers.On(s.W) || ForkManeuvers.Replaces(s.W));
+        Assert.False(ForkManeuvers.Defending(s.W, s.Pc));
+        Assert.False(s.Combat.NpcCharges(foe, s.Pc));
+        Assert.True(s.Combat.GrappleReplaced);                                                                    // the grapple has its own
+        Assert.True(ForkManeuvers.Played(s.W, ForkManeuvers.Kind.Grapple) && !ForkManeuvers.Played(s.W, ForkManeuvers.Kind.Trip));
+        s.W.PnpOffChoice = 1 << (int)PnpRule.Grapple;
+        Assert.True(ForkManeuvers.On(s.W));
+        Assert.False(s.Combat.GrappleReplaced || ForkManeuvers.Played(s.W, ForkManeuvers.Kind.Grapple));
+        s.W.PnpOffChoice = 0;
+        Assert.True(ForkManeuvers.Defending(s.W, s.Pc) && s.Combat.GrappleReplaced);
+
+        s.Classic();                                                                                              // classic: neither
+        Assert.False(ForkManeuvers.On(s.W) || s.Combat.GrappleReplaced || ForkManeuvers.Defending(s.W, s.Pc));
     }
 }

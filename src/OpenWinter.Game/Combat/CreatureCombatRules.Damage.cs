@@ -54,11 +54,14 @@ public sealed partial class CreatureCombatRules
                 if (p.Type == CombatK.IpMassiveCriticals) d.Add(baseType, RollDamageCost(a.Dice, p.CostTableValue));
             if (HasWeaponFeat(c, s, WeaponFeat.OverwhelmingCritical)) d.Add(baseType, a.Dice.Roll(Math.Max(1, mult - 1), 6));
         }
+        ForkPsiSenses.AddStrike(a, d, critical, critical ? Critical(a).Multiplier : 1);   // 接口 175: an energized natural weapon
         if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, a.Target))
             d.Add(baseType, a.Dice.Roll(RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DICE", 2), RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DIE", 6)));
         if (DirtyFightingActive(c)) d.Add(baseType, a.Dice.Roll(1, RI("DIRTY_FIGHTING_BONUS_DICE", 4)));
         SneakAttack(a, d, baseType);
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
+        if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
+        if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
@@ -75,6 +78,7 @@ public sealed partial class CreatureCombatRules
         if (d.Total <= 0) { d.ByType.Clear(); d.ByType[baseType] = 1; }
         foreach (var k in d.Unresisted.Keys.ToList()) d.Unresisted[k] = Math.Min(d.Unresisted[k], d.ByType.GetValueOrDefault(k));
         d.Power = DamagePower(a, s);
+        d.Traits = ForkReduction.Traits(_w, this, a, s);
         return d;
     }
 

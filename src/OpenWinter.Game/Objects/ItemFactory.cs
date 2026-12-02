@@ -76,8 +76,12 @@ public sealed class ItemFactory
                 UsesPerDay = (int)p.GetInt("UsesPerDay", Inventory.InventorySystem.MaxUsesPerDay((int)p.GetInt("CostTable"), (int)p.GetInt("CostValue")) is var max and > 0 ? max : 255),
                 Useable = p.GetInt("Useable", 1) != 0,
                 Tag = p.Has("Tag") ? p.GetString("Tag") : p.GetString("CustomTag"),
+                Bypass = p.GetString(Scripting.ItemProperty.BypassField),
                 DurationType = 2, // permanent
                 OnItem = true,
+                SpellId = (int)p.GetInt("OwSpell", -1),
+                CasterLevel = (int)p.GetInt("OwCasterLevel"),
+                CreatorName = p.GetString("OwCasterName"),
             });
         // An item without properties has nothing to identify.
         if (item.Properties.Count == 0) item.Identified = true;

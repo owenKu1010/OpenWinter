@@ -104,6 +104,7 @@ public static class NativeSaveGame
             BuffInstant = current.BuffInstant,
             NeutralClericsInflict = current.NeutralClericsInflict,
             PnpOffChoice = current.PnpOffChoice,
+            PnpOff2Choice = current.PnpOff2Choice,
             CharGenRoll = current.CharGenRoll,
         };
         var oldPersistence = current.System<PersistenceSystem>();
@@ -167,6 +168,13 @@ public static class NativeSaveGame
 
         // ---- object state: effects, actions, transitions, then every object reference in variables
         foreach (var (o, s) in structs) ObjectStateGff.Read(world, o, s, warnings, Map);
+        // Areas of effect placed at a location came back with their saved creator's id (AreaLoader).
+        foreach (var (o, _) in structs)
+            if (o is AreaOfEffect placed && placed.PlacedBy is { } pe)
+            {
+                pe.Creator = Map(pe.Creator);
+                placed.Creator = world.Get(pe.Creator) is Module ? GameObject.InvalidId : pe.Creator;
+            }
         // The original's save keeps no dead flag: a corpse is a creature at -11 hit points or fewer (death leaves every
         // creature there; a dying player is at -1 to -10). The Prelude's m0q1d goblins, killed by their own spawn
         // script and kept with SetIsDestroyable(FALSE), are saved at -11 and must load as the corpses they are.

@@ -41,6 +41,8 @@ public sealed partial class CastSpellAction : GameAction
     public bool FromPlayer;
     /// <summary>One of the polymorphed player's form abilities (polymorph.2da SPELL1-3) from the radial: no slot.</summary>
     public bool FormAbility;
+    /// <summary>Targets the caster picked beyond the first (<see cref="Rules.ForkCastTargets"/>); null: none named.</summary>
+    public List<uint>? ExtraTargets;
     /// <summary>Caster level for slotless casts (feat spells), or -1 to work it out.</summary>
     public int CasterLevel = -1;
     /// <summary>Item whose cast-spell property is being used (ActionUseItemOnObject/AtLocation).</summary>
@@ -147,8 +149,9 @@ public sealed partial class CastSpellAction : GameAction
                     continue;
                 }
                 case Phase.Conjure:
-                    if (!Concentrating(world, owner) && InterruptedEvent(world, owner)) return Interrupt(world, owner, "concentration");
+                    if (!Concentrating(world, owner) && InterruptedEvent(world, owner)) return Interrupt(world, owner, LongLeft > 0 ? "long casting" : "concentration");
                     if (_timer > 0) return ActionStatus.InProgress;
+                    if (LongCastWaits(world, owner, dt)) return ActionStatus.InProgress;
                     if (!StartCast(world, owner)) return End(world, owner, ActionStatus.Failed);
                     _phase = Phase.Cast;
                     continue;
@@ -242,6 +245,12 @@ public sealed partial class CastSpellAction : GameAction
             world.System<SpellSystem>().Notify("potion-ready", owner, new { active = false });
         }
         owner.Locals.Objects.Remove(AttemptedTargetLocal);
+        if (LongLeft > 0)
+        {
+            LongLeft = 0;
+            Rules.ForkCastTimes.Note(owner, Spell, 0);
+            if (status == ActionStatus.Failed && owner is Creature { IsPC: true } pc) world.Output?.SendMessage(pc, "Your long casting is broken off: the spell is lost.");
+        }
         return status;
     }
 
@@ -306,6 +315,7 @@ public sealed partial class CastSpellAction : GameAction
             var k = EffectConstants.Of(world);
             if (!IsPower && SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent) && EffectQueries.Has(cc, k["EFFECT_TYPE_SILENCE"]))
                 return Feedback(world, owner, "You cannot cast spells while silenced.");
+            if (!IsPower && !IsItem && Rules.NullField.Magic(world, cc)) return Feedback(world, owner, "Magic does not work here.");
             // A polymorphed NPC still casts the spells it has, and doesn't use them up (parity suite
             // fx_poly_abilities: bear102); a player was refused above.
             if (EffectQueries.Has(cc, k["EFFECT_TYPE_POLYMORPH"]))
@@ -314,6 +324,9 @@ public sealed partial class CastSpellAction : GameAction
                 _polymorphFree = true;
             }
         }
+        // 接口 156: a calmed creature casts no hostile spell.
+        if (Spell >= 0 && Rules.ForkConditions.Pacified(owner) && SpellTable.Hostile(world, Spell))
+            return Feedback(world, owner, "你心神安定，不能施放敌对法术。");
         if (!Fake && owner is Creature shut && Combat.ForkEncase.Encased(shut)
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
@@ -338,9 +351,18 @@ public sealed partial class CastSpellAction : GameAction
 
     ActionStatus Approach(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature || Instant || Target == owner.Id) return ActionStatus.Done;
+        if (owner is not Creature || Target == owner.Id) return ActionStatus.Done;
         var point = AimPoint(world);
-        float range = SpellTable.Range(world, Spell) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
+        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
+        // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
+        if (!_emitterAsked && !Fake && !IsItem)
+        {
+            _emitterAsked = true;
+            var (emitter, refusal) = Rules.ForkSpellEmitter.Begin(world, owner, Spell, TargetObject(world), point, range);
+            if (refusal != null) { Feedback(world, owner, refusal); return ActionStatus.Failed; }
+            _emitter = emitter?.Id ?? GameObject.InvalidId;
+        }
+        if (Instant || _emitter != GameObject.InvalidId) return ActionStatus.Done;
         float dist = Vector2.Distance(new(owner.Position.X, owner.Position.Y), new(point.X, point.Y));
         var t = TargetObject(world);
         // A creature is cast at from the spell's range plus both creatures' CREPERSPACE, less 0.2 m (parity suite
@@ -378,6 +400,40 @@ public sealed partial class CastSpellAction : GameAction
     }
 
     double? _blockedSince;
+    bool _emitterAsked;
+
+    /// <summary>Seconds of a long casting (Rules.ForkCastTimes) still to go; 0 outside one.</summary>
+    public float LongLeft;
+    bool _longAsked;
+
+    /// <summary>The conjuring is over: a spell with a long casting time keeps its caster at it. True while it lasts.</summary>
+    bool LongCastWaits(World world, GameObject owner, float dt)
+    {
+        if (!_longAsked)
+        {
+            _longAsked = true;
+            if (Fake || Instant || IsItem || owner is not Creature) return false;
+            LongLeft = Rules.ForkCastTimes.Begin(world, owner, Spell, FeatId, _conjureSeconds + _castSeconds);
+            if (LongLeft <= 0) return false;
+            // The spell is committed from here: breaking off loses it.
+            if (StaticRefuses(world, owner)) { LongLeft = 0; return false; }   // StartCast loses it, unspent
+            Spend(world, owner);
+            if (Rules.ForkCastTimes.Auto(world, owner)) Rules.ForkCastTimes.Skip(world, owner);
+            return true;
+        }
+        if (LongLeft <= 0) return false;
+        LongLeft -= dt;
+        if (LongLeft > 0)
+        {
+            Rules.ForkCastTimes.Note(owner, Spell, LongLeft);
+            return true;
+        }
+        LongLeft = 0;
+        Rules.ForkCastTimes.Note(owner, Spell, 0);
+        return false;
+    }
+    /// <summary>The creature or object this cast comes out of instead of its caster (Rules.ForkSpellEmitter).</summary>
+    uint _emitter = GameObject.InvalidId;
 
     // Native turn_queue measures Turn Undead alongside ordinary spell cadence.
     // Do not infer timing for every spell-like feat from this one control.
@@ -416,7 +472,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         float authored = SpellTable.ConjureSeconds(world, Spell);
         // Tabletop rules: the spell goes off at the end of the round (half a second of release follows the conjuring).
-        if (FullRoundSpontaneous(world)) return Math.Max(authored, Combat.CombatSystem.RoundSeconds - 0.5f);
+        if (FullRoundSpontaneous(world, owner)) return Math.Max(authored, Combat.CombatSystem.RoundSeconds - 0.5f);
         // The stock rule's "minimum" name is misleading: measured 0/200/1500/4000ms
         // controls cap Quicken at 500ms and preserve authored times below the cap.
         if ((meta & NwRules.MetaQuicken) != 0)
@@ -437,6 +493,8 @@ public sealed partial class CastSpellAction : GameAction
         {
             stealthy.DetectAlert = true;
             world.System<Skills.SkillSystem>().BreakStealth(stealthy);
+            // A singer can't cast a spell and keep singing (PHB p.29).
+            if (_slot is { Kind: not SlotKind.Ability } && FeatId < 0) Rules.ForkSongs.Casting(world, stealthy);
         }
         var target = TargetObject(world);
         Face(world, owner, AimPoint(world));
@@ -456,6 +514,9 @@ public sealed partial class CastSpellAction : GameAction
         }
         int word = _slot is { Kind: not SlotKind.Ability } && FeatId < 0 && !IsItem && owner is Creature wc ? Rules.ForkRaceWords.TakeMeta(world, wc, Spell, meta | held) : 0;   // Naenhoon
         meta |= word;
+        // An enhanced plane's free metamagic (G8 planes): scripts see it, as a slot's own; quicken still once a round.
+        if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
+            meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && _slot != null && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
@@ -485,6 +546,7 @@ public sealed partial class CastSpellAction : GameAction
             CastItem = IsItem ? ItemId : GameObject.InvalidId,
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,
+            ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
         };
 
         _timedSpell = UsesCadence(owner);
@@ -505,7 +567,7 @@ public sealed partial class CastSpellAction : GameAction
         if (_timedSpell)
         {
             var c = (Creature)owner;
-            bool fast = !FullRoundSpontaneous(world) && ((meta & NwRules.MetaQuicken) != 0 || CreatureRules.IsHasted(c));
+            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || CreatureRules.IsHasted(c));
             float length = fast ? Ruleset.Float(world, "FAST_SPELLCAST_ROUND", 3000) / 1000f : Combat.CombatSystem.RoundSeconds;
             // A cast longer than its round stretches the round to its end (nwserver queue_cadence: ConjTime 1500 +
             // CastTime 5000 ends its rounds 7 s apart, and the next cast starts then).
@@ -624,7 +686,34 @@ public sealed partial class CastSpellAction : GameAction
             return Lose(world, owner, "failure");
         if (!Fake && owner is Creature deaf && DeafFailure(world, deaf))
             return Lose(world, owner, "deaf");
+        // The plane's magic traits (G8 planes): dead, limited, impeded and wild magic.
+        var aimedAt = (_info?.Target, _info?.TargetLocation);
+        var planar = !Fake && FeatId < 0 && _info != null && owner is Creature pc
+            ? world.System<Rules.ForkPlaneSystem>().Magic.Check(pc, _info, IsItem) : Rules.ForkPlaneMagic.Outcome.Go;
+        if (planar == Rules.ForkPlaneMagic.Outcome.Lost) return Lose(world, owner, "failure");
+        if (planar == Rules.ForkPlaneMagic.Outcome.Kept) return Lose(world, owner, "failure", spend: false);
+        if (_info != null && aimedAt != (_info.Target, _info.TargetLocation)) (Target, TargetLocation) = (_info.Target, _info.TargetLocation);
+        // An aura near the caster that disturbs casting (Rules.ForkInterference; PnP only).
+        if (!Fake && !IsItem && owner is Creature disturbed && Rules.ForkInterference.Check(world, disturbed, Rules.ForkInterference.KindSpell, Spell, _info?.SpellLevel ?? 0))
+            return Lose(world, owner, "interfered");
+        // A psionic static field's surcharge (Rules.ForkPsiSenses.PayStatic; PnP only): unpaid, nothing is spent.
+        if (StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
+        // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
+        if (!Fake && !IsItem && owner is Creature pre && _info != null
+            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "celestial" or "abstinence"));
+        if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
+        {
+            Rules.ForkPreCast.Pay(world, payer, Spell);
+            _info.PreCastDone = true;
+        }
         Spend(world, owner);
+        if (planar == Rules.ForkPlaneMagic.Outcome.Free)
+        {
+            Refund(world, owner);
+            _spent = true;   // nothing more to spend for this cast
+            DecrementCharges = false;
+        }
 
         var row = SpellTable.Table(world);
         int anim = SpellTable.CastAnimation(row.Get(Spell, "CastAnim"));
@@ -658,11 +747,12 @@ public sealed partial class CastSpellAction : GameAction
         string path = SpellTable.ProjectilePath(row.Get(Spell, "ProjType"), pathOverride >= 0 ? pathOverride : ProjectilePathType);
         if (SpellTable.HasProjectile(world, Spell) && (Target != owner.Id || path == "highballistic"))
         {
-            float dist = Vector3.Distance(owner.Position, aim);
+            var start = world.Get(_emitter)?.Position ?? owner.Position;
+            float dist = Vector3.Distance(start, aim);
             _flight = SpellTable.ProjectileFlightTime(dist, path);
             world.System<SpellSystem>().Notify("spell-projectile", owner, new
             {
-                spell = Spell, presentation = _presentationId, target = Target, from = SpellSystem.Vec(owner.Position), to = SpellSystem.Vec(aim),
+                spell = Spell, presentation = _presentationId, target = Target, from = SpellSystem.Vec(start), to = SpellSystem.Vec(aim),
                 model = row.Get(Spell, "ProjModel"), path,
                 showModel = row.GetInt(Spell, "HasProjectile", 0) != 0,
                 spawnPoint = row.Get(Spell, "ProjSpwnPoint"), sound = row.Get(Spell, "ProjSound"), orientation = row.Get(Spell, "ProjOrientation"),
@@ -712,7 +802,23 @@ public sealed partial class CastSpellAction : GameAction
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
             if (IsPower) info.PowerPoints = _slot!.Points;
-            world.System<SpellSystem>().RunImpact(caster, info, impactScript: IsPower ? _slot!.Script : null);
+            string? script = IsPower ? _slot!.Script : null;
+            if (world.Get(_emitter) is { IsDestroyed: false } emitter)
+            {
+                info.Emitter = emitter.Id;
+                string tag = Rules.ForkSpellEmitter.Get(world, caster)?.Tag ?? "";
+                Rules.ForkSpellEmitter.Used(world, caster);
+                // A touch spell is the emitter's to deliver: at once to a target it can reach, else it holds the charge.
+                if (SpellTable.Table(world).Get(Spell, "Range").Trim().Equals("T", StringComparison.OrdinalIgnoreCase))
+                {
+                    Rules.ForkSpellEmitter.Hold(world, emitter, caster, info, script, tag);
+                    if (world.Get(Target) is { } touched && touched.Area == emitter.Area
+                        && (touched == emitter || Vector3.Distance(touched.Position, emitter.Position) <= Rules.ForkSpellEmitter.Reach))
+                        Rules.ForkSpellEmitter.Deliver(world, emitter, touched);
+                    return;
+                }
+            }
+            world.System<SpellSystem>().RunImpact(caster, info, impactScript: script);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
@@ -722,6 +828,16 @@ public sealed partial class CastSpellAction : GameAction
     }
 
     // ------------------------------------------------------------------ rules
+
+    bool? _staticRefused;
+
+    /// <summary>接口 195: whether a static field stops this power (rolled once a cast; a paid surcharge goes onto the slot).</summary>
+    bool StaticRefuses(World world, GameObject owner)
+    {
+        if (_staticRefused is { } known) return known;
+        if (Fake || !IsPower || _slot == null || owner is not Creature c) return false;
+        return (_staticRefused = !Rules.ForkPsiSenses.PayStatic(world, c, _slot)).Value;
+    }
 
     void Spend(World world, GameObject owner)
     {
@@ -749,7 +865,12 @@ public sealed partial class CastSpellAction : GameAction
             {
                 "failure" or "deaf" => "Spell failed!",
                 "countered" => "Your spell was countered.",
+                "grappled" => "You cannot cast this spell while grappling.",
+                "components" => "You lack the costly components (gold or experience) this spell needs.",
+                "celestial" => "只有特定的天界生物才能施展这个法术。",
+                "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),
+                "catapsi" => Rules.ForkPsionics.StaticFailed,
                 _ => "Spell interrupted.",
             });
         return false;
@@ -769,7 +890,7 @@ public sealed partial class CastSpellAction : GameAction
         // point. Instead a plain copy of the spell is taken from the class of the creature's previous committed cast
         // (ConcentrationCost).
         Lose(world, owner, reason, spend: reason != "concentration");
-        if (_failedCheck && owner is Creature c) ConcentrationCost(world, c);
+        if (_failedCheck && reason == "concentration" && owner is Creature c) ConcentrationCost(world, c);
         return End(world, owner, ActionStatus.Failed);
     }
 

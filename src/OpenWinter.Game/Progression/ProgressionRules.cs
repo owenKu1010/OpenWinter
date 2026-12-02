@@ -41,7 +41,7 @@ public static partial class ProgressionRules
     public static bool IsPrestige(World w, int cls)
     {
         int epic = Classes(w).GetInt(cls, "EpicLevel", 0);
-        return epic != -1 && (Classes(w).Get(cls, "PreReqTable").Length > 0 || (cls >= 256 && epic > 0));
+        return epic != -1 && (ForkPnpClassTables.PreReqTable(w, cls).Length > 0 || (cls >= 256 && epic > 0));
     }
     public static int HitDie(World w, int cls) => Math.Max(1, Classes(w).GetInt(cls, "HitDie", 8));
 
@@ -56,7 +56,7 @@ public static partial class ProgressionRules
     public static bool AlignmentAllowed(World w, int cls, int lawChaos, int goodEvil)
     {
         var t = Classes(w);
-        int restrict = t.GetInt(cls, "AlignRestrict"), type = t.GetInt(cls, "AlignRstrctType");
+        var (restrict, type) = ForkPnpClassTables.Alignment(w, cls);   // tabletop rules: ForkPnpAlign* when filled
         if (restrict == 0 || type == 0) return true;
         bool invert = t.GetInt(cls, "InvertRestrict") != 0;
         int lc = CreatureRules.LawChaos(lawChaos), ge = CreatureRules.GoodEvil(goodEvil);
@@ -90,6 +90,7 @@ public static partial class ProgressionRules
         if (max is > 0 and < CreatureRules.StandardMaxLevel && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
         if (Rules.ForkMonsterClass.Refusal(w, c, cls) is { } refusal) errors.Add(new("class", refusal));
         if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
+        if (Combat.KensaiRules.BarsLevel(w, c, cls)) errors.Add(new("alignment", $"You have broken your oath and need an atonement before taking {name} levels."));
         if (total > 0 || !IsPrestige(w, cls))
             foreach (var e in PrerequisiteErrors(w, c, cls, checkVariables)) errors.Add(e);
         return errors;
@@ -107,7 +108,7 @@ public static partial class ProgressionRules
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true)
     {
         var errors = new List<RuleError>();
-        var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
+        var t = Sub(w, ForkPnpClassTables.PreReqTable(w, cls));   // tabletop rules: ForkPnpPreReq when filled
         if (t.RowCount == 0) return errors;
         var groups = new Dictionary<string, (bool Met, List<string> Names)>();
         for (int r = 0; r < t.RowCount; r++)
@@ -301,7 +302,7 @@ public static partial class ProgressionRules
 
     /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
     public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
-        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill);
+        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill);
 
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
     public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
@@ -494,10 +495,16 @@ public static partial class ProgressionRules
 
     public static bool HasKnownTable(World w, int cls) => Classes(w).Get(cls, "SpellKnownTable").Length > 0;
 
+    /// <summary>classes.2da ForkSpellbookSpont 1: a spontaneous caster whose spells known are a spellbook without a limit (no SpellKnownTable).</summary>
+    public static bool SpontaneousBook(World w, int cls) =>
+        cls >= 0 && Classes(w).GetInt(cls, "ForkSpellbookSpont") == 1 && !HasKnownTable(w, cls) && !CreatureRules.MemorizesSpells(w, cls);
+
     /// <summary>A spellbook class (wizard, Archivist): memorises spells and is limited to the spells it has learnt.</summary>
     public static bool HasSpellbook(World w, int cls) =>
         !HasKnownTable(w, cls) && CreatureRules.IsSpellCaster(w, cls)
         && ((Classes(w).GetInt(cls, "MemorizesSpells") == 1 && Classes(w).GetInt(cls, "SpellbookRestricted") == 1)
+            // classes.2da ForkSpellbookSpont 1: learns like a wizard, casts its book like a sorcerer (Beholder Mage).
+            || SpontaneousBook(w, cls)
             // PRC 的卷宗学者没有 SpellbookRestricted=1，靠 PRC 法术表逐个学；只认卷宗（190），
             // 不能推广到所有有 PRC 法术表的准备型职业——牧师/治疗师/黑卫等要拿整张职业表，
             // 否则 Preparable 会去读空的 KnownSpells，建角/升级还会要求逐个选法术。

@@ -581,6 +581,8 @@ public sealed partial class InventorySystem : IWorldSystem
         }
         if (oldOwner != newOwner)
         {
+            // 接口 160: a Kensai giving its signature weapon away, selling it or putting it away.
+            if (oldOwner is Creature giver && actor == giver) Combat.KensaiRules.LeftHands(_world, giver, result ?? item, newOwner);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             Disturb(newOwner, actor, result, DisturbAdded);
         }
@@ -608,6 +610,7 @@ public sealed partial class InventorySystem : IWorldSystem
             FireUnacquire(lost, item);
             foreach (var inner in item.Inventory) FireUnacquire(lost, inner);
         }
+        if (oldOwner is Creature dropper && actor == dropper) Combat.KensaiRules.LeftHands(_world, dropper, item, null);   // 接口 160
         Disturb(oldOwner, actor, item, DisturbRemoved);
         VoiceLoadChanged(oldOwner, loadBefore);
         return true;
@@ -711,8 +714,8 @@ public sealed partial class InventorySystem : IWorldSystem
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
               && Rules.FitsWielder(item.BaseItem, c.WieldSize) // too big or too small to wield
-              && !Combat.ForkSunder.Ruined(item) // broken to pieces, kept for repair (request 161)
-              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
+              && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 

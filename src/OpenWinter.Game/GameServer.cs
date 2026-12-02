@@ -464,6 +464,10 @@ public sealed partial class GameServer : IWorldOutput
             return;
         }
         var msg = new ChatMessage { Speaker = pc.Id, Channel = channel, SpeakerName = pc.Name.Resolve(World.Resources.Talk), Text = text }.Write();
+        // 接口 176: a possessed familiar speaking with its master; the others hear an animal.
+        var split = channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && Rules.ForkFamiliarBond.MasterOnly(World, pc) is { } master
+            ? (master, pc, new ChatMessage { Speaker = pc.Id, Channel = channel, SpeakerName = pc.Name.Resolve(World.Resources.Talk), Text = Rules.ForkFamiliarBond.Noise }.Write())
+            : ((Creature, Creature, byte[])?)null;
         // The DM channel reaches every DM (and echoes to the sender); players never see each other's DM messages.
         if (channel == ChatChannel.Dm) { foreach (var x in _sessions) if (x.IsDM || x == s) x.Send(msg); }
         else if (channel == ChatChannel.Party)
@@ -475,8 +479,8 @@ public sealed partial class GameServer : IWorldOutput
             foreach (var x in _sessions)
                 if (x == s || x.PlayerCreature is { } member && members.Contains(member)) x.Send(msg);
         }
-        else if (channel == ChatChannel.Shout) Broadcast(null, msg);
-        else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM);
+        else if (channel == ChatChannel.Shout) Broadcast(null, msg, split);
+        else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM, split);
         Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
     }
 
@@ -985,6 +989,8 @@ public sealed partial class GameServer : IWorldOutput
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
+        Progression.GreatAbilities.Migrate(World, creature);
+        Rules.ForkAging.Settle(World, creature);
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature, entering: true);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
@@ -1461,10 +1467,10 @@ public sealed partial class GameServer : IWorldOutput
             if (s.Known.Remove(o.Id)) s.Send(new DespawnMessage { ObjectId = o.Id, DecayingCorpse = o is Creature { IsDestroyed: true, IsDead: true } }.Write());
     }
 
-    void Broadcast(Area? area, byte[] message)
+    void Broadcast(Area? area, byte[] message, (Creature Master, Creature Speaker, byte[] Noise)? split = null)
     {
         foreach (var s in _sessions)
-            if (area == null || s.Area == area) s.Send(message);
+            if (area == null || s.Area == area) s.Send(Heard(s, message, split));
     }
 
     void Disconnect(PlayerSession s)
@@ -1499,15 +1505,18 @@ public sealed partial class GameServer : IWorldOutput
             Society.SocietyService.OnSpeech(World, speaker, text, volume);
             return;
         }
-        var msg = new ChatMessage
+        byte[] Line(string t) => new ChatMessage
         {
             Speaker = speaker.Id,
             Channel = volume switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, _ => ChatChannel.Talk },
             SpeakerName = speaker.Name.Resolve(World.Resources.Talk),
-            Text = text,
+            Text = t,
         }.Write();
-        if (volume == 2) Broadcast(null, msg);
-        else BroadcastHeard(speaker, volume, msg);
+        var msg = Line(text);
+        // 接口 176: a familiar speaking with its master; the others hear an animal.
+        var split = Rules.ForkFamiliarBond.MasterOnly(World, speaker) is { } master ? (master, (Creature)speaker, Line(Rules.ForkFamiliarBond.Noise)) : ((Creature, Creature, byte[])?)null;
+        if (volume == 2) Broadcast(null, msg, split);
+        else BroadcastHeard(speaker, volume, msg, split: split);
         Society.SocietyService.OnSpeech(World, speaker, text, volume);
     }
 
@@ -1517,10 +1526,10 @@ public sealed partial class GameServer : IWorldOutput
     /// talk heard from 20 m, not 25; a whisper from 2.5 m, not 3.5; a shout from 65 m). NWNX_Chat's hearing distances,
     /// server-wide or per player, replace those ranges.
     /// </summary>
-    void BroadcastHeard(GameObject speaker, int volume, byte[] message, bool dm = false)
+    void BroadcastHeard(GameObject speaker, int volume, byte[] message, bool dm = false, (Creature Master, Creature Speaker, byte[] Noise)? split = null)
     {
         foreach (var s in _sessions)
-            if (Hears(s, speaker, volume, dm)) s.Send(message);
+            if (Hears(s, speaker, volume, dm)) s.Send(Heard(s, message, split));
     }
 
     bool Hears(PlayerSession s, GameObject speaker, int volume, bool dm = false)
@@ -1547,6 +1556,10 @@ public sealed partial class GameServer : IWorldOutput
             s.Send(new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = name, Text = said }.Write());
         }
     }
+
+    /// <summary>接口 176: what a session hears of a familiar speaking with its master (its master, DMs and those who speak its kind: the words).</summary>
+    static byte[] Heard(PlayerSession s, byte[] message, (Creature Master, Creature Speaker, byte[] Noise)? split) =>
+        split is { } x && !s.IsDM && !(s.PlayerCreature is { } p && Rules.ForkFamiliarBond.Understands(p, x.Speaker, x.Master)) ? x.Noise : message;
 
     public void PlayAnimation(GameObject o, int animation, float speed, float duration)
     {

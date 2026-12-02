@@ -19,7 +19,11 @@ static class SpontaneousPlanner
     {
         int cls = ch.Class;
         int target;
-        if (SpontaneousLearning.Handles(w, cls)) target = cls;
+        // A dragon's Hit Dice raise its innate casting (ForkExtraCasterLevels): once it has levels in its sorcerer
+        // class, that class learns the new spells known as the age comes, not the racial row.
+        if (cls == ForkExtraCasterLevels.DragonRow && ForkExtraCasterLevels.DragonClass(w, s) is var innate && innate != cls
+            && CreatureRules.ClassLevel(s, innate) > 0 && SpontaneousLearning.Handles(w, innate)) target = innate;
+        else if (SpontaneousLearning.Handles(w, cls)) target = cls;
         else if (w.ClassicRules) return false; // 经典（同原版 NWN）：进阶职业只加法术位，不加已知法术
         else
         {
