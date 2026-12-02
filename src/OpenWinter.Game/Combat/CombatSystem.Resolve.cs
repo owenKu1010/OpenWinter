@@ -38,6 +38,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
+        if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         NoteShieldBash(a);
@@ -206,7 +207,7 @@ public sealed partial class CombatSystem
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true, met.Traits);
                 ForkDeeds.Blow(a);
                 // A merciful weapon's blow lands on a cushion of hit points, and what got through counts as nonlethal.
-                var soft = tc != null && KensaiRules.Merciful(a) ? tc : null;
+                var soft = tc != null && (KensaiRules.Merciful(a) || NonlethalWeapon(a)) ? tc : null;   // request 237
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
@@ -270,6 +271,7 @@ public sealed partial class CombatSystem
         SwallowCut(o);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
+        if (!hit) PerfectRiposte(o);   // request 238
         if (o.Killed) { if (!ScriptedCleave) Cleave(o); }
         else if (hit && a.Unarmed && a.Kind is AttackKind.Normal) CircleKick(o);
     }
