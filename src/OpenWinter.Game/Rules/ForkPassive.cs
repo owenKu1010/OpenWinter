@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// Script and Pnp (1 only under the tabletop rules, 2 only under the classic ones, **** under both). The engine runs
 /// the row's script on a creature holding the feat whenever what the script gave may be gone: when the creature comes
 /// into the world (a join, a load, a spawn), gains the feat, changes level, finishes a rest, comes back from death,
-/// leaves a polymorph, or the rules change under it - and once more when it no longer holds the feat or the row no
+/// leaves a polymorph, changes its patron deity, or the rules change under it - and once more when it no longer holds the feat or the row no
 /// longer counts, so the script can take everything back.
 ///
 /// The script runs as the creature. Before it runs the creature's local ints say why: <see cref="FeatLocal"/> the
@@ -20,7 +20,7 @@ public sealed class ForkPassive : IWorldSystem
 {
     public const string Table = "fork_passive";
     public const string FeatLocal = "OW_PASSIVE_FEAT", HasLocal = "OW_PASSIVE_HAS", WhyLocal = "OW_PASSIVE_WHY";
-    public const int Entered = 1, Gained = 2, Levelled = 3, Rested = 4, Revived = 5, Unpolymorphed = 6, Lost = 7, RulesChanged = 8, Asked = 9;
+    public const int Entered = 1, Gained = 2, Levelled = 3, Rested = 4, Revived = 5, Unpolymorphed = 6, Lost = 7, RulesChanged = 8, Asked = 9, DeityChanged = 10;
     const float Every = 1f;
 
     sealed class State
@@ -28,6 +28,7 @@ public sealed class ForkPassive : IWorldSystem
         public readonly HashSet<int> Rows = [];
         public int Levels;
         public bool Dead, Polymorphed, Resting, Tabletop, Again;
+        public string Deity = "";
     }
 
     readonly World _world;
@@ -69,8 +70,9 @@ public sealed class ForkPassive : IWorldSystem
             : s.Polymorphed && !polymorphed ? Unpolymorphed
             : s.Resting && !resting ? Rested
             : s.Levels != levels ? Levelled
+            : !string.Equals(s.Deity, c.Deity, StringComparison.Ordinal) ? DeityChanged
             : 0;
-        (s.Dead, s.Polymorphed, s.Resting, s.Levels, s.Tabletop, s.Again) = (dead, polymorphed, resting, levels, tabletop, false);
+        (s.Dead, s.Polymorphed, s.Resting, s.Levels, s.Tabletop, s.Again, s.Deity) = (dead, polymorphed, resting, levels, tabletop, false, c.Deity);
         if (dead) return;                        // what a corpse lost comes back when it stands up: the rows are looked at then
         for (int r = 0; r < table.RowCount; r++)
         {
