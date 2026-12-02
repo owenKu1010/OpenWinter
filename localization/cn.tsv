@@ -3302,3 +3302,32 @@ Nondetection Cloak	隐匿之袍
 Divinations on you need a caster level check, DC {0}	以你为目标的预言法术要过施法者等级检定，难度 {0}
 Blank Thoughts	冥想
 On: immune to mind-affecting effects, helpful ones too	开启：免疫影响心灵的效果（有益的也算）
+You can't do that.	你不能这么做。
+Party control is off here.	这里不能操作队友。
+A Dungeon Master possesses creatures another way.	地下城主请用自己的附身方式。
+You can't control that.	你不能操作这个对象。
+Not while your character is dead.	你的角色死了，不能操作队友。
+That isn't your companion.	这不是你的队友。
+You can't control that companion.	这种队友不能操作。
+Someone is controlling it already.	已经有人在操作它了。
+Your companion is dead.	队友已经死亡。
+Your companion isn't here.	队友不在这里。
+Not now.	现在不行。
+Not during a conversation.	对话中不能切换操作。
+Your character has died.	你的角色死了，操作已交还。
+Your companion is gone.	队友已不在，操作已交还。
+That is no longer your companion.	它已不是你的队友，操作已交还。
+Your companion has left the area.	队友离开了这个区域，操作已交还。
+Not while you possess your familiar.	附身魔宠时不能操作队友。
+Your companion is not in its own mind.	队友正受他人支配或魅惑，不能操作。
+Your companion has been taken over.	队友被他人支配或魅惑了，操作已交还。
+Not while your will is not your own.	你正受他人支配，不能操作队友。
+Your will is not your own.	你受他人支配了，操作已交还。
+Take control	操作
+Back to my character	换回自己
+Party control (not finished yet)	操作队友（还没做完）
+This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
+Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Double-click to take control	双击操作它
+Your character: double-click to go back	你的角色：双击换回自己
+You are controlling a companion: double-click your character's portrait to go back	正在操作队友：双击你角色的头像换回自己
