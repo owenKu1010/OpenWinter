@@ -4586,6 +4586,7 @@ PnP (default): at class level {0} and every {1} levels after, up to level {2}, y
 PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：职业等级 {0} 级起每 {1} 级，可以把一个已知法术换成同环的另一个，被换的要比能施放的最高环低至少 2 环。推高本职施法者等级的进阶职业也会加已知法术。
 PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known.	PnP（默认）：不能换法术。推高本职施法者等级的进阶职业也会加已知法术。
 Classic (or the PnP option "Spell exchange" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known.	经典（或关掉 PnP 选项「换法术」）：每个学到新法术的等级都能把一个已知法术换成同环的另一个。经典规则下进阶职业只加法术位，不加已知法术。
+Classic: spells are exchanged at the same levels as PnP. Under classic rules prestige classes add spell slots, not spells known.	经典：换法术的等级与 PnP 相同。经典规则下进阶职业只加法术位，不加已知法术。
 # C 线 2026-12-02：建角「已完善」分页与金框标签
 Refined classes	已完善职业
 All races	全部种族

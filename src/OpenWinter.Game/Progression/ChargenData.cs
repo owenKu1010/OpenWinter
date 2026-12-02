@@ -88,7 +88,8 @@ public static class ChargenData
                 prestige = ProgressionRules.IsPrestige(w, c),
                 // 自发施法职业（SpontaneousLearning）：1 = 按表挑，2 = 会全表；swap = PnP 换法术的等级（起始、间隔、最后，0 = 不封顶），没有就是 null。
                 spontaneous = SpontaneousLearning.Handles(w, c) ? (SpontaneousLearning.KnowsAll(w, c) ? 2 : 1) : 0,
-                swap = SpontaneousLearning.PnpSwapRule(c) is { } sr ? new[] { sr.Start, sr.Step, sr.Last } : null,
+                swap = SpontaneousLearning.PnpSwapRule(w, c) is { } sr ? new[] { sr.Start, sr.Step, sr.Last } : null,
+                swapBoth = SpontaneousLearning.SwapsByBookUnderBothRules(w, c), // 经典也照 swap 的等级（盗法者）
                 caster = CreatureRules.IsSpellCaster(w, c),
                 stock = ProgressionRules.IsStockClassRow(c),
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
