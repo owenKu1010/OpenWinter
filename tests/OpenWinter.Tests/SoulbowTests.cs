@@ -471,18 +471,24 @@ public class SoulbowTests
         Assert.True(o.Hit);
         Assert.NotNull(foe.Area);
         Assert.Equal(2, SoulbowRules.DislocationsLeft(w, pc));
-        // A hit: the save fails on a natural 1 and the target is gone from the area, a mile off.
+        // A hit: the save fails on a natural 1 and the target is sent away (request 93), a mile off: it stays where it
+        // stood, out of play.
         var stood = foe.Area;
         pc.Locals.Ints[SoulbowRules.DislocateLocal] = 1;
         o = Loose(w, Shot(rules, pc, foe, bow), 19, 1, 1, 1, 1, 1, 1);
         Assert.True(o.Hit);
         Assert.Contains("Dislocator", o.Feedback);
         Assert.Equal(1, SoulbowRules.DislocationsLeft(w, pc));
-        Assert.Null(foe.Area);
+        Assert.True(foe.SentAway);
+        Assert.Equal(6f, ForkSendAwaySystem.Left(foe), 1);
+        Assert.Same(stood, foe.Area);
         // It is back after a round a mile.
         for (int i = 0; i < 4; i++) w.Step(1f);
-        Assert.Null(foe.Area);
+        Assert.True(foe.SentAway);
         for (int i = 0; i < 4; i++) w.Step(1f);
+        Assert.False(foe.SentAway);
+        Assert.Equal(0f, ForkSendAwaySystem.Left(foe));
+        Assert.False(foe.Plot);
         Assert.Same(stood, foe.Area);
     }
 
@@ -497,7 +503,7 @@ public class SoulbowTests
         pc.Locals.Ints[SoulbowRules.DislocateLocal] = 1;
         var stood = foe.Position;
         Loose(w, Shot(rules, pc, foe, bow), 19, 1, 1, 1, 1, 1, 1);
-        Assert.Null(foe.Area);
+        Assert.True(foe.SentAway);
         var saved = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var warnings).ToJsonString();
         Assert.Empty(warnings);
         using var g = new ModuleTransitionTests.Fixture();
@@ -505,8 +511,9 @@ public class SoulbowTests
         var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(w2, System.Text.Json.Nodes.JsonNode.Parse(saved)!.AsObject());
         Assert.Empty(restored.Warnings);
         var foe2 = w2.Get<Creature>(foe.Id)!;
-        Assert.Null(foe2.Area);
+        Assert.True(ForkSendAwaySystem.Left(foe2) > 0);
         for (int i = 0; i < 8; i++) w2.Step(1f);
+        Assert.False(foe2.SentAway);
         Assert.Equal("old_area", foe2.Area?.ResRef);
         Assert.True(Vector3.Distance(stood, foe2.Position) < 1f);
     }
