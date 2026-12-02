@@ -596,7 +596,7 @@ public static class SpellbookRequests
         {
             var b = CreatureRules.SpellSlotBreakdown(w, c, cls, level);
             if (b.Total <= 0) continue;
-            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script, chosen = b.Chosen });
+            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script, chosen = b.Chosen, feats = b.Feats });
         }
         return new
         {

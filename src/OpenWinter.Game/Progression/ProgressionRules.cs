@@ -88,7 +88,9 @@ public static partial class ProgressionRules
     /// (parity suite prog_prereq); ALIGN rows block nothing there (ReqParam1 1, ReqParam2 0 under any
     /// alignment), so they are met here too.
     /// This fork adds SPELLDESC, NOTRACE, MODVAR, DOMAIN, GENDER, DEITY and the numbered groups FEATGRP, CLASSGRP,
-    /// RACEGRP, DOMAINGRP, SKILLGRP with GRPNEED (docs/FORK_API.md); <see cref="Prerequisites"/> gives every row measured.
+    /// RACEGRP, DOMAINGRP, SKILLGRP with GRPNEED, and SKILLOF (skill, ranks, ReqParam3 how many of the rows), FEATOF (feat,
+    /// how many of the rows), SCHOOLSPELLS (school, how many different spells, ReqParam3 the level one of them needs)
+    /// (docs/FORK_API.md); <see cref="Prerequisites"/> gives every row measured.
     /// </summary>
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true) =>
         Refusals(TablePrerequisites(w, c, cls, checkVariables));
@@ -106,6 +108,9 @@ public static partial class ProgressionRules
         return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour
             && e.Prop.Type == NwRules.IpBonusFeat && table.GetInt(e.Prop.SubType, "FeatIndex", -1) == feat);
     }
+
+    static string SchoolName(World w, int school) =>
+        w.Resources.TwoDA("spellschools").GetInt(school, "StringRef", -1) is >= 0 and var strref ? w.Resources.TlkString((uint)strref) : $"#{school}";
 
     static string SaveName(int save) => save switch { 1 => "Fortitude", 2 => "Reflex", _ => "Will" };
 

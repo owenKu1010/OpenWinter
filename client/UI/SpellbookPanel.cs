@@ -367,14 +367,14 @@ public partial class SpellbookPanel : UiTheme.Window
             {
                 int ability = I(l, "ability");
                 if (ability > 0) extra.Add(UiLanguage.F("spell level {0}: +{1}", I(l, "level"), ability));
-                other += I(l, "specialist") + I(l, "items") + I(l, "script");
+                other += I(l, "specialist") + I(l, "items") + I(l, "script") + I(l, "feats");
             }
             if (extra.Count > 0)
             {
                 string abil = AbilityName(S(sb, "ability"));
                 lines.Add(UiLanguage.F("{0} {1} ({2}) gives extra slots: {3}", abil, I(sb, "score"), Signed(I(sb, "mod")), string.Join(", ", extra)));
             }
-            if (other > 0) lines.Add(UiLanguage.F("Another {0} slots from a specialised school, items or scripts.", other));
+            if (other > 0) lines.Add(UiLanguage.F("Another {0} slots from a specialised school, feats, items or scripts.", other));
         }
         return Chip.Create(memorizes ? UiLanguage.T("Prepared casting") : UiLanguage.T("Spontaneous casting"),
             Palette.TextSecondary, tooltip: string.Join("\n", lines));

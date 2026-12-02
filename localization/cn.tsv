@@ -320,6 +320,8 @@ Level Up	升级
 Advance a class you have, or take a new one. Prestige classes appear once you meet their requirements.	提升现有职业或选择新职业。进阶职业在满足条件后出现。
 Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.	选择要提升的职业。选中职业可查看说明；还不能选的职业会显示所需条件。
 Choose the feats this level gives you. Double-click to add or remove.	选择这一级获得的专长。双击添加或移除。
+Choose one school to give up.	选择一个要放弃的学派。
+Choose one of this level's class feats.	这一级的职业专长请选一个。
 Choose the spells this level adds.	选择这一级新增的法术。
 Spend this level's skill points. Class skills cost one point per rank, cross-class skills two.	分配这一级的技能点。本职技能每级 1 点，跨职技能 2 点。
 Every fourth level raises one ability score by one point.	每 4 级可提升一项属性 1 点。
@@ -2402,7 +2404,7 @@ Empty level-{0} slot: click a spell below to prepare it	空的{0}法术位：点
 + other bonuses {0}	+ 其它修正 {0}
 + {0} modifier {1}	+ {0}调整 {1}
 Advanced by prestige classes {0}	进阶职业推进 {0}
-Another {0} slots from a specialised school, items or scripts.	另有 {0} 个来自专精学派、物品或脚本。
+Another {0} slots from a specialised school, feats, items or scripts.	另有 {0} 个来自专精学派、专长、物品或脚本。
 Overridden by a script	由脚本直接指定
 Roll for ability scores	掷骰开卡
 Script adjustment {0}	脚本调整 {0}

@@ -88,7 +88,7 @@ public static class LegalCharacterCheck
         foreach (var cc in c.Classes)
             if (CreatureRules.ClassLevel(s, cc.Class) != cc.Level) errors.Add(new("class", $"{ProgressionRules.ClassName(w, cc.Class)} level {cc.Level} doesn't match the level history."));
         for (int sk = 0; sk < c.Skills.Length; sk++)
-            if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0))
+            if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0) + Rules.ForkFeatTables.InstantMastery(c, sk))
                 errors.Add(new("skills", $"{ProgressionRules.SkillName(w, sk)} has {c.Skills[sk]} ranks; the level history gives {(sk < s.Skills.Length ? s.Skills[sk] : 0)}.", Skill: sk));
         foreach (var f in c.Feats.Distinct())
             if (!s.Feats.Contains(f) && !outside.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));

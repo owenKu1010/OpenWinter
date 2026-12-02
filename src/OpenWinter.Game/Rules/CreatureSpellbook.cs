@@ -421,13 +421,13 @@ public static partial class CreatureRules
     }
 
     /// <summary>一个环位的法术位从哪儿来，求和就是 <see cref="SpellSlots"/>。</summary>
-    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0)
+    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0, int Feats = 0)
     {
-        public int Total => Table + Ability + Specialist + Items + Script + Chosen;
+        public int Total => Table + Ability + Specialist + Items + Script + Chosen + Feats;
     }
 
     /// <summary>
-    /// 拆一个环位的法术位：表值、施法属性给的高属性额外位、专精学派、物品（IpBonusSpellSlot）、NWNX 脚本。
+    /// 拆一个环位的法术位：表值、施法属性给的高属性额外位、专精学派、物品（IpBonusSpellSlot）、NWNX 脚本、专长（fork_slotfeat）。
     /// 界面用它回答「多出来的位是从哪个属性来的」。
     /// </summary>
     public static SlotBreakdown SpellSlotBreakdown(World w, Creature c, int cls, int level)
@@ -457,7 +457,7 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen);
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level));
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>

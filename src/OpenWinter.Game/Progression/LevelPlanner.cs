@@ -302,7 +302,8 @@ public static partial class ProgressionRules
                 plan.GrantedFeats.Add(f);
                 s.Feats.Add(f);
             }
-        plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
+        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)))
+            + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
         {
             plan.AllGrantedFeats.Add(f);
@@ -375,7 +376,7 @@ public static partial class ProgressionRules
         }
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
-            plan.Errors.Add(new("feats", "Choose one school to give up."));
+            plan.Errors.Add(new("feats", ForkIncantatrix.PickIsSchool(w, cls, cc.Level) ? "Choose one school to give up." : "Choose one of this level's class feats."));
         // A psion (the fork's own psionics) takes one discipline with its first level, and never a second.
         var disciplines = Rules.ForkPsionics.Disciplines(w, cls);
         if (chosen.Count(disciplines.Contains) > 1) plan.Errors.Add(new("feats", "Only one discipline can be chosen."));

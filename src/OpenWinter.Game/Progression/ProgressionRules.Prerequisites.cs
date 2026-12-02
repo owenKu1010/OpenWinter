@@ -321,6 +321,27 @@ public static partial class ProgressionRules
                     needs[$"G{i1}"] = Math.Max(1, i2);
                     p.Need = Math.Max(1, i2); p.Met = true; p.Check = PrerequisiteCheck.None; p.Group = $"G{i1}";
                     break;
+                // ReqParam3 of the SKILLOF rows, ReqParam2 of the FEATOF rows: how many of the rows must hold
+                case "SKILLOF":
+                {
+                    string g = $"SKILLOF:{i2}:{t.GetInt(r, "ReqParam3", 1)}";
+                    needs[g] = t.GetInt(r, "ReqParam3", 1);
+                    Amount(i2, CreatureRules.SkillRankBase(c, i1), "", SkillName(w, i1));
+                    In(g);
+                    break;
+                }
+                case "FEATOF":
+                    needs[$"FEATOF:{i2}"] = i2;
+                    Yes(HasPrerequisiteFeat(w, c, i1), "", FeatName(w, i1));
+                    In($"FEATOF:{i2}");
+                    break;
+                case "SCHOOLSPELLS":
+                {
+                    var (known, highest) = ForkFeatTables.SchoolSpells(w, c, i1);
+                    p.Need = i2; p.Have = known; p.Met = known >= i2 && highest >= i3;
+                    p.Text = NeedsSchoolSpells(w, i1, i2, i3); p.Name = SchoolName(w, i1);
+                    break;
+                }
                 case "SAVE" when i1 is >= 1 and <= 3:
                     Amount(i2, CreatureRules.PrerequisiteSave(w, c, i1), NeedsSave(i1, i2), SaveName(i1));
                     break;
@@ -342,6 +363,8 @@ public static partial class ProgressionRules
                 "SPELLOR" => NeedsOne(group, names.Distinct().ToList()),
                 "GENDER" => NeedsGender(names.Distinct()),
                 "DEITY" => NeedsDeity(names.Distinct()),
+                _ when group.StartsWith("SKILLOF:", StringComparison.Ordinal) => NeedsSome("SKILLOF", int.Parse(group.Split(':')[1]), need, names),
+                _ when group.StartsWith("FEATOF:", StringComparison.Ordinal) => NeedsSome("FEATOF", 0, need, names),
                 _ => NeedsSome(need, names),
             };
             foreach (var p in list.Where(p => p.Group == group))

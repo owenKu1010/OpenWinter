@@ -281,7 +281,8 @@ public static class ForkIncantatrix
     /// <summary>
     /// fork_pickone.2da (Class, Level, Feat, School): at that level of the class exactly one of the listed feats must be
     /// chosen (the incantatrix's prohibited school), and they can't be chosen at any other time. A row with a School
-    /// isn't offered to a character that already gave that school up or specialises in it.
+    /// isn't offered to a character that already gave that school up or specialises in it. A row with a Min needs the class
+    /// level plus the Intelligence modifier (without items and effects) to reach it (the loremaster's secrets).
     /// </summary>
     public static List<int> PickOne(World w, int cls, int level)
     {
@@ -290,6 +291,15 @@ public static class ForkIncantatrix
         for (int i = 0; i < t.RowCount; i++)
             if (t.GetInt(i, "Class", -1) == cls && t.GetInt(i, "Level", -1) == level && t.GetInt(i, "Feat", -1) is >= 0 and var feat) list.Add(feat);
         return list;
+    }
+
+    /// <summary>Whether the group of that class level gives up a school (its rows name one).</summary>
+    public static bool PickIsSchool(World w, int cls, int level)
+    {
+        var t = w.Resources.TwoDA("fork_pickone");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Class", -1) == cls && t.GetInt(i, "Level", -1) == level && t.GetInt(i, "School", -1) >= 0) return true;
+        return false;
     }
 
     /// <summary>Whether a pick-one feat may be offered now: only at its level, and not for a school already given up or specialised in.</summary>
@@ -302,6 +312,8 @@ public static class ForkIncantatrix
             if (t.GetInt(i, "Feat", -1) != feat) continue;
             listed = true;
             if (t.GetInt(i, "Class", -1) != cls || t.GetInt(i, "Level", -1) != level) continue;
+            if (t.GetInt(i, "Min", 0) is > 0 and var min
+                && level + CreatureRules.Modifier(CreatureRules.AbilityScore(w, c, NwRules.AbilityInt, baseOnly: true)) < min) return false;
             int school = t.GetInt(i, "School", -1);
             return school < 0 || !c.Classes.Any(x => x.Barred.Contains(school) || (x.Class == WizardClass && x.School == school));
         }
