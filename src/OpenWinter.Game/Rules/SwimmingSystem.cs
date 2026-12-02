@@ -96,7 +96,8 @@ public sealed class SwimmingSystem : IWorldSystem
         Drown(c);
     }
 
-    void Drown(Creature c)
+    /// <summary>A drowning check failed: 0 hit points, then -1, then death.</summary>
+    public void Drown(Creature c)
     {
         var ints = c.Locals.Ints;
         int stage = ints.GetValueOrDefault(CreatureRules.LocalDrowning) + 1;

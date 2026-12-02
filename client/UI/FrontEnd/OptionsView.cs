@@ -611,7 +611,7 @@ public partial class OptionsView : VBoxContainer
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
-            g.PnpOff = Of("pnpOff", g.PnpOff, (1 << PnpRules.Length) - 1);
+            g.PnpOff = Of("pnpOff", g.PnpOff, PnpRules.Aggregate(0, (m, r) => m | 1 << (int)r.Rule));   // the bits in use, not the first Length
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);

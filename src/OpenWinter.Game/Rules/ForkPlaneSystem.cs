@@ -46,8 +46,14 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
     const float SeenInterval = 1f;
     float _wait;
 
+    /// <summary>What the dominant element and energy do round by round.</summary>
+    public ForkPlaneEnergy Energy { get; } = new(world);
+    /// <summary>The magic traits on the spells cast there.</summary>
+    public ForkPlaneMagic Magic { get; } = new(world);
+
     public void Step(float dt)
     {
+        Energy.Step();
         if ((_wait += dt) < SeenInterval) return;
         _wait = 0;
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => x.IsPC && x.Area != null).ToList())

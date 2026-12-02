@@ -42,10 +42,22 @@ public static partial class ForkPlanes
     public const string Material = "material", Outer = "outer";
     const int RaceElemental = 16, RaceOutsider = 20;
 
+    /// <summary>
+    /// Races (racialtypes Label, lowercase) the Monster Manual 3.5 marks extraplanar, and their home plane: hound archon
+    /// (MM p.16, Celestia), azer (MM p.21, the Plane of Fire), bralani (eladrin: Arborea), githyanki (Astral), githzerai
+    /// (Limbo). For creatures that aren't players; a player of such a race stays native to the Material Plane unless
+    /// OW_HOME_PLANE says otherwise (being banished would end its game). Natives (tiefling, aasimar, genasi, rakshasa) need
+    /// nothing: material is the default.
+    /// </summary>
+    static readonly Dictionary<string, string> RaceHomes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["hound_archon"] = "celestia", ["azer"] = "fire", ["bralani"] = "arborea", ["githyanki"] = "astral", ["githzerai"] = "limbo",
+    };
+
     /// <summary>The trait columns of fork_planes.2da. Name is the name shown (English; cn.tsv translates). Area is the resref of the area put into a module that has none of the plane.</summary>
     public static readonly string[] TraitColumns =
     [
-        "Name", "Gravity", "Time", "Morphic", "Element", "Energy", "GoodEvil", "LawChaos", "Magic", "Enhanced", "EnhancedAs", "Impeded",
+        "Name", "Gravity", "Time", "Morphic", "Element", "Energy", "GoodEvil", "LawChaos", "Magic", "Enhanced", "EnhancedAs", "Impeded", "Allowed",
         "Special", "Subtype", "Area",
     ];
 
@@ -58,7 +70,8 @@ public static partial class ForkPlanes
     /// erratic/timeless; Morphic alterable (left out)/highly/magic/divine/static/sentient; Element a dominant element,
     /// "mixed" (the Abyss) or "random" (Limbo); Energy positive-/negative-minor/-major or "mixed"; GoodEvil and LawChaos
     /// good/evil/law/chaos/neutral with -mild or -strong; Magic normal/wild/dead/limited; Enhanced and Impeded the
-    /// schools, descriptors or energies, ";" between; EnhancedAs the metamagic the enhancement acts as; Special the rest of
+    /// schools, descriptors or energies, ";" between (see <see cref="ForkPlaneMagic"/>); EnhancedAs the metamagic the enhancement acts as;
+    /// Allowed (limited magic) the spells that still work; Special the rest of
     /// each plane's own page, ";" between: "class+10" (energy-dominant planes: class abilities using that energy, such as
     /// turning, at +10 levels), "trap" (weekly Will save, DC 10 + weeks there, or be bound to the plane), "revive" (those
     /// slain there rise at the next dawn), "no-material" (spells but force effects don't reach the Material Plane).
@@ -181,6 +194,7 @@ public static partial class ForkPlanes
             foreach (string id in Known(w))
                 if (Info(w, id)["Subtype"] is { Length: > 0 } subtype && ForkRaceGaps.HasSubtype(w, c, subtype)) return id;
         if (c.Race == RaceOutsider && !c.IsPC && !ForkRaceGaps.HasSubtype(w, c, "Native")) return Outer;
+        if (!c.IsPC && RaceHomes.TryGetValue(w.Resources.TwoDA("racialtypes").Get(c.Race, "Label"), out var home)) return home;
         return Material;
     }
 
