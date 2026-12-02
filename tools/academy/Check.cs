@@ -707,6 +707,62 @@ static class Check
             Ok(Pc().Area?.ResRef == "ac_hall", $"{plane}: the desk leads back to the hall");
         }
 
+        // The new-systems ground: age, fatigue, status strip, ground patches, bounds, orders, domination, no air.
+        Portal("新系统", "ac_sys");
+        {
+            bool L(string s) => log.Any(l => l.Contains("VISUAL|note|academy|" + s));
+            string yes(int pnpResult, int classicResult) => (classic ? classicResult : pnpResult).ToString();
+            Ok(Pc().Area?.ResRef == "ac_sys", "the new-systems ground is reached");
+            Desk("NPC_Y_DESKA", "老二十岁");
+            Ok(L("age years 18 to 38"), $"ageing by twenty years: the years go from 18 to 38 (category -1 means age rules are off here): " + string.Join(" / ", log.Where(l => l.Contains("academy|age")).Select(l => l[(l.IndexOf("academy|") + 8)..])));
+            Desk("NPC_Y_DESKA", "年轻二十岁");
+            Desk("NPC_Y_DESKA", "让我疲劳");
+            Ok(L("fatigue " + yes(1, -1)), $"fatigue: tired: {yes(1, -1)}");
+            Desk("NPC_Y_DESKA", "让我力竭");
+            Ok(L("fatigue " + yes(2, -1)), $"fatigue: exhausted: {yes(2, -1)}");
+            Desk("NPC_Y_DESKA", "消除疲劳");
+            Ok(L("fatigue " + yes(0, -1)), $"fatigue: cured: {yes(0, -1)}");
+            Desk("NPC_Y_DESKA", "状态栏试一行字");
+            Ok(L("status 1"), "the status strip takes a line");
+            Desk("NPC_Y_DESKA", "收回状态栏");
+            Desk("NPC_Y_DESKA", "看我现在的数值");
+            Ok(L("show fatigue " + yes(0, -1)) && deskWords.Count > 0, "the desk tells age, fatigue and campaign hours");
+            Desk("NPC_Y_DESKB", "铺一块困难地块");
+            Ok(log.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, classic ? @"academy\|patch -?\d+" : @"academy\|patch [1-9]")), "a difficult patch is laid");
+            Desk("NPC_Y_DESKB", "铺一块极难地块");
+            Desk("NPC_Y_DESKB", "铺一条小路");
+            Desk("NPC_Y_DESKB", "清除所有地块");
+            Ok(log.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"academy\|patch remove -?\d+")), "the patches are taken away");
+            Desk("NPC_Y_DESKB", "收紧可走边界");
+            Ok(L("bounds 1"), "the walkable edge is tightened");
+            Desk("NPC_Y_DESKB", "放开可走边界");
+            Desk("NPC_Y_DESKB", "给我阶级");
+            Desk("NPC_Y_DESKB", "看骑士欠不欠我援助");
+            Ok(L("order owes " + yes(1, 2)), $"orders: the knight owes aid: {yes(1, 2)}");
+            Desk("NPC_Y_DESKB", "让领主支配我");
+            Ok(L("dominate " + yes(1, 2)), $"domination: {yes(1, 2)}");
+            Sim(25);
+            Ok(L("dominate ended"), "and it ends again after its time");
+            Desk("NPC_Y_DESKB", "去无空气室");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_vac", "the room without air is reached");
+            Desk("NPC_V_DESK", "出去");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_sys", "the desk of the room without air leads out again");
+            Desk("NPC_Y_DESKB", "去无空气室");
+            Sim(3);
+            Sim(10);
+            Ok(Pc().Area!.Locals.Ints.GetValueOrDefault("OW_NO_AIR") != 0, "the room's area is marked as having no air");
+            Sim(30);
+            Ok(Pc().Locals.Ints.GetValueOrDefault("OW_AIR_COUNT") > 0 && Pc().CurrentHitPoints == CreatureRules.MaxHitPoints(server.World, Pc()), $"the breath is being held ({Pc().Locals.Ints.GetValueOrDefault("OW_AIR_COUNT")} rounds, no harm yet)");
+            Desk("NPC_V_DESK", "出去");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_sys", "and the desk leads out in time");
+            Desk("NPC_Y_DESKB", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the new-systems ground leads back to the hall");
+        }
+
         Portal("专题厅", "ac_study");
         {
             Go("WP_R_START", 15);

@@ -103,6 +103,14 @@
             14
           ],
           "facing": 90
+        },
+        {
+          "tag": "WP_H_SYS",
+          "at": [
+            68,
+            24
+          ],
+          "facing": 90
         }
       ],
       "placeables": [
@@ -2927,6 +2935,147 @@
           }
         }
       ]
+    },
+    {
+      "resref": "ac_sys",
+      "tag": "AC_SYS",
+      "name": "新系统试验场",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_Y_START",
+          "at": [
+            25,
+            10
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_Y_DESKA",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "说明牌：人物",
+          "description": "年龄、疲劳、状态栏。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_sys_a"
+          }
+        },
+        {
+          "tag": "NPC_Y_DESKB",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            35,
+            16
+          ],
+          "facing": 270,
+          "name": "说明牌：场地与关系",
+          "description": "难行地块、可走边界、无空气室、阶级与支配。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_sys_b"
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_Y_KNIGHT",
+          "template": "nw_bandit001",
+          "name": "骑士（阶级 1）",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            15,
+            34
+          ],
+          "facing": 270,
+          "friend": true
+        },
+        {
+          "tag": "TG_Y_LORD",
+          "template": "nw_bandit001",
+          "name": "领主",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            35,
+            34
+          ],
+          "facing": 270,
+          "friend": true
+        }
+      ]
+    },
+    {
+      "resref": "ac_vac",
+      "tag": "AC_VAC",
+      "name": "无空气室",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "ints": {
+        "OW_NO_AIR": 1
+      },
+      "waypoints": [
+        {
+          "tag": "WP_V_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_V_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "说明牌",
+          "description": "没有空气：先憋气，之后每轮检定。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_vac"
+          }
+        }
+      ]
     }
   ],
   "dialogs": {
@@ -3372,7 +3521,8 @@
             9,
             10,
             11,
-            12
+            12,
+            13
           ]
         }
       ],
@@ -3439,6 +3589,11 @@
         {
           "text": "位面传送门在哪。",
           "script": "ow_ac_go_plane",
+          "entries": []
+        },
+        {
+          "text": "新系统试验场。",
+          "script": "ow_ac_go_sys",
           "entries": []
         }
       ]
@@ -5454,6 +5609,276 @@
         {
           "text": "回庭院。",
           "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_sys_a": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "新系统试验场：人物这块。年龄只在模组打开年龄规则时才有后果，没打开时只是年数变了（年龄段显示 -1）；疲劳是 PnP 规则的功能，经典规则下结果代码是 -1。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "text": "刚才的结果代码：<CUSTOM9040>（1 做成了；0、负数或别的数字是没做成，意思见 FORK_API 里这个函数的说明）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "text": "年龄 <CUSTOM9041> 岁，年龄段 <CUSTOM9042>（0 成年或更年轻，1 中年，2 老，3 古老，-1 这里年龄没有效果），身体减值 <CUSTOM9043> 档；疲劳 <CUSTOM9044>（0 精神，1 疲劳，2 力竭，-1 经典规则）；战役已过 <CUSTOM9045> 小时。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "老二十岁。",
+          "script": "ow_ac_sy_age20",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "年轻二十岁。",
+          "script": "ow_ac_sy_agem20",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "让我疲劳。",
+          "script": "ow_ac_sy_fat1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "让我力竭。",
+          "script": "ow_ac_sy_fat2",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "消除疲劳。",
+          "script": "ow_ac_sy_fat0",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "状态栏试一行字。",
+          "script": "ow_ac_sy_st",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "收回状态栏。",
+          "script": "ow_ac_sy_stc",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "看我现在的数值。",
+          "script": "ow_ac_sy_show",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_sys_b": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "新系统试验场：场地与关系。地块、阶级、支配都是 PnP 规则的功能。地块：脚下走走看，困难地块半速、极难地块四分之一速；小路不受影响。支配：被支配时你自己下不了命令，会跟着领主走。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "text": "刚才的结果代码：<CUSTOM9040>（1 做成了；0、负数或别的数字是没做成，意思见 FORK_API 里这个函数的说明）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "铺一块困难地块。",
+          "script": "ow_ac_sy_gp1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "铺一块极难地块。",
+          "script": "ow_ac_sy_gp2",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "铺一条小路。",
+          "script": "ow_ac_sy_gp3",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "清除所有地块。",
+          "script": "ow_ac_sy_gp0",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "收紧可走边界（半径 12 米）。",
+          "script": "ow_ac_sy_bd1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "放开可走边界。",
+          "script": "ow_ac_sy_bd0",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "去无空气室。",
+          "script": "ow_ac_go_vac",
+          "entries": []
+        },
+        {
+          "text": "给我阶级 3（组织：学院）。",
+          "script": "ow_ac_sy_ordme",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "看骑士欠不欠我援助。",
+          "script": "ow_ac_sy_ordask",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "让领主支配我（20 秒后自动解除）。",
+          "script": "ow_ac_sy_dom1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_vac": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "无空气室。里面要呼吸的活物先憋气（体质乘二轮），之后每轮做体质检定，失败就倒下。想出去，点「出去」。",
+          "replies": [
+            0,
+            1,
+            2
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": []
+        },
+        {
+          "text": "出去。",
+          "script": "ow_ac_go_sys",
           "entries": []
         },
         {
