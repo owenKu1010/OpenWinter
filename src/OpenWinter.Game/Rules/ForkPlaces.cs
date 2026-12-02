@@ -98,11 +98,15 @@ public static class ForkPlaces
     /// <summary>The index of the place the creature chose, or -1.</summary>
     public static int Picked(Creature c) => c.Locals.Ints.GetValueOrDefault(LocalPick) - 1 is int i && i >= 0 && i < List(c).Count ? i : -1;
 
-    /// <summary>A player comes into an area: where the module asks for it, the first arrival is noted under the area's name.</summary>
+    /// <summary>
+    /// A player, or a player's psicrystal (接口 268: what it has seen its master knows), comes into an area: where the
+    /// module asks for it, the first arrival is noted under the area's name.
+    /// </summary>
     public static void Entered(World w, Areas.Area area, uint who)
     {
-        if (w.Module.Locals.Ints.GetValueOrDefault(LocalAuto) == 0 || w.Get(who) is not Creature { IsPC: true } pc || pc.Area != area) return;
+        if (w.Module.Locals.Ints.GetValueOrDefault(LocalAuto) == 0 || w.Get(who) is not Creature c || c.Area != area) return;
+        if ((c.IsPC ? c : ForkPsicrystal.MasterOf(w, c)) is not { IsPC: true } pc) return;
         if (List(pc).Any(p => p.Area.Equals(area.ResRef, StringComparison.OrdinalIgnoreCase))) return;
-        Add(w, pc, "", pc.Location);
+        Add(w, pc, "", c.Location);
     }
 }
