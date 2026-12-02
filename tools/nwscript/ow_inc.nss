@@ -91,6 +91,47 @@ int OW_MakeHomePlane(object oCreature, string sPlane);
 // Whether oCreature is away from its home plane: OW_YES, OW_NO or OW_OLD_ENGINE.
 int OW_IsExtraplanar(object oCreature);
 
+// What OW_Age tells.
+const int OW_AGE_YEARS = 0;
+const int OW_AGE_CATEGORY = 1;      // 0 adult or younger, 1 middle age, 2 old, 3 venerable; -1 age has no effect here
+const int OW_AGE_PHYSICAL = 2;      // categories of physical penalties applied
+const int OW_AGE_MENTAL = 3;        // categories of mental bonuses applied
+const int OW_AGE_AGELESS = 4;       // the OW_AGELESS_* bits it has
+const int OW_AGE_EXPIRED = 5;       // 1 when it has reached the end of its years
+// What a creature is spared (OW_SetAgeless).
+const int OW_AGELESS_NO_PENALTIES = 1;  // no further physical penalties (those it has stay; the bonuses still come)
+const int OW_AGELESS_NO_DEATH = 2;      // doesn't die of old age
+const int OW_AGELESS_NO_MAGIC = 4;      // magical ageing does nothing
+// What the module's OW_AGE_SCRIPT finds in OW_AGE_EVENT on the creature it runs on (with OW_AGE_FROM and OW_AGE_TO).
+const int OW_AGE_EVENT_CATEGORY = 1;
+const int OW_AGE_EVENT_DIED = 2;
+
+// Something about oCreature's age (OW_AGE_*), or nDefault where the engine can't say.
+int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0);
+
+// Makes oCreature nYears older (younger with a negative number), crossing the age categories as the rules say.
+// bMagical: ageing by magic, which a creature spared it refuses. OW_YES done, OW_NO refused, -1 the years changed and
+// nothing follows from them (no age rules here), -2 not a creature, OW_OLD_ENGINE.
+int OW_AgeBy(object oCreature, int nYears, int bMagical = FALSE);
+
+// Says what oCreature is spared (OW_AGELESS_* bits; 0 nothing) and how many times as long its age categories take
+// (1.0 as its race's; 0.0 leaves that as it is). For class features like Timeless Body. OW_YES, OW_NO, OW_OLD_ENGINE.
+int OW_SetAgeless(object oCreature, int nBits, float fFactor = 0.0);
+
+// Fatigue by the tabletop rules, in place of PRC's EffectFatigue / EffectExhausted. nLevel: 0 cures what a rest would,
+// 1 tires oCreature (fatigued, or exhausted when it is fatigued already), 2 exhausts it. Returns the level it is at
+// afterwards (0-2); -1 under classic rules (nothing was done: apply the PRC effect instead), -2 not a creature,
+// -3 it doesn't tire (undead, construct) or is dead. Old engine: OW_OLD_ENGINE (0), so test OW_ApiLevel() first.
+int OW_Fatigue(object oCreature, int nLevel = 1);
+
+// 0 fresh, 1 fatigued, 2 exhausted, whatever it is from (heat, thirst, PRC's effects too); -1 classic rules, -2 not a creature.
+int OW_GetFatigue(object oCreature);
+
+// Game hours and whole game days since the campaign began: they go on from one module of the campaign to the next and
+// never go back, whatever each module's own calendar says (0 on an old engine too).
+int OW_CampaignHours();
+int OW_CampaignDays();
+
 // The entries the module has to a plane now (0 on an old engine), and one of them (from 0; OBJECT_INVALID past the end).
 int OW_PlaneEntryCount(string sPlane);
 object OW_PlaneEntry(string sPlane, int nIndex);
@@ -308,6 +349,60 @@ int OW_IsExtraplanar(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "IsExtraplanar");
     return NWNXPopInt();
+}
+
+int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "Age");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_AgeBy(object oCreature, int nYears, int bMagical = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nYears);
+    NWNXPushInt(bMagical);
+    NWNXCall("NWNX_OpenWinter", "AgeBy");
+    return NWNXPopInt();
+}
+
+int OW_SetAgeless(object oCreature, int nBits, float fFactor = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nBits);
+    NWNXPushFloat(fFactor);
+    NWNXCall("NWNX_OpenWinter", "MakeAgeless");
+    return NWNXPopInt();
+}
+
+int OW_CampaignHours()
+{
+    NWNXCall("NWNX_OpenWinter", "CampaignHours");
+    return NWNXPopInt();
+}
+
+int OW_Fatigue(object oCreature, int nLevel = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "Fatigue");
+    return NWNXPopInt();
+}
+
+int OW_GetFatigue(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "FatigueLevel");
+    return NWNXPopInt();
+}
+
+int OW_CampaignDays()
+{
+    return OW_CampaignHours() / 24;
 }
 
 int OW_PlaneEntryCount(string sPlane)

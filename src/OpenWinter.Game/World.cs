@@ -184,6 +184,7 @@ public sealed partial class World
         LoadTurnBasedChoice();
         Register(Module);
         Clock.Load(ifo);
+        StartCampaignTime();
         Factions.Load(Resources);
 
         Loader = new AreaLoader(this) { Loaded = ObjectLoaded };

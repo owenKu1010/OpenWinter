@@ -2532,6 +2532,7 @@ Work light	工作灯
 A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
+You are too tired to run.	你太累了，跑不动。
 You can't move.	你不能移动。
 You are too close to charge.	离得太近，不能冲锋。
 Your target is too far away to charge.	目标太远，冲锋够不到。
@@ -2574,3 +2575,9 @@ The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
 Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
+Rest takes eight hours	休息八小时
+On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
+Campaign calendar	战役日历延续
+On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Hours pass while you rest.	休息期间过了几个小时。
+The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。

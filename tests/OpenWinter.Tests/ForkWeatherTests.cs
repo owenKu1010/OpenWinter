@@ -35,17 +35,21 @@ public class ForkWeatherTests
         var (w, pc, weather) = Start(f);
         int str = Str(w, pc), dex = Dex(w, pc);
         float open = Movement.MaxSpeed(w, pc, out _);
+        pc.WalkRequested = true;
+        float walk = Movement.MaxSpeed(w, pc, out _);
+        pc.WalkRequested = false;
+        Assert.True(walk < open);
 
         ForkFatigue.Tire(w, pc);
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
         Assert.True(ForkFatigue.BlocksCharge(w, pc));
         Assert.Equal((str - 2, dex - 2), (Str(w, pc), Dex(w, pc)));
-        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);      // fatigue itself doesn't slow
+        Assert.Equal(walk, Movement.MaxSpeed(w, pc, out _), 3);      // fatigue doesn't slow, but there is no running (request 177)
         ForkFatigue.Tire(w, pc);
         ForkFatigue.Tire(w, pc);
         Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));
         Assert.Equal((str - 6, dex - 6), (Str(w, pc), Dex(w, pc)));
-        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);
+        Assert.Equal(walk / 2, Movement.MaxSpeed(w, pc, out _), 3);
 
         weather.Pass(pc, 1);
         Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));

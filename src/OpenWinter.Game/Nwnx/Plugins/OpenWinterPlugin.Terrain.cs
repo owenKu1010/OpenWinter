@@ -20,6 +20,10 @@ public static partial class OpenWinterPlugin
         n.PushObject(AreaInstancing.CreateTerrain(n.World, tileset, width, height, terrain, tag, name) is { } area ? area.Id : GameObject.InvalidId);
     }
 
+    /// <summary>CampaignHours (pops the game hours since the campaign began; request 158).</summary>
+    [NwnxFunc("OpenWinter", "CampaignHours")]
+    static void CampaignHours(NwnxCall n) => n.Push((int)Math.Min(int.MaxValue, n.World.CampaignHours));
+
     /// <summary>PaintTerrain (push the area, then the painting; pops 1 done, 2 not an area, -1 unknown tileset, -2 unreadable painting, -3 no tiles for it).</summary>
     [NwnxFunc("OpenWinter", "PaintTerrain")]
     static void PaintTerrain(NwnxCall n)
