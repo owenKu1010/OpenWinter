@@ -2561,6 +2561,7 @@ Work light	工作灯
 A plain light from the camera, so dark areas can be read. Off shows the area's own lighting.	从镜头方向打的一盏平光，暗的区域也看得清。关掉就是区域自己的光照。
 You have already overrun someone this round.	这一轮你已经冲越过了。
 You are too tired to charge.	你太疲乏，不能冲锋。
+You are too tired to run.	你太累了，跑不动。
 You can't move.	你不能移动。
 You are too close to charge.	离得太近，不能冲锋。
 Your target is too far away to charge.	目标太远，冲锋够不到。
@@ -2613,3 +2614,9 @@ Hold Ctrl and click a spell (or maneuver) to put it back into the list.	按住 C
 Your familiar is already with you.	你的魔宠已经在你身边了。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Rest takes eight hours	休息八小时
+On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts.	开：所有玩家都休息完成后，日历往后推八小时。关：休息只花它实际持续的那点时间。
+Campaign calendar	战役日历延续
+On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
+Hours pass while you rest.	休息期间过了几个小时。
+The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。

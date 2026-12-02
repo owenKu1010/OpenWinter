@@ -66,7 +66,7 @@ public sealed class NuiService : IWorldSystem
     /// <summary>NuiCreate / NuiCreateFromResRef. Returns the token, or 0.</summary>
     public int Create(Creature player, JsonNode? definition, string resref, string id, string eventScript)
     {
-        if (!player.IsPC || player.IsDestroyed) return 0;
+        if (!player.HasPlayer || player.IsDestroyed) return 0;
         if (definition == null && resref.Length == 0) return 0;
         if (definition != null && definition is not JsonObject) return 0;
         if (Find(player, id) is { } old) Destroy(player, old.Token);

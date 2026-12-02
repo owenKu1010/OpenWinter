@@ -199,7 +199,7 @@ public static class HitPoints
         if (target is Creature { IsPC: true } trader) world.System<Requests.BarterService>().Interrupt(trader);
         // A master hurt while its player controls the familiar takes control back first, so the player
         // character rules (dying, OnPlayerDying/Death, no corpse decay) apply to it.
-        if (target is Creature { FamiliarController: not null } possessedMaster)
+        if (target is Creature { FamiliarController: { PartyControl: false } } possessedMaster)
             world.System<Players.FamiliarPossession>().ReleaseControl(possessedMaster);
 
         // Temporary hit points go first, oldest effect first.
@@ -418,7 +418,10 @@ public static class HitPoints
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned
                     && world.Get<Creature>(c.Master) is { } master)
+                {
+                    ForkCompanionLoss.Mark(world, master, c);
                     AssociateService.Remove(world, master, c);
+                }
                 if (c.IsPC)
                     world.RunEvent(world.Module, "Mod_OnPlrDeath", new EventContext().Set("PlayerDied", c.Id).Set("Killer", killer));
             });

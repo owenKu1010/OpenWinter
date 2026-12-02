@@ -29,7 +29,7 @@ public static partial class CreatureRules
     /// </summary>
     public static void SummonedLine(World w, Creature master)
     {
-        if (master.IsPC) w.Output?.SendMessage(master, w.TlkStringOverridden(SummonedStrref));
+        if (master.HasPlayer) w.Output?.SendMessage(master, w.TlkStringOverridden(SummonedStrref));
     }
 
     public const int SummonedStrref = 68518;
@@ -75,6 +75,7 @@ public static partial class CreatureRules
         w.Inventory.FireSpawnAcquires(summoned);
         w.AddToArea(summoned, area, pos, master.Facing);
         w.RunEvent(summoned, "ScriptSpawn", new Scripting.EventContext());
+        if (!familiar) ForkCompanionLoss.Clear(master);
         SummonedLine(w, master);
         if (familiar)
         {

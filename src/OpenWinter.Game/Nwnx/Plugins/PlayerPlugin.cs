@@ -56,7 +56,7 @@ public static class PlayerPlugin
         for (int i = values.Length - 1; i >= 0; i--) values[i] = n.PopValue() ?? Empty(SlotLayout[i]);
         if (pc == null || slot is < 0 or >= QuickbarSlots) return;
         n.State(pc)["qb:" + slot] = new NwnxValue(NwnxType.Object, values);
-        if (pc.IsPC) Tell(n, pc, new { op = "quickbar", slot, type = values[2].Value, resref = values[4].Value, label = values[5].Value });
+        if (pc.HasPlayer) Tell(n, pc, new { op = "quickbar", slot, type = values[2].Value, resref = values[4].Value, label = values[5].Value });
     }
 
     [NwnxFunc(P, "GetQuickBarSlot")]

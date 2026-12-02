@@ -40,8 +40,20 @@ public static class NssLexer
         "<<", ">>", "+", "-", "*", "/", "%", "=", "<", ">", "!", "~", "&", "|", "^", "?", ":", ";", ",", ".", "(", ")", "{", "}", "[", "]",
     };
 
-    public static List<Token> Tokenize(string src, string file, IEnumerable<string> engineTypes)
+    public static List<Token> Tokenize(string src, string file, IEnumerable<string> engineTypes) => Tokenize(src, file, engineTypes, null);
+
+    /// <summary>
+    /// With <paramref name="errors"/>, what cannot be read is noted there and skipped (a bad character, a bad include
+    /// line, a bad digit) or closed where the line ends (a string); without, the first such thing throws.
+    /// </summary>
+    internal static List<Token> Tokenize(string src, string file, IEnumerable<string> engineTypes, NssErrors? errors)
     {
+        void Fail(int line, string message, int col)
+        {
+            var e = new NssCompileException(file, line, message, col);
+            if (errors == null) throw e;
+            errors.Add(e, syntax: true);
+        }
         var keywords = new HashSet<string>(Keywords, StringComparer.Ordinal);
         foreach (var t in engineTypes) keywords.Add(t);
         var list = new List<Token>();
@@ -73,7 +85,7 @@ public static class NssLexer
                 if (directive.StartsWith("#include", StringComparison.Ordinal))
                 {
                     int q1 = directive.IndexOf('"'), q2 = directive.LastIndexOf('"');
-                    if (q1 < 0 || q2 <= q1) throw new NssCompileException(file, line, "INVALID INCLUDE DIRECTIVE", col);
+                    if (q1 < 0 || q2 <= q1) { Fail(line, "INVALID INCLUDE DIRECTIVE", col); continue; }
                     list.Add(new Token(TokenKind.Include, directive[(q1 + 1)..q2], line, file) { Column = col });
                 }
                 else if (directive.StartsWith("#define", StringComparison.Ordinal))
@@ -86,7 +98,7 @@ public static class NssLexer
                 i++;
                 while (true)
                 {
-                    if (i >= src.Length || src[i] == '\n') throw new NssCompileException(file, line, "UNEXPECTED END OF FILE", col);
+                    if (i >= src.Length || src[i] == '\n') { Fail(line, "UNEXPECTED END OF FILE", col); break; }
                     char ch = src[i++];
                     if (ch == '"') break;
                     if (ch == '\\' && i < src.Length)
@@ -110,7 +122,7 @@ public static class NssLexer
             }
             if (char.IsAsciiDigit(c) || c == '.' && i + 1 < src.Length && char.IsAsciiDigit(src[i + 1]))
             {
-                list.Add(Number(src, ref i, line, file, col) with { Column = col });
+                list.Add(Number(src, ref i, line, file, col, errors) with { Column = col });
                 continue;
             }
             if (char.IsAsciiLetter(c) || c == '_')
@@ -124,7 +136,7 @@ public static class NssLexer
             string? op = null;
             foreach (var o in Operators)
                 if (string.CompareOrdinal(src, i, o, 0, o.Length) == 0) { op = o; break; }
-            if (op == null) throw new NssCompileException(file, line, "UNEXPECTED CHARACTER", col);
+            if (op == null) { Fail(line, "UNEXPECTED CHARACTER", col); i++; continue; }
             list.Add(new Token(TokenKind.Operator, op, line, file) { Column = col });
             i += op.Length;
         }
@@ -132,7 +144,7 @@ public static class NssLexer
         return list;
     }
 
-    static Token Number(string src, ref int i, int line, string file, int col = 0)
+    static Token Number(string src, ref int i, int line, string file, int col = 0, NssErrors? errors = null)
     {
         int start = i;
         if (src[i] == '0' && i + 1 < src.Length && (src[i + 1] | 0x20) is 'x' or 'b' or 'o')
@@ -147,7 +159,13 @@ public static class NssLexer
             foreach (char d in digits)
             {
                 int n = Convert.ToInt32(d.ToString(), 16);
-                if (n >= radix) throw new NssCompileException(file, line, "INVALID INTEGER CONSTANT", col);
+                if (n >= radix)
+                {
+                    var e = new NssCompileException(file, line, "INVALID INTEGER CONSTANT", col);
+                    if (errors == null) throw e;
+                    errors.Add(e, syntax: true);
+                    continue;
+                }
                 v = unchecked(v * radix + n);
             }
             return new Token(TokenKind.Int, src[start..i], line, file) { IntValue = unchecked((int)v) };

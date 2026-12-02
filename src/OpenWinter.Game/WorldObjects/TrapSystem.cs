@@ -197,7 +197,7 @@ public sealed class TrapSystem : IWorldSystem
         trappable.Trap.LastTriggeredBy = victim.Id;
         string script = trapObject.Script("OnTrapTriggered");
         if (script.Length == 0) script = world.Resources.TwoDA("traps").Get(trappable.TrapBaseType, "TrapScript");
-        if (victim.IsPC) world.Output?.SendMessage(victim, TriggeredMessage);
+        if (victim.HasPlayer) world.Output?.SendMessage(victim, TriggeredMessage);
         world.Output?.Notify("trap-triggered", trapObject, new { victim = victim.Id, type = trappable.TrapBaseType });
         var ctx = new EventContext().Set("Entering", victim.Id).Set("Clicking", victim.Id);
         if (script.Length > 0 && world.Scripts != null) world.Scripts.Run(script, trapObject.Id, ctx);
@@ -234,7 +234,7 @@ public sealed class TrapSystem : IWorldSystem
             if (found) by.LastTrapDetected = trapObject.Id;
         }
         else if (!t.Trap.DetectedBy.Remove(by.Id)) return false;
-        if (by.IsPC && t.IsTrapped && world.Output != null)
+        if (by.HasPlayer && t.IsTrapped && world.Output != null)
             world.Output.Notify("trap-detected", trapObject, DetectedData(world, trapObject, by, detected || Shows(world, trapObject, by)), by);
         return true;
     }

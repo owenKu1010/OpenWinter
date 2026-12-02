@@ -100,7 +100,7 @@ public sealed partial class SkillSystem
     /// </summary>
     public string KnowledgeNotes(Creature viewer, Creature target)
     {
-        if (viewer == target || target.IsPC || !viewer.IsPC) return "";
+        if (viewer == target || target.IsPC || !viewer.HasPlayer) return "";
         var (label, type) = KnowledgeFor(target.Race);
         int skill = Added(label);
         if (!Trained(viewer, skill)) return "";
