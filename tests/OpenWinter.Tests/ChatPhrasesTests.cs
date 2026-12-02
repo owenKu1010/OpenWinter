@@ -47,4 +47,29 @@ public class ChatPhrasesTests
         }
         finally { ChatPhrases.Templates = Array.Empty<string>(); }
     }
+
+    [Fact]
+    public void AConversationIsTranslatedLineByLine()
+    {
+        // Request 25: a script writes its conversation in English; each line is looked up whole, then by template
+        var table = new Dictionary<string, string>
+        {
+            ["Select a feat:"] = "选择一个专长：", ["{0} is known."] = "已掌握{0}。", ["Uses left: {0} of {1}"] = "剩余次数：{0}／{1}",
+            ["{0} {1}"] = "{1}{0}", ["{0} wins"] = "{0}获胜",
+        };
+        string Tr(string k) => table.GetValueOrDefault(k, k);
+        ChatPhrases.DialogTemplates = table.Keys.Where(k => k.Contains('{') && ChatPhrases.Literal(k) >= 4).OrderByDescending(k => k.Length).ToList();
+        try
+        {
+            Assert.Equal("选择一个专长：\n已掌握Fireball。\r\n  剩余次数：2／3\nThe module's own line.",
+                ChatPhrases.Dialog("Select a feat:\nFireball is known.\r\n  Uses left: 2 of 3\nThe module's own line.", Tr));
+            Assert.Equal("已经是中文", ChatPhrases.Dialog("已经是中文", Tr));
+            Assert.Equal("", ChatPhrases.Dialog("", Tr));
+            Assert.Equal("Two words", ChatPhrases.Dialog("Two words", Tr));                       // "{0} {1}" has no words of its own
+            Assert.Equal("已掌握Mordenkainen。", ChatPhrases.Line("Mordenkainen is known.", Tr));   // system lines take it too
+            Assert.Equal("Bob wins", ChatPhrases.Line("Bob wins", Tr));                            // too few words for a system line
+            Assert.Equal("Bob获胜", ChatPhrases.Dialog("Bob wins", Tr));                            // enough for a conversation
+        }
+        finally { ChatPhrases.DialogTemplates = Array.Empty<string>(); }
+    }
 }

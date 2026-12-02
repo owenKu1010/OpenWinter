@@ -41,7 +41,7 @@ public static partial class ProgressionRules
     public static bool IsPrestige(World w, int cls)
     {
         int epic = Classes(w).GetInt(cls, "EpicLevel", 0);
-        return epic != -1 && (Classes(w).Get(cls, "PreReqTable").Length > 0 || (cls >= 256 && epic > 0));
+        return epic != -1 && (ForkPnpClassTables.PreReqTable(w, cls).Length > 0 || (cls >= 256 && epic > 0));
     }
     public static int HitDie(World w, int cls) => Math.Max(1, Classes(w).GetInt(cls, "HitDie", 8));
 
@@ -56,7 +56,7 @@ public static partial class ProgressionRules
     public static bool AlignmentAllowed(World w, int cls, int lawChaos, int goodEvil)
     {
         var t = Classes(w);
-        int restrict = t.GetInt(cls, "AlignRestrict"), type = t.GetInt(cls, "AlignRstrctType");
+        var (restrict, type) = ForkPnpClassTables.Alignment(w, cls);   // tabletop rules: ForkPnpAlign* when filled
         if (restrict == 0 || type == 0) return true;
         bool invert = t.GetInt(cls, "InvertRestrict") != 0;
         int lc = CreatureRules.LawChaos(lawChaos), ge = CreatureRules.GoodEvil(goodEvil);
@@ -107,7 +107,7 @@ public static partial class ProgressionRules
     public static List<RuleError> PrerequisiteErrors(World w, Creature c, int cls, bool checkVariables = true)
     {
         var errors = new List<RuleError>();
-        var t = Sub(w, Classes(w).Get(cls, "PreReqTable"));
+        var t = Sub(w, ForkPnpClassTables.PreReqTable(w, cls));   // tabletop rules: ForkPnpPreReq when filled
         if (t.RowCount == 0) return errors;
         var groups = new Dictionary<string, (bool Met, List<string> Names)>();
         for (int r = 0; r < t.RowCount; r++)

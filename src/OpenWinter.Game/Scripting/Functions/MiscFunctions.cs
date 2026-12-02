@@ -21,9 +21,12 @@ public static class MiscFunctions
 
     // ---- 2DA ---------------------------------------------------------------
 
-    // ecl.2da's LA answers a race's ForkPnpLA under tabletop rules (request 208).
+    // ecl.2da's LA answers a race's ForkPnpLA under tabletop rules (request 208); classes.2da's PreReqTable and
+    // alignment columns their ForkPnp* (request 218).
     [NwFunc("Get2DAString")] static object? Get2DAString(Call c) =>
-        Rules.ForkLevelAdjustment.TwoDAOverride(c.World, c.S(0), c.S(1), c.I(2)) ?? c.World.Resources.TwoDA(c.S(0)).Get(c.I(2), c.S(1));
+        Rules.ForkLevelAdjustment.TwoDAOverride(c.World, c.S(0), c.S(1), c.I(2))
+        ?? Rules.ForkPnpClassTables.TwoDAOverride(c.World, c.S(0), c.S(1), c.I(2))
+        ?? c.World.Resources.TwoDA(c.S(0)).Get(c.I(2), c.S(1));
     [NwFunc("Get2DAColumn")]
     static object? Get2DAColumn(Call c)
     {
