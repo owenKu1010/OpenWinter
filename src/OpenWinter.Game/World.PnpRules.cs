@@ -23,6 +23,10 @@ public enum PnpRule
     /// <summary>The planes have their traits (G8). 18 is SpellSwap on zh; the master line gave this 31.</summary>
     PlaneTraits = 31,
     SpellSwap = 18,
+    /// <summary>Terrain and weather: difficult ground, gravity, cold and heat, sun, cold water, dust and altitude.</summary>
+    Environment = 19,
+    /// <summary>Hunger, thirst and fatigue.</summary>
+    Survival = 20,
 }
 
 public sealed partial class World
