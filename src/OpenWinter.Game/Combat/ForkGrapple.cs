@@ -49,7 +49,7 @@ public sealed partial class CombatSystem
 
     readonly Dictionary<uint, Grappler> _grapples = new();
     const float GrappleReach = 4f;
-    const int DamageBludgeoning = 1;
+    const int DamageBludgeoning = 1, DamagePiercing = 2;
 
     /// <summary>A grapple began (who grabbed, whom), a creature was pinned (by whom, who), or a grapple between two ended (why: escape, release, apart, dead).</summary>
     public event Action<Creature, Creature>? GrappleBegan, GrapplePinned;
@@ -105,7 +105,9 @@ public sealed partial class CombatSystem
     /// <summary>
     /// The grapple check's modifier: base attack bonus, Strength, the special size modifier (4 a size from Medium, -16 to
     /// +16), Improved Grapple +4, and fork_grapplemod.2da (Feat, Race, Check, Escape, Resist: rows a creature matches add
-    /// Check always, Escape when it struggles free, Resist when the check is made against it).
+    /// Check always, Escape when it struggles free, Resist when the check is made against it; Dice like 1d6 (SmallDice
+    /// for a creature smaller than Medium) of DamageType, 2 piercing if empty, more when it deals damage in a grapple:
+    /// armor spikes).
     /// </summary>
     public int GrappleBonus(Creature c, bool escaping = false, bool resisting = false)
     {
@@ -199,6 +201,10 @@ public sealed partial class CombatSystem
         grab.Weapon = weapon;
         return GrappleAttempt(attacker, target, 0, 1f, grab);
     }
+
+    /// <summary>The grab of a creature whose script asks for a grapple after its own attack hit: its fork_grab row, or a bare one.</summary>
+    public GrabOptions GrabAsked(Creature c) =>
+        GrabRow(c, trip: false) >= 0 && GrabOf(c) is { } grab ? grab : new GrabOptions { NoTouch = true, NoAoo = true };
 
     GrabOptions? GrabOf(Creature c)
     {
@@ -418,8 +424,25 @@ public sealed partial class CombatSystem
             for (int i = 0; i < k.ConstrictDice; i++) more += Dice.Roll(k.ConstrictDie);
             roll.ByType[DamageBludgeoning] = roll.ByType.GetValueOrDefault(DamageBludgeoning) + Math.Max(1, more);
         }
+        if (!grabbing) GrappleSpikes(c, roll);
         if (roll.ByType.Count == 0) return 0;
         return HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
+    }
+
+    /// <summary>What the fork_grapplemod rows of the creature add to the damage it deals in a grapple (armor spikes: 1d6 piercing, 1d4 for a Small one).</summary>
+    void GrappleSpikes(Creature c, DamageRoll roll)
+    {
+        var t = _world.Resources.TwoDA("fork_grapplemod");
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int feat = t.GetInt(i, "Feat", -1), race = t.GetInt(i, "Race", -1);
+            if (feat < 0 && race < 0 || feat >= 0 && !HasFeat(c, feat) || race >= 0 && c.Race != race) continue;
+            string spec = c.Size < MediumSize && t.Get(i, "SmallDice") is { Length: > 0 } small ? small : t.Get(i, "Dice");
+            var dice = spec.ToLowerInvariant().Split('d');
+            if (dice.Length != 2 || !int.TryParse(dice[0], out int n) || !int.TryParse(dice[1], out int die)) continue;
+            int type = t.GetInt(i, "DamageType", DamagePiercing);
+            roll.ByType[type] = roll.ByType.GetValueOrDefault(type) + Dice.Roll(n, die);
+        }
     }
 
     void GrapplePin(Creature c, Grappler g, Creature foe, int penalty)

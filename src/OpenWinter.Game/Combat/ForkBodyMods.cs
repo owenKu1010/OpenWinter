@@ -9,11 +9,13 @@ namespace OpenWinter.Game.Combat;
 /// rules). fork_bodymod.2da: who (Feat, Race, Class with Level, Appearance, Spell: all that are filled must hold; Local, a
 /// creature local that must not be 0), which checks (Moves, letters of g grapple, b bull rush, o overrun, t trip,
 /// d disarm), which side (Side 0 both, 1 making it, 2 resisting it) and what: Bonus (with Local and no Bonus, the
-/// local's own value), Ability (0-5, that ability's modifier), Size (counts as so many sizes larger: Powerful Build).
+/// local's own value), Ability (0-5, that ability's modifier), Size (counts as so many sizes larger: Powerful Build),
+/// Each times the value of the creature local EachLocal (a soulmeld's +1 for each point of essentia in it).
 /// fork_charge.2da: what the same kinds of rows add to a charge (Attack, AC as a further penalty, Dice like 2d6, Flat,
 /// Powerful for the dice of Powerful Charge by size, Pounce 1 a full attack or 2 one with each weapon and no +2, Need
 /// 1 a target denied its Dexterity, 2 a light weapon, 3 a light weapon and no weapon in the off hand, 4 bare hands;
-/// Npc 1 for a creature nobody plays to open a fight with a charge; Group, of whose rows only the first that fits counts).
+/// Npc 1 for a creature nobody plays to open a fight with a charge; Group, of whose rows only the first that fits counts;
+/// EachAttack and EachFlat times the value of the creature local EachLocal).
 /// </summary>
 public static class ForkBodyMods
 {
@@ -47,6 +49,7 @@ public static class ForkBodyMods
             string local = t.Get(i, "Local");
             sum += t.IsEmpty(i, "Bonus") && local.Length > 0 ? c.Locals.Ints.GetValueOrDefault(local) : t.GetInt(i, "Bonus", 0);
             if (t.GetInt(i, "Ability", -1) is >= 0 and <= 5 and var ability) sum += CreatureRules.AbilityModifier(w, c, ability);
+            if (t.Get(i, "EachLocal") is { Length: > 0 } each) sum += t.GetInt(i, "Each", 1) * c.Locals.Ints.GetValueOrDefault(each);
         }
         return sum;
     }
@@ -89,6 +92,11 @@ public static class ForkBodyMods
             charge.Attack += t.GetInt(i, "Attack", 0);
             charge.Armor += t.GetInt(i, "AC", 0);
             charge.Flat += t.GetInt(i, "Flat", 0);
+            if (t.Get(i, "EachLocal") is { Length: > 0 } each && c.Locals.Ints.GetValueOrDefault(each) is var points and not 0)
+            {
+                charge.Attack += t.GetInt(i, "EachAttack", 0) * points;
+                charge.Flat += t.GetInt(i, "EachFlat", 0) * points;
+            }
             charge.Powerful += t.GetInt(i, "Powerful", 0);
             // A full attack is better than one with each weapon.
             if (t.GetInt(i, "Pounce", 0) is > 0 and var pounce && (charge.Pounce == 0 || pounce < charge.Pounce) && (pounce == 1 || offWeapon)) charge.Pounce = pounce;
