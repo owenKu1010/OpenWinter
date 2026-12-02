@@ -109,6 +109,19 @@ public sealed class Walkmesh
         _ownerBounds = land._ownerBounds; _changes = land._changes;
     }
 
+    /// <summary>
+    /// A circle (seen from above) nothing stands or moves outside of, in every view (a fork addition: the edge of a
+    /// demiplane); null for none. It stays through <see cref="Clear"/>.
+    /// </summary>
+    public (float X, float Y, float Radius)? Limit
+    {
+        get => (_land ?? this)._limit;
+        set { var land = _land ?? this; if (land._limit == value) return; land._limit = value; land.Changed(null); }
+    }
+    (float X, float Y, float Radius)? _limit;
+    bool Outside(float x, float y) =>
+        (_land ?? this)._limit is { } l && (x - l.X) * (x - l.X) + (y - l.Y) * (y - l.Y) > l.Radius * l.Radius;
+
     /// <summary>Ground in this view.</summary>
     bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 && t.Swimmable) || (_view is 2 or 3 && t.Flyable)
         || (_view == 3 && (t.Climbable || t.WallTop && OpenSky)) || (_view == 4 && t.Diggable);
@@ -208,6 +221,7 @@ public sealed class Walkmesh
     /// <param name="noPlaceables">Leave placeable footprints out (where a creature may stand partly over one).</param>
     public float? GroundHeight(float x, float y, float nearZ, float maxStep = 1.0f, bool noPlaceables = false, bool ignoreClosedDoors = false, bool tilesOnly = false)
     {
+        if (!tilesOnly && Outside(x, y)) return null;
         if (!_cells.TryGetValue(Key(Cell(x), Cell(y)), out var list)) return null;
         float? best = null;
         float bestDist = float.MaxValue;
@@ -332,7 +346,7 @@ public sealed class Walkmesh
                     var q = ClosestInXY(t, new Vector2(p.X, p.Y));
                     if (!t.TryHeightAt(q.X, q.Y, out float z)) z = (t.A.Z + t.B.Z + t.C.Z) / 3;
                     float d = Vector2.Distance(q, new Vector2(p.X, p.Y)), dz = MathF.Abs(z - p.Z);
-                    if (d > radius) continue;
+                    if (d > radius || Outside(q.X, q.Y)) continue;
                     if (d < bestD - 1e-3f || (d < bestD + 1e-3f && dz < bestDz)) { best = new Vector3(q, z); bestD = d; bestDz = dz; }
                 }
             }
@@ -363,6 +377,7 @@ public sealed class Walkmesh
     /// <summary>Highest walkable ground at (x, y), for placing objects whose height is unknown.</summary>
     public float? HighestGround(float x, float y)
     {
+        if (Outside(x, y)) return null;
         if (!_cells.TryGetValue(Key(Cell(x), Cell(y)), out var list)) return null;
         float? best = null;
         foreach (int i in list)
@@ -427,6 +442,16 @@ public sealed class Walkmesh
                     Cross(a, d, t.C, t.A, ts);
                 }
             }
+        if ((_land ?? this)._limit is { } limit)
+        {
+            // Where the segment crosses the circle.
+            var o = a - new Vector2(limit.X, limit.Y);
+            float qa = Vector2.Dot(d, d), qb = 2 * Vector2.Dot(o, d), qc = Vector2.Dot(o, o) - limit.Radius * limit.Radius;
+            float disc = qb * qb - 4 * qa * qc;
+            if (disc > 0)
+                foreach (float t in new[] { (-qb - MathF.Sqrt(disc)) / (2 * qa), (-qb + MathF.Sqrt(disc)) / (2 * qa) })
+                    if (t > 0 && t < 1) ts.Add(t);
+        }
         ts.Sort();
         float z = from.Z, prev = 0;
         foreach (float f in ts)

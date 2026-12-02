@@ -66,7 +66,16 @@ public static partial class OpenWinterPlugin
     /// <summary>The names the functions answer (for the register's test).</summary>
     public static IEnumerable<string> CastInfoNames => CastAnswers.Keys;
     public static IEnumerable<string> CreatureInfoNames => CreatureAnswers.Keys;
-    public static IEnumerable<string> RuleNames => RuleAnswers.Keys;
+    /// <summary>The names Rule answers: those above, and every <see cref="PnpRule"/> by its name (whether that part of the tabletop rules is played).</summary>
+    public static IEnumerable<string> RuleNames => RuleAnswers.Keys.Concat(Enum.GetNames<PnpRule>()).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    static bool? RuleAnswer(World w, string name)
+    {
+        if (RuleAnswers.TryGetValue(name, out var ask)) return ask(w);
+        // A part of the tabletop rules by its name (request 173): one added to PnpRule later answers with no line here.
+        if (name.Length > 0 && !char.IsDigit(name[0]) && name[0] != '-' && Enum.TryParse<PnpRule>(name, true, out var rule) && Enum.IsDefined(rule)) return w.Pnp(rule);
+        return null;
+    }
 
     static int Feet(int feet) => feet == int.MaxValue ? -1 : feet;
 
@@ -138,7 +147,7 @@ public static partial class OpenWinterPlugin
     /// <summary>Rule (push the name; pops the status, then 1 on or 0 off).</summary>
     [NwnxFunc("OpenWinter", "Rule")]
     static void Rule(NwnxCall n) =>
-        Answer(n, RuleAnswers.TryGetValue(n.PopString(), out var ask) ? ask(n.World) ? 1 : 0 : null);
+        Answer(n, RuleAnswer(n.World, n.PopString()) is { } on ? on ? 1 : 0 : null);
 
     /// <summary>CurrentCast (pops the number of the spell whose impact script or area of effect is running, -1 none).</summary>
     [NwnxFunc("OpenWinter", "CurrentCast")]

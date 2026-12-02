@@ -27,7 +27,7 @@ public sealed partial class CombatSystem
         _strikes[c.Id] = (kind, target.Id);
         if (TargetOf(c) == target.Id && c.Actions.Count > 0 && c.Actions[0] is AttackAction) return;
         var attack = new AttackAction { Target = target.Id };
-        if (c.IsPC) ActionQueues.EnqueuePlayerTask(_world, c, attack);
+        if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(_world, c, attack);
         else if (!AttackAction.Retarget(_world, c, target.Id)) c.Actions.Insert(0, attack);
     }
 
@@ -54,7 +54,7 @@ public sealed partial class CombatSystem
         foreach (var fighter in new[] { c, target })
         {
             State(fighter).LastHostile = _world.Time;
-            if (!fighter.InCombat) { fighter.InCombat = true; _world.MarkChanged(fighter); PrcManeuvers.RefreshOnEncounterStart(_world, fighter); }
+            Engage(fighter, fighter == c ? target : c);
         }
         State(target).LastAttacker = c.Id;
         Society.SocietyService.SetLastHostileActor(_world, target, c);

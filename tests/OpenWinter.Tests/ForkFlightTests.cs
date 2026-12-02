@@ -285,6 +285,27 @@ public class ForkFlightTests
         }
     }
 
+    [DataFact]
+    public void FeatherFallComesDownSlowlyAndUnhurt()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        s.Set(ForkFlight.HeightLocal, 90);
+        s.Want();
+        s.Pass(4);
+        HitPoints.Heal(s.World, s.Pc, 100);
+        int before = HitPoints.Current(s.Pc);
+        var k = EffectConstants.Of(s.World);
+        var effects = s.World.System<EffectSystem>();
+        effects.Apply(new Effect { Type = NwRules.EffectArcaneSpellFailure, Creator = s.Pc.Id, Tag = ForkFlight.FeatherTag }, k.Permanent, s.Pc, 0);
+        effects.Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+        s.Pass(3);
+        // 60 feet a round: after three seconds it is still well above the ground (a plain fall has landed by now).
+        Assert.True(s.Pc.FlightAltitude > 4, $"{s.Pc.FlightAltitude}");
+        s.Pass(8);
+        Assert.Equal(0f, s.Pc.FlightAltitude);
+        Assert.Equal(before, HitPoints.Current(s.Pc));
+    }
+
     sealed class Ones : IDice { public int Roll(int sides) => 1; }
 
     [DataFact]
