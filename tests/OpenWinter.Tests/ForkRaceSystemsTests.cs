@@ -169,6 +169,103 @@ public class ForkRaceSystemsTests
     }
 
     [DataFact]
+    public void TabletopRulesReadTheBooksLevelAdjustment()
+    {
+        // Fiend Folio p.138: a shyft is +3; PRC8's ecl.2da keeps +1 for classic play
+        var w = Make(classic: false, ("racialtypes", "Label ForkPnpLA\r\n0 Shyft 3\r\n1 Plain ****\r\n"), ("ecl", "LA\r\n0 1\r\n1 2\r\n"));
+        Assert.Equal((3, 2), (ForkLevelAdjustment.OfRace(w, 0), ForkLevelAdjustment.OfRace(w, 1)));
+        Assert.Equal("3", ForkLevelAdjustment.TwoDAOverride(w, "ECL", "LA", 0));       // what Get2DAString answers
+        Assert.Null(ForkLevelAdjustment.TwoDAOverride(w, "ecl", "LA", 1));
+        Assert.Null(ForkLevelAdjustment.TwoDAOverride(w, "ecl", "Label", 0));
+        Assert.Equal(3, ForkLevelAdjustment.Of(w, new Creature { Race = 0 }));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(1, ForkLevelAdjustment.OfRace(w, 0));
+        Assert.Null(ForkLevelAdjustment.TwoDAOverride(w, "ecl", "LA", 0));
+    }
+
+    [DataFact]
+    public void TabletopRulesReadTheBooksClassPrerequisitesAndAlignment()
+    {
+        // Request 218: PRC8's table and alignment stay for classic play; the book's are read under tabletop rules
+        var w = Make(classic: false,
+            ("classes", "Label Name PreReqTable ForkPnpPreReq AlignRestrict AlignRstrctType ForkPnpAlignRestrict ForkPnpAlignRstrctType EpicLevel\r\n" +
+                        "0 Fighter 1 **** **** 0x00 0x0 **** **** -1\r\n" +
+                        "1 Champion 1 cls_pres_cham cls_pnp_cham 0x10 0x2 0x15 0x3 ****\r\n" +
+                        "2 Seer 1 **** cls_pnp_seer 0x00 0x0 **** **** ****\r\n"),
+            ("cls_pres_cham", "LABEL ReqType ReqParam1 ReqParam2\r\n0 Base BAB 5 ****\r\n"),
+            ("cls_pnp_cham", "LABEL ReqType ReqParam1 ReqParam2\r\n0 Base BAB 7 ****\r\n"),
+            ("cls_pnp_seer", "LABEL ReqType ReqParam1 ReqParam2\r\n0 Base BAB 1 ****\r\n"));
+        Assert.Equal("cls_pnp_cham", ForkPnpClassTables.PreReqTable(w, 1));
+        Assert.Equal("", ForkPnpClassTables.PreReqTable(w, 0));
+        Assert.True(ProgressionRules.IsPrestige(w, 2));                                  // a table under tabletop rules only
+        Assert.Equal((0x15, 3), ForkPnpClassTables.Alignment(w, 1));
+        // the book bars evil, chaotic and neutral-on-an-axis (0x15 on both axes): lawful good only
+        Assert.True(ProgressionRules.AlignmentAllowed(w, 1, 100, 100));
+        Assert.False(ProgressionRules.AlignmentAllowed(w, 1, 100, 50));
+        Assert.False(ProgressionRules.AlignmentAllowed(w, 1, 0, 100));
+        Assert.Equal("cls_pnp_cham", ForkPnpClassTables.TwoDAOverride(w, "CLASSES", "PreReqTable", 1));   // what Get2DAString answers
+        Assert.Equal("0x15", ForkPnpClassTables.TwoDAOverride(w, "classes", "AlignRestrict", 1));
+        Assert.Equal("0x03", ForkPnpClassTables.TwoDAOverride(w, "classes", "alignrstrcttype", 1));
+        Assert.Null(ForkPnpClassTables.TwoDAOverride(w, "classes", "AlignRestrict", 2));
+        Assert.Null(ForkPnpClassTables.TwoDAOverride(w, "classes", "PreReqTable", 0));
+        Assert.Null(ForkPnpClassTables.TwoDAOverride(w, "classes", "Label", 1));
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal("cls_pres_cham", ForkPnpClassTables.PreReqTable(w, 1));
+        Assert.False(ProgressionRules.IsPrestige(w, 2));
+        Assert.Equal((0x10, 2), ForkPnpClassTables.Alignment(w, 1));
+        Assert.True(ProgressionRules.AlignmentAllowed(w, 1, 0, 50));                       // PRC8 bars evil only
+        Assert.Null(ForkPnpClassTables.TwoDAOverride(w, "classes", "PreReqTable", 1));
+    }
+
+    [DataFact]
+    public void TheMonsterTableFillsUnsetLocals()
+    {
+        // Request 200: blueprint row first, then appearance; a creature's own locals stay; Large+ takes the book's reach
+        var w = Make(classic: false,
+            ("fork_monster", "Label ResRef Appearance Speed Fly FlyMan Reach Long Darkvision Type Subtype Vars\r\n" +
+                             "0 RedDragon c_dragred **** 40 150 2 **** 1 120 Dragon Fire OW_X=3;OW_Y=fire\r\n" +
+                             "1 Giant **** 77 40 **** **** **** **** 60 Giant **** ****\r\n" +
+                             "2 Imp **** 105 20 50 5 5 **** **** **** **** ****\r\n"));
+        var dragon = w.Creatures.FromTemplate(new GffStruct());
+        dragon.ResRef = "C_DRAGRED";
+        dragon.AppearanceType = 77;                                   // the blueprint's row wins over the appearance's
+        dragon.Size = 6;
+        dragon.Locals.Ints["OW_DARKVISION"] = 60;                     // its own is kept
+        ForkMonster.FromTable(w, dragon);
+        Assert.Equal(150, dragon.Locals.Ints[ForkFlight.SpeedLocal]);
+        Assert.Equal(2, dragon.Locals.Ints[ForkFlight.ManeuverLocal]);
+        Assert.Equal(40, dragon.Locals.Ints["OW_SPEED"]);
+        Assert.Equal(60, dragon.Locals.Ints["OW_DARKVISION"]);
+        Assert.Equal(15, dragon.Locals.Ints["OW_REACH"]);             // Gargantuan, long
+        Assert.Equal("Dragon", dragon.Locals.Strings["OW_TYPE"]);
+        Assert.Equal("Fire", dragon.Locals.Strings[ForkRaceGaps.SubtypeLocal]);
+        Assert.Equal(3, dragon.Locals.Ints["OW_X"]);
+        Assert.Equal("fire", dragon.Locals.Strings["OW_Y"]);
+
+        var giant = w.Creatures.FromTemplate(new GffStruct());
+        giant.AppearanceType = 77;
+        giant.Size = 4;
+        ForkMonster.FromTable(w, giant);
+        Assert.Equal(10, giant.Locals.Ints["OW_REACH"]);              // Large, tall
+        Assert.False(giant.Locals.Ints.ContainsKey(ForkFlight.SpeedLocal));
+        Assert.False(giant.Locals.Strings.ContainsKey(ForkRaceGaps.SubtypeLocal));
+
+        var imp = w.Creatures.FromTemplate(new GffStruct());
+        imp.AppearanceType = 105;
+        imp.Size = 1;
+        ForkMonster.FromTable(w, imp);
+        Assert.Equal(5, imp.Locals.Ints["OW_REACH"]);                 // the table's reach, not the size's
+        Assert.Equal(-1, ForkMonster.Row(w, w.Creatures.FromTemplate(new GffStruct())));
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        var classic = w.Creatures.FromTemplate(new GffStruct());
+        classic.AppearanceType = 77;
+        ForkMonster.FromTable(w, classic);
+        Assert.Empty(classic.Locals.Ints);
+    }
+
+    [DataFact]
     public void AMonsterFliesByItsLocals()
     {
         // MM: a dragon flies 150 ft. (poor); fork_monster.2da (request 200) writes these locals when it enters the world

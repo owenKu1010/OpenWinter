@@ -20,8 +20,9 @@ public static class ForkClassRules
     /// damage), RangedFeet (ranged damage only this close). Within a group only the best row counts (a feat series
     /// such as +2/+4/+6); different groups add up. An optional Appearance column (appearance.2da rows, comma separated)
     /// names the foe by looks instead of by race (the Illithid Slayer's mind flayers, who share Aberration with much else).
+    /// Optional GoodEvil and LawChaos columns narrow it by alignment (<see cref="Aligned"/>).
     /// </summary>
-    static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted)
+    static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted, string column = "Bonus")
     {
         if (target is not Creature t) return 0;
         var table = w.Resources.TwoDA("fork_foe");
@@ -29,7 +30,7 @@ public static class ForkClassRules
         Dictionary<string, int>? best = null;
         for (int i = 0; i < table.RowCount; i++)
         {
-            int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, "Bonus", 0);
+            int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, column, 0);
             if (feat < 0 || bonus == 0 || !wanted(table, i) || !IsFoe(table, i, t)
                 || !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             best ??= new();
@@ -40,9 +41,21 @@ public static class ForkClassRules
     }
 
     static bool IsFoe(TwoDA table, int row, Creature t) =>
-        table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
+        (table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
             ? looks.Split(',').Any(x => int.TryParse(x, out int a) && a == t.AppearanceType)
-            : t.IsRace(table.GetInt(row, "Race", -1));
+            : t.IsRace(table.GetInt(row, "Race", -1)))
+        && Aligned(table.Get(row, "GoodEvil"), t.GoodEvil, 'G', 'E') && Aligned(table.Get(row, "LawChaos"), t.LawfulChaotic, 'L', 'C');
+
+    /// <summary>
+    /// 接口 227: the optional GoodEvil and LawChaos columns of fork_foe hold the alignments the foe must have, any of
+    /// the letters G/N/E (L/N/C), empty or **** for any (the Sacred Exorcist's evil outsiders: GoodEvil E).
+    /// </summary>
+    static bool Aligned(string wanted, int axis, char high, char low)
+    {
+        if (wanted.Length == 0 || wanted == "****") return true;
+        char at = axis >= 70 ? high : axis <= 30 ? low : 'N';
+        return wanted.ToUpperInvariant().Contains(at);
+    }
 
     /// <summary>The bonus on a skill check made about or against this creature.</summary>
     public static int FoeSkillBonus(World w, Creature c, GameObject? target, int skill)
@@ -51,6 +64,13 @@ public static class ForkClassRules
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
         return FoeTotal(w, c, target, (t, i) => t.Get(i, "Skills").Split(',').Contains(label, StringComparer.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    /// The bonus on caster level checks to beat this creature's spell resistance: the SpellPen column of fork_foe (the
+    /// sacred exorcist's and the like; best row per group, groups add up). Both rule sets.
+    /// </summary>
+    public static int FoeSpellPenBonus(World w, Creature c, GameObject? target) =>
+        FoeTotal(w, c, target, (_, _) => true, "SpellPen");
 
     /// <summary>The weapon damage bonus against this creature; the caller has ruled out targets immune to criticals.</summary>
     public static int FoeDamageBonus(World w, Creature c, GameObject target, bool ranged, float distance) =>
@@ -277,16 +297,16 @@ public static class ForkClassRules
 
     /// <summary>
     /// Consecrated Presence: an undead creature within 20 feet of a Sacred Exorcist of level 5+ is under the consecrate
-    /// spell's curse: -1 on attack rolls, damage and saving throws. (The tabletop effect is cancelled in a desecrated
-    /// area; the game has no such areas, so that is not modelled.)
+    /// spell's curse: -1 on attack rolls, damage and saving throws. 接口 228: an exorcist who stands in desecrate (or was its
+    /// target) gives no -1, and there the two cancel out: an undead creature near only such exorcists loses desecrate's
+    /// bonus instead (the attack, damage and save part; its temporary hit points stay). See <see cref="Rules.ForkConsecration"/>.
     /// </summary>
     public static int ConsecratedPenalty(World w, GameObject? subject)
     {
         if (subject is not Creature c || c.Race != NwRules.RacialTypeUndead || c.Area == null) return 0;
-        foreach (var other in c.Area.Objects.OfType<Creature>())
-            if (!other.IsDead && other != c && Owns(w, other, FeatConsecratedPresence)
-                && System.Numerics.Vector3.Distance(other.Position, c.Position) <= 20 * MetresPerFoot) return -1;
-        return 0;
+        var (consecrating, suppressed) = Rules.ForkConsecration.PresenceNear(w, c.Area, c.Position, c);
+        if (consecrating) return -1;
+        return suppressed ? -Rules.ForkConsecration.DesecrateBonus(c) : 0;
     }
 
     // ------------------------------------------------------------------ Grapple (Improved Grab)
@@ -379,7 +399,7 @@ public static class ForkClassRules
         bool signature = KensaiRules.IsSignature(w, attacker, weapon);
         foreach (var p in weapon.Properties)
         {
-            if (!p.Valid) continue;
+            if (!p.Valid || !Inventory.ItemPropertyEffects.Active(p)) continue;
             // A signature weapon's powers work for its owner only, and each end has its own.
             if (KensaiRules.IsPower(p) ? signature && (!Pnp(w) || OnOtherEnd(p) == other) : !differ || OnOtherEnd(p) == other) yield return p;
         }
@@ -477,7 +497,7 @@ public static class ForkClassRules
     }
 
     /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
-    public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
+    public static int AbilityCheckPenalty(Creature c) => (c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0) + Rules.ForkConditions.AbilityCheckPenalty(c);
 
     /// <summary>
     /// What a creature adds to a check of one ability besides the ability's own modifier (request 64): the shaken
@@ -489,7 +509,7 @@ public static class ForkClassRules
     /// </summary>
     public static int AbilityCheck(World w, Creature c, int ability, bool rolled = false) =>
         AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability)
-        + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) : 0);
+        + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) + Rules.ForkLuck.TakeLuck(w, c, Rules.ForkLuck.Check) : 0);
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>
     public static bool DropsWeaponToAvoidFall(Creature tripper) =>
@@ -497,5 +517,5 @@ public static class ForkClassRules
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
-        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
+        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters) || SoulbowRules.NoShotProvocation(w, shooter, weapon);
 }

@@ -155,7 +155,7 @@ public sealed partial class InventorySystem
     public int BuyPrice(Store s, Item item, Creature? pc = null)
     {
         Load(s);
-        if (item.Plot || item.Inventory.Count > 0) return -1;
+        if (item.Plot || item.Inventory.Count > 0 || OpenWinter.Game.Rules.ForkTempItems.IsTemporary(item)) return -1;   // 接口 225
         if (s.WillNotBuy.Contains(item.BaseItem)) return -1;
         if (s.WillOnlyBuy.Count > 0 && !s.WillOnlyBuy.Contains(item.BaseItem)) return -1;
         if (item.Stolen && !s.BlackMarket) return -1;

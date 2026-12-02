@@ -27,7 +27,28 @@ public sealed partial class SpellSystem : IWorldSystem
     }
 
     public int Order => 12;
-    public void Step(float dt) { }
+    public void Step(float dt)
+    {
+        // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); }
+    }
+    float _contingencyLook;
+
+    /// <summary>
+    /// C# event: a spell's EventSpellCastAt reached its target (target, caster id, spell, harmful), once per event, just
+    /// before the target's OnSpellCastAt script; GetLastSpellCastAt is already set.
+    /// </summary>
+    public event Action<GameObject, uint, int, bool>? SpellLanded;
+
+    /// <summary>A spell's EventSpellCastAt reached its target (CommandFunctions).</summary>
+    public void Landed(GameObject target, uint caster, int spell, bool harmful)
+    {
+        Rules.ForkTaggedEffects.Landed(_world, target, spell);
+        Rules.ForkConditions.SpellLanded(_world, target, caster, spell, harmful);
+        Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
+        Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
+        SpellLanded?.Invoke(target, caster, spell, harmful);
+    }
 
     // ------------------------------------------------------------------ impact
 
@@ -38,6 +59,8 @@ public sealed partial class SpellSystem : IWorldSystem
     /// <param name="impactScript">A script to run instead of the spell's own ("****": none).</param>
     /// <summary>The metamagic of the spell whose impact script is running now (0 outside one): Widen doubles the shapes it asks for.</summary>
     public int ImpactMeta;
+    /// <summary>The creature or object the spell whose impact script is running came out of (Rules.ForkSpellEmitter); invalid when it is its caster.</summary>
+    public uint ImpactEmitter = GameObject.InvalidId;
 
     /// <summary>How many times an impact script has been run (a count the metamagic checks read).</summary>
     public int ImpactRuns;
@@ -45,6 +68,30 @@ public sealed partial class SpellSystem : IWorldSystem
     public int ImpactRunsOf(int spell) => _runsBySpell.GetValueOrDefault(spell);
 
     void RunImpactOnce(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    {
+        // A stored spell that waits on a spell being aimed at its bearer goes off first.
+        Rules.ForkContingency.Aimed(_world, caster, info);
+        // Spell turning: the spell may come back on its caster, land on both or be lost.
+        foreach (var landing in Rules.ForkSpellTurning.Divert(_world, caster, info, _world.System<Combat.CombatSystem>().Dice))
+        {
+            if (landing.Info.Turned) _turnedOn[caster.Id] = _world.Time + ContextSeconds;
+            if (landing.DamageShare < 1f)
+            {
+                _shares.RemoveAll(s => s.Until <= _world.Time);
+                _shares.Add((caster.Id, info.SpellId, landing.Info.Target, landing.DamageShare, landing.Other, _world.Time + ContextSeconds));
+            }
+            Land(caster, landing.Info, item, impactScript);
+        }
+    }
+
+    // Spell turning in force: casters whose own spell is landing on them, and damage shared between a target and the caster.
+    readonly Dictionary<uint, double> _turnedOn = new();
+    readonly List<(uint Creator, int Spell, uint Target, float Share, uint Other, double Until)> _shares = new();
+
+    /// <summary>The creature's own spell was turned back on it and is taking effect: it is hostile to itself for that spell's checks.</summary>
+    public bool TurnedOnSelf(uint id) => _turnedOn.Count != 0 && _turnedOn.TryGetValue(id, out double until) && until > _world.Time;
+
+    void Land(GameObject caster, SpellCastInfo info, Item? item, string? impactScript)
     {
         ImpactRuns++;
         _runsBySpell[info.SpellId] = _runsBySpell.GetValueOrDefault(info.SpellId) + 1;
@@ -67,12 +114,16 @@ public sealed partial class SpellSystem : IWorldSystem
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
         if (script.Length == 0 || _world.Scripts == null) return;
+        if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
+        using var prcDc = Rules.PrcSpellDc.Override(_world, caster, info);
+        using var stacked = Combat.ForkStack.ScriptScope(_world, caster, info.FeatId);
+        using var harmless = Combat.ForkStack.HarmlessScope(_world, caster, info.SpellId);
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
         if ((full & Rules.ForkMetaMagic.Persistent) == 0) fx.EndPersistWindow(caster.Id, info.SpellId);
@@ -80,14 +131,23 @@ public sealed partial class SpellSystem : IWorldSystem
         var knownAreas = persistent || widen || stretch ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         int outer = ImpactMeta;
         ImpactMeta = full;
+        uint outerEmitter = ImpactEmitter;
+        ImpactEmitter = info.Emitter;
         var locals = caster is Creature lc && info.CastItem == GameObject.InvalidId
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
         var outerCast = _running;
         _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical);
+        bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try { _world.Scripts.Run(script, caster.Id, ctx); }
-        finally { _running = outerCast; ImpactMeta = outer; shown?.Dispose(); locals?.ForEach(l => l.Dispose()); }
+        finally
+        {
+            _running = outerCast; ImpactMeta = outer; ImpactEmitter = outerEmitter; shown?.Dispose(); locals?.ForEach(l => l.Dispose());
+            if (preDone) caster.Locals.Ints.Remove(Rules.ForkPreCast.DoneLocal);
+        }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
+        if (info.PreCastDone && caster is Creature sacrificer) Rules.ForkSpellRites.AfterImpact(_world, sacrificer, info.SpellId);
+        Rules.ForkSenseSpells.SpellUsed(_world, caster, info.SpellId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)

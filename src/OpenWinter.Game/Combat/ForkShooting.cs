@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Combat;
 /// The range increment itself is <see cref="ForkWeaponRange"/>'s; this is the one place that says what multiplies it and
 /// which shots ignore the penalties. Who ignores what: fork_shooting.2da (Feat, Kind, Value, Thrown), Kind one of Range
 /// (Value percent of the increment for what is shot, Thrown for what is thrown: Far Shot 150 and 200), NoMeleePenalty,
-/// NoCover, NoConcealment; or a local of the same meaning on the shooter, its weapon or the ammunition. A class with a
+/// NoCover, NoConcealment, Phase (a Soulbow's phase arrow, CPsi p.37: through walls and doors); or a local of the same meaning on the shooter, its weapon or the ammunition. A class with a
 /// rule of its own answers here.
 /// </summary>
 public static class ForkShooting
@@ -21,6 +21,8 @@ public static class ForkShooting
     public const string OffLocal = "OW_SHOT_RULES_OFF";
     /// <summary>On the shooter, the weapon or the ammunition: percent of the range increment (200: a Distance weapon); 1: no -4 into a melee; 1: no cover; 1: no concealment short of total.</summary>
     public const string RangeLocal = "OW_SHOT_RANGE", NoMeleeLocal = "OW_SHOT_NO_MELEE", NoCoverLocal = "OW_SHOT_NO_COVER", NoConcealLocal = "OW_SHOT_NO_CONCEAL";
+    /// <summary>On the shooter, the weapon or the ammunition, 1: the shot passes through walls and doors (request 93), so they give no cover; creatures in the way still do.</summary>
+    public const string PhaseLocal = "OW_SHOT_PHASE";
     const float Foot = 0.3048f;
 
     static bool On(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(OffLocal) != 1;
@@ -45,20 +47,32 @@ public static class ForkShooting
     /// What an attack's range increment is multiplied by: 1, and every source adds what it has over 1 (PHB p.304: two
     /// doublings triple), so Far Shot and a Distance bow together give 2.5.
     /// </summary>
-    public static float RangeMultiplier(World w, AttackContext a)
+    public static float RangeMultiplier(World w, AttackContext a) =>
+        a.Ranged ? RangeMultiplier(w, a.Attacker, a.Weapon, a.Ammo, a.Thrown) : 1;
+
+    /// <summary>
+    /// The same before any attack: what a shooter's range increment with this weapon (and ammunition) is multiplied by,
+    /// times <see cref="ForkGravity.RangeFactor"/> where it stands (request 168).
+    /// </summary>
+    public static float RangeMultiplier(World w, Creature shooter, Item? weapon, Item? ammo, bool thrown)
     {
-        if (!a.Ranged || !ForkClassRules.Pnp(w)) return 1;
+        if (!ForkClassRules.Pnp(w)) return 1;
         float m = 1;
-        foreach (var o in Sources(a)) if (o.Locals.Ints.GetValueOrDefault(RangeLocal) is > 100 and var pct) m += (pct - 100) / 100f;
+        foreach (var o in new GameObject?[] { shooter, weapon, ammo })
+            if (o != null && o.Locals.Ints.GetValueOrDefault(RangeLocal) is > 100 and var pct) m += (pct - 100) / 100f;
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
-            if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, a.Attacker, feat, ignoreUses: true)
-                && t.GetInt(i, a.Thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
-        return m;
+            if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, shooter, feat, ignoreUses: true)
+                && t.GetInt(i, thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
+        if (SoulbowRules.Distant(w, shooter, weapon, thrown)) m += 1;   // a Distance mind arrow doubles it (and the farthest reach)
+        // The plane's gravity where the shooter stands (request 168; DMG p.149): heavy halves it, light doubles it.
+        return m * ForkGravity.RangeFactor(w, shooter);
     }
 
     public static bool IgnoresMeleePenalty(World w, AttackContext a) => Flag(w, a, NoMeleeLocal, "NoMeleePenalty");
-    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover");
+    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover") || SoulbowRules.PhaseShot(a);
+    /// <summary>A phase shot: walls and doors don't stand in its way.</summary>
+    public static bool Phases(World w, AttackContext a) => a.Ranged && (Flag(w, a, PhaseLocal, "Phase") || SoulbowRules.PhaseShot(a));
     /// <summary>Concealment short of total (under 50%) doesn't make this shot miss.</summary>
     public static bool IgnoresConcealment(World w, AttackContext a) => a.Ranged && ForkClassRules.Pnp(w) && Flag(w, a, NoConcealLocal, "NoConcealment");
 
@@ -94,13 +108,15 @@ public static class ForkShooting
     /// the target (some but not all of the lines between the two bodies are blocked) gives cover. Lines run between the
     /// middle and both shoulders of each, not the corners of 5-foot squares, since creatures stand anywhere.
     /// </summary>
-    public static ForkCover.Degree CoverOf(World w, Creature attacker, GameObject target)
+    /// <param name="walls">False for a shot that passes through walls: only creatures in the way count.</param>
+    public static ForkCover.Degree CoverOf(World w, Creature attacker, GameObject target, bool walls = true)
     {
         if (attacker.Area == null || attacker.Area != target.Area) return ForkCover.Degree.None;
         Vector2 from = new(attacker.Position.X, attacker.Position.Y), to = new(target.Position.X, target.Position.Y);
         var along = to - from;
         if (along.LengthSquared() < 1e-4f) return ForkCover.Degree.None;
         along = Vector2.Normalize(along);
+        if (!walls) return SoftCover(w, attacker, target, from, to, along);
         var side = new Vector2(-along.Y, along.X);
         float mine = Shoulder(w, attacker), theirs = target is Creature tc ? Shoulder(w, tc) : 0.4f;
         var best = ForkCover.Degree.Total;
@@ -120,9 +136,14 @@ public static class ForkShooting
         }
         if (!any) return ForkCover.Degree.Total;
         if (best != ForkCover.Degree.None) return best;
+        return SoftCover(w, attacker, target, from, to, along);
+    }
+
+    static ForkCover.Degree SoftCover(World w, Creature attacker, GameObject target, Vector2 from, Vector2 to, Vector2 along)
+    {
         // Soft cover: anybody whose body the line between the two middles goes through.
         var line = new ForkCover.Wall(from, to);
-        foreach (var o in attacker.Area.Objects)
+        foreach (var o in attacker.Area!.Objects)
             if (o is Creature c && c != attacker && c != target && !c.IsDead && ForkCover.DistanceTo(new(c.Position.X, c.Position.Y), line) < Shoulder(w, c)
                 && Vector2.Dot(new Vector2(c.Position.X, c.Position.Y) - from, along) is > 0 and var d && d < Vector2.Distance(from, to))
                 return ForkCover.Degree.Soft;
@@ -136,7 +157,7 @@ public static class ForkShooting
     public static int CoverArmor(World w, AttackContext a)
     {
         if (!a.Ranged || !On(w) || a.Target is not Creature) return 0;
-        var cover = CoverOf(w, a.Attacker, a.Target);
+        var cover = CoverOf(w, a.Attacker, a.Target, walls: !Phases(w, a));
         return cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
     }
 }

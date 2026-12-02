@@ -29,6 +29,10 @@ public static partial class OpenWinterPlugin
         ["FlyManeuver"] = (w, c) => ForkFlight.HasWings(w, c) ? ForkFlight.Maneuver(w, c) : 0,
         ["FlyHover"] = (w, c) => ForkFlight.HasWings(w, c) && ForkFlight.CanHover(w, c) ? 1 : 0,
         ["LightFeet"] = (_, c) => ForkLight.Feet(c),
+        ["LevelAdjustment"] = ForkLevelAdjustment.Of,
+        ["FlyMode"] = (w, c) => ForkFlight.HasMode(w, c) ? ForkFlight.ModeOn(c) ? 2 : 1 : 0,
+        ["TempSpellLikeUses"] = (w, c) => ForkTempSpellLike.Count(w, c),
+        ["TempSpellLikeSeconds"] = (w, c) => (int)MathF.Ceiling(ForkTempSpellLike.Remaining(w, c)),
         ["NoHands"] = (w, c) => ForkNoHands.Has(w, c) ? 1 : 0,
         ["FlyHeight"] = (_, c) => (int)MathF.Round(CreatureRules.FlyHeight(c) * 10),
         ["Swimming"] = (w, c) => CreatureRules.IsSwimming(w, c) ? 1 : 0,
@@ -76,6 +80,7 @@ public static partial class OpenWinterPlugin
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
         ["Familiars"] = w => FamiliarTables.ForNew(w),
+        ["Aging"] = w => w.Pnp(PnpRule.Aging),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
     };
 
@@ -135,6 +140,15 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "ProvokeAoO")]
     static void ProvokeAoO(NwnxCall n) =>
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().ProvokeByScript(c) : -2);
+
+    /// <summary>SkillRankFor (push the creature, the skill, then the purpose; pops the rank for a check made for that purpose, -1 can't use it).</summary>
+    [NwnxFunc("OpenWinter", "SkillRankFor")]
+    static void SkillRankFor(NwnxCall n)
+    {
+        string purpose = n.PopString();
+        int skill = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.CreatureRules.SkillRank(n.World, c, skill, purpose) : -1);
+    }
 
     /// <summary>FeatLevel (push the creature, then the feat; pops the levels fork_featlevel.2da counts for it).</summary>
     [NwnxFunc("OpenWinter", "FeatLevel")]

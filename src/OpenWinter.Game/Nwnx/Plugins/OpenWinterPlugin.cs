@@ -14,7 +14,7 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 public static partial class OpenWinterPlugin
 {
     /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered.</summary>
-    public const int ApiLevel = 7;
+    public const int ApiLevel = 10;
 
     /// <summary>ApiLevel (pops the level, at least 1).</summary>
     [NwnxFunc("OpenWinter", "ApiLevel")]
@@ -216,6 +216,31 @@ public static partial class OpenWinterPlugin
         float seconds = n.PopFloat();
         int step = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c ? ForkSizeChange.Change(n.World, c, step, seconds, caster, level) : ForkSizeChange.NotApplicable);
+    }
+
+    /// <summary>
+    /// TempSpellLike (push the creature, the spells.2da row, the uses, the seconds, and optionally the caster level and a
+    /// source name; pops 1 granted, 2 not a creature or nothing to grant): that many ready uses of the spell-like ability
+    /// until the time is up (<see cref="ForkTempSpellLike"/>). Caster level 0: the creature's hit dice.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TempSpellLike")]
+    static void TempSpellLike(NwnxCall n)
+    {
+        string source = "";
+        int level = 0;
+        if (n.Args.Peek()?.Type == NwnxType.String) source = n.PopString();   // pushed last, so popped first
+        if (n.Args.Peek()?.Type == NwnxType.Int) level = n.PopInt();
+        float seconds = n.PopFloat();
+        int uses = n.PopInt(), spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkTempSpellLike.Give(n.World, c, spell, uses, seconds, level, source) : ForkTempSpellLike.NotApplicable);
+    }
+
+    /// <summary>EndTempSpellLike (push the creature, then the source name, "" for all; pops the status, then how many granted uses were taken off).</summary>
+    [NwnxFunc("OpenWinter", "EndTempSpellLike")]
+    static void EndTempSpellLike(NwnxCall n)
+    {
+        string source = n.PopString();
+        Answer(n, n.PopObject<Creature>() is { } c ? ForkTempSpellLike.End(n.World, c, source) : null);
     }
 
     /// <summary>

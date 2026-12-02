@@ -110,7 +110,8 @@ public sealed class SwimmingSystem : IWorldSystem
 
     /// <summary>Doesn't breathe at all: undead, constructs, elementals, or the creature local OW_NO_BREATH.</summary>
     public static bool Breathes(Creature c) =>
-        c.Race is not (Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct or 16) && c.Locals.Ints.GetValueOrDefault(LocalNoBreath) == 0;
+        c.Race is not (Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct or 16) && c.Locals.Ints.GetValueOrDefault(LocalNoBreath) == 0
+        && !ForkUndeadTraits.Has(c, ForkUndeadTraits.NoBreath);   // 接口 222
 
     void StepAirless()
     {
@@ -145,7 +146,8 @@ public sealed class SwimmingSystem : IWorldSystem
         Drown(c, "You are suffocating!");
     }
 
-    void Drown(Creature c, string message = "You are drowning!")
+    /// <summary>A drowning check failed: 0 hit points, then -1, then death.</summary>
+    public void Drown(Creature c, string message = "You are drowning!")
     {
         var ints = c.Locals.Ints;
         int stage = ints.GetValueOrDefault(CreatureRules.LocalDrowning) + 1;

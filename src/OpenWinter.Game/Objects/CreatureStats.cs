@@ -14,6 +14,11 @@ public sealed class CreatureClass
     public int Domain1 = -1, Domain2 = -1, School = -1;
     /// <summary>The schools of magic this class gave up (a specialist, tabletop rules).</summary>
     public readonly List<int> Barred = new();
+    /// <summary>
+    /// The levels of this class that each raised one spellcasting class the player chose (class to levels), read from
+    /// the level history when first asked; null until then. See <c>CreatureRules.CastAdvances</c>.
+    /// </summary>
+    public Dictionary<int, int>? CastAdvance;
 }
 
 /// <summary>Rules data for creatures (from UTC/BIC fields). Derived values (AC, saves, attack) are computed by the rules layer.</summary>
@@ -32,6 +37,8 @@ public sealed partial class Creature
     public int NaturalAC;
     public int FortBonus, RefBonus, WillBonus;
     public int Age;
+    /// <summary>ForkAging: the stages (0 to 3) the body and the mind have come to with age, and whether the age counts yet (0: a character from before those rules).</summary>
+    public int AgePhysical, AgeMental, AgeRules;
     public string Subrace = "", Deity = "";
     public int SoundSet;
     public int Size = 3;
@@ -127,6 +134,9 @@ public sealed partial class Creature
         RefBonus = (int)s.GetInt("refbonus", s.GetInt("RefBonus"));
         WillBonus = (int)s.GetInt("willbonus", s.GetInt("WillBonus"));
         Age = (int)s.GetInt("Age");
+        AgePhysical = (int)Math.Clamp(s.GetInt("OW_AgePhys"), 0, 3);
+        AgeMental = (int)Math.Clamp(s.GetInt("OW_AgeMent"), 0, 3);
+        AgeRules = (int)s.GetInt("OW_AgeVer");
         Subrace = s.GetString("Subrace");
         Deity = s.GetString("Deity");
         SoundSet = (int)s.GetInt("SoundSetFile");

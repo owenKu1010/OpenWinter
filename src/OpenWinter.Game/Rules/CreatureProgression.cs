@@ -126,12 +126,15 @@ public static partial class CreatureRules
     /// classes with classes.2da XPPenalty (not prestige classes) and leaving out the race's favoured class
     /// (racialtypes.2da Favored; "****" means the highest class). Measured once: an elf wizard 1 / rogue 1 /
     /// fighter 3 gets 80% (killxp, killxp2).
+    /// A class a feat makes favoured (fork_favored.2da) is left out as well; the race keeps its own.
     /// </summary>
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
         var (favored, highest) = FavoredClasses(w, c);
-        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        // A feat may make a class a favoured one besides the race's (fork_favored.2da).
+        var byFeat = ForkFavored.Classes(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && !byFeat.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
         if (highest && counted.Count > 0) counted.RemoveAt(0);
@@ -203,6 +206,7 @@ public static partial class CreatureRules
         int ci = ClassIndex(c, cls);
         if (ci < 0) return false;
 
+        Progression.GreatAbilities.Migrate(w, c);
         var cc = c.Classes[ci];
         cc.Level--;
         if (cc.Level <= 0) c.Classes.RemoveAt(ci);
@@ -213,7 +217,7 @@ public static partial class CreatureRules
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
-            c.Feats.Remove(feat);
+            if (c.Feats.Remove(feat) && Progression.GreatAbilities.Ability(feat) is >= 0 and var great) c.Abilities[great]--;
             c.FeatUses.Remove(feat);
         }
         if (entry.Has("LvlStatAbility"))
@@ -227,6 +231,14 @@ public static partial class CreatureRules
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
                     learntInto.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        // The class this level raised by choice learnt the level's spells (a level recorded without OwLearnInto).
+        var raisedClasses = entry.Has("OwLearnInto") ? new List<CreatureClass>() : new[] { CastAdvanceField, CastAdvanceDivineField }.Where(entry.Has)
+            .Select(f => c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(f))).OfType<CreatureClass>().ToList();
+        if (raisedClasses.Count > 0)
+            for (int lvl = 0; lvl < 10; lvl++)
+                foreach (var k in entry.GetList($"KnownList{lvl}"))
+                    raisedClasses.FirstOrDefault(r => r.KnownSpells[lvl].Contains((int)k.GetInt("Spell")))?.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        foreach (var k in c.Classes) k.CastAdvance = null;
         if (entry.Has("OwSpSwapClass"))
             SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));

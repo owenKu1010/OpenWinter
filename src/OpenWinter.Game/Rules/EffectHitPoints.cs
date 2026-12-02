@@ -139,10 +139,12 @@ public static class HitPoints
     /// <param name="defended">The amounts already got past the target's defences (keys as given, zeros kept).</param>
     public static int Damage(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power = 0, bool ignoreReductions = false, bool ranged = false,
         bool combat = false, IReadOnlyDictionary<int, int>? unresisted = null, DamageBreakdown? breakdown = null, int spellId = -1, bool weaponStyle = false,
-        bool defended = false)
+        bool defended = false, BlowTraits? traits = null)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
+        if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -166,7 +168,13 @@ public static class HitPoints
         }
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
-            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true, traits);
+        // 接口 153: a shield the target stands in soaks up damage from outside it.
+        if (target.Area?.Objects.Any(o => o is AreaOfEffect { AbsorbLeft: > 0 }) == true)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            ForkAreaShields.Absorb(world, target, damager, dealt);
+        }
         // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -232,10 +240,15 @@ public static class HitPoints
         }
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
+        // So does a spell kept up by concentration (ForkConcentration).
+        if (target is Creature keeper && keeper.Locals.Strings.ContainsKey(ForkConcentration.Local)) ForkConcentration.TookDamage(world, keeper, total);
+        if (target is Creature singer) ForkSongs.TookDamage(world, singer, total);
         world.MarkChanged(target);
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
+        // So does it a fascinated one (PnP; ForkConditions).
+        if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
         // Hurt on a rock face: a Climb check or a fall (tabletop rules).
         if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
 
@@ -266,7 +279,7 @@ public static class HitPoints
     /// changes (a preview of a hit).
     /// </summary>
     public static Dictionary<int, int> Defend(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power, bool ignoreReductions,
-        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume)
+        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume, BlowTraits? traits = null)
     {
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -322,9 +335,10 @@ public static class HitPoints
             if (physical > 0)
             {
                 Effect? bestEffect = null;
-                int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
+                var blow = ForkReduction.Blow(world, power, traits, dealt.Where(kv => kv.Value > 0).Aggregate(0, (bits, kv) => bits | kv.Key));
+                int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
-                    if (power < e.Ints[1] && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
+                    if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
                 int absorbed = Math.Min(physical, soak);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
@@ -376,6 +390,16 @@ public static class HitPoints
     }
 
     /// <summary>EffectDeath: kills outright unless plot or immortal.</summary>
+    /// <summary>
+    /// 接口 197: the creature local float OW_DIED_AT, the game time it last died (seconds), so a spell can ask how long it
+    /// has been dead (XPH Psionic Revivify, PHB Revivify-like rules). <see cref="DeadRounds"/> reads it.
+    /// </summary>
+    public const string DiedAt = "OW_DIED_AT";
+
+    /// <summary>Whole rounds (6 seconds) since a dead creature died; -1 for one alive (or with no time of death).</summary>
+    public static int DeadRounds(World world, Creature c) =>
+        !c.IsDead || !c.Locals.Floats.TryGetValue(DiedAt, out float at) ? -1 : (int)Math.Max(0, Math.Floor((world.GameTime - at) / 6.0));
+
     public static void Kill(World world, GameObject target, uint killer, bool spectacular = false)
     {
         if (IsDead(target) || target.Plot || target is Creature { IsImmortal: true } or Creature { Player.IsAreaLoading: true }) return;
@@ -400,6 +424,8 @@ public static class HitPoints
         {
             c.IsDead = true;
             c.LastKiller = killer;
+            c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
+            c.Locals.Touch(DiedAt);
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
