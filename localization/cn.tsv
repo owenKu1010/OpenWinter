@@ -2711,3 +2711,8 @@ Campaign calendar	战役日历延续
 On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date.	开：战役换到下一个模组时日历接着走。关：每个模组从自己的日期开始。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
+# J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
+Spellcasting class this level raises	这一级提升的施法职业
+Arcane spellcasting class this level raises	这一级提升的奥术施法职业
+Divine spellcasting class this level raises	这一级提升的神术施法职业
+This level adds a spellcasting level (spells per day, spells known, caster level) to one class you have.	这一级给你已有的一个施法职业加一级施法能力（每日法术数、已知法术、施法者等级）。

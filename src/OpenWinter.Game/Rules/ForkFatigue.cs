@@ -37,7 +37,8 @@ public static class ForkFatigue
     public static bool BlocksCharge(World w, Creature c) => Level(w, c) > 0;
 
     /// <summary>The undead and constructs don't tire.</summary>
-    public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct;
+    public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct
+        || ForkUndeadTraits.Has(c, ForkUndeadTraits.Fatigue);   // 接口 222
 
     /// <summary>Something tiring: fatigues the creature, or exhausts it when it is fatigued already.</summary>
     public static void Tire(World w, Creature c)

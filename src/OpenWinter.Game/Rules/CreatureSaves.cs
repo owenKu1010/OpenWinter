@@ -235,6 +235,11 @@ public static partial class CreatureRules
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
             return SaveImmune;
         }
+        if (save == NwRules.SaveFort && target is Creature dead && ForkUndeadTraits.Has(dead, ForkUndeadTraits.Fortitude))   // 接口 222
+        {
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
+            return SaveImmune;
+        }
         if (target is Creature brave && IgnoresDragonFear(w, brave, saveType, versus))
         {
             Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
@@ -256,6 +261,13 @@ public static partial class CreatureRules
         if (!ok && roll != 1 && target is Creature insight && ForkOnceBonus.TakeAfter(w, insight, ForkOnceBonus.Save, dc - roll - bonus) is var after and > 0)
         {
             bonus += after;
+            ok = true;
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        }
+        // 接口 219: a save bonus kept for once while it lasts (Soul of War), used when it makes this save.
+        if (!ok && roll != 1 && ForkOnceEffect.TakeSave(w, target, dc - roll - bonus) is var kept and > 0)
+        {
+            bonus += kept;
             ok = true;
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }

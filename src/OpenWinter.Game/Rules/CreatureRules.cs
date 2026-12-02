@@ -857,7 +857,9 @@ public static partial class CreatureRules
     public static int HitPointBonus(World w, Creature c, bool effects = true, bool items = true)
     {
         int hd = c.TotalLevel;
-        int bonus = hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));
+        // 接口 222: an effect's undead traits take the Constitution away (3.5 undead have none).
+        int bonus = effects && ForkUndeadTraits.Has(c, ForkUndeadTraits.NoConstitution) ? 0
+            : hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));
         if (HasFeat(w, c, NwRules.FeatToughness, ignoreUses: true)) bonus += hd * Ruleset.Int(w, "FEAT_TOUGHNESS_HP_BONUS", 1);
         for (int f = NwRules.FeatEpicToughness10; f >= NwRules.FeatEpicToughness1; f--)
         {

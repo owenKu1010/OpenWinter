@@ -104,6 +104,8 @@ public sealed partial class CombatSystem
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
                 bool confirmed = o.ConfirmRoll == 20 || o.ConfirmRoll + o.AttackBonus >= o.ArmorClass;
+                // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
+                if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical
                 // Hits." (visual scene difficultypc). Below D&D Hardcore a player isn't critically hit: the threat is
                 // rolled and shown, and the blow is an ordinary hit (visual scenes difficulty and difficultyhits).
