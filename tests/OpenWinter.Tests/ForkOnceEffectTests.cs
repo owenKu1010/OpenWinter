@@ -66,4 +66,37 @@ public class ForkOnceEffectTests
         Assert.Empty(pc.Effects);
         Assert.False(ForkOnceEffect.TakeConfirm(w, pc));
     }
+
+    [DataFact]
+    public void ARerollOrBonusCoveringSeveralKindsGoesWithTheFirstFailureOfOne()
+    {
+        // 接口 293
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        int dc = 10 + CreatureRules.SavingThrow(w, pc, NwRules.SaveWill) + 5;
+        fx.Apply(ForkOnceEffect.RerollOnce(w, ForkOnceBonus.Attack | ForkOnceBonus.Check), k.Temporary, pc, 60);
+        Assert.Equal(CreatureRules.SaveFailed, CreatureRules.RollSave(w, pc, NwRules.SaveWill, dc, random: _ => 9));   // saves aren't covered
+        Assert.Single(pc.Effects);
+        Assert.False(ForkOnceEffect.TakeReroll(w, pc, ForkOnceBonus.Skill));
+        Assert.True(ForkOnceEffect.TakeReroll(w, pc, ForkOnceBonus.Check));
+        Assert.Empty(pc.Effects);
+
+        fx.Apply(ForkOnceEffect.RerollOnce(w, ForkOnceBonus.Save | ForkOnceBonus.Skill), k.Temporary, pc, 60);
+        var dice = new Queue<int>(new[] { 9, 19 });
+        Assert.Equal(CreatureRules.SaveSucceeded, CreatureRules.RollSave(w, pc, NwRules.SaveWill, dc, random: _ => dice.Dequeue()));
+        Assert.Empty(pc.Effects);
+
+        fx.Apply(ForkOnceEffect.RerollOnce(w, ForkOnceBonus.Skill), k.Temporary, pc, 60);
+        dice = new Queue<int>(new[] { 0, 19 });
+        Assert.True(CreatureRules.SkillCheck(w, pc, 12, 15, random: _ => dice.Dequeue()));
+        Assert.Empty(pc.Effects);
+
+        fx.Apply(ForkOnceEffect.BonusOnce(w, 4, ForkOnceBonus.Skill | ForkOnceBonus.Check), k.Temporary, pc, 60);
+        Assert.Equal(0, ForkOnceEffect.TakeBonus(w, pc, ForkOnceBonus.Check, 5));      // not enough: kept
+        Assert.Equal(0, ForkOnceEffect.TakeBonus(w, pc, ForkOnceBonus.Save, 2));       // not covered
+        Assert.Equal(4, ForkOnceEffect.TakeBonus(w, pc, ForkOnceBonus.Check, 3));
+        Assert.Empty(pc.Effects);
+        Assert.Equal(0, ForkOnceEffect.TakeSave(w, pc, 1));
+    }
 }

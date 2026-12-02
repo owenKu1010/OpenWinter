@@ -34,6 +34,16 @@ public class ForkRaceLooksTests
     }
 
     [Fact]
+    public void AnAppearanceCanKeepItsOwnPartsOverArmour()
+    {
+        var appearance = Table("LABEL RACE MODELTYPE ForkOwnParts\n0 Human h P ****\n1 Owl e P feet;shinr;shinl;nonsense\n2 Bull h P legs\n");
+        Assert.Empty(ForkRaceLooks.OwnParts(appearance, 0));
+        Assert.Equal(new[] { "footl", "footr", "shinl", "shinr" }, ForkRaceLooks.OwnParts(appearance, 1).OrderBy(p => p));
+        Assert.Equal(4, ForkRaceLooks.OwnParts(appearance, 2).Count);
+        Assert.Empty(ForkRaceLooks.HiddenParts(appearance, 1));
+    }
+
+    [Fact]
     public void APartialPackFallsBackToTheCreaturesOwnBodyParts()
     {
         var appearance = Table("LABEL RACE MODELTYPE ForkPartGender\n0 Human h P ****\n1 Lizard 9 P m\n");

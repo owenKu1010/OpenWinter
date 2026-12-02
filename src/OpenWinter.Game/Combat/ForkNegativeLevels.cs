@@ -86,7 +86,78 @@ public sealed class ForkNegativeLevelSystem : IWorldSystem
     }
 
     /// <summary>One level lost for good. False when it has no level to lose.</summary>
+    /// <summary>接口 308: the levels lost for good, in the creature's local string: "game hour:experience;" for each,
+    /// oldest first. Only a loss that took experience is recorded.</summary>
+    public const string LostLocal = "OW_LOST_LEVELS";
+
+    static List<(long Hour, int Xp)> LostList(Creature c)
+    {
+        var list = new List<(long Hour, int Xp)>();
+        if (!c.Locals.Strings.TryGetValue(LostLocal, out var text)) return list;
+        foreach (var entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = entry.Split(':');
+            if (p.Length == 2 && long.TryParse(p[0], out long hour) && int.TryParse(p[1], out int xp) && xp > 0) list.Add((hour, xp));
+        }
+        return list;
+    }
+
+    static void WriteLost(Creature c, List<(long Hour, int Xp)> list)
+    {
+        if (list.Count == 0) c.Locals.Strings.Remove(LostLocal);
+        else c.Locals.Strings[LostLocal] = string.Concat(list.Select(e => $"{e.Hour}:{e.Xp};"));
+        c.Locals.Touch(LostLocal);
+    }
+
+    bool Within(long hour, int hours) => hours <= 0 || _world.Clock.TotalHours - hour <= hours;
+
+    /// <summary>How many recorded lost levels are no older than <paramref name="withinHours"/> game hours (0: any age).</summary>
+    public int LostLevels(Creature c, int withinHours = 0) => LostList(c).Count(e => Within(e.Hour, withinHours));
+
+    /// <summary>Gives back the experience of the latest recorded loss no older than <paramref name="withinHours"/> game
+    /// hours (0: any age) and forgets it; the level can then be taken again. Returns the experience, 0 when there is none.</summary>
+    public int RestoreLostLevel(Creature c, int withinHours = 0)
+    {
+        var list = LostList(c);
+        int at = list.FindLastIndex(e => Within(e.Hour, withinHours));
+        if (at < 0) return 0;
+        int xp = list[at].Xp;
+        list.RemoveAt(at);
+        WriteLost(c, list);
+        CreatureRules.SetXP(_world, c, (int)Math.Min(int.MaxValue, (long)c.Experience + xp));
+        return xp;
+    }
+
+    /// <summary>LostLevels (push the creature, the hours; pops the count).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "LostLevels")]
+    static void LostCall(Nwnx.NwnxCall n)
+    {
+        int hours = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<ForkNegativeLevelSystem>().LostLevels(c, hours) : 0);
+    }
+
+    /// <summary>RestoreLostLevel (push the creature, the hours; pops the experience given back).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "RestoreLostLevel")]
+    static void RestoreCall(Nwnx.NwnxCall n)
+    {
+        int hours = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<ForkNegativeLevelSystem>().RestoreLostLevel(c, hours) : 0);
+    }
+
     bool LoseLevel(Creature c)
+    {
+        int before = c.Experience;
+        if (!LoseLevelNow(c)) return false;
+        if (before > c.Experience)
+        {
+            var list = LostList(c);
+            list.Add((_world.Clock.TotalHours, before - c.Experience));
+            WriteLost(c, list);
+        }
+        return true;
+    }
+
+    bool LoseLevelNow(Creature c)
     {
         int level = c.TotalLevel;
         if (level <= 1) return false;

@@ -52,19 +52,29 @@ public static class ForkRaceLooks
     public static int[] PartNumbers(bool partial, int number, int body) =>
         new[] { number, partial && body > 0 ? body : number, 1 }.Distinct().ToArray();
 
+    /// <summary>appearance.2da (request 310): body parts that always show the creature's own body part, whatever the
+    /// armour's part number (clawed feet, feathered legs). Written like <see cref="HidePartsColumn"/>. Robes still hide
+    /// what parts_robe.2da says.</summary>
+    public const string OwnPartsColumn = "ForkOwnParts";
+
+    /// <summary>The body parts the appearance row never covers with armour parts (request 310).</summary>
+    public static HashSet<string> OwnParts(TwoDA appearance, int row) => PartList(appearance.Get(row, OwnPartsColumn));
+
     /// <summary>The appearance row keeps its skeleton's own meshes (request 20).</summary>
     public static bool KeepsBody(TwoDA appearance, int row) => appearance.GetInt(row, KeepBodyColumn, 0) != 0;
 
     /// <summary>The body parts the appearance row doesn't draw (request 20); unknown names are ignored.</summary>
-    public static HashSet<string> HiddenParts(TwoDA appearance, int row)
+    public static HashSet<string> HiddenParts(TwoDA appearance, int row) => PartList(appearance.Get(row, HidePartsColumn));
+
+    static HashSet<string> PartList(string text)
     {
-        var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in appearance.Get(row, HidePartsColumn).Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var parts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in text.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (Groups.TryGetValue(name, out var group)) hidden.UnionWith(group);
-            else if (Array.IndexOf(PartNames, name.ToLowerInvariant()) >= 0) hidden.Add(name.ToLowerInvariant());
+            if (Groups.TryGetValue(name, out var group)) parts.UnionWith(group);
+            else if (Array.IndexOf(PartNames, name.ToLowerInvariant()) >= 0) parts.Add(name.ToLowerInvariant());
         }
-        return hidden;
+        return parts;
     }
 
     /// <summary>The table row for a race and gender: the gender's own, else the race's with Gender ****; -1 for none.</summary>

@@ -102,10 +102,15 @@ public sealed partial class SkillSystem : IWorldSystem
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);
         // Only checks against a number: an opposed roll has none yet.
-        if (!r.Success && !take20 && feedback && CreatureRules.TakeReroll(_world, c))
+        if (!r.Success && !take20 && feedback && (CreatureRules.TakeReroll(_world, c) || ForkOnceEffect.TakeReroll(_world, c, ForkOnceBonus.Skill)))   // 接口 293
         {
             roll = Dice(20);
             r = new SkillRoll(skill, roll, take20, rank, dc, roll + rank >= dc);
+            Report(c, r, versus);
+        }
+        if (!r.Success && !take20 && feedback && ForkOnceEffect.TakeBonus(_world, c, ForkOnceBonus.Skill, dc - roll - rank) is var insight and > 0)
+        {
+            r = new SkillRoll(skill, roll, take20, rank + insight, dc, true);
             Report(c, r, versus);
         }
         return r;
