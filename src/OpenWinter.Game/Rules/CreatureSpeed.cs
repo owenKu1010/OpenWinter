@@ -20,7 +20,8 @@ public static partial class CreatureRules
     }
 
     /// <summary>The factor land speed and difficult ground (<see cref="ForkTerrain"/>) put on movement: 1 for an unarmoured human on open ground, and under classic rules.</summary>
-    public static float RaceSpeedFactor(World world, Creature c) => Tabletop(world) ? LandSpeedFeet(world, c) / HumanSpeedFeet * ForkTerrain.SpeedFactor(world, c) : 1f;
+    public static float RaceSpeedFactor(World world, Creature c) => Tabletop(world) ? LandSpeedFeet(world, c) / HumanSpeedFeet * ForkTerrain.SpeedFactor(world, c)
+        : ForkFeatGifts.Land(world, c) is not 0 and var feats ? Math.Max(0f, 1f + feats / (float)RaceSpeedFeet(world, c)) : 1f;   // classic: only what feats add
 
     const int FeatBarbarianSpeed = 194, FeatMonkSpeed = 207, ClassKnight = 238;
     const int MediumArmour = 4, HeavyArmour = 6;
@@ -31,8 +32,8 @@ public static partial class CreatureRules
     /// </summary>
     public static int LandSpeedFeet(World world, Creature c)
     {
-        if (!Tabletop(world)) return RaceSpeedFeet(world, c);
-        int feet = world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet;
+        if (!Tabletop(world)) return RaceSpeedFeet(world, c) + ForkFeatGifts.Land(world, c);
+        int feet = (world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet) + ForkFeatGifts.Land(world, c);
         int armour = ArmourBaseAC(world, c);
         bool byClass = world.Pnp(PnpRule.ClassSpeed);
         if (byClass && armour < HeavyArmour && c.LoadStage < 2 && HasFeat(world, c, FeatBarbarianSpeed, ignoreUses: true)) feet += 10;

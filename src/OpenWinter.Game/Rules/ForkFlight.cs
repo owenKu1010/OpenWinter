@@ -80,7 +80,8 @@ public sealed class ForkFlight : IWorldSystem
 
     public static int SpeedFeet(World w, Creature c)
     {
-        int feet = Int(c, StateLocal) == Gliding && Int(c, GlideLocal) is > 0 and var glide ? glide : Int(c, SpeedLocal);
+        int feet = Int(c, StateLocal) == Gliding && Int(c, GlideLocal) is > 0 and var glide ? glide
+            : Int(c, SpeedLocal) is > 0 and var fly ? fly + ForkFeatGifts.Fly(w, c) : Int(c, SpeedLocal);
         return SlowedByArmour(w, c) ? ArmouredSpeed(feet) : feet;
     }
 

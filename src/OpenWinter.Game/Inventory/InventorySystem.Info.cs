@@ -63,7 +63,7 @@ public sealed partial class InventorySystem
                 critical = (threat > 1 ? $"{21 - threat}–20" : "20") + $" / ×{mult}";
                 // A double weapon whose ends differ shows both, for the viewer's size.
                 if (_world.System<CombatSystem>().Rules is CreatureCombatRules rules
-                    && ForkWeaponEnds.Both(_world, rules.Stats(item), viewer?.Size ?? 3) is var (first, other))
+                    && ForkWeaponEnds.Both(_world, rules.Stats(item), viewer?.WieldSize ?? 3) is var (first, other))
                 {
                     damage = $"{first.NumDice}d{first.Die} / {other.NumDice}d{other.Die}" + (enh > 0 ? $" +{enh}" : "");
                     if (first.CritMult != other.CritMult) critical += $" / ×{other.CritMult}";

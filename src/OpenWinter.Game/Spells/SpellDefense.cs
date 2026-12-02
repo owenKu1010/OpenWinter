@@ -62,7 +62,9 @@ public static class SpellDefense
     /// <summary>EffectSpellImmunity (this spell or all spells) and item immunity to the spell, its school, or its level.</summary>
     public static bool Immune(World w, GameObject target, GameObject? caster, int spell, int school, int level, bool feedback)
     {
-        bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1));
+        bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1))
+            || CreatureRules.WrongTypeForSpell(w, target, spell)       // Charm Person on what isn't a humanoid
+            || ForkNondetection.StopsSpell(w, target, caster, school, caster?.LastSpell?.CasterLevel ?? 0);
         if (!immune && target is Creature c)
         {
             foreach (var (_, _, p) in CreatureRules.EquippedProperties(c))

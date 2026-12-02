@@ -39,7 +39,7 @@ public sealed partial class CreatureCombatRules
             if (offHand && off == null && left != null && !Stats(left).Ranged)
             {
                 int m = RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10);
-                if (!IsWeapon(left) || Stats(left).Size < c.Size) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
+                if (!IsWeapon(left) || Stats(left).Size < c.WieldSize) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
                 if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
                 if (Has(c, CombatK.FeatAmbidexterity)) m += RI("AMBIDEXTERITY_BONUS", 4);
                 ab += m;

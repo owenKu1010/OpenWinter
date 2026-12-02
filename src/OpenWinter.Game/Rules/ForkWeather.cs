@@ -78,6 +78,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
             cold = 0;
             if (heat < Extreme) heat = 0;
         }
+        // a race's own protection (ForkPnpColdProt, ForkPnpHeatProt): cold or heat up to that level is nothing to it
+        if (cold > 0 && cold <= CreatureRules.NaturalProtection(_world, c, cold: true)) cold = 0;
+        if (heat > 0 && heat <= CreatureRules.NaturalProtection(_world, c, cold: false)) heat = 0;
         bool exposed = cold > 0 || heat > 0;
         var (parched, starved) = Needs(c, seconds, Mark(c, HeatLocal) > 0);
         Settle(c, exposed, parched, starved);
@@ -148,7 +151,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         int sides = cold && severity < Extreme ? 6 : 4;
         if (Through(c, cold, sides) == 0) return;
         int dc = BaseDc + x.Checks++;
-        if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold)) != CreatureRules.SaveFailed) return;
+        if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold) - CreatureRules.FeatSaveBonus(_world, c, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire)) != CreatureRules.SaveFailed) return;
         int amount = Dice(sides);
         if (Nonlethal.Of(c) > HitPoints.Current(c))
         {
@@ -186,6 +189,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         bool armoured = c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && CreatureRules.ArmourItemAC(_world, worn) > 0;
         if (cold && warm) bonus += WarmBonus;
         if (!cold && (warm || armoured)) bonus += HeatPenalty;
+        bonus += CreatureRules.EnduranceBonus(_world, c);
         return bonus + Math.Max(OutdoorsBonus(c, c), Survives(c, BaseDc, 1) is { } helper ? OutdoorsBonus(c, helper) : 0);
     }
 

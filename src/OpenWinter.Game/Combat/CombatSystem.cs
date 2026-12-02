@@ -758,7 +758,7 @@ public sealed partial class CombatSystem : IWorldSystem
         weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : RangedReach;
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
-    public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f;
+    public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
 
     /// <summary>
     /// The target GetAttackTarget reports. A creature that can't move (cutscene immobilised, held, ...) and whose target

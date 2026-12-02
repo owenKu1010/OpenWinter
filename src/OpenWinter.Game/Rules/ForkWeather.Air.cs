@@ -42,7 +42,7 @@ public sealed partial class ForkWeatherSystem
         if ((s.Since += seconds) < Round) return;
         s.Since = 0;
         Nonlethal.Add(_world, c, Dice(3));
-        if (++s.Rounds > BreathInDust(c)) Choke(c, s);
+        if (CreatureRules.NeedsBreath(_world, c) && ++s.Rounds > BreathInDust(c)) Choke(c, s);
     }
 
     /// <summary>Rounds the creature goes without breathing in the dust.</summary>
@@ -69,12 +69,13 @@ public sealed partial class ForkWeatherSystem
     }
 
     bool ConstitutionCheck(Creature c, int dc) =>
-        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= dc;
+        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheckPenalty(c)
+        + CreatureRules.EnduranceBonus(_world, c) >= dc;      // hunger, thirst, holding the breath
 
     void Altitude(Creature c, double seconds)
     {
         int height = Math.Min(Mark(c, AltitudeLocal), HighPeak);
-        if (height == 0)
+        if (height == 0 || !CreatureRules.NeedsBreath(_world, c))
         {
             _air.Remove(c.Id);
             ForkFatigue.SetCause(_world, c, ForkFatigue.Altitude, false);

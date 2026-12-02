@@ -1,0 +1,47 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// What a feat adds to the body (a fork addition, both rule sets): fork_feat_gift.2da, one row per feat — Feat, Land, Fly,
+/// Swim, Climb (feet added to a speed the creature has; Land always), DR (damage reduction x/– that stacks with the
+/// creature's other damage reduction). Rows for the same feat, or several feats, add up. The Draconomicon's Improved
+/// Speed is "Land 10, Fly 20, Swim 10, Climb 10"; Endure Blows "DR 2".
+/// </summary>
+public static class ForkFeatGifts
+{
+    public const string Table = "fork_feat_gift";
+
+    static int Sum(World w, Creature c, string column)
+    {
+        var t = w.Resources.TwoDA(Table);
+        int total = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, column, 0) is not 0 and var add && t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+                total += add;
+        return total;
+    }
+
+    public static int Land(World w, Creature c) => Sum(w, c, "Land");
+    public static int Fly(World w, Creature c) => Sum(w, c, "Fly");
+    public static int Swim(World w, Creature c) => Sum(w, c, "Swim");
+    public static int Climb(World w, Creature c) => Sum(w, c, "Climb");
+
+    /// <summary>Damage reduction x/– from feats, added on top of the best other reduction.</summary>
+    public static int StackedReduction(World w, GameObject o) => o is Creature c ? Math.Max(0, Sum(w, c, "DR")) : 0;
+
+    /// <summary>
+    /// The damage reduction the creature has against a hit of this power, for a prerequisite: a true dragon's, a monster
+    /// class's, what it wears, effects that never run out, and feats' x/– on top. "5/magic" is power 0 (a weapon that isn't magic).
+    /// </summary>
+    public static int Reduction(World w, Creature c, int power)
+    {
+        int best = ItemPropertyRules.ItemDamageReduction(w, c, power);
+        var k = EffectConstants.Of(w);
+        foreach (var e in c.Effects)
+            if (e.Type == k.DamageReduction && e.DurationType == k.Permanent && power < e.Ints[1] && e.Ints[2] <= 0)
+                best = Math.Max(best, e.Ints[0]);
+        return best + StackedReduction(w, c);
+    }
+}

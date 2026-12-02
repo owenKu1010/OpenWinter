@@ -329,6 +329,7 @@ public static class HitPoints
                         if (bestEffect.Ints[2] <= 0) effects.Remove(target, bestEffect);
                     }
                 }
+                absorbed += Math.Min(physical - absorbed, ForkFeatGifts.StackedReduction(world, target));   // feats' x/–, on top
                 if (breakdown != null) breakdown.Reduction += absorbed;
                 foreach (var type in dealt.Keys.Where(t => (t & PhysicalTypes) != 0).ToList())
                 {

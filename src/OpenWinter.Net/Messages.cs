@@ -486,8 +486,18 @@ public sealed class ChatSendMessage
 {
     public ChatChannel Channel;
     public string Text = "";
-    public byte[] Write() => new MessageWriter(MessageType.ChatSend).U8((byte)Channel).Str(Text).ToArray();
-    public static ChatSendMessage Read(MessageReader r) => new() { Channel = (ChatChannel)r.U8(), Text = r.Str() };
+    /// <summary>The language chosen in the chat bar: a fork_language row plus one, 0 for the speaker's usual one (fork languages).</summary>
+    public byte Language;
+    /// <summary>The player marked the line as a lie (fork languages, tabletop rules).</summary>
+    public bool Lie;
+    public byte[] Write() => new MessageWriter(MessageType.ChatSend).U8((byte)Channel).Str(Text).U8(Language).U8((byte)(Lie ? 1 : 0)).ToArray();
+    // An older client sends no language or lie.
+    public static ChatSendMessage Read(MessageReader r)
+    {
+        var m = new ChatSendMessage { Channel = (ChatChannel)r.U8(), Text = r.Str() };
+        if (r.Remaining >= 2) { m.Language = r.U8(); m.Lie = r.U8() != 0; }
+        return m;
+    }
 }
 
 public enum ActionKind : byte { Use, Attack, Talk, PickUp, Emote, ToggleStance, MoveTo, OpenDoor, CloseDoor }

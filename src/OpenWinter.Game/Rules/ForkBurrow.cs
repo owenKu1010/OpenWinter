@@ -78,7 +78,7 @@ public static class ForkBurrow
     {
         if (c.IsDead || c.Area == null || c.Area != under.Area) return false;
         float far = Vector3.Distance(c.Position, under.Position);
-        int feet = Math.Max(c.Locals.Ints.GetValueOrDefault(BlindsenseLocal), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
+        int feet = Math.Max(ForkSenses.Named(c, BlindsenseLocal), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
         return far <= feet * CreatureRules.FeetToMeters || CreatureRules.IsBurrowing(c) && far <= Touch
             || _states.TryGetValue(under, out var s) && s.Below == c || Pinpoints(w, c, under);
     }

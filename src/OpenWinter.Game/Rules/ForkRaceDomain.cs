@@ -1,0 +1,52 @@
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// A race's hold on a cleric's domains (fork_race_domain.2da: Race, Must, Only). Must is a domain one of the
+/// two picks has to be (an air genasi takes Air); Only lists, with ';' between, the domains both picks have to
+/// come from. A race may have several rows. Tabletop rules only, and only when the domains are picked.
+/// </summary>
+public static class ForkRaceDomain
+{
+    public const string Table = "fork_race_domain";
+
+    /// <summary>The domains one of the picks has to be, and the domains every pick has to be among (empty = any).</summary>
+    public static (List<int> Must, List<int> Only) For(World w, int race)
+    {
+        var must = new List<int>();
+        var only = new List<int>();
+        if (!ForkRaceGaps.Tabletop(w)) return (must, only);
+        var t = w.Resources.TwoDA(Table);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.Get(r, "Race").Length == 0 || t.GetInt(r, "Race", -1) != race) continue;
+            if (t.GetInt(r, "Must", -1) is >= 0 and var m && !must.Contains(m)) must.Add(m);
+            foreach (var part in t.Get(r, "Only").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(part, out int d) && !only.Contains(d)) only.Add(d);
+        }
+        return (must, only);
+    }
+
+    /// <summary>What is wrong with the two picks for the race, or null.</summary>
+    public static string? Error(World w, int race, int d1, int d2)
+    {
+        var (must, only) = For(w, race);
+        if (must.Any(m => m != d1 && m != d2)) return "Your race must take its own domain.";
+        if (only.Count > 0 && (!only.Contains(d1) || !only.Contains(d2))) return "Your race cannot take that domain.";
+        return null;
+    }
+
+    /// <summary>
+    /// The two domains a package fills in: its own (<paramref name="d1"/>, <paramref name="d2"/>) for a race with no say,
+    /// else the race's first, then what the player chose, then the package's, then any the race allows.
+    /// </summary>
+    public static (int, int) Pick(World w, int race, IReadOnlyList<int> valid, int d1, int d2, int chosen1 = -1, int chosen2 = -1)
+    {
+        var (must, only) = For(w, race);
+        if (must.Count == 0 && only.Count == 0) return (d1, d2);
+        var pool = (only.Count > 0 ? valid.Where(only.Contains) : valid).ToList();
+        var picks = must.Where(valid.Contains).Take(2).ToList();
+        foreach (int d in new[] { chosen1, chosen2, d1, d2 }.Concat(pool))
+            if (picks.Count < 2 && pool.Contains(d) && !picks.Contains(d)) picks.Add(d);
+        return (picks.Count > 0 ? picks[0] : -1, picks.Count > 1 ? picks[1] : -1);
+    }
+}

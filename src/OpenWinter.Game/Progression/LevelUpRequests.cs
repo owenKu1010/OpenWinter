@@ -93,11 +93,11 @@ public static class LevelUpRequests
         var opts = w.System<ProgressionSystem>();
         // One roll per class and level: asking for the summary again shows the same figure rather than rolling anew.
         int die;
-        if (!c.IsPC) die = ProgressionRules.HitDie(w, ch.Class);
+        if (!c.IsPC) die = plan.HitDie;
         else if (Pending.TryGetValue(c, out var held) && held.Class == ch.Class && held.Level == plan.NewCharacterLevel) die = held.Die;
         else
         {
-            die = LevelApplier.HitPointsForLevel(w, plan.NewCharacterLevel, ProgressionRules.HitDie(w, ch.Class), opts.AlwaysMaxHitPoints, opts.Random);
+            die = LevelApplier.HitPointsForLevel(w, plan.NewCharacterLevel, plan.HitDie, opts.AlwaysMaxHitPoints, opts.Random);
             Pending.AddOrUpdate(c, new PendingRoll { Class = ch.Class, Level = plan.NewCharacterLevel, Die = die });
         }
         return new

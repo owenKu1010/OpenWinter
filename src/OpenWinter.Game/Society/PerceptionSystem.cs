@@ -265,7 +265,7 @@ public sealed class PerceptionSystem : IWorldSystem
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Rules.ForkSenses.PinpointFeet(_world, c) * Rules.CreatureRules.FeetToMeters);
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing);
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -279,7 +279,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (t.IsDMUndetectable) continue; // hidden DM avatars are never perceived
             // Ethereal creatures are hidden from foes only: the original's player sees an ethereal merchant
             // (parity/visual scene conditions, row f).
-            if (Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
+            if (Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo && !Rules.CreatureRules.SeesEthereal(_world, c)) continue;
             // under the ground: a foe has no way to notice it (friends still know where it is)
             if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
             float dist = Vector3.Distance(c.Position, t.Position);
@@ -295,7 +295,9 @@ public sealed class PerceptionSystem : IWorldSystem
             if (!refreshed) { skills.RefreshDice(c); refreshed = true; }
             bool recheck = s.MustRecheck.Remove(t.Id);
             bool wasSeen = !recheck && s.Seen.Contains(t.Id), wasHeard = !recheck && s.Heard.Contains(t.Id);
-            bool invisible = InvisibleTo(c, t, trueSeeing);
+            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature
+            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing);
+            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible));
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             bool inSight = c.IsPC ? dist < sight : dist <= sight;
@@ -315,7 +317,7 @@ public sealed class PerceptionSystem : IWorldSystem
             }
             else
             {
-                sees = lookable && los && (wasSeen || !t.StealthMode || trueSeeing || skills.AlwaysPerceives(c, t)
+                sees = lookable && los && (wasSeen || !t.StealthMode || truly || skills.AlwaysPerceives(c, t)
                     || skills.Rank(t, Skills.SkillIds.Hide) == 0 || skills.RevealedSeen(c, t) || Detection(skills, c, t, invisible, spot: true, dist));
                 // An invisible creature, or anything near a blind observer, is heard only at close range.
                 bool closeOnly = blind || invisible;
@@ -328,7 +330,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (hears && c.IsPC && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && c.Locals.Ints.GetValueOrDefault(BlindsenseLocal) is > 0 and var sense
+            if (!hears && roomsAllow && Rules.ForkSenses.PinpointFeet(_world, c) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);
@@ -369,9 +371,8 @@ public sealed class PerceptionSystem : IWorldSystem
     /// The target is invisible to the observer: invisibility it doesn't see through (See Invisibility or True Seeing;
     /// for darkness-type invisibility Ultravision or True Seeing), or darkness on it without ultravision.
     /// </summary>
-    static bool InvisibleTo(Creature c, Creature t, bool trueSeeing)
+    static bool InvisibleTo(Creature c, Creature t, bool trueSeeing, bool seeInvisible)
     {
-        bool seeInvisible = trueSeeing || Has(c, EffectSeeInvisible);
         bool ultravision = trueSeeing || Has(c, EffectUltravision);
         foreach (var e in Effects(t))
         {

@@ -32,7 +32,7 @@ public static class Movement
     {
         float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * (Rules.CreatureRules.IsBurrowing(c)
             ? Rules.CreatureRules.BurrowSpeedFactor(world, c)
-            : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
+            : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.ClimbSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;
@@ -204,7 +204,7 @@ public static class Movement
     {
         if (c.Area == null) return false;
         var ground = Rules.CreatureRules.GroundFor(world, c);
-        float maxStep = Rules.CreatureRules.LedgeStep(c, MaxStep);
+        float maxStep = Rules.CreatureRules.LedgeStep(world, c, MaxStep);
         var end = c.Position + new Vector3(step, 0);
         if (ground.ClosedDoorBetween(c.Position, end, maxStep) != 0 || ground.Trace(c.Position, end, maxStep) < 0.999f) return false;
         if (Unblocked(world, c, TryMove(world, c, step)) is not { } p) return false;
@@ -230,7 +230,7 @@ public static class Movement
         next is { } p && PersonalSpace.Step(world, c, p) == null ? p : null;
 
     static Vector3? TryMove(World world, Creature c, Vector2 step) =>
-        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.LedgeStep(c, MaxStep));
+        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.LedgeStep(world, c, MaxStep));
 
     /// <summary>
     /// Where a step from <paramref name="from"/> lands on the ground, or null where the walkmesh doesn't let a creature

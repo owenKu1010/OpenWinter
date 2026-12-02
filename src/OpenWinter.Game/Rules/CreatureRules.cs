@@ -98,6 +98,7 @@ public static partial class CreatureRules
         // creature says otherwise, as a saved one does (nwserver corpse_drops: lootf, lootfi).
         c.SelectableWhenDead = t.Has("DeadSelectable") ? t.GetInt("DeadSelectable") != 0 : t.GetInt("Lootable") != 0;
         if (!t.Has("CreatureSize")) c.Size = AppearanceSize(w, c.AppearanceType);
+        ForkSizeChange.Sync(w, c);                                       // a loaded creature still under a size change
         // OverrideBAB holds the SetBaseAttackBonus attack count (0 = none).
         c.BaseAttackOverride = t.GetInt("OverrideBAB") > 0 ? (int)t.GetInt("OverrideBAB") : -1;
         if (c.StealthMode) c.ActionModes.Add(ActionModeStealth);
@@ -301,7 +302,7 @@ public static partial class CreatureRules
     {
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
-        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability);
+        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability) + ForkMonsterClass.AbilityGrowth(w, c, ability);
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
@@ -309,7 +310,7 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        return score + Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability);
+        return score + Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability) + ForkRaceOverlay.Adjustment(w, c, ability);
     }
 
     /// <summary>The polymorph a creature is under (EffectPolymorph), or null.</summary>
@@ -784,7 +785,7 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
-        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c);
+        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkMonsterClass.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
 
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
@@ -969,6 +970,7 @@ public static partial class CreatureRules
         int ability = NwRules.AbilityFromLabel(skills.Get(skill, "KeyAbility"));
         total += SkillAbilityModifier(w, c, skill, ability, owned);
         total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill);
+        total += ForkRaceSkill.Bonus(w, c, skill);
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;
@@ -1027,7 +1029,7 @@ public static partial class CreatureRules
             feat += Ruleset.Int(w, $"EPIC_SPELL_RESISTANCE_{rank}", 2 * rank);
             break;
         }
-        best = Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c));
+        best = Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)

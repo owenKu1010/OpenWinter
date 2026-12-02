@@ -1,0 +1,104 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// A size category changed for a while (enlarge, reduce; OpenWinter.SizeChange). The creature holds two tagged magical
+/// effects (Strength and Dexterity, +2 and -2 one way or the other) and its size is one step off for as long as they
+/// last: dispelled, rested away or run out, the size goes back. What it wields changes size with it, so it is held
+/// as before and rolls the dice of the new size. The saved character keeps its own size.
+/// </summary>
+public static class ForkSizeChange
+{
+    public const string LargerTag = "OW_SIZE_LARGER", SmallerTag = "OW_SIZE_SMALLER";
+    public const int Done = 1, NotApplicable = 2, Countered = 3;
+    public const int Smallest = 1, Largest = 5, Large = 4;
+    /// <summary>How much larger the model is drawn a step up; a step down is its inverse.</summary>
+    public const float ScaleStep = 1.5f;
+
+    static bool Ours(Effect e) => e.Tag is LargerTag or SmallerTag;
+
+    /// <summary>The step the creature's effects ask for, leaving one of them out (the one being removed).</summary>
+    static int Wanted(Creature c, Effect? without = null)
+    {
+        foreach (var e in c.Effects)
+            if (e != without && Ours(e)) return e.Tag == LargerTag ? 1 : -1;
+        return 0;
+    }
+
+    /// <summary>Changes the size by a step (+1, -1) for the seconds. 1 done; 2 can't be (polymorphed, no such size); 3 the opposite change was on and both ended.</summary>
+    public static int Change(World w, Creature c, int step, float seconds, uint creator = GameObject.InvalidId)
+    {
+        if (step is not (1 or -1) || seconds <= 0 || c.PolymorphForm != null) return NotApplicable;
+        CreatureRules.EnsureInit(w, c);
+        Sync(w, c);
+        var effects = w.System<EffectSystem>();
+        if (c.SizeShift == -step)
+        {
+            End(w, c);
+            return Countered;
+        }
+        int own = c.Size - c.SizeShift;
+        if (own + step is < Smallest or > Largest) return NotApplicable;
+        End(w, c);                                                       // the same way again: the new one replaces it
+        var k = EffectConstants.Of(w);
+        string tag = step > 0 ? LargerTag : SmallerTag;
+        foreach (var (type, ability) in new[] { (NwRules.EffectAbilityIncrease, step > 0 ? NwRules.AbilityStr : NwRules.AbilityDex),
+                                                (NwRules.EffectAbilityDecrease, step > 0 ? NwRules.AbilityDex : NwRules.AbilityStr) })
+        {
+            var e = new Effect { Type = type, SubType = k.Magical, Creator = creator == GameObject.InvalidId ? c.Id : creator, Tag = tag };
+            e.Ints[0] = ability;
+            e.Ints[1] = 2;
+            effects.Apply(e, k.Temporary, c, seconds);
+        }
+        Sync(w, c);
+        return c.SizeShift == step ? Done : NotApplicable;               // an immunity kept both effects off
+    }
+
+    /// <summary>Ends the change now.</summary>
+    public static void End(World w, Creature c)
+    {
+        if (c.Effects.Any(Ours)) w.System<EffectSystem>().RemoveWhere(c, Ours, includeHidden: true);
+        Sync(w, c);
+    }
+
+    /// <summary>One of the two effects went: the other goes with it and the size follows.</summary>
+    public static void Removed(World w, Creature c, Effect e)
+    {
+        if (!Ours(e)) return;
+        if (c.Effects.Any(o => o != e && Ours(o))) w.System<EffectSystem>().RemoveWhere(c, o => o != e && Ours(o), includeHidden: true);
+        Sync(w, c, e);
+    }
+
+    /// <summary>Makes the size what the effects on the creature say (also after a load, which brings the effects but the creature's own size).</summary>
+    public static void Sync(World w, Creature c, Effect? without = null)
+    {
+        int want = c.PolymorphForm != null ? 0 : Wanted(c, without);
+        if (want == c.SizeShift) return;
+        int by = want - c.SizeShift;
+        c.Size += by;
+        c.SizeShift = want;
+        CreatureRules.Scale(w, c, MathF.Pow(ScaleStep, by));
+    }
+
+    /// <summary>The die a weapon rolls a size step up or down (DMG tables 2-2 and 2-3).</summary>
+    public static (int Count, int Die) Dice(int count, int die, int step)
+    {
+        for (; step > 0; step--)
+            (count, die) = (count, die) switch
+            {
+                (1, 2) => (1, 3), (1, 3) => (1, 4), (1, 4) => (1, 6), (1, 6) => (1, 8), (1, 8) => (2, 6), (1, 10) => (2, 8),
+                (1, 12) => (3, 6), (2, 4) => (2, 6), (2, 6) => (3, 6), (2, 8) => (3, 8), (2, 10) => (4, 8),
+                _ => (count, die),
+            };
+        for (; step < 0; step++)
+            (count, die) = (count, die) switch
+            {
+                (1, 2) => (1, 1), (1, 3) => (1, 2), (1, 4) => (1, 3), (1, 6) => (1, 4), (1, 8) => (1, 6), (1, 10) => (1, 8),
+                (1, 12) => (1, 10), (2, 4) => (1, 6), (2, 6) => (1, 10), (2, 8) => (2, 6), (2, 10) => (2, 8),
+                _ => (count, die),
+            };
+        return (count, die);
+    }
+}

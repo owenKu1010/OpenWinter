@@ -144,7 +144,7 @@ public sealed partial class SkillSystem
     /// an NPC active (nwserver stealth_check_rates: idle 43% against 79% in detect mode).
     /// </summary>
     public static bool ActiveDetect(World world, Creature c) => c.DetectMode
-        || CreatureRules.HasFeat(world, c, SkillIds.FeatKeenSense, ignoreUses: true);
+        || CreatureRules.HasFeat(world, c, SkillIds.FeatKeenSense, ignoreUses: true) || ForkSenses.AutoSearch(world, c);
 
     /// <summary>
     /// Whether an observer checks as active (a d20 and its full Spot and Listen): in detect mode, with Keen Sense, or

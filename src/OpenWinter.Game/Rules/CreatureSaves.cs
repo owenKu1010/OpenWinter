@@ -75,6 +75,7 @@ public static partial class CreatureRules
     {
         if (immunity <= NwRules.ImmunityNone) return false;
         if (Combat.ForkClassRules.CerebralImmunity(w, c, immunity) || ForkDragons.Immune(w, c, immunity)) return true;
+        if (immunity == NwRules.ImmunityPoison && ForkMonsterClass.PoisonImmune(w, c)) return true;
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;
@@ -104,8 +105,8 @@ public static partial class CreatureRules
             ? Ruleset.Int(w, "HARDINESS_SAVE_BONUS", 2) : 0;
 
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
-    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
-        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell)
+    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0) =>
+        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus, save: save) + PartySaveBonus(w, c, spell) + FeatSaveBonusFor(w, c, 0, spell)
         + Combat.ForkCompanion.ForceSaveBonus(w, c, spell);
 
     /// <summary>
@@ -135,6 +136,51 @@ public static partial class CreatureRules
         return best;
     }
 
+    /// <summary>
+    /// What feats add to saving throws of one type (fork_feat_save.2da: Feat, SaveType a SAVING_THROW_TYPE_* number, Bonus,
+    /// Pnp, and optionally Type, Cond, Spells, School): Cold Endurance's +2 against cold. A row without a SaveType is for saves against spells: the ones Spells lists (1;2;3) or of the School (a spells.2da letter). Cond names a creature local that must not be 0. Type names the bonus (sacred, morale): under tabletop rules only the highest of a type counts. Pnp 0 gives it under either rules, anything else (and nothing) under tabletop
+    /// rules only. Rows add up; a throw of no type (0) gets none. The weather's own checks aren't thrown here and don't count.
+    /// </summary>
+    public static int FeatSaveBonus(World w, Creature c, int saveType) => FeatSaveBonusFor(w, c, saveType, -1);
+
+    /// <summary>The fork_feat_save rows for a kind of saving throw, or (spell 0 or more) the ones for saves against that spell.</summary>
+    public static int FeatSaveBonusFor(World w, Creature c, int saveType, int spell)
+    {
+        if (saveType <= 0 && spell < 0) return 0;
+        var t = w.Resources.TwoDA("fork_feat_save");
+        if (t.RowCount == 0) return 0;
+        bool tabletop = ForkRaceGaps.Tabletop(w);
+        int total = 0;
+        Dictionary<string, int>? typed = null;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (!tabletop && t.GetInt(r, "Pnp", 1) != 0) continue;
+            // a row is for a kind of saving throw, or else for spells (a list of them, or a school)
+            int type = t.GetInt(r, "SaveType", -1);
+            if (type >= 0) { if (spell >= 0 || type != saveType) continue; }
+            else
+            {
+                if (spell < 0) continue;
+                string spells = t.Get(r, "Spells"), school = t.Get(r, "School");
+                if (spells.Length == 0 && school.Length == 0) continue;
+                if (spells.Length > 0 && !spells.Split(';', StringSplitOptions.TrimEntries).Contains(spell.ToString())) continue;
+                if (school.Length > 0 && !w.Resources.TwoDA("spells").Get(spell, "School").Equals(school, StringComparison.OrdinalIgnoreCase)) continue;
+            }
+            if (t.GetInt(r, "Feat", -1) is not (>= 0 and var feat) || !HasFeat(w, c, feat, ignoreUses: true)) continue;
+            if (t.Get(r, "Cond") is { Length: > 0 } cond && c.Locals.Ints.GetValueOrDefault(cond) == 0) continue;
+            int bonus = t.GetInt(r, "Bonus", 0);
+            // bonuses of one named type don't add up by the book: the highest counts (penalties and nameless ones add)
+            if (tabletop && bonus > 0 && t.Get(r, "Type") is { Length: > 0 } name)
+            {
+                typed ??= new(StringComparer.OrdinalIgnoreCase);
+                typed[name] = Math.Max(typed.GetValueOrDefault(name), bonus);
+            }
+            else total += bonus;
+        }
+        if (typed != null) foreach (int best in typed.Values) total += best;
+        return total;
+    }
+
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
     public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell)
     {
@@ -146,7 +192,7 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
-        int extra = SpellSaveBonus(w, c, spell, versus) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0);
+        int extra = SpellSaveBonus(w, c, spell, versus, save) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0);
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         return RollSave(w, target, save, dc, saveType, versus, extra: extra);
     }
@@ -181,7 +227,7 @@ public static partial class CreatureRules
         }
         dc = Math.Clamp(dc, 1, 255);
         int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target);
-        if (target is Creature saver) bonus += ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave);
+        if (target is Creature saver) bonus += ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
@@ -202,6 +248,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
+        rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         var skills = w.Resources.TwoDA("skills");

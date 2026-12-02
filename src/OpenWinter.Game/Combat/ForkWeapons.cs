@@ -18,8 +18,8 @@ public static class ForkWeapons
     {
         if (weapon == null || otherEnd) return ForkSunder.Grip.Light;
         var t = w.Resources.TwoDA("baseitems");
-        if (TwoHandedWeapons.NeedsBothHands(t, weapon.BaseItem, wielder.Size, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
-        return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.Size ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
+        if (TwoHandedWeapons.NeedsBothHands(t, weapon.BaseItem, wielder.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
+        return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.WieldSize ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
     }
 
     static int Use(World w, Item? weapon, string column)
