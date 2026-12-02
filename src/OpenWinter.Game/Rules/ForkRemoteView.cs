@@ -280,6 +280,7 @@ public sealed class ForkRemoteView : IWorldSystem
         if (sensor != null)
         {
             _w.System<NuiService>().CloseAll(sensor);   // 接口 315: what was opened on the sensor goes with it
+            sensor.Plot = true;                          // 接口 314: once the view is over nothing harms it
             if (sensor.Player is { FamiliarMaster: not null } session) _w.System<FamiliarPossession>().Release(session);
             if (reason != ReasonManifested) Remove(sensor);
             else _w.After(LingerSeconds, () => Remove(sensor), persist: false);
