@@ -2721,3 +2721,21 @@ You become a whirlwind.	你化为旋风。
 You take your humanoid form.	你回到类人形态。
 Only in whirlwind form.	只有旋风形态能用。
 You have already chosen your fey'ri gift.	你已经选过费瑞天赋了。
+Flying	飞行
+Gliding	滑翔
+Descending	下降
+Falling	坠落
+Fly speed: {0} ft.	飞行速度：{0} 尺
+Maneuverability: clumsy.	机动性：笨拙
+Maneuverability: poor.	机动性：差
+Maneuverability: average.	机动性：普通
+Maneuverability: good.	机动性：良好
+Maneuverability: perfect.	机动性：完美
+You can hover.	你可以悬停。
+You can't hover: keep moving at half speed or more.	你无法悬停：每轮至少要移动一半速度。
+Diving: double speed.	俯冲：速度加倍。
+Rounds flown in a row: {0} of {1}.	连续飞行：{0}／{1} 轮
+Flown today: {0} of {1} seconds.	今日已飞：{0}／{1} 秒
+Too slow: move on or you will come down.	太慢了：继续移动，否则会降落。
+You drift down slowly.	你缓缓飘落。
+You will be hurt when you hit the ground.	落地时你会受伤。
