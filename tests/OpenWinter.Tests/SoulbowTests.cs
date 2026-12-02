@@ -24,7 +24,7 @@ public class SoulbowTests
 
     const int Power = 2000;
 
-    static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int soulbow, int soulknife = 0)
+    static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int soulbow, int soulknife = 0, string? shared = null)
     {
         var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Soulbow");
@@ -49,6 +49,7 @@ public class SoulbowTests
         // Class 250 manifests: spell 2000 is a power, and nobody here is a manifester.
         Table("fork_psionics", "2DA V2.0\n\n  Class Book Powers Ability\n0 250 t_sbbook t_sbpowers INT\n");
         Table("t_sbpowers", $"2DA V2.0\n\n  Label Level FeatID RealSpellID\n0 power 1 100 {Power}\n");
+        if (shared != null) Table("fork_weaponability", shared);
         w.Resources.AddFirst(source);
         pc.Feats.Add(SoulbowRules.FeatMindArrow);
         pc.Classes.Clear();
@@ -210,6 +211,61 @@ public class SoulbowTests
         pc.Locals.Ints.Remove(SoulbowRules.PhaseLocal);
         SoulbowRules.Choose(w, pc, Seeking, -1);
         Assert.True(SoulbowRules.IgnoresConcealment(Shot(rules, pc, foe, bow)));
+    }
+
+    [DataFact]
+    public void APhaseArrowPassesWallsAndCoverAndADistanceArrowDoublesTheIncrement()
+    {
+        var (f, pc, w, rules) = Setup(10, shared: "2DA V2.0\n\n   Label Cost Group Type SubType CostValue Param Flag Soulbow\n"
+            + "0 Seeking 1 0 **** **** **** **** 6 0\n"
+            + "1 Distance 1 0 **** **** **** **** 15 1\n"); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        var shot = Shot(rules, pc, foe, bow);
+        Assert.False(ForkShooting.Phases(w, shot));
+        Assert.False(ForkShooting.IgnoresCover(w, shot));
+        Assert.Equal(1f, ForkShooting.RangeMultiplier(w, shot));
+        Assert.Equal(2, SoulbowRules.Choose(w, pc, 1 << 1, -1));                            // 3 to spend, Distance costs 1
+        Assert.True(SoulbowRules.Distant(Shot(rules, pc, foe, bow)));
+        Assert.Equal(2f, ForkShooting.RangeMultiplier(w, Shot(rules, pc, foe, bow)));
+        Assert.Equal(2f, ForkShooting.RangeMultiplier(w, pc, bow, null, false));             // before any attack too: the farthest reach doubles
+        Assert.Equal(1f, ForkShooting.RangeMultiplier(w, Shot(rules, pc, foe, Wield(w, pc, Longbow, "longbow"))));   // only the mind arrows
+        bow = Bow(w, pc);
+        pc.Feats.Add(SoulbowRules.FeatPhaseArrow);
+        pc.Locals.Ints[SoulbowRules.PhaseLocal] = 1;
+        var phase = Shot(rules, pc, foe, bow);
+        Assert.True(ForkShooting.Phases(w, phase));
+        Assert.True(ForkShooting.IgnoresCover(w, phase));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(1f, ForkShooting.RangeMultiplier(w, Shot(rules, pc, foe, bow)));        // classic rules have no range increment
+    }
+
+    [DataFact]
+    public void InANullPsionicsFieldTheBowOfTheMindIsAPlainBow()
+    {
+        var (f, pc, w, rules) = Setup(10, 8); using var _ = f;
+        var bow = Bow(w, pc);
+        var foe = Foe(w, pc);
+        SoulbowRules.Choose(w, pc, Flaming, -1);
+        pc.Feats.Add(SoulbowRules.FeatPhaseArrow);
+        pc.Locals.Ints[SoulbowRules.PhaseLocal] = 1;
+        var shot = Shot(rules, pc, foe, bow);
+        Assert.Equal(4, rules.Enhancement(shot));
+        Assert.Contains(Fire, rules.Damage(shot, critical: false).ByType.Keys);
+        Assert.True(SoulbowRules.PhaseShot(shot));
+        var marker = new Creature { Tag = "field", CurrentHitPoints = 10, MaxHitPoints = 10 };
+        w.Register(marker);
+        w.AddToArea(marker, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0, exact: true, enterEvent: false);
+        NullField.Set(w, marker, NullField.KindPsionic, 10);
+        Assert.True(SoulbowRules.Nulled(w, pc));
+        shot = Shot(rules, pc, foe, bow);
+        Assert.Equal(0, rules.Enhancement(shot));
+        Assert.Equal(0, rules.DamagePower(shot, rules.Stats(bow)));
+        Assert.DoesNotContain(Fire, rules.Damage(shot, critical: false).ByType.Keys);
+        Assert.False(SoulbowRules.PhaseShot(shot));
+        Assert.True(SoulbowRules.IsShot(shot));                                              // still a mind arrow: Wisdom, no quiver
+        NullField.Set(w, marker, 0, 0);
+        Assert.Equal(4, rules.Enhancement(Shot(rules, pc, foe, bow)));
     }
 
     [DataFact]
@@ -521,5 +577,21 @@ public class SoulbowTests
         Assert.Equal((2, 6), Dice());
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal((1, 8), Dice());
+    }
+
+    [DataFact]
+    public void TheSharedTableIsReadByItsSoulbowColumn()
+    {
+        // Bit 0 is the table's second row (cost 2) and bit 1 its first (cost 1); the Kensai's row has no Soulbow bit.
+        var (f, pc, w, _) = Setup(10, shared: "2DA V2.0\n\n   Label Cost Group Type SubType CostValue Param Flag Soulbow Kensai\n"
+            + "0 Speed 1 0 **** **** **** **** 1 1 ****\n"
+            + "1 Wounding 2 0 **** **** **** **** 3 0 ****\n"
+            + "2 Vorpal 5 0 **** **** **** **** 2 **** 0\n");
+        using var _f = f;
+        int budget = SoulbowRules.Plan(w, pc, 0);
+        Assert.True(budget >= 3);
+        Assert.Equal(budget - 2, SoulbowRules.Plan(w, pc, 1 << 0));
+        Assert.Equal(budget - 3, SoulbowRules.Plan(w, pc, (1 << 0) | (1 << 1)));
+        Assert.Equal(SoulbowRules.NoSuchAbility, SoulbowRules.Plan(w, pc, 1 << 2));
     }
 }
