@@ -94,6 +94,7 @@ public sealed class NwnCharacterCreation(NwnRules rules, Action<NwnMessage> send
     {
         var file = Gff.Write(bic, "BIC ");
         if (file.Length <= MaxFileBytes) return file;
+        bic.Remove("OW_AgeVer");   // the fork's own mark (aging rules): the original server does not read it
         foreach (var name in Defaulted)
             if (bic.Fields.FirstOrDefault(f => f.Label == name) is { } field && IsEmpty(field.Value)) bic.Remove(name);
         Trim(bic.GetList("SkillList"));
