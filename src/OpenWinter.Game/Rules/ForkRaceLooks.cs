@@ -8,8 +8,9 @@ namespace OpenWinter.Game.Rules;
 /// lion's or a horse's body under a part-built upper body: half-lion, centaur, half-goat, wing-serpent folk), where a
 /// part-based model is otherwise only bones. <see cref="HidePartsColumn"/> lists body parts not drawn
 /// ("pelvis;legr;legl", or the groups legs, feet, arms, hands). Rows without them are drawn as before.</para>
-/// <para>Request 21, fork_race_heads.2da (Race, Gender, Heads, Head, Skin, Wings, Tail, Scale): the heads a race may
-/// choose at character creation and its starting head, skin colour, wings, tail and scale. A row for the gender (0 male,
+/// <para>Request 21, fork_race_heads.2da (Race, Gender, Heads, Head, Skin, Wings, Tail, Scale; request 320 adds Hair,
+/// Tattoo1, Tattoo2): the heads a race may choose at character creation and its starting head, colours, wings, tail and
+/// scale. A row for the gender (0 male,
 /// 1 female) wins over one with Gender ****. Heads "1;4;10-15": numbers whose model is missing (pack not installed) are
 /// skipped, and when none is left every head stays choosable, as before. **** leaves a default alone.</para>
 /// </summary>
@@ -102,18 +103,18 @@ public static class ForkRaceLooks
     }
 
     /// <summary>The race's starting looks (request 21); a field is null where the table leaves it alone.</summary>
-    public static (int? Head, int? Skin, int? Wings, int? Tail, float? Scale) Defaults(TwoDA table, int race, int gender)
+    public static (int? Head, int? Skin, int? Wings, int? Tail, float? Scale, int? Hair, int? Tattoo1, int? Tattoo2) Defaults(TwoDA table, int race, int gender)
     {
         int row = Row(table, race, gender);
         if (row < 0) return default;
         int? I(string column) => table.IsEmpty(row, column) ? null : table.GetInt(row, column, 0);
         float scale = table.GetFloat(row, "Scale", 0);
-        return (I("Head"), I("Skin"), I("Wings"), I("Tail"), scale > 0 ? scale : null);
+        return (I("Head"), I("Skin"), I("Wings"), I("Tail"), scale > 0 ? scale : null, I("Hair"), I("Tattoo1"), I("Tattoo2"));
     }
 
     /// <summary>
     /// Puts the race's starting looks on a character being made (request 21): head (or the first head it may choose when
-    /// the old one isn't allowed), skin colour, wings and tail. <paramref name="heads"/> is what <see cref="Heads"/> gave.
+    /// the old one isn't allowed), skin, hair and tattoo colours, wings and tail. <paramref name="heads"/> is what <see cref="Heads"/> gave.
     /// </summary>
     public static void ApplyDefaults(TwoDA table, int race, int gender, IReadOnlyList<int> heads, int[] bodyParts, int[] colors, ref int wings, ref int tail)
     {
@@ -123,7 +124,10 @@ public static class ForkRaceLooks
             if (d.Head is { } head && heads.Contains(head)) bodyParts[0] = head;
             else if (heads.Count > 0 && !heads.Contains(bodyParts[0])) bodyParts[0] = heads[0];
         }
-        if (d.Skin is { } skin && colors.Length > 0) colors[0] = skin;
+        // in the order of Appearance.Colors: skin, hair, tattoo 1, tattoo 2
+        int?[] starting = { d.Skin, d.Hair, d.Tattoo1, d.Tattoo2 };
+        for (int i = 0; i < starting.Length && i < colors.Length; i++)
+            if (starting[i] is { } colour) colors[i] = colour;
         if (d.Wings is { } w) wings = w;
         if (d.Tail is { } t) tail = t;
     }

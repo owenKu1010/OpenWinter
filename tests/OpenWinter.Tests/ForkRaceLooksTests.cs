@@ -34,6 +34,24 @@ public class ForkRaceLooksTests
     }
 
     [Fact]
+    public void ARaceHasItsOwnStartingHairAndTattooColours()
+    {
+        // request 320
+        var t = Table("LABEL Race Gender Heads Head Skin Wings Tail Scale Hair Tattoo1 Tattoo2\n" +
+                      "0 Drow 40 **** **** **** **** **** **** **** 16 **** ****\n" +
+                      "1 Painted 41 **** **** **** 3 **** **** **** 0 7 9\n");
+        var colors = new[] { 1, 2, 3, 4 };
+        int wings = 0, tail = 0;
+        ForkRaceLooks.ApplyDefaults(t, 40, 0, new[] { 1 }, new[] { 1 }, colors, ref wings, ref tail);
+        Assert.Equal(new[] { 1, 16, 3, 4 }, colors);
+        ForkRaceLooks.ApplyDefaults(t, 41, 1, new[] { 1 }, new[] { 1 }, colors, ref wings, ref tail);
+        Assert.Equal(new[] { 3, 0, 7, 9 }, colors);
+        var old = Table("LABEL Race Gender Heads Head Skin Wings Tail Scale\n0 Drow 40 **** **** **** 5 **** **** ****\n");
+        ForkRaceLooks.ApplyDefaults(old, 40, 0, new[] { 1 }, new[] { 1 }, colors, ref wings, ref tail);
+        Assert.Equal(new[] { 5, 0, 7, 9 }, colors);                                  // a table without the columns: as before
+    }
+
+    [Fact]
     public void AnAppearanceCanKeepItsOwnPartsOverArmour()
     {
         var appearance = Table("LABEL RACE MODELTYPE ForkOwnParts\n0 Human h P ****\n1 Owl e P feet;shinr;shinl;nonsense\n2 Bull h P legs\n");
