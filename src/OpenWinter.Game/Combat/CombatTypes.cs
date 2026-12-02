@@ -118,6 +118,8 @@ public sealed class AttackContext
     public bool NoPrecision, NoCritical;
     /// <summary>A thrown attack that uses up nothing (a melee weapon thrown, request 165).</summary>
     public bool NoAmmo;
+    /// <summary>What each hand has hit this round, for a round attack that can lead to a rend (<see cref="ForkTwoWeapon"/>).</summary>
+    public HandHits? Hands;
 
     // ---- situation (rules fill these in Prepare)
     /// <summary>The target can't use its Dexterity bonus (flat-footed, helpless, can't see the attacker).</summary>
