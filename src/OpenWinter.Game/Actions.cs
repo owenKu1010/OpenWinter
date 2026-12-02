@@ -708,10 +708,12 @@ public static class ActionQueues
         {
             var current = queue[0];
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
-            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { HasPlayer: true } noted)
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature noted)
             {
                 current.TurnNoted = true;
-                Combat.TurnEconomy.Note(world, noted, current.TurnCost);
+                // 接口 282: a power riding the bonus action notes nothing; the economy itself is only kept for players.
+                bool free = current is Spells.CastSpellAction cast && cast.StartsManifest(world, noted, current.TurnCost);
+                if (!free && noted.HasPlayer) Combat.TurnEconomy.Note(world, noted, current.TurnCost);
             }
             var status = current.Step(world, o, dt);
             if (status == ActionStatus.InProgress) return;

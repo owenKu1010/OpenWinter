@@ -13,6 +13,12 @@ public static class LegalCharacterCheck
 {
     public static List<RuleError> Check(World w, GffStruct bic)
     {
+        try { return Replay(w, bic); }
+        finally { w.SystemReplay = null; }
+    }
+
+    static List<RuleError> Replay(World w, GffStruct bic)
+    {
         var errors = new List<RuleError>();
         // Load without the inventory so nothing is registered in the world.
         var template = bic.DeepClone();
@@ -20,6 +26,7 @@ public static class LegalCharacterCheck
         template.Remove("ItemList");
         var c = w.Creatures.FromTemplate(template);
         CreatureRules.EnsureInit(w, c);
+        w.SystemReplay = Rules.ForkSystems.Records(c);        // its levels are judged by the versions they were taken under
         var history = template.GetList("LvlStatList");
         var races = w.Resources.TwoDA("racialtypes");
         if (c.Race >= races.RowCount || races.GetInt(c.Race, "PlayerRace") != 1) errors.Add(new("race", "The race is not playable."));

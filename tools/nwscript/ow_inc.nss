@@ -26,6 +26,10 @@ int OW_CreatureInfo(object oCreature, string sName, int nDefault = 0);
 // Whether a rule is on (1) or off (0), or nDefault when the engine can't say: "Classic", "TurnActions", "PowerAttack" ...
 int OW_Rule(string sName, int nDefault = 0);
 
+// 1 when the new version of a replaced system ("PSIONICS", "INCARNUM", or a code of fork_system.2da) is played,
+// 0 when PRC8's is (always under the classic rules).
+int OW_SystemOn(string sCode);
+
 // How long a bonus lasts (OW_Grant).
 const string OW_LASTS_SESSION = "Session";  // until the character leaves; a saved game keeps it. Give it again on entering
 const string OW_LASTS_REST = "Rest";        // until it rests, too
@@ -544,6 +548,13 @@ int OW_CreatureInfo(object oCreature, string sName, int nDefault = 0)
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_SystemOn(string sCode)
+{
+    NWNXPushString(sCode);
+    NWNXCall("NWNX_OpenWinter", "SystemOn");
+    return NWNXPopInt();
 }
 
 int OW_Rule(string sName, int nDefault = 0)

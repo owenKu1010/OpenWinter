@@ -4960,6 +4960,16 @@ Your sneak attacks steal nothing now.	偷袭不再窃取任何东西。
 ▼ First time playing? Click this one first!	▼ 第一次玩？请先点这个！
 Tutorial module (OW_Academy)	新手教学模组（OW_Academy）
 New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.	第一次玩请先进这个模组：新手教学、木人场、施法场、竞技场和各种测试区。\n\n需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。
+New psionics	新灵能系统
+Power points, powers and psionic classes by the Expanded Psionics Handbook. Off: PRC8's psionics.	灵能点、异能与灵能职业按《扩展灵能手册》。关闭：用 PRC8 的灵能。
+Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way.	还没做完：现在打开不会有任何变化，仍然运行 PRC8 的魂能。
+Replaced systems	替换系统
+The classic rules always play PRC8's systems.	经典规则一律使用 PRC8 的系统。
+A character has entered this game: the versions stay as they are.	已有角色进入本局，版本不能再改。
+PRC8's version or the new one, system by system. Choose before you enter; saved games and the campaign's later chapters keep the choice.	每套系统分别选 PRC8 版或新版。进入游戏前选好；存档和战役后续章节沿用该选择。
+This module sets this system itself.	本模组自行设定了这套系统。
+Where a new system replaces one of PRC8's, choose which of the two a new game plays.	新系统替换了 PRC8 的某套系统时，选择新游戏用哪一个。
+These apply to a new game while the rules on the character selection screen are PnP; the classic rules always play PRC8's. A saved game keeps its own. In multiplayer the host's settings decide.	仅当角色选择画面的规则为 PnP 时对新游戏生效；经典规则一律用 PRC8 版。存档保留自己的选择。联机时以主机设置为准。
 # 职业规划器（client/UI/CharGen/ClassPlannerWindow.cs）
 Class planner	职业规划器
 Class planner  —  new character	职业规划器  —  新角色

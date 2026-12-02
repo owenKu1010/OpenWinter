@@ -122,6 +122,7 @@
 | `OpenWinter.StatusClear` | 生物、列代号（空＝脚本报过的全部） | 1；2 不是生物。`ow_inc`：`OW_StatusClear`。 |
 | `OpenWinter.StatusArgs` | 生物、列代号、标题的参数（用 `\|` 隔开）、值的参数（用 `\|` 隔开） | 1；2 不是生物或没给代号；3 没有这一列（要先 `StatusSet`）。客户端把标题、值的英文键翻好后，用这些填 `{0}`、`{1}`…（需求 247）。参数只放数字和名字，不放还要翻译的键。`ow_inc`：`OW_StatusArgs`。 |
 | `OpenWinter.StatusAim` | 生物、列代号、专长、子专长、交给脚本的数（`OW_UI_ARG`）、目标物件（无效＝没有） | 1；2 不是生物或没给代号；3 没有这一列。把这一列变成按钮：按下直接对这个目标用这个专长，不再让玩家选（需求 247）。`ow_inc`：`OW_StatusAim`。 |
+| `OpenWinter.SystemOn` | 系统代号 | 1 在玩这套系统的新版，0 PRC8 版（经典规则永远 0，不认识的代号也是 0）。`ow_inc` 的 `OW_SystemOn`（见“替换系统”，接口 285） |
 | `OpenWinter.CurrentCast` | 无（看正在跑的脚本） | 施放编号（正整数），−1 没有施放，0 旧引擎（见下） |
 | `OpenWinter.CastInfo` | 施放编号、名称 | 状态，再取数值（见下） |
 | `OpenWinter.CastDC` | 施放编号、目标 | 状态，再取对这个目标的豁免难度 |
@@ -623,6 +624,10 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 两点之间：OW_AreaOfEffectBetween(区域, 起点, 终点, 标签开头, 第几个) 列出直线穿过的区域效果（力场墙、虹光墙等，按标签筛），脚本自己决定穿过或摧毁（DestroyObject）。
 - 经典规则：常驻灵光照表（Pnp＝0 的列）、限距离真知与两点之间照同一套；资料端不设就是没有。
 
+### 气势投射与识破过唬骗的人（需求 278）
+
+只在 PnP 规则。识破过气势投射剑圣唬骗的生物（见 OpenWinter.SawThrough），对这个剑圣的唬骗、交涉、收集情报、威吓有 +10：唬骗对抗与佯攻时算进对抗里，其他对着它做的这四种检定算作剑圣减 10（OpenWinter 的技能检定问法、引擎的对人检定都算）。恢复信任后取消。佯攻失败不会自动记识破，要记的由脚本记。
+
 ### 剑圣破誓与赎罪
 
 接口 160（《完美战士》p.50–51 前剑圣；PHB 赎罪术）。只在 PnP 规则：
@@ -737,6 +742,17 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 自身法术改施在伙伴身上（接口 273，PHB p.53 共享法术后半、XPH p.22；两套规则都生效）：施法者开着开关变量时，射程自身、没有范围的法术（不含类法术能力、专长、物品）改以 2.5 米内的伙伴为目标，当作接触法术，自己不得到。伙伴依次是脚本指定的生物、魔宠、动物伙伴；指定了而它不在身旁就照常施在自己身上。灵能改施在身旁的灵晶。脚本执行期间伙伴的种族回答施法者的种族；脚本仍放在施法者身上的持续效果会移到伙伴身上。原书没有给这种施法距离限制，之后分开不结束。
 - OW_ActNext（接口 256）：生物下一轮最先行动，先攻变成最高（比排第一的多 1），之后一直保持这个位置（像延后行动后的位置）。只在回合制战斗的新一轮开始时生效；即时制的先攻只显示，没有作用。记在生物变量 OW_ACT_NEXT，用掉就清。
 - OW_TimeRewind（接口 256）：引擎每轮（6 秒）记下有玩家在的区域里每个生物的位置、生命值、是否死亡，以及效果与各自剩下的时间。回溯时整个区域回到上一轮开始时：动作清掉、回到原位、之后得到的效果移除、之后失去的效果照当时剩下的时间放回（区域效果重新做出；召唤物已不在的召唤效果不放回）、死了的复活成当时的生命值。之后才出现的生物不动，之后被摧毁的不回来。谁记得由脚本自己处理。记录不进存档，读档后第一轮还没有记录。OW_TimeSnapshot 可在需要时多记一次。
+### PnP 动物伙伴表（需求 280，PHB p.35–36）
+
+PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件事一起：
+
+- 换表：建角、升级的伙伴清单与资料页、召唤都读这张表。栏位同 hen_companion，另加 LevelAdj（正数：较强的伙伴从伙伴等级扣掉的级数，原书 3／6／9／12／15；空或 0＝不扣）。角色只记行号，所以前面各行要和 hen_companion 是同样的动物，新动物接在后面（已有角色下次召唤时换成新蓝图；原版客户端照旧能用）。行号无效时给第一个不扣级的行。蓝图照旧是 BASERESREF＋两位等级。
+- 扣级：伙伴等级（含 fork_stack 叠上去的）减去 LevelAdj；扣完不到 1 级的不能选，已经带着这种伙伴而等级不够时召唤不出来（玩家收到提示）。伙伴等级以脚本问到的为准，也是扣过的值。
+- 9 级以上（扣级后）：天生攻击有三下以上（生物武器栏的 OW_NATURAL_COUNT 之和，没有生物武器时算 fork_natural）就设 OW_MULTIATTACK＝1；不到三下就设 OW_PRIMARY_AGAIN＝1。在召出时决定。
+- 共享法术：主人对自己施的法术（只限法术，不含类法术能力与专长）也施到 2.5 米内的动物伙伴身上，不受它的种类限制（脚本问种族时回答主人的种族）；分开超过这个距离就结束、回来不恢复。主人设 OW_SHARE_OFF 可关掉。射程自身的法术改施在伙伴身上见接口 273。龙之邻的龙照原来的共享，不重复。
+
+主人升级时，模块字串 OW_ON_COMPANION_LEVEL 填的脚本对在场的动物伙伴执行。
+
 ### 回合制战斗的脚本接口（需求 11）
 
 - 查询：见函数表的九项。经典规则、没开回合制、没有进行中的战斗时一律回答不在战斗中；OW_TurnCheck 与 OW_TurnActionsLeft 这时照即时制本轮已用掉的动作回答。查询都不花动作。
@@ -769,6 +785,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 瞬发异能（专长 4944，+6 点，局部 PRC_PsiMeta_Quicken）：改成迅捷动作、当场显现、不引发借机攻击，一轮一次；本来就是迅捷、即时、自由动作的不适用。扩大异能（4943，+4，PRC_PsiMeta_Widen）：脚本的形状范围、造出的效果区域与特效由引擎放大一倍，脚本不要自己再乘。连锁异能（4937，+6，PRC_PsiMeta_Chain）：引擎在 1.5 秒后对主目标 30 尺内的其他目标再跑脚本（至多显能者等级个、上限 20），伤害减半并可反射豁免，不造成伤害的难度 −4。分裂射线（4941，+2，PRC_PsiMeta_Split）：对第二个目标再跑一次脚本。增远异能（+0，PRC_PsiMeta_Enlarge）：射程加倍；模组没有这个专长行，资料在 feat.2da 加一行 LABEL 为 Enlarge_Power 的专长后即生效。每项都消耗一次灵能集中。
 - 哪些灵能能用哪项：灵能表 Meta 栏填了就以它为准（Q 瞬发、W 扩大、C 连锁、S 分裂射线、E 增远，- 全不行）。空着时：瞬发看 Action；扩大都行；连锁、增远要近距、中距、远距；分裂射线一律不行（射线类灵能要在 Meta 写 S）。不适用的专长不花点数、不耗集中。
 - 扩展知识（专长 4867–4876）：每个还没用掉的，下次升显能职业时多一个已知灵能名额，可以从任何显能职业或学派的清单挑，位阶比自己能显现的最高位阶低至少 1。用掉的数目记在那一级的升级纪录里，降级会退还。
+- 加速行动里展现异能（接口 282，XPH 第 144 页转位者）：脚本在生物上设局部整数 OW_BONUS_MANIFEST＝1，本轮下一个展现时间不超过标准动作、且本轮还没展现过异能时，不占本轮的动作（战斗里也照加速的节奏接着打）；开始展现就用掉，没用掉的在轮边界清掉。整轮的异能（瞬发后不算）与自由动作的异能不吃它也不扣它。本轮是否展现过记在 OW_POWER_THIS_ROUND。只在 PnP。
 
 ### 失效场（NullField）
 
@@ -919,6 +936,8 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 
 - OW_CreateTempItem（目标、蓝图、期限、数量＝1、离身秒数＝0）：照 CreateItemOnObject 做出物品，物品上放一个不显示的暂时魔法效果，期限就是效果的期限；效果没了（到期、被驱散、被移除）物品就销毁，不管在哪。回物品，做不出来回无效物件。
 - 商店不收（卖不掉）。
+- 可叠放的物品（接口 276）：限期物品只跟同时消失的叠在一起，不会并进永久的堆或期限不同的堆；从它分出、复制出的一份带同样的剩余期限。
+- 神莓这类“限期、能用、当一餐”的东西这样组合：可叠放的蓝图带特殊能力（只对自己、单次使用）属性，用 OW_CreateTempItem 做出所需数量；物品局部字符串 OW_ON_ACTIVATE 指向脚本，脚本给治疗（每天上限由脚本自己记），并在使用者身上设局部整数 OW_EAT＝1（算吃了一份）。可叠放的堆上不要设 OW_FOOD：它按整件物品算份数，不按堆里的个数。分堆、复制是否带着物品的局部变量照物品系统原本的做法。
 - 离身秒数大于 0：从身上脱下（不在任何装备栏）满这么久也消失，中途穿回去重算（召唤护甲：12.0，两轮）。要直接穿上就接着用 ActionEquipItem。
 - 期限依材质由脚本自己算（造物术的材质表照原书）；挑物品的对话或面板、鬼斧神工的「照制作技能完成」不在这个接口，等 K2 打造物品。
 - 效果第四个字符串：OW_TEMP_ITEM| 接离身秒数；物品变量 OW_TEMP_OFF 是引擎记脱下次数用的。旧引擎就是普通的 CreateItemOnObject，不会消失。
@@ -1151,6 +1170,8 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 跳舞（DMG p.225，脱手自己攻击 4 轮）还没做。以上只在 PnP；经典规则原版没有这些，不受影响。C#：`ForkIncorporeal`、`CombatSystem.ThrowMelee`、`CombatSystem.Returns`。
 
+剑圣独门兵器也能浸透这三项（fork_weapability 表 的剑圣能力列，Flag 17＝幽冥、18＝投掷、19＝返回；书上各 +1，建议 Kind：幽冥 0、投掷与返回 1），只在主人拿着时有效，换别人拿就没有：幽冥打虚体照常命中（拳头或天生武器当独门兵器时也算）；投掷让 OW_ThrowMelee 不扣 −4；返回让丢出去的独门兵器回到手上。引擎没有玩家的投掷按钮：职业内容给一个特殊能力，脚本里调 OW_ThrowMelee。没有返回能力的独门兵器丢出去照旧算丢下（OW_ON_KENSAI_FORSAKE，HOW＝DROPPED，不破誓）。能不能浸透可用 OpenWinter 的 KensaiFlag 查。只在 PnP。C#：`KensaiRules.GhostTouches`、`Throws`、`ComesBack`。
+
 ## 原版接口的补充
 
 原版就有、以前在 OpenWinter 没有作用的接口。沿用原版名字，不加 ApiLevel。
@@ -1197,6 +1218,24 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 - 升级记录带 OW_PickGroups 标记；没有标记的旧等级做合法性检查时不套用分组。奖励专长表本身照现在的数据查，所以把 PnP 名额改少时，已经按旧名额升过的角色会被查出多选。
 - 只在升级时选；表外续算与补欠仍用 fork_classextend。
 
+### 替换系统每套分开选 PRC8 版或新版：fork_system（接口 285）
+
+新系统替换 PRC8 的某套系统时，每套各选一个版本。**经典规则一律用 PRC8 版**；PnP 规则下照本局的选择，没选就照该系统声明的默认。内置两套：`PSIONICS`（新灵能，默认新版）、`INCARNUM`（新魂能，默认 PRC8 版）。
+
+| 栏（fork_system.2da） | 含义 |
+|---|---|
+| Code | 系统代号（大写）；填内置代号＝改它的名字、说明或默认 |
+| Name | 给玩家看的名字：strref，或文字（`_` 代空格）；`****` 保留原来的 |
+| Desc | 说明，写法同上 |
+| Default | PnP 下没选时：1 新版、0 PRC8 版；`****` 保留原来的 |
+
+- 选择存模块变量 `OW_SYS_代号`（魂能沿用 `OW_INCARNUM`）：1 新版、2 PRC8 版。模块自己设了就以模块为准；存档、战役下一章沿用。主机在角色选择画面「替换系统」里选，选项页给新游戏设默认（只列内置两套）；**第一个角色进入游戏后锁定**（`OW_SYS_LOCKED`）。
+- 职业属于哪套系统：`classes.2da` 的 ForkSystem 栏填代号；灵能另认 `PsiCastProg` 有 1 或列在 `fork_psionics` 的职业（别的灵能职业要自己填 ForkSystem）。系统没开新版时，这些职业的 ForkPnpPreReq、ForkPnpAlignRestrict、ForkPnpBonusFeats 与 `fork_pick` 分组不生效。
+- 只在某个版本出现的列：`classes.2da`、`feat.2da`、`spells.2da` 的 ForkSystemOnly 栏。`代号`＝只在新版，`!代号`＝只在 PRC8 版（经典规则算 PRC8 版），空＝都有。藏起来的职业不能选、专长不能挑也不自动给、法术不进职业清单；角色已经有的不移除。
+- `fork_prcsw_pnp` 可加 System 栏（写法同 ForkSystemOnly）：这一行的开关值只在对得上时套用。
+- 角色拿某系统的第一个职业等级时记下版本（局部整数 `OW_SYSVER_代号`）。带到选了另一版的局里照样能玩，合法性检查按记下的版本查旧等级，但**不能再升那套系统的职业**，升级画面说明原因。那套系统的等级全部失去后可以重新记。接口加入前就有的角色没有记录，不受限，下次升该系统职业时记下。
+- 脚本问：`OW_SystemOn("PSIONICS")`，1＝在玩新版。数据脚本里原来看 `OW_RULES_CLASSIC` 来决定灵能走哪套的，应改问这个。
+
 ### 对话文字过译文表（用户端，需求 25）
 
 对话视窗（新版与经典版）显示 NPC 的话和每个回复选项前，用户端把文字按换行拆开，每行先整行查 localization 的译文表（中文是 cn.tsv），查不到再拿表里带 `{0}` 的模板比对，套上译文；都查不到就原样显示。所以脚本（PRC 动态对话的 SetHeader／AddChoice、SetCustomToken 等）可以只写英文，把句子和译文加进 cn.tsv 即可。不用呼叫任何函数，经典与 PnP 相同。模板可以 `{0}` 开头（例：`{0} is known.`），但去掉占位符后至少要有 4 个字（对话）；系统讯息、飘字（不是人说的话）也收 `{0}` 开头的模板，那里要至少 8 个字。模组自带的对话（tlk 或已是中文）不在表里，不受影响。行里夹着颜色码或 `[[action]]` 标记的，要整行连标记一起写进表才对得到。回复的「继续」「结束对话」先分类再翻，不受影响。
@@ -1240,7 +1279,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_PARTY_CONTROL` | 区域：非 0＝这个区域不能操作队友（已在操作的会被交还） |
 | `OW_PARTY_CONTROL_HOST` | 模块：主机在选项里选的「操作队友」（1＝开，没设＝关）；只在 `OW_PARTY_CONTROL` 没设时才看，一般不用自己写 |
 | `OW_PRC_MANEUVERS` | 模块：1＝PRC8 原有的战斗动作照跑 PRC 脚本，没设＝用引擎的 |
-| `OW_INCARNUM` | 模块：1＝用引擎的魂能（经典规则下无效；新系统还没做，目前没有作用）。主机可在选角画面（规则选择旁）开关；模块自己设了就以模块为准 |
+| `OW_INCARNUM` | 模块：魂能系统的版本选择，1 新版、2 PRC8 版、没设＝默认（PRC8 版）；经典规则下无效；新系统还没做，目前没有作用。见“替换系统”（接口 285） |
+| `OW_SYS_` | 模块，前缀：后接系统代号（如 `OW_SYS_PSIONICS`），1 新版、2 PRC8 版、没设＝默认（接口 285） |
+| `OW_SYS_LOCKED` | 模块：1＝已有角色进入，各系统版本不能再改（接口 285，引擎写，脚本只读） |
+| `OW_SYSVER_` | 生物，前缀：后接系统代号，该角色这套系统的等级是在哪个版本下拿的：1 新版、2 PRC8 版（接口 285，引擎写，脚本只读） |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
@@ -1278,6 +1320,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAB` | 1＝天生武器命中后自动擒抱较小的生物（PnP 且有擒抱资料时走新的擒抱：免接触、免借机，照 `fork_grab` 的缺省值） |
 | `OW_GRAB_OFF` | 1＝这个生物命中后不自动抓（玩家或脚本关掉精通擒拿） |
 | `OW_GRAB_HOLD` | 1＝`fork_grab` 里 HoldOnly 为 2 的列改用「只用命中的肢体抓」（检定 −20、自己不算被擒抱）；没设就照一般擒抱 |
+| `OW_CONSTRICT` | 生物字符串：缠勒伤害骰（如 `1d8`、`2d6`，同 fork_grab 的 Constrict）。只给本来就会擒拿的生物（OW_GRAB＝1 或有 fork_grab 列），盖过列上的缠勒；擒抱成功当下与之后每次擒抱伤害成功都加这份钝击伤害（至少 1）。写法不对当没设；已经抓住的那次擒抱照开始时的值。只在 PnP 擒抱 |
+| `OW_CONSTRICT_STR` | 生物整数：OW_CONSTRICT 加几个「半份」力量调整（同 ConstrictStr：2＝1 倍、3＝1.5 倍；没设＝不加）。没设 OW_CONSTRICT 时不看 |
 | `OW_SCORPION_GRASP` | 1＝蝎之擒开着（专长 5178 的按钮开关；`fork_grab` 那一列用 Local 认它）。徒手／轻武器／单手武器造成伤害就免费擒抱，单手武器抓人时掉下 |
 | `OW_GRAPPLE_BONUS` `OW_GRAPPLE_ESCAPE` `OW_GRAPPLE_RESIST` | 脚本加的擒抱加值：全部擒抱检定／只加挣脱／只加抵抗别人的检定。脚本自己设、自己清（法术效果、架势、专注状态这类表里写不出的条件用这个） |
 | `OW_ONHIT_SCRIPT` | **物品**字符串（武器、弹药；徒手时看手套）：用它打出伤害（大于 0）时跑这个脚本。OBJECT_SELF＝攻击者，`GetSpellTargetObject()`＝目标，`GetSpellCastItem()`＝这件物品。两种规则都有。放在**生物**身上时（可用 ; 分隔几个脚本）：这个生物不管用什么打出伤害都跑，`GetSpellCastItem()`＝武器，徒手为 OBJECT_INVALID；给“下一次武器命中”的异能与法术用 |
@@ -1290,7 +1334,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_AC_INSIGHT` | **效果标签**（`TagEffect` 包 `EffectACIncrease`）：洞察加值的 AC（预知防御）。几个这种效果只算最高的；失去敏捷加值时（措手不及、无助等）不算；接触攻击也算。只在攻击结算里算，角色卡上的 AC 不显示。两种规则都有。只对陷阱的 AC 用原版的 `VersusTrapEffect` 包起来 |
 | `OW_NO_FLANK` | 1＝不会被夹击：没有夹击加值，也不能因夹击而偷袭（全域视觉）。脚本自己设、自己清。两种规则都有 |
 | `OW_UNCANNY` | 1＝暂时有直觉闪避，2＝暂时有精通直觉闪避（危险感知增幅）。脚本自己设、自己清；精通直觉闪避对盗贼等级的比较照职业等级算 |
-| `OW_FLANK_SPOT` | **地点**变量：身边一格当成自己站的格子来算夹击（精通夹击指定的方格）。只在 PnP；要在同一区域、离本人 2.5 米内、在本人对目标的触及内才算，否则当没设。PnP 的夹击照位置算：近战攻击者的对面有威胁目标的生物（或它的指定方格；攻击者自己的指定方格也算）才算夹击，远程不吃夹击；经典照原版（看目标在打谁） |
+| `OW_FLANK_SPOT` | **地点**变量：身边一格当成自己站的格子来算夹击（精通夹击指定的方格）。只在 PnP；要在同一区域、离本人 2.5 米内、在本人对目标的触及内才算，否则当没设。PnP 的夹击照位置算：近战攻击者的对面有另一个威胁目标的生物才算夹击，远程不吃夹击。有指定方格时双方都有两个位置：攻击者的实际位置或指定方格，任一个对着别人的实际位置或指定方格就算；自己的指定方格不算自己的同伴（只有自己一人时设了也没用）。经典照原版（看目标在打谁） |
 | `OW_FEINT_BONUS` | 整数：佯攻时加在自己唬骗上的加值（可负）。PnP 佯攻＝唬骗对抗目标的察言观色＋基本攻击加值；对非人形 −4、动物智力（1–2）−8，无智力（智力 0、构装、蠕虫、软泥、或 `OW_MINDLESS`）不能佯攻；成功写 `OW_FEINT_BY` |
 | `OW_FEINT_TAKE10` | 整数：1＝佯攻固定取 10 |
 | `OW_FEINT_COST` | 整数：佯攻花的动作（`TurnEconomy`：1 标准、2 移动、3 迅捷、5 自由），盖过默认（标准；有 fork_maneuver 的 ImprovedFeint 专长为移动） |
@@ -1329,6 +1373,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SUPPRESSED_UNTIL` | 物品整数：属性被压制到哪个游戏时间（秒）；引擎自己设、到时自己清，存档保留 |
 | `OW_SPRING_FROM` | 生物物件：跳跃攻击后移开时，被打的那个；它不对这个生物做借机攻击。引擎在动作中设、结束清 |
 | `OW_KEEP_REMAINS` | 物品整数：1＝被破坏（物品生命值归零）时不消失，变成残骸（OW_ITEM_RUINED）。模组或职业脚本自己设（剑圣的独门兵器） |
+| `OW_REPAIR_ONLY` | 物品字符串：只有这个 UUID 的生物能用引擎的修理修好它（剑圣独门兵器的残骸），别人得到「Only its owner can repair that.」，不指定目标的修理也跳过它。没设照旧；脚本直接删变量、设损伤不受限制。职业脚本自己写主人的 UUID |
 | `OW_ITEM_RUINED` | 物品整数：引擎设，1＝已成残骸：卸下、不能装备；属性与 UUID 原样留着。照原本的修理流程修好就清掉；脚本删掉这个变数也算修好 |
 | `OW_ON_ITEM_DESTROYED` | 模组字串：武器或盾牌被破坏时跑的脚本（OBJECT_SELF＝那件物品），在它消失或变成残骸之前；脚本可以自己处理（例如自己 DestroyObject 或设 OW_KEEP_REMAINS） |
 | `OW_INCORPOREAL` | 生物整数：1＝虚体（MM p.310），−1＝一律不是（不管外观表）。没设就看 `appearance` 的 ForkIncorporeal 栏 |
@@ -1358,6 +1403,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NATURAL_SECONDARY` | 生物武器栏物品整数：1＝次要天生攻击（−5、一半力量）（编号 230，见「生物武器栏的天生武器：主要、次要、一件打几次」） |
 | `OW_NATURAL_COUNT` | 生物武器栏物品整数：每轮打几下（不设＝1，0＝不打） |
 | `OW_MULTIATTACK` | 生物整数：多重攻击，次要天生攻击 −2 |
+| `OW_PRIMARY_AGAIN` | 生物整数：主要天生武器一轮再打一次，−5（需求 280，PHB p.36 动物伙伴不足三种天生攻击时；只在 PnP 下算，减速、单次攻击时没有）。引擎在召出 9 级以上伙伴时设 |
+| `OW_ON_COMPANION_LEVEL` | 模块字串：主人升级时，对在场的动物伙伴执行的脚本（需求 280；让按伙伴等级给的东西立刻更新） |
 | `OW_SWALLOW` | 生物整数：能吞小几级以上的生物（编号 231，见「吞噬」） |
 | `OW_SWALLOW_DAMAGE` | 生物字串：肚里每轮的钝击伤害骰，如 2d8+12 |
 | `OW_SWALLOW_DAMAGE2` | 生物字串：肚里每轮的第二种伤害骰，如 8d6 |
@@ -1493,6 +1540,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LUCKY_DICE` `OW_DICE_SCRIPT` `OW_DICE_ROLLED` `OW_DICE_REROLL_MAX` `OW_DICE_REROLL` | 施法者：幸运魔法（需求 100，只在 PnP）。`OW_LUCKY_DICE`＝K：这个生物的法术脚本（法术事件里，或它造的区域效果的脚本）每次 d2–d12 掷 n 颗，可重掷其中 max(1, n÷K) 颗，接受新值（更差也照用）。没写脚本时引擎挑点数最小的几颗。写了 `OW_DICE_SCRIPT`（脚本名）就由它挑：引擎先把每颗点数写进 `OW_DICE_ROLLED`（"3;1;6"）、可重掷几颗写进 `OW_DICE_REROLL_MAX`，以施法者为执行者跑脚本，脚本把要重掷的第几颗（从 1 起）写进 `OW_DICE_REROLL`（"2;3"；空＝不重掷，超过的略过）。d20、d100 不算。法术一个目标掷一次时每次各算 |
 | `OW_FATE` `OW_FATE_KINDS` `OW_FATE_WHEN` `OW_FATE_COST` `OW_FATE_SCRIPT` `OW_FATE_ASK` `OW_FATE_AMOUNT` `OW_FATE_VERSUS` `OW_FATE_USE` `OW_FATE_USED` | 生物：命运之证（需求 100，只在 PnP）。`OW_FATE`＝剩几次（脚本每天补）；`OW_FATE_KINDS` 位：1＝打中自己的攻击，在伤害算出后、套用前叫攻击者重掷（从攻击检定重来：重击、伤害重算；隐蔽、招架不重来；接触攻击伤害未知当 0），2＝自己失败的豁免重掷。`OW_FATE_WHEN`：0＝每次都自动用，1＝攻击只在这一击会让生命值降到 0 以下时用（豁免一律用），2＝只由脚本决定。`OW_FATE_SCRIPT`（脚本名）有写时先跑：引擎写好 `OW_FATE_ASK`（1 攻击、2 豁免）、`OW_FATE_AMOUNT`（这一击的伤害或豁免 DC）、`OW_FATE_VERSUS`（物件：攻击者或豁免来源）与引擎的决定 `OW_FATE_USE`（1 用、0 不用），脚本可改 `OW_FATE_USE`。用了：`OW_FATE` 减 1，池扣 `OW_FATE_COST` 点（窃运者填 5）；不够就把池清空、`OW_FATE_USED`＝2（够＝1），由脚本给 −2 减值。重掷结果照用，更差也一样。同一颗骰只会问一次 |
 | `OW_EXTRA_SWIFT` `OW_EXTRA_SWIFT_USED` | 生物（整数）：这一轮多几个迅捷动作（需求 76）。本轮迅捷动作已用时再用一个，就扣它并把 `OW_EXTRA_SWIFT_USED` 设 1；轮边界两个都清。引擎不分动作是不是纯心智：限制由给它的脚本自己把关。 |
+| `OW_BONUS_MANIFEST` `OW_POWER_THIS_ROUND` | 生物（整数）：前者由脚本设 1，本轮下一个异能不占动作（接口 282，见“灵能点、灵能集中、显现选项”）；后者是引擎记本轮已展现过异能。轮边界两个都清。只在 PnP |
 | `OW_AGELESS` `OW_AGE_FACTOR` | 生物：不老位（整数）与年龄段门槛倍数（浮点），`MakeAgeless` 写（需求 157）。 |
 | `OW_AGE_SCRIPT` | 模块（字符串）：生物跨年龄段或寿终时在它身上跑的脚本。 |
 | `OW_AGE_EVENT` `OW_AGE_FROM` `OW_AGE_TO` | 生物（整数）：`OW_AGE_SCRIPT` 跑的时候引擎放在该生物身上的事件（1 跨段、2 寿终）与原来、现在的年龄段；跑完清掉。 |
@@ -1773,6 +1821,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
 | `fork_levelUses` | Feat Class Mult Add Div | 每日次数随职业等级 |
 | `fork_stack` | Class What Base Match | 职业等级叠到别的职业给的东西：COMPANION 动物伙伴等级、FAMILIAR 魔宠等级、COMPFAMILIAR 动物伙伴兼魔宠、COMPFEAT（Base＝主人的魔宠能力等级，Match＝专长行号：到这个等级时升级发给主人，例如 13 级探视魔宠；同样受 DRUIDARMOR 限制）、FEATS（Base 职业按等级给、Label 含 Match 的专长，按两者等级和发放）、DRUIDARMOR（PnP 穿金属甲或拿金属盾失去神术与自然能力；金属盾＝物品 `OW_METAL`＝1，没设时小盾、大盾算（原书的轻钢盾、重钢盾），塔盾与 `OW_METAL`＝-1 不算；脱下后再 24 游戏小时（生物局部整数 `OW_DRUIDARMOR_UNTIL`＝到哪个 `GameClock.TotalHours`）；Base 填职业就只挡那个职业的法术，`****` 挡全部神术；玩家穿上违规的身甲或盾时提示）。COMPFAMILIAR 的动物伙伴算魔法兽，主人对它施无害法术（HostileSetting 不是 1）时 `GetRacialType` 回原本的种类；与主人交谈 5 级起、与同类交谈 7 级起（PHB p.53）；智力提高带来的技能点按生命骰补到聆听、侦察（各不超过生命骰＋3）；主人升级时在场的动物伙伴立刻更新，PnP 在场的魔宠离开；主人设 `OW_DELIVER_TOUCH` 时伙伴代送接触法术。另：PnP 动物伙伴等级＝德鲁伊等级＋巡林客等级的一半（PHB p.48），经典取两者较高（原版） |
+| `fork_companion` | STRREF NAME DESCRIPTION BASERESREF LevelAdj | PnP 的动物伙伴表（需求 280，PHB p.35–36），有这张表时代替 hen_companion；见「PnP 动物伙伴表」那节。经典规则、没有这张表时不变 |
 | `fork_classextend` | Class Effect Feat Start Every Amount Cap Pick | 职业超过职业表后照间隔继续成长（需求 226，DMG 第六章传奇职业；只在 PnP）。Start 第一次长的职业等级，Every 间隔（`****`＝只长一次），Amount 每次加多少，Cap 最后一次长的职业等级（`****`＝不限）。有 Feat 的列第 k 次（从 0 起）给专长 Feat＋k（feat.2da 连号的几列，例如偷袭 11d6、12d6…）。Effect `BONUS_FEAT`＝每次 Amount 个职业奖励专长，并从 Start−Every＋1 级起取代职业自己的奖励专长表（原书：职业自己的奖励专长停止）。Pick 1＝每次是玩家要做的选择，引擎记成「欠」（生物局部整数 `OW_EPIC_OWED_<职业列>_<效果>`），由脚本问 `ClassExtendOwed` 给选单，给了再 `ClassExtendPaid`；欠的奖励专长升级该职业时一起放进选单，也可由脚本 `ClassExtendPick` 给。其他列是数值，脚本用 `ClassExtend` 问。已经超过的旧角色登入时补：缺的专长补上（记在角色的 `OW_EpicGranted` 清单，合法性检查认得），错过的选择与奖励专长（比职业表当时给的多出来的）记成欠；只加不拿走。经典规则照旧不外推 |
 | `fork_pick` | Class Group Name Start Every Amount Cap FeatsTable | 一个职业的多组自选名额（需求 271；只在 PnP），见「一个职业的多组自选名额」那节 |
 | `fork_extenduses` | Feat Class Effect Week | 专长次数接上 `fork_classextend`（需求 251；只在 PnP）：Feat 的次数加上 Class 那个职业 Effect 标签的数值（地城探索者的预言术：`AUGURY_PER_DAY`）。Week 1＝有这个职业等级的生物，这个专长改成每周回复（第一次用掉后 168 游戏小时全回，休息不回）。引擎自己算、不用列在这张表的：`TRAP_SENSE`（任何职业；野蛮人、游荡者 20 级内每 3 级 +1，只加在对陷阱的反射豁免）、`MONK_SPEED`（武僧无甲速度，尺）、`SMITE_PER_DAY`（圣武士破邪斩 301：1 次，每 5 级 +1 到 20 级，之后照列）、`REMOVE_DISEASE_PER_WEEK`（圣武士移除疾病 302：每周，6 级 1 次，每 3 级 +1 到 18 级，之后照列）、`BLINDSENSE`（任何职业；加在地城探索者盲感的 30 尺上）、`BONUS_LANGUAGE`（Pick 1：`LanguageOwed`／`LanguagePaid`）。C#：`ForkClassCounts` |
@@ -1878,13 +1927,16 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_sensespell` | Group Spell | 感知法术的分组：哪些法术（法术脚本生效时，施法者在范围内）算这组；Spell −1＝这组也感知跳跃（JumpToLocation、传送） |
 | `fork_casttime` | Spell Feat Seconds Skip Local | 施法时间比一轮长的法术与专长（只在 PnP 读）。Spell＝spells.2da 行号，或 Feat＝专长号（该专长放的法术）；Seconds＝施法时间（秒，10 分钟＝600）；Skip＝1 可在安全处快转；Local（可选，字符串）＝填了的列只在施法者这个整数局部变量不为 0 时才算，否则当没这列（例如召回失去的动物伙伴要 24 小时：`Local` 填 OW_COMPANION_LOST） |
 
+原版表里加的栏（接口 285）：`classes` 的 ForkSystem（职业属于哪套替换系统）；`classes`、`feat`、`spells` 的 ForkSystemOnly（只在某个版本出现，`代号` 或 `!代号`）。
+
 原版表里加的栏：`racialtypes` 的 ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）、ForkDomainList（领域当法术表）、ForkSpellbookSpont（法术书职业自发施法）、ForkBookFirst（1 级法术书的 1 环数）、ForkCasterOthers（加上其他职业的施法者等级÷N）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
 | `fork_poison` | Feat Class Race Amount | 毒素伤害减值（炼狱之血等）：符合的列 Amount 相加，与 `OW_POISON_REDUCE` 一起减每次毒素伤害。Feat 有填＝要有这专长、Class 有填＝要有这职业的等级、Race 有填＝种族要是这个；三栏都空的列不算。可没有这张表 |
 | `fork_featlevel` | Feat Class Level MinLevel Uses | 专长的等级与每日次数：Level 1＝这个职业的等级算进专长等级（`OW_FeatLevel`，例如威力打击的伤害；同职业只算一次）；Uses＝该职业等级达 MinLevel（空＝有等级就算）时这个专长每日多几次（专长本来要有每日次数）。多列相加 |
 | `fork_weapability`（旧名 `fork_weaponability`，超过 V1.0 HAK 的 16 字，新名不在时照旧读旧名，也读旧名截成 16 字的 `fork_weaponabili`，所以改名前建的 507 不重建也读得到） | Label Cost Kind Align Group Type SubType CostValue Param Flag OnHit＋每个职业一栏（Kensai、Soulbow…） | 各职业放进武器的特殊能力共用一张表。Kind：0 任何、1 近战、2 近战挥砍或穿刺、3 近战挥砍、4 近战钝击、5 远程；Align 1＝邪恶主人不能用、2＝善良主人不能用；同 Group 只能有一个；Type 等四栏＝物品属性；Flag＝引擎自己做的（1 迅捷、2 斩首、3 重创、4 瓦解、5 爆发、6 追踪、7 克敌、8 力场爆发）；OnHit＝这件武器打出伤害时跑的脚本（OBJECT_SELF＝攻击者，`GetSpellTargetObject()`＝目标）。职业栏＝该能力在这个职业遮罩里的位元号，空＝这个职业不能选。存档存的是遮罩，所以加列、换列序不动存档；旧表 `fork_kensai`、`fork_soulbow` 的列号就是职业栏的值。没有这张表或没有该职业栏时照旧读旧表 |
 | `fork_splvl_pnp` `fork_splvl_30` | SpellID Class Level | 桌面规则下法术在各职业的环级与 spells.2da 不同的地方（Class＝classes.2da 行号、Label 或 spells.2da 栏名；Level `****`＝该职业没有）；3.0 表在 `OW_RULES_30` 时先看 |
 | `fork_dom_pnp` `fork_dom_30` | Domain Level SpellID | 桌面规则下领域在各环给的法术与 domains.2da 不同的地方（Domain＝domains.2da 行号或 Label；Level 1–9；SpellID `****`＝该环没有领域法术）；3.0 表在 `OW_RULES_30` 时先看 |
-| `fork_prcsw_pnp` | Switch PnP Rules30 | 桌面规则下 PRC 模组开关读成的值（Rules30 `****`＝同 PnP；PnP `****`＝不管） |
+| `fork_system` | Code Name Desc Default | 替换 PRC8 的系统清单与默认版本（接口 285，见“替换系统”） |
+| `fork_prcsw_pnp` | Switch PnP Rules30（选填 System） | 桌面规则下 PRC 模组开关读成的值（Rules30 `****`＝同 PnP；PnP `****`＝不管）；System 填了就只在那个版本套用（接口 285） |
 | `fork_ipprice` | Label Prop SubType Cost Items Kind Amount Base CL Spell | 物品属性照 3.5 DMG 估市价（需求 132，C# `ItemPricing`）。**引擎自带一份**（`ItemPricing.BuiltInText`），放了同名 2da 就整张取代。一种属性第一个对得上的行算：Prop＝itempropdef 行；SubType、Cost＝子类型、费用表值（`\|` 任一，`****` 任何）；Items＝`weapon` `ammo` `armor` `shield` `other`、baseitems 行号或 `****`；Kind：`plus`（Amount `****`＝强化值本身，多条取最高；有数＝特殊能力的等效加值）、`plusper`（等效加值＝floor(Amount×v)）、`gold`、`goldper`（Amount×v）、`square`（Amount×v²）、`slot`（Amount×环²，0 环当 ½）、`spell`（iprp_spells 照次数表）、`factor`（总价×Amount，使用限制）、`free`；v＝属性的值（费用表 Value 或 Amount 栏，没有就是费用表值）减 Base；CL＝最低施法者等级；Spell＝需要的法术，`;` 全要、`\|` 任一，spells.2da 行号或 Label |
 
 原版表里加的栏：`racialtypes` 的 ForkSubtype（亚种 `Fire;Cold`）、ForkNoHead（1＝没头，`appearance` 也有这栏）、ForkNoHands（1＝没有手，见变量 OW_NO_HANDS）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnpFavored2（第二个天赋职业，`classes` 行号；两个都不计多职业惩罚）、ForkPnpClimb、ForkPnpReach、ForkPnpSeeEthereal、ForkPnpNoBreath、ForkPnpColdProt、ForkPnpHeatProt、ForkPnpType、ForkPnpLA（PnP 的等级调整，见 Get2DAString 那节）、ForkLangAuto、ForkLangBonus（`fork_language` 行号如 `0;18`；ForkLangBonus 写 `*`＝非秘密语言任选）、ForkLangClassSkill、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats、OW_RulesOnly（`PNP`／`CLASSIC`＝只有这套规则能选，见变量表）、ForkMinManifester（要求的显能者等级，PnP，见 Psionics 那节）、ForkCreatureType（专长只给这些生物类型：`Dragon` 或 `Dragon;MagicalBeast`，类型名同 `fork_creaturetype` 的 Type；看职业／专长改过的类型）；职业先决表（`cls_pres_*`）的新 ReqType：ALIGNMENT（ReqParam1＝允许的阵营 `LG;NG`，或九格位元 LG LN LE NG N NE CG CN CE＝1 2 4 … 256；原版 ALIGN 照旧不挡）、DR（ReqParam1＝减免量，ReqParam2＝要挡得住的武器强度，0＝“/魔法”；算真龙、怪物职业、穿戴、永久效果与 `fork_feat_gift` 的 DR）、ABILITY（ReqParam1＝属性 0–5 力敏体智感魅，ReqParam2＝最低原始值）；来源书 ForkBook。`appearance` 的 ForkIncorporeal（1＝虚体）；`classes` 的 ForkPnpPreReq、ForkPnpAlignRestrict、ForkPnpAlignRstrctType（PnP 的先决表与阵营限制，见「职业先决表与阵营分 PnP／经典」那节）、ForkPnpBonusFeats（PnP 的奖励专长表，见「职业奖励专长表分 PnP／经典」那节）。`baseitems` 的 ForkMaterial（这类物品预设的材质名，见 OW_MATERIAL）。

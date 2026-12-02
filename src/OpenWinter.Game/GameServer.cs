@@ -991,6 +991,7 @@ public sealed partial class GameServer : IWorldOutput
         // An entry point off the walkable ground (inside a building's footprint) moves to the nearest ground, as in the original.
         else if ((Rules.CreatureRules.CanSwim(World, creature) ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
         World.Register(creature);
+        World.LockSystems();                                            // the replaced systems' versions stay as they are now
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them

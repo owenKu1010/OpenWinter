@@ -390,7 +390,7 @@ public static partial class CreatureRules
             o.MovementFactorRemovedAt = null;
         }
         float up = 1f, down = 1f;
-        bool ownSpeedOfThought = Combat.ForkClassRules.Pnp(w);         // the engine gives that feat's speed itself (ForkPsionics)
+        bool ownSpeedOfThought = ForkPsionics.On(w);         // the engine gives that feat's speed itself (ForkPsionics)
         foreach (var e in c.Effects)
         {
             if (ownSpeedOfThought && e.SpellId == ForkPsionics.SpellSpeedOfThought) continue;

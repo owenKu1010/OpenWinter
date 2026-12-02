@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Combat;
 /// A creature is incorporeal when its local int <see cref="Local"/> is 1, or its appearance.2da row has ForkIncorporeal
 /// 1 (the local at -1 says it isn't, whatever the row). A weapon blow on one, from a creature that isn't incorporeal
 /// itself: a nonmagical weapon (no enhancement bonus) passes through; a magic one deals nothing half the time. A ghost
-/// touch weapon (item local int <see cref="GhostTouchLocal"/> 1; for a missile, the bow or the arrow) strikes as usual.
+/// touch weapon (item local int <see cref="GhostTouchLocal"/> 1; for a missile, the bow or the arrow; or a Kensai's signature
+/// weapon with that power, in its owner's hands) strikes as usual.
 /// Tabletop rules only.
 /// </summary>
 public static class ForkIncorporeal
@@ -32,7 +33,7 @@ public static class ForkIncorporeal
     public static string? Misses(World w, AttackContext a, IDice dice)
     {
         if (!ForkClassRules.Pnp(w) || a.Target is not Creature t || !Is(w, t) || Is(w, a.Attacker)) return null;
-        if (GhostTouch(a.Weapon) || GhostTouch(a.Ammo)) return null;
+        if (GhostTouch(a.Weapon) || GhostTouch(a.Ammo) || KensaiRules.GhostTouches(a)) return null;
         // A magic bow's arrows count as magic too, and so do arrows with an enhancement of their own.
         bool magic = w.System<CombatSystem>().Rules is CreatureCombatRules r
             && (r.Enhancement(a) > 0 || a.Ammo?.Properties.Any(p => p.Valid && p.Type == CombatK.IpEnhancement && p.CostTableValue > 0) == true);

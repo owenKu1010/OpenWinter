@@ -45,6 +45,32 @@ public class ForkTempItemsTests
     }
 
     [DataFact]
+    public void ATemporaryStackStaysApartAndWhatIsSplitOffGoesWithIt()
+    {
+        var (w, pc) = Make();
+        var kept = w.Inventory.CreateOn("nw_it_mpotion001", pc, 3, "")!;
+        var made = ForkTempItems.Create(w, pc, "nw_it_mpotion001", 20f, stack: 4)!;
+        Assert.NotSame(kept, made);
+        Assert.Equal((3, 4), (kept.StackSize, made.StackSize));
+        var later = w.Inventory.CreateOn("nw_it_mpotion001", pc, 2, "")!;          // joins what stays, not what goes
+        Assert.Same(kept, later);
+        Assert.Equal((5, 4), (kept.StackSize, made.StackSize));
+        var part = w.Inventory.Split(made, 1)!;
+        Assert.True(ForkTempItems.IsTemporary(part));
+        Assert.True(w.Inventory.CanStack(made, part));
+        Wait(w, 1);
+        var newer = ForkTempItems.Create(w, pc, "nw_it_mpotion001", 40f, stack: 2)!;
+        Assert.NotSame(made, newer);
+        Assert.False(w.Inventory.CanStack(made, newer));
+        Wait(w, 22);
+        Assert.True(made.IsDestroyed);
+        Assert.True(part.IsDestroyed);
+        Assert.False(newer.IsDestroyed);
+        Assert.False(kept.IsDestroyed);
+        Assert.Equal(5, kept.StackSize);
+    }
+
+    [DataFact]
     public void SummonedArmorGoesOnceItHasBeenOffLongEnough()
     {
         var (w, pc) = Make();

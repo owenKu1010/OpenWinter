@@ -103,6 +103,42 @@ public class ForkPsiMetaTests
     }
 
     [DataFact]
+    public void TheBonusActionManifestsOnePowerWithoutTheRoundsAction()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        void Manifest()
+        {
+            pc.Actions.Clear();
+            ActionQueues.EnqueuePlayerTask(w, pc, new CastSpellAction { Spell = Own, Target = pc.Id, Class = Psion, FromPlayer = true });
+            for (int i = 0; i < 60 && pc.Actions.Count > 0; i++) w.Step(.25f);
+        }
+        pc.Locals.Ints[ForkPsionics.BonusManifest] = 1;
+        Manifest();
+        Assert.Equal(1, w.Module.Locals.Ints["runs"]);
+        Assert.False(OpenWinter.Game.Combat.TurnEconomy.Used(pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(ForkPsionics.BonusManifest));
+        Manifest();                                                                             // the standard action, as ever
+        Assert.True(OpenWinter.Game.Combat.TurnEconomy.Used(pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+        pc.Locals.Ints[ForkPsionics.BonusManifest] = 1;                                         // a power was manifested this round
+        Assert.False(ForkPsionics.BonusReady(w, pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(ForkPsionics.BonusManifest));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(ForkPsionics.ManifestedThisRound));
+    }
+
+    [DataFact]
+    public void TheBonusActionSparesTheSwiftActionOfASwiftPower()
+    {
+        var (f, w, pc) = Setup(powerRow: "meta_log 0 **** **** Swift -"); using var _ = f;
+        pc.Locals.Ints[ForkPsionics.BonusManifest] = 1;
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.False(OpenWinter.Game.Combat.TurnEconomy.Used(pc, OpenWinter.Game.Combat.TurnEconomy.Swift));
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.True(OpenWinter.Game.Combat.TurnEconomy.Used(pc, OpenWinter.Game.Combat.TurnEconomy.Swift));
+        Assert.Equal(2, w.Module.Locals.Ints["runs"]);
+    }
+
+    [DataFact]
     public void ExpandedKnowledgeAddsOnePickFromAnotherList()
     {
         var (f, w, pc) = Setup(8); using var _ = f;

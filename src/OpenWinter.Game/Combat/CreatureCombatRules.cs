@@ -249,6 +249,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (NaturalWeapons.Slots(_w, c, cw, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } slots) return slots;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main ?? fist;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
+        if (cw.Count > 0 && !slowed && !dirty && !oneThrow) NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).
         list.AddRange(Enumerable.Range(0, Math.Clamp(extra, 0, Math.Max(5, maxBonus)))
@@ -359,8 +360,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
     }
 
     /// <summary>
-    /// Whether a melee attacker flanks the target by position: a creature that threatens the target stands (or has its
-    /// designated square) on the opposite side; the attacker's own designated square counts as well.
+    /// Whether a melee attacker flanks the target by position: another creature that threatens the target stands (or has
+    /// its designated square) opposite where the attacker stands, or opposite the attacker's own designated square.
     /// </summary>
     public bool FlanksByPosition(Creature att, Creature t)
     {
@@ -369,12 +370,12 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var friends = new List<ForkFlanking.Flanker>();
         foreach (var o in t.Area.Objects.OfType<Creature>())
         {
-            if (o == t || o.IsDead) continue;
-            bool threatens = o != att && combat.Threatens(o, t);
-            if (threatens) friends.Add(new(Flat(o.Position), 1, true));
-            if ((threatens || o == att) && FlankSpot(o, t, combat) is { } spot) friends.Add(new(spot, 1, true));
+            if (o == t || o == att || o.IsDead || !combat.Threatens(o, t)) continue;
+            friends.Add(new(Flat(o.Position), 1, true));
+            if (FlankSpot(o, t, combat) is { } spot) friends.Add(new(spot, 1, true));
         }
-        return ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), friends);
+        return ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), friends)
+            || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
     }
 
     /// <summary>
