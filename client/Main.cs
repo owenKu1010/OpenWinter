@@ -491,6 +491,7 @@ public partial class Main : Node3D
                     Settings.Update(s => s.Gameplay.IncarnumRules = on ? 1 : 0);
                 });
         hud.AddChild(select);
+        UI.CharGen.LanguageRuleSwitch.Host = () => _server?.World;
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);
         select.NewCharacterRequested = chargen.Open;

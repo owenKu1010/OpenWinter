@@ -4958,3 +4958,12 @@ Your sneak attacks steal nothing now.	偷袭不再窃取任何东西。
 ▼ First time playing? Click this one first!	▼ 第一次玩？请先点这个！
 Tutorial module (OW_Academy)	新手教学模组（OW_Academy）
 New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.	第一次玩请先进这个模组：新手教学、木人场、施法场、竞技场和各种测试区。\n\n需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。
+# A10 建角语言开关
+Language system	语言系统
+Use the language system	使用语言系统
+Explain	说明
+Languages: on	语言系统：开
+Languages: off	语言系统：关
+{0} (everyone uses it)	{0}【大家都用】
+The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
+The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。

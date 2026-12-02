@@ -332,7 +332,12 @@ public sealed class LevelPlanView
         {
             v.LanguageSlots = tongues.GetProperty("slots").GetInt32();
             foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
-                foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
+                foreach (var l in tongues.GetProperty(name).EnumerateArray())
+                {
+                    string text = l.GetProperty("name").GetString() ?? "";
+                    if (l.TryGetProperty("common", out var common) && common.ValueKind == JsonValueKind.True) text = UiLanguage.F("{0} (everyone uses it)", text);
+                    list.Add((l.GetProperty("id").GetInt32(), text));
+                }
         }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
