@@ -237,5 +237,5 @@ public sealed class GrappleSystem : IWorldSystem
         }
     }
 
-    void Say(Creature c, string text) { if (c.IsPC) _world.Output?.SendMessage(c, text); }
+    void Say(Creature c, string text) { if (c.HasPlayer) _world.Output?.SendMessage(c, text); }
 }

@@ -16,7 +16,7 @@ public static class NwnxTimingBar
 
     public static void Start(World world, Creature pc, int eventId, int milliseconds)
     {
-        if (!pc.IsPC) return;
+        if (!pc.HasPlayer) return;
         _bars.GetValue(pc, _ => new Bar()).Running = true;
         var ev = NwnxEvent.Begin(world, "NWNX_ON_TIMING_BAR_START", pc)?.Add("EVENT_ID", eventId).Add("DURATION", milliseconds);
         ev?.Before();

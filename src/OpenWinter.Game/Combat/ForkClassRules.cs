@@ -427,7 +427,7 @@ public static class ForkClassRules
             message = $"Weapon turned round: this end has {first} properties, the other {other}.";
             turned = true;
         }
-        if (c.IsPC) w.Output?.SendMessage(c, message);
+        if (c.HasPlayer) w.Output?.SendMessage(c, message);
         return turned;
     }
 

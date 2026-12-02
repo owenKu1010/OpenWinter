@@ -185,9 +185,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            var domains = w.Resources.TwoDA("domains");
-            if (!new[] { cc.Domain1, cc.Domain2 }.Any(d => d >= 0
-                && domains.GetInt(d, $"Level_{domainLevel}", -1) == spell)) return null;
+            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;

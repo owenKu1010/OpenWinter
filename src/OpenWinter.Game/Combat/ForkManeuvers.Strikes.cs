@@ -27,7 +27,7 @@ public sealed partial class CombatSystem
         _strikes[c.Id] = (kind, target.Id);
         if (TargetOf(c) == target.Id && c.Actions.Count > 0 && c.Actions[0] is AttackAction) return;
         var attack = new AttackAction { Target = target.Id };
-        if (c.IsPC) ActionQueues.EnqueuePlayerTask(_world, c, attack);
+        if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(_world, c, attack);
         else if (!AttackAction.Retarget(_world, c, target.Id)) c.Actions.Insert(0, attack);
     }
 

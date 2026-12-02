@@ -204,7 +204,7 @@ public sealed partial class SpellSystem
             .OrderBy(o => Vector3.Distance(o.Position, primary.Position)).Take(Math.Clamp(info.CasterLevel, 1, 20)).Select(o => o.Id).ToList();
         if (next.Count == 0) return;
         int energy = EnergyOverride;
-        _world.After(ChainDelaySeconds, () =>
+        _world.AfterAction(ChainDelaySeconds, () =>
         {
             if (_world.Get(caster.Id) is not Creature { IsDestroyed: false } c) return;
             bool damaging = damagingNow || DamageSeen;

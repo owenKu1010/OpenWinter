@@ -14,7 +14,7 @@ static class BuiltinRequests
     [ClientRequest("inventory")]
     static void Inventory(Request r)
     {
-        if (r.Player.Player?.FamiliarMaster != null)
+        if (r.Player.Player is { FamiliarMaster: not null, PartyControl: false })
         {
             r.World.Output?.Notify("inventory-denied", r.Player, new { strref = 68708 }, r.Player);
             r.World.Output?.SendMessage(r.Player, r.World.Resources.TlkString(68708));

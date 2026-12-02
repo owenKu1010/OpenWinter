@@ -328,7 +328,7 @@ public sealed class UseFeatAction : GameAction
             var why = SubFeat <= 0 ? "Pick the spell from the feat's list." : Combat.ForkCompanion.KnackRefusal(world, c, spell);
             if (why != null)
             {
-                if (c.IsPC) world.Output?.SendMessage(c, why);
+                if (c.HasPlayer) world.Output?.SendMessage(c, why);
                 return ActionStatus.Failed;
             }
             Combat.ForkCompanion.KnackChosen(c, spell);

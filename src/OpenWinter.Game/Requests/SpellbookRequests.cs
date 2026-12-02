@@ -174,9 +174,8 @@ public static class SpellbookRequests
     static IEnumerable<int> DomainSpells(World w, CreatureClass cc, int level)
     {
         if (level < 1) yield break;
-        var domains = w.Resources.TwoDA("domains");
         foreach (var d in new[] { cc.Domain1, cc.Domain2 })
-            if (d >= 0 && domains.Get(d, $"Level_{level}") is { Length: > 0 } v && int.TryParse(v, out int spell) && SpellTable.Exists(w, spell))
+            if (ForkDomainSpells.Spell(w, d, level) is int spell and >= 0 && SpellTable.Exists(w, spell))
                 yield return spell;
     }
 

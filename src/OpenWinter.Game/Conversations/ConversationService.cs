@@ -227,8 +227,8 @@ public sealed class ConversationService : IWorldSystem
         if (target is not Creature t) return false;
         if (Society.SocietyService.IsDead(t)) return true;
         if (!t.InCombat) return false;
-        if (asker is Creature { IsPC: true } pc) _world.Output?.SendMessage(pc, _world.Resources.TlkString(BusyMessage));
-        else if (t.IsPC) _world.Output?.SendMessage(t, _world.Resources.TlkString(TooExcitedMessage));
+        if (asker is Creature { HasPlayer: true } pc) _world.Output?.SendMessage(pc, _world.Resources.TlkString(BusyMessage));
+        else if (t.HasPlayer) _world.Output?.SendMessage(t, _world.Resources.TlkString(TooExcitedMessage));
         return true;
     }
 

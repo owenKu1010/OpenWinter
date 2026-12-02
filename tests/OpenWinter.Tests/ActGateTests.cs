@@ -23,7 +23,8 @@ public class ActGateTests
         public readonly List<uint> Swings = new();
         public void Speak(GameObject speaker, string text, int volume) { }
         public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
-        public void SendMessage(Creature pc, string text) { }
+        public readonly List<string> Messages = new();
+        public void SendMessage(Creature pc, string text) => Messages.Add(text);
         public void FloatingText(Creature over, string text, bool toFaction) { }
         public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
         {
@@ -293,5 +294,134 @@ public class ActGateTests
         Assert.Equal(0, f.Combat.Initiative(plain));
         Assert.Equal(6, f.Combat.Initiative(quick));
         Assert.Equal(6, f.Combat.InitiativeModifier(quick));
+    }
+
+    [DataFact]
+    public void ABlowLandsInTheTurnWhileTheRuleClockIsHeld()
+    {
+        var (f, a, t) = Fight();
+        int landed = 0;
+        f.Combat.AttackResolved += o => { if (o.Context.Attacker == a) landed++; };
+        bool rule = false, seen = false;
+        f.W.RuleStep = _ => 0;
+        f.W.After(0.3, () => rule = true);
+        f.W.AfterAction(0.3, () => seen = true);
+        f.Combat.Attack(a, t);
+        f.Run(1.2);
+        // The rule clock stands still: what waits on it does not come, what is only seen does.
+        Assert.False(rule);
+        Assert.True(seen);
+        Assert.True(f.Output.By(a) >= 1);
+        Assert.Equal(f.Output.By(a), landed);
+
+        // What is still waiting when the hold ends comes on time all the same.
+        bool later = false;
+        f.W.AfterAction(2, () => later = true);
+        f.W.RuleStep = null;
+        f.Run(2.1);
+        Assert.True(rule);
+        Assert.True(later);
+    }
+
+    [DataFact]
+    public void WithNoOneHoldingTheRulesWhatIsSeenWaitsLikeAnythingElse()
+    {
+        var f = Make();
+        var order = new List<int>();
+        f.W.After(0.5, () => order.Add(1));
+        f.W.AfterAction(0.5, () => order.Add(2));
+        f.W.After(0.5, () => order.Add(3));
+        f.Run(1);
+        Assert.Equal([3, 2, 1], order);      // delayed events due together run last queued first, whichever call queued them
+    }
+
+    [DataFact]
+    public void EachSwingOfADrivenRoundIsAskedFor()
+    {
+        var (f, a, t) = Fight();
+        var asked = new List<int>();
+        f.Combat.RoundDriver = c => c == a;
+        f.Combat.SwingGate = (c, n) => { asked.Add(n); return n < 2; };
+        f.Combat.BeginRound(a);
+        f.Combat.Attack(a, t);
+        f.Run(6);
+        // The first swing is let through, the second is not: the round's other attacks are dropped and the order stays.
+        Assert.Equal([1, 2], asked);
+        Assert.Equal(1, f.Output.By(a));
+        Assert.Equal(t.Id, f.Combat.TargetOf(a));
+
+        // The next round asks again from one.
+        f.Combat.EndRound(a);
+        f.Combat.BeginRound(a);
+        f.Run(6);
+        Assert.Equal([1, 2, 1, 2], asked);
+        Assert.Equal(2, f.Output.By(a));
+
+        // Without a gate, as before.
+        f.Combat.SwingGate = null;
+        f.Combat.EndRound(a);
+        f.Combat.BeginRound(a);
+        f.Run(6);
+        Assert.Equal(5, f.Output.By(a));
+    }
+    static void Script(World world, string name, string source)
+    {
+        var bytes = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(source, name, world.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(bytes != null, error);
+        world.Scripts.Register(name, new OpenWinter.Game.Scripting.NcsProgram(name, bytes!));
+    }
+
+    [DataFact]
+    public void WhatAStoppedCreatureWasToRunLaterWaitsAsLongAsItIsStopped()
+    {
+        var f = Make(scripts: true);
+        var c = Make(f, 1, new Vector3(10, 10, 0));
+        var other = Make(f, 1, new Vector3(20, 10, 0));
+        Script(f.W, "gate_later", """
+            void Mark(string k) { SetLocalInt(OBJECT_SELF, k, GetLocalInt(OBJECT_SELF, "n") + 1); SetLocalInt(OBJECT_SELF, "n", GetLocalInt(OBJECT_SELF, "n") + 1); }
+            void main() { DelayCommand(0.5, Mark("late")); DelayCommand(0.3, Mark("early")); }
+            """);
+        Script(f.W, "gate_now", "void main() { AssignCommand(OBJECT_SELF, SetLocalInt(OBJECT_SELF, \"now\", 1)); }");
+        f.W.Scripts!.Run("gate_later", c.Id);
+        f.W.Scripts.Run("gate_later", other.Id);
+        var hold = ActHold.Everything;
+        f.W.ActGates.Add(o => o == c ? hold : ActHold.None);
+        f.Run(0.1);
+        f.W.Scripts.Run("gate_now", c.Id);
+        f.Run(2);
+        // The other one's ran on time; the stopped one's did not, nor what it was handed while stopped.
+        Assert.Equal(2, other.Locals.Ints.GetValueOrDefault("late"));
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault("n"));
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault("now"));
+        Assert.True(f.W.ActGates.HoldsCommands(c));
+        hold = ActHold.None;
+        f.Run(0.2);
+        // Let go: what was handed to it runs at once, the rest after what was left of their wait and in their order.
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault("now"));
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault("n"));
+        f.Run(0.6);
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault("early"));
+        Assert.Equal(2, c.Locals.Ints.GetValueOrDefault("late"));
+    }
+
+    [DataFact]
+    public void AStoppedPlayerIsRefusedWhatActsAtOnceButMayStillLook()
+    {
+        var f = Make();
+        var pc = Make(f, 1, new Vector3(10, 10, 0));
+        var hold = ActHold.Everything;
+        f.W.ActGates.Add(o => o == pc ? hold : ActHold.None);
+        f.Run(0.1);
+        Assert.True(f.W.ActGates.HoldsRequests(pc));
+        Assert.False(OpenWinter.Game.Requests.ClientRequests.Handle(f.W, pc, "rest", "{}"));
+        Assert.Equal([OpenWinter.Game.Requests.ClientRequests.StoppedMessage], f.Output.Messages);
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(f.W, pc, "status", "{}"));
+        Assert.Single(f.Output.Messages);
+        // Every name in the list is a request there is.
+        Assert.Empty(OpenWinter.Game.Requests.ClientRequests.ActsAtOnce.Except(OpenWinter.Game.Requests.ClientRequests.Kinds));
+        // Only held, not stopped: asking is not refused here (the action it queues waits instead).
+        hold = ActHold.Hold;
+        f.Run(0.1);
+        Assert.False(f.W.ActGates.HoldsRequests(pc));
     }
 }

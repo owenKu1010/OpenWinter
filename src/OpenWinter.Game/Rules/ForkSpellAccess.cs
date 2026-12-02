@@ -37,6 +37,10 @@ public static partial class CreatureRules
     {
         int own = SpellLevelForClass(w, cls, spell);
         if (own >= 0) return own;
+        // A spell the tabletop list no longer has stays usable where the character already holds it.
+        if (Spells.ForkSpellLevels.Override(w, cls, spell) == -1 && ClassIndex(c, cls) is >= 0 and var index)
+            for (int level = 0; level <= 9; level++)
+                if (c.Classes[index].KnownSpells[level].Contains(spell) || c.Classes[index].Memorized[level].Any(m => m.Spell == spell)) return level;
         int access = AccessLevel(w, c, cls, spell);
         return access >= 0 ? access : ForkSpellLists.ExtraLevel(w, c, cls, spell);
     }
@@ -66,8 +70,7 @@ public static partial class CreatureRules
     public static bool ChanneledAsDivine(World w, Creature c, int cls, int spell)
     {
         if (SpellLevelForClass(w, cls, spell) >= 0 || AccessLevel(w, c, cls, spell) < 0) return false;
-        var spells = w.Resources.TwoDA("spells");
-        return spells.Get(spell, "Wiz_Sorc").Length == 0 && spells.Get(spell, "Bard").Length == 0;
+        return Spells.ForkSpellLevels.ColumnLevel(w, spell, "Wiz_Sorc") < 0 && Spells.ForkSpellLevels.ColumnLevel(w, spell, "Bard") < 0;
     }
 
     /// <summary>A scroll, wand or staff whose spells are all on a list open to one of the creature's classes.</summary>

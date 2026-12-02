@@ -290,7 +290,7 @@ public sealed partial class CastSpellAction : GameAction
             if (where == null || where.Area != owner.Area) return false;
             // Like the original, a creature can only cast at another creature it sees (measured on NPCs;
             // players pick their targets from what they see).
-            if (owner is Creature { IsPC: false } seer && target is Creature other && other != seer && !seer.Society.Seen.Contains(other.Id)) return false;
+            if (owner is Creature { HasPlayer: false } seer && target is Creature other && other != seer && !seer.Society.Seen.Contains(other.Id)) return false;
         }
         else if (TargetLocation.Area != owner.Area.Id) return false;
 
@@ -654,7 +654,7 @@ public sealed partial class CastSpellAction : GameAction
                 dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
             if (!CreatureRules.SkillCheck(world, caster, SkillConcentration, dc))
                 return Lose(world, owner, "defensive-casting");
-            if (caster.IsPC) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
+            if (caster.HasPlayer) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
         }
         // An entangled caster makes one Concentration check against a flat 15 as conjuring ends, for spells that
         // use concentration; failing uses the spell up (nwserver cast_concentration ent*:
@@ -792,7 +792,7 @@ public sealed partial class CastSpellAction : GameAction
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);
-        if (_flight > 0.001f) world.After(_flight, Impact);
+        if (_flight > 0.001f) world.AfterAction(_flight, Impact);
         else Impact();
     }
 
@@ -1009,7 +1009,7 @@ public sealed partial class CastSpellAction : GameAction
 
     static bool Feedback(World world, GameObject owner, string text)
     {
-        if (owner is Creature { IsPC: true } pc) world.Output?.SendMessage(pc, text);
+        if (owner is Creature { HasPlayer: true } pc) world.Output?.SendMessage(pc, text);
         return false;
     }
 }

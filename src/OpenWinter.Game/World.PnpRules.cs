@@ -9,6 +9,10 @@ public enum PnpRule
 {
     Tumble = 0, Spellcraft = 1, Vision = 2, FiveFootStep = 3, WaterDependency = 4, Languages = 5, Grapple = 6, Metamagic = 7,
     RaceSpeed = 8, ClassSpeed = 9, ArmourSpeed = 10, DomainSlot = 11, Conversion = 12, AdamantineFists = 13, Swimming = 14, Familiars = 15,
+    /// <summary>A finished rest moves the calendar on by the hours it stands for (request 159).</summary>
+    RestHours = 16,
+    /// <summary>The calendar goes on from one module of a campaign to the next (request 158).</summary>
+    CampaignTime = 17,
     SpellRange = 19,
 }
 

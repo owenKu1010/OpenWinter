@@ -104,7 +104,7 @@ public static class ForkCompanion
         if (ForkClassRules.Pnp(w) && c.Locals.Ints.GetValueOrDefault(TrialLocal) != 0) return "Your dragon hasn't accepted you yet.";
         // Tabletop rules: only a spell the bonded dragon knows.
         if (ForkClassRules.Pnp(w) && !DragonKnows(w, c, spell)) return "Your dragon doesn't know that spell.";
-        int level = Math.Max(0, w.Resources.TwoDA("spells").GetInt(spell, "Wiz_Sorc", SpellTable.Innate(w, spell)));
+        int level = Math.Max(0, ForkSpellLevels.ColumnLevel(w, spell, "Wiz_Sorc") is >= 0 and var own ? own : SpellTable.Innate(w, spell));
         return CreatureRules.AbilityScore(w, c, NwRules.AbilityCha) < 10 + level
             ? $"You need Charisma {10 + level} for that spell." : null;
     }
