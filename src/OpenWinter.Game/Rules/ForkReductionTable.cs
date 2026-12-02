@@ -102,6 +102,7 @@ public static partial class ForkReduction
         87   RaceNaztharune      race        96      15      good+piercing             Naztharune
         88   RacePixie           race        226     10      coldiron                  Pixie
         89   RaceGloura          race        73      10      coldiron                  Gloura
-        90   FeatAdamantineBody  feat        4781    2       adamantine                AdamantineBody
+        90   RaceKyton           race        278     5       silver|good               Kyton
+        91   FeatAdamantineBody  feat        4781    2       adamantine                AdamantineBody
         """;
 }

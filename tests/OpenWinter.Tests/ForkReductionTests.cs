@@ -22,13 +22,14 @@ public class ForkReductionTests
     const BlowTraits None = BlowTraits.None, Magic = BlowTraits.Magic, Epic = BlowTraits.Epic, Good = BlowTraits.Good, Silver = BlowTraits.Silver,
         Cold = BlowTraits.ColdIron, Adamantine = BlowTraits.Adamantine, Slash = BlowTraits.Slashing, Pierce = BlowTraits.Piercing, Blunt = BlowTraits.Bludgeoning;
 
-    static (World W, Area Area) Make(bool classic = false)
+    static (World W, Area Area) Make(bool classic = false, bool leftOut = false)
     {
         var rm = new ResMan(TestData.Paths);
         rm.AddBaseGame();
         var w = new World(rm);
         w.Register(w.Module);
         if (classic) w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        if (leftOut) w.PnpOffChoice = 1 << (int)PnpRule.DamageReduction;
         var area = new Area { ResRef = "reduction", Tag = "reduction" };
         w.Register(area);
         w.Areas.Add(area);
@@ -113,9 +114,37 @@ public class ForkReductionTests
     }
 
     [DataFact]
-    public void TheClassicGameStillComparesPowersOnly()
+    public void TheClassicGameStillComparesPowersOnly() => PowersOnly(classic: true);
+
+    /// <summary>The tabletop rules with damage reduction left out (PnpRule.DamageReduction) play it as the classic game does.</summary>
+    [DataFact]
+    public void LeftOutOfTheTabletopRulesItComparesPowersOnly()
     {
-        var (w, area) = Make(classic: true);
+        PowersOnly(classic: false);
+        var (w, area) = Make(leftOut: true);
+        Assert.False(w.Pnp(PnpRule.DamageReduction));
+        Assert.True(w.Pnp(PnpRule.Tumble));
+        Assert.Equal(1 << 25, w.Module.Locals.Ints[World.PnpOffVariable]);
+        // A spell's reduction isn't given the book's condition, and the classes' own add up as in the classic game.
+        var t = Human(w, area, 6);
+        var stoneskin = Reduction(w, 10, 5, "");
+        stoneskin.SpellId = 172;
+        ForkReduction.Stamp(w, stoneskin);
+        Assert.Equal("", stoneskin.Strings[ForkReduction.BypassString]);
+        w.PnpOffChoice = 0;
+        Assert.True(w.Pnp(PnpRule.DamageReduction));
+        ForkReduction.Stamp(w, stoneskin);
+        Assert.Equal("adamantine", stoneskin.Strings[ForkReduction.BypassString]);
+        t.Effects.Add(stoneskin);
+        Assert.Equal(10, Through(w, t, 5, Magic | Epic));                       // by the book only adamantine gets through
+        w.PnpOffChoice = 1 << (int)PnpRule.DamageReduction;
+        Assert.Equal(20, Through(w, t, 5, Magic | Epic));                       // left out again: a +5 weapon does
+        Assert.Equal(10, Through(w, t, 4, Adamantine));
+    }
+
+    static void PowersOnly(bool classic)
+    {
+        var (w, area) = Make(classic, leftOut: !classic);
         var t = Human(w, area, 6);
         var e = Reduction(w, 5, 0, "silver");                                   // the condition means nothing here
         t.Effects.Add(e);
@@ -144,13 +173,13 @@ public class ForkReductionTests
     [DataFact]
     public void ASpellsDamageIgnoresReductionByTheBookOnly()
     {
-        foreach (var classic in new[] { false, true })
+        foreach (var (classic, leftOut) in new[] { (false, false), (true, false), (false, true) })
         {
-            var (w, area) = Make(classic);
+            var (w, area) = Make(classic, leftOut);
             var t = Human(w, area, 6);
             t.Effects.Add(Reduction(w, 5, 1, "-"));
             Assert.Equal(15, Through(w, t, 0, None));
-            Assert.Equal(classic ? 15 : 20, Through(w, t, 0, BlowTraits.Spell));
+            Assert.Equal(classic || leftOut ? 15 : 20, Through(w, t, 0, BlowTraits.Spell));
         }
     }
 
@@ -216,6 +245,11 @@ public class ForkReductionTests
             Assert.Equal(15, Soak(BlowTraits.ColdIron, 0));
             t.AppearanceType = IronGolem;
             Assert.Equal(classic ? 15 : 0, Soak(Adamantine, 0));
+            // The race has it by the book even when the game's data put nothing on the skin (the kyton).
+            t.Equipment.Remove(EquipSlot.CreatureArmour);
+            t.AppearanceType = 6;
+            Assert.Equal(classic ? 0 : 10, Soak(Magic, 1));
+            Assert.Equal(0, Soak(BlowTraits.ColdIron, 0));
             t.Race = 6;
 
             // A feat that gives a reduction of itself (the warforged's Adamantine Body: 2/adamantine), by the book only.

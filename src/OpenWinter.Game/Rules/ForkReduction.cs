@@ -181,7 +181,8 @@ public static partial class ForkReduction
         | ((damageTypes & CombatK.DamagePiercing) != 0 ? BlowTraits.Piercing : 0)
         | ((damageTypes & CombatK.DamageSlashing) != 0 ? BlowTraits.Slashing : 0);
 
-    static bool Pnp(World w) => ForkClassRules.Pnp(w);
+    /// <summary>Whether damage reduction is played by the book: the tabletop rules without <see cref="PnpRule.DamageReduction"/> left out.</summary>
+    static bool Pnp(World w) => w.Pnp(PnpRule.DamageReduction);
 
     /// <summary>A blow of this power and these DAMAGE_TYPE_* bits; <paramref name="traits"/> when a weapon struck it.</summary>
     public static ReductionBlow Blow(World w, int power, BlowTraits? traits, int damageTypes) =>
@@ -291,7 +292,11 @@ public static partial class ForkReduction
             int always = Math.Max(barbarian >= 7 ? (barbarian - 4) / 3 : 0, ofDefender) + epic;
             int best = Math.Max(always, Has(FeatPerfectSelf) && blow.StoppedBy(ReductionBypass.Magic) ? 10 : 0);
             foreach (var ((kind, feat), _) in List(w))
-                if (kind == KindFeat && Has(feat) && Listed(w, KindFeat, feat) is { Amount: > 0 } given && given.Amount > best && blow.StoppedBy(given.Bypass)) best = given.Amount;
+            {
+                // A feat's own, and what a race is born with whether or not the game's data put it on the skin (what it looks like comes first).
+                if (!(kind == KindFeat ? Has(feat) : kind == KindRace && c.Race == feat && Hide(w, c) == null)) continue;
+                if (Listed(w, kind, feat) is { Amount: > 0 } given && given.Amount > best && blow.StoppedBy(given.Bypass)) best = given.Amount;
+            }
             return best;
         }
         int ofBarbarian = Has(FeatBarbarianEpic) ? 4 + Math.Max(0, (barbarian - 20) / 3) : Has(FeatBarbarian4) ? 4 : Has(FeatBarbarian3) ? 3 : Has(FeatBarbarian2) ? 2 : Has(FeatBarbarian1) ? 1 : 0;

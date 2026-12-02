@@ -2661,3 +2661,5 @@ Storm Bolt	风暴闪电
 Winter's Blast	冬日冲击
 Clap of Thunder	雷鸣
 Divination Power	预言威能
+Damage reduction	伤害减免
+On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
