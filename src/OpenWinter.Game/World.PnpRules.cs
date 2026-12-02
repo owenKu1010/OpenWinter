@@ -20,6 +20,7 @@ public enum PnpRule
     Maneuvers = 22,
     /// <summary>Flanking by position and cover. Kept for them: nothing reads it yet.</summary>
     Positioning = 23,
+    Aging = 21,   // 18–25 are shared out between the new-system lines; crafting takes 26–30
 }
 
 public sealed partial class World

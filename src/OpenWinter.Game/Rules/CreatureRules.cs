@@ -301,7 +301,7 @@ public static partial class CreatureRules
     {
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
-        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability);
+        int score = ForkAging.Adjust(w, c, ability, c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability));
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;

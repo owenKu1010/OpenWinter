@@ -59,6 +59,8 @@ public static class ChargenData
                 book = races.Get(r, ProgressionRules.BookColumn),
                 appearance = races.GetInt(r, "Appearance"),
                 age = races.GetInt(r, "AGE"),
+                // The aging rules' starting ages (null when not played or the race doesn't age): least age by class group, most, stage thresholds.
+                aging = Rules.ForkAging.ChargenInfo(w, r),
                 // The help panel's title (racialtypes NamePlural), the default description (Biography) and the name
                 // generator's letter tables (NameGenTableA, NameGenTableB: + "m"/"f" for first names, "l" for last).
                 plural = Tlk(w, "racialtypes", r, "NamePlural"),
@@ -90,6 +92,7 @@ public static class ChargenData
                 alignments = Alignments.Select(a => ProgressionRules.AlignmentAllowed(w, c, a.LawChaos, a.GoodEvil)).ToArray(),
                 packages = Enumerable.Range(0, packages.RowCount).Where(p => packages.GetInt(p, "ClassID", -1) == c && packages.GetInt(p, "PlayerClass") == 1).ToArray(),
                 defaultPackage = PackageBuilder.DefaultPackage(w, c),
+                ageGroup = Rules.ForkAging.ClassGroup(w, c),   // which of a race's starting ages (1–3)
             }).ToArray(),
             alignments = Alignments.Select(a => new { lawChaos = a.LawChaos, goodEvil = a.GoodEvil, name = a.Name }).ToArray(),
             skills = Enumerable.Range(0, skills.RowCount).Where(s => ProgressionRules.SkillExists(w, s)).Select(s => new
