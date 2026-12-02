@@ -23,7 +23,7 @@ public sealed class WaterDependency : IWorldSystem
     public WaterDependency(World world) { _world = world; }
 
     /// <summary>Game days a creature may stay out of the water (0: the race doesn't depend on it).</summary>
-    public static int DaysOf(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkWaterDays", 0));
+    public static int DaysOf(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkWaterDays", 0));
 
     /// <summary>Game hours since the calendar's first moment.</summary>
     public static long Hours(World world) => world.Clock.DayNumber * 24 + world.Clock.Hour;
@@ -71,7 +71,7 @@ public sealed class WaterDependency : IWorldSystem
     /// <summary>Puts the longing for the sea on the creature or takes it off.</summary>
     public static void Longing(World w, Creature c, long now, bool swimming)
     {
-        int days = w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSeaDays", 0);
+        int days = w.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkSeaDays", 0);
         if (days <= 0) return;
         if (swimming || !c.Locals.Ints.ContainsKey(LocalSeaAt))
         {

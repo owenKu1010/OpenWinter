@@ -23,8 +23,12 @@ public static class CombatVision
         if (Has(observer, CombatK.EffectBlindness)) return false;
         // Nothing sees through the ground, either way.
         if (CreatureRules.IsBurrowing(t) || observer is Creature under && CreatureRules.IsBurrowing(under)) return false;
-        bool trueSeeing = Has(observer, CombatK.EffectTrueSeeing);
-        bool seeInvisible = trueSeeing || Has(observer, CombatK.EffectSeeInvisible);
+        // nondetection on the target: the observer's True Seeing or See Invisibility may not reach it
+        // 接口 156: true seeing within a range (clear sight) counts as true seeing for what it reaches.
+        bool trueSeeing = ForkNondetection.Sees(world, observer, t, CombatK.EffectTrueSeeing) || observer is Creature seer && t.Area == seer.Area
+            && OpenWinter.Game.Rules.ForkAuras.TrueSightReaches(seer, System.Numerics.Vector3.Distance(seer.Position, t.Position));
+        bool seeInvisible = trueSeeing || ForkNondetection.Sees(world, observer, t, CombatK.EffectSeeInvisible)
+            || OpenWinter.Game.Rules.ForkPsiSenses.SteadfastSight(observer);   // 接口 175
         bool ultravision = trueSeeing || Has(observer, CombatK.EffectUltravision);
         // Blindsight (a race's ForkBlindsight): invisible creatures and darkness don't hide a creature this close.
         if (CreatureRules.BlindsightFeet(world, observer) is > 0 and var blind
@@ -43,7 +47,7 @@ public static class CombatVision
                 }
                 case CombatK.EffectDarkness when !ultravision && darkness:
                     return false;
-                case CombatK.EffectEthereal:
+                case CombatK.EffectEthereal when !CreatureRules.SeesEthereal(world, observer):
                     return false;
             }
         }
@@ -55,9 +59,10 @@ public static class CombatVision
     /// <summary>A helpless creature: paralysed, stunned, asleep, petrified, frozen in time.</summary>
     public static bool Helpless(GameObject o)
     {
+        if (o is Creature { OutOfTime: true }) return true;
         foreach (var e in o.Effects)
             if (e.Type is CombatK.EffectParalyze or CombatK.EffectStunned or CombatK.EffectSleep or CombatK.EffectPetrify
-                or CombatK.EffectTimeStop or CombatK.EffectCutsceneParalyze) return true;
+                or CombatK.EffectCutsceneParalyze) return true;
         return false;
     }
 

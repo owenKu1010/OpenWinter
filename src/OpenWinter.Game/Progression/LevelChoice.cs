@@ -23,6 +23,8 @@ public sealed class LevelChoice
     public List<int> Barred = new();
     /// <summary>Set when replaying a character made without barred schools: don't ask for them.</summary>
     public bool NoBarred;
+    /// <summary>Set when replaying a character made before its race had a say in the domains (fork_race_domain).</summary>
+    public bool AnyDomains;
     public int Familiar = -1, Companion = -1;
     /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
     public bool PnpFamiliars;
@@ -33,6 +35,23 @@ public sealed class LevelChoice
     public List<int> Languages = new();
     /// <summary>武术（军道/剑圣）：升级时用一个新招式换掉一个已知招式（法术 id，-1 = 不换）。</summary>
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
+    /// <summary>自发施法换法术：忘掉哪个、换成哪个（同环）；-1 = 不换。</summary>
+    public int SpellSwapForget = -1, SpellSwapLearn = -1;
+    /// <summary>
+    /// The spellcasting class this level raises, for a class whose levels raise one the player picks (classes.2da
+    /// ForkCastAdvance). -1: the engine picks (the only one, else the highest caster level); <see cref="CastAdvanceOldWay"/>: none recorded.
+    /// </summary>
+    public int CastAdvance = -1;
+    /// <summary>For a class raising an arcane and a divine class (ForkCastAdvance "2"): the divine one; <see cref="CastAdvance"/> is then the arcane one.</summary>
+    public int CastAdvanceDivine = -1;
+    /// <summary>Extra spells known from a filtered list, one list per <see cref="LevelPlan.ExtraSpellPicks"/> entry (fork_spellpick).</summary>
+    public List<List<int>> ExtraSpells = new();
+    /// <summary>The casting class that gets the level's extra spell slots (fork_extraslot; -1: the only one, or the one fixed before).</summary>
+    public int ExtraSlotClass = -1;
+    /// <summary>The spell level of each extra slot.</summary>
+    public List<int> ExtraSlots = new();
+    /// <summary>A level taken before the choice existed: it stays unrecorded and counts the old way.</summary>
+    public const int CastAdvanceOldWay = -2;
 
     public int SkillRanks(int skill) => Skills.GetValueOrDefault(skill);
 
@@ -55,6 +74,21 @@ public sealed class LevelChoice
             foreach (var v in tongues.EnumerateArray().Take(31)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
         c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
+        c.SpellSwapForget = Int(e, "spellSwapForget", -1);
+        c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
+        c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
+        c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
+        c.ExtraSlotClass = Math.Max(-1, Int(e, "extraSlotClass", -1));
+        if (e.TryGetProperty("extraSlots", out var xs) && xs.ValueKind == JsonValueKind.Array)
+            foreach (var v in xs.EnumerateArray().Take(40)) if (v.TryGetInt32(out int l)) c.ExtraSlots.Add(l);
+        if (e.TryGetProperty("extraSpells", out var xp) && xp.ValueKind == JsonValueKind.Array)
+            foreach (var list in xp.EnumerateArray().Take(16))
+            {
+                var l = new List<int>();
+                if (list.ValueKind == JsonValueKind.Array)
+                    foreach (var v in list.EnumerateArray().Take(40)) if (v.TryGetInt32(out int sp)) l.Add(sp);
+                c.ExtraSpells.Add(l);
+            }
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -109,6 +143,9 @@ public sealed class LevelChoice
         companion = Companion, companionName = CompanionName,
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
+        spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
+        castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine,
+        extraSpells = ExtraSpells, extraSlotClass = ExtraSlotClass, extraSlots = ExtraSlots,
     };
 }
 

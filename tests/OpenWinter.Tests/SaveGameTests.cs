@@ -466,6 +466,38 @@ public sealed class SaveGameTests : IDisposable
     }
 
     [DataFact]
+    public void LoadingClearsAKnockdownStuckByAnEarlierVersion()
+    {
+        var (world, server, client, pc) = StartGame();
+        var fx = world.System<OpenWinter.Game.Rules.EffectSystem>();
+        var k = EffectConstants.Of(world);
+        Creature Target(string tag, float x)
+        {
+            var c = new Creature { Tag = tag, MaxHitPoints = 100, CurrentHitPoints = 100 };
+            world.AddToArea(c, pc.Area!, pc.Position + new Vector3(x, 0, 0), 0);
+            OpenWinter.Game.Rules.CreatureRules.EnsureInit(world, c);
+            return c;
+        }
+        // Earlier versions kept a knockdown applied as instant for good, out of the effect list.
+        var stuck = Target("save_stuck_knockdown", 5);
+        fx.Apply(new Effect { Type = k.Knockdown }, k.Permanent, stuck, 0);
+        Assert.Single(stuck.Effects, e => e.Type == k.Knockdown).Hidden = true;
+        var lying = Target("save_lying_knockdown", 10);
+        fx.Apply(new Effect { Type = k.Knockdown }, k.Permanent, lying, 0);
+        Assert.False(stuck.Commandable);
+        var info = SaveGameService.Save(world, "Stuck knockdown");
+        SaveGameRequests.LoadInto(server, info.Folder);
+        _worlds.Add(server.World);
+        var stuck2 = server.World.Get<Creature>(stuck.Id)!;
+        var lying2 = server.World.Get<Creature>(lying.Id)!;
+        Assert.DoesNotContain(stuck2.Effects, e => e.Type == k.Knockdown);
+        Assert.True(stuck2.Commandable);
+        // A knockdown a script applied as permanent stays.
+        Assert.Single(lying2.Effects, e => e.Type == k.Knockdown);
+        Assert.False(lying2.Commandable);
+    }
+
+    [DataFact]
     public void QuickSaveOverwritesItsSlotAndManualSavesGetNewSlots()
     {
         var (world, server, client, _) = StartGame();

@@ -25,10 +25,46 @@ public static partial class OpenWinterPlugin
         ["BurrowSpeed"] = (_, c) => Math.Max(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.BurrowSpeedLocal)),
         ["Darkvision"] = (w, c) => Feet(CreatureRules.DarkvisionFeetOf(w, c)),
         ["Blindsight"] = (w, c) => Feet(CreatureRules.BlindsightFeet(w, c)),
+        ["FlySpeed"] = (w, c) => ForkFlight.HasWings(w, c) ? ForkFlight.SpeedFeet(w, c) : 0,
+        ["FlyManeuver"] = (w, c) => ForkFlight.HasWings(w, c) ? ForkFlight.Maneuver(w, c) : 0,
+        ["FlyHover"] = (w, c) => ForkFlight.HasWings(w, c) && ForkFlight.CanHover(w, c) ? 1 : 0,
+        ["LightFeet"] = (_, c) => ForkLight.Feet(c),
+        ["LevelAdjustment"] = ForkLevelAdjustment.Of,
+        ["FlyMode"] = (w, c) => ForkFlight.HasMode(w, c) ? ForkFlight.ModeOn(c) ? 2 : 1 : 0,
+        ["TempSpellLikeUses"] = (w, c) => ForkTempSpellLike.Count(w, c),
+        ["TempSpellLikeSeconds"] = (w, c) => (int)MathF.Ceiling(ForkTempSpellLike.Remaining(w, c)),
+        ["NoHands"] = (w, c) => ForkNoHands.Has(w, c) ? 1 : 0,
         ["FlyHeight"] = (_, c) => (int)MathF.Round(CreatureRules.FlyHeight(c) * 10),
         ["Swimming"] = (w, c) => CreatureRules.IsSwimming(w, c) ? 1 : 0,
         ["Burrowing"] = (_, c) => CreatureRules.IsBurrowing(c) ? 1 : 0,
         ["SpiderClimb"] = (_, c) => CreatureRules.IsClimber(c) ? 1 : 0,
+        ["ClimbSpeed"] = CreatureRules.ClimbSpeed,
+        ["Climbing"] = (w, c) => CreatureRules.IsClimbing(w, c) ? 1 : 0,
+        ["Reach"] = CreatureRules.ReachFeet,
+        ["LowLight"] = CreatureRules.LowLightScale,
+        ["ColdProtection"] = (w, c) => CreatureRules.NaturalProtection(w, c, cold: true),
+        ["HeatProtection"] = (w, c) => CreatureRules.NaturalProtection(w, c, cold: false),
+        ["NeedsBreath"] = (w, c) => CreatureRules.NeedsBreath(w, c) ? 1 : 0,
+        ["SeesEthereal"] = (w, c) => CreatureRules.SeesEthereal(w, c) ? 1 : 0,
+        ["CreatureType"] = (w, c) => Array.IndexOf(CreatureRules.TypeNames, CreatureRules.CreatureType(w, c)),
+        ["Humanoid"] = (w, c) => CreatureRules.IsHumanoid(w, c) ? 1 : 0,
+        ["TypeRace"] = (w, c) => ForkCreatureType.Of(w, c),
+        ["SizeChange"] = (_, c) => c.SizeShift,
+        ["OwnSize"] = (_, c) => c.Size - c.SizeShift,
+        ["RaceOverlay"] = (_, c) => ForkRaceOverlay.Of(c),
+        ["HitDice"] = ForkMonsterClass.HitDice,
+        ["CharacterLevel"] = (_, c) => c.TotalLevel,
+        ["MonsterClass"] = (w, c) => ForkMonsterClass.Of(w, c).Class,
+        ["MonsterClassLevel"] = (w, c) => ForkMonsterClass.Of(w, c).Level,
+        ["Nondetection"] = ForkNondetection.Difficulty,
+        ["Endurance"] = CreatureRules.EnduranceBonus,
+        ["LanguageClassSkill"] = (w, c) => Progression.ForkLanguages.ClassSkill(w, c) ? 1 : 0,
+        ["LanguagesKnown"] = (w, c) => Progression.ForkLanguages.Known(w, c),
+        ["LanguageSpeaking"] = (w, c) => Progression.ForkLanguages.Speaking(w, c),
+        ["Literate"] = (w, c) => Progression.ForkLanguages.Literate(w, c) ? 1 : 0,
+        ["LiedThisRound"] = (w, c) => Rules.ForkLies.Lied(w, c) ? 1 : 0,
+        ["Desiccation"] = (w, c) => Rules.ForkDesiccation.Of(w, c),
+        ["LanguageCount"] = (w, _) => Math.Min(w.Resources.TwoDA("fork_language").RowCount, Progression.ForkLanguages.MaxLanguages),
         ["BreathesWater"] = (w, c) => CreatureRules.BreathesWater(w, c) ? 1 : 0,
         ["Nonlethal"] = (_, c) => Nonlethal.Of(c),
     };
@@ -44,6 +80,7 @@ public static partial class OpenWinterPlugin
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
         ["Familiars"] = w => FamiliarTables.ForNew(w),
+        ["Aging"] = w => w.Pnp(PnpRule.Aging),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,
     };
 
@@ -103,6 +140,15 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "ProvokeAoO")]
     static void ProvokeAoO(NwnxCall n) =>
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().ProvokeByScript(c) : -2);
+
+    /// <summary>SkillRankFor (push the creature, the skill, then the purpose; pops the rank for a check made for that purpose, -1 can't use it).</summary>
+    [NwnxFunc("OpenWinter", "SkillRankFor")]
+    static void SkillRankFor(NwnxCall n)
+    {
+        string purpose = n.PopString();
+        int skill = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.CreatureRules.SkillRank(n.World, c, skill, purpose) : -1);
+    }
 
     /// <summary>FeatLevel (push the creature, then the feat; pops the levels fork_featlevel.2da counts for it).</summary>
     [NwnxFunc("OpenWinter", "FeatLevel")]

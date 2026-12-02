@@ -62,7 +62,9 @@ public static class SpellDefense
     /// <summary>EffectSpellImmunity (this spell or all spells) and item immunity to the spell, its school, or its level.</summary>
     public static bool Immune(World w, GameObject target, GameObject? caster, int spell, int school, int level, bool feedback)
     {
-        bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1));
+        bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1))
+            || CreatureRules.WrongTypeForSpell(w, target, spell)       // Charm Person on what isn't a humanoid
+            || ForkNondetection.StopsSpell(w, target, caster, school, caster?.LastSpell?.CasterLevel ?? 0);
         if (!immune && target is Creature c)
         {
             foreach (var (_, _, p) in CreatureRules.EquippedProperties(c))
@@ -129,7 +131,8 @@ public static class SpellDefense
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc ? CreatureRules.SpellResistance(w, tc) : 0;
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
-        int bonus = casterLevel + (by is Creature cc ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) : 0);
+        int bonus = casterLevel + (by is Creature cc
+            ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target) : 0);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has

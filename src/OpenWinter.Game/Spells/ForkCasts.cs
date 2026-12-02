@@ -27,6 +27,9 @@ public sealed class ForkCasts : IWorldSystem
         public uint Caster;
         public int Spell, CasterLevel, SpellLevel, Class, MetaMagic, BaseDC, Feat, DomainLevel, PowerPoints;
         public bool FromItem, Spontaneous;
+        /// <summary>The first target, and the ones the caster picked beyond it (null: none named; <see cref="Rules.ForkCastTargets"/>).</summary>
+        public uint Target = GameObject.InvalidId;
+        public uint[]? Targets;
         public double At;
     }
 
@@ -51,6 +54,7 @@ public sealed class ForkCasts : IWorldSystem
             Caster = caster.Id, Spell = info.SpellId, CasterLevel = info.CasterLevel, SpellLevel = info.SpellLevel, Class = info.ClassType,
             MetaMagic = meta, BaseDC = CreatureRules.SpellSaveDC(_world, caster), Feat = info.FeatId, DomainLevel = info.DomainLevel,
             PowerPoints = info.PowerPoints, FromItem = info.CastItem != GameObject.InvalidId, Spontaneous = info.Spontaneous, At = _world.Time,
+            Target = info.Target, Targets = info.ExtraTargets?.ToArray(),
         };
         if (!_byCaster.TryGetValue(caster.Id, out var own)) _byCaster[caster.Id] = own = new();
         own.Add(id);

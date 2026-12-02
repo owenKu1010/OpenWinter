@@ -205,6 +205,8 @@ static class ItemFunctions
     {
         if (c.Obj(0) is not { } versus) return 1;
         var rules = Inv(c).Rules;
+        if (c.Self is Creature self && Combat.ForkClassRules.Pnp(c.World))
+            return Rules.ForkReduction.WeaponEffective(c.World, self, self.Equipment.GetValueOrDefault(c.I(1) != 0 ? EquipSlot.LeftHand : EquipSlot.RightHand), versus, c.I(1) != 0) ? 1 : 0;
         int enhancement = 0;
         if (c.Self is Creature cr && cr.Equipment.TryGetValue(c.I(1) != 0 ? EquipSlot.LeftHand : EquipSlot.RightHand, out var weapon))
             enhancement = rules.Enhancement(weapon);

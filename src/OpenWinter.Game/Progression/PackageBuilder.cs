@@ -48,14 +48,13 @@ public static class PackageBuilder
             ch.Ability = a >= 0 ? a : NwRules.AbilityStr;
         }
         var domains = w.Resources.TwoDA("domains");
-        if (plan.PickDomains && (ch.Domain1 < 0 || ch.Domain2 < 0 || ch.Domain1 == ch.Domain2))
+        if (plan.PickDomains && (ch.Domain1 < 0 || ch.Domain2 < 0 || ch.Domain1 == ch.Domain2 || Rules.ForkRaceDomain.Error(w, c, ch.Domain1, ch.Domain2) != null))
         {
             var valid = Enumerable.Range(0, domains.RowCount).Where(d => domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0).ToList();
             int d1 = packages.GetInt(pkg, "Domain1", -1), d2 = packages.GetInt(pkg, "Domain2", -1);
             if (!valid.Contains(d1)) d1 = valid.FirstOrDefault(-1);
             if (!valid.Contains(d2) || d2 == d1) d2 = valid.FirstOrDefault(d => d != d1, -1);
-            ch.Domain1 = d1;
-            ch.Domain2 = d2;
+            (ch.Domain1, ch.Domain2) = Rules.ForkRaceDomain.Pick(w, c.Race, valid, d1, d2, ch.Domain1, ch.Domain2);
         }
         if (plan.PickSchool && ch.School < 0) ch.School = Math.Max(0, packages.GetInt(pkg, "School", 0));
         if (plan.PickSchool && ch.Barred.Count == 0) ch.Barred = Rules.ForkSchools.DefaultBarred(w, ch.School);
@@ -120,13 +119,16 @@ public static class PackageBuilder
             // level: a wizard learns 1st-level spells at wizard 3 and its first 5th-level ones at wizard 10.
             // A PRC class on another class's package, or with no spell list, has nothing to follow: any spell it may learn fills what is left.
             bool noList = prc && (prefs.Count == 0 || packages.GetInt(pkg, "ClassID", -1) != cls) && !Rules.ManeuverLearning.Applies(w, cls);
+            // A player's recommended choice has to be one the level-up accepts: where the list runs out (four
+            // cantrips for a sorcerer or bard whose table gives more), any other spell it may learn fills the rest.
+            bool fill = noList || (player && !Rules.ManeuverLearning.Applies(w, cls));
             foreach (var pick in plan.Spells.Where(p => p.Class == cls))
             {
                 foreach (var (lvl, n) in pick.PerLevel)
                 {
                     var options = pick.Choices.GetValueOrDefault(lvl) ?? new List<int>();
                     var chosen = prefs.Where(options.Contains).Distinct().Take(n).ToList();
-                    if (noList) chosen.AddRange(options.Except(chosen).Take(n - chosen.Count).ToList());
+                    if (fill) chosen.AddRange(options.Except(chosen).Take(n - chosen.Count).ToList());
                     if (chosen.Count > 0) ch.Spells[lvl] = chosen;
                 }
                 if (pick.AnyLevel > 0)
@@ -134,7 +136,7 @@ public static class PackageBuilder
                     int maxLevel = plan.NewClassLevel > 1 ? ProgressionRules.MaxSpellLevel(w, cls, plan.NewClassLevel - 1) : pick.MaxLevel;
                     var all = pick.Choices.Where(k => k.Key <= maxLevel).SelectMany(k => k.Value.Select(sp => (Level: k.Key, Spell: sp))).ToList();
                     var chosen = prefs.SelectMany(sp => all.Where(x => x.Spell == sp)).Distinct().Take(pick.AnyLevel).ToList();
-                    if (noList) chosen.AddRange(all.Except(chosen).Take(pick.AnyLevel - chosen.Count).ToList());
+                    if (fill) chosen.AddRange(all.Except(chosen).Take(pick.AnyLevel - chosen.Count).ToList());
                     foreach (var (lvl, sp) in chosen)
                         (ch.Spells.TryGetValue(lvl, out var l) ? l : ch.Spells[lvl] = new List<int>()).Add(sp);
                 }
@@ -189,7 +191,7 @@ public static class PackageBuilder
     {
         Class = p.Class, Ability = p.Ability, Skills = new(p.Skills), Feats = new(p.Feats),
         Spells = p.Spells.ToDictionary(k => k.Key, k => new List<int>(k.Value)),
-        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Barred = new(p.Barred), NoBarred = p.NoBarred,
+        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Barred = new(p.Barred), NoBarred = p.NoBarred, AnyDomains = p.AnyDomains,
         Familiar = p.Familiar, Companion = p.Companion,
         FamiliarName = p.FamiliarName, CompanionName = p.CompanionName, Package = p.Package,
     };

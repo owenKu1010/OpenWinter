@@ -75,7 +75,8 @@ public sealed class GrappleSystem : IWorldSystem
     {
         if (holder == target || holder.IsDead || target.IsDead || holder.Area == null || holder.Area != target.Area) return false;
         // Asked for by a script after its touch attack hit: no touch, no attack of opportunity.
-        if (Replaced) return Fights.GrappleAttempt(holder, target, 0, 1f, new Combat.GrabOptions { NoTouch = true, NoAoo = true });
+        // The holder's own fork_grab row goes with it (a constricting tail).
+        if (Replaced) return Fights.GrappleAttempt(holder, target, 0, 1f, Fights.GrabAsked(holder));
         if (!Tabletop(_world) || _byHeld.ContainsKey(target.Id) || IsHolding(holder) || HolderOf(holder) != null) return false;
         Unmark(holder); Unmark(target);   // a mark without a hold is left over from a save
         if (holder.Locals.Ints.GetValueOrDefault(PrcLocal) != 0 || target.Locals.Ints.GetValueOrDefault(PrcLocal) != 0) return false;

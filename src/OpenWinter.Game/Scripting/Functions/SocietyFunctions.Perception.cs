@@ -11,11 +11,11 @@ static partial class SocietyFunctions
 
     [NwFunc("GetLastPerceived")]
     static object? LastPerceived(Call c) =>
-        c.Self is Creature && c.Event.Values.TryGetValue("Perceived", out var v) && v is uint id ? id : GameObject.InvalidId;
-    [NwFunc("GetLastPerceptionHeard")] static object? PerceptionHeard(Call c) => c.Event.Int("PerceptionHeard");
-    [NwFunc("GetLastPerceptionInaudible")] static object? PerceptionInaudible(Call c) => c.Event.Int("PerceptionInaudible");
-    [NwFunc("GetLastPerceptionSeen")] static object? PerceptionSeen(Call c) => c.Event.Int("PerceptionSeen");
-    [NwFunc("GetLastPerceptionVanished")] static object? PerceptionVanished(Call c) => c.Event.Int("PerceptionVanished");
+        c.Self is Creature ? c.KeptObj("Perceived") : GameObject.InvalidId;
+    [NwFunc("GetLastPerceptionHeard")] static object? PerceptionHeard(Call c) => c.KeptInt("PerceptionHeard");
+    [NwFunc("GetLastPerceptionInaudible")] static object? PerceptionInaudible(Call c) => c.KeptInt("PerceptionInaudible");
+    [NwFunc("GetLastPerceptionSeen")] static object? PerceptionSeen(Call c) => c.KeptInt("PerceptionSeen");
+    [NwFunc("GetLastPerceptionVanished")] static object? PerceptionVanished(Call c) => c.KeptInt("PerceptionVanished");
 
     [NwFunc("GetObjectSeen")]
     static object? ObjectSeen(Call c)
@@ -86,7 +86,7 @@ static partial class SocietyFunctions
         return ListenPatterns.Match(c.S(0), c.S(1)) != null ? 1 : 0;
     }
 
-    static List<string>? Matched(Call c) => c.Event.Values.TryGetValue("MatchedSubstrings", out var v) ? v as List<string> : null;
+    static List<string>? Matched(Call c) => (c.Event.Values.ContainsKey("ListenPatternNumber") ? c.Event.Values.GetValueOrDefault("MatchedSubstrings") : c.Kept("MatchedSubstrings")) as List<string>;
 
     [NwFunc("GetMatchedSubstring")]
     static object? MatchedSubstring(Call c)
@@ -99,11 +99,11 @@ static partial class SocietyFunctions
     // -1 in a conversation event without matched text (e.g. associate commands); 0 outside listen events, as in the original.
     [NwFunc("GetMatchedSubstringsCount")]
     static object? MatchedCount(Call c) =>
-        Matched(c)?.Count ?? (c.Event.Values.ContainsKey("ListenPatternNumber") ? -1 : 0);
+        Matched(c)?.Count ?? (c.Kept("ListenPatternNumber") != null ? -1 : 0);
 
     [NwFunc("GetListenPatternNumber")]
     static object? PatternNumber(Call c) =>
-        c.Event.Values.TryGetValue("ListenPatternNumber", out var v) && v is int n ? n : -1;
+        c.KeptInt("ListenPatternNumber", -1);
 
     // ---- line of sight ----
 

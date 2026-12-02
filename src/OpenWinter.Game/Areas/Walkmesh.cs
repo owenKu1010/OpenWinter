@@ -66,6 +66,14 @@ public sealed class Walkmesh
     /// <summary>Owners whose footprints are placeables: flat, blocking at ground level, never switched off.</summary>
     readonly HashSet<int> _placeableOwners;
     readonly HashSet<int> _closedDoorOwners;
+    /// <summary>
+    /// Owners whose ground is a passage through walls and doors (a fork addition, request 92: passwall, phase door):
+    /// where a creature stands on one, neither the tiles' walls nor closed doors are in its way (placeables still are).
+    /// </summary>
+    readonly HashSet<int> _passageOwners;
+    public void SetPassageOwner(int owner) => (_land ?? this)._passageOwners.Add(owner);
+    /// <summary>Whether any triangle of <paramref name="owner"/> is in the mesh (a rebuild clears them all).</summary>
+    public bool HasOwner(int owner) => owner != 0 && _ownerBounds.ContainsKey(owner);
     public void SetClosedDoorOwner(int owner) => _closedDoorOwners.Add(owner);
     /// <summary>The ground each owner covers (XY bounds), so switching one only invalidates that much.</summary>
     readonly Dictionary<int, (float MinX, float MinY, float MaxX, float MaxY)> _ownerBounds;
@@ -98,7 +106,7 @@ public sealed class Walkmesh
     public Walkmesh()
     {
         _triangles = new(); _cells = new(); _disabledOwners = new(); _placeableOwners = new(); _closedDoorOwners = new();
-        _ownerBounds = new(); _changes = new();
+        _passageOwners = new(); _ownerBounds = new(); _changes = new();
     }
 
     Walkmesh(Walkmesh land, int view)
@@ -106,7 +114,7 @@ public sealed class Walkmesh
         _land = land; _view = view;
         _triangles = land._triangles; _cells = land._cells; _disabledOwners = land._disabledOwners;
         _placeableOwners = land._placeableOwners; _closedDoorOwners = land._closedDoorOwners;
-        _ownerBounds = land._ownerBounds; _changes = land._changes;
+        _passageOwners = land._passageOwners; _ownerBounds = land._ownerBounds; _changes = land._changes;
     }
 
     /// <summary>
@@ -178,6 +186,7 @@ public sealed class Walkmesh
         Clear();
         foreach (var t in keep) Add(t.A, t.B, t.C, t.Surface, t.Walkable, t.Owner, t.Swimmable, t.Flyable);
         _placeableOwners.Remove(owner);
+        _passageOwners.Remove(owner);
         return true;
     }
 
@@ -240,13 +249,16 @@ public sealed class Walkmesh
         if (!_cells.TryGetValue(Key(Cell(x), Cell(y)), out var list)) return null;
         float? best = null;
         float bestDist = float.MaxValue;
+        bool passage = false;
         foreach (int i in list)
         {
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || !Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             if (!t.TryHeightAt(x, y, out float z)) continue;
             float dist = MathF.Abs(z - nearZ);
-            if (dist <= maxStep + HeightTolerance && dist < bestDist) { best = z; bestDist = dist; }
+            if (dist > maxStep + HeightTolerance) continue;
+            bool through = t.Owner != 0 && _passageOwners.Contains(t.Owner);
+            if (dist < bestDist || through && !passage && dist <= bestDist + HeightTolerance) { best = z; bestDist = dist; passage = through; }
         }
         if (best == null) return null;
         // A climber reaches far up or down, but only what is beside its feet stands in its way.
@@ -256,6 +268,7 @@ public sealed class Walkmesh
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             if (_view == 4 && t.Owner != 0) continue;      // under whatever stands on the ground
+            if (passage && (t.Owner == 0 || _closedDoorOwners.Contains(t.Owner))) continue;   // through walls and doors
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
             if (placeable && (noPlaceables || _view is 2 or 3) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
             // Flat footprints (placeables) block at ground level; door footprints are boxes,
@@ -298,6 +311,7 @@ public sealed class Walkmesh
     public int ClosedDoorAt(Vector3 point, float maxStep)
     {
         if (_closedDoorOwners.Count == 0 || !_cells.TryGetValue(Key(Cell(point.X), Cell(point.Y)), out var list)) return 0;
+        if (_passageOwners.Count > 0 && OnPassage(list, point, maxStep)) return 0;
         foreach (int index in list)
         {
             var t = _triangles[index];
@@ -307,6 +321,18 @@ public sealed class Walkmesh
             if (z > ground - maxStep && z < ground + 3.5f) return t.Owner;
         }
         return 0;
+    }
+
+    /// <summary>An enabled passage (<see cref="SetPassageOwner"/>) is underfoot at the point.</summary>
+    bool OnPassage(List<int> list, Vector3 point, float maxStep)
+    {
+        foreach (int index in list)
+        {
+            var t = _triangles[index];
+            if (t.Owner != 0 && _passageOwners.Contains(t.Owner) && !_disabledOwners.Contains(t.Owner)
+                && t.TryHeightAt(point.X, point.Y, out float z) && MathF.Abs(z - point.Z) <= maxStep + HeightTolerance) return true;
+        }
+        return false;
     }
 
     readonly List<float> _doorTraceTs = new();

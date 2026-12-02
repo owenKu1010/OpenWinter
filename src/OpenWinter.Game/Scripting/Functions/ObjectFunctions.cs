@@ -221,7 +221,14 @@ static class ObjectFunctions
             if (c.Self is { } from) origin = from.Position;
         }
         size *= (impact & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f;   // Widen Spell
-        var test = ShapeTest(shape, size, aim, origin, c.Self);
+        // A spell that came out of another creature or object: shapes that start at the caster start there.
+        var apex = c.Self;
+        if (c.World.Get(c.World.System<Spells.SpellSystem>().ImpactEmitter) is { } emitter && c.Self is { } self && emitter.Area == self.Area)
+        {
+            if (origin == self.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
+            apex = emitter;
+        }
+        var test = ShapeTest(shape, size, aim, origin, apex);
         var list = new List<uint>();
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))
@@ -359,10 +366,11 @@ static class ObjectFunctions
         if (c.World.Get(loc.Area) is not Area area) return GameObject.InvalidId;
         var o = Spawn(c.World, type, c.S(1), area, loc.Position, loc.FacingDegrees * MathF.PI / 180f);
         if (o == null) return GameObject.InvalidId;
-        if (o is Placeable)
+        if (o is Placeable thing)
         {
             // A placeable made while the game runs stands in the way like one the area was made with.
             WorldObjects.WalkmeshBuilder.Refresh(c.World, o);
+            thing.Cast = Spells.SpellSystem.CastBehind(c);
             if (Spells.SpellSystem.Substituted(c.Self) is { } mark) Spells.SpellSystem.MarkSubstituted(o, mark.Caster, mark.Energy);
             else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) Spells.SpellSystem.MarkSubstituted(o, aoe.Creator, aoe.SwapEnergy); }
             else if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) Spells.SpellSystem.MarkSubstituted(o, swap.Item1, swap.Item2);

@@ -1,0 +1,131 @@
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Skills;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>接口 109: songs kept up over rounds (ForkSongs).</summary>
+[Collection("ForkSongs")]
+public class ForkSongTests
+{
+    const int Bard = 1, Wizard = 10, Courage = 0, Burning = 1, Fascinate = 2;
+
+    static (World W, Creature Bard) Make()
+    {
+        var w = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
+        w.Register(w.Module);
+        var area = new OpenWinter.Game.Areas.AreaLoader(w).Load("m0q1b");
+        w.Areas.Add(area);
+        var bard = Add(w, area, 45);
+        bard.Classes.Add(new CreatureClass { Class = Bard, Level = 5 });
+        bard.Skills[11] = 8;                                                     // Perform
+        Table(w, ForkSongs.SongTable,
+            "   Label     Pool  Feat  Level Perform Concentrate Rounds Linger Range Refrain Script\n" +
+            "0  Courage   ****  ****  1     3       0           0      5      30    0       ****\n" +
+            "1  Burning   ****  ****  1     14      0           0      0      30    1       ****\n" +
+            "2  Fascinate ****  ****  1     3       1           -1     0      90    1       ****");
+        return (w, bard);
+    }
+
+    static Creature Add(World w, OpenWinter.Game.Areas.Area area, float x)
+    {
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10, Race = 6, Name = new LocString("Someone") };
+        for (int i = 0; i < 6; i++) c.Abilities[i] = 10;
+        w.AddToArea(c, area, new(x, 15, 0), 0, exact: true, enterEvent: false);
+        return c;
+    }
+
+    static void Table(World w, string name, string text)
+    {
+        var source = new MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n" + text.Replace("\n", "\r\n")));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void ASongSpendsAUseAndANewOneEndsTheOld()
+    {
+        var (w, bard) = Make();
+        Assert.Equal(5, ForkSongs.Uses(w, bard, ForkSongs.Bardic));
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Courage));
+        Assert.Equal(4, ForkSongs.Uses(w, bard, ForkSongs.Bardic));
+        Assert.Equal(ForkSongs.AlreadyPlaying, ForkSongs.Start(w, bard, Courage));
+        Assert.Equal(ForkSongs.NotAble, ForkSongs.Start(w, bard, Burning));      // Perform 14
+        Assert.True(TurnEconomy.Used(bard, TurnEconomy.Standard));
+
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Fascinate));
+        Assert.Equal(new[] { Fascinate }, ForkSongs.Songs(w, bard).Select(s => s.Row));
+
+        // The refrain: a swift action and one more use, while the song plays.
+        Assert.Equal(ForkSongs.NoSong, ForkSongs.Refrain(w, bard, Courage));
+        Assert.Equal(ForkSongs.Started, ForkSongs.Refrain(w, bard, Fascinate));
+        Assert.Equal(2, ForkSongs.Uses(w, bard, ForkSongs.Bardic));
+        Assert.Equal(ForkSongs.NotAble, ForkSongs.Refrain(w, bard, Fascinate));   // one swift action a round
+
+        // Combine songs: two at once.
+        Table(w, ForkSongs.FeatTable, "   Feat Kind Bonus\n0  " + NwRules.FeatAlertness + "  1  ****");
+        bard.Feats.Add(NwRules.FeatAlertness);
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Courage));
+        Assert.Equal(new[] { Fascinate, Courage }, ForkSongs.Songs(w, bard).Select(s => s.Row));
+
+        // Casting a spell from a slot ends them.
+        ForkSongs.Casting(w, bard);
+        Assert.Empty(ForkSongs.Songs(w, bard));
+        Assert.Equal(1, ForkSongs.Uses(w, bard, ForkSongs.Bardic));
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Courage));
+        Assert.Equal(ForkSongs.NoUses, ForkSongs.Start(w, bard, Fascinate));
+    }
+
+    [DataFact]
+    public void RoundsRunOutAndAHitBreaksAConcentrationSong()
+    {
+        var (w, bard) = Make();
+        ForkSongs.Start(w, bard, Fascinate);
+        var song = ForkSongs.Songs(w, bard)[0];
+        Assert.Equal(5, song.MaxRounds);                                         // one a song level
+        for (int i = 0; i < 5; i++) { song.Next = w.Time - 1; ForkSongs.Poll(w); }
+        Assert.Equal(5, song.Round);
+        Assert.True(ForkSongs.Playing(w, bard, Fascinate));
+        song.Next = w.Time - 1; ForkSongs.Poll(w);
+        Assert.False(ForkSongs.Playing(w, bard, Fascinate));
+
+        ForkSongs.Start(w, bard, Fascinate);
+        ForkSongs.TookDamage(w, bard, 100);
+        Assert.False(ForkSongs.Playing(w, bard, Fascinate));
+        ForkSongs.Start(w, bard, Courage);
+        ForkSongs.TookDamage(w, bard, 100);                                      // not a concentration song
+        Assert.True(ForkSongs.Playing(w, bard, Courage));
+    }
+
+    [DataFact]
+    public void ListenersInRangeHearAndClassesAddUp()
+    {
+        var (w, bard) = Make();
+        var near = Add(w, bard.Area!, 50);                                       // 5 m
+        var far = Add(w, bard.Area!, 60);                                        // 15 m
+        Assert.False(ForkSongs.Hears(w, bard, near, Courage));
+        ForkSongs.Start(w, bard, Courage);
+        Assert.True(ForkSongs.Hears(w, bard, near, Courage));
+        Assert.False(ForkSongs.Hears(w, bard, far, Courage));                    // 30 ft
+        ForkSongs.Start(w, bard, Fascinate);
+        Assert.True(ForkSongs.Hears(w, bard, far, Fascinate));                   // 90 ft
+
+        // Another singing class adds its levels to the song level and the uses.
+        bard.Classes.Add(new CreatureClass { Class = Wizard, Level = 3 });
+        Table(w, ForkSongs.PoolTable, "   Pool   Class Feat Uses\n0  BARDIC 1     **** ****\n1  BARDIC 10    **** ****\n2  ****   ****  " + NwRules.FeatAlertness + " 4");
+        Assert.Equal(8, ForkSongs.Level(w, bard, ForkSongs.Bardic));
+        Assert.Equal(6, ForkSongs.Uses(w, bard, ForkSongs.Bardic));              // 8 - the two spent
+        bard.Feats.Add(NwRules.FeatAlertness);
+        Assert.Equal(10, ForkSongs.Uses(w, bard, ForkSongs.Bardic));
+        Assert.Equal(7, ForkSongs.BardSongBonus(w, bard));                       // what the Bard Songs feat gains (PnP)
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, ForkSongs.BardSongBonus(w, bard));
+    }
+}

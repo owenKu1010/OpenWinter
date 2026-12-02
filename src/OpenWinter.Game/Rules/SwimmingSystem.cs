@@ -49,7 +49,7 @@ public sealed class SwimmingSystem : IWorldSystem
         var ints = c.Locals.Ints;
         int outcome = CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c));
         ints[CreatureRules.LocalSwimPass] = outcome == 0 ? 1 : 0;
-        bool breathes = CreatureRules.BreathesWater(_world, c);
+        bool breathes = CreatureRules.BreathesWater(_world, c) || !CreatureRules.NeedsBreath(_world, c);
         if (outcome == 0)
         {
             ints[CreatureRules.LocalUnderwater] = 0;
@@ -76,7 +76,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int over = breath - CreatureRules.BreathRounds(_world, c);
         if (over <= 0) return;
         // The check's DC is 10, and 1 more each round: the first round past the breath is 10.
-        if (breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) >= 9 + over) return;
+        if (breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) + CreatureRules.EnduranceBonus(_world, c) >= 9 + over) return;
         Drown(c);
     }
 
@@ -84,7 +84,7 @@ public sealed class SwimmingSystem : IWorldSystem
     void StepDry(Creature c)
     {
         var ints = c.Locals.Ints;
-        if (CreatureRules.DryRounds(_world, c) == 0 || CreatureRules.IsSwimming(_world, c))
+        if (CreatureRules.DryRounds(_world, c) == 0 || CreatureRules.IsSwimming(_world, c) || !CreatureRules.NeedsBreath(_world, c))
         {
             if (ints.ContainsKey(CreatureRules.LocalDryRound))
                 foreach (var name in new[] { CreatureRules.LocalDryRound, CreatureRules.LocalDryCount, CreatureRules.LocalDrowning }) ints.Remove(name);
@@ -102,7 +102,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int count = c.Locals.Ints[CreatureRules.LocalDryCount] = c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDryCount) + 1;
         int limit = CreatureRules.DryRounds(_world, c), over = count - limit;
         if (count == 1 || count == limit / 2) _world.Output?.SendMessage(c, "You can't breathe air: get back into deep water.");
-        if (over <= 0 || breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) >= 9 + over) return;
+        if (over <= 0 || breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + CreatureRules.EnduranceBonus(_world, c) >= 9 + over) return;
         Drown(c);
     }
 
@@ -110,7 +110,8 @@ public sealed class SwimmingSystem : IWorldSystem
 
     /// <summary>Doesn't breathe at all: undead, constructs, elementals, or the creature local OW_NO_BREATH.</summary>
     public static bool Breathes(Creature c) =>
-        c.Race is not (Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct or 16) && c.Locals.Ints.GetValueOrDefault(LocalNoBreath) == 0;
+        c.Race is not (Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct or 16) && c.Locals.Ints.GetValueOrDefault(LocalNoBreath) == 0
+        && !ForkUndeadTraits.Has(c, ForkUndeadTraits.NoBreath);   // 接口 222
 
     void StepAirless()
     {
@@ -145,7 +146,8 @@ public sealed class SwimmingSystem : IWorldSystem
         Drown(c, "You are suffocating!");
     }
 
-    void Drown(Creature c, string message = "You are drowning!")
+    /// <summary>A drowning check failed: 0 hit points, then -1, then death.</summary>
+    public void Drown(Creature c, string message = "You are drowning!")
     {
         var ints = c.Locals.Ints;
         int stage = ints.GetValueOrDefault(CreatureRules.LocalDrowning) + 1;

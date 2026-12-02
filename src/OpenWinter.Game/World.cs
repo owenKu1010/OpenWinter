@@ -235,7 +235,12 @@ public sealed partial class World
     /// <summary>Runs an object's event script (the script named by one of its event fields).</summary>
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
-        if (o is Area entered && !o.IsDestroyed) entered.NoteEntryEvent(field, ctx);
+        EventContext.Keep(o, ctx);
+        if (o is Area entered && !o.IsDestroyed)
+        {
+            entered.NoteEntryEvent(field, ctx);
+            if (field == "OnEnter") Rules.ForkPlaces.Entered(this, entered, ctx.Obj("Entering"));
+        }
         if (o is Door or Placeable && !o.IsDestroyed) o.NoteActor(field, ctx);
         if (Scripts == null || o.IsDestroyed) return 0;
         // A dead creature runs none of its combat and awareness events (nwserver ai_caster: an aura signalling the
@@ -280,7 +285,7 @@ public sealed partial class World
         {
             area.CreatureGrid.Update(c);
             NoteAILevel(c, EffectiveAILevel(c));
-            if (old == null) Rules.ForkBurrow.FromTable(this, c);
+            if (old == null) { Rules.ForkMonster.FromTable(this, c); Rules.ForkBurrow.FromTable(this, c); }
         }
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
@@ -364,6 +369,7 @@ public sealed partial class World
         // Landing from a jump is a standing stop: the idle stance out of combat (Creature.IdleStance).
         if (o is Creature lander) lander.IdleStance = !lander.InCombat;
         var from = o.Area;
+        var fromPos = o.Position;
         var pos = loc.Position;
         if (o is Creature && area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z && MathF.Abs(z - pos.Z) > 0.5f) pos.Z = z;
         if (o.Area == area)
@@ -385,6 +391,7 @@ public sealed partial class World
         if (o is Creature landed && landed.Area == area) SeedTriggers(area, landed);
         AreaTransition?.Invoke(o, area);
         if (o is Creature mover && from != null && from != area) CreatureLeftArea?.Invoke(mover, from);
+        Rules.ForkSenseSpells.Jumped(this, o, from, fromPos);
     }
 
     /// <summary>
@@ -554,6 +561,7 @@ public sealed partial class World
                     Movement.Step(this, c, dt);
                     Combat.ForkCompanion.CheckShared(this, c);
                     Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.ForkFamiliarBond.Step(this, c);
                     Rules.CreatureRules.StepBurrow(this, c);
                     Rules.CreatureRules.StepCling(this, c);
                     if (c.Position != before)

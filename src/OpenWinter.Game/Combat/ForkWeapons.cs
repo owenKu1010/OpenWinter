@@ -20,8 +20,8 @@ public static class ForkWeapons
     {
         if (weapon == null || otherEnd || ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
         var t = w.Resources.TwoDA("baseitems");
-        if (TwoHandedWeapons.NeedsBothHands(w, weapon.BaseItem, wielder.Size, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
-        return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.Size ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
+        if (TwoHandedWeapons.NeedsBothHands(w, weapon.BaseItem, wielder.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
+        return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.WieldSize ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
     }
 
     static int Use(World w, Item? weapon, string column)
@@ -125,7 +125,8 @@ public static class ForkWeapons
         int best = 0;
         for (int i = 0; i < t.RowCount; i++)
             if (overrun && t.GetInt(i, "Overrun", 1) == 0) continue;
-            else if (t.GetInt(i, "Race", -1) == c.Race && !t.IsEmpty(i, "Race")
+            else if (t.GetInt(i, "Race", -1) == Rules.ForkRaceOverlay.TraitRace(c) && !t.IsEmpty(i, "Race")
+                || t.GetInt(i, "Appearance", -1) is >= 0 and var look && c.AppearanceType == look
                 || t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) best = Math.Max(best, t.GetInt(i, "Bonus", 4));
         return best;
     }
