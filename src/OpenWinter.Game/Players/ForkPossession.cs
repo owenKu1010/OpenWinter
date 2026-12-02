@@ -163,7 +163,7 @@ public sealed class ForkPossession : IWorldSystem
             bool away = possessor.Locals.Ints.Remove(LeftLocal);
             _world.System<EffectSystem>().RemoveWhere(possessor, e => e.Tag == BodyTag && e.Creator == possessor.Id, includeHidden: true);
             if (away && !possessor.IsDestroyed && host is { IsDestroyed: false, Area: { } area })
-                _world.Jump(possessor, new Location(area.Id, host.Position, host.FacingDegrees));
+                _world.Jump(possessor, new Location(area.Id, host.Position, host.FacingDegrees), teleport: false);
         }
         return true;
     }

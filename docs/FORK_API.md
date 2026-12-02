@@ -312,6 +312,9 @@
 | `OpenWinter.TempSpellLike` | 生物、`spells.2da` 行号、次数、秒数（选填：再推施法者等级、来源字串） | 1 已给，2 不适用（不是生物、没有这个法术、次数或秒数不大于 0），0 旧引擎。暂时多出的类法术能力：那么多次、都已就绪，进特殊能力列（法术书的特殊能力页、施放、`GetHasSpell`、NWNX_Creature 的列表都看得到），时间到就收回，用掉没用掉都收。每次给都各自计时，同一法术再给＝多几次、各有各的到期。施法者等级 0＝生物的生命骰。休息照常让它们重新就绪。不进存档（引擎读档时从生物模板重读类法术能力，所以读档就结束；要延续由脚本读档后再给）。两种规则都可用。例：位面之拥（《灵能全书》）给半天界／半炼狱模板的类法术能力（《怪物图鉴》p.144、p.147），施法者等级＝模板生物的生命骰 |
 | `OpenWinter.EndTempSpellLike` | 生物、来源字串（""＝全部） | 状态，再取收回了几次。提早结束 `TempSpellLike` 给的（能力被解除时） |
 | `OpenWinter.TempAbility` | 生物、`spells.2da` 行号、每轮次数、秒数、施法者等级（0＝生命骰）、来源字串 | 1 已给，2 不适用。接口 242（《灵能全书》行踪无定）：持续期间特殊能力列多出这个能力，每轮开始（给的那一刻起每 6 秒）重新就绪那么多次，用没用都一样；每次是迅捷动作：瞬发、没有施法时间、占这轮的迅捷动作（回合动作规则下），不引发借机攻击。类法术能力不花灵能点。时间到收回，`OpenWinter.EndTempSpellLike` 也能提早收；不进存档（同 `TempSpellLike`）。ow_inc：OW_TempAbility。传送距离等由能力脚本自己定（行踪无定＝自己的速度） |
+| `OpenWinter.TraceCount` | 物件（区域、生物、物品）、种类（位元，0＝全部）、秒数（0 以下＝全部留着的） | 条数。见〈最近的事（Trace）〉 |
+| `OpenWinter.Trace` | 物件、序号（从 0，最新的在前）、种类、秒数 | 种类（0＝没有这条），再取几秒前、做的人、名字、种族、性别、年龄（岁；不是生物 −1）、另一方、名字、数值、地点、去处、文字 |
+| `OpenWinter.AddTrace` | 做的人、数值、文字、另一方或无效物件 | 1 记下（记在做的人、所在区域、另一方），2 没记（没有人、或 `OW_TRACE_OFF`） |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -740,6 +743,18 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - 认识的生物：玩家角色看见的生物（经感应器看见的也算）都记下，问清单时把队友补进去，脚本也可用 OW_KnownCreatureAdd 加。遥视、窥视术、传讯这类“认识的生物”法术用：玩家在法术书里挑（请求 creature-pick：{pick}＝选第几个、{forget}＝删掉第几个；引擎回 known-creatures：picked、creatures 列表的 index、name、area、here、party），脚本用 OW_KnownCreaturePick；法术脚本用 OW_KnownCreaturePicked、OW_KnownCreatureObject 读出来。
 - 记在生物变量：OW_KNOWN（个数）、OW_KNOWN_ 接序号（字符串 `物件号|标签|名字`）、OW_KNOWN_PICK（选中的序号＋1），随生物存档。超过 100 个丢最旧的。找不到同一个物件时，用同标签同名字的第一个生物；都没有＝无效物件（仍留在清单上）。
 - 脚本：OW_KnownCreatureCount、OW_KnownCreatureAdd、OW_KnownCreatureRemove、OW_KnownCreaturePick、OW_KnownCreaturePicked、OW_KnownCreatureName、OW_KnownCreatureObject。
+
+### 最近的事（Trace）
+
+接口 253、254、255（XPH 侦测传送、追踪传送、阅读物体、心灵占卜、超能感应；两套规则都有）。引擎记“谁、什么时候、在哪里、做了什么”，同一份纪录三种问法：
+
+- 区域：在这里发生的事——从这里传走、传到这里、进出、攻击、施法、脚本自己记的。
+- 生物：自己做的与别人对它做的——传送、进出区域、跟谁打（双方都记）、用了什么法术或异能、拿到与失去的物品。
+- 物品：经手的人——每个拿到它、失去它的生物，从谁那里拿到、在哪里。物品带着自己的纪录转手。
+- 种类（位元）：1 传送（走门与区域转换、卡住被挪、跳跃落地、遥视感应器、DM 移动都不算；同区域 10 尺以内也不算；地点＝出发处，去处＝目的地）、2 进入区域、4 离开区域、8 攻击（另一方＝被攻击的；同一对 30 秒内只记一次）、16 法术（数值＝spells.2da 列，另一方＝目标物件）、32 拿到物品（物品上：另一方＝从谁或哪个容器来，无效＝新做出来；生物上：另一方＝物品；数值＝叠数）、64 失去物品（另一方＝物品）、128 脚本自己记的（`AddTrace`：数值、文字由脚本定）。
+- 名字、种族、性别、年龄记的是当时的；物件之后可能已经不在。时间用游戏时钟，秒数是游戏时间的秒（一小时＝模组的每小时分钟数）。
+- 记在各物件的字符串变量 OW_TRACE，随存档；旧存档没有＝空的。每个物件最多留 OW_TRACE_MAX 条（模块，默认 100），超过 OW_TRACE_HOURS 游戏小时（模块，默认 24）的丢掉；模块 OW_TRACE_OFF＝1 什么都不记。
+- 脚本：OW_TraceCount、OW_RecentTeleports（＝区域的传送条数）、OW_Trace（读一条，回种类，之后用 OW_TraceAge、OW_TraceActor、OW_TraceActorName、OW_TraceActorRace、OW_TraceActorGender、OW_TraceActorAge、OW_TraceOther、OW_TraceOtherName、OW_TraceValue、OW_TraceFrom、OW_TraceTo、OW_TraceText 取各栏）、OW_AddTrace。追踪传送：读区域最近一条传送的 OW_TraceTo，再 JumpToLocation 跟过去。
 
 ### 先攻加值效果（EffectInitiative）
 
@@ -1508,6 +1523,9 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_PSICRYSTAL` | 生物（物件）：主人的灵晶 |
 | `OW_PSICRYSTAL_OF` | 生物（物件）：灵晶的主人 |
 | `OW_ACT_NEXT` | 生物：1＝下一轮最先行动（OW_ActNext 设，回合制新一轮开始时用掉） |
+| `OW_TRACE_MAX` | 模块：每个物件留几条最近的事（默认 100；见〈最近的事（Trace）〉） |
+| `OW_TRACE_HOURS` | 模块：最近的事留几个游戏小时（默认 24） |
+| `OW_TRACE_OFF` | 模块：1＝不记最近的事 |
 
 ## 变量：内部
 
@@ -1530,6 +1548,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 `OW_RUN_SECS` `OW_RUN_CHECKS` `OW_RUN_LAST` `OW_RUN_REST` `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
 `OW_LIED`（生物上次说谎的时间，一轮内算“这一轮说了谎”） `OW_DESICCATION`（生物身上的干枯伤害） `OW_SEEN_THROUGH`（说谎者身上：识破过他唬骗的生物编号）
+`OW_TRACE`（区域、生物、物品的字符串：最近的事，一行一条，ForkTraces.cs）
 
 ## 资料表
 
@@ -1725,6 +1744,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_dom_pnp.2da`、`fork_dom_30.2da`；`ForkDomainSpells.Spell(w, domain, level)`、`Grants(w, domain1, domain2, level, spell)` | 桌面规则下领域法术（需求 149）。表只写与 `domains.2da` 不同的地方，三栏：`Domain`（`domains.2da` 行号或 Label）、`Level`（1–9）、`SpellID`（`****`＝该环没有）。写了 `spells.2da` 里还没有的法术的那一行当作没写（资料可以先于法术交）。经典规则不读；`OW_RULES_30` 时先读 3.0 表。已走它的：可准备清单、领域法术位的准备与施放、每日次数计数。限制：NWN 原版客户端桥 `NwnAbilities` 还没跟；已准备在领域位里、后来被表换掉的法术不再能从该位施放。 |
 | `fork_prcsw_pnp.2da`；`ForkPrcSwitches.TryRead(w, name, out value)`；模组变量 `OW_PRCSWITCH_KEEP_<开关名>` | PRC 的模组开关在桌面规则下读成照书的值（需求 136）。PRC 脚本用 `GetLocalInt(GetModule(), "PRC_PNP_…")` 读开关，模组多半没设。表三栏：`Switch`（开关名，区分大小写）、`PnP`（3.5 下读到的值）、`Rules30`（`OW_RULES_30` 下读到的值，`****`＝同 `PnP`）；`PnP` 写 `****`＝这个开关不管。只影响脚本对模组物件的 `GetLocalInt`，模组自己的变量不改；`OW_RULES_CLASSIC` 下不读表，照模组原值。模组想让某个开关照自己的值，设模组变量 `OW_PRCSWITCH_KEEP_<开关名>`＝1。限制：只管整数开关；引擎自己直接读模组变量的地方（不经脚本）不受影响；已在身上的效果不变，之后施放才照新值；表在第一次读时读一次；原有的 `PRC_PNP_RACIAL_SPEED`／`PRC_PNP_ARMOR_SPEED` 特例照旧（不必写进表）。 |
 | `fork_ipprice.2da`；`Inventory.ItemPricing.Price(w, baseItem, props, charges = 50)`、`PropertyPrice(w, baseItem, props)`、`PropertyPrice(w, item, added)`、`SpellPrice(w, baseItem, p, charges)`、`KindOf(w, baseItem)`、`Value(w, p)` | 打造武器、护甲、戒指、奇物时照 3.5 DMG pp.282–285 估属性的市价（需求 132）。`Price` 回 `Estimate`：`Gold` 属性的市价（不含物品本身与精制；箭矢类按书上 50 支一组）、`Plus` 等效加值、`CasterLevel` 最低施法者等级（≥3×强化）、`Spells` 需要的法术（每项是「任一即可」的 spells.2da 行号清单）、`Unpriced` 表里没价的属性（不算进 Gold）、`NeedsEnhancement` 武器护甲的特殊能力却没有至少 +1 强化（书上不许）、`OverLimit` 强化超过 +5 或总加值超过 +10；`CraftGold`＝Gold/2、`CraftXp`＝Gold/25。`PropertyPrice(w, item, added)`＝加上去后的市价差额（整体重算减原有）。算法：武器、箭矢 2000×加值²，护甲、盾 1000×加值²，其余固定价直接加；其他物品占身体栏位的，最贵的一项全价、其余每项 ×1.5；不占栏位的，同一种属性 100%／75%／50%，不同种相加；使用限制 ×0.7。施法属性：环（0 环当 ½）×施法者等级 × 单次 50（卷轴 25）；充能：魔杖 750、其他 900，按 50 次与每次耗几次折算；每日 N 次 1800×N/5；无限 1800。经典规则用同一公式。自带表：强化、护甲 AC、护身符天生护甲（2000）、靴子闪避（2500）、其他偏斜（2000）、六项属性、全豁免抗力、额外法术位、技能（护甲 150、其他 100）、法术抗力（护甲按 SR13/15/17/19＝+2～+5，其他 10000×(SR−12)）、能量抗性（护甲盾 18000/42000/66000、其他 12000/28000/44000）、锐利、火焰／冰霜／电击 1d6、阵营 2d6（+2）、种族 2d6（克星 +1）、斩首、创伤、行动自如、黑暗视觉、加速、真知术，光亮与视觉效果、材质、品质免费。没写的（如再生、单一豁免、减益属性）都回在 `Unpriced`。法术材料与 XP 另算（需求 133 `SpellTable.ComponentGold`）。 |
+| `Scripting.ScriptDebugger`、`IScriptDebugger`、`ScriptVM.Debugger`、`NcsDebugInfo`、`NssCompiler.Compile(…, out NcsDebugInfo?)` | 脚本调试的引擎侧（需求 234，工具集用）。① 编译器带 `out NcsDebugInfo` 的重载另写调试信息：每段代码的源文件与行（`Lines`，`LineAt`／`IsLineStart`／`BreakpointAt(文件, 行)` 找该行或其后第一个有代码的行的全部位移）、函数（名字、代码范围、参数字节数、返回类型；编译器自己的入口码叫 `#entry`、全局初始化叫 `#globals`）、变量（名字、类型、参数／局部／全局、存活的代码范围、堆栈位置：参数和局部按字节算到所在函数帧底，参数在帧底下方为负；全局按字节算到全局区底）和结构体布局。`ToText()`／`NcsDebugInfo.Parse` 存读本分支自己的文字格式（首行 `OWDB 1`，每行一条以 Tab 分隔的记录），不是原版 .ndb。② `ScriptVM.Debugger` 挂上调试器后，之后开始的脚本都改用解释执行（已 JIT 的也是），每条指令前问 `OnInstruction(thread, 位移)`，回 `Pause` 就叫 `Paused(thread, 位移)`，它返回前脚本和跑它的那一帧游戏逻辑都停着；挂上之前已在跑的脚本不受监视。没挂时只多一次空值判断，JIT 后的脚本完全不经过。③ `ScriptDebugger` 是现成的实现：`AddSymbols(info)` 或 `FindSymbols` 给调试信息；`SetBreakpoint(脚本, 位移)`／`ClearBreakpoint`／`ClearBreakpoints`，或 `SetBreakpointAtLine(脚本, 文件, 行)`（回实际下断的行，0＝没有）／`ClearBreakpointAtLine`；`Break()` 在下一条指令停；停下时在脚本的线程上发 `Stopped(ScriptPause)`，`Current`／`IsPaused` 可随时读；`Resume`、`StepInto`（下一行，会进入调用的函数和 ExecuteScript 的脚本）、`StepOver`（本函数的下一行，函数结束就回调用者）、`StepOut`（本函数返回为止）、`Abort`（脚本以 `ABORTED BY DEBUGGER` 出错结束）可从任何线程叫。单步跟着它开始的那次执行，那次执行跑完就不再停，等下一个断点。`ScriptPause.Frames` 由内到外，跨 ExecuteScript 的外层脚本：每层有脚本名、函数、位移、文件与行、OBJECT_SELF（`DescribeObject` 可在 id 后加说明，例如标签）、该处存活的参数与局部 `Locals`、该脚本的全局 `Globals`；每个值有文字 `Text`、原值 `Raw`，结构体和向量另有 `Fields`。DelayCommand 等存下的动作恢复执行时，底层显示存下它的那个函数的变量。④ 游戏逻辑在 Godot 主线程上跑，界面也在那里：停下时脚本线程卡在 `Paused` 里，`Pump` 设了就每 `PumpInterval` 毫秒（默认 15）在该线程上叫一次，宿主在里面处理窗口事件、重画界面，单步的调用也可以在里面做；停着时 pump 里再跑的脚本不会停。限制：停下时不能改变量的值；没有条件断点（宿主可在 `Stopped` 里自己判断后直接 `Resume`）。 |
+| `Rules.ForkTraces`：`Of(w, 物件, 种类, 秒数)`、`RecentTeleports(w, 区域, 秒数)`、`AgeSeconds`、`Add`、`Keep`、`Make`、事件 `Recorded`；`ForkTrace`、`ForkTraceKind`；`World.Jump(o, loc, teleport = true)` | 最近的事（需求 253、254、255）。一份纪录三种问法，见〈最近的事（Trace）〉。`World.Jump` 新参数 `teleport`：false＝不是传送（走门、区域转换、卡住被挪、跳跃落地、遥视感应器、附身、DM 移动），不留传送纪录；引擎自己的这些地方已改传 false，其余（JumpToLocation、ActionJumpToLocation、位面旅行、EffectDisappearAppear、次元跳跃攻击）照默认算传送。 |
 | `ProgressionRules.Prerequisites(w, c, cls, player = true, checkVariables = true)` → `List<ClassPrerequisite>`；`ClassPrerequisite`；`PrerequisiteCheck`；`ProgressionRules.Refusals(条件)` | 职业先决条件的结构化资料（需求 199）：`ClassErrors` 现在就是它的 `Refusals`，所以两边不会对不上。每项：`Row`（表的行号；-1＝职业本身的规则 `EXISTS` `PLAYERCLASS` `LEVELCAP` `FIRSTLEVEL` `CLASSCOUNT` `CLASSMAX` `ALIGNMENT`）、`Type`、`Param1`–`Param3`、`Name`（专长／技能／职业／种族等的名字）、`Need`（要多少）、`Have`（现在多少）、`Met`、`Waived`（这次不问：没开变量检查、非玩家的语言列等）、`Check`（`Engine` 引擎判断、`Script` 靠脚本设的变量、`None` 引擎不判断）、`Group` `GroupNeed` `GroupHave` `GroupMet`（「其中之一／其中 N 个」的组）、`Source`（`class` `table` `character` `module`：这项读的是哪里）、`Code`、`Text`（没达成时的英文讯息）、`Blocks`（这项现在挡不挡）。首级角色问进阶职业时只有职业规则那几项会挡（与 `ClassErrors` 相同），表的各项仍列出。`CLASSMAX`（需求 252，DMG 第六章、CAr 传奇进阶职业）：PnP 下 classes.2da MaxLevel＝10 的进阶职业已满 10 级时，这项改成 `Need` 21、`Have`＝升级后的角色总等级，传奇角色（升完 21 级以上）就能继续升；经典规则、MaxLevel 不是 10 的职业照旧挡在 MaxLevel。选角与升级面板都读这一项，所以显示一致。 |
 | `ProgressionRules.SpellsHeld(w, c)` → 法术→最高环级；`SpellsOfDescriptor(w, c, bits)` → `(Count, Highest)`；`HasDeity(c, 格)` | `SPELLDESC`、`DEITY` 先决条件与 `fork_favored` 的 Deity 栏用的读法，别的系统可直接问。 |
 | `ProgressionRules.Requirements(w, cls)` 的新 `Kind` | `spelldesc`（Key＝描述符位、Value＝数量）、`notrace`、`modvar`（Key＝变量名、Value＝值）、`domain`、`GENDER`、`DEITY`、`group`（Key＝`组号|成员名…`、Value＝要几个）。旧的不变。 |

@@ -79,7 +79,7 @@ public sealed class ForkTimeRewind : IWorldSystem
             if (_world.Get(id) is not Creature { IsDestroyed: false } c) continue;
             ActionQueues.Clear(_world, c);
             if (c.IsDead && !was.Dead) HitPoints.Resurrect(_world, c);
-            if (c.Area?.Id != was.At.Area || System.Numerics.Vector3.DistanceSquared(c.Position, was.At.Position) > 0.01f) _world.Jump(c, was.At);
+            if (c.Area?.Id != was.At.Area || System.Numerics.Vector3.DistanceSquared(c.Position, was.At.Position) > 0.01f) _world.Jump(c, was.At, teleport: false);   // turned back in time: not a teleport (request 253)
             var keep = was.Effects.Select(x => x.Leaf).ToHashSet();
             foreach (var e in c.Effects.Where(e => !e.Innate && !keep.Contains(e)).ToList()) effects.RemoveOnly(c, e);
             foreach (var (leaf, left) in was.Effects)

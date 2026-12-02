@@ -76,7 +76,7 @@ public sealed class ForkRemoteView : IWorldSystem
             _w.Destroy(sensor);
             return null;
         }
-        _w.Jump(sensor, where);
+        _w.Jump(sensor, where, teleport: false);
         _views[body.Id] = new View
         {
             Body = body.Id, Sensor = sensor.Id, Subject = subject?.Id ?? GameObject.InvalidId,
@@ -147,7 +147,7 @@ public sealed class ForkRemoteView : IWorldSystem
             if (v.Until > 0 && _w.GameTime >= v.Until) { End(body, "time"); continue; }
             if (v.Subject == GameObject.InvalidId) continue;
             if (_w.Get(v.Subject) is not { IsDestroyed: false, Area: not null } subject || subject is Creature { IsDead: true }) { End(body, "gone"); continue; }
-            if (subject.Area != sensor.Area || System.Numerics.Vector3.Distance(subject.Position, sensor.Position) > 1.5f) _w.Jump(sensor, subject.Location);
+            if (subject.Area != sensor.Area || System.Numerics.Vector3.Distance(subject.Position, sensor.Position) > 1.5f) _w.Jump(sensor, subject.Location, teleport: false);
         }
     }
 

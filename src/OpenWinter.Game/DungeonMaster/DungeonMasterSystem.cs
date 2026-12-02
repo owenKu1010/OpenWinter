@@ -153,7 +153,7 @@ public sealed class DungeonMasterSystem : IWorldSystem
             {
                 avatar.Player = s;
                 s.Creature = avatar;
-                _world.Jump(avatar, possessed.Location);
+                _world.Jump(avatar, possessed.Location, teleport: false);
             }
         }
         avatar.Player = s;
