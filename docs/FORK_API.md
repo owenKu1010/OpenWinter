@@ -250,6 +250,15 @@
 | `OpenWinter.SeenAsClear` | 观看者、东西（无效＝全部） | 清掉了几个。ow_inc 的 `OW_SeenAsClear` |
 | `OpenWinter.SeenAsWhat` | 观看者、东西、要哪一项（0 外观 1 大小百分比 2 开关） | 那一项的值；−1（大小是 0）＝原样。ow_inc 的 `OW_SeenAsWhat` |
 | `OpenWinter.SeenAsName` | 观看者、东西 | 它以为的名字，空＝原名。ow_inc 的 `OW_SeenAsName` |
+| `OpenWinter.TurnInEncounter` | 物件 | OW_YES＝在进行中的回合制战斗里（生物、那个区域、模块，无效物件＝有没有任何一场），OW_NO。ow_inc 的 `OW_TurnInEncounter`（需求 11） |
+| `OpenWinter.TurnCurrent` | 无 | 轮到的生物，没有战斗时无效物件。ow_inc 的 `OW_TurnCurrent` |
+| `OpenWinter.TurnRound` | 无 | 第几轮：0 突袭轮、1 起是正常轮、-1 没有战斗。ow_inc 的 `OW_TurnRound`、`OW_TurnIsSurprise` |
+| `OpenWinter.TurnSecondsLeft` | 无 | 这个回合还能行动几秒（浮点）。ow_inc 的 `OW_TurnSecondsLeft` |
+| `OpenWinter.TurnCheck` | 生物、种类、花费（0＝照种类）、尺数 | 0＝现在可以，其他是原因编号，-1 参数错。ow_inc 的 `OW_TurnCheck` |
+| `OpenWinter.TurnActionsLeft` | 生物 | 还剩哪些动作的位：1 标准、2 移动、4 整轮、8 迅捷、16 直觉、32 5 尺快步。ow_inc 的 `OW_TurnActionsLeft` |
+| `OpenWinter.TurnFeetLeft` | 生物 | 这个回合还能走几尺（浮点）。ow_inc 的 `OW_TurnFeetLeft` |
+| `OpenWinter.TurnEnd` | 生物 | 结束它的回合：OW_YES，不是它的回合 OW_NO。ow_inc 的 `OW_TurnEnd` |
+| `OpenWinter.TurnEncounterEnd` | 无 | 结束进行中的回合制战斗、回到即时：OW_YES，没有战斗 OW_NO。ow_inc 的 `OW_TurnEncounterEnd` |
 | `OpenWinter.AreaOfEffectAbsorbLeft` | 区域效果物件 | 共用吸收量还剩多少（0＝用完或不是吸收罩）。ow_inc 的 `OW_AreaOfEffectAbsorbLeft` |
 | `OpenWinter.CanSpeakWith` | 说话者、对象 | 1＝能交谈（任一方的 OW_SPEAK_KIND 合对方，或一方是另一方的随从），2＝不能。ow_inc 的 `OW_CanSpeakWith`（见“魔宠的联结”） |
 | `OpenWinter.AbilityDcBonus` | 生物、特殊能力名 | fork_abilityfocus 的专长与 OW_ABILITY_DC_能力名 加在该能力豁免 DC 上的值。ow_inc 的 `OW_AbilityDcBonus`（见“底栖魔鱼”） |
@@ -716,6 +725,14 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - OW_PsicrystalBond（接口 257，XPH p.21–23、表 2-4）：把一个生物结成主人的灵晶；跟随（随从、召唤）由脚本自己做，这里只管联结。灵晶像魔宠一样：基本攻击加值照主人，基本豁免与技能级数取自己与主人较好的，生命值上限是主人的一半；天生护甲与智力（至少 6）照主人最高显现者等级每两级加一。OW_PsicrystalConcentrate 让灵晶接手主人用 OW_Concentrate 维持的法术：之后打到灵晶才要专注检定，打主人不算；灵晶死亡或无助时结束。
 - OW_ActNext（接口 256）：生物下一轮最先行动，先攻变成最高（比排第一的多 1），之后一直保持这个位置（像延后行动后的位置）。只在回合制战斗的新一轮开始时生效；即时制的先攻只显示，没有作用。记在生物变量 OW_ACT_NEXT，用掉就清。
 - OW_TimeRewind（接口 256）：引擎每轮（6 秒）记下有玩家在的区域里每个生物的位置、生命值、是否死亡，以及效果与各自剩下的时间。回溯时整个区域回到上一轮开始时：动作清掉、回到原位、之后得到的效果移除、之后失去的效果照当时剩下的时间放回（区域效果重新做出；召唤物已不在的召唤效果不放回）、死了的复活成当时的生命值。之后才出现的生物不动，之后被摧毁的不回来。谁记得由脚本自己处理。记录不进存档，读档后第一轮还没有记录。OW_TimeSnapshot 可在需要时多记一次。
+### 回合制战斗的脚本接口（需求 11）
+
+- 查询：见函数表的九项。经典规则、没开回合制、没有进行中的战斗时一律回答不在战斗中；OW_TurnCheck 与 OW_TurnActionsLeft 这时照即时制本轮已用掉的动作回答。查询都不花动作。
+- 事件：模块局部字符串写脚本名。OW_TB_BEGIN_SCRIPT、OW_TB_END_SCRIPT 在战斗所在区域上跑（开始、结束）；OW_TB_TURN_BEGIN_SCRIPT、OW_TB_TURN_END_SCRIPT 在轮到的生物上跑。延后行动后真正行动时算回合开始；触发预备动作插进来的那一下不算回合，不发事件。延后算那个回合结束。
+- 脚本在引擎做完引起它的变动后才跑（最迟下一个更新步），所以脚本里可以直接结束回合或整场战斗；回合结束脚本跑的时候，轮到的已经可能是下一个。一次最多连跑 32 个，其余下一步再跑。还没跑的事件不存档。
+- 单区禁开：区域局部整数 OW_NO_TURN_BASED 为 1，那里不会开始回合制战斗；战斗中设上，下一步就回到即时。清掉后，要等有生物重新进入战斗才会开始。
+- OW_TurnEncounterEnd 之后打斗照即时继续；同样要有生物重新进入战斗才会再开一场。想一直挡住就用区域变量。
+
 ### 灵能点、灵能集中、显现选项（Psionics）
 
 《扩展灵能手册》。灵能点与显现只在 PnP 生效；灵能集中两套规则同一个入口。
@@ -1163,7 +1180,12 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 |---|---|
 | `OW_RULES_CLASSIC` | 模块：1＝经典规则，没设＝PnP |
 | `OW_RULES_30` | 模块：1＝已做好 3.0 版的规则用 3.0，没设＝3.5（默认）；`OW_RULES_CLASSIC` 为 1 时不看。目前读它的：法术专攻系列专长的 DC（3.5＝+1／+2／+3，3.0＝+2／+4／+6） |
-| `OW_TURN_BASED` | 模块：1＝允许回合制战斗（经典规则下无效；只有核心，还没接上战斗）。主机可在选角画面（规则选择旁）开关；模块自己设了就以模块为准 |
+| `OW_TURN_BASED` | 模块：1＝允许回合制战斗（经典规则下无效）。主机可在选角画面（规则选择旁）开关；模块自己设了就以模块为准 |
+| `OW_NO_TURN_BASED` | 区域：1＝这个区域不用回合制战斗（需求 11） |
+| `OW_TB_BEGIN_SCRIPT` | 模块局部字符串：回合制战斗开始时在战斗区域上跑的脚本 |
+| `OW_TB_END_SCRIPT` | 模块局部字符串：回合制战斗结束时在战斗区域上跑的脚本 |
+| `OW_TB_TURN_BEGIN_SCRIPT` | 模块局部字符串：回合开始时在轮到的生物上跑的脚本 |
+| `OW_TB_TURN_END_SCRIPT` | 模块局部字符串：回合结束时在那个生物上跑的脚本 |
 | `OW_PARTY_CONTROL` | 模块：1＝允许操作队友，-1＝禁止，没设＝由主机决定（主机的选择记在模块变量 `OW_PARTY_CONTROL_HOST`，默认关）。经典规则下一样有效。规则在 `Players/ForkPartyControl`：只能操作自己的（含队友召出来的）雇佣队友、动物伙伴、魔宠、召唤物、自己支配／奴役来的生物（受支配随从；只限支配，被魅惑的不行；操作期间引擎放开支配的「不可下令」锁，放手时锁回，判断用 `FamiliarPossession.DrivableBy`），要同区、活着、可下令、不在对话中、没人在操作，本尊没死（倒地濒死时仍可操作、可换人，好让队友去救）；挂在引擎的 `ControlGate` 上，所以名单的 `canControl` 也照这套。切走时给本尊 `ForkStandIn`（跟随被操作的队友、还手），切回时拿掉。本尊死亡、队友死亡／消失／被解雇／离开区域、开关被关时自动交还并提示；被操作的队友被他人支配或魅惑、本尊被支配时也交还且不能切；自己支配来的生物一解除支配（驱散、到时、豁免成功）就交还。界面：角色选择画面「操作队友（还没做完）」开关（单人默认关，记在设置 `Gameplay.PartyControl`，换模块时带到下一个模块，模块自己设了就不能改）；自己队友的环形菜单「操作」（完整队友菜单放在西北「非战斗命令」环），操作中在自己身上「换回自己」、在本尊身上也有「换回自己」；事实 `canControl`、`controlling`、`controlOwner`。请求 `party-control { target }`（目标是自己的角色＝交还）、`party-control-release`。队伍头像：HUD 资料 `self.owner`（操作中＝本尊 id，否则 0）、队员的 `canControl`；被操作的队友也收到自己的 HUD（`HudFeed.Fed`），队伍名单以本尊的队伍为准。两种界面都在头像上双击：能操作的队员＝操作它，本尊＝换回自己；现代界面本尊名字前加「◆」并绿框、自己的框名字前加「⇄」，经典界面本尊头像绿框、大头像金框，悬停文字说明。**还没做完**：读档回到自己的角色 |
 | `OW_NO_PARTY_CONTROL` | 区域：非 0＝这个区域不能操作队友（已在操作的会被交还） |
 | `OW_PARTY_CONTROL_HOST` | 模块：主机在选项里选的「操作队友」（1＝开，没设＝关）；只在 `OW_PARTY_CONTROL` 没设时才看，一般不用自己写 |
