@@ -2373,7 +2373,8 @@
           ],
           "facing": 270
         }
-      ]
+      ],
+      "flags": 4
     },
     {
       "resref": "ac_low",
@@ -2435,6 +2436,309 @@
           }
         }
       ]
+    },
+    {
+      "resref": "ac_terr",
+      "tag": "AC_TERR",
+      "name": "地形场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_E_START",
+          "at": [
+            30,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_DIFF",
+          "at": [
+            30,
+            38
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_COLD",
+          "at": [
+            30,
+            72
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_HEAT",
+          "at": [
+            30,
+            102
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_DUST",
+          "at": [
+            30,
+            132
+          ],
+          "facing": 90
+        }
+      ],
+      "triggers": [
+        {
+          "tag": "TR_E_D1",
+          "at": [
+            30,
+            45
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": 1
+          }
+        },
+        {
+          "tag": "TR_E_D2",
+          "at": [
+            30,
+            55
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": 2
+          }
+        },
+        {
+          "tag": "TR_E_D3",
+          "at": [
+            30,
+            65
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": 2
+          }
+        },
+        {
+          "tag": "TR_E_PATH",
+          "at": [
+            30,
+            65
+          ],
+          "size": [
+            6,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": -1
+          }
+        },
+        {
+          "tag": "TR_E_C1",
+          "at": [
+            30,
+            75
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": 1
+          }
+        },
+        {
+          "tag": "TR_E_C2",
+          "at": [
+            30,
+            85
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": 2
+          }
+        },
+        {
+          "tag": "TR_E_C3",
+          "at": [
+            30,
+            95
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": 3
+          }
+        },
+        {
+          "tag": "TR_E_CS",
+          "at": [
+            10,
+            95
+          ],
+          "size": [
+            8,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": -1
+          }
+        },
+        {
+          "tag": "TR_E_H1",
+          "at": [
+            30,
+            105
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": 1
+          }
+        },
+        {
+          "tag": "TR_E_H2",
+          "at": [
+            30,
+            115
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": 2
+          }
+        },
+        {
+          "tag": "TR_E_H3",
+          "at": [
+            30,
+            125
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": 3
+          }
+        },
+        {
+          "tag": "TR_E_HS",
+          "at": [
+            10,
+            125
+          ],
+          "size": [
+            8,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": -1
+          }
+        },
+        {
+          "tag": "TR_E_DU",
+          "at": [
+            30,
+            135
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DUST": 1
+          }
+        },
+        {
+          "tag": "TR_E_DS",
+          "at": [
+            10,
+            135
+          ],
+          "size": [
+            8,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DUST": -1
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_E_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            12
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "地形场：往北依次是困难地形、寒冷、炎热、沙暴。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_terr"
+          }
+        }
+      ],
+      "flags": 4
     }
   ],
   "dialogs": {
@@ -2799,7 +3103,8 @@
             3,
             4,
             5,
-            6
+            6,
+            7
           ]
         }
       ],
@@ -2847,6 +3152,13 @@
           ]
         },
         {
+          "text": "制作试验（给你制作专长、经验与金币）：空白卷轴、魔法药瓶、白骨魔杖。",
+          "script": "ow_ac_kcraft",
+          "entries": [
+            0
+          ]
+        },
+        {
           "text": "够了。",
           "entries": []
         }
@@ -2870,7 +3182,8 @@
             8,
             6,
             9,
-            10
+            10,
+            11
           ]
         }
       ],
@@ -2927,6 +3240,11 @@
         {
           "text": "低顶室。",
           "script": "ow_ac_go_low",
+          "entries": []
+        },
+        {
+          "text": "地形场。",
+          "script": "ow_ac_go_terrain",
           "entries": []
         }
       ]
@@ -4349,8 +4667,15 @@
       ],
       "entries": [
         {
-          "text": "机动场：先是跑道，可以试冲锋；再往北是一条水道，可以试游泳、跳跃、飞行；过了水是一道窄门；最北边是岩石和木箱，可以试掩蔽。",
+          "text": "机动场：先是跑道，可以试冲锋；再往北是一条水道，可以试游泳、跳跃、飞行；过了水是一道窄门；最北边是岩石和木箱，可以试掩蔽。下面的按钮可以临时给你飞行、掘地、蛛行的能力（只在 PnP 规则下有效，要用的话先给能力再起飞或掘地）。",
           "replies": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
             0,
             1,
             2,
@@ -4389,6 +4714,55 @@
         {
           "text": "不用了。",
           "entries": []
+        },
+        {
+          "text": "给我飞行能力（速度 60 尺，机动良好）。",
+          "script": "ow_ac_f_wing",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "起飞。",
+          "script": "ow_ac_f_up",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "降落。",
+          "script": "ow_ac_f_down",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我掘地能力，开始掘地。",
+          "script": "ow_ac_f_dig",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "浮出地面。",
+          "script": "ow_ac_f_up2",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我蛛行能力。",
+          "script": "ow_ac_f_climb",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "收回这些能力。",
+          "script": "ow_ac_f_off",
+          "entries": [
+            0
+          ]
         }
       ]
     },
@@ -4398,7 +4772,112 @@
       ],
       "entries": [
         {
-          "text": "低顶室：这里是室内，天花板很低。可以试飞行时碰到天花板、蛛行爬天花板、掘地；中间有一个深坑。",
+          "text": "低顶室：这里是室内，天花板很低。可以试飞行时碰到天花板、蛛行爬天花板、掘地；中间有一个深坑。下面的按钮可以临时给你飞行、掘地、蛛行的能力（只在 PnP 规则下有效，要用的话先给能力再起飞或掘地）。",
+          "replies": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        },
+        {
+          "text": "给我飞行能力（速度 60 尺，机动良好）。",
+          "script": "ow_ac_f_wing",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "起飞。",
+          "script": "ow_ac_f_up",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "降落。",
+          "script": "ow_ac_f_down",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我掘地能力，开始掘地。",
+          "script": "ow_ac_f_dig",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "浮出地面。",
+          "script": "ow_ac_f_up2",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我蛛行能力。",
+          "script": "ow_ac_f_climb",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "收回这些能力。",
+          "script": "ow_ac_f_off",
+          "entries": [
+            0
+          ]
+        }
+      ]
+    },
+    "ow_ac_terr": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "地形场：往北依次是困难地形（半速、四分之一速、中间有小路）、寒冷一到三级、炎热一到三级、沙暴。极端的三块旁边各有一小块遮蔽处。只有 PnP 规则有这些；经典规则下什么都不会发生。",
           "replies": [
             0,
             1,
@@ -4870,6 +5349,132 @@
       "rules": "both",
       "do": "丢捕网。",
       "expect": "丢中的被缠住，能挣脱。",
+      "button": ""
+    },
+    {
+      "id": "M1",
+      "area": "ac_move",
+      "at": [
+        30,
+        14
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_M_DUMMY"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "从这里一路跑向靶子，打一次冲锋；再离靶子不到 10 尺试一次。",
+      "expect": "10 尺以上才能冲锋，冲锋有加值，对方有一次不利的还击。",
+      "button": ""
+    },
+    {
+      "id": "M2",
+      "area": "ac_move",
+      "at": [
+        30,
+        34
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "想办法过水道：游过去、跳过去，或者用飞行、虹色羽翼。",
+      "expect": "PnP：没有游泳速度的要做游泳检定；经典：只有水生种族下得了水。能飞的直接越过。",
+      "button": ""
+    },
+    {
+      "id": "E1",
+      "area": "ac_terr",
+      "at": [
+        30,
+        38
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 1,
+      "rules": "both",
+      "do": "往北走过两片困难地形，再试中间的小路。",
+      "expect": "PnP：困难地形半速，极难地形四分之一速，小路上走得正常；经典什么都不会发生。",
+      "button": ""
+    },
+    {
+      "id": "E2",
+      "area": "ac_terr",
+      "at": [
+        30,
+        68
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "往北走过寒冷一到三级，再躲进寒冷三级旁边的遮蔽处。",
+      "expect": "PnP：强韧检定或非致命伤；遮蔽处里不受影响；经典什么都不会发生。",
+      "button": ""
+    },
+    {
+      "id": "E3",
+      "area": "ac_terr",
+      "at": [
+        30,
+        98
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "往北走过炎热一到三级，再躲进炎热三级旁边的遮蔽处。",
+      "expect": "PnP：强韧检定或非致命伤；金属甲更糟；遮蔽处里不受影响。",
+      "button": ""
+    },
+    {
+      "id": "E4",
+      "area": "ac_terr",
+      "at": [
+        30,
+        128
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "走进沙暴，再躲进旁边的遮蔽处。",
+      "expect": "PnP：每轮非致命伤，时间久了会呛；遮蔽处里不受影响。",
+      "button": ""
+    },
+    {
+      "id": "L1",
+      "area": "ac_low",
+      "at": [
+        30,
+        14
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 5,
+      "rules": "both",
+      "do": "用有飞行的种族飞起来，在室内飞；再用蛛行爬天花板；绕过中间的深坑。",
+      "expect": "室内天花板低，飞行有高度限制，蛛行能爬到天花板。",
+      "button": ""
+    },
+    {
+      "id": "N1",
+      "area": "ac_dark",
+      "at": [
+        30,
+        6
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_N_60",
+        "TG_N_90",
+        "TG_N_120"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "站在这里看 60、90、120 尺的靶子，再叫隐形对手。",
+      "expect": "有黑暗视觉的种族看得比普通人远；隐形对手要靠盲感或听觉。",
       "button": ""
     }
   ],

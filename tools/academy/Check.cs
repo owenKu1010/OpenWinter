@@ -380,7 +380,7 @@ static class Check
         }
         // Kits stack and weigh: each is counted, and carried, on its own.
         void Empty() { foreach (var item in Pc().Inventory.ToList()) server.World.Destroy(item); Sim(1); }
-        foreach (var kit in new[] { "战士", "神术", "奥术", "潜行", "异种武器", "超魔试验" })
+        foreach (var kit in new[] { "战士", "神术", "奥术", "潜行", "异种武器", "超魔试验", "制作试验" })
         {
             Empty();
             var had = new HashSet<Item>();
@@ -390,7 +390,8 @@ static class Check
             Choose("NPC_H_KITS", kit);
             Choose("NPC_H_KITS", "够了");
             var got = Pc().Inventory.Where(o => !had.Contains(o)).Select(o => o.Name.Resolve(rm.Talk)).ToList();
-            var lacking = promised.TrimEnd('。')[(promised.IndexOf('：') + 1)..].Split('、', '与').Select(x => x.Replace("卷轴", "")).Where(x => !got.Contains(x)).ToList();
+            var lacking = promised.TrimEnd('。')[(promised.IndexOf('：') + 1)..].Split('、', '与').Select(x => x.Replace("卷轴", "")).Where(x => !got.Contains(x) && !got.Contains(x + "卷轴")).ToList();
+            if (kit == "制作试验") Ok(new[] { 944, 945, 946 }.All(f => Pc().Feats.Contains(f)), "the crafting kit gives the three crafting feats");
             Ok(got.Count > 0 && lacking.Count == 0, $"kit {kit}: {string.Join(", ", got)}" + (lacking.Count > 0 ? "; promised but not given: " + string.Join(", ", lacking) : ""));
         }
         Ok(!log.Any(l => l.Contains("no such item")), "every kit item exists");
@@ -477,12 +478,13 @@ static class Check
         }
         void Whole() => Pc().CurrentHitPoints = CreatureRules.MaxHitPoints(server.World, Pc());
         var tests = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(mod, ".tests.json"))).RootElement;
-        void Walks()
+        void Walks(Func<string, bool>? only = null)
         {
             foreach (var t in tests.EnumerateArray().Where(t => t.GetProperty("area").GetString() == Pc().Area?.ResRef))
             {
                 var id = t.GetProperty("id").GetString()!;
-                Go("WP_" + id, 40);
+                if (only != null && !only(id)) { Ok(At("WP_" + id).X > 0, $"test {id}: its point is there"); continue; }
+                Go("WP_" + id, 400);
                 Ok(Away("WP_" + id) < 1, $"test {id}: walks there ({Away("WP_" + id):0.0} m away)");
                 foreach (var name in t.GetProperty("targets").EnumerateArray().Select(x => x.GetString()!).Where(x => !x.StartsWith("FO_")))
                     Ok(server.World.ByTag(name).OfType<Creature>().Any(c => c.Area == Pc().Area), $"test {id}: {name}");
@@ -606,6 +608,7 @@ static class Check
         {
             Go("WP_N_START", 15);
             Ok(Pc().Area?.ResRef == "ac_dark" && Away("WP_N_START") < 2, "the dark room: the player stands at its start");
+            Walks();
             foreach (var ft in new[] { "60", "90", "120" }) Ok(server.World.ByTag("TG_N_" + ft).Count > 0 && server.World.ByTag("SG_N_" + ft).Count > 0, ft + " feet: a mark and a target");
             Desk("NPC_N_DESK", "叫出隐形");
             Sim(1);
@@ -621,9 +624,26 @@ static class Check
         {
             Go("WP_M_START", 15);
             Ok(Pc().Area?.ResRef == "ac_move" && Away("WP_M_START") < 2, "the mobility ground: the player stands at its start");
+            Walks();
             Ok(server.World.ByTag("TG_M_DUMMY").Count > 0 && server.World.ByTag("SG_M_10").Count > 0 && server.World.ByTag("SG_M_30").Count > 0, "a runway with two marks and a target");
             Ok(Enumerable.Range(1, 4).All(n => server.World.ByTag("PL_M_C" + n).Count > 0), "four pieces of cover lie at the north end");
             Ok(server.World.ByTag("WP_M_FAR").Count > 0 && server.World.ByTag("WP_M_COVER").Count > 0, "the far bank and the cover field have their points");
+            Desk("NPC_M_DESK", "飞行能力");
+            Desk("NPC_M_DESK", "起飞");
+            Sim(8);
+            Ok(classic ? Pc().FlightAltitude == 0 : Pc().FlightAltitude > 0, classic ? "classic rules: the player stays on the ground" : $"PnP rules: the player flies ({Pc().FlightAltitude:0.0} m up)");
+            Sim(8);
+            Ok(classic || Pc().FlightAltitude > 0, "and stays up for a few rounds");
+            Desk("NPC_M_DESK", "降落");
+            Sim(8);
+            Ok(Pc().FlightAltitude == 0, "and comes down again");
+            Desk("NPC_M_DESK", "掘地能力");
+            Sim(5);
+            Ok(OpenWinter.Game.Rules.CreatureRules.IsBurrowing(Pc()), "the player digs in (both rule sets)");
+            Desk("NPC_M_DESK", "浮出");
+            Sim(5);
+            Ok(!OpenWinter.Game.Rules.CreatureRules.IsBurrowing(Pc()), "and comes up again");
+            Desk("NPC_M_DESK", "收回");
             Desk("NPC_M_DESK", "回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the mobility ground's desk leads back to the hall");
@@ -633,10 +653,27 @@ static class Check
         {
             Go("WP_L_START", 15);
             Ok(Pc().Area?.ResRef == "ac_low" && Away("WP_L_START") < 2, "the low room: the player stands at its start");
+            Walks();
             Ok(Pc().Area!.IsInterior && Pc().Area!.IsUnderground, "it is indoors and underground, so it has a ceiling");
             Desk("NPC_L_DESK", "回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the low room's desk leads back to the hall");
+        }
+
+        Portal("地形场", "ac_terr");
+        {
+            Go("WP_E_START", 15);
+            Ok(Pc().Area?.ResRef == "ac_terr" && Away("WP_E_START") < 2, "the terrain ground: the player stands at its start");
+            Walks(id => id is "E1" or "E2"); // the far ones are extreme cold, heat and dust: they put the walker down
+            int Mark(string tag, string local) => server.World.ByTag(tag).OfType<Trigger>().Select(t => t.Locals.Ints.GetValueOrDefault(local)).FirstOrDefault();
+            Ok(Mark("TR_E_D1", "OW_DIFFICULT") == 1 && Mark("TR_E_D2", "OW_DIFFICULT") == 2 && Mark("TR_E_PATH", "OW_DIFFICULT") == -1, "difficult land, very difficult land and a path through it");
+            Ok(Mark("TR_E_C1", "OW_COLD") == 1 && Mark("TR_E_C2", "OW_COLD") == 2 && Mark("TR_E_C3", "OW_COLD") == 3 && Mark("TR_E_CS", "OW_COLD") == -1, "cold of three degrees and a shelter");
+            Ok(Mark("TR_E_H1", "OW_HEAT") == 1 && Mark("TR_E_H2", "OW_HEAT") == 2 && Mark("TR_E_H3", "OW_HEAT") == 3 && Mark("TR_E_HS", "OW_HEAT") == -1, "heat of three degrees and a shelter");
+            Ok(Mark("TR_E_DU", "OW_DUST") == 1 && Mark("TR_E_DS", "OW_DUST") == -1, "a dust storm and a shelter");
+            Go("WP_E_START", 400);
+            Desk("NPC_E_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the terrain ground's desk leads back to the hall");
         }
 
         Portal("专题厅", "ac_study");
