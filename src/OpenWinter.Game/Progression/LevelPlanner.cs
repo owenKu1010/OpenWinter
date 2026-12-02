@@ -369,7 +369,10 @@ public static partial class ProgressionRules
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
         // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
-        if (player && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
+        // (A dragon's Hit Dice that bring an age teach its sorcerer through the innate-caster path below instead.)
+        bool innateDragon = cls == ForkExtraCasterLevels.DragonRow && ForkExtraCasterLevels.DragonClass(w, s) is var dragonCls && dragonCls != cls
+            && CreatureRules.ClassLevel(s, dragonCls) > 0 && HasKnownTable(w, dragonCls) && ForkExtraCasterLevels.For(w, s, dragonCls) > 0;
+        if (player && !innateDragon && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
         if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0) plan.Errors.Add(new("spell-swap", "No known spell can be exchanged at this level."));
         // The class that learns: the one levelling, or the one this level raises by choice (3.5: the raised class
         // gains spells known as if it had gained the level). A spellbook isn't added to that way.
