@@ -122,6 +122,19 @@
 | `OpenWinter.MarkCondition` | 效果、状态名、难度、豁免种类 | 1，然后是标好的效果（每个连结的效果都标上这个状态；见“着迷与不适”）。ow_inc 的 `OW_EffectSickened`、`OW_EffectFascinated` 用它 |
 | `OpenWinter.HasCondition` | 生物、状态名 | 1＝有，2＝没有 |
 | `OpenWinter.EndCondition` | 生物、状态名、谁解除的 | 1＝有拿掉，2＝本来没有。盟友用标准动作把着迷的人摇醒就用这个 |
+| `OpenWinter.ShapeAreaOfEffect` | 效果、形状（1 圆、2 长方形、3 一组方格）、尺寸、宽、方格 | 1，然后是标好尺寸的效果；2＝尺寸不对（见“自订大小的区域效果”）。ow_inc 的 `OW_ShapeAreaOfEffect` |
+| `OpenWinter.HideAreaOfEffect` | 效果、搜索难度 | 1，然后是标好的效果；2＝难度不对（见“隐藏的区域效果”）。ow_inc 的 `OW_HideAreaOfEffect` |
+| `OpenWinter.AreaOfEffectKnown` | 区域效果物件、生物 | 1＝它那一方知道这个区域（没隐藏的也是 1），2＝不知道 |
+| `OpenWinter.RevealAreaOfEffect` | 区域效果物件、生物 | 1＝本来不知道，现在它、它的玩家与玩家的随从都知道了，玩家看得到；2＝本来就知道 |
+| `OpenWinter.ShieldAreaOfEffect` | 效果、共用吸收量 | 1，然后是标好的效果；2＝吸收量不对（见“共用吸收罩”）。ow_inc 的 `OW_ShieldAreaOfEffect` |
+| `OpenWinter.AreaOfEffectAbsorbLeft` | 区域效果物件 | 共用吸收量还剩多少（0＝用完或不是吸收罩）。ow_inc 的 `OW_AreaOfEffectAbsorbLeft` |
+| `OpenWinter.CanSpeakWith` | 说话者、对象 | 1＝能交谈（任一方的 OW_SPEAK_KIND 合对方，或一方是另一方的随从），2＝不能。ow_inc 的 `OW_CanSpeakWith`（见“魔宠的联结”） |
+| `OpenWinter.AbilityDcBonus` | 生物、特殊能力名 | fork_abilityfocus 的专长与 OW_ABILITY_DC_能力名 加在该能力豁免 DC 上的值。ow_inc 的 `OW_AbilityDcBonus`（见“底栖魔鱼”） |
+| `OpenWinter.AbolethSlime` | 目标、来源、DC、快速 | 1＝染上变形黏液，0＝豁免成功，-1＝无效（经典规则、已染上）。ow_inc 的 `OW_AbolethSlime` |
+| `OpenWinter.CureAbolethSlime` | 生物、完全 | 1＝治好，2＝没治好。ow_inc 的 `OW_CureAbolethSlime` |
+| `OpenWinter.AbolethSlimeStage` | 生物 | 0＝没有，1＝转变中，2＝已转变。ow_inc 的 `OW_AbolethSlimeStage` |
+| `OpenWinter.CraftCostPercent` | 生物、制造种类 | 制造该种类要付平常金币与经验的百分之几（100＝照常）。ow_inc 的 `OW_CraftCostPercent` |
+| `OpenWinter.AbolethGlyphCost` | 制造者、施法者等级、法术环级、要经验 | 制造底栖魔鱼符印的金币（基价一半）或经验（基价 1/25），乘上制造者的百分比。ow_inc 的 `OW_AbolethGlyphCost` |
 | `OpenWinter.QueueCastTarget` | 施法者、目标（无效物件＝清掉） | 无。给它下一次施法多指定一个目标（见“多目标施法”） |
 | `OpenWinter.CastTargetCount` | 施法号 | 施法者在第一个目标之外挑了几个；−1＝没给清单（照旧由脚本挑） |
 | `OpenWinter.CastTarget` | 施法号、第几个（从 0 起）、彼此距离上限（尺，0＝不限） | 这一道射线或次要目标打谁：挑的那个；清单不够、那个不在或死了、离第一个目标超过上限＝第一个目标；没给清单＝无效物件 |
@@ -273,6 +286,55 @@ PHB 3.5 词汇表的着迷（fascinated）与不适（sickened），用游戏原
 - 法术、施法者等级、创造者照法术脚本的效果；整个连结一起拿掉。免疫目眩（心灵效果）就免疫着迷。
 - 经典规则：只有游戏原有效果（目眩、各项减值），引擎不另外结束着迷、属性检定不另扣。旧引擎上 OW_MarkCondition 原样传回效果。
 - 其他状态也可以用 OW_MarkCondition 自己组、OW_HasCondition 查，但引擎只认 FASCINATED、SICKENED 的规则。
+
+### 自订大小的区域效果（ShapeAreaOfEffect）
+
+vfx_persistent.2da 的区域效果大小形状固定；PHB 3.5 各法术的“区域”照原书尺寸时，脚本先把 EffectAreaOfEffect 交给 OW_ShapeAreaOfEffect 再施加：
+
+- 单位是米（原书的尺用 FeetToMeters）。圆：尺寸＝半径。长方形：尺寸＝面向方向的长、宽＝横向的宽。一组方格：尺寸＝方格边长，方格写成 `x,y;x,y`，以方格为单位从中心算起，x 沿面向、y 横向（尖石术 3 级：`0,0;1,0;2,0` 或任意排法，每格 20 尺）。
+- 圆照原本以立体距离算；长方形与方格只看平面。方格区域的半径（GetAoEObjectRadius 以外，按距离检查的地方）取能盖住所有方格的圆。
+- 尺寸记在效果的第 4 个字符串（OW_SHAPE），建立区域物件时才套用；扩大法术照样再放大两倍。
+- 画面仍是该列原本的视觉效果（客户端把方格区域画成盖住它的圆）。
+- 经典规则：照旧用表上的固定区域。旧引擎或尺寸为 0：效果原样传回。
+
+### 隐藏的区域效果（HideAreaOfEffect）
+
+PHB 3.5 尖石术之类：地面看不出来，要搜索才发现。脚本先把 EffectAreaOfEffect 交给 OW_HideAreaOfEffect(效果, 难度) 再施加（可以跟 OW_ShapeAreaOfEffect 一起用，先后都行）：
+
+- 施法者与施法者的队伍一开始就知道；其他玩家一方（玩家、随从、玩家队伍）照引擎的陷阱搜索找：每轮一次，范围内（不在侦测模式 5 米、侦测模式 6 米，量到区域边缘），不在侦测模式且没有敏锐感官时技能减半，难度超过 MAX_NON_ROGUE_DETECT_LEVEL 只有游荡者找得到。
+- 找到前客户端不会收到这个区域（建立、移动、移除都不发）；找到时玩家与随从一起知道，玩家收到区域画面与一行“发现了一处隐藏的魔法区域。”。
+- 区域照样对里面的人起作用（进入、心跳、离开脚本照跑）。
+- 侦测魔法等法术要直接让人看见：OW_RevealAreaOfEffect。查：OW_AreaOfEffectKnown。
+- 难度记在效果的第 4 个字符串（OW_HIDE，跟 OW_SHAPE 用 ~ 隔开）。放在地点上的随区域存档，读档后放回；谁已经找到不存，施法者一方以外的人要再找一次。
+- 经典规则：照旧看得到。旧引擎或难度 0：效果原样传回。
+
+### 共用吸收罩（ShieldAreaOfEffect）
+
+《龙族大全》p.97 神圣守望者“区域神圣盾牌”之类：罩里的人共用一个吸收量，只挡从外面来的伤害。脚本先把 EffectAreaOfEffect 交给 OW_ShieldAreaOfEffect(效果, 吸收量) 再施加（可以跟 OW_ShapeAreaOfEffect、OW_HideAreaOfEffect 一起用）：
+
+- 用 ApplyEffectAtLocation 放在某处就不动；用 ApplyEffectToObject 放在自愿的生物或物件上就跟着走。
+- 罩里的目标受到伤害时，伤害来源站在罩外才算：先过目标自己的免疫、抗性、伤害减免，剩下的从共用吸收量扣，扣到 0 为止，多的照常伤害。来源在罩里、或没有来源（无效物件），不吸收。罩里的人往外打不受影响。
+- 吸收量用完或时间到，区域就结束（挂在生物上的效果一起移除）。查剩多少：OW_AreaOfEffectAbsorbLeft。
+- 吸收量记在效果的第 4 个字符串（OW_ABSORB，跟其他标记用 ~ 隔开）；挂在物件上的会随着扣减更新效果上的数字，存档读回时接着剩下的算。放在地点上的区域随区域存档（区域效果清单里带着它自己的效果与剩下的吸收量），读档后在原地、照剩下的时间与吸收量放回。
+- 经典规则：照同一套。旧引擎或吸收量 0：效果原样传回。
+
+### 魔宠的联结（情感联结、与主人交谈、与同类交谈）
+
+PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司的动物伙伴也用。资料端在得到能力时设局部整数（PnP 规则才有作用）：
+
+- OW_EMPATHIC_LINK＝1（主人身上）：随从（魔宠、动物伙伴等 Master 是主人的生物）血量跌破一半（或死亡）、被魅惑、被支配、恐惧、离开主人所在区域或超过 1 里时，引擎每秒检查一次，新发生的那一项发 NWNX 事件 OW_ON_EMPATHIC_LINK（对象是随从；MASTER＝主人，REASON＝HURT／CHARMED／DOMINATED／FRIGHTENED／FAR），没有订阅者跳过就给主人一行提示。同一项持续中不重复，恢复后再发生才再发。
+- OW_SPEAK_MASTER＝1（随从身上）：它说话（脚本的 SpeakString 等，或玩家附身魔宠打字的交谈、耳语、喊叫）时，主人与 DM 看到原文，其他玩家看到“（动物的叫声）”；非玩家的旁听者（对话、聆听脚本）也一样只收到叫声。能跟它的同类交谈的（OW_SPEAK_KIND 对得上）听得懂原文。
+- OW_SPEAK_KIND（任何生物）：能跟谁交谈，写 RACIAL_TYPE_* 或 OW_SPEAK_KIND_APPEARANCE（1000）＋外观编号。与动物交谈法术可设 RACIAL_TYPE_ANIMAL。对话、交涉脚本用 OW_CanSpeakWith(说话者, 对象) 判定。
+- 经典规则：原版没有这些能力；情感联结与与主人交谈不起作用，OW_CanSpeakWith 只看局部变量（资料端不设就是没有）。
+
+### 底栖魔鱼（能力专攻、变形黏液、符印制造花费）
+
+接口 155（怪物图鉴 3.5 第 8–9、303 页；《黑暗之王》第 22–23 页；异怪之书底栖魔鱼专家）。任何生物都能用，靠数据或脚本给。
+
+- 能力专攻：fork_abilityfocus（Feat Ability Bonus）列出哪个专长给哪个特殊能力（ENSLAVE、SLIME 等，名字自定）加几点 DC；生物身上的 OW_ABILITY_DC_能力名 再加。快速变形黏液也是一行（SLIME＋2）。脚本算 DC 时加上 OW_AbilityDcBonus。
+- 变形黏液（只在 PnP）：OW_AbolethSlime(目标, 来源, DC, 快速) 让目标做强韧豁免（DC 自动加上来源的 SLIME 加值），失败就在 1d4+1 分钟（快速变形黏液：1d4+1 轮）后完成转变。转变后天生护甲 −1（不低于 0）；离水（没在游泳，生物或区域也没有 OW_SLIME_MOIST＝1）每 10 分钟受 1d12 伤害。转变完成前施放移除疾病可治好，之后只有医疗术、群体医疗术能治（引擎在法术落地时自己处理）；脚本也可用 OW_CureAbolethSlime。状态存在生物的变量 OW_ABOLETH_SLIME（1 转变中、2 已转变）、OW_ABOLETH_SLIME_LEFT（剩余秒数），随角色存档。NWNX 事件 OW_ON_ABOLETH_SLIME（生物身上；STAGE＝AFFLICTED／TRANSFORMED／DRY／CURED，BY）；跳过 DRY 就不扣血。
+- 制造花费：fork_craftcost（Feat Kind Percent）列出哪个专长让哪类制造的金币与经验变成百分之几（精通符印：ABOLETH_GLYPH 75）；生物身上的 OW_CRAFT_COST_种类（百分比）再乘上。底栖魔鱼符印基价＝施法者等级×法术环级×1000 金币（0 环算一半），制造花一半金币、1/25 经验：OW_AbolethGlyphCost。
+- 经典规则：没有底栖魔鱼，变形黏液不生效；两张表与价格照样回答。两张表引擎不附，专长行由加专长的线填。
 
 ### 多目标施法（CastTarget）
 
@@ -608,6 +670,27 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `OW_ON_SENSE_SPELL` | NWNX 事件（无 BEFORE／AFTER），对象＝感知到的生物：CASTER、SPELL_ID（−1 跳跃）。不能跳过 |
 | `OW_COND` | 效果的第 4 个字符串：`OW_COND:状态名\|难度\|豁免`，引擎标的状态（着迷、不适）。脚本不要改 |
 | `OW_ON_FASCINATION_END` | NWNX 事件（无 BEFORE／AFTER），对象＝着迷结束的生物：REASON（DAMAGE、ATTACK、SPELL、THREAT、SCRIPT）、BY。不能跳过 |
+| `OW_SHAPE` | 区域效果的第 4 个字符串（跟 `OW_HIDE` 等标记用 `~` 隔开）：`OW_SHAPE:C\|半径`、`OW_SHAPE:R\|长\|宽`、`OW_SHAPE:G\|边长\|方格`（米），OW_ShapeAreaOfEffect 写。脚本不要自己拼 |
+| `OW_HIDE` | 区域效果的第 4 个字符串：`OW_HIDE:搜索难度`（跟 `OW_SHAPE` 等标记用 `~` 隔开），OW_HideAreaOfEffect 写。脚本不要自己拼 |
+| `OW_ABSORB` | 区域效果的第 4 个字符串：`OW_ABSORB:剩下的吸收量`（跟 `OW_SHAPE` 等标记用 `~` 隔开），OW_ShieldAreaOfEffect 写。脚本不要自己拼 |
+| `OW_Effect` | 存档 GIT 区域效果清单（AreaEffectList）里放在地点上的区域：放它的那个效果（引擎写，读档时用来放回） |
+| `OW_AbsorbLeft` | 同上：共用吸收罩剩下的吸收量（引擎写） |
+| `OW_EMPATHIC_LINK` | 主人身上局部整数：1＝有情感联结（见“魔宠的联结”） |
+| `OW_SPEAK_MASTER` | 随从身上局部整数：1＝说话只有主人听得懂 |
+| `OW_SPEAK_KIND` | 生物局部整数：能交谈的种族类型，或 1000＋外观编号 |
+| `OW_SPEAK_KIND_APPEARANCE` | ow_inc 常数 1000：OW_SPEAK_KIND 写外观时加上的数 |
+| `OW_ON_EMPATHIC_LINK` | NWNX 事件（随从身上）：MASTER、REASON（HURT、CHARMED、DOMINATED、FRIGHTENED、FAR）；跳过就不给主人提示 |
+| `OW_ABILITY_DC_` | 生物变量前缀（int）：后接特殊能力名，加在该能力的豁免 DC 上 |
+| `OW_ABOLETH_SLIME` | 生物变量（int）：变形黏液，1＝转变中，2＝已转变（引擎写） |
+| `OW_ABOLETH_SLIME_LEFT` | 生物变量（float）：转变完成或下次离水伤害还剩几秒（引擎写） |
+| `OW_SLIME_MOIST` | 生物或区域变量（int）：1＝保持湿润，已转变者不受离水伤害 |
+| `OW_ON_ABOLETH_SLIME` | NWNX 事件（染上的生物身上）：STAGE（AFFLICTED、TRANSFORMED、DRY、CURED）、BY；跳过 DRY 就不扣血 |
+| `OW_CRAFT_COST_` | 生物变量前缀（int）：后接制造种类，制造花费的百分比 |
+| `OW_ABILITY_SLIME` | ow_inc 常数 "SLIME"：变形黏液的能力名 |
+| `OW_CRAFT_ABOLETH_GLYPH` | ow_inc 常数 "ABOLETH_GLYPH"：底栖魔鱼符印的制造种类 |
+| `OW_SLIME_NONE` | ow_inc 常数 0：没有变形黏液 |
+| `OW_SLIME_TRANSFORMING` | ow_inc 常数 1：转变中 |
+| `OW_SLIME_TRANSFORMED` | ow_inc 常数 2：已转变 |
 | `OW_ON_INTERFERE` | NWNX 事件（无 BEFORE／AFTER），对象＝被干扰的生物：TAG、SOURCE、KIND（1 施法、2 表演）、SPELL_ID、DC。跳过＝这次不干扰 |
 | `OW_CAST_TARGETS` | 施法者，字符串：脚本给下一次施法指定的目标（物件号用 `\|` 隔开），施法开始时引擎取走。用 `QueueCastTarget` 写 |
 | `OW_PRECAST_OFF` | 模块：1＝关掉引擎自己的施法前检查（见“施法前检查”） |
@@ -707,6 +790,8 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 | `fork_spellrange` | Spell Base PerLevel Div Class | 法术自己的射程（尺）：Base＋PerLevel×（等级÷Div）；Class 空＝施法者等级（只在 PnP、子规则「法术射程」开着时读） |
 | `fork_healspells` | Spell | 另外算作治疗法术的法术号（落地时清掉 OW_HEALABLE 效果）；原有的 Cure_*、Heal、Mass_Heal 不必列 |
 | `fork_spellcomp` | Spell Gold XP | 法术的昂贵材料成分（金额，法器不算）与经验成分；打造卷轴、药水、魔杖的价格要加上（C# `SpellTable.ComponentGold`、`ComponentXp`）。没列的法术＝0 |
+| `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
+| `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
 | `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
 | `fork_wildempathy` | Feat Class Bonus | 野性共鸣：Class 的职业等级算进野性共鸣等级（Feat 空＝都算，填了要有该专长），Bonus 加到检定（只在 PnP 读） |

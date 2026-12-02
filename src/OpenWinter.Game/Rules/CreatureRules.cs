@@ -786,6 +786,7 @@ public static partial class CreatureRules
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
         natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
+        natural = ForkAboleth.NaturalArmor(c, natural);
 
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);

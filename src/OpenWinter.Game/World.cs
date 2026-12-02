@@ -554,6 +554,7 @@ public sealed partial class World
                     Movement.Step(this, c, dt);
                     Combat.ForkCompanion.CheckShared(this, c);
                     Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.ForkFamiliarBond.Step(this, c);
                     Rules.CreatureRules.StepBurrow(this, c);
                     Rules.CreatureRules.StepCling(this, c);
                     if (c.Position != before)

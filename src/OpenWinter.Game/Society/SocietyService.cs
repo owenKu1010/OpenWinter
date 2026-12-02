@@ -207,7 +207,10 @@ public sealed class SocietyService : IWorldSystem
     public static void OnSpeech(World world, GameObject speaker, string text, int volume)
     {
         if (speaker.Area == null && volume != VolumePartyChat) return;
-        foreach (var listener in Listeners(world, speaker, volume)) Hear(world, speaker, listener, text);
+        // 接口 176: a familiar speaking with its master; the other listeners hear an animal.
+        var master = Rules.ForkFamiliarBond.MasterOnly(world, speaker);
+        foreach (var listener in Listeners(world, speaker, volume))
+            Hear(world, speaker, listener, master == null || Rules.ForkFamiliarBond.Understands(listener, (Creature)speaker, master) ? text : Rules.ForkFamiliarBond.Noise);
     }
 
     /// <summary>One listening creature hears a line meant for it (its first matching listen pattern runs OnConversation).</summary>

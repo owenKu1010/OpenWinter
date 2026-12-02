@@ -167,6 +167,12 @@ public static class HitPoints
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
             : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+        // 接口 153: a shield the target stands in soaks up damage from outside it.
+        if (target.Area?.Objects.Any(o => o is AreaOfEffect { AbsorbLeft: > 0 }) == true)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            ForkAreaShields.Absorb(world, target, damager, dealt);
+        }
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
