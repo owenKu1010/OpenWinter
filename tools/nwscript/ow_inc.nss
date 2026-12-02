@@ -64,6 +64,16 @@ int OW_ProvokeAoO(object oTarget);
 // checks (Conceal Thoughts' +10 Bluff against "sense_motive"). -1 it can't use the skill; 0 on the old engine (use GetSkillRank).
 int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose);
 
+// The ranger's favoured enemy bonus oCreature has against oTarget (weapon damage; by the 3.5 book each enemy has its
+// own, and Bluff, Listen, Sense Motive, Spot and Survival get it too; classic rules: 1 + ranger level / 5). 0 when
+// oTarget is no favoured enemy, and on the old engine.
+int OW_FavoredEnemyBonus(object oCreature, object oTarget);
+
+// oCreature's rank in nSkill with what counts only against oTarget (favoured enemy, race against race, effects kept to
+// one creature), as an opposed check against it should use; nothing one-time is used up. -1 it can't use the skill; 0
+// on the old engine (use GetSkillRank).
+int OW_SkillRankVersus(object oCreature, int nSkill, object oTarget);
+
 // Buries oCreature under nPounds of snow (nKind 0) or rubble (1): it can't move, takes 1d6 nonlethal damage a minute and,
 // once unconscious, makes a DC 15 Constitution check each minute or takes 1d6; awake, it tries a DC 25 Strength check each
 // minute to get out. The pounds left are on its local int OW_BURIED_LEFT. Classic rules: knocked down a round, slowed a minute.
@@ -658,6 +668,23 @@ int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose)
     NWNXPushInt(nSkill);
     NWNXPushString(sPurpose);
     NWNXCall("NWNX_OpenWinter", "SkillRankFor");
+    return NWNXPopInt();
+}
+
+int OW_FavoredEnemyBonus(object oCreature, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "FavoredEnemyBonus");
+    return NWNXPopInt();
+}
+
+int OW_SkillRankVersus(object oCreature, int nSkill, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSkill);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "SkillRankVersus");
     return NWNXPopInt();
 }
 
