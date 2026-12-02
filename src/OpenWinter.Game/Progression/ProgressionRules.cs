@@ -145,6 +145,22 @@ public static partial class ProgressionRules
                     // Hunter of the Dead: drained by an undead once; NPCs aren't asked
                     if (c.IsPC && !Combat.HunterOfTheDeadRules.Scarred(w, c)) errors.Add(new("prereq", NeedsScar));
                     break;
+                case "BLADEDUEL":
+                    if (c.IsPC && !Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Duel)) errors.Add(new("prereq", NeedsDuel));
+                    break;
+                case "ILLITHIDSLAIN":
+                    if (c.IsPC && !Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Illithid)) errors.Add(new("prereq", NeedsIllithid));
+                    break;
+                case "UNDERGROUND":
+                    if (c.IsPC && !Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Ordeal)) errors.Add(new("prereq", NeedsOrdeal));
+                    break;
+                // psionics of the fork's own, which the classic rules don't have
+                case "PSIPOINT":
+                    if (Combat.ForkClassRules.Pnp(w) && ForkPsionics.MaxPoints(w, c) < 1) errors.Add(new("prereq", NeedsPsiPoint));
+                    break;
+                case "PSILEVEL":
+                    if (Combat.ForkClassRules.Pnp(w) && !c.Classes.Any(k => ForkPsionics.MaxPowerLevel(w, c, k.Class) >= i1)) errors.Add(new("prereq", NeedsPowers(i1)));
+                    break;
                 case "LANGPICK":
                     if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
                         errors.Add(new("prereq", NeedsLanguages(w, i1, i2)));

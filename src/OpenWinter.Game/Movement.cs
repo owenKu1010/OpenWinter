@@ -47,7 +47,7 @@ public static class Movement
     public static void Step(World world, Creature c, float dt)
     {
         if (c.Area == null) return;
-        if (Rules.CreatureRules.StepAltitude(c, dt)) world.MarkChanged(c);
+        if (Rules.CreatureRules.StepAltitude(c, dt, world)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
             if (!c.IsDead && c.Commandable && world.Time <= c.DriveExpires && c.Actions.Count == 0)

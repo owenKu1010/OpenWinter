@@ -189,6 +189,8 @@ public static class OccultSlayerRules
     public static bool Cloaks(World w, GameObject caster, SpellCastInfo info)
     {
         if (!IsDivination(w, info.SpellId) || !IsMagic(w, info.SpellId)) return false;
+        if (w.Get(info.Target) is Creature blind && blind != caster && ForkPsiClassRules.Blind(w, blind)
+            && (SpellTable.Hostile(w, info.SpellId) || caster is not Creature || !w.Factions.IsFriendOf(caster, blind))) return true;
         if (Cloaked(w, w.Get(info.Target)) is not { } c || c == caster) return false;
         if (!SpellTable.Hostile(w, info.SpellId) && caster is Creature && w.Factions.IsFriendOf(caster, c)) return false;
         return w.System<CombatSystem>().Dice.Roll(20) + Math.Max(1, info.CasterLevel) < 11 + DervishRules.Level(w, c, FeatCloak);
@@ -199,7 +201,7 @@ public static class OccultSlayerRules
     /// spell aimed at the slayer, which <see cref="Cloaks"/> has already judged.
     /// </summary>
     public static bool SeemsUndetectable(World w, GameObject? asking, GameObject o, int spell) =>
-        spell == SpellNondetection && asking != null && asking != o && o is Creature && Cloaked(w, o) != null
+        spell == SpellNondetection && asking != null && asking != o && o is Creature seen && (ForkPsiClassRules.Blind(w, seen) || Cloaked(w, o) != null)
         && !(asking.LastSpell is { } cast && cast.Target == o.Id && IsDivination(w, cast.SpellId));
 
     // ------------------------------------------------------------------ for the scripts

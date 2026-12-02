@@ -96,7 +96,7 @@ public sealed partial class SkillSystem : IWorldSystem
         int rank = Bonus(c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill) + ForkRaceFeats.SkillVersus(_world, c, versus, skill);
         if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck);
         if (feedback) rank += _world.System<CombatSystem>().SkillAidBonus(c, skill);
-        int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && DervishRules.TakesTen(_world, c, skill) ? 10 : Dice(20);
+        int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && (DervishRules.TakesTen(_world, c, skill) || ForkRogueClassRules.TakesTen(_world, c, skill)) ? 10 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);
         // Only checks against a number: an opposed roll has none yet.

@@ -77,6 +77,7 @@ public static partial class CreatureRules
         bool couldLevel = CanLevelUp(w, c);
         int before = c.Experience;
         c.Experience = xp;
+        Combat.ForkDeeds.Gained(w, c, before, xp);
         int allowed = LevelForXP(w, xp);
         bool lost = false;
         while (c.TotalLevel > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;

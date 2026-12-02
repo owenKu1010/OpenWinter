@@ -9,6 +9,15 @@ public sealed partial class Creature
     /// <summary>When another creature last hurt this one in melee, and who (Opportunistic Strike).</summary>
     public double LastMeleeHitAt = double.NegativeInfinity;
     public uint LastMeleeHitBy = InvalidId;
+    /// <summary>When anyone other than <see cref="LastMeleeHitBy"/> last did.</summary>
+    public double OtherMeleeHitAt = double.NegativeInfinity;
+
+    /// <summary>Another creature hurt this one in melee.</summary>
+    public void HurtInMelee(uint by, double at)
+    {
+        if (by != LastMeleeHitBy) OtherMeleeHitAt = LastMeleeHitAt;
+        LastMeleeHitAt = at; LastMeleeHitBy = by;
+    }
 
     /// <summary>
     /// How high above the ground the creature now is (m). Flight is the creature local <c>OW_FLY</c> (decimetres; 0 = on the

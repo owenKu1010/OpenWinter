@@ -2614,6 +2614,14 @@ Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.	需要曾只用匕首、库克力弯刀或拳刃，单独打败一名旗鼓相当的对手。
+Requires having slain an illithid, alone or in a party of no more than six.	需要曾杀死一只灵吸怪（独自，或在不超过六人的队伍里）。
+Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.	需要曾独自在地下探索、一周内赚到半级所需的经验，或一整年不见阳光。
+Requires a power point reserve of at least 1.	需要至少 1 点灵能点。
+Requires the ability to manifest level {level} powers.	需要能够显现 {level} 级异能。
+You sense an illithid within 60 feet.	你感应到 60 尺内有灵吸怪。
+You no longer sense an illithid.	你不再感应到灵吸怪。
+Stand Tough	屹立不倒
 Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
 Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
 Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。

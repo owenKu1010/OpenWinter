@@ -50,6 +50,7 @@ public sealed partial class CombatSystem
                 WorldObjects.VoiceService.Play(_world, att, 11 + (voice - 1) % 3, caption: false);
         }
 
+        a.Modifier += ForkPsiClassRules.Unsteady(_world, att);
         o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
         o.ArmorClass = Rules.ArmorClass(a);
         if (IsCoupDeGraceTarget(t))
@@ -180,18 +181,20 @@ public sealed partial class CombatSystem
         {
             if (o.Damage != null)
             {
-                if (tc != null) DefensiveRoll(o, tc);
+                if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 ApplyHardness(t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
                 if (o.Damage.Defended && o.Damage.Met is { } met)
                     HitPoints.Defend(_world, t, att.Id, met.ByType, met.Power, ignoreReductions: false, a.Ranged, met.Unresisted, o.Breakdown, consume: true);
+                ForkDeeds.Blow(a);
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
                     unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended);
+                ForkDeeds.Blow(null);
                 o.Killed = HitPoints.IsDead(t);
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
-                if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) { tc.LastMeleeHitAt = _world.Time; tc.LastMeleeHitBy = att.Id; }
+                if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) tc.HurtInMelee(att.Id, _world.Time);
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
                 if (a.CreatureWeapon && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.TryGrab(_world, att, tc, a.Dice, a.Weapon);
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
@@ -307,8 +310,10 @@ public sealed partial class CombatSystem
     {
         var d = o.Damage!;
         if (o.Context.TargetDeniedDex || d.Total < HitPoints.Current(t) + CreatureRules.TemporaryHitPoints(t)) return;
-        if (!CreatureRules.HasFeat(_world, t, CombatK.FeatDefensiveRoll)) return;
-        CreatureRules.AdjustFeatUses(_world, t, CombatK.FeatDefensiveRoll, -1);
+        // The Thief-Acrobat's rolls (a fork addition) are a pool of their own, as another class's are.
+        int feat = CreatureRules.HasFeat(_world, t, ForkRogueClassRules.FeatRoll) ? ForkRogueClassRules.FeatRoll : CombatK.FeatDefensiveRoll;
+        if (!CreatureRules.HasFeat(_world, t, feat)) return;
+        CreatureRules.AdjustFeatUses(_world, t, feat, -1);
         if (SavingThrow(t, NwRules.SaveReflex, d.Total, NwRules.SaveTypeAll, o.Context.Attacker) == 0) return;
         foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] /= 2;
         foreach (var k in d.Unresisted.Keys.ToList()) d.Unresisted[k] /= 2;
@@ -502,7 +507,10 @@ public sealed partial class CombatSystem
     {
         var a = o.Context;
         if (o.Killed || a.Target is not Creature tc || !ForkClassRules.BreachesResistance(_world, a.Attacker, a.Ranged, a.Distance)) return;
-        var e = MakeEffect("SPELL_RESISTANCE_DECREASE", a.Attacker, 1);
+        // One effect that grows: everything comes back at once, twelve hours after the last hit.
+        int worn = tc.Effects.Where(x => x.Tag == "ZH_BreachPR").Sum(x => x.Ints[0]);
+        _world.System<EffectSystem>().RemoveWhere(tc, x => x.Tag == "ZH_BreachPR");
+        var e = MakeEffect("SPELL_RESISTANCE_DECREASE", a.Attacker, worn + 1);
         e.Tag = "ZH_BreachPR";
         ApplyEffect(e, tc, 12 * _world.Clock.HourMs / 1000f);
     }

@@ -81,8 +81,10 @@ public sealed partial class CombatSystem
         SpendRound(c);
         BeginHostility(c, target);
         var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
-        a.Modifier += 2;
-        Resolve(a, 1f);
+        a.Modifier += 2 - ForkPsiClassRules.SidestepBonus(_world, a);
+        // A charge that misses one who sidesteps it lays the charger open.
+        if (!Resolve(a, 1f).Hit && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
+            && Threatens(target, c)) AttackOfOpportunity(target, c);
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>
