@@ -7,6 +7,7 @@ using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
+using OpenWinter.Game.WorldObjects;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -456,6 +457,86 @@ public class ForkHazardTests
         if (minutes > 0) Assert.Equal((0, hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
         weather.Pass(pc, 1);
         Assert.Equal((minutes > 0 ? 1 : 0, minutes > 0 && cold >= 3 ? hp - 1 : hp), (Nonlethal.Of(pc), HitPoints.Current(pc)));
+    }
+
+    [DataFact]
+    public void HypothermiaWorsensWithEachFailedSaveAndHealMakesItBetter()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var locals = pc.Area!.Locals.Ints;
+        locals["OW_COLD"] = 1;
+        bool Paralyzed() => pc.Effects.Any(e => e.Tag == ForkWeatherSystem.NumbTag);
+        (int, int, bool)[] stages = [(1, ForkFatigue.Fatigued, false), (2, ForkFatigue.Exhausted, false), (3, ForkFatigue.Exhausted, true), (3, ForkFatigue.Exhausted, true)];
+        foreach (var stage in stages)
+        {
+            weather.Pass(pc, weather.Seconds(60));
+            Assert.Equal(stage, (ForkWeatherSystem.Hypothermia(pc), ForkFatigue.Level(w, pc), Paralyzed()));
+        }
+        Assert.Equal(1, pc.Effects.Count(e => e.Tag == ForkWeatherSystem.NumbTag));
+        Assert.Equal(18, weather.HypothermiaDc(pc));
+        locals["OW_FIRE"] = 1;
+        Assert.Equal(13, weather.HypothermiaDc(pc));
+        weather.Treat(pc, 12);
+        Assert.Equal(3, ForkWeatherSystem.Hypothermia(pc));
+        // An ordinary Heal check does it, though the patient has all its hit points.
+        pc.CurrentHitPoints = HitPoints.Maximum(pc);
+        pc.Skills[SkillIds.Heal] = 100;
+        Assert.True(w.System<SkillSystem>().Heal(pc, pc, null));
+        Assert.Equal((2, false, ForkFatigue.Exhausted), (ForkWeatherSystem.Hypothermia(pc), Paralyzed(), ForkFatigue.Level(w, pc)));
+        weather.Treat(pc, 13);
+        weather.Treat(pc, 13);
+        Assert.Equal((0, 0, 0), (ForkWeatherSystem.Hypothermia(pc), weather.HypothermiaDc(pc), ForkFatigue.Level(w, pc)));
+    }
+
+    [DataFact]
+    public void HypothermiaGoesWithTheDamageAndUnderClassicRules()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var locals = pc.Area!.Locals.Ints;
+        void Freeze()
+        {
+            locals["OW_COLD"] = 1;
+            for (int i = 0; i < 3; i++) weather.Pass(pc, weather.Seconds(60));
+            Assert.Equal(3, ForkWeatherSystem.Hypothermia(pc));
+            locals["OW_COLD"] = 0;
+        }
+        Freeze();
+        Nonlethal.Clear(w, pc);
+        weather.Pass(pc, 1);
+        Assert.Equal((0, 0), (ForkWeatherSystem.Hypothermia(pc), ForkFatigue.Level(w, pc)));
+        Freeze();
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        weather.Pass(pc, 1);
+        Assert.Equal(0, ForkWeatherSystem.Hypothermia(pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkWeatherSystem.NumbTag);
+    }
+
+    /// <summary>Frostburn: heights, nightfall and strong wind make marked cold worse.</summary>
+    [DataTheory]
+    [InlineData(1, 0, 0, 12, 0, 1)]
+    [InlineData(0, 2, 0, 0, 2, 0)]      // only where cold is marked
+    [InlineData(1, 1, 0, 12, 0, 2)]
+    [InlineData(1, 2, 0, 12, 0, 3)]
+    [InlineData(1, 0, 0, 0, 0, 2)]
+    [InlineData(1, 0, 1, 0, 0, 3)]
+    [InlineData(1, 0, 0, 12, 1, 1)]
+    [InlineData(1, 0, 0, 12, 2, 2)]
+    [InlineData(2, 2, 1, 0, 2, 4)]
+    public void HeightsNightAndWindMakeColdWorse(int cold, int altitude, int dry, int hour, int wind, int expected)
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        area.Are.SetDWord("Flags", 0);
+        area.Are.SetByte("DayNightCycle", 1);
+        (area.Locals.Ints["OW_COLD"], area.Locals.Ints["OW_ALTITUDE"], area.Locals.Ints["OW_DRY"]) = (cold, altitude, dry);
+        w.Clock.Set(hour, 0, 0, 0);
+        AreaSettings.Of(w, area).WindPower = wind;
+        Assert.Equal(expected, weather.Cold(pc));
+        area.Are.SetDWord("Flags", 1);                                  // indoors only the height counts
+        Assert.Equal(cold == 0 ? 0 : Math.Min(4, cold + altitude), weather.Cold(pc));
     }
 
     [DataFact]

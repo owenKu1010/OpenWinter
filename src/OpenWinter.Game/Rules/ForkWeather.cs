@@ -83,11 +83,12 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
             return;
         }
         if (c.Area == null) return;
-        int cold = Mark(c, ColdLocal), heat = Heat(c, out int degrees);
+        int cold = Cold(c), heat = Heat(c, out int degrees);
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
         bool exposed = cold > 0 || heat > 0;
         var (parched, starved) = Needs(c, seconds, heat);
         Settle(c, exposed && !(endures && Math.Max(cold, heat) <= EndureLevel), parched, starved);
+        if (Hurt(c, DamageLocal) == 0) Chill(c, 0);
         if (exposed) Expose(c, cold >= heat, Math.Max(cold, heat), degrees, seconds);
         else if (Hurt(c, DamageLocal) == 0) _exposed.Remove(c.Id);
         if (!c.IsDead) Dust(c, seconds);
@@ -194,7 +195,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (Through(c, cold, sides) == 0) return;
         int dc = BaseDc + x.Checks++;
         if ((cold || !Senseless(c)) && CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, cold ? NwRules.SaveTypeCold : NwRules.SaveTypeFire, null, Dice, SaveBonus(c, cold)) != CreatureRules.SaveFailed) return;
+        bool chilled = cold && Hypothermia(c) > 0;
         Wear(c, cold, Dice(sides));
+        if (chilled && !c.IsDead) Chill(c, Hypothermia(c) + 1);
     }
 
     static bool Senseless(Creature c) => Nonlethal.Of(c) > HitPoints.Current(c);
@@ -212,6 +215,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         SetHurt(c, DamageLocal, Hurt(c, DamageLocal) + amount);
         Nonlethal.Add(_world, c, amount);
         ForkFatigue.SetCause(_world, c, ForkFatigue.Weather, true);
+        if (cold && Hypothermia(c) == 0) Chill(c, 1);
         Tell(c, cold ? "The cold wears you down." : "The heat wears you down.");
     }
 
@@ -310,6 +314,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     void Forget(Creature c)
     {
         Drop(c.Id);
+        Chill(c, 0);
         foreach (var local in new[] { DamageLocal, ThirstDamageLocal, HungerDamageLocal })
             if (c.Locals.Ints.ContainsKey(local)) SetHurt(c, local, 0);
         foreach (var local in new[] { DryLocal, HungerLocal })

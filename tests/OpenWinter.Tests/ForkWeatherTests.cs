@@ -133,7 +133,7 @@ public class ForkWeatherTests
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
         weather.Pass(pc, interval);
         Assert.Equal(2, Nonlethal.Of(pc));
-        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));   // the same cold, not a second fatigue
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, pc));  // a save failed while hypothermic: moderate (Frostburn)
         Nonlethal.Clear(w, pc);
         weather.Pass(pc, 1);
         Assert.Equal(2, Nonlethal.Of(pc));

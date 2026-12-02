@@ -9,7 +9,7 @@ namespace OpenWinter.Game.Rules;
 /// creature exhausts it: -6 and half speed. A rest takes exhaustion down to fatigue and fatigue away.
 ///
 /// Fatigue from heat or cold, thirst and thin air (<see cref="ForkWeatherSystem"/>) is kept apart: it lasts as long as its
-/// cause, not until a rest, and each of the three counts as one step on top of the other kind.
+/// cause, not until a rest, and each of them counts as one step on top of the other kind.
 ///
 /// PRC8's own fatigue effects (tagged PRCFatigue and PRCExhausted; PRC8's fatigue also slows by a quarter) count: they are left
 /// as they are, and only what they lack is added to them.
@@ -22,7 +22,7 @@ public static class ForkFatigue
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
     const string RestLocal = "OW_UNTIL_REST_FATIGUE";
     public const int Fatigued = 1, Exhausted = 2;
-    internal const int Weather = 1, Thirst = 2, Altitude = 4;
+    internal const int Weather = 1, Thirst = 2, Altitude = 4, Hypothermia = 8;
     const int IconFatigue = 8;      // EFFECT_ICON_FATIGUE
 
     /// <summary>0, <see cref="Fatigued"/> or <see cref="Exhausted"/>, whatever it is from; 0 under classic rules.</summary>
@@ -55,7 +55,7 @@ public static class ForkFatigue
     /// <summary>Takes away the fatigue a rest would (not that of the surroundings).</summary>
     public static void Cure(World w, Creature c) => Set(w, c, 0);
 
-    /// <summary>Fatigue from one of the surroundings' causes (<see cref="Weather"/>, <see cref="Thirst"/>, <see cref="Altitude"/>), on or off.</summary>
+    /// <summary>Fatigue from one of the surroundings' causes (<see cref="Weather"/>, <see cref="Thirst"/>, <see cref="Altitude"/>, <see cref="Hypothermia"/>), on or off.</summary>
     internal static void SetCause(World w, Creature c, int cause, bool on)
     {
         int now = c.Locals.Ints.GetValueOrDefault(WeatherLocal);
