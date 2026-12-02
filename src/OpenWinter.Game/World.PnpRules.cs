@@ -15,6 +15,7 @@ public enum PnpRule
     CampaignTime = 17,
     Flight = 24,   // 18-23 are taken on other lines (18 PlaneTraits, ...)
     PlaneTraits = 18,
+    DamageReduction = 25,
 }
 
 public sealed partial class World
