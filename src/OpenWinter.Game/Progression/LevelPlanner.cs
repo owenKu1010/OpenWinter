@@ -350,7 +350,7 @@ public static partial class ProgressionRules
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots + groupSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || !Rules.ForkSystems.Offers(w, "feat", f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && !reserved.Contains(f) && IsBonusFeat(w, cls, f, cc.Level);
                 var asGroups = plan.PickGroups.Where(g => g.Offers(f, cc.Level)).ToList();

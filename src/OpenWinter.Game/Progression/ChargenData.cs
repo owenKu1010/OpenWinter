@@ -84,7 +84,7 @@ public static class ChargenData
                 primary = classes.Get(c, "PrimaryAbil"),
                 // The class's suggested starting scores (classes.2da Str..Cha), STR DEX CON INT WIS CHA.
                 recommended = new[] { "Str", "Dex", "Con", "Int", "Wis", "Cha" }.Select(col => classes.GetInt(c, col, 10)).ToArray(),
-                player = ProgressionRules.IsPlayerClass(w, c),
+                player = ProgressionRules.IsPlayerClass(w, c) && Rules.ForkSystems.Offers(w, "classes", c),
                 prestige = ProgressionRules.IsPrestige(w, c),
                 // 自发施法职业（SpontaneousLearning）：1 = 按表挑，2 = 会全表；swap = PnP 换法术的等级（起始、间隔、最后，0 = 不封顶），没有就是 null。
                 spontaneous = SpontaneousLearning.Handles(w, c) ? (SpontaneousLearning.KnowsAll(w, c) ? 2 : 1) : 0,

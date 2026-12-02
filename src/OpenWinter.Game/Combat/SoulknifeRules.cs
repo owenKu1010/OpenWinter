@@ -268,7 +268,7 @@ public static class SoulknifeRules
     public static bool Feeds(Creature t) => t.Race is not (RaceConstruct or RaceUndead);
 
     /// <summary>Power points the creature has now:the fork's under the tabletop rules, PRC8's under the classic ones.</summary>
-    public static int PowerPoints(World w, Creature c) => ForkClassRules.Pnp(w) ? ForkPsionics.PointsLeft(w, c)
+    public static int PowerPoints(World w, Creature c) => ForkPsionics.On(w) ? ForkPsionics.PointsLeft(w, c)
         : Math.Max(0, c.Locals.Ints.GetValueOrDefault(PrcPowerPoints));
 
     /// <summary>Takes up to that many power points; how many were taken.</summary>
@@ -276,7 +276,7 @@ public static class SoulknifeRules
     {
         int taken = Math.Min(Math.Max(0, points), PowerPoints(w, c));
         if (taken <= 0) return 0;
-        if (ForkClassRules.Pnp(w)) ForkPsionics.Spend(w, c, taken);
+        if (ForkPsionics.On(w)) ForkPsionics.Spend(w, c, taken);
         else { c.Locals.Ints[PrcPowerPoints] -= taken; c.Locals.Touch(PrcPowerPoints); }
         return taken;
     }
@@ -290,7 +290,7 @@ public static class SoulknifeRules
         if (!IsStrike(a)) return s;
         // A thrown mind blade is still the short sword it was (1d6, 19-20/x2), not the throwing axe it is carried as.
         if (a.Weapon!.BaseItem == ThrownBlade) s = s with { NumDice = 1, Die = 6, CritThreat = 2, CritMult = 2 };
-        if (!ForkClassRules.Pnp(a.World)) return s;
+        if (!ForkPsionics.On(a.World)) return s;
         int size = Math.Clamp(a.Attacker.Size, 1, 5);
         (int n, int d)[]? row = a.Weapon!.BaseItem switch
         {
@@ -415,7 +415,7 @@ public static class SoulknifeRules
     /// classic rules the blade stays in the hand, one throw a round.
     /// </summary>
     public static bool GoneWhenThrown(AttackContext a) =>
-        KeptWhenThrown(a) && ForkClassRules.Pnp(a.World) && !Owns(a.World, a.Attacker, FeatMultipleThrow);
+        KeptWhenThrown(a) && ForkPsionics.On(a.World) && !Owns(a.World, a.Attacker, FeatMultipleThrow);
 
     /// <summary>A thrown mind blade's range increment, 30 feet (Expanded Psionics Handbook 27), in feet; 0 for anything else.</summary>
     public static int RangeFeet(World w, Creature c, Item? weapon) => IsThrownBlade(w, c, weapon) ? ThrownFeet : 0;

@@ -445,8 +445,29 @@ public sealed class GameplaySettings
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
-    /// <summary>The incarnum a new game starts with: 0 = PRC8's (the default), 1 = the engine's (World.IncarnumChoice); chosen on the character selection screen. Unfinished: it changes nothing yet.</summary>
+    /// <summary>The replaced systems' versions a new game starts with, as "CODE=1;CODE=2" (1 new, 2 PRC8's); a system not named
+    /// has its own default. Chosen on the character selection screen or in the options (World.SystemChoices).</summary>
+    public string Systems { get; set; } = "";
+    /// <summary>What <see cref="Systems"/> replaces: 1 = the new incarnum. Read from older settings files only.</summary>
     public int IncarnumRules { get; set; }
+
+    public Dictionary<string, bool> SystemChoices()
+    {
+        var map = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in (Systems ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=');
+            if (pair.Length == 2 && pair[0].Trim().Length > 0 && pair[1].Trim() is "1" or "2") map[pair[0].Trim().ToUpperInvariant()] = pair[1].Trim() == "1";
+        }
+        return map;
+    }
+
+    public void ChooseSystem(string code, bool newVersion)
+    {
+        var map = SystemChoices();
+        map[code.ToUpperInvariant()] = newVersion;
+        Systems = string.Join(";", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + (p.Value ? "1" : "2")));
+    }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -456,7 +477,9 @@ public sealed class GameplaySettings
         CameraKeySpeed = GameSettings.Clamp(CameraKeySpeed, 0.25f, 3f);
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
-        if (IncarnumRules is < 0 or > 1) IncarnumRules = 0;
+        Systems ??= "";
+        if (IncarnumRules == 1 && !SystemChoices().ContainsKey("INCARNUM")) ChooseSystem("INCARNUM", true);
+        IncarnumRules = 0;
     }
 }
 

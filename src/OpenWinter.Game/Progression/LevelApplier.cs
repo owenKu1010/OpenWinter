@@ -48,6 +48,7 @@ public static class LevelApplier
         CreatureRules.LevelHistory(w, c);
         var opts = w.System<ProgressionSystem>();
         int cls = ch.Class;
+        Rules.ForkSystems.Remember(w, c, cls);
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;

@@ -20,12 +20,15 @@ public static class ForkPsionics
     /// <summary>Which base class a prestige class raises: OW_PSI_ADV_&lt;prestige&gt; = the base class + 1.</summary>
     public const string LocalAdvance = "OW_PSI_ADV_";
 
+    /// <summary>The fork's psionics are played: tabletop rules and the new version chosen (<see cref="ForkSystems"/>).</summary>
+    public static bool On(World w) => ForkSystems.On(w, ForkSystems.Psionics);
+
     /// <summary>Late: the class levels before it manifests at all (fork_psionics.2da Late; a divine mind's 4).</summary>
     public readonly record struct Book(int Class, string Table, string Powers, int Ability, int Late = 0);
 
     public static Book? BookOf(World w, int cls)
     {
-        if (!ForkClassRules.Pnp(w)) return null;
+        if (!On(w)) return null;
         var t = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < t.RowCount; row++)
             if (t.GetInt(row, "Class", -1) == cls)
@@ -58,7 +61,7 @@ public static class ForkPsionics
     /// <summary>Whether a feat may be picked with a level of this class: a discipline only by its class, and only the first.</summary>
     public static bool DisciplineAllowed(World w, int cls, int feat, ICollection<int> have)
     {
-        if (!ForkClassRules.Pnp(w)) return true;
+        if (!On(w)) return true;
         var t = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < t.RowCount; row++)
             if (t.GetInt(row, "Class", -1) is >= 0 and var owner && Disciplines(w, owner) is var list && list.Contains(feat))
@@ -197,7 +200,7 @@ public static class ForkPsionics
     /// <summary>The given and lent powers the creature can manifest now (what its AI may pick from).</summary>
     public static IEnumerable<int> UsableExtraPowers(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
+        if (!On(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
             && !c.Locals.Strings.ContainsKey(ForkMetaconcert.MembersLocal) && !ForkPowerTheft.Lent(c).Any()) yield break;
         foreach (int cls in ClassesOf(w, c).ToList())
             foreach (var p in ExtraPowers(w, c, cls).ToList())
@@ -305,7 +308,7 @@ public static class ForkPsionics
     /// <summary>Psionic Talent: 2 points the first time, one more each time after (2, 3, 4...).</summary>
     public static int TalentPoints(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w)) return 0;
+        if (!On(w)) return 0;
         int points = 0;
         for (int feat = FeatPsionicTalent1; feat <= FeatPsionicTalent10 && Has(w, c, feat); feat++) points += 2 + feat - FeatPsionicTalent1;
         return points;
@@ -373,11 +376,11 @@ public static class ForkPsionics
 
     /// <summary>Wild Talent (tabletop rules): a reserve of 2 power points, on top of any a class gives.</summary>
     public static bool WildTalent(World w, Creature c) =>
-        ForkClassRules.Pnp(w) && CreatureRules.HasFeat(w, c, FeatWildTalent, ignoreUses: true);
+        On(w) && CreatureRules.HasFeat(w, c, FeatWildTalent, ignoreUses: true);
 
     /// <summary>Speed of Thought (tabletop rules): psionically focused and in no heavy armour (base AC 6 or more).</summary>
     public static bool SpeedOfThought(World w, Creature c) =>
-        ForkClassRules.Pnp(w) && ForkClassRules.PsionicallyFocused(c) && CreatureRules.ArmourBaseAC(w, c) < 6
+        On(w) && ForkClassRules.PsionicallyFocused(c) && CreatureRules.ArmourBaseAC(w, c) < 6
         && CreatureRules.HasFeat(w, c, FeatSpeedOfThought, ignoreUses: true);
 
     /// <summary>
@@ -410,7 +413,7 @@ public static class ForkPsionics
     {
         var lost = new List<(int Class, int Spell, int Level)>();
         int n = NegativeLevels(c);
-        if (n <= 0 || !ForkClassRules.Pnp(w)) return lost;
+        if (n <= 0 || !On(w)) return lost;
         var all = new List<(int Class, int Spell, int Level)>();
         foreach (int cls in ClassesOf(w, c).ToList())
         {
@@ -441,7 +444,7 @@ public static class ForkPsionics
     /// </summary>
     public static int InnatePoints(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w)) return 0;
+        if (!On(w)) return 0;
         int total = Math.Max(0, w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpPowerPoints"));
         var feats = w.Resources.TwoDA("fork_psifeats");
         for (int row = 0; row < feats.RowCount; row++)
@@ -455,7 +458,7 @@ public static class ForkPsionics
     /// </summary>
     public static bool IsPsionic(World w, Creature c) =>
         w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPsionic") == 1 || c.Locals.Ints.GetValueOrDefault(LocalPsionic) != 0
-        || ForkClassRules.Pnp(w) && (ClassesOf(w, c).Any() || MaxPoints(w, c) > 0);
+        || On(w) && (ClassesOf(w, c).Any() || MaxPoints(w, c) > 0);
 
     /// <summary>The points left, temporary ones too (接口 215); a remote-viewing sensor's are its body's (ForkRemoteView.PoolOf, 接口 196).</summary>
     public static int PointsLeft(World w, Creature c)
@@ -589,7 +592,7 @@ public static class ForkPsionics
     /// </summary>
     public static int ActionOf(World w, int spell)
     {
-        int row = ForkClassRules.Pnp(w) ? PowerRow(w, spell) : -1;
+        int row = On(w) ? PowerRow(w, spell) : -1;
         if (row < 0) return TurnEconomy.None;
         string name = w.Resources.TwoDA("fork_powers").Get(row, "Action");
         if (name.Trim().Equals("round", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.FullRound;
@@ -632,7 +635,7 @@ public static class ForkPsionics
     public static bool ManifestAtOnce(World w, Creature c, int spell, int cls, uint target, Location location)
     {
         int cost = ActionOf(w, spell);
-        if (cost is TurnEconomy.None or TurnEconomy.FullRound && (!ForkClassRules.Pnp(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
+        if (cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
         int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
         if (cost is TurnEconomy.None or TurnEconomy.FullRound)          // Quicken Power: a swift action, if this manifestation takes it
@@ -906,7 +909,7 @@ public static class ForkPsionics
     /// <summary>The Expanded Knowledge feats whose power hasn't been picked yet (tabletop rules).</summary>
     public static int ExpandedUnused(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w)) return 0;
+        if (!On(w)) return 0;
         int owned = 0;
         for (int feat = FeatExpandedKnowledge1; feat <= FeatExpandedKnowledge10; feat++)
             if (c.Feats.Contains(feat)) owned++;

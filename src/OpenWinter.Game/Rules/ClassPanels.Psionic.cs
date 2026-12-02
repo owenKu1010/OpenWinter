@@ -163,7 +163,7 @@ public static partial class ClassPanels
         if (Has(w, pc, HunterOfTheDeadRules.FeatSpurn)) rows.Add(Text("Spurn Death's Touch", "Saves against undead's touches and drains are better"));
         if (Has(w, pc, HunterOfTheDeadRules.FeatTrueDeath)) rows.Add(Text("True Death", "Undead you destroy can't rise again"));
         if (Has(w, pc, HunterOfTheDeadRules.FeatSealed))
-            rows.Add(Text("Sealed Life", ForkClassRules.Pnp(w) ? "Negative levels go after a day, never made lasting" : "Negative levels don't take hold"));
+            rows.Add(Text("Sealed Life", ForkPsionics.On(w) ? "Negative levels go after a day, never made lasting" : "Negative levels don't take hold"));
         var auras = HunterOfTheDeadRules.Lingering(w, pc);
         if (auras.Count > 0) rows.Add(Text("Lingering undead auras ahead", "{0} in sight", PanelSeverity.Warning, auras.Count.ToString()));
         foreach (var (metres, off) in auras.OrderBy(a => a.Metres).Take(4))
