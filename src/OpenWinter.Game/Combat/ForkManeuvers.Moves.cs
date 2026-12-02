@@ -99,28 +99,47 @@ public sealed partial class CombatSystem
         effects.Apply(e, k.Temporary, c, RoundSeconds);
     }
 
+    /// <summary>Creature local int: its next charge ends in a full attack (Pounce for one round), spent by the charge.</summary>
+    public const string PounceRoundLocal = "OW_POUNCE_ROUND";
+    /// <summary>Creature local int: every charge it makes ends in a full attack (a monster's Pounce).</summary>
+    public const string PounceLocal = "OW_POUNCE";
+    /// <summary>Creature local int: circumstance bonus to the damage of each attack of its next charge, spent by it.</summary>
+    public const string PounceDamageLocal = "OW_POUNCE_DMG";
+
     /// <summary>
     /// The attack that ends a charge: +2, and the round is spent. What the creature's feats, race and form add
     /// (<see cref="ChargeOf"/>): more to hit, dice of damage on the first attack that hits or misses, and a pounce: the
-    /// whole round's attacks instead of one, or one with each weapon without the +2 (Two-Weapon Pounce).
+    /// whole round's attacks instead of one, or one with each weapon without the +2 (Two-Weapon Pounce). Scripts give a
+    /// pounce too (request 223; MM p.313 "Pounce"; XPH "Lion's Charge"): local int <see cref="PounceRoundLocal"/> for
+    /// this charge, or a lasting <see cref="PounceLocal"/>; <see cref="PounceDamageLocal"/> is added to the damage of
+    /// each attack of the charge. The charge spends the one-round locals, whatever happens. How many attacks it made.
     /// </summary>
-    public void ChargeAttack(Creature c, Creature target)
+    public int ChargeAttack(Creature c, Creature target)
     {
-        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return;
+        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return 0;
         var charge = ChargeOf(c, target);
-        var plan = charge.Pounce == 0 ? null : Rules.PlanRound(c).Where(p => p.OpportunityTarget == GameObject.InvalidId).ToList();
-        if (charge.Pounce == 2 && plan != null)
+        int pounce = charge.Pounce;
+        if (pounce == 0 && (c.Locals.Ints.GetValueOrDefault(PounceRoundLocal) != 0 || c.Locals.Ints.GetValueOrDefault(PounceLocal) != 0)) pounce = 1;
+        int extra = Math.Max(0, c.Locals.Ints.GetValueOrDefault(PounceDamageLocal));
+        c.Locals.Ints.Remove(PounceRoundLocal);
+        c.Locals.Ints.Remove(PounceDamageLocal);
+        var plan = pounce == 0 ? null : Rules.PlanRound(c)
+            .Where(p => p.OpportunityTarget == GameObject.InvalidId && !(p.Weapon != null && r.Stats(p.Weapon).Ranged)).ToList();
+        if (pounce == 2 && plan != null)
             plan = plan.Where(p => !p.Extra && p.Penalty == 0).GroupBy(p => p.OffHand).Select(g => g.First()).OrderBy(p => p.OffHand).ToList();
         SpendRound(c);
         BeginHostility(c, target);
-        int bonus = charge.Pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
+        int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
         bool hit = false;
+        int number = 0;
         if (plan == null || plan.Count == 0)
         {
             var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
+            a.ExtraDamage += extra;
             if (Resolve(a, 1f).Hit) hit = true;
+            number = 1;
             plan = new();   // the one attack is the whole charge; the opening below still applies
         }
         if (plan.Count > 1) TellBoth(c, target, "Pounce: a full attack at the end of the charge.");
@@ -130,11 +149,15 @@ public sealed partial class CombatSystem
             a.Penalty = plan[i].Penalty;
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
+            a.ExtraDamage += extra;
+            a.AttackNumber = i + 1;
             if (Resolve(a, 1f).Hit) hit = true;
+            number++;
         }
         // A charge that misses one who sidesteps it lays the charger open.
         if (!hit && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
             && Threatens(target, c)) AttackOfOpportunity(target, c);
+        return number;
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>

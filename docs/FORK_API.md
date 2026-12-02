@@ -217,6 +217,8 @@
 | `OpenWinter.MountOf` | 骑手 | 它骑的生物，没有就 OBJECT_INVALID |
 | `OpenWinter.RiderOf` | 坐骑 | 骑它的生物，没有就 OBJECT_INVALID |
 | `OpenWinter.NegativeLevel` | 目标、等级数、强韧 DC、来源 | 给负向等级，24 游戏小时后每级强韧豁免，失败就永久失去一级（见下「负向等级 24 小时后的豁免」）；回给了几级，免疫或已死回 0 |
+| `OpenWinter.Swallow` | 吞的生物、被吞的生物 | 立刻吞下（不检定，见下「吞噬」），1 成功，0 不能 |
+| `OpenWinter.SwallowExpel` | 被吞的生物 | 放出来，1 成功，0 本来就不在肚里 |
 | `OpenWinter.Encase` | 生物、硬度、壳的生命值、秒数（0＝直到打破） | 把生物包进壳里（见下「包进壳里」），1 成功，0 不能 |
 | `OpenWinter.EncaseBreak` | 生物 | 把壳打开，1 成功，0 本来就没壳 |
 | `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
@@ -809,6 +811,31 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216；DMG p.293「能量吸取与负向等级」，XPH p.167 碎魂）给目标超自然的 EFFECT_TYPE_NEGATIVELEVEL，标签 `OW_NEGLEVEL:<到期游戏小时>:<DC>`，存档读档都留着。24 个游戏小时后（每 3 秒查一次，休息跳时间也算），每一级各做一次强韧豁免：负向等级都会消失，每失败一次就永久失去一级。有经验值和升级纪录的角色：经验值降到下一级的中间（掉下的那一级照常降级）；没有升级纪录的生物：最后一个职业降一级，减掉一个生命骰份量的生命值。只有 1 级、降不了的，那一级留成永久负向等级（不带标签）。DC 0＝时间到就消失，不用豁免。到期前被复原术移除就全没了。负向等级达到总等级时照旧死亡。两种规则都有。回实际给了几级（免疫、已死回 0）。C#：`ForkNegativeLevelSystem`（`Give`、`Pending`、`SaveDue`）。
 
 
+### 借机攻击只打一个对象
+
+生物的本地物件 OW_AOO_ONLY 设了，它就只对那个生物作借机攻击，别人引发的一律不打（编号 220；《Complete Psionic》粉碎心智：只对正在攻击的生物作借机攻击）。没设或设成无效物件＝照常。在 NWNX_ON_COMBAT_ATTACK_OF_OPPORTUNITY 事件之前判断，所以被挡下的不跑事件。两种规则都有。脚本负责设定和删除（例如每轮改成它正在攻击的对象）。C#：`CombatSystem.AooOnlyLocal`。
+
+### 不能攻击但能防卫（平和）
+
+身上有标签 OW_PACIFIED 的效果期间（ow_inc 的 OW_EffectPacified() 给的，或任何用 TagEffect 打上这个标签的效果；编号 221，《Complete Psionic》消除敌意）：不能攻击、不能施放敌对的法术、异能或能力（spells.2da HostileSetting＝1，讯息「You cannot do that while pacified.」）；照常移动、防卫，保有敏捷对 AC 的加值。期间恐惧与困惑被压住：那些效果还在身上（平和结束后照常生效），但不会逃跑、不掷困惑表、不跑 statescripts，恐惧的豁免 -2 也不算。士气加值**没有压制**（引擎不知道效果的加值类型），要压的话脚本自己处理。受到伤害、专注结束时由脚本移除。两种规则都有。C#：`ForkPacified`（`Tag`、`Is`）。
+
+### 猛扑：冲锋结尾全回合攻击
+
+桌面规则的冲锋（fork_maneuver 的 Charge）结尾：生物的本地整数 OW_POUNCE_ROUND≠0（只管这一次冲锋）或 OW_POUNCE≠0（怪物的猛扑，每次冲锋都算），就改成全回合攻击：这一轮计划的每一下近战攻击（照迭代减值、副手照算，远程的跳过）都 +2，目标倒下就停（编号 223；MM p.313 猛扑，XPH 狮之冲锋）。OW_POUNCE_DMG＝这次冲锋每一下攻击的伤害环境加值（重击照倍数乘；没有猛扑时加在那一下冲锋攻击上）。冲锋结束就清掉 OW_POUNCE_ROUND 和 OW_POUNCE_DMG，有没有打中都一样；OW_POUNCE 不清。C#：`CombatSystem.PounceRoundLocal`、`PounceLocal`、`PounceDamageLocal`、`ChargeAttack`（回实际攻击几下）、`AttackContext.ExtraDamage`（每次伤害骰另加的伤害）。
+
+### 生物武器栏的天生武器：主要、次要、一件打几次
+
+生物武器栏（左右爪、啮咬）里的生物武器，只要有一件带物品本地整数 OW_NATURAL_SECONDARY 或 OW_NATURAL_COUNT，桌面规则下整轮就照 3.5 天生武器打（编号 230；MM p.312 天生武器）：每件打 OW_NATURAL_COUNT 下（不设＝1，0＝不打；一件物品当三只爪就设 3），跟基本攻击加值无关、没有迭代减值；主要的先打、用全攻击加值，OW_NATURAL_SECONDARY＝1 的是次要攻击：−5、只加一半力量（OW_NATURAL_STR 另有设定就照那个）。生物本地整数 OW_MULTIATTACK≠0（多重攻击专长，MM p.304）：次要天生攻击改 −2，fork_natural 的次要攻击也一样。加速多一下用第一件；减速、只能做一个动作时只打第一下。都没设就照旧（一件一下、照基本攻击的迭代轮流）；经典规则照旧。C#：`NaturalWeapons.SecondaryLocal`、`CountLocal`、`MultiattackLocal`、`Slots`、`SecondaryOf`。
+
+### 吞噬
+
+生物本地整数 OW_SWALLOW＝n（≥1）：能吞比自己小 n 级以上、被它擒住的生物（编号 231；MM p.313 吞噬、p.211 紫虫）。桌面规则的擒抱里，它主动抓住对方、这轮第一个选择是自动时，先做一次擒抱检定去吞，赢了就吞下、输了这轮就没了；脚本可以用 OW_Swallow(吞的, 被吞的) 直接吞（不检定）、OW_SwallowExpel(被吞的) 放出来。被吞的生物（本地物件 OW_SWALLOWED_BY＝吞它的生物，引擎设、引擎清）：
+- 离开所有擒抱，一直跟着吞它的生物的位置；
+- 每轮受 OW_SWALLOW_DAMAGE（钝击）加 OW_SWALLOW_DAMAGE2（类型 OW_SWALLOW_TYPE2，不设＝强酸）的伤害，都是骰子字串，如 2d8+12；
+- 外面打不到它，它也只能近战打吞它的生物（远程不行），打的 AC 是 OW_SWALLOW_AC（不设＝10）；用轻型的挥砍或穿刺武器（天生武器也算）打中的伤害累计起来（被吞者本地整数 OW_SWALLOW_CUT_DONE），到 OW_SWALLOW_CUT（不设＝吞的生物最大生命值的十分之一）就割开肚子出来（回馈「Cut Free」）；洞会合上，下一个从 0 算起；
+- 施法照常（被吞要不要专注检定由模组决定）。
+肚子能装 OW_SWALLOW_HOLD 个中型（四个小型当一个中型，一个大型当四个中型；不设＝比自己小一级的两个）。吞的生物死了或不见了，里面的全吐出来；读档后找不到吞它的生物也放出来。打不到时回馈「Swallowed」。两种规则都一样。C#：`CombatSystem.Swallow`、`SwallowRefusal`、`SwallowedBy`、`Swallowed`、`Expel`、`ForkSwallowSystem`。
+
 ### 包进壳里
 
 星质茧（XPH p.94）这类：ow_inc 的 OW_Encase(生物, 硬度, 生命值, 秒数) 把生物包进壳里。壳在的时候，打这个生物的所有伤害（武器、法术、脚本的 ApplyEffect 伤害都算）都打在壳上：每次先减硬度，剩下的扣壳的生命值，扣到 0 壳就破、生物出来，那一下多出来的伤害不算。里面的生物不能移动，只能做纯精神的动作：灵能异能、类法术能力、没有语言和姿势成分的法术（无声法术＋静止法术可以），不能用物品；不行时玩家收到「你被包在茧里，做不到这件事。」。没做的：伤害以外的效果（定身、状态）照样落在生物身上；攻击掷骰仍对生物的 AC。两种规则都一样。C#：`ForkEncase`。
@@ -1001,6 +1028,23 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_NAUSEATED` | **效果标签**：守护给的反胃（EFFECT_TYPE_DAZED）；带着它就不再做反胃豁免 |
 | `OW_ON_ATTACKED` | **事件**（不是变量）：`OW_ON_ATTACKED_BEFORE` 在桌面规则下攻击骰之前（OBJECT_SELF＝被攻击的目标，ATTACKER），`SkipEvent` 就让这一击失败；`OW_ON_ATTACKED_AFTER` 随后 |
 | `OW_NEGLEVEL` | **效果标签**：`OW_NEGLEVEL:<到期游戏小时>:<DC>`，OW_NegativeLevel 给的负向等级，24 游戏小时后豁免（编号 216，见「负向等级 24 小时后的豁免」） |
+| `OW_AOO_ONLY` | 生物物件：只对这个生物作借机攻击；没设＝照常（编号 220，见「借机攻击只打一个对象」） |
+| `OW_PACIFIED` | **效果标签**：平和，不能攻击、不能施放敌对法术，可移动防卫，压住恐惧与困惑（编号 221，见「不能攻击但能防卫（平和）」） |
+| `OW_POUNCE_ROUND` | 生物整数：下一次冲锋结尾全回合攻击，冲锋后清掉（编号 223，见「猛扑：冲锋结尾全回合攻击」） |
+| `OW_POUNCE` | 生物整数：每次冲锋结尾都全回合攻击（怪物的猛扑），不会清 |
+| `OW_POUNCE_DMG` | 生物整数：下一次冲锋每一下攻击的伤害环境加值，冲锋后清掉 |
+| `OW_NATURAL_SECONDARY` | 生物武器栏物品整数：1＝次要天生攻击（−5、一半力量）（编号 230，见「生物武器栏的天生武器：主要、次要、一件打几次」） |
+| `OW_NATURAL_COUNT` | 生物武器栏物品整数：每轮打几下（不设＝1，0＝不打） |
+| `OW_MULTIATTACK` | 生物整数：多重攻击，次要天生攻击 −2 |
+| `OW_SWALLOW` | 生物整数：能吞小几级以上的生物（编号 231，见「吞噬」） |
+| `OW_SWALLOW_DAMAGE` | 生物字串：肚里每轮的钝击伤害骰，如 2d8+12 |
+| `OW_SWALLOW_DAMAGE2` | 生物字串：肚里每轮的第二种伤害骰，如 8d6 |
+| `OW_SWALLOW_TYPE2` | 生物整数：第二种伤害的类型（不设＝强酸） |
+| `OW_SWALLOW_AC` | 生物整数：从肚里打它的 AC（不设＝10） |
+| `OW_SWALLOW_CUT` | 生物整数：割开肚子要累计的伤害（不设＝最大生命值的十分之一） |
+| `OW_SWALLOW_HOLD` | 生物整数：肚里装几个中型生物 |
+| `OW_SWALLOWED_BY` | 生物物件（引擎设）：吞它的生物 |
+| `OW_SWALLOW_CUT_DONE` | 生物整数（引擎设）：已经割了多少 |
 | `OW_ON_GRAPPLE_BEGIN` | **事件**（不是变量）：`OW_ON_GRAPPLE_BEGIN_BEFORE` 在擒抱检定赢了、真正抓住之前，`SkipEvent` 就不成立（当作检定失败）；`OW_ON_GRAPPLE_BEGIN_AFTER` 在抓住之后 |
 | `OW_ON_GRAPPLE_ACTION` | **事件**（不是变量）：`OW_ON_GRAPPLE_ACTION_BEFORE` 在特殊擒抱动作之前（ACTION、HOLDER、HELD），`SkipEvent` 就不做（心灵屏障、混沌盾的意志豁免）；`OW_ON_GRAPPLE_ACTION_AFTER` 在脚本跑完之后 |
 | `OW_ON_GRAPPLE_END` | **事件**：两个生物之间的擒抱结束。`REASON`＝`escape` 挣脱、`release` 放开、`apart` 被分开、`dead` 一方死亡或消失。HOLDER 是离开的那一方 |
@@ -1300,7 +1344,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_domfeat` | Feat Level | 要能施该环法术才可用 |
 | `fork_foe` | Feat Group Race Appearance Bonus Skills Damage RangedFeet SpellPen GoodEvil LawChaos | 天敌类加值；SpellPen＝对这类生物的法术抗力检定加值（两套规则都有，同组取最高、不同组相加）；GoodEvil／LawChaos（可省）＝目标要是哪种阵营，写字母 G、N、E（L、N、C），可写几个，空或 `****` 不限（神圣驱魔师的邪恶异界生物：GoodEvil 写 E；接口 227） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
-| `fork_weaponrange` | BaseItem Feet Increments OneHand SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（PnP）；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
+| `fork_weaponrange` | BaseItem Feet Increments OneHand SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（空着＝10 个，投掷武器 5 个；PnP）；增量和最远距离都乘上远射、距离武器的倍数（编号 233，C# `ForkWeaponRange.MaxRange(w, 射手, 武器, 弹药, 投掷)`、`ForkShooting.RangeMultiplier`）；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |
 | `fork_natac` | Feat Bonus | 专长给的天生护甲 |
@@ -1322,7 +1366,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_psigrant` | Class Level Spell PowerLevel | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读） |
 | `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
 | `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |
-| `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed（选填 Feat Class MinLevel DamageType DamageDice Iterative Classic） | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次。选填栏：Feat、Class＋MinLevel＝有这个专长／职业等级才有（Race 可留空；填了的条件都要符合，三个都空的行不算）；DamageType＋DamageDice（`iprp_damagetype`、`iprp_damagecost` 行号）＝每次命中另加的伤害（火元素猛击 1d6 火）；Iterative 1＝空手时当武器用，取代拳头，照基本攻击加值打迭代攻击、全额力量；Classic 1＝经典规则下也给 |
+| `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed（选填 Feat Class MinLevel DamageType DamageDice Iterative Classic） | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次。选填栏：Feat、Class＋MinLevel＝有这个专长／职业等级才有（Race 可留空；填了的条件都要符合，三个都空的行不算）；DamageType＋DamageDice（`iprp_damagetype`、`iprp_damagecost` 行号）＝每次命中另加的伤害（火元素猛击 1d6 火）；Iterative 1＝空手时当武器用，取代拳头，照基本攻击加值打迭代攻击、全额力量；Classic 1＝经典规则下也给；生物武器栏里的生物武器另见「生物武器栏的天生武器：主要、次要、一件打几次」 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |
 | `fork_feat_save` | Feat SaveType Bonus Pnp（选填 Type Cond Spells School） | 选填栏：Type＝加值类型名（sacred、morale…），PnP 下同名只取最高，经典直接相加；Cond＝生物区域整数变数名，非 0 才算；SaveType 留空的行＝对法术的豁免，用 Spells（法术编号 `1;2;3`）或 School（`spells.2da` 学派字母）指定，石化这类没有豁免类型的用 Spells 列法术。专长对某种豁免类型（SAVING_THROW_TYPE_* 编号，如寒冷 12、火焰 7）的加值，多行相加。Pnp 0＝两种规则都给，其他或空＝只在 PnP。天候的寒热检定不算。同一加值若脚本（PRC 的 `PRCMySavingThrow`）也在给，要先把脚本那份关掉再填表，否则重复 |

@@ -1,0 +1,220 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// Swallow Whole (request 231; MM p.211 purple worm, p.214 remorhaz, p.313 "Swallow Whole"). A creature with the local
+/// int <see cref="SwallowLocal"/> = n (at least 1) swallows a creature at least n sizes smaller that it grabbed: in the
+/// tabletop grapple, its first choice of a round (left to Auto) is a grapple check to swallow what it holds; any
+/// script may also swallow with OW_Swallow, with no check. Inside, the victim (its local object
+/// <see cref="SwallowedByLocal"/> = the swallower):
+/// <list type="bullet">
+/// <item>stays where the swallower is, out of every grapple;</item>
+/// <item>takes the damage of <see cref="SwallowDamageLocal"/> (bludgeoning) and <see cref="SwallowDamage2Local"/> (of
+/// <see cref="SwallowType2Local"/>, acid by default) every round, dice strings like 2d8+12;</item>
+/// <item>can't be attacked from outside and attacks nobody but its swallower, in melee only, against
+/// <see cref="SwallowArmorLocal"/> (10 when unset); the damage of its hits with a light slashing or piercing weapon (a
+/// natural one counts) adds up, and at <see cref="SwallowCutLocal"/> (a tenth of the swallower's hit points when unset)
+/// it cuts its way out. The hole closes behind it: the next one starts again from 0;</item>
+/// <item>casts as usual (the Concentration of being swallowed is the module's business).</item>
+/// </list>
+/// The swallower holds <see cref="SwallowHoldLocal"/> Medium creatures (four Small for one Medium, one Large for four
+/// Medium; unset: two of the size below its own). It spits out everyone inside when it dies or is gone, and a victim
+/// whose swallower is not found after loading a game is let out. Both rule sets.
+/// </summary>
+public sealed partial class CombatSystem
+{
+    public const string SwallowLocal = "OW_SWALLOW";
+    public const string SwallowDamageLocal = "OW_SWALLOW_DAMAGE";
+    public const string SwallowDamage2Local = "OW_SWALLOW_DAMAGE2";
+    public const string SwallowType2Local = "OW_SWALLOW_TYPE2";
+    public const string SwallowArmorLocal = "OW_SWALLOW_AC";
+    public const string SwallowCutLocal = "OW_SWALLOW_CUT";
+    public const string SwallowHoldLocal = "OW_SWALLOW_HOLD";
+    /// <summary>Victim local object: who swallowed it (set and cleared by the engine).</summary>
+    public const string SwallowedByLocal = "OW_SWALLOWED_BY";
+    /// <summary>Victim local int: how much of the way out it has cut so far.</summary>
+    public const string SwallowCutDoneLocal = "OW_SWALLOW_CUT_DONE";
+    const int DamageAcid = 16;
+    const int MediumSizeUnits = 16;
+
+    /// <summary>Who swallowed <paramref name="c"/>, or null.</summary>
+    public Creature? SwallowedBy(Creature c) =>
+        c.Locals.Objects.TryGetValue(SwallowedByLocal, out uint id) && _world.Get(id) is Creature s && s != c ? s : null;
+
+    /// <summary>Everyone inside <paramref name="swallower"/>.</summary>
+    public IEnumerable<Creature> Swallowed(Creature swallower) =>
+        _world.System<ForkSwallowSystem>().Inside.Select(id => _world.Get(id)).OfType<Creature>()
+            .Where(v => v.Locals.Objects.GetValueOrDefault(SwallowedByLocal) == swallower.Id).ToList();
+
+    /// <summary>Room a creature takes in a gut: a Tiny one 1, Small 4, Medium 16, Large 64...</summary>
+    static int SizeUnits(int size) => (int)Math.Pow(4, Math.Clamp(size, 1, 8) - 1);
+
+    /// <summary>Why <paramref name="c"/> can't swallow <paramref name="v"/> now, or null when it can.</summary>
+    public string? SwallowRefusal(Creature c, Creature v)
+    {
+        int by = c.Locals.Ints.GetValueOrDefault(SwallowLocal);
+        if (by <= 0) return "It can't swallow.";
+        if (c == v || c.IsDead || v.IsDead || HitPoints.IsDead(v) || c.Area == null || v.Area != c.Area) return "Not there.";
+        if (SwallowedBy(c) != null || SwallowedBy(v) != null) return "Already swallowed.";
+        if (v.Size > c.Size - by) return "Too big to swallow.";
+        int room = c.Locals.Ints.TryGetValue(SwallowHoldLocal, out int hold) ? hold * MediumSizeUnits : 2 * SizeUnits(c.Size - 1);
+        if (Swallowed(c).Sum(x => SizeUnits(x.Size)) + SizeUnits(v.Size) > room) return "Its gut is full.";
+        return null;
+    }
+
+    /// <summary>Swallows <paramref name="v"/> at once (no check). False when it can't.</summary>
+    public bool Swallow(Creature c, Creature v)
+    {
+        if (SwallowRefusal(c, v) != null) return false;
+        EndGrapple(v, "swallow");
+        v.Locals.Objects[SwallowedByLocal] = c.Id;
+        v.Locals.Ints.Remove(SwallowCutDoneLocal);
+        Movement.Stop(v);
+        _world.System<ForkSwallowSystem>().Take(v);
+        PlaceInside(v, c);
+        TellBoth(c, v, "Swallowed whole.");
+        return true;
+    }
+
+    /// <summary>The swallower's first choice of a round: a grapple check to swallow what it holds. False when it doesn't try.</summary>
+    bool TrySwallow(Creature c, Creature foe, int penalty)
+    {
+        if (SwallowRefusal(c, foe) != null) return false;
+        if (GrappleCheck(c, foe, penalty, 0, out int mine, out int theirs)) Swallow(c, foe);
+        else TellBoth(c, foe, $"Grapple: not swallowed ({mine} vs. {theirs}).");
+        return true;
+    }
+
+    /// <summary>Lets <paramref name="v"/> out (cut free, spat out, or the swallower is gone).</summary>
+    public void Expel(Creature v)
+    {
+        var by = SwallowedBy(v);
+        v.Locals.Objects.Remove(SwallowedByLocal);
+        v.Locals.Ints.Remove(SwallowCutDoneLocal);
+        _world.System<ForkSwallowSystem>().Drop(v.Id);
+        if (by != null) ForkManeuvers.Tell(_world, v, "You are out.");
+    }
+
+    internal void PlaceInside(Creature v, Creature c)
+    {
+        if (v.Area != c.Area || c.Area == null) return;
+        if (v.Position == c.Position) return;
+        v.Position = c.Position;
+        c.Area.CreatureGrid.Update(v);
+        _world.MarkChanged(v);
+    }
+
+    /// <summary>Every round inside: the swallower's damage.</summary>
+    internal void Digest(Creature v, Creature c)
+    {
+        var byType = new Dictionary<int, int>();
+        void Add(string dice, int type)
+        {
+            int n = RollDice(dice);
+            if (n > 0) byType[type] = byType.GetValueOrDefault(type) + n;
+        }
+        Add(c.Locals.Strings.GetValueOrDefault(SwallowDamageLocal) ?? "", DamageBludgeoning);
+        Add(c.Locals.Strings.GetValueOrDefault(SwallowDamage2Local) ?? "", c.Locals.Ints.TryGetValue(SwallowType2Local, out int t2) && t2 > 0 ? t2 : DamageAcid);
+        if (byType.Count == 0) return;
+        int dealt = HitPoints.Damage(_world, v, c.Id, byType);
+        ForkManeuvers.Tell(_world, v, $"Swallowed: {dealt} damage.");
+    }
+
+    /// <summary>A dice string: "2d8+12", "8d6", "12" (0 for anything else).</summary>
+    int RollDice(string text)
+    {
+        text = text.Replace(" ", "").ToLowerInvariant();
+        if (text.Length == 0) return 0;
+        int plus = 0, sign = text.IndexOfAny(new[] { '+', '-' }, 1);
+        if (sign > 0)
+        {
+            if (!int.TryParse(text[sign..], out plus)) return 0;
+            text = text[..sign];
+        }
+        var parts = text.Split('d');
+        if (parts.Length == 1) return int.TryParse(parts[0], out int flat) ? Math.Max(0, flat + plus) : 0;
+        if (parts.Length != 2 || !int.TryParse(parts[0].Length == 0 ? "1" : parts[0], out int count) || !int.TryParse(parts[1], out int die)) return 0;
+        int total = plus;
+        for (int i = 0; i < count; i++) total += Dice.Roll(Math.Max(1, die));
+        return Math.Max(0, total);
+    }
+
+    /// <summary>
+    /// Before the roll: an attack that crosses a gut's wall fails (feedback "Swallowed"); one from inside on the
+    /// swallower is made against the gut's armour class instead.
+    /// </summary>
+    bool SwallowBlocks(AttackOutcome o, Creature target)
+    {
+        var a = o.Context;
+        if (a.Attacker is not Creature att || _world.System<ForkSwallowSystem>().Inside.Count == 0) return false;
+        var inside = SwallowedBy(att);
+        if (inside == target)
+        {
+            if (a.Ranged) { o.Feedback.Add("Swallowed"); return true; }
+            o.ArmorClass = target.Locals.Ints.TryGetValue(SwallowArmorLocal, out int ac) ? ac : 10;
+            return false;
+        }
+        if (inside != null || SwallowedBy(target) != null) { o.Feedback.Add("Swallowed"); return true; }
+        return false;
+    }
+
+    /// <summary>After a hit from inside: a light slashing or piercing weapon cuts the way out.</summary>
+    void SwallowCut(AttackOutcome o)
+    {
+        var a = o.Context;
+        if (!o.Hit || o.Damage is not { } d || a.Target is not Creature c || SwallowedBy(a.Attacker) != c || Creature is not { } r) return;
+        var s = r.Stats(a.Weapon);
+        if (a.Weapon == null || s.Type == 2 || !(s.Creature || ForkWeapons.GripOf(_world, a.Attacker, a.Weapon) == ForkSunder.Grip.Light)) return;
+        int done = a.Attacker.Locals.Ints.GetValueOrDefault(SwallowCutDoneLocal) + Math.Max(0, d.Total);
+        int need = c.Locals.Ints.TryGetValue(SwallowCutLocal, out int cut) && cut > 0 ? cut : Math.Max(1, CreatureRules.MaxHitPoints(_world, c) / 10);
+        if (done < need) { a.Attacker.Locals.Ints[SwallowCutDoneLocal] = done; return; }
+        o.Feedback.Add("Cut Free");
+        Expel(a.Attacker);
+    }
+}
+
+/// <summary>The clock of <see cref="CombatSystem"/>'s Swallow Whole: keeps victims inside, hurts them each round, lets them out.</summary>
+public sealed class ForkSwallowSystem : IWorldSystem
+{
+    readonly World _world;
+    readonly Dictionary<uint, double> _next = new();
+    bool _scanned;
+
+    public ForkSwallowSystem(World world) { _world = world; }
+    public int Order => 58;
+
+    /// <summary>The ids of the creatures inside someone.</summary>
+    public IReadOnlyCollection<uint> Inside => _next.Keys;
+
+    internal void Take(Creature v) => _next[v.Id] = _world.Time + CombatSystem.RoundSeconds;
+    internal void Drop(uint id) => _next.Remove(id);
+
+    public void Step(float dt)
+    {
+        if (!_scanned)
+        {
+            // After loading a game: whoever is still marked as swallowed.
+            _scanned = true;
+            foreach (var o in _world.AllObjects.ToList())
+                if (o is Creature c && c.Locals.Objects.ContainsKey(CombatSystem.SwallowedByLocal)) _next.TryAdd(c.Id, _world.Time + CombatSystem.RoundSeconds);
+        }
+        if (_next.Count == 0) return;
+        var combat = _world.System<CombatSystem>();
+        foreach (var (id, due) in _next.ToList())
+        {
+            if (_world.Get(id) is not Creature v || v.IsDestroyed) { _next.Remove(id); continue; }
+            var by = combat.SwallowedBy(v);
+            if (v.IsDead || HitPoints.IsDead(v) || by == null || by.IsDestroyed || by.IsDead || HitPoints.IsDead(by) || by.Area != v.Area)
+            {
+                combat.Expel(v);
+                continue;
+            }
+            combat.PlaceInside(v, by);
+            if (_world.Time < due) continue;
+            _next[id] = due + CombatSystem.RoundSeconds;
+            combat.Digest(v, by);
+        }
+    }
+}
