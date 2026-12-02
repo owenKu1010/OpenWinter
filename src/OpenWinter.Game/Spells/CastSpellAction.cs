@@ -353,6 +353,8 @@ public sealed partial class CastSpellAction : GameAction
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
+        if (!Fake && owner is Creature formless && Rules.NullField.Barred(world, formless, Spell))
+            return Feedback(world, owner, "你现在用不了超自然能力。");
         // Pacified (request 221): nothing hostile.
         if (!Fake && owner is Creature calm && Combat.ForkPacified.Is(calm) && SpellTable.Hostile(world, Spell))
             return Feedback(world, owner, "You cannot do that while pacified.");
@@ -879,6 +881,7 @@ public sealed partial class CastSpellAction : GameAction
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
             if (IsPower) { info.PowerPoints = _slot!.Points; info.MetaMagic |= Rules.ForkPsionics.MetaWord(_slot.Options); }   // widened, chained, split
+            if (IsPower && !Rules.ForkRemoteView.Manifests(world, caster, _slot!)) return;   // 接口 313: through a viewpoint
             // Item creation: a spell cast at a blank bottle, scroll or wand makes the item (native; the spell doesn't go off)
             if (!IsPower && !Fake && caster is Creature crafter && world.Get<Item>(Target) is { } blankItem && Rules.ItemCreation.TryCraft(world, crafter, info, blankItem)) return;
             string? script = IsPower ? _slot!.Script : null;

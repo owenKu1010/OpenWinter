@@ -101,6 +101,14 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c && Combat.ForkEncase.Encase(n.World, c, hardness, hp, seconds) ? 1 : 0);
     }
 
+    /// <summary>EncaseFlags (push the creature, the flags: 1 into the Ethereal Plane, 2 opaque; pops 1 set, 0 it has no shell). 接口 307.</summary>
+    [NwnxFunc("OpenWinter", "EncaseFlags")]
+    static void EncaseFlags(NwnxCall n)
+    {
+        int flags = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Combat.ForkEncase.SetFlags(c, flags) ? 1 : 0);
+    }
+
     /// <summary>EncaseBreak (push the creature; pops 1 its shell broke open, 0 it had none).</summary>
     [NwnxFunc("OpenWinter", "EncaseBreak")]
     static void EncaseBreak(NwnxCall n)

@@ -50,6 +50,9 @@ public sealed partial class Effect
     /// <summary>What the dice a script rolled for this damage or healing came to above their minimum (接口 236, <see cref="ForkMinimizeNext"/>); not saved.</summary>
     public int DiceExcess;
 
+    /// <summary>接口 298: the effect's type while a null field holds it still (0: it works); <see cref="Rules.EffectSystem.Suppressed"/> is then its type.</summary>
+    public int SuppressedType;
+
     /// <summary>The spell cast whose script made the effect (null outside one).</summary>
     public SpellCastInfo? SpellCast;
 
@@ -72,6 +75,7 @@ public sealed partial class Effect
             VersusTraps = VersusTraps, VersusCreature = VersusCreature, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
             CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess, SpellCast = SpellCast,
+            SuppressedType = SuppressedType,
         };
         if (withLinks) foreach (var leaf in Linked) e.Linked.Add(leaf.Copy(false));
         return e;

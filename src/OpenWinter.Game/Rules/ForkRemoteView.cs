@@ -19,11 +19,14 @@ namespace OpenWinter.Game.Rules;
 /// manifests them itself from where it is, at the body's manifester level, with the body's ability scores and feats, out
 /// of the body's power points (<see cref="PoolOf"/>). Their scripts run on the sensor; OW_ViewBody gives the body.</item>
 /// </list>
+/// <item>接口 313 (XPH Remote Viewing): <see cref="AllowManifest"/> (OW_ViewManifest) lets a view's sensor attempt one of
+/// any of the body's powers, at a multiple of the usual points (still within the manifester level) and with a
+/// Concentration check of the body's; manifested or not, the view then ends.</item>
 /// Views are not saved: a sensor is never written to a save.
 /// </summary>
 public sealed class ForkRemoteView : IWorldSystem
 {
-    /// <summary>NWNX event on the body as a view ends: SENSOR, SUBJECT, REASON (time, ended, released, gone, body, replaced).</summary>
+    /// <summary>NWNX event on the body as a view ends: SENSOR, SUBJECT, REASON (time, ended, released, gone, body, replaced, manifested).</summary>
     public const string EndEvent = "OW_ON_VIEW_END";
     public const string SensorTag = "OW_VIEW_SENSOR";
 
@@ -32,6 +35,18 @@ public sealed class ForkRemoteView : IWorldSystem
         public uint Body, Sensor, Subject = GameObject.InvalidId;
         public double Until;
     }
+
+    sealed class Mode
+    {
+        public int Dc, Factor;
+        public bool Spent;
+    }
+
+    /// <summary>How long a sensor stays behind, out of the player's hands, after the power manifested through it: what its script delays still has a caster.</summary>
+    public const int LingerSeconds = 60;
+    const string ReasonManifested = "manifested";
+    public const string ManifestFailed = "专注检定失败，异能没有从视点显现。";
+    static readonly ConditionalWeakTable<Creature, Mode> _modes = new();    // by sensor
 
     readonly World _w;
     readonly Dictionary<uint, View> _views = new();                          // by body
@@ -120,6 +135,70 @@ public sealed class ForkRemoteView : IWorldSystem
         return false;
     }
 
+    // ------------------------------------------------------------------ 接口 313: one power through the viewpoint
+
+    /// <summary>What a sensor's powers cost, as a multiple of the usual points; 1 for anything else.</summary>
+    public static int CostFactor(Creature c) => _modes.TryGetValue(c, out var m) ? m.Factor : 1;
+
+    /// <summary>Whether a sensor has had the one power its view allows.</summary>
+    public static bool Spent(Creature c) => _modes.TryGetValue(c, out var m) && m.Spent;
+
+    /// <summary>
+    /// Lets the body's view attempt one power: the sensor learns all the powers the body knows; each costs
+    /// <paramref name="costFactor"/> times the points, within the manifester level; the body's Concentration check
+    /// against <paramref name="dc"/> + the power's level decides whether it manifests, and either way the view ends.
+    /// False when the body has no view or its power is spent.
+    /// </summary>
+    public bool AllowManifest(Creature body, int dc = 20, int costFactor = 2)
+    {
+        if (SensorOf(body) is not { } sensor || Spent(sensor)) return false;
+        _modes.AddOrUpdate(sensor, new Mode { Dc = dc, Factor = Math.Max(1, costFactor) });
+        var powers = _w.Resources.TwoDA("fork_powers");
+        var all = Enumerable.Range(0, powers.RowCount).Select(r => powers.GetInt(r, "Spell", -1)).ToHashSet();
+        for (int i = 0; i < body.Classes.Count && i < sensor.Classes.Count; i++)
+            for (int level = 0; level < body.Classes[i].KnownSpells.Length; level++)
+            {
+                var known = sensor.Classes[i].KnownSpells[level];
+                known.AddRange(body.Classes[i].KnownSpells[level].Where(spell => all.Contains(spell) && !known.Contains(spell)));
+            }
+        // A focused body can put its focus into the power (metapsionic feats).
+        if (body.Locals.Ints.TryGetValue(Combat.ForkClassRules.PsionicFocusLocal, out int focus)) sensor.Locals.Ints[Combat.ForkClassRules.PsionicFocusLocal] = focus;
+        _w.MarkChanged(sensor);
+        return true;
+    }
+
+    /// <summary>
+    /// A power is going off from <paramref name="caster"/>. Anything but the sensor of a view that attempts one power:
+    /// true. Such a sensor: the Concentration check (false: the power is lost, the points with it), and the view ends
+    /// once the power's script has run.
+    /// </summary>
+    public static bool Manifests(World w, GameObject caster, Spells.SpellSlot power)
+    {
+        if (caster is not Creature sensor || !_modes.TryGetValue(sensor, out var m) || BodyOf(sensor) is not { } body) return true;
+        if (m.Spent) return false;
+        m.Spent = true;
+        bool made = CreatureRules.SkillCheck(w, body, ForkConcentration.SkillConcentration, m.Dc + power.SpellLevel);
+        if (!made) w.Output?.SendMessage(body, ManifestFailed);
+        w.After(0.1, () => Of(w).Manifested(body, sensor, power, made), persist: false);
+        return made;
+    }
+
+    void Manifested(Creature body, Creature sensor, Spells.SpellSlot power, bool made)
+    {
+        // What the sensor kept up or used up is the body's.
+        if (made && ForkConcentration.Current(sensor) != null) ForkConcentration.TakeOver(_w, body, sensor);
+        if (power.Options != 0 && !sensor.Locals.Ints.ContainsKey(Combat.ForkClassRules.PsionicFocusLocal)
+            && body.Locals.Ints.Remove(Combat.ForkClassRules.PsionicFocusLocal)) body.Locals.Touch(Combat.ForkClassRules.PsionicFocusLocal);
+        if (_views.TryGetValue(body.Id, out var v) && v.Sensor == sensor.Id) End(body, ReasonManifested);
+        // Overchannel's damage can't hurt a sensor: the body takes it.
+        if (power.Overchannel > 0 && (power.Options & (int)ForkPsionics.Option.Talented) == 0)
+        {
+            int damage = 0;
+            for (int die = 0; die < 2 * power.Overchannel - 1; die++) damage += Random.Shared.Next(8) + 1;
+            HitPoints.Damage(_w, body, body.Id, damage, Combat.CombatK.DamageMagical);
+        }
+    }
+
     /// <summary>Ends the body's view. True when there was one.</summary>
     public bool End(Creature body, string reason = "ended")
     {
@@ -128,11 +207,17 @@ public sealed class ForkRemoteView : IWorldSystem
         if (sensor != null)
         {
             if (sensor.Player is { FamiliarMaster: not null } session) _w.System<FamiliarPossession>().Release(session);
-            _bodies.Remove(sensor);
-            _w.Destroy(sensor);
+            if (reason != ReasonManifested) Remove(sensor);
+            else _w.After(LingerSeconds, () => Remove(sensor), persist: false);
         }
         Nwnx.NwnxEvent.Begin(_w, EndEvent, body)?.Add("SENSOR", sensor).Add("SUBJECT", _w.Get(v.Subject)).Add("REASON", reason).Fire();
         return true;
+    }
+
+    void Remove(Creature sensor)
+    {
+        _bodies.Remove(sensor);
+        if (!sensor.IsDestroyed) _w.Destroy(sensor);
     }
 
     public void Step(float dt)
@@ -171,6 +256,16 @@ public sealed class ForkRemoteView : IWorldSystem
         var o = n.PopObject();
         var body = BodyOf(o!) ?? o as Creature;
         n.Push(body != null && Of(n.World).End(body) ? 1 : 2);
+    }
+
+    /// <summary>接口 313: ViewManifest (push the body or its sensor, the Concentration DC before the power's level, the cost factor; pops 1, or 2 when there is no view to manifest through).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "ViewManifest")]
+    static void ViewManifestCall(Nwnx.NwnxCall n)
+    {
+        int factor = n.PopInt(), dc = n.PopInt();
+        var o = n.PopObject();
+        var body = BodyOf(o!) ?? o as Creature;
+        n.Push(body != null && Of(n.World).AllowManifest(body, dc, factor) ? 1 : 2);
     }
 
     /// <summary>ViewBody (push a sensor; pops its body, or OBJECT_INVALID for anything else).</summary>

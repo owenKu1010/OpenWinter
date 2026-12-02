@@ -728,7 +728,7 @@ public static class ForkSpellthief
     static double SrLeft(World w, Creature c)
     {
         var k = EffectConstants.Of(w);
-        var temporary = c.Effects.Where(e => e.Type == NwRules.EffectSpellResistanceIncrease && e.DurationType == k.Temporary).ToList();
+        var temporary = c.Effects.Where(e => e.Type == NwRules.EffectSpellResistanceIncrease && e.DurationType == k.Temporary && ForkDescriptorResistance.Limit(e) == 0).ToList();
         if (temporary.Count == 0) return c.Effects.Any(e => e.Type == NwRules.EffectSpellResistanceIncrease) || CreatureRules.SpellResistance(w, c) > 0 ? double.PositiveInfinity : 0;
         // Compared with what it would have without them.
         int with = CreatureRules.SpellResistance(w, c), best = temporary.Max(e => e.Ints[0]);
