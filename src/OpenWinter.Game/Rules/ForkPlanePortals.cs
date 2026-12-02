@@ -62,7 +62,7 @@ public static class ForkPlanePortals
             }
         }
         else entry = to.Length > 0 ? w.ByTag(to).FirstOrDefault(o => o.Area != null && !o.IsDestroyed) : null;
-        var result = ForkPlanes.Travel(w, by, plane, entry, PlaneTravelFlags.Precise | PlaneTravelFlags.WithPlayers, Reach);
+        var result = ForkPlanes.Travel(w, by, plane, entry, PlaneTravelFlags.Precise | PlaneTravelFlags.WithPlayers | PlaneTravelFlags.Portal, Reach);
         switch (result)
         {
             case PlaneTravelResult.Blocked: Tell(w, by, "Something holds you back from the portal."); break;

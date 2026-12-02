@@ -1522,6 +1522,10 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_PLANE_PORTAL` `OW_PLANE_PORTAL_TO` `OW_PLANE_PORTAL_KEY` `OW_PLANE_STORE` | 摆设，字符串：被使用时送到该位面（高等异界传送式精准，带 15 米内同队玩家）、落在这个标签的入口、要带这个标签的物品才开；或打开这个标签的商店。之后照样跑 OnUsed。脚本 ActionUseObject 和玩家直接点（没有 OnUsed、没有对话也行）都生效（接口 266）。经典也有效。见 `Rules/ForkPlanePortals.cs` |
 | `OW_PLANE_PORTAL_AREA` | 摆设，字符串（区域蓝图）：门通往这张区域，模组里没有就照蓝图建一张（同 CreateArea，只建一次；区域没写 `OW_PLANE` 就算门的位面），落在该区 `OW_PLANE_PORTAL_TO` 标签的路点，否则第一个路点。印记城 `owp_sigil` 用它：只能走门进去，异界传送不会落进城里。见 `Rules/ForkPlanePortals.cs` |
 | `OW_PLANE_STOCK` `OW_PLANE_STOCKED` | 商店，字符串：蓝图以 `;` 分隔，引擎各放一件、无限量，只放一次（整数 `OW_PLANE_STOCKED`）。位面商人卖位面材料、门钥用。经典也有效。见 `ForkPlanePortals.Stock` |
+| `OW_SIGIL` | 区域，整数：这张区域是印记城（`zh_planes.hak` 的 `owp_sigil`、`owp_sig_*`、`owp_sigf_*`、`owp_sigilinn` 都带）。封城：任何异界旅行（异界传送、传送门术、`ForkPlanes.Travel` 不带 Portal 旗标）进不来也出不去，连 IgnoreAnchor 也不行，只有门（`PlaneTravelFlags.Portal`）；城里传送照常。信仰含“Lady of Pain／痛苦女士”的生物在城里被剥皮（死）。经典也有效。见 `Rules/ForkSigil.cs` |
+| `OW_SIGIL_DABUS` | 生物，整数：达布斯。在印记城里攻击或伤害它的人被丢进迷宫。伤害印记城里带 `OW_PLANE_PORTAL` 的摆设同样。见 `ForkSigil.Step` |
+| `OW_SIGIL_MAZE` `OW_SIGIL_FREE` | 生物，整数（脚本写）：`OW_SIGIL_MAZE` 把印记城里的这个生物丢进迷宫；`OW_SIGIL_FREE` 把迷宫里的放回印记城入口（`owp_sigil` 的 `OW_SIGIL_ENTRY`）。在迷宫里施放 spells.2da 标签为 Wish／Miracle 的法术也放出来。引擎在生物身上记 `OW_SIGIL_MAZED`＝迷宫区域编号 |
+| `OW_SIGIL_MAZE_AREA` | 区域，整数：痛苦女士的迷宫。每次照蓝图 `owp_sig_maze` 另建一张（CreateArea），只关一人，放出后空了就拆掉；也带 `PRC_DISABLE_TELEPORTATION_IN_AREA`=3。见 `ForkSigil.Maze` |
 | `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |
 | `OW_JumpArcOff` | 模块：1＝跳跃用原版（只有脚本读，引擎不读） |
 | `OW_ITEM_CL` | 物品：物品自己的施法者等级（`ItemSpellInfo` 的 ItemCasterLevel） |
