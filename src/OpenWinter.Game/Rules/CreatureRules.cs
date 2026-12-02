@@ -374,8 +374,10 @@ public static partial class CreatureRules
             o.MovementFactorRemovedAt = null;
         }
         float up = 1f, down = 1f;
+        bool ownSpeedOfThought = Combat.ForkClassRules.Pnp(w);         // the engine gives that feat's speed itself (ForkPsionics)
         foreach (var e in c.Effects)
         {
+            if (ownSpeedOfThought && e.SpellId == ForkPsionics.SpellSpeedOfThought) continue;
             if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
             else if (e.Type == NwRules.EffectMovementSpeedDecrease) down *= 1f - Math.Clamp(e.Ints[0], 0, 100) / 100f;
         }

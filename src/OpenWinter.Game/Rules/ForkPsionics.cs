@@ -115,7 +115,96 @@ public static class ForkPsionics
             int ml = ManifesterLevel(w, c, k.Class);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
         }
-        return total;
+        return total + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c);
+    }
+
+    // ------------------------------------------------------------------ feats that ride on a manifestation
+    // Tabletop rules. The feats are the module's (PRC8's rows); its own toggles leave the manifester's choice in the
+    // locals named here, and what follows reads them when one of the fork's powers is manifested.
+    public const int FeatPsionicTalent1 = 4835, FeatPsionicTalent10 = 4844, FeatOverchannel = 4826, FeatTalented = 4829,
+        FeatEndowment = 4802, FeatGreaterEndowment = 4801, FeatPenetration = 4807, FeatGreaterPenetration = 4806,
+        FeatSpecialization = 4805, FeatGreaterSpecialization = 4804,
+        FeatEmpower = 4938, FeatExtend = 4939, FeatMaximize = 4940, FeatTwin = 4942, FeatEpicFocus1 = 4857, FeatEpicFocus10 = 4866;
+    public const string LocalOverchannel = "PRC_Overchannel_Level";
+
+    [Flags]
+    public enum Option { None = 0, Empower = 1, Maximize = 2, Extend = 4, Twin = 8, Endow = 16, Penetrate = 32, Specialize = 64, Talented = 128 }
+    const Option Metapsionic = Option.Empower | Option.Maximize | Option.Extend | Option.Twin;
+
+    static bool Has(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+
+    /// <summary>Psionic Talent: 2 points the first time, one more each time after (2, 3, 4...).</summary>
+    public static int TalentPoints(World w, Creature c)
+    {
+        if (!ForkClassRules.Pnp(w)) return 0;
+        int points = 0;
+        for (int feat = FeatPsionicTalent1; feat <= FeatPsionicTalent10 && Has(w, c, feat); feat++) points += 2 + feat - FeatPsionicTalent1;
+        return points;
+    }
+
+    /// <summary>Overchannel: the manifester levels asked for, as far as the level allows (1, 2 from 8th, 3 from 15th).</summary>
+    public static int Overchannel(World w, Creature c, int manifesterLevel) =>
+        Has(w, c, FeatOverchannel)
+            ? Math.Clamp(c.Locals.Ints.GetValueOrDefault(LocalOverchannel), 0, manifesterLevel >= 15 ? 3 : manifesterLevel >= 8 ? 2 : 1)
+            : 0;
+
+    /// <summary>
+    /// The feats switched on that this manifestation can pay for, and the points they add. Each expends the psionic
+    /// focus, so a manifester has as many as it has foci (one, and one more for each Epic Psionic Focus), taken in
+    /// this order: Empower (+2), Maximize (+4), Extend (+2), Twin (+6), Psionic Endowment, Power Penetration, Power
+    /// Specialization's ability bonus, Talented (a power of 3rd level or lower, overchannelled).
+    /// </summary>
+    public static (Option Options, int Extra) Chosen(World w, Creature c, int level, int overchannel)
+    {
+        int foci = 0;
+        if (ForkClassRules.PsionicallyFocused(c))
+            for (foci = 1; foci <= FeatEpicFocus10 - FeatEpicFocus1 + 1 && Has(w, c, FeatEpicFocus1 + foci - 1); foci++) { }
+        Option options = Option.None;
+        int extra = 0;
+        void Try(Option option, int feat, string local, int cost)
+        {
+            if (foci <= 0 || c.Locals.Ints.GetValueOrDefault(local) == 0 || !Has(w, c, feat)) return;
+            options |= option; extra += cost; foci--;
+        }
+        Try(Option.Empower, FeatEmpower, "PRC_PsiMeta_Empower", 2);
+        Try(Option.Maximize, FeatMaximize, "PRC_PsiMeta_Maximize", 4);
+        Try(Option.Extend, FeatExtend, "PRC_PsiMeta_Extend", 2);
+        Try(Option.Twin, FeatTwin, "PRC_PsiMeta_Twin", 6);
+        Try(Option.Endow, FeatEndowment, "PsionicEndowmentActive", 0);
+        Try(Option.Penetrate, FeatPenetration, "PowerPenetrationActive", 0);
+        Try(Option.Specialize, FeatSpecialization, "PowerSpecializationActive", 0);
+        if (overchannel > 0 && level <= 3) Try(Option.Talented, FeatTalented, "TalentedActive", 0);
+        return (options, extra);
+    }
+
+    /// <summary>What Psionic Endowment adds to the save DC of the power being manifested.</summary>
+    public static int DcBonus(Creature c) => c.Locals.Ints.GetValueOrDefault("OW_PSI_DC");
+
+    /// <summary>What Power Penetration adds against power resistance, while the creature's last spell is a power.</summary>
+    public static int PenetrationBonus(World w, Creature c) =>
+        c.LastSpell is { } last && IsManifester(w, last.ClassType) ? c.Locals.Ints.GetValueOrDefault("OW_PSI_PEN") : 0;
+
+    /// <summary>The module's Wild Talent and Speed of Thought feats, and the spell its own psionics hang the speed on.</summary>
+    public const int FeatWildTalent = 4831, FeatSpeedOfThought = 4834, SpellSpeedOfThought = 2820;
+
+    /// <summary>Wild Talent (tabletop rules): a reserve of 2 power points, on top of any a class gives.</summary>
+    public static bool WildTalent(World w, Creature c) =>
+        ForkClassRules.Pnp(w) && CreatureRules.HasFeat(w, c, FeatWildTalent, ignoreUses: true);
+
+    /// <summary>Speed of Thought (tabletop rules): psionically focused and in no heavy armour (base AC 6 or more).</summary>
+    public static bool SpeedOfThought(World w, Creature c) =>
+        ForkClassRules.Pnp(w) && ForkClassRules.PsionicallyFocused(c) && CreatureRules.ArmourBaseAC(w, c) < 6
+        && CreatureRules.HasFeat(w, c, FeatSpeedOfThought, ignoreUses: true);
+
+    /// <summary>
+    /// What Speed of Thought puts on movement: 10 feet more than the race's own speed. The module's own bonus for
+    /// the feat (the effects of <see cref="SpellSpeedOfThought"/>) doesn't count next to it.
+    /// </summary>
+    public static float SpeedOfThoughtFactor(World w, Creature c)
+    {
+        if (!SpeedOfThought(w, c)) return 1f;
+        float feet = CreatureRules.RaceSpeedFeet(w, c);
+        return (feet + 10f) / feet;
     }
 
     public static int PointsLeft(World w, Creature c) => Math.Max(0, MaxPoints(w, c) - c.Locals.Ints.GetValueOrDefault(LocalSpent));
@@ -160,13 +249,18 @@ public static class ForkPsionics
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
         if (row >= powers.RowCount) return null;                     // not written yet
-        int ml = ManifesterLevel(w, c, cls), cost = 2 * level - 1, step = powers.GetInt(row, "Augment");
+        int own = ManifesterLevel(w, c, cls), over = Overchannel(w, c, own);
+        int ml = own + over, cost = 2 * level - 1, step = powers.GetInt(row, "Augment");
+        var (options, extra) = Chosen(w, c, level, over);
+        if (cost + extra > ml) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
+        cost += extra;
         int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
         if (cost > ml || cost + augment > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = cost + augment, Augment = augment, Script = powers.Get(row, "Script"),
+            Options = (int)options, Overchannel = over,
         };
     }
 
@@ -187,13 +281,36 @@ public static class ForkPsionics
             if (powers.GetInt(row, "Base", -1) == spell && powers.GetInt(row, "Spell", -1) is >= 0 and var form && form != spell) yield return form;
     }
 
-    /// <summary>Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED.</summary>
-    public static void Publish(Creature c, Spells.SpellSlot power)
+    /// <summary>
+    /// Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED, and what
+    /// its feats do to this manifestation: OW_PSI_META (1 empowered, 2 maximized, 4 extended), OW_PSI_RAY (damage a ray
+    /// or ranged touch power adds: Power Specialization's 2, or the key ability bonus with the focus spent), OW_PSI_NEAR
+    /// (Greater Power Specialization's 2 within 30 feet), OW_PSI_DC and OW_PSI_PEN. Then the manifester pays: the
+    /// psionic focus for the feats that expend it, and Overchannel's damage (1d8, 3d8 or 5d8) unless Talented spares it.
+    /// </summary>
+    public static void Publish(World w, Creature c, Spells.SpellSlot power, Func<int, int>? random = null)
     {
-        foreach (var (name, value) in new[] { ("OW_PSI_ML", power.CasterLevel), ("OW_PSI_LEVEL", power.SpellLevel), ("OW_PSI_AUGMENT_USED", power.Augment) })
+        var options = (Option)power.Options;
+        int key = BookOf(w, power.Class) is { } book ? Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) : 0;
+        foreach (var (name, value) in new[]
+        {
+            ("OW_PSI_ML", power.CasterLevel), ("OW_PSI_LEVEL", power.SpellLevel), ("OW_PSI_AUGMENT_USED", power.Augment),
+            ("OW_PSI_META", (int)(options & (Option.Empower | Option.Maximize | Option.Extend))),
+            ("OW_PSI_RAY", !Has(w, c, FeatSpecialization) ? 0 : options.HasFlag(Option.Specialize) ? key : 2),
+            ("OW_PSI_NEAR", Has(w, c, FeatGreaterSpecialization) ? 2 : 0),
+            ("OW_PSI_DC", !options.HasFlag(Option.Endow) ? 0 : Has(w, c, FeatGreaterEndowment) ? 2 : 1),
+            ("OW_PSI_PEN", !options.HasFlag(Option.Penetrate) ? 0 : Has(w, c, FeatGreaterPenetration) ? 8 : 4),
+        })
         {
             c.Locals.Ints[name] = value;
             c.Locals.Touch(name);
+        }
+        if (options != Option.None && c.Locals.Ints.Remove(ForkClassRules.PsionicFocusLocal)) c.Locals.Touch(ForkClassRules.PsionicFocusLocal);
+        if (power.Overchannel > 0 && !options.HasFlag(Option.Talented))
+        {
+            int damage = 0;
+            for (int die = 0; die < 2 * power.Overchannel - 1; die++) damage += (random ?? (n => Random.Shared.Next(n)))(8) + 1;
+            HitPoints.Damage(w, c, c.Id, damage, CombatK.DamageMagical);
         }
     }
 

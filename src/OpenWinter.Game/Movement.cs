@@ -30,7 +30,8 @@ public static class Movement
     /// </summary>
     public static float MaxSpeed(World world, Creature c, out bool walking, bool rooted = true)
     {
-        float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c);
+        float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c)
+            * Rules.ForkPsionics.SpeedOfThoughtFactor(world, c);
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;

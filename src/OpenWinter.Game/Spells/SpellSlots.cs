@@ -29,6 +29,8 @@ public sealed class SpellSlot
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
     public string? Script;
+    /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
+    public int Options, Overchannel;
 }
 
 /// <summary>

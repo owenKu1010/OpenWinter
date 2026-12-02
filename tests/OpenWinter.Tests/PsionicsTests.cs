@@ -204,4 +204,107 @@ public class PsionicsTests
         Assert.Equal(("s_b", 1, 1), (form.Script, form.SpellLevel, form.Points));
         Assert.Null(ForkPsionics.FindPower(w, pc, 0, PowerHigh));                     // not known
     }
+
+    [DataFact]
+    public void WildTalentGivesTwoPointsAndSpeedOfThoughtTenFeet()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        int before = ForkPsionics.MaxPoints(w, pc);
+        pc.Feats.Add(ForkPsionics.FeatWildTalent);
+        Assert.Equal(before + 2, ForkPsionics.MaxPoints(w, pc));                      // on top of the class's
+        Levels(pc, (Prestige, 1));
+        Assert.Equal(2, ForkPsionics.MaxPoints(w, pc));                               // and with no manifesting class
+        Assert.True(ForkPsionics.Spend(w, pc, 2));
+        Assert.False(ForkPsionics.Spend(w, pc, 1));
+
+        pc.Feats.Add(ForkPsionics.FeatSpeedOfThought);
+        Assert.Equal(1f, ForkPsionics.SpeedOfThoughtFactor(w, pc));                   // not focused
+        pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        Assert.Equal(40f / 30f, ForkPsionics.SpeedOfThoughtFactor(w, pc), 3);
+        // the module's own bonus for the feat doesn't add to it
+        float plain = CreatureRules.MovementRateFactor(w, pc);
+        pc.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = NwRules.EffectMovementSpeedIncrease, SpellId = ForkPsionics.SpellSpeedOfThought, Ints = { [0] = 33 } });
+        Assert.Equal(plain, CreatureRules.MovementRateFactor(w, pc));
+        Classic(w);
+        Assert.Equal(1f, ForkPsionics.SpeedOfThoughtFactor(w, pc));
+        Assert.True(CreatureRules.MovementRateFactor(w, pc) > plain);                 // classic: the module's bonus stands
+        Assert.Equal(0, ForkPsionics.MaxPoints(w, pc));
+    }
+
+    [DataFact]
+    public void FeatsRideOnAManifestation()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork power forms");
+        Table(source, "fork_powers", $"  Spell Script Augment Base\n0 {PowerA} s_a 1 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Levels(pc, (Psion, 5));
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].KnownSpells[1].Add(PowerA);
+        string focus = OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal;
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 10;                               // as much augmentation as it can pay for
+
+        // Psionic Talent: 2, then 3 more
+        int before = ForkPsionics.MaxPoints(w, pc);
+        pc.Feats.Add(ForkPsionics.FeatPsionicTalent1);
+        Assert.Equal(before + 2, ForkPsionics.MaxPoints(w, pc));
+        pc.Feats.Add(ForkPsionics.FeatPsionicTalent1 + 1);
+        Assert.Equal(before + 5, ForkPsionics.MaxPoints(w, pc));
+
+        // switched on but not focused: the power is manifested plain
+        foreach (int feat in new[] { ForkPsionics.FeatEmpower, ForkPsionics.FeatMaximize, ForkPsionics.FeatEndowment, ForkPsionics.FeatGreaterEndowment,
+                     ForkPsionics.FeatPenetration, ForkPsionics.FeatSpecialization, ForkPsionics.FeatGreaterSpecialization, ForkPsionics.FeatOverchannel, ForkPsionics.FeatTalented })
+            pc.Feats.Add(feat);
+        pc.Locals.Ints["PRC_PsiMeta_Empower"] = 1;
+        var plain = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((0, 1 + 4), (plain.Options, plain.Points));                      // 1 point, augmented up to the manifester level
+
+        // focused: empowered for 2 more points, and the focus is spent
+        pc.Locals.Ints[focus] = 1;
+        var empowered = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal(((int)ForkPsionics.Option.Empower, 5, 2), (empowered.Options, empowered.Points, empowered.Augment));
+        ForkPsionics.Publish(w, pc, empowered);
+        Assert.Equal((1, 2, 2, 0, 0), (pc.Locals.Ints["OW_PSI_META"], pc.Locals.Ints["OW_PSI_RAY"], pc.Locals.Ints["OW_PSI_NEAR"], pc.Locals.Ints["OW_PSI_DC"], pc.Locals.Ints["OW_PSI_PEN"]));
+        Assert.False(pc.Locals.Ints.ContainsKey(focus));
+
+        // one focus pays for one feat: maximize (after empower in the order) is left out; too dear a feat is dropped
+        pc.Locals.Ints[focus] = 1; pc.Locals.Ints["PRC_PsiMeta_Maximize"] = 1;
+        Assert.Equal((int)ForkPsionics.Option.Empower, ForkPsionics.FindPower(w, pc, 0, PowerA)!.Options);
+        pc.Locals.Ints["PRC_PsiMeta_Empower"] = 0;
+        Assert.Equal((int)ForkPsionics.Option.Maximize, ForkPsionics.FindPower(w, pc, 0, PowerA)!.Options);
+        pc.Classes[0].Level = 4;                                                       // 1 + 4 points is over manifester level 4
+        Assert.Equal(0, ForkPsionics.FindPower(w, pc, 0, PowerA)!.Options);
+        pc.Classes[0].Level = 5;
+        pc.Locals.Ints["PRC_PsiMeta_Maximize"] = 0;
+
+        // endowment +2 with the greater feat; specialization gives the key ability bonus (Int 18) for the focus
+        pc.Locals.Ints["PsionicEndowmentActive"] = 1;
+        ForkPsionics.Publish(w, pc, ForkPsionics.FindPower(w, pc, 0, PowerA)!);
+        Assert.Equal(2, ForkPsionics.DcBonus(pc));
+        pc.Locals.Ints["PsionicEndowmentActive"] = 0; pc.Locals.Ints["PowerSpecializationActive"] = 1; pc.Locals.Ints[focus] = 1;
+        ForkPsionics.Publish(w, pc, ForkPsionics.FindPower(w, pc, 0, PowerA)!);
+        Assert.Equal((4, 0), (pc.Locals.Ints["OW_PSI_RAY"], ForkPsionics.DcBonus(pc)));
+        pc.Locals.Ints["PowerSpecializationActive"] = 0; pc.Locals.Ints["PowerPenetrationActive"] = 1; pc.Locals.Ints[focus] = 1;
+        ForkPsionics.Publish(w, pc, ForkPsionics.FindPower(w, pc, 0, PowerA)!);
+        Assert.Equal(4, pc.Locals.Ints["OW_PSI_PEN"]);
+        pc.Locals.Ints["PowerPenetrationActive"] = 0;
+
+        // overchannel: a manifester level more (so a point more to spend) for 1d8; Talented spares it for the focus
+        pc.Locals.Ints[ForkPsionics.LocalOverchannel] = 3;                            // only 1 before 8th level
+        pc.MaxHitPoints = pc.CurrentHitPoints = 40;
+        var over = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((6, 6, 1), (over.CasterLevel, over.Points, over.Overchannel));
+        ForkPsionics.Publish(w, pc, over, _ => 4);
+        Assert.Equal(35, pc.CurrentHitPoints);
+        pc.Locals.Ints["TalentedActive"] = 1; pc.Locals.Ints[focus] = 1;
+        var spared = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((int)ForkPsionics.Option.Talented, spared.Options);
+        ForkPsionics.Publish(w, pc, spared, _ => 4);
+        Assert.Equal(35, pc.CurrentHitPoints);
+        Assert.False(pc.Locals.Ints.ContainsKey(focus));
+
+        Classic(w);
+        Assert.Equal(0, ForkPsionics.TalentPoints(w, pc));
+    }
 }
