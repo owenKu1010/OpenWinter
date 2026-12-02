@@ -97,7 +97,7 @@ public sealed partial class CombatSystem
     public bool GrappleDeniesDex(Creature target, GameObject attacker) => IsGrappling(target) && !GrapplingWith(target, attacker);
 
     /// <summary>A pinned creature: -4 AC against everyone but the one pinning it.</summary>
-    public int GrappleArmor(Creature target, GameObject attacker) => PinnedBy(target) is { } by && by != attacker ? -4 : 0;
+    public int GrappleArmor(Creature target, GameObject attacker) => (PinnedBy(target) is { } by && by != attacker ? -4 : 0) + EmbraceArmor(target, attacker);
 
     /// <summary>A grappling creature doesn't move on its own (the Move option drags everyone along).</summary>
     public static bool GrappleRoots(World w, Creature c) => w.System<CombatSystem>().IsGrappling(c);
@@ -127,7 +127,8 @@ public sealed partial class CombatSystem
     {
         int m = CreatureRules.BaseAttackBonus(_world, c) + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr)
             + Math.Clamp(4 * (GrappleSize(c) + GrappleStep(c) - MediumSize), -16, 16) + (ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedGrapple) ? 4 : 0)
-            + ForkClassRules.AbilityCheckPenalty(c) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Grapple, resisting);
+            + ForkClassRules.AbilityCheckPenalty(c) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Grapple, resisting)
+            + (resisting ? ShieldWard(c) : 0);
         var locals = c.Locals.Ints;
         m += locals.GetValueOrDefault(BonusLocal) + (escaping ? locals.GetValueOrDefault(EscapeLocal) : 0) + (resisting ? locals.GetValueOrDefault(ResistLocal) : 0);
         var t = _world.Resources.TwoDA("fork_grapplemod");
@@ -268,7 +269,10 @@ public sealed partial class CombatSystem
         if (GrabRow(attacker, trip: true, hit) >= 0 && !HasKnockdown(target) && !InGrapple(attacker)) { TripOnHit(attacker, target); return false; }
         if (GrabOf(attacker, hit) is not { } grab) return false;
         grab.Weapon = hit == HitNatural ? weapon : null;
-        return GrappleAttempt(attacker, target, 0, 1f, grab);
+        bool held = GrappleAttempt(attacker, target, 0, 1f, grab);
+        // Grabbing with the hand that holds a one-handed weapon lets the weapon go (Scorpion's Grasp; HoldOnly 1 keeps hold with the other hand).
+        if (held && hit == HitOneHanded && !grab.HoldOnly && weapon != null && !weapon.IsDestroyed) Disarm(attacker, weapon);
+        return held;
     }
 
     /// <summary>The grab of a creature whose script asks for a grapple after its own attack hit: its fork_grab row, or a bare one.</summary>
@@ -480,7 +484,7 @@ public sealed partial class CombatSystem
     void GrappleStrike(Creature c, Creature foe, Item? weapon, int penalty, float swing)
     {
         var a = Rules.Context(c, foe, weapon, false, Dice);
-        a.Penalty = penalty + 4;
+        a.Penalty = penalty + (GraspsLight(c, weapon) ? 0 : 4);
         Resolve(a, swing);
     }
 
@@ -541,6 +545,7 @@ public sealed partial class CombatSystem
         // Pinned, it can hold nobody down itself.
         foreach (var other in _grapples.Values) if (other.PinnedBy == foe.Id) other.PinnedBy = GameObject.InvalidId;
         TellBoth(c, foe, $"Grapple: pinned ({roll} vs. {theirs}).");
+        if (mine) EarthsEmbrace(c, foe);
         GrapplePinned?.Invoke(c, foe);
         GrappleEvent("OW_ON_GRAPPLE_PIN", c, foe)?.Fire();
     }

@@ -44,10 +44,17 @@ public sealed partial class CombatSystem
             || Creature is not { } r) return BadTarget;
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         var main = r.Weapons(c).Main;
+        if (kind is ForkManeuvers.Kind.ShieldCharge or ForkManeuvers.Kind.ShieldSlam)
+        {
+            if (BashingShield(c) == null) return "You need a light or heavy shield for that.";
+            if (_world.RefusesPvp(c, target)) return BadTarget;
+            return kind == ForkManeuvers.Kind.ShieldCharge ? ChargeHindrance(c, target) : null;
+        }
         if (main != null && r.Stats(main).Ranged && kind is not (ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun or ForkManeuvers.Kind.ChargeBullRush)) return "You need a melee weapon for that.";
         if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null && !Friendly(c, target) ? "There is nobody to help here." : null;
         if (_world.RefusesPvp(c, target)) return BadTarget;
         if (kind == ForkManeuvers.Kind.Feint) return FeintPenalty(target) == null ? "The target can't be feinted." : null;
+        if (kind == ForkManeuvers.Kind.AwesomeBlow) return AwesomeBlowRefusal(c, target);
         if (kind is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun)
             return target.Size > ManeuverSize(c, kind == ForkManeuvers.Kind.Overrun ? ForkBodyMods.Overrun : ForkBodyMods.BullRush) + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
         if (kind is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush)
