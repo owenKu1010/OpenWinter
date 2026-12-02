@@ -197,7 +197,10 @@ public class NwnxCombatPluginTests
     public void AnObjectCarriesSeveralDamageScriptsInItsLocals()
     {
         // 接口 300
-        var w = ScriptWorld();
+        // the Prelude comes with the game: no module needs configuring
+        var w = new World(OpenWinter.Aurora.Resources.ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
+        w.Register(w.Module);
+        w.EnableScripts();
         var target = new Creature { RulesInitialised = true, CurrentHitPoints = 50, MaxHitPoints = 50 };
         w.Register(target);
         string Add(int n) => "NWNXCall(\"NWNX_Damage\",\"GetDamageEventData\");object d=NWNXPopObject();int i;int v;"
