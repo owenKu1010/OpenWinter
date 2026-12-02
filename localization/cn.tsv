@@ -4446,7 +4446,7 @@ On the ground	在地面
 Wings fade in	羽翼消失于
 Detect Chaos	侦测混乱
 Detect Thoughts	侦测思想
-Dispassionate Watcher	冷静观察者
+Dispassionate Watcher	库罗尼普斯的冷静观察者
 Stunning Rebuke	震慑斥喝
 Clear Sight	清晰视野
 True Seeing left today	今天剩余的灵视
@@ -4466,9 +4466,17 @@ Nothing within 60 feet	60 尺内没有
 {0} within 60 feet	60 尺内 {0} 个
 Your classes have a panel of their own: what they have to show, what is left today, and the switches and buttons to use.	你的职业有专属的“职业能力”面板：可以看状态和今天剩余的次数，开关与按钮也集中在这里。
 In it now: {0}	面板里现在有：{0}
-Open it with the {0} key.	按 {0} 键打开。
+Classes it covers so far: {0}	目前做好面板或开关的职业：{0}
+Make smaller	缩小
+Make larger	放大
+Invisible Blade	无踪短刃
+Man-at-Arms	武装者
+Elemental Savant (earth)	元素学者（土）
+Rimefire Witch	霜火巫师
+Illithid Slayer	灵吸怪杀手
+Anti-Paladin	邪武士
+Streetfighter	街头霸王
 Open it with the {0} key, or the book button by the action bar.	按 {0} 键，或点动作条旁的书本按钮打开。
-No key opens it yet: bind "Class abilities" under Options, Controls.	还没有设置打开它的按键：请在“选项”的“控制”里设置“职业能力”。
 Open it with the book button by the action bar. No key opens it yet.	点动作条旁的书本按钮打开。还没有设置按键。
 Open it now	现在打开
 Spellthief	盗法者
@@ -4778,7 +4786,7 @@ Companion familiar	伙伴兼魔宠
 Defending	防御
 Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
 Dislocator arrows today	今天的放逐箭
-Dragon Ascendant	龙裔升华者
+Dragon Ascendant	封神之龙
 Energy drain and ability loss	能量吸取与属性流失
 Extra Turning	额外驱散
 Extra hit points	额外生命值
@@ -4788,7 +4796,7 @@ Form the mind blade	凝聚心灵之刃
 Form the mind blade again	重新凝聚心灵之刃
 Held back: arrows deal lethal damage	已收起：箭矢造成致命伤害
 Held back: the reroll waits	已收起：重骰先留着
-Hunter of the Dead	亡者猎人
+Hunter of the Dead	亡灵猎手
 Immune to	免疫
 In hand, +{0}	在手上，+{0}
 In hand, arrows +{0}	在手上，箭矢 +{0}
@@ -4823,8 +4831,8 @@ Scar of Unlife	不死之疤
 Sealed Life	封存生命
 Shape the mind blade	改变心灵之刃形状
 Smite Undead left today	今天剩余的惩击不死
-Soulknife	灵刃
-Soulbow	魂弓
+Soulknife	魂刃者
+Soulbow	魂之弓
 Spent	已用掉
 Spurn Death's Touch	拒斥死亡之触
 Suppression arrows today	今天的压制箭
@@ -5140,3 +5148,35 @@ PRC8's augmentation conversation	PRC8 增幅对话
 Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description	点击异能即可显能  ·  拖到快捷栏  ·  右键查看说明
 No powers known. They are learned in PRC8's level-up window.	还没有习得异能。异能在 PRC8 的升级窗口里学习。
 Focus and augmentation… ({0}/{1} PP)	专注与增幅…（灵能点 {0}/{1}）
+Switches	开关总览
+Bleeding Wound	流血不止
+Furious Assault	狂怒猛攻
+Move through earth and stone	潜入土石
+Detect Iborighu's minions	侦测伊博莱犹的爪牙
+Detect Undead	侦测死灵
+Cerebral Immunity	心灵免疫
+Aura of Fear	恐惧灵光
+Share Spells	共享法术
+Withstand	抵抗
+Familiar delivers touch spells	传递接触法术
+Cast self spells on your companion	自施法术给伙伴
+On: 1d6 less sneak damage for a bleeding wound	开启：偷袭少 1d6，换对手流血
+Under the ground	正在地下
+Going under	正在潜入
+On the surface	在地面上
+Detecting	侦测中
+Holds off what affects the mind while you are focused	专注时挡住影响心灵的效果
+Lets what affects the mind through	放行影响心灵的效果
+Spread	展开
+Held in	收起
+Used on the next blow	下一次受击就用
+Not used	不使用
+Kept for dangerous blows	留给危险的一击
+Always a Concentration check	总是用专注检定
+Always a Reflex save	总是用反射豁免
+Takes whichever is likelier	自动选较容易成功的
+Drag onto the quickbar to keep it there	拖到快捷栏即可放上去
+Drag its buttons onto the quickbar	面板上的按钮可以拖到快捷栏
+Its buttons can be dragged onto the quickbar.	面板上的按钮可以拖到快捷栏。
+Open it with the {0} key, or the Class button beside the quickbar.	按 {0} 键，或点快捷栏旁的「职业」按钮打开。
+Open it with the Class button beside the quickbar. No key opens it yet.	点快捷栏旁的「职业」按钮打开。目前没有绑定按键。

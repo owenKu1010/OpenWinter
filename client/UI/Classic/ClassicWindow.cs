@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using Godot;
 
 namespace OpenWinter.Client.UI.Classic;
@@ -141,13 +142,59 @@ public abstract partial class ClassicWindow : Control
     /// <summary>Called on opening and whenever the window should show new data.</summary>
     public virtual void Refresh() { }
 
+    const float ZoomMin = 0.7f, ZoomMax = 1.6f, ZoomStep = 0.1f;
+    /// <summary>How large the window is drawn (1 is the original's size). Ctrl + mouse wheel over it changes it; remembered.</summary>
+    public float ZoomScale { get; private set; } = 1f;
+    string ZoomKey => "classic:" + GetType().Name + ":zoom";
+
+    /// <summary>Sets how large the window is drawn; enlarging stops where the window would no longer fit the screen.</summary>
+    public void Zoom(float to)
+    {
+        SetZoom(MathF.Round(to * 10) / 10);
+        UiLayout.Set(ZoomKey, new Vector2(ZoomScale, ZoomScale));
+    }
+
+    /// <summary>Back to the original's size, without remembering.</summary>
+    public void ResetZoom() => SetZoom(1f);
+
+    void SetZoom(float to)
+    {
+        float scale = Math.Clamp(to, ZoomMin, ZoomMax);
+        var size = Panel?.Size ?? Size;
+        if (scale > 1f && size.X > 0 && size.Y > 0 && IsInsideTree())
+        {
+            var view = GetViewportRect().Size;
+            scale = Math.Min(scale, Math.Max(1f, Math.Min(view.X / size.X, view.Y / size.Y)));
+        }
+        ZoomScale = scale;
+        Scale = new Vector2(scale, scale);
+        Place();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (!Visible || e is not InputEventMouseButton { Pressed: true, CtrlPressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel) return;
+        if (TopUnder(wheel.Position) != this) return;
+        Zoom(ZoomScale + (wheel.ButtonIndex == MouseButton.WheelUp ? ZoomStep : -ZoomStep));
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The front-most classic window under the point; null over a window of the other kind (class panel, quick cast).</summary>
+    static ClassicWindow? TopUnder(Vector2 at)
+    {
+        if (WindowStack.Windows.Any(w => IsInstanceValid(w) && w.IsVisibleInTree() && w.GetGlobalRect().HasPoint(at))) return null;
+        return Stack.Where(w => IsInstanceValid(w) && w.IsVisibleInTree() && w.GetGlobalRect().HasPoint(at))
+            .OrderBy(w => w.GetIndex()).LastOrDefault();
+    }
+
     public void Place()
     {
         if (!IsInsideTree()) return;
         if (!ArrangeWithPanels) ArrangeClosed(this);
         else if (Visible) ArrangeOpen(this);
         var view = GetViewportRect().Size;
-        var size = Panel?.Size ?? Size;
+        var built = Panel?.Size ?? Size;
+        var size = built * ZoomScale;   // what is seen, which is what has to sit against the corner
         float x = Anchor switch
         {
             LayoutPreset.TopRight or LayoutPreset.BottomRight or LayoutPreset.CenterRight or LayoutPreset.RightWide => view.X - size.X,
@@ -163,11 +210,11 @@ public abstract partial class ClassicWindow : Control
         int slot = Array.IndexOf(PanelSlots, this);
         if (slot >= 0)
         {
-            Position = PanelPosition(this, this is Sheets.ClassicMiniMap ? 360 : size.X)
+            Position = PanelPosition(this, this is Sheets.ClassicMiniMap ? 360 * ZoomScale : size.X)
                 + (this is Sheets.ClassicMiniMap ? Offset : Vector2.Zero);
         }
         else Position = (new Vector2(x, y) + Offset).Floor();
-        Size = size;
+        Size = built;
     }
 
     public bool IsOpen => Visible;
@@ -187,6 +234,7 @@ public abstract partial class ClassicWindow : Control
         if (this is Sheets.ClassicMiniMap) ClassicSheets.Memorize?.Close();
         Refresh();
         Visible = true;
+        SetZoom(UiLayout.Get(ZoomKey)?.X ?? 1f);
         Stack.Remove(this);
         Stack.Add(this);
         GetParent()?.MoveChild(this, -1);
