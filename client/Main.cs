@@ -254,6 +254,9 @@ public partial class Main : Node3D
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
             if (!_args.ContainsKey("load")) world.IncarnumChoice = Settings.Current.Gameplay.IncarnumRules == 1;
             world.LoadModule();
+            // Party control: a new game starts with the player's choice (a saved game keeps its own, a module variable decides).
+            if (!_args.ContainsKey("load") && !OpenWinter.Game.Players.ForkPartyControl.FixedByModule(world))
+                OpenWinter.Game.Players.ForkPartyControl.Choose(world, Settings.Current.Gameplay.PartyControl);
             _server = new GameServer(world, new ServerOptions
             {
                 StartArea = _args.GetValueOrDefault("area"), // the module's entry point unless --area
@@ -443,6 +446,16 @@ public partial class Main : Node3D
                 {
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
+                });
+        // Party control (unfinished), beside it: the same arrangement, read live from the module (it goes with saved games).
+        if (_server != null)
+            select.PartyControl = new CharacterSelectPanel.TurnBasedChooser(
+                () => OpenWinter.Game.Players.ForkPartyControl.Enabled(_server.World),
+                () => OpenWinter.Game.Players.ForkPartyControl.FixedByModule(_server.World),
+                on =>
+                {
+                    OpenWinter.Game.Players.ForkPartyControl.Choose(_server.World, on);
+                    Settings.Update(s => s.Gameplay.PartyControl = on);
                 });
         // The engine's incarnum (unfinished), next to the rules choice, the same way.
         if (_server != null)
