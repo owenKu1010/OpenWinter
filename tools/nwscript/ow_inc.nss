@@ -47,6 +47,33 @@ int OW_Revoke(object oCreature, string sSource);
 // What the granted bonuses to one thing come to, or nDefault when the engine can't say.
 int OW_Granted(object oCreature, string sTo, int nDefault = 0);
 
+// A combat maneuver by the 3.5 rules, at once: sAction "trip", "disarm", "bullrush", "overrun", "grapple", "sunder",
+// "sundershield"; nBonus is added to the maneuver's check. sOptions, separated by semicolons:
+//   "no-aoo" draws no attack of opportunity; "no-touch" (or "hit") needs no touch attack; "no-counter" nothing is tried
+//   in return when it fails; "follow" a bull rusher goes along (and so may push farther than 5 feet);
+//   "not-grappled" a grapple held with one limb: -20 on its checks, and the holder isn't grappled itself
+// OW_OLD_ENGINE (0): do it the old way (classic rules, or the module keeps PRC's maneuvers). OW_YES done, OW_NO failed,
+// below 0 it couldn't be tried: -1 no such action, -2 not creatures, -3 not possible now, -4 no such option.
+int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "");
+
+// Every enemy threatening oTarget takes its attack of opportunity at it (tabletop rules: Otto's irresistible dance...).
+// Returns how many do; 0 none (or the old engine), -1 classic rules (nothing happens), -2 not a creature.
+int OW_ProvokeAoO(object oTarget);
+
+// The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
+// damage and the like. 0 when none is listed, or the old engine.
+int OW_FeatLevel(object oCreature, int nFeat);
+
+// 0 the old engine's grapple is in use (ask it), 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.
+const int OW_GRAPPLE_NONE = 1;
+const int OW_GRAPPLE_GRAPPLING = 2;
+const int OW_GRAPPLE_PINNING = 3;
+const int OW_GRAPPLE_PINNED = 4;
+int OW_GrappleState(object oCreature);
+
+// Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
+object OW_GrapplePartner(object oCreature, int nNth = 0);
+
 // The number of the spell that is taking effect, to ask about with OW_CastInfo and OW_CastDC, later too: in a delayed
 // command GetCasterLevel and GetSpellSaveDC may answer for another spell cast since. Take it at the start of the impact
 // script into a variable and pass that on: DelayCommand works its arguments out when the delay is over, and in a delayed
@@ -206,6 +233,38 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
 // Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_GroundPatchRemove(object oArea, int nPatch = 0);
 
+// The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
+// "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
+string OW_GetTerrain(object oObject);
+
+// The same at a place in oArea (vPosition's z does not count).
+string OW_GetTerrainAt(object oArea, vector vPosition);
+
+// How far over the floor oArea's ceiling is, in metres (OW_CEILING_M, fork_ceiling.2da, else 3).
+float OW_GetCeilingHeight(object oArea);
+
+// Runs oCreature's fork_passive.2da rows again within a second (reason 9). OW_YES, or OW_NO not a creature.
+int OW_PassiveAgain(object oCreature);
+
+// Puts oPC's cursor in targeting mode; the pick (or the cancel) runs sScript on oPC, not the module's OnPlayerTarget.
+// In sScript read GetTargetingModeSelectedObject / GetTargetingModeSelectedPosition (an invalid object: cancelled)
+// and OW_GetPickFacing. nAppearance is a placeables.2da row for the client to preview (-1 none); a pick farther than
+// fRange metres from oPC counts as a cancel (0: anywhere). OW_YES, or OW_NO not a player's creature or no script.
+int OW_PickLocation(object oPC, string sScript, int nAppearance = -1, float fRange = 0.0);
+
+// The facing of the last pick in degrees: what the client sent, else the picker's own.
+float OW_GetPickFacing();
+
+// Whether a placeable blocks the way (request 190). FALSE takes its footprint out of the area's walkmesh at once and
+// keeps it out (local int OW_NO_WALKMESH on the placeable, saved with it): a preview copy nobody should bump into.
+// TRUE puts it back. OW_YES, or OW_NO when it is not a placeable (or on an older engine).
+int OW_PlaceableBlocks(object oPlaceable, int bBlocks);
+
+// What oCreature adds to a check of nAbility (ABILITY_*) besides the ability's modifier: what OW_Grant gave to
+// "Check:Str" ... "Check:Cha" and "Check:All", and the shaken penalty. bRolled TRUE when the script throws the die
+// now: a bonus kept for one roll (OW_CHECK_ONCE, Devil's Favor) is added and spent. 0 on the old engine.
+int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE);
+
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
 // nSeverity 0 normal, 1 warning, 2 danger; sDetail is the lines the pointer shows, joined with "|". Texts are English
@@ -322,6 +381,48 @@ float OW_JumpArc(object oCreature, location lTarget)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "JumpArc");
     return NWNXPopFloat();
+}
+
+
+int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "")
+{
+    NWNXPushString(sAction);
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nBonus);
+    NWNXPushString(sOptions);
+    NWNXCall("NWNX_OpenWinter", "CombatManeuver");
+    return NWNXPopInt();
+}
+
+int OW_ProvokeAoO(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ProvokeAoO");
+    return NWNXPopInt();
+}
+
+int OW_FeatLevel(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "FeatLevel");
+    return NWNXPopInt();
+}
+
+int OW_GrappleState(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GrappleState");
+    return NWNXPopInt();
+}
+
+object OW_GrapplePartner(object oCreature, int nNth = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nNth);
+    NWNXCall("NWNX_OpenWinter", "GrapplePartner");
+    return NWNXPopObject();
 }
 
 string OW_AreaPlane(object oArea)
@@ -597,6 +698,69 @@ int OW_GroundPatchRemove(object oArea, int nPatch = 0)
     NWNXPushObject(oArea);
     NWNXPushInt(nPatch);
     NWNXCall("NWNX_OpenWinter", "GroundPatchRemove");
+    return NWNXPopInt();
+}
+
+string OW_GetTerrain(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "TerrainOf");
+    return NWNXPopString();
+}
+
+string OW_GetTerrainAt(object oArea, vector vPosition)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vPosition.x);
+    NWNXPushFloat(vPosition.y);
+    NWNXCall("NWNX_OpenWinter", "TerrainAt");
+    return NWNXPopString();
+}
+
+float OW_GetCeilingHeight(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_OpenWinter", "CeilingHeight");
+    return NWNXPopFloat();
+}
+
+int OW_PickLocation(object oPC, string sScript, int nAppearance = -1, float fRange = 0.0)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sScript);
+    NWNXPushInt(nAppearance);
+    NWNXPushFloat(fRange);
+    NWNXCall("NWNX_OpenWinter", "PickLocation");
+    return NWNXPopInt();
+}
+
+int OW_PlaceableBlocks(object oPlaceable, int bBlocks)
+{
+    NWNXPushObject(oPlaceable);
+    NWNXPushInt(bBlocks);
+    NWNXCall("NWNX_OpenWinter", "PlaceableBlocks");
+    return NWNXPopInt();
+}
+
+float OW_GetPickFacing()
+{
+    NWNXCall("NWNX_OpenWinter", "PickFacing");
+    return NWNXPopFloat();
+}
+
+int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(bRolled);
+    NWNXCall("NWNX_OpenWinter", "AbilityCheckBonus");
+    return NWNXPopInt();
+}
+
+int OW_PassiveAgain(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PassiveAgain");
     return NWNXPopInt();
 }
 

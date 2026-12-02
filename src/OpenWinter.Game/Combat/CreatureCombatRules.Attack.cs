@@ -57,8 +57,8 @@ public sealed partial class CreatureCombatRules
     {
         if (s.Unarmed || s.Creature || DervishRules.LightScimitar(_w, c, s)) return true;
         int size = FinesseSize(s.BaseItem);
-        if (size >= 0) return c.Size >= size;
-        return !s.FinesseColumn && (s.Size < c.Size || (s.BaseItem == CombatK.BaseRapier && c.Size >= 3));
+        if (size >= 0) return c.WieldSize >= size;
+        return !s.FinesseColumn && (s.Size < c.WieldSize || (s.BaseItem == CombatK.BaseRapier && c.WieldSize >= 3));
     }
 
     /// <summary>The smallest creature size that finesses a base item, -1 for none.</summary>
@@ -113,9 +113,9 @@ public sealed partial class CreatureCombatRules
             b += RI("POINT_BLANK_SHOT_ATTACK_BONUS", 1);
         if (a.Target is Creature t)
         {
-            if ((t.IsRace(CombatK.RaceOrc) && Has(c, CombatK.FeatBattleTrainingOrcs))
-                || (t.IsRace(CombatK.RaceGoblinoid) && Has(c, CombatK.FeatBattleTrainingGoblins))
-                || (t.IsRace(CombatK.RaceReptilian) && Has(c, CombatK.FeatBattleTrainingReptilians)))
+            if ((t.CountsAsRace(CombatK.RaceOrc) && Has(c, CombatK.FeatBattleTrainingOrcs))
+                || (t.CountsAsRace(CombatK.RaceGoblinoid) && Has(c, CombatK.FeatBattleTrainingGoblins))
+                || (t.CountsAsRace(CombatK.RaceReptilian) && Has(c, CombatK.FeatBattleTrainingReptilians)))
                 b += RI("OFFENSIVE_TRAINING_MODIFIER", 1);
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }
@@ -123,7 +123,7 @@ public sealed partial class CreatureCombatRules
         // 猴爪：副手拿着东西、单手使「太大才双手」的武器时，攻击 -2（PRC 脚本里的 SetCompositeAttackBonus
         // 在 OpenWinter 没有实现，所以由规则层出这一条）。
         if (!a.Ranged && TwoHandedWeapons.UsesMonkeyGrip(_w, c)
-            && TwoHandedWeapons.MonkeyGripMakesItOneHanded(BaseItems, s.BaseItem, c.Size))
+            && TwoHandedWeapons.MonkeyGripMakesItOneHanded(BaseItems, s.BaseItem, c.WieldSize))
             b += RI("MONKEY_GRIP_ATTACK_PENALTY", -2);
         return b;
     }
@@ -134,7 +134,7 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         int m = 0;
         // Power Attack does nothing for a creature that isn't a player (nwserver, parity suite combat_modes).
-        if (!a.Ranged && c.IsPC)
+        if (!a.Ranged && c.HasPlayer)
         {
             // DND3R：猛力攻击是可选挡位（每 -1 命中换 +1 伤害；双手 +2；轻型武器不加伤害）
             int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
@@ -164,7 +164,7 @@ public sealed partial class CreatureCombatRules
         var (main, off, _) = Weapons(c);
         if (off == null) return 0;
         bool light = Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
-            : ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.Size || DervishRules.LightScimitar(_w, c, Stats(off));
+            : ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
@@ -194,7 +194,7 @@ public sealed partial class CreatureCombatRules
         {
             switch (e.Type)
             {
-                case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus):
+                case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus) && ForkNextAttack.Fits(e, a.Target):
                     if (bonuses != null) bonuses.Add((e.SpellId, e.Creator, e.Ints[0])); else inc += e.Ints[0];
                     break;
                 case CombatK.EffectAttackDecrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus):
@@ -223,7 +223,7 @@ public sealed partial class CreatureCombatRules
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
         m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
-            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a);
+            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown))

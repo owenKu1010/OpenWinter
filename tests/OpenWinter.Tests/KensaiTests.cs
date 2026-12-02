@@ -24,7 +24,7 @@ public class KensaiTests
     const int Claw = 69, Fire = 256, Sonic = 2048;
     const int FocusUnarmed = 100;
 
-    static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int level)
+    static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup(int level, bool shared = false)
     {
         var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Kensai");
@@ -55,6 +55,17 @@ public class KensaiTests
             + "17 MightyCleaving 1 1 0 0 **** **** **** **** 14 **** ****\n"
             + "18 KiFocus 1 1 0 0 **** **** **** **** 15 **** ****\n"
             + "19 SpellStoring 1 1 0 0 **** **** **** **** 16 **** ****\n");
+        if (shared)                                                     // the same abilities in the shared table, rows moved, bits kept
+            Table(WeaponAbilities.Table, "2DA V2.0\n\n   Label Cost Kind Align Group Type SubType CostValue Param Flag OnHit Kensai Soulbow Element Die\n"
+                + "0 Seeking 1 5 0 0 **** **** **** **** 6 **** **** 0 **** ****\n"
+                + "1 Disruption 2 4 0 0 **** **** **** **** 4 **** 7 **** **** ****\n"
+                + "2 Wounding 2 1 0 0 **** **** **** **** 3 **** 6 **** **** ****\n"
+                + "3 Vorpal 5 3 0 0 **** **** **** **** 2 **** 5 **** **** ****\n"
+                + "4 Speed 3 0 0 0 **** **** **** **** 1 ks_speedhit 4 **** **** ****\n"
+                + "5 FlamingBurst 2 0 0 1 16 10 7 **** 5 **** 3 2 256 10\n"
+                + "6 Holy 2 0 1 2 17 5 10 8 0 **** 2 **** **** ****\n"
+                + "7 Flaming 1 0 0 1 16 10 7 **** 0 **** 1 1 **** ****\n"
+                + "8 Keen 1 2 0 0 43 **** **** **** 0 **** 0 **** **** ****\n");
         w.Resources.AddFirst(source);
         pc.Feats.Add(KensaiRules.FeatSignature);
         pc.Classes.Clear();
@@ -398,6 +409,31 @@ public class KensaiTests
         var again = back.Equipment[EquipSlot.RightHand];
         Assert.Contains(again.Properties, KensaiRules.IsPower);
         Assert.True(KensaiRules.IsSignature(w, back, again));
+    }
+
+    [DataFact]
+    public void TheSharedTableReadsTheOldBitsTheSameWay()
+    {
+        var (f, pc, w, rules) = Setup(10, shared: true); using var _ = f;
+        var sword = Wield(w, pc, rules, Longsword);
+        KensaiRules.Imbue(w, pc, 0);
+        Assert.Equal(160 - 40, KensaiRules.Imbue(w, pc, Flaming));
+        Assert.Equal(360 - 160, KensaiRules.Imbue(w, pc, FlamingBurst));      // the group still replaces the lesser
+        Assert.Single(sword.Properties, p => p.Type == CombatK.IpDamageBonus);
+        Assert.DoesNotContain(sword.Properties, p => p.Type == CombatK.IpMassiveCriticals);   // the burst dice are the engine's (Element/Die)
+        int plain = rules.PlanRound(pc).Count;
+        KensaiRules.Imbue(w, pc, 0);
+        KensaiRules.Imbue(w, pc, Speed);
+        Assert.Equal(plain + 1, rules.PlanRound(pc).Count);
+        var set = WeaponAbilities.Of(w, KensaiRules.Column, KensaiRules.Table);
+        int mask = (1 << (FlamingBurst - 1)) | (1 << (Speed - 1));          // as the old table numbered them
+        Assert.Equal(mask, sword.Locals.Ints[KensaiRules.MaskLocal]);
+        Assert.True(set.HasFlag(mask, WeaponAbilities.FlagSpeed));
+        Assert.Equal(new[] { "ks_speedhit" }, set.HitScripts(mask));
+        Assert.Equal(WeaponAbilities.NoSuchAbility, set.Plan(1 << 9, 10));    // a Soulbow row is not the Kensai's
+        Assert.Equal(new[] { 7, 5 }, new[] { set.Row(Flaming - 1), set.Row(FlamingBurst - 1) });
+        var bow = WeaponAbilities.Of(w, "Soulbow");
+        Assert.Equal(new[] { 0, 7, 5 }, new[] { bow.Row(0), bow.Row(1), bow.Row(2) });
     }
 
     [DataFact]

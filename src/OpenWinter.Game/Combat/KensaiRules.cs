@@ -22,7 +22,7 @@ public static class KensaiRules
 {
     public const int FeatSignature = 27290, FeatProjection = 27292, FeatWithstand = 27293, FeatWarlord = 27295;
     public const string PowerTag = "ZH_KENSAI", InstillTag = "ZH_Instill:";
-    const string OwnerLocal = "ZH_KS_OWNER", EnhLocal = "ZH_KS_ENH", AbilLocal = "ZH_KS_ABIL", ItemLocal = "ZH_KS_ITEM", Other = "2";
+    const string OwnerLocal = "ZH_KS_OWNER", EnhLocal = "ZH_KS_ENH", ItemLocal = "ZH_KS_ITEM", Other = "2";
     /// <summary>Bane's creature type (racial type + 1), on the weapon or the creature like the other powers.</summary>
     const string BaneLocal = "ZH_KS_BANE";
     /// <summary>What the script asks about: the natural weapon to imbue (its base item; 0 for the main hand or fists) and bane's type (+1).</summary>
@@ -30,7 +30,12 @@ public static class KensaiRules
     /// <summary>The player's choices: 1 suppresses merciful; Withstand 0 takes the likelier, 1 always Concentration, 2 never.</summary>
     public const string MercyOffLocal = "ZH_KS_MERCY_OFF", WithstandLocal = "ZH_KS_WITHSTAND";
     public const string MisalignedTag = "ZH_KS_MISALIGNED";
-    const string Fists = "fists", Natural = "nat:", Table = "fork_kensai";
+    const string Fists = "fists", Natural = "nat:";
+    /// <summary>The Kensai's table before the shared one; still read while fork_weaponability.2da has no Kensai column.</summary>
+    public const string Table = "fork_kensai";
+    /// <summary>The local (on the weapon, or the creature for fists) that keeps the chosen abilities as a mask of bits.</summary>
+    public const string MaskLocal = "ZH_KS_ABIL";
+    const string AbilLocal = MaskLocal;
     const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40, BaneBonus = 2, PhysicalRow = 4, TwoD6 = 10;
     public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5, FlagThundering = 6, FlagVicious = 7,
         FlagMerciful = 8, FlagDistance = 9, FlagSeeking = 10, FlagBane = 11, FlagDefending = 12, FlagBrilliant = 13, FlagMightyCleaving = 14,
@@ -100,9 +105,12 @@ public static class KensaiRules
     public static IEnumerable<ItemProperty> FistProperties(AttackContext a) =>
         BodyStrikes(a) ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), FistInt(a.Attacker, BaneLocal), FistInt(a.Attacker, EnhLocal)) : [];
 
-    static TwoDA Abilities(World w) => w.Resources.TwoDA(Table);
+    /// <summary>The Kensai's column of fork_weaponability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
+    public const string Column = "Kensai";
 
-    static bool HasRow(int mask, int row) => (mask & (1 << row)) != 0;
+    static WeaponAbilities.Set Abilities(World w) => WeaponAbilities.Of(w, Column, Table);
+
+    static bool HasRow(int mask, int row) => row is >= 0 and < WeaponAbilities.MaxBits && (mask & (1 << row)) != 0;
 
     /// <summary>
     /// The item properties of the powers. Bane (<paramref name="bane"/> a racial type + 1) is an enhancement bonus two higher than
@@ -196,12 +204,7 @@ public static class KensaiRules
         return item == null || Rules(w).IsWeapon(item) && item.StackSize <= 1;
     }
 
-    static bool Fits(WeaponStats s, int kind)
-    {
-        bool cuts = s.Type is 3 or 4, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5;
-        if (kind == 5) return s.Ranged;
-        return kind == 0 || !s.Ranged && kind switch { 1 => true, 2 => cuts || pierces, 3 => cuts, 4 => bludgeons, _ => false };
-    }
+    static bool Fits(WeaponStats s, int kind) => WeaponAbilities.Fits(s, kind);
 
     /// <summary>The name the signature weapon goes by: fists, a kind of natural weapon, or the item.</summary>
     static string Id(World w, Item? item, int natural) => item == null ? Fists : natural > 0 ? Natural + item.BaseItem : Uuid(w, item);
@@ -243,7 +246,7 @@ public static class KensaiRules
         {
             var t = Abilities(w);
             int row = choice - 1;
-            if (row < 0 || row >= t.RowCount) return WrongWeapon;
+            if (!t.Has(row)) return WrongWeapon;
             if (HasRow(mask, row)) return HasIt;
             if (Math.Max(enhancement, nativeEnhancement) < 1) return NeedsEnhancement;
             if (!Fits(stats, t.GetInt(row, "Kind", 0))) return WrongWeapon;
@@ -350,7 +353,7 @@ public static class KensaiRules
         }
     }
 
-    /// <summary>The abilities (table rows) of what this attack strikes with.</summary>
+    /// <summary>The abilities on what this attack strikes with: the signature weapon's end, or the fists or natural weapons.</summary>
     static int Mask(AttackContext a)
     {
         var w = a.World;
@@ -366,6 +369,9 @@ public static class KensaiRules
 
     /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
     static bool Flagged(AttackContext a, int flag) => HasFlag(a.World, Mask(a), flag);
+
+    /// <summary>The OnHit scripts (fork_weaponability.2da) of the abilities on what this attack strikes with.</summary>
+    public static IEnumerable<string> HitScripts(AttackContext a) => Mask(a) is not 0 and var mask ? Abilities(a.World).HitScripts(mask) : Array.Empty<string>();
 
     static bool HasFlag(World w, int mask, int flag)
     {

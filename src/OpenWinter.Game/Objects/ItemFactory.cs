@@ -54,6 +54,8 @@ public sealed class ItemFactory
         item.Charges = (int)s.GetInt("Charges");
         item.Cost = (int)s.GetInt("Cost");
         item.AddCost = (int)s.GetInt("AddCost");
+        item.WeightOverride = (int)s.GetInt(Item.WeightField, -1);
+        item.BaseValueOverride = s.GetInt(Item.BaseValueField, -1) is >= 0 and var worth ? (int)worth : null;
         // An item that doesn't say is neither: the toolset writes Dropable/Pickpocketable only when they are ticked, and
         // the original reads 0 for blueprint and area-instance items without them and for an item made on the ground
         // (nwserver corpse_drops; its own save games write both fields on every item). CreateItemOnObject, CopyItem

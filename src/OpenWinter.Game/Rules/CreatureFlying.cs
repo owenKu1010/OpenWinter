@@ -24,17 +24,17 @@ public static partial class CreatureRules
 
     /// <summary>The height (m) the creature is meant to be flying at; 0 when it is not, or is dead.</summary>
     public static float FlyHeight(Creature c) =>
-        c.IsDead || IsBurrowing(c) ? 0 : IsClinging(c) ? CeilingHeight : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
+        c.IsDead || IsBurrowing(c) ? 0 : IsClinging(c) ? ClingHeight(c) : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
 
     public static bool IsFlying(Creature c) => FlyHeight(c) > 0;
 
     /// <summary>Climbs or sinks the creature toward its flight height at 2 m/s; true when the height changed.</summary>
-    public static bool StepAltitude(Creature c, float dt, World? w = null)
+    public static bool StepAltitude(Creature c, float dt, World? world = null)
     {
         float want = FlyHeight(c);
         if (c.FlightAltitude == want) return false;
         float d = want - c.FlightAltitude;
-        float rate = w != null && d < 0 && Combat.ForkPsiClassRules.Sinks(w, c) ? Combat.ForkPsiClassRules.SinkRate : ForkFlight.VerticalRate(c, d > 0) ?? ClimbRate;
+        float rate = world != null && d < 0 && Combat.ForkPsiClassRules.Sinks(world, c) ? Combat.ForkPsiClassRules.SinkRate : ForkFlight.VerticalRate(c, d > 0, world) ?? ClimbRate;
         c.FlightAltitude = Math.Abs(d) <= rate * dt ? want : c.FlightAltitude + Math.Sign(d) * rate * dt;
         return true;
     }
