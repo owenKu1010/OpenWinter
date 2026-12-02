@@ -2488,6 +2488,8 @@ Plane traits	位面特性
 On: the planes have their traits: gravity, time, elemental and energy dominance, alignment, and spells enhanced or impeded. Off: every plane plays like the Material Plane. Which plane you are on, and travel between planes, stay either way.	开：各位面有自己的特性：重力、时间、元素与能量主导、阵营倾向、法术增强或受阻。关：每个位面都按物质位面处理。在哪个位面、位面之间的旅行两种都照常。
 Aging	年龄
 On: characters feel their age: at middle age, old age and venerable age the body loses 1, 2 and 3 points of Strength, Dexterity and Constitution and the mind gains 1 of Intelligence, Wisdom and Charisma each time. Off: age is only a number.	开：角色会受年龄影响：到中年、老年、古稀时，力量、敏捷、体质各减 1、2、3 点（累计），智力、感知、魅力每次各加 1 点。关：年龄只是一个数字。
+Spell ranges	法术射程
+On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level.	开：近距、中距、远距法术的射程看施法者等级（25 尺＋每两级 5 尺、100 尺＋每级 10 尺、400 尺＋每级 40 尺）。关：照游戏表上的固定射程。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
 Your sigils are put out.	你的光之符文熄灭着。
 

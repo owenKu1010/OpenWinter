@@ -27,6 +27,8 @@ public enum PnpRule
     Environment = 19,
     /// <summary>Hunger, thirst and fatigue.</summary>
     Survival = 20,
+    /// <summary>Spell ranges: close, medium and long reach by the caster's level (interface 137). Chosen unused number: the master line's 32 does not fit the 31-bit mask.</summary>
+    SpellRange = 30,
 }
 
 public sealed partial class World

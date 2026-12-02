@@ -167,6 +167,7 @@ static class ItemPropertyFunctions
         if (c.Obj<Item>(2) is not { } item || !c.World.Inventory.Rules.AllowsProperty(item.BaseItem, c.IP(1).Type)) return null;
         c.World.System<EffectSystem>().AddItemProperty(item, c.IP(1), c.I(0), c.F(3));
         item.Reprice();
+        if (item.Properties.LastOrDefault(p => p.Id == c.IP(1).Id) is { } made) ForkItemSpells.Stamp(c.World, made, c.Self, c.Event);
         // A property with uses per day starts with all of them.
         if (item.Properties.LastOrDefault(p => p.Id == c.IP(1).Id) is { } added && InventorySystem.MaxUsesPerDay(added) is var max and > 0)
             added.UsesPerDay = max;
