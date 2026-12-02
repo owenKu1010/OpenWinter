@@ -25,6 +25,11 @@ public sealed partial class CombatSystem
             roll = Dice.Roll(20);
             hit = roll == 20 || (roll != 1 && roll + ab >= ac);
         }
+        if (!hit && roll != 1 && ForkOnceBonus.TakeAfter(_world, attacker, ForkOnceBonus.Attack, ac - roll - ab) is var after and > 0)
+        {
+            ab += after;
+            hit = true;
+        }
         string result = hit ? "*hit*" : "*miss*";
         if (hit && Rules.Concealment(a) is var pct and > 0)
         {
@@ -42,7 +47,7 @@ public sealed partial class CombatSystem
         {
             var line = $"{Name(attacker)} attempts {(ranged ? "Touch Attack (Ranged)" : "Touch Attack (Melee)")} on {Name(target)} : {result} : ({roll} + {ab} = {roll + ab})";
             foreach (var who in new[] { attacker, target as Creature }.Distinct())
-                if (who is { IsPC: true }) _world.Output?.SendFeedback(who, line, FeedbackKind.TouchAttack);
+                if (who is { HasPlayer: true }) _world.Output?.SendFeedback(who, line, FeedbackKind.TouchAttack);
         }
         return outcome;
     }

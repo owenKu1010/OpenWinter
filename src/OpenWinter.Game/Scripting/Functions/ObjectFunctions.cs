@@ -325,7 +325,7 @@ static class ObjectFunctions
     // A DM avatar is a DM; a creature it possesses is not (GetIsDMPossessed), though both are PCs.
     [NwFunc("GetIsDM")] static object? IsDM(Call c) => c.Obj<Creature>(0)?.IsDMAvatar == true ? 1 : 0;
     [NwFunc("GetIsDMPossessed")] static object? IsDMPossessed(Call c) => c.Obj<Creature>(0)?.IsDMPossessed == true ? 1 : 0;
-    [NwFunc("GetIsPossessedFamiliar")] static object? IsPossessedFamiliar(Call c) => c.Obj<Creature>(0)?.Player?.FamiliarMaster != null ? 1 : 0;
+    [NwFunc("GetIsPossessedFamiliar")] static object? IsPossessedFamiliar(Call c) => c.Obj<Creature>(0)?.Player is { FamiliarMaster: not null, PartyControl: false } ? 1 : 0;
     [NwFunc("GetPCPlayerName")] static object? PlayerName(Call c) => Session(c)?.PlayerName ?? "";
     [NwFunc("GetPCPublicCDKey")] static object? CdKey(Call c) => Session(c)?.PublicKey ?? "";
     [NwFunc("GetPCIPAddress")] static object? Ip(Call c) => Session(c)?.Address ?? "";

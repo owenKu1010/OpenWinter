@@ -66,9 +66,9 @@ public static partial class CreatureRules
         return ints.GetValueOrDefault(LocalSwimRound, -1) != round || ints.GetValueOrDefault(LocalSwimPass, 1) != 0;
     }
 
-    /// <summary>Rounds a creature holds its breath: twice its Constitution, or the race's ForkPnpBreath times it (8: sea-kin, darfellan).</summary>
+    /// <summary>Rounds a creature holds its breath: twice its Constitution (with what its race, items and effects add; request 179), or the race's ForkPnpBreath times it (8: sea-kin, darfellan).</summary>
     public static int BreathRounds(World world, Creature c) =>
-        Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBreath", 2)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]);
+        Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBreath", 2)) * Math.Max(1, AbilityScore(world, c, NwRules.AbilityCon));
 
     /// <summary>
     /// Rounds a water breather that can't breathe air lives out of the water (tabletop rules): the race's ForkPnpDry times
