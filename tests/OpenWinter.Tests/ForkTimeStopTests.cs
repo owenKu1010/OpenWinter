@@ -49,13 +49,14 @@ public class ForkTimeStopTests
 
     static void Run(ModuleTransitionTests.Fixture f, double seconds) { for (int i = 0; i < seconds * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate); }
 
-    static void Script(World w, uint self, string body)
+    static void Script(World w, uint self, string body, World? also = null)
     {
         string name = "zz_" + Guid.NewGuid().ToString("N")[..8];
         var code = NssCompiler.Compile("void main() { object t = GetLocalObject(GetModule(), \"zz_t\"); object pc = GetLocalObject(GetModule(), \"zz_pc\"); " + body + " }",
             name, w.Scripts!.Definitions, _ => null, out var error);
         Assert.True(code != null, error);
         w.Scripts.Register(name, new NcsProgram(name, code!));
+        also?.Scripts!.Register(name, new NcsProgram(name, code!));      // a world the game is loaded into
         w.Scripts.Run(name, self);
     }
 
@@ -154,7 +155,7 @@ public class ForkTimeStopTests
         var (fx, pc, goblin, w) = Setup(); using var _ = fx;
         using var gx = new ModuleTransitionTests.Fixture();
         Tough(w, pc);
-        Script(w, goblin.Id, "DelayCommand(2.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(30), pc)); DelayCommand(2.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(25), OBJECT_SELF));");
+        Script(w, goblin.Id, "DelayCommand(2.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(30), pc)); DelayCommand(2.0, ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(25), OBJECT_SELF));", gx.Server.World);
         Stop(w, pc, 9);
         Run(fx, 5);
         Assert.Equal((500, 500), (pc.CurrentHitPoints, goblin.CurrentHitPoints));
@@ -171,8 +172,22 @@ public class ForkTimeStopTests
             Assert.Equal(1, last.ActGates.Count);
             Assert.Equal(500, ((Creature)last.Get(pc.Id)!).CurrentHitPoints);
         }
-        Run(at, 6);
+        Run(at, saved ? 6 : 7);                                          // its own 2 s come after the 9 s it was held
         Assert.Equal((470, 475), (((Creature)last.Get(pc.Id)!).CurrentHitPoints, ((Creature)last.Get(goblin.Id)!).CurrentHitPoints));
+    }
+
+    /// <summary>What a stopped creature had queued for itself waits too (ActHold.Commands).</summary>
+    [DataFact]
+    public void TheirOwnDelayedCommandsWait()
+    {
+        var (fx, pc, goblin, w) = Setup(); using var _ = fx;
+        Tough(w, pc);
+        Script(w, goblin.Id, "DelayCommand(2.0, SetLocalInt(OBJECT_SELF, \"zz_n\", 1));");
+        Stop(w, pc, 9);
+        Run(fx, 5);
+        Assert.Equal(0, goblin.Locals.Ints.GetValueOrDefault("zz_n"));
+        Run(fx, 8);
+        Assert.Equal(1, goblin.Locals.Ints.GetValueOrDefault("zz_n"));
     }
 
     [DataFact]

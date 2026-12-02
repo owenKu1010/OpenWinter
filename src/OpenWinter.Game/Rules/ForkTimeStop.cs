@@ -41,7 +41,7 @@ public sealed class ForkTimeStop : IWorldSystem
     /// <summary>EffectAreaOfEffect: PRC's local time stop is a time stop, whatever its switches say.</summary>
     public static bool IsPrcAura(World w, int row) => row == PrcAura && Pnp(w);
 
-    static ActHold Gate(GameObject o) => o is Creature { OutOfTime: true } ? ActHold.Hold | ActHold.Heartbeat : ActHold.None;
+    static ActHold Gate(GameObject o) => o is Creature { OutOfTime: true } ? ActHold.Everything : ActHold.None;
 
     public static bool HeldFrom(GameObject? target, GameObject? by) =>
         target is Creature { OutOfTime: true } t && t != by && by is not Creature { OutOfTime: true };
