@@ -4958,3 +4958,56 @@ Your sneak attacks steal nothing now.	偷袭不再窃取任何东西。
 ▼ First time playing? Click this one first!	▼ 第一次玩？请先点这个！
 Tutorial module (OW_Academy)	新手教学模组（OW_Academy）
 New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.	第一次玩请先进这个模组：新手教学、木人场、施法场、竞技场和各种测试区。\n\n需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。
+# PnP sub-rules: categories and single pieces
+Difficult ground	困难地形
+On: rubble, mud, snow, ice and the like cost extra movement and can stop a charge or a 5-foot step. Off: all ground is alike.	开：碎石、泥地、积雪、冰面等移动更费力，也会挡住冲锋与 5 尺步。关：所有地面一样。
+Heavy and light gravity	重力异常
+On: places marked with heavy or light gravity change movement, rolls, carrying and falls. Off: gravity is normal everywhere.	开：标记为重力偏重或偏轻的地方会影响移动、掷骰、负重与坠落。关：各处重力正常。
+Cold and heat	严寒与酷热
+On: very cold or hot weather does nonlethal damage to those not protected, up to hypothermia and frostbite. Off: weather temperature harms nobody.	开：酷寒或酷热的天气对没有防护的人造成非致命伤害，严重时失温、冻伤。关：气温不伤人。
+Sun, sunburn and glare	日晒与强光
+On: the sun can burn the skin, dazzle on snow or sand, and trouble light-sensitive creatures. Off: sunlight does nothing of this.	开：日光会晒伤皮肤，雪地与沙地的反光会刺眼致盲，畏光生物受影响。关：日光没有这些效果。
+Icy water	冰水
+On: swimming in cold weather soaks and chills. Off: cold water is like any other.	开：寒冷天气下泡水会湿透并受冻。关：冷水和普通水一样。
+Dust and sand storms	沙尘暴
+On: dust and sand storms hinder breathing and wear down those caught in them. Off: they are only scenery.	开：沙尘暴会妨碍呼吸、折磨困在其中的人。关：只是景象。
+Thin mountain air	高山缺氧
+On: high altitude tires those not used to it. Off: height makes no difference.	开：高海拔会让不适应的人疲劳。关：海拔没有影响。
+Hunger and thirst	饥饿与口渴
+On: characters must eat and drink, and suffer when they go without. Off: nobody needs food or water.	开：角色必须进食饮水，缺少时会受害。关：不需要食物和水。
+Fatigue and exhaustion	疲劳与力竭
+On: forced exertion and hardship leave characters fatigued or exhausted until they rest. Off: nobody tires.	开：过度劳累与艰苦环境使角色疲劳、力竭，直到休息。关：不会疲劳。
+Planar alignment	位面阵营
+On: on aligned planes those of the opposed alignment suffer on Charisma-based dealings. Off: alignment of a plane has no effect on people.	开：在有阵营倾向的位面上，对立阵营者与人打交道时受减值。关：位面阵营对人没有影响。
+Positive and negative dominance	正负能量主导
+On: positive-dominant planes heal and overfill, negative-dominant ones drain. Off: neither.	开：正能量主导的位面会治疗乃至过载，负能量主导的位面会吸取生命。关：两者都没有。
+Magic on the planes	位面魔法
+On: planes can enhance, impede or limit magic. Off: magic works as on the Material Plane.	开：位面会强化、阻碍或限制魔法。关：魔法和在主物质位面一样。
+Planar hazards	位面险境
+On: winds, astral hazards, distances of the Spire and other dangers of the planes. Off: none of them.	开：位面的狂风、星界险境、尖塔距离等危险。关：全部没有。
+Planar encounters	位面遭遇
+On: travellers on the planes can run into what lives there. Off: no such encounters.	开：在位面上旅行可能撞见当地生物。关：没有这类遭遇。
+Sunder	破坏武器
+On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there.	开：可攻击对方的武器或盾牌加以毁坏，事后能修理。关：照 PRC8 的做法，没有的就没有。
+Trip	摔绊
+On: trip follows the tabletop rules. Off: PRC8's own trip.	开：摔绊照桌面规则。关：用 PRC8 自己的摔绊。
+Disarm	缴械
+On: disarm follows the tabletop rules. Off: PRC8's own disarm.	开：缴械照桌面规则。关：用 PRC8 自己的缴械。
+Bull rush and overrun	冲撞与突越
+On: both follow the tabletop rules. Off: PRC8's own.	开：两者照桌面规则。关：用 PRC8 自己的。
+Charge	冲锋
+On: charging follows the tabletop rules, and others charge you. Off: PRC8's own.	开：冲锋照桌面规则，电脑角色也会冲锋。关：用 PRC8 自己的。
+Fighting defensively and total defense	防御性作战与全防御
+On: trade attacks or accuracy for Armor Class. Off: these actions are not there.	开：可以放弃攻击或命中换取防御等级。关：没有这些动作。
+Aid another	协助他人
+On: give an ally +2 on attack or Armor Class. Off: the action is not there.	开：可给同伴攻击或防御等级 +2。关：没有这个动作。
+Shield bash	盾击
+On: attack with the shield by the tabletop rules. Off: as PRC8 has it, or not there.	开：照桌面规则用盾牌攻击。关：照 PRC8 的做法，没有的就没有。
+Feint	佯攻
+On: feint in combat by Bluff, so that the foe loses Dexterity to AC. Off: as PRC8 has it, or not there.	开：用唬骗在战斗中佯攻，使敌人失去敏捷对防御等级的加值。关：照 PRC8 的做法，没有的就没有。
+Characters and growth	角色与成长
+Senses and surroundings	感官与环境
+Survival and time	生存与时间
+Planes	位面
+Item creation	物品制作
+That action is turned off in the PnP sub-rules.	这个动作已在 PnP 子规则中关闭。

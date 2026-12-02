@@ -31,7 +31,7 @@ public static class ForkFatigue
     /// <summary>0, <see cref="Fatigued"/> or <see cref="Exhausted"/>, whatever it is from; 0 under classic rules.</summary>
     public static int Level(World w, Creature c)
     {
-        if (!w.Pnp(PnpRule.Survival)) return 0;
+        if (!w.Pnp(PnpRule.Fatigue)) return 0;
         int causes = c.Locals.Ints.GetValueOrDefault(WeatherLocal);
         int prc = Prc(c), weather = System.Numerics.BitOperations.PopCount((uint)causes) + ((causes & Hypothermia) != 0 ? 1 : 0);
         return Math.Min(Exhausted, Math.Max(prc, c.Locals.Ints.GetValueOrDefault(LevelLocal)) + weather);
@@ -54,14 +54,14 @@ public static class ForkFatigue
     /// <summary>Something tiring: fatigues the creature, or exhausts it when it is fatigued already.</summary>
     public static void Tire(World w, Creature c)
     {
-        if (!w.Pnp(PnpRule.Survival) || c.IsDead || Tireless(w, c)) return;
+        if (!w.Pnp(PnpRule.Fatigue) || c.IsDead || Tireless(w, c)) return;
         Set(w, c, Math.Min(Exhausted, Math.Max(Prc(c), c.Locals.Ints.GetValueOrDefault(LevelLocal)) + 1));
     }
 
     /// <summary>Exhausts the creature outright.</summary>
     public static void Exhaust(World w, Creature c)
     {
-        if (w.Pnp(PnpRule.Survival) && !c.IsDead && !Tireless(w, c)) Set(w, c, Exhausted);
+        if (w.Pnp(PnpRule.Fatigue) && !c.IsDead && !Tireless(w, c)) Set(w, c, Exhausted);
     }
 
     /// <summary>Takes away the fatigue a rest would (not that of the surroundings).</summary>
@@ -91,7 +91,7 @@ public static class ForkFatigue
         var ints = c.Locals.Ints;
         int own = ints.GetValueOrDefault(LevelLocal);
         if (own == 0 && !ints.ContainsKey(WeatherLocal) && !ints.ContainsKey(AppliedLocal)) return;
-        if (c.IsDead || !w.Pnp(PnpRule.Survival))
+        if (c.IsDead || !w.Pnp(PnpRule.Fatigue))
         {
             foreach (var name in new[] { LevelLocal, WeatherLocal, RestLocal }) Put(c, name, 0);
             Refresh(w, c, 0);

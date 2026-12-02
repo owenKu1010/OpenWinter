@@ -22,9 +22,30 @@ public static class ForkManeuvers
     /// <summary>The engine's own versions of the maneuvers PRC8 has are in use.</summary>
     public static bool Replaces(World w) => On(w) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
 
+    /// <summary>The same for one maneuver, which may be left out by itself.</summary>
+    public static bool Replaces(World w, Kind kind) => On(w, kind) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
+
+    /// <summary>The maneuvers are played and this one isn't left out by itself.</summary>
+    public static bool On(World w, Kind kind) => On(w) && (PartOf(kind) is not { } part || w.Pnp(part));
+
+    /// <summary>The single sub-rule a maneuver (or the feat that betters it) goes by.</summary>
+    public static PnpRule? PartOf(Kind kind) => kind switch
+    {
+        Kind.SunderWeapon or Kind.SunderShield or Kind.ImprovedSunder or Kind.RepairItem => PnpRule.Sunder,
+        Kind.Trip or Kind.ImprovedTrip => PnpRule.Trip,
+        Kind.Disarm or Kind.ImprovedDisarm => PnpRule.Disarm,
+        Kind.BullRush or Kind.ImprovedBullRush or Kind.Overrun or Kind.ImprovedOverrun => PnpRule.BullRushAndOverrun,
+        Kind.Charge or Kind.ChargeBullRush => PnpRule.Charge,
+        Kind.TotalDefense or Kind.FightDefensively => PnpRule.FightingDefensively,
+        Kind.AidAnother => PnpRule.AidAnother,
+        Kind.ShieldBash or Kind.ImprovedShieldBash => PnpRule.ShieldBash,
+        Kind.Feint or Kind.ImprovedFeint => PnpRule.Feint,
+        _ => null,
+    };
+
     /// <summary>Whether this maneuver is played: the grapple and its choices go by their own part of the rules (<see cref="PnpRule.Grapple"/>).</summary>
     public static bool Played(World w, Kind kind) =>
-        kind is Kind.Grapple or Kind.ImprovedGrapple || GrappleOptionOf(kind) != null ? ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Grapple) : On(w);
+        kind is Kind.Grapple or Kind.ImprovedGrapple || GrappleOptionOf(kind) != null ? ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Grapple) : On(w, kind);
 
     /// <summary>The maneuvers are played: tabletop rules, and their part of them (<see cref="PnpRule.Maneuvers"/>) not left out.</summary>
     public static bool On(World w) => ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Maneuvers);
@@ -89,7 +110,7 @@ public static class ForkManeuvers
         if (!played)
         {
             if (kind == Kind.SunderWeapon) return false;
-            Tell(w, c, "The classic rules have no such action.");
+            Tell(w, c, On(w) ? "That action is turned off in the PnP sub-rules." : "The classic rules have no such action.");
             return true;
         }
         if (kind == Kind.FightDefensively) { ForkStances.ToggleDefensive(w, c); return true; }
@@ -151,7 +172,7 @@ public static class ForkManeuvers
         ForkStances.DefensiveActive(w, c) || c.Effects.Any(e => e.SpellId == SpellFightingDefensively);
 
     /// <summary>Fighting defensively or in total defence, for class features that ask (tabletop rules).</summary>
-    public static bool Defending(World w, Creature c) => On(w) && (InTotalDefense(c) || FightingDefensively(w, c));
+    public static bool Defending(World w, Creature c) => On(w, Kind.TotalDefense) && (InTotalDefense(c) || FightingDefensively(w, c));
 
     /// <summary>
     /// A round of total defence: a dodge bonus for six seconds. It can't be combined with fighting defensively or with
@@ -203,7 +224,7 @@ public sealed class ForkManeuverAction : GameAction
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature c || !ForkManeuvers.On(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        if (owner is not Creature c || !ForkManeuvers.On(world, Maneuver) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
         var combat = world.System<CombatSystem>();
         if (Maneuver == ForkManeuvers.Kind.TotalDefense)
         {

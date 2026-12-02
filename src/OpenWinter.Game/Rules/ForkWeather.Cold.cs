@@ -69,7 +69,7 @@ public sealed partial class ForkWeatherSystem
     /// <summary>The DC to treat the creature's hypothermia; 0 when it has none.</summary>
     public int HypothermiaDc(Creature c)
     {
-        if (Hypothermia(c) == 0 || c.Area == null || !_world.Pnp(PnpRule.Environment)) return 0;
+        if (Hypothermia(c) == 0 || c.Area == null || !ColdHarms) return 0;
         return TreatDc + (Cold(c) > 0 ? TreatInCold : 0) + (Mark(c, FireLocal) > 0 ? TreatByFire : 0) + (Wet(c) ? TreatWet : 0)
             + (Band(c).Any(o => o != c && o.Area == c.Area && System.Numerics.Vector3.Distance(o.Position, c.Position) <= Beside) ? BodyHeat : 0);
     }
@@ -80,7 +80,7 @@ public sealed partial class ForkWeatherSystem
     /// <summary>The DC to treat the creature's frostbite; 0 when it has none.</summary>
     public int FrostbiteDc(Creature c)
     {
-        if (!Frostbitten(c) || c.Area == null || !_world.Pnp(PnpRule.Environment)) return 0;
+        if (!Frostbitten(c) || c.Area == null || !ColdHarms) return 0;
         return TreatDc + (Cold(c) > 0 ? TreatInCold : 0) + (Mark(c, WarmWaterLocal) > 0 ? ThawInWater : Mark(c, FireLocal) > 0 ? ThawByFire : 0);
     }
 

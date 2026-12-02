@@ -33,7 +33,7 @@ public static class ForkGravity
     /// <summary>The gravity at a place; always normal under classic rules.</summary>
     public static Gravity Of(World w, Area area, Vector3 at)
     {
-        if (!w.Pnp(PnpRule.Environment)) return Gravity.Normal;
+        if (!w.Pnp(PnpRule.Gravity)) return Gravity.Normal;
         int marked = ForkTerrain.Marked(area, at, GravityLocal);
         if (marked > 0) return marked <= (int)Gravity.Subjective ? (Gravity)marked : Gravity.Normal;
         if (area.Locals.Strings.GetValueOrDefault(PlaneLocal) is { Length: > 0 } word) return Parse(word);
