@@ -183,4 +183,25 @@ public class PsionicsTests
         Assert.Empty(ForkPsionics.Disciplines(w, Psion));
         Assert.True(ForkPsionics.DisciplineAllowed(w, Warrior, Shaper, pc.Feats));
     }
+
+    [DataFact]
+    public void KnowingAPowerKnowsItsOtherForms()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork power forms");
+        // PowerB is a form of PowerA (another energy of the same power); PowerHigh stands alone
+        Table(source, "fork_powers", $"  Spell Script Augment Base\n0 {PowerA} s_a 1 ****\n1 {PowerB} s_b 1 {PowerA}\n2 {PowerHigh} s_c 0 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].KnownSpells[1].Add(PowerA);
+        Assert.Equal(PowerA, ForkPsionics.BaseOf(w, PowerB));
+        Assert.Equal(PowerHigh, ForkPsionics.BaseOf(w, PowerHigh));
+        Assert.Equal(new[] { PowerB }, ForkPsionics.Forms(w, PowerA));
+        Assert.Empty(ForkPsionics.Forms(w, PowerB));
+        Assert.Equal("s_a", ForkPsionics.FindPower(w, pc, 0, PowerA)!.Script);
+        var form = ForkPsionics.FindPower(w, pc, 0, PowerB)!;
+        Assert.Equal(("s_b", 1, 1), (form.Script, form.SpellLevel, form.Points));
+        Assert.Null(ForkPsionics.FindPower(w, pc, 0, PowerHigh));                     // not known
+    }
 }

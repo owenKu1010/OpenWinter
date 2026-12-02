@@ -476,7 +476,7 @@ public static class SpellbookRequests
                 {
                     max = ForkPsionics.MaxPoints(w, c);
                     left = ForkPsionics.PointsLeft(w, c);
-                    foreach (var spell in cl.KnownSpells[level].Where(s => SpellTable.Exists(w, s)))
+                    foreach (var spell in cl.KnownSpells[level].SelectMany(s => ForkPsionics.Forms(w, s).Prepend(s)).Where(s => SpellTable.Exists(w, s)))
                     {
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested

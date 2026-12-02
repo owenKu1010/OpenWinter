@@ -147,12 +147,14 @@ public static class ForkPsionics
     /// <summary>
     /// How to manifest a power the class knows, or null: fork_powers.2da (Spell, Script, Augment = points per
     /// augmentation step, 0 for none) names the powers whose scripts exist. The cost is 2 x power level - 1 plus the
-    /// augmentation, in whole steps, and the whole cost can't exceed the manifester level.
+    /// augmentation, in whole steps, and the whole cost can't exceed the manifester level. A row with a Base (another
+    /// row's spell) is a form of that power (energy bolt's four energies): who knows the base knows its forms.
     /// </summary>
     public static Spells.SpellSlot? FindPower(World w, Creature c, int classIndex, int spell)
     {
         int cls = c.Classes[classIndex].Class;
-        int level = Array.FindIndex(c.Classes[classIndex].KnownSpells, l => l.Contains(spell));
+        int known = BaseOf(w, spell);
+        int level = Array.FindIndex(c.Classes[classIndex].KnownSpells, l => l.Contains(known));
         if (level < 1 || level > MaxPowerLevel(w, c, cls)) return null;
         var powers = w.Resources.TwoDA("fork_powers");
         int row = 0;
@@ -166,6 +168,23 @@ public static class ForkPsionics
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = cost + augment, Augment = augment, Script = powers.Get(row, "Script"),
         };
+    }
+
+    /// <summary>The power a spell is a form of (fork_powers.2da Base), or the spell itself.</summary>
+    public static int BaseOf(World w, int spell)
+    {
+        var powers = w.Resources.TwoDA("fork_powers");
+        for (int row = 0; row < powers.RowCount; row++)
+            if (powers.GetInt(row, "Spell", -1) == spell) return powers.GetInt(row, "Base", -1) is >= 0 and var b ? b : spell;
+        return spell;
+    }
+
+    /// <summary>The other forms of a known power: the rows whose Base it is.</summary>
+    public static IEnumerable<int> Forms(World w, int spell)
+    {
+        var powers = w.Resources.TwoDA("fork_powers");
+        for (int row = 0; row < powers.RowCount; row++)
+            if (powers.GetInt(row, "Base", -1) == spell && powers.GetInt(row, "Spell", -1) is >= 0 and var form && form != spell) yield return form;
     }
 
     /// <summary>Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED.</summary>
