@@ -37,7 +37,7 @@ public static class KensaiRules
     public const string MercyOffLocal = "ZH_KS_MERCY_OFF", WithstandLocal = "ZH_KS_WITHSTAND";
     public const string MisalignedTag = "ZH_KS_MISALIGNED";
     const string Fists = "fists", Natural = "nat:";
-    /// <summary>The Kensai's table before the shared one; still read while fork_weaponability.2da has no Kensai column.</summary>
+    /// <summary>The Kensai's table before the shared one; still read while fork_weapability.2da has no Kensai column.</summary>
     public const string Table = "fork_kensai";
     /// <summary>The local (on the weapon, or the creature for fists) that keeps the chosen abilities as a mask of bits.</summary>
     public const string MaskLocal = "ZH_KS_ABIL";
@@ -118,7 +118,7 @@ public static class KensaiRules
     public static IEnumerable<ItemProperty> FistProperties(AttackContext a) =>
         BodyStrikes(a) ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), FistInt(a.Attacker, BaneLocal), FistInt(a.Attacker, EnhLocal)) : [];
 
-    /// <summary>The Kensai's column of fork_weaponability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
+    /// <summary>The Kensai's column of fork_weapability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
     public const string Column = "Kensai";
 
     static WeaponAbilities.Set Abilities(World w) => WeaponAbilities.Of(w, Column, Table);
@@ -383,7 +383,7 @@ public static class KensaiRules
     /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
     static bool Flagged(AttackContext a, int flag) => HasFlag(a.World, Mask(a), flag);
 
-    /// <summary>The OnHit scripts (fork_weaponability.2da) of the abilities on what this attack strikes with.</summary>
+    /// <summary>The OnHit scripts (fork_weapability.2da) of the abilities on what this attack strikes with.</summary>
     public static IEnumerable<string> HitScripts(AttackContext a) => Mask(a) is not 0 and var mask ? Abilities(a.World).HitScripts(mask) : Array.Empty<string>();
 
     static bool HasFlag(World w, int mask, int flag)

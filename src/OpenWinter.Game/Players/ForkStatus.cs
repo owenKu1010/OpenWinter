@@ -44,10 +44,22 @@ public sealed record StatusRow
     public string Title { get; init; } = "";
     /// <summary>The short text beside the title ("38 °C", "10/adamantine").</summary>
     public string Value { get; init; } = "";
+    /// <summary>
+    /// What fills {0}, {1}… of the title once the client has translated the key (request 247): numbers and names as
+    /// they are, never a text that itself needs translating.
+    /// </summary>
+    public IReadOnlyList<string> TitleArgs { get; init; } = [];
+    /// <summary>The same for the value.</summary>
+    public IReadOnlyList<string> ValueArgs { get; init; } = [];
     /// <summary>What the pointer shows: what it does, where the protection comes from, how to end it.</summary>
     public IReadOnlyList<string> Detail { get; init; } = [];
     /// <summary>The lines of a <see cref="StatusKind.List"/>.</summary>
     public IReadOnlyList<string> Lines { get; init; } = [];
+    /// <summary>
+    /// The object each of the <see cref="Lines"/> stands for, one for one; 0: none (request 247). A click on a line
+    /// picks that object. A shorter list leaves the last lines without one.
+    /// </summary>
+    public IReadOnlyList<uint> Objects { get; init; } = [];
     public double Current { get; init; }
     public double Max { get; init; }
     /// <summary>The game time (<see cref="World.GameTime"/>) it runs out at; 0: none. The message carries the time now.</summary>
@@ -60,6 +72,16 @@ public sealed record StatusRow
     public int Arg { get; init; }
     /// <summary>What the press aims at: 0 nothing, 1 a creature, 2 a place.</summary>
     public int Target { get; init; }
+    /// <summary>
+    /// The one creature or object the press is aimed at; 0: the player picks as <see cref="Target"/> says (request
+    /// 247). Pressed, the client sends use-feat {feat, sub, arg, target} with it, without asking.
+    /// </summary>
+    public uint TargetId { get; init; }
+    /// <summary>
+    /// The one place the press is aimed at (x, y, z), sent as use-feat's "pos"; null: none (request 247). With
+    /// both, <see cref="TargetId"/> wins.
+    /// </summary>
+    public IReadOnlyList<float>? At { get; init; }
     /// <summary>Pressed, the client sends status-act with this name instead of a feat; whoever took the name with <see cref="ForkStatus.OnAction"/> answers.</summary>
     public string Act { get; init; } = "";
     /// <summary>Why it cannot be pressed now (a key); empty: it can.</summary>
@@ -107,6 +129,9 @@ public sealed class ForkStatus : IWorldSystem
         Soon(c);
     }
 
+    /// <summary>A row told with <see cref="Tell"/> and not yet taken back, or null.</summary>
+    public StatusRow? Told(Creature c, string id) => _told.TryGetValue(c.Id, out var rows) ? rows.GetValueOrDefault(id) : null;
+
     /// <summary>Takes back a row told with <see cref="Tell"/>; an empty id: all of them.</summary>
     public void Clear(Creature c, string id = "")
     {
@@ -142,6 +167,8 @@ public sealed class ForkStatus : IWorldSystem
         id = r.Id, group = r.Group, groupName = r.GroupName, kind = (int)r.Kind, icon = r.Icon, severity = (int)r.Severity,
         title = r.Title, value = r.Value, detail = r.Detail, lines = r.Lines, current = r.Current, max = r.Max, until = r.Until,
         on = r.On, feat = r.Feat, sub = r.Sub, arg = r.Arg, target = r.Target, act = r.Act, disabled = r.Disabled,
+        titleArgs = r.TitleArgs, valueArgs = r.ValueArgs, objects = r.Objects, targetId = r.TargetId,
+        at = r.At is { Count: >= 3 } at ? new[] { at[0], at[1], at[2] } : null,
     };
 
     void Send(Creature pc, bool always)

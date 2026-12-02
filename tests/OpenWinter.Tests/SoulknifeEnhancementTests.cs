@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
-/// <summary>Mind Blade Enhancement (Expanded Psionics Handbook 27): the abilities a soulknife puts on the blade, from fork_weaponability.2da's Soulknife column.</summary>
+/// <summary>Mind Blade Enhancement (Expanded Psionics Handbook 27): the abilities a soulknife puts on the blade, from fork_weapability.2da's Soulknife column.</summary>
 public class SoulknifeEnhancementTests
 {
     const int ShortSword = 0, Rogue = 8, Keen = 43;
@@ -159,6 +159,17 @@ public class SoulknifeEnhancementTests
         pc.Locals.Ints[SoulknifeRules.DefendLocal] = 9;
         Assert.Equal(2, SoulknifeRules.Defending(w, pc));                    // no more than the blade has
         Assert.Equal(0, rules.Enhancement(Hit(rules, pc, foe, blade)));
+        // In combat (tabletop) the choice is the one standing when the round began; a change waits for the next round.
+        pc.Locals.Ints[SoulknifeRules.DefendLocal] = 1;
+        pc.InCombat = true;
+        SoulknifeRules.RoundBegins(pc);
+        pc.Locals.Ints[SoulknifeRules.DefendLocal] = 2;
+        Assert.Equal(1, SoulknifeRules.Defending(w, pc));
+        TurnEconomy.NewRound(pc);
+        Assert.Equal(2, SoulknifeRules.Defending(w, pc));
+        pc.Locals.Ints[SoulknifeRules.DefendLocal] = 0;
+        pc.InCombat = false;
+        Assert.Equal(0, SoulknifeRules.Defending(w, pc));                    // out of combat at once
     }
 
     [DataFact]

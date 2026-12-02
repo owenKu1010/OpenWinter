@@ -188,7 +188,8 @@ public sealed class AreaLoader
             "OnMeleeAttacked", "OnOpen", "OnSpellCastAt", "OnTrapTriggered", "OnUnlock", "OnUsed", "OnUserDefined", "OnClick", "OnDialog");
         Place(area, p, s);
         var model = _rm.TwoDA("placeables").Get(p.Appearance, "ModelName");
-        if (area != null && _models.GetWalkmesh(model, ResType.Pwk) is { } pwk)
+        if (area != null && WorldObjects.ForkWall.AddFootprint(area.Walkmesh, p)) { }      // a wall: its own box (接口 241)
+        else if (area != null && _models.GetWalkmesh(model, ResType.Pwk) is { } pwk)
         {
             area.Walkmesh.SetPlaceableOwner((int)p.Id);
             AddWalkmesh(area.Walkmesh, pwk, Placement(position, bearing), onlyWalkmeshNodes: false, owner: (int)p.Id);

@@ -39,10 +39,12 @@ public static class ForkLies
     /// <summary>
     /// The speaker lies to the listener: Bluff against Sense Motive, the listener adding <paramref name="doubt"/>
     /// (the lie is believable 0, a little hard to believe 5, hard 10, way out there 20; the listener wants to
-    /// believe it -5). True when the lie is believed. Either way the speaker has lied this round.
+    /// believe it -5). True when the lie is believed. Either way the speaker has lied this round, unless it can't lie
+    /// (<see cref="ForkTruthZones.CannotLie"/>): then nothing is rolled and it has not lied.
     /// </summary>
     public static bool Bluff(World w, Creature speaker, Creature listener, int doubt = 0)
     {
+        if (ForkTruthZones.CannotLie(w, speaker)) return false;   // 接口 260: it can't tell the lie at all
         Mark(w, speaker);
         int bluff = CreatureRules.SkillRank(w, speaker, Skills.SkillIds.Bluff), sense = SenseMotive(w, listener) + doubt;
         int a = Dice() + bluff, b = Dice() + sense;

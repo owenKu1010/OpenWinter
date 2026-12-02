@@ -32,6 +32,7 @@ public partial class Main : Node3D
     public MapPanel Map = null!;
     Minimap? _minimap;
     public ExaminePanel Examine = null!;
+    public ClassPanelWindow ClassPanel = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -256,6 +257,9 @@ public partial class Main : Node3D
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
             if (!_args.ContainsKey("load")) world.IncarnumChoice = Settings.Current.Gameplay.IncarnumRules == 1;
             world.LoadModule();
+            // Party control: a new game starts with the player's choice (a saved game keeps its own, a module variable decides).
+            if (!_args.ContainsKey("load") && !OpenWinter.Game.Players.ForkPartyControl.FixedByModule(world))
+                OpenWinter.Game.Players.ForkPartyControl.Choose(world, Settings.Current.Gameplay.PartyControl);
             _server = new GameServer(world, new ServerOptions
             {
                 StartArea = _args.GetValueOrDefault("area"), // the module's entry point unless --area
@@ -373,9 +377,25 @@ public partial class Main : Node3D
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
+        // The class panel (the dragonkith's dragon, metamagic waiting on the next spell, ...): the server describes it, the
+        // window draws it; the action bar's button appears once there is something to show.
+        ClassPanel = ClassPanelWindow.Create();
+        (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
+        ClassPanel.SelectObject = id => _hudState?.Select(id);
+        ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
+        hud.AddChild(ClassPanel);
+        ClassPanelNotice.Watch(ClassPanel, hud);
+        _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        ActionBar.ClassPanel = ClassPanel;
+        // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
+        hud.Status.User = ClassPanel.User;
+        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(rows, hud.Status.Press);
+        // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
+        _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
+        Spellbook.AddSlotToQuickbar = ActionBar.Add;
         Inventory.Radial = new RadialMenu { Session = _session, Casting = Casting, Examine = Examine.Examine };
         hud.AddChild(Inventory.Radial);
         _session.ControlledChanged += _ =>
@@ -445,6 +465,16 @@ public partial class Main : Node3D
                 {
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
+                });
+        // Party control (unfinished), beside it: the same arrangement, read live from the module (it goes with saved games).
+        if (_server != null)
+            select.PartyControl = new CharacterSelectPanel.TurnBasedChooser(
+                () => OpenWinter.Game.Players.ForkPartyControl.Enabled(_server.World),
+                () => OpenWinter.Game.Players.ForkPartyControl.FixedByModule(_server.World),
+                on =>
+                {
+                    OpenWinter.Game.Players.ForkPartyControl.Choose(_server.World, on);
+                    Settings.Update(s => s.Gameplay.PartyControl = on);
                 });
         // The engine's incarnum (unfinished), next to the rules choice, the same way.
         if (_server != null)
@@ -577,6 +607,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("look", out var look)) _ = Look(look);
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
+        else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);

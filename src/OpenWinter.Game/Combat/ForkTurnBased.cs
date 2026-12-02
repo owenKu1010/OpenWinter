@@ -90,8 +90,25 @@ public sealed class ForkTurnBased : IWorldSystem
         }
         if (!Enabled(_world) || _order.Entries.Count < 2) { End(); return null; }
         if (_world.Get<Creature>(_order.Current) is { } resumed) return resumed;   // the turn a readied action interrupted
-        return Open(_order.NextTurn());
+        return Open(_order.NextTurn(TakeActNext));
     }
+
+    /// <summary>
+    /// 接口 256: the creature acts first in the next round (its initiative becomes the highest, and stays so). Kept as the
+    /// local <see cref="ActNextLocal"/> until a new round of a turn-based encounter begins; in real time, where the
+    /// initiative only shows, it does nothing else.
+    /// </summary>
+    public const string ActNextLocal = "OW_ACT_NEXT";
+
+    public static bool ActNext(World w, Creature c, bool on = true)
+    {
+        if (c.IsDestroyed) return false;
+        if (on) c.Locals.Ints[ActNextLocal] = 1; else c.Locals.Ints.Remove(ActNextLocal);
+        return true;
+    }
+
+    bool TakeActNext(uint id) =>
+        _world.Get<Creature>(id) is { } c && c.Locals.Ints.Remove(ActNextLocal, out int v) && v != 0;
 
     /// <summary>Between turns (after <see cref="Delay"/>, before <see cref="Advance"/>): one that delayed acts now.</summary>
     public Creature? ActDelayed(Creature c) => Open(_order?.ActDelayed(c.Id));

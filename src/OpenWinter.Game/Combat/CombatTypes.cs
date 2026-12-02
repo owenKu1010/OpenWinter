@@ -77,6 +77,8 @@ public sealed class AttackContext
     /// <summary>Thrown weapon (darts, shuriken, throwing axes): ranged, consumes itself, adds Strength to damage.</summary>
     public bool Thrown;
     public bool CreatureWeapon;
+    /// <summary>A living arrow (request 243): this shot ignores cover and concealment, walls included (set by Resolve).</summary>
+    public bool LivingArrow;
     public AttackKind Kind = AttackKind.Normal;
     /// <summary>Iterative penalty (positive) for this attack in the round.</summary>
     public int Penalty;

@@ -17,6 +17,20 @@ public static class ClassReasonText
         R(@"^(.+) is a prestige class and cannot be taken at first level\.$", "{0}是进阶职业，1 级时不能选择。"),
         R(@"^A character can have at most (\d+) classes\.$", "一个角色最多只能兼 {0} 个职业。"),
         R(@"^(.+) has a maximum of (\d+) levels\.$", "{0}最多 {1} 级。"),
+        R(@"^(.+) levels past (\d+) need an epic character \(level (\d+) or higher\)\.$", "{0}超过 {1} 级的部分要史诗角色（{2} 级以上）。"),
+        R(@"^You have broken your oath and need an atonement before taking (.+) levels\.$", "你破了誓言，要先赎罪才能再升{0}。"),
+        R(@"^Requires a power point reserve of at least 1\.$", "需要至少 1 点灵能点"),
+        R(@"^Requires having once lost a level or ability points to an undead's draining\.$", "需要曾被不死生物吸走等级或属性值"),
+        R(@"^Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers\.$", "需要曾只用匕首、反曲刀或拳刃单挑击败可敬的对手"),
+        R(@"^Requires having slain an illithid, alone or in a party of no more than six\.$", "需要曾独自或在不超过六人的队伍中杀死一只夺心魔"),
+        R(@"^Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight\.$", "需要曾独自在地底探索、一周内赚到半级经验，或一年不见阳光"),
+        R(@"^Requires the alignment: (.+)\.$", "需要阵营：{0}"),
+        R(@"^Requires damage reduction (\d+)/(.+)\.$", "需要伤害减免 {0}/{1}"),
+        R(@"^Requires (STR|DEX|CON|INT|WIS|CHA) (\d+)\.$", "需要{0} {1}"),
+        R(@"^That class is for another race\.$", "这是别的种族的职业。"),
+        R(@"^The levels of your race's class must be finished first\.$", "要先升完你种族的职业等级。"),
+        R(@"^A race's class is begun at first level\.$", "种族职业只能从 1 级开始。"),
+        R(@"^Your race begins in its own class\.$", "你的种族要从自己的种族职业开始。"),
         R(@"^Your alignment does not allow (.+) levels\.$", "你的阵营不能选择{0}。"),
         R(@"^Requires the feat (.+)\.$", "需要专长：{0}"),
         R(@"^Requires (\d+) ranks in (.+)\.$", "需要技能{1} {0} 级"),
@@ -36,6 +50,15 @@ public static class ClassReasonText
         R(@"^Requires the language (.+)\.$", "需要语言：{0}"),
         R(@"^Requires (\d+) of these languages: (.+)\.$", "需要会以下语言中的 {0} 种：{1}"),
         R(@"^Cannot have given up that school of magic\.$", "不能放弃该学派"),
+        R(@"^Requires (\d+) spells of the descriptor (.+), one of them of level (\d+) or higher\.$", "需要会 {0} 个{1}描述符的法术，其中一个至少 {2} 级"),
+        R(@"^Requires (\d+) spells of the descriptor (.+)\.$", "需要会 {0} 个{1}描述符的法术"),
+        R(@"^Cannot be taken by the race (.+)\.$", "种族{0}不能选择"),
+        R(@"^This class is not allowed in this module \((.+)\)\.$", "本模组不开放此职业（{0}）"),
+        R(@"^Requires the domain (.+)\.$", "需要领域：{0}"),
+        R(@"^Requires the gender: (.+)\.$", "需要性别：{0}"),
+        R(@"^Requires the patron deity: (.+)\.$", "需要守护神：{0}"),
+        R(@"^Requires one of: (.+)\.$", "需要以下任一项：{0}"),
+        R(@"^Requires (\d+) of: (.+)\.$", "需要以下其中 {0} 项：{1}"),
     ];
 
     static (Regex, string) R(string pattern, string chinese) => (new Regex(pattern, RegexOptions.CultureInvariant), chinese);
@@ -78,11 +101,37 @@ public static class ClassReasonText
             var m = pattern.Match(reason);
             if (!m.Success) continue;
             var args = m.Groups.Cast<Group>().Skip(1)
-                .Select(g => g.Value switch { "Fortitude" => "强韧", "Reflex" => "反射", "Will" => "意志", var v => v.Replace(" or ", " 或 ") })
+                .Select(g => g.Value switch { "Fortitude" => "强韧", "Reflex" => "反射", "Will" => "意志", var v => Words(v) })
                 .ToArray<object>();
             return string.Format(chinese, args);
         }
         return reason;
+    }
+
+    /// <summary>The fixed words the server puts in a reason: spell descriptors, genders, and what a group's member is.</summary>
+    static readonly Dictionary<string, string> Fixed = new()
+    {
+        ["Acid"] = "强酸", ["Air"] = "气", ["Chaotic"] = "混乱", ["Cold"] = "寒冷", ["Darkness"] = "黑暗", ["Death"] = "死亡",
+        ["Earth"] = "土", ["Electricity"] = "闪电", ["Evil"] = "邪恶", ["Fear"] = "恐惧", ["Fire"] = "火焰", ["Force"] = "力场",
+        ["Good"] = "善良", ["Language-Dependent"] = "语言", ["Lawful"] = "守序", ["Light"] = "光亮", ["Mind-Affecting"] = "影响心灵",
+        ["Sonic"] = "音波", ["Water"] = "水", ["Male"] = "男性", ["Female"] = "女性",
+        ["LG"] = "守序善良", ["LN"] = "守序中立", ["LE"] = "守序邪恶", ["NG"] = "中立善良", ["N"] = "绝对中立", ["NE"] = "中立邪恶",
+        ["CG"] = "混乱善良", ["CN"] = "混乱中立", ["CE"] = "混乱邪恶",
+        ["STR"] = "力量", ["DEX"] = "敏捷", ["CON"] = "体质", ["INT"] = "智力", ["WIS"] = "感知", ["CHA"] = "魅力", ["magic"] = "魔法",
+    };
+
+    static string Words(string value) =>
+        string.Join(" 或 ", value.Split(" or ").Select(part => Fixed.GetValueOrDefault(part, part)))
+            .Replace(" (class)", "（职业）").Replace(" (race)", "（种族）").Replace(" (domain)", "（领域）");
+
+    /// <summary>
+    /// One line of a level-up plan's errors (接口 265): a class reason in Chinese by the table, or else the whole line
+    /// through <paramref name="translate"/> (the UI's own sentences, such as the step errors).
+    /// </summary>
+    public static string Line(string reason, Func<string, string> translate)
+    {
+        string zh = Chinese(reason);
+        return zh != reason ? zh : translate(reason);
     }
 
     public static bool HasChinese(string s) => s.Any(c => c is >= '一' and <= '鿿');

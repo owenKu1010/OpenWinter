@@ -2182,6 +2182,10 @@ You break free of the net.	你挣脱了网。
 You drag your opponent along.	你拖着对方移动。
 You can't drag your opponent there.	拖不过去。
 You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
+Your weapon is knocked out of your hand.	你的武器被打落了。
+You will try to pin your opponent.	你准备压制对方。
+You will try to break free.	你准备挣脱。
+You can't drag your opponent while you are held.	你被抓着，拖不动对方。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
 Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
@@ -2255,6 +2259,8 @@ Not enough uses: the swift action costs two.	次数不够：迅捷动作要消�
 The target must be within 60 feet and able to hear and understand you.	对方要在 60 尺内，并且听得见、听得懂你说话。
 You choose one devil-touched feat at 4 and one at 14 Hit Dice; there is none to choose now.	生命骰 4 与 14 时各能选一个魔染专长，现在没有可选的。
 You already have this feat.	你已经有这个专长了。
+You have already chosen your craft.	你已经选定了手艺。
+Only under tabletop rules.	只在 PnP 规则下可用。
 Luck of chaos is ready: your next failed save or skill check is rerolled once.	混沌之力待命：你下一次失败的豁免或技能检定会重掷一次。
 The target is more than 100 feet (about 30 meters) away.	对方在 100 尺（约 30 米）之外。
 The target has no mind you can speak with.	对方没有能交谈的心智。
@@ -2496,6 +2502,17 @@ On: characters feel their age: at middle age, old age and venerable age the body
 Spell ranges	法术射程
 On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level.	开：近距、中距、远距法术的射程看施法者等级（25 尺＋每两级 5 尺、100 尺＋每级 10 尺、400 尺＋每级 40 尺）。关：照游戏表上的固定射程。
 The voice of {0} murmurs in Illumian.	{0} 的声音喃喃念着徽民语。
+Your voice murmurs on in Illumian.	你的声音仍在喃喃念着徽民语。
+"...ash upon the fourth stair, and the ink still wet..."	“……第四级台阶上的灰，墨迹还没有干……”
+"...count the lamps, count them again, one is missing..."	“……数一数灯，再数一遍，少了一盏……”
+"...the word under the word, the page under the page..."	“……词底下的词，页底下的页……”
+"...nine doors, none of them mine..."	“……九扇门，没有一扇是我的……”
+"...salt, vellum, a name I never wrote..."	“……盐，犊皮纸，一个我从没写下的名字……”
+"...the shelf is longer than the hall, longer than the hall..."	“……书架比大厅还长，比大厅还长……”
+"...what was sealed will be read aloud before the year turns..."	“……封存之物，将在岁末之前被高声念出……”
+"...the one who closed my eyes will not close their own in peace..."	“……合上我双眼的人，自己不得安然瞑目……”
+"...three will go down the stair, and two will come back..."	“……三人走下台阶，回来的只有两人……”
+"...the library remembers every hand that tore a page..."	“……书库记得每一只撕过书页的手……”
 Your sigils are put out.	你的光之符文熄灭着。
 
 # ---- 队友升级 ----
@@ -2616,7 +2633,7 @@ Divination can't be given up.	预言系不能放弃。
 The classic rules don't have this ability.	经典规则没有这个能力。
 You have no uses of it left.	它没有剩余次数了。
 Choose one of your metamagic feats.	选择你的一个超魔专长。
-Instant metamagic: your next spell takes it without a higher slot.	瞬间超魔：你的下一个法术套用这个超魔，不占更高的法术位。
+Instant metamagic: your next spell takes it without a higher slot.	瞬时超魔：你的下一个法术套用这个超魔，不占更高的法术位。
 Choose an ally next to you who is about to cast.	选择你身边一个即将施法的盟友。
 Ready: the ally's next spell this round takes your metamagic if your Spellcraft check succeeds.	待命：如果你的法术辨识检定成功，这个盟友本轮的下一个法术会套用你的超魔。
 There is no lasting spell next to you there.	你身边那里没有持续中的法术。
@@ -2632,7 +2649,11 @@ You can't breathe air: get back into deep water.	你不能呼吸空气，快回�
 You are drowning!	你快溺水了！
 The water eases your thirst.	水缓解了你的干渴。
 You have gone too long without water: Constitution -1.	你太久没有接触水：体质 -1。
-Your Sorcerous Knack is a different spell; that choice can't change.	你的术士天赋选的是另一个法术，选定后不能更改。
+Your Sorcerous Knack is a different spell; that choice can't change.	你的术法娴熟选的是另一个法术，选定后不能更改。
+Your skin is drying: you need to soak in water soon.	你的皮肤正在变干：你需要尽快浸入水中。
+Your body is failing for want of water: soak in it before you collapse.	缺水让你的身体日渐衰竭：在倒下之前浸入水中。
+You collapse from thirst. Without water, the next day will kill you.	你因干渴而倒下。再不浸水，明天你就会死去。
+You die of thirst.	你死于干渴。
 Snatch Spell fails ({0} against {1}).	夺取法术失败（{0} 对 {1}）。
 Master gains {0} hit points	主人获得 {0} 点生命值
 What the master gains while this familiar is around.	这个魔宠在身边时主人获得的好处。
@@ -2681,6 +2702,319 @@ Your opponent fails to break free ({0} vs. {1}).	对方没能挣脱（{0} 对 {1
 You carry no light weapon to draw.	你身上没有可拔的轻型武器。
 Smite Undead	破亡斩
 Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值。
+Brass dragon	黄铜龙
+Copper dragon	赤铜龙
+Bronze dragon	青铜龙
+Silver dragon	银龙
+Gold dragon	金龙
+Red dragon	红龙
+Blue dragon	蓝龙
+Black dragon	黑龙
+Green dragon	绿龙
+White dragon	白龙
+Amethyst dragon	紫晶龙
+Crystal dragon	水晶龙
+Emerald dragon	翡翠龙
+Sapphire dragon	蓝宝石龙
+Topaz dragon	黄玉龙
+Bring it a gem	给它带一颗宝石
+Bring it a potion	给它带一瓶药水
+Bring it a scroll	给它带一张卷轴
+Talk with the dragon	和龙交谈
+Ask for an errand	向龙讨差事
+Give it a gift	送它礼物
+Ask about the planes	请教位面知识
+Dragonkith	龙之邻
+Bond	结契
+Broken	已断绝
+No dragon chosen yet	还没有选定龙
+On trial	试炼中
+Bonded	已结契
+Dragon	龙
+Whereabouts	去处
+Dead; rest before you call another	已死亡；休息后才能再召唤
+At its lair	在巢穴
+Not with you	不在身边
+In {0}	在{0}
+Beside you	紧挨着你
+With you	在你身边
+Breath weapon ready in	吐息恢复还要
+Share spells	共享法术
+Your spells also reach the dragon	你的法术同时作用于龙
+Switched off	已关闭
+The dragon is cold toward you	龙对你很冷淡
+Too far apart (within 5 feet)	距离太远（须在 5 尺内）
+In effect	生效中
+Spells shared with the dragon	与龙共享的法术
+Mind link	心灵连接
+Out of reach	够不到
+Regard	好恶
+About to leave you ({0} rests left)	即将离你而去（还剩 {0} 次休息）
+Cold (no shared spells, no blessing)	冷淡（不共享法术，不给祝福）
+Close to you	亲近
+Friendly	友善
+Blessing	龙的祝福
+Lair	巢穴
+Intruders at the lair!	有入侵者闯进巢穴！
+Errand	差事
+Errands done	完成的差事
+{0} (keepsake given)	{0}（已得信物）
+Done today (again after a rest)	今天已做过（休息后可再做）
+Choose your dragon	选择你的龙
+Go to or leave the lair	前往或离开巢穴
+Send the dragon away	让龙离开
+Call the dragon	召唤龙
+Rest first.	先休息。
+Speak through the mind link	通过心灵连接交谈
+Spell knack	术法娴熟
+No spell chosen	还没有选定法术
+Spell knack uses	术法娴熟次数
+Incantatrix	超魔咒使
+Cooperative metamagic	合作超魔
+Metamagic effect	超魔效果
+Metamagic spell trigger	超魔触发
+Instant metamagic	瞬时超魔
+Snatch spell	夺取法术
+On your next spell	下一个法术
+On your next wand or staff	下一次使用魔杖或法杖
+Lent by {0}	{0}借给你
+Cooperative metamagic ends in	合作超魔还剩
+You have no metamagic feat it can use.	你没有它能用的超魔专长。
+Improved metamagic	精通超魔
+Each metamagic costs one level less (never below one)	每个超魔少占一级法术位（最少一级）
+Sudden metamagic	突发超魔
+Sudden Empower	突发强效
+Sudden Maximize	突发极效
+Sudden Extend	突发延时
+Sudden Quicken	突发瞬发
+Sudden Silent	突发默发
+Sudden Still	突发定发
+Sudden Widen	突发加宽
+Sudden Enlarge	突发扩大
+Nonlethal Substitution	非致命替换
+Your energy spells deal nonlethal damage	你的能量法术改为造成非致命伤害
+Sanctum	圣所
+Not marked yet	还没有标定
+You stand in it (+1 save DC)	你正在圣所内（豁免 DC +1）
+Settling in: {0} more days	安顿中：还要 {0} 天
+You are outside it	你不在圣所内
+Mark your sanctum here	把这里标定为圣所
+Cooperative Spell	合作施法
+Works by itself beside a caster who has it and casts the same spell	身旁有同样拥有此专长并施放同一法术的施法者时自动生效
+Class abilities	职业能力
+Your classes have nothing to show here.	你的职业在这里没有可显示的内容。
+{0} s	{0} 秒
+Class abilities: what your classes have to show and switch	职业能力：查看与开关各职业的状态
+War Chanter	战之歌者
+Bardic music left today	今天剩余的吟游诗人歌曲
+Inspire Toughness	坚忍之歌
+Inspire Recklessness	无反顾之歌
+Inspire Awe	震畏之歌
+Inspire Legion	团战之歌
+Singing Shout	歌啸
+Lasts 10 rounds	持续 10 轮
+Not singing	没在唱
+Singing: {0} listeners	正在唱：{0} 名听众
+Singing: {0} listeners, best base attack +{1}	正在唱：{0} 名听众，其中最高基本攻击加值 +{1}
+You have no bardic music left today.	今天的吟游诗人歌曲已经用完。
+Songs at once	同时唱的歌
+{0} now; a new song doesn't end the others (Combine Songs)	现在 {0} 首；唱新歌不会中断其他的歌（复调音谱）
+{0} now; a new song ends the one you sing	现在 {0} 首；唱新歌会中断正在唱的那首
+A song ends when	歌曲何时结束
+you use it again, or can't sing (silenced, stunned, asleep, charmed...)	再用一次同一首歌，或你无法歌唱（沉默、震慑、睡眠、魅惑等）
+Your recklessness	你的无反顾点数
+-{0} armour class, +{0} melee attack (at most {1})	防御等级 -{0}，近战攻击 +{0}（最多 {1}）
+Not chosen yet (at most {0})	还没设定（最多 {0}）
+Set your recklessness	设定无反顾点数
+Recklessness -1	无反顾 -1
+Recklessness +1	无反顾 +1
+Recklessness to the most	无反顾调到最高
+No recklessness	不用无反顾
+Exotic Weapon Master	异种武器大师
+Flurry of Strikes	疾风连续之击
+On: one more attack, every attack at -2	开：多一次攻击，所有攻击 -2
+On, but not with the weapon in your hand	开着，但手上的武器不适用
+Extra attacks and throws use the other end	额外攻击与投掷用另一端
+Weapon in hand	手上的武器
+This end has {0} properties, the other {1}	这一端有 {0} 项属性，另一端有 {1} 项
+Turn the double weapon round	翻转两端
+Drop the weapon when a trip fails	绊倒失败时丢下武器
+You drop it instead of being tripped back	丢下武器，不会被反绊
+You keep it and may be tripped back	握住武器，可能被反绊
+Show Off	出神入化之秀
+Throw Exotic Weapon	异种武器之掷
+Stunts known	已学会的绝技
+Bear Warrior	熊战士
+Rages left today	今天剩余的狂暴次数
+Rage and bear form end in	狂暴与熊形态结束于
+Rage ends in	狂暴结束于
+Rage	狂暴
+Raging	狂暴中
+Not raging	没有狂暴
+Bear form	熊形态
+Strength +{0}, Dexterity +{1}, Constitution +{2}	力量 +{0}，敏捷 +{1}，体质 +{2}
+In another shape	处于别的形态
+In your own shape	本来的形态
+Improved Grab	精通擒抱
+A claw that hits a smaller creature grapples it	爪击命中体型较小的生物时将其擒抱
+You are already in another shape.	你已经处于别的形态。
+Only while you rage.	只能在狂暴中使用。
+Black bear form	黑熊形态
+Brown bear form	棕熊形态
+Dire bear form	凶暴熊形态
+Elocater	转位者
+Opportunistic strike	借势攻击
++{0} to hit and damage on your first attack at a foe an ally has hurt in melee since your last turn	同伴在你上一回合之后用近战伤过的敌人，你对它的第一次攻击命中与伤害 +{0}
+Scorn Earth	浮地
+You float a foot above the ground	你离地一尺漂浮
+Capricious Step	迷踪步
+Two 5-foot steps a round	每轮两次 5 尺快步
+One 5-foot step a round (others have none under the classic rules)	每轮一次 5 尺快步（经典规则下其他人没有）
+Dimension steps left today	今天剩余的次元步
+Dimension Step	次元步
+Dimension Spring Attack	次元攻击
+You have no dimension steps left today.	今天的次元步已经用完。
+Accelerated actions left today	今天剩余的加速行动
+Accelerated Action	加速行动
+Kensai	剑圣
+Oath	誓约
+Kept	遵守中
+Broken: you are no longer lawful, and none of this works	已破：你不再是守序阵营，以下能力全部失效
+Signature weapon	独门兵器
+Your bare hands, +{0}	你的双手，+{0}
+{0}, in your hand	{0}，握在手上
+Not in your hand	不在手上
+None chosen yet	还没选定
+Signature weapon: choose or imbue	独门兵器：选定或附魔
+Signature weapon: the main-hand weapon	独门兵器：主手武器
+Signature weapon: the off-hand weapon	独门兵器：副手武器
+Signature weapon: bare hands	独门兵器：徒手
+Signature weapon: natural weapon 1	独门兵器：天生武器 1
+Signature weapon: natural weapon 2	独门兵器：天生武器 2
+Signature weapon: natural weapon 3	独门兵器：天生武器 3
+Your oath is broken.	你的誓约已破。
+Power Surge (+8 Strength) ends in	劲力澎湃（力量 +8）结束于
+Power Surge check	劲力澎湃检定
+Concentration check DC {0} (15, +5 for each success in the day after the first)	专注检定 DC {0}（15，首次成功后一天内每成功一次 +5）
+Power Surge	劲力澎湃
+Instilled	灌输中
+Base attack {0}, Fortitude {1}, Reflex {2}, Will {3}	基本攻击 {0}，强韧 {1}，反射 {2}，意志 {3}
+Instill	灌输
+Sacred Exorcist	神圣驱魔师
+Chosen foe	仇敌
++{0} against evil outsiders and undead	对邪恶异界生物与不死生物 +{0}
+Exorcism	祛邪
+Detect Evil	侦测邪恶
+Dispel Evil left this week	本周剩余的反制邪恶
+Dispel Evil left today	今天剩余的反制邪恶
+Next week starts in	下一周开始于
+{0} days	{0} 天后
+Dispel Evil	反制邪恶
+You have none left this week.	本周的次数已经用完。
+Consecrated Presence left today	今天剩余的圣洁灵光
+Consecrated Presence	圣洁灵光
+Rainbow Servant	彩虹侍者
+Rainbow Wings left today	今天剩余的虹色羽翼
+Rainbow Wings	虹色羽翼
+Flying; use again to land	飞行中；再用一次落地
+On the ground	在地面
+Wings fade in	羽翼消失于
+Detect Chaos	侦测混乱
+Detect Thoughts	侦测思想
+Dispassionate Watcher	冷静观察者
+Stunning Rebuke	震慑斥喝
+Clear Sight	清晰视野
+True Seeing left today	今天剩余的灵视
+True Seeing	灵视
+Savant Aboleth	底栖魔鱼专家
+Enslavements left today	今天剩余的奴役次数
+Enslavement	奴役范围
+Within {0} feet; a thrall gets no new saving throw	{0} 尺内；被奴役者不再有新的豁免
+Within {0} feet; a thrall saves again every day	{0} 尺内；被奴役者每天再豁免一次
+Your thralls	你的奴仆
+Enslave	奴役
+Guardian Glyph	守卫刻文
+Evil found	发现的邪恶
+Chaos found	发现的混乱
+Minds found	发现的心智
+Nothing within 60 feet	60 尺内没有
+{0} within 60 feet	60 尺内 {0} 个
+Your classes have a panel of their own: what they have to show, what is left today, and the switches and buttons to use.	你的职业有专属的“职业能力”面板：可以看状态和今天剩余的次数，开关与按钮也集中在这里。
+In it now: {0}	面板里现在有：{0}
+Open it with the {0} key.	按 {0} 键打开。
+Open it with the {0} key, or the book button by the action bar.	按 {0} 键，或点动作条旁的书本按钮打开。
+No key opens it yet: bind "Class abilities" under Options, Controls.	还没有设置打开它的按键：请在“选项”的“控制”里设置“职业能力”。
+Open it with the book button by the action bar. No key opens it yet.	点动作条旁的书本按钮打开。还没有设置按键。
+Open it now	现在打开
+Spellthief	盗法者
+Steal Spell	窃取法术
+Steal Spell Effect	窃取法术效果
+Steal Energy Resistance	窃取能量抗力
+Steal Spell-Like Ability	窃取类法术能力
+Steal Spell Resistance	窃取法术抗力
+Off (gives up {0} of sneak attack)	关（要放弃 {0} 偷袭伤害）
+On: the next sneak attack gives up {0}	开：下一次偷袭放弃 {0} 伤害来窃取
+On: the next sneak attack gives up {0}; you want {1}	开：下一次偷袭放弃 {0} 伤害来窃取，指定“{1}”
+On (Fire first): the next sneak attack gives up {0}	开（优先火焰）：下一次偷袭放弃 {0} 伤害来窃取
+On (Cold first): the next sneak attack gives up {0}	开（优先寒冷）：下一次偷袭放弃 {0} 伤害来窃取
+On (Acid first): the next sneak attack gives up {0}	开（优先强酸）：下一次偷袭放弃 {0} 伤害来窃取
+On (Electrical first): the next sneak attack gives up {0}	开（优先电击）：下一次偷袭放弃 {0} 伤害来窃取
+On (Sonic first): the next sneak attack gives up {0}	开（优先音波）：下一次偷袭放弃 {0} 伤害来窃取
+Highest spell level you can steal	可窃取的最高环级
+Cast {0}	施放{0}
+You can't cast stolen spells yet.	你还不能施放窃得的法术。
+Spell-like ability	类法术能力
+caster level {0}	施法者等级 {0}
+Stolen spell	窃得的法术
+level {0}, caster level {1}	{0} 环，施法者等级 {1}
+Lost in	失去倒计时
+Stolen spell levels held	持有的窃得法术环级
+Spend stolen spells before your own slots	先用窃得的法术抵自己的法术位
+Stolen spells go first	先消耗窃得的法术
+Stolen spells go only when your own slots run out	自己的法术位用完才消耗窃得的法术
+Let all stolen spells go	放弃全部窃得的法术
+Absorb Spell	吸收法术
+On: a spell you save against may be stolen	开：豁免成功的法术可能被你窃取
+Spell effect stolen	窃得的法术效果
+The stolen effect ends in	窃得的效果还剩
+Stolen resistance: Fire	窃得的抗力：火焰
+Stolen resistance: Cold	窃得的抗力：寒冷
+Stolen resistance: Acid	窃得的抗力：强酸
+Stolen resistance: Electrical	窃得的抗力：电击
+Stolen resistance: Sonic	窃得的抗力：音波
+The stolen resistance ends in	窃得的抗力还剩
+Spell resistance stolen	窃得的法术抗力
+The stolen spell resistance ends in	窃得的法术抗力还剩
+Detect Magic left today	侦测魔法今天剩余
+Detect Magic	侦测魔法
+Arcane Sight left today	奥术视觉今天剩余
+Arcane Sight	奥术视觉
+Arcane Sight ends in	奥术视觉还剩
+Spellgrace	魔法庇佑
++{0} on saves against spells	对法术的豁免 +{0}
+Light armour	轻甲
+Your spellthief spells don't fail in it	穿轻甲施放盗法者法术不会失败
+Your spellthief spells may fail in it, as any arcane spell	穿轻甲施放盗法者法术有奥术失败率
+Stolen spells	窃得的法术
+Spells your sneak attacks stole: click to cast, drag to the action bar	偷袭窃得的法术：点击施放，拖到动作栏
+SLA	类法术
+L{0}	{0}环
+Caster level {0}  ·  lost in {1}	施法者等级 {0}  ·  {1} 后失去
+spell-like ability	类法术能力
+level {0} spell	{0} 环
+You hold no stolen {0}.	你手上没有窃得的{0}。
+You hold no stolen copy of this spell	你手上没有窃得这个法术
+Next spell	下一个法术：
+{0} waits on your next spell	{0}：等着套到下一个法术
+Put {0} on your next spell	把{0}套到下一个法术
+  ({0} left)	（剩 {0} 次）
+Choose the metamagic your next spell takes without a higher slot	选下一个法术不升环就带上的超魔
+Armed metamagic goes on the next spell you cast  ·  drag a spell now to keep it on that action bar slot	已备好的超魔会套到下一个施放的法术  ·  这时把法术拖到动作栏，那一格每次施放都会先备好这些超魔
+Waits on your next spell	等着套到下一个法术
+Extra attacks and throws use this end	额外攻击与投掷用这一端
+Power Surge (+8 Strength) is on	力量激涌（力量 +8）生效中
+In this form	正处于这个形态
+Click to select	点击选中
 The plane's fire burns you.	位面之火灼烧着你。
 The plane's water sears you.	位面之水灼伤了你。
 There is no air here: you hold your breath.	这里没有空气：你屏住了呼吸。
@@ -2809,6 +3143,8 @@ Hunger, thirst and fatigue	饥渴与疲乏
 On: characters must eat and drink, and hardship tires and exhausts them until they rest. Off: neither.	开：角色要吃要喝，艰苦会让人疲乏、力竭，要休息才恢复。关：两者都没有。
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
+This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
+This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 Damage reduction	伤害减免
 On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
 Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。
@@ -2827,3 +3163,198 @@ You become a whirlwind.	你化为旋风。
 You take your humanoid form.	你回到类人形态。
 Only in whirlwind form.	只有旋风形态能用。
 You have already chosen your fey'ri gift.	你已经选过费瑞天赋了。
+The plane's cold freezes you.	位面之寒冻僵了你。
+The wind hurls you off your feet.	狂风把你吹倒在地。
+This plane has its hold on you: you no longer wish to leave.	这个位面缠住了你：你再也不想离开了。
+So near the Spire, magic of that power does not work.	离尖塔这么近，这等强度的魔法无法生效。
+The Spire's pull hinders your spell, and it fails.	尖塔的牵引干扰了你的法术，法术失败了。
+Natives of this plane come upon you.	这个位面的原住民向你逼近。
+The portal does not open: it wants its key.	传送门没有打开：它需要自己的钥匙。
+Something holds you back from the portal.	有股力量把你挡在传送门外。
+You do not wish to leave this plane.	你不想离开这个位面。
+The portal leads nowhere.	这道传送门哪里也通不到。
+Flying	飞行
+Gliding	滑翔
+Descending	下降
+Falling	坠落
+Fly speed: {0} ft.	飞行速度：{0} 尺
+Maneuverability: clumsy.	机动性：笨拙
+Maneuverability: poor.	机动性：差
+Maneuverability: average.	机动性：普通
+Maneuverability: good.	机动性：良好
+Maneuverability: perfect.	机动性：完美
+You can hover.	你可以悬停。
+You can't hover: keep moving at half speed or more.	你无法悬停：每轮至少要移动一半速度。
+Diving: double speed.	俯冲：速度加倍。
+Rounds flown in a row: {0} of {1}.	连续飞行：{0}／{1} 轮
+Flown today: {0} of {1} seconds.	今日已飞：{0}／{1} 秒
+Too slow: move on or you will come down.	太慢了：继续移动，否则会降落。
+You drift down slowly.	你缓缓飘落。
+You will be hurt when you hit the ground.	落地时你会受伤。
+Lend metamagic to	把超魔借给
+No ally next to you	身边没有盟友
+Lend metamagic to {0}	把超魔借给{0}
+Summons to snatch	可夺取的召唤物
+None within 30 feet	30 尺内没有
+Snatch {0} from {1}: d20+{2} against d20+{3}	从{1}手里夺取{0}：d20+{2} 对 d20+{3}
+Lengthen {0} on {1}: Spellcraft DC {2}	延长{1}身上的{0}：法术辨识 DC {2}
+Lengthen the {0} area: Spellcraft DC {1}	延长{0}的区域：法术辨识 DC {1}
+Lasting spells next to you	身边的持续法术
+
+# ---- 职业面板：灵刃、魂弓、亡者猎人、龙裔升华者、叠加等级 ----
++{0} (every Hit Die at its most)	+{0}（每个生命骰都取最大）
++{0} armour class (your Charisma bonus)	防御等级 +{0}（你的魅力调整值）
++{0} armour class from the blade's bonus	从心灵之刃的加值拿 +{0} 防御等级
++{0} levels count toward it	+{0} 级算进去
++{0} levels from your other classes	其他职业加 {0} 级
++{0} turn undead a day	每天多 {0} 次驱散不死
+Already charged.	已经蓄好了。
+Arrow abilities	箭矢能力
+Aura	灵光
+Bane against	克敌对象
+Blade abilities	心灵之刃能力
+Bladewind	刃旋风
+Borne	已带有
+Bow of the mind	心灵之弓
+Charge psychic strike	蓄积心灵打击
+Charged: +{0}d8 on your next hit against a creature with a mind	已蓄好：下一次命中有心智的生物 +{0}d8
+Choose arrow abilities	选择箭矢能力
+Choose blade abilities (8 hours)	选择心灵之刃能力（8 小时）
+Companion familiar	伙伴兼魔宠
+Defending	防御
+Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
+Dislocator arrows today	今天的放逐箭
+Dragon Ascendant	龙裔升华者
+Energy drain and ability loss	能量吸取与属性流失
+Extra Turning	额外驱散
+Extra hit points	额外生命值
+Form the bow again	重新凝聚心灵之弓
+Form the bow of the mind	凝聚心灵之弓
+Form the mind blade	凝聚心灵之刃
+Form the mind blade again	重新凝聚心灵之刃
+Held back: arrows deal lethal damage	已收起：箭矢造成致命伤害
+Held back: the reroll waits	已收起：重骰先留着
+Hunter of the Dead	亡者猎人
+Immune to	免疫
+In hand, +{0}	在手上，+{0}
+In hand, arrows +{0}	在手上，箭矢 +{0}
+Knife to the Soul	灵魂之刃
+Levels that add up	叠加的等级
+Lingering undead auras ahead	前方残留的不死灵光
+Lucky	幸运
+Merciful	仁慈
+Mind blade	心灵之刃
+Mind-affecting effects	影响心灵的效果
+Negative levels don't take hold	负向等级不会生效
+Negative levels go after a day, never made lasting	负向等级一天后消失，不会变成永久
+Next arrow	下一支箭
+No need to breathe	不用呼吸
+Nocked: the next arrow passes through walls and cover	已搭上：下一支箭穿过墙壁与掩蔽
+None chosen ({0} to spend)	还没选（可用 {0}）
+Not borne	未带有
+Not charged (+{0}d8 once charged)	未蓄积（蓄好后 +{0}d8）
+Not formed (+{0} once formed)	未凝聚（凝聚后 +{0}）
+Not formed (arrows +{0} once formed)	未凝聚（凝聚后箭矢 +{0}）
+Not nocked	未搭上
+Not used: every die is damage	未使用：每颗骰子都算伤害
+Null psionics field	无灵能力场
+On: arrows deal nonlethal damage	开启：箭矢造成非致命伤害
+One reroll left until you rest	休息前还有一次重骰
+Phase arrow	相位箭
+Polymorph and petrification by others	别人施加的变形与石化
+Psychic strike	心灵打击
+Reroll spent until you rest	重骰已用，休息后恢复
+Saves against undead's touches and drains are better	对抗不死生物的接触与吸取时豁免较高
+Scar of Unlife	不死之疤
+Sealed Life	封存生命
+Shape the mind blade	改变心灵之刃形状
+Smite Undead left today	今天剩余的惩击不死
+Soulknife	灵刃
+Soulbow	魂弓
+Spent	已用掉
+Spurn Death's Touch	拒斥死亡之触
+Suppression arrows today	今天的压制箭
+True Death	真正死亡
+Undead you destroy can't rise again	你摧毁的不死生物不能再起
+Wild shape	荒野变形
+Worth {0} of {1}	价值 {0}／{1}
+Your animal companion is also your familiar (+{0} levels)	你的动物伙伴同时是你的魔宠（+{0} 级）
+Your bow of the mind is a plain bow here: no bonus, no abilities, no phase arrow	心灵之弓在这里是普通的弓：没有加值、没有能力、不能射相位箭
+Your mind blade is a plain weapon here: no bonus, no abilities	心灵之刃在这里是普通武器：没有加值、没有能力
+{0} dice given up for {0} points of Intelligence	放弃 {0} 颗骰子换 {0} 点智力伤害
+{0} dice given up for {0} points of Wisdom	放弃 {0} 颗骰子换 {0} 点感知伤害
+{0} dice given up for {0} points of Charisma	放弃 {0} 颗骰子换 {0} 点魅力伤害
+{0} in sight	看得到 {0} 处
+{0}/epic	{0}/史诗
+{0}/magic	{0}/魔法
+{0} ft away, {1}° to the left	{0} 尺外，偏左 {1}°
+{0} ft away, {1}° to the right	{0} 尺外，偏右 {1}°
+# ---- 职业面板：奥术大祭司（A5） ----
+Arcane Hierophant	奥术大祭司
+Metal armor	金属护甲
+No divine spells or nature powers	不能施展神术和使用自然能力
+Counts as a druid for the companion	动物伙伴的德鲁伊等级
+Counts as a druid for wild shape	荒野变形的德鲁伊等级
+Familiar powers	魔宠能力
+Not here	不在身边
+Shared spells and Alertness	共享法术与警觉
+Within 5 feet	在 5 尺内，有效
+Too far away	太远，无效
+Summon animal companion	召唤动物伙伴
+Replaced by the companion	由动物伙伴取代
+May be called as well	照常可以召唤
+# ---- 职业面板：法师杀手 ----
+Occult Slayer	法师杀手
+Magical Defense	魔法防御
++{0} on saves against spells and spell-like abilities	对抗法术与类法术能力的豁免 +{0}
+Weapon Bond	人剑合一
+Bonds the weapon in your hand at once	手上的武器可以立刻相连
+Bonding the weapon in your hand takes a day of practice per level	手上的武器要练习才能相连（每个角色等级一天）
+Only a weapon of the same kind can take the old one's place	只能改连与原来同一种的武器
+The bonded weapon is still with you, just not in your hand	相连的武器还在身上，只是没拿在手上
+The weapon in your hand isn't masterwork	手上的武器不是精制品
+Hold a weapon to bond it	要拿着一件武器才能相连
+Bond the weapon in hand	与手上的武器相连
+Vicious Strike	憎恶攻击
+Readied: the next spell this round is struck	已准备：这一轮对方施法就打他
+Ready a Vicious Strike	准备憎恶攻击
+Auravision: count the magic auras	灵光视线：数魔法灵光
+Nondetection Cloak	隐匿之袍
+Divinations on you need a caster level check, DC {0}	以你为目标的预言法术要过施法者等级检定，难度 {0}
+Blank Thoughts	冥想
+On: immune to mind-affecting effects, helpful ones too	开启：免疫影响心灵的效果（有益的也算）
+You can't do that.	你不能这么做。
+Party control is off here.	这里不能操作队友。
+A Dungeon Master possesses creatures another way.	地下城主请用自己的附身方式。
+You can't control that.	你不能操作这个对象。
+Not while your character is dead.	你的角色死了，不能操作队友。
+That isn't your companion.	这不是你的队友。
+You can't control that companion.	这种队友不能操作。
+Someone is controlling it already.	已经有人在操作它了。
+Your companion is dead.	队友已经死亡。
+Your companion isn't here.	队友不在这里。
+Not now.	现在不行。
+Not during a conversation.	对话中不能切换操作。
+Your character has died.	你的角色死了，操作已交还。
+Your companion is gone.	队友已不在，操作已交还。
+That is no longer your companion.	它已不是你的队友，操作已交还。
+Your companion has left the area.	队友离开了这个区域，操作已交还。
+Not while you possess your familiar.	附身魔宠时不能操作队友。
+Your companion is not in its own mind.	队友正受他人支配或魅惑，不能操作。
+Your companion has been taken over.	队友被他人支配或魅惑了，操作已交还。
+Not while your will is not your own.	你正受他人支配，不能操作队友。
+Your will is not your own.	你受他人支配了，操作已交还。
+Take control	操作
+Back to my character	换回自己
+Party control (not finished yet)	操作队友（还没做完）
+This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
+Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Double-click to take control	双击操作它
+Your character: double-click to go back	你的角色：双击换回自己
+You are controlling a companion: double-click your character's portrait to go back	正在操作队友：双击你角色的头像换回自己
+The benefits of your meditation have ended.	冥想的好处结束了。
+Your spells hold back the extra damage.	你的法术暂时不附加额外伤害。
+Your spells deal the extra damage again.	你的法术恢复附加额外伤害。
+Power sigils are yours for life and cannot be changed.	能量符文终生不变，不能更改。
+You begin an hour of meditation. Doing anything else ends it.	你开始冥想一小时。中途做别的事，冥想就会中断。
+Your meditation is complete.	冥想完成了。

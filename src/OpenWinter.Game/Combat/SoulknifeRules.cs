@@ -130,12 +130,19 @@ public static class SoulknifeRules
     /// <summary>
     /// Mind Blade Enhancement (6th level; Expanded Psionics Handbook 27): weapon special abilities worth +1 in all, +2 at
     /// 10th level, +3 at 14th, +4 at 18th, the same on every blade until the soulknife spends 8 hours choosing again.
-    /// fork_weaponability.2da's Soulknife column gives each ability's bit in the choice, which is kept on the creature and its
+    /// fork_weapability.2da's Soulknife column gives each ability's bit in the choice, which is kept on the creature and its
     /// skin (<see cref="AbilLocal"/>).
     /// </summary>
     public const string AbilLocal = "ZH_SK_ABIL", Column = "Soulknife";
     /// <summary>How much of its enhancement bonus a Defending blade puts on its wielder's armour class (the wielder's standing choice).</summary>
-    public const string DefendLocal = "ZH_SK_DEFEND";
+    public const string DefendLocal = "ZH_SK_DEFEND", DefendNowLocal = "ZH_SK_DEFEND_NOW";
+
+    /// <summary>A round begins (TurnEconomy.NewRound): a Defending blade's choice for the round is the one standing now.</summary>
+    public static void RoundBegins(Creature c)
+    {
+        if (c.Locals.Ints.TryGetValue(DefendLocal, out int points)) c.Locals.Ints[DefendNowLocal] = points;
+        else c.Locals.Ints.Remove(DefendNowLocal);
+    }
     /// <summary>The lucky reroll, spent today (the engine clears OW_UNTIL_REST_ variables at rest).</summary>
     public const string LuckyLocal = "OW_UNTIL_REST_ZH_SK_LUCKY";
     /// <summary>The tag of a mindfeeder blade's temporary power points (接口 215 ForkPsiTemp).</summary>
@@ -202,12 +209,17 @@ public static class SoulknifeRules
 
     /// <summary>
     /// Defending (Dungeon Master's Guide 225): the part of the main-hand blade's enhancement bonus the wielder has put on its
-    /// armour class, a bonus that stacks with all others. The book has it chosen at the start of each turn; here it is a standing
-    /// choice the script sets.
+    /// armour class, a bonus that stacks with all others. The book has it chosen at the start of each turn: the script keeps
+    /// the choice (<see cref="DefendLocal"/>), and under the tabletop rules a creature in combat goes by what it had chosen when
+    /// its round began (<see cref="DefendNowLocal"/>, <see cref="RoundBegins"/>), so a change mid-round waits for the next.
     /// </summary>
     public static int Defending(World w, Creature c)
     {
-        if (!Holds(w, c, FlagDefending) || c.Locals.Ints.GetValueOrDefault(DefendLocal) is not (> 0 and var points)) return 0;
+        if (!Holds(w, c, FlagDefending)) return 0;
+        var ints = c.Locals.Ints;
+        if (!c.InCombat || !ForkClassRules.Pnp(w)) ints.Remove(DefendNowLocal);
+        int points = ints.TryGetValue(DefendNowLocal, out int now) ? now : ints.GetValueOrDefault(DefendLocal);
+        if (points <= 0) return 0;
         return Math.Clamp(points, 0, Math.Max(0, BladeBonus(w, c, c.Equipment[EquipSlot.RightHand])));
     }
 
@@ -391,10 +403,24 @@ public static class SoulknifeRules
     public static bool IsThrownBlade(World w, Creature c, Item? item) => item?.BaseItem == ThrownBlade && IsBlade(w, c, item);
 
     /// <summary>
-    /// A thrown mind blade isn't used up: it dissipates when it is thrown and the soulknife forms the next (a move action in
-    /// the book, a free one with Free Draw); here the blade simply stays in the hand.
+    /// A thrown mind blade isn't used up as a thrown weapon is: it is not taken from a stack and no other weapon takes its
+    /// place. Whether it stays in the hand after the throw is <see cref="GoneWhenThrown"/>.
     /// </summary>
     public static bool KeptWhenThrown(AttackContext a) => a.Thrown && IsThrownBlade(a.World, a.Attacker, a.Weapon);
+
+    /// <summary>
+    /// A thrown mind blade dissipates once its throw is done (Expanded Psionics Handbook 27): the soulknife forms the next
+    /// with the throw feat (a move action, a free one once a round with Free Draw, fork_feataction). Tabletop only, and not
+    /// with Multiple Throw, which lets a 17th-level soulknife throw a blade with every attack of the round; under the
+    /// classic rules the blade stays in the hand, one throw a round.
+    /// </summary>
+    public static bool GoneWhenThrown(AttackContext a) =>
+        KeptWhenThrown(a) && ForkClassRules.Pnp(a.World) && !Owns(a.World, a.Attacker, FeatMultipleThrow);
+
+    /// <summary>A thrown mind blade's range increment, 30 feet (Expanded Psionics Handbook 27), in feet; 0 for anything else.</summary>
+    public static int RangeFeet(World w, Creature c, Item? weapon) => IsThrownBlade(w, c, weapon) ? ThrownFeet : 0;
+
+    public const int ThrownFeet = 30;
 
     /// <summary>
     /// Throwing a mind blade is a standard action (Expanded Psionics Handbook 27): one throw a round, until Multiple Throw

@@ -126,12 +126,15 @@ public static partial class CreatureRules
     /// classes with classes.2da XPPenalty (not prestige classes) and leaving out the race's favoured class
     /// (racialtypes.2da Favored; "****" means the highest class). Measured once: an elf wizard 1 / rogue 1 /
     /// fighter 3 gets 80% (killxp, killxp2).
+    /// A class a feat makes favoured (fork_favored.2da) is left out as well; the race keeps its own.
     /// </summary>
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
         var (favored, highest) = FavoredClasses(w, c);
-        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        // A feat may make a class a favoured one besides the race's (fork_favored.2da).
+        var byFeat = ForkFavored.Classes(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && !byFeat.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
         if (highest && counted.Count > 0) counted.RemoveAt(0);
@@ -256,9 +259,14 @@ public static partial class CreatureRules
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
         SyncHitPoints(w, c);
-        Nonlethal.Clear(w, c);
-        // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
-        c.CurrentHitPoints = c.MaxHitPoints;
+        // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).
+        if (ForkPlaneTraits.Timeless(w, c)) c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, c.MaxHitPoints);
+        else
+        {
+            Nonlethal.Clear(w, c);
+            // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
+            c.CurrentHitPoints = c.MaxHitPoints;
+        }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).

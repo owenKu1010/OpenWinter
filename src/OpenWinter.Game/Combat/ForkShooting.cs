@@ -50,7 +50,10 @@ public static class ForkShooting
     public static float RangeMultiplier(World w, AttackContext a) =>
         a.Ranged ? RangeMultiplier(w, a.Attacker, a.Weapon, a.Ammo, a.Thrown) : 1;
 
-    /// <summary>The same before any attack: what a shooter's range increment with this weapon (and ammunition) is multiplied by.</summary>
+    /// <summary>
+    /// The same before any attack: what a shooter's range increment with this weapon (and ammunition) is multiplied by,
+    /// times <see cref="ForkGravity.RangeFactor"/> where it stands (request 168).
+    /// </summary>
     public static float RangeMultiplier(World w, Creature shooter, Item? weapon, Item? ammo, bool thrown)
     {
         if (!ForkClassRules.Pnp(w)) return 1;
@@ -61,13 +64,15 @@ public static class ForkShooting
         for (int i = 0; i < t.RowCount; i++)
             if (t.Get(i, "Kind") == "Range" && t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, shooter, feat, ignoreUses: true)
                 && t.GetInt(i, thrown ? "Thrown" : "Value", 100) is > 100 and var percent) m += (percent - 100) / 100f;
-        return m;
+        if (SoulbowRules.Distant(w, shooter, weapon, thrown)) m += 1;   // a Distance mind arrow doubles it (and the farthest reach)
+        // The plane's gravity where the shooter stands (request 168; DMG p.149): heavy halves it, light doubles it.
+        return m * ForkGravity.RangeFactor(w, shooter);
     }
 
     public static bool IgnoresMeleePenalty(World w, AttackContext a) => Flag(w, a, NoMeleeLocal, "NoMeleePenalty");
-    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover");
+    public static bool IgnoresCover(World w, AttackContext a) => Flag(w, a, NoCoverLocal, "NoCover") || SoulbowRules.PhaseShot(a);
     /// <summary>A phase shot: walls and doors don't stand in its way.</summary>
-    public static bool Phases(World w, AttackContext a) => a.Ranged && Flag(w, a, PhaseLocal, "Phase");
+    public static bool Phases(World w, AttackContext a) => a.Ranged && (Flag(w, a, PhaseLocal, "Phase") || SoulbowRules.PhaseShot(a));
     /// <summary>Concealment short of total (under 50%) doesn't make this shot miss.</summary>
     public static bool IgnoresConcealment(World w, AttackContext a) => a.Ranged && ForkClassRules.Pnp(w) && Flag(w, a, NoConcealLocal, "NoConcealment");
 
@@ -151,7 +156,7 @@ public static class ForkShooting
     /// <summary>What cover adds to the target's armour class against this shot: 4, or 0.</summary>
     public static int CoverArmor(World w, AttackContext a)
     {
-        if (!a.Ranged || !On(w) || a.Target is not Creature) return 0;
+        if (!a.Ranged || !On(w) || a.Target is not Creature || a.LivingArrow) return 0;   // a living arrow goes round (request 243)
         var cover = CoverOf(w, a.Attacker, a.Target, walls: !Phases(w, a));
         return cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
     }

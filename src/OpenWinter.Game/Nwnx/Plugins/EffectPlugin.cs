@@ -502,6 +502,7 @@ static class EffectPlugin
         e.VersusRace = src.VersusRace;
         e.VersusLawChaos = src.VersusLawChaos;
         e.VersusGoodEvil = src.VersusGoodEvil;
+        e.VersusCreature = src.VersusCreature;
         n.World.MarkChanged(o);
     }
 

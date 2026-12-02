@@ -808,7 +808,7 @@ public sealed partial class InventorySystem : IWorldSystem
         FireUnequip(c, item, slot);
         Combat.ForkStack.Unequipped(_world, c, item, EquipSlot.Bit(slot));   // druid's vows: 24 hours more
         OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
-        if (Combat.SoulknifeRules.Dissipates(item)) _world.Destroy(item);   // a mind blade let go of is gone
+        if (Combat.SoulknifeRules.Dissipates(item) || Combat.SoulbowRules.Dissipates(item)) _world.Destroy(item);   // a mind blade or bow let go of is gone
         return true;
     }
 
@@ -857,9 +857,11 @@ public sealed partial class InventorySystem : IWorldSystem
 
     // ------------------------------------------------------------------ events
 
-    void FireAcquire(Creature by, Item item, GameObject? from, int stack)
+    /// <param name="trace">False when the creature is only made, copied, loaded or logs in with the item: not a hand-over, so no trace (requests 253-255).</param>
+    void FireAcquire(Creature by, Item item, GameObject? from, int stack, bool trace = true)
     {
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
+        if (trace) OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.
         var ctx = new EventContext().Set("AcquiredItem", item.Id).Set("AcquiredBy", by.Id)
             .Set("AcquiredFrom", from?.Id ?? GameObject.InvalidId).Set("AcquiredStack", stack);
@@ -869,6 +871,7 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireUnacquire(Creature lostBy, Item item)
     {
         Requests.QuickbarRequests.LostPairItem(_world, lostBy, item);
+        OpenWinter.Game.Rules.ForkTraces.Lost(_world, lostBy, item);
         var ctx = new EventContext().Set("LostItem", item.Id).Set("LostBy", lostBy.Id);
         _world.After(0, () => _world.RunEvent(_world.Module, "Mod_OnUnAqreItem", ctx));
     }
@@ -973,11 +976,11 @@ public sealed partial class InventorySystem : IWorldSystem
     public void FireSpawnAcquires(Creature c)
     {
         _world.Register(c);
-        foreach (var kv in c.Equipment.OrderBy(kv => kv.Key).ToList()) FireAcquire(c, kv.Value, null, 0);
+        foreach (var kv in c.Equipment.OrderBy(kv => kv.Key).ToList()) FireAcquire(c, kv.Value, null, 0, trace: false);
         foreach (var item in c.Inventory.ToList())
         {
-            FireAcquire(c, item, null, 0);
-            foreach (var inner in item.Inventory) FireAcquire(c, inner, null, 0);
+            FireAcquire(c, item, null, 0, trace: false);
+            foreach (var inner in item.Inventory) FireAcquire(c, inner, null, 0, trace: false);
         }
     }
 
@@ -992,8 +995,8 @@ public sealed partial class InventorySystem : IWorldSystem
         ReportAcquired(owner, item);
         if (owner is Creature by)
         {
-            FireAcquire(by, item, null, holder is Item ? 0 : item.StackSize);
-            foreach (var inner in item.Inventory) FireAcquire(by, inner, null, inner.StackSize);
+            FireAcquire(by, item, null, holder is Item ? 0 : item.StackSize, trace: false);
+            foreach (var inner in item.Inventory) FireAcquire(by, inner, null, inner.StackSize, trace: false);
         }
     }
 
@@ -1001,7 +1004,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public void FireLoginAcquires(Creature pc)
     {
         KeepPlayerItemFlags(pc);
-        foreach (var item in AllItems(pc).ToList()) FireAcquire(pc, item, null, item.StackSize);
+        foreach (var item in AllItems(pc).ToList()) FireAcquire(pc, item, null, item.StackSize, trace: false);
     }
 
     /// <summary>

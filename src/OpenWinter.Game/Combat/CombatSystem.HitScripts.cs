@@ -41,7 +41,7 @@ public sealed partial class CombatSystem
             }
             att.LastSpell = cast;
         }
-        // The OnHit scripts of the abilities a class put on the weapon (fork_weaponability.2da), and the attacker's own.
+        // The OnHit scripts of the abilities a class put on the weapon (fork_weapability.2da), and the attacker's own.
         var chosen = KensaiRules.HitScripts(a).Distinct().ToList();
         if (att.Locals.Strings.GetValueOrDefault(OnHitScriptLocal) is { Length: > 0 } own)
         {

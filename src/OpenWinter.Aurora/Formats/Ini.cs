@@ -27,6 +27,19 @@ public sealed class Ini
 
     public bool HasSection(string section) => _sections.ContainsKey(section);
 
+    public int SectionCount => _sections.Count;
+
+    /// <summary>
+    /// How many of the sections prefix0, prefix1, ... are there, counting on from 0 until one is missing and stopping at
+    /// <paramref name="count"/>: a count key ("Doors=") that a file holds garbage in can't make a reader loop for ever.
+    /// </summary>
+    public int Run(string prefix, int count)
+    {
+        int n = 0;
+        while (n < count && _sections.ContainsKey(prefix + n)) n++;
+        return n;
+    }
+
     public string Get(string section, string key, string fallback = "") =>
         _sections.TryGetValue(section, out var s) && s.TryGetValue(key, out var v) ? v : fallback;
 

@@ -6,7 +6,9 @@ namespace OpenWinter.Game.Rules;
 /// Water dependency (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off). A player whose race has
 /// racialtypes.2da ForkWaterDays (the sea-kin: 7) must be in water, deep water the player can swim in, within that many
 /// game days. Past them, once a game day, a Constitution check against DC 10 + the days over: a failed one costs 1 point of
-/// Constitution (never the last one). Every game hour spent in the water gives 1d4 points back. The lost points are the
+/// Constitution. The book has no floor (0 is death); the fork softens the end: the last point stays, a failed check at 1 point
+/// makes the creature collapse (down to 1 hit point), and a failed one after that kills it. From two days before the limit it is
+/// told once a day to find water, and at 3 points or fewer every check warns it. Every game hour spent in the water gives 1d4 points back. The lost points are the
 /// creature local OW_CON_DMG, which the race_skin script puts on the creature as an ability decrease.
 /// ForkSeaDays (the aquatic half-elf: 7): more game days than that out of the water and it longs for the sea, -1 to every
 /// skill of Wisdom until it is in the water again.
@@ -15,7 +17,9 @@ namespace OpenWinter.Game.Rules;
 public sealed class WaterDependency : IWorldSystem
 {
     public const string LocalWetAt = "OW_WET_AT", LocalChecked = "OW_DRY_CHECK", LocalDamage = "OW_CON_DMG", LocalSoaked = "OW_SOAK_AT",
-        LocalSeaAt = "OW_SEA_AT", LongingSource = "race/sea";
+        LocalSeaAt = "OW_SEA_AT", LocalCollapsed = "OW_DRY_DOWN", LongingSource = "race/sea";
+    /// <summary>Game days before the limit from which the creature is reminded, and the Constitution left at which every check warns.</summary>
+    public const int RemindDays = 2, WarnAt = 3;
     const float Interval = 1f;
     readonly World _world;
     float _wait;
@@ -30,6 +34,12 @@ public sealed class WaterDependency : IWorldSystem
 
     /// <summary>The check at the end of a dry day: roll is a d20, failure costs a point unless the creature has only one left.</summary>
     public static bool LosesAPoint(int roll, int conModifier, int daysOver) => roll + conModifier < 10 + daysOver;
+
+    /// <summary>What a failed daily check does.</summary>
+    public enum Failure { LosePoint, Collapse, Die }
+
+    /// <summary>A failed check with <paramref name="left"/> points of Constitution: a point while more than one is left, then a collapse, then death.</summary>
+    public static Failure OnFailure(int left, bool collapsed) => left > 1 ? Failure.LosePoint : collapsed ? Failure.Die : Failure.Collapse;
 
     public void Step(float dt)
     {
@@ -49,6 +59,7 @@ public sealed class WaterDependency : IWorldSystem
             if (CreatureRules.IsSwimming(_world, c))
             {
                 Set(c, LocalWetAt, (int)now);
+                if (ints.GetValueOrDefault(LocalCollapsed) != 0) Set(c, LocalCollapsed, 0);
                 if (damage > 0 && ints.GetValueOrDefault(LocalSoaked, -1) != (int)now)
                 {
                     int back = Random.Shared.Next(1, 5);
@@ -58,13 +69,30 @@ public sealed class WaterDependency : IWorldSystem
                 continue;
             }
             long dryDays = (now - ints[LocalWetAt]) / 24;
-            if (dryDays < days) continue;
+            if (dryDays < days - RemindDays || c.IsDead) continue;
             int today = (int)(now / 24);
             if (ints.GetValueOrDefault(LocalChecked, -1) == today) continue;
             Set(c, LocalChecked, today);
-            int over = (int)(dryDays - days);
-            if (LosesAPoint(Random.Shared.Next(1, 21), CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]), over) && damage < c.Abilities[NwRules.AbilityCon] - 1)
-                Change(c, damage + 1, "You have gone too long without water: Constitution -1.");
+            if (dryDays < days) { _world.Output?.SendMessage(c, "Your skin is drying: you need to soak in water soon."); continue; }
+            int over = (int)(dryDays - days), left = c.Abilities[NwRules.AbilityCon] - damage;
+            if (LosesAPoint(Random.Shared.Next(1, 21), CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]), over))
+                switch (OnFailure(left, ints.GetValueOrDefault(LocalCollapsed) != 0))
+                {
+                    case Failure.LosePoint:
+                        Change(c, damage + 1, "You have gone too long without water: Constitution -1.");
+                        left--;
+                        break;
+                    case Failure.Collapse:
+                        Set(c, LocalCollapsed, 1);
+                        if (c.CurrentHitPoints > 1) { c.CurrentHitPoints = 1; _world.MarkChanged(c); }
+                        _world.Output?.SendMessage(c, "You collapse from thirst. Without water, the next day will kill you.");
+                        continue;
+                    case Failure.Die:
+                        _world.Output?.SendMessage(c, "You die of thirst.");
+                        HitPoints.Kill(_world, c, c.Id);
+                        continue;
+                }
+            if (left <= WarnAt) _world.Output?.SendMessage(c, "Your body is failing for want of water: soak in it before you collapse.");
         }
     }
 

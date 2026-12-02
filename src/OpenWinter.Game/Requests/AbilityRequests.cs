@@ -556,6 +556,8 @@ public static class AbilityRequests
             int spell = feats.GetInt(feat, "SPELLID", -1);
             int master = feats.GetInt(feat, "MASTERFEAT", -1);
             var masters = w.Resources.TwoDA("masterfeats");
+            // Switch feats (a war chanter's song, a Sudden feat, Flurry of Strikes...) tell the action bar whether they are on.
+            var (on, state, stateArgs) = ClassPanels.FeatState(w, c, feat);
             list.Add(new
             {
                 feat,
@@ -570,6 +572,9 @@ public static class AbilityRequests
                 masterName = master >= 0 ? Tlk(w, masters.GetInt(master, "STRREF", -1)) : "",
                 masterIcon = master >= 0 ? Lower(masters.Get(master, "ICON")) : "",
                 subs = SubOptions(w, feat, c).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
+                on,
+                state,
+                stateArgs,
             });
         }
         return list;
@@ -725,14 +730,20 @@ public static class AbilityRequests
             henchManual = Progression.HenchmanChoice.Facts(w, pc, cr).Manual,
             henchLevel = Progression.HenchmanChoice.Facts(w, pc, cr).Level,
             // Another player: the party ring's entries (docs/PARTY.md).
-            party = cr is { IsPC: true } other && other != pc ? PartyService.Of(w).Facts(pc, other) : null,
+            // (Not her own character left behind while she drives a companion: party control.)
+            party = cr is { IsPC: true } other && other != pc && other != pc.Player?.PlayerCreature ? PartyService.Of(w).Facts(pc, other) : null,
             plot = o.Plot,
             // The player's own radial menu offers Cancel Polymorph.
             // The player's own radial and her familiar's NW ring offer Possess Familiar (associatesubmenus).
             canPossessFamiliar = AssociateService.Get(w, pc, AssociateService.Familiar, 1) is { } familiar && (o == pc || o == familiar)
                 && Players.FamiliarPossession.CanPossess(w, pc, familiar),
             familiar = AssociateService.Get(w, pc, AssociateService.Familiar, 1)?.Id ?? GameObject.InvalidId,
-            canUnpossessFamiliar = o == pc && pc.Player?.FamiliarMaster != null,
+            // Party control (a fork addition): the player can take control of this companion of hers, or is controlling one.
+            canControl = cr != null && Players.ForkPartyControl.Refusal(w, pc.Player, cr) == null,
+            controlling = o == pc && pc.Player is { } own && w.System<Players.ForkPartyControl>().Controlled(own) != null,
+            // Her own character while she drives a companion: its radial takes her back.
+            controlOwner = cr != null && pc.Player is { PartyControl: true } driving && cr == driving.PlayerCreature && cr != pc,
+            canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
         };
     }
