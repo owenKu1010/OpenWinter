@@ -16,7 +16,7 @@ public sealed partial class CombatSystem
         a.Touch = true;
         a.Ranged = ranged;
         Rules.Prepare(a);
-        int ab = Rules.AttackBonus(a);
+        int ab = Rules.AttackBonus(a) + ForkLuck.TakeLuck(_world, attacker, ForkLuck.Attack);   // request 100
         int ac = Rules.ArmorClass(a);
         int roll = Dice.Roll(20);
         bool hit = roll == 20 || (roll != 1 && roll + ab >= ac);
@@ -29,6 +29,12 @@ public sealed partial class CombatSystem
         {
             ab += after;
             hit = true;
+        }
+        // Request 100, Fate's Proof: the target makes a touch that hit it be rolled again (its damage isn't known yet: 0).
+        if (hit && target is Creature fated && ForkLuck.TakeFate(_world, fated, ForkLuck.FateAttack, 0, attacker))
+        {
+            roll = Dice.Roll(20);
+            hit = roll == 20 || (roll != 1 && roll + ab >= ac);
         }
         string result = hit ? "*hit*" : "*miss*";
         if (hit && Rules.Concealment(a) is var pct and > 0)
