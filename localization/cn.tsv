@@ -4465,7 +4465,6 @@ Highest spell level you can steal	可窃取的最高环级
 Cast {0}	施放{0}
 You can't cast stolen spells yet.	你还不能施放窃得的法术。
 Spell-like ability	类法术能力
-caster level {0}	施法者等级 {0}
 Stolen spell	窃得的法术
 level {0}, caster level {1}	{0} 环，施法者等级 {1}
 Lost in	失去倒计时
@@ -4656,7 +4655,6 @@ You can't control that companion.	这种队友不能操作。
 Someone is controlling it already.	已经有人在操作它了。
 Your companion is dead.	队友已经死亡。
 Your companion isn't here.	队友不在这里。
-Not now.	现在不行。
 Not during a conversation.	对话中不能切换操作。
 Your character is down.	你的角色倒下了，操作已交还。
 Your companion is gone.	队友已不在，操作已交还。
