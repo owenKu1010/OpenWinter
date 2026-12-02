@@ -15,7 +15,7 @@
       "prc8_craft2das"
     ],
     "tlk": "prc8_cons507cls",
-    "entry": "WP_H_START",
+    "entry": "WP_T_START",
     "events": {
       "OnHeartbeat": "prc_onheartbeat",
       "OnModLoad": "prc_onmodload",
@@ -95,6 +95,22 @@
           ],
           "facing": 0,
           "ground": "swim"
+        },
+        {
+          "tag": "WP_H_PLANE",
+          "at": [
+            68,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_H_SYS",
+          "at": [
+            68,
+            24
+          ],
+          "facing": 90
         }
       ],
       "placeables": [
@@ -114,6 +130,21 @@
             "PNP": "你现在用的是 PnP 规则（预设）：照桌面游戏 3.5 版的做法。任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢。",
             "CLASSIC": "你现在用的是经典规则：接近原版游戏。只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。",
             "HOW": "要换规则，请回到选角画面，在左下角的“规则”里选，再开新角色进来。进了游戏以后不能换。"
+          }
+        },
+        {
+          "tag": "NPC_H_GUIDE",
+          "template": "plc_magicwhite",
+          "at": [
+            32,
+            22
+          ],
+          "facing": 270,
+          "name": "带路人",
+          "description": "重看新手教学的任何一站。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_hall"
           }
         },
         {
@@ -170,7 +201,7 @@
           ],
           "facing": 270,
           "name": "传送石",
-          "description": "在庭院里的几个地点之间传送。",
+          "description": "传送到庭院里的几个地点、木人场与施法场。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_portal"
@@ -184,7 +215,7 @@
             30
           ],
           "facing": 0,
-          "name": "武器店一",
+          "name": "兵甲店一",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -199,7 +230,7 @@
             38
           ],
           "facing": 0,
-          "name": "武器店二",
+          "name": "兵甲店二",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -214,7 +245,7 @@
             46
           ],
           "facing": 0,
-          "name": "武器店三",
+          "name": "兵甲店三",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -259,7 +290,7 @@
             30
           ],
           "facing": 180,
-          "name": "神殿店",
+          "name": "圣品店",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -274,7 +305,7 @@
             38
           ],
           "facing": 180,
-          "name": "盗贼店",
+          "name": "黑市",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -289,7 +320,7 @@
             46
           ],
           "facing": 180,
-          "name": "自然店",
+          "name": "自然商店",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -304,7 +335,7 @@
             54
           ],
           "facing": 180,
-          "name": "特殊店",
+          "name": "专卖店",
           "description": "点一下，打开商店。",
           "onUsed": "ow_ac_shop",
           "strings": {
@@ -325,6 +356,21 @@
           "strings": {
             "STORE": "ST_H_10"
           }
+        },
+        {
+          "tag": "NPC_H_PLANE",
+          "template": "plc_magicblue",
+          "at": [
+            68,
+            18
+          ],
+          "facing": 270,
+          "name": "位面传送门",
+          "description": "去火位面、水位面、以太位面试验区。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_plane"
+          }
         }
       ],
       "stores": [
@@ -336,7 +382,7 @@
             30
           ],
           "facing": 0,
-          "name": "武器店一"
+          "name": "兵甲店一"
         },
         {
           "tag": "ST_H_2",
@@ -346,7 +392,7 @@
             38
           ],
           "facing": 0,
-          "name": "武器店二"
+          "name": "兵甲店二"
         },
         {
           "tag": "ST_H_3",
@@ -356,7 +402,7 @@
             46
           ],
           "facing": 0,
-          "name": "武器店三"
+          "name": "兵甲店三"
         },
         {
           "tag": "ST_H_4",
@@ -386,7 +432,7 @@
             30
           ],
           "facing": 0,
-          "name": "神殿店"
+          "name": "圣品店"
         },
         {
           "tag": "ST_H_7",
@@ -396,7 +442,7 @@
             38
           ],
           "facing": 0,
-          "name": "盗贼店"
+          "name": "黑市"
         },
         {
           "tag": "ST_H_8",
@@ -406,7 +452,7 @@
             46
           ],
           "facing": 0,
-          "name": "自然店"
+          "name": "自然商店"
         },
         {
           "tag": "ST_H_9",
@@ -416,7 +462,7 @@
             54
           ],
           "facing": 0,
-          "name": "特殊店"
+          "name": "专卖店"
         },
         {
           "tag": "ST_H_10",
@@ -427,6 +473,2607 @@
           ],
           "facing": 0,
           "name": "杂货店"
+        }
+      ]
+    },
+    {
+      "resref": "ac_tutor",
+      "tag": "ac_tutor",
+      "name": "新手教学",
+      "tileset": "trm02",
+      "ground": 5,
+      "onEnter": "ow_ac_t_area",
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_T_START",
+          "at": [
+            25,
+            13
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_1",
+          "at": [
+            25,
+            30
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_GOAL",
+          "at": [
+            35,
+            43
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_2",
+          "at": [
+            25,
+            55
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_3",
+          "at": [
+            25,
+            75
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_4",
+          "at": [
+            25,
+            95
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_5",
+          "at": [
+            25,
+            115
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_6",
+          "at": [
+            25,
+            135
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_7",
+          "at": [
+            25,
+            155
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_T_8",
+          "at": [
+            25,
+            175
+          ],
+          "facing": 90
+        }
+      ],
+      "triggers": [
+        {
+          "tag": "TR_T_1",
+          "at": [
+            25,
+            30
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 1
+          }
+        },
+        {
+          "tag": "TR_T_GOAL",
+          "at": [
+            35,
+            43
+          ],
+          "size": [
+            5,
+            5
+          ],
+          "onEnter": "ow_ac_t_goal",
+          "ints": {
+            "STATION": 1
+          }
+        },
+        {
+          "tag": "TR_T_2",
+          "at": [
+            25,
+            55
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 2
+          }
+        },
+        {
+          "tag": "TR_T_3",
+          "at": [
+            25,
+            75
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 3
+          }
+        },
+        {
+          "tag": "TR_T_4",
+          "at": [
+            25,
+            95
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 4
+          }
+        },
+        {
+          "tag": "TR_T_5",
+          "at": [
+            25,
+            115
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 5
+          }
+        },
+        {
+          "tag": "TR_T_6",
+          "at": [
+            25,
+            135
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 6
+          }
+        },
+        {
+          "tag": "TR_T_7",
+          "at": [
+            25,
+            155
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 7
+          }
+        },
+        {
+          "tag": "TR_T_8",
+          "at": [
+            25,
+            175
+          ],
+          "size": [
+            32,
+            4
+          ],
+          "onEnter": "ow_ac_t_enter",
+          "ints": {
+            "STATION": 8
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_T_0",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            19
+          ],
+          "facing": 270,
+          "name": "带路人",
+          "description": "新手教学从这里开始。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_0",
+            "NEXT": "WP_T_1"
+          },
+          "ints": {
+            "STATION": 0
+          }
+        },
+        {
+          "tag": "BT_T_RULES",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            18,
+            19
+          ],
+          "facing": 270,
+          "name": "规则牌",
+          "description": "点一下，告诉你这局游戏用的是哪一套规则。",
+          "onUsed": "ow_ac_rules",
+          "strings": {
+            "PNP": "你现在用的是 PnP 规则（预设）：照桌面游戏 3.5 版的做法。任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢。",
+            "CLASSIC": "你现在用的是经典规则：接近原版游戏。只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。",
+            "HOW": "要换规则，请回到选角画面，在左下角的“规则”里选，再开新角色进来。进了游戏以后不能换。"
+          }
+        },
+        {
+          "tag": "NPC_T_1",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            35
+          ],
+          "facing": 270,
+          "name": "带路人：操作",
+          "description": "第一站：走动、镜头与按键。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_1",
+            "NEXT": "WP_T_2",
+            "PASSED": "过关：走到光柱了。往北走到下一站。"
+          },
+          "ints": {
+            "STATION": 1
+          }
+        },
+        {
+          "tag": "SG_T_GOAL",
+          "template": "plc_solgreen",
+          "at": [
+            35,
+            46
+          ],
+          "facing": 270,
+          "name": "光柱"
+        },
+        {
+          "tag": "NPC_T_3",
+          "template": "plc_magicwhite",
+          "at": [
+            20,
+            79
+          ],
+          "facing": 270,
+          "name": "带路人：战斗",
+          "description": "第二站：攻击、快步、击破。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_3",
+            "NEXT": "WP_T_4",
+            "PASSED": "过关：打到木人了。往北走到下一站。",
+            "PNP": "PnP（预设）：5 尺快步人人都有。在环形菜单的专长里点「5尺快步」，再点地面，立刻走最多 5 尺，不会引来借机攻击，也不打断正在打的攻击。战斗中最近 6 秒走过路就不能用；用了以后这一轮走不动；每轮一次。施法的角色可以先快步离开敌人再施法。\n击破武器：点「击破武器」再点拿武器的对手，双方比攻击检定，赢了就打坏对方的武器。重做过的击破、绊摔、卸除、冲锋等通用动作还没接上按钮（尚未实作）。",
+            "CLASSIC": "经典：没有通用的 5 尺快步，也没有击破武器，其他照原版游戏。想离开敌人又不被借机攻击，用翻滚技能，或先把敌人解决。"
+          },
+          "ints": {
+            "STATION": 3,
+            "TOKEN": 9020
+          }
+        },
+        {
+          "tag": "NPC_T_4",
+          "template": "plc_magicwhite",
+          "at": [
+            20,
+            99
+          ],
+          "facing": 270,
+          "name": "带路人：施法",
+          "description": "第三站：准备法术、超魔、范围圈。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_4",
+            "NEXT": "WP_T_5",
+            "PASSED": "过关：法术放出来了。往北走到下一站。",
+            "PNP": "PnP（预设）：超魔可以叠，准备法术时在法术书上面同时勾几种，位阶相加，每一种的专长都要有。新增的超魔（扩大、加宽、连锁、双生、重复等）都能用。一轮只能放一个瞬发法术，术士、吟游诗人等自发施法者不能用瞬发。",
+            "CLASSIC": "经典：超魔只有原版六种：强效 +2、延时 +1、极效 +3、瞬发 +4、默发 +1、定发 +1。施法照原版游戏。"
+          },
+          "ints": {
+            "STATION": 4,
+            "TOKEN": 9022
+          }
+        },
+        {
+          "tag": "NPC_T_8",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            180
+          ],
+          "facing": 270,
+          "name": "带路人：毕业",
+          "description": "最后一站：接下来去哪里。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_8"
+          },
+          "ints": {
+            "STATION": 8
+          }
+        },
+        {
+          "tag": "NPC_T_2",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            59
+          ],
+          "facing": 270,
+          "name": "带路人：规则",
+          "description": "第二站：两套规则。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_2",
+            "NEXT": "WP_T_3",
+            "PASSED": "看完了。往北走到下一站。"
+          },
+          "ints": {
+            "STATION": 2
+          }
+        },
+        {
+          "tag": "NPC_T_5",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            119
+          ],
+          "facing": 270,
+          "name": "带路人：技能",
+          "description": "第五站：脱逃、绳技与游泳。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_5",
+            "NEXT": "WP_T_6",
+            "PASSED": "看完了。往北走到下一站。"
+          },
+          "ints": {
+            "STATION": 5
+          }
+        },
+        {
+          "tag": "NPC_T_6",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            139
+          ],
+          "facing": 270,
+          "name": "带路人：升级与存档",
+          "description": "第六站：升级、休息与存档。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_6",
+            "NEXT": "WP_T_7",
+            "PASSED": "看完了。往北走到下一站。"
+          },
+          "ints": {
+            "STATION": 6
+          }
+        },
+        {
+          "tag": "NPC_T_7",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            159
+          ],
+          "facing": 270,
+          "name": "带路人：种族",
+          "description": "第七站：种族与移动。",
+          "onUsed": "ow_ac_t_talk",
+          "strings": {
+            "DIALOG": "ow_ac_t_7",
+            "NEXT": "WP_T_8",
+            "PASSED": "看完了。往北走到最后一站。",
+            "PNP": "PnP（预设）：任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离，超过距离夜间侦察 -5；矮人、侏儒、半身人走得比较慢。",
+            "CLASSIC": "经典：只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快。"
+          },
+          "ints": {
+            "STATION": 7,
+            "TOKEN": 9024
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_T_DUMMY",
+          "template": "nw_bandit001",
+          "name": "木人：随便打",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            32,
+            81
+          ],
+          "facing": 270,
+          "ints": {
+            "AC_PASS": 3
+          }
+        },
+        {
+          "tag": "TG_T_FOE",
+          "template": "nw_bandit001",
+          "name": "靶子：敌人",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            32,
+            107
+          ],
+          "facing": 270,
+          "ints": {
+            "AC_PASS": 4
+          }
+        },
+        {
+          "tag": "TG_T_FRIEND",
+          "template": "nw_bandit001",
+          "name": "靶子：朋友",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            22,
+            105
+          ],
+          "facing": 270,
+          "friend": true,
+          "ints": {
+            "AC_PASS": 4
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_dummy",
+      "tag": "AC_DUMMY",
+      "name": "木人场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTTTT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TTTTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_D_START",
+          "at": [
+            40,
+            15
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_D_FOE1",
+          "at": [
+            60,
+            19
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "WP_D_FOE2",
+          "at": [
+            60,
+            16
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "WP_D_FOE3",
+          "at": [
+            60,
+            22
+          ],
+          "facing": 180
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_D_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            40,
+            20
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "恢复靶子、治疗、休息、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_dummy"
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_D_AC10",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 10",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            15,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 0
+        },
+        {
+          "tag": "TG_D_AC15",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 15",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            23,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 5
+        },
+        {
+          "tag": "TG_D_AC20",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 20",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            31,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 10
+        },
+        {
+          "tag": "TG_D_AC25",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 25",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            39,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 15
+        },
+        {
+          "tag": "TG_D_AC30",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 30",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            47,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 20
+        },
+        {
+          "tag": "TG_D_AC35",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 35",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            55,
+            30
+          ],
+          "facing": 270,
+          "naturalAc": 25
+        },
+        {
+          "tag": "TG_D_AC40",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 40",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            15,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 30
+        },
+        {
+          "tag": "TG_D_AC45",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 45",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            23,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 35
+        },
+        {
+          "tag": "TG_D_AC50",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 50",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            31,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 40
+        },
+        {
+          "tag": "TG_D_AC60",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 60",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            39,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 50
+        },
+        {
+          "tag": "TG_D_AC70",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 70",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            47,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 60
+        },
+        {
+          "tag": "TG_D_AC80",
+          "template": "nw_bandit001",
+          "name": "靶子：防御 80",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            55,
+            42
+          ],
+          "facing": 270,
+          "naturalAc": 70
+        },
+        {
+          "tag": "TG_D_DR",
+          "template": "nw_bandit001",
+          "name": "靶子：伤害减免 10／+1",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            63,
+            30
+          ],
+          "facing": 270,
+          "ints": {
+            "AC_REDUCE": 10
+          }
+        },
+        {
+          "tag": "TG_D_UNDEAD",
+          "template": "nw_zombie01",
+          "name": "靶子：不死",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            63,
+            42
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_TINY",
+          "template": "nw_rat001",
+          "name": "靶子：超小型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            15,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_SMALL",
+          "template": "nw_goblina",
+          "name": "靶子：小型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            25,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_MEDIUM",
+          "template": "nw_bandit001",
+          "name": "靶子：中型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            36,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_LARGE",
+          "template": "nw_ogre01",
+          "name": "靶子：大型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            48,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_D_HUGE",
+          "template": "nw_gntfire",
+          "name": "靶子：超大型",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            61,
+            58
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "FO_D_SHIELD",
+          "template": "nw_bandit001",
+          "name": "拿盾的对手",
+          "hp": 60,
+          "level": 3,
+          "strength": 14,
+          "equip": {
+            "right": "nw_wswls001",
+            "left": "nw_ashlw001",
+            "chest": "nw_aarcl004"
+          }
+        },
+        {
+          "tag": "FO_D_GREAT",
+          "template": "nw_bandit001",
+          "name": "拿巨剑的对手",
+          "hp": 60,
+          "level": 3,
+          "strength": 14,
+          "equip": {
+            "right": "nw_wswgs001",
+            "chest": "nw_aarcl004"
+          }
+        },
+        {
+          "tag": "FO_D_DOUBLE",
+          "template": "nw_bandit001",
+          "name": "拿双头剑的对手",
+          "hp": 60,
+          "level": 3,
+          "strength": 14,
+          "equip": {
+            "right": "nw_wdbsw001",
+            "chest": "nw_aarcl004"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_spell",
+      "tag": "AC_SPELL",
+      "name": "施法场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTTTTTTTT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TGGGGGGGGGGGT",
+        "TTTTTTTTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_S_START",
+          "at": [
+            16,
+            40
+          ],
+          "facing": 0
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_S_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            16,
+            34
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "恢复靶子、治疗、休息、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_spell"
+          }
+        },
+        {
+          "tag": "SG_S_R8",
+          "template": "plc_signpost",
+          "at": [
+            24,
+            65
+          ],
+          "facing": 270,
+          "name": "8 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R16",
+          "template": "plc_signpost",
+          "at": [
+            32,
+            65
+          ],
+          "facing": 270,
+          "name": "16 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R20",
+          "template": "plc_signpost",
+          "at": [
+            36,
+            65
+          ],
+          "facing": 270,
+          "name": "20 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R40",
+          "template": "plc_signpost",
+          "at": [
+            56,
+            65
+          ],
+          "facing": 270,
+          "name": "40 米",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_S_R80",
+          "template": "plc_signpost",
+          "at": [
+            96,
+            65
+          ],
+          "facing": 270,
+          "name": "80 米",
+          "onUsed": "ow_ac_sign"
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_S_C1",
+          "template": "nw_bandit001",
+          "name": "聚靶 1",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31.5,
+            37.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C2",
+          "template": "nw_bandit001",
+          "name": "聚靶 2",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            37.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C3",
+          "template": "nw_bandit001",
+          "name": "聚靶 3",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36.5,
+            37.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C4",
+          "template": "nw_bandit001",
+          "name": "聚靶 4",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31.5,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C5",
+          "template": "nw_bandit001",
+          "name": "聚靶 5",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C6",
+          "template": "nw_bandit001",
+          "name": "聚靶 6",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36.5,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C7",
+          "template": "nw_bandit001",
+          "name": "聚靶 7",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31.5,
+            42.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C8",
+          "template": "nw_bandit001",
+          "name": "聚靶 8",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            42.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_C9",
+          "template": "nw_bandit001",
+          "name": "聚靶 9",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36.5,
+            42.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_W1",
+          "template": "nw_bandit001",
+          "name": "外圈靶：9 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            43,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_W2",
+          "template": "nw_bandit001",
+          "name": "外圈靶：12 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            46,
+            40
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_FRIEND1",
+          "template": "nw_bandit001",
+          "name": "友方靶",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            34,
+            45
+          ],
+          "facing": 180,
+          "friend": true
+        },
+        {
+          "tag": "TG_S_L1",
+          "template": "nw_bandit001",
+          "name": "直线靶 1",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            26,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L2",
+          "template": "nw_bandit001",
+          "name": "直线靶 2",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            31,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L3",
+          "template": "nw_bandit001",
+          "name": "直线靶 3",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L4",
+          "template": "nw_bandit001",
+          "name": "直线靶 4",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            41,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_L5",
+          "template": "nw_bandit001",
+          "name": "直线靶 5",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            46,
+            20
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R8",
+          "template": "nw_bandit001",
+          "name": "射程靶：8 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            24,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R16",
+          "template": "nw_bandit001",
+          "name": "射程靶：16 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            32,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R20",
+          "template": "nw_bandit001",
+          "name": "射程靶：20 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            36,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R40",
+          "template": "nw_bandit001",
+          "name": "射程靶：40 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            56,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_R80",
+          "template": "nw_bandit001",
+          "name": "射程靶：80 米",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            96,
+            62
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_S_ACID",
+          "template": "nw_bandit001",
+          "name": "靶子：强酸抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            18
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 16
+          }
+        },
+        {
+          "tag": "TG_S_COLD",
+          "template": "nw_bandit001",
+          "name": "靶子：寒冷抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            24
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 32
+          }
+        },
+        {
+          "tag": "TG_S_ELEC",
+          "template": "nw_bandit001",
+          "name": "靶子：闪电抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            30
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 128
+          }
+        },
+        {
+          "tag": "TG_S_FIRE",
+          "template": "nw_bandit001",
+          "name": "靶子：火焰抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            36
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 256
+          }
+        },
+        {
+          "tag": "TG_S_SONIC",
+          "template": "nw_bandit001",
+          "name": "靶子：音波抗力 20",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            42
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_RESIST": 2048
+          }
+        },
+        {
+          "tag": "TG_S_FIREIM",
+          "template": "nw_bandit001",
+          "name": "靶子：火焰免疫",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            76,
+            48
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_IMMUNE": 256
+          }
+        },
+        {
+          "tag": "TG_S_SR",
+          "template": "nw_bandit001",
+          "name": "靶子：法术抗力 25",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            94,
+            20
+          ],
+          "facing": 0,
+          "ints": {
+            "AC_SR": 25
+          }
+        },
+        {
+          "tag": "TG_S_UNDEAD",
+          "template": "nw_zombie01",
+          "name": "靶子：不死",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            94,
+            28
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK1",
+          "template": "nw_bandit001",
+          "name": "弱靶 1",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            94,
+            40
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK2",
+          "template": "nw_bandit001",
+          "name": "弱靶 2",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            94,
+            43
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK3",
+          "template": "nw_bandit001",
+          "name": "弱靶 3",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            97,
+            40
+          ],
+          "facing": 0
+        },
+        {
+          "tag": "TG_S_WEAK4",
+          "template": "nw_bandit001",
+          "name": "弱靶 4",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            97,
+            43
+          ],
+          "facing": 0
+        }
+      ]
+    },
+    {
+      "resref": "ac_arena",
+      "tag": "AC_ARENA",
+      "name": "竞技场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_A_START",
+          "at": [
+            35,
+            12
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_A_S1",
+          "at": [
+            15,
+            52
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_A_S2",
+          "at": [
+            25,
+            52
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_A_S3",
+          "at": [
+            35,
+            52
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_A_S4",
+          "at": [
+            45,
+            52
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_A_S5",
+          "at": [
+            55,
+            52
+          ],
+          "facing": 270
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_A_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            35,
+            16
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "挑对手的强度和数量，叫出来打；清走、重置、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_arena",
+            "R1": "nw_kobold001",
+            "T1": "1：狗头人（原版 1 级）",
+            "R2": "nw_gnoll001",
+            "T2": "2：豺狼人（原版 2 级）",
+            "R3": "nw_bugbeara",
+            "T3": "3：熊地精（原版 3 级）",
+            "R4": "nw_ogre01",
+            "T4": "4：食人魔（原版 4 级）",
+            "R5": "nw_wraith",
+            "T5": "5：缚灵（原版 5 级）",
+            "R6": "nw_troll",
+            "T6": "6：巨魔（原版 6 级）",
+            "R7": "nw_ogrechief01",
+            "T7": "7：食人魔狂战士（原版 8 级）",
+            "R8": "nw_ettin",
+            "T8": "8：双头巨人（原版 10 级）",
+            "R9": "nw_trollchief",
+            "T9": "9：巨魔狂战士（原版 10 级）",
+            "R10": "nw_balorboss",
+            "T10": "10：巴洛魔首领（原版 13 级）"
+          }
+        }
+      ],
+      "pvp": 2
+    },
+    {
+      "resref": "ac_dark",
+      "tag": "AC_DARK",
+      "name": "暗室",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "night": true,
+      "waypoints": [
+        {
+          "tag": "WP_N_START",
+          "at": [
+            30,
+            6
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_N_INV",
+          "at": [
+            30,
+            24
+          ],
+          "facing": 270
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_N_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            10
+          ],
+          "facing": 270,
+          "name": "暗室牌",
+          "description": "叫出隐形的对手、清走、治疗、休息、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_dark"
+          }
+        },
+        {
+          "tag": "SG_N_60",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            24.29
+          ],
+          "facing": 270,
+          "name": "60 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_N_90",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            33.43
+          ],
+          "facing": 270,
+          "name": "90 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_N_120",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            42.58
+          ],
+          "facing": 270,
+          "name": "120 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "TO_N_1",
+          "template": "plc_freetorch",
+          "at": [
+            27,
+            12
+          ],
+          "facing": 270,
+          "name": "火把"
+        },
+        {
+          "tag": "TO_N_2",
+          "template": "plc_freetorch",
+          "at": [
+            33,
+            12
+          ],
+          "facing": 270,
+          "name": "火把"
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_N_60",
+          "template": "nw_bandit001",
+          "name": "靶子：60 尺",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            24.29
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_N_90",
+          "template": "nw_bandit001",
+          "name": "靶子：90 尺",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            33.43
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_N_120",
+          "template": "nw_bandit001",
+          "name": "靶子：120 尺",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            42.58
+          ],
+          "facing": 270
+        }
+      ]
+    },
+    {
+      "resref": "ac_study",
+      "tag": "AC_STUDY",
+      "name": "专题厅",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "night": false,
+      "waypoints": [
+        {
+          "tag": "WP_R_START",
+          "at": [
+            30,
+            6
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_R_S1",
+          "at": [
+            26,
+            40
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_R_S2",
+          "at": [
+            34,
+            40
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "WP_R_S3",
+          "at": [
+            42,
+            40
+          ],
+          "facing": 270
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_R_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            10
+          ],
+          "facing": 270,
+          "name": "专题牌",
+          "description": "叫出一群兽人、夺心魔、邪恶、不死或龙来打。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_study"
+          }
+        },
+        {
+          "tag": "PL_R_CHEST",
+          "template": "plc_chest1",
+          "at": [
+            40,
+            10
+          ],
+          "facing": 270,
+          "name": "锁着的箱子",
+          "description": "开锁和强行打开，各试一试。",
+          "ints": {
+            "LOCKDC": 20
+          }
+        }
+      ],
+      "onEnter": "ow_ac_r_enter",
+      "creatures": [
+        {
+          "tag": "TG_R_DISG1",
+          "template": "nw_bandit001",
+          "name": "友方：人类",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            20,
+            16
+          ],
+          "facing": 270,
+          "friend": true
+        },
+        {
+          "tag": "TG_R_DISG2",
+          "template": "nw_orca",
+          "name": "友方：兽人",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            24,
+            16
+          ],
+          "facing": 270,
+          "friend": true
+        }
+      ]
+    },
+    {
+      "resref": "ac_move",
+      "tag": "AC_MOVE",
+      "name": "机动场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass",
+        "W": "water"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTGTTT",
+        "TGGGGGT",
+        "TWWWWWT",
+        "TWWWWWT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_M_START",
+          "at": [
+            30,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_M_FAR",
+          "at": [
+            30,
+            72
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_M_COVER",
+          "at": [
+            30,
+            100
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_M_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            12
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "机动场：跑道、水道、窄门、掩体。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_move"
+          }
+        },
+        {
+          "tag": "SG_M_10",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            24
+          ],
+          "facing": 270,
+          "name": "10 尺（冲锋）",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "SG_M_30",
+          "template": "plc_signpost",
+          "at": [
+            34,
+            34
+          ],
+          "facing": 270,
+          "name": "30 尺",
+          "onUsed": "ow_ac_sign"
+        },
+        {
+          "tag": "PL_M_C1",
+          "template": "plc_boulder",
+          "at": [
+            20,
+            104
+          ],
+          "facing": 0,
+          "name": "岩石（掩蔽）"
+        },
+        {
+          "tag": "PL_M_C2",
+          "template": "plc_boulder",
+          "at": [
+            40,
+            104
+          ],
+          "facing": 0,
+          "name": "岩石（掩蔽）"
+        },
+        {
+          "tag": "PL_M_C3",
+          "template": "plc_box1",
+          "at": [
+            30,
+            112
+          ],
+          "facing": 0,
+          "name": "木箱（矮掩体）"
+        },
+        {
+          "tag": "PL_M_C4",
+          "template": "plc_barrel",
+          "at": [
+            50,
+            112
+          ],
+          "facing": 0,
+          "name": "木桶（矮掩体）"
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_M_DUMMY",
+          "template": "nw_bandit001",
+          "name": "靶子：冲锋",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            30,
+            38
+          ],
+          "facing": 270
+        }
+      ],
+      "flags": 4
+    },
+    {
+      "resref": "ac_low",
+      "tag": "AC_LOW",
+      "name": "低顶室",
+      "tileset": "tdc01",
+      "ground": 0,
+      "flags": 3,
+      "terrain": {
+        "W": "wall",
+        "F": "floor",
+        "P": "pit"
+      },
+      "map": [
+        "WWWWWWW",
+        "WFFFFFW",
+        "WFFFFFW",
+        "WFFPFFW",
+        "WFPPPFW",
+        "WFFPFFW",
+        "WFFFFFW",
+        "WFFFFFW",
+        "WFFFFFW",
+        "WWWWWWW"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_L_START",
+          "at": [
+            30,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_L_FAR",
+          "at": [
+            30,
+            76
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_L_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            12
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "低顶室：室内，天花板很低；中间有一个深坑。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_low"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_terr",
+      "tag": "AC_TERR",
+      "name": "地形场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TGGGGGT",
+        "TTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_E_START",
+          "at": [
+            30,
+            14
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_DIFF",
+          "at": [
+            30,
+            38
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_COLD",
+          "at": [
+            30,
+            72
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_HEAT",
+          "at": [
+            30,
+            102
+          ],
+          "facing": 90
+        },
+        {
+          "tag": "WP_E_DUST",
+          "at": [
+            30,
+            132
+          ],
+          "facing": 90
+        }
+      ],
+      "triggers": [
+        {
+          "tag": "TR_E_D1",
+          "at": [
+            30,
+            45
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": 1
+          }
+        },
+        {
+          "tag": "TR_E_D2",
+          "at": [
+            30,
+            55
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": 2
+          }
+        },
+        {
+          "tag": "TR_E_D3",
+          "at": [
+            30,
+            65
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": 2
+          }
+        },
+        {
+          "tag": "TR_E_PATH",
+          "at": [
+            30,
+            65
+          ],
+          "size": [
+            6,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DIFFICULT": -1
+          }
+        },
+        {
+          "tag": "TR_E_C1",
+          "at": [
+            30,
+            75
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": 1
+          }
+        },
+        {
+          "tag": "TR_E_C2",
+          "at": [
+            30,
+            85
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": 2
+          }
+        },
+        {
+          "tag": "TR_E_C3",
+          "at": [
+            30,
+            95
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": 3
+          }
+        },
+        {
+          "tag": "TR_E_CS",
+          "at": [
+            10,
+            95
+          ],
+          "size": [
+            8,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_COLD": -1
+          }
+        },
+        {
+          "tag": "TR_E_H1",
+          "at": [
+            30,
+            105
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": 1
+          }
+        },
+        {
+          "tag": "TR_E_H2",
+          "at": [
+            30,
+            115
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": 2
+          }
+        },
+        {
+          "tag": "TR_E_H3",
+          "at": [
+            30,
+            125
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": 3
+          }
+        },
+        {
+          "tag": "TR_E_HS",
+          "at": [
+            10,
+            125
+          ],
+          "size": [
+            8,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_HEAT": -1
+          }
+        },
+        {
+          "tag": "TR_E_DU",
+          "at": [
+            30,
+            135
+          ],
+          "size": [
+            50,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DUST": 1
+          }
+        },
+        {
+          "tag": "TR_E_DS",
+          "at": [
+            10,
+            135
+          ],
+          "size": [
+            8,
+            10
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_DUST": -1
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_E_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            24,
+            12
+          ],
+          "facing": 270,
+          "name": "控制牌",
+          "description": "地形场：往北依次是困难地形、寒冷、炎热、沙暴。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_terr"
+          }
+        }
+      ],
+      "flags": 4
+    },
+    {
+      "resref": "ac_pl_fire",
+      "tag": "AC_PL_FIRE",
+      "name": "火位面",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "fire"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PF_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "火位面"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PF_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "火位面：说明牌",
+          "description": "看这个位面的特性，恢复，回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_water",
+      "tag": "AC_PL_WATER",
+      "name": "水位面",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "water"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PW_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "水位面"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PW_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "水位面：说明牌",
+          "description": "看这个位面的特性，恢复，回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_ethereal",
+      "tag": "AC_PL_ETHEREAL",
+      "name": "以太位面（创世术试验区）",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "ethereal"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PE_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "以太位面（创世术试验区）"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PE_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "以太位面：说明牌",
+          "description": "看这个位面的特性，恢复，回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_sys",
+      "tag": "AC_SYS",
+      "name": "新系统试验场",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_Y_START",
+          "at": [
+            25,
+            10
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_Y_DESKA",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "说明牌：人物",
+          "description": "年龄、疲劳、状态栏。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_sys_a"
+          }
+        },
+        {
+          "tag": "NPC_Y_DESKB",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            35,
+            16
+          ],
+          "facing": 270,
+          "name": "说明牌：场地与关系",
+          "description": "难行地块、可走边界、无空气室、阶级与支配。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_sys_b"
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_Y_KNIGHT",
+          "template": "nw_bandit001",
+          "name": "骑士（阶级 1）",
+          "hp": 1000,
+          "level": 1,
+          "at": [
+            15,
+            34
+          ],
+          "facing": 270,
+          "friend": true
+        },
+        {
+          "tag": "TG_Y_LORD",
+          "template": "nw_bandit001",
+          "name": "领主",
+          "hp": 1000,
+          "level": 5,
+          "at": [
+            35,
+            34
+          ],
+          "facing": 270,
+          "friend": true
+        }
+      ]
+    },
+    {
+      "resref": "ac_vac",
+      "tag": "AC_VAC",
+      "name": "无空气室",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "ints": {
+        "OW_NO_AIR": 1
+      },
+      "waypoints": [
+        {
+          "tag": "WP_V_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_V_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "说明牌",
+          "description": "没有空气：先憋气，之后每轮检定。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_vac"
+          }
         }
       ]
     }
@@ -464,6 +3111,7 @@
             2,
             3,
             4,
+            18,
             5
           ]
         },
@@ -487,6 +3135,29 @@
             15,
             16,
             17,
+            13
+          ]
+        },
+        {
+          "text": "调哪一项？",
+          "replies": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            13
+          ]
+        },
+        {
+          "text": "这项属性的基础值现在是 <CUSTOM9012>。最低 3。",
+          "replies": [
+            25,
+            26,
+            27,
+            28,
+            29,
             13
           ]
         }
@@ -611,6 +3282,88 @@
           "entries": [
             2
           ]
+        },
+        {
+          "text": "调整我的六项属性。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "力量。",
+          "script": "ow_ac_ab0",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "敏捷。",
+          "script": "ow_ac_ab1",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "体质。",
+          "script": "ow_ac_ab2",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "智力。",
+          "script": "ow_ac_ab3",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "感知。",
+          "script": "ow_ac_ab4",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "魅力。",
+          "script": "ow_ac_ab5",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "加 1。",
+          "script": "ow_ac_abup1",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "加 5。",
+          "script": "ow_ac_abup5",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "减 1。",
+          "script": "ow_ac_abdn1",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "减 5。",
+          "script": "ow_ac_abdn5",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "换一项。",
+          "entries": [
+            3
+          ]
         }
       ]
     },
@@ -685,35 +3438,59 @@
             1,
             2,
             3,
-            4
+            4,
+            5,
+            6,
+            7
           ]
         }
       ],
       "replies": [
         {
-          "text": "战士：长剑、巨剑、大盾、全身甲、长弓与箭。",
+          "text": "战士：长剑、巨剑、大型盾、全身铠甲、长弓与箭、重伤治疗药水。",
           "script": "ow_ac_kwar",
           "entries": [
             0
           ]
         },
         {
-          "text": "神术：木杖、大盾、锁甲、神术卷轴。",
+          "text": "神术：硬头锤、大型盾、链甲、次级复原术卷轴、致命伤治疗药水。",
           "script": "ow_ac_kdiv",
           "entries": [
             0
           ]
         },
         {
-          "text": "奥术：木杖、飞镖、奥术卷轴。",
+          "text": "奥术：木棍、轻型弩与矢、忍受元素伤害与阵营防护卷轴、致命伤治疗药水。",
           "script": "ow_ac_karc",
           "entries": [
             0
           ]
         },
         {
-          "text": "潜行：皮甲、长剑、短弓与箭、开锁工具。",
+          "text": "潜行：镶钉皮甲、短剑、短弓与箭、盗贼工具+1、重伤治疗药水。",
           "script": "ow_ac_krog",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "异种武器：武士刀、单镰、双头斧、双头剑、双头硬头锤、重剑、手里剑。",
+          "script": "ow_ac_kexo",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "超魔试验：烈火魔杖、恐惧魔杖、飞弹魔杖、忍受元素伤害卷轴、阵营防护卷轴、抵抗元素伤害卷轴、次级复原术卷轴、致命伤治疗药水。",
+          "script": "ow_ac_kmet",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "制作试验（给你制作专长、经验与金币）：空白卷轴、魔法药瓶、白骨魔杖。",
+          "script": "ow_ac_kcraft",
           "entries": [
             0
           ]
@@ -735,7 +3512,17 @@
             0,
             1,
             2,
-            3
+            4,
+            5,
+            3,
+            7,
+            8,
+            6,
+            9,
+            10,
+            11,
+            12,
+            13
           ]
         }
       ],
@@ -758,8 +3545,2949 @@
         {
           "text": "不用了。",
           "entries": []
+        },
+        {
+          "text": "木人场。",
+          "script": "ow_ac_go_dummy",
+          "entries": []
+        },
+        {
+          "text": "施法场。",
+          "script": "ow_ac_go_spell",
+          "entries": []
+        },
+        {
+          "text": "竞技场。",
+          "script": "ow_ac_go_arena",
+          "entries": []
+        },
+        {
+          "text": "暗室。",
+          "script": "ow_ac_go_dark",
+          "entries": []
+        },
+        {
+          "text": "专题厅。",
+          "script": "ow_ac_go_study",
+          "entries": []
+        },
+        {
+          "text": "机动场。",
+          "script": "ow_ac_go_move",
+          "entries": []
+        },
+        {
+          "text": "低顶室。",
+          "script": "ow_ac_go_low",
+          "entries": []
+        },
+        {
+          "text": "地形场。",
+          "script": "ow_ac_go_terrain",
+          "entries": []
+        },
+        {
+          "text": "位面传送门在哪。",
+          "script": "ow_ac_go_plane",
+          "entries": []
+        },
+        {
+          "text": "新系统试验场。",
+          "script": "ow_ac_go_sys",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_dummy": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "木人场。靶子只照规则借机攻击，不会还手，倒下一轮后回来。对手会还手，倒下不会回来。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "恢复全部靶子。",
+          "script": "ow_ac_tgback",
+          "entries": []
+        },
+        {
+          "text": "来一个拿盾的对手。",
+          "script": "ow_ac_fo1",
+          "entries": []
+        },
+        {
+          "text": "来一个拿巨剑的对手。",
+          "script": "ow_ac_fo2",
+          "entries": []
+        },
+        {
+          "text": "来一个拿双头剑的对手。",
+          "script": "ow_ac_fo3",
+          "entries": []
+        },
+        {
+          "text": "来三个拿盾的对手。",
+          "script": "ow_ac_fo4",
+          "entries": []
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": []
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": []
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": []
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_spell": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "施法场。中间是聚靶，南边是直线靶，北边是射程靶，东边是抗力、不死与弱靶。靶子只照规则借机攻击，不会还手，倒下一轮后回来。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "恢复全部靶子。",
+          "script": "ow_ac_tgback",
+          "entries": []
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": []
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": []
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_0": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "欢迎。这里教你这套扩展包怎么玩，大约 10 分钟。每一站都能跳过，以后也能从庭院的带路人那里重看。\n\n先说一件事：CEP 可装可不装。没装的话，只有龙之邻的龙伙伴会用原版幼龙的样子，其他都一样。\n\n这局用的是 PnP 还是经典规则，点旁边的规则牌看。\n\n你要怎么开始？",
+          "replies": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "text": "好。往北走，会碰到下一位带路人。点地面就会走过去。\n日志（默认 J）会记下你走到哪一站。",
+          "replies": [
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "第一次玩。",
+          "script": "ow_ac_t_first",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "我会玩原版，只看新东西。",
+          "script": "ow_ac_t_new",
+          "entries": []
+        },
+        {
+          "text": "直接去测试场。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "知道了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_1": {
+      "starts": [
+        0,
+        1
+      ],
+      "entries": [
+        {
+          "text": "快捷施法：默认 F 打开，点图标就放；右下角可以调大小。\n攻击键：默认改成 Y。\n调整界面位置：按 Esc 打开游戏菜单，选「调整界面位置」，就能拖动头像、快捷栏、聊天等；也能一键还原。\n快捷栏第二、三排：默认 2、3 开关。\n这些按键都能在选项的控制里改。两套规则都一样。",
+          "replies": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "active": "ow_ac_t_isnew"
+        },
+        {
+          "text": "第一站：操作。你想先看哪一样？\n\n要做的事：走到东北边的绿色光柱。",
+          "replies": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "text": "点地面，角色就走过去。也可以用键盘：W、S 前后，A、D 转身，Q、E 横走。按住 Shift 是慢走。\n单人游戏按空格可以暂停。",
+          "replies": [
+            12,
+            13
+          ]
+        },
+        {
+          "text": "左右方向键转镜头，上下方向键拉近拉远，PageUp、PageDown 抬高压低。",
+          "replies": [
+            14,
+            15
+          ]
+        },
+        {
+          "text": "对人或东西按右键，会出现环形菜单，最上面是检视。按住 Tab 会显示附近东西的名字。\n对自己按右键，可以用专长、技能和法术。",
+          "replies": [
+            16,
+            17
+          ]
+        },
+        {
+          "text": "快捷施法：默认 F 打开，点图标就放；右下角可以调大小。\n攻击键：默认改成 Y。\n调整界面位置：按 Esc 打开游戏菜单，选「调整界面位置」，就能拖动头像、快捷栏、聊天等；也能一键还原。\n快捷栏第二、三排：默认 2、3 开关。\n这些按键都能在选项的控制里改。两套规则都一样。",
+          "replies": [
+            18,
+            19
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "entries": []
+        },
+        {
+          "text": "也看基本操作。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "怎么走动。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "怎么转镜头。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "怎么查看东西。",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "这个版本多了哪些按键。",
+          "entries": [
+            5
+          ]
+        },
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_ispass",
+          "entries": []
+        },
+        {
+          "text": "跳过这一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_nopass",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_3": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "战斗。要做的事：打旁边的木人一下，打中或打空都算。\n木人不会主动打人；空手打它，它会照规则借机攻击你一下。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "text": "左键点敌人就会攻击，直到一方倒下。攻击键默认 Y；默认 Z 在这一轮打完后停手。\n命中看攻击检定：掷 20 面骰加攻击加值，不低于对方的防御等级就打中。聊天框会显示每一次的数字。\n在敌人身边喝药、施法、用弓箭或空手打人，会引来借机攻击。",
+          "replies": [
+            7,
+            8
+          ]
+        },
+        {
+          "text": "快步让你挪一小步而不挨打；击破让对手没有武器用。\n\n你现在用的：\n<CUSTOM9020>\n\n另一套：\n<CUSTOM9021>\n\n想练的话，庭院的传送石能去木人场，那里的控制牌会叫出拿武器的对手。",
+          "replies": [
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么攻击。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "快步和击破。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "我受伤了，帮我治疗。",
+          "script": "ow_ac_t_heal",
+          "entries": []
+        },
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_ispass",
+          "entries": []
+        },
+        {
+          "text": "跳过这一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_nopass",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_4": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "施法。要做的事：对任一个靶子放一个法术。伤害法术打敌人，治疗或增益放在朋友身上。\n不会施法，就看我示范。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "text": "默认 B 打开法术书。\n法师、牧师、德鲁伊等要先准备：在「准备」里点法术放进格子，再休息（默认 R）就能用。\n术士、吟游诗人等不用准备，会的法术直接放。\n放的时候：按 F 用快捷施法，或把法术拖到快捷栏。",
+          "replies": [
+            8,
+            9
+          ]
+        },
+        {
+          "text": "超魔用更高环的法术位换更强的效果。占用的环 = 法术本来的环 + 超魔要加的级数。\n例：火球术 3 环，法术强效 +2，就占 5 环的格子。\n\n你现在用的：\n<CUSTOM9022>\n\n另一套：\n<CUSTOM9023>",
+          "replies": [
+            10,
+            11
+          ]
+        },
+        {
+          "text": "瞄准范围法术时，地上会画出它盖到的地方。两套规则都一样。\n红：会误伤队友。蓝：只伤敌人。绿：帮助队友。白：没有标注。",
+          "replies": [
+            12,
+            13
+          ]
+        },
+        {
+          "text": "看好：火球飞到那个敌人靶子，爆开的一圈就是范围。\n你自己放的时候，先选法术，再点地面或敌人。",
+          "replies": [
+            14,
+            15
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么准备法术。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "超魔怎么算。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "范围圈是什么。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "我不会施法，示范给我看。",
+          "script": "ow_ac_t_demo",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "下一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_ispass",
+          "entries": []
+        },
+        {
+          "text": "跳过这一站。",
+          "script": "ow_ac_t_next",
+          "active": "ow_ac_t_nopass",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_8": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "最后一站。再来要去哪里，这里告诉你。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "text": "建角和升级时，职业、种族卡片上有来源和书名标签，可以按来源书籍过滤；搜索能用中文名或拼音首字母。\n升级时点灰色的职业，会列出不能选的原因。\n有些追加职业只有数值和说明，能力还没做，说明里会写。",
+          "replies": [
+            5,
+            6
+          ]
+        },
+        {
+          "text": "包里的「必看！新系统 玩家手册」写了两套规则、新系统与新职业。「实机测试清单」列了想请大家试的东西。",
+          "replies": [
+            7,
+            8
+          ]
+        },
+        {
+          "text": "照实机测试清单写项目编号，再写「正常」或「不对」。\n不对的话附上：哪个模组、种族与职业等级、用哪套规则、按了什么、看到什么、截图。当掉就写是做什么的时候。\n有没有装 CEP 也写上。",
+          "replies": [
+            9,
+            10
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么找新职业和种族。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "哪里有手册。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "遇到问题怎么回报。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "毕业，去庭院。",
+          "script": "ow_ac_t_done",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_hall": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "要重看新手教学的哪一站？",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            33,
+            9
+          ]
+        },
+        {
+          "text": "庭院里有几位：教官（升级经验、治疗、休息、清除效果、调阵营、改六项属性）、金库（领金币）、套装管理员（战士、神术、奥术、潜行、异种武器、超魔、制作七套原版物品，领多少次都可以）、传送人（去各设施）、规则牌（说明这局用哪套规则）。\n各设施里的教官一般也能治疗、休息、清除效果，再回庭院。",
+          "replies": [
+            11,
+            12
+          ]
+        },
+        {
+          "text": "木人场：靶子只照规则借机攻击，不会还手，倒下一轮后回来；对手（拿盾、巨剑、双头剑）会还手，倒下不回来。用来量伤害与命中。\n施法场：中间聚靶试范围法术，南边直线靶，北边射程靶，东边是抗力、不死与弱靶。",
+          "replies": [
+            14,
+            15
+          ]
+        },
+        {
+          "text": "从原版怪物里挑强度和数量叫出来打，打倒了不会回来，要再来就再叫。「重置」会清走对手、治疗你、把强度数量放回原位。这里开放玩家对战，要两个真人一起才能试。",
+          "replies": [
+            17,
+            18
+          ]
+        },
+        {
+          "text": "暗室：夜里，地上的尺寸牌是 60、90、120 尺，靶子站在牌旁，用来试黑暗视觉、昏暗视觉的距离；也可以叫出隐形的对手。\n专题厅：兽人、夺心魔、邪恶、不死、龙，打一群；点过知识的，查看它们能看到情报。可以要陌生文字和文书试解读与伪造，友方人形能打听消息，箱子和陷阱可以试开锁与解除。",
+          "replies": [
+            20,
+            21
+          ]
+        },
+        {
+          "text": "机动场：跑道试冲锋，水道试游泳、跳跃，窄门试穿过，北边的岩石与木箱试掩蔽。\n低顶室：室内，天花板很低，试飞行碰顶、蛛行爬天花板、掘地；中间有深坑。\n两处的教官都有按钮：给飞行（速度 60 尺）、起飞、降落、给掘地能力、浮出、给蛛行、收回。飞行和蛛行只在 PnP 规则下有作用。",
+          "replies": [
+            23,
+            24
+          ]
+        },
+        {
+          "text": "往北依次是困难地形（半速、四分之一速、中间有小路）、寒冷一到三级、炎热一到三级、沙暴；极端的三块旁各有一小块遮蔽处。只有 PnP 规则有这些，经典规则下走过去没有影响。",
+          "replies": [
+            26,
+            27
+          ]
+        },
+        {
+          "text": "套装管理员的每一套都是原版物品。超魔试验给魔杖与卷轴；异种武器给七种少见的武器；制作试验给抄写卷轴、酿药水、制作魔杖三个专长、经验补到一万、五千金币，以及空白卷轴、魔法药瓶、白骨魔杖，用有法术的角色对它们施法就能试做。\n金库可以领 1 千到 1000 万金币。",
+          "replies": [
+            29,
+            30
+          ]
+        },
+        {
+          "text": "各设施怎么用？选一个看。",
+          "replies": [
+            10,
+            13,
+            16,
+            19,
+            22,
+            25,
+            28,
+            31,
+            32,
+            34
+          ]
+        },
+        {
+          "text": "位面传送门在庭院东边。可以去火位面、水位面、以太位面三个小场地，每一个里面有说明牌：看这里的位面特性、治疗、休息、清除效果、回庭院。\nPnP 规则下位面特性才会起作用，经典规则只是换个地方。\n以太位面的说明牌还有「创世术试验材料」：经验升到 20 万，给 10 万金币。创世术本身还没进游戏，所以现在只有场地和材料，没有法术可试。",
+          "replies": [
+            35,
+            36
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "从门口开始。",
+          "script": "ow_ac_go_t0",
+          "entries": []
+        },
+        {
+          "text": "操作。",
+          "script": "ow_ac_go_t1",
+          "entries": []
+        },
+        {
+          "text": "规则。",
+          "script": "ow_ac_go_t2",
+          "entries": []
+        },
+        {
+          "text": "战斗。",
+          "script": "ow_ac_go_t3",
+          "entries": []
+        },
+        {
+          "text": "施法。",
+          "script": "ow_ac_go_t4",
+          "entries": []
+        },
+        {
+          "text": "技能。",
+          "script": "ow_ac_go_t5",
+          "entries": []
+        },
+        {
+          "text": "升级、休息、存档。",
+          "script": "ow_ac_go_t6",
+          "entries": []
+        },
+        {
+          "text": "种族与移动。",
+          "script": "ow_ac_go_t7",
+          "entries": []
+        },
+        {
+          "text": "毕业：新职业、手册、回报。",
+          "script": "ow_ac_go_t8",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "庭院。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "木人场与施法场。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "竞技场。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "暗室与专题厅。",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "机动场与低顶室。",
+          "entries": [
+            5
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "地形场。",
+          "entries": [
+            6
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "套装与材料。",
+          "entries": [
+            7
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回到教学列表。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "设施怎么用。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "位面传送门和创世术试验区。",
+          "entries": [
+            9
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_2": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "第二站：两套规则。看完要点，再点「看完了」。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "text": "规则在选角画面左下角的“规则”里选：PnP（照桌面游戏 3.5 版）或经典（接近原版游戏）。进游戏前选定，进了游戏不能换；想换请回选角画面开新角色。\n只有开局的主机能选，存档和战役后面的章节沿用。\n门口的规则牌会告诉你这局用的是哪一套。",
+          "replies": [
+            5,
+            6
+          ]
+        },
+        {
+          "text": "PnP：任何人都可以下深水，没有游泳速度的要做游泳检定；黑暗视觉有距离；矮人、侏儒、半身人走得比较慢；超魔可以叠。\n经典：只有水生种族能下深水，没有检定；黑暗视觉不限距离；所有种族走得一样快；超魔只有原版那几种。\n以后每一站都会先讲你正在用的那套。",
+          "replies": [
+            7,
+            8
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "规则在哪里选。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "两套规则差在哪。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "看完了，下一站。",
+          "script": "ow_ac_t_read",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_5": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "第五站：技能。看完要点，再点「看完了」。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "text": "被缠绕术、蛛网术缠住，或是被抓住时，在技能选单里选「脱逃」，对自己使用。缠绕术难度 20，蛛网术难度 25。\n被抓住的玩家可以随时用「脱逃」挣脱；每一轮也会自动试一次。",
+          "replies": [
+            6,
+            7
+          ]
+        },
+        {
+          "text": "绳技是新技能，对被你抓住、或是无助（昏迷、睡眠、麻痹、石化）的生物使用，能把它绑住。难度是 10 加你的绳技检定，对方用脱逃挣脱。",
+          "replies": [
+            8,
+            9
+          ]
+        },
+        {
+          "text": "PnP：没有游泳速度的角色，每轮（6 秒）掷一次游泳检定，难度 10，加游泳技能的加值；通过，这一轮以一半速度前进；没通过，原地挣扎，差得多会沉下去，要憋气。\n水生、海亲族等有游泳速度的种族不用检定。\n经典：只有有游泳速度的种族能下水。",
+          "replies": [
+            10,
+            11
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "被缠住了怎么办。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "绳技。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "游泳。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "看完了，下一站。",
+          "script": "ow_ac_t_read",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_6": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "第六站：升级、休息与存档。看完要点，再点「看完了」。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "text": "经验够了以后，要自己按升级，不会自动扣经验。庭院的教官可以给你到 3、5、6、10、12、15、20 级的经验，让你试高等级。\n不能降级，想从低级再试，请开新角色。",
+          "replies": [
+            6,
+            7
+          ]
+        },
+        {
+          "text": "默认 R 休息。休息后恢复生命、准备好的法术和每天一次的能力。庭院的教官也能帮你休息。",
+          "replies": [
+            8,
+            9
+          ]
+        },
+        {
+          "text": "默认 G 快速存档。存档读档的窗口在 Esc 游戏菜单里，也可以在选项的控制里给它设按键。\n教学走到一半存档，读档后还在原来那一站。",
+          "replies": [
+            10,
+            11
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "怎么升级。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "休息。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "存档读档。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "看完了，下一站。",
+          "script": "ow_ac_t_read",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_t_7": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "第七站：种族与移动。看完要点，再点「看完了」。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "text": "你现在用的：\n<CUSTOM9024>\n\n另一套：\n<CUSTOM9025>",
+          "replies": [
+            6,
+            7
+          ]
+        },
+        {
+          "text": "夜里、黑暗的地方，有黑暗视觉的角色画面会提亮。PnP 下黑暗视觉一般 60 尺（约 18 米），超过这个距离夜间侦察 -5；昏暗视觉夜间侦察不受影响。\n这只是画面提示，不代表真的只有那个范围内看得见。",
+          "replies": [
+            8,
+            9
+          ]
+        },
+        {
+          "text": "按 C 打开角色表，种族的特性都写在那里。扩展包新增了约 78 个种族，各自的说明在包里的手册中。",
+          "replies": [
+            10,
+            11
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "两套规则下的种族。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "夜视。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "我的种族有什么特别。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "看完了，下一站。",
+          "script": "ow_ac_t_read",
+          "entries": []
+        },
+        {
+          "text": "结束教学，去庭院。",
+          "script": "ow_ac_t_skip",
+          "entries": []
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_arena": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "竞技场。从原版怪物里挑一种，叫出来打；打倒了不会回来，要再来就再叫。\n强度：<CUSTOM9030>\n数量：<CUSTOM9031>\n玩家对战：这里开放，不过要开局的主机也设成全面对战才算数。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "active": "ow_ac_a_show"
+        }
+      ],
+      "replies": [
+        {
+          "text": "强度加 1。",
+          "script": "ow_ac_a_sup",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "强度减 1。",
+          "script": "ow_ac_a_sdn",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "数量加 1。",
+          "script": "ow_ac_a_nup",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "数量减 1。",
+          "script": "ow_ac_a_ndn",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫出来。",
+          "script": "ow_ac_a_go",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "还剩几个。",
+          "script": "ow_ac_a_info",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "重置：清走、治疗、强度数量归位。",
+          "script": "ow_ac_a_reset",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_dark": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "暗室。夜里，地上的尺寸牌是 60、90、120 尺，靶子站在牌旁边。可以叫出一个隐形的对手。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "叫出隐形的对手。",
+          "script": "ow_ac_n_inv",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_study": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "专题厅。选一群来打：兽人、夺心魔、邪恶、不死、龙；点过知识的，查看它们能看到情报。也可以要一份陌生文字和一份文书来试解读和伪造；友方人形能打听消息；右边的箱子上了锁；北边的小路有陷阱。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "叫一群兽人。",
+          "script": "ow_ac_r_orc",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫夺心魔。",
+          "script": "ow_ac_r_mind",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫邪恶的。",
+          "script": "ow_ac_r_evil",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫不死的。",
+          "script": "ow_ac_r_undead",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "叫龙。",
+          "script": "ow_ac_r_dragon",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我一份陌生文字和一份文书。",
+          "script": "ow_ac_r_docs",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清走对手。",
+          "script": "ow_ac_fogone",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_move": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "机动场：先是跑道，可以试冲锋；再往北是一条水道，可以试游泳、跳跃、飞行；过了水是一道窄门；最北边是岩石和木箱，可以试掩蔽。下面的按钮可以临时给你飞行、掘地、蛛行的能力（只在 PnP 规则下有效，要用的话先给能力再起飞或掘地）。",
+          "replies": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        },
+        {
+          "text": "给我飞行能力（速度 60 尺，机动良好）。",
+          "script": "ow_ac_f_wing",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "起飞。",
+          "script": "ow_ac_f_up",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "降落。",
+          "script": "ow_ac_f_down",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我掘地能力，开始掘地。",
+          "script": "ow_ac_f_dig",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "浮出地面。",
+          "script": "ow_ac_f_up2",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我蛛行能力。",
+          "script": "ow_ac_f_climb",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "收回这些能力。",
+          "script": "ow_ac_f_off",
+          "entries": [
+            0
+          ]
+        }
+      ]
+    },
+    "ow_ac_low": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "低顶室：这里是室内，天花板很低。可以试飞行时碰到天花板、蛛行爬天花板、掘地；中间有一个深坑。下面的按钮可以临时给你飞行、掘地、蛛行的能力（只在 PnP 规则下有效，要用的话先给能力再起飞或掘地）。",
+          "replies": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        },
+        {
+          "text": "给我飞行能力（速度 60 尺，机动良好）。",
+          "script": "ow_ac_f_wing",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "起飞。",
+          "script": "ow_ac_f_up",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "降落。",
+          "script": "ow_ac_f_down",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我掘地能力，开始掘地。",
+          "script": "ow_ac_f_dig",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "浮出地面。",
+          "script": "ow_ac_f_up2",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "给我蛛行能力。",
+          "script": "ow_ac_f_climb",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "收回这些能力。",
+          "script": "ow_ac_f_off",
+          "entries": [
+            0
+          ]
+        }
+      ]
+    },
+    "ow_ac_terr": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "地形场：往北依次是困难地形（半速、四分之一速、中间有小路）、寒冷一到三级、炎热一到三级、沙暴。极端的三块旁边各有一小块遮蔽处。只有 PnP 规则有这些；经典规则下什么都不会发生。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_plane": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "位面传送门。去哪个位面？到了以后，位面的特性按你选的规则起作用（PnP 下火位面烧人、水位面要游泳，经典规则下只是换个地方）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "火位面。",
+          "script": "ow_ac_pl_fire",
+          "entries": []
+        },
+        {
+          "text": "水位面。",
+          "script": "ow_ac_pl_water",
+          "entries": []
+        },
+        {
+          "text": "以太位面（创世术试验区）。",
+          "script": "ow_ac_pl_ether",
+          "entries": []
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_pdesk": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "位面试验区。可以看这里的位面特性、恢复、休息，或是回庭院。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "text": "位面：<CUSTOM9030>\n重力 <CUSTOM9032>，时间 <CUSTOM9033>，变化 <CUSTOM9034>，元素 <CUSTOM9035>（0 无，1 风，2 土，3 火，4 水），能量 <CUSTOM9036>，善恶 <CUSTOM9037>，法律混乱 <CUSTOM9038>，魔法 <CUSTOM9039>。\n数字的意思见 FORK_API 的位面特性表；PnP 规则下这些才会真的起作用。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "text": "创世术还没进游戏（法术草稿在专案资料里，没有编译，没有在游戏里跑过）。这里只准备场地和材料：经验升到够施法的数，再给一笔金币。水晶球是法术要的材料，原书没有标价，等法术进游戏后再接。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "看这里的位面特性。",
+          "script": "ow_ac_pl_info",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "创世术试验材料。",
+          "script": "ow_ac_pl_mat",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息。",
+          "script": "ow_ac_rest",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "清除身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_sys_a": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "新系统试验场：人物这块。年龄只在模组打开年龄规则时才有后果，没打开时只是年数变了（年龄段显示 -1）；疲劳是 PnP 规则的功能，经典规则下结果代码是 -1。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "text": "刚才的结果代码：<CUSTOM9040>（1 做成了；0、负数或别的数字是没做成，意思见 FORK_API 里这个函数的说明）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "text": "年龄 <CUSTOM9041> 岁，年龄段 <CUSTOM9042>（0 成年或更年轻，1 中年，2 老，3 古老，-1 这里年龄没有效果），身体减值 <CUSTOM9043> 档；疲劳 <CUSTOM9044>（0 精神，1 疲劳，2 力竭，-1 经典规则）；战役已过 <CUSTOM9045> 小时。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "老二十岁。",
+          "script": "ow_ac_sy_age20",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "年轻二十岁。",
+          "script": "ow_ac_sy_agem20",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "让我疲劳。",
+          "script": "ow_ac_sy_fat1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "让我力竭。",
+          "script": "ow_ac_sy_fat2",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "消除疲劳。",
+          "script": "ow_ac_sy_fat0",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "状态栏试一行字。",
+          "script": "ow_ac_sy_st",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "收回状态栏。",
+          "script": "ow_ac_sy_stc",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "看我现在的数值。",
+          "script": "ow_ac_sy_show",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_sys_b": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "新系统试验场：场地与关系。地块、阶级、支配都是 PnP 规则的功能。地块：脚下走走看，困难地块半速、极难地块四分之一速；小路不受影响。支配：被支配时你自己下不了命令，会跟着领主走。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "text": "刚才的结果代码：<CUSTOM9040>（1 做成了；0、负数或别的数字是没做成，意思见 FORK_API 里这个函数的说明）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "铺一块困难地块。",
+          "script": "ow_ac_sy_gp1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "铺一块极难地块。",
+          "script": "ow_ac_sy_gp2",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "铺一条小路。",
+          "script": "ow_ac_sy_gp3",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "清除所有地块。",
+          "script": "ow_ac_sy_gp0",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "收紧可走边界（半径 12 米）。",
+          "script": "ow_ac_sy_bd1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "放开可走边界。",
+          "script": "ow_ac_sy_bd0",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "去无空气室。",
+          "script": "ow_ac_go_vac",
+          "entries": []
+        },
+        {
+          "text": "给我阶级 3（组织：学院）。",
+          "script": "ow_ac_sy_ordme",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "看骑士欠不欠我援助。",
+          "script": "ow_ac_sy_ordask",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "让领主支配我（20 秒后自动解除）。",
+          "script": "ow_ac_sy_dom1",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_vac": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "无空气室。里面要呼吸的活物先憋气（体质乘二轮），之后每轮做体质检定，失败就倒下。想出去，点「出去」。",
+          "replies": [
+            0,
+            1,
+            2
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": []
+        },
+        {
+          "text": "出去。",
+          "script": "ow_ac_go_sys",
+          "entries": []
+        },
+        {
+          "text": "不用了。",
+          "entries": []
         }
       ]
     }
-  }
+  },
+  "tests": [
+    {
+      "id": "B6",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C1",
+        "TG_S_C2",
+        "TG_S_C3",
+        "TG_S_C4",
+        "TG_S_C5",
+        "TG_S_C6",
+        "TG_S_C7",
+        "TG_S_C8",
+        "TG_S_C9",
+        "TG_S_W1",
+        "TG_S_W2"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "对聚靶 5 放一般火球，再放加宽火球。",
+      "expect": "一般火球打不到两个外圈靶，加宽的打得到。",
+      "button": ""
+    },
+    {
+      "id": "B7",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "放强效的单体伤害法术，和没强效的比。",
+      "expect": "强效伤害比较高，多打几次比平均。",
+      "button": ""
+    },
+    {
+      "id": "B8",
+      "area": "ac_spell",
+      "at": [
+        16,
+        62
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_R8",
+        "TG_S_R16",
+        "TG_S_R20",
+        "TG_S_R40",
+        "TG_S_R80"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "对 16 米靶放近距离法术，一般与扩大各一次。",
+      "expect": "一般的要走近才放，扩大的站着就放。",
+      "button": ""
+    },
+    {
+      "id": "B10",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C1",
+        "TG_S_C2",
+        "TG_S_C3",
+        "TG_S_C4",
+        "TG_S_C5",
+        "TG_S_C6",
+        "TG_S_C7",
+        "TG_S_C8",
+        "TG_S_C9"
+      ],
+      "level": 11,
+      "rules": "both",
+      "do": "连锁法术打聚靶 5。",
+      "expect": "旁边的聚靶也中，次要目标伤害较低。",
+      "button": ""
+    },
+    {
+      "id": "B11",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 15,
+      "rules": "both",
+      "do": "双生法术打聚靶 4。",
+      "expect": "效果出现两次。",
+      "button": ""
+    },
+    {
+      "id": "B12",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 13,
+      "rules": "both",
+      "do": "重复法术打聚靶 4。",
+      "expect": "下一轮自动再放一次。",
+      "button": ""
+    },
+    {
+      "id": "B13",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "延迟法术打聚靶 4。",
+      "expect": "靶子身上有效果图标，过指定轮数才发动。",
+      "button": ""
+    },
+    {
+      "id": "B14",
+      "area": "ac_spell",
+      "at": [
+        16,
+        40
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_C4",
+        "TG_S_C5"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "分裂射线打聚靶 4。",
+      "expect": "多一道射线。",
+      "button": ""
+    },
+    {
+      "id": "B15",
+      "area": "ac_spell",
+      "at": [
+        68,
+        36
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_FIRE",
+        "TG_S_FIREIM",
+        "TG_S_COLD"
+      ],
+      "level": 7,
+      "rules": "both",
+      "do": "火球打火焰免疫靶，再用换成寒冷的火球打。",
+      "expect": "一般的没有伤害，换成寒冷的有伤害；寒冷抗力靶少受 20。",
+      "button": ""
+    },
+    {
+      "id": "B16",
+      "area": "ac_spell",
+      "at": [
+        16,
+        20
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_S_L1",
+        "TG_S_L2",
+        "TG_S_L3",
+        "TG_S_L4",
+        "TG_S_L5"
+      ],
+      "level": 9,
+      "rules": "both",
+      "do": "塑形成直线的火球朝正东放。",
+      "expect": "五个直线靶都中。",
+      "button": ""
+    },
+    {
+      "id": "B17",
+      "area": "ac_spell",
+      "at": [
+        104,
+        42
+      ],
+      "facing": 180,
+      "targets": [
+        "TG_S_WEAK1",
+        "TG_S_WEAK2",
+        "TG_S_WEAK3",
+        "TG_S_WEAK4"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "打开非致命替换，用火球打弱靶。",
+      "expect": "弱靶昏倒而不死；恢复全部靶子后回来。",
+      "button": ""
+    },
+    {
+      "id": "B18",
+      "area": "ac_spell",
+      "at": [
+        104,
+        42
+      ],
+      "facing": 180,
+      "targets": [
+        "TG_S_WEAK1"
+      ],
+      "level": 5,
+      "rules": "both",
+      "do": "弱靶昏迷时存档、读档。",
+      "expect": "仍然昏迷，之后正常恢复。",
+      "button": ""
+    },
+    {
+      "id": "D1",
+      "area": "ac_dummy",
+      "at": [
+        40,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "对手打你时用 5 尺快步走开。",
+      "expect": "走开不吃借机攻击。",
+      "button": "来一个拿盾的对手"
+    },
+    {
+      "id": "D3",
+      "area": "ac_dummy",
+      "at": [
+        44,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 3,
+      "rules": "both",
+      "do": "被三个对手围住时快步离开再施法。",
+      "expect": "快步离开后施法不吃借机攻击。",
+      "button": "来三个拿盾的对手"
+    },
+    {
+      "id": "D4",
+      "area": "ac_dummy",
+      "at": [
+        48,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_GREAT"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "用击破武器打对手的巨剑。",
+      "expect": "打几次能打坏，讯息清楚。",
+      "button": "来一个拿巨剑的对手"
+    },
+    {
+      "id": "D5",
+      "area": "ac_dummy",
+      "at": [
+        36,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "打开“绊倒失败：丢武器”，绊摔对手。",
+      "expect": "失败时的讯息与开关一致。",
+      "button": "来一个拿盾的对手"
+    },
+    {
+      "id": "D6",
+      "area": "ac_dummy",
+      "at": [
+        15,
+        26
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "双头武器附魔后翻转，各打几下。",
+      "expect": "主手、副手各打出自己的属性。",
+      "button": ""
+    },
+    {
+      "id": "D8",
+      "area": "ac_dummy",
+      "at": [
+        52,
+        24
+      ],
+      "facing": 0,
+      "targets": [
+        "FO_D_SHIELD"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "在对手身边射箭。",
+      "expect": "引发借机攻击。",
+      "button": "来一个拿盾的对手"
+    },
+    {
+      "id": "D9",
+      "area": "ac_dummy",
+      "at": [
+        17,
+        26
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "武僧空手与拿剑各用一次震慑拳。",
+      "expect": "空手能用，拿剑没作用。",
+      "button": ""
+    },
+    {
+      "id": "D2-1",
+      "area": "ac_dummy",
+      "at": [
+        19,
+        26
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 6,
+      "rules": "both",
+      "do": "有猴爪，单手拿巨剑、副手拿盾打靶。",
+      "expect": "攻击 -2，没有 1.5 倍力量。",
+      "button": ""
+    },
+    {
+      "id": "D2-4",
+      "area": "ac_dummy",
+      "at": [
+        32,
+        24
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_AC10"
+      ],
+      "level": 3,
+      "rules": "both",
+      "do": "在靶子 30 米内用快速增益。",
+      "expect": "不能用，有提示。",
+      "button": ""
+    },
+    {
+      "id": "G6",
+      "area": "ac_dummy",
+      "at": [
+        48,
+        52
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_TINY",
+        "TG_D_SMALL",
+        "TG_D_MEDIUM",
+        "TG_D_LARGE",
+        "TG_D_HUGE"
+      ],
+      "level": 3,
+      "rules": "both",
+      "do": "抓住各体型的靶子，用绳技绑。",
+      "expect": "照体型差成功或失败，讯息清楚。",
+      "button": ""
+    },
+    {
+      "id": "G9",
+      "area": "ac_dummy",
+      "at": [
+        36,
+        52
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_D_SMALL",
+        "TG_D_MEDIUM",
+        "TG_D_LARGE"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "丢捕网。",
+      "expect": "丢中的被缠住，能挣脱。",
+      "button": ""
+    },
+    {
+      "id": "M1",
+      "area": "ac_move",
+      "at": [
+        30,
+        14
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_M_DUMMY"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "从这里一路跑向靶子，打一次冲锋；再离靶子不到 10 尺试一次。",
+      "expect": "10 尺以上才能冲锋，冲锋有加值，对方有一次不利的还击。",
+      "button": ""
+    },
+    {
+      "id": "M2",
+      "area": "ac_move",
+      "at": [
+        30,
+        34
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "想办法过水道：游过去、跳过去，或者用飞行、虹色羽翼。",
+      "expect": "PnP：没有游泳速度的要做游泳检定；经典：只有水生种族下得了水。能飞的直接越过。",
+      "button": ""
+    },
+    {
+      "id": "E1",
+      "area": "ac_terr",
+      "at": [
+        30,
+        38
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 1,
+      "rules": "both",
+      "do": "往北走过两片困难地形，再试中间的小路。",
+      "expect": "PnP：困难地形半速，极难地形四分之一速，小路上走得正常；经典什么都不会发生。",
+      "button": ""
+    },
+    {
+      "id": "E2",
+      "area": "ac_terr",
+      "at": [
+        30,
+        68
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "往北走过寒冷一到三级，再躲进寒冷三级旁边的遮蔽处。",
+      "expect": "PnP：强韧检定或非致命伤；遮蔽处里不受影响；经典什么都不会发生。",
+      "button": ""
+    },
+    {
+      "id": "E3",
+      "area": "ac_terr",
+      "at": [
+        30,
+        98
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "往北走过炎热一到三级，再躲进炎热三级旁边的遮蔽处。",
+      "expect": "PnP：强韧检定或非致命伤；金属甲更糟；遮蔽处里不受影响。",
+      "button": ""
+    },
+    {
+      "id": "E4",
+      "area": "ac_terr",
+      "at": [
+        30,
+        128
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "both",
+      "do": "走进沙暴，再躲进旁边的遮蔽处。",
+      "expect": "PnP：每轮非致命伤，时间久了会呛；遮蔽处里不受影响。",
+      "button": ""
+    },
+    {
+      "id": "L1",
+      "area": "ac_low",
+      "at": [
+        30,
+        14
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 5,
+      "rules": "both",
+      "do": "用有飞行的种族飞起来，在室内飞；再用蛛行爬天花板；绕过中间的深坑。",
+      "expect": "室内天花板低，飞行有高度限制，蛛行能爬到天花板。",
+      "button": ""
+    },
+    {
+      "id": "N1",
+      "area": "ac_dark",
+      "at": [
+        30,
+        6
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_N_60",
+        "TG_N_90",
+        "TG_N_120"
+      ],
+      "level": 1,
+      "rules": "both",
+      "do": "站在这里看 60、90、120 尺的靶子，再叫隐形对手。",
+      "expect": "有黑暗视觉的种族看得比普通人远；隐形对手要靠盲感或听觉。",
+      "button": ""
+    }
+  ],
+  "journal": [
+    {
+      "tag": "ow_tutor",
+      "name": "新手教学",
+      "entries": [
+        {
+          "id": 1,
+          "text": "往北走，每一站都有带路人。第一站要走到绿色光柱。"
+        },
+        {
+          "id": 10,
+          "text": "操作这一站过关了。再往北是两套规则。"
+        },
+        {
+          "id": 20,
+          "text": "规则这一站看完了。再往北是战斗，打木人一下。"
+        },
+        {
+          "id": 30,
+          "text": "战斗这一站过关了。再往北是施法，对靶子放一个法术，或看示范。"
+        },
+        {
+          "id": 40,
+          "text": "施法这一站过关了。再往北是技能。"
+        },
+        {
+          "id": 50,
+          "text": "技能这一站看完了。再往北是升级、休息与存档。"
+        },
+        {
+          "id": 60,
+          "text": "升级、休息与存档这一站看完了。再往北是种族与移动。"
+        },
+        {
+          "id": 70,
+          "text": "种族与移动这一站看完了。最北边的带路人会告诉你接下来去哪里。"
+        },
+        {
+          "id": 90,
+          "text": "教学结束。庭院的带路人可以让你重看任何一站。",
+          "end": true
+        }
+      ]
+    }
+  ]
 }
