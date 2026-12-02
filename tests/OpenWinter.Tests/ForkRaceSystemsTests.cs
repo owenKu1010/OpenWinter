@@ -219,6 +219,31 @@ public class ForkRaceSystemsTests
     }
 
     [DataFact]
+    public void TabletopRulesReadTheBooksBonusFeatTable()
+    {
+        // Request 270: PRC8's bonus feat table stays for classic play
+        var w = Make(classic: false,
+            ("classes", "Label Name BonusFeatsTable ForkPnpBonusFeats EpicLevel\r\n" +
+                        "0 Arms 1 cls_bfeat_old cls_bfeat_pnp -1\r\n" +
+                        "1 Same 1 cls_bfeat_old **** -1\r\n" +
+                        "2 Added 1 **** cls_bfeat_pnp -1\r\n"),
+            ("cls_bfeat_old", "Bonus\r\n0 1\r\n1 0\r\n2 0\r\n"),
+            ("cls_bfeat_pnp", "Bonus\r\n0 0\r\n1 0\r\n2 2\r\n"));
+        Assert.Equal(0, ProgressionRules.BonusFeatSlots(w, 0, 1));
+        Assert.Equal(2, ProgressionRules.BonusFeatSlots(w, 0, 3));
+        Assert.Equal(1, ProgressionRules.BonusFeatSlots(w, 1, 1));
+        Assert.Equal(2, ProgressionRules.BonusFeatSlots(w, 2, 3));
+        Assert.Equal("cls_bfeat_pnp", ForkPnpClassTables.TwoDAOverride(w, "classes", "BonusFeatsTable", 0));   // what Get2DAString answers
+        Assert.Null(ForkPnpClassTables.TwoDAOverride(w, "classes", "BonusFeatsTable", 1));
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(1, ProgressionRules.BonusFeatSlots(w, 0, 1));
+        Assert.Equal(0, ProgressionRules.BonusFeatSlots(w, 0, 3));
+        Assert.Equal(0, ProgressionRules.BonusFeatSlots(w, 2, 3));
+        Assert.Null(ForkPnpClassTables.TwoDAOverride(w, "classes", "BonusFeatsTable", 0));
+    }
+
+    [DataFact]
     public void TheMonsterTableFillsUnsetLocals()
     {
         // Request 200: blueprint row first, then appearance; a creature's own locals stay; Large+ takes the book's reach

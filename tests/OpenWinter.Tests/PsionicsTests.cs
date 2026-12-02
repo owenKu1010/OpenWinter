@@ -232,6 +232,28 @@ public class PsionicsTests
     }
 
     [DataFact]
+    public void AFeatCanAskForAManifesterLevel()
+    {
+        // Request 268: feat.2da ForkMinManifester (Psicrystal Affinity 1, Psicrystal Containment 3)
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork manifester feats");
+        Table(source, "feat", "  LABEL FEAT ForkMinManifester\n0 Affinity 1 1\n1 Containment 2 3\n2 Plain 3 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        bool Ok(int feat) => ProgressionRules.FeatPrerequisiteErrors(w, pc, feat, new HashSet<int>()).Count == 0;
+        Assert.True(Ok(0) && !Ok(1) && Ok(2));
+        Assert.EndsWith("requires manifester level 3.", ProgressionRules.FeatPrerequisiteErrors(w, pc, 1, new HashSet<int>())[0].Message);
+        Levels(pc, (Psion, 3));
+        Assert.True(Ok(1));
+        Levels(pc, (Psion, 2), (Prestige, 2));                   // a class that raises manifesting counts
+        Assert.True(Ok(1));
+        Levels(pc, (6, 5));                                      // no manifesting class at all
+        Assert.True(!Ok(0) && !Ok(1) && Ok(2));
+        Classic(w);                                              // the classic rules don't ask
+        Assert.True(Ok(0) && Ok(1));
+    }
+
+    [DataFact]
     public void FeatsRideOnAManifestation()
     {
         var (f, w, pc) = Setup(); using var _ = f;

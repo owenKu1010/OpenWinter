@@ -178,6 +178,7 @@ public static class LevelApplier
 
         int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
         ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
+        ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
         w.MarkChanged(c);
