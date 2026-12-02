@@ -249,6 +249,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (NaturalWeapons.Slots(_w, c, cw, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } slots) return slots;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main ?? fist;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
+        if (cw.Count > 0 && !slowed && !dirty && !oneThrow) NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).
         list.AddRange(Enumerable.Range(0, Math.Clamp(extra, 0, Math.Max(5, maxBonus)))

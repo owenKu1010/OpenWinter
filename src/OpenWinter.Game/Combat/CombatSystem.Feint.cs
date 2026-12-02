@@ -67,7 +67,8 @@ public sealed partial class CombatSystem
         if (FeintPenalty(target) is not { } penalty) { ForkManeuvers.Tell(_world, c, "The target can't be feinted."); return false; }
         bool ten = takeTen ?? c.Locals.Ints.GetValueOrDefault(FeintTakeTenLocal) == 1;
         int bluff = Math.Max(0, CreatureRules.SkillRank(_world, c, SkillIds.Bluff, SenseMotivePurpose));
-        int die = ten ? 10 : Dice.Roll(20), mine = die + bluff + penalty + c.Locals.Ints.GetValueOrDefault(FeintBonusLocal);
+        int die = ten ? 10 : Dice.Roll(20), mine = die + bluff + penalty + c.Locals.Ints.GetValueOrDefault(FeintBonusLocal)
+            + KensaiRules.DoubtPenalty(_world, c, target, SkillIds.Bluff);
         int theirDie = Dice.Roll(20), theirs = theirDie + SenseMotive(target);
         bool won = mine > theirs || (mine == theirs && bluff > SenseMotive(target));
         if (won) target.Locals.Objects[ForkClassRules.FeintByLocal] = c.Id;

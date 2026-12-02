@@ -127,7 +127,7 @@ public static class ChargenRequests
     public static object AssociateSheet(World w, JsonElement data)
     {
         string requested = Str(data, "table");
-        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" ? requested : "hen_familiar";
+        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" or Rules.ForkCompanionTables.Table ? requested : "hen_familiar";
         int id = Int(data, "id"), level = Math.Clamp(Int(data, "level"), 1, Rules.CreatureRules.MaxLevel);
         var t = w.Resources.TwoDA(table);
         string baseRef = id >= 0 && id < t.RowCount ? t.Get(id, "BASERESREF").ToLowerInvariant() : "";

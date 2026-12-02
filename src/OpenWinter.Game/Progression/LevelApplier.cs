@@ -128,7 +128,7 @@ public static class LevelApplier
         }
         if (plan.PickCompanion)
         {
-            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultAssociate(w, c, ch, cls, false);
+            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
             if (ch.CompanionName.Length > 0) c.CompanionName = ch.CompanionName;
             t.SetInt("CompanionType", c.CompanionType);
             t.SetString("CompanionName", c.CompanionName);
@@ -183,6 +183,7 @@ public static class LevelApplier
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
+        Rules.ForkCompanionTables.LevelGained(w, c);
         w.MarkChanged(c);
         return hd;
     }
@@ -196,6 +197,16 @@ public static class LevelApplier
             && FamiliarTables.Valid(w, pnp, a))
             return a;
         return FamiliarTables.Default(w, pnp);
+    }
+
+    /// <summary>The package's companion when this master may have it, else the first anyone may.</summary>
+    static int DefaultCompanion(World w, Creature c, LevelChoice ch, int cls)
+    {
+        var packages = w.Resources.TwoDA("packages");
+        int pkg = ch.Package >= 0 ? ch.Package : c.StartingPackage != 255 ? c.StartingPackage : -1;
+        return PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0
+            && Rules.ForkCompanionTables.Allowed(w, a, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion))
+            ? a : Rules.ForkCompanionTables.Default(w);
     }
 
     static void SetShort(GffStruct s, string label, int v)

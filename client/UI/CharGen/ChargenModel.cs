@@ -27,6 +27,8 @@ public sealed class ChargenModel
     public int AbilityMin = 8, AbilityMax = 18, PrimaryMin = 8;
     public int[] Cost = Array.Empty<int>();
     public bool CustomPortraits, Recommended, PnpFamiliarsDefault;
+    /// <summary>The 2da the companions come from (fork_companion under the PnP rules when the module has it).</summary>
+    public string CompanionTable = "hen_companion";
     public int Wings, Tails;
     readonly JsonDocument _doc;
 
@@ -85,6 +87,7 @@ public sealed class ChargenModel
         Fill("packages", m.Packages); Fill("domains", m.Domains); Fill("schools", m.Schools); Fill("familiars", m.Familiars);
         Fill("pnpFamiliars", m.PnpFamiliars);
         Fill("companions", m.Companions); Fill("phenotypes", m.Phenotypes); Fill("soundsets", m.SoundSets); Fill("masterfeats", m.MasterFeats);
+        if (S(root, "companionTable") is { Length: > 0 } companionTable) m.CompanionTable = companionTable;
         m.PnpFamiliarsDefault = root.TryGetProperty("pnpFamiliarsDefault", out var pfd) && pfd.ValueKind == JsonValueKind.True;
         foreach (var a in root.GetProperty("alignments").EnumerateArray())
             m.Alignments.Add((a.GetProperty("lawChaos").GetInt32(), a.GetProperty("goodEvil").GetInt32(), S(a, "name")));
@@ -227,6 +230,7 @@ public sealed class LevelPlanView
     public List<(string Code, string Message)> Errors = new();
     public int Class = -1, NewLevel, NewClassLevel, HitDie;
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    public int CompanionLevel;
     /// <summary>How many schools the chosen specialist must give up.</summary>
     public int BarredSchools;
     /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
@@ -335,6 +339,7 @@ public sealed class LevelPlanView
             PickFamiliar = p.GetProperty("pickFamiliar").GetBoolean(),
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };
+        if (p.TryGetProperty("companionLevel", out var companionLevel)) v.CompanionLevel = companionLevel.GetInt32();
         if (p.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Object)
         {
             v.LanguageSlots = tongues.GetProperty("slots").GetInt32();
