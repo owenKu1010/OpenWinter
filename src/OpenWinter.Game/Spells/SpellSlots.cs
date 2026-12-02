@@ -33,6 +33,8 @@ public sealed class SpellSlot
     public string? Script;
     /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
     public int Options, Overchannel;
+    /// <summary>A power: the wild surge forced on this manifestation (接口 240), its manifester levels.</summary>
+    public int Surge;
 }
 
 /// <summary>

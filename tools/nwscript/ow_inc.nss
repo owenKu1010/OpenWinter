@@ -3199,4 +3199,109 @@ int OW_GetGraftMissingSpell(object oMaker, int nGraft)
     NWNXPushInt(nGraft);
     NWNXCall("NWNX_OpenWinter", "GraftMissingSpell");
     return NWNXPopInt();
+// ---------------------------------------------------------------- forced wild surge (接口 240)
+// While OW_FORCED_SURGE is set on a creature, every power it manifests is a wild surge of that many levels (XPH):
+// the levels add to its manifester level, augmenting up to them is free, no overchannel, 5% a level of psychic
+// enervation. The power script reads OW_PSI_SURGE and OW_PSI_ENERVATED.
+
+// Puts a forced wild surge on oCreature (nSurge 0 clears it).
+void OW_SetForcedSurge(object oCreature, int nSurge)
+{
+    if (nSurge > 0) SetLocalInt(oCreature, "OW_FORCED_SURGE", nSurge);
+    else DeleteLocalInt(oCreature, "OW_FORCED_SURGE");
+}
+
+// Chaos rift's surge: 1 per 3 manifester levels (at least 1).
+int OW_ChaosRiftSurge(int nManifesterLevel)
+{
+    int n = nManifesterLevel / 3;
+    return n < 1 ? 1 : n;
+}
+
+// ---------------------------------------------------------------- walls a script makes (接口 241)
+// A wall is a placeable the engine gives a box of its own in the walkmesh: it blocks walking, flying, climbing and
+// sight, has its own hit points and can be broken, and goes away when its time runs out (saved with the game).
+
+// Turns oPlaceable into a straight wall, centred on it and lying along its facing (metres). nHitPoints 0 keeps its
+// own; fSeconds 0.0 stands until broken or destroyed. 1 done, 0 bad sizes, -1 not a placeable.
+int OW_MakeWall(object oPlaceable, float fLength, float fHeight, float fThickness, int nHitPoints, float fSeconds = 0.0)
+{
+    NWNXPushObject(oPlaceable);
+    NWNXPushFloat(fLength);
+    NWNXPushFloat(fHeight);
+    NWNXPushFloat(fThickness);
+    NWNXPushInt(nHitPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "MakeWall");
+    return NWNXPopInt();
+}
+
+// A straight wall of sResRef placeables centred on lCentre along its facing, one for each 10-foot square, each with
+// nHpPerSquare hit points. Returns how many pieces were made.
+int OW_CreateWall(string sResRef, location lCentre, float fLength, float fHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0)
+{
+    object oArea = GetAreaFromLocation(lCentre);
+    vector vCentre = GetPositionFromLocation(lCentre);
+    float fFacing = GetFacingFromLocation(lCentre);
+    int nPieces = FloatToInt(fLength / 3.048);
+    if (IntToFloat(nPieces) * 3.048 < fLength - 0.01) nPieces++;
+    if (nPieces < 1) nPieces = 1;
+    float fPiece = fLength / IntToFloat(nPieces);
+    vector vAlong = Vector(cos(fFacing), sin(fFacing), 0.0);
+    int i, nMade = 0;
+    for (i = 0; i < nPieces; i++)
+    {
+        float fAt = (IntToFloat(i) + 0.5) * fPiece - fLength / 2.0;
+        object oPiece = CreateObject(OBJECT_TYPE_PLACEABLE, sResRef, Location(oArea, vCentre + vAlong * fAt, fFacing));
+        if (OW_MakeWall(oPiece, fPiece, fHeight, fThickness, nHpPerSquare, fSeconds) == 1) nMade++;
+        else DestroyObject(oPiece);
+    }
+    return nMade;
+}
+
+// A ring of wall round lCentre (a sphere or hemisphere: on the ground the ring is what stands in the way), pieces of
+// at most 10 feet, each with nHpPerSquare hit points. Returns how many pieces were made.
+int OW_CreateWallRing(string sResRef, location lCentre, float fRadius, float fHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0)
+{
+    object oArea = GetAreaFromLocation(lCentre);
+    vector vCentre = GetPositionFromLocation(lCentre);
+    int nPieces = FloatToInt(2.0 * 3.14159 * fRadius / 3.048) + 1;
+    if (nPieces < 4) nPieces = 4;
+    float fStep = 360.0 / IntToFloat(nPieces);
+    float fChord = 2.0 * fRadius * sin(fStep / 2.0) + fThickness;
+    int i, nMade = 0;
+    for (i = 0; i < nPieces; i++)
+    {
+        float fAngle = IntToFloat(i) * fStep;
+        vector vAt = vCentre + Vector(cos(fAngle) * fRadius, sin(fAngle) * fRadius, 0.0);
+        object oPiece = CreateObject(OBJECT_TYPE_PLACEABLE, sResRef, Location(oArea, vAt, fAngle + 90.0));
+        if (OW_MakeWall(oPiece, fChord, fHeight, fThickness, nHpPerSquare, fSeconds) == 1) nMade++;
+        else DestroyObject(oPiece);
+    }
+    return nMade;
+}
+
+// ---------------------------------------------------------------- an ability each round (接口 242)
+// nUsesPerRound uses of nSpell for fSeconds, ready again at the start of every round, each a swift action (no casting
+// time, no power points). OW_EndTempSpellLike-style ending: NWNX OpenWinter EndTempSpellLike with sSource. 1 granted, 2 not.
+int OW_TempAbility(object oCreature, int nSpell, int nUsesPerRound, float fSeconds, int nCasterLevel = 0, string sSource = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nUsesPerRound);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sSource);
+    NWNXCall("NWNX_OpenWinter", "TempAbility");
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------- several summons at once (接口 246)
+// A summon that joins oMaster's others instead of sending them away (OW_SUMMON_KEEP is read when the effect is applied).
+// It lasts fSeconds and leaves like any summon. How many a master may have is the calling script's count.
+void OW_SummonExtra(object oMaster, string sResRef, location lWhere, float fSeconds, int nVfx = VFX_NONE)
+{
+    SetLocalInt(oMaster, "OW_SUMMON_KEEP", 1);
+    AssignCommand(oMaster, ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectSummonCreature(sResRef, nVfx), lWhere, fSeconds));
+    AssignCommand(oMaster, DeleteLocalInt(oMaster, "OW_SUMMON_KEEP"));
 }
