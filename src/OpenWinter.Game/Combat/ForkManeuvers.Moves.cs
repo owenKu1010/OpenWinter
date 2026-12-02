@@ -47,7 +47,7 @@ public sealed partial class CombatSystem
     bool ClearWay(Creature c, Creature t)
     {
         var ground = CreatureRules.GroundFor(_world, c);
-        float step = CreatureRules.LedgeStep(c, Movement.MaxStep);
+        float step = CreatureRules.LedgeStep(_world, c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
         if (ForkTerrain.Crosses(_world, c, t.Position)) return false;
         var near = new List<Creature>();
@@ -82,8 +82,10 @@ public sealed partial class CombatSystem
         SpendRound(c);
         BeginHostility(c, target);
         var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
-        a.Modifier += 2;
-        Resolve(a, 1f);
+        a.Modifier += 2 - ForkPsiClassRules.SidestepBonus(_world, a);
+        // A charge that misses one who sidesteps it lays the charger open.
+        if (!Resolve(a, 1f).Hit && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
+            && Threatens(target, c)) AttackOfOpportunity(target, c);
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>
@@ -113,25 +115,28 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool BullRush(Creature c, Creature target, bool charging)
     {
+        var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
-        bool provokes = !improved && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
-        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true) + (charging ? 2 : 0) + (improved ? 4 : 0);
+        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true) + (charging ? 2 : 0) + (improved ? 4 : 0) + (how?.Bonus ?? 0);
         int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true);
         var way = Heading(c, target);
         if (mine > theirs)
         {
-            int squares = Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)), pushed = 0;
+            // The one that stays where it is pushes 5 feet and no farther.
+            bool follows = how?.Follow != false;
+            int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
             for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
-                Movement.StepTo(_world, c, way * Square);
+                if (follows) Movement.StepTo(_world, c, way * Square);
             TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
             return pushed > 0;
         }
         TellBoth(c, target, $"Bull rush failed ({mine} vs. {theirs}).");
-        if (!Movement.StepTo(_world, c, -way * Square) && CanFall(c, target)) KnockProne(target, c);
+        if (how?.NoCounter != true && !Movement.StepTo(_world, c, -way * Square) && CanFall(c, target)) KnockProne(target, c);
         return false;
     }
 
@@ -146,8 +151,9 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool Overrun(Creature c, Creature target)
     {
+        var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedOverrun);
-        bool provokes = Threatens(target, c);
+        bool provokes = how?.NoAoo != true && Threatens(target, c);
         _overruns[c.Id] = _world.Time;
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
@@ -159,7 +165,7 @@ public sealed partial class CombatSystem
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        if (WinsOpposed(BodyCheck(c, false) + (improved ? 4 : 0), BodyCheck(target, true, overrun: true), out int mine, out int theirs))
+        if (WinsOpposed(BodyCheck(c, false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, true, overrun: true), out int mine, out int theirs))
         {
             if (CanFall(target, c)) KnockProne(c, target);
             TellBoth(c, target, $"Overrun: ridden down ({mine} vs. {theirs}).");
@@ -167,6 +173,7 @@ public sealed partial class CombatSystem
             return true;
         }
         TellBoth(c, target, $"Overrun failed ({mine} vs. {theirs}).");
+        if (how?.NoCounter == true) return false;
         bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _);
         bool back = Movement.StepTo(_world, c, -way * Square);
         if (down || !back && CanFall(c, target))

@@ -40,11 +40,14 @@ public static class DervishRules
     {
         int bonus = 0, level = Level(w, c, FeatArmor);
         if (level > 0 && Unburdened(w, c, shieldToo: true) && CreatureRules.MovementSpeedFactor(w, c) > 0) bonus = 1 + (level - 1) / 4;
-        // The game has no fighting defensively or total defence: Expertise and Parry stand for them.
-        if (Owns(w, c, FeatParry) && (c.ActionModes.Contains(CombatK.ModeParry) || c.ActionModes.Contains(CombatK.ModeExpertise)
-            || c.ActionModes.Contains(CombatK.ModeImprovedExpertise) || RulesToggles.PnpExpertise && RulesToggles.ExpertiseStep(c) > 0 || ForkManeuvers.Defending(w, c))) bonus += 4;
+        if (Owns(w, c, FeatParry) && Defensive(w, c)) bonus += 4;
         return bonus;
     }
+
+    /// <summary>Fighting defensively or total defence; the classic game has neither: Expertise and Parry stand for them.</summary>
+    public static bool Defensive(World w, Creature c) =>
+        c.ActionModes.Contains(CombatK.ModeParry) || c.ActionModes.Contains(CombatK.ModeExpertise)
+        || c.ActionModes.Contains(CombatK.ModeImprovedExpertise) || RulesToggles.PnpExpertise && RulesToggles.ExpertiseStep(c) > 0 || ForkManeuvers.Defending(w, c);
 
     /// <summary>The dance's bonus on attack and damage rolls with a slashing weapon: +1, and +1 more at each odd level.</summary>
     public static int DanceBonus(World w, AttackContext a, WeaponStats s) =>

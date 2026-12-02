@@ -17,6 +17,8 @@ public sealed class SpellPick
     /// <summary>The class that learns the picks, when it isn't the one levelling (a prestige class raising a manifester); -1 for the levelling class.</summary>
     public int LearnInto = -1;
     public int MaxLevel = -1;
+    /// <summary>The any-level picks are Advanced Learning (warmage, beguiler, dread necromancer), not a spellbook.</summary>
+    public bool AdvancedLearning;
     /// <summary>Learnable spells per level (not yet known, on the class list, not of an opposed school).</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
     /// <summary>Spells learnt automatically (a wizard's cantrips).</summary>
@@ -50,6 +52,13 @@ public sealed class LevelPlan
     public readonly List<(int Spell, int Level, bool Stance)> KnownManeuvers = new();
     /// <summary>这个职业这一级能不能换招式（军道 236 / 剑圣 235）。</summary>
     public bool CanSwapManeuvers;
+    /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
+    public bool CanSwapSpells;
+    public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
+    /// <summary>可被换掉的已知法术（法术 id、环）。</summary>
+    public readonly List<(int Spell, int Level)> SwappableSpells = new();
+    /// <summary>换进来的候选：每环还没学会的职业法术。</summary>
+    public readonly Dictionary<int, List<int>> SwapChoices = new();
     /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
     public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
@@ -98,11 +107,14 @@ public static partial class ProgressionRules
         cc.Level++;
         plan.NewClassLevel = cc.Level;
         plan.NewCharacterLevel = s.TotalLevel;
-        plan.HitDie = HitDie(w, cls);
+        plan.HitDie = HitDie(w, cls, cc.Level);
+        // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
+        bool empty = plan.HitDie == 0;
+        int dice = Rules.ForkMonsterClass.HitDice(w, s);
         bool firstClassLevel = cc.Level == 1;
 
         // Ability increase every fourth character level.
-        plan.AbilityIncrease = s.TotalLevel % 4 == 0;
+        plan.AbilityIncrease = !empty && dice % 4 == 0;
         if (plan.AbilityIncrease)
         {
             if (ch.Ability is >= 0 and <= 5) s.Abilities[ch.Ability]++;
@@ -119,6 +131,7 @@ public static partial class ProgressionRules
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
             if (!Valid(ch.Domain1) || !Valid(ch.Domain2)) plan.Errors.Add(new("domains", "Choose two domains."));
             else if (ch.Domain1 == ch.Domain2) plan.Errors.Add(new("domains", "Choose two different domains."));
+            else if (!ch.AnyDomains && Rules.ForkRaceDomain.Error(w, s, ch.Domain1, ch.Domain2) is { } wrong) plan.Errors.Add(new("domains", wrong));
             cc.Domain1 = ch.Domain1;
             cc.Domain2 = ch.Domain2;
         }
@@ -138,7 +151,7 @@ public static partial class ProgressionRules
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
-        PlanSpells(w, s, ch, plan, cc, player);
+        PlanSpells(w, c, s, ch, plan, cc, player);
 
         // Familiar and animal companion types come with the feats that summon them, and can be chosen again at every
         // level of a class that grants the feat (the original's level-up offers a wizard 2 the familiar again: menu
@@ -178,7 +191,7 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;
@@ -211,7 +224,7 @@ public static partial class ProgressionRules
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
         }
-        plan.GeneralFeatSlots = GeneralFeatSlots(w, s.Race, s.TotalLevel);
+        plan.GeneralFeatSlots = plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s));
         plan.BonusFeatSlots = BonusFeatSlots(w, cls, cc.Level);
 
         var feats = FeatTable(w);
@@ -295,12 +308,15 @@ public static partial class ProgressionRules
         }
     }
 
-    static void PlanSpells(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
+    static void PlanSpells(World w, Creature before, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
     {
         int cls = ch.Class;
         if (PlanPowers(w, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
+        // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
+        if (player && SpontaneousPlanner.Plan(w, before, s, ch, plan, cc)) return;
+        if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0) plan.Errors.Add(new("spell-swap", "No known spell can be exchanged at this level."));
         if (!CreatureRules.IsSpellCaster(w, cls)) { RejectSpells(w, ch, plan); return; }
         var pick = new SpellPick { Class = cls };
         if (HasKnownTable(w, cls))
@@ -434,6 +450,7 @@ public static partial class ProgressionRules
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
         };
         Array.Copy(c.Abilities, s.Abilities, 6);
+        if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };

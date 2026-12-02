@@ -65,6 +65,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if (item != null) info.CastItem = item.Id;
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
+        if (Combat.KensaiRules.Stores(_world, caster, info)) return;
         if (script.Length == 0 || _world.Scripts == null) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)

@@ -67,4 +67,31 @@ public static partial class OpenWinterPlugin
         if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
         n.Push(Rules.ForkTerrain.RemovePatch(area, id));
     }
+
+    /// <summary>
+    /// TerrainOf (push an object; pops the name of the kind of land where it is, as <see cref="Rules.Terrain"/> spells it:
+    /// "Forest", "Frozen"..., and "" for none, under classic rules, or for no object; an area answers for itself, leaving
+    /// its triggers out; request 124).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TerrainOf")]
+    static void TerrainOf(NwnxCall n)
+    {
+        var o = n.PopObject<GameObject>();
+        var area = o as Area ?? o?.Area;
+        n.Push(area == null ? "" : Name(Rules.ForkTerrain.Of(n.World, area, o is Area ? new System.Numerics.Vector3(float.MinValue) : o!.Position)));
+    }
+
+    /// <summary>TerrainAt (push the area, then x and y in metres; pops the name as TerrainOf does).</summary>
+    [NwnxFunc("OpenWinter", "TerrainAt")]
+    static void TerrainAt(NwnxCall n)
+    {
+        float y = n.PopFloat(), x = n.PopFloat();
+        n.Push(n.PopObject<Area>() is { } area ? Name(Rules.ForkTerrain.Of(n.World, area, new System.Numerics.Vector3(x, y, 0))) : "");
+    }
+
+    static string Name(Rules.Terrain t) => t == Rules.Terrain.None ? "" : t.ToString();
+
+    /// <summary>CeilingHeight (push an area; pops how far over the floor its ceiling is, in metres; request 58).</summary>
+    [NwnxFunc("OpenWinter", "CeilingHeight")]
+    static void CeilingHeight(NwnxCall n) => n.Push(Rules.CreatureRules.CeilingMetres(n.World, n.PopObject<Area>()));
 }

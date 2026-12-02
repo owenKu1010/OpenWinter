@@ -69,6 +69,7 @@ public sealed class SocietyService : IWorldSystem
         if (actor.Type == ObjectType.AreaOfEffect) actor = world.Get(AreaOfEffectCreator(actor));
         if (actor is not Creature a || IsDead(a)) return;
         v.Society.LastHostileActor = a.Id;
+        Rules.ForkRacePact.Harmed(world, a, v);
     }
 
     /// <summary>Chairs: ActionSit should call this when a creature sits down (and with null when it stands up).</summary>

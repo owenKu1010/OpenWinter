@@ -14,7 +14,7 @@ namespace OpenWinter.Game.Combat;
 public static class ForkManeuvers
 {
     public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm, BullRush, Overrun, Charge, ChargeBullRush, ImprovedBullRush, ImprovedOverrun, ShieldBash, ImprovedShieldBash,
-        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto }
+        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto, Feint, ImprovedFeint }
 
     /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
     public const string PrcVariable = "OW_PRC_MANEUVERS";
@@ -40,7 +40,7 @@ public static class ForkManeuvers
         or Kind.Grapple || GrappleOptionOf(kind) != null;
 
     /// <summary>Feats that only better a maneuver.</summary>
-    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple;
+    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple or Kind.ImprovedFeint;
 
     /// <summary>What a choice of the grapple menus has a grappling creature do.</summary>
     public static GrappleOption? GrappleOptionOf(Kind kind) => kind switch
@@ -123,6 +123,7 @@ public static class ForkManeuvers
             return true;
         }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
+        if (kind == Kind.Feint) action.Cost = w.System<CombatSystem>().FeintCost(c);
         if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, action);
         else c.Actions.Insert(0, action);
         return true;
@@ -188,7 +189,9 @@ public sealed class ForkManeuverAction : GameAction
     bool _started;
 
     public override int ActionType => Maneuver == ForkManeuvers.Kind.TotalDefense ? 36 : 3; // ACTION_WAIT, ACTION_ATTACKOBJECT
-    public override int TurnCost => TurnEconomy.Standard;
+    /// <summary>What it costs (TurnEconomy): a feint's cost depends on the feinter (<see cref="CombatSystem.FeintCost"/>).</summary>
+    public int Cost = TurnEconomy.Standard;
+    public override int TurnCost => Cost;
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
@@ -217,8 +220,9 @@ public sealed class ForkManeuverAction : GameAction
         }
         if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
         if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
-        if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
-        combat.AidAnother(c, target!);
+        if (Maneuver == ForkManeuvers.Kind.Feint) combat.Feint(c, target!);
+        else if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
+        else combat.AidAnother(c, target!);
         // A player's character goes on fighting afterwards; anyone else's attack is still queued behind this.
         if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !foe.IsDead) c.Actions.Add(new AttackAction { Target = foe.Id });
         return ActionStatus.Done;

@@ -513,6 +513,7 @@ public sealed partial class CastSpellAction : GameAction
         }
         _sinceConjure = 0;
         _hits = null;
+        if (owner is Creature runner && !IsItem) ForkRun.Stop(world, runner);          // a run ends with a cast
 
         if (!Fake && !IsItem)
         {

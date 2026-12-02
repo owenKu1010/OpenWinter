@@ -280,6 +280,7 @@ public sealed partial class World
         {
             area.CreatureGrid.Update(c);
             NoteAILevel(c, EffectiveAILevel(c));
+            if (old == null) Rules.ForkBurrow.FromTable(this, c);
         }
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
@@ -449,6 +450,8 @@ public sealed partial class World
         var removedFrom = o.Area;
         RemoveFromArea(o, exitEvent: false);
         o.IsDestroyed = true;
+        // A placeable's footprint goes with it.
+        if (o is Placeable && removedFrom is { Destroying: false }) WorldObjects.WalkmeshBuilder.Refresh(this, o, removedFrom);
         if (o is AreaOfEffect aoe) System<Rules.EffectSystem>().AreaObjectDestroyed(aoe, removedFrom);
         if (_byTag.TryGetValue(o.Tag, out var list)) list.Remove(o);
         ObjectRemoved?.Invoke(o);

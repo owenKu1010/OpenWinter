@@ -64,7 +64,7 @@ public sealed partial class InventorySystem
                 // A double weapon whose ends differ shows both, for the viewer's size; another weapon its dice for that size.
                 if (_world.System<CombatSystem>().Rules is CreatureCombatRules rules)
                 {
-                    int size = viewer?.Size ?? 3;
+                    int size = viewer?.WieldSize ?? 3;
                     var stats = rules.Stats(item);
                     if (ForkWeaponEnds.Both(_world, stats, size) is var (first, other))
                     {
