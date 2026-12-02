@@ -142,7 +142,7 @@ public static class HitPoints
         bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
-        if (Indestructible(target)) return 0;
+        if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -199,7 +199,7 @@ public static class HitPoints
         if (target is Creature { IsPC: true } trader) world.System<Requests.BarterService>().Interrupt(trader);
         // A master hurt while its player controls the familiar takes control back first, so the player
         // character rules (dying, OnPlayerDying/Death, no corpse decay) apply to it.
-        if (target is Creature { FamiliarController: not null } possessedMaster)
+        if (target is Creature { FamiliarController: { PartyControl: false } } possessedMaster)
             world.System<Players.FamiliarPossession>().ReleaseControl(possessedMaster);
 
         // Temporary hit points go first, oldest effect first.
@@ -397,6 +397,8 @@ public static class HitPoints
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
             c.Actions.Clear();
+            // A dead player is nobody's attack target: what killed her doesn't follow her to the respawn point.
+            if (c.IsPC) world.System<CombatSystem>().StopAttacksOn(c);
             // Death strips effects except unyielding ones (state-changing effects go regardless).
             var k = EffectConstants.Of(world);
             // Native retains standalone beams on corpses. A linked removable buff
@@ -416,7 +418,10 @@ public static class HitPoints
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned
                     && world.Get<Creature>(c.Master) is { } master)
+                {
+                    ForkCompanionLoss.Mark(world, master, c);
                     AssociateService.Remove(world, master, c);
+                }
                 if (c.IsPC)
                     world.RunEvent(world.Module, "Mod_OnPlrDeath", new EventContext().Set("PlayerDied", c.Id).Set("Killer", killer));
             });
@@ -424,7 +429,9 @@ public static class HitPoints
             // the killing blow's own log lines and after OnDeath (killxp3: GetXP in the victim's OnDeath still reads the
             // old value).
             world.System<KillRewards>().Died(c, killer);
+            Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Died?.Invoke(c, killer);
+            ForkFinalUtterance.Begin(world, c);
             return;
         }
         // A door breaks open and stays a doorway (docs/INTER_AREA_MOVEMENT.md, "Killed doors").
@@ -453,7 +460,7 @@ public static class HitPoints
         // A raised player can act again (dying: GetCommandable reads 1 after EffectResurrection), and its death panel
         // closes (dying: no panel after the raise).
         if (c.IsPC) c.Commandable = true;
-        if (c.Player != null) c.Player.DeathPanelRespawn = false;
+        Players.DeathPanel.Close(c);
         world.MarkChanged(c);
     }
 }

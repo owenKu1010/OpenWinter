@@ -271,6 +271,7 @@ public sealed class UseFeatAction : GameAction
     /// </summary>
     public static void Order(World world, Creature self, int feat, int subFeat, uint target, Location location)
     {
+        if (subFeat > 0 && CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkManeuvers.Use(world, self, feat, target, subFeat)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
         if (world.Get(target) != null && IsMeleeFeat(world, feat) && CreatureRules.HasFeat(world, self, feat)
             && Combat.AttackAction.Retarget(world, self, target))
@@ -317,7 +318,7 @@ public sealed class UseFeatAction : GameAction
             var why = SubFeat <= 0 ? "Pick the spell from the feat's list." : Combat.ForkCompanion.KnackRefusal(world, c, spell);
             if (why != null)
             {
-                if (c.IsPC) world.Output?.SendMessage(c, why);
+                if (c.HasPlayer) world.Output?.SendMessage(c, why);
                 return ActionStatus.Failed;
             }
             Combat.ForkCompanion.KnackChosen(c, spell);

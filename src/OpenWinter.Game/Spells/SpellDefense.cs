@@ -129,7 +129,7 @@ public static class SpellDefense
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc ? CreatureRules.SpellResistance(w, tc) : 0;
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
-        int bonus = casterLevel + (by is Creature cc ? Penetration(w, cc) : 0);
+        int bonus = casterLevel + (by is Creature cc ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) : 0);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
@@ -168,7 +168,7 @@ public static class SpellDefense
     public static void Feedback(World w, GameObject target, GameObject? other, string text)
     {
         if (w.Output == null) return;
-        if (target is Creature { IsPC: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SpellResistance);
-        if (other is Creature { IsPC: true } opc && opc != target) w.Output.SendFeedback(opc, text, FeedbackKind.SpellResistance);
+        if (target is Creature { HasPlayer: true } pc) w.Output.SendFeedback(pc, text, FeedbackKind.SpellResistance);
+        if (other is Creature { HasPlayer: true } opc && opc != target) w.Output.SendFeedback(opc, text, FeedbackKind.SpellResistance);
     }
 }

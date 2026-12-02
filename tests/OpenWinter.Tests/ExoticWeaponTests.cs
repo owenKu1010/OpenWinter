@@ -209,6 +209,82 @@ public class ExoticWeaponTests
         Assert.True(ForkClassRules.DropsWeaponToAvoidFall(pc));
     }
 
+    /// <summary>fork_weaponends: the two-bladed sword here is a hooked hammer, 1d8 bludgeoning x3 and 1d6 piercing x4 (small 1d6, 1d4).</summary>
+    static void Ends(World w)
+    {
+        var source = new MemorySource("fork weaponends");
+        source.Set(ResKey.Of("fork_weaponends", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n",
+            "2DA V2.0", "", "   BaseItem Size End NumDice Die CritMult Type",
+            "0 12 2 0 1 6 3 2", "1 12 2 1 1 4 4 1", "2 12 3 0 1 8 3 2", "3 12 3 1 1 6 4 1", "")));
+        w.Resources.AddFirst(source);
+    }
+
+    sealed class High : IDice { public int Roll(int sides) => sides; }
+
+    [DataTheory]
+    [InlineData(1, 6, 4)]
+    [InlineData(2, 6, 4)]
+    [InlineData(3, 8, 6)]
+    [InlineData(4, 8, 6)]
+    public void EachEndOfADoubleWeaponHasItsOwnDiceMultiplierAndTypeBySize(int size, int hammer, int hook)
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        Ends(w);
+        pc.Size = size;
+        var weapon = Weapon(w, TwoBladed);
+        weapon.Properties.Clear();
+        pc.Equipment[EquipSlot.RightHand] = weapon;
+        var main = Ctx(w, pc, weapon, false);
+        var off = Ctx(w, pc, weapon, true);
+        Assert.Equal((1, hammer), rules.WeaponDiceOf(main, ForkWeaponEnds.Of(main, rules.Stats(weapon))));
+        Assert.Equal((1, hook), rules.WeaponDiceOf(off, ForkWeaponEnds.Of(off, rules.Stats(weapon))));
+        Assert.Equal(3, rules.Critical(main).Multiplier);
+        Assert.Equal(4, rules.Critical(off).Multiplier);
+        Assert.Contains(CombatK.DamageBludgeoning, rules.Damage(main, false).ByType.Keys);
+        Assert.DoesNotContain(CombatK.DamageSlashing, rules.Damage(main, false).ByType.Keys);
+        Assert.Equal(new[] { CombatK.DamagePiercing }, rules.Damage(off, false).ByType.Keys.Where(k => (k & CombatK.PhysicalDamage) != 0));
+        pc.Abilities[NwRules.AbilityStr] = 10;
+        AttackContext High(bool offHand) => new() { World = w, Attacker = pc, Target = pc, Dice = new High(), Weapon = weapon, OffHand = offHand };
+        Assert.Equal(hammer - hook, rules.Damage(High(false), false).ByType[CombatK.DamageBludgeoning] - rules.Damage(High(true), false).ByType[CombatK.DamagePiercing]);
+        // An extra attack strikes with the end chosen (OW_END).
+        pc.Locals.Ints[ForkClassRules.EndLocal] = 1;
+        Assert.Equal(3, rules.Critical(main).Multiplier);
+        main.ExtraAttack = true;
+        Assert.Equal(4, rules.Critical(main).Multiplier);
+    }
+
+    [DataFact]
+    public void ADoubleWeaponsEndsAreAlikeWithoutTheTable()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var plain = rules.Stats(Weapon(w, TwoBladed));
+        Assert.Same(plain, ForkWeaponEnds.Of(w, plain, 3, true));
+        Assert.Null(ForkWeaponEnds.Both(w, plain, 3));
+    }
+
+    [DataFact]
+    public void EndsAreAlikeUnderClassicRulesAndOtherWeaponsNeverChange()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var weapon = Weapon(w, TwoBladed);
+        var sword = Weapon(w, Longsword);
+        var plain = rules.Stats(weapon);
+        Ends(w);
+        Assert.NotSame(plain, ForkWeaponEnds.Of(w, plain, 3, true));
+        Assert.Same(plain, rules.Stats(weapon));                                            // the shared record is untouched
+        Assert.Equal(plain.CritThreat, ForkWeaponEnds.Of(w, plain, 3, true).CritThreat);
+        foreach (var s in new[] { rules.Stats(sword), rules.Stats((Item?)null) })
+            Assert.Same(s, ForkWeaponEnds.Of(w, s, 3, true));                               // not double, unarmed
+        Assert.Null(ForkWeaponEnds.Both(w, rules.Stats(sword), 3));
+        Assert.Equal((8, 6), ForkWeaponEnds.Both(w, plain, 3) is var (a, b) ? (a.Die, b.Die) : default);
+        var info = System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc));
+        Assert.Contains("1d8 / 1d6", info);
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Same(plain, ForkWeaponEnds.Of(w, plain, 3, true));
+        Assert.Equal(plain.CritMult, rules.Critical(Ctx(w, pc, weapon, true)).Multiplier);
+        Assert.DoesNotContain("1d8 / 1d6", System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc)));
+    }
+
     [DataFact]
     public void ADoubleWeaponsEndsAreEnchantedSeparately()
     {
@@ -279,5 +355,180 @@ public class ExoticWeaponTests
         var saved = Gff.Read(Gff.Write(OpenWinter.Game.Persistence.ObjectSerializer.ItemGff(w, sword, 0), "UTI "));
         var loaded = w.Items.FromTemplate(saved);
         Assert.Contains(loaded.Properties, p => p.Tag == ForkClassRules.OtherEndTag);
+    }
+
+    const int LightCrossbow = 7;
+
+    /// <summary>The light crossbow here is a hand crossbow: 1d4 for a medium wielder, dice by size, a 30 ft range increment.</summary>
+    static void HandCrossbow(World w)
+    {
+        var source = new MemorySource("fork hand crossbow");
+        source.Set(ResKey.Of("fork_weaponends", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\n",
+            "2DA V2.0", "", "   BaseItem Size End NumDice Die CritMult Type",
+            "0 7 1 0 1 2 2 1", "1 7 2 0 1 3 2 1", "2 7 3 0 1 4 2 1", "3 7 4 0 1 6 2 1", "4 7 5 0 1 8 2 1", "")));
+        source.Set(ResKey.Of("fork_weaponrange", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n   BaseItem Feet Increments OneHand SizeWeight\n0 7 30 10 1 1\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();    // a table looked for before it was there is remembered as missing
+    }
+
+    static void Classic(World w, bool on) => w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = on ? 1 : 0;
+
+    [DataTheory]
+    [InlineData(1, 2)]
+    [InlineData(2, 3)]
+    [InlineData(3, 4)]
+    [InlineData(4, 6)]
+    [InlineData(5, 8)]
+    public void AWeaponThatIsNotDoubleHasDiceBySizeFromTheTable(int size, int die)
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        HandCrossbow(w);
+        pc.Size = size;
+        var weapon = Weapon(w, LightCrossbow);
+        weapon.Properties.Clear();
+        foreach (bool off in new[] { false, true })
+        {
+            var a = Ctx(w, pc, weapon, off);
+            a.Ranged = true;
+            Assert.Equal((1, die), rules.WeaponDiceOf(a, ForkWeaponEnds.Of(a, rules.Stats(weapon))));
+            Assert.Equal(2, rules.Critical(a).Multiplier);
+        }
+        Assert.Null(ForkWeaponEnds.Both(w, rules.Stats(weapon), size));
+        Assert.Contains($"1d{die}", System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc)));
+        Classic(w, true);
+        var plain = rules.Stats(weapon);
+        Assert.Same(plain, ForkWeaponEnds.Of(w, plain, size, false));
+        Assert.Contains("1d8", System.Text.Json.JsonSerializer.Serialize(w.Inventory.ItemInfo(weapon, pc)));
+    }
+
+    [DataTheory]
+    [InlineData(0f, 0)]
+    [InlineData(9f, 0)]
+    [InlineData(9.15f, -2)]
+    [InlineData(18.2f, -2)]
+    [InlineData(18.3f, -4)]
+    [InlineData(39f, -8)]
+    public void EachFullRangeIncrementIsMinusTwoUnderTabletopRulesOnly(float distance, int expected)
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var weapon = Weapon(w, LightCrossbow);
+        AttackContext Shot(Item? item, bool ranged = true)
+        {
+            var a = Ctx(w, pc, item, false);
+            (a.Ranged, a.Distance) = (ranged, distance);
+            return a;
+        }
+        int before = rules.AttackBonus(Shot(weapon));
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(weapon)));               // no table
+        HandCrossbow(w);
+        Assert.Equal(expected, rules.AttackBonus(Shot(weapon)) - before);
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(Weapon(w, Shuriken))));   // not named
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(weapon, ranged: false)));
+        Assert.Equal(0, ForkWeaponRange.AttackModifier(w, Shot(null)));
+        Classic(w, true);
+        Assert.Equal(before, rules.AttackBonus(Shot(weapon)));
+    }
+
+    const int Dagger = 22, SmallShield = 14, ImprovedTwoWeapon = CombatK.FeatImprovedTwoWeaponFighting;
+
+    [DataFact]
+    public void AHandCrossbowLeavesTheOtherHandFreeUnderBothRules()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var right = Weapon(w, LightCrossbow);
+        Assert.True(w.Inventory.Rules.IsTwoHanded(LightCrossbow, pc));                          // no table
+        HandCrossbow(w);
+        foreach (bool classic in new[] { false, true })
+        {
+            Classic(w, classic);
+            Assert.False(w.Inventory.Rules.IsTwoHanded(LightCrossbow, pc));
+            Assert.True(w.Inventory.Rules.IsTwoHanded(6, pc));                                  // heavy crossbow, not named
+            Assert.Equal(ForkSunder.Grip.Light, ForkWeapons.GripOf(w, pc, right));
+            pc.Equipment.Clear();
+            pc.Equipment[EquipSlot.RightHand] = right;
+            Assert.Equal((right, (Item?)null), (rules.Weapons(pc).Main, rules.Weapons(pc).Off));
+            var left = Weapon(w, LightCrossbow);
+            pc.Equipment[EquipSlot.LeftHand] = left;
+            Assert.Equal((right, left), (rules.Weapons(pc).Main, rules.Weapons(pc).Off));
+            pc.Equipment[EquipSlot.RightHand] = Weapon(w, Longsword);
+            Assert.Same(left, rules.Weapons(pc).Off);
+            pc.Equipment.Remove(EquipSlot.RightHand);
+            Assert.Same(left, rules.Weapons(pc).Main);
+            pc.Equipment[EquipSlot.RightHand] = right;
+            pc.Equipment[EquipSlot.LeftHand] = Weapon(w, Dagger);
+            Assert.Equal(Dagger, rules.Weapons(pc).Off!.BaseItem);
+            pc.Equipment[EquipSlot.LeftHand] = Weapon(w, 6);
+            Assert.Null(rules.Weapons(pc).Off);
+        }
+    }
+
+    [DataFact]
+    public void TwoHandCrossbowsAreTwoLightWeaponsShotOnceEachWithoutRapidReload()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        HandCrossbow(w);
+        foreach (int feat in new[] { CombatK.FeatTwoWeaponFighting, CombatK.FeatAmbidexterity, ImprovedTwoWeapon, CombatK.FeatRapidReload }) pc.Feats.Remove(feat);
+        pc.Equipment.Clear();
+        int Mod(bool off, bool ranged = true)
+        {
+            var a = Ctx(w, pc, pc.Equipment[off ? EquipSlot.LeftHand : EquipSlot.RightHand], off);
+            a.Ranged = ranged;
+            return rules.TwoWeaponModifier(a);
+        }
+        pc.Equipment[EquipSlot.RightHand] = Weapon(w, LightCrossbow);
+        Assert.Equal(0, Mod(false));                                        // one hand, no penalty
+        pc.Equipment[EquipSlot.LeftHand] = Weapon(w, SmallShield);
+        Assert.Equal(0, Mod(false));
+        pc.Equipment[EquipSlot.LeftHand] = Weapon(w, LightCrossbow);
+        foreach (int size in new[] { 3, 2 })
+        {
+            pc.Size = size;
+            Assert.Equal((-4, -8), (Mod(false), Mod(true)));                // light off hand
+        }
+        pc.Size = 3;
+        pc.Feats.Add(ImprovedTwoWeapon);
+        Assert.Equal(1, rules.PlanRound(pc).Count(p => p.OffHand));
+        pc.Feats.Add(CombatK.FeatRapidReload);
+        Assert.Equal(2, rules.PlanRound(pc).Count(p => p.OffHand));
+        pc.Equipment[EquipSlot.RightHand] = Weapon(w, Longsword);           // blade and crossbow
+        Assert.Equal((-4, -8), (Mod(false, false), Mod(true)));
+        var bow = Ctx(w, pc, Weapon(w, 8), false);
+        bow.Ranged = true;
+        Assert.Equal(0, rules.TwoWeaponModifier(bow));
+    }
+
+    [DataFact]
+    public void AHandCrossbowReachesTenIncrementsAndWeighsByItsOwnersSizeUnderTabletopRules()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        var weapon = Weapon(w, LightCrossbow);
+        var combat = w.System<CombatSystem>();
+        pc.Equipment.Clear();
+        pc.Equipment[EquipSlot.RightHand] = weapon;
+        weapon.Possessor = pc.Id;
+        int plain = w.Inventory.Rules.WeightTenths(weapon);
+        HandCrossbow(w);
+        Assert.Equal(91.44f, combat.MaxAttackRange(pc, pc), 2);
+        foreach (var (size, tenths) in new[] { (2, plain / 2), (3, plain), (4, plain * 2) })
+        {
+            pc.Size = size;
+            Assert.Equal(tenths, w.Inventory.Rules.WeightTenths(weapon));
+        }
+        Classic(w, true);
+        Assert.Equal(plain, w.Inventory.Rules.WeightTenths(weapon));
+        Assert.Equal(40f, combat.MaxAttackRange(pc, pc), 2);
+    }
+
+    [DataFact]
+    public void AHandCrossbowBesideSomethingIsHeldOutInOneHand()
+    {
+        var (f, pc, w, _) = Setup(); using var _f = f;
+        HandCrossbow(w);
+        var items = w.Resources.TwoDA("baseitems");
+        WeaponStances.Stance At(int left) => WeaponStances.For(items, 3, LightCrossbow, left, oneHandShooter: row => ForkWeaponRange.OneHanded(w, row));
+        Assert.Equal(("xbowrdy", "xbowshot"), (At(-1).Ready, At(-1).Shot));
+        Assert.Equal(("2wreadyr", "2wstab"), (At(LightCrossbow).Ready, At(LightCrossbow).Shot));
+        Assert.Equal(("1hreadyr", "1hstab"), (At(SmallShield).Ready, At(SmallShield).Shot));
+        Assert.Equal("xbowrdy", WeaponStances.For(items, 3, LightCrossbow, SmallShield).Ready);
     }
 }

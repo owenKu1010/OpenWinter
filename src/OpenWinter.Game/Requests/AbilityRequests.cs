@@ -126,10 +126,8 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
-        Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
-        Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
     }
 
     /// <summary>设定寓守于攻挡位：{step}（0 = 关闭，上限 5）。</summary>
@@ -166,12 +164,16 @@ public static class AbilityRequests
     }
 
     /// <summary>Use a feat: {feat, sub (sub-radial spell or called-shot part), target (object id) or pos [x,y,z]}. Mode feats toggle their mode.</summary>
+    public const string UiArgLocal = "OW_UI_ARG";
+
     [ClientRequest("use-feat")]
     static void UseFeat(Request r)
     {
         var w = r.World;
         var pc = r.Player;
         int feat = r.Int("feat", -1);
+        // A number chosen in a panel goes to the feat's script (request 50): it reads the local and clears it.
+        if (r.Element("arg") != null && CreatureRules.OwnsFeat(w, pc, feat)) { pc.Locals.Ints[UiArgLocal] = r.Int("arg"); pc.Locals.Touch(UiArgLocal); }
         // What a grappler does each round is chosen at once: the grapple has it paralysed.
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
@@ -225,6 +227,7 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (sub != 0 && Combat.ForkManeuvers.Use(w, pc, feat, target, sub)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
         if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
@@ -388,7 +391,7 @@ public static class AbilityRequests
         if (on && !Qualifies(w, c, def)) return false;
         if (on == c.ActionModes.Contains(mode)) return true;
         // NWNX_ON_COMBAT_MODE_ON / _OFF for a player's own toggle; scripted modes raise neither (nwnx_events_creature).
-        if (c.IsPC && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
+        if (c.HasPlayer && Nwnx.NwnxEvent.Begin(w, on ? "NWNX_ON_COMBAT_MODE_ON" : "NWNX_ON_COMBAT_MODE_OFF", c) is { } ev
             && ev.Add("COMBAT_MODE_ID", NwnxCombatMode(mode)).Fire()) return false;
         ApplyCombatMode(w, c, mode, on);
         return true;
@@ -524,7 +527,8 @@ public static class AbilityRequests
     static List<object> Feats(World w, Creature c)
     {
         var feats = w.Resources.TwoDA("feat");
-        var owned = CreatureRules.AllFeats(w, c).ToHashSet();
+        // The quickbar's maneuvers are feats to the client: those the books stand for are listed with them.
+        var owned = CreatureRules.AllFeats(w, c).Concat(ManeuverFeats.All(w, c)).ToHashSet();
         // A successor (Barbarian Rage 2..7, Bard Song 2..20) is shown as its first feat, which counts its uses.
         var successors = owned.Select(f => feats.GetInt(f, "SUCCESSOR", -1)).Where(f => f >= 0).ToHashSet();
         var list = new List<object>();
@@ -700,6 +704,10 @@ public static class AbilityRequests
             associate = cr != null && cr != pc && cr.Master != GameObject.InvalidId && AssociateService.CommandableBy(w, pc, cr),
             // ASSOCIATE_TYPE_* of the player's own associate: its radial's NW ring differs by type (docs/ASSOCIATE_COMMANDS.md).
             associateType = cr != null && cr != pc && cr.Master != GameObject.InvalidId && AssociateService.CommandableBy(w, pc, cr) ? cr.AssociateType : AssociateService.None,
+            // The player's own henchman: whether its levels are the player's to choose, whether they are, and whether one is due.
+            henchChoice = Progression.HenchmanChoice.Facts(w, pc, cr).Choice,
+            henchManual = Progression.HenchmanChoice.Facts(w, pc, cr).Manual,
+            henchLevel = Progression.HenchmanChoice.Facts(w, pc, cr).Level,
             // Another player: the party ring's entries (docs/PARTY.md).
             party = cr is { IsPC: true } other && other != pc ? PartyService.Of(w).Facts(pc, other) : null,
             plot = o.Plot,
@@ -902,7 +910,7 @@ public sealed class AbilitiesFeed : IWorldSystem
         if (_world.Output == null) return;
         foreach (var id in _sent.Keys.ToList())
         {
-            if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

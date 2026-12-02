@@ -75,8 +75,9 @@ public static class ItemUi
     }
 
     /// <summary>A gold amount with the coin glyph.</summary>
-    public static HBoxContainer Price(int amount, Color? color = null, int size = Palette.FontSmall + 1, string? prefix = null)
+    public static HBoxContainer Price(int amount, Color? color = null, int size = 0, string? prefix = null)
     {
+        if (size <= 0) size = Palette.FontSmall + 1;
         var row = Ui.HBox(4);
         row.MouseFilter = Control.MouseFilterEnum.Ignore;
         if (prefix != null) row.AddChild(Ui.Text(prefix, Ui.TextStyle.Small));

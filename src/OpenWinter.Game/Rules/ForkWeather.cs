@@ -333,7 +333,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
 
     void Tell(Creature c, string text)
     {
-        if (c.IsPC) _world.Output?.SendMessage(c, text);
+        if (c.HasPlayer) _world.Output?.SendMessage(c, text);
     }
 
     static int Hurt(Creature c, string local) => c.Locals.Ints.GetValueOrDefault(local);

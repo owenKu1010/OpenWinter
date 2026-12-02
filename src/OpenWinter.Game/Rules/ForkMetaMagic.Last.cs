@@ -55,7 +55,7 @@ public static partial class ForkMetaMagic
         o != caster && !o.IsDead && System.Numerics.Vector3.Distance(o.Position, caster.Position) <= AdjacentMetres
         && CreatureRules.HasFeat(w, o, FeatCooperative, ignoreUses: true)
         && (o.Actions.FirstOrDefault() is Spells.CastSpellAction casting && casting.Spell == spell
-            || o.LastSpell is { } last && last.SpellId == spell && w.GameTime - last.CastAt <= SameRoundSeconds)) ?? 0;
+            || o.LastSpell is { } last && last.SpellId == spell && w.ActionClock(o) - last.CastAt <= SameRoundSeconds)) ?? 0;
 
     public const string SanctumArea = "OW_SANCTUM_AREA", SanctumX = "OW_SANCTUM_X", SanctumY = "OW_SANCTUM_Y", SanctumDay = "OW_SANCTUM_DAY";
     const int SanctumDaysToSettle = 3;

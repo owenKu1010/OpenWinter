@@ -181,7 +181,7 @@ public sealed class InterAreaMoveAction : GameAction
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        _lastWorldTime = world.GameTime;
+        _lastWorldTime = world.ActionGameTime;
         if (owner is not Creature c) return ActionStatus.Failed;
         if (SameArea != null) return SameArea.Step(world, owner, dt);
         // A player loading the next area waits for it.
@@ -215,12 +215,12 @@ public sealed class InterAreaMoveAction : GameAction
                 }
                 return Replan(world, c, area, position);
             case Phase.NoRoute:
-                if (world.GameTime < _until) return ActionStatus.InProgress;
-                if (!_noRouteWaiting) { _noRouteWaiting = true; _until = world.GameTime + 1; return ActionStatus.InProgress; }
+                if (world.ActionGameTime < _until) return ActionStatus.InProgress;
+                if (!_noRouteWaiting) { _noRouteWaiting = true; _until = world.ActionGameTime + 1; return ActionStatus.InProgress; }
                 _noRouteWaiting = false;
                 return Replan(world, c, area, position);
             case Phase.Pause:
-                if (world.GameTime < _until) return ActionStatus.InProgress;
+                if (world.ActionGameTime < _until) return ActionStatus.InProgress;
                 _phase = _afterPause;
                 return AfterPause(world, c, area, position, dt);
             case Phase.Leg:
@@ -255,7 +255,7 @@ public sealed class InterAreaMoveAction : GameAction
     void Pause(World world, float seconds, Phase then)
     {
         _phase = Phase.Pause;
-        _until = world.GameTime + seconds;
+        _until = world.ActionGameTime + seconds;
         _afterPause = then;
     }
 
@@ -276,7 +276,7 @@ public sealed class InterAreaMoveAction : GameAction
             Movement.Stop(c);
             _phase = Phase.NoRoute;
             _noRouteWaiting = false;
-            _until = world.GameTime + 1;
+            _until = world.ActionGameTime + 1;
             return ActionStatus.InProgress;
         }
         _phase = Phase.Leg;
@@ -322,10 +322,10 @@ public sealed class InterAreaMoveAction : GameAction
             if (!door.IsOpen)
             {
                 // Standing at a closed door: OnBlocked every tick until something opens it.
-                if (world.GameTime >= _nextBlock)
+                if (world.ActionGameTime >= _nextBlock)
                 {
-                    _nextBlock = world.GameTime + 0.05;
-                    c.LastBlockedAt = world.GameTime;
+                    _nextBlock = world.ActionGameTime + 0.05;
+                    c.LastBlockedAt = world.ActionGameTime;
                     int before = c.Actions.Count;
                     DoorService.ReportBlocked(world, c, door);
                     // What OnBlocked queued (the default script's DoDoorAction) goes first; the route waits behind it
@@ -347,8 +347,8 @@ public sealed class InterAreaMoveAction : GameAction
             // through: about 0.4 s, or 0.9 s for a pursuer, which reads ACTION_ATTACKOBJECT meanwhile (measured).
             if (_legInPlan > 0)
             {
-                if (double.IsNaN(_doorWaitUntil)) _doorWaitUntil = world.GameTime + (Kind == Goal.Pursuit ? PursuitDoorWait : DoorWait);
-                if (world.GameTime < _doorWaitUntil) return ActionStatus.InProgress;
+                if (double.IsNaN(_doorWaitUntil)) _doorWaitUntil = world.ActionGameTime + (Kind == Goal.Pursuit ? PursuitDoorWait : DoorWait);
+                if (world.ActionGameTime < _doorWaitUntil) return ActionStatus.InProgress;
             }
             return Take(world, c, door);
         }
@@ -401,9 +401,9 @@ public sealed class InterAreaMoveAction : GameAction
         if (via.Script("OnClick").Length > 0)
         {
             Movement.Stop(c);
-            if (world.GameTime >= _nextClick)
+            if (world.ActionGameTime >= _nextClick)
             {
-                _nextClick = world.GameTime + ClickRetry;
+                _nextClick = world.ActionGameTime + ClickRetry;
                 _inClick = true;
                 try { world.RunEvent(via, "OnClick", new EventContext().Set("Clicking", c.Id)); }
                 finally { _inClick = false; }
@@ -427,7 +427,7 @@ public sealed class InterAreaMoveAction : GameAction
         _lastByTrigger = via is Trigger;
         _hop++;
         _legInPlan++;
-        _arrivedAt = world.GameTime;
+        _arrivedAt = world.ActionGameTime;
         _triggerApproached = _triggerPaused = false;
         Pause(world, ArrivalPause, Phase.Start);
         return ActionStatus.InProgress;

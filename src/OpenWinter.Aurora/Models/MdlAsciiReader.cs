@@ -285,6 +285,8 @@ public sealed partial class MdlAsciiReader
         var m = new MeshData();
         var bitmap = Prop(n, "bitmap") is { Length: > 1 } b ? b[1] : "";
         m.Texture = bitmap.Equals("null", StringComparison.OrdinalIgnoreCase) ? "" : bitmap;
+        m.MaterialName = Prop(n, "materialname") is { Length: > 1 } mn && !mn[1].Equals("null", StringComparison.OrdinalIgnoreCase) ? mn[1] : "";
+        m.NormalMapped = Prop(n, "renderhint") is { Length: > 1 } rh && rh[1].StartsWith("Normal", StringComparison.OrdinalIgnoreCase);
         m.Render = Prop(n, "render") is not { Length: > 1 } r || PI(r[1]) != 0;
         m.TransparencyHint = Prop(n, "transparencyhint") is { Length: > 1 } th ? PI(th[1]) : 0;
         m.Diffuse = Prop(n, "diffuse") is { Length: > 3 } d ? V3(d, 1) : Vector3.One;
@@ -336,6 +338,9 @@ public sealed partial class MdlAsciiReader
         var surfaces = new List<int>();
         var boneParts = new List<int>();
         var boneWeights = new List<float>();
+        float[]? held = n.Type == "danglymesh" && n.Lists.TryGetValue("constraints", out var cl) && cl.Count == positions.Length
+            ? cl.Select(c => c.Length > 0 ? Math.Clamp(P(c[0]), 0f, 255f) : 0f).ToArray() : null;
+        var constraints = new List<float>();
         var remap = new Dictionary<long, int>();
         foreach (var f in faces)
         {
@@ -355,6 +360,7 @@ public sealed partial class MdlAsciiReader
                     verts.Add(positions[p]);
                     normals.Add(smooth[p].LengthSquared() > 0 ? Vector3.Normalize(smooth[p]) : Vector3.UnitZ);
                     uvs.Add(t >= 0 && t < tverts.Length ? tverts[t] : Vector2.Zero);
+                    if (held != null) constraints.Add(held[p]);
                     if (skinBones != null)
                     {
                         boneParts.AddRange(skinBones[p]);
@@ -368,6 +374,13 @@ public sealed partial class MdlAsciiReader
         m.Normals = normals.ToArray();
         m.Uvs = uvs.ToArray();
         m.Indices = indices.ToArray();
+        if (held != null)
+        {
+            m.DanglyConstraints = constraints.ToArray();
+            m.DanglyDisplacement = Prop(n, "displacement") is { Length: > 1 } dd ? Math.Max(0f, P(dd[1])) : 0f;
+            m.DanglyTightness = Prop(n, "tightness") is { Length: > 1 } dt ? P(dt[1]) : 0f;
+            m.DanglyPeriod = Prop(n, "period") is { Length: > 1 } dp ? P(dp[1]) : 0f;
+        }
         m.FaceSurfaces = surfaces.ToArray();
         if (skinBones != null)
         {

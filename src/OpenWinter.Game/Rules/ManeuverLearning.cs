@@ -23,8 +23,7 @@ namespace OpenWinter.Game.Rules;
 /// <item>已经会的不再出现。</item>
 /// </list>
 ///
-/// 「学会」= 拿到这条招式的专长（PRC 也是给专长，只是它把专长加到皮肤上）：
-/// OW 原生写进角色的专长表，<see cref="PrcManeuvers.Known"/> 就是按专长认的，两者天然一致。
+/// 「学会」= 职业法术书里多一条招式法术；角色没有招式专长，见 <see cref="ManeuverFeats"/>。
 /// </summary>
 public static class ManeuverLearning
 {
@@ -46,29 +45,8 @@ public static class ManeuverLearning
         feat >= 0 && PrcManeuvers.Catalog(w, cls).Any(m => m.Feat == feat && m.Type == PrcManeuvers.TypeStance);
 
     /// <summary>
-    /// 把「已知招式法术」同步成对应的招式**专长**。
-    ///
-    /// OW 里学会一条招式 = 职业法术书里多一个法术（术士式），但施放路径（快捷施法、动作条、
-    /// 招式书的「施放」）走的都是 <c>use-feat</c>：引擎施放 feat 的 SPELLID。所以学会后要把
-    /// <c>cls_move.FeatID</c> 也加进角色专长表，两边数据才是同一件事。
-    /// </summary>
-    public static void SyncFeats(World w, Creature c, int cls)
-    {
-        int ci = c.Classes.FindIndex(x => x.Class == cls);
-        if (ci < 0) return;
-        var catalog = PrcManeuvers.Catalog(w, cls);
-        if (catalog.Count == 0) return;
-        var cc = c.Classes[ci];
-        for (int lvl = 0; lvl < 10; lvl++)
-            foreach (var sp in cc.KnownSpells[lvl])
-                foreach (var m in catalog)
-                    if (m.Spell == sp && m.Feat >= 0 && !c.Feats.Contains(m.Feat))
-                        c.Feats.Add(m.Feat);
-    }
-
-    /// <summary>
     /// 升级时换招式（PnP：军道/剑圣每升一级可以用一个新招式换掉一个已知招式）。
-    /// 同时把法术书、招式专长和准备名单里的条目一起换掉。
+    /// 同时把法术书和准备名单里的条目一起换掉。
     /// </summary>
     public static void ApplySwap(World w, Creature c, int cls, int forget, int learn)
     {
@@ -86,16 +64,14 @@ public static class ManeuverLearning
             if (cc.KnownSpells[l].Contains(forget)) level = l;
         if (level < 0) return;
         cc.KnownSpells[level].Remove(forget);
-        if (fm.Feat >= 0) c.Feats.Remove(fm.Feat);
         cc.KnownSpells[Math.Clamp(lm.Level, 0, 9)].Add(learn);
-        if (lm.Feat >= 0 && !c.Feats.Contains(lm.Feat)) c.Feats.Add(lm.Feat);
         var readied = PrcManeuvers.Readied(w, c, cls);
         if (readied.Remove(forget)) { readied.Add(learn); PrcManeuvers.SetReadied(w, c, cls, readied); }
     }
 
     /// <summary>
     /// 降级退招式：按新等级的名额（cls_mvkn 的 ManeuverKnown / StancesKnown）
-    /// 把多出来的已知招式从法术书与专长表里去掉（从后往前去）。
+    /// 把多出来的已知招式从法术书里去掉（从后往前去）。
     /// </summary>
     public static void TrimKnown(World w, Creature c, int cls)
     {
@@ -120,8 +96,6 @@ public static class ManeuverLearning
                 var (l, sp) = list[^1];
                 list.RemoveAt(list.Count - 1);
                 cc.KnownSpells[l].Remove(sp);
-                var m = catalog.FirstOrDefault(x => x.Spell == sp);
-                if (m.Spell == sp && m.Feat >= 0) c.Feats.Remove(m.Feat);
             }
         }
         Cut(maneuvers, knownMax);

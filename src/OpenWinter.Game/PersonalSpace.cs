@@ -112,8 +112,8 @@ namespace OpenWinter.Game
         // coll_bump_flags: the blocker must consider the mover friendly (the reverse is insufficient).
         // pavelbump: player steering can also displace a stationary friend with a queued wait.
         static bool Yields(World world, Creature mover, Creature other) => world.Factions.IsFriend(other, mover)
-            && !(other.IsPC && !mover.IsPC)
-            && (IsIdle(other) || mover.IsPC && (mover.MoveGoal == null || other.Master == mover.Id && other.MoveGoal == null)
+            && !(other.HasPlayer && !mover.HasPlayer)
+            && (IsIdle(other) || mover.HasPlayer && (mover.MoveGoal == null || other.Master == mover.Id && other.MoveGoal == null)
                 && other.MoveDirection == Vector3.Zero);
 
         /// <summary>Whether <paramref name="c"/> collides with <paramref name="other"/> (it has to perceive it).</summary>
@@ -271,7 +271,7 @@ namespace OpenWinter.Game
             {
                 var o = hits![i];
                 // A player's own associate on the move makes way: it plans round her again and she walks on (summondoor).
-                if (c.IsPC && o.Master == c.Id && o.MoveGoal != null) { o.MoveReplan = true; continue; }
+                if (c.HasPlayer && o.Master == c.Id && o.MoveGoal != null) { o.MoveReplan = true; continue; }
                 if (!Yields(world, c, o)) return o;
                 // Nowhere to push it (hemmed in by busy creatures): the original lets the walker through.
                 Push(world, c, next, forward, o);
@@ -325,6 +325,17 @@ namespace OpenWinter.Game
 
         // ---- Path planning -------------------------------------------------------------------------------------
 
+        /// <summary>The creatures a path planned now takes into account (those it goes round and those it expects to push).</summary>
+        public static void Considered(World world, Creature c, HashSet<uint> ids)
+        {
+            ids.Clear();
+            if (c.Area == null || IsGhost(c)) return;
+            var near = NearBuffer();
+            c.Area.CreatureGrid.Near(c.Position, PlanRange, near);
+            foreach (var o in near)
+                if (Bumps(c, o) && Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) <= PlanRange * PlanRange) ids.Add(o.Id);
+        }
+
         /// <summary>
         /// Busy or non-friendly creatures near a mover that its path should go round: circles of the two personal
         /// spaces plus <see cref="PlanMargin"/>.
@@ -341,8 +352,8 @@ namespace OpenWinter.Game
             {
                 // Planning is for scripted movement, which goes around busy or non-friendly creatures, and round players
                 // (nobody pushes them); a player's own associates make way for her instead.
-                if (o == target || !Bumps(c, o) || c.IsPC && o.Master == c.Id) continue;
-                if (IsIdle(o) && world.Factions.IsFriend(o, c) && !(o.IsPC && !c.IsPC)) continue;
+                if (o == target || !Bumps(c, o) || c.HasPlayer && o.Master == c.Id) continue;
+                if (IsIdle(o) && world.Factions.IsFriend(o, c) && !(o.HasPlayer && !c.HasPlayer)) continue;
                 if (Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) > PlanRange * PlanRange) continue;
                 (list ??= new()).Add((new Vector2(o.Position.X, o.Position.Y), own + CreatureSpace(world, o) + PlanMargin));
             }

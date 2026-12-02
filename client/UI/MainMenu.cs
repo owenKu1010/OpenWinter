@@ -128,6 +128,7 @@ public partial class MainMenu : Control
         Entry("new", "New game", null, () => Open("new"), group);
         Entry("load", "Load game", null, () => Open("load"), group);
         Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("convert", "Convert modules", null, () => Open("convert"), group);
         Entry("options", "Options", null, () => Open("options"), group);
         Entry("credits", "Credits", null, () => Open("credits"), group);
         Entry("quit", "Quit", null, () => GetTree().Quit(), null);
@@ -311,7 +312,23 @@ public partial class MainMenu : Control
             Dialogs.Confirm(this, "Module not found", $"The module this game was saved in ({(s.Module.Length > 0 ? s.Module : "unknown")}) is not in your modules folder or the campaign.", "OK", () => { }, cancel: "Close");
             return;
         }
-        Start?.Invoke(new() { ["module"] = module, ["load"] = s.Folder });
+        StartModule(new() { ["module"] = module, ["load"] = s.Folder });
+    }
+
+    /// <summary>
+    /// Starts a module or save, asking first when haks or the TLK the module needs aren't installed: without them
+    /// creatures, items and areas look wrong and their numbers (size, armour class, ...) come out wrong too.
+    /// </summary>
+    void StartModule(Dictionary<string, string> choice)
+    {
+        var missing = ResMan.MissingContent(Paths, choice["module"]);
+        if (missing.Count == 0) { Start?.Invoke(choice); return; }
+        const int shown = 8;
+        string names = string.Join(", ", missing.Take(shown));
+        if (missing.Count > shown) names = UiLanguage.F("{0} and {1} more", names, missing.Count - shown);
+        Dialogs.Confirm(this, UiLanguage.T("Missing files"),
+            UiLanguage.F("This module needs {0} hak or tlk files that aren't installed:\n{1}\n\nWithout them, creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.", missing.Count, names),
+            UiLanguage.T("Play anyway"), () => Start?.Invoke(choice), danger: true);
     }
 
     /// <summary>The module a save belongs to: the stored path when it is in a module folder, else a module whose name matches.</summary>
@@ -353,9 +370,10 @@ public partial class MainMenu : Control
         _screen = null;
         Control screen = id switch
         {
-            "new" => new ModuleBrowser { Paths = _paths, Play = m => Start?.Invoke(new() { ["module"] = m.Path }) },
+            "new" => new ModuleBrowser { Paths = _paths, Play = m => StartModule(new() { ["module"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },
+            "convert" => new ConvertScreen { Paths = _paths },
             "options" => OptionsScreen(),
             "credits" => CreditsScreen(),
             _ => new Control(),

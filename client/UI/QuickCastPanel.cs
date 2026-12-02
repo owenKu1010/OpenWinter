@@ -283,13 +283,13 @@ public partial class QuickCastPanel : UiTheme.Window
 
         var items = new List<(string Label, string Tooltip, int Count, Action Act)>
         {
-            (selfFull, selfFull, BuffSet.Plan(BuffSet.Self).Count, () => BuffSet.Cast(Session, BuffSet.Self)),
+            (selfFull, selfFull, BuffSet.Plan(BuffSet.Self).Count, () => { BuffSet.Cast(Session, BuffSet.Self); CloseAfter(QuickCastAutoClose.Click.Buff); }),
         };
         foreach (var v in party)
         {
             var who = v;
             items.Add((who.Name, who.Name, BuffSet.Plan(who.Name).Count,
-                () => BuffSet.Cast(Session, who.Name, who.Id)));
+                () => { BuffSet.Cast(Session, who.Name, who.Id); CloseAfter(QuickCastAutoClose.Click.Buff); }));
         }
 
         // 量一下放不放得下：放不下就统一缩写
@@ -327,6 +327,12 @@ public partial class QuickCastPanel : UiTheme.Window
             total += font.GetStringSize(s, HorizontalAlignment.Left, -1, fs).X + 32f + 6f;   // 文字 + 内边距 + 间距
         return total > avail;
     }
+    /// <summary>Closes the bar after a cast when the option is on (see <see cref="QuickCastAutoClose"/>).</summary>
+    void CloseAfter(QuickCastAutoClose.Click click)
+    {
+        if (QuickCastAutoClose.ShouldClose(Settings.Current.Interface.QuickCastAutoClose, click)) Visible = false;
+    }
+
     public void Toggle()
     {
         if (Visible) { Visible = false; return; }
@@ -445,7 +451,7 @@ public partial class QuickCastPanel : UiTheme.Window
         int classId = I(classes[Math.Clamp(_classIndex, 0, classes.Count - 1)], "class");
         bool martialClass = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("maneuvers", out var manEl)
                             && manEl.ValueKind == JsonValueKind.Object;
-        foreach (var c in classes) _classCasterLevel[I(c, "class")] = I(c, "casterLevel");
+        foreach (var c in classes) _classCasterLevel[I(c, "class")] = c.TryGetProperty("engineCasterLevel", out _) ? I(c, "engineCasterLevel") : I(c, "casterLevel");
         Casting.SetCasterLevel(_classCasterLevel.GetValueOrDefault(classId));
 
         var items = new List<(int Level, int Spell, int Meta, int Ready, int Total, int Feat, bool Active)>();
@@ -470,8 +476,9 @@ public partial class QuickCastPanel : UiTheme.Window
         }
         items = items.OrderBy(x => x.Level).ThenBy(x => _info.TryGetValue(x.Spell, out var mm) ? mm.Name : "").ToList();
         // 只在没法术时给一句提示；正常情况下不占这一行
-        _hint.Visible = items.Count == 0;
-        if (items.Count == 0)
+        var conversions = Conversions();
+        _hint.Visible = items.Count == 0 && conversions.Count == 0;
+        if (_hint.Visible)
             _hint.Text = martialClass
                 ? UiLanguage.T("No maneuvers prepared yet: pick some on the Prepare page of the spellbook (B); they appear here once written back.")
                 : UiLanguage.T("No spells available to cast today.");
@@ -502,6 +509,24 @@ public partial class QuickCastPanel : UiTheme.Window
             _rows.AddChild(row);
         }
 
+        // Spontaneous conversion, after the levels: the server picks the prepared spell that goes.
+        if (conversions.Count > 0)
+        {
+            var row = Ui.HBox(8);
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            var chip = new PanelContainer { CustomMinimumSize = new Vector2(44, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            chip.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0f, 0f, 0f, 0.65f), 4, Palette.Plot with { A = 0.55f }, 1, 7, 2));
+            chip.AddChild(Ui.Text(UiLanguage.T("Convert"), Ui.TextStyle.Caption, Palette.Plot.Lightened(0.25f), 12));
+            row.AddChild(chip);
+            var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+            flow.AddThemeConstantOverride("h_separation", 6);
+            flow.AddThemeConstantOverride("v_separation", 6);
+            row.AddChild(flow);
+            foreach (var (spell, uses) in conversions)
+                flow.AddChild(Tile(classId, -1, spell, 0, uses, uses, spontaneous: true));   // -1: never an unlimited cantrip
+            _rows.AddChild(row);
+        }
+
         // 武术职业：「恢复招式」摆在最后一环下面那一行（那一行只是功能位，不是真的 N+1 环）
         // 贤者之剑（235）：恢复是「点已消耗的招式 → 6 秒冥想恢复那一招」，不需要额外的恢复按钮
         if (martialClass && classId != 235 && manEl.TryGetProperty("recoverFeat", out var rf) && rf.TryGetInt32(out int recoverFeat) && recoverFeat > 0)
@@ -527,6 +552,15 @@ public partial class QuickCastPanel : UiTheme.Window
             fnRow.AddChild(btn);
             _rows.AddChild(Ui.Pad(fnRow, 0, 6, 0, 0));
         }
+    }
+
+    /// <summary>What the chosen class can convert its prepared spells into (spell, how many could go).</summary>
+    List<(int Spell, int Uses)> Conversions()
+    {
+        var classes = _doc!.RootElement.GetProperty("classes").EnumerateArray().ToList();
+        if (classes.Count == 0) return [];
+        return classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("spontaneous", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(s => (I(s, "spell"), I(s, "ready"))).ToList() : [];
     }
 
     /// <summary>说明文本来自服务器的 chargen-describe（游戏内也有效）；打开时预取整本书，悬停即命中。</summary>
@@ -612,7 +646,7 @@ public partial class QuickCastPanel : UiTheme.Window
         return Tip.Card(m.Name, sub, body, GameIcon(m.Icon), rows, width: 320);
     }
 
-    Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false)
+    Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false, bool spontaneous = false)
     {
         var meta0 = _info.GetValueOrDefault(spell) ?? new SpellMeta(UiLanguage.F("Spell {0}", spell), "", "", "", "", 0, 0, 0);
         string name = meta0.Name, icon = meta0.Icon;
@@ -699,7 +733,12 @@ public partial class QuickCastPanel : UiTheme.Window
         // 点击：能用就施放；已消耗的招式（贤者之剑/战刃）点一下开始恢复这一招
         b.Clicked = () =>
         {
-            if (usable) { if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta); return; }
+            if (usable)
+            {
+                if (feat > 0) Casting.UseFeat(feat); else Casting.Cast(spell, classId, meta, spontaneous);
+                CloseAfter(feat > 0 ? QuickCastAutoClose.Click.Feat : QuickCastAutoClose.Click.Spell);
+                return;
+            }
             if (feat > 0 && total > 0) Session.Request("recover-maneuver", new { @class = classId, spell });
         };
 

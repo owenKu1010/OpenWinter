@@ -18,6 +18,9 @@ public static class Mods
 
     static readonly Dictionary<string, bool> Cache = [];
 
+    /// <summary>Rolling is offered: by the convenience option, or by its old marker file.</summary>
+    public static bool MayRoll(Preferences.GameSettings s) => Enabled(CharGenRoll) || Enabled(Convenience) && s.Convenience.CharGenRoll;
+
     public static bool Enabled(string name)
     {
         if (Cache.TryGetValue(name, out bool on)) return on;

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
@@ -91,7 +92,7 @@ public abstract partial class CgFlow
     void OpenSkills()
     {
         if (ShowScreen("cg_skills", Title(A.Tlk(396))) is not { } p) return;
-        SetHelp(A.Tlk(58250), A.Tlk(58251));
+        SetHelp(A.Tlk(58250), A.Tlk(58251) + "\n\n" + UiLanguage.T("Hold Shift while clicking to go straight to the highest or lowest rank."));
         _skillSelected = -1;
         WireStepButtons();
         On("RecommendButton", () => Recommend("skills"));
@@ -125,8 +126,8 @@ public abstract partial class CgFlow
                 ranks.Position = box.Position;
                 ranks.Size = box.Size;
                 row.AddChild(ranks);
-                RowButton(row, "skillup", "ctl_cg_btn_skup", () => ChangeSkill(id, +1));
-                RowButton(row, "skilldown", "ctl_cg_btn_skdn", () => ChangeSkill(id, -1));
+                RowButton(row, "skillup", "ctl_cg_btn_skup", () => ChangeSkill(id, true));
+                RowButton(row, "skilldown", "ctl_cg_btn_skdn", () => ChangeSkill(id, false));
                 list.Add(row);
                 rows[id] = (row, ranks);
             }
@@ -139,15 +140,15 @@ public abstract partial class CgFlow
             ShowSkillHelp(id);
             Update();
         }
-        void ChangeSkill(int id, int delta)
+        void ChangeSkill(int id, bool up)
         {
             var plan = Plan;
             var opt = plan?.Skills.FirstOrDefault(o => o.Id == id);
             if (plan == null || opt is not { } o || !plan.Skills.Any(x => x.Id == id)) return;
             int added = Choice.SkillRanks(id);
-            if (delta > 0 && (o.Current + added >= o.Max || SkillLeft() < o.Cost)) return;
-            if (delta < 0 && added <= 0) return;
-            Choice.Skills[id] = added + delta;
+            int after = SkillRankStep.After(added, up, Input.IsKeyPressed(Key.Shift), o.Current, o.Max, o.Cost, SkillLeft());
+            if (after == added) return;
+            Choice.Skills[id] = after;
             if (Choice.Skills[id] == 0) Choice.Skills.Remove(id);
             if (_skillSelected != id) SelectSkill(id);
             else ShowSkillHelp(id);
@@ -180,10 +181,7 @@ public abstract partial class CgFlow
     /// <summary>Skill points left by the latest plan and the picks made since.</summary>
     protected int SkillLeft()
     {
-        var plan = Plan;
-        if (plan == null) return 0;
-        int spent = Choice.Skills.Sum(k => k.Value * (plan.Skills.FirstOrDefault(o => o.Id == k.Key) is { Id: >= 0 } o && plan.Skills.Any(x => x.Id == k.Key) ? o.Cost : 2));
-        return plan.SkillAvailable - spent;
+        return Plan?.SkillLeftWith(Choice.Skills) ?? 0;
     }
 
     /// <summary>Ranks the character already has in a skill (for skills this class can't raise).</summary>
@@ -215,6 +213,62 @@ public abstract partial class CgFlow
 
     // ------------------------------------------------------------------ feats
 
+    /// <summary>The languages are the only step left (the package took care of the rest).</summary>
+    protected bool LanguagesOnly;
+
+    /// <summary>A new character's languages, on the feat screen's two lists: those to choose from, and those spoken.</summary>
+    void OpenLanguages()
+    {
+        if (ShowScreen("cg_feats", Title(UiLanguage.T("Languages"))) is not { } p) return;
+        var available = CgList.Attach(p, "AvailBox");
+        var known = CgList.Attach(p, "KnownBox");
+        var remaining = p.Get<GuiLabel>("RemainLabel");
+        foreach (var (tag, text) in new[] { ("AvailTitle", "Available languages"), ("KnownTitle", "Languages you speak"), ("TGuiLabel", "Languages to choose") })
+            if (p.Get<GuiLabel>(tag) is { } label) label.Text = UiLanguage.T(text);
+        int Left() => (Plan?.LanguageSlots ?? 0) - Choice.Languages.Count;
+        On("OkButton", () =>
+        {
+            if (Left() != 0) return;
+            bool only = LanguagesOnly;
+            LanguagesOnly = false;
+            if (only) { CurrentStep = null; LevelStepsDone(); } else NextStep();
+        });
+        On("CancelButton", () => { LanguagesOnly = false; LevelStepsCancelled(); });
+        if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
+        On("ResetButton", () => { Choice.Languages.Clear(); Validate(); RefreshScreen?.Invoke(); });
+        CgButton Row(string name, bool add, bool greyed, Action arrow)
+        {
+            var row = CgButton.Make(A, "ctl_cg_btn_feat", name, null);
+            row.Greyed = greyed;
+            RowButton(row, "addremovebutton", add ? "ctl_cg_btn_right" : "ctl_cg_btn_left", arrow).Disabled = greyed;
+            return row;
+        }
+        void Build()
+        {
+            if (Plan is not { } plan || available == null || known == null) return;
+            if (remaining != null) remaining.Text = Left().ToString();
+            int topA = available.Top, topK = known.Top;
+            available.Clear();
+            known.Clear();
+            foreach (var (id, name) in plan.LanguageChoices)
+                if (!Choice.Languages.Contains(id))
+                    available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            foreach (var (_, name) in plan.OwnLanguages) known.Add(Row(name, false, true, () => { }));
+            foreach (var l in Choice.Languages)
+            {
+                int id = l;
+                known.Add(Row(plan.LanguageChoices.FirstOrDefault(c => c.Id == id).Name ?? "", false, false, () => { Choice.Languages.Remove(id); Validate(); Build(); }));
+            }
+            available.ScrollTo(topA);
+            known.ScrollTo(topK);
+            Enable("OkButton", Left() == 0);
+        }
+        Build();
+        RefreshScreen = Build;
+    }
+
+    readonly CgFeatTabs.State _featTabs = new();
+
     void OpenFeats()
     {
         if (ShowScreen("cg_feats", Title(A.Tlk(397))) is not { } p) return;
@@ -227,6 +281,7 @@ public abstract partial class CgFlow
         On("ResetButton", () => { Choice.Feats.Clear(); Validate(); RefreshScreen?.Invoke(); });
         string Icon(int f) => Model?.Feats.GetValueOrDefault(f)?.Icon ?? "";
         string selected = "";
+        CgFeatTabs? tabs = null;
         CgButton FeatRow(int f, string name, string icon, bool add, bool greyed, Action arrow, Action info)
         {
             var row = CgButton.Make(A, "ctl_cg_btn_feat", name, ChargenModel.Icon(A.Content, icon));
@@ -258,11 +313,14 @@ public abstract partial class CgFlow
             int topA = available.Top, topK = known.Top;
             available.Clear();
             known.Clear();
-            if (plan != null && left > 0)
+            bool OnTab(int f) => _featTabs.Tab == "all" || Model.FeatTab(f) == _featTabs.Tab;
+            if (plan != null)
             {
-                // Choosable feats not yet taken, by name; a master feat's choices share one row (its popup lists them).
-                var options = plan.GeneralChoices.Union(plan.BonusChoices).Where(f => !Choice.Feats.Contains(f)).ToList();
-                var groups = options.GroupBy(f => Model.Feats.GetValueOrDefault(f)?.Int("master", -1) ?? -1).ToList();
+                // Choosable feats with a slot left for them, by name; a master feat's choices share one row (its popup lists them).
+                var options = plan.FeatOptions(Choice.Feats).ToList();
+                var locked = _featTabs.Locked ? plan.LockedChoices.Where(l => !Choice.Feats.Contains(l.Feat)).ToList() : new();
+                tabs?.Show(options.Concat(locked.Select(l => l.Feat)).Select(Model.FeatTab).ToHashSet());
+                var groups = options.Where(OnTab).GroupBy(f => Model.Feats.GetValueOrDefault(f)?.Int("master", -1) ?? -1).ToList();
                 var entries = new List<(string Name, Action Add, Action Info, string Icon)>();
                 foreach (var g in groups)
                 {
@@ -274,11 +332,36 @@ public abstract partial class CgFlow
                     else foreach (var f in g)
                     {
                         int id = f;
-                        entries.Add((Model.FeatName(f), () => { Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
+                        entries.Add((Model.FeatName(f), () => { if (Plan?.FeatFits(id, Choice.Feats) != true) return; Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
                     }
                 }
-                foreach (var (name, add, info, icon) in entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
-                    available.Add(FeatRow(-1, name, icon, true, false, add, info));
+                var rows = entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(e => FeatRow(-1, e.Name, e.Icon, true, false, e.Add, e.Info)).ToList();
+                // With the switch on, those whose prerequisites aren't met follow, greyed; what is missing shows at the pointer and in the information.
+                string unmet = UiLanguage.T("Prerequisites not met");
+                var lockedRows = new List<(string Name, string Icon, string Why, Action Info)>();
+                foreach (var g in locked.Where(l => OnTab(l.Feat)).GroupBy(l => Model.Feats.GetValueOrDefault(l.Feat)?.Int("master", -1) ?? -1))
+                {
+                    if (g.Key >= 0 && Model.MasterFeats.TryGetValue(g.Key, out var master) && g.Count() > 1)
+                    {
+                        string each = string.Join("\n", g.Select(l => Model.FeatName(l.Feat) + " - " + LockedWhy(l.Why).Replace("\n", " / ")));
+                        string why = g.Select(l => l.Why).Distinct().Count() == 1 ? LockedWhy(g.First().Why) : "";
+                        lockedRows.Add((master.Name, master.Icon, why, () => ShowInfo("masterfeat", master.Id, master.Icon, $"{unmet}\n{each}\n\n")));
+                    }
+                    else foreach (var l in g)
+                    {
+                        string why = LockedWhy(l.Why);
+                        int id = l.Feat;
+                        lockedRows.Add((Model.FeatName(id), Icon(id), why, () => ShowInfo("feat", id, Icon(id), $"{unmet}\n{why}\n\n")));
+                    }
+                }
+                foreach (var (name, icon, why, info) in lockedRows.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    var row = FeatRow(-1, name, icon, true, true, () => { }, info);
+                    row.TooltipText = why.Length > 0 ? unmet + "\n" + why : unmet;
+                    rows.Add(row);
+                }
+                available.AddAll(rows);
             }
             // Gained automatically (greyed, by name), then the chosen ones in the order taken (c31).
             if (plan != null)
@@ -296,9 +379,12 @@ public abstract partial class CgFlow
             known.ScrollTo(topK);
             Enable("OkButton", FeatsDone());
         }
+        if (available != null && known != null) tabs = new CgFeatTabs(A, p, available, known, _featTabs, () => { available.ScrollTo(0); Build(); });
         Build();
         RefreshScreen = Build;
     }
+
+    static string LockedWhy(string reasons) => OpenWinter.Client.Gameplay.ClassReasonText.FeatChinese(reasons);
 
     /// <summary>A master feat's choices (cg_feats_popup): pick one, OK takes it.</summary>
     void MasterPopup(ChargenEntry master, List<int> subs)
@@ -319,7 +405,7 @@ public abstract partial class CgFlow
         }
         if (p.Get<GuiButton>("OkButton") is { } ok) ok.Pressed += () =>
         {
-            if (picked < 0) return;
+            if (picked < 0 || Plan?.FeatFits(picked, Choice.Feats) != true) return;
             ClosePopup();
             Choice.Feats.Add(picked);
             Validate();
@@ -340,7 +426,7 @@ public abstract partial class CgFlow
         var plan = Plan;
         if (plan == null) return false;
         if (FeatsLeft() == 0) return !plan.ErrorsFor("feats", "feat-prereq").Any();
-        return !plan.GeneralChoices.Union(plan.BonusChoices).Any(f => !Choice.Feats.Contains(f));
+        return !plan.FeatOptions(Choice.Feats).Any();
     }
 
     // ------------------------------------------------------------------ school of magic
@@ -625,9 +711,12 @@ public abstract partial class CgFlow
 
     // ------------------------------------------------------------------ familiar / animal companion
 
+    /// <summary>Which familiars this character's level offers, when the server said so; null for a new character.</summary>
+    protected virtual bool? FamiliarRule => null;
+
     void OpenAssociate(bool companion)
     {
-        bool pnp = !companion && Settings.Current.Gameplay.PnpFamiliars && Model?.PnpFamiliars.Count > 0;
+        bool pnp = !companion && (FamiliarRule ?? Model?.PnpFamiliarsDefault == true) && Model?.PnpFamiliars.Count > 0;
         if (!companion) Choice.PnpFamiliars = pnp;
         string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;
@@ -705,11 +794,10 @@ public abstract partial class CgFlow
     static string[] AssociateIdentity(JsonElement sheet)
     {
         string S(string n) => sheet.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? NwnText.Strip(v.GetString() ?? "") : "";
-        var lines = new List<string> { $"{S("race")}, {S("alignment")}" };
-        if (sheet.TryGetProperty("classes", out var cls))
-            lines.AddRange(Sheets.ClassicCharacterSheet.ClassLines(cls.EnumerateArray()
-                .Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()));
-        return lines.ToArray();
+        var classes = sheet.TryGetProperty("classes", out var cls)
+            ? cls.EnumerateArray().Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()
+            : new List<string>();
+        return IdentityText.Lines(S("race"), S("alignment"), classes, UiLanguage.T).ToArray();
     }
 
     /// <summary>The associate a screen opens with: the one the character has, else the package's.</summary>

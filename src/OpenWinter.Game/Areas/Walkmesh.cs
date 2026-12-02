@@ -22,11 +22,14 @@ public sealed class Walkmesh
 
         /// <summary>A steep rock face nobody can walk up, that a spider climber can (a fork addition).</summary>
         public readonly bool Climbable;
+        /// <summary>The flat top of a wall (a fork addition): a spider climber goes over it where there is sky above, see <see cref="OpenSky"/>.</summary>
+        public readonly bool WallTop;
         /// <summary>Solid ground nobody can walk on (a wall's footing, rock) that a burrower can pass through (a fork addition).</summary>
         public readonly bool Diggable;
 
         // surfacemat rows: NotDefined, Obscuring, Nonwalk are the solid ones; water, lava and pits are neither.
-        static bool Solid(int surface) => surface is 0 or 2 or 7;
+        const int Obscuring = 2;
+        static bool Solid(int surface) => surface is 0 or Obscuring or 7;
 
         public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner, bool swimmable = false, bool flyable = false)
         {
@@ -37,6 +40,7 @@ public sealed class Walkmesh
             var n = Vector3.Cross(b - a, c - a);
             float flat = n.LengthSquared() > 1e-12f ? MathF.Abs(n.Z) / n.Length() : 1f;
             Climbable = solid && flat is < 0.77f and > 0.17f;
+            WallTop = solid && surface == Obscuring && flat >= 0.77f;
         }
 
         /// <summary>Height of the triangle's plane at (x, y) if the point lies inside it in XY.</summary>
@@ -73,7 +77,10 @@ public sealed class Walkmesh
     /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing.</summary>
     readonly int _view;
     Walkmesh? _swimming, _flying, _climbing, _burrowing;
-    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, and steep rock faces.</summary>
+    /// <summary>The area has no roof: its walls have tops to climb over (indoors what a wall carries is solid to the ceiling).</summary>
+    public bool OpenSky { get => _land?.OpenSky ?? _openSky; set { _openSky = value; Changed(null); } }
+    bool _openSky;
+    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, steep rock faces, and wall tops under the open sky.</summary>
     public Walkmesh Climbing => _view == 3 ? this : (_land ?? this)._climbing ??= new Walkmesh(_land ?? this, 3);
     /// <summary>
     /// The ground as a burrower passes under it (a fork addition): solid rock and walls count, and nothing standing on the
@@ -102,9 +109,22 @@ public sealed class Walkmesh
         _ownerBounds = land._ownerBounds; _changes = land._changes;
     }
 
+    /// <summary>
+    /// A circle (seen from above) nothing stands or moves outside of, in every view (a fork addition: the edge of a
+    /// demiplane); null for none. It stays through <see cref="Clear"/>.
+    /// </summary>
+    public (float X, float Y, float Radius)? Limit
+    {
+        get => (_land ?? this)._limit;
+        set { var land = _land ?? this; if (land._limit == value) return; land._limit = value; land.Changed(null); }
+    }
+    (float X, float Y, float Radius)? _limit;
+    bool Outside(float x, float y) =>
+        (_land ?? this)._limit is { } l && (x - l.X) * (x - l.X) + (y - l.Y) * (y - l.Y) > l.Radius * l.Radius;
+
     /// <summary>Ground in this view.</summary>
     bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 && t.Swimmable) || (_view is 2 or 3 && t.Flyable)
-        || (_view == 3 && t.Climbable) || (_view == 4 && t.Diggable);
+        || (_view == 3 && (t.Climbable || t.WallTop && OpenSky)) || (_view == 4 && t.Diggable);
 
     public int TriangleCount => _triangles.Count;
     /// <summary>Changes whenever walkability changes (doors opening, footprints added), so caches can rebuild.</summary>
@@ -201,6 +221,7 @@ public sealed class Walkmesh
     /// <param name="noPlaceables">Leave placeable footprints out (where a creature may stand partly over one).</param>
     public float? GroundHeight(float x, float y, float nearZ, float maxStep = 1.0f, bool noPlaceables = false, bool ignoreClosedDoors = false, bool tilesOnly = false)
     {
+        if (!tilesOnly && Outside(x, y)) return null;
         if (!_cells.TryGetValue(Key(Cell(x), Cell(y)), out var list)) return null;
         float? best = null;
         float bestDist = float.MaxValue;
@@ -325,7 +346,7 @@ public sealed class Walkmesh
                     var q = ClosestInXY(t, new Vector2(p.X, p.Y));
                     if (!t.TryHeightAt(q.X, q.Y, out float z)) z = (t.A.Z + t.B.Z + t.C.Z) / 3;
                     float d = Vector2.Distance(q, new Vector2(p.X, p.Y)), dz = MathF.Abs(z - p.Z);
-                    if (d > radius) continue;
+                    if (d > radius || Outside(q.X, q.Y)) continue;
                     if (d < bestD - 1e-3f || (d < bestD + 1e-3f && dz < bestDz)) { best = new Vector3(q, z); bestD = d; bestDz = dz; }
                 }
             }
@@ -356,6 +377,7 @@ public sealed class Walkmesh
     /// <summary>Highest walkable ground at (x, y), for placing objects whose height is unknown.</summary>
     public float? HighestGround(float x, float y)
     {
+        if (Outside(x, y)) return null;
         if (!_cells.TryGetValue(Key(Cell(x), Cell(y)), out var list)) return null;
         float? best = null;
         foreach (int i in list)
@@ -420,6 +442,16 @@ public sealed class Walkmesh
                     Cross(a, d, t.C, t.A, ts);
                 }
             }
+        if ((_land ?? this)._limit is { } limit)
+        {
+            // Where the segment crosses the circle.
+            var o = a - new Vector2(limit.X, limit.Y);
+            float qa = Vector2.Dot(d, d), qb = 2 * Vector2.Dot(o, d), qc = Vector2.Dot(o, o) - limit.Radius * limit.Radius;
+            float disc = qb * qb - 4 * qa * qc;
+            if (disc > 0)
+                foreach (float t in new[] { (-qb - MathF.Sqrt(disc)) / (2 * qa), (-qb + MathF.Sqrt(disc)) / (2 * qa) })
+                    if (t > 0 && t < 1) ts.Add(t);
+        }
         ts.Sort();
         float z = from.Z, prev = 0;
         foreach (float f in ts)

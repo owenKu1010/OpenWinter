@@ -21,6 +21,38 @@ public sealed class TextureFactory
         /// <summary>Palette icons (iconplt): the part of the texture the item shows (<see cref="PltIcon.Canvas"/>: a
         /// 64x128 armour part shows as 64x96); null for other textures.</summary>
         public Vector2? Canvas;
+
+        Texture2D? _cycle;
+        bool _cycleTried;
+        /// <summary>For a texture whose TXI says "proceduretype cycle": its numx by numy frames played one after
+        /// another at the TXI's fps, each frame filling the whole 0..1 of the mesh's UVs. Null for any other texture.
+        /// Meshes use this; emitters cut the sheet up themselves and keep <see cref="Texture"/>.</summary>
+        public Texture2D? Cycle
+        {
+            get
+            {
+                if (_cycleTried) return _cycle;
+                _cycleTried = true;
+                var info = Info;
+                int nx = Math.Max(1, info.NumX), ny = Math.Max(1, info.NumY), count = nx * ny;
+                if (info.ProcedureType != 1 || count < 2 || count > 256 || info.Fps <= 0 || Texture.GetImage() is not { } sheet) return null;
+                if (sheet.IsCompressed()) sheet.Decompress();
+                sheet.ClearMipmaps();
+                int w = sheet.GetWidth() / nx, h = sheet.GetHeight() / ny;
+                if (w < 1 || h < 1) return null;
+                var cycle = new AnimatedTexture { Frames = count, ResourceName = Texture.ResourceName };
+                for (int i = 0; i < count; i++)
+                {
+                    // Frames run left to right, top row first; a texture stored bottom row first has its top row last.
+                    int row = FlipV ? ny - 1 - i / nx : i / nx;
+                    var frame = sheet.GetRegion(new Rect2I(i % nx * w, row * h, w, h));
+                    frame.GenerateMipmaps();
+                    cycle.SetFrameTexture(i, ImageTexture.CreateFromImage(frame));
+                    cycle.SetFrameDuration(i, 1f / info.Fps);
+                }
+                return _cycle = cycle;
+            }
+        }
     }
 
     public TextureFactory(TextureCache source) { Source = source; }
@@ -48,6 +80,30 @@ public sealed class TextureFactory
         });
     }
 
+    /// <summary>
+    /// A normal map with its rows the way round the colour texture it goes with has them (<paramref name="flipV"/>: one
+    /// texture matrix serves both); null when there is none.
+    /// </summary>
+    public Texture2D? Normal(string resref, bool flipV)
+    {
+        if (Get(resref) is not { Data: { } data } entry) return null;
+        if (data.FlipV == flipV) return entry.Texture;
+        return _cache.GetOrAdd($"nrm:{resref}", _ =>
+        {
+            Image? image;
+            TextureData? flipped = TextureDecoder.FlipBc5(data);
+            if (flipped != null) image = ToImage(flipped);
+            else if ((image = ToImage(data)) != null)
+            {
+                if (image.IsCompressed()) image.Decompress();
+                image.ClearMipmaps();
+                image.FlipY();
+                image.GenerateMipmaps();
+            }
+            return image == null ? null : new Entry { Texture = Named(ImageTexture.CreateFromImage(image), resref), Data = flipped ?? new TextureData { FlipV = flipV } };
+        })?.Texture;
+    }
+
     public static Image? ToImage(TextureData d)
     {
         var format = d.Format switch
@@ -57,6 +113,7 @@ public sealed class TextureFactory
             TextureFormat.L8 => Image.Format.L8,
             TextureFormat.Dxt1 => Image.Format.Dxt1,
             TextureFormat.Dxt3 => Image.Format.Dxt3,
+            TextureFormat.Bc5 => Image.Format.RgtcRg,
             _ => Image.Format.Dxt5,
         };
         try

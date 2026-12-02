@@ -12,7 +12,7 @@ namespace OpenWinter.Game
         /// <summary>World fields a save handles itself rather than by reflection.</summary>
         internal static readonly HashSet<string> SnapshotExcludedFields = new(StringComparer.Ordinal)
         {
-            nameof(_objects), nameof(Systems), nameof(_timers), nameof(_timerSeq), nameof(_inventory), nameof(Output), nameof(_spawnQueue),
+            nameof(_objects), nameof(Systems), nameof(_timers), nameof(_actionTimers), nameof(_timerSeq), nameof(_inventory), nameof(Output), nameof(_spawnQueue), nameof(ActGateList),
         };
 
         internal uint NextObjectId { get => _nextId; set => _nextId = value; }
@@ -20,11 +20,15 @@ namespace OpenWinter.Game
 
         /// <summary>Save-persistent engine timers (World.After) with their due time and sequence.</summary>
         internal IEnumerable<(Action Action, double At, long Seq)> PendingTimers =>
-            _timers.UnorderedItems.Where(x => x.Element.Persist).Select(x => (x.Element.Action, x.Priority.Item1, x.Priority.Item2)).OrderBy(x => x.Item2).ThenBy(x => x.Item3);
+            _timers.UnorderedItems.Where(x => x.Element.Persist).Select(x => (x.Element.Action, x.Priority.Item1, x.Priority.Item2))
+                // A save keeps one kind of timer: what waits on the action clock is written as the same wait on the game clock.
+                .Concat(_actionTimers.UnorderedItems.Where(x => x.Element.Persist).Select(x => (x.Element.Action, GameTime + Math.Max(0, x.Priority.Item1 - ActionTimeNow), x.Priority.Item2)))
+                .OrderBy(x => x.Item2).ThenBy(x => x.Item3);
 
         internal void ReplaceTimers(IEnumerable<(Action Action, double At, long Seq)> timers)
         {
             _timers.Clear();
+            _actionTimers.Clear();
             foreach (var (action, at, seq) in timers) _timers.Enqueue((action, true), (at, seq));
         }
 
@@ -51,12 +55,14 @@ namespace OpenWinter.Game.Scripting
         /// <summary>DelayCommand / AssignCommand closures waiting to run, in run order.</summary>
         internal IEnumerable<(ScriptSituation Situation, uint Self, double At, long Seq)> PendingScheduled =>
             _scheduled.UnorderedItems.Select(x => (x.Element.Situation, x.Element.Self, x.Priority.Item1, x.Priority.Item2))
+                .Concat(_scheduledSeen.UnorderedItems.Select(x => (x.Element.Situation, x.Element.Self, World.GameTime + Math.Max(0, x.Priority.Item1 - World.ActionTimeNow), x.Priority.Item2)))
                 .OrderBy(x => x.Item3).ThenBy(x => x.Item4);
 
         internal void ReplaceScheduled(IEnumerable<(ScriptSituation Situation, uint Self, double At, long Seq)> items)
         {
             _scheduled.Clear();
-            foreach (var (s, self, at, seq) in items) _scheduled.Enqueue((s, self), (at, seq));
+            _scheduledSeen.Clear();
+            foreach (var (s, self, at, seq) in items) _scheduled.Enqueue((s, self, null), (at, seq));
         }
     }
 }

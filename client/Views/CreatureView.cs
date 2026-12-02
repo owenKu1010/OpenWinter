@@ -80,7 +80,13 @@ public partial class CreatureView : ObjectView
         }
         var model = built;
         var animSource = PartBasedBuilder.AnimationSource(model, content);
-        var animations = content.Models.AllAnimations(animSource).ToList();
+        // Flying, swimming, climbing, grappled: the skeleton stays, the clips of the same names come from another
+        // animation model when one is installed (MotionClips). Only part-based looks, whose skeleton is a_ba's.
+        var motion = spawn.Appearance.Motion != 0 && modelType.StartsWith("P")
+            ? OpenWinter.Aurora.Models.MotionClips.Source(content.Models, content.Resources, spawn.Appearance.Motion) : null;
+        var clips = OpenWinter.Aurora.Models.MotionClips.Clips(content.Models, animSource, motion);
+        var animations = clips.Select(c => (c.Name, c.Animation, c.Inherited)).ToList();
+        var scales = clips.ToDictionary(c => c.Name, c => c.Scale, StringComparer.OrdinalIgnoreCase);
         Skeleton = ModelBuilder.BuildSkinned(model, content.Materials, null, animations.Select(a => a.Item2).ToList(), warm: true);
         AddChild(Skeleton);
         // Creature lights (a torch's) cast only creatures' shadows.
@@ -97,9 +103,9 @@ public partial class CreatureView : ObjectView
         var transitions = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         _equipmentDrawEvents.Clear();
         _hitEvents.Clear();
-        foreach (var (name, anim, inherited) in animations)
+        foreach (var (name, anim, _) in animations)
         {
-            float scale = inherited || animSource != model ? model.AnimationScale : 1f;
+            float scale = scales[name];
             var animation = ModelBuilder.BuildAnimation(PartBasedBuilder.WithItemTracks(model, name, anim, scale), Skeleton, "Skeleton3D", scale);
             AddFootstepEvents(animation, anim);
             ReadEquipmentDrawEvent(name, anim);

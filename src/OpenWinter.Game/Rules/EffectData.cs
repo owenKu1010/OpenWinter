@@ -57,7 +57,7 @@ public sealed partial class Effect
         var e = new Effect
         {
             Type = Type, SubType = SubType, DurationType = DurationType, Duration = Duration, Creator = Creator,
-            SpellId = SpellId, CasterLevel = CasterLevel, Tag = Tag,
+            SpellId = SpellId, SwapEnergy = SwapEnergy, Cast = Cast, OfArea = OfArea, CasterLevel = CasterLevel, Tag = Tag,
             Ints = (int[])Ints.Clone(), Floats = (float[])Floats.Clone(), Strings = (string[])Strings.Clone(),
             Objects = (uint[])Objects.Clone(), Vectors = (System.Numerics.Vector3[])Vectors.Clone(),
             IgnoreImmunity = IgnoreImmunity, ExpiresAt = ExpiresAt, UniqueId = UniqueId,

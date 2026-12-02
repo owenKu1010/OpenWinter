@@ -19,8 +19,19 @@ public sealed class HelloMessage
     public string PortalWaypoint = "";
     /// <summary>The server's player password, when it has one.</summary>
     public string Password = "";
+    /// <summary>
+    /// What the client tells scripts about itself (PLAYER_DEVICE_PROPERTY_*, for GetPlayerDeviceProperty): its window
+    /// size, interface scale, large-font option. Modules size their own windows from these. Left out, scripts read -1.
+    /// </summary>
+    public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
 
-    public byte[] Write() => new MessageWriter(MessageType.Hello).Str(PlayerName).Str(CharacterResRef).Str(PlayerKey).Bool(DM).Str(DMPassword).Bool(AreaReadyHandshake).Str(PortalWaypoint).Str(Password).ToArray();
+    public byte[] Write()
+    {
+        var w = new MessageWriter(MessageType.Hello).Str(PlayerName).Str(CharacterResRef).Str(PlayerKey).Bool(DM).Str(DMPassword).Bool(AreaReadyHandshake).Str(PortalWaypoint).Str(Password);
+        w.I32(DeviceProperties.Count);
+        foreach (var (name, value) in DeviceProperties) w.Str(name).I32(value);
+        return w.ToArray();
+    }
     public static HelloMessage Read(MessageReader r)
     {
         var m = new HelloMessage { PlayerName = r.Str(), CharacterResRef = r.Str(), PlayerKey = r.Remaining > 0 ? r.Str() : "" };
@@ -28,6 +39,8 @@ public sealed class HelloMessage
         if (r.Remaining > 0) m.AreaReadyHandshake = r.Bool();
         if (r.Remaining > 0) m.PortalWaypoint = r.Str();
         if (r.Remaining > 0) m.Password = r.Str();
+        if (r.Remaining > 0)
+            for (int i = 0, n = Math.Clamp(r.I32(), 0, 256); i < n; i++) m.DeviceProperties[r.Str()] = r.I32();
         return m;
     }
 }
@@ -180,18 +193,25 @@ public sealed class Appearance
     public float Scale = 1f;
     /// <summary>Monkey Grip with something in the off hand: oversized two-handed melee weapons are held in one hand (grip animation only).</summary>
     public bool MonkeyGrip;
+    /// <summary>
+    /// What the creature is doing that has clips of its own (a fork addition): one of the Motion constants. The client
+    /// keeps the skeleton and plays another animation model's clips of the same names (fork_motion.2da). Worked out by
+    /// the server each time the look is sent; never part of the creature or of a save.
+    /// </summary>
+    public byte Motion;
+    public const byte MotionNone = 0, MotionFlying = 1, MotionSwimming = 2, MotionClimbing = 3, MotionGrappled = 4;
     /// <summary>Equipped visuals as (slot, base item, model parts, colours).</summary>
     public List<ItemVisual> Equipment = new();
 
     public void Write(MessageWriter w)
     {
-        w.I32(Type).I32(GenericDoorType).U8(Gender).U8(Phenotype).U16s(BodyParts).Bytes(Colors).I32(Tail).I32(Wings).F32(Scale).Bool(MonkeyGrip).I32(Equipment.Count);
+        w.I32(Type).I32(GenericDoorType).U8(Gender).U8(Phenotype).U16s(BodyParts).Bytes(Colors).I32(Tail).I32(Wings).F32(Scale).Bool(MonkeyGrip).U8(Motion).I32(Equipment.Count);
         foreach (var e in Equipment) e.Write(w);
     }
 
     public static Appearance Read(MessageReader r)
     {
-        var a = new Appearance { Type = r.I32(), GenericDoorType = r.I32(), Gender = r.U8(), Phenotype = r.U8(), BodyParts = r.U16s(), Colors = r.Bytes(), Tail = r.I32(), Wings = r.I32(), Scale = r.F32(), MonkeyGrip = r.Bool() };
+        var a = new Appearance { Type = r.I32(), GenericDoorType = r.I32(), Gender = r.U8(), Phenotype = r.U8(), BodyParts = r.U16s(), Colors = r.Bytes(), Tail = r.I32(), Wings = r.I32(), Scale = r.F32(), MonkeyGrip = r.Bool(), Motion = r.U8() };
         int n = r.Count(22);
         for (int i = 0; i < n; i++) a.Equipment.Add(ItemVisual.Read(r));
         return a;

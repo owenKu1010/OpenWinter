@@ -14,7 +14,7 @@ static class BuiltinRequests
     [ClientRequest("inventory")]
     static void Inventory(Request r)
     {
-        if (r.Player.Player?.FamiliarMaster != null)
+        if (r.Player.Player is { FamiliarMaster: not null, PartyControl: false })
         {
             r.World.Output?.Notify("inventory-denied", r.Player, new { strref = 68708 }, r.Player);
             r.World.Output?.SendMessage(r.Player, r.World.Resources.TlkString(68708));
@@ -143,8 +143,11 @@ static class BuiltinRequests
     [ClientRequest("respawn")]
     static void Respawn(Request r)
     {
-        if (r.Player.Player is not { DeathPanelRespawn: true } session) return;
-        session.DeathPanelRespawn = false;
+        if (r.Player.Player is not { DeathPanelRespawn: true }) return;
+        Players.DeathPanel.Close(r.Player);
+        // A raised player is nobody's target: clear any attack/pursuit still aimed at her before the module jumps
+        // her to its respawn point (Swordflight Ch 1: monsters followed the respawned player to the temple).
+        r.World.System<Combat.CombatSystem>().StopAttacksOn(r.Player);
         r.World.RunEvent(r.World.Module, "Mod_OnSpawnBtnDn", new Scripting.EventContext().Set("Respawner", r.Player.Id));
     }
 

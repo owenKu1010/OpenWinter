@@ -382,15 +382,15 @@ public class ForkSurroundingsTests
         using var f = new ModuleTransitionTests.Fixture();
         var (w, pc, weather) = Start(f);
         ForkFatigue.Exhaust(w, pc);
-        pc.Locals.Ints[ForkFatigue.RestLengthLocal] = 1;
+        w.Module.Locals.Ints[ForkRestTime.HoursVariable] = 1;
         CreatureRules.Rest(w, pc);
         weather.Pass(pc, 1);
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
-        pc.Locals.Ints[ForkFatigue.RestLengthLocal] = 4;
+        w.Module.Locals.Ints[ForkRestTime.HoursVariable] = 4;
         CreatureRules.Rest(w, pc);
         weather.Pass(pc, 1);
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
-        pc.Locals.Ints[ForkFatigue.RestLengthLocal] = 8;
+        w.Module.Locals.Ints[ForkRestTime.HoursVariable] = 8;
         CreatureRules.Rest(w, pc);
         weather.Pass(pc, 1);
         Assert.Equal(0, ForkFatigue.Level(w, pc));

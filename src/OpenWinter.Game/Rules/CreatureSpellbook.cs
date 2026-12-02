@@ -49,6 +49,8 @@ public static partial class CreatureRules
     /// <summary>GetSpellLevelByClass: the level a class casts a spell at, or -1.</summary>
     public static int SpellLevelForClass(World w, int cls, int spell)
     {
+        // Tabletop rules: the differences from the 2DA come first (fork_splvl_pnp; -1 = taken off the list).
+        if (Spells.ForkSpellLevels.Override(w, cls, spell) is { } pnp) return pnp;
         var col = SpellColumn(w, cls);
         // PRC classes often have no spells.2da column at all (or one that doesn't list the spell);
         // either way the class's own table is the authority.
@@ -104,6 +106,36 @@ public static partial class CreatureRules
         return lvl;
     }
 
+    /// <summary>
+    /// <see cref="CasterLevel"/> 的来源明细：本职职业多少级、每个进阶职业各按 Arc/DivCastProg 表加了几级。
+    /// 求和 == <see cref="CasterLevel"/>；法术书用它把「施法者等级 7」拆成「法师 3 / 玉凤法师 4」这种账。
+    /// </summary>
+    public static List<(string Source, int Levels)> CasterLevelSources(World w, Creature c, int cls)
+    {
+        var list = new List<(string, int)>();
+        int own = ClassLevel(c, cls);
+        if (own <= 0) return list;
+        list.Add((Progression.ProgressionRules.ClassName(w, cls), own));
+        var classes = w.Resources.TwoDA("classes");
+        bool arcane = classes.GetInt(cls, "Arcane") != 0;
+        bool first = IsFirstCasterOfKind(w, c, cls);
+        foreach (var other in c.Classes)
+        {
+            if (other.Class == cls) continue;
+            var (chose, picked) = SpellcastingChoice(w, c, other.Class, cls);
+            int add;
+            if (picked)
+            {
+                int matching = CastLevels(w, other.Class, other.Level, arcane);
+                add = matching > 0 ? matching : CastLevels(w, other.Class, other.Level, !arcane);
+            }
+            else if (!chose && first) add = CastLevels(w, other.Class, other.Level, arcane);
+            else add = 0;
+            if (add > 0) list.Add((Progression.ProgressionRules.ClassName(w, other.Class), add));
+        }
+        return list;
+    }
+
     /// <summary>classes.2da rows from here exist only in this engine (the original stops at 255), so no module script knows them.</summary>
     const int FirstNewClassRow = 256;
 
@@ -134,6 +166,9 @@ public static partial class CreatureRules
         int extra = NewClassCasterLevels(w, c, cls);
         return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
     }
+
+    /// <summary>Adds to a creature's local until disposed.</summary>
+    public static IDisposable AddToLocal(Creature c, string local, int amount) => new LocalAddition(c, local, amount);
 
     sealed class LocalAddition : IDisposable
     {
@@ -247,32 +282,46 @@ public static partial class CreatureRules
         return sb.ToString();
     }
 
-    /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>
-    public static int SpellSlots(World w, Creature c, int cls, int level)
+    /// <summary>一个环位的法术位从哪儿来，求和就是 <see cref="SpellSlots"/>。</summary>
+    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script)
     {
-        if (level < 0 || level > 9 || ClassIndex(c, cls) < 0) return 0;
+        public int Total => Table + Ability + Specialist + Items + Script;
+    }
+
+    /// <summary>
+    /// 拆一个环位的法术位：表值、施法属性给的高属性额外位、专精学派、物品（IpBonusSpellSlot）、NWNX 脚本。
+    /// 界面用它回答「多出来的位是从哪个属性来的」。
+    /// </summary>
+    public static SlotBreakdown SpellSlotBreakdown(World w, Creature c, int cls, int level)
+    {
+        var none = new SlotBreakdown(0, 0, 0, 0, 0);
+        if (level < 0 || level > 9 || ClassIndex(c, cls) < 0) return none;
         var table = ClassTable(w, cls, "SpellGainTable");
-        if (table.RowCount == 0) return 0;
+        if (table.RowCount == 0) return none;
         int cl = Math.Min(CasterLevel(w, c, cls), table.RowCount);
-        if (cl <= 0) return 0;
+        if (cl <= 0) return none;
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
-        if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return 0;
-        int ability = NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(cls, "SpellcastingAbil"));
+        if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return none;
         // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
-        if (ability < 0) ability = PrcCastingAbility.ForBonusSlots(cls);
+        int ability = PrcCastingAbility.Slots(w, cls);
+        int bonus = 0;
         if (ability >= 0)
         {
             int score = AbilityScore(w, c, ability);
-            if (score < 10 + level) return 0;
-            int mod = Modifier(score);
-            if (level > 0 && mod >= level) slots += (mod - level) / 4 + 1;
+            if (score < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
+            int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(score));
+            if (level > 0 && mod >= level) bonus = (mod - level) / 4 + 1;
         }
-        slots += ForkSchools.SpecialistSlots(w, c, cls);
+        int specialist = ForkSchools.SpecialistSlots(w, c, cls);
+        int items = 0;
         foreach (var (_, _, p) in EquippedProperties(c))
-            if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) slots++;
-        if (c.Overrides is { } o) slots += o.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level));
-        return slots;
+            if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) items++;
+        int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
+        return new SlotBreakdown(slots, bonus, specialist, items, script);
     }
+
+    /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>
+    public static int SpellSlots(World w, Creature c, int cls, int level) => SpellSlotBreakdown(w, c, cls, level).Total;
 
     /// <summary>Spontaneous caster's uses left at a spell level.</summary>
     public static int SlotsLeft(World w, Creature c, int classIndex, int level)
@@ -326,9 +375,7 @@ public static partial class CreatureRules
             if (domainLevel > 0)
             {
                 if (domainLevel > 9) return 0;
-                var domains = w.Resources.TwoDA("domains");
-                if (!new[] { cc.Domain1, cc.Domain2 }.Any(d => d >= 0
-                    && domains.GetInt(d, $"Level_{domainLevel}", -1) == spell)) return 0;
+                if (!Spells.ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return 0;
                 baseLevel = domainLevel;
             }
             if (baseLevel < 0 || baseLevel > 9) return 0;
@@ -340,14 +387,14 @@ public static partial class CreatureRules
                 && !ForkMetaMagic.HasFeats(w, c, requestedMeta)) return 0;
             int preparedLevel = baseLevel + MetaMagicCost(w, c, requestedMeta);
             if (preparedLevel > 9) return 0;
-            if (w.FiveESpellPrep && domainLevel == 0)
+            if (w.FiveESpellPrep)
             {
                 bool prepared = false;
                 for (int lvl = 0; lvl < 10 && !prepared; lvl++)
                 {
                     var preparedList = cc.Memorized[lvl];
                     for (int i = 0; i < preparedList.Count; i++)
-                        if (preparedList[i].Spell == spell && preparedList[i].Ready && !c.DomainSlots.Contains((ci, lvl, i)))
+                        if (preparedList[i].Spell == spell && preparedList[i].Ready && (domainLevel > 0 || !c.DomainSlots.Contains((ci, lvl, i))))
                         {
                             prepared = true;
                             break;

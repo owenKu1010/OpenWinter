@@ -1,0 +1,18 @@
+{
+ "seconds": 40,
+ "tile": 4,
+ "templates": {
+  "cl_trc": { "from": "newtransition", "type": "utt", "set": { "OnClick": "cl_click" } },
+  "cl_door": { "from": "nw_door_normal", "type": "utd", "set": { "OnDeath": "", "OnClick": "cl_click" } },
+  "cl_wp": { "from": "nw_waypoint001", "type": "utw" }
+ },
+ "areas": [
+  { "resref": "cl_a", "tag": "CL_A", "size": 8,
+   "instances": [
+    { "type": "utt", "from": "cl_trc", "x": 60, "y": 32, "w": 4, "h": 2, "set": { "Tag": "TR", "LinkedTo": "B_WP", "LinkedToFlags": 2 } },
+    { "type": "utd", "from": "cl_door", "x": 30, "y": 55, "facing": 0, "set": { "Tag": "DR_LINK", "LinkedTo": "B_WP", "LinkedToFlags": 2 } },
+    { "type": "utd", "from": "cl_door", "x": 50, "y": 55, "facing": 0, "set": { "Tag": "DR_FREE" } }
+   ] },
+  { "resref": "cl_b", "tag": "CL_B", "size": 2, "instances": [ { "type": "utw", "from": "cl_wp", "x": 10, "y": 10, "set": { "Tag": "B_WP" } } ] }
+ ]
+}

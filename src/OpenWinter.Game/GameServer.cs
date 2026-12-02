@@ -13,8 +13,14 @@ public sealed class PlayerSession
     public readonly Dictionary<uint, string> LastHud = new();
     public required IConnection Connection;
     public string PlayerName = "";
+    /// <summary>"##DebugMode 1" in a single-player game: "##dm_runscript" is allowed.</summary>
+    public bool DebugMode;
+    /// <summary>What the client advertised in its Hello (PLAYER_DEVICE_PROPERTY_*); copied to the creature it plays.</summary>
+    public Dictionary<string, int> DeviceProperties = new(StringComparer.Ordinal);
     public Creature? Creature;
     public Creature? FamiliarMaster;
+    /// <summary>The creature being driven instead of <see cref="FamiliarMaster"/> is a companion under party control, not a possessed familiar.</summary>
+    public bool PartyControl;
     public Creature? PlayerCreature => FamiliarMaster ?? Creature;
     public Area? Area;
     public bool IsDM;
@@ -162,6 +168,7 @@ public sealed partial class GameServer : IWorldOutput
             s.Area = null;
             s.Creature = null;
             s.FamiliarMaster = null;
+            s.PartyControl = false;
             s.PendingEntry = null;
             s.IsAreaLoading = false;
             s.CommittingArea = false;
@@ -286,6 +293,12 @@ public sealed partial class GameServer : IWorldOutput
             if (s.IsAreaLoading && request.Kind is not ("inventory" or "character" or "journal" or "abilities" or "item-info" or "player-list" or "quickbar" or "spellbook" or "examine")) return;
         }
         if (s.IsAreaLoading && r.Type is MessageType.MoveInput or MessageType.DriveInput or MessageType.ActionRequest or MessageType.DialogReply) return;
+        // A dominated player character is not moved or ordered by its player (request 151).
+        if (s.Creature is { } own && Players.ForkDomination.Is(own) && r.Type is MessageType.MoveInput or MessageType.DriveInput or MessageType.ActionRequest)
+        {
+            own.DriveInput = null;
+            return;
+        }
         switch (r.Type)
         {
             case MessageType.Hello when !s.HelloReceived:
@@ -429,6 +442,7 @@ public sealed partial class GameServer : IWorldOutput
         if (chat.Text.StartsWith("/pa", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
         if (chat.Text.StartsWith("/ea", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
         if (_options.DevCommands && chat.Text.StartsWith('/') && DevCommand(pc, chat.Text)) return;
+        if (_options.SaveGames && chat.Text.StartsWith("##") && DebugCommand(s, pc, chat.Text)) return;
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
         // TALKVOLUME_*: the DM channel is TALKVOLUME_SILENT_SHOUT (4), tells TALKVOLUME_TELL (6).
         int volume = chat.Channel switch { ChatChannel.Whisper => 1, ChatChannel.Shout => 2, ChatChannel.Party => 5, ChatChannel.Tell => 6, ChatChannel.Dm => 4, _ => 0 };
@@ -489,6 +503,31 @@ public sealed partial class GameServer : IWorldOutput
         if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedExpertise, false);
         World.Output?.SendMessage(pc, step > 0 ? $"Expertise: -{step} to hit / +{step} AC" : "Expertise: off");
         return true;
+    }
+
+    /// <summary>
+    /// The original's single-player debug chat (a multiplayer server has none): "##DebugMode 1|0" turns it on or off and,
+    /// with it on, "##dm_runscript name" runs that script with the player as OBJECT_SELF. Mods start themselves this way
+    /// (dpa_pspm, the Party Size Penalty Manager). Other "##" lines are ordinary chat.
+    /// </summary>
+    bool DebugCommand(PlayerSession s, Creature pc, string text)
+    {
+        var parts = text[2..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return false;
+        switch (parts[0].ToLowerInvariant())
+        {
+            case "debugmode":
+                s.DebugMode = parts.Length > 1 ? parts[1] != "0" : !s.DebugMode;
+                SendMessage(pc, s.DebugMode ? "Debug mode on." : "Debug mode off.");
+                return true;
+            case "dm_runscript":
+                if (!s.DebugMode) { SendMessage(pc, "Debug mode is off. Type ##DebugMode 1 first."); return true; }
+                if (parts.Length < 2 || World.Scripts is not { } scripts || !scripts.Exists(parts[1])) { SendMessage(pc, "Script not found."); return true; }
+                scripts.Run(parts[1], pc.Id);
+                return true;
+            default:
+                return false;
+        }
     }
 
     bool RulesCommand(Creature pc, string text)
@@ -748,7 +787,7 @@ public sealed partial class GameServer : IWorldOutput
             module = Admin.ModuleName ?? World.Module.Name.Resolve(World.Resources.Talk),
             players = _sessions.Count(x => x.Creature != null && !x.IsDM),
             maxPlayers = _options.MaxPlayers,
-            // Levels allowed (nwserver's default 1 - 40, more with NWNX_MAXLEVEL_MAX; NWNX_Administration_SetMinLevel / SetMaxLevel).
+            // Levels allowed (no highest one unless NWNX_MAXLEVEL_MAX sets it; NWNX_Administration_SetMinLevel / SetMaxLevel).
             minLevel = Admin.MinLevel,
             maxLevel = Admin.MaxLevel,
             password = Admin.PlayerPassword.Length > 0,
@@ -765,6 +804,7 @@ public sealed partial class GameServer : IWorldOutput
             return;
         }
         s.PlayerName = hello.PlayerName;
+        s.DeviceProperties = hello.DeviceProperties;
         s.AreaReadyHandshake = hello.AreaReadyHandshake;
         s.PublicKey = hello.PlayerKey;
         s.PortalWaypoint = hello.PortalWaypoint;
@@ -936,8 +976,9 @@ public sealed partial class GameServer : IWorldOutput
         World.Register(creature);
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
+        Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
-        Progression.ForkLanguages.Offer(World, creature);
+        Progression.ForkLanguages.Offer(World, creature, entering: true);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
         if (Nwnx.Plugins.PlayerPlugin.SpawnOverride(World, s, creature) is { } spot) (area, pos, facing) = spot;
         World.Inventory.FireLoginAcquires(creature);
@@ -957,8 +998,8 @@ public sealed partial class GameServer : IWorldOutput
         if (!string.IsNullOrEmpty(character))
         {
             // Characters made in development runs live in the sandboxed local vault; then the real one.
-            var bic = new[] { World.System<Persistence.PersistenceSystem>().UserRoot, World.Resources.Paths.UserRoot }
-                .Select(root => Path.Combine(root, "localvault", character + ".bic")).FirstOrDefault(File.Exists);
+            var bic = new[] { Path.Combine(World.System<Persistence.PersistenceSystem>().UserRoot, "localvault"), World.Resources.Paths.UserFolder("localvault") }
+                .Select(vault => Path.Combine(vault, character + ".bic")).FirstOrDefault(File.Exists);
             if (bic != null) c = World.Creatures.FromTemplate(Gff.Read(File.ReadAllBytes(bic)));
         }
         if (c == null)
@@ -998,6 +1039,8 @@ public sealed partial class GameServer : IWorldOutput
 
     public void EnterArea(PlayerSession s, Area area, Vector3 position, float facing, bool alreadyPlaced = false)
     {
+        if (s.PlayerCreature is { } playing)
+            foreach (var (name, value) in s.DeviceProperties) playing.Client.DeviceProperties[name] = value;
         // A creature already standing in the area (save loads, ending possession) stays in the world:
         // only a creature arriving waits for the client.
         if (s.AreaReadyHandshake && !s.CommittingArea && !alreadyPlaced)
@@ -1248,6 +1291,7 @@ public sealed partial class GameServer : IWorldOutput
                     Tail = c.Tail, Wings = c.Wings,
                     // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
                     MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
+                    Motion = Rules.CreatureRules.Motion(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;

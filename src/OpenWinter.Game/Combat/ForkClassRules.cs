@@ -104,6 +104,10 @@ public static class ForkClassRules
 
     static bool Owns(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
+    /// <summary>Exotic Sunder: 1d6 more damage when sundering with an exotic weapon.</summary>
+    public static bool ExoticSunder(World w, Creature c, Item weapon) => IsExotic(w, weapon) && Owns(w, c, FeatExoticSunder);
+    const int FeatExoticSunder = 27016;
+
     /// <summary>Twin Exotic Weapon Fighting: the same light exotic weapon in each hand.</summary>
     public static bool TwinExotic(World w, Creature c, Item? main, Item? off) =>
         main != null && off != null && main.BaseItem == off.BaseItem && Flag(w, main, "Light") && Owns(w, c, FeatTwinExotic);
@@ -291,8 +295,9 @@ public static class ForkClassRules
     /// starts a grapple against a smaller creature, with the grapple system's own rules (opposed checks, crushing every round,
     /// escape; tabletop rules only). The two dice are the holder's and the held creature's d20 rolls.
     /// </summary>
-    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice)
+    public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice, Item? weapon = null)
     {
+        if (w.System<CombatSystem>() is { GrappleReplaced: true } combat) return !target.IsDead && combat.ImprovedGrab(attacker, target, weapon);
         if (attacker.Locals.Ints.GetValueOrDefault(GrabLocal) != 1 || target.IsDead || target == attacker || target.Size >= attacker.Size) return false;
         var grapples = w.System<GrappleSystem>();
         if (grapples.HolderOf(target) != null) return false;
@@ -321,9 +326,11 @@ public static class ForkClassRules
     /// <summary>Rage +1/Day: one more use of the barbarian rage (the rage feat and its ranks 326-331).</summary>
     public static int RageUsesBonus(World w, Creature c) => Owns(w, c, FeatRagePlus) ? 1 : 0;
 
+    public static bool HasScent(World w, Creature c) => Pnp(w) && Owns(w, c, FeatScent);
+
     /// <summary>Scent: a creature with the ability notices any creature in range (30 feet, changed by the wind), hidden or not (PnP rules).</summary>
     public static bool ScentDetects(World w, Creature observer, Creature scented, float distanceMetres) =>
-        Pnp(w) && Owns(w, observer, FeatScent) && distanceMetres <= ForkScent.RangeFeet(w, observer, scented) * MetresPerFoot;
+        HasScent(w, observer) && distanceMetres <= ForkScent.RangeFeet(w, observer, scented) * MetresPerFoot;
 
     /// <summary>
     /// Stunning Fist is for bare hands in the tabletop rules; Stunning Blow lets a melee exotic weapon use it too. (The original
@@ -357,7 +364,7 @@ public static class ForkClassRules
     /// It only matters once some property is on the other end; until then both ends are alike, as in the original.
     /// </summary>
     public static bool EndsDiffer(World w, Item? weapon) =>
-        weapon != null && Pnp(w) && Flag(w, weapon, "Double") && weapon.Properties.Any(p => p.Valid && OnOtherEnd(p));
+        weapon != null && Pnp(w) && Flag(w, weapon, "Double") && weapon.Properties.Any(p => p.Valid && OnOtherEnd(p) && !KensaiRules.IsPower(p));
 
     /// <summary>
     /// The weapon properties an attack uses: all of them, or, once the ends differ, those of the end that strikes. The
@@ -366,11 +373,19 @@ public static class ForkClassRules
     /// </summary>
     public static IEnumerable<ItemProperty> EndProperties(World w, Creature attacker, Item weapon, bool offHand, bool extra)
     {
-        bool differ = EndsDiffer(w, weapon);
-        bool other = differ && (offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1));
+        bool differ = EndsDiffer(w, weapon), other = OtherEndStrikes(w, attacker, weapon, offHand, extra);
+        bool signature = KensaiRules.IsSignature(w, attacker, weapon);
         foreach (var p in weapon.Properties)
-            if (p.Valid && (!differ || OnOtherEnd(p) == other)) yield return p;
+        {
+            if (!p.Valid) continue;
+            // A signature weapon's powers work for its owner only, and each end has its own.
+            if (KensaiRules.IsPower(p) ? signature && (!Pnp(w) || OnOtherEnd(p) == other) : !differ || OnOtherEnd(p) == other) yield return p;
+        }
     }
+
+    /// <summary>The attack strikes with a double weapon's other end.</summary>
+    public static bool OtherEndStrikes(World w, Creature attacker, Item weapon, bool offHand, bool extra) =>
+        (offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1)) && Pnp(w) && Flag(w, weapon, "Double");
 
     /// <summary>
     /// Turns a double weapon round: each permanent property moves to the other end, keeping whatever else its tag says.
@@ -387,6 +402,7 @@ public static class ForkClassRules
             if (p.DurationType == Permanent) p.Tag = OnOtherEnd(p) ? p.Tag[OtherEndTag.Length..].TrimStart(':') : p.Tag.Length == 0 ? OtherEndTag : OtherEndTag + ":" + p.Tag;
             if (OnOtherEnd(p)) other++; else first++;
         }
+        KensaiRules.SwapEnds(weapon);
         w.MarkChanged(weapon);
         return (first, other);
     }
@@ -405,7 +421,7 @@ public static class ForkClassRules
             message = $"Weapon turned round: this end has {first} properties, the other {other}.";
             turned = true;
         }
-        if (c.IsPC) w.Output?.SendMessage(c, message);
+        if (c.HasPlayer) w.Output?.SendMessage(c, message);
         return turned;
     }
 
@@ -420,7 +436,7 @@ public static class ForkClassRules
         if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
         else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
         else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
-        else return false;
+        else return ForkManeuvers.Use(w, c, feat, target);
         return true;
     }
 

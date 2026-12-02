@@ -67,7 +67,7 @@ public sealed class CorpseSystem : IWorldSystem
         var inv = _world.Inventory;
         // Creature weapons and hides (slots 14-17) are part of the creature, never loot.
         var equipped = corpse.Equipment.Where(kv => EquipSlot.Index(kv.Key) < 14).Select(kv => kv.Value);
-        var drops = inv.Items(corpse).Concat(equipped).Where(i => i.Droppable && !i.Plot && !corpse.Equipment.Any(kv => kv.Value == i && EquipSlot.Index(kv.Key) >= 14)).Distinct().ToList();
+        var drops = inv.Items(corpse).Concat(equipped).Where(i => i.Droppable && !corpse.Equipment.Any(kv => kv.Value == i && EquipSlot.Index(kv.Key) >= 14)).Distinct().ToList();
         // A lootable body with nothing to drop is an ordinary corpse: it goes when its lifetime is up (nwserver
         // corpse_drops "flags": Lootable 1, nothing droppable, gone after five seconds with no bag).
         if (corpse.Lootable && drops.Count == 0 && !_ordinary.Contains(corpse.Id))
@@ -91,6 +91,7 @@ public sealed class CorpseSystem : IWorldSystem
                 corpse.Locals.Objects[BagLink] = bag.Id;
                 _world.MarkChanged(corpse);
             }
+            else Combat.HunterOfTheDeadRules.Remember(_world, corpse, bag);
         }
         if (lootable) _lootPrepared.Add(corpse.Id);
         else _world.Destroy(corpse);

@@ -1,0 +1,236 @@
+using System.Numerics;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Society;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// The maneuvers made by moving into an opponent (tabletop rules; SRD "Charge", "Bull Rush", "Overrun"): the charge, the
+/// bull rush alone or as the end of a charge, and the overrun. Real time has no squares: a "5 feet" is one step of
+/// <see cref="Square"/>; the target of an overrun blocks unless a player's creature has asked to step aside
+/// (<see cref="AvoidLocal"/>); the attacks of opportunity others would have against the two are left out.
+/// </summary>
+public sealed partial class CombatSystem
+{
+    const float Foot = 0.3048f, Square = 1.524f;
+    /// <summary>A creature local a player sets to 1 to step aside from an overrun instead of blocking it.</summary>
+    public const string AvoidLocal = "OW_OVERRUN_AVOID";
+    public const string ChargeTag = "OW_CHARGE_AC";
+
+    readonly Dictionary<uint, double> _overruns = new(), _charges = new();
+
+    bool OverranRecently(Creature c) => _overruns.TryGetValue(c.Id, out var t) && _world.Time - t < RoundSeconds;
+
+    /// <summary>Has charged within this round: no 5-foot step.</summary>
+    public bool Charged(Creature c) => _charges.TryGetValue(c.Id, out var t) && _world.Time - t < RoundSeconds;
+
+    /// <summary>The distance to cover to get to where the creature fights the target from, in metres.</summary>
+    float RunUp(Creature c, Creature t) => Vector2.Distance(new(c.Position.X, c.Position.Y), new(t.Position.X, t.Position.Y)) - MeleeDistance(c, t);
+
+    /// <summary>Why the creature can't charge the target now, or null: at least 10 feet and at most twice its speed, in sight, and a clear straight way.</summary>
+    public string? ChargeHindrance(Creature c, Creature t)
+    {
+        if (ForkFatigue.BlocksCharge(_world, c)) return "You are too tired to charge.";
+        if (NetWeapon.Hampers(_world, c)) return "You can't charge while caught in a net.";
+        if (CreatureRules.IsHelpless(c) || Movement.MaxSpeed(_world, c, out _, rooted: false) <= 0) return "You can't move.";
+        float run = RunUp(c, t);
+        if (run < 10 * Foot) return "You are too close to charge.";
+        if (run > 2 * ForkFlight.SpeedFeet(_world, c) * Foot) return "Your target is too far away to charge.";
+        if (!LineOfSight.Between(_world, c, t)) return "You can't see your target.";
+        if (!ClearWay(c, t)) return "There is no clear way to charge.";
+        return null;
+    }
+
+    /// <summary>Straight to the target over open ground with nothing slowing it and nobody standing in the way (the helpless don't stop a charge).</summary>
+    bool ClearWay(Creature c, Creature t)
+    {
+        var ground = CreatureRules.GroundFor(_world, c);
+        float step = CreatureRules.LedgeStep(c, Movement.MaxStep);
+        if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
+        if (ForkTerrain.Crosses(_world, c, t.Position)) return false;
+        var near = new List<Creature>();
+        float length = Vector3.Distance(c.Position, t.Position);
+        for (float at = 0; at <= length; at += 0.5f)
+        {
+            near.Clear();
+            c.Area!.CreatureGrid.Near(Vector3.Lerp(c.Position, t.Position, length <= 0 ? 0 : at / length), 0.6f, near);
+            foreach (var other in near)
+                if (other != c && other != t && !other.IsDead && !CreatureRules.IsHelpless(other)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A charge begins: -2 AC until the next round, and no 5-foot step.</summary>
+    public void BeginCharge(Creature c)
+    {
+        _charges[c.Id] = _world.Time;
+        var effects = _world.System<EffectSystem>();
+        effects.RemoveWhere(c, e => e.Tag == ChargeTag);
+        var k = EffectConstants.Of(_world);
+        var e = new Effect { Type = NwRules.EffectAcDecrease, SubType = k.Extraordinary, Creator = c.Id, Tag = ChargeTag };
+        e.Ints[0] = 2;
+        e.Ints[1] = NwRules.AcDodge;
+        effects.Apply(e, k.Temporary, c, RoundSeconds);
+    }
+
+    /// <summary>The single attack that ends a charge: +2, and the round is spent.</summary>
+    public void ChargeAttack(Creature c, Creature target)
+    {
+        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return;
+        SpendRound(c);
+        BeginHostility(c, target);
+        var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+        a.Modifier += 2;
+        Resolve(a, 1f);
+    }
+
+    /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>
+    int SizeCheck(Creature c, bool best)
+    {
+        int ability = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);
+        if (best) ability = Math.Max(ability, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
+        return ability + 4 * (c.Size - MediumSize);
+    }
+
+    /// <summary>Straight from the creature to the target (zero when they stand on each other).</summary>
+    static Vector2 Heading(Creature c, Creature t)
+    {
+        var d = new Vector2(t.Position.X - c.Position.X, t.Position.Y - c.Position.Y);
+        return d.LengthSquared() < 1e-6f ? Vector2.Zero : Vector2.Normalize(d);
+    }
+
+    static float Apart(Creature c, Creature t) => Vector2.Distance(new(c.Position.X, c.Position.Y), new(t.Position.X, t.Position.Y));
+
+    // ------------------------------------------------------------------ bull rush
+
+    /// <summary>
+    /// Bull rush: moving into the defender's space draws its attack of opportunity (not with Improved Bull Rush), then
+    /// Strength checks, the charging one +2, Improved Bull Rush +4. Won, the defender is pushed back 5 feet and 5 more for
+    /// each 5 by which the check was won, the pusher moving along as far as its speed allows; lost, the pusher is set back 5
+    /// feet, or falls if it can't be. Returns whether the defender was pushed.
+    /// </summary>
+    public bool BullRush(Creature c, Creature target, bool charging)
+    {
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
+        bool provokes = !improved && Threatens(target, c);
+        BeginHostility(c, target);
+        if (provokes) AttackOfOpportunity(target, c);
+        if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
+
+        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true) + (charging ? 2 : 0) + (improved ? 4 : 0);
+        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true);
+        var way = Heading(c, target);
+        if (mine > theirs)
+        {
+            int squares = Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)), pushed = 0;
+            for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
+                Movement.StepTo(_world, c, way * Square);
+            TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
+            return pushed > 0;
+        }
+        TellBoth(c, target, $"Bull rush failed ({mine} vs. {theirs}).");
+        if (!Movement.StepTo(_world, c, -way * Square) && CanFall(c, target)) KnockProne(target, c);
+        return false;
+    }
+
+    // ------------------------------------------------------------------ overrun
+
+    /// <summary>
+    /// Overrun: the defender's attack of opportunity, then it steps aside if it may and wants to; otherwise opposed checks
+    /// (Strength against the defender's better of Strength and Dexterity and its stability). Won, the defender is
+    /// knocked down and the mover goes on past it. Lost, the defender tries to knock it down in return (size and
+    /// the abilities alone), and the mover is set back 5 feet, falling if that was a knockdown or if the space is taken.
+    /// Returns whether the mover got past.
+    /// </summary>
+    public bool Overrun(Creature c, Creature target)
+    {
+        bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedOverrun);
+        bool provokes = Threatens(target, c);
+        _overruns[c.Id] = _world.Time;
+        BeginHostility(c, target);
+        if (provokes) AttackOfOpportunity(target, c);
+        if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
+        var way = Heading(c, target);
+        if (!improved && target.IsPC && target.Locals.Ints.GetValueOrDefault(AvoidLocal) == 1)
+        {
+            TellBoth(c, target, "Overrun: the target steps aside.");
+            Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
+            return true;
+        }
+        if (WinsOpposed(BodyCheck(c, false) + (improved ? 4 : 0), BodyCheck(target, true, overrun: true), out int mine, out int theirs))
+        {
+            if (CanFall(target, c)) KnockProne(c, target);
+            TellBoth(c, target, $"Overrun: ridden down ({mine} vs. {theirs}).");
+            Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
+            return true;
+        }
+        TellBoth(c, target, $"Overrun failed ({mine} vs. {theirs}).");
+        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _);
+        bool back = Movement.StepTo(_world, c, -way * Square);
+        if (down || !back && CanFall(c, target))
+        {
+            KnockProne(target, c);
+            TellBoth(c, target, "Overrun: the mover falls.");
+        }
+        return false;
+    }
+}
+
+/// <summary>
+/// A charge, a bull rush or an overrun as an action: runs up to the target, then carries it out. A charge takes the whole
+/// round: one attack with +2 (or the bull rush, for the charge with a bull rush) and -2 AC to the next round.
+/// </summary>
+public sealed class ForkMoveAction : GameAction
+{
+    public required ForkManeuvers.Kind Maneuver;
+    public uint Target = GameObject.InvalidId;
+    MoveAction? _move;
+    bool _started;
+
+    bool Charges => Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush;
+    public override int ActionType => 3;     // ACTION_ATTACKOBJECT
+    public override int TurnCost => Charges ? TurnEconomy.FullRound : TurnEconomy.Standard;
+
+    public override ActionStatus Step(World world, GameObject owner, float dt)
+    {
+        if (owner is not Creature c || !ForkClassRules.Pnp(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        var combat = world.System<CombatSystem>();
+        var target = world.Get(Target) as Creature;
+        if (!_started)
+        {
+            if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
+            if (combat.ManeuverRefusal(c, Maneuver, target) is { } why) { ForkManeuvers.Tell(world, c, why); return ActionStatus.Failed; }
+            _started = true;
+            if (c.HasPlayer) TurnEconomy.Note(world, c, TurnCost);
+            if (Charges) combat.BeginCharge(c);
+        }
+        if (target == null || target.IsDead || target.Area != c.Area) return ActionStatus.Failed;
+        if (!combat.ManeuverReaches(c, target))
+        {
+            _move ??= new MoveAction { TargetObject = target.Id, TargetOrigin = true, Range = combat.MeleeDistance(c, target), Run = true };
+            var status = _move.Step(world, c, dt);
+            if (status == ActionStatus.InProgress) return status;
+            _move = null;
+            if (!combat.ManeuverReaches(c, target)) return ActionStatus.Failed;
+        }
+        if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
+        switch (Maneuver)
+        {
+            case ForkManeuvers.Kind.Charge: combat.ChargeAttack(c, target); break;
+            case ForkManeuvers.Kind.ChargeBullRush: combat.BullRush(c, target, charging: true); break;
+            case ForkManeuvers.Kind.BullRush: combat.BullRush(c, target, charging: false); break;
+            default: combat.Overrun(c, target); break;
+        }
+        if (Maneuver != ForkManeuvers.Kind.Overrun && Maneuver != ForkManeuvers.Kind.Charge) combat.SpendRoundOf(c);
+        if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !target.IsDead) c.Actions.Add(new AttackAction { Target = target.Id });
+        return ActionStatus.Done;
+    }
+
+    public override void Cancel(World world, GameObject owner)
+    {
+        _move?.Cancel(world, owner);
+        _move = null;
+    }
+}
