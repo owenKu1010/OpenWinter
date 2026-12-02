@@ -57,4 +57,35 @@ public class SwimTests
         var c = new Creature { Race = 6 };
         Assert.Equal(0, CreatureRules.SwimSpeed(w, c));
     }
+
+    [Fact]
+    public void ARoundEdgeStopsEveryKindOfMovement()
+    {
+        var area = new Area { Width = 1, Height = 1 };
+        Pool(area.Walkmesh);
+        var land = area.Walkmesh;
+        Assert.Equal(1f, land.Trace(new(1, 5, 0), new(3.5f, 5, 0)));
+        OpenWinter.Game.WorldObjects.AreaBounds.Set(area, new(1, 5), 2);
+        Assert.Equal((1f, 5f, 2f), land.Limit);
+        Assert.NotNull(land.GroundHeight(2.9f, 5, 0));
+        Assert.Null(land.GroundHeight(3.1f, 5, 0));
+        Assert.Null(land.Swimming.GroundHeight(5, 5, 0));
+        Assert.Null(land.Flying.GroundHeight(8, 5, 0));
+        Assert.Equal(0.8f, land.Trace(new(1, 5, 0), new(3.5f, 5, 0)), 2);      // stops on the circle
+        Assert.Null(area.PathfinderFor(false, swim: true).FindPath(new(2, 5, 0), new(8, 5, 0)));
+        Assert.True(Vector2.Distance(new(1, 5), new Vector2(land.NearestWalkable(new(3.8f, 5, 0))!.Value.X, land.NearestWalkable(new(3.8f, 5, 0))!.Value.Y)) <= 2.001f);
+        land.Clear(); Pool(land);                                             // tiles replaced: the edge stays
+        Assert.Null(land.GroundHeight(3.1f, 5, 0));
+
+        // The locals are what is saved: a system puts them back on the walkmesh.
+        land.Limit = null;
+        Assert.NotNull(land.GroundHeight(3.1f, 5, 0));
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(new OpenWinter.Aurora.Resources.GamePaths("", "")));
+        w.Areas.Add(area);
+        new OpenWinter.Game.WorldObjects.AreaBounds(w).Step(1);
+        Assert.Null(land.GroundHeight(3.1f, 5, 0));
+        OpenWinter.Game.WorldObjects.AreaBounds.Set(area, default, 0);
+        Assert.Null(land.Limit);
+        Assert.NotNull(area.PathfinderFor(false, swim: true).FindPath(new(2, 5, 0), new(8, 5, 0)));
+    }
 }

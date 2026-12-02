@@ -1,0 +1,63 @@
+using System.Runtime.CompilerServices;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Rules;
+
+namespace OpenWinter.Game.Spells;
+
+/// <summary>
+/// The spell a domain grants at a level under the tabletop rules, where that differs from domains.2da (a fork addition;
+/// the module local OW_RULES_CLASSIC turns it off and the 2DA stands as it is). <c>fork_dom_pnp.2da</c> lists only the
+/// differences: <c>Domain</c> (a domains.2da row number or Label), <c>Level</c> (1-9), <c>SpellID</c> (<c>****</c> = the
+/// domain has no spell at that level). A row naming a spell that spells.2da does not have counts as not written, so data
+/// may run ahead of the spells. Under OW_RULES_30 a row of <c>fork_dom_30.2da</c> (same columns) comes before the 3.5 one.
+/// </summary>
+public static class ForkDomainSpells
+{
+    public const string PnpTable = "fork_dom_pnp", Table30 = "fork_dom_30";
+
+    // Keyed by the table object: resources added later give a new one and it is read again.
+    static readonly ConditionalWeakTable<TwoDA, Dictionary<(int Domain, int Level), int>> Cache = [];
+
+    static Dictionary<(int Domain, int Level), int>? Read(World w, string name)
+    {
+        var t = w.Resources.TwoDA(name);
+        if (t.RowCount == 0) return null;
+        return Cache.GetValue(t, table =>
+        {
+            var map = new Dictionary<(int, int), int>();
+            var domains = w.Resources.TwoDA("domains");
+            for (int row = 0; row < table.RowCount; row++)
+            {
+                var cell = table.Get(row, "Domain");
+                int level = table.GetInt(row, "Level", -1);
+                if (cell.Length == 0 || level is < 1 or > 9) continue;
+                int spell = -1;
+                if (table.Get(row, "SpellID") is { Length: > 0 } written)
+                {
+                    if (!int.TryParse(written, out spell) || spell < 0 || !SpellTable.Exists(w, spell)) continue;
+                }
+                if (int.TryParse(cell, out int id)) { if (id >= 0) map[(id, level)] = spell; continue; }
+                for (int d = 0; d < domains.RowCount; d++)
+                    if (string.Equals(domains.Get(d, "Label"), cell, StringComparison.OrdinalIgnoreCase)) map[(d, level)] = spell;
+            }
+            return map;
+        });
+    }
+
+    /// <summary>The domain's spell at a level under the rules in force, or -1 when it has none.</summary>
+    public static int Spell(World w, int domain, int level)
+    {
+        if (domain < 0 || level is < 1 or > 9) return -1;
+        if (ForkClassRules.Pnp(w))
+        {
+            if (ForkEdition.Is30(w) && Read(w, Table30) is { } old && old.TryGetValue((domain, level), out int a)) return a;
+            if (Read(w, PnpTable) is { } pnp && pnp.TryGetValue((domain, level), out int b)) return b;
+        }
+        return w.Resources.TwoDA("domains").GetInt(domain, $"Level_{level}", -1);
+    }
+
+    /// <summary>One of the two domains grants the spell at exactly this level.</summary>
+    public static bool Grants(World w, int domain1, int domain2, int level, int spell)
+        => spell >= 0 && (Spell(w, domain1, level) == spell || Spell(w, domain2, level) == spell);
+}

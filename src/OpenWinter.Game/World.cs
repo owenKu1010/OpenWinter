@@ -464,6 +464,25 @@ public sealed partial class World
     public void After(double seconds, Action action, bool persist = true) =>
         _timers.Enqueue((action, persist), (GameTime + Math.Max(0, seconds), NextEventSequence(seconds)));
 
+    readonly PriorityQueue<(Action Action, bool Persist), (double, long)> _actionTimers = new();
+
+    /// <summary>The action clock without anyone's held time: what <see cref="AfterAction"/> waits run on.</summary>
+    public double ActionTimeNow => Time + _skipped;
+
+    /// <summary>Whether a turn-based encounter is holding the rule clock (a fork addition).</summary>
+    public bool RuleHeld => RuleStep != null;
+
+    /// <summary>
+    /// Like <see cref="After"/> for a wait that is only what is seen (a blow landing after its swing, a missile in
+    /// flight): while a turn-based encounter holds the rule clock it runs on the action clock, so what someone does in
+    /// their turn lands in their turn. With no one holding the rule clock the two clocks run alike and this is After.
+    /// </summary>
+    public void AfterAction(double seconds, Action action, bool persist = true)
+    {
+        if (RuleStep == null) After(seconds, action, persist);
+        else _actionTimers.Enqueue((action, persist), (ActionTimeNow + Math.Max(0, seconds), NextEventSequence(seconds)));
+    }
+
     /// <summary>
     /// Order among queued events due at the same time. Like the original, events queued with no delay run first in
     /// first out, after any delayed ones due then; delayed events due at the same time run last queued first.
@@ -483,6 +502,9 @@ public sealed partial class World
     {
         for (int guard = 0; guard < 20000; guard++)
         {
+            // What waits on the action clock (only queued while a turn-based encounter holds the rules) goes first.
+            if (_actionTimers.TryPeek(out var seen, out var due) && due.Item1 <= ActionTimeNow) { _actionTimers.Dequeue(); seen.Action(); continue; }
+            if (Scripts != null && Scripts.TryRunDueOnActionClock()) continue;
             bool timer = _timers.TryPeek(out var action, out var at) && at.Item1 <= GameTime;
             if (Scripts != null && Scripts.TryPeekDue(out var key) && (!timer || key.CompareTo(at) < 0)) Scripts.RunNext();
             else if (timer) { _timers.Dequeue(); action.Action(); }
@@ -511,7 +533,7 @@ public sealed partial class World
         Time += dt;
         RuleTime += rule;
         Clock.Advance(rule);
-        _actGates?.Begin(dt);
+        _actGates?.Begin(dt, rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).
         foreach (var area in Areas)

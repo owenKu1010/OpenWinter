@@ -164,12 +164,16 @@ public static class AbilityRequests
     }
 
     /// <summary>Use a feat: {feat, sub (sub-radial spell or called-shot part), target (object id) or pos [x,y,z]}. Mode feats toggle their mode.</summary>
+    public const string UiArgLocal = "OW_UI_ARG";
+
     [ClientRequest("use-feat")]
     static void UseFeat(Request r)
     {
         var w = r.World;
         var pc = r.Player;
         int feat = r.Int("feat", -1);
+        // A number chosen in a panel goes to the feat's script (request 50): it reads the local and clears it.
+        if (r.Element("arg") != null && CreatureRules.OwnsFeat(w, pc, feat)) { pc.Locals.Ints[UiArgLocal] = r.Int("arg"); pc.Locals.Touch(UiArgLocal); }
         // What a grappler does each round is chosen at once: the grapple has it paralysed.
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;

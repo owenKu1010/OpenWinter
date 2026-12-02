@@ -94,7 +94,7 @@ public sealed partial class SkillSystem : IWorldSystem
     public SkillRoll Check(Creature c, int skill, int dc, int bonus = 0, bool take20 = false, GameObject? versus = null, bool feedback = true)
     {
         int rank = Bonus(c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill) + ForkRaceFeats.SkillVersus(_world, c, versus, skill);
-        if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck);
+        if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck) + ForkOnceBonus.TakeSkill(_world, c, skill);
         int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && DervishRules.TakesTen(_world, c, skill) ? 10 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);

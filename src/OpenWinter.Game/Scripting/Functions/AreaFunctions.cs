@@ -367,10 +367,13 @@ static class AreaFunctions
         animLoop1 = (a.Tiles[i].AnimLoops & 1) != 0, animLoop2 = (a.Tiles[i].AnimLoops & 2) != 0, animLoop3 = (a.Tiles[i].AnimLoops & 4) != 0,
     };
 
-    static void TilesChanged(Call c, Area a, List<int> indices, int flags, bool geometry)
+    static void TilesChanged(Call c, Area a, List<int> indices, int flags, bool geometry) => TilesChanged(c.World, a, indices, flags, geometry);
+
+    /// <summary>Tiles of an area were changed: the walkmesh is built again when their shape did, and the clients are told.</summary>
+    internal static void TilesChanged(World world, Area a, List<int> indices, int flags, bool geometry)
     {
-        if (geometry) WalkmeshBuilder.Rebuild(c.World, a);
-        c.World.Output?.Notify("area-tiles", a, new { tileset = a.Tileset, flags, tiles = indices.Select(i => TileData(a, i)).ToList() });
+        if (geometry) WalkmeshBuilder.Rebuild(world, a);
+        world.Output?.Notify("area-tiles", a, new { tileset = a.Tileset, flags, tiles = indices.Select(i => TileData(a, i)).ToList() });
     }
 
     [NwFunc("SetTile")]

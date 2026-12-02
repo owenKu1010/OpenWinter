@@ -25,6 +25,11 @@ public sealed partial class CombatSystem
             roll = Dice.Roll(20);
             hit = roll == 20 || (roll != 1 && roll + ab >= ac);
         }
+        if (!hit && roll != 1 && ForkOnceBonus.TakeAfter(_world, attacker, ForkOnceBonus.Attack, ac - roll - ab) is var after and > 0)
+        {
+            ab += after;
+            hit = true;
+        }
         string result = hit ? "*hit*" : "*miss*";
         if (hit && Rules.Concealment(a) is var pct and > 0)
         {

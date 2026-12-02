@@ -218,8 +218,51 @@ public sealed partial class ScriptHost : IScriptEngine
     /// Schedules a stored action (DelayCommand; AssignCommand uses zero delay so it runs after the current script).
     /// Zero delays run in the order given; real delays that fall due together run newest first, as in the original.
     /// </summary>
-    public void Schedule(double delaySeconds, ScriptSituation s, uint self) =>
-        _scheduled.Enqueue((s, self, Shown.Capture()), (World.GameTime + Math.Max(0, delaySeconds), _seq = World.NextEventSequence(delaySeconds)));
+    public void Schedule(double delaySeconds, ScriptSituation s, uint self)
+    {
+        // While a turn-based encounter holds the rule clock (a fork addition), a wait shorter than a round is what is
+        // seen of something done now (a spell script's delayed damage): it runs on the action clock, in this turn.
+        if (World.RuleHeld && delaySeconds > 0 && delaySeconds < SeenDelayLimit)
+            _scheduledSeen.Enqueue((s, self, Shown.Capture()), (World.ActionTimeNow + delaySeconds, _seq = World.NextEventSequence(delaySeconds)));
+        else
+            _scheduled.Enqueue((s, self, Shown.Capture()), (World.GameTime + Math.Max(0, delaySeconds), _seq = World.NextEventSequence(delaySeconds)));
+    }
+
+    /// <summary>Delays under this many seconds run on the action clock while the rule clock is held: one round.</summary>
+    public const double SeenDelayLimit = 6.0;
+    readonly PriorityQueue<(ScriptSituation Situation, uint Self, IReadOnlyList<(uint, string, int)>? Shown), (double, long)> _scheduledSeen = new();
+
+    const double PostponedBy = 1e-3;
+    long _postponed = long.MaxValue / 2;
+
+    /// <summary>
+    /// Moves the commands these objects are to run later by the time that just passed (the rule clock's, and the
+    /// action clock's for those waiting on it): what a gate holds with <see cref="ActHold.Commands"/> comes due as
+    /// much later as it was held.
+    /// </summary>
+    internal void Postpone(HashSet<uint> owners, double rule, double action)
+    {
+        Shift(_scheduled, rule);
+        Shift(_scheduledSeen, action);
+        void Shift(PriorityQueue<(ScriptSituation Situation, uint Self, IReadOnlyList<(uint, string, int)>? Shown), (double, long)> queue, double by)
+        {
+            if (by <= 0 || queue.Count == 0) return;
+            bool any = false;
+            foreach (var (e, _) in queue.UnorderedItems) if (owners.Contains(e.Self)) { any = true; break; }
+            if (!any) return;
+            var items = queue.UnorderedItems.ToList();
+            queue.Clear();
+            foreach (var (e, p) in items) queue.Enqueue(e, owners.Contains(e.Self) ? (p.Item1 + by, p.Item2) : p);
+        }
+    }
+
+    /// <summary>Runs the next command waiting on the action clock, if one is due.</summary>
+    public bool TryRunDueOnActionClock()
+    {
+        if (!_scheduledSeen.TryPeek(out _, out var key) || key.Item1 > World.ActionTimeNow) return false;
+        RunItem(_scheduledSeen.Dequeue());
+        return true;
+    }
 
     /// <summary>The due time and order of the next command, if it is due (the world runs it in turn with engine events).</summary>
     public bool TryPeekDue(out (double, long) key) => _scheduled.TryPeek(out _, out key) && key.Item1 <= World.GameTime;
@@ -227,14 +270,20 @@ public sealed partial class ScriptHost : IScriptEngine
     /// <summary>Runs the next queued command.</summary>
     public void RunNext()
     {
-        var item = _scheduled.Dequeue();
+        RunItem(_scheduled.Dequeue());
+    }
+
+    void RunItem((ScriptSituation Situation, uint Self, IReadOnlyList<(uint, string, int)>? Shown) item)
+    {
         if (World.Get(item.Self) is not { } owner) return; // owner destroyed: the command is dropped
+        // An owner stopped altogether (ActHold.Commands) runs nothing: the command waits, in its place among the others.
+        if (World.ActGates.HoldsCommands(owner)) { _scheduled.Enqueue(item, (World.GameTime + PostponedBy, ++_postponed)); return; }
         World.SpawnIfPending(owner);
         using var shown = Shown.Show(World, item.Shown);
         Run(item.Situation, item.Self);
     }
 
-    public int PendingCommands => _scheduled.Count;
+    public int PendingCommands => _scheduled.Count + _scheduledSeen.Count;
 
     public const int MaxRecursion = 8;
 

@@ -108,6 +108,45 @@ string OW_PlaneDestination(object oCreature, int nIndex);
 object OW_PlaneDestinationEntry();
 string OW_PlaneDestinationName();
 
+// A new empty area of sTileset, nWidth by nHeight tiles (1-64), painted from terrain: no .are of the module is needed.
+// sTerrain is a list of commands separated by ';', run in order over the set's default terrain:
+//   fill=T   rect=x0,y0,x1,y1,T   circle=cx,cy,r,T   at=x,y,T
+// Coordinates are tile corners (x east 0..nWidth, y north 0..nHeight). T is a terrain name of the tileset, or one of
+// ground, hill, water, rock, sand, snow (the nearest the set has); "+n" after it raises it n steps ("ground+1").
+// The engine picks tiles that join. OBJECT_INVALID when it cannot be made or on an old engine.
+object OW_TerrainArea(string sTileset, int nWidth, int nHeight, string sTerrain = "", string sTag = "", string sName = "");
+
+// Paints over the terrain oArea shows now (the commands of OW_TerrainArea), picks its tiles again and rebuilds its
+// walkmesh. OW_YES done, OW_NO not an area, -1 unknown tileset, -2 unreadable commands, -3 the set has no tiles for it,
+// OW_OLD_ENGINE.
+int OW_PaintTerrain(object oArea, string sTerrain);
+
+// A round edge to where oArea can be walked: nothing stands or moves further than fRadius metres from vCentre (its z
+// does not count). fRadius of 0 or less removes it. Saved with the area (float locals OW_BOUNDS_X, _Y, _R).
+// OW_YES, OW_NO not an area, OW_OLD_ENGINE.
+int OW_SetAreaBounds(object oArea, vector vCentre, float fRadius);
+
+// Lays down a patch of ground in oArea that counts like a trigger with OW_DIFFICULT: nLevel 1 difficult (half speed),
+// 2 very difficult (a quarter), -1 a path through difficult land. Round: within fRadius metres of vCentre. Returns the
+// patch's number (to take it away with), 0 nothing laid or OW_OLD_ENGINE, -1 not an area. Saved with the area.
+// Tabletop rules only; fliers, burrowers and swimmers are not hampered. It does not change the ground's height.
+int OW_GroundPatch(object oArea, vector vCentre, float fRadius, int nLevel = 1);
+
+// The same for a rectangle between two corners (their z does not count).
+int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLevel = 1);
+
+// Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
+int OW_GroundPatchRemove(object oArea, int nPatch = 0);
+
+// Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
+// (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
+// nSeverity 0 normal, 1 warning, 2 danger; sDetail is the lines the pointer shows, joined with "|". Texts are English
+// keys the client translates. Not saved: say it again after a load. OW_YES, OW_NO not a creature, OW_OLD_ENGINE.
+int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0);
+
+// Takes back a row told with OW_StatusSet; sId "" takes back all of them.
+int OW_StatusClear(object oCreature, string sId = "");
+
 int OW_ApiLevel()
 {
     NWNXCall("NWNX_OpenWinter", "ApiLevel");
@@ -324,3 +363,89 @@ string OW_PlaneDestination(object oCreature, int nIndex)
 
 object OW_PlaneDestinationEntry() { return GetLocalObject(GetModule(), "OW_PLANE_PICK_ENTRY"); }
 string OW_PlaneDestinationName() { return GetLocalString(GetModule(), "OW_PLANE_PICK_NAME"); }
+
+object OW_TerrainArea(string sTileset, int nWidth, int nHeight, string sTerrain = "", string sTag = "", string sName = "")
+{
+    NWNXPushString(sTileset);
+    NWNXPushInt(nWidth);
+    NWNXPushInt(nHeight);
+    NWNXPushString(sTerrain);
+    NWNXPushString(sTag);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "TerrainArea");
+    return NWNXPopObject();
+}
+
+int OW_PaintTerrain(object oArea, string sTerrain)
+{
+    NWNXPushObject(oArea);
+    NWNXPushString(sTerrain);
+    NWNXCall("NWNX_OpenWinter", "PaintTerrain");
+    return NWNXPopInt();
+}
+
+int OW_SetAreaBounds(object oArea, vector vCentre, float fRadius)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXCall("NWNX_OpenWinter", "AreaBounds");
+    return NWNXPopInt();
+}
+
+int OW_GroundPatch(object oArea, vector vCentre, float fRadius, int nLevel = 1)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "GroundPatch");
+    return NWNXPopInt();
+}
+
+int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLevel = 1)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "GroundPatch");
+    return NWNXPopInt();
+}
+
+int OW_GroundPatchRemove(object oArea, int nPatch = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nPatch);
+    NWNXCall("NWNX_OpenWinter", "GroundPatchRemove");
+    return NWNXPopInt();
+}
+
+int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXPushString(sIcon);
+    NWNXPushInt(nSeverity);
+    NWNXPushString(sTitle);
+    NWNXPushString(sValue);
+    NWNXPushString(sDetail);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "StatusSet");
+    return NWNXPopInt();
+}
+
+int OW_StatusClear(object oCreature, string sId = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "StatusClear");
+    return NWNXPopInt();
+}

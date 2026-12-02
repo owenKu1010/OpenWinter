@@ -31,11 +31,9 @@ public static partial class CreatureRules
         foreach (int meta in new[] { 1, 2, 4, 8, 16, 32, ForkMetaMagic.Persistent })
             n += Count(level + MetaMagicCost(w, c, meta), modified: true);
 
-        var domains = w.Resources.TwoDA("domains");
         for (int domainLevel = 1; domainLevel <= 9; domainLevel++)
         {
-            if (domainLevel == level || !(cc.Domain1 >= 0 && domains.GetInt(cc.Domain1, $"Level_{domainLevel}", -1) == spell
-                || cc.Domain2 >= 0 && domains.GetInt(cc.Domain2, $"Level_{domainLevel}", -1) == spell)) continue;
+            if (domainLevel == level || !Spells.ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) continue;
             // Duplicate selections of the same level contribute once. Native's
             // exact-domain subcounts include these raw values, even 3/6/7;
             // the complete byte matrix proves that this is not the normal mask.

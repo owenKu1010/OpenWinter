@@ -700,7 +700,7 @@ public sealed partial class CastSpellAction : GameAction
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);
-        if (_flight > 0.001f) world.After(_flight, Impact);
+        if (_flight > 0.001f) world.AfterAction(_flight, Impact);
         else Impact();
     }
 

@@ -166,4 +166,97 @@ public class PartyControlTests
         stand.Clear(master);
         Assert.False(stand.Has(master));
     }
+
+    [DataFact]
+    public void TheRosterSaysWhoCanBeDrivenAndWhoDrives()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); var (s, client) = f.Join("Alice");
+        var w = f.Server.World; var master = s.Creature!; var a = Companion(w, master); var b = Companion(w, master);
+        var control = w.System<FamiliarPossession>();
+        System.Text.Json.JsonElement Member(Creature c)
+        {
+            ModuleTransitionTests.Fixture.Drain(client);
+            PartyService.Of(w).Refresh(master);
+            var roster = ModuleTransitionTests.Fixture.Drain(client).Select(x => new MessageReader(x)).Where(r => r.Type == MessageType.Notify)
+                .Select(NotifyMessage.Read).Last(n => n.Kind == "party");
+            return System.Text.Json.JsonDocument.Parse(roster.Json).RootElement.GetProperty("members").EnumerateArray().Single(m => m.GetProperty("id").GetUInt32() == c.Id);
+        }
+        (bool Can, string By, bool Me) Of(Creature c) { var m = Member(c); return (m.GetProperty("canControl").GetBoolean(), m.GetProperty("controlledBy").GetString()!, m.GetProperty("byMe").GetBoolean()); }
+
+        Assert.Equal((true, "", false), Of(a));
+        Assert.Equal((false, s.PlayerName, true), Of(master));
+        Assert.True(control.ControlCompanion(s, a));
+        Assert.Equal((false, s.PlayerName, true), Of(a));
+        Assert.Equal((true, "", false), Of(b));
+        Assert.Equal((false, "", false), Of(master));             // left to the stand-in
+        control.Release(s);
+        control.ControlGate = (_, c) => c != b;                     // the line that owns the rules says no
+        Assert.Equal((false, "", false), Of(b));
+        Assert.Equal((true, "", false), Of(a));
+    }
+
+    [DataFact]
+    public void ACompanionKeepsItsOwnQuickbar()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); var (s, client) = f.Join("Alice");
+        var w = f.Server.World; var master = s.Creature!; var a = Companion(w, master);
+        var control = w.System<FamiliarPossession>();
+        Assert.True(control.ControlCompanion(s, a));
+        ClientRequests.Handle(w, s.Creature!, "quickbar-set", """{"index":3,"slot":{"Kind":"mode","Id":1}}""");
+        Assert.Equal("mode", a.QuickbarEdits[3]!.Kind);
+        Assert.Empty(master.QuickbarEdits);
+        control.Release(s);
+        // It is written with the creature, and read back from what was written.
+        var saved = OpenWinter.Game.Persistence.ObjectSerializer.Serialize(w, a, saveObjectState: true)!;
+        var entries = OpenWinter.Aurora.Formats.BicQuickbar.Read(saved)!;
+        Assert.Equal((10, 1), (entries[3].Type, entries[3].Parameter));
+        var back = (Creature)OpenWinter.Game.Persistence.ObjectSerializer.FromBytes(w, OpenWinter.Game.Persistence.ObjectSerializer.ToBytes(w, a, true)!,
+            new Location(master.Area!.Id, master.Position, 0), null, true)!;
+        Assert.Equal("mode", QuickbarRequests.Read(w, back, _ => { })![3]!.Kind);
+    }
+
+    [DataFact]
+    public void ASystemTellsAPlayerTheirOwnStateAndOnlyWhenItChanges()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); var (s, client) = f.Join("Alice");
+        var w = f.Server.World; var pc = s.Creature!;
+        var status = w.System<ForkStatus>();
+        int heat = 30, pressed = 0;
+        status.Add((_, c) => c == pc ? [new StatusRow { Id = "heat", Icon = "heat", Severity = StatusSeverity.Warning, Title = "Heat", Value = heat + " C" }] : []);
+        status.AddShared((_, _) => [new StatusRow { Id = "turn", Title = "Round", Value = "1", Act = "end-turn", Kind = StatusKind.Action }]);
+        status.OnAction("end-turn", (c, id, arg) => pressed += arg);
+        List<System.Text.Json.JsonElement> Got() => ModuleTransitionTests.Fixture.Drain(client).Select(x => new MessageReader(x)).Where(r => r.Type == MessageType.Notify)
+            .Select(NotifyMessage.Read).Where(n => n.Kind == "status").Select(n => System.Text.Json.JsonDocument.Parse(n.Json).RootElement).ToList();
+        void Run(double seconds) { for (int i = 0; i < (int)(seconds * 10); i++) w.Step(0.1f); }
+
+        // Nothing is sent to a client that has not asked.
+        Run(2);
+        Assert.Empty(Got());
+        Assert.True(ClientRequests.Handle(w, pc, "status", "{}"));
+        var first = Assert.Single(Got());
+        var row = Assert.Single(first.GetProperty("rows").EnumerateArray());
+        Assert.Equal("heat", row.GetProperty("id").GetString());
+        Assert.Equal("30 C", row.GetProperty("value").GetString());
+        Assert.Equal(1, row.GetProperty("severity").GetInt32());
+        Assert.Equal("end-turn", Assert.Single(first.GetProperty("shared").EnumerateArray()).GetProperty("act").GetString());
+
+        // The same rows are not sent again; a change is.
+        Run(3);
+        Assert.Empty(Got());
+        heat = 41;
+        Run(1.5);
+        Assert.Equal("41 C", Assert.Single(Got()).GetProperty("rows")[0].GetProperty("value").GetString());
+
+        // A script's row lasts as long as it said, then goes by itself.
+        status.Tell(pc, new StatusRow { Id = "told", Title = "Told", Kind = StatusKind.Countdown, Until = w.GameTime + 2 });
+        Run(0.5);
+        Assert.Equal(2, Assert.Single(Got()).GetProperty("rows").GetArrayLength());
+        Run(3);
+        Assert.Equal(1, Got().Last().GetProperty("rows").GetArrayLength());
+
+        // A press reaches whoever took the act, and only for a row the player is shown.
+        Assert.True(ClientRequests.Handle(w, pc, "status-act", "{\"act\":\"end-turn\",\"id\":\"turn\",\"arg\":3}"));
+        ClientRequests.Handle(w, pc, "status-act", "{\"act\":\"end-turn\",\"id\":\"heat\",\"arg\":5}");
+        Assert.Equal(3, pressed);
+    }
 }
