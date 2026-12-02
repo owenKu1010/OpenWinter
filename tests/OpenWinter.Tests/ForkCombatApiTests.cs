@@ -455,6 +455,16 @@ public class ForkCombatApiTests
         ally.InCombat = false;
         Assert.False(Flanked());                                                            // not threatening
         ally.InCombat = true;
+        // The attacker's own designated square is a place it flanks from, not a companion.
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(1.2f, 1.4f, 0), 0, exact: true);
+        s.Pc.Locals.Locations[CreatureCombatRules.FlankSpotLocal] = new Location(foe.Area!.Id, s.Pc.Position + new Vector3(1.2f, -1.4f, 0), 0);
+        Assert.True(Flanked());                                                             // its own square is opposite the friend
+        ally.InCombat = false;
+        s.Pc.Locals.Locations[CreatureCombatRules.FlankSpotLocal] = new Location(foe.Area!.Id, s.Pc.Position + new Vector3(2.4f, 0, 0), 0);
+        Assert.False(Flanked());                                                            // alone: opposite itself is nothing
+        s.Pc.Locals.Locations.Remove(CreatureCombatRules.FlankSpotLocal);
+        ally.InCombat = true;
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(2.4f, 0, 0), 0, exact: true);
         foe.Locals.Ints[CreatureCombatRules.NoFlankLocal] = 1;
         Assert.False(Flanked());
     }
@@ -882,6 +892,11 @@ public class ForkCombatApiTests
 
         s.Pc.InCombat = false;
         s.Pc.Gold = 100000;
+        sword.Locals.Strings[ForkSunder.RepairOnlyLocal] = "someone else";
+        Assert.Equal("Only its owner can repair that.", ForkSunder.Repair(s.W, s.Pc, sword));
+        Assert.Null(ForkSunder.FirstDamaged(s.W, s.Pc));
+        Assert.True(ForkSunder.Ruined(sword));
+        sword.Locals.Strings[ForkSunder.RepairOnlyLocal] = s.W.System<PersistenceSystem>().GetUuid(s.Pc);
         s.Roll(20);
         ForkSunder.Repair(s.W, s.Pc, sword);
         Assert.False(ForkSunder.Ruined(sword));

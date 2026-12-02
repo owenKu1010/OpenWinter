@@ -1119,6 +1119,8 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 跳舞（DMG p.225，脱手自己攻击 4 轮）还没做。以上只在 PnP；经典规则原版没有这些，不受影响。C#：`ForkIncorporeal`、`CombatSystem.ThrowMelee`、`CombatSystem.Returns`。
 
+剑圣独门兵器也能浸透这三项（fork_weapability 表 的剑圣能力列，Flag 17＝幽冥、18＝投掷、19＝返回；书上各 +1，建议 Kind：幽冥 0、投掷与返回 1），只在主人拿着时有效，换别人拿就没有：幽冥打虚体照常命中（拳头或天生武器当独门兵器时也算）；投掷让 OW_ThrowMelee 不扣 −4；返回让丢出去的独门兵器回到手上。引擎没有玩家的投掷按钮：职业内容给一个特殊能力，脚本里调 OW_ThrowMelee。没有返回能力的独门兵器丢出去照旧算丢下（OW_ON_KENSAI_FORSAKE，HOW＝DROPPED，不破誓）。能不能浸透可用 OpenWinter 的 KensaiFlag 查。只在 PnP。C#：`KensaiRules.GhostTouches`、`Throws`、`ComesBack`。
+
 ## 原版接口的补充
 
 原版就有、以前在 OpenWinter 没有作用的接口。沿用原版名字，不加 ApiLevel。
@@ -1226,7 +1228,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_AC_INSIGHT` | **效果标签**（`TagEffect` 包 `EffectACIncrease`）：洞察加值的 AC（预知防御）。几个这种效果只算最高的；失去敏捷加值时（措手不及、无助等）不算；接触攻击也算。只在攻击结算里算，角色卡上的 AC 不显示。两种规则都有。只对陷阱的 AC 用原版的 `VersusTrapEffect` 包起来 |
 | `OW_NO_FLANK` | 1＝不会被夹击：没有夹击加值，也不能因夹击而偷袭（全域视觉）。脚本自己设、自己清。两种规则都有 |
 | `OW_UNCANNY` | 1＝暂时有直觉闪避，2＝暂时有精通直觉闪避（危险感知增幅）。脚本自己设、自己清；精通直觉闪避对盗贼等级的比较照职业等级算 |
-| `OW_FLANK_SPOT` | **地点**变量：身边一格当成自己站的格子来算夹击（精通夹击指定的方格）。只在 PnP；要在同一区域、离本人 2.5 米内、在本人对目标的触及内才算，否则当没设。PnP 的夹击照位置算：近战攻击者的对面有威胁目标的生物（或它的指定方格；攻击者自己的指定方格也算）才算夹击，远程不吃夹击；经典照原版（看目标在打谁） |
+| `OW_FLANK_SPOT` | **地点**变量：身边一格当成自己站的格子来算夹击（精通夹击指定的方格）。只在 PnP；要在同一区域、离本人 2.5 米内、在本人对目标的触及内才算，否则当没设。PnP 的夹击照位置算：近战攻击者的对面有另一个威胁目标的生物才算夹击，远程不吃夹击。有指定方格时双方都有两个位置：攻击者的实际位置或指定方格，任一个对着别人的实际位置或指定方格就算；自己的指定方格不算自己的同伴（只有自己一人时设了也没用）。经典照原版（看目标在打谁） |
 | `OW_FEINT_BONUS` | 整数：佯攻时加在自己唬骗上的加值（可负）。PnP 佯攻＝唬骗对抗目标的察言观色＋基本攻击加值；对非人形 −4、动物智力（1–2）−8，无智力（智力 0、构装、蠕虫、软泥、或 `OW_MINDLESS`）不能佯攻；成功写 `OW_FEINT_BY` |
 | `OW_FEINT_TAKE10` | 整数：1＝佯攻固定取 10 |
 | `OW_FEINT_COST` | 整数：佯攻花的动作（`TurnEconomy`：1 标准、2 移动、3 迅捷、5 自由），盖过默认（标准；有 fork_maneuver 的 ImprovedFeint 专长为移动） |
@@ -1265,6 +1267,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_SUPPRESSED_UNTIL` | 物品整数：属性被压制到哪个游戏时间（秒）；引擎自己设、到时自己清，存档保留 |
 | `OW_SPRING_FROM` | 生物物件：跳跃攻击后移开时，被打的那个；它不对这个生物做借机攻击。引擎在动作中设、结束清 |
 | `OW_KEEP_REMAINS` | 物品整数：1＝被破坏（物品生命值归零）时不消失，变成残骸（OW_ITEM_RUINED）。模组或职业脚本自己设（剑圣的独门兵器） |
+| `OW_REPAIR_ONLY` | 物品字符串：只有这个 UUID 的生物能用引擎的修理修好它（剑圣独门兵器的残骸），别人得到「Only its owner can repair that.」，不指定目标的修理也跳过它。没设照旧；脚本直接删变量、设损伤不受限制。职业脚本自己写主人的 UUID |
 | `OW_ITEM_RUINED` | 物品整数：引擎设，1＝已成残骸：卸下、不能装备；属性与 UUID 原样留着。照原本的修理流程修好就清掉；脚本删掉这个变数也算修好 |
 | `OW_ON_ITEM_DESTROYED` | 模组字串：武器或盾牌被破坏时跑的脚本（OBJECT_SELF＝那件物品），在它消失或变成残骸之前；脚本可以自己处理（例如自己 DestroyObject 或设 OW_KEEP_REMAINS） |
 | `OW_INCORPOREAL` | 生物整数：1＝虚体（MM p.310），−1＝一律不是（不管外观表）。没设就看 `appearance` 的 ForkIncorporeal 栏 |

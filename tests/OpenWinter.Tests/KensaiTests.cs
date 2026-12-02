@@ -21,6 +21,7 @@ public class KensaiTests
     const int Keen = 1, Flaming = 2, Holy = 3, FlamingBurst = 4, Speed = 5, Vorpal = 6, Wounding = 7, Disruption = 8;   // choices (row + 1)
     const int Thundering = 9, Vicious = 10, Merciful = 11, Distance = 12, Seeking = 13, Bane = 14, Anarchic = 15;
     const int Defending = 16, Brilliant = 17, MightyCleaving = 18, KiFocus = 19, SpellStoring = 20;
+    const int GhostTouch = 21, Throwing = 22, Returning = 23;
     const int Claw = 69, Fire = 256, Sonic = 2048;
     const int FocusUnarmed = 100;
 
@@ -54,7 +55,10 @@ public class KensaiTests
             + "16 Brilliant 4 0 0 0 **** **** **** **** 13 **** ****\n"
             + "17 MightyCleaving 1 1 0 0 **** **** **** **** 14 **** ****\n"
             + "18 KiFocus 1 1 0 0 **** **** **** **** 15 **** ****\n"
-            + "19 SpellStoring 1 1 0 0 **** **** **** **** 16 **** ****\n");
+            + "19 SpellStoring 1 1 0 0 **** **** **** **** 16 **** ****\n"
+            + "20 GhostTouch 1 0 0 0 **** **** **** **** 17 **** ****\n"
+            + "21 Throwing 1 1 0 0 **** **** **** **** 18 **** ****\n"
+            + "22 Returning 1 1 0 0 **** **** **** **** 19 **** ****\n");
         if (shared)                                                     // the same abilities in the shared table, rows moved, bits kept
             Table(sharedName, "2DA V2.0\n\n   Label Cost Kind Align Group Type SubType CostValue Param Flag OnHit Kensai Soulbow Element Die\n"
                 + "0 Seeking 1 5 0 0 **** **** **** **** 6 **** **** 0 **** ****\n"
@@ -675,5 +679,32 @@ public class KensaiTests
         Assert.Equal(foe.Id, let.Target);
         Assert.Equal(0, sword.Locals.Ints[KensaiRules.StoredLocal]);
         Assert.Null(KensaiRules.Release(Attack(rules, pc, foe, sword)));
+    }
+
+    [DataFact]
+    public void GhostTouchThrowingAndReturningWorkOnlyInTheOwnersHands()
+    {
+        var (f, pc, w, rules) = Setup(12); using var _ = f;
+        var sword = Wield(w, pc, rules, Longsword);
+        foreach (int choice in new[] { 0, GhostTouch, Throwing, Returning }) Assert.True(KensaiRules.Imbue(w, pc, choice) > 0);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice();
+        var foe = Foe(w, pc, new(2, 0, 0));
+        foe.Locals.Ints[ForkIncorporeal.Local] = 1;
+        Assert.Null(ForkIncorporeal.Misses(w, Attack(rules, pc, foe, sword), new ScriptedDice(1, 1)));
+        int penalty = -1;
+        combat.AttackResolved += o => penalty = o.Context.Penalty;
+        Assert.NotEqual(CombatSystem.ThrowNoWeapon, combat.ThrowMelee(pc, foe));
+        Assert.Equal(0, penalty);
+        Assert.Equal(sword, pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));      // came back
+
+        sword.Locals.Strings["ZH_KS_OWNER"] = "someone else";
+        foe = Foe(w, pc, new(-2, 0, 0));                                             // the first may be dead of it
+        foe.Locals.Ints[ForkIncorporeal.Local] = 1;
+        penalty = -1;
+        Assert.NotNull(ForkIncorporeal.Misses(w, Attack(rules, pc, foe, sword), new ScriptedDice(1, 1)));
+        Assert.NotEqual(CombatSystem.ThrowNoWeapon, combat.ThrowMelee(pc, foe));
+        Assert.Equal(4, penalty);
+        Assert.NotEqual(sword, pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
     }
 }

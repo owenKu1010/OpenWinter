@@ -45,7 +45,7 @@ public static class KensaiRules
     const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40, BaneBonus = 2, PhysicalRow = 4, TwoD6 = 10;
     public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5, FlagThundering = 6, FlagVicious = 7,
         FlagMerciful = 8, FlagDistance = 9, FlagSeeking = 10, FlagBane = 11, FlagDefending = 12, FlagBrilliant = 13, FlagMightyCleaving = 14,
-        FlagKiFocus = 15, FlagSpellStoring = 16;
+        FlagKiFocus = 15, FlagSpellStoring = 16, FlagGhostTouch = 17, FlagThrowing = 18, FlagReturning = 19;
     /// <summary>
     /// The player's choices for the newer abilities: how much enhancement defending moves to AC; 1 to catch the next spell cast at the
     /// Kensai in a spell storing weapon; 1 to hold the stored spell instead of letting it go on the next hit.
@@ -412,6 +412,15 @@ public static class KensaiRules
 
     /// <summary>Distance (DMG 224): the range increment is doubled.</summary>
     public static bool Distant(AttackContext a) => a.Ranged && Flagged(a, FlagDistance);
+
+    /// <summary>Ghost touch (DMG 224), tabletop only: the blow strikes an incorporeal creature as usual (<see cref="ForkIncorporeal"/>).</summary>
+    public static bool GhostTouches(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagGhostTouch);
+
+    /// <summary>Throwing (DMG 226), tabletop only: the signature weapon is thrown without the -4 (<see cref="CombatSystem.ThrowMelee"/>).</summary>
+    public static bool Throws(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagThrowing);
+
+    /// <summary>Returning (DMG 225), tabletop only: the thrown signature weapon comes back to its owner's hand.</summary>
+    public static bool ComesBack(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagReturning);
 
     /// <summary>Merciful (DMG 225): the blow's damage is nonlethal, unless the Kensai has suppressed it.</summary>
     public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && Int(a.Attacker, MercyOffLocal) == 0;
