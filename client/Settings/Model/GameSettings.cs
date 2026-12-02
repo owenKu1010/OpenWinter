@@ -22,7 +22,7 @@ public enum TextureFiltering { Bilinear, Aniso2, Aniso4, Aniso8, Aniso16 }
 /// <summary>Everything the player can change in Options, persisted as user://settings.json.</summary>
 public sealed class GameSettings
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public int Version { get; set; } = CurrentVersion;
     public GraphicsSettings Graphics { get; set; } = new();
     public AudioSettings Audio { get; set; } = new();
@@ -60,6 +60,8 @@ public sealed class GameSettings
     /// <summary>Fills missing sections and clamps every value into range.</summary>
     public void Normalize()
     {
+        // Version 2: the armour and shield bonus fix is on by default, and goes on once for settings saved before.
+        if (Version < 2 && Gameplay != null) Gameplay.PnpArmorBonus = true;
         Version = CurrentVersion;
         Graphics ??= new();
         Audio ??= new();
@@ -112,6 +114,10 @@ public sealed class GraphicsSettings
     public bool ColourGrade { get; set; } = true;
     /// <summary>Enhanced style: rain splashes, softly landing snow and lightning that casts shadows.</summary>
     public bool WeatherDetail { get; set; } = true;
+    /// <summary>Enhanced style: dawn and dusk skies fade into each other, and stars come out at night.</summary>
+    public bool SkyDetail { get; set; } = true;
+    /// <summary>Enhanced style: smoke, fire and mist fade out where they meet the ground and walls.</summary>
+    public bool SoftParticles { get; set; } = true;
     /// <summary>Cut a hole through walls and roofs between the camera and the player (the original's keyholing, on by default).</summary>
     public bool Keyholing { get; set; } = true;
     /// <summary>Exposure multiplier (0.5 - 1.5).</summary>
@@ -138,6 +144,10 @@ public sealed class GraphicsSettings
     public bool Graded => Style == VisualStyle.Enhanced && ColourGrade;
     [JsonIgnore]
     public bool DetailedWeather => Style == VisualStyle.Enhanced && WeatherDetail;
+    [JsonIgnore]
+    public bool DetailedSky => Style == VisualStyle.Enhanced && SkyDetail;
+    [JsonIgnore]
+    public bool SoftEdges => Style == VisualStyle.Enhanced && SoftParticles;
 
     internal void Normalize()
     {
@@ -178,6 +188,8 @@ public sealed class GraphicsSettings
         Grass = level switch { 0 => GrassQuality.Original, 1 => GrassQuality.Low, 2 => GrassQuality.Medium, _ => GrassQuality.High };
         ColourGrade = level >= 1;
         WeatherDetail = level >= 1;
+        SkyDetail = level >= 1;
+        SoftParticles = level >= 1;
         TextureFiltering = level switch { 0 => TextureFiltering.Aniso2, 1 => TextureFiltering.Aniso4, 2 => TextureFiltering.Aniso8, _ => TextureFiltering.Aniso16 };
         RenderScale = level == 0 ? 0.77f : 1f;
     }
@@ -260,6 +272,8 @@ public sealed class InterfaceSettings
     public const int MaxFavoriteClasses = 8;
     /// <summary>The classes starred on the class step, in the order they were starred.</summary>
     public List<int> FavoriteClasses { get; set; } = new();
+    /// <summary>The spells ("s:123") and maneuvers ("m:45") the player put away from the lists (see HiddenSpells).</summary>
+    public List<string> HiddenSpells { get; set; } = new();
     public bool Glass { get; set; } = true;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
@@ -302,6 +316,8 @@ public sealed class InterfaceSettings
     public bool AutoCheckUpdates { get; set; } = true;
     /// <summary>The release the start-up prompt last asked about, so it asks once per version.</summary>
     public string LastPromptedUpdate { get; set; } = "";
+    /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
+    public bool HideAssetPackPrompt { get; set; }
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
@@ -334,6 +350,7 @@ public sealed class InterfaceSettings
         ChatSecondaryLines = Math.Clamp(ChatSecondaryLines, 0, 60);
         ChatExcluded ??= new();
         FontScale = float.IsNaN(FontScale) || FontScale <= 0 ? 1f : Math.Clamp(FontScale, 0.8f, 1.5f);
+        HiddenSpells = (HiddenSpells ?? new()).Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
         FavoriteClasses = (FavoriteClasses ?? new()).Distinct().Take(MaxFavoriteClasses).ToList();
         UiScale = UiScale <= 0 || float.IsNaN(UiScale) ? 0 : Math.Clamp(UiScale, 0.75f, 2f);
         ChatFontSize = Math.Clamp(ChatFontSize, 11, 24);
@@ -396,8 +413,8 @@ public sealed class GameplaySettings
     public bool TurnBased { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
-    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
-    public bool PnpArmorBonus { get; set; }
+    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
+    public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
@@ -408,6 +425,8 @@ public sealed class GameplaySettings
     public bool NeutralClericsInflict { get; set; }
     /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>
     public int PnpOff { get; set; }
+    /// <summary>The same for PnpRule 32–63 (bit 0 is rule 32); an older settings file has none (all on).</summary>
+    public int PnpOff2 { get; set; }
     /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>
@@ -417,6 +436,8 @@ public sealed class GameplaySettings
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
+    /// <summary>The incarnum a new game starts with: 0 = PRC8's (the default), 1 = the engine's (World.IncarnumChoice); chosen on the character selection screen. Unfinished: it changes nothing yet.</summary>
+    public int IncarnumRules { get; set; }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -426,6 +447,7 @@ public sealed class GameplaySettings
         CameraKeySpeed = GameSettings.Clamp(CameraKeySpeed, 0.25f, 3f);
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
+        if (IncarnumRules is < 0 or > 1) IncarnumRules = 0;
     }
 }
 

@@ -38,6 +38,7 @@ public sealed partial class CombatSystem
         _world.MarkChanged(c);
         // 脱战：回合动作记录清零（脱战状态下标准/迅捷/立即都不占用）
         TurnEconomy.ResetForEncounter(c);
+        CombatLeft?.Invoke(c);
         ev?.After();
     }
 }

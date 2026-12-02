@@ -22,12 +22,18 @@ static class EffectFunctions
         var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Magical, Creator = c.SelfId };
         bool hasSpell = c.Event.Values.ContainsKey("SpellId");
         e.SpellId = hasSpell ? c.Event.Int("SpellId") : -1;
-        if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
+        // What Energy Substitution makes of it, decided now: what applies the effect may run long after the cast.
+        if (Spells.SpellSystem.Substituted(c.Self) is { } mark) e.SwapEnergy = mark.Energy;
+        else if (!hasSpell && c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap && swap.Item1 == c.SelfId) e.SwapEnergy = swap.Item2;
+        else if (hasSpell) e.SwapEnergy = c.World.System<Spells.SpellSystem>().RunningEnergy(c.SelfId, e.SpellId);
+        if (Spells.SpellSystem.CastBehind(c) is { } cast && (cast.Creator == c.SelfId || c.Self is not Creature)) e.Cast = cast;
         e.CasterLevel = c.Event.Int("CasterLevel");
         // Effects made in an area-of-effect script belong to whoever cast the AoE.
         if (c.Self is AreaOfEffect aoe)
         {
+            e.OfArea = true;
             e.Creator = aoe.Creator;
+            e.SwapEnergy = aoe.SwapEnergy != 0 ? aoe.SwapEnergy : -1;
             if (!hasSpell) e.SpellId = aoe.SpellId;
             if (e.CasterLevel == 0) e.CasterLevel = aoe.CasterLevel;
         }
@@ -98,7 +104,7 @@ static class EffectFunctions
     [NwFunc("EffectRegenerate")] static object? Regenerate(Call c) => WithFloats(New(c, "REGENERATE", c.I(0)), c.F(1));
     [NwFunc("EffectMovementSpeedIncrease")] static object? SpeedInc(Call c) => New(c, "MOVEMENT_SPEED_INCREASE", c.I(0));
     [NwFunc("EffectMovementSpeedDecrease")] static object? SpeedDec(Call c) => New(c, "MOVEMENT_SPEED_DECREASE", c.I(0));
-    [NwFunc("EffectAreaOfEffect")] static object? AreaOfEffect(Call c) => WithStrings(New(c, "AREA_OF_EFFECT", c.I(0)), c.S(1), c.S(2), c.S(3));
+    [NwFunc("EffectAreaOfEffect")] static object? AreaOfEffect(Call c) => Rules.ForkTimeStop.IsPrcAura(c.World, c.I(0)) ? New(c, "TIMESTOP") : WithStrings(New(c, "AREA_OF_EFFECT", c.I(0)), c.S(1), c.S(2), c.S(3));
     [NwFunc("EffectVisualEffect")]
     static object? VisualEffect(Call c) =>
         WithVectors(WithFloats(New(c, "VISUALEFFECT", c.I(0), c.I(1)), c.F(2, 1f)), c.V(3), c.V(4));
@@ -353,7 +359,7 @@ static class EffectFunctions
 
     [NwFunc("GetHasSpellEffect")]
     static object? HasSpellEffect(Call c) =>
-        c.Obj(1) is { } o && EffectQueries.HasSpell(o, c.I(0)) ? 1 : 0;
+        c.Obj(1) is { } o && (EffectQueries.HasSpell(o, c.I(0)) || Combat.OccultSlayerRules.SeemsUndetectable(c.World, c.Self, o, c.I(0))) ? 1 : 0;
 
     // ------------------------------------------------------------------ applying / removing
 

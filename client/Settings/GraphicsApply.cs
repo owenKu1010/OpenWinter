@@ -60,6 +60,7 @@ public static class GraphicsApply
         root.PositionalShadowAtlasSize = positional;
 
         Rendering.Water.SetQuality(g.EffectiveWater);
+        Rendering.Emitters.AuroraEmitter.SetSoft(g.SoftEdges);
         if (g.EffectiveAir != AirQuality.Off)
         {
             int size = g.EffectiveAir == AirQuality.High ? 128 : 64;

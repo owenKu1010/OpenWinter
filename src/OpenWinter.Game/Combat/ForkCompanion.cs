@@ -104,7 +104,7 @@ public static class ForkCompanion
         if (ForkClassRules.Pnp(w) && c.Locals.Ints.GetValueOrDefault(TrialLocal) != 0) return "Your dragon hasn't accepted you yet.";
         // Tabletop rules: only a spell the bonded dragon knows.
         if (ForkClassRules.Pnp(w) && !DragonKnows(w, c, spell)) return "Your dragon doesn't know that spell.";
-        int level = Math.Max(0, w.Resources.TwoDA("spells").GetInt(spell, "Wiz_Sorc", SpellTable.Innate(w, spell)));
+        int level = Math.Max(0, ForkSpellLevels.ColumnLevel(w, spell, "Wiz_Sorc") is >= 0 and var own ? own : SpellTable.Innate(w, spell));
         return CreatureRules.AbilityScore(w, c, NwRules.AbilityCha) < 10 + level
             ? $"You need Charisma {10 + level} for that spell." : null;
     }
@@ -144,6 +144,12 @@ public static class ForkCompanion
         again.Target = other.Id;
         again.TargetLocation = other.Location;
         w.System<SpellSystem>().RunImpact(caster, again);
+        MarkShared(other, caster, spell);
+    }
+
+    /// <summary>Notes on the receiver who shared which spell, for <see cref="CheckShared"/>.</summary>
+    public static void MarkShared(Creature other, Creature caster, int spell)
+    {
         other.Locals.Objects[SharedByLocal] = caster.Id;
         var shared = Shared(other);
         shared.Add(spell);
@@ -158,7 +164,8 @@ public static class ForkCompanion
     public static void CheckShared(World w, Creature dragon)
     {
         if (!dragon.Locals.Objects.TryGetValue(SharedByLocal, out uint id)) return;
-        if (w.Get(id) is Creature c && c.Area == dragon.Area && Vector3.Distance(c.Position, dragon.Position) <= Apart) return;
+        float reach = ForkStack.SharedReach(w, dragon) ?? Apart;      // a companion familiar: 5 feet (tabletop), any distance (classic)
+        if (w.Get(id) is Creature c && c.Area == dragon.Area && Vector3.Distance(c.Position, dragon.Position) <= reach) return;
         var spells = Shared(dragon);
         w.System<EffectSystem>().RemoveWhere(dragon, e => e.Creator == id && spells.Contains(e.SpellId));
         dragon.Locals.Objects.Remove(SharedByLocal);

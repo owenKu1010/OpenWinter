@@ -227,8 +227,8 @@ public sealed class ConversationService : IWorldSystem
         if (target is not Creature t) return false;
         if (Society.SocietyService.IsDead(t)) return true;
         if (!t.InCombat) return false;
-        if (asker is Creature { IsPC: true } pc) _world.Output?.SendMessage(pc, _world.Resources.TlkString(BusyMessage));
-        else if (t.IsPC) _world.Output?.SendMessage(t, _world.Resources.TlkString(TooExcitedMessage));
+        if (asker is Creature { HasPlayer: true } pc) _world.Output?.SendMessage(pc, _world.Resources.TlkString(BusyMessage));
+        else if (t.HasPlayer) _world.Output?.SendMessage(t, _world.Resources.TlkString(TooExcitedMessage));
         return true;
     }
 
@@ -278,7 +278,7 @@ public sealed class ConversationService : IWorldSystem
     public bool Start(GameObject owner, Creature pc, string resref, bool? isPrivate = null)
     {
         if (string.IsNullOrEmpty(resref)) resref = DefaultConversation(owner);
-        if (string.IsNullOrEmpty(resref) || !pc.IsPC) return false;
+        if (string.IsNullOrEmpty(resref) || !pc.HasPlayer) return false;
         var dialog = Load(resref);
         if (dialog == null) return false;
         if (_byPc.ContainsKey(pc.Id)) Stop(pc);
@@ -471,8 +471,9 @@ public sealed class ConversationService : IWorldSystem
     /// </summary>
     void UpdateJournal(ConversationSession s, DialogNode n)
     {
-        if (n.Quest.Length > 0 && n.QuestEntry >= 0 && s.Pc.IsPC)
-            _world.System<Players.JournalService>().Add(n.Quest, n.QuestEntry, s.Pc, true, false, false);
+        // A companion a player drives talks for her: the journal is her own character's.
+        if (n.Quest.Length > 0 && n.QuestEntry >= 0 && Players.FamiliarPossession.Own(s.Pc) is { IsPC: true } own)
+            _world.System<Players.JournalService>().Add(n.Quest, n.QuestEntry, own, true, false, false);
     }
 
     void ShowEntry(ConversationSession s, int index)
@@ -504,8 +505,9 @@ public sealed class ConversationService : IWorldSystem
             replies.Add((s.Offered.Count - 1, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
-        var line = Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner);
-        var said = Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false);
+        // A line in a language nobody of the party understands comes out foreign (fork languages).
+        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner));
+        var said = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false));
         if (said.Length > 0) Line?.Invoke(s.Pc, speaker, said);
         // A store opened by the line's own action: closed by the last-line rule, no answer chosen (rep_tail_end).
         if (s.CloseWhenShown)
@@ -536,7 +538,7 @@ public sealed class ConversationService : IWorldSystem
             replies.Add((i, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
-        var line = Tokens(NodeText(s, 1, s.Entry, entry), s.Pc, s.Owner);
+        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, s.Entry, entry), s.Pc, s.Owner));
         Show?.Invoke(s.Pc, new DialogView(s.Owner.Id, speaker.Id, speaker.Name.Resolve(_world.Resources.Talk), line, replies, false, Voice(entry)));
         return true;
     }

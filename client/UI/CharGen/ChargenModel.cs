@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using Godot;
 
@@ -31,6 +32,37 @@ public sealed class ChargenModel
 
     ChargenModel(JsonDocument doc) { _doc = doc; }
 
+    /// <summary>
+    /// 自发施法职业的介绍后面补一段：怎么学法术，再加「规则开关」（PnP / 经典的差别）。
+    /// 写的是程式真的做的（SpontaneousLearning / SpontaneousPlanner），不靠 TLK，所以两套界面都一样。
+    /// </summary>
+    static string SpellRulesNote(JsonElement e)
+    {
+        int kind = e.TryGetProperty("spontaneous", out var k) && k.ValueKind == JsonValueKind.Number ? k.GetInt32() : 0;
+        if (kind == 0) return "";
+        var lines = new List<string>();
+        if (kind == 2)
+        {
+            lines.Add(UiLanguage.T("Spells known: every spell on the class list is learnt as soon as its spell level opens. Advanced Learning: at the class levels in the class table, pick one extra spell from the wider list in the level-up screen, no higher than the highest spell level you know."));
+            lines.Add(UiLanguage.T("Rules switch"));
+            lines.Add(UiLanguage.T("PnP (default): prestige classes that raise this class's caster level open new spell levels too."));
+            lines.Add(UiLanguage.T("Classic: spell levels open by class level only; prestige classes add spell slots, not spells known."));
+            return string.Join("\n", lines);
+        }
+        lines.Add(UiLanguage.T("Spells known: choose every new spell known yourself in the level-up screen; no PRC window opens."));
+        lines.Add(UiLanguage.T("Rules switch"));
+        if (e.TryGetProperty("swap", out var sw) && sw.ValueKind == JsonValueKind.Array && sw.GetArrayLength() == 3)
+        {
+            int start = sw[0].GetInt32(), step = sw[1].GetInt32(), last = sw[2].GetInt32();
+            lines.Add(last > 0
+                ? UiLanguage.F("PnP (default): at class level {0} and every {1} levels after, up to level {2}, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.", start, step, last)
+                : UiLanguage.F("PnP (default): at class level {0} and every {1} levels after, you may exchange one known spell for another of the same level, at least two levels below the highest you can cast. Prestige classes that raise this class's caster level also add spells known.", start, step));
+        }
+        else lines.Add(UiLanguage.T("PnP (default): no spell exchange. Prestige classes that raise this class's caster level also add spells known."));
+        lines.Add(UiLanguage.T("Classic (or the PnP option \"Spell exchange\" off): exchange one known spell for another of the same level at any level that brings new spells. Under classic rules prestige classes add spell slots, not spells known."));
+        return string.Join("\n", lines);
+    }
+
     public static ChargenModel Parse(string json)
     {
         var doc = JsonDocument.Parse(json);
@@ -46,6 +78,8 @@ public sealed class ChargenModel
             }
         }
         Fill("races", m.Races); Fill("classes", m.Classes); Fill("skills", m.Skills); Fill("feats", m.Feats); Fill("spells", m.Spells);
+        foreach (var (id, cls) in m.Classes.ToList())
+            if (SpellRulesNote(cls.Raw) is { Length: > 0 } note) m.Classes[id] = cls with { Description = cls.Description + "\n\n" + note };
         Fill("packages", m.Packages); Fill("domains", m.Domains); Fill("schools", m.Schools); Fill("familiars", m.Familiars);
         Fill("pnpFamiliars", m.PnpFamiliars);
         Fill("companions", m.Companions); Fill("phenotypes", m.Phenotypes); Fill("soundsets", m.SoundSets); Fill("masterfeats", m.MasterFeats);
@@ -72,6 +106,9 @@ public sealed class ChargenModel
 
     /// <summary>Point-buy cost of a score (the server's table).</summary>
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];
+
+    /// <summary>The feat step tab a feat is listed on (<see cref="OpenWinter.Client.Gameplay.FeatPicking.Tabs"/>).</summary>
+    public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "");
 
     public string FeatName(int id) => Feats.TryGetValue(id, out var f) ? f.Name : $"Feat {id}";
     public string SpellName(int id) => Spells.TryGetValue(id, out var s) ? s.Name : $"Spell {id}";
@@ -149,6 +186,33 @@ public sealed class ChargenModel
             Tail = I("tail"), Wings = I("wings"),
         };
     }
+
+    /// <summary>
+    /// The ages a new character of that race and class may have under the aging rules (Player's Handbook p.109), and
+    /// where middle, old and venerable age begin; null when they aren't played or the race doesn't age.
+    /// </summary>
+    public (int Min, int Max, int[] Stages)? AgeRange(int race, int cls)
+    {
+        if (Races.GetValueOrDefault(race)?.Raw is not { } r || !r.TryGetProperty("aging", out var a) || a.ValueKind != JsonValueKind.Object) return null;
+        int[] Arr(string n) => a.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray() : Array.Empty<int>();
+        var min = Arr("min");
+        int group = Math.Clamp(Classes.GetValueOrDefault(cls)?.Int("ageGroup", 2) ?? 2, 1, 3);
+        int max = 0;
+        if (a.TryGetProperty("max", out var m) && m.TryGetInt32(out int mx)) max = mx;
+        return min.Length < 3 ? null : (min[group - 1], Math.Max(min[group - 1], max), Arr("stages"));
+    }
+
+    /// <summary>The line under the age box: the ages allowed and what each stage does.</summary>
+    public string AgeHint(int race, int cls) => AgeRange(race, cls) is var (min, max, st) && st.Length == 3
+        ? UiLanguage.F("Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.", min, max, st[0], st[1], st[2])
+        : "";
+
+    /// <summary>A sensible starting age: the race's usual one, kept within what the aging rules allow.</summary>
+    public int DefaultAge(int race, int cls)
+    {
+        int age = Races.GetValueOrDefault(race)?.Int("age") ?? 20;
+        return AgeRange(race, cls) is var (min, max, _) ? Math.Clamp(age, min, max) : age;
+    }
 }
 
 /// <summary>The server's level plan ("chargen-plan" / "levelup-plan"): options for each step and what's still wrong.</summary>
@@ -177,6 +241,13 @@ public sealed class LevelPlanView
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
     /// <summary>名额和职业都允许、但前置条件没满足的专长（置灰显示），附原因。</summary>
     public List<(int Feat, bool Bonus, string Why)> LockedChoices = new();
+    /// <summary>Whether a feat still fits the general and bonus slots left beside the chosen ones.</summary>
+    public bool FeatFits(int feat, IReadOnlyCollection<int> chosen) =>
+        OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots);
+
+    /// <summary>The feats that can be taken now: offered at this level, not chosen yet, and with a slot of their kind left.</summary>
+    public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Where(f => FeatFits(f, chosen));
+
     public List<SpellPickView> Spells = new();
     /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
     public int ManeuverSlots, StanceSlots;
@@ -188,16 +259,32 @@ public sealed class LevelPlanView
     public List<ManeuverEntry> KnownManeuvers = new();
     /// <summary>这一级能不能换一个已知招式。</summary>
     public bool CanSwapManeuvers;
+    /// <summary>自发施法换法术（术士等）：能不能换、换哪个职业的、可被换掉的已知法术、每环换进来的候选。</summary>
+    public bool CanSwapSpells;
+    public int SpellSwapClass = -1;
+    public List<(int Spell, int Level)> SwappableSpells = new();
+    public Dictionary<int, List<int>> SwapChoices = new();
     public int[] Abilities = Array.Empty<int>();
     public int Bab, Fortitude, Reflex, Will;
     public JsonElement? Auto;
+    /// <summary>
+    /// A prestige level's "+1 level of an existing spellcasting class" (tabletop, classes.2da ForkCastAdvance): the classes it
+    /// could raise (highest caster level first) and the one it raises now; for a class raising one of each kind
+    /// (ForkCastAdvance "2") the arcane half here and the divine half in the Divine pair. Empty when the level raises none.
+    /// </summary>
+    public List<int> CastAdvanceChoices = new(), CastAdvanceDivineChoices = new();
+    public int CastAdvanceChosen = -1, CastAdvanceDivineChosen = -1;
+    /// <summary>Asked only when there is more than one class to raise; with one, the engine takes it.</summary>
+    public bool PickCastAdvance => CastAdvanceChoices.Count > 1 || CastAdvanceDivineChoices.Count > 1;
 
     public sealed class SpellPickView
     {
         public int Class, AnyLevel, MaxLevel;
+        /// <summary>任选的是「高阶学习」（战法师、魅惑师、恐惧死灵师），不是法术书。</summary>
+        public bool AdvancedLearning;
         public Dictionary<int, int> PerLevel = new();
         public Dictionary<int, List<int>> Choices = new(), Granted = new();
-        public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0);
+        public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0) || Granted.Count > 0;
     }
 
     /// <summary>Drops the chosen languages a changed race, class or Intelligence no longer allows; true when any went.</summary>
@@ -210,9 +297,18 @@ public sealed class LevelPlanView
     }
 
     public bool HasLanguages => LanguageSlots > 0;
-    public bool HasSpells => Spells.Any(s => s.Needed);
-    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion;
+    public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
+    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
+
+    /// <summary>A plan's castAdvance / castAdvanceDivine ({choices, chosen}, absent when the level raises none): fills the choices, returns the chosen.</summary>
+    static int CastAdvance(JsonElement p, string name, List<int> choices)
+    {
+        if (!p.TryGetProperty(name, out var a) || a.ValueKind != JsonValueKind.Object) return -1;
+        if (a.TryGetProperty("choices", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var c in list.EnumerateArray()) if (c.TryGetInt32(out int k)) choices.Add(k);
+        return a.TryGetProperty("chosen", out var chosen) && chosen.TryGetInt32(out int n) ? n : -1;
+    }
 
     public static LevelPlanView Parse(JsonElement p)
     {
@@ -236,6 +332,8 @@ public sealed class LevelPlanView
             foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
                 foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
         }
+        v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
+        v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));
         var sp = p.GetProperty("skillPoints");
         v.SkillAvailable = sp.GetProperty("available").GetInt32();
@@ -277,9 +375,17 @@ public sealed class LevelPlanView
                         e3.TryGetProperty("enabled", out var en3) && en3.ValueKind == JsonValueKind.True,
                         e3.TryGetProperty("why", out var wh3) ? wh3.GetString() ?? "" : ""));
         }
+        if (p.TryGetProperty("spellSwap", out var swap) && swap.ValueKind == JsonValueKind.Object)
+        {
+            v.CanSwapSpells = true;
+            v.SpellSwapClass = swap.GetProperty("class").GetInt32();
+            foreach (var k in swap.GetProperty("known").EnumerateArray()) v.SwappableSpells.Add((k.GetProperty("spell").GetInt32(), k.GetProperty("level").GetInt32()));
+            foreach (var kv in swap.GetProperty("choices").EnumerateObject()) v.SwapChoices[int.Parse(kv.Name)] = Ints(kv.Value);
+        }
         foreach (var s in p.GetProperty("spells").EnumerateArray())
         {
             var pick = new SpellPickView { Class = s.GetProperty("class").GetInt32(), AnyLevel = s.GetProperty("anyLevel").GetInt32(), MaxLevel = s.GetProperty("maxLevel").GetInt32() };
+            pick.AdvancedLearning = s.TryGetProperty("advanced", out var adv) && adv.ValueKind == JsonValueKind.True;
             foreach (var kv in s.GetProperty("perLevel").EnumerateObject()) pick.PerLevel[int.Parse(kv.Name)] = kv.Value.GetInt32();
             foreach (var kv in s.GetProperty("choices").EnumerateObject()) pick.Choices[int.Parse(kv.Name)] = Ints(kv.Value);
             foreach (var kv in s.GetProperty("granted").EnumerateObject()) pick.Granted[int.Parse(kv.Name)] = Ints(kv.Value);

@@ -4,7 +4,7 @@ namespace OpenWinter.Game.Combat;
 
 /// <summary>
 /// Flanking by position (SRD "Flanking"): an attacker in melee flanks a target that a friend threatens from its opposite
-/// border or corner. Plain geometry, not used by the combat rules yet (they still go by whom the target attacks).
+/// border or corner. The tabletop rules ask it (CreatureCombatRules.FlanksByPosition); the original goes by whom the target attacks.
 /// <para>The book tells opposite sides by the squares of a grid. Here creatures stand anywhere, and rounding each of two
 /// adjacent creatures to one of the eight squares round the target moves it by up to 22.5 degrees, so two that a grid
 /// could call opposite stand at least <see cref="MinAngle"/> degrees apart as seen from the target.</para>

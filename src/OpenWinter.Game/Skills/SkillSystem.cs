@@ -94,8 +94,9 @@ public sealed partial class SkillSystem : IWorldSystem
     public SkillRoll Check(Creature c, int skill, int dc, int bonus = 0, bool take20 = false, GameObject? versus = null, bool feedback = true)
     {
         int rank = Bonus(c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill) + ForkRaceFeats.SkillVersus(_world, c, versus, skill);
-        if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck);
-        int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && DervishRules.TakesTen(_world, c, skill) ? 10 : Dice(20);
+        if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck) + ForkOnceBonus.TakeSkill(_world, c, skill);
+        if (feedback) rank += _world.System<CombatSystem>().SkillAidBonus(c, skill);
+        int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && (DervishRules.TakesTen(_world, c, skill) || ForkRogueClassRules.TakesTen(_world, c, skill)) ? 10 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);
         // Only checks against a number: an opposed roll has none yet.
@@ -132,7 +133,7 @@ public sealed partial class SkillSystem : IWorldSystem
             creature = c.Id, skill = r.Skill, roll = r.Take20 ? 20 : r.Roll, take20 = r.Take20, bonus = r.Bonus, total = r.Total,
             dc = r.Dc, success = r.Success, target = versus?.Id ?? GameObject.InvalidId, text,
         };
-        if (c.IsPC)
+        if (c.HasPlayer)
         {
             output.SendFeedback(c, text, FeedbackKind.UseSkill);
             output.Notify("skill-check", c, data, c);
@@ -147,7 +148,7 @@ public sealed partial class SkillSystem : IWorldSystem
     /// <summary>A line for a player's combat log.</summary>
     void Tell(Creature? pc, string text)
     {
-        if (pc is { IsPC: true }) _world.Output?.SendMessage(pc, text);
+        if (pc is { HasPlayer: true }) _world.Output?.SendMessage(pc, text);
     }
 
     // ------------------------------------------------------------------ text

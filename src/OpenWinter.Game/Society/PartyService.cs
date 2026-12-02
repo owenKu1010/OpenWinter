@@ -227,13 +227,21 @@ public sealed class PartyService : IWorldSystem
         if (_world.Output == null) return;
         var pcs = Members(faction);
         if (pcs.Count == 0) return;
-        var members = _world.AllObjects.OfType<Creature>().Where(c => c.Faction == faction && !c.IsDestroyed)
-            .Select(c => new { id = c.Id, pc = c.IsPC, master = c.Master, associateType = c.AssociateType }).ToList();
-        var data = new { leader = pcs[0].Id, members };
+        var all = _world.AllObjects.OfType<Creature>().Where(c => c.Faction == faction && !c.IsDestroyed).ToList();
+        var control = _world.System<Players.FamiliarPossession>();
         foreach (var pc in pcs)
         {
             var recipient = pc.FamiliarController?.Creature ?? pc;
-            _world.Output.Notify("party", recipient, data, recipient);
+            var session = Players.FamiliarPossession.SessionOf(pc);
+            // canControl: this player could go over to it now; controlledBy: the player driving it ("" for none).
+            var members = all.Select(c => new
+            {
+                id = c.Id, pc = c.IsPC, master = c.Master, associateType = c.AssociateType,
+                canControl = session != null && control.CanControl(session, c),
+                controlledBy = c.Player?.PlayerName ?? "",
+                byMe = session != null && c.Player == session,
+            }).ToList();
+            _world.Output.Notify("party", recipient, new { leader = pcs[0].Id, members }, recipient);
         }
     }
 

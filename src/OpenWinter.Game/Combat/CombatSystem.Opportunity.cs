@@ -35,11 +35,17 @@ public sealed partial class CombatSystem
     public bool Threatens(Creature c, Creature other)
     {
         if (c == other || c.IsDead || other.IsDead || c.Plot || c.Area == null || c.Area != other.Area) return false;
-        if (!c.InCombat || !CanAttack(c)) return false;
-        if (Creature is { } r && r.Weapons(c).Main is { } main && r.Stats(main).Ranged) return false;
+        if (!c.InCombat || !CanAttack(c) || IsGrappling(c)) return false;
+        Item? melee = null;
+        if (Creature is { } r)
+        {
+            // A shooter in hand threatens nothing, unless the other hand holds a melee weapon (tabletop rules); nor does a whip.
+            melee = ForkWeapons.MeleeInHand(_world, r, c, out bool armed);
+            if (!armed || ForkWeapons.NoThreat(_world, melee)) return false;
+        }
         if (!_world.Factions.IsEnemyOf(c, other)) return false;
         if (!CombatHooks.CanSee(_world, c, other)) return false;
-        return Distance2(c, other) <= MeleeReach(c, other);
+        return Distance2(c, other) <= MeleeReach(c, other) && !InsideReach(c, other, melee);
     }
 
     /// <summary>
@@ -76,6 +82,14 @@ public sealed partial class CombatSystem
         return results;
     }
 
+    /// <summary>
+    /// A script has <paramref name="provoker"/> provoke (Otto's irresistible dance and the like; tabletop rules): every
+    /// enemy that threatens it takes its attack of opportunity, by the rules above. Returns how many do; -1 under the
+    /// classic rules, where nothing happens.
+    /// </summary>
+    public int ProvokeByScript(Creature provoker) =>
+        ForkClassRules.Pnp(_world) ? ProvokeAttacksOfOpportunity(provoker, "script").Count : -1;
+
     /// <summary>How long a fighting creature's current swing holds back an extra attack of opportunity (one attack's swing animation).</summary>
     public const float OpportunitySwingWait = 1.25f;
 
@@ -89,7 +103,7 @@ public sealed partial class CombatSystem
             s.ExtraOpportunities.RemoveAt(i--);
             if (_world.Get(id) is not Creature caster || caster.IsDead || caster.Area != c.Area || Distance2(c, caster) > MeleeReach(c, caster)
                 || Creature is not { } r || !CanAttack(c)) continue;
-            var a = Rules.Context(c, caster, NaturalWeapons.Single(_world, r, c), false, Dice);
+            var a = Rules.Context(c, caster, OpportunityWeapon(r, c), false, Dice);
             a.Kind = AttackKind.Opportunity;
             a.AttackNumber = s.NextAttack + ++s.OpportunitySwings;
             s.LastSwingAt = now;
@@ -122,7 +136,7 @@ public sealed partial class CombatSystem
             // An NPC's shot leaves out creatures already fighting (nwserver archer_aoo could not tell their extra swing
             // from an ordinary one; kept as it matched).
             if (!shooter.IsPC && TargetOf(c) != GameObject.InvalidId) continue;
-            if (Creature is { } r && r.Weapons(c).Main is { } main && r.Stats(main).Ranged) continue;
+            if (Creature is { } r && (ForkWeapons.MeleeInHand(_world, r, c, out bool armed) is var melee && !armed || ForkWeapons.NoThreat(_world, melee) || InsideReach(c, shooter, melee))) continue;
             // It must have perceived the shooter: none came before a new creature's first perception pass
             // (archer_aoo g15pre: a bandit put in combat, shot from 1.5 m 3.4 s after both were made, drew nothing).
             if (!_world.Factions.IsEnemyOf(c, shooter) || !c.Society.Seen.Contains(shooter.Id) || !CombatHooks.CanSee(_world, c, shooter)) continue;
@@ -166,8 +180,16 @@ public sealed partial class CombatSystem
     /// provoked it; archer_backoff: the passive targets of archers that stepped back out of their reach all took up
     /// the fight). The server orders no other counterattack.
     /// </summary>
+    /// <summary>Creature local object: the only creature it makes attacks of opportunity against (unset = anyone).</summary>
+    public const string AooOnlyLocal = "OW_AOO_ONLY";
+
     public AttackOutcome? AttackOfOpportunity(Creature c, Creature target)
     {
+        // A creature whose local object OW_AOO_ONLY is set makes attacks of opportunity only against that creature
+        // (request 220; Complete Psionic "Mind Shatter": only against the creature it is attacking). Unset: as usual.
+        if (c.Locals.Objects.TryGetValue(AooOnlyLocal, out uint only) && only != GameObject.InvalidId && only != 0
+            && only != target.Id)
+            return null;
         // NWNX_ON_COMBAT_ATTACK_OF_OPPORTUNITY around it (nwnx_events_combat); a skip makes none.
         var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_COMBAT_ATTACK_OF_OPPORTUNITY", c)?.Add("TARGET_OBJECT_ID", target);
         if (ev?.Before() == true) { ev.After(); return null; }
@@ -182,7 +204,7 @@ public sealed partial class CombatSystem
         Counters(s);
         if (s.AttacksOfOpportunity >= MaxAttacksOfOpportunity(c) || Creature is not { } r) return null;
         s.AttacksOfOpportunity++;
-        var a = Rules.Context(c, target, NaturalWeapons.Single(_world, r, c), false, Dice);
+        var a = Rules.Context(c, target, OpportunityWeapon(r, c), false, Dice);
         a.Kind = AttackKind.Opportunity;
         bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
         var outcome = Resolve(a);
@@ -233,6 +255,8 @@ public sealed partial class CombatSystem
                 // Only a creature attacking this fighter provokes it by leaving (combat_aoo walk: none otherwise).
                 if (TargetOf(mover) != c.Id) continue;
                 if (HasFeat(mover, CombatK.FeatSpringAttack)) continue;
+                // Moving off after a Spring Attack (ForkMoveAttack): the one attacked gets no attack.
+                if (mover.Locals.Objects.TryGetValue(SpringFromLocal, out uint from) && from == c.Id) continue;
                 if (!CanAttack(c) || !_world.Factions.IsEnemyOf(c, mover)) continue;
                 AttackOfOpportunity(c, mover);
             }

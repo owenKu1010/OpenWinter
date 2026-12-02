@@ -89,6 +89,13 @@ public partial class AreaView : Node3D
     TimeMessage _time = new();
     double _minuteClock;
     Node3D? _sky;
+    // Enhanced style (Options, "Sky"): the last sky fades out over the new one, and stars shine at night.
+    Node3D? _skyOld;
+    readonly List<StandardMaterial3D> _skyFading = new();
+    float _skyFade;
+    const float SkyFadeSeconds = 8f;
+    MeshInstance3D? _stars;
+    ShaderMaterial? _starMaterial;
     string _skyModel = "";
 
     /// <summary>
@@ -169,6 +176,7 @@ public partial class AreaView : Node3D
         // The air takes a little of the fog's tint (only used with Light in the air).
         if (_env.VolumetricFogEnabled) _env.VolumetricFogAlbedo = Colors.White.Lerp(fog, 0.35f);
         Rendering.Water.SetSky(fog, _env.AmbientLightColor, Info.IsInterior);
+        Rendering.DanglySway.Breeze = Info.IsInterior ? 0.35f : 1f;
         var camera = GetViewport()?.GetCamera3D();
         float cameraDistance = camera is Gameplay.OrbitCamera { Target: { } t } cam && IsInstanceValid(t)
             ? cam.GlobalPosition.DistanceTo(t.GlobalPosition + Vector3.Up * cam.HeightOffset)
@@ -182,7 +190,7 @@ public partial class AreaView : Node3D
             _sun.ShadowEnabled = shadows && Preferences.GraphicsApply.ShadowsOn;
         }
         AimLight(f, delta);
-        UpdateSky(f);
+        UpdateSky(f, (float)delta);
     }
 
     /// <summary>
@@ -228,8 +236,93 @@ public partial class AreaView : Node3D
         return (Math.Clamp((amount - 8) / 7f, 0f, 1f), -145f * near, 88f * near, 6.5f);
     }
 
-    void UpdateSky(float daylight)
+    /// <summary>Makes a sky that is being replaced see-through, so it can fade out over the next. False if it can't (custom shaders).</summary>
+    bool FadeOut(Node3D sky)
     {
+        var faded = new List<(MeshInstance3D, int, StandardMaterial3D)>();
+        foreach (var mi in sky.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
+            {
+                if (mi.GetActiveMaterial(s) is not StandardMaterial3D sm) return false;
+                var copy = (StandardMaterial3D)sm.Duplicate();
+                copy.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+                copy.RenderPriority = -99;
+                faded.Add((mi, s, copy));
+            }
+        _skyFading.Clear();
+        foreach (var (mi, s, copy) in faded) { mi.SetSurfaceOverrideMaterial(s, copy); _skyFading.Add(copy); }
+        return faded.Count > 0;
+    }
+
+    void DropOldSky()
+    {
+        if (_skyOld != null && IsInstanceValid(_skyOld)) _skyOld.QueueFree();
+        _skyOld = null;
+        _skyFading.Clear();
+    }
+
+    const string StarShader = @"
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, skip_vertex_transform;
+uniform float brightness = 0.0;
+varying vec3 dir;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() {
+    // A dome at the far plane that only turns with the view: anything in the world covers it.
+    dir = VERTEX;
+    VERTEX = (VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz;
+    POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
+    POSITION.z = POSITION.w * 0.000001;
+}
+void fragment() {
+    vec3 d = normalize(dir);
+    vec3 a = abs(d);
+    vec2 p; float face;
+    if (a.y >= a.x && a.y >= a.z) { p = d.xz / a.y; face = 0.0; }
+    else if (a.x >= a.z) { p = d.zy / a.x; face = 1.0 + step(0.0, d.x); }
+    else { p = d.xy / a.z; face = 3.0 + step(0.0, d.z); }
+    vec2 g = p * 42.0;
+    vec2 c = floor(g) + face * 71.0;
+    vec2 f = fract(g);
+    float h = hash(c);
+    vec2 at = vec2(hash(c + 3.1), hash(c + 7.7)) * 0.7 + 0.15;
+    float size = mix(0.05, 0.12, hash(c + 5.3));
+    float star = step(0.8, h) * smoothstep(size, 0.0, length(f - at));
+    float twinkle = 0.72 + 0.28 * sin(TIME * (1.2 + h * 3.0) + h * 40.0);
+    vec3 tint = mix(vec3(0.78, 0.86, 1.0), vec3(1.0, 0.92, 0.78), hash(c + 1.3));
+    ALBEDO = tint * star * twinkle * smoothstep(0.1, 0.4, d.y) * brightness;
+}";
+
+    /// <summary>Stars over an outdoor area with a sky, at night and when the weather is clear (enhanced style).</summary>
+    void UpdateStars(float daylight, Camera3D? cam)
+    {
+        float shine = Preferences.GraphicsApply.Current.DetailedSky && _sky != null && !Info.IsInterior
+            ? (1f - daylight) * (1f - daylight) * (1f - Mathf.Clamp(WorldFx.WeatherFx.Cover, 0f, 1f)) : 0f;
+        if (shine < 0.01f) { if (_stars != null) _stars.Visible = false; return; }
+        if (_stars == null)
+        {
+            _starMaterial = new ShaderMaterial { Shader = new Shader { Code = StarShader } };
+            _stars = new MeshInstance3D
+            {
+                Name = "Stars", Mesh = new BoxMesh { Size = Vector3.One * 20f, Material = _starMaterial },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 1000f,
+            };
+            AddChild(_stars);
+        }
+        _stars.Visible = true;
+        _starMaterial!.SetShaderParameter("brightness", shine * 0.9f);
+        if (cam != null) _stars.GlobalPosition = cam.GlobalPosition;
+    }
+
+    void UpdateSky(float daylight, float delta = 0f)
+    {
+        UpdateStars(daylight, GetViewport()?.GetCamera3D());
+        if (_skyOld != null)
+        {
+            _skyFade -= delta / SkyFadeSeconds;
+            if (_skyFade <= 0f || !IsInstanceValid(_skyOld)) DropOldSky();
+            else foreach (var m in _skyFading) m.AlbedoColor = new Color(m.AlbedoColor, Mathf.SmoothStep(0f, 1f, _skyFade));
+        }
         if (_content == null || !int.TryParse(Info.SkyBox, out int row) || row <= 0) return;
         var skies = _content.Resources.TwoDA("skyboxes");
         double h = _minuteClock / 60.0 % 24;
@@ -238,8 +331,11 @@ public partial class AreaView : Node3D
         if (model.Length == 0) model = skies.Get(row, "DAY");
         if (!string.Equals(model, _skyModel, StringComparison.OrdinalIgnoreCase))
         {
+            bool had = _skyModel.Length > 0;
             _skyModel = model;
-            _sky?.QueueFree();
+            DropOldSky();
+            if (had && _sky != null && Preferences.GraphicsApply.Current.DetailedSky && FadeOut(_sky)) { _skyOld = _sky; _skyFade = 1f; }
+            else _sky?.QueueFree();
             _sky = null;
             if (_content.Models.Get(model) is { } data)
             {
@@ -269,6 +365,8 @@ public partial class AreaView : Node3D
         // The sky follows the camera so it is always at "infinity".
         if (_sky != null && GetViewport().GetCamera3D() is { } cam)
             _sky.GlobalPosition = cam.GlobalPosition;
+        if (_skyOld != null && IsInstanceValid(_skyOld) && GetViewport().GetCamera3D() is { } camera)
+            _skyOld.GlobalPosition = camera.GlobalPosition;
     }
 
     /// <summary>Physics layer used only for camera collision.</summary>
