@@ -383,7 +383,7 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>On the ground, or the foot above it that Scorn Earth keeps.</summary>
     static bool Down(Creature c) => c.FlightAltitude <= CreatureRules.StandingHeight(c);
 
-    /// <summary>Falling damage dice (d6) for a height: one for each 10 feet, at most 20; wings that glide by themselves leave one.</summary>
+    /// <summary>Falling damage dice (d6, or gravity's die: <see cref="ForkGravity.FallDie"/>) for a height: one for each 10 feet, at most 20; wings that glide by themselves leave one.</summary>
     public static int FallDice(float metres, bool wingsHold)
     {
         int dice = Math.Min(20, (int)(metres / MetresPerFoot / 10));
@@ -405,10 +405,11 @@ public sealed class ForkFlight : IWorldSystem
             return;
         }
         int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && CanCarry(c));
+        int die = ForkGravity.FallDie(_world, c);    // d6, or gravity's (接口 168): d10 heavy, d4 light, none in no gravity
         Settle(c);
-        if (dice <= 0 || c.IsDead) return;
+        if (dice <= 0 || die <= 0 || c.IsDead) return;
         Say(c, "You fall to the ground.");
-        HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, 6) }, 0);
+        HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, die) }, 0);
     }
 
     /// <summary>Not flying any more, whatever its height still is.</summary>

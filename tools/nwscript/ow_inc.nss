@@ -232,6 +232,30 @@ const int OW_AGE_EVENT_DIED = 2;
 // Something about oCreature's age (OW_AGE_*), or nDefault where the engine can't say.
 int OW_Age(object oCreature, int nWhat = OW_AGE_YEARS, int nDefault = 0);
 
+// ---- Class features past the class's table (fork_classextend.2da, tabletop rules; ApiLevel 10) ----
+const string OW_CLASSEXTEND_BONUS_FEAT = "BONUS_FEAT";
+// The number sEffect (a label of fork_classextend.2da: "rage_per_day", "trap_sense") has reached at oCreature's level
+// in nClass, or nDefault without a row (classic rules, no table, old engine).
+int OW_ClassExtend(object oCreature, int nClass, string sEffect, int nDefault = 0);
+// The picks of sEffect oCreature still owes for nClass: bonus feats (OW_CLASSEXTEND_BONUS_FEAT) and rows with Pick 1
+// (a new favoured enemy). Ask at login, after a rest and after a level-up, and offer them. 0 when none or old engine.
+int OW_ClassExtendOwed(object oCreature, int nClass, string sEffect);
+// Takes nFeat as one owed bonus feat of nClass. OW_YES taken, OW_NO not allowed (not a bonus feat of the class,
+// already had, prerequisites unmet), -1 nothing owed, -2 not a creature, OW_OLD_ENGINE.
+int OW_ClassExtendPick(object oCreature, int nClass, int nFeat);
+// Settles one owed pick of sEffect once the script has given it. OW_YES, -1 nothing owed, -2 not a creature, OW_OLD_ENGINE.
+int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect);
+
+// Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
+// while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
+// harm and can't act; a player keeps the camera. It is kept in saved games and characters (logged out, the time waits).
+// GetArea still answers the area it stands in. OW_YES, OW_NO (dead, a DM, not a creature, no time), OW_OLD_ENGINE.
+int OW_SendAway(object oCreature, float fSeconds);
+// Brings oCreature back now. OW_YES, OW_NO it wasn't away, OW_OLD_ENGINE.
+int OW_ComeBack(object oCreature);
+// The seconds oCreature is still away; 0.0 when it isn't (the local float OW_AWAY_LEFT).
+float OW_AwayLeft(object oCreature);
+
 // Makes oCreature nYears older (younger with a negative number), crossing the age categories as the rules say.
 // bMagical: ageing by magic, which a creature spared it refuses. OW_YES done, OW_NO refused, -1 the years changed and
 // nothing follows from them (no age rules here), -2 not a creature, OW_OLD_ENGINE.
@@ -414,6 +438,17 @@ int OW_PlaceableBlocks(object oPlaceable, int bBlocks);
 // "Check:Str" ... "Check:Cha" and "Check:All", and the shaken penalty. bRolled TRUE when the script throws the die
 // now: a bonus kept for one roll (OW_CHECK_ONCE, Devil's Favor) is added and spent. 0 on the old engine.
 int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE);
+
+// fork_familiar.2da choices for oMaster's familiar (tabletop rules). Picks row nRow, or with bOn FALSE takes the pick
+// back; it counts from the next summoning. 1 done, 2 classic rules, 3 not a choice open to it, 4 the group is full,
+// -1 not a creature.
+int OW_FamiliarPick(object oMaster, int nRow, int bOn = TRUE);
+
+// The row of the nIndex-th (from 0) choice open to oMaster for its familiar, -1 past the last.
+int OW_FamiliarOption(object oMaster, int nIndex);
+
+// How many rows of group nGroup oMaster may pick for its familiar; with nGroup 0, the level its familiar is summoned at.
+int OW_FamiliarPicks(object oMaster, int nGroup = 0);
 
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
@@ -2442,6 +2477,31 @@ int OW_PassiveAgain(object oCreature)
     return NWNXPopInt();
 }
 
+int OW_FamiliarPick(object oMaster, int nRow, int bOn = TRUE)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nRow);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "FamiliarPick");
+    return NWNXPopInt();
+}
+
+int OW_FamiliarOption(object oMaster, int nIndex)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "FamiliarOption");
+    return NWNXPopInt();
+}
+
+int OW_FamiliarPicks(object oMaster, int nGroup = 0)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nGroup);
+    NWNXCall("NWNX_OpenWinter", "FamiliarPicks");
+    return NWNXPopInt();
+}
+
 int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0)
 {
     NWNXPushObject(oCreature);
@@ -2463,6 +2523,54 @@ int OW_StatusClear(object oCreature, string sId = "")
     NWNXCall("NWNX_OpenWinter", "StatusClear");
     return NWNXPopInt();
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// gravity (ApiLevel 9)
+// 接口 168. The gravity of a place (OW_GRAVITY on a trigger or the area, OW_PLANE_GRAVITY, or the plane's trait; always
+// normal under classic rules), and the die a fall rolls there. The engine's own falls already use it; a pit or trap
+// script calls OW_FallDamage. On an old engine: normal gravity, d6.
+const int OW_GRAVITY_NORMAL = 0;
+const int OW_GRAVITY_HEAVY = 1;
+const int OW_GRAVITY_LIGHT = 2;
+const int OW_GRAVITY_NONE = 3;
+const int OW_GRAVITY_OBJECTIVE = 4;
+const int OW_GRAVITY_SUBJECTIVE = 5;
+
+// OW_GRAVITY_NORMAL ... OW_GRAVITY_SUBJECTIVE at lAt.
+int OW_GravityAt(location lAt)
+{
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "GravityAt");
+    if (NWNXPopInt() != OW_YES) return OW_GRAVITY_NORMAL;
+    return NWNXPopInt();
+}
+
+// The die of falling damage for every 10 feet where oCreature is: 6, 10 in heavy gravity, 4 in light, 0 in none (no fall).
+int OW_FallDie(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "FallDie");
+    if (NWNXPopInt() != OW_YES) return 6;
+    return NWNXPopInt();
+}
+
+// Rolls the damage of a fall of fFeet for oCreature: one of OW_FallDie for every 10 feet, at most 20 (0 when it doesn't fall).
+int OW_FallDamage(object oCreature, float fFeet)
+{
+    int nDie = OW_FallDie(oCreature);
+    int nDice = FloatToInt(fFeet / 10.0);
+    if (nDice > 20) nDice = 20;
+    int nDamage = 0;
+    int i;
+    if (nDie <= 0) return 0;
+    for (i = 0; i < nDice; i++) nDamage += Random(nDie) + 1;
+    return nDamage;
+}
+
+// Subjective directional gravity: the DC of the Wisdom check to change "down" after nRoundsInRow rounds in a row of
+// doing it (16, 6 more each), and the feet a creature falls toward its own "down" in a round (150 the first, then 300).
+int OW_GravityChangeDownDc(int nRoundsInRow) { return 16 + 6 * (nRoundsInRow < 0 ? 0 : nRoundsInRow); }
+int OW_SubjectiveFallFeet(int bFirstRound) { return bFirstRound ? 150 : 300; }
 
 int OW_Bury(object oCreature, int nKind, int nPounds)
 {
@@ -2618,5 +2726,462 @@ int OW_ThrowMelee(object oThrower, object oTarget)
     NWNXPushObject(oThrower);
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "ThrowMelee");
+    return NWNXPopInt();
+}
+
+int OW_ClassExtend(object oCreature, int nClass, string sEffect, int nDefault = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sEffect);
+    NWNXCall("NWNX_OpenWinter", "ClassExtend");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_ClassExtendOwed(object oCreature, int nClass, string sEffect)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sEffect);
+    NWNXCall("NWNX_OpenWinter", "ClassExtendOwed");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == OW_YES ? nValue : 0;
+}
+
+int OW_ClassExtendPick(object oCreature, int nClass, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "ClassExtendPick");
+    return NWNXPopInt();
+}
+
+int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sEffect);
+    NWNXCall("NWNX_OpenWinter", "ClassExtendPaid");
+    return NWNXPopInt();
+}
+
+int OW_SendAway(object oCreature, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "SendAway");
+    return NWNXPopInt();
+}
+
+int OW_ComeBack(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ComeBack");
+    return NWNXPopInt();
+}
+
+float OW_AwayLeft(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "AwayLeft");
+    return NWNXPopFloat();
+}
+
+// ---- The eye tyrant's eyes (docs/FORK_API.md: Eye rays, spell stalks and the central eye) ----
+
+const int OW_EYE_DONE = 1;          // the ray's spell took effect; the central eye is as asked
+const int OW_EYE_MISSED = 2;        // the ray's ranged touch attack missed (the eye is used for the round)
+const int OW_EYE_NONE = 0;          // no such ray, target or eye
+const int OW_EYE_IS_STALK = -1;     // the eye was given up (a spell stalk; the central eye of a beholder mage)
+const int OW_EYE_USED = -2;         // already used this round
+const int OW_EYE_ARC_FULL = -3;     // three eyes already bear in that direction this round
+const int OW_EYE_SUPPRESSED = -4;   // magic does not work at the creature or at the target
+const int OW_EYE_RANGE = -5;        // the target is too far
+const int OW_EYE_CANNOT = -6;       // the creature can't act now
+const int OW_EYE_OWED = -7;         // it must give up eyes for its spell levels first (OW_GetStalksOwed)
+const int OW_EYE_SKIPPED = -8;      // a script skipped OW_ON_EYE_RAY
+
+// Fires eye nRay (0-9, fork_eyeray.2da) of oCreature at oTarget: a free action, each eye once a round, three eyes to
+// a quarter. Returns OW_EYE_*.
+int OW_EyeRay(object oCreature, int nRay, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRay);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "EyeRay");
+    return NWNXPopInt();
+}
+
+// OW_EYE_DONE when eye nRay can fire this round, else OW_EYE_NONE, OW_EYE_IS_STALK, OW_EYE_USED or OW_EYE_OWED.
+int OW_GetEyeRayState(object oCreature, int nRay)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRay);
+    NWNXCall("NWNX_OpenWinter", "EyeRayState");
+    return NWNXPopInt();
+}
+
+// How many eyes (rays and spell stalks) of oCreature bore on a quarter this round: 0 front, 1 left, 2 back, 3 right.
+int OW_GetEyeArcUsed(object oCreature, int nArc)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nArc);
+    NWNXCall("NWNX_OpenWinter", "EyeArcUsed");
+    return NWNXPopInt();
+}
+
+// Makes eye nRay of oCreature a spell stalk (its ray is lost), or gives the ray back. Saved with the creature.
+int OW_SetStalk(object oCreature, int nRay, int bStalk = TRUE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRay);
+    NWNXPushInt(bStalk);
+    NWNXCall("NWNX_OpenWinter", "Stalk");
+    return NWNXPopInt() == 1;
+}
+
+// TRUE when eye nRay of oCreature is a spell stalk.
+int OW_GetIsStalk(object oCreature, int nRay)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRay);
+    NWNXCall("NWNX_OpenWinter", "IsStalk");
+    return NWNXPopInt() == 1;
+}
+
+// How many of oCreature's eyes are spell stalks.
+int OW_GetStalkCount(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "StalkCount");
+    return NWNXPopInt();
+}
+
+// How many eyes oCreature has yet to give up: one for each spell level its stalk-casting classes cast.
+int OW_GetStalksOwed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "StalksOwed");
+    return NWNXPopInt();
+}
+
+// TRUE when oCreature sang a spell through a stalk this round: it can't bite or speak in it.
+int OW_GetStalkSang(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "StalkSang");
+    return NWNXPopInt() == 1;
+}
+
+// Opens (TRUE) or shuts (FALSE) oCreature's central eye, or changes it (-1): its antimagic cone, once a round as a
+// free action. Returns OW_EYE_DONE, OW_EYE_NONE, OW_EYE_IS_STALK, OW_EYE_USED or OW_EYE_CANNOT.
+int OW_CentralEye(object oCreature, int bOpen = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOpen);
+    NWNXCall("NWNX_OpenWinter", "CentralEye");
+    return NWNXPopInt();
+}
+
+// TRUE when oCreature's antimagic cone is on.
+int OW_GetCentralEyeOpen(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EyeOpen");
+    return NWNXPopInt() == 1;
+}
+
+// Makes oSource throw a cone of nKind (OW_NULLFIELD_*) before it, fFeet long, turning as it turns;
+// OW_NULLFIELD_NONE ends it. Works under both rule sets.
+void OW_NullCone(object oSource, int nKind, float fFeet = 150.0)
+{
+    NWNXPushObject(oSource);
+    NWNXPushInt(nKind);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "NullCone");
+}
+
+// The Strength of oCreature's arcane hands (its levels in classes with classes.2da ForkArcaneHands), 0 without them.
+int OW_GetHandStrength(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "HandStrength");
+    return NWNXPopInt();
+}
+
+// TRUE when oCreature's arcane hands can hold and use oItem (fork_handitem.2da: wands, staffs, rods and such).
+int OW_GetHandsMayUse(object oCreature, object oItem)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "HandsMayUse");
+    return NWNXPopInt() == 1;
+}
+
+// oCreature drinks the spell its spell resistance stopped (fork_absorb_sr.2da): a full-round action. Returns the hit
+// points healed, -1 when it isn't glowing, -2 when it has no full-round action left.
+int OW_AbsorbSpell(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "AbsorbSpell");
+    return NWNXPopInt();
+}
+
+// What nSpell's costly components cost a caster of nClass: the XP (bXP TRUE) or the gold. A class with classes.2da
+// ForkCompToXP pays no gold and more XP.
+int OW_GetComponentCost(int nSpell, int nClass = -1, int bXP = FALSE)
+{
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nClass);
+    NWNXPushInt(bXP);
+    NWNXCall("NWNX_OpenWinter", "ComponentCost");
+    return NWNXPopInt();
+}
+
+// ---- Grafts (fork_graft.2da, fork_grafttype.2da, fork_graftpool.2da) ---------------------------------------------
+const int OW_GRAFT_OK = 1;
+const int OW_GRAFT_NONE = 0;            // no such graft or creature
+const int OW_GRAFT_UNKNOWN_KIND = -1;   // the maker doesn't know that kind of graft
+const int OW_GRAFT_MAKER_RACE = -2;     // the kind is for makers of another race
+const int OW_GRAFT_BEARER_RACE = -3;    // the graft is for bodies of another race
+const int OW_GRAFT_SLOT_TAKEN = -4;     // that place of the body has a graft already
+const int OW_GRAFT_LIMIT = -5;          // the body carries all the grafts of that kind it can
+const int OW_GRAFT_OTHER_KIND = -6;     // the body carries a kind that suffers no other
+const int OW_GRAFT_NO_GOLD = -7;
+const int OW_GRAFT_NO_XP = -8;
+const int OW_GRAFT_BUSY = -9;           // the maker has work under way
+const int OW_GRAFT_TOO_FAR = -10;
+const int OW_GRAFT_HAS_IT = -11;
+const int OW_GRAFT_NOT_WORN = -12;
+const int OW_GRAFT_NO_SPELL = -13;      // a spell the making asks is not ready (OW_GetGraftMissingSpell)
+const int OW_GRAFT_TOO_SOON = -14;      // today's sitting is done: the next one a day after it started
+const int OW_GRAFT_FIGHTING = -15;
+const int OW_GRAFT_NO_PLACE = -16;      // the kind asks a fitted place: an area with the int local OW_GRAFT_LAB
+const int OW_GRAFT_EVENT_IN = 1;        // OW_ON_GRAFT's EVENT
+const int OW_GRAFT_EVENT_OUT = 2;
+const int OW_GRAFT_EVENT_BROKEN = 3;    // on the maker: the sitting was broken, its hours are lost
+const int OW_GRAFT_EVENT_DIED = 4;      // on the maker: the unfinished graft died, the work is lost
+
+// The fork_graft.2da row with that Label, -1 for none.
+int OW_GraftByLabel(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "GraftByLabel");
+    return NWNXPopInt();
+}
+
+// TRUE when oCreature carries the graft.
+int OW_GetHasGraft(object oCreature, int nGraft)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "HasGraft");
+    return NWNXPopInt() == 1;
+}
+
+// How many grafts oCreature carries; OW_GetGraftAt gives each row (from 0), -1 past the end.
+int OW_GetGraftCount(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GraftCount");
+    return NWNXPopInt();
+}
+
+int OW_GetGraftAt(object oCreature, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "GraftAt");
+    return NWNXPopInt();
+}
+
+// The graft in that place of oCreature's body (the Slot column's word), -1 for none.
+int OW_GetGraftInSlot(object oCreature, string sSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sSlot);
+    NWNXCall("NWNX_OpenWinter", "GraftInSlot");
+    return NWNXPopInt();
+}
+
+// OW_GRAFT_OK when oCreature's body can take the graft, else why not (an OW_GRAFT_* code).
+int OW_GetGraftFits(object oCreature, int nGraft)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftFits");
+    return NWNXPopInt();
+}
+
+// Sets the graft into oCreature at once, nothing paid. bForce: whatever the place, the limit and the race say.
+int OW_GraftInstall(object oCreature, int nGraft, int bForce = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXPushInt(bForce);
+    NWNXCall("NWNX_OpenWinter", "GraftInstall");
+    return NWNXPopInt();
+}
+
+// Takes the graft out of oCreature at once: its feats and the hit points it cost come back.
+int OW_GraftRemove(object oCreature, int nGraft)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftRemove");
+    return NWNXPopInt();
+}
+
+// What making the graft costs oMaker: nWhat 0 the gold, 1 the XP in all, 2 the part of it the graft pool pays,
+// 3 the game hours of work.
+int OW_GetGraftCost(object oMaker, object oBearer, int nGraft, int nWhat = 0)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushObject(oBearer);
+    NWNXPushInt(nGraft);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "GraftCost");
+    return NWNXPopInt();
+}
+
+// oMaker starts the graft on oBearer (itself or one within 3 m): half the price in gold and the XP are paid now, and
+// the graft goes in when the time has passed. bAskOnly: only says whether it could. OW_GRAFT_OK or the reason.
+int OW_GraftBegin(object oMaker, object oBearer, int nGraft, int bAskOnly = FALSE)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushObject(oBearer);
+    NWNXPushInt(nGraft);
+    NWNXPushInt(bAskOnly);
+    NWNXCall("NWNX_OpenWinter", "GraftBegin");
+    return NWNXPopInt();
+}
+
+// oSurgeon, who knows the graft's kind, starts taking it out of oBearer: eight hours.
+int OW_GraftBeginRemoval(object oSurgeon, object oBearer, int nGraft)
+{
+    NWNXPushObject(oSurgeon);
+    NWNXPushObject(oBearer);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftBeginRemoval");
+    return NWNXPopInt();
+}
+
+// oMaker's graft work: the game hours left, 0 for none or just finished, -1 when the time is up but the body isn't
+// at hand. Ask it after a load: the work is saved, its timer is not.
+int OW_GraftWork(object oMaker)
+{
+    NWNXPushObject(oMaker);
+    NWNXCall("NWNX_OpenWinter", "GraftWork");
+    return NWNXPopInt();
+}
+
+// The graft oMaker is at work on, -1 when idle.
+int OW_GetGraftJob(object oMaker)
+{
+    NWNXPushObject(oMaker);
+    NWNXCall("NWNX_OpenWinter", "GraftJob");
+    return NWNXPopInt();
+}
+
+// Passes the rest of oMaker's graft work at once (the module's clock moves on). Out of combat and alone in the game,
+// unless bForce. TRUE when the work ended.
+int OW_GraftSkip(object oMaker, int bForce = FALSE)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushInt(bForce);
+    NWNXCall("NWNX_OpenWinter", "GraftSkip");
+    return NWNXPopInt() == 1;
+}
+
+// Drops oMaker's graft work; what was paid is lost. TRUE when there was some.
+int OW_GraftCancel(object oMaker)
+{
+    NWNXPushObject(oMaker);
+    NWNXCall("NWNX_OpenWinter", "GraftCancel");
+    return NWNXPopInt() == 1;
+}
+
+// The XP left in oMaker's graft pool (fork_graftpool.2da); it fills again whenever the levels that give it change.
+int OW_GetGraftPool(object oMaker)
+{
+    NWNXPushObject(oMaker);
+    NWNXCall("NWNX_OpenWinter", "GraftPool");
+    return NWNXPopInt();
+}
+
+// Sits oMaker down to the work it has under way (OW_GraftBegin starts the first sitting itself): eight game hours
+// (one for a fast maker) as an action in its queue; another order, a fight or the body walking off breaks it and
+// the hours are lost. OW_GRAFT_OK or the reason.
+int OW_GraftResume(object oMaker)
+{
+    NWNXPushObject(oMaker);
+    NWNXCall("NWNX_OpenWinter", "GraftResume");
+    return NWNXPopInt();
+}
+
+// TRUE while oMaker is in a sitting.
+int OW_GetGraftWorking(object oMaker)
+{
+    NWNXPushObject(oMaker);
+    NWNXCall("NWNX_OpenWinter", "GraftWorking");
+    return NWNXPopInt() == 1;
+}
+
+// TRUE when oCreature's body is one the graft is meant for (else, with a kind that has WitherDays, it goes in and drops off).
+int OW_GetGraftSuits(object oCreature, int nGraft)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftSuits");
+    return NWNXPopInt() == 1;
+}
+
+// The worn graft drops off after nHours game hours (0: it stays after all). TRUE when it is worn.
+int OW_GraftWither(object oCreature, int nGraft, int nHours)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXPushInt(nHours);
+    NWNXCall("NWNX_OpenWinter", "GraftWither");
+    return NWNXPopInt() == 1;
+}
+
+// Game hours before the worn graft drops off; 0: it isn't withering.
+int OW_GetGraftWitherLeft(object oCreature, int nGraft)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftWitherLeft");
+    return NWNXPopInt();
+}
+
+// Game hours oSurgeon's spare of the graft (one it took out safely) is still good; 0: none.
+int OW_GetGraftSpare(object oSurgeon, int nGraft)
+{
+    NWNXPushObject(oSurgeon);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftSpare");
+    return NWNXPopInt();
+}
+
+// Gives oCreature a spare of the graft good for nHours game hours (0: takes it away).
+void OW_GraftGiveSpare(object oCreature, int nGraft, int nHours)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nGraft);
+    NWNXPushInt(nHours);
+    NWNXCall("NWNX_OpenWinter", "GraftGiveSpare");
+}
+
+// The first spell the graft's making asks that oMaker has not ready; -1: all are.
+int OW_GetGraftMissingSpell(object oMaker, int nGraft)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftMissingSpell");
     return NWNXPopInt();
 }

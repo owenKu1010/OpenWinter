@@ -992,6 +992,7 @@ public sealed partial class GameServer : IWorldOutput
         Progression.GreatAbilities.Migrate(World, creature);
         Rules.ForkAging.Settle(World, creature);
         Combat.SoulknifeRules.Migrate(World, creature);
+        Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature, entering: true);
         // A spot a script chose for this player (NWNX_Player_SetSpawnLocation / SetPersistentLocation).
@@ -1151,6 +1152,7 @@ public sealed partial class GameServer : IWorldOutput
         // Script overrides (NWNX_Visibility) come first; a player always sees their own character.
         if (Visibility.Any && s.Creature != o && Visibility.Hidden(s.Creature?.Id ?? GameObject.InvalidId, s.IsDM, o.Id) is { } forced) return forced;
         if (o is not Creature c) return false;
+        if (c.SentAway) return !s.IsDM && s.Creature != o;   // sent away (ForkSendAway): only DMs and the player see it
         if (c.IsDMUndetectable) return !s.IsDM && c.DMOwner != s;
         return ConcealedFrom(s, c);
     }

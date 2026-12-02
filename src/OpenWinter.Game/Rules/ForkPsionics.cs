@@ -564,7 +564,8 @@ public static class ForkPsionics
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
         if (row >= powers.RowCount) return null;                     // not written yet
-        int own = ManifesterLevel(w, c, cls), over = Overchannel(w, c, own);
+        // A manifester level raised for a while (ForkLevelBoost) counts for this power, not for what the class gives.
+        int own = Math.Max(1, ManifesterLevel(w, c, cls) + ForkLevelBoost.Manifester(c)), over = Overchannel(w, c, own);
         int ml = own + over, cost = BaseCost(w, spell, level), step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
         var (options, extra) = Chosen(w, c, level, over);
         if (cost + extra > ml) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
