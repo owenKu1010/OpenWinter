@@ -11,13 +11,27 @@ public static partial class NssCompiler
     /// original compiler ("name(line): ERROR: MESSAGE"). Includes are read through <paramref name="include"/>.
     /// </summary>
     /// <param name="mainOnly">Only void main() counts as an entry point (chunks); otherwise StartingConditional does too.</param>
-    public static byte[]? Compile(string source, string name, NssDefinitions defs, Func<string, string?> include, out string error, bool mainOnly = false)
+    public static byte[]? Compile(string source, string name, NssDefinitions defs, Func<string, string?> include, out string error, bool mainOnly = false) =>
+        Compile(source, name, defs, include, out error, out _, mainOnly, debug: false);
+
+    /// <summary>
+    /// As above, and also writes debug information (request 234): source lines by code offset, functions, and variables
+    /// with their stack positions. <paramref name="debugInfo"/> is null when compiling fails.
+    /// </summary>
+    public static byte[]? Compile(string source, string name, NssDefinitions defs, Func<string, string?> include, out string error, out NcsDebugInfo? debugInfo, bool mainOnly = false) =>
+        Compile(source, name, defs, include, out error, out debugInfo, mainOnly, debug: true);
+
+    static byte[]? Compile(string source, string name, NssDefinitions defs, Func<string, string?> include, out string error, out NcsDebugInfo? debugInfo, bool mainOnly, bool debug)
     {
         error = "";
+        debugInfo = null;
         try
         {
             var decls = NssParser.Parse(source, name, defs.EngineStructures, include);
-            return NssCodeGen.Generate(defs, decls, name, mainOnly);
+            var info = debug ? new NcsDebugInfo() : null;
+            var ncs = NssCodeGen.Generate(defs, decls, name, mainOnly, info);
+            debugInfo = info;
+            return ncs;
         }
         catch (NssCompileException e)
         {

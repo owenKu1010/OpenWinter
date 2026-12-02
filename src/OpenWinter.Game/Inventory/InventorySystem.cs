@@ -860,6 +860,7 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireAcquire(Creature by, Item item, GameObject? from, int stack)
     {
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
+        OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.
         var ctx = new EventContext().Set("AcquiredItem", item.Id).Set("AcquiredBy", by.Id)
             .Set("AcquiredFrom", from?.Id ?? GameObject.InvalidId).Set("AcquiredStack", stack);
@@ -869,6 +870,7 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireUnacquire(Creature lostBy, Item item)
     {
         Requests.QuickbarRequests.LostPairItem(_world, lostBy, item);
+        OpenWinter.Game.Rules.ForkTraces.Lost(_world, lostBy, item);
         var ctx = new EventContext().Set("LostItem", item.Id).Set("LostBy", lostBy.Id);
         _world.After(0, () => _world.RunEvent(_world.Module, "Mod_OnUnAqreItem", ctx));
     }

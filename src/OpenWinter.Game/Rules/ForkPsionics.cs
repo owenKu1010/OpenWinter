@@ -138,6 +138,43 @@ public static class ForkPsionics
     /// </summary>
     public static IEnumerable<(int Spell, int Level)> ExtraPowers(World w, Creature c, int cls)
     {
+        var had = new HashSet<int>();
+        foreach (var p in GivenPowers(w, c, cls)) { had.Add(p.Spell); yield return p; }
+        foreach (var p in Borrowed(w, c, cls))
+            if (!Learnt(c, cls, p.Spell) && had.Add(p.Spell)) yield return (p.Spell, p.Level);
+    }
+
+    static bool Learnt(Creature c, int cls, int spell) =>
+        c.Classes.FirstOrDefault(k => k.Class == cls) is { } own && own.KnownSpells.Any(l => l.Contains(spell));
+
+    /// <summary>The manifesting class the creature manifests borrowed powers with: the one of its highest manifester level.</summary>
+    public static int BestClass(World w, Creature c) =>
+        ClassesOf(w, c).OrderByDescending(k => ManifesterLevel(w, c, k)).DefaultIfEmpty(NwRules.ClassInvalid).First();
+
+    /// <summary>
+    /// Powers the creature has for a while with its best class (接口 239, 244): those an OW_POWER_LENT effect lends
+    /// it (once each) and those of the members of the metaconcert it conducts. They aren't held to the highest power
+    /// level the class can manifest; the cost is still held to the manifester level.
+    /// </summary>
+    static IEnumerable<(int Spell, int Level, bool Lent)> Borrowed(World w, Creature c, int cls)
+    {
+        if (c.Effects.Count == 0 && !c.Locals.Strings.ContainsKey(ForkMetaconcert.MembersLocal) || BestClass(w, c) != cls) yield break;
+        foreach (var p in ForkPowerTheft.Lent(c)) yield return (p.Spell, p.Level > 0 ? p.Level : ListLevel(w, cls, p.Spell), true);
+        foreach (var p in ForkMetaconcert.Shared(w, c)) yield return (p.Spell, p.Level, false);
+    }
+
+    /// <summary>Whether the creature has the power with the class only for a while; <paramref name="lent"/>: by an OW_POWER_LENT effect.</summary>
+    public static bool IsBorrowed(World w, Creature c, int cls, int spell, out bool lent)
+    {
+        lent = false;
+        if (Learnt(c, cls, spell) || GivenPowers(w, c, cls).Any(p => p.Spell == spell)) return false;
+        foreach (var p in Borrowed(w, c, cls))
+            if (p.Spell == spell) { lent = p.Lent; return true; }
+        return false;
+    }
+
+    static IEnumerable<(int Spell, int Level)> GivenPowers(World w, Creature c, int cls)
+    {
         if (!IsManifester(w, cls)) yield break;
         var known = c.Classes.FirstOrDefault(k => k.Class == cls)?.KnownSpells.SelectMany(l => l).ToHashSet() ?? new HashSet<int>();
         var t = w.Resources.TwoDA(GrantTable);
@@ -160,7 +197,8 @@ public static class ForkPsionics
     /// <summary>The given and lent powers the creature can manifest now (what its AI may pick from).</summary>
     public static IEnumerable<int> UsableExtraPowers(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0) yield break;
+        if (!ForkClassRules.Pnp(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
+            && !c.Locals.Strings.ContainsKey(ForkMetaconcert.MembersLocal) && !ForkPowerTheft.Lent(c).Any()) yield break;
         foreach (int cls in ClassesOf(w, c).ToList())
             foreach (var p in ExtraPowers(w, c, cls).ToList())
                 if (FindPowerOf(w, c, cls, p.Spell) != null) yield return p.Spell;
@@ -259,7 +297,7 @@ public static class ForkPsionics
     }
 
     /// <summary>What Psionic Endowment adds to the save DC of the power being manifested.</summary>
-    public static int DcBonus(Creature c) => c.Locals.Ints.GetValueOrDefault("OW_PSI_DC");
+    public static int DcBonus(Creature c) => c.Locals.Ints.GetValueOrDefault("OW_PSI_DC") + ForkMetaconcert.Count(c);
 
     /// <summary>What Power Penetration adds against power resistance, while the creature's last spell is a power.</summary>
     public static int PenetrationBonus(World w, Creature c) =>
@@ -358,7 +396,8 @@ public static class ForkPsionics
     public static int PointsLeft(World w, Creature c)
     {
         var pool = ForkRemoteView.PoolOf(c);
-        return Math.Max(0, MaxPoints(w, pool) - pool.Locals.Ints.GetValueOrDefault(LocalSpent)) + ForkPsiTemp.Left(w, pool);
+        return Math.Max(0, MaxPoints(w, pool) - pool.Locals.Ints.GetValueOrDefault(LocalSpent)) + ForkPsiTemp.Left(w, pool)
+            + ForkMetaconcert.Pool(w, pool);   // 接口 244: a conductor manifests from the concert's pool
     }
 
     /// <summary>Takes the points, or none when there aren't enough.</summary>
@@ -366,6 +405,7 @@ public static class ForkPsionics
     {
         if (points < 0 || points > PointsLeft(w, c)) return false;
         c = ForkRemoteView.PoolOf(c);
+        points = ForkMetaconcert.Spend(w, c, points);   // a metaconcert's pool first (接口 244)
         points = ForkPsiTemp.Spend(w, c, points);   // temporary points first (接口 215)
         c.Locals.Ints[LocalSpent] = c.Locals.Ints.GetValueOrDefault(LocalSpent) + points;
         c.Locals.Touch(LocalSpent);
@@ -559,7 +599,9 @@ public static class ForkPsionics
         int classIndex = c.Classes.FindIndex(k => k.Class == cls);
         int known = BaseOf(w, spell);                                  // a form is known with its base power
         int level = PowerLevel(w, c, cls, known);
-        if (level < 1 || level > MaxPowerLevel(w, c, cls) || NullField.Psionic(w, c) || PowerLost(w, c, cls, known)) return null;
+        if (level < 1 || NullField.Psionic(w, c) || PowerLost(w, c, cls, known) || ForkPowerTheft.PowerTaken(c, known)) return null;
+        bool borrowed = IsBorrowed(w, c, cls, known, out bool lent);    // 接口 239, 244: not held to the class's highest level
+        if (!borrowed && level > MaxPowerLevel(w, c, cls)) return null;
         var powers = w.Resources.TwoDA("fork_powers");
         int row = 0;
         while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
@@ -582,6 +624,7 @@ public static class ForkPsionics
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
             Amount = AmountOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
+            LentPower = lent ? known : -1,
         };
     }
 
@@ -629,6 +672,7 @@ public static class ForkPsionics
             c.Locals.Touch(name);
         }
         if (options != Option.None && c.Locals.Ints.Remove(ForkClassRules.PsionicFocusLocal)) c.Locals.Touch(ForkClassRules.PsionicFocusLocal);
+        if (power.LentPower >= 0) ForkPowerTheft.Used(w, c, power.LentPower);   // 接口 239: a lent power is manifested once
         if (power.Overchannel > 0 && !options.HasFlag(Option.Talented))
         {
             int damage = 0;

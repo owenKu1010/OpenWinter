@@ -47,6 +47,8 @@
 | `OpenWinter.ClassExtendPick` | 生物、职业列、专长列 | 1 拿到一个欠的奖励专长；2 不行（不是该职业的奖励专长、已有、先决不符、本规则不准）；−1 没有欠；−2 不是生物 |
 | `OpenWinter.ClassExtendPaid` | 生物、职业列、效果标签 | 1 脚本已给了一次欠的选择（例如新宿敌），欠的减 1；−1 没有欠；−2 不是生物 |
 | `OpenWinter.ClassDCLevel` | 生物、职业列 | 状态，然后是算豁免 DC 用的职业等级（需求 249，CAr 传奇进阶职业）：PnP 下进阶职业 10 级以上的部分每 2 级才算 1（14 级算 12，无条件舍去）；基本职业、没超过 10 级、经典规则照实际等级。不需要 `fork_classextend`。状态 2＝不是生物。ow_inc `OW_ClassDCLevel(生物, 职业)`，旧引擎退回 `GetLevelByClass`。PRC 脚本里「DC 10＋职业等级＋属性」的特性改问它；引擎自己目前没有用进阶职业等级算的 DC（法术 DC 用法术环级） |
+| `OpenWinter.LanguageOwed` | 生物 | 各职业还欠它几种额外语言（`fork_classextend` 的 `BONUS_LANGUAGE`、Pick 1 的列，需求 251）；经典规则、没有表回 0；−2 不是生物。有欠的时候进游戏、升级都会跑 `zh_lang_pick` |
+| `OpenWinter.LanguagePaid` | 生物 | 脚本给了一种欠的额外语言：1 欠的减 1（从第一个有欠的职业扣）；−1 没有欠；−2 不是生物 |
 | `OpenWinter.SendAway` | 生物、秒数 | 1 送走，2 不行（死了、DM、不是生物、秒数不是正数）；0 旧引擎。把生物暂时送走（需求 93，移位武器的 1–100 哩外），时间到回原地；离开中再送＝时间重设。玩家、NPC 同一套：生物留在原地，所以玩家的区域与镜头不变，但谁都看不到、感知不到（DM 看得到；玩家看得到自己），不受伤害（暂设 plot，回来时还原），不能行动（每步清掉动作与移动；玩家进过场模式）。剩下的秒数是生物局部浮点 `OW_AWAY_LEFT`，随世界时间倒数，存档与角色档都留着：离开中登出，回来时照剩下的继续（登出时不算时间）。`GetArea` 照样回它站的区域。C#：`World.SendAway(生物, 秒)`（Rules/ForkSendAway.cs） |
 | `OpenWinter.ComeBack` | 生物 | 1 立刻回来，2 本来就没离开 |
 | `OpenWinter.AwayLeft` | 生物 | 还离开几秒（浮点）；没离开＝0 |
@@ -108,8 +110,18 @@
 | `OpenWinter.FamiliarPick` | 主人、列、开关 | 替主人的魔宠选 `fork_familiar` 的一个可选列（开关 0＝取消），下次召唤起算（需求 108）。1 完成、2 经典规则、3 不是它现在能选的列、4 那一组已选满、-1 不是生物。包装 `OW_FamiliarPick`。 |
 | `OpenWinter.FamiliarOption` | 主人、第几个（从 0） | 主人现在能选的第几个可选列的列号，过了最后一个回 -1。包装 `OW_FamiliarOption`。 |
 | `OpenWinter.FamiliarPicks` | 主人、组 | 那一组主人能选几个；组填 0＝回魔宠召唤时用的等级（含 `LEVELS` 列算进来的职业）。包装 `OW_FamiliarPicks`。 |
+| `OpenWinter.FeatOfKind` | 生物、种类（`fork_featkind` 的 Kind，可用 `\|` 连几种）、第几个（从 0） | 它有的那几种专长里的第几个（专长号由小到大；被 `OW_FEAT_LOSS` 拿走的不算），过了最后一个回 -1（需求 239）。包装 `OW_FeatOfKind`。 |
+| `OpenWinter.PowerKnown` | 生物、第几个（从 0） | 它用显能职业学会的第几个异能（环级低的在前），过了最后一个回 -1（需求 239；不含借来的、职业直接给的）。包装 `OW_PowerKnown`。 |
+| `OpenWinter.PowerLevelOf` | 生物、异能 | 它学这个异能时算几环，没学回 -1。包装 `OW_PowerLevelOf`。 |
+| `OpenWinter.PowerForget` | 生物、环级（0＝任何环）、个数 | **永久**从它学会的异能里随机抹掉那一环的几个（会存档，升级时不会自动补回），回实际抹掉几个（需求 239 抹除灵能）。包装 `OW_PowerForget`。 |
+| `OpenWinter.MetaconcertJoin` | 指挥、成员、灵能点、秒数 | 超能共鸣（需求 244，只在 PnP）：成员把那么多灵能点倒进指挥的共用池，持续那么多秒（0＝直到离开）。成员可以就是指挥自己；第一个成员加入时指挥也算进去。再叫一次＝再加点数。1 完成、2 经典规则、3 有一方不是灵能生物或已死、4 相距超过 20 尺、5 已满十人、6 成员点数不够、7 有一方已在别的共鸣里、-1 不是生物。包装 `OW_MetaconcertJoin`。 |
+| `OpenWinter.MetaconcertLeave` | 生物 | 提前离开共鸣，拿回「池÷人数」；指挥离开＝整个结束，剩下的均分、除不尽的归指挥。拿回的点数只补回自己已花掉的，不会超过自己的上限。1 离开了、0 本来就不在。包装 `OW_MetaconcertLeave`。 |
+| `OpenWinter.MetaconcertPool` | 生物、问什么 | 它所在的共鸣：0 池里剩几点、1 几个成员、2 它是不是指挥；不在任何共鸣回 0。包装 `OW_MetaconcertPool`。 |
+| `OpenWinter.ParasiteAct` | 生物 | 让它身上的人格寄生（`OW_PSI_PARASITE`）现在就显现一次（引擎本来每轮自动做一次），回显现的异能，没有可显现的回 -1（需求 245）。包装 `OW_ParasiteAct`。 |
 | `OpenWinter.StatusSet` | 生物、列代号、图示代号（可空）、严重度 0–2、标题、值、详情行（用 `\|` 隔开）、持续秒数（0＝到清除为止） | 1；2 不是生物或没给代号。在这名生物的玩家的状态列上报一笔（只送本人；同代号覆盖）。文字是英文键，客户端翻译。不进存档，读档后要重报。`ow_inc`：`OW_StatusSet`。 |
 | `OpenWinter.StatusClear` | 生物、列代号（空＝脚本报过的全部） | 1；2 不是生物。`ow_inc`：`OW_StatusClear`。 |
+| `OpenWinter.StatusArgs` | 生物、列代号、标题的参数（用 `\|` 隔开）、值的参数（用 `\|` 隔开） | 1；2 不是生物或没给代号；3 没有这一列（要先 `StatusSet`）。客户端把标题、值的英文键翻好后，用这些填 `{0}`、`{1}`…（需求 247）。参数只放数字和名字，不放还要翻译的键。`ow_inc`：`OW_StatusArgs`。 |
+| `OpenWinter.StatusAim` | 生物、列代号、专长、子专长、交给脚本的数（`OW_UI_ARG`）、目标物件（无效＝没有） | 1；2 不是生物或没给代号；3 没有这一列。把这一列变成按钮：按下直接对这个目标用这个专长，不再让玩家选（需求 247）。`ow_inc`：`OW_StatusAim`。 |
 | `OpenWinter.CurrentCast` | 无（看正在跑的脚本） | 施放编号（正整数），−1 没有施放，0 旧引擎（见下） |
 | `OpenWinter.CastInfo` | 施放编号、名称 | 状态，再取数值（见下） |
 | `OpenWinter.CastDC` | 施放编号、目标 | 状态，再取对这个目标的豁免难度 |
@@ -197,6 +209,7 @@
 | `OpenWinter.GraftSpare` | 动手的人、移植体 | 拆下的备用移植体还能放几游戏小时，0＝没有 |
 | `OpenWinter.GraftGiveSpare` | 生物、移植体、几游戏小时（0＝收回） | 无 |
 | `OpenWinter.GraftMissingSpell` | 制造者、移植体 | 第一个没准备好的前置法术行号，−1＝都有 |
+| `OpenWinter.GraftPanel` | 玩家的生物、身体（无效＝自己） | 1＝已叫客户端打开移植体面板；2 不是玩家。`ow_inc`：`OW_GraftPanel`（需求 234）。 |
 | `OpenWinter.Place` | 生物、做什么（0 个数、1 以名字记下地点、2 删掉第几个、3 选第几个、4 问选了第几个）、第几个（0 起）、名字、地点 | 个数（或第几个）、该地点的名字、地点（区域已不在模块＝无效），再取 1；没有生物＝2（见“记住的地点”） |
 | `OpenWinter.SpellRange` | 生物、法术号、施法者等级（−1＝它最高的） | 浮点：它施这个法术的射程（米）（见“法术射程”） |
 | `OpenWinter.Concentrate` | 生物、标签、法术号、法术环数（−1＝内在环数）、每轮脚本（""＝无）、结束后再留几轮 | 1＝开始专注维持（见“专注维持”），0＝经典规则或没有标签 |
@@ -228,6 +241,15 @@
 | `OpenWinter.AreaOfEffectKnown` | 区域效果物件、生物 | 1＝它那一方知道这个区域（没隐藏的也是 1），2＝不知道 |
 | `OpenWinter.RevealAreaOfEffect` | 区域效果物件、生物 | 1＝本来不知道，现在它、它的玩家与玩家的随从都知道了，玩家看得到；2＝本来就知道 |
 | `OpenWinter.ShieldAreaOfEffect` | 效果、共用吸收量 | 1，然后是标好的效果；2＝吸收量不对（见“共用吸收罩”）。ow_inc 的 `OW_ShieldAreaOfEffect` |
+| `OpenWinter.TruthAreaOfEffect` | 效果、豁免难度、哪种豁免（1 强韧 2 反射 3 意志）、豁免类型 | 1，然后是标好的效果；2＝难度或豁免不对（见“不能说谎与诚实之域”，需求 260）。ow_inc 的 `OW_TruthAreaOfEffect` |
+| `OpenWinter.TruthZoneHolds` | 区域效果、生物 | 1＝它在里面、豁免失败、不能说谎；2＝豁免过了、不在里面、或不是诚实之域。ow_inc 的 `OW_TruthZoneHolds` |
+| `OpenWinter.LightAreaOfEffect` | 效果、亮度百分比（0–200） | 1，然后是标好的效果；2＝百分比不对（见“区域亮度”，需求 262）。ow_inc 的 `OW_LightAreaOfEffect` |
+| `OpenWinter.AreaLight` | 区域效果、亮度百分比（0–200，−1＝取消） | 1；2＝不是区域效果或百分比不对。改已经放出来的区域的亮度。ow_inc 的 `OW_AreaLight` |
+| `OpenWinter.LightAt` | 区域、x、y、z | 那一点的亮度百分比，没有区域改它就是 100。ow_inc 的 `OW_LightAt` |
+| `OpenWinter.SeenAs` | 观看者、东西（生物／可放置物／门）、外观行号（−1＝原样）、名字（空＝原样）、大小百分比（0＝原样，生物 50–150）、开关（1 开 0 关 −1 原样，门与可放置物） | 1；2＝东西不对或数值不对（见“只对一个观看者换外观”，需求 263）。四项都原样＝清掉。ow_inc 的 `OW_SetAppearanceFor` |
+| `OpenWinter.SeenAsClear` | 观看者、东西（无效＝全部） | 清掉了几个。ow_inc 的 `OW_SeenAsClear` |
+| `OpenWinter.SeenAsWhat` | 观看者、东西、要哪一项（0 外观 1 大小百分比 2 开关） | 那一项的值；−1（大小是 0）＝原样。ow_inc 的 `OW_SeenAsWhat` |
+| `OpenWinter.SeenAsName` | 观看者、东西 | 它以为的名字，空＝原名。ow_inc 的 `OW_SeenAsName` |
 | `OpenWinter.AreaOfEffectAbsorbLeft` | 区域效果物件 | 共用吸收量还剩多少（0＝用完或不是吸收罩）。ow_inc 的 `OW_AreaOfEffectAbsorbLeft` |
 | `OpenWinter.CanSpeakWith` | 说话者、对象 | 1＝能交谈（任一方的 OW_SPEAK_KIND 合对方，或一方是另一方的随从），2＝不能。ow_inc 的 `OW_CanSpeakWith`（见“魔宠的联结”） |
 | `OpenWinter.AbilityDcBonus` | 生物、特殊能力名 | fork_abilityfocus 的专长与 OW_ABILITY_DC_能力名 加在该能力豁免 DC 上的值。ow_inc 的 `OW_AbilityDcBonus`（见“底栖魔鱼”） |
@@ -312,6 +334,9 @@
 | `OpenWinter.TempSpellLike` | 生物、`spells.2da` 行号、次数、秒数（选填：再推施法者等级、来源字串） | 1 已给，2 不适用（不是生物、没有这个法术、次数或秒数不大于 0），0 旧引擎。暂时多出的类法术能力：那么多次、都已就绪，进特殊能力列（法术书的特殊能力页、施放、`GetHasSpell`、NWNX_Creature 的列表都看得到），时间到就收回，用掉没用掉都收。每次给都各自计时，同一法术再给＝多几次、各有各的到期。施法者等级 0＝生物的生命骰。休息照常让它们重新就绪。不进存档（引擎读档时从生物模板重读类法术能力，所以读档就结束；要延续由脚本读档后再给）。两种规则都可用。例：位面之拥（《灵能全书》）给半天界／半炼狱模板的类法术能力（《怪物图鉴》p.144、p.147），施法者等级＝模板生物的生命骰 |
 | `OpenWinter.EndTempSpellLike` | 生物、来源字串（""＝全部） | 状态，再取收回了几次。提早结束 `TempSpellLike` 给的（能力被解除时） |
 | `OpenWinter.TempAbility` | 生物、`spells.2da` 行号、每轮次数、秒数、施法者等级（0＝生命骰）、来源字串 | 1 已给，2 不适用。接口 242（《灵能全书》行踪无定）：持续期间特殊能力列多出这个能力，每轮开始（给的那一刻起每 6 秒）重新就绪那么多次，用没用都一样；每次是迅捷动作：瞬发、没有施法时间、占这轮的迅捷动作（回合动作规则下），不引发借机攻击。类法术能力不花灵能点。时间到收回，`OpenWinter.EndTempSpellLike` 也能提早收；不进存档（同 `TempSpellLike`）。ow_inc：OW_TempAbility。传送距离等由能力脚本自己定（行踪无定＝自己的速度） |
+| `OpenWinter.TraceCount` | 物件（区域、生物、物品）、种类（位元，0＝全部）、秒数（0 以下＝全部留着的） | 条数。见〈最近的事（Trace）〉 |
+| `OpenWinter.Trace` | 物件、序号（从 0，最新的在前）、种类、秒数 | 种类（0＝没有这条），再取几秒前、做的人、名字、种族、性别、年龄（岁；不是生物 −1）、另一方、名字、数值、地点、去处、文字 |
+| `OpenWinter.AddTrace` | 做的人、数值、文字、另一方或无效物件 | 1 记下（记在做的人、所在区域、另一方），2 没记（没有人、或 `OW_TRACE_OFF`） |
 
 `CreatureInfo` 的名称（不分大小写）：
 
@@ -354,6 +379,9 @@
 | LanguageSpeaking | 平常说的语言：`OW_SPEAK_LANG` 指定的，不然通用语，不然第一种；−1 没有语言 |
 | Literate | 1＝识字（只当过野蛮人且没设 `ZH_LANG_LITERATE` 的是文盲） |
 | LiedThisRound | 1＝这一轮说过谎（`OpenWinter.Bluff` 或聊天时勾“当谎话说”） |
+| CannotLie | 1＝现在不能说谎：身上有 `OW_NO_LIE`（局部整数或效果标签），或站在诚实之域里而且豁免失败（需求 260） |
+| LightPercent | 它站的地方的亮度百分比：没有区域改就是 100，0＝全黑，200＝两倍亮（需求 262） |
+| LifeHidden | 1＝生命迹象与思想被藏住：身上有 `OW_HIDE_LIFE`（局部整数或效果标签）。侦测生命、侦测思想的脚本看到 1 就当它不是活的（需求 264） |
 | Desiccation | 现在身上的干枯伤害（普通治疗也会治掉，记的量不超过少掉的生命值） |
 
 `Rule` 的名称：Classic（经典规则，看模块变量）；Rules30（PnP 侧用 3.0 版，经典规则下永远 0）；其余是玩家选项，目前整个程序共用一份：TurnActions、ArmorBonus、PowerAttack、Expertise、CritNoStack、LooseManeuverRecovery；Familiars 是主人的 PnP 子规则「魔宠」（新魔宠用 3.5 的）。其他 PnP 子规则单独关掉的状态还没开放给脚本。 另外，PnP 子规则（PnpRule）的每个名字都能问（需求 173）：Tumble、Spellcraft、Vision、FiveFootStep、WaterDependency、Languages、Grapple、Metamagic、RaceSpeed、ClassSpeed、ArmourSpeed、DomainSlot、Conversion、AdamantineFists、Swimming、Familiars、RestHours、CampaignTime、DamageReduction、SpellSwap（自发施法者 PnP 换法术，第 18 位）、SpellRange（法术射程，第 32 位＝OW_PNP_OFF2 第 0 位）、PlaneTraits、Flight、Maneuvers（战斗动作）、Positioning（位置夹击与掩蔽，还没做，永远照总开关回答）、Aging、Environment（地形与天候，第 19 位）、Survival（饥渴与疲乏，第 20 位）——回这一项现在算不算（经典规则下永远 0；OW_PNP_OFF 关掉的回 0）。以后 PnpRule 新增的名字（例如位面线的 PlaneTraits）自动能问，不用再改这里；引擎还没有那个名字时 OW_Rule(名字, 默认) 回默认值。Familiars 这个名字沿用原来的回答（新魔宠用不用 PnP 表）。 Aging 是 PnP 子规则「年龄」（年龄段调整属性）。 PnpRule 编号上限 64（`World.PnpRuleLimit`，0–63），`PnpSubRuleTests.EveryPartHasItsOwnNumberWithinTheLimit` 检查不重复、不超出；各线新加编号前先看 `World.PnpRules.cs` 现有的。
@@ -509,6 +537,53 @@ PHB 3.5 尖石术之类：地面看不出来，要搜索才发现。脚本先把
 - 吸收量用完或时间到，区域就结束（挂在生物上的效果一起移除）。查剩多少：OW_AreaOfEffectAbsorbLeft。
 - 吸收量记在效果的第 4 个字符串（OW_ABSORB，跟其他标记用 ~ 隔开）；挂在物件上的会随着扣减更新效果上的数字，存档读回时接着剩下的算。放在地点上的区域随区域存档（区域效果清单里带着它自己的效果与剩下的吸收量），读档后在原地、照剩下的时间与吸收量放回。
 - 经典规则：照同一套。旧引擎或吸收量 0：效果原样传回。
+
+### 不能说谎与诚实之域（OW_NO_LIE、TruthAreaOfEffect）
+
+需求 260。PHB 诚实之域、《Complete Psionic》同名异能：区域里意志豁免失败的不能故意说谎，可以不回答或避重就轻；之后走进来的也要豁免，离开就恢复。两套规则都算。
+
+- 不能说谎的标记：生物局部整数 OW_NO_LIE 不为 0，或身上有标签以 OW_NO_LIE 开头的效果（效果没了就恢复）。
+- 不能说谎的生物：OW_Bluff 不掷骰直接失败（回 0），不记“这一轮说过谎”，也不记被识破；玩家在聊天勾“当谎话说”的那句不会说出去，他自己收到“你现在无法说谎。”
+- 脚本问：OW_CreatureInfo(生物, "CannotLie")。对话的说谎选项用它当出现条件（或标出来）。
+- 诚实之域：先把 EffectAreaOfEffect 交给 OW_TruthAreaOfEffect(效果, 难度, 豁免, 豁免类型) 再施加（可以跟 OW_ShapeAreaOfEffect 等一起用）。区域出现时站在里面的、之后走进来的，各掷一次豁免（对抗区域的制造者）；失败的在里面时不能说谎，玩家会收到一句提示；离开就恢复，再进来重新豁免。区域自己的进入／离开脚本照常跑（在豁免之后）。
+- OW_TruthZoneHolds(区域, 生物)：这个区域有没有困住它。
+- 标记记在效果的第 4 个字符串（OW_TRUTH:难度,豁免,豁免类型）；谁过了谁没过不进存档，读档后第一次用到时重新豁免。
+- 没做：法术抗力检定（引擎不替区域掷，要的话脚本在进入脚本里自己用 ResistSpell 再给 OW_NO_LIE 标签的效果）。
+
+### 区域亮度（LightAreaOfEffect、AreaLight）
+
+需求 262。XPH 操控光亮：把一块地方调暗或调亮，每 5% 一级。两套规则都算。
+
+- 先把 EffectAreaOfEffect 交给 OW_LightAreaOfEffect(效果, 百分比) 再施加：0＝全黑，100＝不变，200＝两倍亮。放出来以后用 OW_AreaLight(区域, 百分比) 改（−1＝取消），存档跟着区域的效果走。
+- 站在里面的生物：
+  - 50% 以下：要靠光看的观察者只能在原视距 × 百分比的距离内看到它；0% 完全看不到（昏暗视觉没用）。黑暗视觉照它自己的距离看得到，盲视、听觉不受影响。
+  - 每调暗 25% 躲藏 +1，最多 +4。
+  - 0% 时攻击它的人如果黑暗视觉、盲视都够不到，当作看不见目标（跟隐形一样的失手与失去敏捷）。
+  - 150% 以上：被看到的距离乘同样比例，最多两倍。
+- 几个区域重叠：有调暗的取最暗的，否则取最亮的。
+- 脚本问：OW_LightAt(区域, 位置)、OW_CreatureInfo(生物, "LightPercent", 100)。
+- 客户端：改亮度时发通知 aoe-light（见 NOTIFY.md）；画面实际变暗变亮要客户端那边接，目前还没接。
+- 原书写 200% 只维持 1 轮：时间由脚本管（到时候 OW_AreaLight 调回去）。
+
+### 只对一个观看者换外观（SeenAs，OW_SetAppearanceFor）
+
+需求 263。XPH 伪造感觉：目标的一种感官感觉到的细节被换掉，每轮可以再换；大小最多增减一半。两套规则都算。
+
+- OW_SetAppearanceFor(观看者, 东西, 外观行号, 名字, 大小百分比, 开关)：东西是生物、可放置物或门。外观行号是 appearance.2da／placeables.2da／doortypes.2da 的行；大小只对生物（50–150）；开关只对门与可放置物。东西本身不变，别人看到的也不变。
+- 观看者是玩家：马上重发那个东西给他（换外观、名字、大小、开关），之后的更新也维持；名字走跟 NWNX_Player_SetCreatureNameOverride 同一条通道。
+- 观看者不是玩家：只有下面的查询会变，引擎的 AI 不会因此改变行为，要骗 NPC 由脚本看查询结果决定。
+- 再调一次就是换；四项都给“原样”或 OW_SeenAsClear 就清掉。OW_SeenAsWhat、OW_SeenAsName 查它现在以为的样子。
+- 不进存档（跟 NWNX 的每玩家外观一样），观看者或东西消失就清掉。
+- 没做：声音、气味、触觉这些感官的替换，引擎没有对应的每人通道。
+
+### 藏住生命迹象与效果结束脚本（OW_HIDE_LIFE、OW_EFFECT_END_）
+
+需求 264。XPH 暂缓生命：假死期间侦测生命、侦测思想的异能看不出你是活的；被解除也会醒。两套规则都算。
+
+- 标记：生物局部整数 OW_HIDE_LIFE 不为 0，或身上有标签以 OW_HIDE_LIFE 开头的效果。OW_CreatureInfo(生物, "LifeHidden") 回 1。引擎自己没有侦测生命／思想的感官，所以由那些异能的脚本问这一项、跳过回 1 的。
+- 效果结束脚本（任何物件、任何标签都能用）：物件的局部字符串 OW_EFFECT_END_<标签> 写脚本名（OW_EffectEndScript(物件, 标签, 脚本)）。它身上最后一个带这个标签的效果消失时，在它身上跑这个脚本——时间到、被解除魔法驱散、脚本移除都算。跑之前引擎把它的局部整数 OW_EFFECT_END_EARLY 设成 1（提早结束）或 0（时间到）。
+- 假死效果用一般的魔法效果（子类型魔法）加标签，解除魔法就能驱散它，然后跑醒来的脚本。
+- 受伤 4 轮后醒、主动解除 10 轮后恢复：时间由脚本管。
 
 ### 魔宠的联结（情感联结、与主人交谈、与同类交谈）
 
@@ -712,6 +787,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - **制造**：OW_GraftBegin(制造者, 接受者, 移植体)。开工时付市价一半的金币与全部经验（OneDay 的类别经验等装上才付）；工时＝每 1000 金币市价一天、一天做 8 小时（不足算一天），制造者在 classes.2da ForkGraftFast＝n 的职业有 n 级时改成每 1000 金币一小时。OW_GetGraftCost 的第 3 项是工作小时数。
 - **坐下开工**：工作一次一次坐着做。OW_GraftBegin 自动开始第一次；之后用 OW_GraftResume。一次是制造者行动队列里的一个动作，8 游戏小时（快手 1 小时），接受者要一直在 3 米内。下别的命令、进入战斗、接受者走开或死掉，这一次就白做（事件 EVENT＝3），钱与经验不退也不再扣，可以再坐下；日子不必连续，但普通制造者从上一次开工起 24 小时内只能做完一次（−14）。做完的时数记在制造者身上（OW_GRAFT_JOB、OW_GRAFT_JOB_ON、OW_GRAFT_JOB_LEFT 等），会进存档；正坐着的那一次不进存档，读档后要重新坐下。OW_GraftWork 问还剩几小时工，OW_GetGraftWorking 问现在是不是坐着。OW_GraftSkip 一次次快转模组时间到完工（脱战且只有一名玩家，或强制；中途法术不够等坐不下去就停在那里回 2）；OW_GraftCancel 放弃，已付的不退。
 - **前置法术**：fork_graft 的 Spells。少一个就回 −13，OW_GetGraftMissingSpell 问是哪一个。用备用移植体、拆除都不用法术。
+- **面板要的资料**（需求 234，`Players/ForkGraftPanel.cs`；不改规则，按下去跟脚本调用走同一套检查）：身上的移植体和手上的工作是状态通道 `ForkStatus` 的列，组 `graft`：`graft/own/<行号>`（值是「放弃的生命」或「还剩几小时脱落」，数字在 `valueArgs`）、`graft/job`（进度条，`current`/`max` 是做了几小时／共几小时，`on`＝正坐着做，`objects` 是对象）、三个按钮 `graft/job/resume`、`graft/job/skip`、`graft/job/cancel`（按下送 `status-act`，名字 `graft-resume`、`graft-skip`、`graft-cancel`）。可做清单用请求 `graft-offers` {bearer} 问，回 `graft-offers` 通知；开工送 `graft-begin` {bearer, graft}，拆除送 `graft-remove` {bearer, graft}，结果回 `graft-result` {op, graft, code}（code 就是上面的回传码）。别人的身体要在同一区域 10 米内，不然当成自己。脚本用 `OW_GraftPanel(oPC, oBearer)` 叫客户端打开面板（`graft-panel` 通知）。fork_graft 可加 `Name` 列放显示名的英文键，没有就用 `Label`。通知的栏位见 `docs/NOTIFY.md`。
 - **装错身体会脱落**：合不合适＝RaceReq、类别的 NotRaces 与 Host、身体自己的整数变量 OW_GRAFT_UNFIT≠0（模组标的，例如虚体；只对填了 NotRaces 或 Host 的类别算）。OW_GetGraftSuits 问。类别有 WitherDays 时不合适的身体照样装得上，掷骰得天数，到时自己脱落（事件 EVENT＝2、WITHERED＝1；要不要复原术由模组脚本接）。OW_GraftWither 可以自己指定几小时后脱落或取消，OW_GetGraftWitherLeft 问还剩几小时。
 - **拆下再用**：类别有 Reuse 时，OW_GraftBeginRemoval 做完后动手的人身上留一件备用的（OW_GRAFT_SPARE_<行号>，24 游戏小时）。期限内对别人 OW_GraftBegin 同一件：不付金币经验、不用法术，只要坐一次；装上时新接受者受 Reuse 骰出的体质伤害。OW_GraftRemove 硬拆的、死者身上的都不留备用。OW_GetGraftSpare 问还剩几小时，OW_GraftGiveSpare 让脚本给或收回。
 - **专用经验池**：fork_graftpool.2da（Class、Level、XP）：每个职业取已到的最高一行，相加。这些职业的等级一变，池子重新填满、上次剩的作废。给自己移植，经验先全部从池子出；给别人移植，池子最多出一半；其余扣自己的经验，不会扣到掉级。OW_GraftPool 问剩多少。
@@ -740,6 +816,18 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - 认识的生物：玩家角色看见的生物（经感应器看见的也算）都记下，问清单时把队友补进去，脚本也可用 OW_KnownCreatureAdd 加。遥视、窥视术、传讯这类“认识的生物”法术用：玩家在法术书里挑（请求 creature-pick：{pick}＝选第几个、{forget}＝删掉第几个；引擎回 known-creatures：picked、creatures 列表的 index、name、area、here、party），脚本用 OW_KnownCreaturePick；法术脚本用 OW_KnownCreaturePicked、OW_KnownCreatureObject 读出来。
 - 记在生物变量：OW_KNOWN（个数）、OW_KNOWN_ 接序号（字符串 `物件号|标签|名字`）、OW_KNOWN_PICK（选中的序号＋1），随生物存档。超过 100 个丢最旧的。找不到同一个物件时，用同标签同名字的第一个生物；都没有＝无效物件（仍留在清单上）。
 - 脚本：OW_KnownCreatureCount、OW_KnownCreatureAdd、OW_KnownCreatureRemove、OW_KnownCreaturePick、OW_KnownCreaturePicked、OW_KnownCreatureName、OW_KnownCreatureObject。
+
+### 最近的事（Trace）
+
+接口 253、254、255（XPH 侦测传送、追踪传送、阅读物体、心灵占卜、超能感应；两套规则都有）。引擎记“谁、什么时候、在哪里、做了什么”，同一份纪录三种问法：
+
+- 区域：在这里发生的事——从这里传走、传到这里、进出、攻击、施法、脚本自己记的。
+- 生物：自己做的与别人对它做的——传送、进出区域、跟谁打（双方都记）、用了什么法术或异能、拿到与失去的物品。
+- 物品：经手的人——每个拿到它、失去它的生物，从谁那里拿到、在哪里。物品带着自己的纪录转手。
+- 种类（位元）：1 传送（走门与区域转换、卡住被挪、跳跃落地、遥视感应器、DM 移动都不算；同区域 10 尺以内也不算；地点＝出发处，去处＝目的地）、2 进入区域、4 离开区域、8 攻击（另一方＝被攻击的；同一对 30 秒内只记一次）、16 法术（数值＝spells.2da 列，另一方＝目标物件）、32 拿到物品（物品上：另一方＝从谁或哪个容器来，无效＝新做出来；生物上：另一方＝物品；数值＝叠数）、64 失去物品（另一方＝物品）、128 脚本自己记的（`AddTrace`：数值、文字由脚本定）。
+- 名字、种族、性别、年龄记的是当时的；物件之后可能已经不在。时间用游戏时钟，秒数是游戏时间的秒（一小时＝模组的每小时分钟数）。
+- 记在各物件的字符串变量 OW_TRACE，随存档；旧存档没有＝空的。每个物件最多留 OW_TRACE_MAX 条（模块，默认 100），超过 OW_TRACE_HOURS 游戏小时（模块，默认 24）的丢掉；模块 OW_TRACE_OFF＝1 什么都不记。
+- 脚本：OW_TraceCount、OW_RecentTeleports（＝区域的传送条数）、OW_Trace（读一条，回种类，之后用 OW_TraceAge、OW_TraceActor、OW_TraceActorName、OW_TraceActorRace、OW_TraceActorGender、OW_TraceActorAge、OW_TraceOther、OW_TraceOtherName、OW_TraceValue、OW_TraceFrom、OW_TraceTo、OW_TraceText 取各栏）、OW_AddTrace。追踪传送：读区域最近一条传送的 OW_TraceTo，再 JumpToLocation 跟过去。
 
 ### 先攻加值效果（EffectInitiative）
 
@@ -1357,6 +1445,11 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_CL_BONUS` `OW_PSI_ML_BONUS` | **效果标签**（`TagEffect`），后面接冒号与整数 n，例 `"OW_CL_BONUS:1"`：生物身上有这种标签的效果时，它用职业施放的法术以高 n 级的施法者等级施放／显现的灵能以高 n 级的显能者等级显现（需求 212，死亡丧钟）。效果没了（到期、驱散、休息、死亡）加值就没了，所以期限由效果的持续时间定。几个这种效果：正的只算最高，负的全加；结果最低 1 级。只改这次施放的等级（灵能连带可花的点数上限）；每日法术位、灵能点、能学到的最高环不变；物品与类法术能力不受影响。PnP 与经典都读。 |
 | `OW_FAMILIAR_PICKS` | 生物（主人），字符串：替魔宠选了 `fork_familiar` 的哪几列，逗号分隔的列号。会存档。请用 `OpenWinter.FamiliarPick` 改，不要直接写。 |
 | `OW_FAMILIAR_ROW` | 生物（魔宠）：只在 `fork_familiar` 的 Script 执行期间有，是哪一列叫的。 |
+| `OW_FEAT_LOSS` | **效果标签**（`TagEffect`），后面接冒号与专长号，例 `"OW_FEAT_LOSS:1234"`：生物身上有这种标签的效果时，它暂时不能用那个专长（`GetHasFeat` 回 FALSE、专长给的加值都没有），效果结束就恢复（需求 239 吸取专长；两套规则都读）。专长本身还在角色身上。要让偷的人「视为有」，另外用一般的给专长方式（如有期限的皮肤专长属性）。 |
+| `OW_POWER_LOSS` | **效果标签**，后面接冒号与异能的法术号，例 `"OW_POWER_LOSS:14001"`：有这种标签的效果时它不能显现那个异能（含它的各个形态），但仍算学会（需求 239 盗取异能的受害方）。 |
+| `OW_POWER_LENT` | **效果标签**，`"OW_POWER_LENT:法术号"` 或 `"OW_POWER_LENT:法术号:环级"`：借来的异能。它可以用自己显能者等级最高的那个显能职业显现这个异能**一次**，显现后引擎移除这个效果；环级没写就用该职业列表上的环级，列表上没有就用 spells.2da 的 Innate。不受该职业「最高可显现环」限制，花费仍不能超过显能者等级。它本来就会的异能不受影响。只在 PnP。 |
+| `OW_METACONCERT` `OW_METACONCERT_POOL` | 生物（指挥），字符串与整数：超能共鸣的成员（物件号，逗号分隔）与共用池剩几点（需求 244）。引擎写，请用 `OpenWinter.MetaconcertJoin`／`MetaconcertLeave`／`MetaconcertPool`，不要直接改。 |
+| `OW_PSI_PARASITE` | **效果标签**，`"OW_PSI_PARASITE"` 或 `"OW_PSI_PARASITE:n"`（需求 245 人格寄生，只在 PnP）：有这种标签的效果时，引擎每轮（6 秒）替它显现一个它自己会的异能，花它自己的灵能点、不占它的动作：从「比它最高可显现环至少低 n 环」（没写＝3，照原书）且付得起的异能里挑环级最高的；敌对异能（spells.2da HostileSetting 1）对它自己显现，其他的对效果的创造者显现（创造者不在射程内就改挑别的）。没有可显现的那一轮就过去。 |
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
@@ -1457,6 +1550,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_SHAPE` | 区域效果的第 4 个字符串（跟 `OW_HIDE` 等标记用 `~` 隔开）：`OW_SHAPE:C\|半径`、`OW_SHAPE:R\|长\|宽`、`OW_SHAPE:G\|边长\|方格`（米），OW_ShapeAreaOfEffect 写。脚本不要自己拼 |
 | `OW_HIDE` | 区域效果的第 4 个字符串：`OW_HIDE:搜索难度`（跟 `OW_SHAPE` 等标记用 `~` 隔开），OW_HideAreaOfEffect 写。脚本不要自己拼 |
 | `OW_ABSORB` | 区域效果的第 4 个字符串：`OW_ABSORB:剩下的吸收量`（跟 `OW_SHAPE` 等标记用 `~` 隔开），OW_ShieldAreaOfEffect 写。脚本不要自己拼 |
+| `OW_TRUTH` | 区域效果的第 4 个字符串：`OW_TRUTH:难度,豁免,豁免类型`，OW_TruthAreaOfEffect 写。脚本不要自己拼 |
+| `OW_LIGHT` | 区域效果的第 4 个字符串：`OW_LIGHT:亮度百分比`，OW_LightAreaOfEffect、OW_AreaLight 写。脚本不要自己拼 |
 | `OW_Effect` | 存档 GIT 区域效果清单（AreaEffectList）里放在地点上的区域：放它的那个效果（引擎写，读档时用来放回） |
 | `OW_AbsorbLeft` | 同上：共用吸收罩剩下的吸收量（引擎写） |
 | `OW_EMPATHIC_LINK` | 主人身上局部整数：1＝有情感联结（见“魔宠的联结”） |
@@ -1479,6 +1574,10 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_ENERGY_STRIKE_` | 效果标签前缀，后接伤害类型：天生武器命中多 1d6 该能量，重击再多（倍数−1）d10（能量爪） |
 | `OW_ENERGY_STRIKE` | 武器物品局部整数＝伤害类型：同上，用于那件武器 |
 | `OW_STEADFAST_SIGHT` | 生物局部整数或效果标签：视觉对幻影与幻觉免疫（坚定感知） |
+| `OW_NO_LIE` | 生物局部整数或效果标签：不能说谎（唬骗必定失败、聊天的谎话说不出口） |
+| `OW_HIDE_LIFE` | 生物局部整数或效果标签：生命迹象与思想被藏住（`OW_CreatureInfo` 的 LifeHidden） |
+| `OW_EFFECT_END_` | 后面接效果的标签（OW_EFFECT_END_<标签>）。任何物件的局部字符串：它身上最后一个带这个标签的效果消失时跑的脚本 |
+| `OW_EFFECT_END_EARLY` | 效果结束脚本跑之前引擎写的局部整数：1＝提早结束（驱散、移除），0＝时间到 |
 | `OW_ON_KENSAI_FORSAKE` | NWNX 事件（剑圣身上）：ITEM、HOW（GIVEN、SOLD、DROPPED、STORED）、TO；跳过＝不算放弃 |
 | `OW_ON_KENSAI_OATH` | NWNX 事件（剑圣身上）：REASON（ALIGNMENT、FORSAKE、SCRIPT、ATONED）、ITEM。不能跳过 |
 | `OW_ABILITY_SLIME` | ow_inc 常数 "SLIME"：变形黏液的能力名 |
@@ -1501,6 +1600,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_TALK_` | 动植物或区域：字串 OW_TALK_ 加问题编号（1～4），改写跟动植物说话的那个回答 |
 | `OW_AWAY_LEFT` | 生物：`SendAway` 送走后还剩几秒（浮点，引擎倒数；脚本可读，删掉不会让它回来，用 `ComeBack`） |
 | `OW_EPIC_OWED_` | 生物：`OW_EPIC_OWED_<职业列>_<效果>`＝`fork_classextend` 还欠几次选择（`BONUS_FEAT`、Pick 1 的列）。用 `ClassExtendOwed` 问、`ClassExtendPick`／`ClassExtendPaid` 结清；脚本也可直接读 |
+| `OW_WEEK_` | 生物：`OW_WEEK_<专长>`＝每周回复的专长这一周从战役第几小时算起（第一次用掉时记下，满 168 游戏小时次数全回；需求 251）。引擎自己写，脚本只读 |
+| `OW_WEEKUSED_` | 生物：`OW_WEEKUSED_<专长>`＝这一周已经用掉几次。休息不清；引擎自己写，脚本只读 |
 | `OW_EMPATHY_` | 生物：OW_EMPATHY_ 加用的人的物件编号，那人最后一次对它野性共鸣的游戏日＋1（内部用，一天一次） |
 | `OW_SONG_EVENT` `OW_SONG_ROW` `OW_SONG_LEVEL` `OW_SONG_ROUND` | 生物：歌的脚本跑之前由引擎写（见“吟唱”） |
 | `OW_SONG_` | 效果标签前缀：OW_SONG_ 加歌的列号，余韵结束时移除 |
@@ -1516,6 +1617,9 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `OW_PSICRYSTAL` | 生物（物件）：主人的灵晶 |
 | `OW_PSICRYSTAL_OF` | 生物（物件）：灵晶的主人 |
 | `OW_ACT_NEXT` | 生物：1＝下一轮最先行动（OW_ActNext 设，回合制新一轮开始时用掉） |
+| `OW_TRACE_MAX` | 模块：每个物件留几条最近的事（默认 100；见〈最近的事（Trace）〉） |
+| `OW_TRACE_HOURS` | 模块：最近的事留几个游戏小时（默认 24） |
+| `OW_TRACE_OFF` | 模块：1＝不记最近的事 |
 
 ## 变量：内部
 
@@ -1538,6 +1642,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 `OW_RUN_SECS` `OW_RUN_CHECKS` `OW_RUN_LAST` `OW_RUN_REST` `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
 `OW_LIED`（生物上次说谎的时间，一轮内算“这一轮说了谎”） `OW_DESICCATION`（生物身上的干枯伤害） `OW_SEEN_THROUGH`（说谎者身上：识破过他唬骗的生物编号）
+`OW_TRACE`（区域、生物、物品的字符串：最近的事，一行一条，ForkTraces.cs）
 
 ## 资料表
 
@@ -1560,6 +1665,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_levelUses` | Feat Class Mult Add Div | 每日次数随职业等级 |
 | `fork_stack` | Class What Base Match | 职业等级叠到别的职业给的东西：COMPANION 动物伙伴等级、FAMILIAR 魔宠等级、COMPFAMILIAR 动物伙伴兼魔宠、FEATS（Base 职业按等级给、Label 含 Match 的专长，按两者等级和发放）、DRUIDARMOR（PnP 穿金属甲或拿金属盾失去神术与自然能力；金属盾＝物品 `OW_METAL`＝1，没设时小盾、大盾算（原书的轻钢盾、重钢盾），塔盾与 `OW_METAL`＝-1 不算；脱下后再 24 游戏小时（生物局部整数 `OW_DRUIDARMOR_UNTIL`＝到哪个 `GameClock.TotalHours`）；Base 填职业就只挡那个职业的法术，`****` 挡全部神术；玩家穿上违规的身甲或盾时提示）。COMPFAMILIAR 的动物伙伴算魔法兽，主人对它施无害法术（HostileSetting 不是 1）时 `GetRacialType` 回原本的种类；主人升级时在场的动物伙伴立刻更新，PnP 在场的魔宠离开；主人设 `OW_DELIVER_TOUCH` 时伙伴代送接触法术。另：PnP 动物伙伴等级＝德鲁伊等级＋巡林客等级的一半（PHB p.48），经典取两者较高（原版） |
 | `fork_classextend` | Class Effect Feat Start Every Amount Cap Pick | 职业超过职业表后照间隔继续成长（需求 226，DMG 第六章传奇职业；只在 PnP）。Start 第一次长的职业等级，Every 间隔（`****`＝只长一次），Amount 每次加多少，Cap 最后一次长的职业等级（`****`＝不限）。有 Feat 的列第 k 次（从 0 起）给专长 Feat＋k（feat.2da 连号的几列，例如偷袭 11d6、12d6…）。Effect `BONUS_FEAT`＝每次 Amount 个职业奖励专长，并从 Start−Every＋1 级起取代职业自己的奖励专长表（原书：职业自己的奖励专长停止）。Pick 1＝每次是玩家要做的选择，引擎记成「欠」（生物局部整数 `OW_EPIC_OWED_<职业列>_<效果>`），由脚本问 `ClassExtendOwed` 给选单，给了再 `ClassExtendPaid`；欠的奖励专长升级该职业时一起放进选单，也可由脚本 `ClassExtendPick` 给。其他列是数值，脚本用 `ClassExtend` 问。已经超过的旧角色登入时补：缺的专长补上（记在角色的 `OW_EpicGranted` 清单，合法性检查认得），错过的选择与奖励专长（比职业表当时给的多出来的）记成欠；只加不拿走。经典规则照旧不外推 |
+| `fork_extenduses` | Feat Class Effect Week | 专长次数接上 `fork_classextend`（需求 251；只在 PnP）：Feat 的次数加上 Class 那个职业 Effect 标签的数值（地城探索者的预言术：`AUGURY_PER_DAY`）。Week 1＝有这个职业等级的生物，这个专长改成每周回复（第一次用掉后 168 游戏小时全回，休息不回）。引擎自己算、不用列在这张表的：`TRAP_SENSE`（任何职业；野蛮人、游荡者 20 级内每 3 级 +1，只加在对陷阱的反射豁免）、`MONK_SPEED`（武僧无甲速度，尺）、`SMITE_PER_DAY`（圣武士破邪斩 301：1 次，每 5 级 +1 到 20 级，之后照列）、`REMOVE_DISEASE_PER_WEEK`（圣武士移除疾病 302：每周，6 级 1 次，每 3 级 +1 到 18 级，之后照列）、`BLINDSENSE`（任何职业；加在地城探索者盲感的 30 尺上）、`BONUS_LANGUAGE`（Pick 1：`LanguageOwed`／`LanguagePaid`）。C#：`ForkClassCounts` |
 | `fork_asf` | Feat MaxAC Metal | 专长免除身甲的奥术失败率（AC 至多 MaxAC；Metal 1 才含金属甲） |
 | `fork_classfeat` | Feat Class | 专长强度看哪个职业的等级 |
 | `fork_commonfeat` | Feat | 有职业等级的生物都有的专长 |
@@ -1612,6 +1718,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_passive` | Feat Script Pnp | 专长给的常驻能力（需求 120）：持有 Feat 的生物在进入世界、得到专长、等级变化、休息完、复活、变形结束、规则切换、改换守护神时以自己为 OBJECT_SELF 跑 Script；不再持有时再跑一次让脚本收回。Pnp：1 只在 PnP、2 只在经典、`****` 都跑。引擎每秒看一次，所以最多晚一秒。原因见 `OW_PASSIVE_WHY`。脚本自己给效果加标签、先拆再给（重跑不叠），用 `SupernaturalEffect` 免驱散与休息。死着的时候不跑。 |
 | `fork_favored` | Feat Class（选填 Deity） | 专长让一个职业成为本命职业（需求 128；Frostburn 赫尔德之印记）：持有 Feat 的生物，Class 的等级不算进兼职经验惩罚，种族原本的本命职业照旧。Deity 有填＝守护神要是其中之一才算（写法同先决条件的 `DEITY`：`|` 分隔、底线代空白、不分大小写），改信就失去。PnP 与经典都读。 |
 | `fork_familiar` | Feat Class MinLevel Kind Value Param Script Group Range | 主人的职业、专长对魔宠的改动（需求 108；只在 PnP 读，经典的魔宠照原版）。一列一项。谁适用：Feat 有填＝主人要有那个专长；Class 有填＝主人要有那个职业至少 MinLevel 级（没填算 1）。Kind：`LEVELS` Class 的等级算进魔宠等级（原本只算法师、术士）；`RACE` 魔宠的种族类型改成 racialtypes 第 Value 列（异怪等）；`SIZE` 体型加 Value 级（负数缩小）；`APPEARANCE` 外观改成 appearance 第 Value 列；`SCRIPT` 本身不做事，只跑 Script；`MASTERSAVE` 魔宠活着且在 Range 尺内（没填 5）时主人对法术的豁免加 Value，Param 有填＝只对那些描述符的法术（`prc_spells` Descriptor 的位，十六进位，`0x10000` 影响心灵），几列取最高；`PICKS` Group 那一组主人可以选 Value 个（适用的几列取最高）。Script：任何 Kind 都可填，魔宠出现、自己的生成脚本跑完后以魔宠为 OBJECT_SELF 跑，期间有 `OW_FAMILIAR_ROW`（模板、特殊能力由它套）。Group 有填的非 `PICKS` 列是「可选项」：主人用 `OpenWinter.FamiliarPick` 选了才算，选择存在主人身上，每次召唤时读，所以重新召唤前可以重选；条件不再符合的选择不算。 |
+| `fork_featkind` | Feat Kind | 专长的种类（需求 239）：一列一个专长，Kind 是模块自订的字（`PSIONIC` 灵能专长、`METAPSIONIC` 超能专长……）。只给 `OpenWinter.FeatOfKind` 列举用，引擎本身不靠它判规则；一个专长要算两种就写两列。 |
 | `fork_synergy` | Skill FromSkill（选填 Ranks Bonus Feat Pnp） | 技能协同（需求 128）：FromSkill 的基础级数达 Ranks（没填＝5）时 Skill 加 Bonus（没填＝2）；Feat 有填＝要有这专长才算（吟游诗人逸闻知识配历史知识 5 级）。Pnp：1 只在 PnP、2 只在经典、`****` 都算。多列相加。 |
 | `cls_pres_*`（原版的职业先决条件表） | LABEL ReqType ReqParam1 ReqParam2（选填 ReqParam3） | 新增的 ReqType（需求 85、123、194；旧的类型意义不变，没写新类型的表结果与以前相同）。`SPELLDESC`：P1＝描述符位（`prc_spells.2da` 的 Descriptor，十六进位，可相加）、P2＝要会几个、P3＝其中一个至少几环（选填）；算已知法术、整表准备型职业在有法术位的环级的全部法术、领域法术。`NOTRACE`：P1 种族不能选。`MODVAR`：模组上的整数变量 P1 要等于 P2（`VAR` 看的是角色自己的变量，照旧）。`DOMAIN`：要有领域 P1。`GENDER`：P1 性别（0 男 1 女…），多列＝其中之一。`DEITY`：P1 守护神名，一格可用 `|` 列多个、底线代空白、不分大小写，多列＝其中之一；NPC 也看。编号组：`FEATGRP` `CLASSGRP` `RACEGRP` `DOMAINGRP`（P1＝编号、P2＝组号）、`SKILLGRP`（P1 技能、P2 组号、P3 级数），同组号的列算一组，各组分开算；`GRPNEED`（P1 组号、P2 至少几个）没写＝一个。原有的 `FEATOR` `RACE` `CLASSOR` 仍是各自一组「其中之一」。 |
 | `fork_storestock` | Module Store Item Price Count | 给不能改的模组的商店补货（需求 60）：Module＝模组标签或名字，Store＝商店标签或蓝图（结尾 `*` 当前缀），`****`＝任何。商店第一次打开时补 Item；Price＝单价（`****` 用物品自己的），Count＝数量（−1 或 `****`＝卖不完）。补过记在商店的 `OW_STOCKED`。两种规则都作用。 |
@@ -1711,7 +1818,7 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `ForkExtraCasterLevels.Providers`（`List<Func<World, Creature, int, int>>`：世界、生物、职业 → 加几级） | 职业等级与进阶职业之外的施法者等级（真龙按年龄的术士施法由引擎自己加，见 fork_castshift）。算进 `CreatureRules.CasterLevel`（每日法术位、法术的施法者等级）、已知法术表的那一列、法术脚本执行中 PRC 的施法者等级；有这种等级的玩家升级时已知法术补到表上的总数。生物要有那个职业至少 1 级（放法术书；纯龙用第 18 列）。 |
 | `CombatSystem.SwingGate`（`Func<Creature, int, bool>?`） | 出手前的门（需求 62）：有 `RoundDriver` 的生物在一轮攻击的每一下出手前问一次，第二个参数是这一轮的第几下（从 1 起）。回 false＝这一轮不再出手，攻击指令保留，下一次 `BeginRound` 后重新从第 1 下问起。设了它之后，有驱动者的生物开始一轮攻击时引擎不再自己记标准动作（`TurnEconomy.Note`），由回答的一方记。借机攻击、顺势斩等轮外的出手不经过它。没有驱动者或没设时完全照旧。不进存档，读档后重新挂。 |
 | `World.AfterAction(seconds, action, persist)`、`World.ActionTimeNow`、`World.RuleHeld` | 走动作钟的延迟（需求 61）：只是「看得到的等待」用它（挥击到落地、投射物飞行、连锁闪电的跳跃）。`RuleStep` 没设时等同 `After`（同一个队列、同样的先后）；回合制按住规则钟时改在动作钟（`Time`＋跳过的时间）上到期，所以轮到的人这一回合做的事在这一回合落地。引擎里已改用它的：攻击落地、施法投射物、物品施法的飞行、连锁法术。脚本的 `DelayCommand`：规则钟被按住时，延迟大于 0 且小于 6 秒（`ScriptHost.SeenDelayLimit`，一轮）的走动作钟，其余照旧走规则钟；没按住时完全照旧。存档只有一种计时器：存的时候把还剩的等待换算到游戏钟上。 |
-| `ForkStatus`（`w.System<ForkStatus>()`）：`Add(source)`、`AddShared(source)`、`Remove`、`Tell(c, row)`、`Clear(c, id)`、`Soon(c)`、`OnAction(act, handler)`、`Rows(pc)`；`StatusRow`、`StatusKind`、`StatusSeverity` | 各新系统报玩家自身状态的唯一通道（需求 38、50、55）。`source` 是 `Func<World, Creature, IEnumerable<StatusRow>>` 的纯函数，没有就回空；客户端送过 `status` 请求后，每秒（或 `Soon` 后 0.1 秒）算一次，有变才用 `status` 通知只送本人。`AddShared` 的列是「相关的人看到同一份」（先攻条），放在通知的 `shared`，里面不能有只该本人知道的东西。`StatusRow` 栏位：`Id`（本人唯一）、`Group`＋`GroupName`（有＝收进该面板，例 `class:dragonkith`；空＝小状态列）、`Kind`（0 文字、1 数值条 `Current`／`Max`、2 倒数 `Until`＝到期的 `World.GameTime`、3 开关 `On`、4 按钮、5 清单 `Lines`）、`Icon`（图示代号）、`Severity`（0 一般、1 警告、2 危险）、`Title`、`Value`、`Detail`（悬停详情行）、`Feat`／`Sub`／`Arg`／`Target`（按下送现有的 `use-feat`；`Target` 0 无、1 生物、2 地点）、`Act`（按下改送 `status-act`，由 `OnAction` 登记的一方处理并自己检查合不合法）、`Disabled`（停用原因键）。所有文字是英文键，走 `cn.tsv`。不进存档；没送过 `status` 的客户端什么都不会收到。通知格式见 `docs/NOTIFY.md`。 |
+| `ForkStatus`（`w.System<ForkStatus>()`）：`Add(source)`、`AddShared(source)`、`Remove`、`Tell(c, row)`、`Clear(c, id)`、`Soon(c)`、`OnAction(act, handler)`、`Rows(pc)`；`StatusRow`、`StatusKind`、`StatusSeverity` | 各新系统报玩家自身状态的唯一通道（需求 38、50、55）。`source` 是 `Func<World, Creature, IEnumerable<StatusRow>>` 的纯函数，没有就回空；客户端送过 `status` 请求后，每秒（或 `Soon` 后 0.1 秒）算一次，有变才用 `status` 通知只送本人。`AddShared` 的列是「相关的人看到同一份」（先攻条），放在通知的 `shared`，里面不能有只该本人知道的东西。`StatusRow` 栏位：`Id`（本人唯一）、`Group`＋`GroupName`（有＝收进该面板，例 `class:dragonkith`；空＝小状态列）、`Kind`（0 文字、1 数值条 `Current`／`Max`、2 倒数 `Until`＝到期的 `World.GameTime`、3 开关 `On`、4 按钮、5 清单 `Lines`）、`Icon`（图示代号）、`Severity`（0 一般、1 警告、2 危险）、`Title`、`Value`、`Detail`（悬停详情行）、`Feat`／`Sub`／`Arg`／`Target`（按下送现有的 `use-feat`；`Target` 0 无、1 生物、2 地点）、`Act`（按下改送 `status-act`，由 `OnAction` 登记的一方处理并自己检查合不合法）、`Disabled`（停用原因键）。所有文字是英文键，走 `cn.tsv`。不进存档；没送过 `status` 的客户端什么都不会收到。通知格式见 `docs/NOTIFY.md`。 需求 247：`StatusRow` 加 `TitleArgs`、`ValueArgs`（客户端翻好键再填 `{0}`…，只放数字和名字）、`Objects`（跟 `Lines` 一一对应的物件，0＝没有，点那一行就选中它）、`TargetId`（按下直接对这个物件送 `use-feat` 的 `target`，不用玩家选）、`At`（x、y、z，按下送 `use-feat` 的 `pos`；两个都给时用 `TargetId`）；`Told(c, id)` 取脚本报过的那一列。 |
 | `CombatSystem.Initiative(c)` | 先攻加值：敏捷调整、先攻专长、脚本设的修正、fork 规则加的（属性检定减值、Dervish）。玩家进战斗时显示的先攻骰用的就是它。`InitiativeModifier` 是旧名，结果相同。 |
 | `NssCompiler.Analyze(source, name, defs, include, mainOnly = false)` → `NssAnalysis`；`NssCompiler.EngineSymbols(defs)` | 只检查脚本、不产生 NCS（给编辑器用）。`Diagnostics`：`NssDiagnostic(File, Line, Column, Severity, Message)`，行列从 1 起、不知道时为 0，`Message` 与 `Compile` 的英文字样相同；**一次回多个错误**，按发现的先后（先读字、再语法、再类型），每条都有列（类型错误的列是出错的那个参数、运算符或语句的位置）。语法出错后从下一条语句或下一个声明接着查；同一行只留第一条；紧跟在出错行后面、只是被它带出来的那一条不报（例如字符串没收尾）。类型一个函数一个函数查，每个函数最多报它的第一条。**语法错误之后声明的东西不做类型检查**（同一个文件里在它之后的函数体与全局初值；`#include` 进来的文件有语法错误或找不到时，其余文件全部不查），免得一个笔误带出一串假错误；改掉语法错误再查就会出来。声明本身错了（结构、函数签名、全局的类型）只在声明处报一次，用到它的函数不再各报一次（那个函数的检查到用到的地方为止）。没有 `main`（或 `StartingConditional`）的文件不算错，只给一条 `Warning`（文件另有错误时这条照给，排在最后；有语法错误时不给，因为 `main` 可能只是没读到），而且文件里每个有函数体的函数都检查（`Compile` 只检查 `main` 用得到的）。`Symbols`：`NssSymbol(Name, Kind, Type, Signature, File, Line, Column, Engine, Container)`，`Kind` 为 `Function`／`Global`／`Constant`／`Struct`／`Field`／`Parameter`／`Local`；含 `#include` 进来的文件里声明的；函数有原型又有实现时位置取实现；`Container` 是参数、局部变量所属的函数或字段所属的结构；出错的语句、声明之外看到的都会回。`Includes`：`NssInclude(Name, FromFile, Line, Found)`，每条 `#include` 一笔，找不到的 `Found = false`（同时是一条错误）。`EngineSymbols` 是 `nwscript.nss` 的函数与常量（`Engine = true`，文件名 `nwscript`，有行无列），每份 `defs` 只建一次，`Analyze` 的 `Symbols` 不重复带。可在任何线程调用。`Compile` 的行为与输出不变。 |
 | `Tileset.Load(rm, name)` → `Tileset?`；`Tileset.Parse(bytes, resRef)`；`rm.Tileset(name)`（`OpenWinter.Aurora.Formats`） | 把地块集 `.set` 读成有类型的数据，不依赖 NWNX 与 `Game`。`Load` 每个 `ResMan` 只解析一次（`ClearCaches`、`Dispose`、对 `.set` 设 `SetOverride` 时丢弃），没有这个文件回 `null`。`Tileset`：`ResRef`、`Name`、`Version`、`UnlocalizedName`、`DisplayNameStrRef`（没写为 -1）、`Interior`、`HasHeightTransition`、`Transition`（没写为 5）、`EnvMap`、`Border`、`Default`、`Floor`、`Grass`、`Terrains`／`Crossers`（`TilesetTerrain(Name, StrRef)`）、`PrimaryRules`（`TilesetRule(Placed, Adjacent, Changed)`，各为 `TileCorner(Terrain, Height)`）、`Tiles`（下标就是地块编号，共 `[TILES] Count` 个；`Tile(id)` 越界回 `null`；`ModelOf(id)` 回那块地块的模型名，`[TILEn]` 超出声明的个数也照读，与原版按编号取模型一致，没有回 `""`）、`Groups`（`TilesetGroup(Name, StrRef, Rows, Columns, Tiles)`，空格为 -1）、`TerrainIndex(name)`／`CrosserIndex(name)`、`Raw`（原 `Ini`，模型没带的键从这里取）。`TilesetTile`：`Id`、`Model`、`WalkMesh`、`ImageMap2D`、`Corners`（`TopLeft`／`TopRight`／`BottomLeft`／`BottomRight`）、`Edges`（`Top`／`Right`／`Bottom`／`Left`，没有为 `""`）、`Doors`（`TileDoor(Type, X, Y, Z, Orientation)`，文件算了数却没写的那扇 `Type = -1`）、`MainLight1/2`、`SourceLight1/2`、`AnimLoop1/2/3`、`Sounds`、`PathNode`、`Orientation`、`VisibilityNode`、`VisibilityOrientation`、`DoorVisibilityNode`、`DoorVisibilityOrientation`；`Rotated(orientation)` 回地块按区域的 `Tile_Orientation` 转过之后四角四边的实际位置（逆时针，每次 90°：原来在右边的转到上边，与区域加载器转模型的方向相同；上＝区域 +Y，右＝+X）。地形、过道名在文件里大小写不一致，比较请用 `Tileset.Names` 或 `TileCorner.Matches`／`TileCorners.Matches`／`TileEdges.Matches`（不分大小写）；`TileCorner.Label` 是 NWNX_Tileset 的写法（每级高度一个 `+`）。读法照 `Ini`（节名键名不分大小写、重复时取最后一个）。服务器读 `.set` 的地方已改用它：载入区域与重建行走网格（`AreaLoader`、`WalkmeshBuilder`）取 `Transition` 与 `ModelOf`；`NWNX_Tileset`、`NWNX_Area GetTileModelResRef` 读同一份的 `Raw`（NWNX 照文件原文回答：超出个数的节照读、没写的键回 0 或 `""`），所以 `.set` 被 `Replace` 之后它们也读到新的（以前插件自己另存一份、不会更新）。回答的内容不变。**客户端（小地图、地块、草）与工具程序还是自己读 `Ini`，没改。** |
@@ -1734,6 +1841,8 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `fork_dom_pnp.2da`、`fork_dom_30.2da`；`ForkDomainSpells.Spell(w, domain, level)`、`Grants(w, domain1, domain2, level, spell)` | 桌面规则下领域法术（需求 149）。表只写与 `domains.2da` 不同的地方，三栏：`Domain`（`domains.2da` 行号或 Label）、`Level`（1–9）、`SpellID`（`****`＝该环没有）。写了 `spells.2da` 里还没有的法术的那一行当作没写（资料可以先于法术交）。经典规则不读；`OW_RULES_30` 时先读 3.0 表。已走它的：可准备清单、领域法术位的准备与施放、每日次数计数。限制：NWN 原版客户端桥 `NwnAbilities` 还没跟；已准备在领域位里、后来被表换掉的法术不再能从该位施放。 |
 | `fork_prcsw_pnp.2da`；`ForkPrcSwitches.TryRead(w, name, out value)`；模组变量 `OW_PRCSWITCH_KEEP_<开关名>` | PRC 的模组开关在桌面规则下读成照书的值（需求 136）。PRC 脚本用 `GetLocalInt(GetModule(), "PRC_PNP_…")` 读开关，模组多半没设。表三栏：`Switch`（开关名，区分大小写）、`PnP`（3.5 下读到的值）、`Rules30`（`OW_RULES_30` 下读到的值，`****`＝同 `PnP`）；`PnP` 写 `****`＝这个开关不管。只影响脚本对模组物件的 `GetLocalInt`，模组自己的变量不改；`OW_RULES_CLASSIC` 下不读表，照模组原值。模组想让某个开关照自己的值，设模组变量 `OW_PRCSWITCH_KEEP_<开关名>`＝1。限制：只管整数开关；引擎自己直接读模组变量的地方（不经脚本）不受影响；已在身上的效果不变，之后施放才照新值；表在第一次读时读一次；原有的 `PRC_PNP_RACIAL_SPEED`／`PRC_PNP_ARMOR_SPEED` 特例照旧（不必写进表）。 |
 | `fork_ipprice.2da`；`Inventory.ItemPricing.Price(w, baseItem, props, charges = 50)`、`PropertyPrice(w, baseItem, props)`、`PropertyPrice(w, item, added)`、`SpellPrice(w, baseItem, p, charges)`、`KindOf(w, baseItem)`、`Value(w, p)` | 打造武器、护甲、戒指、奇物时照 3.5 DMG pp.282–285 估属性的市价（需求 132）。`Price` 回 `Estimate`：`Gold` 属性的市价（不含物品本身与精制；箭矢类按书上 50 支一组）、`Plus` 等效加值、`CasterLevel` 最低施法者等级（≥3×强化）、`Spells` 需要的法术（每项是「任一即可」的 spells.2da 行号清单）、`Unpriced` 表里没价的属性（不算进 Gold）、`NeedsEnhancement` 武器护甲的特殊能力却没有至少 +1 强化（书上不许）、`OverLimit` 强化超过 +5 或总加值超过 +10；`CraftGold`＝Gold/2、`CraftXp`＝Gold/25。`PropertyPrice(w, item, added)`＝加上去后的市价差额（整体重算减原有）。算法：武器、箭矢 2000×加值²，护甲、盾 1000×加值²，其余固定价直接加；其他物品占身体栏位的，最贵的一项全价、其余每项 ×1.5；不占栏位的，同一种属性 100%／75%／50%，不同种相加；使用限制 ×0.7。施法属性：环（0 环当 ½）×施法者等级 × 单次 50（卷轴 25）；充能：魔杖 750、其他 900，按 50 次与每次耗几次折算；每日 N 次 1800×N/5；无限 1800。经典规则用同一公式。自带表：强化、护甲 AC、护身符天生护甲（2000）、靴子闪避（2500）、其他偏斜（2000）、六项属性、全豁免抗力、额外法术位、技能（护甲 150、其他 100）、法术抗力（护甲按 SR13/15/17/19＝+2～+5，其他 10000×(SR−12)）、能量抗性（护甲盾 18000/42000/66000、其他 12000/28000/44000）、锐利、火焰／冰霜／电击 1d6、阵营 2d6（+2）、种族 2d6（克星 +1）、斩首、创伤、行动自如、黑暗视觉、加速、真知术，光亮与视觉效果、材质、品质免费。没写的（如再生、单一豁免、减益属性）都回在 `Unpriced`。法术材料与 XP 另算（需求 133 `SpellTable.ComponentGold`）。 |
+| `Scripting.ScriptDebugger`、`IScriptDebugger`、`ScriptVM.Debugger`、`NcsDebugInfo`、`NssCompiler.Compile(…, out NcsDebugInfo?)` | 脚本调试的引擎侧（需求 234，工具集用）。① 编译器带 `out NcsDebugInfo` 的重载另写调试信息：每段代码的源文件与行（`Lines`，`LineAt`／`IsLineStart`／`BreakpointAt(文件, 行)` 找该行或其后第一个有代码的行的全部位移）、函数（名字、代码范围、参数字节数、返回类型；编译器自己的入口码叫 `#entry`、全局初始化叫 `#globals`）、变量（名字、类型、参数／局部／全局、存活的代码范围、堆栈位置：参数和局部按字节算到所在函数帧底，参数在帧底下方为负；全局按字节算到全局区底）和结构体布局。`ToText()`／`NcsDebugInfo.Parse` 存读本分支自己的文字格式（首行 `OWDB 1`，每行一条以 Tab 分隔的记录），不是原版 .ndb。② `ScriptVM.Debugger` 挂上调试器后，之后开始的脚本都改用解释执行（已 JIT 的也是），每条指令前问 `OnInstruction(thread, 位移)`，回 `Pause` 就叫 `Paused(thread, 位移)`，它返回前脚本和跑它的那一帧游戏逻辑都停着；挂上之前已在跑的脚本不受监视。没挂时只多一次空值判断，JIT 后的脚本完全不经过。③ `ScriptDebugger` 是现成的实现：`AddSymbols(info)` 或 `FindSymbols` 给调试信息；`SetBreakpoint(脚本, 位移)`／`ClearBreakpoint`／`ClearBreakpoints`，或 `SetBreakpointAtLine(脚本, 文件, 行)`（回实际下断的行，0＝没有）／`ClearBreakpointAtLine`；`Break()` 在下一条指令停；停下时在脚本的线程上发 `Stopped(ScriptPause)`，`Current`／`IsPaused` 可随时读；`Resume`、`StepInto`（下一行，会进入调用的函数和 ExecuteScript 的脚本）、`StepOver`（本函数的下一行，函数结束就回调用者）、`StepOut`（本函数返回为止）、`Abort`（脚本以 `ABORTED BY DEBUGGER` 出错结束）可从任何线程叫。单步跟着它开始的那次执行，那次执行跑完就不再停，等下一个断点。`ScriptPause.Frames` 由内到外，跨 ExecuteScript 的外层脚本：每层有脚本名、函数、位移、文件与行、OBJECT_SELF（`DescribeObject` 可在 id 后加说明，例如标签）、该处存活的参数与局部 `Locals`、该脚本的全局 `Globals`；每个值有文字 `Text`、原值 `Raw`，结构体和向量另有 `Fields`。DelayCommand 等存下的动作恢复执行时，底层显示存下它的那个函数的变量。④ 游戏逻辑在 Godot 主线程上跑，界面也在那里：停下时脚本线程卡在 `Paused` 里，`Pump` 设了就每 `PumpInterval` 毫秒（默认 15）在该线程上叫一次，宿主在里面处理窗口事件、重画界面，单步的调用也可以在里面做；停着时 pump 里再跑的脚本不会停。限制：停下时不能改变量的值；没有条件断点（宿主可在 `Stopped` 里自己判断后直接 `Resume`）。 |
+| `Rules.ForkTraces`：`Of(w, 物件, 种类, 秒数)`、`RecentTeleports(w, 区域, 秒数)`、`AgeSeconds`、`Add`、`Keep`、`Make`、事件 `Recorded`；`ForkTrace`、`ForkTraceKind`；`World.Jump(o, loc, teleport = true)` | 最近的事（需求 253、254、255）。一份纪录三种问法，见〈最近的事（Trace）〉。`World.Jump` 新参数 `teleport`：false＝不是传送（走门、区域转换、卡住被挪、跳跃落地、遥视感应器、附身、DM 移动），不留传送纪录；引擎自己的这些地方已改传 false，其余（JumpToLocation、ActionJumpToLocation、位面旅行、EffectDisappearAppear、次元跳跃攻击）照默认算传送。 |
 | `ProgressionRules.Prerequisites(w, c, cls, player = true, checkVariables = true)` → `List<ClassPrerequisite>`；`ClassPrerequisite`；`PrerequisiteCheck`；`ProgressionRules.Refusals(条件)` | 职业先决条件的结构化资料（需求 199）：`ClassErrors` 现在就是它的 `Refusals`，所以两边不会对不上。每项：`Row`（表的行号；-1＝职业本身的规则 `EXISTS` `PLAYERCLASS` `LEVELCAP` `FIRSTLEVEL` `CLASSCOUNT` `CLASSMAX` `ALIGNMENT`）、`Type`、`Param1`–`Param3`、`Name`（专长／技能／职业／种族等的名字）、`Need`（要多少）、`Have`（现在多少）、`Met`、`Waived`（这次不问：没开变量检查、非玩家的语言列等）、`Check`（`Engine` 引擎判断、`Script` 靠脚本设的变量、`None` 引擎不判断）、`Group` `GroupNeed` `GroupHave` `GroupMet`（「其中之一／其中 N 个」的组）、`Source`（`class` `table` `character` `module`：这项读的是哪里）、`Code`、`Text`（没达成时的英文讯息）、`Blocks`（这项现在挡不挡）。首级角色问进阶职业时只有职业规则那几项会挡（与 `ClassErrors` 相同），表的各项仍列出。`CLASSMAX`（需求 252，DMG 第六章、CAr 传奇进阶职业）：PnP 下 classes.2da MaxLevel＝10 的进阶职业已满 10 级时，这项改成 `Need` 21、`Have`＝升级后的角色总等级，传奇角色（升完 21 级以上）就能继续升；经典规则、MaxLevel 不是 10 的职业照旧挡在 MaxLevel。选角与升级面板都读这一项，所以显示一致。 |
 | `ProgressionRules.SpellsHeld(w, c)` → 法术→最高环级；`SpellsOfDescriptor(w, c, bits)` → `(Count, Highest)`；`HasDeity(c, 格)` | `SPELLDESC`、`DEITY` 先决条件与 `fork_favored` 的 Deity 栏用的读法，别的系统可直接问。 |
 | `ProgressionRules.Requirements(w, cls)` 的新 `Kind` | `spelldesc`（Key＝描述符位、Value＝数量）、`notrace`、`modvar`（Key＝变量名、Value＝值）、`domain`、`GENDER`、`DEITY`、`group`（Key＝`组号|成员名…`、Value＝要几个）。旧的不变。 |
@@ -1741,6 +1850,9 @@ PnP 时 `classes` 某列 ForkPnpPreReq 有填，就用那张 `cls_*` 表代替 P
 | `ForkFavored.Classes(w, c)`、`ForkFavored.SkillBonus(w, c, skill, 专长)`；`ForkPassive.DeityChanged`（10） | `fork_favored`、`fork_synergy` 的读法（需求 128）；守护神改变时 `fork_passive` 的列以原因 10 再跑一次（需求 123）。 |
 | `ForkLevelBoost.Caster(c)`、`ForkLevelBoost.Manifester(c)` | `OW_CL_BONUS`／`OW_PSI_ML_BONUS` 效果标签现在合计加几级（需求 212）。`SpellSlots.Find`、`SpellSlots.CheatCasterLevel`、`ForkPsionics.FindPower` 已经加进去；`SpellSlots.ClassCasterLevel`、`ForkPsionics.ManifesterLevel` 不含。 |
 | `ForkFamiliar.Level(w, master)`、`Rows`、`Options`、`Allowed(w, master, group)`、`Pick(w, master, row, on)`、`MasterSaveBonus(w, master, spell)` | `fork_familiar` 的读法（需求 108）：魔宠召唤等级、现在算数的列、可选的列、一组能选几个、选或取消、主人豁免加值。`CreatureRules.SummonAssociate` 召唤魔宠时用 `Level`，并在进场前改种族类型、体型、外观，进场后跑各列的 Script；`CreatureRules.SpellSaveBonus` 已含 `MasterSaveBonus`。`CreatureRules.AssociateLevel` 照旧只算法师、术士。 |
+| `ForkPowerTheft.FeatLost(c, feat)`、`PowerTaken(c, spell)`、`Lent(c)`、`Used(w, c, spell)`、`FeatsOfKind(w, c, kinds)`、`Known(w, c)`、`LevelOf(w, c, spell)`、`Forget(w, c, level, count)` | 需求 239：`OW_FEAT_LOSS`／`OW_POWER_LOSS`／`OW_POWER_LENT` 标签的读法，以及已学异能的列举与永久抹除。`CreatureRules.HasFeat` 开头看 `FeatLost`；`ForkPsionics.FindPowerOf` 看 `PowerTaken`；借来的异能经 `ForkPsionics.ExtraPowers`（最高显能者等级的职业 `ForkPsionics.BestClass`）进到可显现清单，`SpellSlot.LentPower` 记是哪个，`ForkPsionics.Publish` 时移除效果。`ForkPsionics.IsBorrowed` 问一个异能是不是暂时有的。 |
+| `ForkMetaconcert.Join`、`Leave`、`Pool`、`Count`、`ConductorOf`、`Members`、`Shared`、`SaveBonus`、`Removed` | 需求 244 超能共鸣。成员身上各有一个不显示图示的效果（`Strings[3]` 以 `OW_METACONCERT\|` 开头接指挥的物件号），效果没了＝离开（`EffectSystem.OnRemoved` 叫 `Removed`）。指挥：`ForkPsionics.PointsLeft` 含池、`Spend` 先扣池、`DcBonus` 加成员数、`CreatureRules.SpellSaveBonus` 对 `fork_powers` 里的异能加成员数、成员学会的异能经 `ExtraPowers` 也能显现。谁死了或离指挥超过 20 尺，在问池或扣池时顺便请出去。 |
+| `ForkParasite`（世界系统）、`ForkParasite.Act(w, c)`、`Manifested` | 需求 245 人格寄生：每秒看一次、每只带 `OW_PSI_PARASITE` 的生物每 6 秒叫一次 `Act`。`Manifested`（宿主、异能、目标）给测试与观察用。 |
 
 ## 保留
 

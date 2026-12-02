@@ -249,6 +249,11 @@ int OW_ClassExtendPaid(object oCreature, int nClass, string sEffect);
 // class's levels past 10 count half, rounded down (14 counts 12; CAr epic prestige classes). Base classes and the
 // classic rules: GetLevelByClass, as on an old engine. Needs no fork_classextend.2da.
 int OW_ClassDCLevel(object oCreature, int nClass);
+// The bonus languages oCreature's classes still owe it (fork_classextend BONUS_LANGUAGE rows with Pick 1; request 251).
+// 0 none (also under the classic rules and on an engine from before this).
+int OW_LanguageOwed(object oCreature);
+// The script gave oCreature one of those languages: OW_YES one less is owed, -1 none was owed, OW_OLD_ENGINE.
+int OW_LanguagePaid(object oCreature);
 
 // Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
 // while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
@@ -454,6 +459,35 @@ int OW_FamiliarOption(object oMaster, int nIndex);
 
 // How many rows of group nGroup oMaster may pick for its familiar; with nGroup 0, the level its familiar is summoned at.
 int OW_FamiliarPicks(object oMaster, int nGroup = 0);
+// The nIndex-th (from 0) feat oCreature has of the kinds named (fork_featkind.2da Kind; several joined with "|"),
+// lowest feat number first, -1 past the last. Feats an OW_FEAT_LOSS effect has taken are left out.
+int OW_FeatOfKind(object oCreature, string sKinds, int nIndex);
+
+// The nIndex-th (from 0) power oCreature learnt with its manifesting classes, lowest levels first; -1 past the last.
+int OW_PowerKnown(object oCreature, int nIndex);
+
+// The power level at which oCreature learnt nPower; -1 when it didn't.
+int OW_PowerLevelOf(object oCreature, int nPower);
+
+// Takes nCount powers oCreature learnt from it FOR GOOD, picked at random among those of power level nLevel (0: any).
+// Returns how many it lost.
+int OW_PowerForget(object oCreature, int nLevel, int nCount = 1);
+
+// Metaconcert (tabletop rules): oMember pours nPoints power points into oConductor's pool for fSeconds (0: until it
+// leaves). oMember may be oConductor. 1 joined, 2 classic rules, 3 not psionic or dead, 4 more than 20 feet apart,
+// 5 ten members already, 6 too few points, 7 one of them is in another concert, -1 not a creature.
+int OW_MetaconcertJoin(object oConductor, object oMember, int nPoints, float fSeconds);
+
+// oCreature leaves its metaconcert early with pool / members; a conductor ends it (what is left is divided, the
+// conductor taking the remainder). TRUE when it was in one.
+int OW_MetaconcertLeave(object oCreature);
+
+// Of the metaconcert oCreature is in: nWhat 0 the points in the pool, 1 the members, 2 whether it conducts. 0 for none.
+int OW_MetaconcertPool(object oCreature, int nWhat = 0);
+
+// The personality parasite in oCreature (an effect tagged OW_PSI_PARASITE) manifests now; the engine does so once a
+// round by itself. Returns the power, -1 for none.
+int OW_ParasiteAct(object oCreature);
 
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
@@ -463,6 +497,16 @@ int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, stri
 
 // Takes back a row told with OW_StatusSet; sId "" takes back all of them.
 int OW_StatusClear(object oCreature, string sId = "");
+
+// Fills {0}, {1}... of the title and the value of a row told with OW_StatusSet, once the client has translated the
+// keys: sTitleArgs and sValueArgs are the pieces joined with "|" (numbers and names, never a key). OW_YES, OW_NO not a
+// creature or no id, 3 no such row, OW_OLD_ENGINE.
+int OW_StatusArgs(object oCreature, string sId, string sTitleArgs, string sValueArgs = "");
+
+// Makes a row told with OW_StatusSet a button that uses nFeat (nSub, and nArg handed to its script as OW_UI_ARG) on
+// oTarget without asking the player to pick; OBJECT_INVALID: on nothing. OW_YES, OW_NO not a creature or no id, 3 no
+// such row, OW_OLD_ENGINE.
+int OW_StatusAim(object oCreature, string sId, int nFeat, int nSub = 0, int nArg = 0, object oTarget = OBJECT_INVALID);
 
 int OW_ApiLevel()
 {
@@ -2633,6 +2677,72 @@ int OW_FamiliarPicks(object oMaster, int nGroup = 0)
     return NWNXPopInt();
 }
 
+int OW_FeatOfKind(object oCreature, string sKinds, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKinds);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "FeatOfKind");
+    return NWNXPopInt();
+}
+
+int OW_PowerKnown(object oCreature, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "PowerKnown");
+    return NWNXPopInt();
+}
+
+int OW_PowerLevelOf(object oCreature, int nPower)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPower);
+    NWNXCall("NWNX_OpenWinter", "PowerLevelOf");
+    return NWNXPopInt();
+}
+
+int OW_PowerForget(object oCreature, int nLevel, int nCount = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevel);
+    NWNXPushInt(nCount);
+    NWNXCall("NWNX_OpenWinter", "PowerForget");
+    return NWNXPopInt();
+}
+
+int OW_MetaconcertJoin(object oConductor, object oMember, int nPoints, float fSeconds)
+{
+    NWNXPushObject(oConductor);
+    NWNXPushObject(oMember);
+    NWNXPushInt(nPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertJoin");
+    return NWNXPopInt();
+}
+
+int OW_MetaconcertLeave(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertLeave");
+    return NWNXPopInt();
+}
+
+int OW_MetaconcertPool(object oCreature, int nWhat = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertPool");
+    return NWNXPopInt();
+}
+
+int OW_ParasiteAct(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ParasiteAct");
+    return NWNXPopInt();
+}
+
 int OW_StatusSet(object oCreature, string sId, string sIcon, int nSeverity, string sTitle, string sValue = "", string sDetail = "", float fSeconds = 0.0)
 {
     NWNXPushObject(oCreature);
@@ -2652,6 +2762,28 @@ int OW_StatusClear(object oCreature, string sId = "")
     NWNXPushObject(oCreature);
     NWNXPushString(sId);
     NWNXCall("NWNX_OpenWinter", "StatusClear");
+    return NWNXPopInt();
+}
+
+int OW_StatusArgs(object oCreature, string sId, string sTitleArgs, string sValueArgs = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXPushString(sTitleArgs);
+    NWNXPushString(sValueArgs);
+    NWNXCall("NWNX_OpenWinter", "StatusArgs");
+    return NWNXPopInt();
+}
+
+int OW_StatusAim(object oCreature, string sId, int nFeat, int nSub = 0, int nArg = 0, object oTarget = OBJECT_INVALID)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSub);
+    NWNXPushInt(nArg);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "StatusAim");
     return NWNXPopInt();
 }
 
@@ -2908,6 +3040,20 @@ int OW_ClassDCLevel(object oCreature, int nClass)
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : GetLevelByClass(nClass, oCreature);
+}
+
+int OW_LanguageOwed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LanguageOwed");
+    return NWNXPopInt();
+}
+
+int OW_LanguagePaid(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LanguagePaid");
+    return NWNXPopInt();
 }
 
 int OW_SendAway(object oCreature, float fSeconds)
@@ -3432,4 +3578,231 @@ void OW_SummonExtra(object oMaster, string sResRef, location lWhere, float fSeco
     SetLocalInt(oMaster, "OW_SUMMON_KEEP", 1);
     AssignCommand(oMaster, ApplyEffectAtLocation(DURATION_TYPE_TEMPORARY, EffectSummonCreature(sResRef, nVfx), lWhere, fSeconds));
     AssignCommand(oMaster, DeleteLocalInt(oMaster, "OW_SUMMON_KEEP"));
+}
+
+// ---------------------------------------------------------------- recent deeds (requests 253, 254, 255)
+// The engine records who did what, where and when. An area keeps what happened in it, a creature what it did and what
+// was done to it, an item every creature that got it and lost it (it carries them as it changes hands). Kept per
+// object: the newest OW_TRACE_MAX (module int, default 100) no older than OW_TRACE_HOURS game hours (default 24).
+// Module int OW_TRACE_OFF = 1 records nothing. Old saves and old engines: none.
+const int OW_TRACE_ALL = 0;
+const int OW_TRACE_TELEPORT = 1;    // a teleport (not a walk through a door or transition); From: left, To: went
+const int OW_TRACE_ENTER = 2;       // came into an area
+const int OW_TRACE_LEAVE = 4;       // left an area
+const int OW_TRACE_ATTACK = 8;      // attacked Other (once per pair per 30 seconds)
+const int OW_TRACE_SPELL = 16;      // a spell or power took effect: Value the spells.2da row, Other its target
+const int OW_TRACE_ACQUIRE = 32;    // got an item: Other whom or what from (invalid: made); on a creature, Other the item
+const int OW_TRACE_LOSE = 64;       // lost an item (Other the item)
+const int OW_TRACE_CUSTOM = 128;    // a script's own (OW_AddTrace): Value its number, Text its words
+
+// How many entries oObject (an area, creature or item) keeps of the kinds nKinds (bits, OW_TRACE_ALL any), no older than
+// fSeconds (0.0: all kept).
+int OW_TraceCount(object oObject, int nKinds = OW_TRACE_ALL, float fSeconds = 0.0)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nKinds);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "TraceCount");
+    return NWNXPopInt();
+}
+
+// The teleports from or to oArea in the last fSeconds (detect teleportation). Read each with OW_Trace.
+int OW_RecentTeleports(object oArea, float fSeconds)
+{
+    return OW_TraceCount(oArea, OW_TRACE_TELEPORT, fSeconds);
+}
+
+// Reads entry nIndex (0 the newest) of those OW_TraceCount counts with the same arguments, and returns its kind
+// (0: none). Its parts are then in OW_TraceAge() ... OW_TraceText() until the next OW_Trace.
+int OW_Trace(object oObject, int nIndex, int nKinds = OW_TRACE_ALL, float fSeconds = 0.0)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nIndex);
+    NWNXPushInt(nKinds);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Trace");
+    object oM = GetModule();
+    int nKind = NWNXPopInt();
+    SetLocalFloat(oM, "OW_TRACE_PICK_AGE", NWNXPopFloat());
+    SetLocalObject(oM, "OW_TRACE_PICK_ACTOR", NWNXPopObject());
+    SetLocalString(oM, "OW_TRACE_PICK_ACTOR_NAME", NWNXPopString());
+    SetLocalInt(oM, "OW_TRACE_PICK_RACE", NWNXPopInt());
+    SetLocalInt(oM, "OW_TRACE_PICK_GENDER", NWNXPopInt());
+    SetLocalInt(oM, "OW_TRACE_PICK_YEARS", NWNXPopInt());
+    SetLocalObject(oM, "OW_TRACE_PICK_OTHER", NWNXPopObject());
+    SetLocalString(oM, "OW_TRACE_PICK_OTHER_NAME", NWNXPopString());
+    SetLocalInt(oM, "OW_TRACE_PICK_VALUE", NWNXPopInt());
+    SetLocalLocation(oM, "OW_TRACE_PICK_FROM", NWNXPopLocation());
+    SetLocalLocation(oM, "OW_TRACE_PICK_TO", NWNXPopLocation());
+    SetLocalString(oM, "OW_TRACE_PICK_TEXT", NWNXPopString());
+    return nKind;
+}
+
+// How long ago, in seconds (game time; an hour is the module's minutes per hour).
+float OW_TraceAge() { return GetLocalFloat(GetModule(), "OW_TRACE_PICK_AGE"); }
+// Who did it, and its name, racialtypes row, gender and age in years then (-1: not a creature). The object may be gone.
+object OW_TraceActor() { return GetLocalObject(GetModule(), "OW_TRACE_PICK_ACTOR"); }
+string OW_TraceActorName() { return GetLocalString(GetModule(), "OW_TRACE_PICK_ACTOR_NAME"); }
+int OW_TraceActorRace() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_RACE"); }
+int OW_TraceActorGender() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_GENDER"); }
+int OW_TraceActorAge() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_YEARS"); }
+// The other one (see the kinds above) and its name then.
+object OW_TraceOther() { return GetLocalObject(GetModule(), "OW_TRACE_PICK_OTHER"); }
+string OW_TraceOtherName() { return GetLocalString(GetModule(), "OW_TRACE_PICK_OTHER_NAME"); }
+int OW_TraceValue() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_VALUE"); }
+// Where it happened (a teleport: where it left from), and a teleport's destination (trace teleport: jump there).
+location OW_TraceFrom() { return GetLocalLocation(GetModule(), "OW_TRACE_PICK_FROM"); }
+location OW_TraceTo() { return GetLocalLocation(GetModule(), "OW_TRACE_PICK_TO"); }
+string OW_TraceText() { return GetLocalString(GetModule(), "OW_TRACE_PICK_TEXT"); }
+
+// Records a deed of the module's own (OW_TRACE_CUSTOM) on oActor, its area and oOther: a conversation, a death, a
+// promise... OW_YES kept, OW_NO not (no actor, or OW_TRACE_OFF), OW_OLD_ENGINE.
+int OW_AddTrace(object oActor, int nNumber, string sText = "", object oOther = OBJECT_INVALID)
+{
+    NWNXPushObject(oActor);
+    NWNXPushInt(nNumber);
+    NWNXPushString(sText);
+    NWNXPushObject(oOther);
+    NWNXCall("NWNX_OpenWinter", "AddTrace");
+    return NWNXPopInt();
+}
+
+// Has oPC's client open the graft panel on oBearer (OBJECT_INVALID: on oPC itself): what oPC could make for that body
+// with the price of each, what the body wears, and the work under way. TRUE when oPC is a player's creature.
+int OW_GraftPanel(object oPC, object oBearer = OBJECT_INVALID)
+{
+    NWNXPushObject(oPC);
+    NWNXPushObject(oBearer);
+    NWNXCall("NWNX_OpenWinter", "GraftPanel");
+    return NWNXPopInt() == 1;
+}
+
+// ---------------------------------------------------------------- truth, light, false senses, hidden life (requests 260, 262-264)
+
+// Who can't lie (zone of truth): a creature with the local int OW_NO_LIE, or an effect tagged OW_NO_LIE (it goes
+// with the effect), fails OW_Bluff without a roll and its player's chat marked as a lie is not said. Ask with
+// OW_CreatureInfo(oCreature, "CannotLie").
+// And this makes an EffectAreaOfEffect a zone of truth: whoever is inside when it appears and whoever comes in later
+// rolls nSave (SAVING_THROW_FORT 1, REFLEX 2, WILL 3) against nDC once, with nSaveType (SAVING_THROW_TYPE_*), against
+// the zone's creator; those who fail can't lie while they stay inside, leaving ends it and coming back rolls again.
+// The area's own enter and exit scripts still run (after the roll). On an old engine, or a bad value, eAoE comes
+// back as it was.
+effect OW_TruthAreaOfEffect(effect eAoE, int nDC, int nSave = 3, int nSaveType = 0)
+{
+    NWNXPushEffect(eAoE);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nSave);
+    NWNXPushInt(nSaveType);
+    NWNXCall("NWNX_OpenWinter", "TruthAreaOfEffect");
+    if (NWNXPopInt() != OW_YES) return eAoE;
+    return NWNXPopEffect();
+}
+
+// What zone of truth oAoE did to oCreature: OW_YES it failed the save and can't lie in there, OW_NO it made the save, is not
+// inside, or oAoE is not a zone of truth; OW_OLD_ENGINE.
+int OW_TruthZoneHolds(object oAoE, object oCreature)
+{
+    NWNXPushObject(oAoE);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TruthZoneHolds");
+    return NWNXPopInt();
+}
+
+// Makes it darker or brighter inside an EffectAreaOfEffect (control light): nPercent of the usual light, 0 pitch
+// dark, 100 unchanged, 200 twice as bright. A creature standing in 50% or less is seen by those who need light only
+// at that share of their sight range, at 0% not at all (low-light vision doesn't help; darkvision and blindsight
+// reach as far as they reach); it gets +1 Hide for each 25% taken away, up to +4; in 150% or more it is seen that
+// much farther. Where zones overlap the darkest wins. On an old engine, or nPercent out of 0-200, eAoE comes back
+// as it was.
+effect OW_LightAreaOfEffect(effect eAoE, int nPercent)
+{
+    NWNXPushEffect(eAoE);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "LightAreaOfEffect");
+    if (NWNXPopInt() != OW_YES) return eAoE;
+    return NWNXPopEffect();
+}
+
+// Changes the light of the live area of effect oAoE (the manifester turning it up or down): nPercent 0-200, -1 takes
+// the change away. OW_YES, OW_NO (not an area of effect, out of range), OW_OLD_ENGINE.
+int OW_AreaLight(object oAoE, int nPercent)
+{
+    NWNXPushObject(oAoE);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "AreaLight");
+    return NWNXPopInt();
+}
+
+// The light at a spot in percent (100 where no zone changes it, and on an old engine). For a creature:
+// OW_CreatureInfo(oCreature, "LightPercent", 100).
+int OW_LightAt(object oArea, vector vPosition)
+{
+    if (OW_Supports("LightAt") != OW_YES) return 100;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vPosition.x);
+    NWNXPushFloat(vPosition.y);
+    NWNXPushFloat(vPosition.z);
+    NWNXCall("NWNX_OpenWinter", "LightAt");
+    return NWNXPopInt();
+}
+
+// False sensory input: what oObserver alone takes oThing (a creature, placeable or door) for. nAppearance a row of
+// appearance.2da / placeables.2da / doortypes.2da (-1 its own), sName another name ("" its own), nScalePercent
+// 50-150 for a creature (0 its own), nOpen 1 open / 0 shut for a door or placeable (-1 as it is). oThing itself is
+// unchanged and everyone else sees it as it is. Call again to change it (each round, if you like); all four left at
+// "its own" clears it, as does OW_SeenAsClear. A player observer is shown it at once; for a creature that is not a
+// player only the answers below change. Not kept in a save. OW_YES, OW_NO (bad thing or value), OW_OLD_ENGINE.
+int OW_SetAppearanceFor(object oObserver, object oThing, int nAppearance = -1, string sName = "", int nScalePercent = 0, int nOpen = -1)
+{
+    NWNXPushObject(oObserver);
+    NWNXPushObject(oThing);
+    NWNXPushInt(nAppearance);
+    NWNXPushString(sName);
+    NWNXPushInt(nScalePercent);
+    NWNXPushInt(nOpen);
+    NWNXCall("NWNX_OpenWinter", "SeenAs");
+    return NWNXPopInt();
+}
+
+// oObserver sees oThing as it is again; OBJECT_INVALID: everything. Returns how many were cleared.
+int OW_SeenAsClear(object oObserver, object oThing = OBJECT_INVALID)
+{
+    NWNXPushObject(oObserver);
+    NWNXPushObject(oThing);
+    NWNXCall("NWNX_OpenWinter", "SeenAsClear");
+    return NWNXPopInt();
+}
+
+// What oObserver takes oThing for: nWhat 0 the appearance row, 1 the size percent, 2 open (1) or shut (0). -1 (0 for
+// the size): as it is.
+int OW_SeenAsWhat(object oObserver, object oThing, int nWhat)
+{
+    if (OW_Supports("SeenAsWhat") != OW_YES) return nWhat == 1 ? 0 : -1;
+    NWNXPushObject(oObserver);
+    NWNXPushObject(oThing);
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "SeenAsWhat");
+    return NWNXPopInt();
+}
+
+// The false name oObserver has for oThing, "" when it knows the true one.
+string OW_SeenAsName(object oObserver, object oThing)
+{
+    NWNXPushObject(oObserver);
+    NWNXPushObject(oThing);
+    NWNXCall("NWNX_OpenWinter", "SeenAsName");
+    return NWNXPopString();
+}
+
+// Hidden signs of life (suspend life): a creature with the local int OW_HIDE_LIFE, or an effect tagged OW_HIDE_LIFE,
+// reads as not alive and without thoughts. The scripts of powers that detect life or thoughts ask
+// OW_CreatureInfo(oTarget, "LifeHidden") and pass such a creature over.
+// And a script for when a tagged effect ends: set the local string "OW_EFFECT_END_" + the tag on the object to a
+// script name; it runs on the object (OBJECT_SELF) when its last effect with that tag goes, however it goes: it ran
+// out, dispel magic took it, a script removed it. The local int OW_EFFECT_END_EARLY on the object is then 1 when it
+// went before its time, 0 when it ran out. This sets or clears ("") that local.
+void OW_EffectEndScript(object oTarget, string sTag, string sScript)
+{
+    if (sScript == "") DeleteLocalString(oTarget, "OW_EFFECT_END_" + sTag);
+    else SetLocalString(oTarget, "OW_EFFECT_END_" + sTag, sScript);
 }

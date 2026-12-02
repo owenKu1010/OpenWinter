@@ -241,7 +241,7 @@ public sealed partial class SkillSystem
             - DiceOf(hider).Hide - Rank(hider, SkillIds.Hide);
         total += Situation(observer, hider);
         total += SpotSizeBetween(CreatureRules.CreatureSize(_world, hider), CreatureRules.CreatureSize(_world, observer));
-        return total + NightModifier(observer, hider);
+        return total + NightModifier(observer, hider) - Rules.ForkAreaLight.HideBonus(_world, hider);   // 接口 262: a darkened zone hides
     }
 
     /// <summary>

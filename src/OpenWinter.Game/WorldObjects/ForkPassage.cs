@@ -159,7 +159,7 @@ public sealed class ForkPassage : IWorldSystem
         float along = d.X * p.Dir.X + d.Y * p.Dir.Y;
         var end = along < p.Depth / 2 ? p.From - p.Dir * 0.5f : p.To + p.Dir * 0.5f;
         var at = p.Area.Walkmesh.NearestWalkable(end, 5f) ?? end;
-        _world.Jump(c, new Location(p.Area.Id, at, c.FacingDegrees));
+        _world.Jump(c, new Location(p.Area.Id, at, c.FacingDegrees), teleport: false);
     }
 
     /// <summary>A passage only some may use is there while one of them is at or in it.</summary>

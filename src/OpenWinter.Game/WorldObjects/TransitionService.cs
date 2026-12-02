@@ -140,7 +140,7 @@ public sealed class TransitionService : IWorldSystem
         ActionQueues.Clear(_world, c);
         c.MoveDirection = Vector3.Zero;
         var from = c.Area;
-        _world.Jump(c, destination);
+        _world.Jump(c, destination, teleport: false);
         if (from != null) BringAssociates(_world, c, from);
     }
 
@@ -169,7 +169,7 @@ public sealed class TransitionService : IWorldSystem
             if (a.Area != from || a.IsDead || a.IsDestroyed) continue;
             ActionQueues.Clear(world, a);
             Movement.Stop(a);
-            world.Jump(a, new Location(area.Id, at, master.FacingDegrees));
+            world.Jump(a, new Location(area.Id, at, master.FacingDegrees), teleport: false);
         }
     }
 
