@@ -480,6 +480,8 @@ public sealed partial class CastSpellAction : GameAction
         {
             stealthy.DetectAlert = true;
             world.System<Skills.SkillSystem>().BreakStealth(stealthy);
+            // A singer can't cast a spell and keep singing (PHB p.29).
+            if (_slot is { Kind: not SlotKind.Ability } && FeatId < 0) Rules.ForkSongs.Casting(world, stealthy);
         }
         var target = TargetObject(world);
         Face(world, owner, AimPoint(world));
@@ -666,7 +668,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy != "components");
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "celestial" or "abstinence"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell);
@@ -816,6 +818,8 @@ public sealed partial class CastSpellAction : GameAction
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
+                "celestial" => "只有特定的天界生物才能施展这个法术。",
+                "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),
                 _ => "Spell interrupted.",
             });

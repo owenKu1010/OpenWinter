@@ -70,6 +70,10 @@ public static partial class SpellSlots
         int cl = CreatureRules.CasterLevel(w, c, cls);
         float mult = w.Resources.TwoDA("classes").GetFloat(cls, "CLMultiplier", 1f);
         if (mult > 0 && Math.Abs(mult - 1f) > 1e-4f) cl = Math.Max(1, (int)(cl * mult));
+        // classes.2da ForkCasterOthers N: adds 1/N of the creature's other casting classes' caster levels (Apostle of Peace: half).
+        if (cl > 0 && w.Resources.TwoDA("classes").GetInt(cls, "ForkCasterOthers") is int div and > 0)
+            cl += c.Classes.Where(k => k.Class != cls && k.Level > 0 && CreatureRules.IsSpellCaster(w, k.Class))
+                .Sum(k => CreatureRules.CasterLevel(w, c, k.Class)) / div;
         // Script adjustments (NWNX_Creature caster level): an override replaces it, a modifier adds to it.
         if (c.Overrides is { } o)
         {

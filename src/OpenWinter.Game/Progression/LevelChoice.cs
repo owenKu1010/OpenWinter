@@ -42,6 +42,12 @@ public sealed class LevelChoice
     public int CastAdvance = -1;
     /// <summary>For a class raising an arcane and a divine class (ForkCastAdvance "2"): the divine one; <see cref="CastAdvance"/> is then the arcane one.</summary>
     public int CastAdvanceDivine = -1;
+    /// <summary>Extra spells known from a filtered list, one list per <see cref="LevelPlan.ExtraSpellPicks"/> entry (fork_spellpick).</summary>
+    public List<List<int>> ExtraSpells = new();
+    /// <summary>The casting class that gets the level's extra spell slots (fork_extraslot; -1: the only one, or the one fixed before).</summary>
+    public int ExtraSlotClass = -1;
+    /// <summary>The spell level of each extra slot.</summary>
+    public List<int> ExtraSlots = new();
     /// <summary>A level taken before the choice existed: it stays unrecorded and counts the old way.</summary>
     public const int CastAdvanceOldWay = -2;
 
@@ -70,6 +76,17 @@ public sealed class LevelChoice
         c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
         c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
         c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
+        c.ExtraSlotClass = Math.Max(-1, Int(e, "extraSlotClass", -1));
+        if (e.TryGetProperty("extraSlots", out var xs) && xs.ValueKind == JsonValueKind.Array)
+            foreach (var v in xs.EnumerateArray().Take(40)) if (v.TryGetInt32(out int l)) c.ExtraSlots.Add(l);
+        if (e.TryGetProperty("extraSpells", out var xp) && xp.ValueKind == JsonValueKind.Array)
+            foreach (var list in xp.EnumerateArray().Take(16))
+            {
+                var l = new List<int>();
+                if (list.ValueKind == JsonValueKind.Array)
+                    foreach (var v in list.EnumerateArray().Take(40)) if (v.TryGetInt32(out int sp)) l.Add(sp);
+                c.ExtraSpells.Add(l);
+            }
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -126,6 +143,7 @@ public sealed class LevelChoice
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
         spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
         castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine,
+        extraSpells = ExtraSpells, extraSlotClass = ExtraSlotClass, extraSlots = ExtraSlots,
     };
 }
 

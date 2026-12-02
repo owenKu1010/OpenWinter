@@ -149,7 +149,7 @@ public static class CharacterFactory
     {
         foreach (var cc in c.Classes)
         {
-            if (!ProgressionRules.HasSpellbook(w, cc.Class)) continue;
+            if (!ProgressionRules.HasSpellbook(w, cc.Class) || !CreatureRules.MemorizesSpells(w, cc.Class)) continue;
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 int slots = CreatureRules.SpellSlots(w, c, cc.Class, lvl);

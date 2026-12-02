@@ -30,7 +30,7 @@ public sealed partial class SpellSystem : IWorldSystem
     public void Step(float dt)
     {
         // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
-        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); }
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); }
     }
     float _contingencyLook;
 
@@ -135,6 +135,8 @@ public sealed partial class SpellSystem : IWorldSystem
             if (preDone) caster.Locals.Ints.Remove(Rules.ForkPreCast.DoneLocal);
         }
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
+        if (info.PreCastDone && caster is Creature sacrificer) Rules.ForkSpellRites.AfterImpact(_world, sacrificer, info.SpellId);
+        Rules.ForkSenseSpells.SpellUsed(_world, caster, info.SpellId);
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)

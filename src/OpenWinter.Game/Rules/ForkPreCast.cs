@@ -14,6 +14,8 @@ namespace OpenWinter.Game.Rules;
 /// <item>Costly components (fork_spellcomp, <see cref="SpellTable.ComponentGold"/>, PHB 3.5 p.174): the caster needs the
 /// gold and the XP, and may not spend so much XP that it would lose a level; without them the spell isn't cast and the
 /// slot is kept. Cast, both are paid.</item>
+/// <item>The Book of Exalted Deeds' components (<see cref="ForkSpellRites"/>): "celestial" or "abstinence", the slot kept;
+/// the sacrifice is paid after the spell's impact.</item>
 /// <item>The NWNX event <see cref="Event"/> on the caster: SPELL_ID, CLASS, LEVEL, TARGET. Skipping it loses the spell.</item>
 /// </list>
 /// The module local <see cref="OffLocal"/> = 1 turns them off (a module that keeps PRC's checks). While the impact script
@@ -49,6 +51,7 @@ public static class ForkPreCast
         }
         int gold = SpellTable.ComponentGold(w, spell), xp = SpellTable.ComponentXp(w, spell);
         if (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) return "components";
+        if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
         if (ev != null && ev.Add("SPELL_ID", spell).Add("CLASS", spellClass).Add("LEVEL", spellLevel).Add("TARGET", target).Fire()) return "precast";
         return null;
