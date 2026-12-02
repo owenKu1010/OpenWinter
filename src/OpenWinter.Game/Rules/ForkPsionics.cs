@@ -18,7 +18,8 @@ public static class ForkPsionics
     /// <summary>Which base class a prestige class raises: OW_PSI_ADV_&lt;prestige&gt; = the base class + 1.</summary>
     public const string LocalAdvance = "OW_PSI_ADV_";
 
-    public readonly record struct Book(int Class, string Table, string Powers, int Ability);
+    /// <summary>Late: the class levels before it manifests at all (fork_psionics.2da Late; a divine mind's 4).</summary>
+    public readonly record struct Book(int Class, string Table, string Powers, int Ability, int Late = 0);
 
     public static Book? BookOf(World w, int cls)
     {
@@ -26,7 +27,8 @@ public static class ForkPsionics
         var t = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < t.RowCount; row++)
             if (t.GetInt(row, "Class", -1) == cls)
-                return new Book(cls, t.Get(row, "Book"), t.Get(row, "Powers"), NwRules.AbilityFromLabel(t.Get(row, "Ability")));
+                return new Book(cls, t.Get(row, "Book"), t.Get(row, "Powers"), NwRules.AbilityFromLabel(t.Get(row, "Ability")),
+                    Math.Max(0, t.GetInt(row, "Late", 0)));
         return null;
     }
 
@@ -87,8 +89,9 @@ public static class ForkPsionics
     /// <summary>The class's own levels plus those of the prestige classes raising it; 0 without the class.</summary>
     public static int ManifesterLevel(World w, Creature c, int cls)
     {
-        int level = CreatureRules.ClassLevel(c, cls);
-        if (level <= 0 || !IsManifester(w, cls)) return 0;
+        if (CreatureRules.ClassLevel(c, cls) <= 0 || BookOf(w, cls) is not { } book) return 0;
+        int level = CreatureRules.ClassLevel(c, cls) - book.Late;
+        if (level <= 0) return 0;
         foreach (var k in c.Classes)
             if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                 for (int l = 1; l <= k.Level; l++)
@@ -353,7 +356,7 @@ public static class ForkPsionics
         int max = MaxPowerLevel(w, c, target);
         var known = c.Classes.First(k => k.Class == target).KnownSpells.SelectMany(l => l).ToHashSet();
         var choices = PowerList(w, target, c).Where(p => p.Level >= 1 && p.Level <= Math.Min(max, 9) && !known.Contains(p.Spell))
-            .GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).ToList());
+            .GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).Distinct().ToList());
         count = Math.Min(count, choices.Values.Sum(l => l.Count));
         return count > 0 ? (target, count, choices) : null;
     }
