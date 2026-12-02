@@ -51,7 +51,7 @@ public static class ForkWeaponRange
         if (increment <= 0) return 0;
         int count = PnpValue(w, weapon.BaseItem, "Increments");
         if (count <= 0) count = thrown ? ThrownIncrements : DefaultIncrements;
-        return increment * count * ForkShooting.RangeMultiplier(w, shooter, weapon, ammo, thrown) * ForkGravity.RangeFactor(w, shooter);
+        return increment * count * ForkShooting.RangeMultiplier(w, shooter, weapon, ammo, thrown);   // gravity is in RangeMultiplier (request 168)
     }
 
     /// <summary>What an attack's distance does to its roll: 0 or less.</summary>
@@ -59,7 +59,7 @@ public static class ForkWeaponRange
     {
         if (!a.Ranged || a.Weapon is not { } weapon) return 0;
         int wind = ForkPlaneHazards.RangedPenalty(w, a.Attacker);   // Pandemonium's winds (DMG p.159)
-        float increment = Increment(w, weapon.BaseItem) * ForkShooting.RangeMultiplier(w, a) * (KensaiRules.Distant(a) ? 2 : 1) * ForkGravity.RangeFactor(w, a.Attacker);
+        float increment = Increment(w, weapon.BaseItem) * ForkShooting.RangeMultiplier(w, a) * (KensaiRules.Distant(a) ? 2 : 1);
         return wind + (increment <= 0 ? 0 : -PenaltyPerIncrement * (int)(a.Distance / increment));
     }
 
