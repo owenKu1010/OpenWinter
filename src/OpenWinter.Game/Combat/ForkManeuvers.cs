@@ -20,7 +20,14 @@ public static class ForkManeuvers
     public const string PrcVariable = "OW_PRC_MANEUVERS";
 
     /// <summary>The engine's own versions of the maneuvers PRC8 has are in use.</summary>
-    public static bool Replaces(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
+    public static bool Replaces(World w) => On(w) && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1;
+
+    /// <summary>Whether this maneuver is played: the grapple and its choices go by their own part of the rules (<see cref="PnpRule.Grapple"/>).</summary>
+    public static bool Played(World w, Kind kind) =>
+        kind is Kind.Grapple or Kind.ImprovedGrapple || GrappleOptionOf(kind) != null ? ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Grapple) : On(w);
+
+    /// <summary>The maneuvers are played: tabletop rules, and their part of them (<see cref="PnpRule.Maneuvers"/>) not left out.</summary>
+    public static bool On(World w) => ForkClassRules.Pnp(w) && w.Pnp(PnpRule.Maneuvers);
 
     public const string TotalDefenseTag = "OW_TOTAL_DEFENSE";
     /// <summary>spells.2da: PRC8's fighting defensively, an effect that lasts until it is turned off.</summary>
@@ -77,8 +84,9 @@ public static class ForkManeuvers
     {
         var kind = KindOf(w, feat, sub);
         if (IsPassive(kind)) return false;
-        if (IsPrc(kind) && !Replaces(w)) return false;   // its script
-        if (!ForkClassRules.Pnp(w))
+        bool played = Played(w, kind);
+        if (IsPrc(kind) && !(played && w.Module.Locals.Ints.GetValueOrDefault(PrcVariable) != 1)) return false;   // its script
+        if (!played)
         {
             if (kind == Kind.SunderWeapon) return false;
             Tell(w, c, "The classic rules have no such action.");
@@ -142,7 +150,7 @@ public static class ForkManeuvers
         ForkStances.DefensiveActive(w, c) || c.Effects.Any(e => e.SpellId == SpellFightingDefensively);
 
     /// <summary>Fighting defensively or in total defence, for class features that ask (tabletop rules).</summary>
-    public static bool Defending(World w, Creature c) => ForkClassRules.Pnp(w) && (InTotalDefense(c) || FightingDefensively(w, c));
+    public static bool Defending(World w, Creature c) => On(w) && (InTotalDefense(c) || FightingDefensively(w, c));
 
     /// <summary>
     /// A round of total defence: a dodge bonus for six seconds. It can't be combined with fighting defensively or with
@@ -192,7 +200,7 @@ public sealed class ForkManeuverAction : GameAction
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature c || !ForkClassRules.Pnp(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        if (owner is not Creature c || !ForkManeuvers.On(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
         var combat = world.System<CombatSystem>();
         if (Maneuver == ForkManeuvers.Kind.TotalDefense)
         {
