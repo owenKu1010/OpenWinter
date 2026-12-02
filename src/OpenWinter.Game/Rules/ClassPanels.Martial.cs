@@ -177,20 +177,18 @@ public static partial class ClassPanels
 
     /// <summary>
     /// One button per weapon the signature ritual could work on, with the number zh_cl_ks_sig reads from OW_UI_ARG
-    /// (line A, 2026-12-02): 1 the main hand, 2 the off hand, 3 bare hands, 4 on each kind of natural weapon in the order of the
-    /// creature slots (left, right, bite).
+    /// (line A, 2026-12-02): 1 the main hand, 3 bare hands, 4 on each kind of natural weapon in the order of the creature slots
+    /// (left, right, bite), skipping PRC's unarmed items as KensaiRules does. No off hand: the engine knows only the main hand (2 unused).
     /// </summary>
     static IEnumerable<PanelRow> KensaiPicks(World w, Creature pc)
     {
         int feat = KensaiRules.FeatSignature;
         if (pc.Equipment.GetValueOrDefault(EquipSlot.RightHand) != null)
             yield return Action(w, pc, feat, "Signature weapon: the main-hand weapon") with { Arg = 1 };
-        if (pc.Equipment.GetValueOrDefault(EquipSlot.LeftHand) is { } off && ((CreatureCombatRules)w.System<CombatSystem>().Rules).IsWeapon(off))
-            yield return Action(w, pc, feat, "Signature weapon: the off-hand weapon") with { Arg = 2 };
         yield return Action(w, pc, feat, "Signature weapon: bare hands") with { Arg = 3 };
         var kinds = new List<int>();
         foreach (int slot in new[] { EquipSlot.CreatureLeft, EquipSlot.CreatureRight, EquipSlot.CreatureBite })
-            if (pc.Equipment.GetValueOrDefault(slot) is { } n && !kinds.Contains(n.BaseItem)) kinds.Add(n.BaseItem);
+            if (pc.Equipment.GetValueOrDefault(slot) is { } n && !KensaiRules.PrcUnarmed(n) && !kinds.Contains(n.BaseItem)) kinds.Add(n.BaseItem);
         for (int i = 0; i < kinds.Count; i++)
             yield return Action(w, pc, feat, $"Signature weapon: natural weapon {i + 1}") with { Arg = 4 + i };
     }

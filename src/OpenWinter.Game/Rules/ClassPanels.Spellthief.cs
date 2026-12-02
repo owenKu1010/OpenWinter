@@ -10,7 +10,7 @@ public static partial class ClassPanels
     public const int FeatStealSpell = 27870, FeatStealEffect = 27871, FeatStealResistance = 27872, FeatStealSla = 27873, FeatStealSr = 27874,
         FeatCastStolen = 27875, FeatAbsorbSpell = 27876, FeatThiefDetect = 27877, FeatThiefSight = 27878, FeatSpellgrace = 27879;
     const string SpellthiefLabel = "Spellthief";
-    const int SthSubStolen = 0x30000000, SthSubFuel = 0x08000001, SthSubDrop = 0x08000003;
+    const int SthSubStolen = 0x30000000, SthSubFuel = 0x08000001, SthSubDrop = 0x08000003, SthSubImmediate = 0x08000004;
 
     /// <summary>The steals: the feat, its mode, the dice it costs.</summary>
     static readonly (int Feat, int Mode, string Label, string Cost)[] Steals =
@@ -77,6 +77,16 @@ public static partial class ClassPanels
                 On = first, Feat = FeatCastStolen, Sub = SthSubFuel,
                 Value = first ? "Stolen spells go first" : "Stolen spells go only when your own slots run out",
             });
+            // Level 20: spending stolen energy as an immediate action (ForkSpellthief.OptionImmediate, its own switch).
+            if (level >= 20)
+            {
+                bool quick = ints.GetValueOrDefault("OW_STH_IMMEDIATE") != 0;
+                rows.Add(new(PanelRowKind.Toggle, "Spend stolen energy as an immediate action")
+                {
+                    On = quick, Feat = FeatCastStolen, Sub = SthSubImmediate,
+                    Value = quick ? "On" : "Off", Severity = quick ? PanelSeverity.Good : PanelSeverity.Normal,
+                });
+            }
             if (holding.Count > 0) rows.Add(new(PanelRowKind.Action, "Let all stolen spells go") { Feat = FeatCastStolen, Sub = SthSubDrop });
         }
         if (Has(w, pc, FeatAbsorbSpell))

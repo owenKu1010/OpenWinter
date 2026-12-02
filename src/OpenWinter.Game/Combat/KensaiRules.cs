@@ -103,7 +103,7 @@ public static class KensaiRules
     /// <summary>Fists or a kind of natural weapon is the signature weapon (its powers sit on the creature).</summary>
     static bool BodyChosen(World w, Creature c) => (Chosen(c) == Fists || Chosen(c).StartsWith(Natural, StringComparison.Ordinal)) && Has(w, c, FeatSignature);
 
-    static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
+    internal static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
         || i.Template.GetString("TemplateResRef").StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>An unarmed strike, also as PRC8 makes one (a creature weapon it puts on the character).</summary>
