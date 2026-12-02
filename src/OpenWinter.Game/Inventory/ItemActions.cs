@@ -157,6 +157,13 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
     bool _started;
     float _elapsed;
     readonly GroundReachNotice _notice = new();
+    /// <summary>
+    /// A script's put-down that was cut short, per creature: ordered again for the same item within the time it takes, it
+    /// goes on from there. PRC8's ForcePutDown (a disarm, a dropped weapon) clears the queue and orders it again every
+    /// second at most, which is less than a put-down takes, so begun anew each time it would never be done.
+    /// </summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameObject, Begun> Interrupted = new();
+    sealed record Begun(uint Item, float Elapsed, double At);
     public override int ActionType => 2; // ACTION_DROPITEM
 
     public bool ReachesWhereItStands(World world, GameObject owner) => GroundReachNotice.Near(owner, Destination);
@@ -190,6 +197,11 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
                 }
             }
             _started = true;
+            if (Destination == null && Interrupted.TryGetValue(owner, out var begun))
+            {
+                Interrupted.Remove(owner);
+                if (begun.Item == ItemId && world.Time - begun.At <= PlayerDuration) _elapsed = begun.Elapsed;
+            }
         }
         if (owner is Creature creature)
         {
@@ -210,6 +222,7 @@ public sealed class PutDownItemAction : ItemAction, IGroundReach
 
     public override void Cancel(World world, GameObject owner)
     {
+        if (_started && Destination == null && _elapsed > 0) Interrupted.AddOrUpdate(owner, new Begun(ItemId, _elapsed, world.Time));
         _walk?.Cancel(world, owner);
         _notice.Cancel(world, owner);
         base.Cancel(world, owner);
@@ -339,6 +352,12 @@ public sealed class UseItemAction : ItemAction
             };
             ev?.After();
             return _setTrap.Step(world, owner, dt);
+        }
+        if (owner is Creature handless && !Game.Rules.ForkNoHands.MayUse(world, handless, item))
+        {
+            ev?.After();
+            world.Output?.SendMessage(handless, "You have no hands to use that.");
+            return ActionStatus.Failed;
         }
         int spell = prop.Type == ItemRules.PropCastSpell ? world.Resources.TwoDA("iprp_spells").GetInt(prop.SubType, "SpellIndex", -1) : -1;
         if (spell < 0)

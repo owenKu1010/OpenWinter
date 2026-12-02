@@ -5,8 +5,10 @@ namespace OpenWinter.Game.Combat;
 
 /// <summary>
 /// What a weapon is to the maneuvers (tabletop rules): how its wielder holds it, and fork_weaponuse.2da (BaseItem, Trip,
-/// Disarm, Drop): whether it can trip, its bonus on opposed rolls to disarm, and whether a tripper who would be tripped
-/// in turn can drop it instead. This is the one place that answers; a weapon with a rule of its own is added here.
+/// Disarm, Drop, TwoHand): whether it can trip, its bonus on opposed rolls to disarm, and whether a tripper who would be tripped
+/// in turn can drop it instead; TwoHand is read by <see cref="TwoHandedWeapons.Larger"/>. ReachFeet, Adjacent, NoThreat and
+/// Provokes are a reach weapon's (see <see cref="ExtraReach"/>); Reload and RapidReload a crossbow's (CombatSystem.Reload).
+/// This is the one place that answers; a weapon with a rule of its own is added here.
 /// </summary>
 public static class ForkWeapons
 {
@@ -16,10 +18,10 @@ public static class ForkWeapons
     /// </summary>
     public static ForkSunder.Grip GripOf(World w, Creature wielder, Item? weapon, bool otherEnd = false)
     {
-        if (weapon == null || otherEnd) return ForkSunder.Grip.Light;
+        if (weapon == null || otherEnd || ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
         var t = w.Resources.TwoDA("baseitems");
-        if (TwoHandedWeapons.NeedsBothHands(t, weapon.BaseItem, wielder.Size, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
-        return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.Size ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
+        if (TwoHandedWeapons.NeedsBothHands(w, weapon.BaseItem, wielder.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
+        return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.WieldSize ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
     }
 
     static int Use(World w, Item? weapon, string column)
@@ -35,6 +37,74 @@ public static class ForkWeapons
     public static int DisarmBonus(World w, Item? weapon) => Use(w, weapon, "Disarm");
     public static bool DropsToStayUp(World w, Item? weapon) => Use(w, weapon, "Drop") == 1;
 
+    const float MetresPerFoot = 0.3048f;
+
+    /// <summary>fork_weaponuse ReachFeet under the tabletop rules: how far the weapon reaches in a Medium wielder's hands (10; a whip 15). 0: no reach weapon.</summary>
+    public static int ReachFeet(World w, Item? weapon) =>
+        weapon == null || NaturalWeapons.Is(weapon) || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, Use(w, weapon, "ReachFeet"));
+
+    /// <summary>A creature's natural reach in 5-foot squares (PHB p.149, tall creatures): what a reach weapon multiplies.</summary>
+    public static int NaturalReachSquares(int size) => size switch { <= 3 => 1, 4 => 2, 5 => 3, 6 => 4, _ => 6 };
+
+    /// <summary>
+    /// How much farther than its bare reach a creature hits with this weapon, in metres: a reach weapon doubles the natural
+    /// reach (ReachFeet 10) or triples it (15), so a Large wielder's glaive reaches 20 feet.
+    /// </summary>
+    public static float ExtraReach(World w, Creature wielder, Item? weapon)
+    {
+        int feet = ReachFeet(w, weapon);
+        return feet <= 5 ? 0 : (feet - 5) * NaturalReachSquares(CreatureRules.CreatureSize(w, wielder)) * MetresPerFoot;
+    }
+
+    /// <summary>A reach weapon that can't strike inside its wielder's natural reach (all but the spiked chain and the whip: Adjacent 1).</summary>
+    public static bool ReachOnly(World w, Item? weapon) => ReachFeet(w, weapon) > 5 && Use(w, weapon, "Adjacent") != 1;
+
+    /// <summary>A weapon that threatens nothing around its wielder (the whip: NoThreat 1), so makes no attack of opportunity.</summary>
+    public static bool NoThreat(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "NoThreat") == 1;
+
+    /// <summary>A melee weapon whose use draws attacks of opportunity as a shot does (the whip: Provokes 1).</summary>
+    public static bool ProvokesLikeAShot(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "Provokes") == 1;
+
+    /// <summary>
+    /// The melee weapon a creature has to hand right now: the main hand's if that isn't a shooter; under the tabletop rules
+    /// the off hand's beside a shooter held in one hand (a hand crossbow and a short sword). <paramref name="armed"/> is
+    /// false when it holds a shooter and nothing to strike with; a null weapon with armed true is a natural weapon or fist.
+    /// </summary>
+    public static Item? MeleeInHand(World w, CreatureCombatRules rules, Creature c, out bool armed)
+    {
+        var (main, off, _) = rules.Weapons(c);
+        armed = true;
+        if (main == null || !rules.Stats(main).Ranged) return main;
+        if (ForkClassRules.Pnp(w) && off != null && off != main && !rules.Stats(off).Ranged && IsMelee(w, off)) return off;
+        armed = false;
+        return null;
+    }
+
+    /// <summary>No reloading; a free action; a move action; a full-round action.</summary>
+    public const int ReloadNone = 0, ReloadFree = 1, ReloadMove = 2, ReloadFullRound = 3;
+
+    /// <summary>
+    /// What loading this weapon again costs its wielder after each shot (tabletop rules; fork_weaponuse Reload: 1 a move
+    /// action, 2 a full-round action). Rapid Reload makes each one step cheaper, unless the row's RapidReload is 0.
+    /// </summary>
+    public static int ReloadCost(World w, Creature c, Item? weapon)
+    {
+        if (weapon == null || !ForkClassRules.Pnp(w)) return ReloadNone;
+        int kind = Use(w, weapon, "Reload");
+        if (kind is not (1 or 2)) return ReloadNone;
+        bool rapid = CreatureRules.HasFeat(w, c, CombatK.FeatRapidReload, ignoreUses: true) && UseOr(w, weapon, "RapidReload", 1) != 0;
+        return kind + 1 - (rapid ? 1 : 0);
+    }
+
+    static int UseOr(World w, Item weapon, string column, int otherwise)
+    {
+        var t = w.Resources.TwoDA("fork_weaponuse");
+        if (t.ColumnIndex(column) < 0) return otherwise;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem) return t.GetInt(i, column, otherwise);
+        return otherwise;
+    }
+
     /// <summary>A weapon of melee: held, not shot or thrown.</summary>
     public static bool IsMelee(World w, Item weapon)
     {
@@ -43,17 +113,19 @@ public static class ForkWeapons
     }
 
     /// <summary>
-    /// fork_stable.2da (Race, Feat, Bonus): the bonus on the checks against being tripped, overrun or bull rushed of a
-    /// creature with more than two legs or otherwise stable: the best that applies, by race or feat.
+    /// fork_stable.2da (Race, Feat, Bonus, Overrun): the bonus on the checks against being tripped, overrun or bull rushed
+    /// of a creature with more than two legs or otherwise stable: the best that applies, by race or feat. A row with
+    /// Overrun 0 doesn't count against an overrun (the dwarf's stability is against bull rushes and trips alone).
     /// </summary>
-    public static int Stability(World w, Creature c)
+    public static int Stability(World w, Creature c, bool overrun = false)
     {
         // Four legs steady nobody in the air.
         if (CreatureRules.IsFlying(c)) return 0;
         var t = w.Resources.TwoDA("fork_stable");
         int best = 0;
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "Race", -1) == c.Race && !t.IsEmpty(i, "Race")
+            if (overrun && t.GetInt(i, "Overrun", 1) == 0) continue;
+            else if (t.GetInt(i, "Race", -1) == Rules.ForkRaceOverlay.TraitRace(c) && !t.IsEmpty(i, "Race")
                 || t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) best = Math.Max(best, t.GetInt(i, "Bonus", 4));
         return best;
     }

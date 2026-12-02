@@ -95,6 +95,7 @@ static class AuroraSaveResources
         foreach (var o in area.Objects)
         {
             if (o.IsDestroyed || o is Creature c && (c.FamiliarController != null || c.IsPC && c.Player?.FamiliarMaster == null)) continue;
+            if (Rules.ForkRemoteView.IsSensor(o)) continue;   // 接口 196: a remote-viewing sensor is never saved
             if (include != null && !include(o)) continue;
             try
             {

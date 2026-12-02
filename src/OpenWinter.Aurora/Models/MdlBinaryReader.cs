@@ -57,6 +57,28 @@ public sealed partial class MdlBinaryReader
         if (units > 0 && (_work -= units) < 0) throw new InvalidDataException("MDL: node, controller or face tables overlap");
     }
 
+    /// <summary>The danglymesh header after the mesh header: a float per vertex (0 held to 255 free), then
+    /// displacement, tightness and period. Left empty when it doesn't line up with the mesh's vertices.</summary>
+    void ReadDangly(int o, MeshData m)
+    {
+        if (12 + o + 0x288 > _b.Length) return;
+        uint at = U(o + 0x270), count = U(o + 0x274);
+        if (count == 0 || count != m.Vertices.Length || 12L + at + count * 4L > _b.Length) return;
+        var constraints = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            float c = F((int)at + i * 4);
+            if (!(c >= 0f && c <= 255f)) return;
+            constraints[i] = c;
+        }
+        float displacement = F(o + 0x27C), tightness = F(o + 0x280), period = F(o + 0x284);
+        if (!(displacement >= 0f && displacement < 100f) || !float.IsFinite(tightness) || !float.IsFinite(period)) return;
+        m.DanglyConstraints = constraints;
+        m.DanglyDisplacement = displacement;
+        m.DanglyTightness = tightness;
+        m.DanglyPeriod = period;
+    }
+
     uint U(int o) => BinaryPrimitives.ReadUInt32LittleEndian(_b.AsSpan(12 + o));
     float F(int o) => BinaryPrimitives.ReadSingleLittleEndian(_b.AsSpan(12 + o));
     string S(int o, int size) => Bin.FixedString(_b, 12 + o, size);
@@ -113,6 +135,7 @@ public sealed partial class MdlBinaryReader
             part.Mesh = ReadMesh(o, (flags & NodeSkin) != 0, (flags & NodeAabb) != 0);
             part.Mesh.IsWalkmesh = (flags & NodeAabb) != 0;
             part.Mesh.IsDangly = (flags & NodeDangly) != 0;
+            if (part.Mesh.IsDangly) ReadDangly(o, part.Mesh);
             part.TileFadeMode = (int)U(o + 0x1E8);
             if (keys.TryGetValue(CtrlMeshAlpha, out var alpha) || keys.TryGetValue(CtrlMeshAlphaAlt, out alpha)) part.Mesh.Alpha = alpha.Values[0];
             if (keys.TryGetValue(CtrlMeshSelfIllumination, out var illumination) && illumination.Width >= 3)

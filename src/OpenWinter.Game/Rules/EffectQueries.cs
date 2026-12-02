@@ -70,7 +70,7 @@ public static class EffectQueries
         bool race = e.VersusRace >= 0, align = e.VersusLawChaos != 0 || e.VersusGoodEvil != 0;
         if (!race && !align) return true;
         if (versus is not Creature c) return false;
-        if (race && !(c.FitsSubtype?.Invoke(c, e.Tag) ?? c.IsRace(e.VersusRace))) return false;
+        if (race && !(c.FitsSubtype?.Invoke(c, e.Tag) ?? c.CountsAsRace(e.VersusRace))) return false;
         return Axis(e.VersusLawChaos, c.LawfulChaotic) && Axis(e.VersusGoodEvil, c.GoodEvil);
     }
 
@@ -131,6 +131,7 @@ public static class EffectImmunity
         if (target is Creature { Plot: true } or Creature { IsImmortal: true } && IsSubdual(k, e.Type)) return BlockedByPlot;
         if (e.IgnoreImmunity) return NotBlocked;
         if (target is Creature { Plot: true } && IsHarmful(k, e.Type)) return BlockedByPlot;
+        if (Combat.OccultSlayerRules.Refuses(world, target, e)) return k["IMMUNITY_TYPE_MIND_SPELLS"];
         var types = ImmunitiesFor(k, e.Type);
         if (types.Length == 0) return NotBlocked;
         var versus = world.Get(e.Creator);

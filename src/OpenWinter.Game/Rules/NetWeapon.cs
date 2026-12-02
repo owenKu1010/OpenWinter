@@ -5,8 +5,9 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// The net (a fork addition; baseitems label "zh_net", a thrown weapon that does no damage): a hit entangles the target, if it
-/// is no more than one size larger than the thrower. Tabletop rules: a ranged touch attack at up to 10 ft; the entangled
-/// creature moves at half speed with -2 to attacks and -4 to Dexterity, and gets free with Escape Artist (DC
+/// is no more than one size larger than the thrower. Tabletop rules: nor more than one size smaller; a ranged touch attack at up
+/// to 10 ft; the entangled creature moves at half speed with -2 to attacks and -4 to Dexterity, can't charge, has to make a
+/// Concentration check (DC 15) to cast (<see cref="Hampers"/>), and gets free with Escape Artist (DC
 /// <see cref="EscapeDc"/>) or by bursting the net (Strength, DC <see cref="BurstDc"/>), whichever it is better at. A creature
 /// without a player tries every round, a player by using Escape Artist. Classic rules (OW_RULES_CLASSIC): an ordinary
 /// attack at any range, and the target is rooted for <see cref="HoldSeconds"/> (ten rounds).
@@ -24,7 +25,8 @@ public static class NetWeapon
     public static bool Entangle(World w, Creature thrower, Creature target)
     {
         if (target.IsDead || target.Effects.Any(e => e.Tag == Tag)) return false;
-        if (CreatureRules.CreatureSize(w, target) > CreatureRules.CreatureSize(w, thrower) + 1) return false;
+        int larger = CreatureRules.CreatureSize(w, target) - CreatureRules.CreatureSize(w, thrower);
+        if (larger > 1 || larger < -1 && Combat.ForkClassRules.Pnp(w)) return false;
         if (CreatureRules.IsImmune(w, target, NwRules.ImmunityEntangle, thrower)) return false;
         var k = EffectConstants.Of(w);
         var fx = w.System<EffectSystem>();
@@ -49,6 +51,9 @@ public static class NetWeapon
     }
 
     public static bool IsNetted(Creature c) => c.Effects.Any(e => e.Tag == Tag);
+
+    /// <summary>In a net under tabletop rules: no charging, and a Concentration check to cast.</summary>
+    public static bool Hampers(World w, Creature c) => IsNetted(c) && Combat.ForkClassRules.Pnp(w);
 
     /// <summary>A net thrown under tabletop rules: a touch attack within <see cref="RangeMetres"/>.</summary>
     public static bool IsPnpNet(World w, Item? weapon) => weapon != null && IsNet(w, weapon.BaseItem) && Combat.ForkClassRules.Pnp(w);

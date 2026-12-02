@@ -30,6 +30,9 @@ public partial class CharacterSelectPanel : Control
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
+    /// <summary>The engine's incarnum instead of PRC8's (unfinished), offered the same way.</summary>
+    public TurnBasedChooser? Incarnum;
+    CheckBox _incarnum = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -164,6 +167,9 @@ public partial class CharacterSelectPanel : Control
         _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
         Bottom(_turnBased);
+        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
+        Bottom(_incarnum);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -201,6 +207,7 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
+        RefreshIncarnum();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
         bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
@@ -209,6 +216,18 @@ public partial class CharacterSelectPanel : Control
         _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
             : classic ? "Turn-based combat has no effect under the classic rules."
             : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
+    }
+
+    void RefreshIncarnum()
+    {
+        _incarnum.Visible = Incarnum != null;
+        if (Incarnum == null) return;
+        bool fixedByModule = Incarnum.FixedByModule(), classic = Rules?.Classic() ?? false;
+        _incarnum.SetPressedNoSignal(Incarnum.On());
+        _incarnum.Disabled = fixedByModule || classic;
+        _incarnum.TooltipText = UiLanguage.T(fixedByModule ? "This module sets the incarnum system itself."
+            : classic ? "The new incarnum has no effect under the classic rules."
+            : "Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.");
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>
@@ -306,6 +325,15 @@ public partial class CharacterSelectPanel : Control
             level.AddChild(lv);
             level.TooltipText = UiLanguage.F("Level {0}", h.Entry.Level);
             row.AddChild(level);
+            // 卡片上的 ✕：和底部的「删除角色」同一条路，先弹确认；只给能删的（自己角色库里的）角色
+            if (_mode == VaultMode.Local && h.Own)
+            {
+                var remove = IconButton.Create("close", UiLanguage.T("Move the chosen character to the recycle bin."), 30, 14, () => { card.GrabFocus(); Select(index); DeleteSelected(); });
+                remove.FocusMode = FocusModeEnum.None;
+                remove.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                remove.Name = "DeleteCard";
+                row.AddChild(remove);
+            }
             card.MouseEntered += () => { if (_selected != index) card.AddThemeStyleboxOverride("panel", hover); };
             card.MouseExited += () => { if (_selected != index) card.AddThemeStyleboxOverride("panel", normal); };
             card.FocusEntered += () => Select(index);
@@ -316,7 +344,7 @@ public partial class CharacterSelectPanel : Control
                     card.GrabFocus();
                     if (mb.DoubleClick) Play();
                 }
-                else if (e.IsActionPressed("ui_accept")) { Play(); card.AcceptEvent(); }
+                else if (e.IsActionPressed("ui_accept") && !Asking) { Play(); card.AcceptEvent(); }   // a question's Enter is its own
             };
             _list.AddChild(card);
             _cards.Add(card);
@@ -435,6 +463,9 @@ public partial class CharacterSelectPanel : Control
 
     // ------------------------------------------------------------------ 删除角色
 
+    /// <summary>A question is open over the screen: Enter answers it, not the card under it.</summary>
+    bool Asking => GetChildren().OfType<ConfirmOverlay>().Any();
+
     /// <summary>Moves the chosen character of the player's own vault to the recycle bin, once confirmed.</summary>
     void DeleteSelected()
     {
@@ -490,7 +521,8 @@ public partial class CharacterSelectPanel : Control
 
     void Delete(CharacterEntry entry)
     {
-        var error = OS.MoveToTrash(entry.File);
+        // Windows asks in a box of its own, which stops the game until it is answered, when another program has the file open: look first.
+        var error = InUse(entry.File) ? Error.FileAlreadyInUse : OS.MoveToTrash(entry.File);
         _heroes.Clear();
         _heroes.AddRange(ReadLocalVault());
         _selected = -1;
@@ -498,6 +530,12 @@ public partial class CharacterSelectPanel : Control
         if (error != Error.Ok)
             ConfirmOverlay.Show(this, UiLanguage.T("Delete character"),
                 UiLanguage.F("Could not move {0} to the recycle bin: another program may have it open, or it is read-only.", entry.File), UiLanguage.T("Close"), () => { }, cancel: false);
+    }
+
+    static bool InUse(string file)
+    {
+        try { using var f = new System.IO.FileStream(file, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None); return false; }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { return true; }
     }
 
     static Control StatTile(string name, int value)
@@ -535,7 +573,7 @@ public partial class CharacterSelectPanel : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Visible || _notice != null || GetChildren().OfType<ConfirmOverlay>().Any() || e is not InputEventKey { Pressed: true, Echo: false } k) return;   // the note or question is answered first
+        if (!Visible || _notice != null || Asking || e is not InputEventKey { Pressed: true, Echo: false } k) return;   // the note or question is answered first
         if (k.Keycode is Key.Enter or Key.KpEnter) { Play(); GetViewport().SetInputAsHandled(); }
     }
 }

@@ -144,7 +144,12 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         if (holder.Id == 0) return;
         // Inventory grid: check stored positions once per holder, then give new arrivals a cell.
-        if (_gridChecked.Add(holder.Id)) ArrangeLoaded(holder);
+        if (_gridChecked.Add(holder.Id))
+        {
+            ArrangeLoaded(holder);
+            // Saved under other rules with something beside a weapon that now takes both hands: put away as it loads.
+            if (holder is Creature loaded) Combat.TwoHandedWeapons.FreeOffHand(_world, loaded);
+        }
         else if (InventoryList(holder) is { } items && items.Any(i => i.InvX < 0 && !i.IsDestroyed)) PlaceUnplaced(holder);
         if (holder is Store store) RecordStorePages(store);
         if (holder is Creature c)
@@ -396,6 +401,7 @@ public sealed partial class InventorySystem : IWorldSystem
             {
                 c.Equipment.Remove(EquipSlot.Bit(slot));
                 PropertyEffects(c, item, slot, applied: false);
+                if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
                 if (slot == 4) RemoveDefaultAmmo(c);
                 EquipmentChanged(c, item, -1);
                 FireUnequip(c, item, slot);
@@ -575,6 +581,8 @@ public sealed partial class InventorySystem : IWorldSystem
         }
         if (oldOwner != newOwner)
         {
+            // 接口 160: a Kensai giving its signature weapon away, selling it or putting it away.
+            if (oldOwner is Creature giver && actor == giver) Combat.KensaiRules.LeftHands(_world, giver, result ?? item, newOwner);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             Disturb(newOwner, actor, result, DisturbAdded);
         }
@@ -602,6 +610,7 @@ public sealed partial class InventorySystem : IWorldSystem
             FireUnacquire(lost, item);
             foreach (var inner in item.Inventory) FireUnacquire(lost, inner);
         }
+        if (oldOwner is Creature dropper && actor == dropper) Combat.KensaiRules.LeftHands(_world, dropper, item, null);   // 接口 160
         Disturb(oldOwner, actor, item, DisturbRemoved);
         VoiceLoadChanged(oldOwner, loadBefore);
         return true;
@@ -704,7 +713,8 @@ public sealed partial class InventorySystem : IWorldSystem
             : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Rules.FitsWielder(item.BaseItem, c.Size); // too big or too small to wield
+              && Rules.FitsWielder(item.BaseItem, c.WieldSize) // too big or too small to wield
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -722,6 +732,7 @@ public sealed partial class InventorySystem : IWorldSystem
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
         Combat.ForkStack.Equipped(_world, c, item, bit);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
             _world.RunEvent(_world.Module, "Mod_OnPlrEqItm",
@@ -733,7 +744,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public bool CanWield(Creature c, Item item) =>
         !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-        && Rules.FitsWielder(item.BaseItem, c.Size);
+        && Rules.FitsWielder(item.BaseItem, c.WieldSize) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
 
     int ArmorProficiency(Item item)
     {
@@ -777,6 +788,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));
         PropertyEffects(c, item, slot, applied: false);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         if (slot == 4) RemoveDefaultAmmo(c);
         c.Inventory.Add(item);
         item.Possessor = c.Id;
@@ -784,6 +796,7 @@ public sealed partial class InventorySystem : IWorldSystem
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
         Combat.ForkStack.Unequipped(_world, c, item, EquipSlot.Bit(slot));   // druid's vows: 24 hours more
+        OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
         return true;
     }
 

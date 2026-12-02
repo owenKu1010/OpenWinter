@@ -28,7 +28,8 @@ public sealed class EquipPairAction : EquipmentAction
             && !inventory.Rules.IsTwoHanded(item.BaseItem, pc)
             && world.CanEquipByLevel(pc, item) && inventory.HasProficiency(pc, item)
             && world.System<SkillSystem>().CanUseItem(pc, item, out _)
-            && inventory.Rules.FitsWielder(item.BaseItem, pc.Size);
+            && inventory.Rules.FitsWielder(item.BaseItem, pc.WieldSize)
+            && Game.Rules.ForkNoHands.MayEquip(world, pc, item, EquipSlot.Index(bit));
         if (!Eligible(main, EquipSlot.RightHand) || !Eligible(secondary, EquipSlot.LeftHand)) return ActionStatus.Failed;
         // The native pair command removes a different off-hand first, then replaces
         // main and off-hand. Matching partial members are re-equipped, not toggled off.

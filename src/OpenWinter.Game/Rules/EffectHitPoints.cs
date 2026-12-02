@@ -142,7 +142,7 @@ public static class HitPoints
         bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
-        if (Indestructible(target)) return 0;
+        if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -173,6 +173,9 @@ public static class HitPoints
             dealt = new Dictionary<int, int>(dealt);
             ForkAreaShields.Absorb(world, target, damager, dealt);
         }
+        // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
+        if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
+            dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -199,6 +202,7 @@ public static class HitPoints
 
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
+        Combat.ForkDeeds.Hurt(world, target, damager, combat);
         // 九剑：冥想恢复被打断（规则上「一旦被打断，这次恢复就作废」）
         if (target is Creature { IsPC: true } meditating && PrcManeuvers.InterruptMeditation(meditating))
             world.Output?.FloatingText(meditating, "The meditation was interrupted; the recovery failed", false);
@@ -243,6 +247,8 @@ public static class HitPoints
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
         // So does it a fascinated one (PnP; ForkConditions).
         if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
+        // Hurt on a rock face: a Climb check or a fall (tabletop rules).
+        if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);
@@ -340,6 +346,7 @@ public static class HitPoints
                         if (bestEffect.Ints[2] <= 0) effects.Remove(target, bestEffect);
                     }
                 }
+                absorbed += Math.Min(physical - absorbed, ForkFeatGifts.StackedReduction(world, target));   // feats' x/–, on top
                 if (breakdown != null) breakdown.Reduction += absorbed;
                 foreach (var type in dealt.Keys.Where(t => (t & PhysicalTypes) != 0).ToList())
                 {
@@ -380,6 +387,16 @@ public static class HitPoints
     }
 
     /// <summary>EffectDeath: kills outright unless plot or immortal.</summary>
+    /// <summary>
+    /// 接口 197: the creature local float OW_DIED_AT, the game time it last died (seconds), so a spell can ask how long it
+    /// has been dead (XPH Psionic Revivify, PHB Revivify-like rules). <see cref="DeadRounds"/> reads it.
+    /// </summary>
+    public const string DiedAt = "OW_DIED_AT";
+
+    /// <summary>Whole rounds (6 seconds) since a dead creature died; -1 for one alive (or with no time of death).</summary>
+    public static int DeadRounds(World world, Creature c) =>
+        !c.IsDead || !c.Locals.Floats.TryGetValue(DiedAt, out float at) ? -1 : (int)Math.Max(0, Math.Floor((world.GameTime - at) / 6.0));
+
     public static void Kill(World world, GameObject target, uint killer, bool spectacular = false)
     {
         if (IsDead(target) || target.Plot || target is Creature { IsImmortal: true } or Creature { Player.IsAreaLoading: true }) return;
@@ -404,6 +421,8 @@ public static class HitPoints
         {
             c.IsDead = true;
             c.LastKiller = killer;
+            c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
+            c.Locals.Touch(DiedAt);
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
@@ -422,6 +441,7 @@ public static class HitPoints
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);
             var ctx = new EventContext().Set("Killer", killer);
+            Inventory.ForkStock.Drop(world, c);
             world.After(0, () =>
             {
                 world.RunEvent(c, "ScriptDeath", ctx);
@@ -440,6 +460,8 @@ public static class HitPoints
             // the killing blow's own log lines and after OnDeath (killxp3: GetXP in the victim's OnDeath still reads the
             // old value).
             world.System<KillRewards>().Died(c, killer);
+            Combat.HunterOfTheDeadRules.LeaveAura(world, c);
+            Combat.ForkDeeds.Died(world, c, killer);
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

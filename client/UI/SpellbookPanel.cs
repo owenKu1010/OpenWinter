@@ -295,6 +295,13 @@ public partial class SpellbookPanel : UiTheme.Window
                     "override" => UiLanguage.T("Overridden by a script"),
                     "psionic" => UiLanguage.F("Advanced by prestige classes {0}", Signed(amount)),
                     "initiator" => UiLanguage.F("Other classes {0}", Signed(amount)),
+                    "initiatorHalf" => UiLanguage.F("Half of the other {0} levels {1}", name, Signed(amount)),
+                    "practiced" => UiLanguage.F("Practiced Spellcaster {0}", Signed(amount)),
+                    "spellpower" => UiLanguage.F("Archmage Spell Power {0}", Signed(amount)),
+                    "draconic" => UiLanguage.F("Draconic Power {0}", Signed(amount)),
+                    "mysticphoenix" => UiLanguage.F("Mystic Phoenix stance {0}", Signed(amount)),
+                    "nentyar" => UiLanguage.F("Druid, cleric and half ranger levels {0}", Signed(amount)),
+                    "blighter" => UiLanguage.F("Druid levels {0}", Signed(amount)),
                     _ => $"{name} {Signed(amount)}".Trim(),
                 });
             }

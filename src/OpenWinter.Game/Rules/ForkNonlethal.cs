@@ -19,7 +19,7 @@ public static class Nonlethal
 
     public static void Add(World w, Creature c, int amount)
     {
-        if (amount <= 0) return;
+        if (amount <= 0 || ForkUndeadTraits.Has(c, ForkUndeadTraits.NonlethalDamage)) return;   // 接口 222
         Set(w, c, Of(c) + amount);
         if (c.Locals.Ints.GetValueOrDefault(Ticking) == 0) Tick(w, c.Id);
     }

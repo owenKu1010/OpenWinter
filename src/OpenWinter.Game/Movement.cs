@@ -32,7 +32,7 @@ public static class Movement
     {
         float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * (Rules.CreatureRules.IsBurrowing(c)
             ? Rules.CreatureRules.BurrowSpeedFactor(world, c)
-            : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
+            : Rules.ForkFlight.SpeedFactor(world, c) ?? Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.ClimbSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c) * Rules.ForkRun.SpeedFactor(world, c));
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed)
             || Rules.ForkRunGate.Walks(world, c);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
@@ -41,7 +41,7 @@ public static class Movement
         // A walking speed cap (NWNX_Creature_SetWalkRateCap) holds walking creatures to it whatever their speed effects.
         if (walking && c.Overrides?.WalkRateCap is float cap) speed = MathF.Min(speed, cap);
         // After a 5-foot step a fighter moves no further that round.
-        if (rooted && Combat.FiveFootStep.Rooted(world, c)) return 0;
+        if (rooted && (Combat.FiveFootStep.Rooted(world, c) || Combat.CombatSystem.GrappleRoots(world, c))) return 0;
         return speed;
     }
 
@@ -51,7 +51,7 @@ public static class Movement
         // Held by a gate (World.ActGates): it stays where it is and keeps its path.
         if (world.ActGates.Holds(c)) return;
         using var acting = world.Acting(c);
-        if (Rules.CreatureRules.StepAltitude(c, dt)) world.MarkChanged(c);
+        if (Rules.CreatureRules.StepAltitude(c, dt, world)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
             if (!c.IsDead && c.Commandable && world.Time <= c.DriveExpires && c.Actions.Count == 0)
@@ -153,6 +153,7 @@ public static class Movement
         if (!moved && c.Mode != MovementMode.Stand) c.IdleStance = !c.InCombat;
         if (moved) c.LastWalkAt = world.Time;
         if (moved) Nwnx.NwnxMovement.Moved(world, c);
+        if (moved) Rules.ForkRun.Moved(world, c, dt, walking);
         var mode = !moved ? MovementMode.Stand : c.MoveBackward ? MovementMode.Backward : walking ? MovementMode.Walk : MovementMode.Run;
         if (moved || before != c.Speed || mode != c.Mode)
         {
@@ -211,7 +212,7 @@ public static class Movement
     {
         if (c.Area == null) return false;
         var ground = Rules.CreatureRules.GroundFor(world, c);
-        float maxStep = Rules.CreatureRules.LedgeStep(c, MaxStep);
+        float maxStep = Rules.CreatureRules.LedgeStep(world, c, MaxStep);
         var end = c.Position + new Vector3(step, 0);
         if (ground.ClosedDoorBetween(c.Position, end, maxStep) != 0 || ground.Trace(c.Position, end, maxStep) < 0.999f) return false;
         if (Unblocked(world, c, TryMove(world, c, step)) is not { } p) return false;
@@ -237,7 +238,7 @@ public static class Movement
         next is { } p && Rules.ForkWards.Barring(world, c, p) == null && PersonalSpace.Step(world, c, p) == null ? p : null;
 
     static Vector3? TryMove(World world, Creature c, Vector2 step) =>
-        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.LedgeStep(c, MaxStep));
+        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.LedgeStep(world, c, MaxStep));
 
     /// <summary>
     /// Where a step from <paramref name="from"/> lands on the ground, or null where the walkmesh doesn't let a creature

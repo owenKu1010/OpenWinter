@@ -14,7 +14,7 @@ public sealed partial class CombatSystem
     {
         CombatK.FeatKnockdown, CombatK.FeatImprovedKnockdown, CombatK.FeatDisarm, CombatK.FeatImprovedDisarm,
         CombatK.FeatCalledShot, CombatK.FeatSap, CombatK.FeatStunningFist, NwRules.FeatSmiteEvil, NwRules.FeatSmiteGood,
-        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm,
+        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite,
     };
 
     public static bool IsAttackFeat(int feat) => AttackFeats.Contains(feat);
@@ -35,7 +35,10 @@ public sealed partial class CombatSystem
         // on as an ordinary one (nwserver ai_feat_use: Knockdown ordered between rounds or to start a fight knocks
         // down; ordered after the round's first or second swing it never does).
         if (s.RoundStart >= 0 && s.NextAttack > 0 && s.NextAttack < s.Plan.Count) return true;
-        s.PendingFeat = feat;
+        // Ordered together already, pressing either again keeps both.
+        s.PendingUndead = HunterOfTheDeadRules.Together(s.PendingFeat, feat)
+            || s.PendingUndead && s.PendingFeat == NwRules.FeatSmiteEvil && (feat is NwRules.FeatSmiteEvil or HunterOfTheDeadRules.FeatSmite);
+        s.PendingFeat = s.PendingUndead ? NwRules.FeatSmiteEvil : feat;
         s.PendingSubFeat = subFeat;
         return true;
     }
@@ -57,12 +60,17 @@ public sealed partial class CombatSystem
             ForkClassRules.FeatExoticRangedDisarm => CombatK.SpecialDisarm,
             _ => 0,
         };
-        if (feat == CombatK.FeatStunningFist && !ForkClassRules.StunningFistAllowed(_world, a.Attacker, a.Weapon)) { a.SpecialFeat = -1; return; }
+        if (feat == CombatK.FeatStunningFist && !ForkClassRules.StunningFistAllowed(_world, a.Attacker, a.Weapon) && !KensaiRules.KiFocused(a)) { a.SpecialFeat = -1; return; }
         // Exotic Weapon Master: a trip with a melee exotic weapon, a disarm with a ranged one.
         if (feat == ForkClassRules.FeatExoticTrip && (a.Ranged || !ForkClassRules.CanTripWith(_world, a.Weapon))) { a.SpecialFeat = -1; return; }
         if (feat == ForkClassRules.FeatExoticRangedDisarm) { if (!a.Ranged || !ForkClassRules.CanDisarmFrom(_world, a.Weapon)) a.SpecialFeat = -1; else a.SpecialAttack = special; return; }
         if (a.Ranged && special != 0) { a.SpecialFeat = -1; return; }
-        if (feat == CombatK.FeatQuiveringPalm && !a.Unarmed) { a.SpecialFeat = -1; return; }
+        if (feat == CombatK.FeatQuiveringPalm && !a.Unarmed && !KensaiRules.KiFocused(a)) { a.SpecialFeat = -1; return; }
+        if (feat == HunterOfTheDeadRules.FeatSmite)
+        {
+            if (a.Ranged) { a.SpecialFeat = -1; return; }
+            a.SmiteUndead = true;
+        }
         a.SpecialAttack = special;
     }
 
@@ -81,6 +89,7 @@ public sealed partial class CombatSystem
             NwRules.FeatSmiteEvil => "Smite Evil",
             NwRules.FeatSmiteGood => "Smite Good",
             CombatK.FeatQuiveringPalm => "Quivering Palm",
+            HunterOfTheDeadRules.FeatSmite => "Smite Undead",
             _ => null,
         },
     };

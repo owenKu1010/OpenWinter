@@ -15,6 +15,10 @@ public sealed partial class Effect
     public int SpellId = -1;
     /// <summary>The energy type Energy Substitution gives the damage, when a delayed command of the spell made the effect (0: none).</summary>
     public int SwapEnergy;
+    /// <summary>The spell cast that made it, when that cast changes what it does (null: none known).</summary>
+    internal Spells.SpellSystem.ImpactCtx? Cast;
+    /// <summary>Made by a script of an area of effect.</summary>
+    internal bool OfArea;
     public int CasterLevel;
     public string Tag = "";
     public int[] Ints = new int[8];

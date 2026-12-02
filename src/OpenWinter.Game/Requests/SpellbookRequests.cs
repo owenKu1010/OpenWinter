@@ -78,11 +78,47 @@ public static class SpellbookRequests
     }
 
     /// <summary>Picks what a power is manifested with ({spell, value}: a Value of the power's choices). Answers with the spellbook.</summary>
+    /// <summary>接口 196: the creatures the character knows of (Rules.ForkKnownCreatures): {pick} chooses one, {forget} drops one; answers known-creatures.</summary>
+    [ClientRequest("creature-pick")]
+    static void CreaturePick(Request r)
+    {
+        var c = Rules.ForkRemoteView.BodyOf(r.Player) ?? r.Player;
+        ForkKnownCreatures.NoteParty(r.World, c);
+        if (r.Element("forget") != null) ForkKnownCreatures.Remove(c, r.Int("forget", -1));
+        if (r.Element("pick") != null) ForkKnownCreatures.Pick(c, r.Int("pick", -1));
+        var party = Society.PartyService.Of(r.World).PartyOf(c).Select(m => m.Id).ToHashSet();
+        r.World.Output?.Notify("known-creatures", r.Player, new
+        {
+            picked = ForkKnownCreatures.Picked(c),
+            creatures = ForkKnownCreatures.List(c).Select((k, i) =>
+            {
+                var found = ForkKnownCreatures.Find(r.World, k);
+                return new { index = i, name = k.Name, area = found?.Area?.DisplayName(r.World.Resources.Talk) ?? "", here = found != null, party = found != null && party.Contains(found.Id) };
+            }).ToArray(),
+        }, r.Player);
+    }
+
+    /// <summary>接口 197: the amount a power is manifested with ({spell, value}; kept within fork_powers AmountMin..AmountMax as it is manifested).</summary>
+    [ClientRequest("psi-amount")]
+    static void PowerAmount(Request r)
+    {
+        int spell = r.Int("spell", -1);
+        if (spell >= 0 && ForkPsionics.AmountRange(r.World, spell, 99) != null) ForkPsionics.SetAmount(r.Player, spell, r.Int("value", 0));
+        SendBook(r);
+    }
+
     [ClientRequest("psi-choice")]
     static void PowerChoice(Request r)
     {
         ForkPsionics.Choose(r.World, r.Player, r.Int("spell", -1), r.Int("value", 0));
         SendBook(r);
+    }
+
+    /// <summary>A power's amount for the spellbook: {min, max, value} at the class's manifester level, or null when it asks for none.</summary>
+    static object? AmountEntry(World w, Creature c, int classIndex, int cls, int spell)
+    {
+        int ml = ForkPsionics.ManifesterLevel(w, c, cls);
+        return ForkPsionics.AmountRange(w, spell, ml) is { } r ? new { min = r.Min, max = r.Max, value = ForkPsionics.AmountOf(w, c, spell, ml) } : null;
     }
 
     static void SendBook(Request r)
@@ -512,10 +548,10 @@ public static class SpellbookRequests
         var res = w.Resources;
         int ability = CastingAbility(w, cls, manifest);
         int mod = ability >= 0 ? CreatureRules.AbilityModifier(w, c, ability) : 0;
-        var schools = res.TwoDA("schools");
+        var schools = res.TwoDA("spellschools");
         var focus = CreatureRules.SpellFocusBySchool(w, c).Select(f => new
         {
-            school = schools.GetInt(f.School, "Name", -1) is var s && s >= 0 ? res.TlkString(unchecked((uint)s)) : "",
+            school = schools.GetInt(f.School, "StringRef", -1) is var s && s >= 0 ? res.TlkString(unchecked((uint)s)) : "",
             amount = f.Bonus,
         }).ToArray();
         return new
@@ -599,12 +635,13 @@ public static class SpellbookRequests
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested
                         bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
-                        // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate
+                        // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate; amount: {min, max, value} of the number entered (psi-amount), null for none
                         entries.Add(new
                         {
                             spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell),
+                            amount = AmountEntry(w, c, ci, cl.Class, spell),
                         });
                     }
                 }
@@ -664,11 +701,22 @@ public static class SpellbookRequests
                 : martialClass ? PrcManeuvers.InitiatorLevel(w, c, cl.Class)
                 : SpellSlots.ClassCasterLevel(w, c, cl.Class);
             List<LevelSource> levelSources;
+            int engineLevel = shownLevel;
+            List<string> conditional = [];
             if (martialClass)
             {
                 int own = CreatureRules.ClassLevel(c, cl.Class);
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
-                if (shownLevel != own) levelSources.Add(new LevelSource("initiator", "", shownLevel - own));
+                // 剑术进阶职业的等级全算，其余等级折半（ToB p39）；总数与 InitiatorLevel 一致
+                int martial = own;
+                foreach (int pc in PrcManeuvers.BladeMagicPrcClasses)
+                    if (CreatureRules.ClassLevel(c, pc) is > 0 and var pl)
+                    {
+                        levelSources.Add(new LevelSource("class", ProgressionRules.ClassName(w, pc), pl));
+                        martial += pl;
+                    }
+                int half = shownLevel - martial;
+                if (half != 0) levelSources.Add(new LevelSource("initiatorHalf", Math.Max(0, c.TotalLevel - martial).ToString(), half));
             }
             else if (manifest != null)
             {
@@ -676,7 +724,15 @@ public static class SpellbookRequests
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
                 if (shownLevel != own) levelSources.Add(new LevelSource("psionic", "", shownLevel - own));
             }
-            else levelSources = CasterLevelSources(w, c, cl.Class, shownLevel);
+            else
+            {
+                levelSources = CasterLevelSources(w, c, cl.Class, shownLevel);
+                // PRC 脚本额外加的、对所有法术都加的那部分：列出来并计入总数（只用于显示）
+                var prc = PrcCasterLevel.Always(w, c, cl.Class, shownLevel);
+                foreach (var b in prc) levelSources.Add(new LevelSource(b.Kind, b.Name, b.Amount));
+                shownLevel += prc.Sum(x => x.Amount);
+                conditional = PrcCasterLevel.Conditionals(w, c, cl.Class);
+            }
             var conversions = memorizes ? SpellSlots.Conversions(w, c, ci) : [];
             foreach (var x in conversions) used.Add(x.Spell);
             classes.Add(new
@@ -686,6 +742,8 @@ public static class SpellbookRequests
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
                 casterLevel = shownLevel,
+                engineCasterLevel = engineLevel,
+                casterLevelConditional = conditional,
                 casterLevelSources = levelSources.Select(x => new { kind = x.Kind, name = x.Name, amount = x.Amount }).ToArray(),
                 spellDc = SpellDc(w, c, cl.Class, manifest),
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),

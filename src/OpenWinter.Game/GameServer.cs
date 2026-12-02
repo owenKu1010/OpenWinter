@@ -455,6 +455,14 @@ public sealed partial class GameServer : IWorldOutput
         var channel = ctx.Int("ChatVolume") switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, 5 => ChatChannel.Party, 6 => ChatChannel.Tell, 4 => ChatChannel.Dm, _ => ChatChannel.Talk };
         // Players' tells carry no addressee in OpenWinter's chat protocol, so the chat script's GetTarget is OBJECT_INVALID.
         if (Nwnx.Plugins.ChatPlugin.Intercept(World, Nwnx.Plugins.ChatPlugin.Channel(ctx.Int("ChatVolume"), s.IsDM), text, pc)) return;
+        if (channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && !s.IsDM && Progression.ForkSpeech.Language(World, pc, chat.Language) is >= 0 and var language)
+        {
+            // Spoken aloud in a language (fork languages): each listener gets the words or foreign ones.
+            if (chat.Lie) Rules.ForkLies.Mark(World, pc);
+            SendSpoken(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, language);
+            Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
+            return;
+        }
         var msg = new ChatMessage { Speaker = pc.Id, Channel = channel, SpeakerName = pc.Name.Resolve(World.Resources.Talk), Text = text }.Write();
         // 接口 176: a possessed familiar speaking with its master; the others hear an animal.
         var split = channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && Rules.ForkFamiliarBond.MasterOnly(World, pc) is { } master
@@ -791,7 +799,7 @@ public sealed partial class GameServer : IWorldOutput
             module = Admin.ModuleName ?? World.Module.Name.Resolve(World.Resources.Talk),
             players = _sessions.Count(x => x.Creature != null && !x.IsDM),
             maxPlayers = _options.MaxPlayers,
-            // Levels allowed (nwserver's default 1 - 40, more with NWNX_MAXLEVEL_MAX; NWNX_Administration_SetMinLevel / SetMaxLevel).
+            // Levels allowed (no highest one unless NWNX_MAXLEVEL_MAX sets it; NWNX_Administration_SetMinLevel / SetMaxLevel).
             minLevel = Admin.MinLevel,
             maxLevel = Admin.MaxLevel,
             password = Admin.PlayerPassword.Length > 0,
@@ -1151,6 +1159,7 @@ public sealed partial class GameServer : IWorldOutput
         if (World.System<Skills.SkillSystem>().AlwaysPerceives(viewer, t)) return false;
         // Until the viewer's first perception update in this area there is nothing to show yet.
         if (viewer.Society.PerceptionArea != viewer.Area.Id) return true;
+        if (Players.ForkSeesWith.Perceives(World, viewer, t) is (true, _) or (_, true)) return false;   // shared eyes (OW_SEES_WITH)
         return !viewer.Society.Seen.Contains(t.Id) && !viewer.Society.Heard.Contains(t.Id);
     }
 
@@ -1298,6 +1307,8 @@ public sealed partial class GameServer : IWorldOutput
                     Motion = Rules.CreatureRules.Motion(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
+                if (Rules.ForkLight.Of(c) is { } glow)
+                    (msg.Appearance.GlowBright, msg.Appearance.GlowShadowy, msg.Appearance.GlowRgb) = (glow.Bright, glow.Shadowy, glow.Rgb);
                 msg.WalkSpeed = c.WalkRate;
                 msg.RunSpeed = c.RunRate;
                 msg.Portrait = Portraits.Display(World, c);
@@ -1486,6 +1497,12 @@ public sealed partial class GameServer : IWorldOutput
     {
         // TALKVOLUME_SILENT_TALK / SILENT_SHOUT reach listening creatures only, never a player's chat.
         if (volume is 3 or 4) { Society.SocietyService.OnSpeech(World, speaker, text, volume); return; }
+        if (Progression.ForkSpeech.Language(World, speaker) is >= 0 and var language)
+        {
+            SendSpoken(speaker, volume switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, _ => ChatChannel.Talk }, volume, text, language);
+            Society.SocietyService.OnSpeech(World, speaker, text, volume);
+            return;
+        }
         byte[] Line(string t) => new ChatMessage
         {
             Speaker = speaker.Id,
@@ -1509,11 +1526,33 @@ public sealed partial class GameServer : IWorldOutput
     /// </summary>
     void BroadcastHeard(GameObject speaker, int volume, byte[] message, bool dm = false, (Creature Master, Creature Speaker, byte[] Noise)? split = null)
     {
-        int channel = Nwnx.Plugins.ChatPlugin.Channel(volume == 1 ? 1 : 0, dm);
         foreach (var s in _sessions)
-            if (s.Area == speaker.Area && s.Area != null && s.Creature is { } listener
-                && (listener == speaker || Vector3.Distance(listener.Position, speaker.Position) <= Nwnx.Plugins.ChatPlugin.HearingDistance(World, s.PlayerCreature ?? listener, channel)))
-                s.Send(Heard(s, message, split));
+            if (Hears(s, speaker, volume, dm)) s.Send(Heard(s, message, split));
+    }
+
+    bool Hears(PlayerSession s, GameObject speaker, int volume, bool dm = false)
+    {
+        int channel = Nwnx.Plugins.ChatPlugin.Channel(volume == 1 ? 1 : 0, dm);
+        return s.Area == speaker.Area && s.Area != null && s.Creature is { } listener
+            && (listener == speaker || Vector3.Distance(listener.Position, speaker.Position) <= Nwnx.Plugins.ChatPlugin.HearingDistance(World, s.PlayerCreature ?? listener, channel));
+    }
+
+    /// <summary>
+    /// Words spoken in a language (fork languages): each player in earshot (everyone for a shout) gets them if its
+    /// character understands, else the foreign words of <see cref="Progression.ForkSpeech"/>; a DM always gets them.
+    /// One whose hunch tells it the speaker is lying gets a hint.
+    /// </summary>
+    void SendSpoken(GameObject speaker, ChatChannel channel, int volume, string text, int language)
+    {
+        string name = speaker.Name.Resolve(World.Resources.Talk);
+        foreach (var s in _sessions)
+        {
+            if (volume != 2 && !Hears(s, speaker, volume)) continue;
+            string said = s.IsDM || s.Creature is not { } listener ? Progression.ForkSpeech.Understood(World, text, language)
+                : Progression.ForkSpeech.For(World, speaker, listener, text, language);
+            if (!s.IsDM && s.Creature is { } who && speaker is Creature liar && Rules.ForkLies.Hunch(World, who, liar)) said += "　*他好像在隐瞒什么*";
+            s.Send(new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = name, Text = said }.Write());
+        }
     }
 
     /// <summary>接口 176: what a session hears of a familiar speaking with its master (its master, DMs and those who speak its kind: the words).</summary>
@@ -1549,7 +1588,7 @@ public sealed partial class GameServer : IWorldOutput
         string json = System.Text.Json.JsonSerializer.Serialize(data);
         var msg = new NotifyMessage { Kind = kind, Subject = subject?.Id ?? GameObject.InvalidId, Json = json }.Write();
         // Private player state (HUD/labels/targeting) remains deliverable during area transitions.
-        if (player != null && subject == player) { player.Player?.Send(msg); return; }
+        if (player != null && subject == player) { Players.FamiliarPossession.Told(player)?.Send(msg); return; }
         var area = subject as Area ?? subject?.Area;
         void Send(PlayerSession session, bool playerControl = false)
         {
@@ -1581,7 +1620,7 @@ public sealed partial class GameServer : IWorldOutput
         }
         if (player != null)
         {
-            if (player.Player is { } session)
+            if (Players.FamiliarPossession.Told(player) is { } session)
                 Send(session, playerControl: kind is "container-close" or "store-close" or "examine" or "dm-examine" or "item-identified");
             return;
         }

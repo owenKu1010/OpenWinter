@@ -1,6 +1,8 @@
+using System.Numerics;
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Progression;
@@ -106,5 +108,34 @@ public class ForkRaceGapsTests
         // An ordinary effect versus a race is untouched.
         Assert.True(EffectQueries.AppliesVersus(new Effect { VersusRace = 16, Tag = "ZH_RACE" }, earth));
         Assert.False(EffectQueries.AppliesVersus(fireTag, null));
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEffectVersusExtraplanarCreaturesCountsAgainstThoseAwayFromHome(bool classic)
+    {
+        // 接口 210: OW_VersusExtraplanarEffect is versus outsiders, tagged ZH_RACE:Extraplanar.
+        var w = Make(classic);
+        var area = new Area { ResRef = "abyss", Tag = "abyss", Width = 1, Height = 1 };
+        area.Walkmesh.Add(new(0, 0, 0), new(10, 0, 0), new(10, 10, 0), 4, true);
+        area.Walkmesh.Add(new(0, 0, 0), new(10, 10, 0), new(0, 10, 0), 4, true);
+        area.Locals.Strings[ForkPlaneRules.AreaVariable] = "abyss";
+        w.Areas.Add(area);
+        Creature Put(int race, string? home)
+        {
+            var c = new Creature { Race = (ushort)race, FitsSubtype = (self, tag) => ForkRaceGaps.Fits(w, self, tag) };
+            if (home != null) c.Locals.Strings[ForkPlaneRules.HomeVariable] = home;
+            w.Register(c);
+            w.AddToArea(c, area, new Vector3(5, 5, 0), 0, exact: true, enterEvent: false);
+            return c;
+        }
+        Creature demon = Put(20, "abyss"), visitor = Put(6, null), angel = Put(20, "celestia");
+        var e = new Effect { VersusRace = 20, Tag = ForkRaceGaps.ExtraplanarTag };
+        // Classic: outsiders, as PRC8; tabletop: whoever is away from home, whatever the race.
+        Assert.Equal(classic, EffectQueries.AppliesVersus(e, demon));
+        Assert.Equal(!classic, EffectQueries.AppliesVersus(e, visitor));
+        Assert.True(EffectQueries.AppliesVersus(e, angel));
+        Assert.False(EffectQueries.AppliesVersus(e, null));
     }
 }

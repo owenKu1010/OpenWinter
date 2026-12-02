@@ -22,6 +22,11 @@ public static class ModelBuilder
         /// <summary>For module shaders that read the vertex in its mesh's space: the mesh-space position and the rows
         /// of the mesh's rest transform into the model, per vertex (CUSTOM0 to CUSTOM3).</summary>
         public readonly List<float>[] MeshSpace = [new(), new(), new(), new()];
+        /// <summary>How far each vertex of a danglymesh may sway (metres); shorter than Vertices when the last meshes
+        /// added have none.</summary>
+        public readonly List<float> Sway = new();
+        public float SwayTightness, SwayPeriod;
+        public int SwayMeshes;
     }
 
     /// <summary>The material is a module shader that needs each vertex's mesh-space data.</summary>
@@ -177,6 +182,7 @@ public static class ModelBuilder
                 mi.Visible = role == TileFade.Fade;
                 result.Fades.Add((role, edge, mi));
             }
+            DanglySway.Attach(mi);
             root.AddChild(mi);
             made?.Meshes.Add((name, mesh, role, edge));
         }
@@ -244,6 +250,7 @@ public static class ModelBuilder
         if (batches.Count > 0)
         {
             var mi = new MeshInstance3D { Name = "Body", Mesh = Commit(batches, true), Skin = skin };
+            DanglySway.Attach(mi);
             skeleton.AddChild(mi);
             mi.Skeleton = new NodePath("..");
         }
@@ -409,6 +416,15 @@ public static class ModelBuilder
         }
         if (tangents) AddTangents(batch, mesh, baseIndex);
         foreach (var i in mesh.Indices) batch.Indices.Add(baseIndex + i);
+        if (mesh.IsDangly && mesh.DanglyDisplacement > 0 && mesh.DanglyConstraints.Length == mesh.Vertices.Length)
+        {
+            while (batch.Sway.Count < baseIndex) batch.Sway.Add(0f);
+            float reach = mesh.DanglyDisplacement * xf.Basis.Scale.X;
+            foreach (float c in mesh.DanglyConstraints) batch.Sway.Add(c / 255f * reach);
+            batch.SwayTightness += mesh.DanglyTightness;
+            batch.SwayPeriod += mesh.DanglyPeriod;
+            batch.SwayMeshes++;
+        }
     }
 
     static bool WantsTangents(Material material) => material is BaseMaterial3D { NormalEnabled: true };
@@ -479,6 +495,13 @@ public static class ModelBuilder
     static ArrayMesh Commit(Dictionary<Material, Batch> batches, bool skinned)
     {
         var mesh = new ArrayMesh();
+        // Danglymeshes: three shapes that move each vertex along one axis as far as it may go (DanglySway drives them).
+        int swaying = batches.Values.Sum(b => b.SwayMeshes);
+        if (swaying > 0)
+        {
+            foreach (var shape in DanglySway.Shapes) mesh.AddBlendShape(shape);
+            mesh.SetMeta(DanglySway.Meta, new Vector2(batches.Values.Sum(b => b.SwayTightness) / swaying, batches.Values.Sum(b => b.SwayPeriod) / swaying));
+        }
         foreach (var (material, b) in batches)
         {
             var arrays = new Godot.Collections.Array();
@@ -504,7 +527,24 @@ public static class ModelBuilder
                 format = (Mesh.ArrayFormat)((rgba << (int)Mesh.ArrayFormat.FormatCustom0Shift) | (rgba << (int)Mesh.ArrayFormat.FormatCustom1Shift)
                     | (rgba << (int)Mesh.ArrayFormat.FormatCustom2Shift) | (rgba << (int)Mesh.ArrayFormat.FormatCustom3Shift));
             }
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, format);
+            Godot.Collections.Array<Godot.Collections.Array>? shapes = null;
+            if (swaying > 0)
+            {
+                shapes = new();
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    // Relative shapes: what is stored is added to the vertex as it is, so only the movement goes in.
+                    var moved = new Vector3[b.Vertices.Count];
+                    for (int v = 0; v < b.Sway.Count && v < moved.Length; v++) moved[v][axis] += b.Sway[v];
+                    var shape = new Godot.Collections.Array();
+                    shape.Resize((int)Mesh.ArrayType.Max);
+                    shape[(int)Mesh.ArrayType.Vertex] = moved;
+                    shape[(int)Mesh.ArrayType.Normal] = new Vector3[b.Vertices.Count];
+                    if (arrays[(int)Mesh.ArrayType.Tangent].VariantType != Variant.Type.Nil) shape[(int)Mesh.ArrayType.Tangent] = new float[b.Vertices.Count * 4];
+                    shapes.Add(shape);
+                }
+            }
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, shapes, null, format);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }
         return mesh;
