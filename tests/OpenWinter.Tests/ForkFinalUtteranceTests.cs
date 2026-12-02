@@ -22,7 +22,8 @@ public class ForkFinalUtteranceTests
         public void Speak(GameObject speaker, string text, int volume) { }
         public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
         public void SendMessage(Creature pc, string text) => Messages.Add((pc.Id, text));
-        public void FloatingText(Creature over, string text, bool toFaction) { }
+        public readonly List<(uint Over, string Text, bool ToFaction)> Floats = new();
+        public void FloatingText(Creature over, string text, bool toFaction) => Floats.Add((over.Id, text, toFaction));
         public void Notify(string kind, GameObject? subject, object data, Creature? player = null) { }
         public int Heard(Creature c) => Messages.Count(m => m.To == c.Id && m.Text.EndsWith("murmurs in Illumian."));
     }
@@ -92,6 +93,36 @@ public class ForkFinalUtteranceTests
         HitPoints.Resurrect(w, dead);
         Step(w, 20);
         Assert.Equal(1, rec.Heard(near));
+    }
+
+    [DataFact]
+    public void ADeadPlayerHearsTheirOwnVoiceAndTheWordsShowOverTheBody()
+    {
+        var (w, rec, area) = Make(false);
+        var dead = Spawn(w, area, "Aesh", Elf, 10, level: 3, pc: true);
+        HitPoints.Die(w, dead, dead.Id);
+        Step(w, 1);
+        Assert.Equal(1, rec.Messages.Count(m => m.To == dead.Id && m.Text == "Your voice murmurs on in Illumian."));
+        Assert.Equal(0, rec.Heard(dead));
+        var shown = Assert.Single(rec.Floats);
+        Assert.Equal((dead.Id, true), (shown.Over, shown.ToFaction));
+        Assert.Contains(shown.Text, ForkFinalUtterance.Babble.Concat(ForkFinalUtterance.Omens));
+        Step(w, 30);
+        Assert.Equal(3, rec.Floats.Count);
+    }
+
+    [DataFact]
+    public void TheWordsAreBabbleOrAnOmenAndTheListenersHearThem()
+    {
+        Assert.Contains(ForkFinalUtterance.Words(0, 5), ForkFinalUtterance.Omens);
+        Assert.Contains(ForkFinalUtterance.Words(1, 5), ForkFinalUtterance.Babble);
+        var (w, rec, area) = Make(false);
+        var dead = Spawn(w, area, "Aesh", Elf, 10, level: 1);
+        var near = Spawn(w, area, "Near", 6, 15, pc: true);
+        HitPoints.Die(w, dead, near.Id);
+        Step(w, 1);
+        Assert.Equal(1, rec.Messages.Count(m => m.To == near.Id && ForkFinalUtterance.Babble.Concat(ForkFinalUtterance.Omens).Contains(m.Text)));
+        Assert.Empty(rec.Floats);
     }
 
     [DataFact]
