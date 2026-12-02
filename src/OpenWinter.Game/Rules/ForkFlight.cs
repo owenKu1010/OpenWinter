@@ -405,7 +405,7 @@ public sealed class ForkFlight : IWorldSystem
 
     /// <summary>Ground (or water it swims) to come down on.</summary>
     bool Footing(Creature c) => c.Area is { } a && (a.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null
-        || CreatureRules.CanSwim(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
+        || ForkWaterWalk.Crosses(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
 
     /// <summary>Sinks to the ground unhurt; with no footing below, to the nearest there is.</summary>
     void ComeDown(Creature c)

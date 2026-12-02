@@ -18,6 +18,12 @@ public sealed partial class Effect
     public bool VersusTraps;
     /// <summary>OW_VersusCreature (接口 261): the one creature the effect applies against, InvalidId for all.</summary>
     public uint VersusCreature = GameObject.InvalidId;
+    /// <summary>OW_EffectUnaware (接口 287): the creature whoever holds the effect can't perceive, InvalidId for none.</summary>
+    public uint UnawareOf = GameObject.InvalidId;
+    /// <summary>接口 302: the holder walks on deep water (<see cref="ForkWaterWalk"/>).</summary>
+    public bool WaterWalk;
+    /// <summary>接口 318: wind on ranged weapon attacks by or at the holder (<see cref="Combat.ForkRangedWind"/>).</summary>
+    public int RangedWind;
     /// <summary>The object the effect is applied to (InvalidId while it is only a value in a script).</summary>
     public uint Target = GameObject.InvalidId;
     /// <summary>Game time it was applied.</summary>
@@ -69,7 +75,7 @@ public sealed partial class Effect
             Objects = (uint[])Objects.Clone(), Vectors = (System.Numerics.Vector3[])Vectors.Clone(),
             IgnoreImmunity = IgnoreImmunity, ExpiresAt = ExpiresAt, UniqueId = UniqueId,
             LinkId = LinkId, VersusRace = VersusRace, VersusLawChaos = VersusLawChaos, VersusGoodEvil = VersusGoodEvil,
-            VersusTraps = VersusTraps, VersusCreature = VersusCreature, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
+            VersusTraps = VersusTraps, VersusCreature = VersusCreature, UnawareOf = UnawareOf, WaterWalk = WaterWalk, RangedWind = RangedWind, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
             CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess, SpellCast = SpellCast,
         };

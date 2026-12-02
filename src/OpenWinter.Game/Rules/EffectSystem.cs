@@ -422,6 +422,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         double now = _world.RuleTime;
+        ForkUnaware.Applied(_world, e, target);   // 接口 287: the one it hides is lost at once
         if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, e.DurationType == k.Temporary ? e.Duration : -1f, e.UniqueId));
         else if (e.Type == k.Beam)
@@ -491,6 +492,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkMetaconcert.Removed(_world, e, target);   // 接口 244: a member leaves its metaconcert with its share
         ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
         ForkSpellthief.AuraEnded(_world, target, e);
+        ForkWaterWalk.Removed(_world, e, target);   // 接口 302: back to shore when it can't swim
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);

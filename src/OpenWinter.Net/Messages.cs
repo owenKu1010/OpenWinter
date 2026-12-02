@@ -284,6 +284,8 @@ public enum ObjectFlags : uint
     Blinded = 524288,
     /// <summary>Player character dying (0 to -9 hit points): lies in the death pose until healed, raised or dead.</summary>
     Dying = 1048576,
+    /// <summary>Creature walking on deep water (接口 302): drawn on the surface, not down where swimmers are.</summary>
+    OnWater = 2097152,
 }
 
 public sealed class SpawnMessage
