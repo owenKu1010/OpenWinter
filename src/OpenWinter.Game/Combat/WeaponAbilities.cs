@@ -10,7 +10,8 @@ namespace OpenWinter.Game.Combat;
 /// cuts, 4 melee that bludgeons, 5 ranged), Align (1 not for evil owners, 2 not for good ones), Group (abilities of a group
 /// replace or exclude one another), Type/SubType/CostValue/Param (an item property, Type empty for none), Flag (what the
 /// engine does itself, <see cref="FlagSpeed"/> and the rest) and OnHit (a script run when a blow of the weapon hurts, like
-/// <see cref="CombatSystem.OnHitScriptLocal"/>).
+/// <see cref="CombatSystem.OnHitScriptLocal"/>). The Flag numbers are each class's own (the Kensai's are <see cref="KensaiRules.FlagSpeed"/>
+/// and the rest, whose burst and thundering rows also read Element/Die); the constants here are the Soulbow's.
 /// <para>Each class that uses the table has a column of its own (Kensai, Soulbow, ...): the number of the bit that stands
 /// for the ability in that class's mask, empty when the class can't choose it. What a character has chosen is kept as that
 /// mask, so rows may be added and moved without touching a save. The tables the classes had before the shared one

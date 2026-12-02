@@ -19,6 +19,7 @@ public sealed partial class CreatureCombatRules
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
+        if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
         int mult = (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0);
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
@@ -60,6 +61,7 @@ public sealed partial class CreatureCombatRules
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
+        KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
         // Penalties.
         int penalty = 0;
@@ -147,10 +149,16 @@ public sealed partial class CreatureCombatRules
     /// <summary>How many dice of what size a hit rolls for the weapon.</summary>
     public (int Count, int Die) WeaponDiceOf(AttackContext a, WeaponStats s)
     {
+        var (count, die) = OwnWeaponDiceOf(a, s);
+        return a.Attacker.SizeShift == 0 ? (count, die) : ForkSizeChange.Dice(count, die, a.Attacker.SizeShift);
+    }
+
+    (int Count, int Die) OwnWeaponDiceOf(AttackContext a, WeaponStats s)
+    {
         var c = a.Attacker;
         if (s.Unarmed)
         {
-            bool small = c.Size <= 2;
+            bool small = c.WieldSize <= 2;
             int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
             if (monk > 0)
             {
@@ -227,7 +235,7 @@ public sealed partial class CreatureCombatRules
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
-        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
+        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
         return str;
     }
 
@@ -254,7 +262,7 @@ public sealed partial class CreatureCombatRules
     bool UsesTwoHands(Creature c, WeaponStats s)
     {
         if (s.Unarmed || s.Creature) return false;
-        if (TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
+        if (TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
         if (s.Wield != WieldOneHandedItem) return false;
         var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         if (off == null) return true;
@@ -267,7 +275,7 @@ public sealed partial class CreatureCombatRules
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
-        if (a.Ranged || !c.IsPC) return 0;
+        if (a.Ranged || !c.HasPlayer) return 0;
         // DND3R：猛力攻击挡位 → 伤害 +N（双手 / 两用双手 +2N，轻型武器 +0）
         int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
         if (paStep > 0)
@@ -420,7 +428,7 @@ public sealed partial class CreatureCombatRules
     public int DamagePower(AttackContext a, WeaponStats s)
     {
         int e = Math.Max(Enhancement(a), EnchantArrow(a));
-        if (s.Unarmed)
+        if (s.Unarmed || KensaiRules.KiFocused(a))
         {
             var c = a.Attacker;
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3

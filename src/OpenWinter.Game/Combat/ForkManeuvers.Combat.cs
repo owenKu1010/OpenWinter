@@ -42,6 +42,7 @@ public sealed partial class CombatSystem
         const string BadTarget = "You can't do that to this target.";
         if (target == null || target == c || target.Area == null || target.Area != c.Area || target.IsDestroyed || HitPoints.IsDead(target)
             || Creature is not { } r) return BadTarget;
+        if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         var main = r.Weapons(c).Main;
         if (main != null && r.Stats(main).Ranged && kind is not (ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun or ForkManeuvers.Kind.ChargeBullRush)) return "You need a melee weapon for that.";
         if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null && !Friendly(c, target) ? "There is nobody to help here." : null;

@@ -144,7 +144,7 @@ public sealed partial class SkillSystem
     /// an NPC active (nwserver stealth_check_rates: idle 43% against 79% in detect mode).
     /// </summary>
     public static bool ActiveDetect(World world, Creature c) => c.DetectMode
-        || CreatureRules.HasFeat(world, c, SkillIds.FeatKeenSense, ignoreUses: true);
+        || CreatureRules.HasFeat(world, c, SkillIds.FeatKeenSense, ignoreUses: true) || ForkSenses.AutoSearch(world, c);
 
     /// <summary>
     /// Whether an observer checks as active (a d20 and its full Spot and Listen): in detect mode, with Keen Sense, or
@@ -283,16 +283,20 @@ public sealed partial class SkillSystem
     /// At night by the module clock: ruleset.2da SPOT_NO_LIGHT_MODIFIER off for an observer with neither a light
     /// (VFX_DUR_LIGHT_*) nor darkvision on it, HIDING_LIGHT_MODIFIER on for a hider carrying a light
     /// (nwserver stealth_check_night). A fork change: the Darkvision and Low-light Vision feats count as seeing too
-    /// (the measurement didn't cover observers with those feats).
+    /// (the measurement didn't cover observers with those feats). Also a fork addition: a creature's own light (<see cref="Rules.ForkLight"/>).
     /// </summary>
     public int NightModifier(Creature observer, Creature hider)
     {
         if (!_world.Clock.IsNight) return 0;
         int m = 0;
-        if (!HasVfx(observer, FirstLightVfx, LastLightVfx) && !HasVfx(observer, DarkvisionVfx, DarkvisionVfx)
-            && !Rules.CreatureRules.SeesInTheDark(_world, observer, System.Numerics.Vector3.Distance(observer.Position, hider.Position)))
+        float apart = System.Numerics.Vector3.Distance(observer.Position, hider.Position);
+        // a light the observer gives off itself counts for a hider within its edge (times low-light vision)
+        bool ownLight = Rules.ForkLight.Feet(observer) is > 0 and var feet
+            && apart <= feet * Rules.CreatureRules.LowLightScale(_world, observer) * Rules.CreatureRules.FeetToMeters;
+        if (!HasVfx(observer, FirstLightVfx, LastLightVfx) && !HasVfx(observer, DarkvisionVfx, DarkvisionVfx) && !ownLight
+            && !Rules.CreatureRules.SeesInTheDark(_world, observer, apart))
             m -= Ruleset.Int(_world, "SPOT_NO_LIGHT_MODIFIER", 5);
-        if (HasVfx(hider, FirstLightVfx, LastLightVfx)) m += Ruleset.Int(_world, "HIDING_LIGHT_MODIFIER", 10);
+        if (HasVfx(hider, FirstLightVfx, LastLightVfx) || Rules.ForkLight.Feet(hider) > 0) m += Ruleset.Int(_world, "HIDING_LIGHT_MODIFIER", 10);
         return m;
     }
 
@@ -326,7 +330,7 @@ public sealed partial class SkillSystem
             foreach (var o in area.Objects)
             {
                 if (o is not Creature c || c.IsDestroyed) continue;
-                if (c.IsPC) (pcs ??= new()).Add(c);
+                if (c.IsControlled) (pcs ??= new()).Add(c);
                 if (c.StealthMode) (stealthy ??= new()).Add(c);
             }
             if (pcs == null || stealthy == null) continue;

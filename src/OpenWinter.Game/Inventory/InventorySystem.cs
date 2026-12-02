@@ -401,6 +401,7 @@ public sealed partial class InventorySystem : IWorldSystem
             {
                 c.Equipment.Remove(EquipSlot.Bit(slot));
                 PropertyEffects(c, item, slot, applied: false);
+                if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
                 if (slot == 4) RemoveDefaultAmmo(c);
                 EquipmentChanged(c, item, -1);
                 FireUnequip(c, item, slot);
@@ -709,8 +710,9 @@ public sealed partial class InventorySystem : IWorldSystem
             : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Rules.FitsWielder(item.BaseItem, c.Size) // too big or too small to wield
-              && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
+              && Rules.FitsWielder(item.BaseItem, c.WieldSize) // too big or too small to wield
+              && !Combat.ForkSunder.Ruined(item) // broken to pieces, kept for repair (request 161)
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -727,6 +729,7 @@ public sealed partial class InventorySystem : IWorldSystem
         item.Possessor = c.Id;
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
             _world.RunEvent(_world.Module, "Mod_OnPlrEqItm",
@@ -738,7 +741,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public bool CanWield(Creature c, Item item) =>
         !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-        && Rules.FitsWielder(item.BaseItem, c.Size);
+        && Rules.FitsWielder(item.BaseItem, c.WieldSize) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
 
     int ArmorProficiency(Item item)
     {
@@ -782,6 +785,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));
         PropertyEffects(c, item, slot, applied: false);
+        if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         if (slot == 4) RemoveDefaultAmmo(c);
         c.Inventory.Add(item);
         item.Possessor = c.Id;

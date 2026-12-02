@@ -353,6 +353,12 @@ public sealed class UseItemAction : ItemAction
             ev?.After();
             return _setTrap.Step(world, owner, dt);
         }
+        if (owner is Creature handless && !Game.Rules.ForkNoHands.MayUse(world, handless, item))
+        {
+            ev?.After();
+            world.Output?.SendMessage(handless, "You have no hands to use that.");
+            return ActionStatus.Failed;
+        }
         int spell = prop.Type == ItemRules.PropCastSpell ? world.Resources.TwoDA("iprp_spells").GetInt(prop.SubType, "SpellIndex", -1) : -1;
         if (spell < 0)
         {

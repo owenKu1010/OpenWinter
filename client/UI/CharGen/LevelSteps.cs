@@ -371,15 +371,21 @@ public sealed class LevelSteps
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
         var pick = plan.Spells.FirstOrDefault(p => p.Needed);
-        if (pick == null) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
+        if (pick == null && !plan.CanSwapSpells) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
+        pick ??= new LevelPlanView.SpellPickView();
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = plan.ManeuverSlots + plan.StanceSlots > 0
             ? UiLanguage.F("{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
+            : pick.AdvancedLearning
+            ? UiLanguage.F("Advanced Learning: add a spell of level {0} from the wider list to the spells you know.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : pick.AnyLevel > 0
             ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
-        box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+        if (needed > 0)
+            box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+        // 自发施法换法术（术士等）：忘掉一个已知法术，换成同环的另一个
+        if (plan.CanSwapSpells) box.AddChild(SpellSwapRow(plan, ch));
         // 换招式：三个武术职业在第 4 级及之后的偶数等级可以用一个普通招式换掉一个已知招式
         if (plan.CanSwapManeuvers)
         {
@@ -492,6 +498,48 @@ public sealed class LevelSteps
             Changed?.Invoke();
         }
         return box;
+    }
+
+    /// <summary>换法术：左边选要忘掉的已知法术，右边选同环的新法术（选了左边才列右边）。</summary>
+    Control SpellSwapRow(LevelPlanView plan, OpenWinter.Game.Progression.LevelChoice ch)
+    {
+        var col = Ui.VBox(4);
+        var row = Ui.HBox(8);
+        row.AddChild(Ui.Text(UiLanguage.T("Exchange a known spell:"), Ui.TextStyle.Small));
+        var forgetables = plan.SwappableSpells.Where(k => plan.SwapChoices.ContainsKey(k.Level))
+            .OrderBy(k => k.Level).ThenBy(k => Model.SpellName(k.Spell)).ToList();
+        var forget = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapForget" };
+        forget.AddItem(UiLanguage.T("(no exchange)"));
+        foreach (var k in forgetables) forget.AddItem(SwapLabel(k.Level, k.Spell));
+        int fi = forgetables.FindIndex(k => k.Spell == ch.SpellSwapForget);
+        forget.Selected = fi + 1;
+        var learn = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapLearn" };
+        learn.AddItem(UiLanguage.T("(choose the new spell)"));
+        var learnables = fi >= 0 ? plan.SwapChoices[forgetables[fi].Level].OrderBy(Model.SpellName).ToList() : new List<int>();
+        foreach (var sp in learnables) learn.AddItem(Model.SpellName(sp));
+        learn.Selected = learnables.IndexOf(ch.SpellSwapLearn) + 1;
+        learn.Disabled = fi < 0;
+        forget.ItemSelected += i =>
+        {
+            ch.SpellSwapForget = i <= 0 ? -1 : forgetables[(int)i - 1].Spell;
+            ch.SpellSwapLearn = -1;
+            Changed?.Invoke();
+        };
+        learn.ItemSelected += i =>
+        {
+            ch.SpellSwapLearn = i <= 0 ? -1 : learnables[(int)i - 1];
+            Changed?.Invoke();
+        };
+        forget.ItemSelected += _ => { if (ch.SpellSwapForget >= 0) Describe?.Invoke("spell", ch.SpellSwapForget); };
+        learn.ItemSelected += _ => { if (ch.SpellSwapLearn >= 0) Describe?.Invoke("spell", ch.SpellSwapLearn); };
+        row.AddChild(forget);
+        row.AddChild(Ui.Text("→", Ui.TextStyle.Small));
+        row.AddChild(learn);
+        col.AddChild(row);
+        foreach (var err in plan.ErrorsFor("spell-swap")) col.AddChild(Ui.Text(err, Ui.TextStyle.Small));
+        return col;
+
+        string SwapLabel(int level, int spell) => (level == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", level)) + "  " + Model.SpellName(spell);
     }
 
     // ------------------------------------------------------------------ class options

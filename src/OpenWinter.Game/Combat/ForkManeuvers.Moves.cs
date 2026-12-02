@@ -33,6 +33,7 @@ public sealed partial class CombatSystem
     public string? ChargeHindrance(Creature c, Creature t)
     {
         if (ForkFatigue.BlocksCharge(_world, c)) return "You are too tired to charge.";
+        if (NetWeapon.Hampers(_world, c)) return "You can't charge while caught in a net.";
         if (CreatureRules.IsHelpless(c) || Movement.MaxSpeed(_world, c, out _, rooted: false) <= 0) return "You can't move.";
         float run = RunUp(c, t);
         if (run < 10 * Foot) return "You are too close to charge.";
@@ -46,7 +47,7 @@ public sealed partial class CombatSystem
     bool ClearWay(Creature c, Creature t)
     {
         var ground = CreatureRules.GroundFor(_world, c);
-        float step = CreatureRules.LedgeStep(c, Movement.MaxStep);
+        float step = CreatureRules.LedgeStep(_world, c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
         int through = c.Locals.Ints.GetValueOrDefault(ForkProne.ChargeThroughLocal);
         if ((through & 1) == 0 && ForkTerrain.Crosses(_world, c, t.Position)) return false;
@@ -99,26 +100,23 @@ public sealed partial class CombatSystem
         int bonus = Math.Max(0, c.Locals.Ints.GetValueOrDefault(PounceDamageLocal));
         c.Locals.Ints.Remove(PounceRoundLocal);
         c.Locals.Ints.Remove(PounceDamageLocal);
-        if (!pounce)
-        {
-            var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
-            a.Modifier += 2;
-            a.ExtraDamage = bonus;
-            Resolve(a, 1f);
-            return 1;
-        }
         int number = 0;
-        foreach (var p in Rules.PlanRound(c))
+        bool firstMissed = false;
+        foreach (var p in pounce ? Rules.PlanRound(c) : new List<PlannedAttack> { new() { Weapon = r.Weapons(c).Main } })
         {
             if (c.IsDead || target.IsDead || HitPoints.IsDead(target)) break;
-            if (p.OpportunityTarget != GameObject.InvalidId || p.Weapon != null && r.Stats(p.Weapon).Ranged) continue;
+            if (pounce && (p.OpportunityTarget != GameObject.InvalidId || p.Weapon != null && r.Stats(p.Weapon).Ranged)) continue;
             var a = Rules.Context(c, target, p.Weapon, p.OffHand, Dice);
             a.Penalty = p.Penalty;
-            a.Modifier += 2;
+            a.Modifier += 2 - ForkPsiClassRules.SidestepBonus(_world, a);
             a.ExtraDamage = bonus;
-            a.AttackNumber = ++number;
-            Resolve(a, 1f);
+            if (pounce) a.AttackNumber = number + 1;
+            bool hit = Resolve(a, 1f).Hit;
+            if (++number == 1) firstMissed = !hit;
         }
+        // A charge that misses one who sidesteps it lays the charger open.
+        if (firstMissed && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
+            && Threatens(target, c)) AttackOfOpportunity(target, c);
         return number;
     }
 

@@ -45,6 +45,9 @@ public static partial class ProgressionRules
     }
     public static int HitDie(World w, int cls) => Math.Max(1, Classes(w).GetInt(cls, "HitDie", 8));
 
+    /// <summary>The same for one level of the class: 0 for a monster class level that gives no Hit Die.</summary>
+    public static int HitDie(World w, int cls, int classLevel) => Rules.ForkMonsterClass.EmptyLevel(w, cls, classLevel) ? 0 : HitDie(w, cls);
+
     /// <summary>
     /// classes.2da AlignRestrict (0x01 neutral, 0x02 lawful, 0x04 chaotic, 0x08 good, 0x10 evil),
     /// AlignRstrctType (0x1 law/chaos axis, 0x2 good/evil axis) and InvertRestrict (the flags list
@@ -85,6 +88,7 @@ public static partial class ProgressionRules
         int max = Classes(w).GetInt(cls, "MaxLevel");
         // A class open to the original's highest character level has no limit of its own.
         if (max is > 0 and < CreatureRules.StandardMaxLevel && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
+        if (Rules.ForkMonsterClass.Refusal(w, c, cls) is { } refusal) errors.Add(new("class", refusal));
         if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
         if (total > 0 || !IsPrestige(w, cls))
             foreach (var e in PrerequisiteErrors(w, c, cls, checkVariables)) errors.Add(e);
@@ -145,6 +149,22 @@ public static partial class ProgressionRules
                     // Hunter of the Dead: drained by an undead once; NPCs aren't asked
                     if (c.IsPC && !Combat.HunterOfTheDeadRules.Scarred(w, c)) errors.Add(new("prereq", NeedsScar));
                     break;
+                case "BLADEDUEL":
+                    if (c.IsPC && !Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Duel)) errors.Add(new("prereq", NeedsDuel));
+                    break;
+                case "ILLITHIDSLAIN":
+                    if (c.IsPC && !Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Illithid)) errors.Add(new("prereq", NeedsIllithid));
+                    break;
+                case "UNDERGROUND":
+                    if (c.IsPC && !Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Ordeal)) errors.Add(new("prereq", NeedsOrdeal));
+                    break;
+                // psionics of the fork's own, which the classic rules don't have
+                case "PSIPOINT":
+                    if (Combat.ForkClassRules.Pnp(w) && ForkPsionics.MaxPoints(w, c) < 1) errors.Add(new("prereq", NeedsPsiPoint));
+                    break;
+                case "PSILEVEL":
+                    if (Combat.ForkClassRules.Pnp(w) && !c.Classes.Any(k => ForkPsionics.MaxPowerLevel(w, c, k.Class) >= i1)) errors.Add(new("prereq", NeedsPowers(i1)));
+                    break;
                 case "LANGPICK":
                     if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
                         errors.Add(new("prereq", NeedsLanguages(w, i1, i2)));
@@ -171,6 +191,17 @@ public static partial class ProgressionRules
                 case "SAVE":
                     if (i1 is >= 1 and <= 3 && CreatureRules.PrerequisiteSave(w, c, i1) < i2)
                         errors.Add(new("prereq", NeedsSave(i1, i2)));
+                    break;
+                // fork additions: ALIGNMENT (ReqParam1 the alignments allowed, "LG;NG" or bits LG LN LE NG N NE CG CN CE),
+                // DR (ReqParam1 the amount, ReqParam2 the power it must hold against: 0 "/magic"), ABILITY (ReqParam1 0-5, ReqParam2 the base score).
+                case "ALIGNMENT":
+                    if ((AlignmentCells(p1) & (1 << AlignmentCell(c))) == 0) errors.Add(new("prereq", NeedsAlignment(AlignmentCells(p1))));
+                    break;
+                case "DR":
+                    if (ForkFeatGifts.Reduction(w, c, Math.Max(0, i2)) < i1) errors.Add(new("prereq", NeedsReduction(i1, i2)));
+                    break;
+                case "ABILITY":
+                    if (i1 is >= 0 and <= 5 && CreatureRules.AbilityScore(w, c, i1, baseOnly: true) < i2) errors.Add(new("prereq", NeedsAbility(i1, i2)));
                     break;
                     // ALIGN: met (prog_prereq); any other type: ignored.
             }
@@ -270,7 +301,7 @@ public static partial class ProgressionRules
 
     /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
     public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
-        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, c.Race, skill);
+        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill);
 
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
     public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
@@ -292,10 +323,10 @@ public static partial class ProgressionRules
     public static int SkillPointsGained(World w, Creature after, int cls)
     {
         var races = Races(w);
-        int ability = NwRules.AbilityFromLabel(races.Get(after.Race, "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
+        int ability = NwRules.AbilityFromLabel(races.Get(Rules.ForkRaceOverlay.TraitRace(after), "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
         if (ability < 0) ability = NwRules.AbilityInt;
         int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true));
-        int pts = Math.Max(1, Classes(w).GetInt(cls, "SkillPointBase") + mod) + races.GetInt(after.Race, "ExtraSkillPointsPerLevel");
+        int pts = Math.Max(1, Classes(w).GetInt(cls, "SkillPointBase") + mod) + races.GetInt(Rules.ForkRaceOverlay.TraitRace(after), "ExtraSkillPointsPerLevel");
         if (after.TotalLevel == 1) pts *= races.GetInt(after.Race, "FirstLevelSkillPointsMultiplier", 4);
         return Math.Max(0, pts);
     }
@@ -359,17 +390,23 @@ public static partial class ProgressionRules
             if (granted == newClassLevel && (lists & 0b1000) != 0 && FeatExists(w, f)) list.Add(f);
         if (firstCharacterLevel)
         {
-            var rt = Sub(w, Races(w).Get(race, "FeatsTable"));
-            var own = new List<int>();
-            for (int r = 0; r < rt.RowCount; r++)
-                if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0) own.Add(f);
-            Rules.ForkRacePnp.AdjustRaceFeats(w, race, own);
-            list.AddRange(own.Where(f => FeatExists(w, f)));
+            list.AddRange(RaceFeats(w, race));
         }
         var domains = w.Resources.TwoDA("domains");
         foreach (var d in new[] { domain1, domain2 })
             if (d >= 0 && domains.GetInt(d, "GrantedFeat", -1) is int f and >= 0 && FeatExists(w, f)) list.Add(f);
         return list.Distinct().OrderBy(f => f).ToList();
+    }
+
+    /// <summary>The feats a race gives a new character (its FeatsTable, as fork_race_pnp.2da changes it).</summary>
+    public static List<int> RaceFeats(World w, int race)
+    {
+        var rt = Sub(w, Races(w).Get(race, "FeatsTable"));
+        var own = new List<int>();
+        for (int r = 0; r < rt.RowCount; r++)
+            if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0) own.Add(f);
+        Rules.ForkRacePnp.AdjustRaceFeats(w, race, own);
+        return own.Where(f => FeatExists(w, f)).ToList();
     }
 
     /// <summary>
@@ -438,6 +475,10 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
         if (t.Get(feat, "MinFortSave").Length > 0 && CreatureRules.BaseSave(w, after, 1) < t.GetInt(feat, "MinFortSave")) Fail($"requires a base Fortitude save of {t.GetInt(feat, "MinFortSave")}.");
         if (t.GetInt(feat, "PreReqEpic") == 1 && after.TotalLevel < 21) Fail("requires an epic level.");
+        // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
+        if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
+            && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
+            Fail($"requires the creature type {types.Replace(";", " or ")}.");
         return errors;
     }
 
