@@ -1,3 +1,4 @@
+using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
@@ -9,16 +10,23 @@ namespace OpenWinter.Game.Rules;
 /// <item>local string OW_PLANE_PORTAL = a plane: takes the user, and the players of its party within 15 m, there, as
 /// greater plane shift does: onto the entry whose tag is the local string OW_PLANE_PORTAL_TO when set, else the plane's
 /// first entry. A portal that wants a key (local string OW_PLANE_PORTAL_KEY = an item's tag; a portal key may be any
-/// object, p.150) opens only for one who carries it. Anchors and the planes' bonds hold as for any plane travel.</item>
+/// object, p.150) opens only for one who carries it. Anchors and the planes' bonds hold as for any plane travel.
+/// With the local string OW_PLANE_PORTAL_AREA = an area blueprint, the portal leads into that area, made from the
+/// blueprint the first time when the module has none of it (as CreateArea does; it is then on the portal's plane unless
+/// its own OW_PLANE says otherwise): onto the OW_PLANE_PORTAL_TO waypoint there, else its first waypoint. So a place such
+/// as Sigil can be reached only by its portals, not by plane shift (its waypoints need not be plane entries).</item>
 /// <item>local string OW_PLANE_STORE = a store's tag: opens that store (the nearest of the tag, in the same area first)
 /// to a player, as a merchant does.</item>
 /// </list>
 /// Either way the placeable's OnUsed runs after, as for any placeable.
+/// A store with the local string OW_PLANE_STOCK (blueprints with ";" between) is given one of each, in unlimited number,
+/// once (store int OW_PLANE_STOCKED): the planar merchants' wares, such as the planes' special materials. Under any rules.
 /// </summary>
 public static class ForkPlanePortals
 {
-    public const string PortalLocal = "OW_PLANE_PORTAL", ToLocal = "OW_PLANE_PORTAL_TO", KeyLocal = "OW_PLANE_PORTAL_KEY";
-    public const string StoreLocal = "OW_PLANE_STORE";
+    public const string PortalLocal = "OW_PLANE_PORTAL", ToLocal = "OW_PLANE_PORTAL_TO", KeyLocal = "OW_PLANE_PORTAL_KEY",
+        AreaLocal = "OW_PLANE_PORTAL_AREA";
+    public const string StoreLocal = "OW_PLANE_STORE", StockLocal = "OW_PLANE_STOCK", StockedLocal = "OW_PLANE_STOCKED";
     /// <summary>How near a party's players must be to go through with the one who uses the portal (metres).</summary>
     public const float Reach = 15f;
 
@@ -36,8 +44,24 @@ public static class ForkPlanePortals
             Tell(w, by, "The portal does not open: it wants its key.");
             return true;
         }
-        GameObject? entry = p.Locals.Strings.GetValueOrDefault(ToLocal) is { Length: > 0 } to
-            ? w.ByTag(to).FirstOrDefault(o => o.Area != null && !o.IsDestroyed) : null;
+        string to = p.Locals.Strings.GetValueOrDefault(ToLocal) ?? "";
+        GameObject? entry;
+        if (p.Locals.Strings.GetValueOrDefault(AreaLocal) is { Length: > 0 } blueprint)
+        {
+            if (Place(w, blueprint, plane) is not { } area)
+            {
+                Tell(w, by, "The portal leads nowhere.");
+                return true;
+            }
+            var marks = area.Objects.OfType<Waypoint>().Where(o => !o.IsDestroyed).ToList();
+            entry = marks.FirstOrDefault(o => to.Length > 0 && o.Tag.Equals(to, StringComparison.OrdinalIgnoreCase)) ?? marks.FirstOrDefault();
+            if (entry == null)
+            {
+                Tell(w, by, "The portal leads nowhere.");
+                return true;
+            }
+        }
+        else entry = to.Length > 0 ? w.ByTag(to).FirstOrDefault(o => o.Area != null && !o.IsDestroyed) : null;
         var result = ForkPlanes.Travel(w, by, plane, entry, PlaneTravelFlags.Precise | PlaneTravelFlags.WithPlayers, Reach);
         switch (result)
         {
@@ -46,6 +70,31 @@ public static class ForkPlanePortals
             case PlaneTravelResult.NoSuchPlace: Tell(w, by, "The portal leads nowhere."); break;
         }
         return true;
+    }
+
+    /// <summary>The module's area made from the blueprint, made now if there is none; null when the blueprint isn't there.</summary>
+    public static Area? Place(World w, string blueprint, string plane)
+    {
+        if (w.Areas.FirstOrDefault(a => !a.IsDestroyed && (a.ResRef.Equals(blueprint, StringComparison.OrdinalIgnoreCase)
+                || (a.SourceResRef ?? "").Equals(blueprint, StringComparison.OrdinalIgnoreCase))) is { } there) return there;
+        if (WorldObjects.AreaInstancing.Create(w, blueprint, blueprint.ToUpperInvariant(), "") is not { } made) return null;
+        if (made.Locals.Strings.GetValueOrDefault(ForkPlanes.PlaneLocal) is not { Length: > 0 })
+        {
+            made.Locals.Strings[ForkPlanes.PlaneLocal] = plane;
+            made.Locals.Touch(ForkPlanes.PlaneLocal);
+        }
+        return made;
+    }
+
+    /// <summary>Puts a store's OW_PLANE_STOCK wares in it, once.</summary>
+    public static void Stock(World w, Store s)
+    {
+        if (s.Area == null || s.Locals.Ints.GetValueOrDefault(StockedLocal) != 0
+            || s.Locals.Strings.GetValueOrDefault(StockLocal) is not { Length: > 0 } list) return;
+        s.Locals.Ints[StockedLocal] = 1;
+        s.Locals.Touch(StockedLocal);
+        foreach (var resref in list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (w.Inventory.CreateOn(resref, s, 1, "") is { } item) item.Infinite = true;
     }
 
     static Store? Store(World w, Placeable p, string tag)
