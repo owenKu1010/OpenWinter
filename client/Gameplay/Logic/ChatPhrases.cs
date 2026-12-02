@@ -37,6 +37,7 @@ public static class ChatPhrases
     // 模组脚本拼的「This <物件名> is locked and I cannot open it!」：物件名是中文（例如「门」），整句查表查不到，
     // 只能按模板翻。
     static readonly Regex LockedLine = new(@"^This (.+?) is locked(?: and I cannot open it)?[.!]?$", RegexOptions.IgnoreCase);
+    const string SaveWord = "Save (saving throw)";
     /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
     static readonly string[] CheckLabelWords =
     {
@@ -212,6 +213,8 @@ public static class ChatPhrases
         for (int i = 0; i < words.Length; i++)
         {
             if (Array.IndexOf(CheckLabelWords, words[i]) < 0) continue;
+            // "Save" on its own is the save-game button in the table: in a check label it is a saving throw.
+            if (words[i] == "Save") { if (t(SaveWord) is var save && save != SaveWord) words[i] = save; continue; }
             words[i] = t(words[i]);
         }
         return string.Join(' ', words).Replace(" ", "");   // 中文之间不用空格

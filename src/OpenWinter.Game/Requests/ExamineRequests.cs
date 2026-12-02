@@ -114,8 +114,16 @@ public static class Examine
         };
     }
 
-    /// <summary>The creature is the viewer's associate, or an associate of one (a companion's summon), up a few masters.</summary>
-    public static bool OwnAssociate(World w, Creature viewer, Creature c)
+    /// <summary>
+    /// The creature is the viewer's associate, or an associate of one (a companion's summon), up a few masters. While the
+    /// viewer is a companion under party control, the player's own character and its other associates count too.
+    /// </summary>
+    public static bool OwnAssociate(World w, Creature viewer, Creature c) =>
+        Under(w, viewer, c)
+        // 队伍操控中，检视者是被操控的同伴：主角和主角的其他下属也是玩家自己的。
+        || c != viewer && Players.ForkPartyControl.ControllerOf(viewer) is { } owner && (c == owner || Under(w, owner, c));
+
+    static bool Under(World w, Creature viewer, Creature c)
     {
         var at = c;
         for (int i = 0; i < 4; i++)

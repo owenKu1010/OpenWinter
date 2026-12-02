@@ -21,7 +21,7 @@ public partial class ClassicPartyBar : Control
     ClassicScrollBar _scroll = null!;
     int _first;
     string _layout = "";
-    HBoxContainer _effects = null!;
+    HFlowContainer _effects = null!;
 
     HudState State => Ctx.State;
     void SelectOrTarget(uint id)
@@ -66,8 +66,8 @@ public partial class ClassicPartyBar : Control
         pvp.Disabled = Ctx.Input.SinglePlayer;
         pvp.DisabledUvShift = new Vector2(0, 0.5625f);
 
-        _effects = new HBoxContainer { Position = new Vector2(-480, 3), Size = new Vector2(476, 40), Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
-        _effects.AddThemeConstantOverride("separation", 3);
+        _effects = new HFlowContainer { Position = new Vector2(-480, 3), Size = new Vector2(476, 40), Alignment = FlowContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
+        PlayerFx.WrapSpacing(_effects, 3);
         _effects.SetMeta("classic_effects", true);
         AddChild(_effects);
         var fx = Ctx.Main.GetChildren().OfType<PlayerFx>().FirstOrDefault();
