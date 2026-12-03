@@ -4319,7 +4319,7 @@ Mark your sanctum here	把这里标定为圣所
 Cooperative Spell	合作施法
 Works by itself beside a caster who has it and casts the same spell	身旁有同样拥有此专长并施放同一法术的施法者时自动生效
 Class abilities	职业能力
-Your classes have nothing to show here.	你的职业在这里没有可显示的内容。
+Your classes have nothing to show here yet. A class panel appears as soon as you take a class that has one.	你的职业暂时没有可显示的内容。选了有面板的职业，面板就会出现在这里。
 {0} s	{0} 秒
 Class abilities: what your classes have to show and switch	职业能力：查看与开关各职业的状态
 War Chanter	战之歌者
@@ -5233,3 +5233,21 @@ You begin a long casting: {0} seconds. Doing anything else loses the spell.	开�
 # 选角画面规则提示窗
 The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
 The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。
+Bowman	弓手
+Blood Archer	血弓手
+Alaghar	阿拉格
+Vigilant	守夜人
+Prestige class abilities	进阶职业能力
+Archer's Focus	射手专注
+Hold your breath and focus	屏住呼吸专注
+Focused: more Dexterity and extra attacks each round	专注中：敏捷提高，每轮多攻击
+Coat a weapon with poisonous blood	把毒血涂在武器上
+Clangeddin's Strike	克朗吉丁之击
+Strike with Clangeddin's Strike	使出克朗吉丁之击
+Clangeddin's Might	克朗吉丁之力
+Call on Clangeddin's Might	呼唤克朗吉丁之力
+Might: one more attack each round	力量加持中：每轮多攻击一次
+Rockburst	碎岩爆
+Burst rocks	炸开碎石
+Sprint	疾跑
+Sprinting: hasted	疾跑中：加速
