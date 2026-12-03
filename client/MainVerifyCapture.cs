@@ -177,6 +177,16 @@ public partial class Main
         Character.Toggle();
         await Wait(1.5);
         await Shot(dir, "14_sheet");
+        if (_args.ContainsKey("verify-template"))
+        {
+            Character.ShowTab(1);
+            await Wait(1.0);
+            await Shot(dir, "14b_sheet_feats");
+            Character.ShowTab(2);
+            await Wait(1.0);
+            await Shot(dir, "14c_sheet_details");
+            Character.ShowTab(0);
+        }
         if (xp > 0)
         {
             _session.Send(new ChatSendMessage { Text = $"/xp {xp}" }.Write());
