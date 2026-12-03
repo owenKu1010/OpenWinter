@@ -161,11 +161,15 @@ public partial class ClassPanelWindow : UiTheme.Window
         foreach (var child in _list.GetChildren()) { _list.RemoveChild(child); child.QueueFree(); }
         if (_groups.Length == 0 && _extra.Length == 0)
         {
-            _list.AddChild(Wrapped(UiLanguage.T("Your classes have nothing to show here."), Palette.TextMuted));
+            _list.AddChild(Wrapped(UiLanguage.T("Your classes have nothing to show here yet. A class panel appears as soon as you take a class that has one."), Palette.TextMuted));
             return;
         }
+        bool first = true;
         foreach (var g in Groups)
         {
+            // Rows of one class sit close; a class from the next starts after a clear gap (spacing groups, not boxes).
+            if (!first) _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, Palette.Space1), MouseFilter = MouseFilterEnum.Ignore });
+            first = false;
             _list.AddChild(Ui.Section(UiLanguage.T(g.Title)));
             foreach (var row in g.Rows) _list.AddChild(Draw(row));
         }
