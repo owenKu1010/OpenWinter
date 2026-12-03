@@ -1080,7 +1080,14 @@ public partial class RadialMenu : Control
             // Fork: party control. The player's own character while she drives a companion: back to it. Another companion
             // of hers seen from the one she drives (not commandable from there, so the plain ring): take it over. Her own
             // associate's full ring holds the entry in its NW ring instead (AssociateActions).
-            if (Fact("controlOwner")) PutFree(list, ControlBackEntry());
+            if (Fact("controlOwner"))
+            {
+                PutFree(list, ControlBackEntry());
+                PutFree(list, StandInEntry(Fact("standInStay") ? "Have my character follow" : "Leave my character here",
+                    "command", new { stay = !Fact("standInStay") }));
+                PutFree(list, StandInEntry(Fact("standInAttack") ? "My character: hold fire" : "My character: fight back",
+                    "attack", new { attack = !Fact("standInAttack") }));
+            }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
@@ -1270,6 +1277,12 @@ public partial class RadialMenu : Control
         Act = () => Session.Request("party-control-release"),
     }, "ife_unpossess");
 
+    /// <summary>Fork: what the character left behind does while its player drives a companion.</summary>
+    RadialEntry StandInEntry(string label, string glyph, object wish) => new()
+    {
+        Label = label, Glyph = glyph, Act = () => Session.Request("party-control-standin", wish),
+    };
+
     /// <summary>Puts an entry in the first empty place of a ring, or after its entries when it has none.</summary>
     static void PutFree(List<RadialEntry> ring, RadialEntry entry)
     {
@@ -1458,14 +1471,17 @@ public partial class RadialMenu : Control
         spells.GroupBy(s => (s.Spell, s.Meta)).Select(g =>
         {
             var s = g.First();
-            var slot = new BarSlot { Kind = "spell", Id = s.Spell, Class = s.Class, Meta = s.Meta };
+            var slot = BarSlot.ForSpell(s);
             int types = Casting.Info.GetValueOrDefault(s.Spell)?.TargetType ?? AbilityUser.TargetSelf;
             var e = SlotEntry(slot, t == null ? null : Given(types, t));
             if (t == null && _inventoryItem is { } owned)
             {
                 uint targetId = owned.Id;
-                e.Act = () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
+                e.Act = s.PsiFeat > 0
+                    ? () => Session.Request("use-feat", new { feat = s.PsiFeat, sub = s.PsiSub, target = targetId })
+                    : () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
             }
+            if (s.PsiFeat > 0) return e;
             int ready = g.Sum(x => x.Ready), total = g.Sum(x => x.Total);
             e.Look = e.Look! with { Uses = ready };
             e.Detail = UiLanguage.F("{0} of {1} ready", ready, total);

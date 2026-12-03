@@ -144,10 +144,10 @@ public sealed class SpellCasting
     }
 
     /// <summary>
-    /// Casts a stolen spell (the spellthief's): the cast-stolen-spell feat with the held spell's sub, aimed as the spell itself
-    /// is (its TargetType), so a ray picks a creature and a fireball the ground.
+    /// Casts a spell that a feat casts (a stolen spell, a PRC8 psionic power): the feat with the spell's sub, aimed as the
+    /// spell itself is (its TargetType), so a ray picks a creature and a fireball the ground.
     /// </summary>
-    public void CastStolen(int feat, int sub, int spell)
+    public void CastByFeat(int feat, int sub, int spell)
     {
         if (feat < 0) return;
         bool pnp = Settings.Current.Interface.TurnRules == 1;

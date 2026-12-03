@@ -16,7 +16,7 @@ public partial class PlayerFrame : PanelContainer
     public Action? OpenCharacter, OpenLevelUp;
     public Func<uint, bool>? TargetPortrait;
     /// <summary>Effect icons go here (PlayerFx fills it).</summary>
-    public HBoxContainer Effects = null!;
+    public HFlowContainer Effects = null!;
 
     TextureRect _portrait = null!;
     Label _name = null!, _level = null!;
@@ -101,8 +101,12 @@ public partial class PlayerFrame : PanelContainer
         _badge.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && State.CanLevelUp) OpenLevelUp?.Invoke(); };
         root.AddChild(_badge);
 
-        Effects = Ui.HBox(4);
+        // 效果图标放在框下面，一行放不下就换行；框跟着长高，下面的队友框让位
+        Effects = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(366, 0) };
+        PlayerFx.WrapSpacing(Effects, 4);
         Effects.Position = new Vector2(10, topPad + 132);
+        Effects.Size = new Vector2(366, 26);
+        Effects.MinimumSizeChanged += () => holder.CustomMinimumSize = new Vector2(384 * k, (176 + Math.Max(0, Effects.GetCombinedMinimumSize().Y - 26)) * k);
         root.AddChild(Effects);
 
         State.Changed += Refresh;

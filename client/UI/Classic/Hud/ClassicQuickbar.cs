@@ -1,4 +1,5 @@
 using Godot;
+using OpenWinter.Client.UI.Kit;
 
 namespace OpenWinter.Client.UI.Classic;
 
@@ -15,6 +16,7 @@ public partial class ClassicQuickbar : Control
     public ClassicContext Ctx = null!;
     public ActionBar Bar => Ctx.ActionBar;
     GuiModelView _frame = null!;
+    ClassicClassPanelButton _classes = null!;
     readonly ClassicQuickSlot[] _slots = new ClassicQuickSlot[ActionBar.Slots];
     /// <summary>Set by a slot that took a drop from another slot (the source must not clear itself).</summary>
     internal bool DropHandled;
@@ -34,6 +36,9 @@ public partial class ClassicQuickbar : Control
             AddChild(slot);
             _slots[i] = slot;
         }
+        _classes = new ClassicClassPanelButton { Bar = this, Name = "ClassPanel", Visible = false };
+        _classes.Model = assets.Model("qb_but67end") ?? assets.Model("qb_but66");
+        AddChild(_classes);
         Bar.User.Used += OnUsed;
         TreeExiting += () => Bar.User.Used -= OnUsed;
     }
@@ -61,12 +66,80 @@ public partial class ClassicQuickbar : Control
             var at = model?.Node($"Slot{i + 1:00}") ?? new Vector2(i * 67, 0);
             _slots[i].PlaceOrigin(origin + at);
         }
+        _classes.PlaceOrigin(origin + new Vector2(width + 6, 0));
     }
 
     public override void _Process(double delta)
     {
         // The bank changes with Shift / Ctrl and the slots' uses with the server: redraw each frame (twelve quads).
         foreach (var s in _slots) s.QueueRedraw();
+        // The class panel's button: only for a character whose classes have something on it.
+        _classes.Visible = Bar.ClassPanel is { Groups.Count: > 0 };
+        _classes.QueueRedraw();
+    }
+}
+
+/// <summary>
+/// The class panel's button, a slot of its own just right of the quickbar (OpenWinter's: the original has no class panel).
+/// Shown only when the character's classes have a panel; a click opens or closes it, as the key does.
+/// </summary>
+public partial class ClassicClassPanelButton : Control, IClassicHover
+{
+    public ClassicQuickbar Bar = null!;
+    GuiModel? _model;
+    bool _hover, _pressed;
+
+    public GuiModel? Model
+    {
+        get => _model;
+        set
+        {
+            _model = value;
+            var b = _model?.Bounds ?? new Rect2(0, -33, 67, 33);
+            Size = CustomMinimumSize = b.Size;
+        }
+    }
+
+    Vector2 Origin => _model == null ? new Vector2(0, Size.Y) : -_model.Bounds.Position;
+    public void PlaceOrigin(Vector2 point) => Position = point - Origin;
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        MouseEntered += () => _hover = true;
+        MouseExited += () => { _hover = false; _pressed = false; };
+    }
+
+    public override void _Draw()
+    {
+        if (_model == null) return;
+        var assets = Bar.Ctx.Assets;
+        bool open = Bar.Bar.ClassPanel is { Visible: true };
+        var pose = _model.PoseOf(_pressed ? "down" : open ? "qbMode" : _hover ? "hilite" : "up");
+        GuiDraw.Model(this, assets, pose, Origin, Colors.White);
+        var font = assets.Font(ClassicChatStyle.FontName);
+        string text = UiLanguage.T("Class");
+        var centre = (pose.Node("icon") ?? new Vector2(34, -17)) + Origin;
+        font.Draw(this, (centre - new Vector2(font.Measure(text), font.Height) / 2).Floor(), text, _hover ? GuiDraw.Hilite : Colors.White);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb) return;
+        if (mb.Pressed) _pressed = true;
+        else
+        {
+            if (_pressed && new Rect2(Vector2.Zero, Size).HasPoint(mb.Position)) Bar.Bar.ClassPanel?.Toggle();
+            _pressed = false;
+        }
+        AcceptEvent();
+    }
+
+    public string[]? HoverLines()
+    {
+        string key = Preferences.InputBindings.KeyText(Preferences.ActionCatalog.ClassPanel);
+        return [key.Length > 0 ? $"{UiLanguage.T("Class abilities")} ({key})" : UiLanguage.T("Class abilities"),
+            UiLanguage.T("Drag its buttons onto the quickbar")];
     }
 }
 

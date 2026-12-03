@@ -125,7 +125,7 @@ static class CreatureStatFunctions
         return null;
     }
 
-    [NwFunc("GetSpellResistance")] static object? SR(Call c) => Cr(c, 0) is { } cr ? CreatureRules.SpellResistance(c.World, cr) : 0;
+    [NwFunc("GetSpellResistance")] static object? SR(Call c) => Cr(c, 0) is { } cr ? CreatureRules.SpellResistance(c.World, cr, ForkDescriptorResistance.Running(c.World, c.Self, c.Event)) : 0;
     [NwFunc("GetArcaneSpellFailure")] static object? ASF(Call c) => Cr(c, 0) is { } cr ? CreatureRules.ArcaneSpellFailure(c.World, cr) : 0;
 
     [NwFunc("GetTurnResistanceHD")]

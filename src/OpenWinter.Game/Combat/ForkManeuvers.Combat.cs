@@ -44,10 +44,17 @@ public sealed partial class CombatSystem
             || Creature is not { } r) return BadTarget;
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
         var main = r.Weapons(c).Main;
+        if (kind is ForkManeuvers.Kind.ShieldCharge or ForkManeuvers.Kind.ShieldSlam)
+        {
+            if (BashingShield(c) == null) return "You need a light or heavy shield for that.";
+            if (_world.RefusesPvp(c, target)) return BadTarget;
+            return kind == ForkManeuvers.Kind.ShieldCharge ? ChargeHindrance(c, target) : null;
+        }
         if (main != null && r.Stats(main).Ranged && kind is not (ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun or ForkManeuvers.Kind.ChargeBullRush)) return "You need a melee weapon for that.";
         if (kind == ForkManeuvers.Kind.AidAnother) return AidOpponent(c, target) == null && !Friendly(c, target) ? "There is nobody to help here." : null;
         if (_world.RefusesPvp(c, target)) return BadTarget;
         if (kind == ForkManeuvers.Kind.Feint) return FeintPenalty(target) == null ? "The target can't be feinted." : null;
+        if (kind == ForkManeuvers.Kind.AwesomeBlow) return AwesomeBlowRefusal(c, target);
         if (kind is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun)
             return target.Size > ManeuverSize(c, kind == ForkManeuvers.Kind.Overrun ? ForkBodyMods.Overrun : ForkBodyMods.BullRush) + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
         if (kind is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush)
@@ -172,7 +179,7 @@ public sealed partial class CombatSystem
     /// <summary>+2 for each helper, for the next attack only (one already swung but not landed has had it).</summary>
     public int AidBonus(Creature friend, GameObject foe, bool attack)
     {
-        if (_aids.Count == 0 || !ForkManeuvers.On(_world)) return 0;
+        if (_aids.Count == 0 || !ForkManeuvers.On(_world, ForkManeuvers.Kind.AidAnother)) return 0;
         GameObject attacker = attack ? friend : foe, target = attack ? foe : friend;
         double swung = TryState(attacker) is { LastAttack: { Pending: true, Landed: false } last } s && last.Context.Target == target
             ? s.LastSwingAt : double.NegativeInfinity;
@@ -194,7 +201,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool AidSkill(Creature c, Creature friend)
     {
-        if (c == friend || !Friendly(c, friend) || !ForkManeuvers.On(_world)) return false;
+        if (c == friend || !Friendly(c, friend) || !ForkManeuvers.On(_world, ForkManeuvers.Kind.AidAnother)) return false;
         _skillAids.RemoveAll(a => a.Helper == c.Id || _world.Time - a.Since >= SkillAidSeconds);
         _skillAids.Add((c.Id, friend.Id, _world.Time));
         TellBoth(c, friend, "Aid another: ready to help with the next skill check.");
@@ -207,7 +214,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public int SkillAidBonus(Creature c, int skill)
     {
-        if (_skillAids.Count == 0 || !ForkManeuvers.On(_world)) return 0;
+        if (_skillAids.Count == 0 || !ForkManeuvers.On(_world, ForkManeuvers.Kind.AidAnother)) return 0;
         int bonus = 0;
         foreach (var aid in _skillAids.Where(a => a.Friend == c.Id).ToList())
         {

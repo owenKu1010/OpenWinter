@@ -39,6 +39,8 @@ public static class ChargenRequests
                 case "chargen-create": Create(server, s, data, Reply); break;
                 case "chargen-associate": Reply("chargen-associate", AssociateSheet(w, data)); break;
                 case "chargen-class-prereqs": Reply("chargen-class-prereqs", ClassRequirements(w, data)); break;
+                // The class planner from the creation screen: no character yet, so only plans for a new character.
+                case "classplan": Reply("classplan-result", ClassPlanRequests.Answer(w, null, data)); break;
             }
         }
         catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or FormatException or IndexOutOfRangeException or ArgumentException)
@@ -127,7 +129,7 @@ public static class ChargenRequests
     public static object AssociateSheet(World w, JsonElement data)
     {
         string requested = Str(data, "table");
-        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" ? requested : "hen_familiar";
+        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" or Rules.ForkCompanionTables.Table ? requested : "hen_familiar";
         int id = Int(data, "id"), level = Math.Clamp(Int(data, "level"), 1, Rules.CreatureRules.MaxLevel);
         var t = w.Resources.TwoDA(table);
         string baseRef = id >= 0 && id < t.RowCount ? t.Get(id, "BASERESREF").ToLowerInvariant() : "";

@@ -11,11 +11,14 @@ namespace OpenWinter.Game.WorldObjects;
 /// its facing. The engine gives it a box of its own in the walkmesh, whatever its model: nobody walks, flies or climbs
 /// through it, and it blocks sight. It has its own hit points (a script makes one placeable per 10-foot square, each
 /// with its own), can be attacked and broken like any placeable that isn't static, and goes away when its time runs
-/// out. The shape and the time left are its local string <see cref="Local"/>, so a save keeps it. Both rule sets.
+/// out. A wall may block only one of the two (接口 291, XPH energy wall: opaque, but creatures pass through it). The
+/// shape, the time left and what it lets through are its local string <see cref="Local"/>, so a save keeps it. Both
+/// rule sets.
 /// </summary>
 public sealed class ForkWall : IWorldSystem
 {
-    /// <summary>Placeable local string: "length height thickness seconds-left" (metres; seconds 0 = until destroyed).</summary>
+    /// <summary>Placeable local string: "length height thickness seconds-left [open]" (metres; seconds 0 = until destroyed;
+    /// open 1 = walked through, 2 = seen through, 3 = both).</summary>
     public const string Local = "OW_WALL";
     /// <summary>Area local int: 1 once a wall was made there (where to look for walls after a load).</summary>
     public const string AreaLocal = "OW_WALL_AREA";
@@ -29,7 +32,14 @@ public sealed class ForkWall : IWorldSystem
 
     public ForkWall(World world) => _world = world;
 
-    public readonly record struct Shape(float Length, float Height, float Thickness, float Left);
+    public readonly record struct Shape(float Length, float Height, float Thickness, float Left, int Open = 0)
+    {
+        public bool BlocksMovement => (Open & Passable) == 0;
+        public bool BlocksSight => (Open & Transparent) == 0;
+    }
+
+    /// <summary>The bits of <see cref="Shape.Open"/>.</summary>
+    public const int Passable = 1, Transparent = 2;
 
     public static Shape? Of(Placeable p)
     {
@@ -37,12 +47,13 @@ public sealed class ForkWall : IWorldSystem
         var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 3) return null;
         float F(int i) => i < parts.Length && float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : 0;
-        var s = new Shape(F(0), F(1), F(2), F(3));
+        var s = new Shape(F(0), F(1), F(2), F(3), (int)F(4));
         return s.Length > 0 && s.Height > 0 ? s : null;
     }
 
     static void Save(Placeable p, Shape s) =>
-        p.Locals.Strings[Local] = string.Join(' ', new[] { s.Length, s.Height, s.Thickness, s.Left }.Select(v => v.ToString("0.###", CultureInfo.InvariantCulture)));
+        p.Locals.Strings[Local] = string.Join(' ', (s.Open == 0 ? new[] { s.Length, s.Height, s.Thickness, s.Left } : new[] { s.Length, s.Height, s.Thickness, s.Left, s.Open })
+            .Select(v => v.ToString("0.###", CultureInfo.InvariantCulture)));
 
     /// <summary>
     /// Turns <paramref name="p"/> into a wall: the sizes in metres, <paramref name="hp"/> its hit points (0 keeps its own),
@@ -56,6 +67,16 @@ public sealed class ForkWall : IWorldSystem
         if (hp > 0) p.HitPoints = p.CurrentHitPoints = hp;
         if (p.Area != null) p.Area.Locals.Ints[AreaLocal] = 1;
         _walls.Add(p.Id);
+        _world.MarkChanged(p);
+        WalkmeshBuilder.Refresh(_world, p);
+        return true;
+    }
+
+    /// <summary>Which of walking and sight a wall stops (接口 291). False when the placeable isn't a wall.</summary>
+    public bool Blocking(Placeable p, bool movement, bool sight)
+    {
+        if (Of(p) is not { } s) return false;
+        Save(p, s with { Open = (movement ? 0 : Passable) | (sight ? 0 : Transparent) });
         _world.MarkChanged(p);
         WalkmeshBuilder.Refresh(_world, p);
         return true;
@@ -86,11 +107,12 @@ public sealed class ForkWall : IWorldSystem
             wm.Add(C(a0, b0, 0), C(a1, b1, 0), C(a1, b1, s.Height), Obscuring, false, owner);
             wm.Add(C(a0, b0, 0), C(a1, b1, s.Height), C(a0, b0, s.Height), Obscuring, false, owner);
         }
+        wm.SetOwnerEnabled(owner, s.BlocksMovement);    // one walked through stays out of every ground query
         return true;
     }
 
-    /// <summary>Whether a walkmesh owner is a standing wall (its faces block sight).</summary>
-    public static bool BlocksSight(World w, uint owner) => w.Get(owner) is Placeable { IsDestroyed: false } p && p.Locals.Strings.ContainsKey(Local);
+    /// <summary>Whether a walkmesh owner is a standing wall that stops sight.</summary>
+    public static bool BlocksSight(World w, uint owner) => w.Get(owner) is Placeable { IsDestroyed: false } p && Of(p) is { BlocksSight: true };
 
     public void Step(float dt)
     {
@@ -120,6 +142,15 @@ public sealed class ForkWall : IWorldSystem
             }
             Save(p, s with { Left = left });
         }
+    }
+
+    /// <summary>WallBlocks (push the wall, stops movement 0/1, stops sight 0/1; pops 1, 0 not a wall yet, -1 not a placeable).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "WallBlocks")]
+    static void BlocksCall(Nwnx.NwnxCall n)
+    {
+        bool sight = n.PopInt() != 0, movement = n.PopInt() != 0;
+        var p = n.PopObject<Placeable>();
+        n.Push(p == null ? -1 : n.World.System<ForkWall>().Blocking(p, movement, sight) ? 1 : 0);
     }
 
     /// <summary>MakeWall (push the placeable, length, height, thickness (metres), hit points, seconds; pops 1, 0 bad sizes, -1 not a placeable).</summary>

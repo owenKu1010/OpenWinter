@@ -105,6 +105,20 @@ public class SoulknifeEnhancementTests
         Assert.Equal(KeenBit | Vicious, SoulknifeRules.Chosen(w, pc));
         pc.Classes[0].Level = 18;
         Assert.Equal(4, SoulknifeRules.Budget(w, pc));
+        pc.Classes[0].Level = 21;
+        Assert.Equal(4, SoulknifeRules.Budget(w, pc));
+        pc.Classes[0].Level = 22;                                            // epic: +1 at 22nd and each four levels after
+        Assert.Equal(5, SoulknifeRules.Budget(w, pc));
+        pc.Classes[0].Level = 30;
+        Assert.Equal(7, SoulknifeRules.Budget(w, pc));
+    }
+
+    [Fact]
+    public void TheEnhancementAndTheBudgetFollowTheBookPastTwentieth()
+    {
+        int[] levels = [1, 3, 4, 8, 19, 20, 21, 24, 25, 29, 30, 40];
+        Assert.Equal([0, 0, 1, 2, 4, 5, 5, 5, 6, 6, 7, 9], levels.Select(SoulknifeRules.BonusAt));
+        Assert.Equal([0, 0, 0, 1, 4, 4, 4, 5, 5, 6, 7, 9], levels.Select(SoulknifeRules.BudgetAt));
     }
 
     [DataFact]

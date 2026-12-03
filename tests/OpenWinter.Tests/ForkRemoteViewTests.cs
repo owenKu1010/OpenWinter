@@ -97,6 +97,34 @@ public class ForkRemoteViewTests
     }
 
     [DataFact]
+    public void OnePowerThroughTheViewpoint()                                                // 接口 313
+    {
+        var (w, area, pc) = Make();
+        var session = pc.Player!;
+        var view = ForkRemoteView.Of(w);
+        Assert.False(view.AllowManifest(pc));                                    // no view
+        foreach (bool makes in new[] { true, false })
+        {
+            var sensor = view.Start(pc, null, pc.Location, 0)!;
+            Assert.Null(ForkPsionics.FindPowerOf(w, sensor, Psion, Shield));
+            Assert.True(view.AllowManifest(pc, makes ? -100 : 100, 2));
+            var power = ForkPsionics.FindPowerOf(w, sensor, Psion, Shield)!;      // any power the body knows, at twice the points
+            Assert.Equal(2, power.Points);
+            Assert.Equal(1, ForkPsionics.FindPowerOf(w, pc, Psion, Shield)!.Points);
+            Assert.Equal(makes, ForkRemoteView.Manifests(w, sensor, power));
+            Assert.Null(ForkPsionics.FindPowerOf(w, sensor, Psion, MageArmor));   // one only
+            Assert.Same(sensor, view.SensorOf(pc));                               // the view lasts until the script has run
+            w.Step(0.5f);
+            Assert.Null(view.SensorOf(pc));
+            Assert.Same(pc, session.Creature);
+            Assert.False(sensor.IsDestroyed || sensor.Destroying);                // it lingers for what the script delays
+            Assert.Same(pc, ForkRemoteView.BodyOf(sensor));
+            for (int i = 0; i <= ForkRemoteView.LingerSeconds; i++) w.Step(1f);
+            Assert.True(sensor.IsDestroyed || sensor.Destroying);
+        }
+    }
+
+    [DataFact]
     public void ASensorOnACreatureKeepsToItAndEndsWhenItIsGone()
     {
         var (w, area, pc) = Make();

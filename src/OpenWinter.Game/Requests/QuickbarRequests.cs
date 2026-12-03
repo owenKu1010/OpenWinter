@@ -53,7 +53,10 @@ public static class QuickbarRequests
         bool localCache = r.Player.Player?.FamiliarMaster == null;
         // The native possessed familiar starts with an empty bar, not generated player defaults.
         // Its edits belong to that creature and must never migrate a named player's disk cache.
-        if (!localCache) slots ??= new QuickbarSlot?[BicQuickbar.Slots];
+        // Fork: a companion driven under party control that was never given a bar gets the generated first one.
+        bool fill = Players.FamiliarPossession.Driven(r.Player) && !saved && (slots == null || slots.All(s => s == null));
+        if (fill) slots = null;
+        else if (!localCache) slots ??= new QuickbarSlot?[BicQuickbar.Slots];
         bool authoritative = saved || !localCache;
         r.World.Output?.Notify("quickbar", r.Player, new { present = slots != null, slots, authoritative, localCache }, r.Player);
     }
@@ -121,7 +124,8 @@ public static class QuickbarRequests
         && (s.Paired ? s.Kind == "item" && s.Prop == -1 : s.SecondaryItem == 0)
         && s.ItemPowerKey is { Length: <= 64 } && s.ItemKey is { Length: <= 64 } && s.ItemIcons is { Length: <= 16 } && s.ItemIcons.All(i => i is { Length: <= 64 })
         && s.Id is >= 0 and <= ushort.MaxValue && s.Class is >= -1 and <= 255 && s.Meta is >= 0 and <= 255
-        && s.Sub is >= 0 and <= ushort.MaxValue && s.Prop is >= -1 and < 255 && s.Kind switch
+        // A feat's choice can be a large number (a stolen spell is kept as 0x38000000 + spell, a class panel's switches).
+        && s.Sub >= 0 && (s.Kind == "feat" || s.Sub <= ushort.MaxValue) && s.Prop is >= -1 and < 255 && s.Kind switch
         {
             "spell" or "item" or "feat" or "skill" => true,
             // A text macro: its label (Name) and the line it sends (Text), as the original's QBObjectType 18.

@@ -31,7 +31,7 @@ public static class PackageBuilder
     /// </summary>
     public static LevelChoice Complete(World w, Creature c, LevelChoice partial, bool player = true, bool fillSkills = true, bool fillFeats = true, bool fillSpells = true)
     {
-        var ch = Clone(partial);
+        var ch = partial.Copy();
         int cls = ch.Class;
         var packages = w.Resources.TwoDA("packages");
         int pkg = Fits(w, ch.Package, cls) ? ch.Package
@@ -107,10 +107,12 @@ public static class PackageBuilder
                 plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
                 var open = plan.Errors.Where(e => e.Code == "feats-unspent").ToList();
                 if (open.Count == 0) break;
+                // A group of picks of its own (fork_pick) is filled from its list.
+                var group2 = plan.PickGroups.FirstOrDefault(g => g.Used < g.Slots && g.Choices.Any(f => !ch.Feats.Contains(f)));
                 bool bonusOpen = open.Any(e => e.Message.Contains("bonus"));
-                var choices = bonusOpen ? plan.BonusFeatChoices : plan.GeneralFeatChoices;
+                var choices = group2?.Choices ?? (bonusOpen ? plan.BonusFeatChoices : plan.GeneralFeatChoices);
                 int pick = -1;
-                if (prc)
+                if (prc && group2 == null)
                 {
                     var owned = c.Feats.Concat(ch.Feats).ToHashSet();
                     var weighed = choices.Select(f => (Feat: f, Weight: PrcRecommend.Weigh(cls, plan.NewClassLevel, f, owned, casterLevel, auras, dexterity, spellLevel, markers))).ToList();
@@ -172,7 +174,7 @@ public static class PackageBuilder
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
             if (plan.PickFamiliar) ch.Familiar = FamiliarTables.Valid(w, FamiliarTables.Rule(w, c), assoc)
                 ? assoc : FamiliarTables.Default(w, FamiliarTables.Rule(w, c));
-            if (plan.PickCompanion) ch.Companion = assoc;
+            if (plan.PickCompanion) ch.Companion = Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc : Rules.ForkCompanionTables.Default(w);
         }
         return ch;
     }
@@ -208,15 +210,6 @@ public static class PackageBuilder
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, column, -1) is int v and >= 0) yield return v;
     }
-
-    static LevelChoice Clone(LevelChoice p) => new()
-    {
-        Class = p.Class, Ability = p.Ability, Skills = new(p.Skills), Feats = new(p.Feats),
-        Spells = p.Spells.ToDictionary(k => k.Key, k => new List<int>(k.Value)),
-        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Barred = new(p.Barred), NoBarred = p.NoBarred, AnyDomains = p.AnyDomains,
-        Familiar = p.Familiar, Companion = p.Companion,
-        FamiliarName = p.FamiliarName, CompanionName = p.CompanionName, Package = p.Package,
-    };
 
     /// <summary>
     /// LevelUpHenchman: one more level for an NPC, chosen from its package (nPackage, else its

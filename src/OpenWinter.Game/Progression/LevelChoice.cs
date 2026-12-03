@@ -55,6 +55,23 @@ public sealed class LevelChoice
 
     public int SkillRanks(int skill) => Skills.GetValueOrDefault(skill);
 
+    /// <summary>
+    /// Every pick, with collections of its own. Recommend completes such a copy, so a pick that isn't carried over would
+    /// be planned as if the player hadn't made it (request 269: the raised casting class).
+    /// </summary>
+    public LevelChoice Copy()
+    {
+        var c = (LevelChoice)MemberwiseClone();
+        c.Skills = new(Skills);
+        c.Feats = new(Feats);
+        c.Spells = Spells.ToDictionary(k => k.Key, k => new List<int>(k.Value));
+        c.Barred = new(Barred);
+        c.Languages = new(Languages);
+        c.ExtraSpells = ExtraSpells.Select(l => new List<int>(l)).ToList();
+        c.ExtraSlots = new(ExtraSlots);
+        return c;
+    }
+
     public static LevelChoice FromJson(JsonElement e)
     {
         var c = new LevelChoice();

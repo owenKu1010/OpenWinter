@@ -14,6 +14,8 @@ public sealed class SpellPick
     public readonly Dictionary<int, int> PerLevel = new();
     /// <summary>Spells to pick from any level up to <see cref="MaxLevel"/> (a wizard's later levels).</summary>
     public int AnyLevel;
+    /// <summary>Of those, how many Expanded Knowledge gives: these may come from another list, below the highest power level.</summary>
+    public int Expanded;
     /// <summary>The class that learns the picks, when it isn't the one levelling (a prestige class raising a manifester); -1 for the levelling class.</summary>
     public int LearnInto = -1;
     public int MaxLevel = -1;
@@ -58,6 +60,8 @@ public sealed class ExtraSlotPick
 public sealed class LevelPlan
 {
     public int Class = -1, NewCharacterLevel, NewClassLevel;
+    /// <summary>When a companion is picked: the master's companion level after this level, nothing taken off (request 280).</summary>
+    public int CompanionLevel;
     public int HitDie;
     public bool AbilityIncrease;
     public int SkillPointsCarried, SkillPointsGained, SkillPointsSpent;
@@ -99,6 +103,8 @@ public sealed class LevelPlan
     /// <summary>Feats this level's slots could take if their prerequisites were met, with why not (the feat list's "show locked" switch).</summary>
     public readonly List<(int Feat, bool Bonus, string Why)> LockedFeatChoices = new();
     public readonly List<int> BonusFeatChoices = new();
+    /// <summary>The class's other groups of feat picks (fork_pick), those without a pick at this level included.</summary>
+    public readonly List<PickGroup> PickGroups = new();
     public readonly List<SpellPick> Spells = new();
     /// <summary>Extra spells known chosen from a filtered list (fork_spellpick), in <see cref="LevelChoice.ExtraSpells"/>'s order.</summary>
     public readonly List<ExtraSpellPick> ExtraSpellPicks = new();
@@ -232,8 +238,11 @@ public static partial class ProgressionRules
         string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
-        if (plan.PickCompanion && ch.Companion >= 0 && (ch.Companion >= w.Resources.TwoDA("hen_companion").RowCount || w.Resources.TwoDA("hen_companion").Get(ch.Companion, "BASERESREF").Length == 0))
+        if (plan.PickCompanion) plan.CompanionLevel = Rules.CreatureRules.MasterLevel(w, s, NwRules.AssociateCompanion);
+        if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Valid(w, ch.Companion))
             plan.Errors.Add(new("companion", "That animal companion is not available."));
+        else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel))
+            plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         return plan;
     }
 
@@ -313,9 +322,13 @@ public static partial class ProgressionRules
         plan.BonusFeatSlots = ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level);
         plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
         plan.BonusFeatSlots += plan.OwedBonusFeats;
+        plan.PickGroups.AddRange(ForkPickGroups.For(w, s, cls, cc.Level));
+        var reserved = ForkPickGroups.Reserved(plan.PickGroups);
+        int groupSlots = plan.PickGroups.Sum(g => g.Slots);
 
         var feats = FeatTable(w);
         var have = new HashSet<int>(s.Feats);
+        have.UnionWith(SkinFeats(w, before));   // the copy wears no skin, so read it off the character
         // Spell-level requirements look at the character before a later level (prog_feats: a fighter's first wizard
         // level takes no Combat Casting), at a new character as it will be (a first-level wizard can: menu capture c27).
         var spellsFrom = before.TotalLevel > 0 ? before : null;
@@ -335,13 +348,14 @@ public static partial class ProgressionRules
         bool groupChosen = chosen.Any(group.Contains);
 
         // Options (prerequisites may be met by feats picked in the same level).
-        if (plan.GeneralFeatSlots + plan.BonusFeatSlots > 0)
+        if (plan.GeneralFeatSlots + plan.BonusFeatSlots + groupSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || !Rules.ForkSystems.Offers(w, "feat", f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
-                bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
-                if (!asGeneral && !asBonus) continue;
+                bool asBonus = plan.BonusFeatSlots > 0 && !reserved.Contains(f) && IsBonusFeat(w, cls, f, cc.Level);
+                var asGroups = plan.PickGroups.Where(g => g.Offers(f, cc.Level)).ToList();
+                if (!asGeneral && !asBonus && asGroups.Count == 0) continue;
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) continue;
                 if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
@@ -355,25 +369,39 @@ public static partial class ProgressionRules
                 }
                 if (asGeneral) plan.GeneralFeatChoices.Add(f);
                 if (asBonus) plan.BonusFeatChoices.Add(f);
+                foreach (var g in asGroups) g.Choices.Add(f);
             }
 
         int onlyGeneral = 0, onlyBonus = 0, either = 0;
+        var grouped = new List<(int Feat, bool General)>();
         foreach (var f in chosen)
         {
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
-            bool isGeneral = IsGeneralFeat(w, s, f), isBonus = IsBonusFeat(w, cls, f, cc.Level);
+            bool isGeneral = IsGeneralFeat(w, s, f), isBonus = !reserved.Contains(f) && IsBonusFeat(w, cls, f, cc.Level);
+            bool isGrouped = plan.PickGroups.Any(g => g.Offers(f, cc.Level));
             if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
-            if (!isGeneral && !isBonus) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
+            if (!isGeneral && !isBonus && !isGrouped) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
             plan.Errors.AddRange(FeatPrerequisiteErrors(w, s, f, others, spellsFrom));
-            if (isGeneral && isBonus) either++;
+            if (isGrouped) grouped.Add((f, isGeneral));
+            else if (isGeneral && isBonus) either++;
             else if (isGeneral) onlyGeneral++;
             else onlyBonus++;
             // A feat is held once however often it is taken, as LevelApplier.Apply keeps it.
             if (!s.Feats.Contains(f)) s.Feats.Add(f);
         }
+        // The groups' picks are filled first; a general feat that finds its group full takes a general slot.
+        foreach (var (f, isGeneral) in ForkPickGroups.Fill(plan.PickGroups, cc.Level, grouped))
+        {
+            if (isGeneral) { onlyGeneral++; continue; }
+            var full = plan.PickGroups.First(g => g.Offers(f, cc.Level));
+            plan.Errors.Add(new("feats", $"Only {full.Slots} {full.Name} pick(s) can be chosen at this level."));
+        }
+        foreach (var g in plan.PickGroups)
+            if (g.Used < g.Slots && g.Choices.Any(f => !withChosen.Contains(f)))
+                plan.Errors.Add(new("feats-unspent", $"Choose {g.Slots - g.Used} more {g.Name} pick(s)."));
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
             plan.Errors.Add(new("feats", ForkIncantatrix.PickIsSchool(w, cls, cc.Level) ? "Choose one school to give up." : "Choose one of this level's class feats."));
@@ -604,11 +632,13 @@ public static partial class ProgressionRules
             RejectSpells(w, ch, plan);
             return true;
         }
-        var pick = new SpellPick { Class = ch.Class, LearnInto = powers.Target, AnyLevel = powers.Count, MaxLevel = powers.Choices.Keys.Max() };
+        int extra = Math.Min(Rules.ForkPsionics.ExpandedUnused(w, s), powers.Count);
+        var pick = new SpellPick { Class = ch.Class, LearnInto = powers.Target, AnyLevel = powers.Count, MaxLevel = powers.Choices.Keys.Max(), Expanded = extra };
         foreach (var (lvl, list) in powers.Choices) pick.Choices[lvl] = list;
         plan.Spells.Add(pick);
         var into = s.Classes.First(k => k.Class == powers.Target);
         var seen = new HashSet<int>();
+        var chosen = new List<(int Spell, int Level)>();
         int picked = 0;
         foreach (var (lvl, list) in ch.Spells)
         {
@@ -618,9 +648,12 @@ public static partial class ProgressionRules
                 if (!seen.Add(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} chosen twice.")); continue; }
                 if (!options.Contains(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} can't be learnt as a level {lvl} power now.")); continue; }
                 picked++;
-                into.KnownSpells[lvl].Add(sp);
+                chosen.Add((sp, lvl));
             }
         }
+        if (extra > 0 && !Rules.ForkPsionics.PicksFit(w, s, powers.Target, powers.Count, extra, chosen))
+            plan.Errors.Add(new("spells", $"Expanded Knowledge gives {extra} of these powers: only they may come from another list, and they must be below your highest power level."));
+        foreach (var (sp, lvl) in chosen) into.KnownSpells[lvl].Add(sp);
         if (picked != powers.Count)
             plan.Errors.Add(new("spells", picked < powers.Count ? $"Choose {powers.Count - picked} more power(s)." : $"Only {powers.Count} new powers can be learnt."));
         return true;

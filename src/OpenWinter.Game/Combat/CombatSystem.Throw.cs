@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Combat;
 /// thrown has a 10-foot range increment, reaches five of them, and takes -4; DMG p.226 "Throwing": a weapon with the
 /// item local int <see cref="ThrowingLocal"/> 1 is thrown without the -4. Thrown, it lands by the target, unless it has
 /// <see cref="ReturningLocal"/> 1 (DMG p.226 "Returning"), when it comes back to the hand. A thrown weapon (dagger, axe)
-/// that returns isn't used up either. Tabletop rules only.
+/// that returns isn't used up either. A Kensai's signature weapon has both as powers of its owner (<see cref="KensaiRules.Throws"/>,
+/// <see cref="KensaiRules.ComesBack"/>). Tabletop rules only.
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -40,9 +41,11 @@ public sealed partial class CombatSystem
         if (target is Creature foe) BeginHostility(c, foe);
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Ranged = a.Thrown = a.NoAmmo = true;
-        a.Penalty += 2 * (int)(distance / increment) + (weapon.Locals.Ints.GetValueOrDefault(ThrowingLocal) != 0 ? 0 : ImprovisedPenalty);
+        bool made = weapon.Locals.Ints.GetValueOrDefault(ThrowingLocal) != 0 || KensaiRules.Throws(a);
+        bool back = Returns(weapon) || KensaiRules.ComesBack(a);
+        a.Penalty += 2 * (int)(distance / increment) + (made ? 0 : ImprovisedPenalty);
         var o = Resolve(a, 1f);
-        if (!Returns(weapon) && !weapon.IsDestroyed)
+        if (!back && !weapon.IsDestroyed)
             _world.Inventory.Drop(weapon, new Location(target.Area!.Id, target.Position, 0), c);
         return o.Hit ? ThrowHit : ThrowMiss;
     }

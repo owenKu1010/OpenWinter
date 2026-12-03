@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Combat;
@@ -16,6 +17,8 @@ public static class ForkSunder
     public const string KeepRemainsLocal = "OW_KEEP_REMAINS";
     /// <summary>Item local int 1: broken to pieces; can't be equipped until repaired. Its properties and UUID stay.</summary>
     public const string RuinedLocal = "OW_ITEM_RUINED";
+    /// <summary>Item local string: the UUID of the only creature whose repair mends it (a signature weapon's remains).</summary>
+    public const string RepairOnlyLocal = "OW_REPAIR_ONLY";
     /// <summary>Module local string: a script run on every item destroyed this way (OBJECT_SELF the item), just before it goes.</summary>
     public const string DestroyedScriptLocal = "OW_ON_ITEM_DESTROYED";
 
@@ -201,6 +204,7 @@ public static class ForkSunder
     {
         if (c.InCombat) return "You can't repair anything in combat.";
         if (Of(w, item) == null || DamageTaken(item) == 0) return "That isn't damaged.";
+        if (!MayRepair(w, c, item)) return "Only its owner can repair that.";
         int cost = RepairCost(w, item);
         if (c.Gold < cost) return $"The repair costs {cost} gold.";
         var (skill, dc) = RepairCheck(w, item);
@@ -217,8 +221,12 @@ public static class ForkSunder
         return $"The repair fails and ruins {cost / 2} gold of materials ({roll} vs. DC {dc}).";
     }
 
+    /// <summary>The item has no <see cref="RepairOnlyLocal"/>, or it names this creature.</summary>
+    public static bool MayRepair(World w, Creature c, Item item) =>
+        item.Locals.Strings.GetValueOrDefault(RepairOnlyLocal) is not { Length: > 0 } only || only == w.System<PersistenceSystem>().GetUuid(c);
+
     /// <summary>The damaged item a repair without a target takes: what is in the hands, then the pack.</summary>
     public static Item? FirstDamaged(World w, Creature c) =>
         new[] { c.Equipment.GetValueOrDefault(EquipSlot.RightHand), c.Equipment.GetValueOrDefault(EquipSlot.LeftHand) }
-            .Concat(c.Inventory).FirstOrDefault(i => i != null && DamageTaken(i) > 0 && Of(w, i) != null);
+            .Concat(c.Inventory).FirstOrDefault(i => i != null && DamageTaken(i) > 0 && Of(w, i) != null && MayRepair(w, c, i));
 }

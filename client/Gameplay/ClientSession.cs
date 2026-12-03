@@ -200,7 +200,8 @@ public partial class ClientSession : Node3D
                 if (Objects.TryGetValue(u.ObjectId, out var v))
                 {
                     v.ApplyUpdate(u);
-                    if (v is CreatureView { InDeepWater: true } swimmer && Area != null) swimmer.SwimAt(Area.SwimHeight(u.Position.X, u.Position.Y));
+                    if (v is CreatureView { InDeepWater: true } swimmer && Area != null)
+                        swimmer.SwimAt((u.Flags & ObjectFlags.OnWater) != 0 ? Area.SurfaceHeight(u.Position.X, u.Position.Y) : Area.SwimHeight(u.Position.X, u.Position.Y));
                 }
                 break;
             }
@@ -423,6 +424,9 @@ public partial class ClientSession : Node3D
         if (view == null) return;
         Objects[s.ObjectId] = view;
         Space.AddChild(view);
+        // 接口 302: one standing on the water is drawn up there before it ever moves
+        if (view is CreatureView walker && (s.Flags & ObjectFlags.OnWater) != 0 && Area != null)
+            walker.StandAt(Area.SurfaceHeight(s.Position.X, s.Position.Y));
         if (started != 0) AreaLoadTiming.Add(s.Kind.ToString().ToLowerInvariant(), System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 }

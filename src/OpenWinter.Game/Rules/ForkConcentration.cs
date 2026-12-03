@@ -29,7 +29,7 @@ public static class ForkConcentration
     /// <summary>NWNX event on the creature as its concentration ends: TAG, SPELL_ID, REASON (see the Reason constants).</summary>
     public const string EndEvent = "OW_ON_CONCENTRATION_END";
     public const int ReasonWord = 1, ReasonCheck = 2, ReasonHelpless = 3, ReasonReplaced = 4, ReasonDead = 5;
-    const int SkillConcentration = 1;
+    internal const int SkillConcentration = 1;
     const float Round = 6f;
 
     public sealed class Entry
