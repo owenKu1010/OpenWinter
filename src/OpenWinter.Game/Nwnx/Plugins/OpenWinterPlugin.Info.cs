@@ -63,6 +63,9 @@ public static partial class OpenWinterPlugin
         ["LanguageSpeaking"] = (w, c) => Progression.ForkLanguages.Speaking(w, c),
         ["Literate"] = (w, c) => Progression.ForkLanguages.Literate(w, c) ? 1 : 0,
         ["LiedThisRound"] = (w, c) => Rules.ForkLies.Lied(w, c) ? 1 : 0,
+        ["CannotLie"] = (w, c) => Rules.ForkTruthZones.CannotLie(w, c) ? 1 : 0,   // 接口 260
+        ["LightPercent"] = (w, c) => Rules.ForkAreaLight.At(w, c),                // 接口 262
+        ["LifeHidden"] = (_, c) => Rules.ForkLifeSigns.Hidden(c) ? 1 : 0,         // 接口 264
         ["Desiccation"] = (w, c) => Rules.ForkDesiccation.Of(w, c),
         ["LanguageCount"] = (w, _) => Math.Min(w.Resources.TwoDA("fork_language").RowCount, Progression.ForkLanguages.MaxLanguages),
         ["BreathesWater"] = (w, c) => CreatureRules.BreathesWater(w, c) ? 1 : 0,
@@ -173,12 +176,35 @@ public static partial class OpenWinterPlugin
         int index = n.PopInt();
         var combat = n.World.System<CombatSystem>();
         Creature? found = null;
-        if (n.PopObject<Creature>() is { } c && index >= 0 && combat.GrappleReplaced)
+        if (n.PopObject<Creature>() is { } c && index >= 0)
         {
             var first = combat.PinnedBy(c) ?? combat.Pinning(c);
             found = combat.GrapplePartners(c).OrderBy(p => p == first ? 0 : 1).Skip(index).FirstOrDefault();
         }
         n.PushObject(found?.Id ?? GameObject.InvalidId);
+    }
+
+    /// <summary>
+    /// ForceGrapple (push the holder, the target, the grapple modifier, then the options; pops
+    /// <see cref="CombatSystem.ForceGrapple"/>'s answer).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "ForceGrapple")]
+    static void ForceGrapple(NwnxCall n)
+    {
+        string options = n.PopString();
+        int bonus = n.PopInt();
+        var target = n.PopObject<Creature>();
+        var holder = n.PopObject<Creature>();
+        n.Push(n.World.System<CombatSystem>().ForceGrapple(holder, target, bonus, options));
+    }
+
+    /// <summary>ForceRelease (push the holder or OBJECT_INVALID for anyone, then the one held; pops 1 released, 0 not held).</summary>
+    [NwnxFunc("OpenWinter", "ForceRelease")]
+    static void ForceRelease(NwnxCall n)
+    {
+        var held = n.PopObject<Creature>();
+        var holder = n.PopObject<Creature>();
+        n.Push(held != null && n.World.System<CombatSystem>().ForceRelease(held, holder) ? 1 : 0);
     }
 
     /// <summary>CreatureInfo (push the creature, then the name; pops the status, then the number).</summary>
@@ -194,6 +220,10 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "Rule")]
     static void Rule(NwnxCall n) =>
         Answer(n, RuleAnswer(n.World, n.PopString()) is { } on ? on ? 1 : 0 : null);
+
+    /// <summary>SystemOn (push a replaced system's code; pops 1 when its new version is played, else 0).</summary>
+    [NwnxFunc("OpenWinter", "SystemOn")]
+    static void SystemOn(NwnxCall n) => n.Push(Rules.ForkSystems.On(n.World, n.PopString().Trim().ToUpperInvariant()) ? 1 : 0);
 
     /// <summary>CurrentCast (pops the number of the spell whose impact script or area of effect is running, -1 none).</summary>
     [NwnxFunc("OpenWinter", "CurrentCast")]

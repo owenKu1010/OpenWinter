@@ -23,7 +23,7 @@ public partial class PlayerFx : CanvasLayer
     public PlayerInput Input_ = null!;
     public Interaction Interaction = null!;
     /// <summary>Where effect icons go (the HUD's player frame); a row at the top right otherwise.</summary>
-    public HBoxContainer? EffectsHost;
+    public Container? EffectsHost;
     /// <summary>Shows the death panel instead of this one when set (the classic interface's).</summary>
     public Action<bool, bool, string>? DeathPanel;
 
@@ -48,7 +48,7 @@ public partial class PlayerFx : CanvasLayer
     Button _respawn = null!, _wait = null!, _load = null!, _exit = null!;
     Control _strings = null!;
     readonly Dictionary<int, (Label Label, double Until)> _posted = new();
-    HBoxContainer _effects = null!;
+    Container _effects = null!;
     readonly Dictionary<int, Control> _effectIcons = new();
     readonly HashSet<int> _flashingIcons = new();
     Label _banner = null!;
@@ -62,8 +62,8 @@ public partial class PlayerFx : CanvasLayer
         _strings = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 };
         AddChild(_strings);
 
-        _effects = EffectsHost ?? new HBoxContainer { AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -520, OffsetRight = -16, OffsetTop = 48, Alignment = BoxContainer.AlignmentMode.End };
-        _effects.AddThemeConstantOverride("separation", 4);
+        _effects = EffectsHost ?? new HFlowContainer { AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -520, OffsetRight = -16, OffsetTop = 48, Alignment = FlowContainer.AlignmentMode.End };
+        WrapSpacing(_effects, 4);
         if (EffectsHost == null) AddChild(_effects);
 
         _banner = Ui.Overlay("", 30, Palette.AccentBright, Fonts.DisplayBold);
@@ -79,11 +79,12 @@ public partial class PlayerFx : CanvasLayer
         _buffStrip.OffsetLeft = -520; _buffStrip.OffsetRight = -246; _buffStrip.OffsetTop = 10; _buffStrip.OffsetBottom = 96;
         _buffStrip.Alignment = BoxContainer.AlignmentMode.End;
         AddChild(_buffStrip);
-        _buffSelf = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        _buffSelf.AddThemeConstantOverride("separation", 4);
+        // 增益太多时在这一栏里换行向下排，单行容器会一直向右伸出屏幕
+        _buffSelf = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.End };
+        WrapSpacing(_buffSelf, 4);
         _buffStrip.AddChild(_buffSelf);
-        _buffOther = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        _buffOther.AddThemeConstantOverride("separation", 4);
+        _buffOther = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.End };
+        WrapSpacing(_buffOther, 4);
         _buffStrip.AddChild(_buffOther);
 
         // 休息进度：HUD 图标排上方的细条（休息时才出现）
@@ -269,7 +270,7 @@ public partial class PlayerFx : CanvasLayer
 
     Bar? _restBar;
     VBoxContainer _buffStrip = null!;
-    HBoxContainer _buffSelf = null!, _buffOther = null!;
+    HFlowContainer _buffSelf = null!, _buffOther = null!;
     double _buffPoll;
     readonly Dictionary<(bool Self, int Spell), (VBoxContainer Chip, Label Time)> _buffChips = new();
 
@@ -575,7 +576,7 @@ public partial class PlayerFx : CanvasLayer
         _buffStrip.Visible = _buffSelf.GetChildCount() > 0 || _buffOther.GetChildCount() > 0;
     }
 
-    void FillRow(HBoxContainer row, bool self)
+    void FillRow(Container row, bool self)
     {
         var content = Session.Content;
         if (content == null) return;
@@ -647,8 +648,15 @@ public partial class PlayerFx : CanvasLayer
 
     // ----- effect icons -----
 
+    /// <summary>换行容器的横向与纵向间距。</summary>
+    public static void WrapSpacing(Container flow, int gap)
+    {
+        flow.AddThemeConstantOverride("h_separation", gap);
+        flow.AddThemeConstantOverride("v_separation", gap);
+    }
+
     /// <summary>Move the same authoritative icons into the active interface's host.</summary>
-    public void SetEffectsHost(HBoxContainer host)
+    public void SetEffectsHost(Container host)
     {
         if (_effects == host) return;
         foreach (var icon in _effectIcons.Values) icon.Reparent(host);

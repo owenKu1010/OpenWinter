@@ -52,7 +52,7 @@ public partial class QuestTracker : PanelContainer
         Ui.Glass(this, Styles.Hud(10, Palette.Radius), 0.75f);
         MouseFilter = MouseFilterEnum.Stop;
         TooltipText = UiLanguage.T("Quest tracker (click a quest to open the journal, J)");
-        _tracked.AddRange(TrackerSettings.Tracked.Take(MaxTracked));
+        _tracked.AddRange(TrackerSettings.Tracked);
 
         var col = Ui.VBox(4);
         col.MouseFilter = MouseFilterEnum.Ignore;
@@ -126,7 +126,14 @@ public partial class QuestTracker : PanelContainer
     void OnNotify(NotifyMessage m)
     {
         // 打开日志会把所有任务重发一遍：那是「同步」，不是「更新」，这段时间不自动加追踪。
-        if (m.Kind == "journal-reset") { _bulkUntil = Time.GetTicksMsec() + 500; return; }
+        // 重发之前先清掉手上的任务：读档换了世界后，上一个存档里有、这一个没有的任务不能留着。
+        if (m.Kind == "journal-reset")
+        {
+            _bulkUntil = Time.GetTicksMsec() + 500;
+            _quests.Clear();
+            Callable.From(Refresh).CallDeferred();
+            return;
+        }
         if (m.Kind != "journal") return;
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
@@ -136,7 +143,7 @@ public partial class QuestTracker : PanelContainer
         if (removed)
         {
             _quests.Remove(tag);
-            Untrack(tag);
+            Drop(tag);
             Refresh();
             return;
         }
@@ -153,13 +160,13 @@ public partial class QuestTracker : PanelContainer
 
         if (q.End)
         {
-            Untrack(tag);
+            Drop(tag);
             Refresh();
             return;
         }
 
         bool bulk = Time.GetTicksMsec() < _bulkUntil;
-        if (!bulk && !_tracked.Contains(tag) && !TrackerSettings.Hidden.Contains(tag) && _tracked.Count < MaxTracked)
+        if (!bulk && !_tracked.Contains(tag) && !TrackerSettings.Hidden.Contains(tag) && Shown < MaxTracked)
         {
             _tracked.Add(tag);
             PushTracked();
@@ -177,9 +184,18 @@ public partial class QuestTracker : PanelContainer
         return true;
     }
 
+    /// <summary>任务做完或被收回：不再追踪，但不算玩家手动取消（追踪设置是所有存档共用的）。</summary>
+    void Drop(string tag)
+    {
+        if (_tracked.Remove(tag)) PushTracked();
+    }
+
+    /// <summary>这个存档里实际有的追踪任务数；别的存档追踪过的任务不占名额。</summary>
+    int Shown => _tracked.Count(t => _quests.ContainsKey(t));
+
     void Track(string tag)
     {
-        if (_tracked.Contains(tag) || _tracked.Count >= MaxTracked) return;
+        if (_tracked.Contains(tag) || Shown >= MaxTracked) return;
         _tracked.Add(tag);
         PushTracked();
         var hidden = TrackerSettings.Hidden.ToList();
@@ -194,7 +210,7 @@ public partial class QuestTracker : PanelContainer
         if (!IsInsideTree()) return;
         bool collapsed = TrackerSettings.Collapsed;
         _chevron.Text = collapsed ? "▸" : "▾";
-        _count.Text = $"{_tracked.Count}/{MaxTracked}";
+        _count.Text = $"{Shown}/{MaxTracked}";
         _manage.Text = _manageMode ? UiLanguage.T("Done") : UiLanguage.T("Manage");
         _manage.Disabled = !_manageMode && _quests.Values.All(q => q.End);
 
@@ -276,9 +292,9 @@ public partial class QuestTracker : PanelContainer
         if (showToggle)
         {
             var toggle = Small(tracked ? "×" : "＋",
-                tracked ? UiLanguage.T("Stop tracking this quest") : (_tracked.Count >= MaxTracked ? UiLanguage.F("Track at most {0}", MaxTracked) : UiLanguage.T("Track this quest")),
+                tracked ? UiLanguage.T("Stop tracking this quest") : (Shown >= MaxTracked ? UiLanguage.F("Track at most {0}", MaxTracked) : UiLanguage.T("Track this quest")),
                 () => { if (tracked) { Untrack(q.Tag); Refresh(); } else Track(q.Tag); });
-            toggle.Disabled = !tracked && _tracked.Count >= MaxTracked;
+            toggle.Disabled = !tracked && Shown >= MaxTracked;
             h.AddChild(toggle);
         }
 

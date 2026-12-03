@@ -106,7 +106,7 @@ public sealed partial class ForkWeatherSystem
         var floats = c.Locals.Floats;
         bool given = c.Locals.Ints.Remove(need.Given);
         if (given) c.Locals.Touch(need.Given);
-        if (Mark(c, need.Mark) == 0)
+        if (Mark(c, need.Mark) == 0 || Combat.SavantForm.Shaped(c))
         {
             if (!floats.ContainsKey(need.Hours)) return false;
             Meet(c, need);
@@ -288,7 +288,7 @@ public sealed partial class ForkWeatherSystem
     }
 
     /// <summary>The DC of the Heal check to treat the creature's dehydration; 0 when it isn't dehydrated, or being treated.</summary>
-    public int DehydrationDc(Creature c) => Dehydrated(c) && !c.Locals.Floats.ContainsKey(CareLocal) && _world.Pnp(PnpRule.Survival)
+    public int DehydrationDc(Creature c) => Dehydrated(c) && !c.Locals.Floats.ContainsKey(CareLocal) && _world.Pnp(PnpRule.HungerAndThirst)
         ? CareDc + (Worse(c) ? WorseDc : 0) : 0;
 
     /// <summary>A Heal check on a dehydrated creature: the care begins.</summary>

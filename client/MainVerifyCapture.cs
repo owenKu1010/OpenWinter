@@ -116,6 +116,7 @@ public partial class Main
         await Wait(0.6);
         await Shot(dir, "02_portrait");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Class);
+        if (_args.ContainsKey("verify-classtabs")) await VerifyClassTabs(dir, gen);
         gen.SetClass(cls);
         await Wait(1);
         await Shot(dir, "03_class");
@@ -124,6 +125,7 @@ public partial class Main
         await Shot(dir, "04_alignment");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Abilities);
         gen.RecommendAbilities();
+        if (_args.TryGetValue("verify-abil", out var abil)) gen.SetAbilities(abil.Split(',').Select(int.Parse).ToArray());
         await Wait(1);
         await Shot(dir, "05_abilities");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Package);
@@ -136,6 +138,7 @@ public partial class Main
             gen.GoTo(step);
             await Wait(1.2);
             await Shot(dir, $"{i++:00}_{step.ToString().ToLowerInvariant()}");
+            if (step == UI.CharGen.CharGenWindow.Step.Skills && _args.ContainsKey("verify-langs")) await VerifyLanguages(dir, gen);
         }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Details);
         gen.SetName("Verify", $"R{race}C{cls}");
@@ -147,7 +150,14 @@ public partial class Main
         bool entered = await Until(() => _session.Controlled != null, 90, "entered the module");
         await Wait(6);
         await Shot(dir, "13_entered");
+        if (_args.ContainsKey("verify-clearwin")) { Nui.CloseAll(); await Wait(1.5); await Shot(dir, "13b_clear"); }
         if (!entered) return 4;
+        GD.Print("[verify] script windows after entering: " + (Nui.Windows.Count == 0 ? "none" : string.Join(" | ", Nui.Windows.Values.Select(w => w.WindowId))));
+        if (_args.TryGetValue("verify-equip", out var equipList)) await VerifyEquip(dir, equipList);
+        if (_args.ContainsKey("verify-walk") && !await VerifyWalk(dir)) return 8;
+        if (_args.ContainsKey("verify-hench") && !await VerifyHench(dir, lvl)) return 9;
+        if (_args.ContainsKey("verify-step") && !await VerifyStep(dir)) return 10;
+        if (_args.ContainsKey("verify-dragon") && !await VerifyDragon(dir)) return 11;
         Character.Toggle();
         await Wait(1.5);
         await Shot(dir, "14_sheet");
@@ -156,18 +166,25 @@ public partial class Main
             _session.Send(new ChatSendMessage { Text = $"/xp {xp}" }.Write());
             await Wait(1.5);
             int levels = Arg("verify-levels", 1);
+            int[] seq = _args.TryGetValue("verify-seq", out var seqText) ? seqText.Split(',').Select(int.Parse).ToArray() : null;
+            if (seq != null) levels = seq.Length;
             for (int n = 1; n <= levels; n++)
             {
                 lvl.Open();
                 await Wait(n == 1 ? 6 : 2.5);
-                lvl.SetClass(cls);
+                lvl.SetClass(seq != null ? seq[n - 1] : cls);
                 await Wait(1.5);
-                if (n == 1) await Shot(dir, "20_levelup_class");
+                if (n == 1 || seq != null) await Shot(dir, $"20_levelup_class_{n + 1}");
                 lvl.Recommend("all");
                 await Wait(2.5);
+                if (n == levels && _args.TryGetValue("verify-advance", out var adv)) { lvl.Choice.CastAdvance = int.Parse(adv); await Wait(2); lvl.Recommend("spells"); await Wait(3); lvl.Recommend("feats"); await Wait(3); lvl.Recommend("spells"); await Wait(3); FillSpells(lvl, 263); await Wait(3); }
+                if (_args.TryGetValue("verify-skill", out var skillText)) { PutSkills(lvl, skillText.Split(',')); await Wait(2); }
+                if (n == levels && _args.ContainsKey("verify-steps"))
+                    foreach (var st in Enum.GetValues<UI.CharGen.LevelUpWindow.Step>()) { lvl.GoTo(st); await Wait(1); await Shot(dir, $"24_step_{lvl.Current}"); }
                 lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Confirm);
                 await Wait(1);
                 await Shot(dir, $"21_level{n + 1}_confirm");
+                if (n == levels) GD.Print("[verify] caster levels before: " + CasterLevels());
                 resultLevel = 0;
                 lvl.Apply();
                 await Until(() => !lvl.Visible, 20, $"level {n + 1} window closed");
@@ -180,12 +197,17 @@ public partial class Main
             }
             await Wait(2);
             await Shot(dir, "22_after_levelup");
+            GD.Print("[verify] caster levels after: " + CasterLevels());
+            if (_args.TryGetValue("verify-equip2", out var equipList2)) await VerifyEquip(dir, equipList2);
             if (!Character.Visible) Character.Toggle();
             Character.ShowTab(1);
             await Wait(1.5);
             await Shot(dir, "23_sheet_feats");
         }
         if (_args.ContainsKey("verify-save") && !await VerifySaveLoad(dir)) return 6;
+        if (_args.ContainsKey("verify-feats") || _args.ContainsKey("verify-spells")) VerifyGrant(cls);
+        if (_args.ContainsKey("verify-meta")) { await VerifyMetamagic(dir, cls); return 0; }
+        if (_args.ContainsKey("verify-nui")) { await VerifyNui(dir); return 0; }
         Character.Close();
         Spellbook.Toggle();
         await Wait(1.5);

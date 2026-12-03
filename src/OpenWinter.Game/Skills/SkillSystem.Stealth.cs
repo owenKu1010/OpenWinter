@@ -79,7 +79,7 @@ public sealed partial class SkillSystem
                     if (ev?.Before() == true) { ev.After(); return false; }
                     c.StealthMode = on;
                     if (on) EndRevealsOutOfSight(c);
-                    if (on && (ev is { HasResult: true } ? ev.Result == "1" : HasFeat(c, SkillIds.FeatHideInPlainSight))) HideInPlainSight(c);
+                    if (on && (ev is { HasResult: true } ? ev.Result == "1" : HasFeat(c, SkillIds.FeatHideInPlainSight) || Combat.UltimateRangerRules.HidesInPlainSight(_world, c))) HideInPlainSight(c);
                     ModeChanged(c, mode, on);
                     ev?.After();
                 }
@@ -165,6 +165,7 @@ public sealed partial class SkillSystem
     public bool AlwaysPerceives(Creature observer, Creature target)
     {
         if (observer == target || observer.Player?.IsDM == true) return true;
+        if (Rules.ForkUnaware.Of(observer, target)) return false;   // 接口 287
         if (observer.Master == target.Id || target.Master == observer.Id) return true;
         if (observer.Master != GameObject.InvalidId && observer.Master == target.Master) return true;
         // Players see their party members (not measurable on nwserver; NPC factions are measured not to).
@@ -241,7 +242,7 @@ public sealed partial class SkillSystem
             - DiceOf(hider).Hide - Rank(hider, SkillIds.Hide);
         total += Situation(observer, hider);
         total += SpotSizeBetween(CreatureRules.CreatureSize(_world, hider), CreatureRules.CreatureSize(_world, observer));
-        return total + NightModifier(observer, hider);
+        return total + NightModifier(observer, hider) - Rules.ForkAreaLight.HideBonus(_world, hider);   // 接口 262: a darkened zone hides
     }
 
     /// <summary>
@@ -350,7 +351,9 @@ public sealed partial class SkillSystem
         foreach (var key in _shown.Keys.Where(k => !live.Contains(k)).ToList())
         {
             _shown.Remove(key);
-            if (_world.Get<Creature>(key.Pc) is { } pc && _world.Get(key.Target) is { } t)
+            // Not for a viewer nobody plays any more (party control moved on): its player now sees through another
+            // creature, and "no longer hidden" from this one would show what that one can't perceive.
+            if (_world.Get<Creature>(key.Pc) is { IsControlled: true } pc && _world.Get(key.Target) is { } t)
                 _world.Output.Notify("stealth-visibility", t, new { target = t.Id, stealth = false, seen = true, heard = true }, pc);
         }
     }

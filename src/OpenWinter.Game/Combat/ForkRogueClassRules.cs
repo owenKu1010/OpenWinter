@@ -90,11 +90,11 @@ public static class ForkRogueClassRules
     }
 
     /// <summary>How far a creature's blindsense reaches, in feet (the creature local OW_BLINDSENSE, or the delver's own).</summary>
-    public static int Blindsense(Creature c)
+    public static int Blindsense(World w, Creature c)
     {
         int feet = c.Locals.Ints.GetValueOrDefault(Society.PerceptionSystem.BlindsenseLocal);
         foreach (var e in c.Effects)
-            if (e.Tag == BlindsenseTag) return Math.Max(feet, BlindsenseFeet);
+            if (e.Tag == BlindsenseTag) return Math.Max(feet, BlindsenseFeet + Rules.ForkClassCounts.Blindsense(w, c));   // BLINDSENSE rows reach further (request 251)
         return feet;
     }
 

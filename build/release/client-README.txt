@@ -8,6 +8,9 @@ and Windows 10/11 64-bit. OpenWinter contains no game data.
 1. Run OpenWinter.exe. It finds your NWN:EE installation by itself.
 2. Choose New Game, pick a module, then pick or create a character.
 
+To make or change modules: Module Editor in the main menu, or run
+OpenWinter-Editor.cmd to open the editor on its own (a .mod dropped on it opens).
+
 The classic interface (the original game's look) is the default. The modern
 interface is under Options > Interface.
 

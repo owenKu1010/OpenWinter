@@ -15,10 +15,21 @@ public static class ForkPacified
 {
     public const string Tag = "OW_PACIFIED";
 
-    public static bool Is(Creature c)
+    /// <summary>
+    /// The milder tag (request 294; Expanded Psionics Handbook powers that leave only the mind free): no weapon or natural
+    /// attacks, no attacks of opportunity and no maneuvers made with the body, but hostile spells and powers go on, and
+    /// fear and confusion are not held off. Parrying and deflecting arrows still work.
+    /// </summary>
+    public const string NoPhysicalTag = "OW_NO_PHYSICAL";
+
+    public static bool Is(Creature c) => Tagged(c, Tag);
+
+    public static bool NoPhysical(Creature c) => Tagged(c, NoPhysicalTag);
+
+    static bool Tagged(Creature c, string tag)
     {
         foreach (var e in c.Effects)
-            if (e.Tag == Tag) return true;
+            if (e.Tag == tag) return true;
         return false;
     }
 

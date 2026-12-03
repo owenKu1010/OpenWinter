@@ -192,6 +192,8 @@ public abstract partial class GameObject
     /// its OnSpellCastAt script too; nwserver ai_queries). Not saved.
     /// </summary>
     public uint LastSpellCaster = InvalidId;
+    /// <summary>Who last used the object (GetLastUsedBy outside its OnUsed script too: a placeable's conversation scripts). Not saved.</summary>
+    public uint LastUsedBy = InvalidId;
     public int LastSpellCastAt = -1;
     public bool LastSpellHarmful;
 

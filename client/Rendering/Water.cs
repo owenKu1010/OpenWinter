@@ -24,6 +24,8 @@ public static class Water
     static NoiseTexture2D? _ripples, _foam;
     static float _rain;
     static Color _sky = new(0.3f, 0.35f, 0.4f);
+    /// <summary>The colour of the sky that surfaces reflect.</summary>
+    public static Color Sky => _sky;
 
     /// <summary>The tilesets also animate lava, molten metal and fog this way: those keep their own look.</summary>
     public static bool IsWater(string name, TextureFactory.Entry tex) =>
@@ -122,6 +124,7 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear, repeat_disable;
 #endif
 
+""" + FarCut.ShaderCode + """
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -190,6 +193,7 @@ vec3 trace(vec3 from, vec3 dir, float jitter, sampler2D depths, mat4 projection,
 #endif
 
 void fragment() {
+	if (past_fog(VERTEX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD)) discard;
 	// Ripples run over the world, so they join up across tiles; a steep surface (a fall) uses its own texture space.
 	bool flat_water = abs(normalize(world_normal).y) > 0.5;
 	vec2 at = flat_water ? world_pos.xz : UV * 4.0;
@@ -197,12 +201,25 @@ void fragment() {
 	vec2 b = texture(ripples, at * 0.21 + TIME * vec2(-0.027, 0.019)).xy * 2.0 - 1.0;
 	vec2 c = texture(ripples, at * 0.034 + TIME * vec2(0.007, -0.011)).xy * 2.0 - 1.0;
 	vec2 wave = a * 0.5 + b * 0.35 + c * 0.45;
+	// Close by, the broad swell alone looks still: two finer, quicker layers crossing each other, gone further off.
+	float close_by = 1.0 - smoothstep(8.0, 24.0, distance(CAMERA_POSITION_WORLD, world_pos));
+	if (close_by > 0.0) {
+		vec2 d = texture(ripples, at * 0.75 + TIME * vec2(0.11, 0.07)).xy * 2.0 - 1.0;
+		vec2 e = texture(ripples, at.yx * 1.3 + TIME * vec2(-0.09, 0.13)).xy * 2.0 - 1.0;
+		wave += (d * 0.4 + e * 0.3) * close_by;
+	}
 	if (rain > 0.0 && flat_water) wave += (rings(world_pos.xz * 1.3, 0.0) + rings(world_pos.xz * 1.7, 0.37)) * rain * 1.4;
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - world_pos);
 	vec3 n = flat_water ? normalize(vec3(wave.x * 0.45, to_camera.y < 0.0 ? -1.0 : 1.0, wave.y * 0.45)) : normalize(world_normal + vec3(wave.x, 0.0, wave.y) * 0.2);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
-	vec4 surface = texture(texture_albedo, UV + wave * 0.035 + TIME * vec2(0.006, 0.004)) * albedo;
+	vec4 surface = texture(texture_albedo, UV + wave * (0.035 + 0.03 * close_by) + TIME * vec2(0.006, 0.004));
+	// Close by, a second copy of the texture drifting the other way over the first: the pattern itself moves.
+	if (close_by > 0.0) {
+		vec4 drift = texture(texture_albedo, UV * 1.37 + vec2(0.31, 0.57) + wave * 0.05 - TIME * vec2(0.013, -0.009));
+		surface = mix(surface, drift, 0.45 * close_by);
+	}
+	surface *= albedo;
 	float fresnel = min(0.06 + 0.94 * pow(1.0 - clamp(dot(n, to_camera), 0.0, 1.0), 5.0), 0.75);
 	// A soft gradient: the horizon's colour low down, darker overhead.
 	float up = clamp(reflect(-to_camera, n).y, 0.0, 1.0);

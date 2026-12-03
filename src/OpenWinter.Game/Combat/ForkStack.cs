@@ -20,8 +20,8 @@ namespace OpenWinter.Game.Combat;
 public static class ForkStack
 {
     public const string Table = "fork_stack", FailureTable = "fork_asf";
-    public const string Companion = "COMPANION", Familiar = "FAMILIAR", CompanionFamiliar = "COMPFAMILIAR", Feats = "FEATS", DruidArmor = "DRUIDARMOR";
-    const int FeatImprovedEvasion = 212, RaceMagicalBeast = 19, ResistanceFrom = 11;
+    public const string Companion = "COMPANION", Familiar = "FAMILIAR", CompanionFamiliar = "COMPFAMILIAR", CompanionFeat = "COMPFEAT", Feats = "FEATS", DruidArmor = "DRUIDARMOR";
+    const int FeatImprovedEvasion = 212, RaceMagicalBeast = 19, ResistanceFrom = 11, SpeakMasterFrom = 5, SpeakKindFrom = 7;
     const string RaceLocal = "OW_COMPANION_RACE";
 
     /// <summary>The creature's levels in the classes with a row for <paramref name="what"/> (and that Base and Match, when given).</summary>
@@ -64,6 +64,12 @@ public static class ForkStack
                 if (!c.Feats.Contains(feat) && !due.Contains(feat)) due.Add(feat);
             }
         }
+        // Familiar powers that are abilities to use (scry on familiar, PHB p.53): a COMPFEAT row's Base is the master
+        // level it comes at and Match the feat. Any class level can bring it, arcane ones count too.
+        int familiar = FamiliarPowerLevel(w, c);
+        for (int i = 0; familiar > 0 && i < t.RowCount; i++)
+            if (t.Get(i, "What").Equals(CompanionFeat, StringComparison.OrdinalIgnoreCase) && familiar >= t.GetInt(i, "Base", int.MaxValue)
+                && t.GetInt(i, "Match", -1) is var feat and >= 0 && !c.Feats.Contains(feat) && !due.Contains(feat)) due.Add(feat);
         return due;
     }
 
@@ -195,6 +201,10 @@ public static class ForkStack
                 string match = t.Get(i, "Match");
                 if (match.Length > 0 && label.Contains(match, StringComparison.OrdinalIgnoreCase)) return true;
             }
+            else if (t.Get(i, "What").Equals(CompanionFeat, StringComparison.OrdinalIgnoreCase))
+            {
+                if (t.GetInt(i, "Match", -1) == feat) return true;
+            }
             else if (t.Get(i, "What").Equals(DruidArmor, StringComparison.OrdinalIgnoreCase))
             {
                 var granted = CreatureRules.ClassTable(w, cls, "FeatsTable");
@@ -240,16 +250,39 @@ public static class ForkStack
     {
         int level = FamiliarPowerLevel(w, master);
         if (level <= 0) return;
-        companion.Abilities[NwRules.AbilityInt] = Math.Max(companion.Abilities[NwRules.AbilityInt], 5 + (level + 1) / 2);
+        int before = companion.Abilities[NwRules.AbilityInt];
+        companion.Abilities[NwRules.AbilityInt] = Math.Max(before, 5 + (level + 1) / 2);
+        MoreSkills(companion, before);
         if (!companion.Feats.Contains(FeatImprovedEvasion)) companion.Feats.Add(FeatImprovedEvasion);
-        // Empathic link, speak with master, speak with animals of its kind (PHB p.53; request 176: the engine acts on
-        // these under the tabletop rules only, so they are set under both)
+        // Empathic link, speak with master (master level 5), speak with animals of its kind (7) (PHB p.53; request
+        // 176: the engine acts on these under the tabletop rules only, so they are set under both)
         master.Locals.Ints[ForkFamiliarBond.LinkLocal] = 1;
-        companion.Locals.Ints[ForkFamiliarBond.MasterLocal] = 1;
-        companion.Locals.Ints[ForkFamiliarBond.KindLocal] = ForkFamiliarBond.AppearanceBase + companion.AppearanceType;
+        if (level >= SpeakMasterFrom) companion.Locals.Ints[ForkFamiliarBond.MasterLocal] = 1;
+        else companion.Locals.Ints.Remove(ForkFamiliarBond.MasterLocal);
+        if (level >= SpeakKindFrom) companion.Locals.Ints[ForkFamiliarBond.KindLocal] = ForkFamiliarBond.AppearanceBase + companion.AppearanceType;
+        else companion.Locals.Ints.Remove(ForkFamiliarBond.KindLocal);
         if (companion.Race == RaceMagicalBeast) return;
         companion.Locals.Ints[RaceLocal] = companion.Race;
         companion.Race = RaceMagicalBeast;
+    }
+
+    /// <summary>
+    /// The skill points a higher Intelligence brings an animal (2 + modifier, at least 1, a hit die): half to Listen,
+    /// half to Spot, neither past hit dice + 3.
+    /// </summary>
+    static void MoreSkills(Creature companion, int before)
+    {
+        static int PerDie(int score) => Math.Max(1, 2 + (int)Math.Floor((score - 10) / 2.0));
+        int dice = companion.Classes.Sum(x => x.Level);
+        int points = dice * (PerDie(companion.Abilities[NwRules.AbilityInt]) - PerDie(before));
+        int[] ranked = [Society.PerceptionSystem.SkillListen, Society.PerceptionSystem.SkillSpot];
+        while (points > 0)
+        {
+            int skill = ranked.OrderBy(k => companion.Skills[k]).First();
+            if (companion.Skills[skill] >= dice + 3) return;
+            companion.Skills[skill]++;
+            points--;
+        }
     }
 
     /// <summary>
@@ -290,8 +323,24 @@ public static class ForkStack
         public void Dispose() => _kind = outer;
     }
 
-    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/>.</summary>
-    public static int ScriptRace(Creature c) => _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
+    [ThreadStatic] static (uint Creature, int Race) _as;
+
+    /// <summary>While a spell cast on the partner instead of the caster runs, scripts see the partner as the caster's kind
+    /// (PHB p.53: shared even if the spell wouldn't affect its kind). Dispose to end.</summary>
+    public static IDisposable AsRaceScope(Creature c, int race)
+    {
+        var outer = _as;
+        _as = (c.Id, race);
+        return new RaceScope(outer);
+    }
+
+    sealed class RaceScope((uint, int) outer) : IDisposable
+    {
+        public void Dispose() => _as = outer;
+    }
+
+    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/> and <see cref="AsRaceScope"/>.</summary>
+    public static int ScriptRace(Creature c) => _as.Creature == c.Id && _as.Creature != 0 ? _as.Race : _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
         && c.Race == RaceMagicalBeast && c.Locals.Ints.TryGetValue(RaceLocal, out int before) ? before : c.Race;
 
     /// <summary>A companion familiar's spell resistance: master level + 5 from master level 11.</summary>
@@ -313,13 +362,20 @@ public static class ForkStack
     /// </summary>
     public static void Share(World w, Creature caster, SpellCastInfo info, int spell, int feat)
     {
-        if (info.Target != caster.Id || feat >= 0 || FamiliarPowerLevel(w, caster) <= 0) return;
+        if (info.Target != caster.Id || feat >= 0) return;
+        bool familiar = FamiliarPowerLevel(w, caster) > 0;
+        // 280: a druid's or ranger's companion under the PnP table: spells only, and the master may turn it off
+        if (!familiar && !(ForkCompanionTables.Active(w) && SpellTable.UserType(w, spell) == 1)) return;
+        if (ForkClassRules.Pnp(w) && caster.Locals.Ints.GetValueOrDefault(ForkCompanion.ShareOffLocal) != 0) return;
         if (CompanionOf(w, caster) is not { } other || other.Area == null || other.Area != caster.Area
+            || caster.Locals.Objects.GetValueOrDefault(ForkCompanion.DragonLocal, GameObject.InvalidId) == other.Id
             || Vector3.Distance(caster.Position, other.Position) > ForkCompanion.Touch) return;
         var again = info.Copy();
         again.Target = other.Id;
         again.TargetLocation = other.Location;
-        w.System<SpellSystem>().RunImpact(caster, again);
+        // PHB p.36: shared even if the spell wouldn't affect its kind
+        using (ForkClassRules.Pnp(w) ? AsRaceScope(other, caster.Race) : null)
+            w.System<SpellSystem>().RunImpact(caster, again);
         ForkCompanion.MarkShared(other, caster, spell);
     }
 
@@ -328,7 +384,7 @@ public static class ForkStack
     /// 5 feet by the tabletop rules, never under the classic ones.
     /// </summary>
     public static float? SharedReach(World w, Creature companion) =>
-        MasterOf(w, companion) is { } master && FamiliarPowerLevel(w, master) > 0
+        MasterOf(w, companion) is { } master && (FamiliarPowerLevel(w, master) > 0 || ForkCompanionTables.Active(w))
             ? ForkClassRules.Pnp(w) ? ForkCompanion.Touch : float.MaxValue : null;
 
     // ------------------------------------------------------------------ deliver touch spells (PHB p.53)

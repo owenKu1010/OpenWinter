@@ -53,6 +53,8 @@ public static class ForkSpellEmitter
         public SpellCastInfo Info = null!;
         public string? Script;
         public string Tag = "";
+        /// <summary>A power's charge: its script is run as a power's.</summary>
+        public bool Power;
     }
 
     sealed class State
@@ -116,7 +118,8 @@ public static class ForkSpellEmitter
         var ev = NwnxEvent.Begin(w, Event, caster);
         if (ev != null && ev.Add("EMITTER", emitter).Add("SPELL_ID", spell).Add("TARGET", target).Add("TOUCH", touch).Add("TAG", ch.Tag).Fire()) return default;
 
-        if (!LineOfSight.Between(w, caster, emitter)) return (null, "You have no clear line to the one your spell is to come from.");
+        bool channel = ch.Tag == ForkPsicrystal.ChannelTag && emitter is Creature own && ForkPsicrystal.MasterOf(w, own) == caster;
+        if (!channel && !LineOfSight.Between(w, caster, emitter)) return (null, "You have no clear line to the one your spell is to come from.");
         if (target == emitter || touch) return (emitter, null);      // a touch spell is held: no range to keep
         var from = emitter.Position;
         if (Vector2.Distance(new(from.X, from.Y), new(aim.X, aim.Y)) > range + 0.5f) return (null, "The target is out of range of the one your spell is to come from.");
@@ -138,10 +141,10 @@ public static class ForkSpellEmitter
     // ------------------------------------------------------------------ held charges
 
     /// <summary>The holder takes the charge of a touch spell, in place of any it held.</summary>
-    public static void Hold(World w, GameObject holder, GameObject caster, SpellCastInfo info, string? script, string tag)
+    public static void Hold(World w, GameObject holder, GameObject caster, SpellCastInfo info, string? script, string tag, bool power = false)
     {
         var s = Of(w);
-        s.Charges[holder.Id] = new Charge { Caster = caster.Id, Info = info, Script = script, Tag = tag };
+        s.Charges[holder.Id] = new Charge { Caster = caster.Id, Info = info, Script = script, Tag = tag, Power = power };
         if (holder is Creature { IsPC: true } pc) w.Output?.SendMessage(pc, "You hold the charge of a spell.");
         if (!s.Watching) { s.Watching = true; w.After(0.5, () => Watch(w), persist: false); }
     }
@@ -169,7 +172,7 @@ public static class ForkSpellEmitter
         info.Target = target.Id;
         info.TargetLocation = target.Location;
         info.Emitter = holder.Id;
-        w.System<SpellSystem>().RunImpact(caster, info, impactScript: c.Script);
+        w.System<SpellSystem>().RunImpact(caster, info, impactScript: c.Script, power: c.Power);
         return true;
     }
 

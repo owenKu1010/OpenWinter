@@ -16,6 +16,14 @@ public sealed partial class Effect
     public int VersusGoodEvil;
     /// <summary>VersusTrapEffect: the effect only applies against traps.</summary>
     public bool VersusTraps;
+    /// <summary>OW_VersusCreature (接口 261): the one creature the effect applies against, InvalidId for all.</summary>
+    public uint VersusCreature = GameObject.InvalidId;
+    /// <summary>OW_EffectUnaware (接口 287): the creature whoever holds the effect can't perceive, InvalidId for none.</summary>
+    public uint UnawareOf = GameObject.InvalidId;
+    /// <summary>接口 302: the holder walks on deep water (<see cref="ForkWaterWalk"/>).</summary>
+    public bool WaterWalk;
+    /// <summary>接口 318: wind on ranged weapon attacks by or at the holder (<see cref="Combat.ForkRangedWind"/>).</summary>
+    public int RangedWind;
     /// <summary>The object the effect is applied to (InvalidId while it is only a value in a script).</summary>
     public uint Target = GameObject.InvalidId;
     /// <summary>Game time it was applied.</summary>
@@ -45,6 +53,14 @@ public sealed partial class Effect
     public int CurseBlockedAbilities;
     /// <summary>An innate effect a creature has from its feats or race (NWNX_Feat, NWNX_Race); always <see cref="Hidden"/>.</summary>
     public bool Innate;
+    /// <summary>What the dice a script rolled for this damage or healing came to above their minimum (接口 236, <see cref="ForkMinimizeNext"/>); not saved.</summary>
+    public int DiceExcess;
+
+    /// <summary>接口 298: the effect's type while a null field holds it still (0: it works); <see cref="Rules.EffectSystem.Suppressed"/> is then its type.</summary>
+    public int SuppressedType;
+
+    /// <summary>The spell cast whose script made the effect (null outside one).</summary>
+    public SpellCastInfo? SpellCast;
 
     public bool IsValid => Type > 0;
 
@@ -62,9 +78,10 @@ public sealed partial class Effect
             Objects = (uint[])Objects.Clone(), Vectors = (System.Numerics.Vector3[])Vectors.Clone(),
             IgnoreImmunity = IgnoreImmunity, ExpiresAt = ExpiresAt, UniqueId = UniqueId,
             LinkId = LinkId, VersusRace = VersusRace, VersusLawChaos = VersusLawChaos, VersusGoodEvil = VersusGoodEvil,
-            VersusTraps = VersusTraps, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
+            VersusTraps = VersusTraps, VersusCreature = VersusCreature, UnawareOf = UnawareOf, WaterWalk = WaterWalk, RangedWind = RangedWind, Target = Target, AppliedAt = AppliedAt, NextTick = NextTick,
             AreaObject = AreaObject, SummonedObject = SummonedObject, FromInstant = FromInstant, ScriptId = ScriptId, Hidden = Hidden,
-            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate,
+            CurseBlockedAbilities = CurseBlockedAbilities, Innate = Innate, DiceExcess = DiceExcess, SpellCast = SpellCast,
+            SuppressedType = SuppressedType,
         };
         if (withLinks) foreach (var leaf in Linked) e.Linked.Add(leaf.Copy(false));
         return e;

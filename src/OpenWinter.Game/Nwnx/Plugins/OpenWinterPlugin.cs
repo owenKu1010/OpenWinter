@@ -14,7 +14,7 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 public static partial class OpenWinterPlugin
 {
     /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered.</summary>
-    public const int ApiLevel = 9;
+    public const int ApiLevel = 10;
 
     /// <summary>ApiLevel (pops the level, at least 1).</summary>
     [NwnxFunc("OpenWinter", "ApiLevel")]
@@ -61,7 +61,7 @@ public static partial class OpenWinterPlugin
         w.After(duration, () =>
         {
             // Gone, dead or taken elsewhere in flight: it does not land.
-            if (w.Get(id) is Creature { IsDead: false } flyer && flyer.Area == area) w.Jump(flyer, landing);
+            if (w.Get(id) is Creature { IsDead: false } flyer && flyer.Area == area) w.Jump(flyer, landing, teleport: false);
         });
         n.Push(duration);
     }
@@ -233,6 +233,21 @@ public static partial class OpenWinterPlugin
         float seconds = n.PopFloat();
         int uses = n.PopInt(), spell = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c ? ForkTempSpellLike.Give(n.World, c, spell, uses, seconds, level, source) : ForkTempSpellLike.NotApplicable);
+    }
+
+    /// <summary>
+    /// TempAbility (push the creature, the spells.2da row, the uses per round, the seconds, the caster level (0: its hit
+    /// dice) and a source name; pops 1 granted, 2 not a creature or nothing to grant): 接口 242, uses that are ready again
+    /// every round, each a swift action (<see cref="ForkTempSpellLike.GiveEachRound"/>). EndTempSpellLike ends them too.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TempAbility")]
+    static void TempAbility(NwnxCall n)
+    {
+        string source = n.PopString();
+        int level = n.PopInt();
+        float seconds = n.PopFloat();
+        int uses = n.PopInt(), spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkTempSpellLike.GiveEachRound(n.World, c, spell, uses, seconds, level, source) : ForkTempSpellLike.NotApplicable);
     }
 
     /// <summary>EndTempSpellLike (push the creature, then the source name, "" for all; pops the status, then how many granted uses were taken off).</summary>

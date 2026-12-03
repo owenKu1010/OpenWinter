@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
@@ -321,6 +322,51 @@ public class SkillTests
         Assert.Equal(1f, Vector3.Distance(holder.Position, held.Position), 0.01f);
         held.Position = new Vector3(1, 1, 0);
         Assert.False(grapple.Drag(holder, held, new Vector3(10, 10, 0)));              // not in hand
+    }
+
+    [DataFact]
+    public void AHeldCharacterChoosesToPinItsHolderOrToGetFree()
+    {
+        var f = FlatArea();
+        var source = new MemorySource("grapple choices");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Label ImpactScript\r\n0  a zh_grap_pin\r\n1  b zh_grap_drag\r\n2  c zh_grap_auto\r\n"));
+        f.World.Resources.AddFirst(source);
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner, pc: true);
+        var grapple = f.World.System<GrappleSystem>();
+        Assert.False(grapple.Choose(held, 0, held.Location));                           // not grappling
+        holder.Locals.Ints[GrappleSystem.PrcLocal] = held.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        holder.Locals.Objects[GrappleSystem.PrcTargetLocal] = held.Id;
+        Assert.True(grapple.Choose(held, 0, held.Location));
+        Assert.Equal(holder.Id, held.Locals.Objects[GrappleSystem.HeldPinLocal]);
+        Assert.True(grapple.Choose(held, 1, held.Location));                            // refused: nothing changes
+        Assert.False(held.Locals.Locations.ContainsKey(GrappleSystem.DragToLocal));
+        Assert.True(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+        Assert.True(grapple.Choose(held, 2, held.Location));
+        Assert.False(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(grapple.Choose(held, 0, held.Location));
+        Assert.False(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+    }
+
+    [DataFact]
+    public void ADisarmedCharactersWeaponFallsAtOnceUnderEitherRules()
+    {
+        var f = FlatArea();
+        var pc = f.Spawn("pc", 10, 10, Commoner, pc: true);
+        var grapple = f.World.System<GrappleSystem>();
+        foreach (int classic in new[] { 0, 1 })
+        {
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = classic;
+            var sword = new Item { BaseItem = 1, StackSize = 1, ResRef = "t", Tag = "t", Droppable = true };
+            f.World.Register(sword); pc.Equipment[EquipSlot.RightHand] = sword; sword.Possessor = pc.Id;
+            pc.Locals.Objects[GrappleSystem.DisarmLocal] = sword.Id;
+            grapple.Step(1f);
+            Assert.False(pc.Locals.Objects.ContainsKey(GrappleSystem.DisarmLocal));
+            Assert.Null(pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
+            Assert.Same(pc.Area, sword.Area);                                           // on the ground
+        }
     }
 
     [DataFact]
@@ -1489,12 +1535,17 @@ public class SkillTests
         var rogue = f.Spawn("rogue", 10, 10);
         rogue.Classes.Add(new CreatureClass { Class = SkillIds.ClassRogue, Level = 5 });
         var wand = f.Give(rogue, "nw_it_gem001");
-        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10 }); // wizards only
+        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10, DurationType = 2 }); // wizards only
         int need = f.Skills.UseMagicDeviceRequirement(wand, SkillSystem.Emulation.Class);
         Assert.True(need > 0);
         Assert.False(f.Skills.CanUseItem(rogue, wand, out _));
+        bool ShownMet() => System.Text.Json.JsonSerializer.SerializeToElement(f.World.Inventory.ItemInfo(wand, rogue))
+            .GetProperty("requirements").EnumerateArray().All(r => r.GetProperty("met").GetBoolean());
+        wand.Identified = true;
+        Assert.False(ShownMet());
         rogue.Skills[SkillIds.UseMagicDevice] = need;
         Assert.True(f.Skills.CanUseItem(rogue, wand, out int required));
         Assert.Equal(need, required);
+        Assert.True(ShownMet());                                    // the icon isn't red when UMD gets past it
     }
 }

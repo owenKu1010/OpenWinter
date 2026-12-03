@@ -51,6 +51,34 @@ public static class SpellbookRequests
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
 
+    /// <summary>
+    /// PRC8's augmentation settings, from the book instead of PRC8's window: {action} "use" {selection: 0 off, 1..49,
+    /// -1..-7 quick}, "option" {quick, index, option, value}, "clear" {quick, index}, "values" {on: PP budgets},
+    /// "autometa" {on}, "max" {on}, "surge" {level}, "overchannel" {level}, "defaults", "legacy". Answers with the book.
+    /// </summary>
+    [ClientRequest("prc-psi")]
+    static void PrcPsi(Request r)
+    {
+        var w = r.World;
+        var pc = r.Player;
+        if (pc.IsDead) return;
+        switch (r.Str("action"))
+        {
+            case "use": PrcPsionics.Use(w, pc, r.Int("selection")); break;
+            case "option": PrcPsionics.SetOption(w, pc, r.Bool("quick"), r.Int("index"), r.Int("option"), r.Int("value")); break;
+            case "clear": PrcPsionics.Clear(w, pc, r.Bool("quick"), r.Int("index")); break;
+            case "values": PrcPsionics.SetValueIsPp(w, pc, r.Bool("on")); break;
+            case "autometa": PrcPsionics.SetAutometa(w, pc, r.Bool("on")); break;
+            case "max": PrcPsionics.SetMaxAugment(w, pc, r.Bool("on")); break;
+            case "surge": PrcPsionics.SetWildSurge(w, pc, r.Int("level")); break;
+            case "overchannel": PrcPsionics.SetOverchannel(w, pc, r.Int("level")); break;
+            case "defaults": PrcPsionics.SimpleDefaults(w, pc); break;
+            case "legacy": w.Scripts?.Run("psi_aug_strtconv", pc.Id); break;
+            default: return;
+        }
+        SendBook(r);
+    }
+
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
     [ClientRequest("psi-augment")]
     static void Augment(Request r)
@@ -232,6 +260,9 @@ public static class SpellbookRequests
         // 老存档/旧版本学会的招式可能只有法术没有专长：打开招式书时补齐（幂等）
         ManeuverFeats.Migrate(w, c);
         var (knownMax, _, stanceMax) = PrcManeuvers.Budget(w, cls, classLevel);
+        var prestige = Progression.MartialPrestige.Bonus(c, cls);
+        knownMax += prestige.Maneuvers;
+        stanceMax += prestige.Stances;
         var (readyFeat, recoverFeat) = PrcManeuvers.Controls(w, cls);
         int readiedMax = PrcManeuvers.ReadiedMax(w, c, cls);
         var readied = PrcManeuvers.Readied(w, c, cls);
@@ -323,6 +354,8 @@ public static class SpellbookRequests
             stanceOne,
             stanceTwo,
             readyCooldown = PrcManeuvers.CooldownLeft(w, c, cls),
+            // 适应风格：战斗中、冷却中也能以全回合动作换招，客户端据此不把「确定」灰掉
+            adaptiveStyle = PrcManeuvers.HasAdaptiveStyle(w, c),
             // 战刃「整轮恢复」期间不能出招，客户端据此把「恢复招式」按钮变成恢复中
             recovering = PrcManeuvers.Recovering(c),
         }, Levels: levels, Spells: catalog.Where(m => known.Contains(m.Feat)).Select(m => m.Spell).ToList());
@@ -340,20 +373,26 @@ public static class SpellbookRequests
         if (r.Element("spells") is { } spellsJson && spellsJson.ValueKind == System.Text.Json.JsonValueKind.Array)
             foreach (var e in spellsJson.EnumerateArray())
                 if (e.TryGetInt32(out int v)) spells.Add(v);
-        // PRC 的准备只能在脱战状态做（它的 NUI 也是这么拦的）
-        if (c.InCombat)
-        {
-            w.Output?.Notify("spellbook-error", c, new { message = "Maneuvers cannot be prepared in combat." }, c);
-            return;
-        }
+        // PRC 的准备只能在脱战状态做（它的 NUI 也是这么拦的）；
+        // 适应风格（ToB p28）：随时可以花一个全回合动作更换已准备的招式（PRC tob_*_ready 里同样放行）。
         int left = PrcManeuvers.CooldownLeft(w, c, cls);
-        if (left > 0)
+        bool adaptive = c.InCombat || left > 0;
+        if (adaptive && !PrcManeuvers.HasAdaptiveStyle(w, c))
         {
-            w.Output?.Notify("spellbook-error", c, new { message = $"Preparation cooldown: {left / 60} min {left % 60} s left." }, c);
+            string message = c.InCombat ? "Maneuvers cannot be prepared in combat." : $"Preparation cooldown: {left / 60} min {left % 60} s left.";
+            w.Output?.Notify("spellbook-error", c, new { message }, c);
             return;
         }
-        PrcManeuvers.SetReadied(w, c, cls, spells);
-        PrcManeuvers.StartCooldown(c, cls);
+        if (adaptive && c.InCombat && Combat.TurnEconomy.PnpMode)
+        {
+            if (Combat.TurnEconomy.Check(w, c, Combat.TurnEconomy.FullRound, true) is { } why)
+            {
+                w.Output?.Notify("spellbook-error", c, new { message = why }, c);
+                return;
+            }
+            Combat.TurnEconomy.Note(w, c, Combat.TurnEconomy.FullRound);
+        }
+        PrcManeuvers.ChangeReadied(w, c, cls, spells, adaptive);
         w.System<AbilitiesFeed>().Soon(c);
     }
 
@@ -495,6 +534,7 @@ public static class SpellbookRequests
             var (one, two) = PrcManeuvers.ActiveStances(c);
             sb.Append(one).Append('/').Append(two).Append(';');
         }
+        PrcPsionics.Sign(w, c, sb);
         // The form's abilities are in the payload: a new form is a new book.
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
         // Spell-like abilities come and go (a timed grant, ForkTempSpellLike) and get spent: the special abilities tab follows.
@@ -503,6 +543,10 @@ public static class SpellbookRequests
         sb.Append(';');
         // What a cleric converts into follows alignment and the host's setting; the domain marks follow preparing.
         sb.Append("conv:").Append(c.GoodEvil <= 30 ? 'e' : c.GoodEvil < 70 ? 'n' : 'g').Append(w.NeutralClericsInflict ? 1 : 0).Append(w.ClassicRules ? 1 : 0).Append(w.PnpOff).Append(',').Append(w.PnpOff2).Append('/').Append(c.DomainSlots.Count).Append(';');
+        // The stolen spells held (a new one, or one cast or lost, changes the book's stolen page).
+        foreach (var h in ClassPanels.HeldStolen(w, c)) sb.Append("sth:").Append(h.Id).Append(';');
+        // Sudden and Instant metamagic armed for the next spell, and their uses (the book's switches show them).
+        sb.Append(ClassPanels.ArmSignature(w, c));
         return sb.ToString();
     }
 
@@ -539,6 +583,7 @@ public static class SpellbookRequests
     static int CastingAbility(World w, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
     {
         if (manifest is { } book) return book.Ability;
+        if (PrcPsionics.Active(w, cls)) return PrcPsionics.Ability(cls);
         return bonusSlots ? PrcCastingAbility.Slots(w, cls) : PrcCastingAbility.DC(w, cls);
     }
 
@@ -581,7 +626,7 @@ public static class SpellbookRequests
         {
             var b = CreatureRules.SpellSlotBreakdown(w, c, cls, level);
             if (b.Total <= 0) continue;
-            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script, chosen = b.Chosen });
+            levels.Add(new { level, table = b.Table, ability = b.Ability, specialist = b.Specialist, items = b.Items, script = b.Script, chosen = b.Chosen, feats = b.Feats });
         }
         return new
         {
@@ -609,8 +654,10 @@ public static class SpellbookRequests
             var cl = c.Classes[ci];
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
             var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
-            if (manifest == null && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
-            bool memorizes = CreatureRules.MemorizesSpells(w, cl.Class);
+            bool prcPsi = manifest == null && PrcPsionics.Active(w, cl.Class); // PRC8's psionics: powers cast by their feats
+            if (manifest == null && !prcPsi && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
+            bool memorizes = !prcPsi && CreatureRules.MemorizesSpells(w, cl.Class);
+            var powers = prcPsi ? PrcPsionics.Known(w, c, cl.Class) : [];
             var (manSummary, manLevels, manSpells) = Maneuvers(w, c, cl.Class);
             // 招式的真实效果 spell 也要进 info，否则客户端只显示「法术 17360」且没有图标
             if (manSpells != null)
@@ -644,9 +691,20 @@ public static class SpellbookRequests
                         {
                             spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
-                            choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell),
+                            choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell, c, cl.Class),
                             amount = AmountEntry(w, c, ci, cl.Class, spell),
                         });
+                    }
+                }
+                else if (prcPsi)
+                {
+                    max = PrcPsionics.MaxPoints(w, c);
+                    left = PrcPsionics.Points(c);
+                    foreach (var p in powers.Where(p => p.Level == level && SpellTable.Exists(w, p.Spell)))
+                    {
+                        used.Add(p.Spell);
+                        // always offered: PRC's script works out the cost with the augmentation and refuses it itself
+                        entries.Add(new { spell = p.Spell, meta = 0, ready = 1, total = 1, psiFeat = p.Feat, psiSub = p.Sub });
                     }
                 }
                 else if (memorizes)
@@ -702,6 +760,7 @@ public static class SpellbookRequests
             // 施法/显能等级由引擎的 ClassCasterLevel / ManifesterLevel 决定；武术家显示先攻等级（InitiatorLevel）。
             bool martialClass = manSummary != null;
             int shownLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class)
+                : prcPsi ? PrcPsionics.ManifesterLevel(w, c, cl.Class)
                 : martialClass ? PrcManeuvers.InitiatorLevel(w, c, cl.Class)
                 : SpellSlots.ClassCasterLevel(w, c, cl.Class);
             List<LevelSource> levelSources;
@@ -722,7 +781,7 @@ public static class SpellbookRequests
                 int half = shownLevel - martial;
                 if (half != 0) levelSources.Add(new LevelSource("initiatorHalf", Math.Max(0, c.TotalLevel - martial).ToString(), half));
             }
-            else if (manifest != null)
+            else if (manifest != null || prcPsi)
             {
                 int own = CreatureRules.ClassLevel(c, cl.Class);
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
@@ -750,8 +809,10 @@ public static class SpellbookRequests
                 casterLevelConditional = conditional,
                 casterLevelSources = levelSources.Select(x => new { kind = x.Kind, name = x.Name, amount = x.Amount }).ToArray(),
                 spellDc = SpellDc(w, c, cl.Class, manifest),
+                prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
+                    : prcPsi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[PrcPsionics.Ability(cl.Class)]
                     : PrcCastingAbility.Shown(PrcCastingAbility.Slots(w, cl.Class), PrcCastingAbility.DC(w, cl.Class)),
                 psionic = manifest == null ? null : new
                 {
@@ -809,9 +870,21 @@ public static class SpellbookRequests
             return "";
         }
         var featTable = res.TwoDA("feat");
+        // The spellthief's stolen spells: a page of their own, cast (and put on the quickbar) through the cast-stolen-spell feat's sub.
+        var held = ClassPanels.HeldStolen(w, c);
+        foreach (var h in held) used.Add(h.Spell);
+        object? stolen = held.Count == 0 ? null : new
+        {
+            feat = ClassPanels.FeatCastStolen,
+            canCast = CreatureRules.HasFeat(w, c, ClassPanels.FeatCastStolen, ignoreUses: true),
+            spells = held.Select(h => new { id = h.Id, sub = h.Sub, spell = h.Spell, level = h.Level, casterLevel = h.CasterLevel, sla = h.Sla, left = Math.Max(0, (int)Math.Ceiling(h.End - w.Time)) }).ToArray(),
+        };
         return new
         {
             classes,
+            stolen,
+            // Metamagic armed before a cast (Sudden feats, Instant Metamagic): switches above the spells.
+            arm = ClassPanels.ArmMetamagic(w, c),
             abilities,
             // Power points whatever the classes (a psionic race has some with no manifesting class); null without any.
             powerPoints = ForkPsionics.MaxPoints(w, c) is var mostPoints and > 0

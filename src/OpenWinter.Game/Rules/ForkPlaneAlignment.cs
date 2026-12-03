@@ -17,7 +17,7 @@ public static class ForkPlaneAlignment
     public static int Penalty(World w, Creature c, int ability)
     {
         if (ability is not (NwRules.AbilityCha or NwRules.AbilityInt or NwRules.AbilityWis) || c.Area is not { } area
-            || !w.Pnp(PnpRule.PlaneTraits)) return 0;
+            || !w.Pnp(PnpRule.PlaneAlignment)) return 0;
         int goodEvil = ForkPlaneSystem.TraitOf(w, area, ForkPlaneSystem.TraitGoodEvil) ?? 0;
         int lawChaos = ForkPlaneSystem.TraitOf(w, area, ForkPlaneSystem.TraitLawChaos) ?? 0;
         if (goodEvil == 0 && lawChaos == 0) return 0;

@@ -128,7 +128,7 @@ public static class LineOfSight
         {
             // Door footprints: nothing while open; walls of the closed door otherwise.
             if (world.Get((uint)t.Owner) is Door door) return !door.IsOpen && !door.Broken && DoorBlocksSight(world, door, doorSight) && (!t.Walkable || SurfaceBlocks(surfaceBlocks, t.Surface));
-            return false;
+            return WorldObjects.ForkWall.BlocksSight(world, (uint)t.Owner);     // a script's wall (接口 241)
         }
         return SurfaceBlocks(surfaceBlocks, t.Surface);
     }

@@ -140,6 +140,7 @@ public partial class CharGenWindow : UiTheme.Window
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
                     Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = part => Recommend(part),
+                    Request = (kind, data) => Session.Request(kind, data),
                 };
                 if (_n.Race < 0) Defaults();
                 Render();
@@ -193,6 +194,9 @@ public partial class CharGenWindow : UiTheme.Window
                 if (_describing == key) ShowDescription(key.Item1, key.Item2);
                 break;
             }
+            case "chargen-associate":
+                if (_steps?.TakeAssociate(m.Json) == true) Render();
+                break;
             case "chargen-result":
             {
                 using var doc = JsonDocument.Parse(m.Json);
@@ -216,6 +220,7 @@ public partial class CharGenWindow : UiTheme.Window
         _n.SoundSet = DefaultSoundSet();
         _n.BodyParts = OpenWinter.Game.Progression.CharacterFactory.DefaultBodyParts();
         _n.Colors = new[] { 0, 0, 0, 0 };
+        RaceLooks();
     }
 
     int DefaultSoundSet() => _model?.SoundSets.Values.Where(s => s.Int("gender") == _n.Gender).Select(s => s.Id).DefaultIfEmpty(-1).First() ?? -1;
@@ -505,6 +510,7 @@ public partial class CharGenWindow : UiTheme.Window
             _n.Portrait = "";
             _n.SoundSet = DefaultSoundSet();
             _n.BodyParts[0] = 1;
+            RaceLooks();
         }
         Render();
     }
@@ -571,6 +577,8 @@ public partial class CharGenWindow : UiTheme.Window
             _n.PortraitId = -1;
             _n.Portrait = "";
             _n.BodyParts[0] = 1;
+            _n.Wings = _n.Tail = 0;
+            RaceLooks();
             _n.Level = new LevelChoice { Class = _n.Level.Class, Package = _n.Level.Package };
         }
         if (_model!.Races.TryGetValue(race, out var r)) ShowRace(r);
@@ -592,22 +600,10 @@ public partial class CharGenWindow : UiTheme.Window
         {
             var tex = ChargenModel.Portrait(Session.Content, resref, "l"); // 128x200, drawn smaller: sharp even at high UI scales
             if (tex == null) continue; // listed in portraits.2da but not installed
-            bool on = _n.PortraitId == id;
-            var b = new Button { CustomMinimumSize = new Vector2(82, 108), ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.None, TooltipText = resref, MouseDefaultCursorShape = CursorShape.PointingHand };
-            var normal = Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.Line, 1, 3);
-            var hover = Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.AccentDim, 1, 3);
-            var sel = Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.AccentBright, 2, 3);
-            sel.ShadowColor = Palette.AccentGlow;
-            sel.ShadowSize = 10;
-            b.AddThemeStyleboxOverride("normal", on ? sel : normal);
-            b.AddThemeStyleboxOverride("hover", on ? sel : hover);
-            b.AddThemeStyleboxOverride("pressed", sel);
-            b.AddThemeStyleboxOverride("hover_pressed", sel);
-            b.AddChild(new TextureRect { Texture = tex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 3, OffsetTop = 3, OffsetRight = -3, OffsetBottom = -3, MouseFilter = MouseFilterEnum.Ignore });
             int pid = id;
-            b.Pressed += () => SetPortrait(pid);
-            grid.AddChild(b);
+            grid.AddChild(PortraitButton(tex, resref, _n.PortraitId == id, () => SetPortrait(pid)));
         }
+        if (_model!.CustomPortraits && _portraits.Count > 0) AddCustomPortraits(scroll);
         if (_model!.CustomPortraits)
         {
             var row = Ui.HBox(10);
@@ -619,6 +615,84 @@ public partial class CharGenWindow : UiTheme.Window
             _f.Content.AddChild(row);
         }
         SetDescription("Portrait", "The picture other players see for your character, in the party list, on the character sheet and in conversations.");
+    }
+
+    Button PortraitButton(Texture2D tex, string tip, bool on, Action pick)
+    {
+        var b = new Button { CustomMinimumSize = new Vector2(82, 108), ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.None, TooltipText = tip, MouseDefaultCursorShape = CursorShape.PointingHand };
+        var normal = Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.Line, 1, 3);
+        var hover = Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.AccentDim, 1, 3);
+        var sel = Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.AccentBright, 2, 3);
+        sel.ShadowColor = Palette.AccentGlow;
+        sel.ShadowSize = 10;
+        b.AddThemeStyleboxOverride("normal", on ? sel : normal);
+        b.AddThemeStyleboxOverride("hover", on ? sel : hover);
+        b.AddThemeStyleboxOverride("pressed", sel);
+        b.AddThemeStyleboxOverride("hover_pressed", sel);
+        b.AddChild(new TextureRect { Texture = tex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 3, OffsetTop = 3, OffsetRight = -3, OffsetBottom = -3, MouseFilter = MouseFilterEnum.Ignore });
+        b.Pressed += pick;
+        return b;
+    }
+
+    /// <summary>How many Workshop and custom portraits are shown before "Show more", and the name filter.</summary>
+    int _customShown = CustomPage;
+    string _customFilter = "";
+    const int CustomPage = 120;
+
+    /// <summary>
+    /// Under the race's portraits: those in the user's portraits folder and the subscribed Workshop items'
+    /// portraits folders, with a name filter and a page at a time (a Workshop pack can hold over a thousand).
+    /// </summary>
+    void AddCustomPortraits(ScrollContainer scroll)
+    {
+        var listed = _portraits.Select(p => p.ResRef).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var all = ChargenModel.CustomPortraitFiles(Session.Content).Where(r => !listed.Contains(r)).ToList();
+        if (all.Count == 0) return;
+        var box = (Container)scroll.GetChild(0);
+        var grid0 = box.GetChild(0);
+        var col = Ui.VBox(8);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        box.RemoveChild(grid0);
+        box.AddChild(col);
+        col.AddChild(grid0);
+        col.AddChild(Ui.Section("Workshop and custom portraits"));
+        var bar = Ui.HBox(10);
+        var filter = new LineEdit { Text = _customFilter, PlaceholderText = UiLanguage.T("Filter by name"), CustomMinimumSize = new Vector2(220, 0), ClearButtonEnabled = true };
+        filter.TextSubmitted += t => { _customFilter = t.Trim().ToLowerInvariant(); _customShown = CustomPage; Render(); };
+        bar.AddChild(filter);
+        var hits = _customFilter.Length == 0 ? all : all.Where(r => r.Contains(_customFilter, StringComparison.Ordinal)).ToList();
+        bar.AddChild(Ui.Text(UiLanguage.F("{0} found (press Enter to filter)", hits.Count), Ui.TextStyle.Caption, Palette.TextMuted));
+        col.AddChild(bar);
+        var grid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 10);
+        col.AddChild(grid);
+        foreach (var resref in hits.Take(_customShown))
+        {
+            var tex = ChargenModel.Portrait(Session.Content, resref, "l");
+            if (tex == null) continue;
+            var r = resref;
+            grid.AddChild(PortraitButton(tex, resref, _n.PortraitId < 0 && _n.Portrait == resref, () => { _n.PortraitId = -1; _n.Portrait = r; Render(); }));
+        }
+        if (hits.Count > _customShown)
+        {
+            var more = Ui.Button(UiLanguage.F("Show more ({0} left)", hits.Count - _customShown));
+            more.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            more.Pressed += () => { _customShown += CustomPage; Render(); };
+            col.AddChild(more);
+        }
+    }
+
+    /// <summary>For screenshots: picks the first Workshop or custom portrait and scrolls the portrait list to it.</summary>
+    public bool ShowCustomPortraits()
+    {
+        var listed = _portraits.Select(p => p.ResRef).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (ChargenModel.CustomPortraitFiles(Session.Content).FirstOrDefault(r => !listed.Contains(r)) is not { } first) return false;
+        _n.PortraitId = -1;
+        _n.Portrait = first;
+        _scrolls[$"portraits:{_n.Race}/{_n.Gender}"] = 1_000_000; // the bar stops at its end
+        Render();
+        return true;
     }
 
     public void SetPortrait(int id)
@@ -790,6 +864,12 @@ public partial class CharGenWindow : UiTheme.Window
             tab.Pressed += () => { if (_classTab != which) { _classTab = which; _classCards.ScrollToTop(); Render(); } };
             tabs.AddChild(tab);
         }
+        // The class planner (H line): lay out the levels ahead from this character and see when a prestige class opens.
+        tabs.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        var planner = Ui.Button("Plan levels", () => ClassPlannerWindow.Show(this, Session, _n, _model));
+        planner.Name = "PlannerButton";
+        planner.TooltipText = "Plan the levels ahead: which classes to take and when each prestige class opens.";
+        tabs.AddChild(planner);
         column.AddChild(tabs);
         if (FavoriteBar() is { } favorites) column.AddChild(favorites);
         if (_classTab == ClassTab.Restored) column.AddChild(Ui.Text("Classes we have implemented to the 3.5 book: gold tag \"Fully restored\" has every rule, \"Mostly restored\" most of them.", Ui.TextStyle.Caption, Palette.AccentBright));
@@ -1204,13 +1284,26 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var content = Session.Content;
         if (content == null) return new List<int> { 1 };
-        var race = content.Resources.TwoDA("appearance").Get(AppearanceRow(), "RACE").ToLowerInvariant();
-        string prefix = $"p{(_n.Gender == 1 ? 'f' : 'm')}{race}{_n.Phenotype}_head";
-        if (_headCache.TryGetValue(prefix, out var cached)) return cached;
+        var looks = content.Resources.TwoDA("appearance");
+        var race = looks.Get(AppearanceRow(), "RACE").ToLowerInvariant();
+        string prefix = $"p{OpenWinter.Game.Rules.ForkRaceLooks.PartGender(looks, AppearanceRow(), _n.Gender)}{race}{_n.Phenotype}_head";
+        string key = prefix + "/" + _n.Race + "/" + _n.Gender;
+        if (_headCache.TryGetValue(key, out var cached)) return cached;
         var heads = content.Resources.All(ResType.Mdl).Select(k => k.ResRef.ToLowerInvariant())
             .Where(r => r.StartsWith(prefix) && int.TryParse(r[prefix.Length..], out _)).Select(r => int.Parse(r[prefix.Length..])).Distinct().OrderBy(x => x).ToList();
         if (heads.Count == 0) heads.Add(1);
-        return _headCache[prefix] = heads;
+        // Request 21: a race may keep some heads to itself (fork_race_heads.2da)
+        heads = OpenWinter.Game.Rules.ForkRaceLooks.Heads(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table), _n.Race, _n.Gender, heads);
+        return _headCache[key] = heads;
+    }
+
+    /// <summary>The race's starting head, colours, wings and tail (requests 21 and 320, fork_race_heads.2da), after a race or gender pick.</summary>
+    void RaceLooks()
+    {
+        if (Session.Content is not { } content || _n.Race < 0) return;
+        if (_n.BodyParts.Length == 0) _n.BodyParts = OpenWinter.Game.Progression.CharacterFactory.DefaultBodyParts();
+        OpenWinter.Game.Rules.ForkRaceLooks.ApplyDefaults(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table),
+            _n.Race, _n.Gender, Heads(), _n.BodyParts, _n.Colors, ref _n.Wings, ref _n.Tail);
     }
 
     int AppearanceRow() => _n.Appearance >= 0 ? _n.Appearance : _model?.Races.GetValueOrDefault(_n.Race)?.Int("appearance") ?? 6;

@@ -23,6 +23,35 @@ public sealed class LevelSteps
     public Action<string, int>? Describe;
     /// <summary>Asks the server to fill one part ("skills", "feats", "spells") from the class package.</summary>
     public Action<string>? Recommend;
+    /// <summary>发请求给服务器（伙伴/魔宠的属性用 chargen-associate）；不设就不显示属性。</summary>
+    public Action<string, object>? Request;
+
+    /// <summary>伙伴/魔宠的记录（服务器 chargen-associate 回的 record，表、行、等级为键；null 表示服务器回了没有）。</summary>
+    readonly Dictionary<(string Table, int Id, int Level), System.Text.Json.JsonElement?> _associates = [];
+    /// <summary>已请求、还没回的。</summary>
+    readonly HashSet<(string Table, int Id, int Level)> _associatesAsked = [];
+
+    /// <summary>窗口收到 chargen-associate 时转给这里；返回 true 表示要重绘。</summary>
+    public bool TakeAssociate(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var r = doc.RootElement;
+        var key = (r.GetProperty("table").GetString() ?? "", r.GetProperty("id").GetInt32(), r.GetProperty("level").GetInt32());
+        _associatesAsked.Remove(key);
+        _associates[key] = r.TryGetProperty("record", out var rec) && rec.ValueKind == System.Text.Json.JsonValueKind.Object ? rec.Clone() : null;
+        return true;
+    }
+
+    /// <summary>Loaded = 服务器已回（Sheet 可能是 null：没有记录，就不显示属性）。</summary>
+    (bool Loaded, System.Text.Json.JsonElement? Sheet) AssociateSheet(string table, int id, int level)
+    {
+        if (id < 0 || Request == null) return (true, null);
+        var key = (table, id, level);
+        if (_associates.TryGetValue(key, out var rec))
+            return (true, rec is { } x && x.TryGetProperty("sheet", out var sh) ? sh : null);
+        if (_associatesAsked.Add(key)) Request("chargen-associate", new { table, id, level });
+        return (false, null);
+    }
 
     /// <summary>
     /// 每步的滚动位置。选一个法术/专长会整步重绘，重绘后靠它把列表滚回原来的位置，
@@ -207,8 +236,9 @@ public sealed class LevelSteps
         var plan = Plan();
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
-        int slots = plan.GeneralSlots + plan.BonusSlots;
+        int slots = plan.FeatSlots;
         string note = UiLanguage.F("{0} general", plan.GeneralSlots) + (plan.BonusSlots > 0 ? UiLanguage.F("  ·  {0} {1} bonus", plan.BonusSlots, Model.ClassName(plan.Class)) : "");
+        foreach (var g in plan.PickGroups) note += $"  ·  {g.Slots} {g.Name}";
         box.AddChild(Budget("Feats to choose", slots - ch.Feats.Count, slots, note, slots == 0 || ch.Feats.Count >= slots));
         if (plan.Granted.Count > 0)
         {
@@ -291,8 +321,9 @@ public sealed class LevelSteps
             foreach (var f in options.Where(Visible))
             {
                 var name = Model.FeatName(f);
-                bool bonusOnly = !plan.GeneralChoices.Contains(f);
-                int i = available.AddItem(name + (bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
+                var groups = plan.GroupsOf(f);
+                bool bonusOnly = !plan.GeneralChoices.Contains(f) && groups.Length == 0;
+                int i = available.AddItem(name + (groups.Length > 0 ? "  · " + groups : bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
                 if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
                 available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
                 shown.Add(f);
@@ -596,9 +627,16 @@ public sealed class LevelSteps
         if (plan.PickFamiliar)
         {
             var familiarTable = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? Model.PnpFamiliars : Model.Familiars;
-            AssociateRow(box, "Familiar", familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
+            string familiarSource = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? "prc_familiar" : "hen_familiar";
+            AssociateRow(box, "Familiar", familiarSource, familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
         }
-        if (plan.PickCompanion) AssociateRow(box, "Animal companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        if (plan.PickCompanion)
+        {
+            // request 280: a stronger companion only once the master's level is above what it takes off
+            var companions = Model.Companions.Where(e => LevelAdj(e.Value) is var adj && (adj == 0 || plan.CompanionLevel - adj >= 1))
+                .ToDictionary(e => e.Key, e => e.Value);
+            AssociateRow(box, "Animal companion", Model.CompanionTable, companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
+        }
         if (plan.PickCastAdvance)
         {
             bool two = plan.CastAdvanceDivineChoices.Count > 0;
@@ -612,6 +650,8 @@ public sealed class LevelSteps
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
     }
+
+    static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;
 
     /// <summary>What a tabletop familiar gives its master, as the server read it from the module's table; null when nothing.</summary>
     static string? AssociateBenefit(ChargenEntry e)
@@ -630,7 +670,7 @@ public sealed class LevelSteps
     /// A familiar or animal companion: the choices as cards on the left, a turnable 3D preview of the
     /// chosen creature (its level-1 blueprint) on the right, and its name.
     /// </summary>
-    void AssociateRow(VBoxContainer box, string title, Dictionary<int, ChargenEntry> table, int value, Action<int> set, string name, Action<string> setName)
+    void AssociateRow(VBoxContainer box, string title, string source, Dictionary<int, ChargenEntry> table, int value, Action<int> set, string name, Action<string> setName)
     {
         box.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         box.AddChild(Ui.Section(title));
@@ -674,10 +714,21 @@ public sealed class LevelSteps
         }
 
         // The preview.
-        var frame = new PanelContainer { CustomMinimumSize = new Vector2(250, 0), SizeFlagsVertical = Control.SizeFlags.ExpandFill, ClipContents = true };
+        var right = Ui.VBox(8);
+        right.CustomMinimumSize = new Vector2(250, 0);
+        right.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        row.AddChild(right);
+        var frame = new PanelContainer { CustomMinimumSize = new Vector2(250, 220), SizeFlagsVertical = Control.SizeFlags.ExpandFill, ClipContents = true };
         frame.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg0, Palette.Radius, Palette.AccentDim with { A = 0.6f }, 1, 0));
-        row.AddChild(frame);
+        right.AddChild(frame);
         var chosen = table.GetValueOrDefault(value);
+        // 属性：服务器按主人这一级的蓝图算（同经典界面 CgFlow），回来前显示“读取中”。
+        if (chosen != null && Request != null)
+        {
+            var (loaded, sheet) = AssociateSheet(source, chosen.Id, Math.Max(1, source == "fork_companion"
+                ? (Plan()?.CompanionLevel ?? 1) - LevelAdj(chosen) : Plan()?.NewClassLevel ?? 1));
+            if (!loaded || sheet != null) right.AddChild(AssociateStats(sheet));
+        }
         var stage = PreviewStage.Create(Content);
         frame.AddChild(stage);
         if (ChargenModel.AssociateLook(chosen) is { } look)
@@ -724,6 +775,57 @@ public sealed class LevelSteps
             card.Pressed += () => { set(cls); Changed?.Invoke(); };
             grid.AddChild(card);
         }
+    }
+
+    static readonly string[] AbilityLabels = ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"];
+
+    /// <summary>伙伴/魔宠的六项属性、生命值、基础攻击加值和专长。</summary>
+    static Control AssociateStats(System.Text.Json.JsonElement? sheet)
+    {
+        var v = Ui.VBox(4);
+        if (sheet is not { } s)
+        {
+            v.AddChild(Ui.Text("Loading…", Ui.TextStyle.Secondary));
+            return v;
+        }
+        int I(string n) => s.TryGetProperty(n, out var x) && x.ValueKind == System.Text.Json.JsonValueKind.Number ? x.GetInt32() : 0;
+        string Signed(int n) => n >= 0 ? $"+{n}" : n.ToString();
+        v.AddChild(Ui.Text("Abilities", Ui.TextStyle.Strong));
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 14);
+        if (s.TryGetProperty("abilities", out var abs))
+        {
+            int i = 0;
+            foreach (var a in abs.EnumerateArray())
+            {
+                if (i >= 6) break;
+                var line = Ui.HBox(6);
+                line.AddChild(Ui.Text(AbilityLabels[i++], Ui.TextStyle.Small));
+                line.AddChild(Ui.Text($"{a.GetProperty("score").GetInt32()} ({Signed(a.GetProperty("mod").GetInt32())})", Ui.TextStyle.Number));
+                grid.AddChild(line);
+            }
+        }
+        v.AddChild(grid);
+        var combat = Ui.HBox(14);
+        var hp = Ui.HBox(6);
+        hp.AddChild(Ui.Text("Hit points", Ui.TextStyle.Small));
+        hp.AddChild(Ui.Text(I("maxHp").ToString(), Ui.TextStyle.Number));
+        combat.AddChild(hp);
+        var bab = Ui.HBox(6);
+        bab.AddChild(Ui.Text("Base attack bonus", Ui.TextStyle.Small));
+        bab.AddChild(Ui.Text(Signed(I("bab")), Ui.TextStyle.Number));
+        combat.AddChild(bab);
+        v.AddChild(combat);
+        if (s.TryGetProperty("feats", out var fs) && fs.GetArrayLength() > 0)
+        {
+            v.AddChild(Ui.Text("Feats", Ui.TextStyle.Strong));
+            var names = fs.EnumerateArray().Select(f => NwnText.Strip(f.GetProperty("name").GetString() ?? "")).Where(n => n.Length > 0);
+            var feats = Ui.Text(string.Join("、", names), Ui.TextStyle.Small);
+            feats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            feats.CustomMinimumSize = new Vector2(240, 0);
+            v.AddChild(feats);
+        }
+        return v;
     }
 
     OptionButton Picker(Dictionary<int, ChargenEntry> table, int value, Action<int> set, string? describeKind)

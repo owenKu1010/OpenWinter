@@ -70,7 +70,7 @@ public static class CrusaderGrant
         if (withheld.Count == 0)
         {
             // 全在手上：恢复全部已消耗，然后重新洗牌授予（PnP 的「再洗一轮」）
-            PrcManeuvers.ClearExpendedOf(c, ClassCrusader);
+            if (PrcManeuvers.ClearExpendedOf(c, ClassCrusader)) ManeuverRecovery.VitalRecovery(w, c);
             BeginEncounter(w, c, midEncounter: true);
             return;
         }

@@ -17,18 +17,25 @@ public partial class AreaView : Node3D
     public readonly List<Vector3> SwimTriangles = new();
     /// <summary>How far under its tile's ground level a swimmer's feet are drawn (metres).</summary>
     const float SwimDepth = 1.0f;
+    /// <summary>The same for the feet of a creature walking on the water (metres).</summary>
+    const float SurfaceDepth = 0.15f;
     float _heightStep = 5f;
 
     /// <summary>
     /// The height to draw a swimmer at. Tilesets put the deep-water faces anywhere from the water's surface down to its
     /// bed (metres below), so the height follows the tile's ground level instead of the face under the swimmer.
     /// </summary>
-    public float SwimHeight(float x, float y)
+    public float SwimHeight(float x, float y) => TileGround(x, y) - SwimDepth;
+
+    /// <summary>The height to draw a creature walking on the water at.</summary>
+    public float SurfaceHeight(float x, float y) => TileGround(x, y) - SurfaceDepth;
+
+    float TileGround(float x, float y)
     {
         int column = Math.Clamp((int)(x / 10f), 0, Math.Max(0, Info.Width - 1));
         int index = Math.Max(0, (int)(y / 10f)) * Info.Width + column;
         float ground = index >= 0 && index < Info.Tiles.Length ? Info.Tiles[index].Height * _heightStep : 0f;
-        return ground - SwimDepth;
+        return ground;
     }
 
     public static AreaView Build(LoadAreaMessage msg, ClientContent content, out Godot.Environment env, out DirectionalLight3D sun)
@@ -163,6 +170,8 @@ public partial class AreaView : Node3D
             : new Color(Mathf.Min(1, ambient.R + lift), Mathf.Min(1, ambient.G + lift), Mathf.Min(1, ambient.B + lift), ambient.A);
     }
 
+    public override void _ExitTree() => Rendering.FarCut.Set(null, 0f);
+
     public override void _Process(double delta)
     {
         if (_env == null || _sun == null) return;
@@ -182,6 +191,9 @@ public partial class AreaView : Node3D
             ? cam.GlobalPosition.DistanceTo(t.GlobalPosition + Vector3.Up * cam.HeightOffset)
             : camera != null && FogCentre is { } centre ? camera.GlobalPosition.DistanceTo(centre) : 0f;
         ApplyFog(_env, f > 0.5f ? Info.SunFogAmount : Info.MoonFogAmount, fog, Info.FogClipDistance, cameraDistance);
+        // Past solid fog there is nothing to see but a sky, if the area has one.
+        Rendering.FarCut.Set(camera, _sky != null && _env.FogEnabled && _env.FogDensity >= 1f ? _env.FogDepthEnd : 0f,
+            Preferences.GraphicsApply.Current.Style == Preferences.VisualStyle.Enhanced);
         _sun.LightColor = Mix(Info.MoonDiffuse, Info.SunDiffuse);
         bool shadows = f > 0.5f ? Info.SunShadows : Info.MoonShadows;
         if (!_sun.HasMeta(Preferences.GraphicsApply.AreaShadowsMeta) || _sun.GetMeta(Preferences.GraphicsApply.AreaShadowsMeta).AsBool() != shadows)

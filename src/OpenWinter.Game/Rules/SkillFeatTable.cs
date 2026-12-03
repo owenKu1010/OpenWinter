@@ -93,6 +93,11 @@ public sealed class SkillFeatTable
             });
         // Bardic Knowledge: a point of Lore per bard and harper scout level.
         Add(new SkillFeat { Skill = Skill.Lore, Feat = FeatBardicKnowledge, Classes = ClassBits(ClassBard, ClassHarper), ClassLevelMod = 1f });
+        // fork_skillfeat.2da (Feat, Skill, Class): a point in the skill per level of the class (the loremaster's Lore works like Bardic Knowledge).
+        var extra = w.Resources.TwoDA("fork_skillfeat");
+        for (int i = 0; i < extra.RowCount; i++)
+            if (extra.GetInt(i, "Feat", -1) is >= 0 and var feat && extra.GetInt(i, "Skill", -1) is >= 0 and var skill && extra.GetInt(i, "Class", -1) is >= 0 and var cls)
+                Add(new SkillFeat { Skill = skill, Feat = feat, Classes = ClassBits(cls), ClassLevelMod = 1f });
     }
 
     public const int AreaInterior = 1, AreaUnderground = 2, AreaNatural = 4;

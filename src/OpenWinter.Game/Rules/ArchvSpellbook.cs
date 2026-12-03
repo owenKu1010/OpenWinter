@@ -395,7 +395,7 @@ public static class ArchvSpellbook
     }
 
     /// <summary>TLK 里的提示串（PRC 用的那几个 strref），取不到就用英文兜底。</summary>
-    static string UiString(World w, uint strref, string fallback)
+    internal static string UiString(World w, uint strref, string fallback)
     {
         var text = w.Resources.TlkString(strref);
         return string.IsNullOrWhiteSpace(text) ? fallback : ProgressionRules.StripColors(text);

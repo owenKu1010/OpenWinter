@@ -277,6 +277,7 @@ public sealed class UseFeatAction : GameAction
     {
         if (subFeat > 0 && CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkManeuvers.Use(world, self, feat, target, subFeat)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
+        if (CreatureRules.OwnsFeat(world, self, feat) && ForkSpellthief.Use(world, self, feat, subFeat, target, location)) return;
         if (world.Get(target) != null && IsMeleeFeat(world, feat) && CreatureRules.HasFeat(world, self, feat)
             && Combat.AttackAction.Retarget(world, self, target))
         {

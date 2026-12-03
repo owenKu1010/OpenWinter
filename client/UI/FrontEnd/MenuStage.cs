@@ -38,9 +38,12 @@ public partial class MenuStage : Node3D
         }).ContinueWith(t => Callable.From(() => Build(t.IsCompletedSuccessfully ? t.Result : null)).CallDeferred());
     }
 
-    internal static Plan? Prepare(GamePaths paths, string modulePath, string? areaResRef, bool night)
+    internal static Plan? Prepare(GamePaths paths, string modulePath, string? areaResRef, bool night) =>
+        Prepare(ResMan.ForModule(paths, modulePath), areaResRef, night);
+
+    /// <summary>The same from resources already opened; the module editor reads every area of a module through one set.</summary>
+    internal static Plan? Prepare(ResMan rm, string? areaResRef, bool night)
     {
-        var rm = ResMan.ForModule(paths, modulePath);
         var ifo = rm.ReadGff("module", ResType.Ifo);
         if (ifo == null) return null;
         var areas = ifo.GetList("Mod_Area_list").Select(a => a.GetString("Area_Name")).Where(a => a.Length > 0).ToList();

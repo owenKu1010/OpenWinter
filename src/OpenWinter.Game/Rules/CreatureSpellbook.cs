@@ -81,6 +81,39 @@ public static partial class CreatureRules
         return mod > 0 ? (level + mod - 1) / mod : 0;
     }
 
+    /// <summary>
+    /// PRC's Practiced Spellcaster feats (prc_inc_castlvl.nss <c>PracticedSpellcasting</c>): one feat per class,
+    /// keyed here by the class's classes.2da Constant; the feat ids are PRC's.
+    /// </summary>
+    static readonly Dictionary<string, int> PracticedSpellcasterFeats = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CLASS_TYPE_BARD"] = 3121, ["CLASS_TYPE_SORCERER"] = 3124, ["CLASS_TYPE_WIZARD"] = 3125, ["CLASS_TYPE_CLERIC"] = 3122,
+        ["CLASS_TYPE_DRUID"] = 3123, ["CLASS_TYPE_PALADIN"] = 24086, ["CLASS_TYPE_RANGER"] = 24087, ["CLASS_TYPE_ASSASSIN"] = 24088,
+        ["CLASS_TYPE_BLACKGUARD"] = 24089, ["CLASS_TYPE_KNIGHT_WEAVE"] = 3312, ["CLASS_TYPE_OCULAR"] = 24090,
+        ["CLASS_TYPE_HEXBLADE"] = 24091, ["CLASS_TYPE_DUSKBLADE"] = 24092, ["CLASS_TYPE_HEALER"] = 24093,
+        ["CLASS_TYPE_KNIGHT_CHALICE"] = 24094, ["CLASS_TYPE_NENTYAR_HUNTER"] = 24095, ["CLASS_TYPE_VASSAL"] = 24096,
+        ["CLASS_TYPE_UR_PRIEST"] = 24097, ["CLASS_TYPE_SOLDIER_OF_LIGHT"] = 24098, ["CLASS_TYPE_SHADOWLORD"] = 24099,
+        ["CLASS_TYPE_JUSTICEWW"] = 24100, ["CLASS_TYPE_KNIGHT_MIDDLECIRCLE"] = 24101, ["CLASS_TYPE_SHAMAN"] = 24102,
+        ["CLASS_TYPE_SLAYER_OF_DOMIEL"] = 24103, ["CLASS_TYPE_SUEL_ARCHANAMACH"] = 24104, ["CLASS_TYPE_FAVOURED_SOUL"] = 24105,
+        ["CLASS_TYPE_SOHEI"] = 24106, ["CLASS_TYPE_CELEBRANT_SHARESS"] = 24160, ["CLASS_TYPE_WARMAGE"] = 24107,
+        ["CLASS_TYPE_DREAD_NECROMANCER"] = 24155, ["CLASS_TYPE_CULTIST"] = 24255, ["CLASS_TYPE_CULTIST_SHATTERED_PEAK"] = 24255,
+        ["CLASS_TYPE_ARCHIVIST"] = 24256, ["CLASS_TYPE_BEGUILER"] = 24257, ["CLASS_TYPE_BLIGHTER"] = 24258, ["CLASS_TYPE_HARPER"] = 24259,
+    };
+
+    /// <summary>
+    /// What Practiced Spellcaster adds to <paramref name="casterLevel"/> of <paramref name="cls"/>: up to 4, never past
+    /// the character's level (PRC: hit dice less the caster level, 0..4, when the creature has that class's feat).
+    /// It raises the caster level only, not spells known or spell levels. <paramref name="feat"/>: the feat (-1: none).
+    /// </summary>
+    public static int PracticedSpellcaster(World w, Creature c, int cls, int casterLevel, out int feat)
+    {
+        feat = -1;
+        if (!PracticedSpellcasterFeats.TryGetValue(w.Resources.TwoDA("classes").Get(cls, "Constant"), out int f)) return 0;
+        if (!HasFeat(w, c, f, ignoreUses: true)) return 0;
+        feat = f;
+        return Math.Clamp(c.TotalLevel - casterLevel, 0, 4);
+    }
+
     /// <summary>Caster level of a class for spell progression: class level plus prestige class levels that advance it.</summary>
     public static int CasterLevel(World w, Creature c, int cls)
     {
@@ -388,13 +421,13 @@ public static partial class CreatureRules
     }
 
     /// <summary>一个环位的法术位从哪儿来，求和就是 <see cref="SpellSlots"/>。</summary>
-    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0)
+    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0, int Feats = 0)
     {
-        public int Total => Table + Ability + Specialist + Items + Script + Chosen;
+        public int Total => Table + Ability + Specialist + Items + Script + Chosen + Feats;
     }
 
     /// <summary>
-    /// 拆一个环位的法术位：表值、施法属性给的高属性额外位、专精学派、物品（IpBonusSpellSlot）、NWNX 脚本。
+    /// 拆一个环位的法术位：表值、施法属性给的高属性额外位、专精学派、物品（IpBonusSpellSlot）、NWNX 脚本、专长（fork_slotfeat）。
     /// 界面用它回答「多出来的位是从哪个属性来的」。
     /// </summary>
     public static SlotBreakdown SpellSlotBreakdown(World w, Creature c, int cls, int level)
@@ -408,13 +441,12 @@ public static partial class CreatureRules
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
         if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return none;
         // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
-        int ability = PrcCastingAbility.Slots(w, cls);
+        int ability = PrcCastingAbility.Slots(w, cls), required = PrcCastingAbility.Required(w, cls);
+        if (required >= 0 && AbilityScore(w, c, required) < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
         int bonus = 0;
         if (ability >= 0)
         {
-            int score = AbilityScore(w, c, ability);
-            if (score < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
-            int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(score));
+            int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(AbilityScore(w, c, ability)));
             if (level > 0 && mod >= level) bonus = (mod - level) / 4 + 1;
         }
         int specialist = ForkSchools.SpecialistSlots(w, c, cls);
@@ -424,7 +456,7 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen);
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level));
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>
@@ -640,7 +672,7 @@ public static partial class CreatureRules
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         c.SpellSlotsLeft.Clear();
         ForkPsionics.Rest(c);
-        if (Combat.ForkClassRules.Pnp(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
+        if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
         foreach (var a in c.SpellAbilities) a.Ready = true;
     }
 }

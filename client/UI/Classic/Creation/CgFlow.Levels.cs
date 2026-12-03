@@ -332,7 +332,8 @@ public abstract partial class CgFlow
                     else foreach (var f in g)
                     {
                         int id = f;
-                        entries.Add((Model.FeatName(f), () => { if (Plan?.FeatFits(id, Choice.Feats) != true) return; Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
+                        var picks = plan.GroupsOf(f);
+                        entries.Add((picks.Length > 0 ? $"{Model.FeatName(f)}（{picks}）" : Model.FeatName(f), () => { if (Plan?.FeatFits(id, Choice.Feats) != true) return; Choice.Feats.Add(id); Validate(); Build(); }, () => ShowInfo("feat", id, Icon(id)), Icon(f)));
                     }
                 }
                 var rows = entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -417,7 +418,7 @@ public abstract partial class CgFlow
     protected int FeatsLeft()
     {
         var plan = Plan;
-        return plan == null ? 0 : Math.Max(0, plan.GeneralSlots + plan.BonusSlots - Choice.Feats.Count);
+        return plan == null ? 0 : Math.Max(0, plan.FeatSlots - Choice.Feats.Count);
     }
 
     /// <summary>OK is open once every feat slot is used, or nothing is left to take (c27: greyed with one feat left; c30: open).</summary>

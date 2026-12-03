@@ -47,7 +47,7 @@ static class CommandFunctions
     [NwFunc("ActionDoCommand")]
     static object? DoCommand(Call c)
     {
-        if (Stored(c, 0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s });
+        if (Stored(c, 0) is { } s) Enqueue(c, c.Self, new DoCommandAction { Situation = s, Shown = c.Host.Shown.Capture()?.ToList() });
         return null;
     }
     [NwFunc("ExecuteScript")]

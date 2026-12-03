@@ -117,7 +117,8 @@ public sealed partial class SpellSystem : IWorldSystem
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
-            .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full));
+            .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full))
+            .Set("SpellCast", info);
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
@@ -127,7 +128,9 @@ public sealed partial class SpellSystem : IWorldSystem
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
         if ((full & Rules.ForkMetaMagic.Persistent) == 0) fx.EndPersistWindow(caster.Id, info.SpellId);
-        bool persistent = (full & Rules.ForkMetaMagic.Persistent) != 0, widen = (full & Rules.ForkMetaMagic.Widen) != 0, stretch = Rules.ForkMetaMagic.EngineExtends(full);
+        bool persistent = (full & Rules.ForkMetaMagic.Persistent) != 0, widen = (full & Rules.ForkMetaMagic.Widen) != 0, stretch;
+        float longer = Rules.ForkSummoning.Stretch(_world, caster, info, full);   // Extend Spell together with Empower or Maximize; Extended Summoning
+        stretch = longer > 1f;
         var knownAreas = persistent || widen || stretch ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         int outer = ImpactMeta;
         ImpactMeta = full;
@@ -139,7 +142,12 @@ public sealed partial class SpellSystem : IWorldSystem
         var outerCast = _running;
         _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical);
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
-        try { _world.Scripts.Run(script, caster.Id, ctx); }
+        try
+        {
+            // Turn Undead under the tabletop rules: the engine turns, the PRC script stays for what it doesn't cover.
+            if (Combat.ForkTurning.Handles(_world, caster, info)) _world.System<Combat.ForkTurning>().Turn((Creature)caster);
+            else _world.Scripts.Run(script, caster.Id, ctx);
+        }
         finally
         {
             _running = outerCast; ImpactMeta = outer; ImpactEmitter = outerEmitter; shown?.Dispose(); locals?.ForEach(l => l.Dispose());
@@ -148,7 +156,8 @@ public sealed partial class SpellSystem : IWorldSystem
         if (caster is Creature asker) Rules.ForkRaceWords.Take(_world, asker, info.FeatId);
         if (info.PreCastDone && caster is Creature sacrificer) Rules.ForkSpellRites.AfterImpact(_world, sacrificer, info.SpellId);
         Rules.ForkSenseSpells.SpellUsed(_world, caster, info.SpellId);
-        if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
+        Rules.ForkTraces.SpellUsed(_world, caster, info.SpellId, _world.Get(info.Target));
+        if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, longer, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)
             foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))

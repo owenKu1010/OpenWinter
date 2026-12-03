@@ -43,18 +43,30 @@ static class SpellRequests
         else action.Target = r.Player.Id;
         // A swift or immediate psionic power is not queued: it happens now (fork_powers.2da Action).
         if (!action.FormAbility && Rules.ForkPsionics.ManifestAtOnce(r.World, r.Player, spell, action.Class, action.Target, action.TargetLocation)) return;
+        // 法术柄施法（眼魔法师）：自由动作，不排队、不占标准动作；每柄每轮一次与同方向三个由动作自己把关
+        if (!action.FormAbility && action.WouldUseStalk(r.World, r.Player))
+        {
+            action.TurnCostOverride = Combat.TurnEconomy.Free;
+            if (r.World.ActGates.Ask(r.Player).HasFlag(ActHold.Hold)) { r.World.Output?.SendMessage(r.Player, "It is not your turn."); return; }
+            if (action.Queued(r.World, r.Player)) CastSpellAction.RunAtOnce(r.World, r.Player, action);
+            return;
+        }
         // PnP 回合选项：一轮一个标准动作；瞬发（法术位自带、自动瞬发或突发瞬发）算迅捷动作；全力攻击中途不能再施法
         int castCost = action.WouldQuicken(r.World, r.Player) ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
+        // A 20th-level Spellthief may pay with stolen energy as an immediate action.
+        bool immediate = Rules.ForkSpellthief.PaysImmediately(r.World, r.Player, action);
+        if (immediate) castCost = Combat.TurnEconomy.Immediate;
         action.TurnCostOverride = castCost;
         bool queued = false;
         string? why = null;
-        if (Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
+        if (!action.RidesBonus(r.World, r.Player, castCost) && Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
         {
             // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）
             if (!pnp) { r.World.Output?.SendMessage(r.Player, blocked); return; }
             queued = true;
             why = blocked;
         }
+        if (immediate && !queued) { Rules.ForkSpellthief.CastNow(r.World, r.Player, action); return; }
         if (action.Queued(r.World, r.Player))
         {
             if (queued)

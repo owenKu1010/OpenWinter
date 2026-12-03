@@ -14,4 +14,6 @@ public sealed partial class SpellCastInfo
     public List<uint>? ExtraTargets;
     /// <summary>The engine's own pre-cast checks were asked and passed (<see cref="Rules.ForkPreCast"/>).</summary>
     public bool PreCastDone;
+    /// <summary>A copy of a spell cast by a script (<see cref="Rules.ForkCastAs"/>): its save DC takes <see cref="SpellLevel"/> as given.</summary>
+    public bool Copied;
 }

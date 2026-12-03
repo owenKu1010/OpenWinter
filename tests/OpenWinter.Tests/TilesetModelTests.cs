@@ -223,6 +223,24 @@ public class TilesetModelTests
         Assert.DoesNotContain(placed, p => p.X == 1 && p.Y == -1);
     }
 
+    /// <summary>Request 235: downloaded tilesets (isc08) hold garbage in Doors= and the counts; only the sections there are count.</summary>
+    [Fact]
+    public void GarbageCountsAreHeldToTheSectionsTheFileHas()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var set = Parse("[TILES]\nCount=1597059170\n[TILE0]\nModel=a01\nDoors=1597059170\nSounds=14372616\n"
+            + "[TILE0DOOR0]\nType=3\nX=1.5\n[TILE0DOOR1]\nType=4\n[TILE0DOOR3]\nType=9\n"
+            + "[GROUPS]\nCount=5449476\n[GROUP0]\nRows=100000\nColumns=100000\nTile0=0\n");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.True(set.Tiles.Count <= 7);                                      // no more than the file has sections
+        var t = set.Tiles[0];
+        Assert.Equal(new[] { 3, 4 }, t.Doors.Select(d => d.Type));              // DOOR2 is missing: DOOR3 is not reached
+        Assert.Equal(1.5f, t.Doors[0].X);
+        Assert.Equal(2, TilesetTile.DoorCount(Ini.Parse(Encoding.UTF8.GetBytes("[TILE0]\nDoors=2\n[TILE0DOOR0]\n[TILE0DOOR1]\n[TILE0DOOR2]\n")), 0));
+        Assert.Equal(3, TilesetTile.DoorCount(Ini.Parse(Encoding.UTF8.GetBytes("[TILE0]\nDoors=3\n")), 0));   // a few missing stay, as before
+        Assert.True(set.Groups.Count <= 10);
+    }
+
     [Fact]
     public void ATilesModelIsAskedByIdEvenPastTheDeclaredCount()
     {
