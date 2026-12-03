@@ -30,6 +30,13 @@ public sealed class ChargenModel
     /// <summary>The 2da the companions come from (fork_companion under the PnP rules when the module has it).</summary>
     public string CompanionTable = "hen_companion";
     public int Wings, Tails;
+    /// <summary>
+    /// Templates a character may be created with (request 332 point 1): the inherited ones (Kind 1) of fork_template.2da,
+    /// with what each gives, its level adjustment and the races that may take it. Empty unless the tabletop template
+    /// rules are played — under the classic rules PRC8's own templates.2da is what counts.
+    /// </summary>
+    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes);
+    public readonly List<TemplateEntry> Templates = new();
     readonly JsonDocument _doc;
 
     ChargenModel(JsonDocument doc) { _doc = doc; }
@@ -100,6 +107,12 @@ public sealed class ChargenModel
         m.Recommended = !root.TryGetProperty("recommended", out var rec) || rec.ValueKind == JsonValueKind.True;
         m.Wings = root.TryGetProperty("wings", out var wv) ? wv.GetInt32() : 0;
         m.Tails = root.TryGetProperty("tails", out var tv) ? tv.GetInt32() : 0;
+        if (root.TryGetProperty("templates", out var tpl) && tpl.ValueKind == JsonValueKind.Array)
+            foreach (var t in tpl.EnumerateArray())
+                m.Templates.Add(new TemplateEntry(
+                    S(t, "label"), S(t, "name"), S(t, "description"),
+                    t.TryGetProperty("la", out var la) && la.ValueKind == JsonValueKind.Number ? la.GetInt32() : 0,
+                    Strs(t, "races"), Strs(t, "excludes")));
         return m;
     }
 
@@ -108,6 +121,12 @@ public sealed class ChargenModel
 
     /// <summary>A string field with NWN colour tokens removed.</summary>
     static string S(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? Kit.NwnText.Strip(v.GetString() ?? "") : "";
+
+    /// <summary>A string array field of a chargen entry (the server's ";" lists arrive split).</summary>
+    static string[] Strs(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? "").ToArray()
+            : Array.Empty<string>();
 
     /// <summary>Point-buy cost of a score (the server's table).</summary>
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];

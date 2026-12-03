@@ -18,12 +18,13 @@ namespace OpenWinter.Client.UI.CharGen;
 /// </summary>
 public partial class CharGenWindow : UiTheme.Window
 {
-    public enum Step { Gender, Race, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
-    static readonly string[] StepNames = { "Gender", "Race", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
+    public enum Step { Gender, Race, Template, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
+    static readonly string[] StepNames = { "Gender", "Race", "Template", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
     static readonly string[] StepHints =
     {
         "Gender decides the body models, portraits and voices offered. Both are equal in the rules.",
         "Your race sets ability adjustments, racial feats, skill points and the favoured class. Double-click to choose and continue.",
+        "What the character was born as or made into: half-dragon, celestial, fiendish, half-fiend, lycanthrope, vampire, lich. Its level adjustment counts toward your effective level. Optional.",
         "The picture other players see for your character.",
         "Your first class. Prestige classes open up later, through level-up.",
         "Your character's moral and ethical outlook. Some classes require particular alignments.",
@@ -298,6 +299,8 @@ public partial class CharGenWindow : UiTheme.Window
     {
         Step.Options => _plan?.HasOptions == true,
         Step.Languages => _plan?.HasLanguages == true || _plan != null && LanguageRuleSwitch.Available,
+        // Only where the tabletop template rules are played and the table has inherited templates to offer.
+        Step.Template => _model?.Templates.Count > 0,
         Step.Spells => _plan?.HasSpells == true,
         _ => true,
     };
@@ -374,6 +377,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case Step.Gender: RenderGender(); break;
             case Step.Race: RenderRace(); break;
+            case Step.Template: RenderTemplate(); break;
             case Step.Portrait: RenderPortrait(); break;
             case Step.Class: RenderClass(); break;
             case Step.Alignment: RenderAlignment(); break;
@@ -584,6 +588,69 @@ public partial class CharGenWindow : UiTheme.Window
         }
         if (_model!.Races.TryGetValue(race, out var r)) ShowRace(r);
         Render();
+    }
+
+    /// <summary>
+    /// Templates taken at birth (request 332 point 1): the inherited ones this race may take, what each gives and its
+    /// level adjustment. Optional — a character with none is the ordinary one the game has always made.
+    /// </summary>
+    void RenderTemplate()
+    {
+        var m = _model!;
+        var (scroll, grid) = WizardFrame.CardGrid(2);
+        var column = Ui.VBox(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(Ui.Text("A template is what the character was born as or made into. It gives supernatural effects and feats, and its level adjustment counts toward your effective level, so the same experience buys fewer class levels. Leave them all off for an ordinary character.", Ui.TextStyle.Caption, Palette.AccentBright));
+        column.AddChild(scroll);
+        _f.Content.AddChild(column);
+        string race = RaceLabelOf(_n.Race);
+        foreach (var t in m.Templates.OrderBy(t => t.LA).ThenBy(t => t.Name))
+        {
+            bool fits = t.Races.Length == 0 || t.Races.Any(x => string.Equals(x, race, StringComparison.OrdinalIgnoreCase));
+            bool chosen = _n.Templates.Contains(t.Label, StringComparer.OrdinalIgnoreCase);
+            bool clashes = !chosen && _n.Templates.Any(p => t.Excludes.Contains(p, StringComparer.OrdinalIgnoreCase));
+            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"));
+            card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            card.CustomMinimumSize = new Vector2(0, 92);
+            var chips = Ui.HBox(6);
+            chips.MouseFilter = MouseFilterEnum.Ignore;
+            if (!fits) chips.AddChild(Chip.Create(UiLanguage.T("Not for this race"), Palette.Danger));
+            else if (clashes) chips.AddChild(Chip.Create(UiLanguage.T("Conflicts with a template you took"), Palette.Danger));
+            else if (chosen) chips.AddChild(Chip.Create(UiLanguage.T("Taken"), Palette.Success));
+            if (chips.GetChildCount() > 0)
+            {
+                card.Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
+                card.Body.AddChild(chips);
+            }
+            card.Selected = chosen;
+            if (!fits || clashes) card.Modulate = new Color(1, 1, 1, 0.5f);
+            string label = t.Label;
+            card.Pressed += () => { ToggleTemplate(label); Render(); };
+            card.DoubleClicked += () => { ToggleTemplate(label); Go(+1); };
+            grid.AddChild(card);
+            if (chosen) ShowTemplate(t);
+        }
+    }
+
+    void ShowTemplate(ChargenModel.TemplateEntry t) =>
+        SetDescription(t.Name, t.Description.Length > 0 ? t.Description : UiLanguage.T("No description written for this template."));
+
+    /// <summary>The race's label in racialtypes.2da — the way fork_template.2da names the races a template allows.</summary>
+    string RaceLabelOf(int race)
+    {
+        var table = Session.Content?.Resources.TwoDA("racialtypes");
+        return table != null && race >= 0 && race < table.RowCount ? table.Get(race, "Label") : "";
+    }
+
+    /// <summary>
+    /// Takes a template off, or puts it on. Whether the race may take it, and whether it clashes with one already taken,
+    /// is the server's ruling: the character step shows both, and the build refuses one it can't have.
+    /// </summary>
+    public void ToggleTemplate(string label)
+    {
+        int at = _n.Templates.FindIndex(x => string.Equals(x, label, StringComparison.OrdinalIgnoreCase));
+        if (at >= 0) _n.Templates.RemoveAt(at);
+        else _n.Templates.Add(label);
     }
 
     void RenderPortrait()
