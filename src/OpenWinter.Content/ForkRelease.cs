@@ -7,7 +7,7 @@ namespace OpenWinter.Content;
 public static class ForkRelease
 {
     /// <summary>This build's release tag. Bump it in the commit that gets tagged.</summary>
-    public const string Current = "v0.2.0-zh.10";
+    public const string Current = "v0.2.0-zh.11";
 
     public const string LatestApi = "https://api.github.com/repos/owenKu1010/OpenWinter/releases/latest";
 
