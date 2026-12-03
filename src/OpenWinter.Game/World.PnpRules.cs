@@ -46,6 +46,8 @@ public enum PnpRule
     ComponentPouch = 56,
     /// <summary>Of <see cref="Languages"/>: the fork's own language effects (request 349: war cries, parley, kinship in trade, guessing).</summary>
     LanguageExtras = 57,
+    /// <summary>A player of any race may climb rock faces by the Climb skill, and falls on a failed check (<see cref="Rules.ForkClimb"/>). F8, 58: free on zh when written; check before merging.</summary>
+    Climb = 58,
 }
 
 public sealed partial class World

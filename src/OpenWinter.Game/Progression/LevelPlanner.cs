@@ -278,7 +278,7 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls, before);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;

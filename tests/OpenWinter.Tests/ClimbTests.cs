@@ -35,7 +35,8 @@ public class ClimbTests
         Assert.Equal(100, pc.CurrentHitPoints);
         Assert.False(ForkClimb.Check(w, pc, 10 - bonus));                 // falls: at least 1d6
         Assert.InRange(pc.CurrentHitPoints, 94, 99);
-        Assert.False(pc.Locals.Ints.ContainsKey(ForkClimb.PassLocal));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(ForkClimb.PassLocal));   // and no new check until the next round
+        Assert.Equal((int)(w.Time / 6.0), pc.Locals.Ints.GetValueOrDefault(ForkClimb.RoundLocal, -1));
 
         var area = pc.Area!;
         area.Locals.Ints[ForkClimb.DcLocal] = 20;                         // the area's face (a trigger's would come first)
