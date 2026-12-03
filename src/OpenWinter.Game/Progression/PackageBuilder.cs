@@ -85,14 +85,10 @@ public static class PackageBuilder
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
             // The caster level and spell level the character has after this level (prestige advancement left out:
             // a feat it would allow is only left to the player).
-            var castLevels = c.Classes.Select(k => (k.Class, Level: k.Class == cls ? k.Level + 1 : k.Level)).ToList();
-            if (!castLevels.Any(k => k.Class == cls)) castLevels.Add((cls, 1));
-            castLevels = castLevels.Where(k => CreatureRules.IsSpellCaster(w, k.Class)).ToList();
-            int casterLevel = castLevels.Select(k => k.Level).DefaultIfEmpty(0).Max();
-            int spellLevel = castLevels.Select(k => ProgressionRules.MaxSpellLevel(w, k.Class, k.Level)).DefaultIfEmpty(-1).Max();
-            var markers = prc ? PrcRecommend.MarkersOf(w, c, cls) : null;
-            var auras = prc ? PrcRecommend.MarshalAuras(w, plan.NewClassLevel) : default;
-            int dexterity = prc ? PrcRecommend.TwoWeaponDexterity(w, c) : int.MaxValue;
+            var (casterLevel, spellLevel, markers0, auras0, dexterity0) = PrcRecommend.Inputs(w, c, cls, plan.NewClassLevel);
+            var markers = prc ? markers0 : null;
+            var auras = prc ? auras0 : default;
+            int dexterity = prc ? dexterity0 : int.MaxValue;
             var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
             if (group.Count > 0 && group.FirstOrDefault(plan.BonusFeatChoices.Contains, -1) is >= 0 and var required) ch.Feats.Add(required);
             // A psion's discipline (the fork's own psionics): the package's preferred one, else the first; never two.
