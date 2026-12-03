@@ -89,6 +89,7 @@ public static partial class ProgressionRules
         // A class open to the original's highest character level has no limit of its own.
         if (max is > 0 and < CreatureRules.StandardMaxLevel && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));
         if (Rules.ForkMonsterClass.Refusal(w, c, cls) is { } refusal) errors.Add(new("class", refusal));
+        if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) errors.Add(new("class", unbuilt));
         if (!AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil)) errors.Add(new("alignment", $"Your alignment does not allow {name} levels."));
         if (Combat.KensaiRules.BarsLevel(w, c, cls)) errors.Add(new("alignment", $"You have broken your oath and need an atonement before taking {name} levels."));
         if (total > 0 || !IsPrestige(w, cls))

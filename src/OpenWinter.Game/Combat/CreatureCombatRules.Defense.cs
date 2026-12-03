@@ -159,7 +159,7 @@ public sealed partial class CreatureCombatRules
         d.TryGetValue((hand, item), out int v) || d.TryGetValue((0, item), out v) || d.TryGetValue((hand, -1), out v) || d.TryGetValue((0, -1), out v) ? v : null;
 
     /// <summary>Undead, constructs and objects ignore critical hits, as does anything with the critical hit immunity.</summary>
-    public bool IsCriticalImmune(AttackContext a) => a.Target is not Creature t
+    public bool IsCriticalImmune(AttackContext a) => a.Target is not Creature t || a.Fortified
         || t.Race is CombatK.RaceUndead or CombatK.RaceConstruct
         || CreatureRules.IsImmune(_w, t, NwRules.ImmunityCriticalHit, a.Attacker);
 
