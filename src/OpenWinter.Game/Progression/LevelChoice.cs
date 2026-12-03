@@ -88,7 +88,7 @@ public sealed class LevelChoice
         c.PnpFamiliars = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out var pf) && pf.ValueKind == JsonValueKind.True;
         c.Package = Int(e, "package", -1);
         if (e.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Array)
-            foreach (var v in tongues.EnumerateArray().Take(31)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
+            foreach (var v in tongues.EnumerateArray().Take(ForkLanguages.MaxLanguages)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
         c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
         c.SpellSwapForget = Int(e, "spellSwapForget", -1);

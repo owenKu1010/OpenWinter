@@ -290,8 +290,9 @@ public static partial class ProgressionRules
                     Amount(i2, CreatureRules.AbilityScore(w, c, i1, baseOnly: true), NeedsAbility(i1, i2), AbilityColumns[i1].ToUpperInvariant());
                     break;
                 case "LANGPICK":
-                    Amount(i2, System.Numerics.BitOperations.PopCount((uint)(c.Locals.Ints.GetValueOrDefault(ForkLanguages.Local) & i1)), NeedsLanguages(w, i1, i2));
-                    p.Met = !ForkLanguages.TooFew(w, c, i1, i2);
+                    var among = ForkLanguages.Among(p1);
+                    Amount(i2, among.Count(l => ForkLanguages.HasLearnt(c, l)), NeedsLanguages(w, among, i2));
+                    p.Met = !ForkLanguages.TooFew(w, c, among, i2);
                     p.Waived = !c.IsPC;
                     break;
                 case "CLASSNOT":

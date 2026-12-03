@@ -617,6 +617,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.PlaneMagic, "Magic on the planes", "On: planes can enhance, impede or limit magic. Off: magic works as on the Material Plane."),
         (Game.PnpRule.PlaneHazards, "Planar hazards", "On: winds, astral hazards, distances of the Spire and other dangers of the planes. Off: none of them."),
         (Game.PnpRule.PlaneEncounters, "Planar encounters", "On: travellers on the planes can run into what lives there. Off: no such encounters."),
+        (Game.PnpRule.LanguageExtras, "Extra language effects", "On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),

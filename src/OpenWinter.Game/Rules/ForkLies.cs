@@ -49,6 +49,7 @@ public static class ForkLies
         int bluff = CreatureRules.SkillRank(w, speaker, Skills.SkillIds.Bluff) + ForkVersusCreature.SkillBonus(w, speaker, Skills.SkillIds.Bluff, listener),
             sense = SenseMotive(w, listener, speaker) + doubt
             - Combat.KensaiRules.DoubtPenalty(w, speaker, listener, Skills.SkillIds.Bluff);   // 278: doubted once, +10 against
+        bluff += ForkLanguageEffects.TakeSkillPenalty(w, speaker, listener, Skills.SkillIds.Bluff);   // request 348 L4: a spoken lie
         int a = Dice() + bluff, b = Dice() + sense;
         bool believed = a > b || a == b && bluff >= sense;
         if (!believed) SawThrough(speaker, listener);

@@ -59,6 +59,7 @@ public static class SpellDefense
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
         int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
         if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level, spell: spell)) return ResistedBySR;
+        if (ForkLanguageEffects.Shrugs(w, caster, target, spell)) return ResistedByImmunity;   // request 348 L1: no save of its own
         return NotResisted;
     }
 

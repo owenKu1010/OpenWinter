@@ -183,6 +183,9 @@ public static class AssociateService
             ? world.CommandingPlayer(associate) == Players.FamiliarPossession.Own(player)
             : associate.Master == Players.FamiliarPossession.Own(player).Id;
 
+    /// <summary>Request 348 L5: how late an order reaches a summon that doesn't understand it (a round).</summary>
+    public const float SummonDelay = 6f;
+
     public static bool Command(World world, Creature master, Creature associate, int command)
     {
         // Driving a companion, the player orders the others as their master, her own character.
@@ -208,6 +211,18 @@ public static class AssociateService
                 world.System<Requests.ContainerService>().ShowCreature(master, associate);
                 break;
             default:
+                // Request 348 L5: a summon that shares no language with its master obeys a round late, and can't be told to stop.
+                if (associate.AssociateType == Summoned && Rules.ForkLanguageEffects.NotUnderstood(world, master, associate))
+                {
+                    if (command == CommandStandGround)
+                    {
+                        if (master.HasPlayer) world.Output?.SendFeedback(master, "语言不通：没法让召唤物停手", FeedbackKind.SavingThrow);
+                        return false;
+                    }
+                    if (master.HasPlayer) world.Output?.SendFeedback(master, "语言不通：召唤物过一轮才照做", FeedbackKind.SavingThrow);
+                    world.After(SummonDelay, () => { if (!associate.IsDestroyed && !associate.IsDead && associate.Master == master.Id) IssueCommand(world, master, associate, command); });
+                    break;
+                }
                 IssueCommand(world, master, associate, command);
                 break;
         }
