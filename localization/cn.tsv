@@ -5302,3 +5302,19 @@ You sit down to the work.	你坐下继续工作。
 You pass the time.	你消磨了一段时间。
 You give up the work.	你放弃了这项工作。
 Done.	完成。
+Spell component pouch	施法材料包
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.	开：玩家与其随从施放有未标价材料成分或法器的法术，要带施法材料包；神术施法者的神术法器要带圣徽；没有就放不出来，法术位保留。怪物与其他生物不受限。关：未标价的成分视为随身都有。
+
+New templates	新模板系统
+Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.	模板（天界化、邪魔化、半龙、兽化人等）用引擎的 fork_template：改变生物本身，等级调整计入。关闭：用 PRC8 的模板。
+Template	模版
+No template	不套用模版
+A plain member of your race.	就是普通的本族成员。
+LA 0	LA 0
+Your race cannot take this template.	你的种族不能套用此模版。
+A template changes what a creature is: abilities, armour, resistances, new feats. Most cost level adjustment (LA), which counts against your experience. Pick one only if your race and your game master allow it.	模版会改变生物的本质：属性、护甲、抗性、额外专长。多数模版带有等级调整（LA），要多花经验才能升级。请在种族与主持人都允许时才选。
+Level adjustment +{0}: experience you gain later is counted at your effective character level.	等级调整 +{0}：之后获得的经验会按有效角色等级折算。
+Level adjustment: none	等级调整：无
+An inherited template (half-dragon, half-fiend, natural lycanthrope...) changes what your creature is. Most cost level adjustment.	先天模版（半龙、半魔族、天生狼人……）会改变你这个生物的本质，多数需要等级调整。
+Spell component pouch: players need one to cast spells with unpriced components	施法材料包：玩家要带着材料包才能施放需要普通材料的法术
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.\n\nEvery new spellcaster, and every new divine caster, starts with one pouch or holy symbol. This is the same switch as "Spell component pouch" in the options.	开：玩家与其随从施放有未标价材料成分或法器的法术，要带施法材料包；神术施法者的神术法器要带圣徽；没有就放不出来，法术位保留。怪物与其他生物不受限。关：未标价的成分视为随身都有。\n\n每个新建的施法者会带一个材料包，神术施法者另带一枚圣徽。这和选项里的「施法材料包」是同一个开关。

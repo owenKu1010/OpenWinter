@@ -190,6 +190,8 @@ public sealed class NewCharacter
     public int[] Colors = { 0, 0, 0, 0 };
     public int Wings, Tail;
     public int SoundSet = -1;
+    /// <summary>An inherited template (fork_template Label) taken at creation (tabletop rules; request 332); empty for none.</summary>
+    public string Template = "";
     public LevelChoice Level = new();
 
     public static NewCharacter FromJson(JsonElement e)
@@ -214,6 +216,7 @@ public sealed class NewCharacter
         n.Wings = LevelChoice.Int(e, "wings", 0);
         n.Tail = LevelChoice.Int(e, "tail", 0);
         n.SoundSet = LevelChoice.Int(e, "soundSet", -1);
+        n.Template = LevelChoice.Str(e, "template").Trim();
         if (Ints(e, "abilities") is { Length: 6 } ab) n.Abilities = ab;
         if (Ints(e, "bodyParts") is { } parts) n.BodyParts = parts;
         if (Ints(e, "colors") is { Length: 4 } col) n.Colors = col;
@@ -235,7 +238,7 @@ public sealed class NewCharacter
         firstName = FirstName, lastName = LastName, gender = Gender, race = Race, subrace = Subrace, deity = Deity,
         description = Description, age = Age, portraitId = PortraitId, portrait = Portrait, lawChaos = LawChaos, goodEvil = GoodEvil,
         abilities = Abilities, abilityRule = AbilityRule, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
-        wings = Wings, tail = Tail, soundSet = SoundSet, level = Level.ToJson(),
+        wings = Wings, tail = Tail, soundSet = SoundSet, template = Template, level = Level.ToJson(),
     };
 }
 

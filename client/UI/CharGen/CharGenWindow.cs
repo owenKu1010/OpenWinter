@@ -18,12 +18,13 @@ namespace OpenWinter.Client.UI.CharGen;
 /// </summary>
 public partial class CharGenWindow : UiTheme.Window
 {
-    public enum Step { Gender, Race, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
-    static readonly string[] StepNames = { "Gender", "Race", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
+    public enum Step { Gender, Race, Template, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
+    static readonly string[] StepNames = { "Gender", "Race", "Template", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
     static readonly string[] StepHints =
     {
         "Gender decides the body models, portraits and voices offered. Both are equal in the rules.",
         "Your race sets ability adjustments, racial feats, skill points and the favoured class. Double-click to choose and continue.",
+        "An inherited template (half-dragon, half-fiend, natural lycanthrope...) changes what your creature is. Most cost level adjustment.",
         "The picture other players see for your character.",
         "Your first class. Prestige classes open up later, through level-up.",
         "Your character's moral and ethical outlook. Some classes require particular alignments.",
@@ -144,6 +145,7 @@ public partial class CharGenWindow : UiTheme.Window
                     ExplainLanguages = () => SetDescription(LanguageRuleSwitch.Title, UiLanguage.T(LanguageRuleSwitch.Explanation)),
                 };
                 if (_n.Race < 0) Defaults();
+                RequestTemplates();
                 Render();
                 break;
             case "chargen-portraits":
@@ -157,6 +159,7 @@ public partial class CharGenWindow : UiTheme.Window
                 RenderSummary();
                 break;
             }
+            case "chargen-templates": TakeTemplates(m.Json); break;
             case "chargen-class-prereqs": ShowRequirements(m.Json); break;
             case "chargen-plan":
             {
@@ -182,7 +185,7 @@ public partial class CharGenWindow : UiTheme.Window
                     Validate();
                 }
                 // Steps that don't show the plan only refresh the step list and summary (the preview stays).
-                if (_step is Step.Appearance or Step.Details or Step.Gender or Step.Race or Step.Portrait) RenderChrome();
+                if (_step is Step.Appearance or Step.Details or Step.Gender or Step.Race or Step.Template or Step.Portrait) RenderChrome();
                 else Render();
                 break;
             }
@@ -296,6 +299,7 @@ public partial class CharGenWindow : UiTheme.Window
 
     bool StepShown(Step s) => s switch
     {
+        Step.Template => TemplateStepShown,
         Step.Options => _plan?.HasOptions == true,
         Step.Languages => _plan?.HasLanguages == true || _plan != null && LanguageRuleSwitch.Available,
         Step.Spells => _plan?.HasSpells == true,
@@ -374,6 +378,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case Step.Gender: RenderGender(); break;
             case Step.Race: RenderRace(); break;
+            case Step.Template: RenderTemplate(); break;
             case Step.Portrait: RenderPortrait(); break;
             case Step.Class: RenderClass(); break;
             case Step.Alignment: RenderAlignment(); break;
@@ -404,6 +409,8 @@ public partial class CharGenWindow : UiTheme.Window
             case Step.Finish: RenderFinish(); break;
         }
         _f.ShowErrors(Array.Empty<string>());
+        // A step with wide content stretches the window and it never shrinks back: settle on the smallest size the step needs.
+        Callable.From(() => { if (IsInsideTree() && Size.X > Math.Max(CustomMinimumSize.X, GetCombinedMinimumSize().X)) Size = new Vector2(Math.Max(CustomMinimumSize.X, GetCombinedMinimumSize().X), Size.Y); }).CallDeferred();
     }
 
     /// <summary>Step rail, navigation buttons and summary (the step's content stays).</summary>
@@ -460,6 +467,7 @@ public partial class CharGenWindow : UiTheme.Window
         name.CustomMinimumSize = new Vector2(200, 0);
         who.AddChild(name);
         who.AddChild(Ui.Text(UiLanguage.T(_n.Gender == 1 ? "Female" : "Male") + " " + _model.Races.GetValueOrDefault(_n.Race)?.Name, Ui.TextStyle.Small));
+        if (_n.Template.Length > 0 && _templates.FirstOrDefault(t => t.Label == _n.Template) is { } tpl) who.AddChild(Ui.Text(tpl.Name, Ui.TextStyle.Small, Palette.AccentBright));
         if (_n.Level.Class >= 0) who.AddChild(Ui.Text(_model.ClassName(_n.Level.Class) + " 1", Ui.TextStyle.Small, Palette.Text));
         if (_step > Step.Alignment) who.AddChild(Ui.Text(_model.Alignments.FirstOrDefault(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil).Name ?? "", Ui.TextStyle.Small));
         if (_plan is { Abilities.Length: 6 } p && _step > Step.Abilities)
@@ -583,6 +591,7 @@ public partial class CharGenWindow : UiTheme.Window
             _n.Level = new LevelChoice { Class = _n.Level.Class, Package = _n.Level.Package };
         }
         if (_model!.Races.TryGetValue(race, out var r)) ShowRace(r);
+        if (_templatesFor != race) { _n.Template = ""; RequestTemplates(); }
         Render();
     }
 
@@ -873,6 +882,15 @@ public partial class CharGenWindow : UiTheme.Window
         tabs.AddChild(planner);
         column.AddChild(tabs);
         if (FavoriteBar() is { } favorites) column.AddChild(favorites);
+        if (ComponentPouchSwitch.Available && _n.Level.Class >= 0 && m.Classes.TryGetValue(_n.Level.Class, out var picked) && picked.Bool("casting"))
+        {
+            var pouchRow = Ui.HBox(8);
+            var pouch = new CheckBox { Text = UiLanguage.T(ComponentPouchSwitch.Question), ButtonPressed = ComponentPouchSwitch.On, FocusMode = FocusModeEnum.None, Name = "ComponentPouchSwitch" };
+            pouch.Toggled += on => ComponentPouchSwitch.Set(on);
+            pouchRow.AddChild(pouch);
+            pouchRow.AddChild(Ui.Ghost("Explain", () => SetDescription(ComponentPouchSwitch.Title, UiLanguage.T(ComponentPouchSwitch.Explanation))));
+            column.AddChild(pouchRow);
+        }
         if (_classTab == ClassTab.Restored) column.AddChild(Ui.Text("Classes we have implemented to the 3.5 book: gold tag \"Fully restored\" has every rule, \"Mostly restored\" most of them.", Ui.TextStyle.Caption, Palette.AccentBright));
         if (_classTab != ClassTab.Base) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
