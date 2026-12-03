@@ -449,7 +449,7 @@ public sealed class MoveAction : GameAction
             if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
             _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.ForkWaterWalk.Crosses(world, c), Rules.CreatureRules.IsFlying(c),
-                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c))
+                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c), Rules.ForkPlaneLayer.Of(world, c) == Rules.ForkPlaneLayer.Ethereal)
                 .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
             _noPath = _path == null;
             // No way round the creature it walked into: the move ends there after all.

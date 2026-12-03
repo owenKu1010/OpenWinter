@@ -117,8 +117,8 @@ namespace OpenWinter.Game
                 && other.MoveDirection == Vector3.Zero);
 
         /// <summary>Whether <paramref name="c"/> collides with <paramref name="other"/> (it has to perceive it).</summary>
-        static bool Bumps(Creature c, Creature other) =>
-            other != c && !other.IsDestroyed && !other.IsDead && other.Area == c.Area
+        static bool Bumps(World world, Creature c, Creature other) =>
+            other != c && !other.IsDestroyed && !other.IsDead && other.Area == c.Area && Rules.ForkPlaneLayer.Touches(world, c, other)   // 接口 330
             && (c.Society.Seen.Contains(other.Id) || c.Society.Heard.Contains(other.Id)) && !IsGhost(other);
 
         // ---- Free spots -------------------------------------------------------------------------------------
@@ -161,6 +161,7 @@ namespace OpenWinter.Game
 
         /// <summary>The ground of <paramref name="area"/> (which may not be the creature's own yet) as it can use it.</summary>
         static Walkmesh View(World world, Area area, Creature c) =>
+            Rules.ForkPlaneLayer.Of(world, c) == Rules.ForkPlaneLayer.Ethereal ? Rules.ForkPlaneLayer.EtherealGround(world, area) :   // 接口 330
             Rules.ForkWaterWalk.Crosses(world, c) ? area.Walkmesh.Swimming : area.Walkmesh;
 
         static float? Ground(Walkmesh wm, float x, float y, float nearZ) =>
@@ -257,7 +258,7 @@ namespace OpenWinter.Game
             int count = 0;
             foreach (var o in near)
             {
-                if (!Bumps(c, o)) continue;
+                if (!Bumps(world, c, o)) continue;
                 float d = own + CreatureSpace(world, o);
                 float ax = o.Position.X - next.X, ay = o.Position.Y - next.Y;
                 float after = ax * ax + ay * ay;
@@ -333,7 +334,7 @@ namespace OpenWinter.Game
             var near = NearBuffer();
             c.Area.CreatureGrid.Near(c.Position, PlanRange, near);
             foreach (var o in near)
-                if (Bumps(c, o) && Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) <= PlanRange * PlanRange) ids.Add(o.Id);
+                if (Bumps(world, c, o) && Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) <= PlanRange * PlanRange) ids.Add(o.Id);
         }
 
         /// <summary>
@@ -352,7 +353,7 @@ namespace OpenWinter.Game
             {
                 // Planning is for scripted movement, which goes around busy or non-friendly creatures, and round players
                 // (nobody pushes them); a player's own associates make way for her instead.
-                if (o == target || !Bumps(c, o) || c.HasPlayer && o.Master == c.Id) continue;
+                if (o == target || !Bumps(world, c, o) || c.HasPlayer && o.Master == c.Id) continue;
                 if (IsIdle(o) && world.Factions.IsFriend(o, c) && !(o.HasPlayer && !c.HasPlayer)) continue;
                 if (Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) > PlanRange * PlanRange) continue;
                 (list ??= new()).Add((new Vector2(o.Position.X, o.Position.Y), own + CreatureSpace(world, o) + PlanMargin));
