@@ -28,6 +28,7 @@ public class ForkIncantatrixTests
         Table("fork_abiluses", "   Feat Base Ability\n0  27610 3 3\n");
         Table("fork_pickone", "   Class Level Feat School\n0  200 1 27620 2\n1  200 1 27621 4\n");
         Table("fork_banschool", "   Feat School NoCast\n0  27620 2 0\n");
+        SparseRows.Densify(source);
         w.Resources.AddFirst(source);
         var pc = session.Creature!;
         pc.Feats.AddRange(feats);
@@ -150,6 +151,7 @@ public class ForkIncantatrixTests
             var (fx, pc, w) = Setup(); using var _ = fx;
             var source = new MemorySource("group");
             source.Set(ResKey.Of("fork_pickone", ResType.TwoDA), Encoding.ASCII.GetBytes($"2DA V2.0\n\n   Class Level Feat School\n0  {Fighter} {level} {one} ****\n1  {Fighter} {level} {two} ****\n"));
+            SparseRows.Densify(source);
             w.Resources.AddFirst(source);
             List<int> Offered(params int[] chosen)
             {
@@ -223,6 +225,7 @@ public class ForkIncantatrixTests
         }
         var source = new MemorySource("persist");
         source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines) + "\n"));
+        SparseRows.Densify(source);
         rm.AddFirst(source);
         var w = new World(rm);
         Assert.Equal(0x42, SpellTable.MetaMagicMask(w, personal));
@@ -665,6 +668,7 @@ public class ForkIncantatrixTests
         var source = new MemorySource("aoedescriptor");
         source.Set(ResKey.Of("fork_magic", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Feat Kind Descriptor Bonus\n0  27620 SAVE 0x8 -9\n"));   // cold
         source.Set(ResKey.Of("prc_spells", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Descriptor\n" + string.Concat(Enumerable.Range(0, Fireball + 1).Select(i => $"{i}  {(i == Fireball ? "0x400" : "0x0")}\n"))));
+        SparseRows.Densify(source);
         w.Resources.AddFirst(source);
         void Script(string name, string text)
         {
@@ -699,6 +703,7 @@ public class ForkIncantatrixTests
     {
         var source = new MemorySource("rays");
         source.Set(ResKey.Of("fork_rays", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Spell Count From Every Max Touch Script Interval\n" + rows));
+        SparseRows.Densify(source);
         w.Resources.AddFirst(source);
     }
 

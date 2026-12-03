@@ -36,6 +36,7 @@ public static partial class CreatureRules
         (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
             ? ClassLevel(c, NwRules.ClassDruid) + ClassLevel(c, NwRules.ClassRanger) / 2
             : AssociateLevel(c, associateType))
+        + (associateType == NwRules.AssociateFamiliar ? 0 : Combat.UltimateRangerRules.CompanionLevels(w, c))
         + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
             : Combat.ForkStack.Levels(w, c, associateType == NwRules.AssociateFamiliar ? Combat.ForkStack.Familiar : Combat.ForkStack.Companion));
 

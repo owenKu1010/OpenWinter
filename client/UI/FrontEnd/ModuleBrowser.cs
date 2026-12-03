@@ -104,7 +104,8 @@ public partial class ModuleBrowser : VBoxContainer
         var actions = Ui.HBox(Palette.Space2);
         actions.Alignment = AlignmentMode.End;
         detail.AddChild(actions);
-        _play = Ui.Primary(PlayText, () => { if (_selected != null) Play?.Invoke(_selected); });
+        AddPackChoice(actions);
+        _play = Ui.Primary(PlayText, () => { if (_selected != null) Launch(_selected); });
         _play.CustomMinimumSize = new Vector2(200, 46);
         Styles.NwnButtonFrame(_play, primary: true);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);
@@ -175,7 +176,7 @@ public partial class ModuleBrowser : VBoxContainer
             text.MouseFilter = MouseFilterEnum.Ignore;
             string cardName = m.DisplayTitle ?? (m.Official ? ChapterLabel(m) : m.FileName);
             if (!m.Official && ModuleFavorites.Has(m.Path)) cardName = "★ " + cardName;
-            var name = Ui.Text(cardName, Ui.TextStyle.Strong, Palette.Text, Palette.FontBody + 1);
+            var name = Ui.Text(cardName, Ui.TextStyle.Strong, Palette.Text, 16);
             name.ClipText = true;
             text.AddChild(name);
             bool tutor = !m.Official && IsTutorial(m);
@@ -196,9 +197,9 @@ public partial class ModuleBrowser : VBoxContainer
                 if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb)
                 {
                     Select(module);
-                    if (mb.DoubleClick) Play?.Invoke(module);
+                    if (mb.DoubleClick) Launch(module);
                 }
-                else if (e.IsActionPressed("ui_accept")) Play?.Invoke(module);
+                else if (e.IsActionPressed("ui_accept")) Launch(module);
             };
             card.FocusEntered += () => Select(module);
             if (!m.Official)
@@ -256,7 +257,7 @@ public partial class ModuleBrowser : VBoxContainer
             custom.Remove(tutorial);
             tutorial.DisplayTitle = UiLanguage.T("★ Start here: tutorial and test grounds");
             tutorial.DisplayDesc = UiLanguage.T("New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.");
-            var hint = Ui.Text(UiLanguage.T("▼ First time playing? Click this one first!"), Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontBody + 4);
+            var hint = Ui.Text(UiLanguage.T("▼ First time playing? Click this one first!"), Ui.TextStyle.Strong, Palette.AccentBright, 19);
             _list.AddChild(hint);
             AddCard(tutorial, _list);
             _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });

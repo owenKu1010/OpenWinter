@@ -127,6 +127,15 @@ public sealed class ChargenModel
 
     static Dictionary<string, Texture2D?> CacheFor(ClientContent content) => Cache.GetValue(content, _ => new Dictionary<string, Texture2D?>());
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientContent, IReadOnlyList<string>> CustomCache = new();
+
+    /// <summary>
+    /// Portraits from the user's portraits folder and the subscribed Workshop items' portraits folders (not
+    /// portraits.2da rows), as resrefs; read once per content.
+    /// </summary>
+    public static IReadOnlyList<string> CustomPortraitFiles(ClientContent? content) =>
+        content == null ? [] : CustomCache.GetValue(content, c => OpenWinter.Aurora.Resources.CustomPortraits.List(c.Resources.Paths));
+
     /// <summary>
     /// A portrait texture (size letter h/l/m/s/t) cropped to the picture (portraits fill the top 100 of
     /// 128 rows) and turned upright when stored bottom-up. Cached per resref and size.
@@ -344,7 +353,12 @@ public sealed class LevelPlanView
         {
             v.LanguageSlots = tongues.GetProperty("slots").GetInt32();
             foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
-                foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
+                foreach (var l in tongues.GetProperty(name).EnumerateArray())
+                {
+                    string text = l.GetProperty("name").GetString() ?? "";
+                    if (l.TryGetProperty("common", out var common) && common.ValueKind == JsonValueKind.True) text = UiLanguage.F("{0} (everyone uses it)", text);
+                    list.Add((l.GetProperty("id").GetInt32(), text));
+                }
         }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);

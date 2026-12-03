@@ -91,6 +91,7 @@ public static class ForkDivination
             return (SpellDifficulty(w, spellCaster, cl), spellCaster.Id);
         }
         if (spellCaster == target) return (SpellDifficulty(w, spellCaster, 0), spellCaster.Id);
+        if (target is Item sequestered) return (ForkNondetection.Difficulty(sequestered), GameObject.InvalidId);   // 接口 309
         return (target is Creature c && Tabletop(w) ? CreatureDifficulty?.Invoke(w, c) ?? 0 : 0, GameObject.InvalidId);
     }
 

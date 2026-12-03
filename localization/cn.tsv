@@ -367,6 +367,7 @@ Total	合计
 Class and racial	职业与种族
 Class base	职业基础
 From effects and items	来自效果与物品
+From the creature skin	来自模板、种族与职业
 Feats, items and effects	专长、物品与效果
 Penalties	减值
 Temporary	临时
@@ -1168,6 +1169,7 @@ Download and install	下载并安装
 Update now?	现在更新？
 Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.	将从 GitHub 下载 {0:0} MB，把 {1} 安装到：\n{2}\n\n存档和设置会复制过去，然后启动新版本。当前版本会保留。尚未存档的进度会丢失。
 New version available: {0}.	有新版本：{0}。
+Highlights:	更新重点：
 Downloading… {0}%	下载中… {0}%
 Verifying and installing…	校验并安装中…
 Installed, but it could not be started. Run it from: {0}	已安装，但无法自动启动。请从这里运行：{0}
@@ -1451,6 +1453,7 @@ Paralysis	麻痹
 {0} : {1} : *failure* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 失败（{2}+{3}={4}，DC {5}）
 This module has no model for it.	这个模组没有对应的模型。
 Saving Throw	豁免检定
+Save (saving throw)	豁免
 Someone	某人
 Armour Class	护甲等级
 Critical 	重击 
@@ -1887,18 +1890,11 @@ Choose before you enter; saved games and the campaign's later chapters keep the 
 You can choose the rules: PnP or classic	可以选择规则：PnP 或经典
 Pick them with "Rules" at the bottom left of this screen, before you enter the game.	进游戏前，用本画面左下角的“规则”选择。
 PnP (the default, by the books)	PnP（预设，照原书）
-Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken, and the added metamagic feats work.	超魔与施法照原书：一轮只能放一个瞬发法术，术士等自发施法者不能瞬发，新增的超魔专长可用。
-Races follow the books: darkvision has a range, races have their own land speeds, and swimming and water dependency apply.	种族照原书：黑暗视觉有距离，各族有自己的陆地速度，游泳与水分依赖生效。
-The tabletop uses of skills and grappling are in.	有桌上版的技能用途与擒抱。
 Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).	部分职业能力照原书（例如龙之邻与龙结契，龙有自己的巢穴）。
 Only the game's six metamagic feats, and casting as the game plays it.	超魔只有游戏原本的六种，施法照游戏原来的玩法。
-The tabletop-only race, skill and grappling rules above are off.	上面那些只照原书的种族、技能与擒抱规则停用。
-Difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous, and tire you out.	模组标了困难地形的地方，走路变慢，也不能用 5 尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险，会让人疲乏。
-No difficult ground, fatigue or dangers from the surroundings of that kind.	没有上面的困难地形、疲乏与环境危害。
 Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).	部分职业能力改用游戏里好操作的做法（例如龙之邻改为召唤幼龙跟随）。
-Psionics are still in development: for now they are the same under both rules.	灵能仍在开发中：目前两种规则相同。
 See the player's manual for the full list. Don't switch for a character already in play.	详细内容请看玩家手册。已经在玩的角色请不要换规则。
-Don't remind me again	以后不再提醒
+Don't remind me again until the next update	下次更新前不再提醒
 
 # ---- 选项：D&D 3.5 规则集 / 便利性调整 / 清理旧引擎数据 ----
 Context radial: original style	右键轮盘：用原版样式
@@ -2210,7 +2206,6 @@ You will try to pin your opponent.	你准备压制对方。
 You will try to break free.	你准备挣脱。
 You can't drag your opponent while you are held.	你被抓着，拖不动对方。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
-Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
 Your fingers and toes are frostbitten.	你的手指和脚趾冻伤了。
 Feeling returns to your fingers and toes.	你的手指和脚趾恢复了知觉。
@@ -2341,10 +2336,8 @@ You can prepare one domain spell of each level.	每一环只能准备一个领�
 One slot of each level is kept for a domain spell.	每一环有一个法术位专门留给领域法术。
 Monks and barbarians are faster by the book's feet per round; medium and heavy armour slow everyone but dwarves to two thirds.	武僧与野蛮人按原书的尺数加快移动；除矮人外，穿中甲或重甲的人移动速度降为三分之二。
 Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.	牧师每一环留一个法术位给领域法术；善良牧师可把准备的法术转换成治疗法术，邪恶牧师转换成造成伤害法术，德鲁伊转换成召唤法术。
-A 16th-level monk's fists count as adamantine against golems.	16级武僧的拳头对付魔像等构装生物时视为精金武器。
 Monks move 10% faster per three levels (to 60%) and barbarians 10%; armour doesn't slow anyone.	武僧每三级移动加快10%（最多60%），野蛮人加快10%；护甲不影响移动速度。
 Domain spells take any slot of their level; clerics convert prepared spells of the same level into cure or inflict spells, druids convert none.	领域法术可放进该环任何法术位；牧师可把同环已准备的法术转换成治疗或造成伤害法术，德鲁伊不能转换。
-A 16th-level monk's fists count as +3 weapons.	16级武僧的拳头视为+3武器。
 
 # F9: strings the code shows that had no row
 Class {0}	职业 {0}
@@ -2449,7 +2442,8 @@ Their requirements	收藏前置
 What the starred classes ask for	收藏职业的前置要求
 What the starred prestige classes ask for, one by one and all together.	列出收藏的进阶职业各要什么，最后合成一份。
 Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。
-Each part of the PnP rules can be left out by itself: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules.	PnP 规则的每一项都可以单独关掉：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则。
+Each part of the PnP rules can be left out by itself: "Sub-rules" beside "Rules", or PnP sub-rules on the Gameplay page of the options.	PnP 规则的每一项都可以单独关掉：点“规则”旁边的“子规则”，或到选项的游戏玩法页选“PnP 子规则”。
+Sub-rules	子规则
 PnP sub-rules	PnP 子规则
 These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide.	这些只在选人界面的规则选 PnP 时有效；选经典时全部关闭。多人游戏以主机设置为准。
 Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook.	旧存档（PRC 引擎）把卷宗学者的每个法术都做成专长，专长表很长。这里清掉已经搬进原生系统的那些。招式专长一律会搬进法术书。
@@ -2480,7 +2474,7 @@ On: anyone can swim, by Swim checks. Off: only races with a swim speed go into d
 On: water races suffer when they stay out of the water too long. Off: they don't.	开：水生种族离水太久会受害。关：没有这回事。
 On: languages are learnt, and some prestige classes ask for them. Off: neither.	开：要学语言，有些进阶职业要求会某种语言。关：都没有。
 On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round.	开：擒抱每轮持续、每轮有选择，抓住的人可以绑起来。关：缠住只有一轮。
-On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发。关：照游戏原本的施法。
+On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell; Haste doesn't speed up casting. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发；加速术不再让施法变快。关：照游戏原本的施法。
 On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike.	开：各种族有自己的速度（矮人每轮 20 尺、人类 30 尺）。关：所有种族一样快。
 On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%.	开：野蛮人多 10 尺，武僧每三级多 10 尺，最多 60 尺。关：野蛮人快 10%，武僧每三级快 10%，最多 60%。
 On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow.	开：除矮人外，穿中甲、重甲的人速度降为三分之二。关：护甲不减速。
@@ -4443,7 +4437,7 @@ On the ground	在地面
 Wings fade in	羽翼消失于
 Detect Chaos	侦测混乱
 Detect Thoughts	侦测思想
-Dispassionate Watcher	冷静观察者
+Dispassionate Watcher	库罗尼普斯的冷静观察者
 Stunning Rebuke	震慑斥喝
 Clear Sight	清晰视野
 True Seeing left today	今天剩余的灵视
@@ -4463,9 +4457,17 @@ Nothing within 60 feet	60 尺内没有
 {0} within 60 feet	60 尺内 {0} 个
 Your classes have a panel of their own: what they have to show, what is left today, and the switches and buttons to use.	你的职业有专属的“职业能力”面板：可以看状态和今天剩余的次数，开关与按钮也集中在这里。
 In it now: {0}	面板里现在有：{0}
-Open it with the {0} key.	按 {0} 键打开。
+Classes it covers so far: {0}	目前做好面板或开关的职业：{0}
+Make smaller	缩小
+Make larger	放大
+Invisible Blade	无踪短刃
+Man-at-Arms	武装者
+Elemental Savant (earth)	元素学者（土）
+Rimefire Witch	霜火巫师
+Illithid Slayer	灵吸怪杀手
+Anti-Paladin	邪武士
+Streetfighter	街头霸王
 Open it with the {0} key, or the book button by the action bar.	按 {0} 键，或点动作条旁的书本按钮打开。
-No key opens it yet: bind "Class abilities" under Options, Controls.	还没有设置打开它的按键：请在“选项”的“控制”里设置“职业能力”。
 Open it with the book button by the action bar. No key opens it yet.	点动作条旁的书本按钮打开。还没有设置按键。
 Open it now	现在打开
 Spellthief	盗法者
@@ -4690,7 +4692,14 @@ Not while your will is not your own.	你正受他人支配，不能操作队友�
 Your will is not your own.	你受他人支配了，操作已交还。
 Take control	操作
 Back to my character	换回自己
-Party control (not finished yet)	操作队友（还没做完）
+Have my character follow	让我的角色跟随
+Leave my character here	让我的角色原地待命
+My character: hold fire	让我的角色不还手
+My character: fight back	让我的角色还手
+Party control (test version)	操作队友（测试版）
+End turn	结束回合
+Its turns: leave to the computer	回合制：交给电脑
+Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
 Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
@@ -4771,7 +4780,7 @@ Companion familiar	伙伴兼魔宠
 Defending	防御
 Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
 Dislocator arrows today	今天的放逐箭
-Dragon Ascendant	龙裔升华者
+Dragon Ascendant	封神之龙
 Energy drain and ability loss	能量吸取与属性流失
 Extra Turning	额外驱散
 Extra hit points	额外生命值
@@ -4781,7 +4790,7 @@ Form the mind blade	凝聚心灵之刃
 Form the mind blade again	重新凝聚心灵之刃
 Held back: arrows deal lethal damage	已收起：箭矢造成致命伤害
 Held back: the reroll waits	已收起：重骰先留着
-Hunter of the Dead	亡者猎人
+Hunter of the Dead	亡灵猎手
 Immune to	免疫
 In hand, +{0}	在手上，+{0}
 In hand, arrows +{0}	在手上，箭矢 +{0}
@@ -4816,8 +4825,8 @@ Scar of Unlife	不死之疤
 Sealed Life	封存生命
 Shape the mind blade	改变心灵之刃形状
 Smite Undead left today	今天剩余的惩击不死
-Soulknife	灵刃
-Soulbow	魂弓
+Soulknife	魂刃者
+Soulbow	魂之弓
 Spent	已用掉
 Spurn Death's Touch	拒斥死亡之触
 Suppression arrows today	今天的压制箭
@@ -5009,3 +5018,216 @@ BAB {0}   Fort {1}   Ref {2}   Will {3}	基本攻击 {0}   强韧 {1}   反射 {
 PRC8 scripts may take a level back when it is gained (for example too many choices); the planner can't foresee that.	PRC8 的脚本可能在升级时撤回某一级（例如选项选太多），规划器无法预知。
 Plan levels	规划等级
 Lay out your next levels and see when a prestige class can be taken.	预先排好接下来的等级，看看进阶职业第几级能进。
+Workshop and custom portraits	创意工坊与自定义肖像
+{0} found (press Enter to filter)	共 {0} 张（按 Enter 筛选）
+Show more ({0} left)	显示更多（还有 {0} 张）
+Plan the levels ahead: which classes to take and when each prestige class opens.	规划之后的等级：每级选哪个职业，每个进阶职业什么时候能进。
+# PnP sub-rules: categories and single pieces
+Difficult ground	困难地形
+On: rubble, mud, snow, ice and the like cost extra movement and can stop a charge or a 5-foot step. Off: all ground is alike.	开：碎石、泥地、积雪、冰面等移动更费力，也会挡住冲锋与 5 尺步。关：所有地面一样。
+Heavy and light gravity	重力异常
+On: places marked with heavy or light gravity change movement, rolls, carrying and falls. Off: gravity is normal everywhere.	开：标记为重力偏重或偏轻的地方会影响移动、掷骰、负重与坠落。关：各处重力正常。
+Cold and heat	严寒与酷热
+On: very cold or hot weather does nonlethal damage to those not protected, up to hypothermia and frostbite. Off: weather temperature harms nobody.	开：酷寒或酷热的天气对没有防护的人造成非致命伤害，严重时失温、冻伤。关：气温不伤人。
+Sun, sunburn and glare	日晒与强光
+On: the sun can burn the skin, dazzle on snow or sand, and trouble light-sensitive creatures. Off: sunlight does nothing of this.	开：日光会晒伤皮肤，雪地与沙地的反光会刺眼致盲，畏光生物受影响。关：日光没有这些效果。
+Icy water	冰水
+On: swimming in cold weather soaks and chills. Off: cold water is like any other.	开：寒冷天气下泡水会湿透并受冻。关：冷水和普通水一样。
+Dust and sand storms	沙尘暴
+On: dust and sand storms hinder breathing and wear down those caught in them. Off: they are only scenery.	开：沙尘暴会妨碍呼吸、折磨困在其中的人。关：只是景象。
+Thin mountain air	高山缺氧
+On: high altitude tires those not used to it. Off: height makes no difference.	开：高海拔会让不适应的人疲劳。关：海拔没有影响。
+Hunger and thirst	饥饿与口渴
+On: characters must eat and drink, and suffer when they go without. Off: nobody needs food or water.	开：角色必须进食饮水，缺少时会受害。关：不需要食物和水。
+Fatigue and exhaustion	疲劳与力竭
+On: forced exertion and hardship leave characters fatigued or exhausted until they rest. Off: nobody tires.	开：过度劳累与艰苦环境使角色疲劳、力竭，直到休息。关：不会疲劳。
+Planar alignment	位面阵营
+On: on aligned planes those of the opposed alignment suffer on Charisma-based dealings. Off: alignment of a plane has no effect on people.	开：在有阵营倾向的位面上，对立阵营者与人打交道时受减值。关：位面阵营对人没有影响。
+Positive and negative dominance	正负能量主导
+On: positive-dominant planes heal and overfill, negative-dominant ones drain. Off: neither.	开：正能量主导的位面会治疗乃至过载，负能量主导的位面会吸取生命。关：两者都没有。
+Magic on the planes	位面魔法
+On: planes can enhance, impede or limit magic. Off: magic works as on the Material Plane.	开：位面会强化、阻碍或限制魔法。关：魔法和在主物质位面一样。
+Planar hazards	位面险境
+On: winds, astral hazards, distances of the Spire and other dangers of the planes. Off: none of them.	开：位面的狂风、星界险境、尖塔距离等危险。关：全部没有。
+Planar encounters	位面遭遇
+On: travellers on the planes can run into what lives there. Off: no such encounters.	开：在位面上旅行可能撞见当地生物。关：没有这类遭遇。
+Sunder	破坏武器
+On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there.	开：可攻击对方的武器或盾牌加以毁坏，事后能修理。关：照 PRC8 的做法，没有的就没有。
+Trip	摔绊
+On: trip follows the tabletop rules. Off: PRC8's own trip.	开：摔绊照桌面规则。关：用 PRC8 自己的摔绊。
+Disarm	缴械
+On: disarm follows the tabletop rules. Off: PRC8's own disarm.	开：缴械照桌面规则。关：用 PRC8 自己的缴械。
+Bull rush and overrun	冲撞与突越
+On: both follow the tabletop rules. Off: PRC8's own.	开：两者照桌面规则。关：用 PRC8 自己的。
+Charge	冲锋
+On: charging follows the tabletop rules, and others charge you. Off: PRC8's own.	开：冲锋照桌面规则，电脑角色也会冲锋。关：用 PRC8 自己的。
+Fighting defensively and total defense	防御性作战与全防御
+On: trade attacks or accuracy for Armor Class. Off: these actions are not there.	开：可以放弃攻击或命中换取防御等级。关：没有这些动作。
+Aid another	协助他人
+On: give an ally +2 on attack or Armor Class. Off: the action is not there.	开：可给同伴攻击或防御等级 +2。关：没有这个动作。
+Shield bash	盾击
+On: attack with the shield by the tabletop rules. Off: as PRC8 has it, or not there.	开：照桌面规则用盾牌攻击。关：照 PRC8 的做法，没有的就没有。
+Feint	佯攻
+On: feint in combat by Bluff, so that the foe loses Dexterity to AC. Off: as PRC8 has it, or not there.	开：用唬骗在战斗中佯攻，使敌人失去敏捷对防御等级的加值。关：照 PRC8 的做法，没有的就没有。
+Characters and growth	角色与成长
+Senses and surroundings	感官与环境
+Survival and time	生存与时间
+Planes	位面
+Item creation	物品制作
+That action is turned off in the PnP sub-rules.	这个动作已在 PnP 子规则中关闭。
+# 开新游戏：使用拓展包
+Use the class and race expansion pack	使用拓展包（3版职业和种族）
+A module folder can't take the expansion pack: pack it into a .mod file first.	文件夹形式的模组不能直接用拓展包：请先打包成 .mod 文件。
+Preparing the expansion pack edition. The first time takes a while…	正在生成拓展包版，第一次需要一点时间……
+The expansion pack edition is ready. Read this, then press Play again.	拓展包版已经生成。看完下面的提示后，再按一次「开始游戏」。
+# 进场提示：模组没挂拓展包
+This module doesn't use the expansion pack	本模组没有使用拓展包
+Not available in this module:	本模组里用不了的内容：
+The pack's new classes and races, and the redone abilities of old classes	拓展包的新职业、新种族，以及重做过的旧职业能力
+New psionics (PRC8's psionics are played instead)	新版灵能（改用 PRC8 的灵能）
+Race data and race abilities by the 3.5 books	按 3.5 原书的种族数值和种族能力
+Spell levels and domain spells by the 3.5 books	按 3.5 原书的法术环级和领域法术
+The added metamagic feats	新增的超魔专长
+The added combat actions and the engine's own grapple, trip, disarm and charge	新增的战斗动作，以及引擎自带的擒抱、绊摔、缴械和冲锋
+The special grabs of races and monsters	种族和怪物的特殊擒抱
+Dragon player races growing through their age categories	龙族玩家种族按年龄段成长
+PRC8's spells set to work by the books	PRC8 法术按原书规则生效
+This character's powers of {0} are not shown here. Don't choose them again with PRC8's psionics, and don't save over your original character.	本角色在{0}学过的能力在这里不会显示。不要用 PRC8 的灵能重选，也不要覆盖原来的角色存档。
+This character has {0} levels in classes this module doesn't have.	本角色有 {0} 级属于本模组没有的职业。
+This module doesn't have this character's race.	本模组没有本角色的种族。
+To use them: start a new game with "Use the class and race expansion pack" ticked, or turn the pack on for the module under "Convert modules" in the main menu.	要使用：开新游戏时勾选「使用拓展包（3版职业和种族）」，或在主菜单「模组转换」里给模组开启拓展包。
+# ---- PRC8 灵能（书式界面） ----
+Psionics	灵能
+Psionic focus	灵能专注
+Focused	已专注
+Not focused	未专注
+Gain focus	获得专注
+You have no Power Points and cannot gain Psionic Focus.	你没有灵能点，无法获得灵能专注。
+You are already Psionically Focused.	你已经处于灵能专注状态。
+Augmentation	增幅
+Quick {0}: {1}	快捷组 {0}：{1}
+Current augmentation: Off	当前增幅：关
+Current augmentation: Profile {0} [{1}]	当前增幅：配置 {0} [{1}]
+Current augmentation: Quick {0} [{1}]	当前增幅：快捷组 {0} [{1}]
+Augmentation settings	增幅设置
+Hide augmentation settings	收起增幅设置
+Metapsionics	超灵能
+{0} is on: click to turn it off	{0}已开启：点击关闭
+{0} is off: click to turn it on	{0}已关闭：点击开启
+Wild Surge	狂野冲动
+Turn Overchannel off first.	请先关闭过载导能。
+Turn Wild Surge off first.	请先关闭狂野冲动。
+Overchannel	过载导能
+Your level is too low for this.	你的等级还不够。
+Profiles	配置
+Quick sets	快捷组
+Back ten	后退十个
+Forward ten	前进十个
+Quick {0}	快捷组 {0}
+Profile {0}	配置 {0}
+Use this	使用这组
+Option {0}	选项 {0}
+Hold Shift to change by five	按住 Shift 一次增减 5
+Values mean	数值含义
+Uses	次数
+Each option value is the number of times to apply that augmentation.	每个选项的数值是该增幅应用的次数。
+Each option value is a PP budget divided by that option's PP cost.	每个选项的数值是灵能点预算，除以该选项的灵能点费用得出次数。
+Autometa: On	自动超灵能：开
+Autometa: Off	自动超灵能：关
+When on, eligible metapsionics other than Quicken are skipped if they would exceed the manifester-level PP cap.	开启时，除瞬发以外的超灵能若会超出显能等级的灵能点上限就自动跳过。
+Max augment: On	最大增幅：开
+Max augment: Off	最大增幅：关
+Auto-distribute remaining legal PP across available augmentation options.	把还能合法投入的灵能点自动分配到可用的增幅选项。
+Simple defaults...	简单默认值…
+Simple defaults	简单默认值
+Profiles 1-49 will become 1/0/0/0/0 through 49/0/0/0/0. Quick sets are unchanged. This cannot be undone.	配置 1–49 会变成 1/0/0/0/0 到 49/0/0/0/0。快捷组不变。此操作无法撤销。
+Set profiles 1-49 to the original PRC simple progression.	把配置 1–49 设为 PRC 原来的简单递增值。
+PRC8's augmentation conversation	PRC8 增幅对话
+Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description	点击异能即可显能  ·  拖到快捷栏  ·  右键查看说明
+No powers known. Choose them with Learn powers above, or when you level up.	还没有习得异能。用上面的「学习异能」选择，升级时也能选。
+Focus and augmentation… ({0}/{1} PP)	专注与增幅…（灵能点 {0}/{1}）
+Powers still to learn: {0}	还可以学习异能：{0} 个
+Learn powers	学习异能
+Hide the choices	收起可选异能
+Learn {0}? A learned power can't be exchanged here.	学习{0}吗？学会后不能在这里更换。
+{0} (through Expanded Knowledge)	{0}（需用知识扩展）
+Choose {0} more power(s).	还要选 {0} 个异能。
+Only {0} new powers can be learnt.	只能再学 {0} 个异能。
+These powers don't fit: Expanded Knowledge alone reaches another list, below your highest power level.	这些异能不合规则：别的清单的异能只能靠知识扩展学，且要低于你的最高异能环级。
+Switches	开关总览
+Bleeding Wound	流血不止
+Furious Assault	狂怒猛攻
+Move through earth and stone	潜入土石
+Detect Iborighu's minions	侦测伊博莱犹的爪牙
+Detect Undead	侦测死灵
+Cerebral Immunity	心灵免疫
+Aura of Fear	恐惧灵光
+Share Spells	共享法术
+Withstand	抵抗
+Familiar delivers touch spells	传递接触法术
+Cast self spells on your companion	自施法术给伙伴
+On: 1d6 less sneak damage for a bleeding wound	开启：偷袭少 1d6，换对手流血
+Under the ground	正在地下
+Going under	正在潜入
+On the surface	在地面上
+Detecting	侦测中
+Holds off what affects the mind while you are focused	专注时挡住影响心灵的效果
+Lets what affects the mind through	放行影响心灵的效果
+Spread	展开
+Held in	收起
+Used on the next blow	下一次受击就用
+Not used	不使用
+Kept for dangerous blows	留给危险的一击
+Always a Concentration check	总是用专注检定
+Always a Reflex save	总是用反射豁免
+Takes whichever is likelier	自动选较容易成功的
+Drag onto the quickbar to keep it there	拖到快捷栏即可放上去
+Drag its buttons onto the quickbar	面板上的按钮可以拖到快捷栏
+Its buttons can be dragged onto the quickbar.	面板上的按钮可以拖到快捷栏。
+Open it with the {0} key, or the Class button beside the quickbar.	按 {0} 键，或点快捷栏旁的「职业」按钮打开。
+Open it with the Class button beside the quickbar. No key opens it yet.	点快捷栏旁的「职业」按钮打开。目前没有绑定按键。
+# A10 建角语言开关
+Language system	语言系统
+Use the language system	使用语言系统
+Explain	说明
+Languages: on	语言系统：开
+Languages: off	语言系统：关
+{0} (everyone uses it)	{0}【大家都用】
+The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
+The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
+You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
+You begin a long casting: {0} minute(s). Doing anything else loses the spell.	开始长时间施法：{0} 分钟。期间做别的事，该法术就会失去。
+You begin a long casting: {0} seconds. Doing anything else loses the spell.	开始长时间施法：{0} 秒。期间做别的事，该法术就会失去。
+
+# 选角画面规则提示窗
+Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken and need a full round for metamagic, bards can't use Silent Spell, and the added metamagic feats work.	超魔与施法照原书：一轮只能放一个瞬发法术；术士等自发施法者不能瞬发，套用超魔要花整轮动作；吟游诗人不能用默发法术；新增的超魔专长可用。
+Spell Focus gives +1, +2 and +3 to save DCs, and spells reach as far as the caster's level says.	法术专攻让豁免难度+1／+2／+3；法术射程按施法者等级计算。
+Sorcerers, bards and the like exchange a known spell only at the levels their class gives; prestige classes that raise their casting also give them known spells.	术士、吟游诗人等只能在职业规定的等级替换已知法术；提升其施法能力的进阶职业也会增加已知法术。
+Races follow the books: darkvision has a range, races have their own land speeds, anyone can swim by Swim checks, water races dry out, winged races really fly, and characters feel their age.	种族照原书：黑暗视觉有距离；各族有自己的陆地速度；任何人都能靠游泳检定下水；水栖种族离水太久会受害；有翼种族能真正飞行；年纪会影响属性。
+Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a 16th-level monk's fists count as adamantine against golems.	伤害减免要看攻击的性质才能穿透（魔法、银、寒铁、精金、阵营、伤害类型）；16级武僧的拳头对付魔像时视为精金武器。
+Combat: there is a 5-foot step; sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules; grapples go on round after round. Not every button is there yet.	战斗：有5尺快步；击破、绊摔、卸除、冲撞、冲越、冲锋、全防御、协助、盾击照桌上版规则；擒抱逐轮持续并可选动作。部分按钮还不齐全。
+Skills have their tabletop uses; Tumble gives no AC, and Spellcraft no bonus on saves against spells.	技能有桌上版的用途；翻滚不加AC，法术辨识不加对法术的豁免。
+New familiars are the 3.5 ones where the module has them.	新召得的魔宠是3.5版的魔宠（模组有提供时）。
+Surroundings: difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous; planes have their traits; characters must eat and drink, and hardship tires them out.	环境：模组标了困难地形的地方走路变慢，也不能用5尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险；各位面有自己的特性；角色要吃喝，艰苦环境会让人疲乏。
+A rest moves the calendar on by eight hours, and the calendar goes on from one module of a campaign to the next.	全体休息完毕，日历前进8小时；战役中换到下一个模组时日期接续。
+Making magic items needs the feat and the caster level, costs experience and half the market price, and takes days.	制造魔法物品需要对应专长和施法者等级，花经验值和市价一半的金钱，并要花上数天。
+The armour and shield bonus fix applies (an option of its own, on by default).	盔甲与盾牌加值修正生效（另有独立选项，默认开启）。
+Psionics (needs the module data; preview, not play-tested): psions, wilders, psychic warriors and the other manifesting classes use this version's own system of power points, manifesting and augmenting, with powers picked on the level-up screen. Ardents and divine minds can only manifest this way.	灵能（需要资料包；预览版，还没进游戏实际玩过）：心灵术士、狂念者、心灵武士等显能职业使用本版自己写的灵能系统（灵能点、显能、增幅），异能在升级画面挑选。炽念使与圣念者只有这样才能显能。
+Spell Focus gives +2, +4 and +6, and spells reach as far as the game's table says.	法术专攻让豁免难度+2／+4／+6；法术射程照游戏原表。
+Known spells are exchanged as the game does it, and prestige classes add spell slots only.	替换已知法术照游戏原来的做法；进阶职业只增加法术位，不增加已知法术。
+All races move alike, darkvision has no limit, only races with a swim speed go into deep water, winged races leap instead of flying, and age is only a number.	各族移动速度相同；黑暗视觉不限距离；只有具游泳速度的种族能进深水；有翼种族只能跳跃、不能飞行；年龄只是数字。
+Damage reduction goes by the weapon's +N; a 16th-level monk's fists count as +3 weapons.	伤害减免按武器的+N判定；16级武僧的拳头视为+3武器。
+Combat: no 5-foot step unless you have Capricious Step, a hold lasts one round, and of the combat maneuvers only PRC8's own are there.	战斗：除非有“迷踪步”专长，否则没有5尺快步；擒抱只持续一轮；战斗动作只有PRC8原有的那些。
+Familiars are the game's own (panther, imp and so on).	魔宠是游戏原本的（黑豹、小魔鬼等）。
+No difficult ground, surrounding dangers, plane traits, hunger, thirst or fatigue of that kind.	没有上面的困难地形、环境危害、位面特性、饥渴与疲乏。
+A rest takes no calendar time, and each module starts on its own date.	休息不推进日历；每个模组从自己的日期开始。
+Making magic items needs the feat and experience and costs the whole market price, but asks no caster level and is done at once.	制造魔法物品需要专长和经验值，花全额市价，但不要求施法者等级，立即完成。
+Psionics are PRC8's own, unchanged; ardents and divine minds can't manifest.	灵能是PRC8原本的，一点不改；炽念使与圣念者不能显能。
+Languages (PnP only)	语言系统（只在PnP规则下）
+Characters learn languages: speech in a language you don't know can't be understood. Under classic rules everybody understands everything.	角色要学语言：用你不会的语言说的话，你看不懂。经典规则下所有人都听得懂一切。
+Only dwarves, elves, gnomes, halflings, half-elves, half-orcs and humans are sure to know Common. With the current data pack other races don't get it by themselves, and townsfolk may show up as dots.	只有矮人、精灵、侏儒、半身人、半精灵、半兽人和人类一定会通用语。用目前的资料包，其他种族不会自动学会，NPC的台词可能显示成点号。
+What to do: choose Common on the language page of character creation, or in the "Learn a Language" window that comes up in the game. It takes a free pick from an Intelligence bonus, or skill points.	解决办法：建角时在语言页选“通用语”，或在游戏里弹出的“学习语言”窗口中选。需要智力加值给的免费名额，或花技能点。
+To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages.	不想用语言系统：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言，把它关掉。
+Scroll down for more ▼	往下滚动看更多 ▼
+The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
+The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。

@@ -107,6 +107,8 @@ public sealed partial class InventorySystem
         var properties = new List<object>();
         var requirements = new List<object>();
         bool usable = false;
+        // Use Magic Device (or the creature's spell list) may get past a limitation it doesn't meet: then nothing shows red.
+        bool passes = viewer != null && _world.System<Skills.SkillSystem>().CanUseItem(viewer, item, out _);
         foreach (var p in item.Properties)
         {
             if (p.DurationType is not (1 or 2)) continue;
@@ -116,7 +118,7 @@ public sealed partial class InventorySystem
             if (text.Length == 0) continue;
             if (p.Type is >= PropUseLimitAlignmentGroup and <= PropUseLimitTerrain)
             {
-                requirements.Add(new { text, met = viewer == null || MeetsLimitation(viewer, item, p.Type) });
+                requirements.Add(new { text, met = viewer == null || passes || MeetsLimitation(viewer, item, p.Type) });
                 continue;
             }
             int uses = MaxUsesPerDay(p);

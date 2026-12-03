@@ -71,13 +71,19 @@ public sealed partial class CombatSystem
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
         bool hit = !warded && RollToHit();
-        if (!hit && !warded && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && (CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)
+            || ForkOnceEffect.TakeReroll(_world, att, ForkOnceBonus.Attack))) hit = RollToHit();   // 接口 293
         if (!hit && !warded && a.FixedRoll == 0 && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
         if (!hit && !warded && a.FixedRoll == 0 && SoulknifeRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Blade"); }
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
         if (!hit && !warded && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
             o.AttackBonus += after;
+            hit = true;
+        }
+        if (!hit && !warded && o.Roll != 1 && ForkOnceEffect.TakeBonus(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var kept and > 0)
+        {
+            o.AttackBonus += kept;
             hit = true;
         }
 
@@ -101,6 +107,7 @@ public sealed partial class CombatSystem
         }
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
+        if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
@@ -272,6 +279,7 @@ public sealed partial class CombatSystem
                 StudiedDeathAttack(o);
                 BreachPowerResistance(o);
                 KensaiHit(o);
+                ManAtArmsHit(o);
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
@@ -358,6 +366,8 @@ public sealed partial class CombatSystem
     {
         if (t.IsDestroyed || HitPoints.IsDead(t)) return;
         OpenWinter.Game.Rules.ForkTraces.Attacked(_world, att, t);
+        // Before the victim's script, which finds the attacker already an enemy.
+        if (t is Creature victim) Society.AttackReputation.Attacked(_world, att, victim);
         _world.RunEvent(t, t is Creature ? "ScriptAttacked" : "OnMeleeAttacked", new EventContext().Set("Attacker", att.Id));
         // A master's associates hear ASSOCIATE_COMMAND_MASTERUNDERATTACK as its attacker swings (nwserver ai_associate:
         // the stock henchman scripts get it in OnConversation for an NPC master too).

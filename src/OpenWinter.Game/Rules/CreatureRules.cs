@@ -268,6 +268,15 @@ public static partial class CreatureRules
 
     static bool AddingForm(World w, Creature c) => Polymorph(w, c) != null && c.Locals.Ints.GetValueOrDefault(FormAddLocal) == 1;
 
+    /// <summary>
+    /// What the creature skin adds to an ability (PRC8 gives a template's, race's or class's scores that way). The
+    /// character sheet counts it as the character's own: only what differs from base plus this shows green or red.
+    /// </summary>
+    public static int SkinAbility(World w, Creature c, int ability) =>
+        EquippedProperties(c).Where(e => e.Slot == EquipSlot.CreatureArmour && e.Prop.SubType == ability).Sum(e =>
+            e.Prop.Type == NwRules.IpAbilityBonus ? PropertyValue(w, e.Prop)
+            : e.Prop.Type == NwRules.IpDecreasedAbility ? -Math.Abs(PropertyValue(w, e.Prop)) : 0);
+
     public static (int Bonus, int Penalty) AbilityAdjustments(World w, Creature c, int ability, bool effects = true, bool items = true)
     {
         int dec = 0;
@@ -639,6 +648,7 @@ public static partial class CreatureRules
         total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
         if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
+        if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c);
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save)
             + FamiliarTables.MasterBonus(w, c, "sv", save);
@@ -761,6 +771,9 @@ public static partial class CreatureRules
         w.System<EffectSystem>().RemoveWhere(c, e => used.Contains(e) || links.Contains(e.LinkId));
     }
 
+    /// <summary>An effect with this tag: the creature's natural armour doesn't count while it lasts (接口 305).</summary>
+    public const string NoNaturalArmorTag = "OW_NO_NATURAL_ARMOR";
+
     static ArmorClassParts ArmorClassCore(World w, Creature c, GameObject? versus, int damageType, bool helplessDex)
     {
         EnsureInit(w, c);
@@ -846,11 +859,14 @@ public static partial class CreatureRules
         else if (Has(NwRules.FeatShouDodge2)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_2", 2);
         // The Dodge feat only counts against the creature's current opponent; combat rounds apply it.
         dodge += TumbleAcBonus(w, c) + ForkFeatTables.Bonus(w, c, ForkFeatTables.Dodge);
+        dodge += Combat.ManAtArmsRules.ArmorClass(w, c);   // Legendary Prowess
+        dodge += Combat.UltimateRangerRules.DodgeAgainst(w, c, versus);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
 
         p.Natural = natural + best[NwRules.AcNatural] + speedAc;
+        if (c.Effects.Any(e => e.Tag == NoNaturalArmorTag)) p.Natural = speedAc;
         if (pnpArmour)
         {
             // 同类型只取最高：护甲加值 = max(装备自带的基础+附魔, 其它护甲加值)，盾牌同理
@@ -1113,12 +1129,16 @@ public static partial class CreatureRules
     // ------------------------------------------------------------------ spell resistance, spell failure
 
     /// <summary>GetSpellResistance: best of effects, item properties and feats, less decreases.</summary>
-    public static int SpellResistance(World w, Creature c)
+    /// <param name="descriptors">Those of the spell asked about, for resistance that counts only against some (接口 288).</param>
+    public static int SpellResistance(World w, Creature c, int descriptors = 0)
     {
         int best = FamiliarStats.SpellResistance(w, c), dec = 0;
         foreach (var e in Effects(c))
         {
-            if (e.Type == NwRules.EffectSpellResistanceIncrease) best = Math.Max(best, e.Ints[0]);
+            if (e.Type == NwRules.EffectSpellResistanceIncrease)
+            {
+                if (ForkDescriptorResistance.Limit(e) is var limit && (limit == 0 || (limit & descriptors) != 0)) best = Math.Max(best, e.Ints[0]);
+            }
             else if (e.Type == NwRules.EffectSpellResistanceDecrease) dec += e.Ints[0];
         }
         foreach (var (_, _, p) in EquippedProperties(c))

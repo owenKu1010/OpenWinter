@@ -86,7 +86,7 @@ public static class ForkBurrow
     /// <summary>Whether the observer feels where a creature under the ground is: tremorsense (feet on the ground) or blindsight.</summary>
     public static bool Pinpoints(World w, Creature observer, Creature under)
     {
-        if (!ForkClassRules.Pnp(w) || observer == under || observer.IsDead || observer.Area == null || observer.Area != under.Area) return false;
+        if (!ForkClassRules.Pnp(w) || observer == under || observer.IsDead || ForkUnaware.Of(observer, under) || observer.Area == null || observer.Area != under.Area) return false;
         int tremor = CreatureRules.IsFlying(observer) ? 0 : observer.Locals.Ints.GetValueOrDefault(TremorLocal);
         int feet = Math.Max(tremor, CreatureRules.BlindsightFeet(w, observer));
         return feet > 0 && Vector3.Distance(observer.Position, under.Position) <= feet * (double)CreatureRules.FeetToMeters;
@@ -107,7 +107,7 @@ public static class ForkBurrow
     /// <summary>Whether a creature can tell where another one is under the ground.</summary>
     static bool Feels(World w, Creature c, Creature under)
     {
-        if (c.IsDead || c.Area == null || c.Area != under.Area) return false;
+        if (c.IsDead || c.Area == null || c.Area != under.Area || ForkUnaware.Of(c, under)) return false;   // 接口 287
         float far = Vector3.Distance(c.Position, under.Position);
         int feet = Math.Max(Math.Max(ForkSenses.Named(c, Society.PerceptionSystem.BlindsenseLocal), Combat.ForkRogueClassRules.Blindsense(w, c)), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
         return far <= feet * CreatureRules.FeetToMeters || CreatureRules.IsBurrowing(c) && far <= Touch

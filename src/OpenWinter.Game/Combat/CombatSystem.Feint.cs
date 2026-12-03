@@ -38,14 +38,16 @@ public sealed partial class CombatSystem
     static bool IsHumanoid(Creature c) => c.Race is <= 6 and >= 0 or CombatK.RaceGoblinoid or CombatK.RaceOrc or CombatK.RaceReptilian;
 
     /// <summary>The target's side of the check, before the d20.</summary>
-    public int SenseMotive(Creature target)
+    public int SenseMotive(Creature target, Creature? feinter = null)
     {
         int total = CreatureRules.BaseAttackBonus(_world, target) + target.Locals.Ints.GetValueOrDefault(SenseMotiveLocal);
         int skill = _world.Module.Locals.Ints.GetValueOrDefault(SenseMotiveSkillVariable, -1);
         if (skill < 0 && _world.System<Skills.SkillSystem>().Added(SenseMotiveLabel) is var row and >= 0)
-            return total + CreatureRules.SkillRank(_world, target, row, SenseMotivePurpose);   // a real skill: Wisdom, ranks, effects
+            return total + CreatureRules.SkillRank(_world, target, row, SenseMotivePurpose)   // a real skill: Wisdom, ranks, effects
+                + ForkVersusCreature.SkillBonus(_world, target, row, feinter);   // 接口 289: and what counts only against this one
         total += CreatureRules.AbilityModifier(_world, target, NwRules.AbilityWis);
-        if (skill >= 0) total += Math.Max(0, CreatureRules.SkillRank(_world, target, skill, baseOnly: true));
+        if (skill >= 0) total += Math.Max(0, CreatureRules.SkillRank(_world, target, skill, baseOnly: true))
+            + ForkVersusCreature.SkillBonus(_world, target, skill, feinter);
         // Effects tagged for this contest (request 113): Distract's -4 and the like.
         return total + CreatureRules.PurposeSkillBonus(_world, target, skill >= 0 ? skill : NwRules.SkillAll, SenseMotivePurpose);
     }
@@ -66,11 +68,12 @@ public sealed partial class CombatSystem
     {
         if (FeintPenalty(target) is not { } penalty) { ForkManeuvers.Tell(_world, c, "The target can't be feinted."); return false; }
         bool ten = takeTen ?? c.Locals.Ints.GetValueOrDefault(FeintTakeTenLocal) == 1;
-        int bluff = Math.Max(0, CreatureRules.SkillRank(_world, c, SkillIds.Bluff, SenseMotivePurpose));
+        int bluff = Math.Max(0, CreatureRules.SkillRank(_world, c, SkillIds.Bluff, SenseMotivePurpose))
+            + ForkVersusCreature.SkillBonus(_world, c, SkillIds.Bluff, target);   // 接口 289
         int die = ten ? 10 : Dice.Roll(20), mine = die + bluff + penalty + c.Locals.Ints.GetValueOrDefault(FeintBonusLocal)
             + KensaiRules.DoubtPenalty(_world, c, target, SkillIds.Bluff);
-        int theirDie = Dice.Roll(20), theirs = theirDie + SenseMotive(target);
-        bool won = mine > theirs || (mine == theirs && bluff > SenseMotive(target));
+        int theirDie = Dice.Roll(20), sense = SenseMotive(target, c), theirs = theirDie + sense;
+        bool won = mine > theirs || (mine == theirs && bluff > sense);
         if (won) target.Locals.Objects[ForkClassRules.FeintByLocal] = c.Id;
         string text = $"Feint : {die} + {mine - die} = {mine} vs {theirDie} + {theirs - theirDie} = {theirs} : {(won ? "success" : "failure")}";
         ForkManeuvers.Tell(_world, c, text);

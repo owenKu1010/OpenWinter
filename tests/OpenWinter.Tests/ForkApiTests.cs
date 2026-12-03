@@ -105,6 +105,30 @@ public class ForkApiTests
             Assert.Matches($"(?<![A-Za-z]){name}(?![A-Za-z])", functions);
     }
 
+    /// <summary>接口 304: ow_inc reads the wind a script set on an area.</summary>
+    [DataFact]
+    public void TheIncludeReadsAnAreasWind()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var area = new Game.Areas.Area();
+        w.Register(area);
+        w.Areas.Clear();
+        w.Areas.Add(area);
+        Run(w, """
+            object o = GetModule();
+            object a = GetFirstArea();
+            vector v = OW_AreaWind(a);
+            SetLocalFloat(o, "none", VectorMagnitude(v));
+            SetAreaWind(a, Vector(2.0, 0.0, 0.0), 3.0, 0.0, 0.0);
+            v = OW_AreaWind(a);
+            SetLocalFloat(o, "x", v.x);
+            SetLocalFloat(o, "y", v.y);
+            """);
+        Assert.Equal(0f, w.Module.Locals.Floats.GetValueOrDefault("none"));
+        Assert.Equal(3f, w.Module.Locals.Floats["x"], 3);
+        Assert.Equal(0f, w.Module.Locals.Floats.GetValueOrDefault("y"), 3);
+    }
+
     static World Scripted()
     {
         var world = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));

@@ -29,6 +29,7 @@ public class PrcSpellDcTests
         src.Set(ResKey.Of("cls_spgn_wiz", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 0 0\n1   3 2 0 0\n2   3 2 1 0\n3   3 3 2 1\n"));
         src.Set(ResKey.Of("cls_spell_bkd", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Level\n0   1\n"));
         src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name School Innate Wiz_Sorc OwnList BookedList\n0   **** **** V 1 3 3 3\n"));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }

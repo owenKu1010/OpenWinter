@@ -102,11 +102,11 @@ public static partial class CreatureRules
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
         IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
-        IsFlying(c) ? c.Area!.Walkmesh.Flying : CanSwim(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
+        IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 
     /// <summary>The creature is a swimmer and has deep water, not walkable ground, under it.</summary>
     public static bool IsSwimming(World world, Creature c) =>
-        c.Area is { } area && CanSwim(world, c) && !IsFlying(c)
+        c.Area is { } area && CanSwim(world, c) && !IsFlying(c) && !ForkWaterWalk.Of(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 

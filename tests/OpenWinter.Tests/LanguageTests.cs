@@ -113,4 +113,21 @@ public class LanguageTests
         Assert.Equal((1 << Draconic) | (1 << Elven), vars[ForkLanguages.Local]);
         Assert.Equal(1, vars[ForkLanguages.InitLocal]);
     }
+
+    [DataFact]
+    public void CommonLeadsTheChoicesAndIsMarked()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var source = new MemorySource("languages");
+        source.Set(ResKey.Of("fork_language", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            $"2DA V2.0||   Label Name Bonus Auto Classes|0 L0 1 0 0 {1 << Wizard}|1 L1 1 0 {1 << Elf} 0|2 Common 1 {1 << Elf} 0 0|".Replace("|", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var plan = CharacterFactory.Validate(w, Spec(w, Wizard, 14)).Plan;
+        plan.Languages = new LanguagePick(1, new() { Elven }, new() { Draconic, Dwarven });   // row 2 is the table's Common
+        var choices = System.Text.Json.JsonSerializer.SerializeToElement(ChargenData.Plan(w, plan)).GetProperty("languages").GetProperty("choices");
+        Assert.Equal(new[] { Dwarven, Draconic }, choices.EnumerateArray().Select(c => c.GetProperty("id").GetInt32()));
+        Assert.Equal(new[] { true, false }, choices.EnumerateArray().Select(c => c.GetProperty("common").GetBoolean()));
+    }
 }

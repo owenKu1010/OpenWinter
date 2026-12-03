@@ -1,7 +1,12 @@
 namespace OpenWinter.Client.UI;
 
 /// <summary>A memorised, spontaneous or innate spell and its authoritative remaining uses.</summary>
-public sealed record BookSpell(int Spell, int Class, int Level, int Meta, int Ready, int Total);
+public sealed record BookSpell(int Spell, int Class, int Level, int Meta, int Ready, int Total)
+{
+    /// <summary>A PRC8 psionic power goes on the bar and is used as this feat (and its radial choice), not cast as a spell.</summary>
+    public int PsiFeat { get; init; }
+    public int PsiSub { get; init; }
+}
 
 /// <summary>Shared spell count presentation for both quickbars. An empty loaded book means zero uses.</summary>
 public readonly record struct QuickbarSpellCounts(int Ready, int Total, bool Loaded)

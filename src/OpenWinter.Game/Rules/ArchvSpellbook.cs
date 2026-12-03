@@ -68,6 +68,8 @@ public static class ArchvSpellbook
         // 自发施法职业（术士、天佑者、战法师……）：学法术、换法术、高阶学习都在 OW 的升级界面里做（SpontaneousLearning）。
         // PRC 开窗前把职业写进 NUILevelUpSelectedClass（prc_nui_lv_inc.nss OpenNUILevelUpWindow）。
         if (levelUp && SpontaneousLearning.Handles(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
+        // PRC8 原版灵能：异能在 OW 的升级界面和「灵能」界面里学（PrcPsionicLearning）。
+        if (levelUp && PrcPsionics.Active(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
         if (ClassIndex(c) < 0) return false;
         return levelUp || string.Equals(windowId, PrcPrepWindowId, StringComparison.OrdinalIgnoreCase);
     }

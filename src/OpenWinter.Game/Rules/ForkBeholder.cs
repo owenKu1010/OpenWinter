@@ -214,7 +214,7 @@ public static class ForkBeholder
         Expire(w, c);
         if (ArcCount(c, arc) >= PerArc) return ArcFull;
         // Supernatural: nothing where magic doesn't work, at either end (its own open central eye covers what is before it).
-        if (NullField.Magic(w, c) || NullField.Magic(w, new Location(c.Area.Id, target.Position, 0))) return Suppressed;
+        if (NullField.NoSupernatural(c) || NullField.Magic(w, c) || NullField.Magic(w, new Location(c.Area.Id, target.Position, 0))) return Suppressed;
         var ev = NwnxEvent.Begin(w, RayEvent, c);
         if (ev != null && ev.Add("RAY", rayIndex).Add("SPELL_ID", ray.Spell).Add("TARGET", target.Id).Fire()) return Skipped;
 

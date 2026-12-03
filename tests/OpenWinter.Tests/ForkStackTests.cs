@@ -58,6 +58,7 @@ public class ForkStackTests
             Set(ForkStack.FailureTable, $"    Feat MaxAC Metal\n0   {IgnoreAsf} 5 0\n");
         }
         Set("spells", "    Label HostileSetting ImpactScript Range\n0   Bless 0 **** T\n1   Hold 1 **** T\n2   Ray 1 **** S\n");
+        SparseRows.Densify(src);
         rm.Add(src);
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
@@ -528,6 +529,7 @@ public class ForkStackTests
         w.EnableScripts();
         var src = new MemorySource("stack rows");
         src.Set(ResKey.Of(ForkStack.Table, ResType.TwoDA), Encoding.UTF8.GetBytes($"2DA V2.0\n\n    Class What Base Match\n0   {Druid} DRUIDARMOR {Druid} ****\n"));
+        SparseRows.Densify(src);
         w.Resources.Add(src);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         var pc = session.Creature!;

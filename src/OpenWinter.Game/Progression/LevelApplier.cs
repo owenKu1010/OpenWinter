@@ -81,12 +81,14 @@ public static class LevelApplier
         GreatAbilities.Gain(c, gained);
 
         var learnt = new Dictionary<int, List<int>>();
-        foreach (var pick in plan.Spells.Where(p => p.Class == cls))
+        foreach (var pick in plan.Spells.Where(p => p.Class == cls && !p.PrcPowers))
         {
             var into = pick.LearnInto >= 0 ? c.Classes.First(k => k.Class == pick.LearnInto) : cc;
             foreach (var (lvl, list) in pick.Granted) Learn(into, lvl, list);
             foreach (var (lvl, list) in ch.Spells) Learn(into, lvl, list.Where(sp => pick.Choices.GetValueOrDefault(lvl)?.Contains(sp) == true));
         }
+        if (plan.Spells.Any(p => p.Class == cls && p.PrcPowers))
+            Rules.PrcPsionicLearning.Learn(w, c, cls, ch.Spells.Values.SelectMany(l => l).ToList());
         // 自发施法换法术（术士等）：忘掉一个、学会同环的另一个；忘掉的记账，免得 PRC 的旧数据合并回来
         int swapLevel = -1;
         if (plan.CanSwapSpells && ch.SpellSwapForget >= 0 && ch.SpellSwapLearn >= 0)

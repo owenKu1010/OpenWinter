@@ -90,13 +90,16 @@ public static class DamagePlugin
     /// </summary>
     public static Dictionary<int, int>? RunDamageEvent(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int spellId)
     {
-        if (world.Scripts == null || Registry(world) is not { } reg) return null;
-        var script = ScriptFor(State(reg).Damage, target.Id);
-        if (script.Length == 0) return null;
+        if (world.Scripts == null) return null;
+        var own = Registry(world) is { } reg ? ScriptFor(State(reg).Damage, target.Id) : "";
+        var attached = ForkDamageScripts.List(target);   // 接口 300
+        if (own.Length == 0 && attached.Count == 0) return null;
         var data = NwnxDamageData.From(byType);
         var before = data.Copy();
-        var ctx = new EventContext().Set(DamageKey, data).Set(DamagerKey, damager).Set(SpellKey, spellId);
-        world.Scripts.Run(script, target.Id, ctx);
+        void Run(string script) =>
+            world.Scripts.Run(script, target.Id, new EventContext().Set(DamageKey, data).Set(DamagerKey, damager).Set(SpellKey, spellId));
+        if (own.Length > 0) Run(own);
+        foreach (var (_, script) in attached) Run(script);
         return data.SameAs(before) ? null : data.ToDictionary();
     }
 

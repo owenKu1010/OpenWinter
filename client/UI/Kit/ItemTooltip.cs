@@ -44,7 +44,7 @@ public static class ItemUi
             Text = NwnText.ToBbcode(item.RawName.Length > 0 ? item.RawName : item.Name, Palette.Hex(NameColor(item))),
         };
         l.AddThemeFontOverride("normal_font", font ?? Fonts.UiBold);
-        l.AddThemeFontSizeOverride("normal_font_size", size);
+        l.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(size));
         if (width <= 0) l.ClipContents = true;
         return l;
     }
@@ -77,11 +77,11 @@ public static class ItemUi
     /// <summary>A gold amount with the coin glyph.</summary>
     public static HBoxContainer Price(int amount, Color? color = null, int size = 0, string? prefix = null)
     {
-        if (size <= 0) size = Palette.FontSmall + 1;
+        if (size <= 0) size = 14;
         var row = Ui.HBox(4);
         row.MouseFilter = Control.MouseFilterEnum.Ignore;
         if (prefix != null) row.AddChild(Ui.Text(prefix, Ui.TextStyle.Small));
-        row.AddChild(Icons.Rect("gold", size + 1, Palette.Accent));
+        row.AddChild(Icons.Rect("gold", Palette.Scaled(size) + 1, Palette.Accent));
         var l = Ui.Text(amount < 0 ? "—" : amount.ToString("N0"), Ui.TextStyle.Strong, color ?? Palette.AccentBright, size);
         row.AddChild(l);
         return row;
@@ -150,7 +150,7 @@ public static class ItemTooltip
         titles.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         titles.Alignment = BoxContainer.AlignmentMode.Center;
         head.AddChild(titles);
-        titles.AddChild(ItemUi.NameLabel(item, Palette.FontLarge, Width - 66));
+        titles.AddChild(ItemUi.NameLabel(item, 17, Width - 66));
         var sub = new List<string>();
         if (info?.Type is { Length: > 0 } type) sub.Add(info.HasArmor && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield" ? $"{aw} {type.ToLowerInvariant()}" : type);
         if (item.Stack > 1) sub.Add(info?.MaxStack > 1 ? $"Stack {item.Stack} / {info.MaxStack}" : $"Stack {item.Stack}");

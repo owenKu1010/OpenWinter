@@ -32,7 +32,7 @@ public class ForkPsiMetaTests
         Table("t_book", book.ToString());
         Table("t_powers", $"  Label Level FeatID RealSpellID\n0 own 1 100 {Own}\n1 high 5 101 {Higher}\n");
         Table("t_other", $"  Label Level FeatID RealSpellID\n0 far 2 102 {Foreign}\n1 top 5 103 {ForeignHigh}\n");
-        Table("fork_powers", $"  Spell Script Augment Augment2 Choices Action Meta\n0 {Own} {powerRow}\n");
+        Table("fork_powers", $"  Spell Script Augment Augment2 Choices Action Meta AugmentAction AugmentActionAt Augment2ActionAt\n0 {Own} {powerRow}\n");
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         var pc = session.Creature!;
@@ -55,6 +55,28 @@ public class ForkPsiMetaTests
         pc.Feats.Add(feat);
         pc.Locals.Ints[local] = 1;
         if (!PsionicFocus.Has(pc)) Assert.True(PsionicFocus.Gain(w, pc));
+    }
+
+    [DataFact]
+    public void EnoughAugmentationChangesTheActionAPowerTakes()                              // 接口 296
+    {
+        var (f, w, pc) = Setup(powerRow: "meta_log 1 **** **** **** **** Immediate 4 ****"); using var _ = f;
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 3;
+        Assert.False(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));     // still a standard action
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 4;
+        int points = ForkPsionics.PointsLeft(w, pc);
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.Equal(points - 5, ForkPsionics.PointsLeft(w, pc));
+    }
+
+    [DataFact]
+    public void EnoughAugmentationShortensAFullRoundPower()                                  // 接口 296
+    {
+        var (f, w, pc) = Setup(powerRow: "meta_log 1 **** **** round **** Standard 4 ****"); using var _ = f;
+        Assert.True(ForkPsionics.TakesRound(w, Own, pc));
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 4;
+        Assert.False(ForkPsionics.TakesRound(w, Own, pc));
+        Assert.True(ForkPsionics.TakesRound(w, Own));
     }
 
     [DataFact]
