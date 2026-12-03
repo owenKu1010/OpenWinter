@@ -291,7 +291,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
         foreach (var name in List(Cell(w, row, "Vfx")))
-            if (Visual(k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
+            if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
         if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
         if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
@@ -338,7 +338,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     /// ("EYES_RED_FLAME": VFX_EYES_RED_FLAME_ELF_FEMALE for a female elf), tried for the creature's appearance (player
     /// races' rows 0–6; a half-elf falls back to the human's) and gender, then without the gender, then alone.
     /// </summary>
-    public static int Visual(EffectConstants k, Creature c, string entry)
+    public static int Visual(World w, EffectConstants k, Creature c, string entry)
     {
         if (int.TryParse(entry, out int row)) return row;
         string stem = "VFX_" + entry.Trim().ToUpperInvariant().Replace(' ', '_');
@@ -348,15 +348,20 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (heads.Count == 0 || heads[0] == "HALFELF") heads.Add("HUMAN");
         foreach (var head in heads)
         {
-            if (Named(k, stem + "_" + head + "_" + gender) is { } v) return v;
-            if (Named(k, stem + "_" + head) is { } v2) return v2;
+            if (Named(w, k, stem + "_" + head + "_" + gender) is { } v) return v;
+            if (Named(w, k, stem + "_" + head) is { } v2) return v2;
         }
-        return Named(k, stem) ?? 0;
+        return Named(w, k, stem) ?? 0;
     }
 
-    static int? Named(EffectConstants k, string key)
+    /// <summary>A VFX_ constant of nwscript.nss, else a row of visualeffects.2da whose Label is that name (a pack's own rows).</summary>
+    static int? Named(World w, EffectConstants k, string key)
     {
-        try { return k[key]; } catch (KeyNotFoundException) { return null; }
+        try { return k[key]; } catch (KeyNotFoundException) { }
+        var t = w.Resources.TwoDA("visualeffects");
+        for (int r = 0; r < t.RowCount; r++)
+            if (string.Equals(t.Get(r, "Label").Trim(), key, StringComparison.OrdinalIgnoreCase)) return r;
+        return null;
     }
 
     static int? Constant(EffectConstants k, string prefix, string name)

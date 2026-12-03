@@ -200,8 +200,25 @@ public class ForkTemplateTests
         Assert.Equal(ForkTemplates.Skipped, ForkTemplates.Apply(w, pc, "Vampire"));
 
         pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf wears the human's
-        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "EYES_RED_FLAME"));
+        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(w, k, pc, "EYES_RED_FLAME"));
         pc.AppearanceType = 6;                                                   // no human yellow-eyes row of its own name: stem only
-        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "eyes yel"));
+        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(w, k, pc, "eyes yel"));
+        Assert.Equal(0, ForkTemplates.Visual(w, k, pc, "NO_SUCH_LOOK"));
+    }
+
+    [DataFact]
+    public void ALookFromAPacksOwnVisualEffectsRowIsFoundByItsLabel()
+    {
+        var (f, w, pc) = Setup();
+        using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("fangs338");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("visualeffects", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n  Label Type_FD\n" + "0 VFX_A F\n1 VFX_B F\n2 VFX_C F\n3 VFX_ZH_FANGS_ELF_FEMALE F\n4 VFX_ZH_FANGS_HUMAN_MALE F\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var k = EffectConstants.Of(w);
+        pc.AppearanceType = 1; pc.Gender = 1;
+        Assert.Equal(3, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
+        pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf: the human's
+        Assert.Equal(4, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
     }
 }
