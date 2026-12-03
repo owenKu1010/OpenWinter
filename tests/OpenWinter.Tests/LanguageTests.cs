@@ -129,5 +129,22 @@ public class LanguageTests
         var choices = System.Text.Json.JsonSerializer.SerializeToElement(ChargenData.Plan(w, plan)).GetProperty("languages").GetProperty("choices");
         Assert.Equal(new[] { Dwarven, Draconic }, choices.EnumerateArray().Select(c => c.GetProperty("id").GetInt32()));
         Assert.Equal(new[] { true, false }, choices.EnumerateArray().Select(c => c.GetProperty("common").GetBoolean()));
+        Assert.All(choices.EnumerateArray(), c => Assert.False(c.GetProperty("minor").GetBoolean()));      // no Minor column
+    }
+
+    [DataFact]
+    public void TheRarerLanguagesAreMarkedForFolding()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var source = new MemorySource("languages");
+        source.Set(ResKey.Of("fork_language", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            $"2DA V2.0||   Label Name Bonus Auto Classes Minor|0 L0 1 0 0 {1 << Wizard} 0|1 L1 1 0 {1 << Elf} 0 0|2 L2 1 {1 << Elf} 0 0 1|".Replace("|", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var plan = CharacterFactory.Validate(w, Spec(w, Wizard, 14)).Plan;
+        plan.Languages = new LanguagePick(1, new() { Elven }, new() { Draconic, Dwarven });
+        var choices = System.Text.Json.JsonSerializer.SerializeToElement(ChargenData.Plan(w, plan)).GetProperty("languages").GetProperty("choices");
+        Assert.Equal(new[] { false, true }, choices.EnumerateArray().Select(c => c.GetProperty("minor").GetBoolean()));
     }
 }

@@ -55,6 +55,8 @@ public sealed class LevelSteps
 
     /// <summary>Shows the language system's explanation (character creation).</summary>
     public Action? ExplainLanguages;
+    /// <summary>Whether the rarer languages are unfolded; kept across redraws.</summary>
+    public bool OtherLanguagesOpen;
 
     /// <summary>
     /// 每步的滚动位置。选一个法术/专长会整步重绘，重绘后靠它把列表滚回原来的位置，
@@ -151,11 +153,23 @@ public sealed class LevelSteps
         int left = plan.LanguageSlots - chosen.Count;
         box.AddChild(Budget("Languages", left, plan.LanguageSlots,
             plan.OwnLanguages.Count > 0 ? UiLanguage.F("You already speak: {0}", string.Join(UiLanguage.T(", "), plan.OwnLanguages.Select(l => l.Name))) : "", left == 0));
-        var (scroll, grid) = WizardFrame.CardGrid(2);
-        scroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        var (main, other) = plan.LanguageGroups();
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         WizardFrame.KeepScroll(scroll, ScrollMemory, "languages");
         box.AddChild(scroll);
-        foreach (var (id, name) in plan.LanguageChoices)
+        var column = Ui.VBox(10);
+        column.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(Ui.Pad(column, 2, 2, 12, 2));
+        ((MarginContainer)column.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        GridContainer Grid()
+        {
+            var g = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            g.AddThemeConstantOverride("h_separation", 10);
+            g.AddThemeConstantOverride("v_separation", 10);
+            column.AddChild(g);
+            return g;
+        }
+        void Card(GridContainer grid, int id, string name)
         {
             var card = SelectCard.Create(name, "");
             card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -171,6 +185,20 @@ public sealed class LevelSteps
                 Changed?.Invoke();
             };
             grid.AddChild(card);
+        }
+        var first = Grid();
+        foreach (var (id, name) in main) Card(first, id, name);
+        if (other.Count > 0)
+        {
+            var fold = Ui.Ghost(UiLanguage.F(OtherLanguagesOpen ? "▾ Other languages ({0})" : "▸ Other languages ({0})", other.Count),
+                () => { OtherLanguagesOpen = !OtherLanguagesOpen; Changed?.Invoke(); });
+            fold.Name = "OtherLanguages";
+            fold.Alignment = HorizontalAlignment.Left;
+            column.AddChild(fold);
+            // folded: only the chosen ones stay in sight
+            var rest = Grid();
+            foreach (var (id, name) in other)
+                if (OtherLanguagesOpen || chosen.Contains(id)) Card(rest, id, name);
         }
         return box;
     }

@@ -245,6 +245,14 @@ public sealed class LevelPlanView
     /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
     public int LanguageSlots;
     public List<(int Id, string Name)> OwnLanguages = new(), LanguageChoices = new();
+    /// <summary>The choices the screen folds away (rarer tongues).</summary>
+    public HashSet<int> MinorLanguages = new();
+    /// <summary>The choices shown outright and those under the fold; with no main one among them, all are shown.</summary>
+    public (List<(int Id, string Name)> Main, List<(int Id, string Name)> Other) LanguageGroups()
+    {
+        var main = LanguageChoices.Where(l => !MinorLanguages.Contains(l.Id)).ToList();
+        return main.Count == 0 ? (LanguageChoices, new()) : (main, LanguageChoices.Where(l => MinorLanguages.Contains(l.Id)).ToList());
+    }
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
 
@@ -357,6 +365,7 @@ public sealed class LevelPlanView
                 {
                     string text = l.GetProperty("name").GetString() ?? "";
                     if (l.TryGetProperty("common", out var common) && common.ValueKind == JsonValueKind.True) text = UiLanguage.F("{0} (everyone uses it)", text);
+                    if (l.TryGetProperty("minor", out var minor) && minor.ValueKind == JsonValueKind.True) v.MinorLanguages.Add(l.GetProperty("id").GetInt32());
                     list.Add((l.GetProperty("id").GetInt32(), text));
                 }
         }
