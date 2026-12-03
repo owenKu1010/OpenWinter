@@ -25,6 +25,30 @@ public class OptionalContentTests
         Assert.Equal(5, TwoDA.Parse(TwoDA.Graft(ours, theirs, 3, 4)).RowCount);
     }
 
+    [Fact]
+    public void RowsMayLandOnOtherNumbersWithTheirReferencesRewrittenAndAFallbackCopiesOneOfOurs()
+    {
+        var ours = Table("0 Human c_human 1\r\n1 **** **** ****\r\n2 **** **** ****\r\n3 Mine c_mine 2\r\n");
+        var theirs = Table("0 A c_a 7\r\n1 B c_b 8\r\n");
+        var taken = new List<(int From, int To)>();
+        var map = new Dictionary<string, Func<string, string>> { ["NAME"] = v => "n" + v };
+        var merged = TwoDA.Parse(TwoDA.Graft(ours, theirs, 0, 1, toRow: 1, map: map, taken: taken));
+        Assert.Equal("A", merged.Get(1, "LABEL"));
+        Assert.Equal("n8", merged.Get(2, "NAME"));
+        Assert.Equal("Human", merged.Get(0, "LABEL"));
+        Assert.Equal(new[] { (0, 1), (1, 2) }, taken);
+        var onto = TwoDA.Parse(TwoDA.Graft(ours, theirs, 0, 1, toRow: 2));
+        Assert.Equal("A", onto.Get(2, "LABEL"));
+        Assert.Equal("Mine", onto.Get(3, "LABEL"));
+
+        var filled = TwoDA.Parse(TwoDA.Fill(ours, 1, 3, 0));
+        Assert.Equal("c_human", filled.Get(1, "RACE"));
+        Assert.Equal("c_human", filled.Get(2, "RACE"));
+        Assert.Equal("c_mine", filled.Get(3, "RACE"));
+        Assert.Equal(2, ours.FreeRow(new HashSet<int> { 1 }));
+        Assert.Equal(4, ours.FreeRow(new HashSet<int> { 1, 2 }));
+    }
+
     [DataFact]
     public void WithoutThePackTheModuleKeepsItsOwnTables()
     {
