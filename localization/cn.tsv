@@ -4321,7 +4321,7 @@ Mark your sanctum here	把这里标定为圣所
 Cooperative Spell	合作施法
 Works by itself beside a caster who has it and casts the same spell	身旁有同样拥有此专长并施放同一法术的施法者时自动生效
 Class abilities	职业能力
-Your classes have nothing to show here.	你的职业在这里没有可显示的内容。
+Your classes have nothing to show here yet. A class panel appears as soon as you take a class that has one.	你的职业暂时没有可显示的内容。选了有面板的职业，面板就会出现在这里。
 {0} s	{0} 秒
 Class abilities: what your classes have to show and switch	职业能力：查看与开关各职业的状态
 War Chanter	战之歌者
@@ -5318,3 +5318,21 @@ Level adjustment: none	等级调整：无
 An inherited template (half-dragon, half-fiend, natural lycanthrope...) changes what your creature is. Most cost level adjustment.	先天模版（半龙、半魔族、天生狼人……）会改变你这个生物的本质，多数需要等级调整。
 Spell component pouch: players need one to cast spells with unpriced components	施法材料包：玩家要带着材料包才能施放需要普通材料的法术
 On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.\n\nEvery new spellcaster, and every new divine caster, starts with one pouch or holy symbol. This is the same switch as "Spell component pouch" in the options.	开：玩家与其随从施放有未标价材料成分或法器的法术，要带施法材料包；神术施法者的神术法器要带圣徽；没有就放不出来，法术位保留。怪物与其他生物不受限。关：未标价的成分视为随身都有。\n\n每个新建的施法者会带一个材料包，神术施法者另带一枚圣徽。这和选项里的「施法材料包」是同一个开关。
+Bowman	弓手
+Blood Archer	血弓手
+Alaghar	阿拉格
+Vigilant	守夜人
+Prestige class abilities	进阶职业能力
+Archer's Focus	射手专注
+Hold your breath and focus	屏住呼吸专注
+Focused: more Dexterity and extra attacks each round	专注中：敏捷提高，每轮多攻击
+Coat a weapon with poisonous blood	把毒血涂在武器上
+Clangeddin's Strike	克朗吉丁之击
+Strike with Clangeddin's Strike	使出克朗吉丁之击
+Clangeddin's Might	克朗吉丁之力
+Call on Clangeddin's Might	呼唤克朗吉丁之力
+Might: one more attack each round	力量加持中：每轮多攻击一次
+Rockburst	碎岩爆
+Burst rocks	炸开碎石
+Sprint	疾跑
+Sprinting: hasted	疾跑中：加速

@@ -16,9 +16,11 @@ namespace OpenWinter.Game.Rules;
 /// <item>What it gives, as supernatural effects tagged <see cref="EffectTagPrefix"/> + label that the engine puts back
 /// while the template is on (after death, a rest that cleared them): Str Dex Con Int Wis Cha (adjustments, negative
 /// too), NatAC (natural armour), DR and DRBypass (amount, and what overcomes it as ForkReduction reads it: "magic",
-/// "silver+good", "-"), Resist (damage type and amount, "fire:10;cold:10"), Immune (immunity types, "disease;poison"),
-/// SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, the higher of it and what else the creature has counts as
-/// the game does).</item>
+/// "silver+good", "-"), Resist (damage type and amount, "fire:10;cold:10"), Immune (immunity types, "disease;poison",
+/// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
+/// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
+/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Vfx (";"): visual effects it wears, rows or names made for
+/// each head ("EYES_RED_FLAME", <see cref="Visual"/>).</item>
 /// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
 /// didn't have are taken away with it). Natural weapons come through fork_natural's Feat rows.</item>
 /// <item>Type (a racialtypes.2da row the creature now counts as, <see cref="ForkCreatureType.Local"/>; put back when
@@ -40,6 +42,15 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     public const int KindInherited = 1, KindAcquired = 2, KindEvent = 3;
     /// <summary>What <see cref="Apply"/> answers.</summary>
     public const int Done = 1, NotApplicable = 0, NoSuchTemplate = -1, AlreadyHas = -2, Excluded = -3, WrongRace = -4, Classic = -5;
+    /// <summary>
+    /// The event sent when a creature takes a template or loses one (request 338): OW_ON_TEMPLATE_BEFORE (skip it and the
+    /// change isn't made) and OW_ON_TEMPLATE_AFTER, OBJECT_SELF the creature, TEMPLATE the label, ADDED 1 or 0. A script
+    /// keeping the creature's looks (race_skin) puts them back from it.
+    /// </summary>
+    public const string ChangeEvent = "OW_ON_TEMPLATE";
+    /// <summary>What ApplyTemplate answers when a script skipped OW_ON_TEMPLATE_BEFORE.</summary>
+    public const int Skipped = -6;
+
     /// <summary>Creature local int: PRC8's templates were looked at and moved (<see cref="MovePrc"/>).</summary>
     public const string MovedLocal = "OW_TEMPLATE_PRC_MOVED";
 
@@ -91,7 +102,13 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (ReadPrc(w, c, mark) == 0) continue;
             WritePrc(w, c, mark, 0);
             WritePrc(w, c, PrcLaName, ReadPrc(w, c, PrcLaName) - prc.GetInt(n, "LA", 0));
-            if (!Has(c, Label(w, r))) Lay(w, c, r);
+            if (!Has(c, Label(w, r)))
+            {
+                var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, r)).Add("ADDED", 1);
+                ev?.Before();                                       // PRC's template was already there: not to be refused
+                Lay(w, c, r);
+                ev?.After();
+            }
         }
         SetInt(c, MovedLocal, 1);
     }
@@ -168,7 +185,11 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     {
         int can = CanTake(w, c, label);
         if (can != Done) return can;
-        Lay(w, c, Row(w, label));
+        int row = Row(w, label);
+        var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, row)).Add("ADDED", 1);
+        if (ev != null && ev.Before()) return Skipped;
+        Lay(w, c, row);
+        ev?.After();
         return Done;
     }
 
@@ -197,6 +218,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         var list = Of(c);
         string? own = list.FirstOrDefault(l => string.Equals(l, label.Trim(), StringComparison.OrdinalIgnoreCase));
         if (own == null) return 0;
+        var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", own).Add("ADDED", 0);
+        if (ev != null && ev.Before()) return 0;
         list.Remove(own);
         SetList(c, list);
         int row = Row(w, own);
@@ -215,6 +238,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             ForgetInt(c, TypeBeforeLocal);
         }
         SyncPrc(w, c);
+        ev?.After();
         return 1;
     }
 
@@ -245,7 +269,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         for (int a = 0; a < 6; a++)
             if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
         if (Int(w, row, "NatAC") is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);
-        if (Int(w, row, "DR") is > 0 and var dr)
+        int hd = Math.Max(1, c.TotalLevel);
+        if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {
             var e = New("DAMAGE_REDUCTION", dr, 1, 0);
             if (Cell(w, row, "DRBypass") is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
@@ -257,12 +282,18 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var pair in List(Cell(w, row, "Resist")))
         {
             var parts = pair.Split(':', StringSplitOptions.TrimEntries);
-            if (parts.Length == 2 && int.TryParse(parts[1], out int amount) && amount > 0 && Constant(k, "DAMAGE_TYPE_", parts[0]) is { } type)
+            if (parts.Length == 2 && Banded(parts[1], hd) is > 0 and var amount && Constant(k, "DAMAGE_TYPE_", parts[0]) is { } type)
                 New("DAMAGE_RESISTANCE", type, amount, 0);
         }
         foreach (var name in List(Cell(w, row, "Immune")))
+        {
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
-        int sr = Int(w, row, "SR") + Int(w, row, "SRPerHD") * Math.Max(1, c.TotalLevel);
+            else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
+        }
+        foreach (var name in List(Cell(w, row, "Vfx")))
+            if (Visual(k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
+        int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
+        if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
         if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
 
         // Keep what is there and still wanted; put back what is missing; take away what is no longer wanted.
@@ -281,6 +312,51 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         string tag = EffectTagPrefix + label.ToUpperInvariant();
         var sys = w.System<EffectSystem>();
         foreach (var e in c.Effects.Where(e => e.Tag == tag).ToList()) sys.RemoveOnly(c, e);
+    }
+
+    /// <summary>
+    /// A number that may grow with Hit Dice: "5", or "value@from" pieces by commas, the last one reached counting
+    /// ("5@4,10@12": nothing below 4 Hit Dice, 5 from 4, 10 from 12). A full-width ＠ is read as @.
+    /// </summary>
+    public static int Banded(string cell, int hitDice)
+    {
+        int value = 0, reached = int.MinValue;
+        foreach (var piece in cell.Replace('＠', '@').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = piece.Split('@', StringSplitOptions.TrimEntries);
+            if (!int.TryParse(parts[0], out int v)) continue;
+            int from = parts.Length > 1 && int.TryParse(parts[1], out int f) ? f : 0;
+            if (from <= hitDice && from >= reached) { value = v; reached = from; }
+        }
+        return value;
+    }
+
+    static readonly string[] HeadNames = ["DWARF", "ELF", "GNOME", "HALFLING", "HALFELF", "HALFORC", "HUMAN"];
+
+    /// <summary>
+    /// A Vfx cell entry: a visualeffects.2da row, or the middle of a VFX_ constant's name made for each head
+    /// ("EYES_RED_FLAME": VFX_EYES_RED_FLAME_ELF_FEMALE for a female elf), tried for the creature's appearance (player
+    /// races' rows 0–6; a half-elf falls back to the human's) and gender, then without the gender, then alone.
+    /// </summary>
+    public static int Visual(EffectConstants k, Creature c, string entry)
+    {
+        if (int.TryParse(entry, out int row)) return row;
+        string stem = "VFX_" + entry.Trim().ToUpperInvariant().Replace(' ', '_');
+        string gender = c.Gender == 1 ? "FEMALE" : "MALE";
+        var heads = new List<string>();
+        if (c.AppearanceType is >= 0 and var a && a < HeadNames.Length) heads.Add(HeadNames[a]);
+        if (heads.Count == 0 || heads[0] == "HALFELF") heads.Add("HUMAN");
+        foreach (var head in heads)
+        {
+            if (Named(k, stem + "_" + head + "_" + gender) is { } v) return v;
+            if (Named(k, stem + "_" + head) is { } v2) return v2;
+        }
+        return Named(k, stem) ?? 0;
+    }
+
+    static int? Named(EffectConstants k, string key)
+    {
+        try { return k[key]; } catch (KeyNotFoundException) { return null; }
     }
 
     static int? Constant(EffectConstants k, string prefix, string name)

@@ -431,6 +431,22 @@ public class ClassPanelTests
     }
 
     [DataFact]
+    public void ThePrc35PanelShowsTheButtonsAndWhatIsRunning()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Bowman");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.Prc35(w, pc));
+        pc.Feats.Add(ClassPanels.FeatBowmanFocus); pc.Feats.Add(ClassPanels.FeatBloodPoison);
+        var g = ClassPanels.Prc35(w, pc)!;
+        Assert.Equal(ClassPanels.FeatBowmanFocus, Row(g, "Hold your breath and focus").Feat);
+        Assert.Equal(ClassPanels.FeatBloodPoison, Row(g, "Coat a weapon with poisonous blood").Feat);
+        Assert.False(HasRow(g, "Archer's Focus"));
+        pc.Effects.Add(new Effect { SpellId = 19990, DurationType = 1, ExpiresAt = w.Time + 30 });
+        Assert.True(HasRow(ClassPanels.Prc35(w, pc)!, "Archer's Focus"));
+    }
+
+    [DataFact]
     public void TheBearWarriorElocaterAndKensaiPanelsReadTheirState()
     {
         using var f = new ModuleTransitionTests.Fixture();
