@@ -4967,6 +4967,37 @@ Your sneak attacks steal nothing now.	偷袭不再窃取任何东西。
 ▼ First time playing? Click this one first!	▼ 第一次玩？请先点这个！
 Tutorial module (OW_Academy)	新手教学模组（OW_Academy）
 New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.	第一次玩请先进这个模组：新手教学、木人场、施法场、竞技场和各种测试区。\n\n需要 3 版职业和种族拓展包（Feitian 507）与 PRC8。
+
+# 选角画面规则提示窗
+Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken and need a full round for metamagic, bards can't use Silent Spell, and the added metamagic feats work.	超魔与施法照原书：一轮只能放一个瞬发法术；术士等自发施法者不能瞬发，套用超魔要花整轮动作；吟游诗人不能用默发法术；新增的超魔专长可用。
+Spell Focus gives +1, +2 and +3 to save DCs, and spells reach as far as the caster's level says.	法术专攻让豁免难度+1／+2／+3；法术射程按施法者等级计算。
+Sorcerers, bards and the like exchange a known spell only at the levels their class gives; prestige classes that raise their casting also give them known spells.	术士、吟游诗人等只能在职业规定的等级替换已知法术；提升其施法能力的进阶职业也会增加已知法术。
+Races follow the books: darkvision has a range, races have their own land speeds, anyone can swim by Swim checks, water races dry out, winged races really fly, and characters feel their age.	种族照原书：黑暗视觉有距离；各族有自己的陆地速度；任何人都能靠游泳检定下水；水栖种族离水太久会受害；有翼种族能真正飞行；年纪会影响属性。
+Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a 16th-level monk's fists count as adamantine against golems.	伤害减免要看攻击的性质才能穿透（魔法、银、寒铁、精金、阵营、伤害类型）；16级武僧的拳头对付魔像时视为精金武器。
+Combat: there is a 5-foot step; sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules; grapples go on round after round. Not every button is there yet.	战斗：有5尺快步；击破、绊摔、卸除、冲撞、冲越、冲锋、全防御、协助、盾击照桌上版规则；擒抱逐轮持续并可选动作。部分按钮还不齐全。
+Skills have their tabletop uses; Tumble gives no AC, and Spellcraft no bonus on saves against spells.	技能有桌上版的用途；翻滚不加AC，法术辨识不加对法术的豁免。
+New familiars are the 3.5 ones where the module has them.	新召得的魔宠是3.5版的魔宠（模组有提供时）。
+Surroundings: difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous; planes have their traits; characters must eat and drink, and hardship tires them out.	环境：模组标了困难地形的地方走路变慢，也不能用5尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险；各位面有自己的特性；角色要吃喝，艰苦环境会让人疲乏。
+A rest moves the calendar on by eight hours, and the calendar goes on from one module of a campaign to the next.	全体休息完毕，日历前进8小时；战役中换到下一个模组时日期接续。
+Making magic items needs the feat and the caster level, costs experience and half the market price, and takes days.	制造魔法物品需要对应专长和施法者等级，花经验值和市价一半的金钱，并要花上数天。
+The armour and shield bonus fix applies (an option of its own, on by default).	盔甲与盾牌加值修正生效（另有独立选项，默认开启）。
+Psionics (needs the module data; preview, not play-tested): psions, wilders, psychic warriors and the other manifesting classes use this version's own system of power points, manifesting and augmenting, with powers picked on the level-up screen. Ardents and divine minds can only manifest this way.	灵能（需要资料包；预览版，还没进游戏实际玩过）：心灵术士、狂念者、心灵武士等显能职业使用本版自己写的灵能系统（灵能点、显能、增幅），异能在升级画面挑选。炽念使与圣念者只有这样才能显能。
+Spell Focus gives +2, +4 and +6, and spells reach as far as the game's table says.	法术专攻让豁免难度+2／+4／+6；法术射程照游戏原表。
+Known spells are exchanged as the game does it, and prestige classes add spell slots only.	替换已知法术照游戏原来的做法；进阶职业只增加法术位，不增加已知法术。
+All races move alike, darkvision has no limit, only races with a swim speed go into deep water, winged races leap instead of flying, and age is only a number.	各族移动速度相同；黑暗视觉不限距离；只有具游泳速度的种族能进深水；有翼种族只能跳跃、不能飞行；年龄只是数字。
+Damage reduction goes by the weapon's +N; a 16th-level monk's fists count as +3 weapons.	伤害减免按武器的+N判定；16级武僧的拳头视为+3武器。
+Combat: no 5-foot step unless you have Capricious Step, a hold lasts one round, and of the combat maneuvers only PRC8's own are there.	战斗：除非有“迷踪步”专长，否则没有5尺快步；擒抱只持续一轮；战斗动作只有PRC8原有的那些。
+Familiars are the game's own (panther, imp and so on).	魔宠是游戏原本的（黑豹、小魔鬼等）。
+No difficult ground, surrounding dangers, plane traits, hunger, thirst or fatigue of that kind.	没有上面的困难地形、环境危害、位面特性、饥渴与疲乏。
+A rest takes no calendar time, and each module starts on its own date.	休息不推进日历；每个模组从自己的日期开始。
+Making magic items needs the feat and experience and costs the whole market price, but asks no caster level and is done at once.	制造魔法物品需要专长和经验值，花全额市价，但不要求施法者等级，立即完成。
+Psionics are PRC8's own, unchanged; ardents and divine minds can't manifest.	灵能是PRC8原本的，一点不改；炽念使与圣念者不能显能。
+Languages (PnP only)	语言系统（只在PnP规则下）
+Characters learn languages: speech in a language you don't know can't be understood. Under classic rules everybody understands everything.	角色要学语言：用你不会的语言说的话，你看不懂。经典规则下所有人都听得懂一切。
+Only dwarves, elves, gnomes, halflings, half-elves, half-orcs and humans are sure to know Common. With the current data pack other races don't get it by themselves, and townsfolk may show up as dots.	只有矮人、精灵、侏儒、半身人、半精灵、半兽人和人类一定会通用语。用目前的资料包，其他种族不会自动学会，NPC的台词可能显示成点号。
+What to do: choose Common on the language page of character creation, or in the "Learn a Language" window that comes up in the game. It takes a free pick from an Intelligence bonus, or skill points.	解决办法：建角时在语言页选“通用语”，或在游戏里弹出的“学习语言”窗口中选。需要智力加值给的免费名额，或花技能点。
+To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages.	不想用语言系统：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言，把它关掉。
+Scroll down for more ▼	往下滚动看更多 ▼
 New psionics	新灵能系统
 Power points, powers and psionic classes by the Expanded Psionics Handbook. Off: PRC8's psionics.	灵能点、异能与灵能职业按《扩展灵能手册》。关闭：用 PRC8 的灵能。
 Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way.	还没做完：现在打开不会有任何变化，仍然运行 PRC8 的魂能。
