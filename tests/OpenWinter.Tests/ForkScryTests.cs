@@ -50,6 +50,18 @@ public class ForkScryTests
     }
 
     [DataFact]
+    public void NobodyCanScryIntoSigilFromOutsideButThoseInsideCan()
+    {
+        var (w, area, pc) = Make();
+        var outsider = new Creature { RulesInitialised = true, Name = new LocString("Far") };
+        var target = Person(w, area, "Target", 40);
+        Assert.False(ForkScry.Notify(w, outsider, target, Location.Invalid, 5, null));       // an ordinary area
+        area.Locals.Ints[ForkSigil.SigilLocal] = 1;
+        Assert.True(ForkScry.Notify(w, outsider, target, Location.Invalid, 5, null));        // Sigil: nothing looks in from outside
+        Assert.False(ForkScry.Notify(w, pc, target, Location.Invalid, 5, null));             // someone already in the city can
+    }
+
+    [DataFact]
     public void OnlyThoseWhoSeeTheInvisiblePerceiveASensor()
     {
         var (w, area, pc) = Make();
