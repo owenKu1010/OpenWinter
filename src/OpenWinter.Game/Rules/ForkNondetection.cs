@@ -13,8 +13,8 @@ namespace OpenWinter.Game.Rules;
 /// (**** or 0: the creature's hit dice, as a deep gnome's), Self 1 the harder 15. The creature locals OW_NONDETECT (the
 /// level) and OW_NONDETECT_SELF (1) are for a spell script. The best difficulty counts.
 ///
-/// Items (接口 309, sequester; both rule sets): an item with the same locals has the same difficulty, against a
-/// Divination spell cast at it and OW_CanDivine. Only the locals, no feats or table.
+/// Items (接口 309, sequester), doors and placeables (接口 325; both rule sets): one with the same locals has the same
+/// difficulty, against a Divination spell cast at it and OW_CanDivine. Only the locals, no feats or table.
 ///
 /// What it stops: a spell of the Divination school cast at the creature (through spell resistance, as an immunity), and
 /// See Invisibility and True Seeing on an observer: checked once for each such effect and creature, and failing, that
@@ -47,10 +47,10 @@ public static class ForkNondetection
         return best;
     }
 
-    /// <summary>The same for an item (接口 309): its own locals, under both rule sets.</summary>
-    public static int Difficulty(Item item) =>
-        item.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level
-            ? (item.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level : 0;
+    /// <summary>The same for an item (接口 309), door or placeable (接口 325): its own locals, under both rule sets.</summary>
+    public static int Difficulty(GameObject thing) => thing is Item or Door or Placeable
+        && thing.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level
+            ? (thing.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level : 0;
 
     static int Roll() => Dice?.Invoke() ?? Random.Shared.Next(1, 21);
 
@@ -62,7 +62,7 @@ public static class ForkNondetection
     public static bool StopsSpell(World w, GameObject target, GameObject? caster, int school, int casterLevel)
     {
         if (school != Spells.SpellTable.SchoolDivination) return false;
-        int dc = target switch { Creature c => Difficulty(w, c), Item i => Difficulty(i), _ => 0 };
+        int dc = target is Creature c ? Difficulty(w, c) : Difficulty(target);
         if (dc == 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         if (by == target) return false;                         // its own divinations
