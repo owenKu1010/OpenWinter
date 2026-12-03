@@ -5,6 +5,14 @@ namespace OpenWinter.Game.Combat;
 
 public sealed partial class CombatSystem
 {
+    /// <summary>A thrown mind blade whose throw is done dissipates (tabletop, without Multiple Throw: <see cref="SoulknifeRules.GoneWhenThrown"/>).</summary>
+    void ThrownBladeGone(AttackContext a)
+    {
+        if (!SoulknifeRules.GoneWhenThrown(a) || a.Weapon is not { IsDestroyed: false } blade) return;
+        if (a.Attacker.Equipment.ContainsValue(blade)) _world.Inventory.Unequip(a.Attacker, blade, force: true);
+        if (!blade.IsDestroyed) _world.Destroy(blade);
+    }
+
     /// <summary>
     /// A mind blade (or a soulbow's mind arrow) that hit with a psychic strike charged (Expanded Psionics Handbook 27): the
     /// strike is spent (its dice are in the damage already) and Knife to the Soul deals its ability points. Against what
@@ -48,7 +56,9 @@ public sealed partial class CombatSystem
         if (!o.Killed && !t.IsDead && SoulknifeRules.Flagged(a, SoulknifeRules.FlagMindcrusher))
         {
             o.Feedback.Add("Mindcrusher");
-            if (SoulknifeRules.PowerPoints(_world, t) > 0) SoulknifeRules.DrainPowerPoints(_world, t, Math.Max(1, o.Dealt / 2));
+            // Half the damage the weapon dealt (XPH p.166): a sneak or death attack's dice are the wielder's, not the blade's.
+            int byWeapon = Math.Max(0, o.Dealt - (o.Damage?.Sneak ?? 0));
+            if (SoulknifeRules.PowerPoints(_world, t) > 0) SoulknifeRules.DrainPowerPoints(_world, t, Math.Max(1, byWeapon / 2));
             else if (CreatureRules.RollSave(_world, t, NwRules.SaveWill, SoulknifeRules.MindcrusherDc, versus: me, random: n => a.Dice.Roll(n) - 1) == CreatureRules.SaveFailed)
                 ApplyEffect(MakeEffect("ABILITY_DECREASE", me, NwRules.AbilityWis, a.Dice.Roll(1, 2)), t, -1);
         }

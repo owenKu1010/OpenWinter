@@ -231,7 +231,11 @@ public static class CoreFunctions
     {
         int n = c.I(0, 1);
         if (sides <= 12) Rules.ForkEnergyDice.NoteDice(c.World, c.SelfId, sides, n);   // d20 and d100 are checks, not damage
-        return Roll(sides, n);
+        // Request 100, Lucky Magic: a caster's spell dice, some rolled again.
+        int total = sides <= 12 && Rules.ForkLuck.SpellCaster(c.World, c.Self, c.Event.Values.ContainsKey("SpellId")) is { } caster && Rules.ForkLuck.Rerolls(c.World, caster, n) > 0
+            ? Rules.ForkLuck.RollSpellDice(c.World, caster, sides, n) : Roll(sides, n);
+        if (sides <= 12) Rules.ForkMinimizeNext.NoteRoll(c.World, c.SelfId, n, total);   // 接口 236: what it came to above the minimum
+        return total;
     }
     static int Roll(int sides, int n)
     {

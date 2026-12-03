@@ -72,6 +72,39 @@ public class ForkPartyControlTests
         Assert.Same(master, s.Creature); Assert.Null(hench.Player); Assert.Null(master.FamiliarController);
     }
 
+    [DataFact]
+    public void TheHudMarksWhoCanBeTakenOverAndHerOwnCharacterWhileDriving()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!;
+        var hench = Companion(w, master);
+        var pet = Companion(w, master, AssociateService.AnimalCompanion);
+        JsonElement Hud(Creature? subject = null)
+        {
+            f.Server.Tick(.3f);            // a driven companion and her own character each get a payload; the client reads its own
+            subject ??= master;
+            var messages = ModuleTransitionTests.Fixture.Drain(client).Select(b => new MessageReader(b))
+                .Where(r => r.Type == MessageType.Notify).Select(NotifyMessage.Read).Where(n => n.Kind == "hud" && n.Subject == subject.Id).ToList();
+            return JsonDocument.Parse(messages.Last().Json).RootElement.Clone();
+        }
+        JsonElement Row(JsonElement hud, Creature c) => hud.GetProperty("party").EnumerateArray().Single(p => p.GetProperty("id").GetUInt32() == c.Id);
+        var off = Hud();
+        Assert.False(Row(off, hench).GetProperty("canControl").GetBoolean());          // off: no portrait offers it
+        On(w);
+        var mine = Hud();
+        Assert.Equal(0u, mine.GetProperty("self").GetProperty("owner").GetUInt32());
+        Assert.True(Row(mine, hench).GetProperty("canControl").GetBoolean());
+        Assert.True(Row(mine, pet).GetProperty("canControl").GetBoolean());
+        Request(client, "party-control", new { target = hench.Id });
+        var driving = Hud(hench);
+        Assert.Equal(hench.Id, driving.GetProperty("self").GetProperty("id").GetUInt32());
+        Assert.Equal(master.Id, driving.GetProperty("self").GetProperty("owner").GetUInt32());
+        Assert.False(Row(driving, master).GetProperty("canControl").GetBoolean());     // going back is the owner marker's job
+        Assert.True(Row(driving, pet).GetProperty("canControl").GetBoolean());         // straight on to another companion
+        Request(client, "party-control", new { target = master.Id });
+        Assert.Equal(0u, Hud().GetProperty("self").GetProperty("owner").GetUInt32());
+    }
+
     static JsonElement Facts(World w, Creature pc, GameObject o) =>
         JsonSerializer.SerializeToElement(AbilityRequests.DescribeTarget(w, pc, o));
 
@@ -251,7 +284,7 @@ public class ForkPartyControlTests
     }
 
     [DataFact]
-    public void HerOwnCharacterStaysThePlayerCharacterWithAStandInUntilItIsDown()
+    public void HerOwnCharacterStaysThePlayerCharacterWithAStandInUntilItDies()
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!; On(w);
@@ -269,7 +302,10 @@ public class ForkPartyControlTests
         var notes = ModuleTransitionTests.Fixture.Drain(client).Select(b => new MessageReader(b))
             .Where(r => r.Type == MessageType.Notify).Select(NotifyMessage.Read).ToList();
         Assert.DoesNotContain(notes, n => n.Kind == "inventory-denied");
-        master.CurrentHitPoints = 0; w.Step(.01f);                           // down: control comes back, the stand-in goes
+        master.CurrentHitPoints = -3; w.Step(.01f);                          // dying: control stays so the companion can save her
+        Assert.Same(pet, s.Creature); Assert.True(s.PartyControl);
+        Assert.Null(ForkPartyControl.Refusal(w, s, hench));                  // and she may switch to another companion meanwhile
+        master.IsDead = true; w.Step(.01f);                                  // dead: control comes back, the stand-in goes
         Assert.Same(master, s.Creature); Assert.Null(standIn.Of(master)); Assert.False(s.PartyControl);
     }
 
@@ -288,6 +324,97 @@ public class ForkPartyControlTests
         Request(client, "unpossess-familiar"); f.Server.Tick(.01f);          // given back the original way
         Assert.Same(master, a.Creature); w.Step(.01f);
         Assert.Null(w.System<ForkStandIn>().Of(master));
+    }
+
+    static List<NotifyMessage> Notes(LoopbackConnection client, string kind) => ModuleTransitionTests.Fixture.Drain(client)
+        .Select(b => new MessageReader(b)).Where(r => r.Type == MessageType.Notify).Select(NotifyMessage.Read).Where(n => n.Kind == kind).ToList();
+
+    [DataFact]
+    public void SheChoosesWhatHerOwnCharacterDoesWhileSheIsAway()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!; On(w);
+        var system = w.System<ForkPartyControl>(); var standIn = w.System<ForkStandIn>();
+        var hench = Companion(w, master); var pet = Companion(w, master, AssociateService.AnimalCompanion);
+        Assert.True(system.Take(s, hench));
+        Assert.False(Facts(w, hench, master).GetProperty("standInStay").GetBoolean());
+        Assert.True(Facts(w, hench, master).GetProperty("standInAttack").GetBoolean());
+        Request(client, "party-control-standin", new { stay = true }); f.Server.Tick(.01f);
+        Assert.Equal((StandInMode.Stay, true), standIn.Of(master) is { } a ? (a.Mode, a.Attack) : default);
+        Request(client, "party-control-standin", new { attack = false }); f.Server.Tick(.01f);   // the other choice stays as it was
+        Assert.Equal((StandInMode.Stay, false), standIn.Of(master) is { } b ? (b.Mode, b.Attack) : default);
+        Assert.True(Facts(w, hench, master).GetProperty("standInStay").GetBoolean());
+        Assert.False(Facts(w, hench, master).GetProperty("standInAttack").GetBoolean());
+        Assert.True(system.Take(s, pet));                                   // kept across a switch
+        Assert.Equal((pet.Id, StandInMode.Stay, false), standIn.Of(master) is { } c ? (c.Leader, c.Mode, c.Attack) : default);
+        Assert.True(system.Release(s));
+        Assert.Null(standIn.Of(master));
+        Assert.True(system.Take(s, hench));                                 // and the next time she goes
+        Assert.Equal((StandInMode.Stay, false), standIn.Of(master) is { } d ? (d.Mode, d.Attack) : default);
+        Request(client, "party-control-standin", new { stay = false, attack = true }); f.Server.Tick(.01f);
+        Assert.Equal((StandInMode.Follow, true), standIn.Of(master) is { } e ? (e.Mode, e.Attack) : default);
+        Assert.False(ForkPartyControl.Flag(master, ForkPartyControl.StandInStay));
+        Assert.False(ForkPartyControl.Flag(master, ForkPartyControl.StandInHoldFire));
+    }
+
+    [DataFact]
+    public void ACompanionNeverGivenABarGetsTheGeneratedOneTheFirstTime()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!; On(w);
+        var hench = Companion(w, master);
+        Assert.True(w.System<ForkPartyControl>().Take(s, hench));
+        JsonElement Bar()
+        {
+            ModuleTransitionTests.Fixture.Drain(client);
+            Request(client, "quickbar"); f.Server.Tick(.01f);
+            return JsonDocument.Parse(Notes(client, "quickbar").Last(n => n.Subject == hench.Id).Json).RootElement.Clone();
+        }
+        var first = Bar();
+        Assert.False(first.GetProperty("present").GetBoolean());          // the client builds it and sends it back
+        Assert.True(first.GetProperty("authoritative").GetBoolean());
+        Assert.False(first.GetProperty("localCache").GetBoolean());       // never from or into the player's own disk cache
+        Request(client, "quickbar-set", new { creature = hench.Id, index = 3, slot = new { Kind = "mode", Id = 1 } }); f.Server.Tick(.01f);
+        var kept = Bar();
+        Assert.True(kept.GetProperty("present").GetBoolean());
+        Assert.Equal("mode", kept.GetProperty("slots")[3].GetProperty("Kind").GetString());
+        Assert.Empty(master.QuickbarEdits);
+    }
+
+    [DataFact]
+    public void CastingLinesReachHerThroughWhomeverSheDrives()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (s, _) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!; On(w);
+        var hench = Companion(w, master);
+        const int barkskin = 21;
+        Dictionary<uint, bool> Cast(Creature caster) => OpenWinter.Game.Spells.CastingLines.Start(w, caster, barkskin, _ => 0)!;
+        Assert.Equal([master.Id], Cast(master).Keys);
+        Assert.True(w.System<ForkPartyControl>().Take(s, hench));
+        Assert.True(Assert.Single(Cast(master), p => p.Key == hench.Id).Value);     // her own character's cast, named
+        Assert.True(Assert.Single(Cast(hench), p => p.Key == hench.Id).Value);      // the one she drives
+        Assert.DoesNotContain(master.Id, Cast(hench).Keys);
+    }
+
+    [DataFact]
+    public void ASwitchResendsTheTrapsAndRevealsNothingHidden()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (s, client) = f.Join("Alice"); var w = f.Server.World; var master = s.Creature!; On(w);
+        var hench = Companion(w, master);
+        var trap = OpenWinter.Game.WorldObjects.TrapSystem.CreateAt(w, 0, new Location(master.Area!.Id, master.Position, 0), 1f, "owtrap", 1, "", "")!;
+        trap.Trap.DetectedBy.Add(master.Id); trap.Trap.Active = false;
+        var sneak = new Creature { Tag = "sneak", Faction = 1, CurrentHitPoints = 8, MaxHitPoints = 8, StealthMode = true };
+        w.AddToArea(sneak, master.Area!, master.Position, 0);
+        w.Step(.01f); f.Server.Tick(.01f);
+        ModuleTransitionTests.Fixture.Drain(client);
+        Assert.True(w.System<ForkPartyControl>().Take(s, hench));
+        Assert.Contains(Notes(client, "trap-detected"), n => n.Subject == trap.Id);
+        w.Step(.01f); f.Server.Tick(.01f);
+        Assert.DoesNotContain(Notes(client, "stealth-visibility"),
+            n => n.Subject == sneak.Id && !JsonDocument.Parse(n.Json).RootElement.GetProperty("stealth").GetBoolean());
+        Assert.True(w.System<ForkPartyControl>().Release(s));
+        Assert.Contains(Notes(client, "trap-detected"), n => n.Subject == trap.Id);
     }
 
     [DataFact]

@@ -89,6 +89,7 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        e = ForkMinimizeNext.Adjust(_world, e, target);   // 接口 236: the target's dice at their minimum
         e = ForkEnergyDice.Adjust(_world, e, target);   // 接口 224: Energy Manipulation's dice
         // Spell turning in part: this one takes its share, the other party the rest.
         if (_shares.Count != 0 && _shares.FindIndex(s => s.Until > _world.Time && s.Creator == e.Creator && s.Spell == e.SpellId && s.Target == target.Id) is >= 0 and var at)
@@ -150,13 +151,23 @@ public sealed partial class SpellSystem
     /// everything, a Repeat does it all again next round; each time, Twin fires twice, Split Ray fires one more ray (<see cref="ForkRays"/>) at another target and Chain arcs
     /// from the first target; Energy Substitution changes the damage throughout.
     /// </summary>
-    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    /// <param name="power">The script is a psionic power's own (<paramref name="impactScript"/>): its metapsionics are staged like a spell's.</param>
+    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null, bool power = false)
     {
         int meta = info.MetaMagic;
-        if (item != null || impactScript != null || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
+        string? own = power ? impactScript : null;
+        // Elemental Specialty: a savant's own spells deal the savant's energy, whatever the spell or its metamagic says.
+        int savant = item == null && impactScript == null && info.FeatId < 0 ? Combat.SavantRules.SpellEnergy(_world, caster) : 0;
+        if (item != null || impactScript != null && !power || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
         {
-            if (impactScript != null) RunImpactOnce(caster, info, item, impactScript);
-            else Volley(caster, info, item, 0);
+            int outer = EnergyOverride;
+            if (savant != 0) EnergyOverride = savant;
+            try
+            {
+                if (impactScript != null) RunImpactOnce(caster, info, item, impactScript);
+                else Volley(caster, info, item, 0);
+            }
+            finally { EnergyOverride = outer; }
             return;
         }
         int flags = ForkMetaMagic.Base(meta);
@@ -166,14 +177,15 @@ public sealed partial class SpellSystem
             if (_world.Get(caster.Id) is not Creature { IsDestroyed: false } c) return;
             int outerEnergy = EnergyOverride;
             if ((flags & ForkMetaMagic.EnergySub) != 0) EnergyOverride = ForkMetaMagic.EnergyDamageType(ForkMetaMagic.EnergyOf(meta));
+            if (savant != 0) EnergyOverride = savant;
             try
             {
                 DamageSeen = false;
                 int extra = (flags & ForkMetaMagic.SplitRay) != 0 ? 1 : 0;
-                Volley(c, info.Copy(), null, extra);
+                Volley(c, info.Copy(), null, extra, own);
                 bool damaging = DamageSeen;
-                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), null, extra);
-                if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging);
+                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), null, extra, own);
+                if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging, own);
             }
             finally { EnergyOverride = outerEnergy; }
         }
@@ -231,7 +243,7 @@ public sealed partial class SpellSystem
     }
 
     /// <summary>The creatures a chained spell arcs to: within 30 feet of the first target, up to the caster's level (20 at most), enemies for a harmful spell and the rest for a helpful one. The arcs follow a moment later, once the first target's damage has landed (a missile takes time), so it is known whether the spell does damage.</summary>
-    void Chain(Creature caster, SpellCastInfo info, bool damagingNow)
+    void Chain(Creature caster, SpellCastInfo info, bool damagingNow, string? script = null)
     {
         if (_world.Get(info.Target) is not Creature primary || primary.Area == null) return;
         bool hostile = SpellTable.Hostile(_world, info.SpellId);
@@ -253,7 +265,7 @@ public sealed partial class SpellSystem
                 copy.SaveDC = damaging ? dc : dc - 4;        // without damage the arcs are harder to resist by four less
                 ChainSecondary = true; ChainDc = copy.SaveDC; ChainTarget = target.Id;
                 EnergyOverride = energy;
-                try { RunImpactOnce(c, copy, null, null); }
+                try { RunImpactOnce(c, copy, null, script); }
                 finally { ChainSecondary = false; ChainDc = 0; ChainTarget = 0; EnergyOverride = 0; }
             }
         });
@@ -267,6 +279,7 @@ public sealed partial class SpellSystem
     /// <summary>Called for each heal effect a script applies: the engine's share of Empower.</summary>
     public Effect AdjustHeal(Effect e, GameObject target)
     {
+        e = ForkMinimizeNext.Adjust(_world, e, target);   // 接口 236
         if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: true) is > 0 and var more) { e = e.Clone(); e.Ints[0] += more; }
         var ctx = ContextFor(e, target);
         if (ctx is not { Empower: true }) return e;

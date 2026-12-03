@@ -29,6 +29,16 @@ public enum PnpRule
     Survival = 20,
     /// <summary>Spell ranges by caster level. 32 as on zh-api (19 and 20 went to Environment and Survival).</summary>
     SpellRange = 32,
+    CraftXp = 26, CraftCasterLevel = 27, CraftFeat = 28, CraftGold = 29, CraftTime = 30,
+    // 33 on: single pieces of a part above (see World.PnpParent). Each is played only while its part is.
+    /// <summary>Of <see cref="Environment"/>.</summary>
+    DifficultTerrain = 33, Gravity = 34, ColdAndHeat = 35, Sunlight = 36, ColdWater = 37, DustStorms = 38, Altitude = 39,
+    /// <summary>Of <see cref="Survival"/>.</summary>
+    HungerAndThirst = 40, Fatigue = 41,
+    /// <summary>Of <see cref="PlaneTraits"/>; time, morphic traits and a layer's gravity stay with the whole.</summary>
+    PlaneAlignment = 42, PlaneEnergy = 43, PlaneMagic = 44, PlaneHazards = 45, PlaneEncounters = 46,
+    /// <summary>Of <see cref="Maneuvers"/>.</summary>
+    Sunder = 47, Trip = 48, Disarm = 49, BullRushAndOverrun = 50, Charge = 51, FightingDefensively = 52, AidAnother = 53, ShieldBash = 54, Feint = 55,
 }
 
 public sealed partial class World
@@ -65,8 +75,19 @@ public sealed partial class World
     /// <summary>What is left out of rules 32–63 (bit 0 is rule 32).</summary>
     public int PnpOff2 => Module.Locals.Ints.GetValueOrDefault(PnpOff2Variable);
 
-    /// <summary>Whether that part of the tabletop rules is played: never under classic rules.</summary>
-    public bool Pnp(PnpRule rule) => !ClassicRules && !PnpLeftOut(PnpOff, PnpOff2, rule);
+    /// <summary>Whether that part of the tabletop rules is played: never under classic rules, nor while the part it belongs to is left out.</summary>
+    public bool Pnp(PnpRule rule) => !ClassicRules && !PnpLeftOut(PnpOff, PnpOff2, rule)
+        && (PnpParent(rule) is not { } whole || !PnpLeftOut(PnpOff, PnpOff2, whole));
+
+    /// <summary>The part a single piece belongs to; null for a part by itself.</summary>
+    public static PnpRule? PnpParent(PnpRule rule) => rule switch
+    {
+        >= PnpRule.DifficultTerrain and <= PnpRule.Altitude => PnpRule.Environment,
+        PnpRule.HungerAndThirst or PnpRule.Fatigue => PnpRule.Survival,
+        >= PnpRule.PlaneAlignment and <= PnpRule.PlaneEncounters => PnpRule.PlaneTraits,
+        >= PnpRule.Sunder and <= PnpRule.Feint => PnpRule.Maneuvers,
+        _ => null,
+    };
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule) => (int)rule switch

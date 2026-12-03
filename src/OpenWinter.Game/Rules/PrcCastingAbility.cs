@@ -26,6 +26,10 @@ public static class PrcCastingAbility
     public static int ForBonusSlots(int cls) =>
         cls == ArchvSpellbook.ClassArchivist ? NwRules.AbilityWis : Of(cls);
 
+    /// <summary>这个世界里「要 10 + 环级才能施放」看的属性，-1 没有。卷宗学者看智力（它的奖励位才看感知），其余同奖励位。</summary>
+    public static int Required(World w, int cls) =>
+        cls == ArchvSpellbook.ClassArchivist ? DC(w, cls) : Slots(w, cls);
+
     /// <summary>法术豁免 DC 用的属性：天眷之魂按感知，其余同施法属性（卷宗按智力）。</summary>
     public static int ForDC(int cls) => cls == ClassFavouredSoul ? NwRules.AbilityWis : Of(cls);
 

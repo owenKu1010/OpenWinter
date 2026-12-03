@@ -83,7 +83,7 @@ public static partial class ClassicSheets
         if (!Hooked.Add(modern)) return;
         modern.VisibilityChanged += () =>
         {
-            if (!modern.Visible || ClassicGame.Current == null) return;
+            if (!modern.Visible || ClassicGame.Current == null || modern is SpellbookPanel { ForSettings: true }) return;
             modern.Visible = false;
             open();
         };

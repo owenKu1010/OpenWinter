@@ -38,6 +38,15 @@ public static class NaturalWeapons
     /// <summary>Creature local int: Multiattack, secondary natural attacks at -2.</summary>
     public const string MultiattackLocal = "OW_MULTIATTACK";
     public const int MultiattackPenalty = 2;
+    /// <summary>Creature local int: the primary natural weapon attacks once more at -5 (an animal companion's, PHB p.36). Tabletop rules.</summary>
+    public const string AgainLocal = "OW_PRIMARY_AGAIN";
+
+    /// <summary>Adds that second attack with <paramref name="primary"/> to a round of natural attacks.</summary>
+    public static void Again(World w, Creature c, List<PlannedAttack> list, Item? primary)
+    {
+        if (primary != null && c.Locals.Ints.GetValueOrDefault(AgainLocal) != 0 && ForkClassRules.Pnp(w))
+            list.Add(new() { Weapon = primary, Penalty = SecondaryPenalty });
+    }
 
     /// <summary>The penalty of the creature's secondary natural attacks: -5, or -2 with Multiattack.</summary>
     public static int SecondaryOf(Creature c) => c.Locals.Ints.GetValueOrDefault(MultiattackLocal) != 0 ? MultiattackPenalty : SecondaryPenalty;
@@ -59,6 +68,7 @@ public static class NaturalWeapons
                 list.Add(new() { Weapon = item, Penalty = IsSecondary(item) ? secondary : 0 });
         if (list.Count == 0) return null;
         if (single) list.RemoveRange(1, list.Count - 1);
+        else Again(w, c, list, list[0].Weapon);
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }
@@ -109,6 +119,7 @@ public static class NaturalWeapons
                     Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
+        else Again(w, c, list, list[0].Weapon);
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }

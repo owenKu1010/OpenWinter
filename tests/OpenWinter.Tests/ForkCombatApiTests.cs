@@ -455,6 +455,16 @@ public class ForkCombatApiTests
         ally.InCombat = false;
         Assert.False(Flanked());                                                            // not threatening
         ally.InCombat = true;
+        // The attacker's own designated square is a place it flanks from, not a companion.
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(1.2f, 1.4f, 0), 0, exact: true);
+        s.Pc.Locals.Locations[CreatureCombatRules.FlankSpotLocal] = new Location(foe.Area!.Id, s.Pc.Position + new Vector3(1.2f, -1.4f, 0), 0);
+        Assert.True(Flanked());                                                             // its own square is opposite the friend
+        ally.InCombat = false;
+        s.Pc.Locals.Locations[CreatureCombatRules.FlankSpotLocal] = new Location(foe.Area!.Id, s.Pc.Position + new Vector3(2.4f, 0, 0), 0);
+        Assert.False(Flanked());                                                            // alone: opposite itself is nothing
+        s.Pc.Locals.Locations.Remove(CreatureCombatRules.FlankSpotLocal);
+        ally.InCombat = true;
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(2.4f, 0, 0), 0, exact: true);
         foe.Locals.Ints[CreatureCombatRules.NoFlankLocal] = 1;
         Assert.False(Flanked());
     }
@@ -882,6 +892,11 @@ public class ForkCombatApiTests
 
         s.Pc.InCombat = false;
         s.Pc.Gold = 100000;
+        sword.Locals.Strings[ForkSunder.RepairOnlyLocal] = "someone else";
+        Assert.Equal("Only its owner can repair that.", ForkSunder.Repair(s.W, s.Pc, sword));
+        Assert.Null(ForkSunder.FirstDamaged(s.W, s.Pc));
+        Assert.True(ForkSunder.Ruined(sword));
+        sword.Locals.Strings[ForkSunder.RepairOnlyLocal] = s.W.System<PersistenceSystem>().GetUuid(s.Pc);
         s.Roll(20);
         ForkSunder.Repair(s.W, s.Pc, sword);
         Assert.False(ForkSunder.Ruined(sword));
@@ -1073,6 +1088,14 @@ public class ForkCombatApiTests
         Assert.Equal(45.72f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
         bow.Locals.Ints["OW_SHOT_RANGE"] = 200;                                           // with Distance: 2.5 times
         Assert.Equal(76.2f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        var far = s.Foe(9f, 0);
+        int penalty = Shot(s, bow, far);
+        s.Pc.Area!.Locals.Ints[ForkGravity.GravityLocal] = 2;                               // light gravity: twice as far
+        Assert.Equal(152.4f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        s.Pc.Area.Locals.Ints[ForkGravity.GravityLocal] = 1;                                // heavy: half
+        Assert.Equal(38.1f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);
+        Assert.True(Shot(s, bow, far) <= penalty - 2);                                      // 3.8 m increments: one more
+        s.Pc.Area.Locals.Ints.Remove(ForkGravity.GravityLocal);
 
         s.Classic();
         Assert.Equal(40f, s.Combat.MaxAttackRange(s.Pc, s.Pc), 2);                         // classic: as it was
@@ -1654,5 +1677,278 @@ public class ForkCombatApiTests
         s.Combat.GrappleAct(worm);
         Assert.Same(worm, s.Combat.SwallowedBy(s.Pc));
         Assert.False(s.Combat.InGrapple(s.Pc) || s.Combat.InGrapple(worm));                  // out of the grapple
+    }
+    // ------------------------------------------------------------------ 237: nonlethal weapon; 238: perfect riposte; 243: living arrow
+
+    [DataFact]
+    public void AWeaponMarkedNonlethalDealsOnlyNonlethalDamageAndACreatureMarkedSoFightsBareHanded()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var sword = s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
+        int hp = s.Pc.CurrentHitPoints;
+        AttackOutcome Hit(Item? w) { s.Roll(Enumerable.Repeat(15, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, w, false, s.Combat.Dice)); }
+
+        sword.Locals.Ints[CombatSystem.NonlethalWeaponLocal] = 1;
+        Assert.True(Hit(sword).Hit);
+        Assert.Equal(hp, s.Pc.CurrentHitPoints);                                              // no lethal damage
+        int soft = Nonlethal.Of(s.Pc);
+        Assert.True(soft > 0);
+
+        sword.Locals.Ints.Remove(CombatSystem.NonlethalWeaponLocal);
+        foe.Locals.Ints[CombatSystem.NonlethalWeaponLocal] = 1;                              // the creature's: not for a made weapon
+        Assert.True(Hit(sword).Hit);
+        Assert.True(s.Pc.CurrentHitPoints < hp);
+        s.Pc.CurrentHitPoints = hp;
+        Assert.True(Hit(null).Hit);                                                          // bare hands: nonlethal
+        Assert.Equal(hp, s.Pc.CurrentHitPoints);
+        Assert.True(Nonlethal.Of(s.Pc) > soft);
+    }
+
+    [DataFact]
+    public void APerfectRiposteAnswersAMissedMeleeAttackOnceARound()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Pc.InCombat = foe.InCombat = true;
+        var answers = new List<AttackOutcome>();
+        s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc && o.Context.Kind == AttackKind.Opportunity) answers.Add(o); };
+        void Miss() { s.Roll(new[] { 1 }.Concat(Enumerable.Repeat(15, 20)).ToArray()); s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, foe.Equipment[EquipSlot.RightHand], false, s.Combat.Dice)); }
+
+        Miss();
+        Assert.Empty(answers);                                                               // unset: nothing
+        s.Pc.Locals.Ints[CombatSystem.RiposteLocal] = 1;
+        Miss();
+        Assert.Single(answers);
+        Assert.Same(foe, answers[0].Context.Target);
+        Miss();
+        Assert.Single(answers);                                                              // once a round
+        for (int i = 0; i < 65; i++) s.F.Server.Tick(.1f);
+        s.Pc.InCombat = foe.InCombat = true;
+        Miss();
+        Assert.Equal(2, answers.Count);
+    }
+
+    [DataFact]
+    public void ALivingArrowIgnoresCoverAndConcealmentWithTheFirstShotOfARound()
+    {
+        using var s = Archer(out var bow);
+        s.Give(s.Pc, EquipSlot.Arrows, s.Make(20)).StackSize = 50;
+        var foe = s.Foe(6f, 0);
+        s.Spawn(3f, 0);                                                                       // in the line of fire: soft cover
+        foe.Effects.Add(new Effect { Type = CombatK.EffectConcealment, Ints = { [0] = 20, [1] = CombatK.MissNormal } });
+        AttackOutcome Shoot() { s.Roll(Enumerable.Repeat(19, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, foe, bow, false, s.Combat.Dice)); }
+
+        var plain = Shoot();
+        Assert.Equal(20, plain.Concealment);
+        s.Pc.Locals.Ints[CombatSystem.LivingArrowLocal] = 1;
+        var living = Shoot();
+        Assert.Equal(0, living.Concealment);
+        Assert.Equal(plain.ArmorClass - 4, living.ArmorClass);                               // no cover
+        var second = Shoot();                                                                // the round's second shot: as usual
+        Assert.Equal(20, second.Concealment);
+        Assert.Equal(plain.ArmorClass, second.ArmorClass);
+    }
+
+    // ------------------------------------------------------------------ 290-306: what the psionics line asked for
+
+    static void Run(Scene s, string body)
+    {
+        Script(s.W, "t_run", "void main() { object m = GetModule(); object o = GetLocalObject(m, \"o\"); " + body + " }");
+        s.W.Scripts!.Run("t_run", s.W.Module.Id);
+    }
+
+    [DataFact]
+    public void NoPhysicalStopsWeaponsButNotHostileMagic()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.W.Module.Locals.Objects["o"] = s.Pc.Id;
+        Assert.True(CombatSystem.CanAttack(s.Pc));
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, OW_EffectNoPhysical(), o);");
+        Assert.False(CombatSystem.CanAttack(s.Pc));
+        Assert.False(ForkPacified.Is(s.Pc));
+        Assert.True(ForkPacified.NoPhysical(s.Pc));
+        Assert.True(CombatSystem.CanAttack(foe));
+    }
+
+    [DataFact]
+    public void AnAnchoredCreatureIsMovedOnlyByAWonCheckAndNeverByTelekinesis()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        Assert.True(s.Combat.MayBeMoved(foe, s.Pc, telekinetic: true));
+        foe.Locals.Ints[CombatSystem.AnchoredLocal] = 1;
+        Assert.True(s.Combat.MayBeMoved(foe, foe));
+        Assert.False(s.Combat.MayBeMoved(foe, s.Pc, telekinetic: true, bonus: 100));
+        Assert.True(s.Combat.MayBeMoved(foe, s.Pc, bonus: 100));
+        foe.Locals.Ints[CombatSystem.AnchorBonusLocal] = 200;
+        Assert.False(s.Combat.MayBeMoved(foe, s.Pc, bonus: 100));
+    }
+
+    [DataFact]
+    public void TheNextInsightArmorCountsAgainstOneAttack()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.W.Module.Locals.Objects["o"] = s.Pc.Id;
+        int armor = s.Armor(foe, s.Pc);
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectACIncrease(4), \"OW_AC_NEXT_INSIGHT\"), o);");
+        Assert.Equal(armor + 4, s.Armor(foe, s.Pc));
+        s.Roll(2, 1, 1, 1, 1);
+        var o = s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, null, false, s.Combat.Dice));
+        Assert.True(o.ArmorClass >= armor + 4 - 8);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == CreatureRules.NextInsightTag);
+    }
+
+    [DataFact]
+    public void AScriptSpendsAStandardActionOnce()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Fight(s.Pc, foe);
+        bool was = TurnEconomy.PnpMode;
+        TurnEconomy.PnpMode = true;                                                // the turn economy is a client option
+        try
+        {
+            Assert.False(TurnEconomy.Spend(s.W, s.Pc, 0));
+            Assert.True(TurnEconomy.Spend(s.W, s.Pc, TurnEconomy.Standard));
+            Assert.False(TurnEconomy.Spend(s.W, s.Pc, TurnEconomy.Standard));
+            Assert.True(TurnEconomy.Spend(s.W, s.Pc, TurnEconomy.Move));           // 311: the move action is still there
+            Assert.False(TurnEconomy.Spend(s.W, s.Pc, TurnEconomy.Move));
+        }
+        finally { TurnEconomy.PnpMode = was; }
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AForceGrapplesAtAnyDistanceAndOnlyTheOneHeldIsInIt(bool classic)
+    {
+        using var s = new Scene();
+        if (classic) s.Classic();
+        var foe = s.Foe(1.2f, 0);
+        s.W.Module.Locals.Objects["o"] = foe.Id;
+        s.W.Module.Locals.Objects["p"] = s.Pc.Id;
+        s.Roll(10, 10);
+        Run(s, "SetLocalInt(m, \"r\", OW_ForceGrapple(GetLocalObject(m, \"p\"), o, 60));");
+        Assert.Equal(CombatSystem.ManeuverDone, s.W.Module.Locals.Ints["r"]);
+        Assert.True(s.Combat.IsGrappling(foe));
+        Assert.False(s.Combat.InGrapple(s.Pc));
+        Assert.Equal(2, s.Combat.GrappleStateOf(foe));
+        Assert.Equal(0, Movement.MaxSpeed(s.W, foe, out _));
+        foe.Position += new Vector3(30, 0, 0);
+        for (int i = 0; i < 20; i++) s.F.Server.Tick(.1f);
+        Assert.True(s.Combat.GrapplingWith(foe, s.Pc));
+        s.Roll(10, 10);
+        Assert.False(s.Combat.GrappleEscape(foe, 0, standard: false, out _));      // against the force's 60
+        Assert.Equal(CombatSystem.ManeuverDone, s.Combat.ForceGrapple(s.Pc, foe, -60, "sure;pin"));
+        Assert.True(s.Combat.IsPinned(foe));
+        s.Roll(20, 1);
+        Assert.True(s.Combat.GrappleEscape(foe, 0, standard: false, out _));       // the pin
+        Assert.False(s.Combat.IsPinned(foe));
+        Assert.True(s.Combat.IsGrappling(foe));
+        Run(s, "SetLocalInt(m, \"r\", OW_ForceRelease(o));");
+        Assert.Equal(1, s.W.Module.Locals.Ints["r"]);
+        Assert.False(s.Combat.InGrapple(foe));
+        Assert.False(foe.Locals.Objects.ContainsKey(CombatSystem.ForceHolderLocal));
+        Assert.False(foe.Locals.Ints.ContainsKey(GrappleSystem.PrcLocal));
+    }
+
+    [DataFact]
+    public void AForceHoldCarriedByASavedGameIsTakenUpAgain()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        foe.Locals.Objects[CombatSystem.ForceHolderLocal] = s.Pc.Id;
+        foe.Locals.Ints[CombatSystem.ForceBonusLocal] = 12;
+        foe.Locals.Floats[CombatSystem.ForcePinLocal] = 4;
+        foe.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        foe.Locals.Ints[GrappleSystem.PrcMarkLocal] = 1;
+        s.Combat.RestoreForceGrapples();
+        Assert.True(s.Combat.IsPinned(foe));
+        Assert.False(s.Combat.InGrapple(s.Pc));
+        s.Combat.EndGrapple(foe);
+        Assert.False(foe.Locals.Ints.ContainsKey(CombatSystem.ForceBonusLocal));
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AForceDisarmDropsTheWeaponFromAfarUnderEitherRules(bool classic)
+    {
+        using var s = new Scene();
+        if (classic) s.Classic();
+        var foe = s.Foe(30, 0);
+        var sword = s.Give(foe, EquipSlot.RightHand, s.Make(1));
+        sword.Droppable = true;
+        s.W.Module.Locals.Objects["o"] = foe.Id;
+        s.W.Module.Locals.Objects["p"] = s.Pc.Id;
+        s.Roll(20, 1);
+        Run(s, "SetLocalInt(m, \"r\", OW_CombatManeuver(\"disarm\", GetLocalObject(m, \"p\"), o, 40, \"force\"));");
+        Assert.Equal(CombatSystem.ManeuverDone, s.W.Module.Locals.Ints["r"]);
+        Assert.False(foe.Equipment.ContainsKey(EquipSlot.RightHand));
+        Assert.Same(foe.Area, sword.Area);
+        Assert.Equal(CombatSystem.ManeuverBadOption, s.Combat.Maneuver("trip", s.Pc, foe, 0, "force"));
+    }
+
+    [DataFact]
+    public void FallDamageIsReducedByTheCreaturesPercent()
+    {
+        using var s = new Scene();
+        Assert.Equal(11, ForkGravity.FallHurt(s.Pc, 11));
+        s.Pc.Locals.Ints[ForkGravity.FallReduceLocal] = 50;
+        Assert.Equal(5, ForkGravity.FallHurt(s.Pc, 11));
+        Assert.Equal(1, ForkGravity.FallHurt(s.Pc, 1));
+        s.Pc.Locals.Ints[ForkGravity.FallReduceLocal] = 100;
+        int hp = s.Pc.CurrentHitPoints;
+        ForkClimb.Fall(s.W, s.Pc);
+        Assert.Equal(hp, s.Pc.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void FistsOfAGivenSizeDoubleAgainstADoorWhoseHardnessAScriptSet()
+    {
+        using var s = new Scene();
+        var door = new OpenWinter.Game.Areas.AreaLoader(s.W).CreateDoor(s.Pc.Area, s.W.Resources.ReadGff("nw_door_normal", ResType.Utd)!, s.Pc.Position + new Vector3(1.2f, 0, 0), 0);
+        door.Plot = false;
+        door.HitPoints = door.CurrentHitPoints = 1000;
+        door.Hardness = 0;
+        s.Pc.Locals.Strings[CreatureCombatRules.UnarmedDiceLocal] = "3d12";
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        AttackContext Context() => rules.Context(s.Pc, door, null, false, s.Combat.Dice);
+        var a = Context();
+        Assert.Equal((3, 12), rules.WeaponDiceOf(a, rules.Stats((Item?)null)));
+        int Punch() { s.Roll(19, 12, 12, 12); return s.Combat.Resolve(Context()).Dealt; }
+        int once = Punch();
+        Assert.True(once >= 30);
+        s.Pc.Locals.Ints[CombatSystem.UnarmedObjectLocal] = 2;
+        Assert.Equal(once * 2, Punch());
+        s.W.Module.Locals.Objects["o"] = door.Id;
+        Run(s, "SetHardness(250, o);");
+        Assert.Equal(0, Punch());
+    }
+
+    [DataFact]
+    public void ASubscriberLowersOrStopsAbilityDamage()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_abd", "void main() { object m = GetModule(); NWNXPushString(\"AMOUNT\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"was\", NWNXPopString()); if (GetLocalInt(m, \"skip\")) NWNXCall(\"NWNX_Events\", \"SkipEvent\"); else { NWNXPushString(\"1\"); NWNXCall(\"NWNX_Events\", \"SetEventResult\"); } }");
+        var reg = s.W.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_abd"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(EffectSystem.AbilityDamageEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
+        var m = s.W.Module.Locals;
+        m.Objects["o"] = s.Pc.Id;
+        int str = CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr);
+        const string Drain = "ApplyEffectToObject(DURATION_TYPE_PERMANENT, EffectAbilityDecrease(ABILITY_STRENGTH, 4), o);";
+        Run(s, Drain);
+        Assert.Equal("4", m.Strings["was"]);
+        Assert.Equal(str - 1, CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr));
+        m.Ints["skip"] = 1;
+        Run(s, Drain);
+        Assert.Equal(str - 1, CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr));
     }
 }

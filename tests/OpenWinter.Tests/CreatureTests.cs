@@ -135,6 +135,51 @@ public class CreatureTests
         Assert.Equal(16, CreatureRules.AbilityScore(w, c, NwRules.AbilityStr));
     }
 
+    /// <summary>腰带＋护腕的敏捷加值：原版相加；3.5 开关下同一属性只取最高一件（群友回报 +20 敏）。</summary>
+    [DataFact]
+    public void ItemAbilityBonusesTakeTheHighestUnderPnp()
+    {
+        var w = NewWorld();
+        var c = Synthetic(w, (NwRules.ClassFighter, 1));
+        c.Abilities[NwRules.AbilityDex] = 14;
+        Item Dex(int baseItem, int value)
+        {
+            var i = new Item { BaseItem = baseItem };
+            i.Properties.Add(new ItemProperty { Type = NwRules.IpAbilityBonus, SubType = NwRules.AbilityDex, CostTable = 1, CostTableValue = value });
+            return i;
+        }
+        c.Equipment[EquipSlot.Belt] = Dex(21, 6);
+        c.Equipment[EquipSlot.Arms] = Dex(36, 4);
+        try
+        {
+            Assert.Equal(24, CreatureRules.AbilityScore(w, c, NwRules.AbilityDex));
+            OpenWinter.Game.Combat.RulesToggles.PnpItemNoStack = true;
+            Assert.Equal(20, CreatureRules.AbilityScore(w, c, NwRules.AbilityDex));
+            // 法术效果照旧叠加
+            c.Effects.Add(Fx(NwRules.EffectAbilityIncrease, NwRules.AbilityDex, 2));
+            Assert.Equal(22, CreatureRules.AbilityScore(w, c, NwRules.AbilityDex));
+            // PRC 皮肤（生物栏位）上的是种族/职业固有加值，照旧相加。
+            c.Equipment[EquipSlot.CreatureArmour] = Dex(73, 2);
+            Assert.Equal(24, CreatureRules.AbilityScore(w, c, NwRules.AbilityDex));
+            c.Equipment.Remove(EquipSlot.CreatureArmour);
+
+            // 豁免同理：+3 披风加 +2 戒指的强韧加值，开关下只算 +3。
+            Item Fort(int baseItem, int value)
+            {
+                var i = new Item { BaseItem = baseItem };
+                i.Properties.Add(new ItemProperty { Type = NwRules.IpSaveBonusSpecific, SubType = 1, CostTable = 1, CostTableValue = value });
+                return i;
+            }
+            c.Equipment[EquipSlot.Cloak] = Fort(80, 3);
+            c.Equipment[EquipSlot.RightRing] = Fort(52, 2);
+            int noStack = CreatureRules.SavingThrow(w, c, NwRules.SaveFort);
+            OpenWinter.Game.Combat.RulesToggles.PnpItemNoStack = false;
+            int stacked = CreatureRules.SavingThrow(w, c, NwRules.SaveFort);
+            Assert.Equal(2, stacked - noStack);
+        }
+        finally { OpenWinter.Game.Combat.RulesToggles.PnpItemNoStack = false; }
+    }
+
     [DataFact]
     public void BabAndSavesForMulticlassAndEpicLevels()
     {

@@ -117,7 +117,7 @@ public static class LevelUpRequests
     public static object Summary(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) > 0)
+        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) && Rules.ForkSystems.Offers(w, "classes", cls) || CreatureRules.ClassLevel(c, cls) > 0)
             .Select(cls =>
             {
                 var errors = ProgressionRules.ClassErrors(w, c, cls, HenchmanChoice.PlayerRules(w, c, cls));
@@ -183,10 +183,12 @@ public static class LevelUpRequests
         if (!c.IsPC)
         {
             LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, ch.Class));
+            Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
             return new List<RuleError>();
         }
         LevelApplier.Apply(w, c, ch, plan, die);
         ForkLanguages.Offer(w, c);
+        Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
         // The original writes nothing in the chat for a level taken (levelup scene).
         if (c.IsPC)
         {

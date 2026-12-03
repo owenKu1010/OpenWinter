@@ -174,13 +174,16 @@ public class ForkBurrowTests
         var (w, pc, _) = Setup(f, away: 5);
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = 4, Level = 1 });        // a fighter
-        pc.Abilities[NwRules.AbilityWis] = 40;                             // beats any DC here by Wisdom alone
-        var skills = w.System<SkillSystem>();
-        bool Track() => (bool)typeof(SkillSystem).GetMethod("Track", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(skills, [pc, SkillIds.Heal])!;
-        Assert.False(Track());                                             // only obvious tracks without the feat
+        pc.Abilities[NwRules.AbilityWis] = 100;                            // beats any DC here by Wisdom alone
+        var trails = w.System<ForkTrails>();
+        bool Track() => trails.Resolve(pc, SkillIds.Heal);
+        pc.Area!.Locals.Ints["OW_TRACK_GROUND"] = 15;
+        Assert.True(Track());                                              // finds them, but only plain tracks can be followed without the feat
+        Assert.Null(trails.FollowedBy(pc));
         foreach (var key in pc.Locals.Ints.Keys.Where(x => x.StartsWith("OW_TRACK_AGAIN")).ToList()) pc.Locals.Ints.Remove(key);
         pc.Feats.Add(ForkClassRules.FeatScent);
         Assert.True(Track());
+        Assert.NotNull(trails.FollowedBy(pc));
         w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         Assert.False(ForkClassRules.HasScent(w, pc));
     }

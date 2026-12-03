@@ -75,7 +75,7 @@ public static partial class CreatureRules
     /// its Constitution; 0 for creatures that breathe air.
     /// </summary>
     public static int DryRounds(World world, Creature c) =>
-        world.Pnp(PnpRule.WaterDependency) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
+        world.Pnp(PnpRule.WaterDependency) && !Combat.SavantForm.Shaped(c) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
 
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
@@ -102,11 +102,11 @@ public static partial class CreatureRules
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
         IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
-        IsFlying(c) ? c.Area!.Walkmesh.Flying : CanSwim(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
+        IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 
     /// <summary>The creature is a swimmer and has deep water, not walkable ground, under it.</summary>
     public static bool IsSwimming(World world, Creature c) =>
-        c.Area is { } area && CanSwim(world, c) && !IsFlying(c)
+        c.Area is { } area && CanSwim(world, c) && !IsFlying(c) && !ForkWaterWalk.Of(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 

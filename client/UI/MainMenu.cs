@@ -60,10 +60,10 @@ public partial class MainMenu : Control
         _atmosphere = new Atmosphere();
         AddChild(_atmosphere);
         StartStage();
+        // Another release than at the last start: everything ticked "don't remind me again" comes back.
+        if (!Settings.Locked && Settings.Current.Interface.LastRunRelease != OpenWinter.Content.ForkRelease.Current)
+            Settings.Update(s => s.RearmNotices(OpenWinter.Content.ForkRelease.Current));
         FrontEnd.UpdateInstaller.PromptOnce(this);
-        var userArgs = OS.GetCmdlineUserArgs();   // --show-pack-prompt(-missing): show it anyway, for screenshots
-        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
-            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
 
         // Left column: title, menu, footer.
         var column = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 92, OffsetRight = 92 + 470, OffsetTop = 0, OffsetBottom = 0 };
@@ -139,6 +139,7 @@ public partial class MainMenu : Control
         Entry("new", "New game", null, () => Open("new"), group);
         Entry("load", "Load game", null, () => Open("load"), group);
         Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("editor", "Module editor", null, () => Open("editor"), group);
         Entry("convert", "Convert modules", null, () => Open("convert"), group);
         Entry("options", "Options", null, () => Open("options"), group);
         Entry("credits", "Credits", null, () => Open("credits"), group);
@@ -211,6 +212,13 @@ public partial class MainMenu : Control
             i++;
         }
         Callable.From(() => (_continue is { Visible: true } ? _continue : _entries["new"]).GrabFocus()).CallDeferred();
+
+        // The start-up popups, added last so they are over the menu for the mouse and the keys too. What this release
+        // brought comes first (it is on top). --show-pack-prompt(-missing), --show-release-notes: show anyway, for screenshots.
+        var userArgs = OS.GetCmdlineUserArgs();
+        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
+            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
+        FrontEnd.ReleaseNotesPrompt.ShowOnce(this, force: userArgs.Contains("--show-release-notes"));
     }
 
     /// <summary>The changelog scroll takes the room left of the menu, and hides when there is too little or a screen is open.</summary>
@@ -410,7 +418,8 @@ public partial class MainMenu : Control
         _screen = null;
         Control screen = id switch
         {
-            "new" => new ModuleBrowser { Paths = _paths, Play = m => StartModule(new() { ["module"] = m.Path }) },
+            "new" => new ModuleBrowser { Paths = _paths, OfferPack = true, Play = m => StartModule(new() { ["module"] = m.Path }) },
+            "editor" => new ModuleBrowser { Paths = _paths, PlayText = "Edit", Heading = ("Module editor", "Choose a module to edit", "The game's own modules open to look at only; yours can be changed and saved"), Play = m => Start?.Invoke(new() { ["editor"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },
             "convert" => new ConvertScreen { Paths = _paths },

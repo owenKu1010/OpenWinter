@@ -65,6 +65,8 @@ public sealed class ForkPlaneSystem(World world) : IPlaneRules, IWorldSystem
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => x.IsPC && x.Area != null).ToList())
             MarkSeen(c, ForkPlanes.Of(world, c));
         ForkPlaneForks.Step(world);
+        ForkSigil.Step(world);
+        foreach (var store in world.AllObjects.OfType<Store>().ToList()) ForkPlanePortals.Stock(world, store);
     }
 
     /// <summary>Notes that the creature has been on the plane.</summary>

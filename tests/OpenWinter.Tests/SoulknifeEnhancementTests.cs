@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
-/// <summary>Mind Blade Enhancement (Expanded Psionics Handbook 27): the abilities a soulknife puts on the blade, from fork_weaponability.2da's Soulknife column.</summary>
+/// <summary>Mind Blade Enhancement (Expanded Psionics Handbook 27): the abilities a soulknife puts on the blade, from fork_weapability.2da's Soulknife column.</summary>
 public class SoulknifeEnhancementTests
 {
     const int ShortSword = 0, Rogue = 8, Keen = 43;
@@ -105,6 +105,20 @@ public class SoulknifeEnhancementTests
         Assert.Equal(KeenBit | Vicious, SoulknifeRules.Chosen(w, pc));
         pc.Classes[0].Level = 18;
         Assert.Equal(4, SoulknifeRules.Budget(w, pc));
+        pc.Classes[0].Level = 21;
+        Assert.Equal(4, SoulknifeRules.Budget(w, pc));
+        pc.Classes[0].Level = 22;                                            // epic: +1 at 22nd and each four levels after
+        Assert.Equal(5, SoulknifeRules.Budget(w, pc));
+        pc.Classes[0].Level = 30;
+        Assert.Equal(7, SoulknifeRules.Budget(w, pc));
+    }
+
+    [Fact]
+    public void TheEnhancementAndTheBudgetFollowTheBookPastTwentieth()
+    {
+        int[] levels = [1, 3, 4, 8, 19, 20, 21, 24, 25, 29, 30, 40];
+        Assert.Equal([0, 0, 1, 2, 4, 5, 5, 5, 6, 6, 7, 9], levels.Select(SoulknifeRules.BonusAt));
+        Assert.Equal([0, 0, 0, 1, 4, 4, 4, 5, 5, 6, 7, 9], levels.Select(SoulknifeRules.BudgetAt));
     }
 
     [DataFact]
@@ -159,6 +173,17 @@ public class SoulknifeEnhancementTests
         pc.Locals.Ints[SoulknifeRules.DefendLocal] = 9;
         Assert.Equal(2, SoulknifeRules.Defending(w, pc));                    // no more than the blade has
         Assert.Equal(0, rules.Enhancement(Hit(rules, pc, foe, blade)));
+        // In combat (tabletop) the choice is the one standing when the round began; a change waits for the next round.
+        pc.Locals.Ints[SoulknifeRules.DefendLocal] = 1;
+        pc.InCombat = true;
+        SoulknifeRules.RoundBegins(pc);
+        pc.Locals.Ints[SoulknifeRules.DefendLocal] = 2;
+        Assert.Equal(1, SoulknifeRules.Defending(w, pc));
+        TurnEconomy.NewRound(pc);
+        Assert.Equal(2, SoulknifeRules.Defending(w, pc));
+        pc.Locals.Ints[SoulknifeRules.DefendLocal] = 0;
+        pc.InCombat = false;
+        Assert.Equal(0, SoulknifeRules.Defending(w, pc));                    // out of combat at once
     }
 
     [DataFact]

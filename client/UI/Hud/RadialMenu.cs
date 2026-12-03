@@ -134,6 +134,9 @@ public partial class RadialMenu : Control
     Control _overlay = null!;
     Tween? _tween;
     bool _dragging;
+    /// <summary>The wedge the left button went down on in a pointer-owning menu, and where (<see cref="StartOwnedDrag"/>).</summary>
+    int _dragWedge = -1;
+    Vector2 _dragFrom;
     bool _openingRelease;
     Vector2 _openPoint;
     uint _controlledAtOpen;
@@ -492,6 +495,7 @@ public partial class RadialMenu : Control
         _tween?.Kill();
         Visible = false;
         _openingRelease = false;
+        _dragWedge = -1;
         _target = null;
         _ground = null;
         _custom = false;
@@ -608,9 +612,14 @@ public partial class RadialMenu : Control
     public override void _Input(InputEvent input)
     {
         if (!IsOpen || input is not (InputEventMouseMotion or InputEventMouseButton)) return;
+        // A wedge being dragged: the GUI carries it to the drop target (the quickbar), so nothing is taken here.
+        if (_dragging) return;
         // Keep normal GUI left-button drag handling (e.g. dragging a wedge onto the quickbar).
         if (!PointerOwned && input is InputEventMouseButton { ButtonIndex: MouseButton.Left }) return;
         if (!PointerOwned && input is InputEventMouseMotion && !_openingRelease) return;
+        // A menu that owns the pointer (an inventory item's) takes the presses the GUI would start a drag from, so it
+        // starts the drag of a held wedge itself.
+        if (PointerOwned && StartOwnedDrag(input)) { GetViewport().SetInputAsHandled(); return; }
         // (Read before handling it: choosing a wedge closes the menu.)
         bool releaseToOpener = _openingRelease && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
         // The control that opened the menu can retain GUI mouse focus. Handle the
@@ -734,6 +743,33 @@ public partial class RadialMenu : Control
         _ring.Modulate = _overlay.Modulate = new Color(1, 1, 1, 0.12f);
         SetDragPreview(SlotPreview.Centered(_user.Look(slot), Session.Content));
         return slot.ToDrag();
+    }
+
+    /// <summary>
+    /// Player report: the powers in an inventory item's Use ring could not be dragged onto the quickbar. That ring takes
+    /// every mouse event in <see cref="_Input"/>, so the GUI never saw the held press it starts a drag from, and the
+    /// release closed the ring. Holding the left button on a wedge that has a shortcut and moving a few pixels now starts
+    /// the drag here, as <see cref="_GetDragData"/> does for the other rings; a plain click still chooses on release.
+    /// </summary>
+    bool StartOwnedDrag(InputEvent input)
+    {
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+        {
+            int h = mb.Pressed ? HitTest(mb.Position) : -1;
+            _dragWedge = h >= 0 && _shown[h].Slot != null ? h : -1;
+            _dragFrom = mb.Position;
+            return false;
+        }
+        if (input is not InputEventMouseMotion mm || _dragWedge < 0) return false;
+        if (!mm.ButtonMask.HasFlag(MouseButtonMask.Left)) { _dragWedge = -1; return false; }
+        if (mm.Position.DistanceTo(_dragFrom) < 6) return false;
+        if (_dragWedge >= _shown.Count || _shown[_dragWedge].Slot is not { } slot) { _dragWedge = -1; return false; }
+        _dragWedge = -1;
+        _dragging = true;
+        MouseFilter = MouseFilterEnum.Ignore;
+        _ring.Modulate = _overlay.Modulate = new Color(1, 1, 1, 0.12f);
+        ForceDrag(slot.ToDrag(), SlotPreview.Centered(_user.Look(slot), Session.Content));
+        return true;
     }
 
     public override void _Notification(int what)
@@ -1044,7 +1080,14 @@ public partial class RadialMenu : Control
             // Fork: party control. The player's own character while she drives a companion: back to it. Another companion
             // of hers seen from the one she drives (not commandable from there, so the plain ring): take it over. Her own
             // associate's full ring holds the entry in its NW ring instead (AssociateActions).
-            if (Fact("controlOwner")) PutFree(list, ControlBackEntry());
+            if (Fact("controlOwner"))
+            {
+                PutFree(list, ControlBackEntry());
+                PutFree(list, StandInEntry(Fact("standInStay") ? "Have my character follow" : "Leave my character here",
+                    "command", new { stay = !Fact("standInStay") }));
+                PutFree(list, StandInEntry(Fact("standInAttack") ? "My character: hold fire" : "My character: fight back",
+                    "attack", new { attack = !Fact("standInAttack") }));
+            }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
@@ -1234,6 +1277,12 @@ public partial class RadialMenu : Control
         Act = () => Session.Request("party-control-release"),
     }, "ife_unpossess");
 
+    /// <summary>Fork: what the character left behind does while its player drives a companion.</summary>
+    RadialEntry StandInEntry(string label, string glyph, object wish) => new()
+    {
+        Label = label, Glyph = glyph, Act = () => Session.Request("party-control-standin", wish),
+    };
+
     /// <summary>Puts an entry in the first empty place of a ring, or after its entries when it has none.</summary>
     static void PutFree(List<RadialEntry> ring, RadialEntry entry)
     {
@@ -1422,14 +1471,17 @@ public partial class RadialMenu : Control
         spells.GroupBy(s => (s.Spell, s.Meta)).Select(g =>
         {
             var s = g.First();
-            var slot = new BarSlot { Kind = "spell", Id = s.Spell, Class = s.Class, Meta = s.Meta };
+            var slot = BarSlot.ForSpell(s);
             int types = Casting.Info.GetValueOrDefault(s.Spell)?.TargetType ?? AbilityUser.TargetSelf;
             var e = SlotEntry(slot, t == null ? null : Given(types, t));
             if (t == null && _inventoryItem is { } owned)
             {
                 uint targetId = owned.Id;
-                e.Act = () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
+                e.Act = s.PsiFeat > 0
+                    ? () => Session.Request("use-feat", new { feat = s.PsiFeat, sub = s.PsiSub, target = targetId })
+                    : () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
             }
+            if (s.PsiFeat > 0) return e;
             int ready = g.Sum(x => x.Ready), total = g.Sum(x => x.Total);
             e.Look = e.Look! with { Uses = ready };
             e.Detail = UiLanguage.F("{0} of {1} ready", ready, total);

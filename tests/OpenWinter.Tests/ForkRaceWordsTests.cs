@@ -264,8 +264,7 @@ public class ForkRaceWordsTests
         var c = Caster(w, NwRules.ClassSorcerer);
         c.Classes[0].KnownSpells[3].Add(Fireball);
         c.Locals.Ints[ForkRaceFeats.MeditationMeta] = NwRules.MetaEmpower;
-        c.Locals.Ints[ForkRaceFeats.MeditationUses] = 1;
-        CreatureRules.Rest(w, c);
+        c.Locals.Ints[ForkRaceFeats.MeditationUses] = c.Locals.Ints[ForkRaceFeats.MeditationLeft] = 1;
         Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
         ForkRaceFeats.SpendMeditation(w, c, NwRules.MetaSilent);   // another metamagic
         Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
@@ -274,15 +273,18 @@ public class ForkRaceWordsTests
         c.Feats.Add(11);                                        // its own feat has no limit
         Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
         c.Feats.Remove(11);
-        CreatureRules.Rest(w, c);
-        Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
+        c.Locals.Ints[ForkRaceFeats.MeditatedLocal] = 1;
+        CreatureRules.Rest(w, c);                               // a new meditation may be chosen, the old one's uses stay spent
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault(ForkRaceFeats.MeditatedLocal));
+        Assert.True(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaEmpower));
 
         Assert.Null(ForkRaceFeats.Counter(w, c, MagicMissile, 1));  // not this meditation
-        c.Locals.Ints[ForkRaceFeats.CounterUses] = 1;
-        CreatureRules.Rest(w, c);
+        c.Locals.Ints[ForkRaceFeats.CounterUses] = c.Locals.Ints[ForkRaceFeats.CounterLeft] = 1;
         Assert.Null(ForkRaceFeats.Counter(w, c, Fireball, 3));      // only a higher level
         Assert.Equal(3, ForkRaceFeats.Counter(w, c, MagicMissile, 1)!.SlotLevel);   // both evocations
         Assert.Null(ForkRaceFeats.Counter(w, c, MagicMissile, 1));  // once a day here
+        CreatureRules.Rest(w, c);
+        Assert.Null(ForkRaceFeats.Counter(w, c, MagicMissile, 1));
     }
 
     [DataFact]
@@ -291,8 +293,7 @@ public class ForkRaceWordsTests
         var w = Make();
         var c = Caster(w, NwRules.ClassSorcerer);
         c.Locals.Ints[ForkRaceFeats.MeditationMeta] = NwRules.MetaEmpower | NwRules.MetaSilent;
-        c.Locals.Ints[ForkRaceFeats.MeditationUses] = 1;
-        CreatureRules.Rest(w, c);
+        c.Locals.Ints[ForkRaceFeats.MeditationUses] = c.Locals.Ints[ForkRaceFeats.MeditationLeft] = 1;
         ForkRaceFeats.SpendMeditation(w, c, NwRules.MetaStill);      // not one of them
         Assert.False(ForkRaceFeats.MeditationSpent(w, c, NwRules.MetaSilent));
         ForkRaceFeats.SpendMeditation(w, c, NwRules.MetaEmpower);

@@ -21,6 +21,8 @@ public static class CombatVision
     {
         if (target is not Creature t) return !Has(observer, CombatK.EffectBlindness);
         if (Has(observer, CombatK.EffectBlindness)) return false;
+        if (observer is Creature mind && ForkUnaware.Of(mind, t)) return false;   // 接口 287
+        if (observer is Creature walled && walled != t && ForkEncase.Has(walled, ForkEncase.Opaque)) return false;   // 接口 307
         // Nothing sees through the ground, either way.
         if (CreatureRules.IsBurrowing(t) || observer is Creature under && CreatureRules.IsBurrowing(under)) return false;
         // nondetection on the target: the observer's True Seeing or See Invisibility may not reach it
@@ -34,6 +36,8 @@ public static class CombatVision
         if (CreatureRules.BlindsightFeet(world, observer) is > 0 and var blind
             && System.Numerics.Vector3.Distance(observer.Position, t.Position) <= blind * (double)CreatureRules.FeetToMeters)
             seeInvisible = ultravision = true;
+        // 接口 262: a zone turned pitch dark hides what stands in it from one whose darkvision or blindsight doesn't reach.
+        if (darkness && !ultravision && OpenWinter.Game.Rules.ForkAreaLight.Hides(world, observer, t)) return false;
         // (Darkness on the observer itself doesn't stop it fighting, as on nwserver.)
         foreach (var e in t.Effects)
         {

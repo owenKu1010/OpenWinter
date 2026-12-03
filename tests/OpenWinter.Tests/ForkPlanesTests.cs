@@ -221,7 +221,7 @@ public class ForkPlanesTests
         Add(w, "town");
         var outlands = ForkPlanes.Ensure(w, "outlands")!;
         var gates = outlands.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
-        Assert.Equal(17, gates.Count);                                   // sixteen outer planes and the Material
+        Assert.Equal(18, gates.Count);                                   // sixteen outer planes, the Material and Sigil
         Assert.All(gates, g => Assert.True(g.Useable));
         Assert.Contains(gates, g => g.Locals.Strings[ForkPlanePortals.PortalLocal] == "baator");
         var merchant = Assert.Single(outlands.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.StoreLocal));
@@ -233,7 +233,102 @@ public class ForkPlanesTests
         var back = Assert.Single(limbo.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal));
         Assert.Equal("outlands", back.Locals.Strings[ForkPlanePortals.PortalLocal]);
         var fire = ForkPlanes.Ensure(w, "fire")!;
-        Assert.Single(fire.Objects.OfType<Store>());
+        Assert.Equal("zh_g8_m_fire", Assert.Single(fire.Objects.OfType<Store>()).Locals.Strings[ForkPlanePortals.StockLocal]);
+
+        // Sigil: only its gate leads there, and it is the Outlands with normal magic, no natives and a ring of keyed doors
+        var sigilGate = Assert.Single(gates, g => g.Locals.Strings.ContainsKey(ForkPlanePortals.AreaLocal));
+        var c = Put(w, outlands, new Creature { Race = 6 });
+        Assert.DoesNotContain(ForkPlanes.Entries(w, "outlands"), e => e.Area?.SourceResRef == "owp_sigil");
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, sigilGate, c);
+        var sigil = c.Area!;
+        Assert.Equal("owp_sigil", sigil.SourceResRef);
+        Assert.Equal("outlands", ForkPlanes.Of(w, sigil));
+        Assert.Equal(0, ForkPlaneHazards.SpireMiles(sigil));
+        Assert.Empty(w.System<ForkPlaneSystem>().Encounters.TablesOf(sigil));
+        Assert.DoesNotContain(ForkPlanes.Entries(w, "outlands"), e => e.Area == sigil);       // plane shift never lands in Sigil
+        var doors = sigil.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
+        Assert.Equal(28, doors.Count);                                                       // 20 keyed, outlands, material, inn, five wards
+        Assert.Equal(20, doors.Count(d => d.Locals.Strings.ContainsKey(ForkPlanePortals.KeyLocal)));
+        Assert.Equal(2, sigil.Objects.OfType<Store>().Count());
+        var toOutlands = Assert.Single(doors, d => d.Locals.Strings.GetValueOrDefault(ForkPlanePortals.AreaLocal) == "owp_outlands");
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, toOutlands, c);
+        Assert.Same(outlands, c.Area);
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, sigilGate, c);
+        Assert.Same(sigil, c.Area);                                                          // the same Sigil, not a second one
+
+        // its inn (thv01, an interior): in through its door, out onto Sigil's street
+        var toInn = Assert.Single(doors, d => d.Locals.Strings.GetValueOrDefault(ForkPlanePortals.AreaLocal) == "owp_sigilinn");
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, toInn, c);
+        var inn = c.Area!;
+        Assert.Equal("owp_sigilinn", inn.SourceResRef);
+        Assert.Equal("outlands", ForkPlanes.Of(w, inn));
+        Assert.Empty(w.System<ForkPlaneSystem>().Encounters.TablesOf(inn));
+        Assert.Equal("OW_PLANE_SHOP_SIGIL_INN", Assert.Single(inn.Objects.OfType<Store>()).Tag);
+        var outOfInn = Assert.Single(inn.Objects.OfType<Placeable>(), p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal));
+        OpenWinter.Game.WorldObjects.DoorService.Use(w, outOfInn, c);
+        Assert.Same(sigil, c.Area);
+
+        // the other five wards through the market's arches, their faction halls, and back
+        Assert.True(ForkSigil.InSigil(sigil));
+        var arches = doors.Where(d => d.Tag == "OW_SIGIL_WARD_GATE").ToList();
+        Assert.Equal(5, arches.Count);
+        int halls = 0;
+        foreach (var arch in arches)
+        {
+            OpenWinter.Game.WorldObjects.DoorService.Use(w, arch, c);
+            var ward = c.Area!;
+            Assert.StartsWith("owp_sig_", ward.SourceResRef);
+            Assert.True(ForkSigil.InSigil(ward));
+            Assert.Equal("outlands", ForkPlanes.Of(w, ward));
+            Assert.Contains(ward.Objects.OfType<Placeable>(), p => p.Tag == "OW_SIGIL_PLAQUE");
+            var wardDoors = ward.Objects.OfType<Placeable>().Where(p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)).ToList();
+            foreach (var hallDoor in wardDoors.Where(d => d.Tag == "OW_SIGIL_HQ_GATE"))
+            {
+                OpenWinter.Game.WorldObjects.DoorService.Use(w, hallDoor, c);
+                var hall = c.Area!;
+                Assert.StartsWith("owp_sigf_", hall.SourceResRef);
+                Assert.True(ForkSigil.InSigil(hall));
+                Assert.Contains(hall.Objects.OfType<Placeable>(), p => p.Tag == "OW_SIGIL_PLAQUE");
+                OpenWinter.Game.WorldObjects.DoorService.Use(w, Assert.Single(hall.Objects.OfType<Placeable>(),
+                    p => p.Locals.Strings.ContainsKey(ForkPlanePortals.PortalLocal)), c);
+                Assert.Same(ward, c.Area);
+                halls++;
+            }
+            OpenWinter.Game.WorldObjects.DoorService.Use(w, Assert.Single(wardDoors, d => d.Tag == "OW_SIGIL_WARD_GATE"), c);
+            Assert.Same(sigil, c.Area);
+        }
+        Assert.Equal(12, halls);
+
+        // sealed but for its portals; who hurts a dabus is mazed, alone, and a wish (here: the script's mark) frees him
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, c, "baator"));
+        Assert.Same(sigil, c.Area);
+        var dabus = Put(w, sigil, new Creature { Race = 20 });
+        dabus.Locals.Ints[ForkSigil.DabusLocal] = 1;
+        dabus.LastDamager = c.Id;
+        ForkSigil.Step(w);
+        var maze = c.Area!;
+        Assert.True(ForkSigil.IsMaze(maze));
+        Assert.Equal("owp_sig_maze", maze.SourceResRef);
+        Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, c, "baator"));
+        Assert.Same(maze, ForkSigil.Maze(w, c));                                            // no second maze
+        c.Locals.Ints[ForkSigil.FreeLocal] = 1;
+        ForkSigil.Step(w);
+        Assert.Same(sigil, c.Area);
+    }
+
+    [DataFact]
+    public void AStoreGetsItsPlanarWaresOnce()
+    {
+        var w = Make();
+        var a = Add(w, "town");
+        var s = new Store();
+        s.Locals.Strings[ForkPlanePortals.StockLocal] = "nw_wswls001; nw_waxbt001";
+        w.Register(s);
+        w.AddToArea(s, a, new Vector3(2, 2, 0), 0);
+        ForkPlanePortals.Stock(w, s);
+        ForkPlanePortals.Stock(w, s);
+        Assert.Equal(["nw_wswls001", "nw_waxbt001"], s.Inventory.Select(i => i.ResRef));
+        Assert.All(s.Inventory, i => Assert.True(i.Infinite));
     }
 
     [DataFact]

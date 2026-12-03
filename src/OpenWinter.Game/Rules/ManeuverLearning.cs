@@ -78,6 +78,10 @@ public static class ManeuverLearning
         int ci = c.Classes.FindIndex(x => x.Class == cls);
         if (ci < 0 || !PrcManeuvers.Exists(w, cls)) return;
         var (knownMax, _, stanceMax) = PrcManeuvers.Budget(w, cls, c.Classes[ci].Level);
+        // Maneuvers the prestige classes added are not over the count.
+        var bonus = Progression.MartialPrestige.Bonus(c, cls);
+        knownMax += bonus.Maneuvers;
+        stanceMax += bonus.Stances;
         var catalog = PrcManeuvers.Catalog(w, cls);
         var cc = c.Classes[ci];
         var maneuvers = new List<(int Lvl, int Spell)>();
@@ -130,10 +134,10 @@ public static class ManeuverLearning
     /// <paramref name="knownSpells"/> = 角色这个职业已经会的招式法术（含本级已选的）。
     /// </summary>
     public static Dictionary<int, List<int>> ChoicesByLevel(World w, int cls, int initiatorLevelAfter, bool stance,
-        IReadOnlyCollection<int> knownSpells)
+        IReadOnlyCollection<int> knownSpells, int disciplines = 0)
     {
         var byLevel = new Dictionary<int, List<int>>();
-        int disciplines = PrcManeuvers.AllowedDisciplines(cls);
+        if (disciplines == 0) disciplines = PrcManeuvers.AllowedDisciplines(cls);
         int maxLevel = MaxManeuverLevel(initiatorLevelAfter);
         var counts = new Dictionary<int, int>();
         foreach (var m in PrcManeuvers.Catalog(w, cls))
@@ -154,12 +158,13 @@ public static class ManeuverLearning
 
     /// <summary>这个招式法术的合法性（null = 可以）。<paramref name="knownSpells"/> 同上。</summary>
     public static string? WhySpell(World w, int cls, int initiatorLevelAfter, int spell, bool stance,
-        IReadOnlyCollection<int> knownSpells)
+        IReadOnlyCollection<int> knownSpells, int disciplines = 0)
     {
+        if (disciplines == 0) disciplines = PrcManeuvers.AllowedDisciplines(cls);
         if (Entry(w, cls, spell) is not { } m) return "That is not a maneuver of your class.";
         if ((m.Type == PrcManeuvers.TypeStance) != stance) return stance ? "That is not a stance." : "A stance cannot be learned as an ordinary maneuver.";
         if (m.Level > MaxManeuverLevel(initiatorLevelAfter)) return $"Your initiator level is too low to learn level {m.Level} maneuvers.";
-        if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) return "Your class cannot learn this discipline.";
+        if ((m.Discipline & disciplines) == 0) return "Your class cannot learn this discipline.";
         if (knownSpells.Contains(spell)) return "You already know this maneuver.";
         int count = PrcManeuvers.Catalog(w, cls).Count(x => x.Discipline == m.Discipline && knownSpells.Contains(x.Spell));
         if (count < m.Prereq) return $"Prerequisite not met: you must first know {m.Prereq} maneuvers of the same discipline.";

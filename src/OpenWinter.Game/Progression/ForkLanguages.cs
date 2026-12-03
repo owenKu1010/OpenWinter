@@ -134,7 +134,8 @@ public static class ForkLanguages
     {
         if (!c.IsPC || !Tabletop(w)) return;
         if (entering) GrantRaceAuto(w, c);
-        if (entering && c.Locals.Ints.GetValueOrDefault(InitLocal) != 0 && c.Locals.Ints.GetValueOrDefault(FreeLocal) <= 0) return;
+        if (entering && c.Locals.Ints.GetValueOrDefault(InitLocal) != 0 && c.Locals.Ints.GetValueOrDefault(FreeLocal) <= 0
+            && ForkClassCounts.LanguagesOwed(w, c) <= 0) return;   // a class's bonus language still to choose (request 251)
         w.Scripts?.Run(PickScript, c.Id);
     }
 
@@ -182,6 +183,8 @@ public static class ForkLanguages
         if (!Tabletop(w)) return AllLanguages;
         int own = c.Locals.Ints.GetValueOrDefault(Local);
         if (c.IsPC) return own;
+        // A psicrystal speaks its master's (接口 268), so its telepathic speech has a language to go with.
+        if (Rules.ForkPsicrystal.MasterOf(w, c) is { } master && Rules.ForkPsicrystal.MasterOf(w, master) == null) return own | Known(w, master);
         if (c.Locals.Strings.GetValueOrDefault(NpcLocal) is { Length: > 0 } said) return own | Mask(said);
         if (c.Locals.Ints.GetValueOrDefault(NpcLocal) is not 0 and var bits) return own | bits;
         var t = w.Resources.TwoDA(CreatureTable);

@@ -76,6 +76,8 @@ public sealed class AttackAction : GameAction
             if (_charge.Step(world, c, dt) == ActionStatus.InProgress) return ActionStatus.InProgress;
             _charge = null;
         }
+        // 接口 287: one the attacker can't perceive at all is no target.
+        if (t is Creature erased && Rules.ForkUnaware.Of(c, erased)) { combat.Stop(c, leaveCombat: false); return ActionStatus.Failed; }
         // A target behind a Sanctuary its attacker failed to save against ends the attack: as the sanctuary lands for an
         // attacker that has perceived already (nwserver ai_caster: the fighter stops at once, never swings, and idles
         // until the sanctuary ends), at its first perception update for one that hasn't (cond_misc: attackers ordered

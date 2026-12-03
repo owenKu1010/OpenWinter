@@ -163,6 +163,17 @@ public partial class ExaminePanel : UiTheme.Window
             foreach (var p in props.EnumerateArray())
                 _content.AddChild(Ui.Text(NwnText.Strip(p.GetString() ?? ""), Ui.TextStyle.Body, Palette.Magic));
 
+        // ---- the player's own associate: its stats (abilities, combat, saves, skills, feats)
+        foreach (var (statHead, text) in ExamineStats.Lines(d))
+        {
+            _content.AddChild(Ui.Section(statHead));
+            var l = Ui.Text(text, Ui.TextStyle.Body);
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            l.CustomMinimumSize = new Vector2(470, 0);
+            l.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+            _content.AddChild(l);
+        }
+
         // ---- description
         string description = d.GetProperty("description").GetString() ?? "";
         if (description.Trim().Length > 0)

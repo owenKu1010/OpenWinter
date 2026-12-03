@@ -37,7 +37,7 @@ public static class KensaiRules
     public const string MercyOffLocal = "ZH_KS_MERCY_OFF", WithstandLocal = "ZH_KS_WITHSTAND";
     public const string MisalignedTag = "ZH_KS_MISALIGNED";
     const string Fists = "fists", Natural = "nat:";
-    /// <summary>The Kensai's table before the shared one; still read while fork_weaponability.2da has no Kensai column.</summary>
+    /// <summary>The Kensai's table before the shared one; still read while fork_weapability.2da has no Kensai column.</summary>
     public const string Table = "fork_kensai";
     /// <summary>The local (on the weapon, or the creature for fists) that keeps the chosen abilities as a mask of bits.</summary>
     public const string MaskLocal = "ZH_KS_ABIL";
@@ -45,7 +45,7 @@ public static class KensaiRules
     const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40, BaneBonus = 2, PhysicalRow = 4, TwoD6 = 10;
     public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5, FlagThundering = 6, FlagVicious = 7,
         FlagMerciful = 8, FlagDistance = 9, FlagSeeking = 10, FlagBane = 11, FlagDefending = 12, FlagBrilliant = 13, FlagMightyCleaving = 14,
-        FlagKiFocus = 15, FlagSpellStoring = 16;
+        FlagKiFocus = 15, FlagSpellStoring = 16, FlagGhostTouch = 17, FlagThrowing = 18, FlagReturning = 19;
     /// <summary>
     /// The player's choices for the newer abilities: how much enhancement defending moves to AC; 1 to catch the next spell cast at the
     /// Kensai in a spell storing weapon; 1 to hold the stored spell instead of letting it go on the next hit.
@@ -103,7 +103,7 @@ public static class KensaiRules
     /// <summary>Fists or a kind of natural weapon is the signature weapon (its powers sit on the creature).</summary>
     static bool BodyChosen(World w, Creature c) => (Chosen(c) == Fists || Chosen(c).StartsWith(Natural, StringComparison.Ordinal)) && Has(w, c, FeatSignature);
 
-    static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
+    internal static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
         || i.Template.GetString("TemplateResRef").StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>An unarmed strike, also as PRC8 makes one (a creature weapon it puts on the character).</summary>
@@ -118,7 +118,7 @@ public static class KensaiRules
     public static IEnumerable<ItemProperty> FistProperties(AttackContext a) =>
         BodyStrikes(a) ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), FistInt(a.Attacker, BaneLocal), FistInt(a.Attacker, EnhLocal)) : [];
 
-    /// <summary>The Kensai's column of fork_weaponability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
+    /// <summary>The Kensai's column of fork_weapability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
     public const string Column = "Kensai";
 
     static WeaponAbilities.Set Abilities(World w) => WeaponAbilities.Of(w, Column, Table);
@@ -383,7 +383,7 @@ public static class KensaiRules
     /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
     static bool Flagged(AttackContext a, int flag) => HasFlag(a.World, Mask(a), flag);
 
-    /// <summary>The OnHit scripts (fork_weaponability.2da) of the abilities on what this attack strikes with.</summary>
+    /// <summary>The OnHit scripts (fork_weapability.2da) of the abilities on what this attack strikes with.</summary>
     public static IEnumerable<string> HitScripts(AttackContext a) => Mask(a) is not 0 and var mask ? Abilities(a.World).HitScripts(mask) : Array.Empty<string>();
 
     static bool HasFlag(World w, int mask, int flag)
@@ -403,6 +403,8 @@ public static class KensaiRules
 
     public static bool Vorpal(AttackOutcome o) => o.Roll == 20 && o.Critical && !o.CriticalImmune && Flagged(o.Context, FlagVorpal);
 
+    public static bool IsVorpal(AttackContext a) => Flagged(a, FlagVorpal);
+
     public static bool Wounds(AttackContext a) => Flagged(a, FlagWounding);
 
     /// <summary>Seeking (DMG 225): a ranged attack's miss chances don't apply.</summary>
@@ -410,6 +412,15 @@ public static class KensaiRules
 
     /// <summary>Distance (DMG 224): the range increment is doubled.</summary>
     public static bool Distant(AttackContext a) => a.Ranged && Flagged(a, FlagDistance);
+
+    /// <summary>Ghost touch (DMG 224), tabletop only: the blow strikes an incorporeal creature as usual (<see cref="ForkIncorporeal"/>).</summary>
+    public static bool GhostTouches(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagGhostTouch);
+
+    /// <summary>Throwing (DMG 226), tabletop only: the signature weapon is thrown without the -4 (<see cref="CombatSystem.ThrowMelee"/>).</summary>
+    public static bool Throws(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagThrowing);
+
+    /// <summary>Returning (DMG 225), tabletop only: the thrown signature weapon comes back to its owner's hand.</summary>
+    public static bool ComesBack(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagReturning);
 
     /// <summary>Merciful (DMG 225): the blow's damage is nonlethal, unless the Kensai has suppressed it.</summary>
     public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && Int(a.Attacker, MercyOffLocal) == 0;
@@ -593,10 +604,25 @@ public static class KensaiRules
     {
         if (skill == SkillIds.Concentration) return WarlordBonus(w, c);
         if (!CreatureRules.HasFeat(w, c, FeatProjection, ignoreUses: true)
-            || w.Resources.TwoDA("skills").Get(skill, "Label") is not ("Bluff" or "Persuade" or "GatherInformation" or "Intimidate")) return 0;
+            || !Projects(w, skill)) return 0;
         int level = Level(w, c, FeatProjection);
         return level >= 8 ? level : level / 2;
     }
+
+    /// <summary>What <see cref="DoubtPenalty"/> takes off.</summary>
+    public const int Doubted = 10;
+
+    /// <summary>
+    /// Request 278 (PnP): a creature that saw through a Ki Projection speaker's bluff (<see cref="ForkLies.Doubts"/>) has +10
+    /// against its Bluff, Diplomacy, Gather Information and Intimidate until trust is won back. Returned as what the speaker's
+    /// check loses (0 or -10), for a check or a contest against <paramref name="listener"/>.
+    /// </summary>
+    public static int DoubtPenalty(World w, Creature speaker, GameObject? listener, int skill) =>
+        listener is Creature other && other != speaker && ForkRaceGaps.Tabletop(w) && ForkLies.Doubts(speaker, other)
+        && CreatureRules.HasFeat(w, speaker, FeatProjection, ignoreUses: true) && Projects(w, skill) ? -Doubted : 0;
+
+    static bool Projects(World w, int skill) =>
+        w.Resources.TwoDA("skills").Get(skill, "Label") is "Bluff" or "Persuade" or "GatherInformation" or "Intimidate";
 
     /// <summary>
     /// Ki Warlord: where there is fighting, allies within 30 feet of one have a +1 morale bonus on attack rolls, Will saves and

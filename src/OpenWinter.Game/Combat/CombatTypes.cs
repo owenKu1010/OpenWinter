@@ -77,6 +77,8 @@ public sealed class AttackContext
     /// <summary>Thrown weapon (darts, shuriken, throwing axes): ranged, consumes itself, adds Strength to damage.</summary>
     public bool Thrown;
     public bool CreatureWeapon;
+    /// <summary>A living arrow (request 243): this shot ignores cover and concealment, walls included (set by Resolve).</summary>
+    public bool LivingArrow;
     public AttackKind Kind = AttackKind.Normal;
     /// <summary>Iterative penalty (positive) for this attack in the round.</summary>
     public int Penalty;
@@ -116,6 +118,8 @@ public sealed class AttackContext
     public bool NoPrecision, NoCritical;
     /// <summary>A thrown attack that uses up nothing (a melee weapon thrown, request 165).</summary>
     public bool NoAmmo;
+    /// <summary>What each hand has hit this round, for a round attack that can lead to a rend (<see cref="ForkTwoWeapon"/>).</summary>
+    public HandHits? Hands;
 
     // ---- situation (rules fill these in Prepare)
     /// <summary>The target can't use its Dexterity bonus (flat-footed, helpless, can't see the attacker).</summary>
@@ -152,6 +156,8 @@ public sealed class DamageRoll
     public bool DeathAttack;
     /// <summary>The sneak attack gave up a die for a bleeding wound (Invisible Blade); the wound starts when the blow lands.</summary>
     public bool Bleed;
+    /// <summary>The sneak attack gave up dice for a Spellthief's steal (ForkSpellthief.Mode*); it happens when the blow lands.</summary>
+    public int Steal;
     public int Total => ByType.Values.Sum();
     public void Add(int type, int amount)
     {

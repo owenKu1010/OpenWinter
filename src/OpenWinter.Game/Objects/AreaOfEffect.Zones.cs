@@ -1,0 +1,11 @@
+namespace OpenWinter.Game.Objects;
+
+public sealed partial class AreaOfEffect
+{
+    /// <summary>接口 260: a zone of truth: the save DC those who come in roll against (0 none), which save, and its save type.</summary>
+    public int TruthDC, TruthSave = 3, TruthSaveType;
+    /// <summary>接口 260: who failed the save and can't lie while inside, and who made it.</summary>
+    public readonly HashSet<uint> TruthHeld = new(), TruthFree = new();
+    /// <summary>接口 262: how bright it is inside, in percent of the usual light (0 pitch dark, 100 unchanged, 200 twice as bright); -1 not set.</summary>
+    public int LightPercent = -1;
+}

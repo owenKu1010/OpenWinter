@@ -109,6 +109,7 @@ public partial class Main
         _menu = menu;
         menu.Start = choice =>
         {
+            if (choice.TryGetValue("editor", out var edited)) { menu.QueueFree(); _menu = null; ShowEditor(edited); return; } // Editor/Main.Editor.cs
             foreach (var (k, v) in choice) _args[k] = v;
             var server = choice.GetValueOrDefault("connect") ?? choice.GetValueOrDefault("connect-nwn");
             string title = server ?? ModuleTitle(choice.GetValueOrDefault("module", ""));
@@ -191,6 +192,7 @@ public partial class Main
         _frontLayer.MoveChild(select, 0);
         select.ExitToMenu = ExitToMainMenu;
         select.OpenOptions = () => _options.Open();
+        select.OpenPnpRules = () => _options.OpenPnpRules();
         // A game loaded from the menu: the server answers the login with the saved world (no selection screen).
         if (_args.ContainsKey("load")) select.Suppressed = true;
     }
@@ -229,6 +231,7 @@ public partial class Main
         await Wait(2.2);
         await Shot(dir, "40_menu");
         if (_args.ContainsKey("menu-only")) { GetTree().Quit(); return; }
+        if (_args.ContainsKey("menu-editor")) { await CaptureMenuEditor(dir, menu); return; } // Editor/Main.Editor.cs
         if (_args.TryGetValue("convert-folder", out var convertFolder))
         {
             // The module converter on a folder of copies: as found, both options ticked, forced, converted.
@@ -249,6 +252,36 @@ public partial class Main
                 convert.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Convert").EmitSignal(BaseButton.SignalName.Pressed);
                 await Wait(1.0);
                 await Shot(dir, "58_converted");
+            }
+            GetTree().Quit();
+            return;
+        }
+        if (_args.TryGetValue("pack-module", out var packModule))
+        {
+            // New Game with the expansion pack box ticked: the list, the pack edition made, the game it starts.
+            menu.Open("new");
+            await Wait(3.0);
+            if (menu.Screen is UI.FrontEnd.ModuleBrowser browser)
+            {
+                browser.Select(new() { Path = packModule, Group = "Official campaign" });
+                browser.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().First(b => b.Text == "Use the class and race expansion pack").ButtonPressed = true;
+                await Wait(1.0);
+                await Shot(dir, "41p_pack_ticked");
+                var play = browser.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Play");
+                play.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(0.4);
+                await Shot(dir, "41q_pack_preparing");
+                for (int i = 0; i < 1200 && IsInstanceValid(play) && play.Disabled; i++) await Wait(0.1);
+                await Wait(0.5);
+                if (IsInstanceValid(play) && _session == null)
+                {
+                    // The copies came with warnings (or a problem): shown, then Play once more.
+                    await Shot(dir, "41r_pack_notice");
+                    play.EmitSignal(BaseButton.SignalName.Pressed);
+                }
+                for (int i = 0; i < 1800 && (_session == null || _loading.Showing); i++) await Wait(0.1);
+                await Wait(1.5);
+                await Shot(dir, "41s_pack_started");
             }
             GetTree().Quit();
             return;

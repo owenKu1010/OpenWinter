@@ -18,5 +18,17 @@ public sealed partial class SpellCastInfo
     /// <summary>For an area of effect: what its spell's save DC gained when it was cast (SpellSystem.ShowArea).</summary>
     public int AreaDc;
 
-    public SpellCastInfo Copy() => (SpellCastInfo)MemberwiseClone();
+    /// <summary>The level of the slot the spell was cast from (its metamagic included); -1 when it used none.</summary>
+    public int SlotLevel = -1;
+    /// <summary>A Spellthief's stolen spell: the class it was taken from (the cast itself belongs to no class), else -1.</summary>
+    public int StolenClass = -1;
+    /// <summary>Creatures that absorbed this cast (a Spellthief's Absorb Spell): nothing of it affects them.</summary>
+    public HashSet<uint>? AbsorbedBy;
+
+    public SpellCastInfo Copy()
+    {
+        var copy = (SpellCastInfo)MemberwiseClone();
+        copy.AbsorbedBy = null;   // each twin or arc is saved against by itself
+        return copy;
+    }
 }

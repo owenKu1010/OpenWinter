@@ -48,6 +48,7 @@ public static class LevelApplier
         CreatureRules.LevelHistory(w, c);
         var opts = w.System<ProgressionSystem>();
         int cls = ch.Class;
+        Rules.ForkSystems.Remember(w, c, cls);
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
@@ -128,7 +129,7 @@ public static class LevelApplier
         }
         if (plan.PickCompanion)
         {
-            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultAssociate(w, c, ch, cls, false);
+            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
             if (ch.CompanionName.Length > 0) c.CompanionName = ch.CompanionName;
             t.SetInt("CompanionType", c.CompanionType);
             t.SetString("CompanionName", c.CompanionName);
@@ -140,6 +141,7 @@ public static class LevelApplier
         SetWord(t, "SkillPoints", Math.Max(0, plan.SkillPointsLeft));
 
         // Level history, laid out as the original writes it.
+        GffStruct? entry = null;
         var history = t.GetList("LvlStatList");
         if (!t.Has("LvlStatList")) t.SetList("LvlStatList", history);
         if (history.Count == level - 1)
@@ -157,6 +159,8 @@ public static class LevelApplier
             // 学进别的职业（进阶职业推高本职）：降级时要从那个职业拿掉
             if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.LearnInto >= 0) is { } learnPick && learnt.Count > 0)
                 e.SetInt("OwLearnInto", learnPick.LearnInto);
+            if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.Expanded > 0) is { } wider && learnt.Count > 0)
+                e.SetInt(Rules.ForkPsionics.ExpandedField, wider.Expanded);
             // 换法术：原版的 KnownRemoveList 记忘掉的；换进来的单独记，不进 KnownList（合法性检查重放时不当新学的）
             if (swapLevel >= 0)
             {
@@ -171,11 +175,16 @@ public static class LevelApplier
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
             GreatAbilities.Mark(e);
             history.Add(e);
+            entry = e;
             foreach (var k in c.Classes) k.CastAdvance = null;
         }
 
+        int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
+        ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
+        ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
+        Rules.ForkCompanionTables.LevelGained(w, c);
         w.MarkChanged(c);
         return hd;
     }
@@ -189,6 +198,16 @@ public static class LevelApplier
             && FamiliarTables.Valid(w, pnp, a))
             return a;
         return FamiliarTables.Default(w, pnp);
+    }
+
+    /// <summary>The package's companion when this master may have it, else the first anyone may.</summary>
+    static int DefaultCompanion(World w, Creature c, LevelChoice ch, int cls)
+    {
+        var packages = w.Resources.TwoDA("packages");
+        int pkg = ch.Package >= 0 ? ch.Package : c.StartingPackage != 255 ? c.StartingPackage : -1;
+        return PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0
+            && Rules.ForkCompanionTables.Allowed(w, a, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion))
+            ? a : Rules.ForkCompanionTables.Default(w);
     }
 
     static void SetShort(GffStruct s, string label, int v)

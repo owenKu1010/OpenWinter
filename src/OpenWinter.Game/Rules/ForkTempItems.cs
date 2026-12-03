@@ -12,6 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// destroyed, wherever it is. Stores won't buy it. With offBody (seconds) above 0 it also goes once it has been off its
 /// holder's body that long (Summon Armor: taken off for 2 rounds); the script equips it (ActionEquipItem).
 /// The effect's fourth string: <see cref="Mark"/>offBody.
+/// Stacks (接口 276, goodberries): such an item merges only with one that goes at the same time, and what is split or
+/// copied off it goes then too.
 /// </summary>
 public static class ForkTempItems
 {
@@ -20,15 +22,43 @@ public static class ForkTempItems
     public static Item? Create(World w, GameObject target, string resref, float duration, int stack = 1, float offBody = 0f)
     {
         if (duration <= 0f) return null;
-        var item = w.System<InventorySystem>().CreateOn(resref, target, Math.Max(1, stack), "");
+        // The time is on the item before it goes in, so that it joins no stack that stays longer.
+        var item = w.System<InventorySystem>().CreateOn(resref, target, Math.Max(1, stack), "", made => Put(w, made, duration, offBody));
         if (item == null || item.IsDestroyed) return null;
+        if (offBody > 0f) WatchOffBody(w, item.Id, offBody);
+        return item;
+    }
+
+    static void Put(World w, Item item, float duration, float offBody)
+    {
         var k = EffectConstants.Of(w);
         var e = new Effect { Type = k.Icon, SubType = k.Magical };
         e.Ints[0] = 0;   // no icon
         e.Strings[3] = Mark + Math.Max(0f, offBody).ToString(CultureInfo.InvariantCulture);
         w.System<EffectSystem>().Apply(e, k.Temporary, item, duration);
-        if (offBody > 0f) WatchOffBody(w, item.Id, offBody);
-        return item;
+    }
+
+    static IEnumerable<(double Ends, float OffBody)> Lives(Item item) =>
+        item.Effects.Select(e => (e.ExpiresAt, Off: OffBody(e))).Where(l => l.Off != null).Select(l => (l.ExpiresAt, l.Off!.Value)).OrderBy(l => l.ExpiresAt);
+
+    /// <summary>InventorySystem.CanStack: both stay for good, or both go at the same time.</summary>
+    public static bool SameLife(Item a, Item b)
+    {
+        if (a.Effects.Count == 0 && b.Effects.Count == 0) return true;
+        var x = Lives(a).ToList();
+        var y = Lives(b).ToList();
+        return x.Count == y.Count && x.Zip(y).All(p => Math.Abs(p.First.Ends - p.Second.Ends) < 0.05 && p.First.OffBody == p.Second.OffBody);
+    }
+
+    /// <summary>InventorySystem.Copy: the copy goes when the item it was made from does.</summary>
+    public static void Carry(World w, Item from, Item to)
+    {
+        if (from.Effects.Count == 0) return;
+        foreach (var (ends, offBody) in Lives(from).ToList())
+        {
+            float left = (float)(ends - w.RuleTime);
+            if (left > 0f) Put(w, to, left, offBody);
+        }
     }
 
     static float? OffBody(Effect e) =>
