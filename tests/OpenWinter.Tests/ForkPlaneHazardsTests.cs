@@ -105,6 +105,10 @@ public class ForkPlaneHazardsTests
         hazards.Blow(tiny);
         Assert.False(ForkProne.Prone(big));
         Assert.True(ForkProne.Prone(tiny));
+        var gas = Put(w, pan);                                                   // 接口 323: a gaseous Medium creature
+        gas.Locals.Ints[ForkWindBlown.BlownLocal] = 1;
+        hazards.Blow(gas);
+        Assert.True(ForkProne.Prone(gas));
     }
 
     [DataFact]

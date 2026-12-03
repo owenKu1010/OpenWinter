@@ -2300,6 +2300,40 @@ vector OW_AreaWind(object oArea)
     return VectorNormalize(vDirection) * fMagnitude;
 }
 
+// 接口 323 (DMG Table 3-24 Wind Effects): what a wind of nForce does to oCreature, by the size the wind takes it as
+// (its int local OW_WIND_SIZE: that many sizes smaller; OW_WIND_BLOWN not 0: blown away by any wind strong or worse).
+// Returns OW_WIND_NONE, OW_WIND_CHECKED, OW_WIND_KNOCKED_DOWN or OW_WIND_BLOWN_AWAY. OW_WindSaveDC gives the Fortitude DC.
+const int OW_WIND_LIGHT = 0;
+const int OW_WIND_MODERATE = 1;
+const int OW_WIND_STRONG = 2;
+const int OW_WIND_SEVERE = 3;
+const int OW_WIND_WINDSTORM = 4;
+const int OW_WIND_HURRICANE = 5;
+const int OW_WIND_TORNADO = 6;
+const int OW_WIND_NONE = 0;
+const int OW_WIND_CHECKED = 1;
+const int OW_WIND_KNOCKED_DOWN = 2;
+const int OW_WIND_BLOWN_AWAY = 3;
+
+int OW_WindEffect(object oCreature, int nForce)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nForce);
+    NWNXCall("NWNX_OpenWinter", "WindEffect");
+    NWNXPopInt();                           // the Fortitude DC
+    return NWNXPopInt();
+}
+
+int OW_WindSaveDC(int nForce)
+{
+    if (nForce < OW_WIND_STRONG) return 0;
+    if (nForce == OW_WIND_STRONG) return 10;
+    if (nForce == OW_WIND_SEVERE) return 15;
+    if (nForce == OW_WIND_WINDSTORM) return 18;
+    if (nForce == OW_WIND_HURRICANE) return 20;
+    return 30;
+}
+
 // 接口 302 (XPH Body Equilibrium): e's holder walks on deep water: at its walking speed and in its walking motion, no
 // Swim check, drawn on the surface; saved with the effect. One that can't swim and loses it over deep water is put on
 // the nearest ground. bOn FALSE unmarks. For a lasting one set the creature's int local OW_WATERWALK instead. On an
