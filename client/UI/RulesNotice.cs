@@ -73,7 +73,7 @@ public partial class RulesNotice : Control
         Heading(_text, "Classic (as the game plays)");
         foreach (var text in Classic) Line(_text, text, Palette.TextSecondary, "•  ");
         _text.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
-        Line(_text, "Each part of the PnP rules can be left out by itself: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules.", Palette.Text);
+        Line(_text, "Each part of the PnP rules can be left out by itself: \"Sub-rules\" beside \"Rules\", or PnP sub-rules on the Gameplay page of the options.", Palette.Text);
         Line(_text, "Psionics are still in development: for now they are the same under both rules.", Palette.TextMuted);
         Line(_text, "See the player's manual for the full list. Don't switch for a character already in play.", Palette.Text);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
