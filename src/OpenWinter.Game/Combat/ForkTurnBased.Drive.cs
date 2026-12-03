@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Players;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Combat;
@@ -8,8 +9,8 @@ namespace OpenWinter.Game.Combat;
 /// (<see cref="CombatSystem.CombatEntered"/>, <see cref="Gather"/>), everyone in it but the one whose turn it is stands
 /// still (<see cref="ActGates"/>), and that one's round of attacks begins and ends with its turn
 /// (<see cref="CombatSystem.RoundDriver"/>). A turn lasts as long as six seconds of acting: time spent with nothing
-/// queued does not count, so a player may think. A player ends the turn with <see cref="EndTurn"/>; a creature without
-/// a player ends it when it has nothing left to do. When no two enemies are left the world goes back to real time.
+/// queued does not count, so a player may think. A player ends the turn with <see cref="EndTurn"/>; a creature no
+/// player gives orders to (<see cref="Awaited"/>) ends it when it has nothing left to do. When no two enemies are left the world goes back to real time.
 /// </summary>
 public sealed partial class ForkTurnBased
 {
@@ -92,6 +93,7 @@ public sealed partial class ForkTurnBased
     void Drive(float dt)
     {
         var combat = Hooked();
+        OfferEndTurn();
         if (_order == null)
         {
             if (_startA == 0) return;
@@ -108,8 +110,9 @@ public sealed partial class ForkTurnBased
         Walked(c);
         // Something queued, or an attack order the turn still has attacks for.
         bool busy = c.Actions.Count > 0 || !_swingsDone && combat.TargetOf(c) != GameObject.InvalidId;
-        if (busy) { _acted += dt; _idle = 0; } else if (!c.IsPC) _idle += dt;     // a player may think as long as it likes
-        if (_acted >= ForkTurnOrder.RoundSeconds || !c.IsPC && !busy && _idle >= IdleSeconds) Next(combat);
+        bool waits = Awaited(c);
+        if (busy) { _acted += dt; _idle = 0; } else if (!waits) _idle += dt;      // a player may think as long as it likes
+        if (_acted >= ForkTurnOrder.RoundSeconds || !waits && !busy && _idle >= IdleSeconds) Next(combat);
     }
 
     /// <summary>The one whose turn it is ends it (the player's button). False when it is not that creature's turn.</summary>
@@ -132,9 +135,12 @@ public sealed partial class ForkTurnBased
         _full = _swingsDone = false;
         if (_order == null) return;                      // a script of the round's end may have ended it
         if (Advance() is not { } c) { if (_order != null) Finish(combat); return; }
+        // Under party control its player goes over to it first (what its AI had queued is dropped).
+        _world.System<ForkPartyControl>().TurnStart(c);
         combat.BeginRound(c);
+        TellTurn();
         // A creature without a player that has nothing queued decides now, as it would at the end of a round.
-        if (!c.IsPC && c.Actions.Count == 0) _world.RunEvent(c, "ScriptEndRound", new EventContext());
+        if (!Awaited(c) && c.Actions.Count == 0) _world.RunEvent(c, "ScriptEndRound", new EventContext());
     }
 
     void Finish(CombatSystem combat)

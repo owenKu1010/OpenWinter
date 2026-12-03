@@ -750,6 +750,9 @@ public static class AbilityRequests
             // What that character does meanwhile (the same ring sets it).
             standInStay = pc.Player is { PartyControl: true, PlayerCreature: { } left } && Players.ForkPartyControl.Flag(left, Players.ForkPartyControl.StandInStay),
             standInAttack = !(pc.Player is { PartyControl: true, PlayerCreature: { } held } && Players.ForkPartyControl.Flag(held, Players.ForkPartyControl.StandInHoldFire)),
+            // Turn-based combat: who gives this companion its orders on its turn (the same ring changes it).
+            turnsByMe = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == false,
+            turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
         };

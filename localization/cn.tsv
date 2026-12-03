@@ -4697,6 +4697,9 @@ Leave my character here	让我的角色原地待命
 My character: hold fire	让我的角色不还手
 My character: fight back	让我的角色还手
 Party control (test version)	操作队友（测试版）
+End turn	结束回合
+Its turns: leave to the computer	回合制：交给电脑
+Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
 Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
