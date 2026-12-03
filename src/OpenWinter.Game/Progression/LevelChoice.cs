@@ -193,6 +193,11 @@ public sealed class NewCharacter
     public int[] Colors = { 0, 0, 0, 0 };
     public int Wings, Tail;
     public int SoundSet = -1;
+    /// <summary>
+    /// Templates taken at creation (fork_template.2da labels): the inherited ones (Kind 1), request 332 point 1.
+    /// Their level adjustment counts toward the character's ECL, so the first level is planned before they are laid on.
+    /// </summary>
+    public List<string> Templates = new();
     public LevelChoice Level = new();
 
     public static NewCharacter FromJson(JsonElement e)
@@ -217,6 +222,7 @@ public sealed class NewCharacter
         n.Wings = LevelChoice.Int(e, "wings", 0);
         n.Tail = LevelChoice.Int(e, "tail", 0);
         n.SoundSet = LevelChoice.Int(e, "soundSet", -1);
+        if (Strings(e, "templates") is { } tpl) n.Templates = tpl.ToList();
         if (Ints(e, "abilities") is { Length: 6 } ab) n.Abilities = ab;
         if (Ints(e, "bodyParts") is { } parts) n.BodyParts = parts;
         if (Ints(e, "colors") is { Length: 4 } col) n.Colors = col;
@@ -230,6 +236,14 @@ public sealed class NewCharacter
         return v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray();
     }
 
+    static string[]? Strings(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Array) return null;
+        return v.EnumerateArray()
+            .Select(x => x.ValueKind == JsonValueKind.String ? (x.GetString() ?? "").Trim() : "")
+            .Where(s => s.Length > 0).ToArray();
+    }
+
     public string FullName => string.Join(" ", new[] { FirstName, LastName }.Where(s => s.Length > 0));
 
     /// <summary>The JSON shape <see cref="FromJson"/> reads (clients send this).</summary>
@@ -238,7 +252,7 @@ public sealed class NewCharacter
         firstName = FirstName, lastName = LastName, gender = Gender, race = Race, subrace = Subrace, deity = Deity,
         description = Description, age = Age, portraitId = PortraitId, portrait = Portrait, lawChaos = LawChaos, goodEvil = GoodEvil,
         abilities = Abilities, abilityRule = AbilityRule, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
-        wings = Wings, tail = Tail, soundSet = SoundSet, level = Level.ToJson(),
+        wings = Wings, tail = Tail, soundSet = SoundSet, templates = Templates, level = Level.ToJson(),
     };
 }
 
