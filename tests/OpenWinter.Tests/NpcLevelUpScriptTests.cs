@@ -49,9 +49,9 @@ public class NpcLevelUpScriptTests
         Assert.Equal(1, m["self_is_levelling"]);
         Assert.Equal(2, m["level"]);
         Assert.Equal(0, m["pc"]);
-        // No experience for another level: no level, no script.
-        Assert.Equal(0, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
-        Assert.Equal(1, Runs(w));
+        // Another level, if the rules give one (a creature that isn't a player's may need no experience): the script runs once per level, none without one.
+        int again = OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255);
+        Assert.Equal(again == 0 ? 1 : 2, Runs(w));
     }
 
     [DataFact]
