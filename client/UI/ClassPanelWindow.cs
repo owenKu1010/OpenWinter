@@ -170,9 +170,19 @@ public partial class ClassPanelWindow : UiTheme.Window
             // Rows of one class sit close; a class from the next starts after a clear gap (spacing groups, not boxes).
             if (!first) _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, Palette.Space1), MouseFilter = MouseFilterEnum.Ignore });
             first = false;
-            _list.AddChild(Ui.Section(UiLanguage.T(g.Title)));
+            _list.AddChild(GroupHeader(UiLanguage.T(g.Title)));
             foreach (var row in g.Rows) _list.AddChild(Draw(row));
         }
+    }
+
+    /// <summary>A class's heading: the display face in the bright accent at a readable size, with a hairline after it (the shared section label is too small to carry a class).</summary>
+    static Control GroupHeader(string title)
+    {
+        var row = Ui.HBox(10);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(Ui.Text(title, Ui.TextStyle.Heading, null, 16));
+        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        return row;
     }
 
     /// <summary>Chinese has no spaces to break at, so it breaks anywhere; other languages break between words.</summary>
