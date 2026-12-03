@@ -198,6 +198,14 @@
 | `OpenWinter.CentralEye` | 生物、1 睁、0 闭、−1 反过来 | 1 好、0 它的种族没有主眼、−1 主眼已献出、−2 本轮已开关过、−6 现在不能行动 |
 | `OpenWinter.EyeOpen` | 生物 | 1＝反魔法锥开着，2＝没有 |
 | `OpenWinter.HandStrength` | 生物 | 它奥法之手的力量（有 ForkArcaneHands 的职业等级合计），0＝没有 |
+| `OpenWinter.TurnLevel` | 生物 | fork_turnlevel.2da 给它的驱散等级，0＝没有行 |
+| `OpenWinter.RebirthBind` | 生物、锚物件的标签、天数骰子 | 1＝绑好、2＝绑了但旧规则开着（不会复活）、3＝玩家角色不行 |
+| `OpenWinter.RebirthHours` | 尸体 | 还有几小时复活（进位），0＝没在等 |
+| `OpenWinter.RebirthCancel` | 尸体 | 1＝它在等、现在不等了，0＝没在等 |
+| `OpenWinter.Project` | 本体、秒数、位面层 | 灵体，或 OBJECT_INVALID |
+| `OpenWinter.Unproject` | 本体或灵体 | 1＝收回了，2＝没有灵体在外 |
+| `OpenWinter.ProjectionSpirit` | 本体 | 它放出的灵体，没有＝OBJECT_INVALID |
+| `OpenWinter.ProjectionBody` | 灵体 | 它的本体，不是灵体＝OBJECT_INVALID |
 | `OpenWinter.HandsMayUse` | 生物、物品 | 1＝它的奥法之手拿得起、用得了这件物品，2＝不行 |
 | `OpenWinter.AbsorbSpell` | 生物 | 治疗了多少生命；−1＝没有发光，−2＝没有整轮动作可用（见“吸收型法术抗力”） |
 | `OpenWinter.ComponentCost` | 法术号、职业（−1＝不论）、1 问经验／0 问金币 | 这个职业施这个法术要付多少（ForkCompToXP 的职业不付金币、改付经验） |
@@ -898,6 +906,14 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 ### 吸收型法术抗力（fork_absorb_sr、AbsorbSpell）
 
 《疯狂领主》第 44 页眼魔法师 10 级。fork_absorb_sr.2da：Class 与 MinLevel（或 Feat）＝谁有；法术抗力＝生命骰＋Base（空＝5），最高 Max（空＝30）。这份抗力挡下一个法术后生物“发光”：OW_SR_GLOW＝1、OW_SR_ABSORB＝那个法术的环数，发事件 OW_ON_SR_GLOW（SPELL_LEVEL、CASTER；光效由脚本加），发光期间这份抗力不算。OW_AbsorbSpell(生物)：整轮动作、不引发借机攻击，治疗 Heal（空＝5）×环数的生命（多的浪费），发光结束、抗力恢复。两套规则都有。
+
+### 巫妖：专长神圣防御、驱散等级、变形免疫、命匣重生、灵体投射（接口 350、352、353、354）
+
+- **神圣防御**（专长 904，托姆勇士 classes.2da 第 32 行）：每 2 级托姆勇士等级，所有豁免 +1（专长描述原文；905–908 在 feat.2da 是已删行）。引擎自己算，旧角色直接生效。没有用官方服务器量过（官方编译器不在本机）。
+- **驱散等级**：fork_turnlevel.2da 的每行把一个职业的等级算进驱散亡灵等级。书上规则的驱散（ForkTurning）自动加；经典规则的驱散是原版脚本 nw_s2_turndead，只认牧师、圣武士、黑守卫，模块要在覆盖版脚本里加上 OW_GetTurnLevel(生物)。
+- **变形免疫**：别人施的变形（EffectPolymorph，施予者不是它自己）无效，自己的照常。来源三条，任一即可：专长 27380（龙裔的变化免疫，兼挡石化）、整数变量 OW_KEEPS_FORM、fork_keepform.2da 的行（职业等级或专长）。
+- **命匣重生**（书上规则，只管非玩家生物；玩家的巫妖由模块脚本复活）：OW_SetRebirth(生物, 命匣标签, "1d10") 绑上。绑定的生物死时，命匣（带那个标签的物件：置物、地上的或被人带着的物品，哪种都行）还在，它的尸体就留着不腐（东西也在尸体上），并记下复活日。到期命匣还在，在命匣旁（带着的就在持有者旁）站起一具新身体：复制自尸体，满血，什么都不带，变量照旧（仍然绑着），在新身体上发 NWNX 事件 OW_ON_REBIRTH。命匣先被毁、尸体被救活或被毁，就不会复活。命匣怎样可被毁由模块定（置物的生命值、脚本的 DestroyObject）。经典规则不管，OW_SetRebirth 回 2。
+- **灵体投射**（两套规则都有）：OW_Project(玩家角色, 秒数, 位面层) 造一个灵体（复制自本体，不带东西，标签 OW_PROJECTION），玩家像操纵魔宠一样接管它；本体留在原处，定身。时间到、OW_Unproject、灵体死、玩家不再操纵它（本体受伤等）就结束：灵体消失，本体恢复，NWNX 事件 OW_ON_PROJECTION_END 在本体上跑。每日几次由模块自己数（专长 USESPERDAY）。不进存档。
 
 ### 移植体（fork_graft、fork_grafttype、fork_graftpool）
 
@@ -1930,6 +1946,15 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
 | `OW_PLANE_LAYER` | 生物或物件整数：同一区域里所在的位面层（1 以太、2 阴影，没有＝物质；接口 330），用 `OW_PlaneLayerSet` 设（物件另可 3 力场），见“同一区域的位面层” |
+| `OW_REBIRTH_ANCHOR` | 生物，字符串：命匣（任何带这个标签的物件）的标签，空＝没有绑（接口 354），用 OW_SetRebirth 设 |
+| `OW_REBIRTH_DAYS` | 生物，字符串：复活要几天的骰子（默认 1d10） |
+| `OW_REBIRTH_AT` | 尸体，字符串：复活的日历时间（毫秒），引擎设，OW_GetRebirthHours 读 |
+| `OW_ON_REBIRTH` | NWNX 事件，在新身体上：CORPSE（旧尸体）、ANCHOR（命匣） |
+| `OW_PROJECTION` | 灵体的标签（接口 354） |
+| `OW_PROJECTING` | 本体身上定身效果的标签 |
+| `OW_PROJECTION_BODY` | 灵体，物件变量：它的本体 |
+| `OW_ON_PROJECTION_END` | NWNX 事件，在本体上：REASON（ended、time、spirit、body、released） |
+| `OW_KEEPS_FORM` | 生物整数：1＝别人变不了它的形，2＝连石化也挡（自己施的不算；接口 353） |
 | `OW_PLANE` | 区域，字符串：所在位面的代号（不分大小写；没写查 `fork_plane_area`，再没有就是 `material` 物质位面）。经典规则下一样回答。脚本请用 `OW_AreaPlane` |
 | `OW_PLANE_` | 区域，字符串：后接特性栏名的大写（如 `OW_PLANE_GRAVITY`）＝这个区域跟所在位面不同的那一项；同名前缀也是动态插入的位面区域的标签（`OW_PLANE_FIRE`） |
 | `OW_HOME_PLANE` | 生物，字符串：母位面代号。没写：元素生物照亚种、非原生的异界生物算 `outer`、其余 `material`。脚本请用 `OW_HomePlane`／`OW_MakeHomePlane` |
@@ -2281,6 +2306,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_eyeray` | Race Ray Spell Save DCAbility CL Name（可加 Feet Touch DC） | 种族的眼射线，一行一道（Ray 0–9）：用的法术、豁免、难度属性（空＝CHA）、施法者等级（空＝生命骰）；Feet 射程（空＝150）、Touch（0＝不用远程接触攻击）、DC（直接指定）。见“眼魔的眼” |
 | `fork_handitem` | BaseItem | 奥法之手拿得了、用得了的基础物品；没有这张表＝魔杖、法杖、权杖 |
 | `fork_absorb_sr` | Class MinLevel Feat Base Max Heal | 吸收型法术抗力：谁有（职业到几级，或专长）、生命骰＋Base（5）、上限 Max（30）、吸收时每环治疗 Heal（5） |
+| `fork_turnlevel` | Class Offset Divisor | 驱散亡灵等级（接口 352）：一职业一行，等级 L 算 (L − Offset)÷Divisor（Offset、Divisor 空＝0、1），不会小于 0，各行相加。牧师、圣武士、黑守卫、神圣驱魔师引擎自己算，不用列。书上规则的驱散自动加上；脚本用 OW_GetTurnLevel 读 |
+| `fork_keepform` | Class MinLevel Feat Petrify Book | 别人变不了它的形（接口 353）：职业到几级（MinLevel 空＝1）或专长；Petrify＝1 连石化也挡；Book＝1 只在书上规则 |
 | `fork_graft` | Label Type Slot Price XP HP Feats Script RaceReq Spells | 移植体，一行一件（见“移植体”） |
 | `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体 |
 | `fork_graftpool` | Class Level XP | 移植专用经验池：职业到几级给多少，每个职业取已到的最高一行 |

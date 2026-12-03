@@ -518,6 +518,8 @@ public static partial class CreatureRules
     public static int PrerequisiteSave(World w, Creature c, int save) =>
         save is < 1 or > 3 ? 0 : BaseSave(w, c, save) + FeatSaveBonus(w, c, save, NwRules.SaveTypeAll);
 
+    const int FeatSacredDefense = 904, ClassChampionOfTorm = 32;
+
     /// <summary>Save bonus from feats; with a save type, only the bonuses specific to that type.</summary>
     static int FeatSaveBonus(World w, Creature c, int save, int saveType)
     {
@@ -544,6 +546,7 @@ public static partial class CreatureRules
                 if (Has(NwRules.FeatBullheaded)) b += R("BULLHEADED_WILL_SAVE_BONUS", 1);
             }
             if ((save == NwRules.SaveFort || save == NwRules.SaveWill) && Has(NwRules.FeatStrongSoul)) b += R("STRONG_SOUL_SAVE_BONUS", 1);
+            if (Has(FeatSacredDefense)) b += ClassLevel(c, ClassChampionOfTorm) / 2;   // 接口 350: +1 to every save per 2 levels (feat 904; 905-908 are deleted rows)
             if (Has(NwRules.FeatLuckOfHeroes)) b += R("LUCKOFHEROES_SAVE_BONUS", 1);
             if (Has(NwRules.FeatLucky)) b += R("LUCKY_SAVE_BONUS", 1);
             if (Has(NwRules.FeatDivineGrace) || Has(NwRules.FeatDarkBlessing))

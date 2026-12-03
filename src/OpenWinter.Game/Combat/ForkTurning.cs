@@ -79,11 +79,34 @@ public sealed class ForkTurning : IWorldSystem
 
     int D(int sides) => _world.System<CombatSystem>().Dice.Roll(sides);
 
+    public const string LevelTable = "fork_turnlevel";
+
+    /// <summary>
+    /// What fork_turnlevel.2da adds to the turning level (request 352): one row per class, Class (the class), Offset
+    /// (levels that don't count, default 0; the paladin's 3) and Divisor (levels per point, default 1; 2 = half). A
+    /// class's level L counts (L − Offset) / Divisor, never below 0. Rows for cleric, paladin, blackguard and sacred
+    /// exorcist are not needed (the engine counts those itself). Both rule sets; scripts read it with OW_GetTurnLevel.
+    /// </summary>
+    public static int TableLevel(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(LevelTable);
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int cls = t.GetInt(i, "Class", -1);
+            if (cls < 0) continue;
+            int level = CreatureRules.ClassLevel(c, cls) - Math.Max(0, t.GetInt(i, "Offset", 0));
+            if (level > 0) sum += level / Math.Max(1, t.GetInt(i, "Divisor", 1));
+        }
+        return sum;
+    }
+
     /// <summary>The turning level (class levels that turn, and what adds to them).</summary>
     public static int Level(World w, Creature c)
     {
         int level = CreatureRules.ClassLevel(c, ClassCleric) + CreatureRules.ClassLevel(c, ClassSacredExorcist)
-            + Math.Max(0, CreatureRules.ClassLevel(c, ClassPaladin) - 3) + Math.Max(0, CreatureRules.ClassLevel(c, ClassBlackguard) - 2);
+            + Math.Max(0, CreatureRules.ClassLevel(c, ClassPaladin) - 3) + Math.Max(0, CreatureRules.ClassLevel(c, ClassBlackguard) - 2)
+            + TableLevel(w, c);
         if (CreatureRules.HasFeat(w, c, FeatImprovedTurning, ignoreUses: true)) level++;
         if (c.Equipment.Values.Any(i => string.Equals(i.Tag, Phylactery, StringComparison.OrdinalIgnoreCase))) level += 4;
         return level + c.Locals.Ints.GetValueOrDefault(LegacyLocal);
