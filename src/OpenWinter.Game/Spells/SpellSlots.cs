@@ -22,6 +22,8 @@ public sealed class SpellSlot
     public int SpellLevel;
     public int Meta;
     public bool Spontaneous, Domain;
+    /// <summary>Cast at will from a class's known spells (<see cref="ForkAtWillCasting"/>): uses up nothing.</summary>
+    public bool AtWill;
     /// <summary>5 版风格准备：这次消耗的是同环法术位，不是某个具体准备的次数。</summary>
     public bool FiveE;
     public SpellAbility? Ability;
@@ -108,6 +110,7 @@ public static partial class SpellSlots
         {
             var cc = c.Classes[ci];
             if (cls >= 0 && cc.Class != cls) continue;
+            if (ForkAtWillCasting.Find(w, c, ci, spell, meta) is { } atWill) return atWill;
             if (Rules.ForkPsionics.IsManifester(w, cc.Class))
             {
                 if (meta is not (MetaAny or NwRules.MetaNone)) continue;       // metapsionics aren't metamagic
@@ -273,6 +276,7 @@ public static partial class SpellSlots
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>
     public static void Spend(World w, Creature c, SpellSlot slot)
     {
+        if (slot.AtWill) return;
         // 无限戏法：0 环普通戏法不消耗（超魔戏法、法术能力照常消耗）
         if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
         if (slot.Kind != SlotKind.Ability) ForkRaceFeats.SpendMeditation(w, c, slot.Meta);
@@ -310,6 +314,7 @@ public static partial class SpellSlots
     /// <summary>Gives back a slot <see cref="Spend"/> used (a spell interrupted by damage keeps its preparation).</summary>
     public static void Restore(World w, Creature c, SpellSlot slot)
     {
+        if (slot.AtWill) return;
         switch (slot.Kind)
         {
             case SlotKind.Power:

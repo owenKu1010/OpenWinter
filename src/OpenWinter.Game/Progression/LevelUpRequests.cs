@@ -184,6 +184,7 @@ public static class LevelUpRequests
         {
             LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, ch.Class));
             Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
+            ForkNpcLevelUp.Done(w, c);
             return new List<RuleError>();
         }
         LevelApplier.Apply(w, c, ch, plan, die);

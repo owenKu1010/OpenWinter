@@ -194,4 +194,37 @@ public class ForkSpellListTests
         CreatureRules.EnsureInit(w, pc);
         Assert.NotNull(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Sorcerer, 0, false));
     }
+
+    /// <summary>Request 362: ForkAtWill classes cast their known spells without a slot, and sub-radial children of them.</summary>
+    [DataFact]
+    public void AnAtWillClassCastsItsKnownSpellsWithoutASlot()
+    {
+        const int Fighter = 4;
+        var (f, w, pc) = Setup((Fighter, 5)); using var _ = f;
+        pc.Classes[0].KnownSpells[1].Add(MageArmor);
+        // Not marked yet: a fighter casts nothing.
+        Assert.Null(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Fighter, 0, false));
+        ClassCells(w, (Fighter, "ForkAtWill", "1"));
+        var slot = SpellSlots.Find(w, pc, MageArmor, SpellSlots.MetaAny, -1, 0, false);
+        Assert.NotNull(slot);
+        Assert.True(slot!.AtWill);
+        Assert.Equal(Fighter, slot.Class);
+        Assert.Equal(1, slot.SpellLevel);
+        Assert.True(slot.CasterLevel >= 1);
+        SpellSlots.Spend(w, pc, slot);
+        SpellSlots.Spend(w, pc, slot);
+        Assert.NotNull(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Fighter, 0, false));   // nothing used up, any number of times
+        Assert.Empty(pc.SpellSlotsLeft);
+        Assert.Null(SpellSlots.Find(w, pc, CureLight, NwRules.MetaNone, Fighter, 0, false));       // not known
+        Assert.Null(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaEmpower, Fighter, 0, false));    // no metamagic
+
+        // A known spell with sub-radial spells casts them.
+        var spells = w.Resources.TwoDA("spells");
+        int parent = -1, child = -1;
+        for (int i = 0; i < spells.RowCount && parent < 0; i++)
+            if (spells.GetInt(i, "SubRadSpell1", -1) is int c and > 0 && SpellTable.Exists(w, c) && SpellTable.Exists(w, i)) (parent, child) = (i, c);
+        Assert.True(parent >= 0);
+        pc.Classes[0].KnownSpells[2].Add(parent);
+        Assert.NotNull(SpellSlots.Find(w, pc, child, NwRules.MetaNone, Fighter, 0, false));
+    }
 }
