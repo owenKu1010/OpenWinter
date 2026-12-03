@@ -56,6 +56,16 @@ public sealed class ConversationBusyTests
                     new GffStruct().SetLocString("Text", new LocString("Keep talking.")).SetList("EntriesList", [Link(1)]),
                     new GffStruct().SetLocString("Text", new LocString("Finish."))]);
             memory.Set(ResKey.Of("busy_dlg", ResType.Dlg), Gff.Write(dialog, "DLG "));
+            // One line whose first answer has a condition that uses up what made it pass; and the same with no other answer.
+            GffStruct Asked(int i) => new GffStruct().SetDWord("Index", (uint)i).SetResRef("Active", "once_cond");
+            foreach (var (name, answers) in new[] { ("once_dlg", new[] { Asked(0), Link(1) }), ("only_dlg", new[] { Asked(0) }) })
+                memory.Set(ResKey.Of(name, ResType.Dlg), Gff.Write(new GffStruct()
+                    .SetResRef("EndConversation", "busy_end").SetResRef("EndConverAbort", "busy_abort")
+                    .SetList("StartingList", [Link(0)])
+                    .SetList("EntryList", [new GffStruct().SetLocString("Text", new LocString("Choose.")).SetList("RepliesList", answers.ToList())])
+                    .SetList("ReplyList", [
+                        new GffStruct().SetLocString("Text", new LocString("Once.")),
+                        new GffStruct().SetLocString("Text", new LocString("Always."))]), "DLG "));
             var resources = new ResMan(TestData.Paths); resources.Add(memory); resources.AddBaseGame(includeUserOverride: false);
             World = new World(resources) { Output = Out };
             World.Register(World.Module); World.EnableScripts();
@@ -80,6 +90,7 @@ public sealed class ConversationBusyTests
             Script("busy_abort", "void main(){SetLocalInt(GetModule(),\"aborted\",GetLocalInt(GetModule(),\"aborted\")+1);" + talking + "}");
             Script("busy_ask", "void main(){ActionStartConversation(GetObjectByTag(GetLocalString(OBJECT_SELF,\"to\")),GetLocalString(OBJECT_SELF,\"dlg\"),FALSE,FALSE);}");
             Script("busy_begin", "void main(){SetLocalInt(OBJECT_SELF,\"began\",BeginConversation(\"busy_dlg\",GetObjectByTag(\"PC\")));}");
+            Script("once_cond", "int StartingConditional(){object m=GetModule();int n=GetLocalInt(m,\"left\");SetLocalInt(m,\"left\",0);SetLocalInt(m,\"asked\",GetLocalInt(m,\"asked\")+1);return n;}");
         }
 
         public void Script(string name, string source)
@@ -158,6 +169,23 @@ public sealed class ConversationBusyTests
         f.Ask(f.Pc, f.Npc);
         Assert.Equal(1, f.Npc.Locals.Ints["onconv"]);
         Assert.Empty(f.Out.Sent);
+    }
+
+    [DataFact]
+    public void AFirstLinesAnswerConditionsRunOnce()
+    {
+        var f = new Fixture();
+        f.World.Module.Locals.Ints["left"] = 1;
+        Assert.True(f.Convo.Start(f.Npc, f.Pc, "once_dlg"));
+        Assert.Equal(1, f.Module("asked"));
+        Assert.Equal(new[] { 0, 1 }, f.Convo.SessionOf(f.Pc)!.Offered);
+        f.Convo.End(f.Pc, aborted: true);
+
+        // With no answer left it is a one-liner: no conversation stays open and the end script runs.
+        Assert.True(f.Convo.Start(f.Npc, f.Pc, "only_dlg"));
+        Assert.Equal(2, f.Module("asked"));
+        Assert.False(f.Convo.IsInConversation(f.Pc));
+        Assert.Equal(1, f.Module("ended"));
     }
 
     [DataFact]

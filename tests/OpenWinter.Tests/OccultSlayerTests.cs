@@ -46,6 +46,7 @@ public class OccultSlayerTests
         var code = NssCompiler.Compile("void main() { SetLocalInt(OBJECT_SELF, \"HIT\", GetLocalInt(OBJECT_SELF, \"HIT\") + 1); }", "hit", w.Scripts!.Definitions, _ => null, out var error);
         Assert.True(code != null, error);
         source.Set(ResKey.Of("hit", ResType.Ncs), code!);
+        SparseRows.Densify(source);
         w.Resources.AddFirst(source);
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = Fighter, Level = level });

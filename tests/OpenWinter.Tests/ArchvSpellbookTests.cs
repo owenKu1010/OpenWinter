@@ -49,8 +49,8 @@ public class ArchvSpellbookTests
 9   Archivist_PRC_Only 1 **** **** 9009 20000 **** 1
 """;
 
-    static readonly TwoDA Spells = TwoDA.Parse(Encoding.UTF8.GetBytes(SpellsText));
-    static readonly TwoDA Archv = TwoDA.Parse(Encoding.UTF8.GetBytes(ArchvText));
+    static readonly TwoDA Spells = TwoDA.Parse(SparseRows.Dense(Encoding.UTF8.GetBytes(SpellsText)));
+    static readonly TwoDA Archv = TwoDA.Parse(SparseRows.Dense(Encoding.UTF8.GetBytes(ArchvText)));
 
     [Fact]
     public void ArcaneOnlyAdvancedLearningSpellsAreNotInTheCatalog()
@@ -212,6 +212,7 @@ public class ArchvSpellbookTests
 3   Bard_Sleep 1 **** **** 9007 165 ****
 """));
         source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(SpellsText));
+        SparseRows.Densify(source);
         rm.Add(source);
         var world = new World(rm);
         Assert.True(PrcSpellLists.Exists(world, 1));
@@ -241,6 +242,7 @@ public class ArchvSpellbookTests
 """));
         source.Set(ResKey.Of("cls_spell_archv", ResType.TwoDA), Encoding.UTF8.GetBytes(ArchvText));
         source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(SpellsText));
+        SparseRows.Densify(source);
         rm.Add(source);
         return new World(rm);
     }
