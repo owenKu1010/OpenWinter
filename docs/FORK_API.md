@@ -1182,6 +1182,8 @@ PnP 子规则「法术射程」开着时（PHB 第 148 页）：近距＝25 尺�
 
 月相：ow_inc 的 OW_MoonPhase()（0 新月、1 娥眉月渐盈、2 上弦、3 盈凸、4 满月、5 亏凸、6 下弦、7 残月）与 OW_IsFullMoon()（满月日回 TRUE），脚本函数 OpenWinter.MoonPhase、OpenWinter.FullMoon。按战役游戏日算（一个游戏月 28 天）：周期默认 28 天，周期第 0 天是新月，满月持续 3 个游戏日（原书：满月前后三天），居中放在周期中间（默认第 13～15 天），整个游戏日（昼夜）都算。模块整数 OW_MOON_CYCLE（周期天数）、OW_MOON_OFFSET（起点偏移天数）、OW_MOON_FULL_DAYS（满月持续天数）可调。C#：`ForkMoon.Phase(world)`、`ForkMoon.IsFull(world)`、`ForkMoon.Day(world)`。
 
+推到客户端 HUD（需求 364）：通知 game-time（栏位见 NOTIFY.md）：游戏日、时、分、月相 0～7、是否满月日、距下个满月日的天数；玩家登入、进区域送一次，日、小时、月相或满月状态变了才再送；改 OW_MOON_CYCLE、OW_MOON_OFFSET、OW_MOON_FULL_DAYS 也会跟着更新。C#：`GameTimeFeed`、`ForkMoon.DaysToFull`。
+
 形态施法限制：生物整数 OW_NO_VERBAL、OW_NO_SOMATIC、OW_NO_MATERIAL（1＝缺这一项成分）。`ForkPreCast.Check` 里（PnP 才查，同 355 的成分检查）：缺的成分法术需要，就放不出来，法术位不动，原因码 verbal、somatic、material，给玩家一句简体中文提示。无声法术免言语成分、静默法术免姿势成分；材料成分＝fork_spellcomp 有金额，或有未标价的 M。C#：`ForkFormCasting.Lacking`。形态表 Cast 栏（none／nov／空）的接线是 J3 的 ForkForms。G10 的 `ForkPreCast.Missing` 合并时，把 `ForkFormCasting.Lacking` 放在同一处（不占金额，先于成分金额检查）。
 
 ### PRC 脚本的豁免难度（PRC_DC_BASE_OVERRIDE）

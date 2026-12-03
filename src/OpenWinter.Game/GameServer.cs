@@ -1098,6 +1098,7 @@ public sealed partial class GameServer : IWorldOutput
         // The feed only sends changes, and what it last sent is part of a loaded save: a fresh area (a load included)
         // must get the whole HUD again, or the portrait stays black until something changes.
         World.System<Players.HudFeed>().Resend(s.Creature, now: false);
+        World.System<Players.GameTimeFeed>().Resend(s);
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);
