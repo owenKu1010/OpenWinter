@@ -541,14 +541,27 @@ public partial class OptionsView : VBoxContainer
             g.PnpExpertise, v => g.PnpExpertise = v);
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
-        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules)));
+        PnpRulesRow();
         Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
         _content.AddChild(presets);
+    }
+
+    /// <summary>The way into the PnP sub-rules, both on the gameplay page and under the D&amp;D 3.5 rule set.</summary>
+    void PnpRulesRow() =>
+        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), OpenPnpSubPage));
+
+    void OpenPnpSubPage() => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules);
+
+    /// <summary>Goes straight to the PnP sub-rules, from the character selection screen.</summary>
+    public void ShowPnpRules()
+    {
+        Show(Page.Gameplay);
+        OpenPnpSubPage();
     }
 
     /// <summary>The parts of the tabletop rules that can be left out: what is played with it on, then off.</summary>
@@ -912,6 +925,7 @@ public partial class OptionsView : VBoxContainer
         Section("Difficulty");
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
+        PnpRulesRow();
         Row(UiLanguage.T("D&D 3.5 rule set"), UiLanguage.T("Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch"),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("D&D 3.5 rule set"), BuildDnd3r)));
         // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
@@ -1113,5 +1127,12 @@ public partial class OptionsWindow : UiTheme.Window
     {
         Visible = true;
         Callable.From(() => View?.Show(page)).CallDeferred();
+    }
+
+    /// <summary>Opens the window on the PnP sub-rules.</summary>
+    public void OpenPnpRules()
+    {
+        Visible = true;
+        Callable.From(() => View?.ShowPnpRules()).CallDeferred();
     }
 }
