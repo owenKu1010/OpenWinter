@@ -306,6 +306,23 @@ int OW_ClassDCLevel(object oCreature, int nClass);
 int OW_LanguageOwed(object oCreature);
 // The script gave oCreature one of those languages: OW_YES one less is owed, -1 none was owed, OW_OLD_ENGINE.
 int OW_LanguagePaid(object oCreature);
+// Whether oCreature speaks the fork_language row nLanguage (request 351; any row, also past 30): OW_YES, OW_NO,
+// -1 not a creature or no such row, OW_OLD_ENGINE. Always OW_YES under the classic rules.
+int OW_LanguageKnown(object oCreature, int nLanguage);
+// oCreature learns that row (its ZH_LANG, ZH_LANG1 ... locals): OW_YES learnt, OW_NO had it, -1 not a creature or no
+// such row, OW_OLD_ENGINE.
+int OW_LanguageLearn(object oCreature, int nLanguage);
+// What not sharing a language costs oSpeaker's check of nSkill talking to oListener (request 348: Persuade and Bluff -5,
+// Intimidate -2; a feint costs nothing, don't ask for one): 0 or the penalty. GetIsSkillSuccessful and OpenWinter.Bluff
+// count it by themselves; this is for scripts that roll their own. 0 on an old engine.
+int OW_LanguagePenalty(object oSpeaker, object oListener, int nSkill);
+// oSpeaker talks the hostile oTarget down (request 349 X2): Persuade against nDC (0: 25), +2 in the target's own
+// language, -10 when it already fights. 1 made (it stops fighting oSpeaker's party), 0 failed, -1 not to be tried
+// (the extra language effects are left out, not hostile, mindless, tried before) or an old engine.
+int OW_LanguageParley(object oSpeaker, object oTarget, int nDC = 0);
+// Whether oCreature may take what oSpeaker says in the language row (request 349 X4): 1 it understands, 2 it guessed
+// (DC 20 Intelligence check, rolled once), 0 neither (also on an old engine). For a dialogue condition.
+int OW_LanguageGuess(object oCreature, int nLanguage, object oSpeaker = OBJECT_SELF);
 
 // Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
 // while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
@@ -3448,6 +3465,61 @@ int OW_LanguagePaid(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "LanguagePaid");
     return NWNXPopInt();
+}
+
+int OW_LanguageAsk(string sFunction, object oCreature, int nLanguage)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLanguage);
+    NWNXCall("NWNX_OpenWinter", sFunction);
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    if (nStatus == 2) return -1;
+    if (nStatus != 1) return OW_OLD_ENGINE;
+    return nValue ? OW_YES : OW_NO;
+}
+
+int OW_LanguageKnown(object oCreature, int nLanguage)
+{
+    return OW_LanguageAsk("LanguageKnown", oCreature, nLanguage);
+}
+
+int OW_LanguageLearn(object oCreature, int nLanguage)
+{
+    return OW_LanguageAsk("LanguageLearn", oCreature, nLanguage);
+}
+
+int OW_LanguageParley(object oSpeaker, object oTarget, int nDC = 0)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "LanguageParley");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : -1;
+}
+
+int OW_LanguageGuess(object oCreature, int nLanguage, object oSpeaker = OBJECT_SELF)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLanguage);
+    NWNXPushObject(oSpeaker);
+    NWNXCall("NWNX_OpenWinter", "LanguageGuess");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : 0;
+}
+
+int OW_LanguagePenalty(object oSpeaker, object oListener, int nSkill)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oListener);
+    NWNXPushInt(nSkill);
+    NWNXCall("NWNX_OpenWinter", "LanguagePenalty");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : 0;
 }
 
 int OW_SendAway(object oCreature, float fSeconds)

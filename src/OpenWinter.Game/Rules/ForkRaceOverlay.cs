@@ -65,8 +65,8 @@ public static class ForkRaceOverlay
         if (feats > 0 && levels > 0) c.Locals.Ints[FeatDebtLocal] = feats;
 
         c.Locals.Ints[Local] = race + 1;
-        if (ForkLanguages.RaceAuto(w, race) is not 0 and var langs)          // keeps what it speaks and learns the row's (Draconic)
-            c.Locals.Ints[ForkLanguages.Local] = c.Locals.Ints.GetValueOrDefault(ForkLanguages.Local) | langs;
+        foreach (int language in ForkLanguages.RaceAutoRows(w, race))       // keeps what it speaks and learns the row's (Draconic)
+            ForkLanguages.Teach(c, language);
         CreatureRules.SyncHitPoints(w, c);                       // Constitution may have changed
         return Done;
     }
