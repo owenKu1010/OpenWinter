@@ -232,6 +232,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         int maxBonus = c.Overrides?.MaxBonusAttacks ?? 5;
         // A negative one takes extra attacks away (nwserver nwnx_creature_combat: -1 beside haste leaves one attack).
         extra += Math.Min(modify, maxBonus);
+        if (main == null) extra += BrawlerRules.ExtraAttacks(_w, c, cw.Count);
         if (RapidShotActive(c, main)) extra++;
         if (FlurryActive(c, main)) extra++;
         bool dirty = DirtyFightingActive(c);

@@ -177,7 +177,8 @@ public static partial class ProgressionRules
         int epic = Classes(w).GetInt(cls, "EpicLevel", -1);
         if (epic > 0 && current >= epic && !(capped && max == 10))
             Rule("CLASSEPIC", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {epic} need an epic character (level {FirstEpicLevel} or higher).");
-        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls);
+        // The class's own conditions kept in rules code: a monster class's, or the Baelnorn's phylactery stage.
+        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
         Rule("ALIGNMENT", 1, aligned ? 1 : 0, aligned, $"Your alignment does not allow {name} levels.", "alignment");

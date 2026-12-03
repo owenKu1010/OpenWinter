@@ -64,6 +64,8 @@ public enum AttackKind { Normal, Opportunity, Cleave, GreatCleave, CircleKick, R
 /// <summary>Everything the rules need to know about one attack. Situation flags are filled by <see cref="ICombatRules.Prepare"/>.</summary>
 public sealed class AttackContext
 {
+    /// <summary>Fortification turned this blow: no critical hit and no sneak attack (set when it is resolved).</summary>
+    public bool Fortified;
     public required World World;
     public required Creature Attacker;
     public required GameObject Target;
