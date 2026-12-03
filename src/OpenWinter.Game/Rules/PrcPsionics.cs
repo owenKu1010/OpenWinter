@@ -277,6 +277,19 @@ public static class PrcPsionics
         q.Step();
     }
 
+    /// <summary>SetPersistantLocalString, for the entries of PRC's persistent arrays.</summary>
+    public static void WriteText(World w, Creature c, string name, string value)
+    {
+        if (!InDatabase(c)) { c.Locals.Strings[name] = value; c.Locals.Touch(name); return; }
+        var db = w.System<PersistenceSystem>().CharacterDb(c);
+        db.Exec($"CREATE TABLE IF NOT EXISTS {Store} (type INTEGER, varname TEXT, value TEXT, timestamp INTEGER, PRIMARY KEY(type, varname))");
+        using var q = db.PrepareInternal($"INSERT INTO {Store} (type, varname, value, timestamp) VALUES (4, @name, @value, strftime('%s','now')) "
+            + "ON CONFLICT (type, varname) DO UPDATE SET value=@value, timestamp=strftime('%s','now')");
+        q.BindText(q.ParameterIndex("@name"), name);
+        q.BindText(q.ParameterIndex("@value"), value);
+        q.Step();
+    }
+
     static void SetLocal(Creature c, string name, int value)
     {
         c.Locals.Ints[name] = value;

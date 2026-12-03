@@ -54,6 +54,7 @@ public static class SpellbookRequests
     /// <summary>
     /// PRC8's augmentation settings, from the book instead of PRC8's window: {action} "use" {selection: 0 off, 1..49,
     /// -1..-7 quick}, "option" {quick, index, option, value}, "clear" {quick, index}, "values" {on: PP budgets},
+    /// "learn" {class, spell: a power still owed to the character},
     /// "autometa" {on}, "max" {on}, "surge" {level}, "overchannel" {level}, "defaults", "legacy". Answers with the book.
     /// </summary>
     [ClientRequest("prc-psi")]
@@ -73,6 +74,10 @@ public static class SpellbookRequests
             case "surge": PrcPsionics.SetWildSurge(w, pc, r.Int("level")); break;
             case "overchannel": PrcPsionics.SetOverchannel(w, pc, r.Int("level")); break;
             case "defaults": PrcPsionics.SimpleDefaults(w, pc); break;
+            case "learn":
+                if (!pc.IsPC || !PrcPsionicLearning.Learn(w, pc, r.Int("class"), [r.Int("spell")]))
+                    w.Output?.SendMessage(pc, "现在不能学习这个异能。");
+                break;
             case "legacy": w.Scripts?.Run("psi_aug_strtconv", pc.Id); break;
             default: return;
         }
@@ -798,9 +803,13 @@ public static class SpellbookRequests
             }
             var conversions = memorizes ? SpellSlots.Conversions(w, c, ci) : [];
             foreach (var x in conversions) used.Add(x.Spell);
+            var learn = prcPsi ? PrcPsionicLearning.Offer(w, c, c, cl.Class) : null;
+            if (learn is { Count: > 0 }) foreach (var choice in learn.Choices) used.Add(choice.Spell);
             classes.Add(new
             {
                 @class = cl.Class,
+                prcLearn = learn is { Count: > 0, Choices.Count: > 0 }
+                    ? new { count = learn.Count, choices = learn.Choices.Select(p => new { spell = p.Spell, level = p.Level, outside = p.Outside }).ToArray() } : null,
                 name = res.TlkString(unchecked((uint)classTable.GetInt(cl.Class, "Name", 0))),
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,

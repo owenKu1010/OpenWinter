@@ -14,7 +14,7 @@ public partial class SpellbookPanel
 {
     /// <summary>The feat (and radial choice) manifesting each PRC8 power shown, by class and spell.</summary>
     readonly Dictionary<(int Class, int Spell), (int Feat, int Sub)> _powers = new();
-    bool _psiEditor, _psiEditQuick;
+    bool _psiEditor, _psiEditQuick, _psiLearn;
     int _psiEditIndex, _wantClass = -1;
 
     const int PsiProfiles = 49, PsiQuickSets = 7, PsiOptions = 5, PsiOptionMax = 63;
@@ -214,6 +214,36 @@ public partial class SpellbookPanel
                 Switch(row, i == 0 ? UiLanguage.T("Off") : $"+{i}", over == i, () => Psi(new { action = "overchannel", level }),
                     allowed ? "" : UiLanguage.T(surge != 0 ? "Turn Wild Surge off first." : "Your level is too low for this."), enabled: allowed);
             }
+        }
+    }
+
+    /// <summary>The powers a PRC8 manifester has still to learn (at level up in place of PRC8's window, or missed before).</summary>
+    void RenderPsiLearn(JsonElement cls, int classId)
+    {
+        if (!cls.TryGetProperty("prcLearn", out var learn) || learn.ValueKind != JsonValueKind.Object) return;
+        var line = Flow();
+        line.AddChild(Ui.Text(UiLanguage.F("Powers still to learn: {0}", I(learn, "count")), Ui.TextStyle.Strong, Palette.Magic, 13));
+        Small(line, UiLanguage.T(_psiLearn ? "Hide the choices" : "Learn powers"), () => { _psiLearn = !_psiLearn; Render(); });
+        _list.AddChild(line);
+        if (!_psiLearn) return;
+        foreach (var group in learn.GetProperty("choices").EnumerateArray().GroupBy(p => I(p, "level")).OrderBy(g => g.Key))
+        {
+            _list.AddChild(Ui.Text(LevelName(group.Key).ToUpperInvariant(), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f)));
+            var flow = Flow();
+            foreach (var power in group.OrderBy(p => _info.GetValueOrDefault(I(p, "spell"))?.Name))
+            {
+                int spell = I(power, "spell");
+                string name = _info.GetValueOrDefault(spell)?.Name ?? UiLanguage.F("Spell {0}", spell);
+                bool outside = B(power, "outside");
+                var tile = SpellTile(spell, classId, 0, ready: true, badge: outside ? "+" : "", castable: true,
+                    onClick: () => ConfirmOverlay.Show(this, UiLanguage.T("Learn powers"),
+                        UiLanguage.F("Learn {0}? A learned power can't be exchanged here.", name),
+                        UiLanguage.T("Learn"), () => Psi(new { action = "learn", @class = classId, spell })),
+                    tooltip: outside ? UiLanguage.F("{0} (through Expanded Knowledge)", name) : null);
+                ((SpellTileControl)tile).Drag = null;
+                flow.AddChild(tile);
+            }
+            _list.AddChild(flow);
         }
     }
 

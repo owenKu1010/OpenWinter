@@ -884,6 +884,7 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             _hint.Text = UiLanguage.T("Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description");
             RenderPsiControls(prc);
+            RenderPsiLearn(cls, classId);
         }
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
@@ -931,7 +932,7 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         if (!any)
         {
-            var t = Ui.Text(powers ? "No powers known. They are learned in PRC8's level-up window." : memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
+            var t = Ui.Text(powers ? "No powers known. Choose them with Learn powers above, or when you level up." : memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);

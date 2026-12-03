@@ -5138,5 +5138,13 @@ Profiles 1-49 will become 1/0/0/0/0 through 49/0/0/0/0. Quick sets are unchanged
 Set profiles 1-49 to the original PRC simple progression.	把配置 1–49 设为 PRC 原来的简单递增值。
 PRC8's augmentation conversation	PRC8 增幅对话
 Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description	点击异能即可显能  ·  拖到快捷栏  ·  右键查看说明
-No powers known. They are learned in PRC8's level-up window.	还没有习得异能。异能在 PRC8 的升级窗口里学习。
+No powers known. Choose them with Learn powers above, or when you level up.	还没有习得异能。用上面的「学习异能」选择，升级时也能选。
 Focus and augmentation… ({0}/{1} PP)	专注与增幅…（灵能点 {0}/{1}）
+Powers still to learn: {0}	还可以学习异能：{0} 个
+Learn powers	学习异能
+Hide the choices	收起可选异能
+Learn {0}? A learned power can't be exchanged here.	学习{0}吗？学会后不能在这里更换。
+{0} (through Expanded Knowledge)	{0}（需用知识扩展）
+Choose {0} more power(s).	还要选 {0} 个异能。
+Only {0} new powers can be learnt.	只能再学 {0} 个异能。
+These powers don't fit: Expanded Knowledge alone reaches another list, below your highest power level.	这些异能不合规则：别的清单的异能只能靠知识扩展学，且要低于你的最高异能环级。
