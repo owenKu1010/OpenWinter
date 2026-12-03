@@ -221,4 +221,17 @@ public class ForkTemplateTests
         pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf: the human's
         Assert.Equal(4, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
     }
+
+    [DataFact]
+    public void TheModulesSkinScriptRunsAfterATemplateChanges()
+    {
+        var (f, w, pc) = Setup();
+        using var fx = f;
+        ForkCombatApiTests.Script(w, "race_skin", "void main() { SetLocalInt(OBJECT_SELF, \"skin\", GetLocalInt(OBJECT_SELF, \"skin\") + 1); }");
+        string label = "Celestial";
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, label));
+        Assert.Equal(1, pc.Locals.Ints["skin"]);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, label));
+        Assert.Equal(2, pc.Locals.Ints["skin"]);
+    }
 }

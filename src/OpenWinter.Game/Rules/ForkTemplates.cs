@@ -95,6 +95,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (!On(w)) return;
         var t = w.Resources.TwoDA(Table);
         var prc = w.Resources.TwoDA("templates");
+        bool moved = false;
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!int.TryParse(Cell(w, r, "PrcRow"), out int n) || n < 0) continue;
@@ -108,10 +109,17 @@ public sealed class ForkTemplates(World world) : IWorldSystem
                 ev?.Before();                                       // PRC's template was already there: not to be refused
                 Lay(w, c, r);
                 ev?.After();
+                moved = true;
             }
         }
         SetInt(c, MovedLocal, 1);
+        if (moved) Skin(w, c);
     }
+    /// <summary>The module script run for the creature after its templates changed (request 357): its looks follow them. Skipped when the module has none.</summary>
+    public const string SkinScript = "race_skin";
+
+    static void Skin(World w, Creature c) => w.Scripts?.Run(SkinScript, c.Id);
+
     const float Interval = 3f;
     float _wait;
 
@@ -190,6 +198,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (ev != null && ev.Before()) return Skipped;
         Lay(w, c, row);
         ev?.After();
+        Skin(w, c);
         return Done;
     }
 
@@ -239,6 +248,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         }
         SyncPrc(w, c);
         ev?.After();
+        Skin(w, c);
         return 1;
     }
 
