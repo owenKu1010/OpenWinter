@@ -1317,6 +1317,14 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 视觉（编号 335 第 5 项，已有的，不用新接口）：效果标签 OW_LOWLIGHT（昏暗视觉）、OW_BLINDSIGHT_60（盲视 60 尺）、OW_BLINDSENSE_30（盲感）、OW_AUTOSEARCH，见 ForkSenses；黑暗视觉原本只认生物本地整数 OW_DARKVISION（尺），现在效果标签 OW_DARKVISION_60 也算（取最大）。还没有：「只对不死的盲视」「侦测魔法光环」，要的话另提。
 
+### 天生武器的擒抱触发、耙抓、撕扯、勇猛、攀附（编号 339–342）
+
+只在 PnP 生效，经典不变。
+- 339 OW_GRAB_TRIGGER（物品本地整数，放在生物武器栏的天生武器上）：只要这只生物有任何天生武器标了 1，只有标了的那几件命中才会启动精通擒抱／绊摔（熊的爪、猫科的啮咬）；都没标＝照旧，任何天生武器命中都启动。耙抓用的爪不会触发。C#：ForkGrapple.GrabTriggerLocal。
+- 340 耙抓：生物本地字串 OW_RAKE（如 1d4）：它正抓着一个对手（它抓住的一方）时，每轮攻击在一般攻击之后再多两次，攻击加值同它的主要天生攻击（不减值），伤害＝OW_RAKE 的骰＋半份力量，挥砍；猛扑那一轮（冲锋的全回合攻击）同样含这两次，不必先抓住。撕扯：生物本地字串 OW_REND（如 2d6）＋整数 OW_REND_STR（百分比，150＝1.5 倍力量调整，不设＝0）：同一轮里它的两件不同天生武器都命中同一个对手，对手额外受一次伤害（挥砍），每轮一次。若它的天生武器里有任何一件的物品整数 OW_REND_CLAW 是 1，只有标了的算（爪算、啮咬不算）。耙抓的爪不算。C#：NaturalWeapons.Rake、CombatSystem.Rend、PlannedAttack.Rake。
+- 341 勇猛：生物本地整数 OW_FEROCITY＝1：生命值降到 0 以下也不倒下、不丢动作，照常走路攻击，到死亡门槛（-10）才死。玩家角色同样不算「濒死」。脚本 GetIsDead 对它不回 1。C#：ForkFerocity.Fights、Creature.Ferocious。
+- 342 攀附／吸血：生物本地字串 OW_ATTACH（如 CON:1d4；属性 STR DEX CON INT WIS CHA）：它的天生武器打伤生物后就咬住：跟着对手移动，失去敏捷 AC 加值，每轮（6 秒）对对手造成该骰的属性伤害（持续的属性减少，标签 OW_BLOOD_DRAIN）。被擒抱压制、自己或对手死亡、对手离开区域、读档时脱离（附着不存档）。C#：ForkAttach.OnHurt、Release、Attached、Victim。限制：吸血伤害不显示在战斗记录里；擒抱压制要走引擎的擒抱系统。
+
 ### 使用专长的事件
 
 编号 326（失能术：目标一尝试标准动作就清醒），两种规则都有。生物尝试使用主动专长时（玩家点、或脚本 ActionUseFeat；要拥有且还有次数；猛力攻击这类开关模式不算），它自己的本地字串 OW_ON_FEAT_SCRIPT 和模块的同名字串列的脚本（多个用 ; 分开）各跑一次，OBJECT_SELF＝使用者。跑的时候使用者的本地整数：OW_FEAT_USED 专长号、OW_FEAT_SUBFEAT 子专长、OW_FEAT_ACTION 动作种类（1 标准、2 移动、3 迅捷、4 立即、5 自由、6 全回合；照 fork_feataction 表，表里没有的算标准）、OW_FEAT_SPELL 放的法术（feat.2da 的 SPELLID，没有是 -1）；本地物件 OW_FEAT_TARGET 目标。生物本地整数 OW_ON_FEAT_ONCE＝1：跑完一次就把它自己的 OW_ON_FEAT_SCRIPT 和这个旗标一起清掉。算的是「尝试」：之后专长仍可能被拒（动作不够等）。施法型专长也会触发，要排除就看 OW_FEAT_SPELL。C#：Rules.ForkFeatUseEvent。
@@ -1654,6 +1662,15 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FALL_REDUCE` | 生物整数：坠落与撞击伤害减免百分比（编号 301，见「坠落与撞击的伤害减免」） |
 | `OW_UNARMED_DICE` | 生物字串：空手打击的伤害骰，如 1d8（编号 306，见「空手伤害骰与对物件加倍」） |
 | `OW_UNARMED_OBJECT_TIMES` | 生物整数：空手打门与置放物的伤害倍数（编号 306） |
+| `OW_GRAB_TRIGGER` | 物品整数（生物武器栏的天生武器）：1＝只有标了的天生武器命中才启动擒抱／绊摔（编号 339） |
+| `OW_RAKE` | 生物字串：耙抓每次的伤害骰，如 1d4（编号 340，见「天生武器的擒抱触发、耙抓、撕扯、勇猛、攀附」） |
+| `OW_RAKE_CLAW` | 引擎自己做的耙抓爪物品上的标记（编号 340），不用设 |
+| `OW_REND` | 生物字串：撕扯的伤害骰，如 2d6（编号 340） |
+| `OW_REND_STR` | 生物整数：撕扯加的力量调整百分比，150＝1.5 倍（编号 340） |
+| `OW_REND_CLAW` | 物品整数（天生武器）：1＝撕扯只算标了的爪（编号 340） |
+| `OW_FEROCITY` | 生物整数：1＝生命值到 0 以下仍照常战斗，到死亡门槛才死（编号 341） |
+| `OW_ATTACH` | 生物字串：攀附与吸血，如 CON:1d4（编号 342） |
+| `OW_BLOOD_DRAIN` | 吸血造成的属性减少效果的标签（编号 342） |
 | `OW_UNARMED_OBJECT_FULL` | 生物整数：1＝OW_UNARMED_OBJECT_TIMES 只算全回合攻击（编号 322） |
 | `OW_WEAK_MATERIAL` | 生物字串：怕的武器材质，; 分开，Wood＝任何木材（编号 322，见「怕某种材质的武器」） |
 | `OW_WEAK_MATERIAL_DMG` | 生物字串：被那种材质打中时多受的伤害，骰子或整数（编号 322） |

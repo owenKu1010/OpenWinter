@@ -209,6 +209,14 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     public IReadOnlyList<PlannedAttack> PlanRound(Creature c)
     {
+        var plan = PlanBaseRound(c);
+        // Rake (request 340): the grappler's two hind-claw attacks come after the round's own.
+        if (NaturalWeapons.Rake(_w, c, onlyHolding: true) is { Count: > 0 } rake) return plan.Concat(rake).ToList();
+        return plan;
+    }
+
+    IReadOnlyList<PlannedAttack> PlanBaseRound(Creature c)
+    {
         CreatureRules.EnsureInit(_w, c);
         var list = new List<PlannedAttack>();
         if (InMode(c, CombatK.ModeParry)) return list; // parrying: only ripostes
