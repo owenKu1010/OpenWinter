@@ -24,7 +24,8 @@ public static class ForkSeesWith
     /// <summary>Whether the shared eyes see (and, with <paramref name="heard"/>, hear) the target now.</summary>
     public static (bool Seen, bool Heard) Perceives(World w, Creature viewer, Creature target)
     {
-        if (Eyes(w, viewer) is not { } eyes || eyes == target || eyes.Society.PerceptionArea != eyes.Area!.Id) return (false, false);
+        if (Eyes(w, viewer) is not { } eyes || eyes == target || eyes.Society.PerceptionArea != eyes.Area!.Id
+            || Rules.ForkUnaware.Of(viewer, target)) return (false, false);   // 接口 287
         return (eyes.Society.Seen.Contains(target.Id), eyes.Society.Heard.Contains(target.Id));
     }
 }

@@ -29,7 +29,7 @@ public static class Prc35Rules
         int bowman = DervishRules.Level(w, c, FeatBowmanSneak);
         int dice = bowman > 0 ? 1 + bowman / 4 : 0;
         int blood = weapon?.BaseItem == Longbow ? DervishRules.Level(w, c, FeatBloodSneak) : 0;
-        return dice + (blood >= 10 ? 3 : blood >= 8 ? 2 : blood >= 5 ? 1 : 0);
+        return dice + (blood >= 10 ? 3 : blood >= 8 ? 2 : blood >= 5 ? 1 : 0) + UltimateRangerRules.SneakDice(w, c);
     }
 
     /// <summary>Sniper's Skill: the Dexterity bonus (if any) on damage with a longbow or shortbow.</summary>

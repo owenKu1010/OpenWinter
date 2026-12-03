@@ -35,10 +35,13 @@ public static class PsionicFocus
     public static bool Meditate(World w, Creature c) =>
         !Has(c) && ForkPsionics.IsPsionic(w, c) && CreatureRules.SkillCheck(w, c, SkillConcentration, MeditateDC) && Gain(w, c);
 
-    /// <summary>Pays for something with the focus. False when the creature is not focused.</summary>
+    /// <summary>
+    /// Pays for something with the focus. False when the creature is not focused; a manifester without a focus of its own
+    /// pays with the one its adjacent psicrystal holds (XPH p.63).
+    /// </summary>
     public static bool Expend(World w, Creature c)
     {
-        if (!Has(c)) return false;
+        if (!Has(c)) return ForkPsicrystal.FocusFor(w, c) is { } crystal && Expend(w, crystal);
         if (NwnxEvent.Begin(w, Event, c)?.Add("CHANGE", "expend").Fire() == true) return true;
         Drop(c);
         return true;

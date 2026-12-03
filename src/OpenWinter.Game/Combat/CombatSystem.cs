@@ -163,6 +163,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public double DefenceStart = -1;
         public List<PlannedAttack> Plan = new();
         public int NextAttack;
+        /// <summary>What each hand has hit in this round of attacks.</summary>
+        public HandHits Hands = new();
         /// <summary>Attacks of opportunity swung outside the plan this round (they take the first attack numbers).</summary>
         public int OpportunitySwings;
         public uint LastAttacker = GameObject.InvalidId;
@@ -444,6 +446,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
+        s.Hands = new HandHits();
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
             s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? OpportunityWeapon(rules, c) : null, OpportunityTarget = owed.Id });
@@ -736,11 +739,11 @@ public sealed partial class CombatSystem : IWorldSystem
 
     /// <summary>
     /// Creatures that are helpless, dazed, frightened, turned or knocked down don't attack; nor does a calmed or pacified one
-    /// (接口 156, 221), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
+    /// (接口 156, 221, 294), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
     /// </summary>
     public static bool CanAttack(Creature c, bool defending = false)
     {
-        if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c))) return false;
+        if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c) || ForkPacified.NoPhysical(c))) return false;
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
@@ -931,6 +934,7 @@ public sealed partial class CombatSystem : IWorldSystem
         ForkFlight.DiveSwing(_world, c, target, a);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
+        else a.Hands = s.Hands;
         if (s.PendingFeat >= 0 && !planned.OffHand)
         {
             ApplyPendingFeat(a, s.PendingFeat, s.PendingSubFeat);

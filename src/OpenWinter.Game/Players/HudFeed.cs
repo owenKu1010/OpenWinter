@@ -91,7 +91,7 @@ public sealed class HudFeed : IWorldSystem
                 dead = pc.IsDead, level, xp = pc.Experience,
                 xpLevel = CreatureRules.XPForLevel(_world, level),
                 xpNext = level < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(_world, level + 1) : pc.Experience,
-                canLevelUp = CreatureRules.CanLevelUp(_world, pc), gold = pc.Gold, swim = CreatureRules.CanSwim(_world, pc) ? Math.Max(CreatureRules.SwimSpeed(_world, pc), 15) : 0,
+                canLevelUp = CreatureRules.CanLevelUp(_world, pc), gold = pc.Gold, swim = ForkWaterWalk.Crosses(_world, pc) ? Math.Max(CreatureRules.SwimSpeed(_world, pc), 15) : 0,
                 nightSight = (int)CreatureRules.NightSightOf(_world, pc),
                 nightScale = CreatureRules.LowLightScale(_world, pc),
                 nightFeet = CreatureRules.DarkvisionFeetOf(_world, pc) is var feet and < int.MaxValue ? feet : 0,

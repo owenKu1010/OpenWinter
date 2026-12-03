@@ -132,9 +132,10 @@ public sealed partial class CombatSystem
         int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
         bool hit = false;
         int number = 0;
+        AttackContext? last = null;
         if (plan == null || plan.Count == 0)
         {
-            var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+            var a = last = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
@@ -145,7 +146,7 @@ public sealed partial class CombatSystem
         if (plan.Count > 1) TellBoth(c, target, "Pounce: a full attack at the end of the charge.");
         for (int i = 0; i < plan.Count && !HitPoints.IsDead(target) && !HitPoints.IsDead(c) && CanAttack(c); i++)
         {
-            var a = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
+            var a = last = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
             a.Penalty = plan[i].Penalty;
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
@@ -154,9 +155,7 @@ public sealed partial class CombatSystem
             if (Resolve(a, 1f).Hit) hit = true;
             number++;
         }
-        // A charge that misses one who sidesteps it lays the charger open.
-        if (!hit && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
-            && Threatens(target, c)) AttackOfOpportunity(target, c);
+        if (!hit && last != null) SidestepOpening(c, target, last);
         return number;
     }
 
@@ -201,6 +200,7 @@ public sealed partial class CombatSystem
         var way = Heading(c, target);
         if (mine > theirs)
         {
+            if (!MayBeMoved(target, c)) return false;
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
@@ -276,7 +276,7 @@ public sealed class ForkMoveAction : GameAction
     MoveAction? _move;
     bool _started;
 
-    bool Charges => Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush;
+    bool Charges => Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush or ForkManeuvers.Kind.ShieldCharge or ForkManeuvers.Kind.ShieldSlam;
     public override int ActionType => 3;     // ACTION_ATTACKOBJECT
     public override int TurnCost => Charges ? TurnEconomy.FullRound : TurnEconomy.Standard;
 
@@ -310,11 +310,13 @@ public sealed class ForkMoveAction : GameAction
         switch (Maneuver)
         {
             case ForkManeuvers.Kind.Charge: combat.ChargeAttack(c, target); break;
+            case ForkManeuvers.Kind.ShieldCharge: combat.ShieldChargeAttack(c, target, slam: false); break;
+            case ForkManeuvers.Kind.ShieldSlam: combat.ShieldChargeAttack(c, target, slam: true); break;
             case ForkManeuvers.Kind.ChargeBullRush: combat.BullRush(c, target, charging: true); break;
             case ForkManeuvers.Kind.BullRush: combat.BullRush(c, target, charging: false); break;
             default: combat.Overrun(c, target); break;
         }
-        if (Maneuver != ForkManeuvers.Kind.Overrun && Maneuver != ForkManeuvers.Kind.Charge) combat.SpendRoundOf(c);
+        if (Maneuver is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.ChargeBullRush) combat.SpendRoundOf(c);
         if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !target.IsDead) c.Actions.Add(new AttackAction { Target = target.Id });
         return ActionStatus.Done;
     }

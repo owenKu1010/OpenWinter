@@ -14,7 +14,8 @@ namespace OpenWinter.Game.Combat;
 public static class ForkManeuvers
 {
     public enum Kind { None, SunderWeapon, SunderShield, TotalDefense, AidAnother, RepairItem, ImprovedSunder, FightDefensively, Trip, Disarm, ImprovedTrip, ImprovedDisarm, BullRush, Overrun, Charge, ChargeBullRush, ImprovedBullRush, ImprovedOverrun, ShieldBash, ImprovedShieldBash,
-        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto, Feint, ImprovedFeint }
+        Grapple, ImprovedGrapple, GrappleDamage, GrappleAttack, GrappleEscape, GrapplePin, GrappleBreakPin, GrappleMove, GrappleUseWeapon, GrappleDraw, GrappleRelease, GrappleAuto, Feint, ImprovedFeint,
+        ShieldWard, ShieldCharge, ShieldSlam, AwesomeBlow, EarthsEmbrace, ScorpionsGrasp }
 
     /// <summary>Module variable: 1 leaves the maneuvers PRC8 has to its own scripts (whatever the rules).</summary>
     public const string PrcVariable = "OW_PRC_MANEUVERS";
@@ -65,10 +66,11 @@ public static class ForkManeuvers
 
     /// <summary>The maneuvers PRC8 has too: left to its scripts unless <see cref="Replaces"/>.</summary>
     static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm or Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush or Kind.ShieldBash
-        or Kind.Grapple || GrappleOptionOf(kind) != null;
+        or Kind.Grapple or Kind.ShieldCharge or Kind.ShieldSlam or Kind.AwesomeBlow or Kind.ScorpionsGrasp || GrappleOptionOf(kind) != null;
 
     /// <summary>Feats that only better a maneuver.</summary>
-    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple or Kind.ImprovedFeint;
+    static bool IsPassive(Kind kind) => kind is Kind.None or Kind.ImprovedSunder or Kind.ImprovedTrip or Kind.ImprovedDisarm or Kind.ImprovedBullRush or Kind.ImprovedOverrun or Kind.ImprovedShieldBash or Kind.ImprovedGrapple or Kind.ImprovedFeint
+        or Kind.ShieldWard or Kind.EarthsEmbrace;
 
     /// <summary>What a choice of the grapple menus has a grappling creature do.</summary>
     public static GrappleOption? GrappleOptionOf(Kind kind) => kind switch
@@ -115,6 +117,7 @@ public static class ForkManeuvers
         }
         if (kind == Kind.FightDefensively) { ForkStances.ToggleDefensive(w, c); return true; }
         if (kind == Kind.ShieldBash) { ForkShieldBash.Toggle(w, c); return true; }
+        if (kind == Kind.ScorpionsGrasp) { w.System<CombatSystem>().ToggleScorpion(c); return true; }
         if (GrappleOptionOf(kind) is { } option)
         {
             if (!w.System<CombatSystem>().ChooseGrapple(c, option, null, w.Get(target) as Creature)) Tell(w, c, "You aren't grappling.");
@@ -144,7 +147,9 @@ public static class ForkManeuvers
             return true;
         }
         if (kind is Kind.Trip or Kind.Disarm or Kind.Grapple or Kind.SunderWeapon or Kind.SunderShield) { w.System<CombatSystem>().QueueStrike(c, kind, (Creature)w.Get(target)!); return true; }
-        if (kind is Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush)
+        // Shield Slam is a charge when the target can be charged, else a full-round action where it stands.
+        bool slamCharges = kind == Kind.ShieldSlam && w.System<CombatSystem>().ChargeHindrance(c, (Creature)w.Get(target)!) == null;
+        if (kind is Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush or Kind.ShieldCharge || slamCharges)
         {
             var rush = new ForkMoveAction { Maneuver = kind, Target = target };
             if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, rush);
@@ -153,6 +158,7 @@ public static class ForkManeuvers
         }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
         if (kind == Kind.Feint) action.Cost = w.System<CombatSystem>().FeintCost(c);
+        if (kind == Kind.ShieldSlam) action.Cost = TurnEconomy.FullRound;
         if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, action);
         else c.Actions.Insert(0, action);
         return true;
@@ -202,7 +208,7 @@ public static class ForkManeuvers
 
     /// <summary>What helpers gave this attack's target (+2 AC each, against that opponent), and fighting defensively.</summary>
     public static int ArmorModifier(World w, AttackContext a) => a.Target is Creature t
-        ? ForkStances.ArmorModifier(w, a) + w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) + w.System<CombatSystem>().GrappleArmor(t, a.Attacker) : 0;
+        ? ForkStances.ArmorModifier(w, a) + w.System<CombatSystem>().AidBonus(t, a.Attacker, attack: false) + w.System<CombatSystem>().GrappleArmor(t, a.Attacker) : 0;   // with Earth's Embrace's
 }
 
 /// <summary>
@@ -250,6 +256,8 @@ public sealed class ForkManeuverAction : GameAction
         if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
         if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
         if (Maneuver == ForkManeuvers.Kind.Feint) combat.Feint(c, target!);
+        else if (Maneuver == ForkManeuvers.Kind.AwesomeBlow) combat.AwesomeBlow(c, target!);
+        else if (Maneuver == ForkManeuvers.Kind.ShieldSlam) combat.ShieldChargeAttack(c, target!, slam: true, charging: false);
         else if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;
         else combat.AidAnother(c, target!);
         // A player's character goes on fighting afterwards; anyone else's attack is still queued behind this.

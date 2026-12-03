@@ -76,7 +76,11 @@ public static partial class ProgressionRules
     {
         // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
         bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
-        return Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
+        var errors = Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
+        // 接口 285: the class of a replaced system.
+        if (ClassExists(w, cls) && !Rules.ForkSystems.Offers(w, "classes", cls)) errors.Add(new("class", "Not in the version of its system this game plays."));
+        if (Rules.ForkSystems.Refusal(w, c, cls) is { } why) errors.Add(new("class", why));
+        return errors;
     }
 
     /// <summary>
@@ -102,11 +106,20 @@ public static partial class ProgressionRules
     /// </summary>
     static bool HasPrerequisiteFeat(World w, Creature c, int feat)
     {
-        if (c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat)) return true;
-        if (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters) return false;
+        return c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat);
+    }
+
+    /// <summary>
+    /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again
+    /// at a level-up. None on a server that enforces legal characters (see <see cref="HasPrerequisiteFeat"/>).
+    /// </summary>
+    static HashSet<int> SkinFeats(World w, Creature c)
+    {
+        if (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters) return new();
         var table = w.Resources.TwoDA("iprp_feats");
-        return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour
-            && e.Prop.Type == NwRules.IpBonusFeat && table.GetInt(e.Prop.SubType, "FeatIndex", -1) == feat);
+        return CreatureRules.EquippedProperties(c)
+            .Where(e => e.Slot == EquipSlot.CreatureArmour && e.Prop.Type == NwRules.IpBonusFeat)
+            .Select(e => table.GetInt(e.Prop.SubType, "FeatIndex", -1)).Where(f => f >= 0).ToHashSet();
     }
 
     static string SchoolName(World w, int school) =>
@@ -249,10 +262,11 @@ public static partial class ProgressionRules
         return every > 0 && newCharacterLevel % every == 0 ? r.GetInt(race, "NumberNormalFeatsEveryNthLevel", 1) : 0;
     }
 
-    /// <summary>Class bonus feats at a class level (cls_bfeat_* Bonus).</summary>
+    /// <summary>Class bonus feats at a class level (cls_bfeat_* Bonus; under tabletop rules classes.2da ForkPnpBonusFeats if filled).</summary>
     public static int BonusFeatSlots(World w, int cls, int newClassLevel)
     {
-        var t = CreatureRules.ClassTable(w, cls, "BonusFeatsTable");
+        var table = Rules.ForkPnpClassTables.BonusFeatsTable(w, cls);
+        var t = table.Length == 0 ? TwoDA.Empty : w.Resources.TwoDA(table.ToLowerInvariant());
         if (newClassLevel < 1 || t.RowCount == 0) return 0;
         int At(int level) => Math.Max(0, t.GetInt(level - 1, "Bonus"));
         if (newClassLevel <= t.RowCount) return At(newClassLevel);
@@ -282,7 +296,7 @@ public static partial class ProgressionRules
         var domains = w.Resources.TwoDA("domains");
         foreach (var d in new[] { domain1, domain2 })
             if (d >= 0 && domains.GetInt(d, "GrantedFeat", -1) is int f and >= 0 && FeatExists(w, f)) list.Add(f);
-        return list.Distinct().OrderBy(f => f).ToList();
+        return list.Where(f => Rules.ForkSystems.Offers(w, "feat", f)).Distinct().OrderBy(f => f).ToList();
     }
 
     /// <summary>The feats a race gives a new character (its FeatsTable, as fork_race_pnp.2da changes it).</summary>
@@ -293,7 +307,7 @@ public static partial class ProgressionRules
         for (int r = 0; r < rt.RowCount; r++)
             if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0) own.Add(f);
         Rules.ForkRacePnp.AdjustRaceFeats(w, race, own);
-        return own.Where(f => FeatExists(w, f)).ToList();
+        return own.Where(f => FeatExists(w, f) && Rules.ForkSystems.Offers(w, "feat", f)).ToList();
     }
 
     /// <summary>
@@ -346,6 +360,7 @@ public static partial class ProgressionRules
         void Fail(string why) => errors.Add(new("feat-prereq", $"{name}: {why}", Feat: feat));
         // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
         if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
+        if (!Rules.ForkSystems.Offers(w, "feat", feat)) Fail("not in the version of its system this game plays.");
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
@@ -381,6 +396,9 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
         if (t.Get(feat, "MinFortSave").Length > 0 && CreatureRules.BaseSave(w, after, 1) < t.GetInt(feat, "MinFortSave")) Fail($"requires a base Fortitude save of {t.GetInt(feat, "MinFortSave")}.");
         if (t.GetInt(feat, "PreReqEpic") == 1 && after.TotalLevel < 21) Fail("requires an epic level.");
+        // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
+        if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
+            Fail($"requires manifester level {ml}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
@@ -428,7 +446,10 @@ public static partial class ProgressionRules
     }
 
     /// <summary>Spells of a level on a class's list (spells.2da class column), minus the opposition school of a specialist.</summary>
-    public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1)
+    public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1) =>
+        ListedSpells(w, cls, level, school).Where(s => Rules.ForkSystems.Offers(w, "spells", s));
+
+    static IEnumerable<int> ListedSpells(World w, int cls, int level, int school)
     {
         var col = CreatureRules.SpellColumn(w, cls);
         if (col.Length == 0)
@@ -468,7 +489,7 @@ public static partial class ProgressionRules
 
     // ------------------------------------------------------------------ names
 
-    static string Tlk(World w, string table, int row, string column) =>
+    internal static string Tlk(World w, string table, int row, string column) =>
         w.Resources.TwoDA(table).GetInt(row, column, -1) is var strref and >= 0 ? StripColors(w.Resources.TlkString(unchecked((uint)strref))) : "";
 
     static readonly System.Text.RegularExpressions.Regex ColorTokens = new(@"<c[\s\S]{3}>|</c>", System.Text.RegularExpressions.RegexOptions.Compiled);

@@ -21,6 +21,7 @@ public class KensaiTests
     const int Keen = 1, Flaming = 2, Holy = 3, FlamingBurst = 4, Speed = 5, Vorpal = 6, Wounding = 7, Disruption = 8;   // choices (row + 1)
     const int Thundering = 9, Vicious = 10, Merciful = 11, Distance = 12, Seeking = 13, Bane = 14, Anarchic = 15;
     const int Defending = 16, Brilliant = 17, MightyCleaving = 18, KiFocus = 19, SpellStoring = 20;
+    const int GhostTouch = 21, Throwing = 22, Returning = 23;
     const int Claw = 69, Fire = 256, Sonic = 2048;
     const int FocusUnarmed = 100;
 
@@ -54,7 +55,10 @@ public class KensaiTests
             + "16 Brilliant 4 0 0 0 **** **** **** **** 13 **** ****\n"
             + "17 MightyCleaving 1 1 0 0 **** **** **** **** 14 **** ****\n"
             + "18 KiFocus 1 1 0 0 **** **** **** **** 15 **** ****\n"
-            + "19 SpellStoring 1 1 0 0 **** **** **** **** 16 **** ****\n");
+            + "19 SpellStoring 1 1 0 0 **** **** **** **** 16 **** ****\n"
+            + "20 GhostTouch 1 0 0 0 **** **** **** **** 17 **** ****\n"
+            + "21 Throwing 1 1 0 0 **** **** **** **** 18 **** ****\n"
+            + "22 Returning 1 1 0 0 **** **** **** **** 19 **** ****\n");
         if (shared)                                                     // the same abilities in the shared table, rows moved, bits kept
             Table(sharedName, "2DA V2.0\n\n   Label Cost Kind Align Group Type SubType CostValue Param Flag OnHit Kensai Soulbow Element Die\n"
                 + "0 Seeking 1 5 0 0 **** **** **** **** 6 **** **** 0 **** ****\n"
@@ -335,6 +339,29 @@ public class KensaiTests
             pc.LawfulChaotic = 50;
             Assert.Equal(before, CreatureRules.SkillRank(w, pc, SkillIds.Bluff));
         }
+    }
+
+    /// <summary>Request 278: a creature that saw through a projecting Kensai's bluff has +10 against its social checks.</summary>
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhoSawThroughTheKensaiIsHarderToSwayUnderTabletopRulesOnly(bool classic)
+    {
+        var (f, pc, w, _) = Setup(8); using var __ = f;
+        if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        var doubter = Foe(w, pc, new(2, 0, 0));
+        var other = Foe(w, pc, new(-2, 0, 0));
+        int lost = classic ? 0 : -KensaiRules.Doubted;
+        ForkLies.SawThrough(pc, doubter);
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Bluff));       // no Ki Projection yet
+        pc.Feats.Add(KensaiRules.FeatProjection);
+        Assert.Equal(lost, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Bluff));
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, other, SkillIds.Bluff));
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, null, SkillIds.Bluff));
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Lore));
+        Assert.Equal(ForkFavoredQueries.SkillRank(w, pc, SkillIds.Bluff, other) + lost, ForkFavoredQueries.SkillRank(w, pc, SkillIds.Bluff, doubter));
+        ForkLies.Trust(pc, doubter);
+        Assert.Equal(0, KensaiRules.DoubtPenalty(w, pc, doubter, SkillIds.Bluff));
     }
 
     [DataFact]
@@ -675,5 +702,32 @@ public class KensaiTests
         Assert.Equal(foe.Id, let.Target);
         Assert.Equal(0, sword.Locals.Ints[KensaiRules.StoredLocal]);
         Assert.Null(KensaiRules.Release(Attack(rules, pc, foe, sword)));
+    }
+
+    [DataFact]
+    public void GhostTouchThrowingAndReturningWorkOnlyInTheOwnersHands()
+    {
+        var (f, pc, w, rules) = Setup(12); using var _ = f;
+        var sword = Wield(w, pc, rules, Longsword);
+        foreach (int choice in new[] { 0, GhostTouch, Throwing, Returning }) Assert.True(KensaiRules.Imbue(w, pc, choice) > 0);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice();
+        var foe = Foe(w, pc, new(2, 0, 0));
+        foe.Locals.Ints[ForkIncorporeal.Local] = 1;
+        Assert.Null(ForkIncorporeal.Misses(w, Attack(rules, pc, foe, sword), new ScriptedDice(1, 1)));
+        int penalty = -1;
+        combat.AttackResolved += o => penalty = o.Context.Penalty;
+        Assert.NotEqual(CombatSystem.ThrowNoWeapon, combat.ThrowMelee(pc, foe));
+        Assert.Equal(0, penalty);
+        Assert.Equal(sword, pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));      // came back
+
+        sword.Locals.Strings["ZH_KS_OWNER"] = "someone else";
+        foe = Foe(w, pc, new(-2, 0, 0));                                             // the first may be dead of it
+        foe.Locals.Ints[ForkIncorporeal.Local] = 1;
+        penalty = -1;
+        Assert.NotNull(ForkIncorporeal.Misses(w, Attack(rules, pc, foe, sword), new ScriptedDice(1, 1)));
+        Assert.NotEqual(CombatSystem.ThrowNoWeapon, combat.ThrowMelee(pc, foe));
+        Assert.Equal(4, penalty);
+        Assert.NotEqual(sword, pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Godot;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 
 namespace OpenWinter.Client.UI;
@@ -25,6 +26,9 @@ public partial class ClassPanelWindow : UiTheme.Window
         public Action? Press { get; init; }
         /// <summary>For an action row: a number for the feat's script (use-feat's "arg"; 0: none).</summary>
         public int Arg { get; init; }
+        /// <summary>The sub a quickbar slot dragged from the row keeps (-1: <see cref="Sub"/>).</summary>
+        public int DragSub { get; init; } = -1;
+        public bool NoDrag { get; init; }
     }
     public sealed record Group(string Id, string Title, Row[] Rows);
 
@@ -61,6 +65,10 @@ public partial class ClassPanelWindow : UiTheme.Window
         w._list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(w._list);
         w.Body.AddChild(scroll);
+        // Drag the bottom-right corner to resize; the －／＋ buttons draw the whole panel smaller or larger. Both are remembered.
+        w.MinSize = new Vector2(360, 240);
+        w.MaxSize = new Vector2(1200, 1400);
+        w.AddResizeHandle();
         w.Rebuild();
         return w;
     }
@@ -116,6 +124,8 @@ public partial class ClassPanelWindow : UiTheme.Window
                         ? o.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number ? x.GetUInt32() : 0u).ToArray() : [],
                     Target = r.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.Number ? tg.GetUInt32() : 0,
                     Arg = I(r, "arg"),
+                    DragSub = I(r, "dragSub", -1),
+                    NoDrag = r.TryGetProperty("noDrag", out var nd) && nd.ValueKind == JsonValueKind.True,
                     At = r.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Array && at.GetArrayLength() == 3
                         ? at.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [],
                 }).ToArray()
@@ -213,11 +223,12 @@ public partial class ClassPanelWindow : UiTheme.Window
                 var sw = new CheckButton
                 {
                     Text = label, ButtonPressed = r.On, Disabled = (r.Feat < 0 && r.Press == null) || r.Disabled.Length > 0,
-                    TooltipText = UiLanguage.T(r.Disabled), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    TooltipText = UiLanguage.T(r.Disabled), SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = Wrap,
                 };
                 if (r.Max > 0) sw.Text = $"{label}  ({r.Current}/{r.Max})";
                 // The server says whether it went on; until its answer comes the switch keeps what it showed.
                 sw.Toggled += _ => { sw.SetPressedNoSignal(r.On); Use(r); };
+                MakeDraggable(sw, r);
                 box.AddChild(sw);
                 string note = r.Disabled.Length > 0 ? UiLanguage.T(r.Disabled) : value;
                 if (note.Length > 0) box.AddChild(Wrapped(note, r.Disabled.Length > 0 ? Palette.TextMuted : Tint(r.Severity)));
@@ -231,6 +242,8 @@ public partial class ClassPanelWindow : UiTheme.Window
                 button.Disabled = (r.Feat < 0 && r.Press == null) || r.Disabled.Length > 0;
                 button.TooltipText = UiLanguage.T(r.Disabled);
                 button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                button.AutowrapMode = Wrap;
+                MakeDraggable(button, r);
                 line.AddChild(button);
                 if (r.Max > 0) line.AddChild(Ui.Text($"{r.Current}/{r.Max}", Ui.TextStyle.Number, r.Current > 0 ? Palette.Text : Palette.Danger));
                 box.AddChild(line);
@@ -249,7 +262,7 @@ public partial class ClassPanelWindow : UiTheme.Window
                     var pick = new Button
                     {
                         Text = "· " + UiLanguage.T(r.Items[i]), Flat = true, Alignment = HorizontalAlignment.Left,
-                        TooltipText = UiLanguage.T("Click to select"), MouseDefaultCursorShape = CursorShape.PointingHand,
+                        TooltipText = UiLanguage.T("Click to select"), MouseDefaultCursorShape = CursorShape.PointingHand, AutowrapMode = Wrap,
                     };
                     pick.AddThemeColorOverride("font_color", Tint(r.Severity));
                     pick.Pressed += () => SelectObject?.Invoke(id);
@@ -287,6 +300,45 @@ public partial class ClassPanelWindow : UiTheme.Window
         menu.PopupHide += menu.QueueFree;
         AddChild(menu);
         menu.Popup(new Rect2I((Vector2I)GetGlobalMousePosition(), Vector2I.Zero));
+    }
+
+    /// <summary>
+    /// The quickbar slot that does what the row's button does, or null when the bar can't keep it. A row whose button asks
+    /// which option first (or turns off when on) is kept as "press the panel's button"; a row with its own number keeps it.
+    /// </summary>
+    public BarSlot? SlotFor(Row r)
+    {
+        if (r.Kind is not ("action" or "toggle") || r.Feat < 0 || r.Press != null || r.NoDrag) return null;
+        var slot = new BarSlot { Kind = "feat", Id = r.Feat, Sub = Math.Max(0, r.DragSub >= 0 ? r.DragSub : r.Sub) };
+        if (StolenSlots.Is(slot.Sub)) return slot;
+        var feat = Book?.Feat(r.Feat);
+        if (r.Arg != 0) slot.Arg = BarSlot.NumberArg + r.Arg;
+        else if (r.Sub <= 0 && feat?.Subs.Length > 0) { slot.Arg = BarSlot.PanelArg; return slot; }
+        // Several rows of one feat would look alike on the bar: the slot keeps the row's label.
+        if (r.Arg != 0 || slot.Sub != 0 && feat?.Subs.Any(s => s.Id == slot.Sub) != true) slot.Name = Fill(r.Label, r.Args);
+        return slot;
+    }
+
+    /// <summary>A quickbar slot kept as "press the panel's button": the row of its feat as the panel has it now.</summary>
+    public void PressSlot(BarSlot s)
+    {
+        var row = Groups.SelectMany(g => g.Rows).FirstOrDefault(r => r.Feat == s.Id && r.Kind is "toggle" or "action" && r.Press == null);
+        if (row == null) { User?.Use(new BarSlot { Kind = "feat", Id = s.Id, Sub = s.Sub }); return; }
+        if (row.Disabled.Length > 0) { User?.Feedback?.Invoke(UiLanguage.T(row.Disabled)); return; }
+        Use(row);
+    }
+
+    /// <summary>Lets the row's button be dragged onto the quickbar (either interface's).</summary>
+    void MakeDraggable(Button button, Row r)
+    {
+        if (SlotFor(r) == null) return;
+        if (r.Disabled.Length == 0) button.TooltipText = UiLanguage.T("Drag onto the quickbar to keep it there");
+        button.SetDragForwarding(Callable.From((Vector2 _) =>
+        {
+            if (User == null || SlotFor(r) is not { } slot) return default;
+            button.SetDragPreview(SlotPreview.Centered(User.Look(slot), User.Session.Content));
+            return Variant.From(slot.ToDrag());
+        }), default, default);
     }
 
     public override void _Process(double delta)

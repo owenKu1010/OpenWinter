@@ -66,6 +66,40 @@ public class ForkWallTests
         Assert.True(Through(area));
     }
 
+    /// <summary>接口 291: a wall may stop only walking or only sight, and says so in its local.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void AWallMayStopOnlyOneOfWalkingAndSight(bool movement, bool sight)
+    {
+        var (w, area) = Make();
+        var rule = w.System<ForkWall>();
+        var p = new Placeable();
+        w.Register(p);
+        w.AddToArea(p, area, new Vector3(20, 10, 0), 0);
+        p.FacingDegrees = 90;
+        Assert.False(rule.Blocking(p, movement, sight));        // not a wall yet
+        Assert.True(rule.Make(p, 6, 3, 0.05f, 10, 20));
+        Assert.True(rule.Blocking(p, movement, sight));
+        void Check()
+        {
+            Assert.Equal(!movement, Through(area));
+            Assert.Equal(!movement, area.Walkmesh.GroundHeight(20, 10, 0) != null);
+            Assert.Equal(!sight, LineOfSight.Clear(w, area, new(15, 10, 0), new(25, 10, 0)));
+        }
+        Check();
+        rule.Step(0.5f);
+        rule.Step(1f);                                          // the time counted down keeps what it stops
+        area.Walkmesh.RemoveOwner((int)p.Id);                   // and so does a load or a rebuild
+        WalkmeshBuilder.Refresh(w, p);
+        Check();
+        Assert.Equal((movement, sight), (ForkWall.Of(p)!.Value.BlocksMovement, ForkWall.Of(p)!.Value.BlocksSight));
+        Assert.True(rule.Blocking(p, true, true));
+        Assert.False(Through(area));
+    }
+
     [Fact]
     public void ABrokenWallLeavesTheWayOpen()
     {
@@ -102,5 +136,9 @@ public class ForkWallTests
         f.Server.Tick(.01f);
         var wall = Assert.Single(Spawns());                         // sent again, now as a wall (thin walls drawn at least 0.5 m)
         Assert.Equal("{\"wall\":[3,2.5,0.5]}", wall.Extra);
+
+        Assert.True(w.System<ForkWall>().Blocking(p, false, true));    // 接口 291: now walked through
+        f.Server.Tick(.01f);
+        Assert.Equal("{\"wall\":[3,2.5,0.5,1]}", Assert.Single(Spawns()).Extra);
     }
 }

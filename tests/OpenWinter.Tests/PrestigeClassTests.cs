@@ -119,4 +119,31 @@ public class PrestigeClassTests
         c.Equipment[EquipSlot.Chest] = skin;
         Assert.Equal(2, Missing());
     }
+
+    /// <summary>A feat on the player's skin meets another feat's requirement and isn't offered again at a level-up.</summary>
+    [DataFact]
+    public void ASkinFeatMeetsFeatRequirementsAndIsntOfferedAgain()
+    {
+        const int Dodge = 10, Mobility = 26;
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var source = new MemorySource("skin feats");
+        source.Set(ResKey.Of("iprp_feats", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n Name Label Cost FeatIndex\n0 1 Dodge 1 10\n"));
+        rm.AddFirst(source);
+        var w = new World(rm);
+        var c = new Creature { Race = 6, RulesInitialised = true };
+        c.Player = new PlayerSession { Connection = null!, PlayerName = "pc" };
+        for (int a = 0; a < 6; a++) c.Abilities[a] = 14;
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        LevelPlan Next() => ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter }, player: true);
+        var before = Next();
+        Assert.Contains(Dodge, before.BonusFeatChoices);
+        Assert.DoesNotContain(Mobility, before.BonusFeatChoices);
+        var skin = new Item();
+        skin.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = NwRules.IpBonusFeat, SubType = 0 });
+        c.Equipment[EquipSlot.CreatureArmour] = skin;
+        var after = Next();
+        Assert.DoesNotContain(Dodge, after.BonusFeatChoices);
+        Assert.Contains(Mobility, after.BonusFeatChoices);
+    }
 }

@@ -116,7 +116,7 @@ public static class SoulbowRules
     /// <summary>A mind arrow does the damage of a composite longbow of its maker's size (Player's Handbook tables 7-4 and 7-5); tabletop rules.</summary>
     public static WeaponStats Sized(AttackContext a, WeaponStats s)
     {
-        if (!IsShot(a) || !ForkClassRules.Pnp(a.World)) return s;
+        if (!IsShot(a) || !ForkPsionics.On(a.World)) return s;
         return a.Attacker.Size switch
         {
             1 => s with { NumDice = 1, Die = 4 },

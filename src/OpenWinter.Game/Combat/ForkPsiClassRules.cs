@@ -54,7 +54,7 @@ public static class ForkPsiClassRules
     // ------------------------------------------------------------------ the Elocater
 
     /// <summary>Scorn Earth under the tabletop rules: higher than a foot with nothing to fly by, its owner sinks 10 feet a round.</summary>
-    public static bool Sinks(World w, Creature c) => !c.IsDead && c.Feats.Contains(CreatureRules.FeatScornEarth) && ForkClassRules.Pnp(w)
+    public static bool Sinks(World w, Creature c) => !c.IsDead && c.Feats.Contains(CreatureRules.FeatScornEarth) && ForkPsionics.On(w)
         && c.FlightAltitude > CreatureRules.HoverHeight + 0.01f && c.Locals.Ints.GetValueOrDefault(CreatureRules.FlyLocal) is var fly && (fly < 0 || fly == 0 && !ForkFlight.IsAloft(c));
 
     public const float SinkRate = 10 * CreatureRules.FeetToMeters / 6;

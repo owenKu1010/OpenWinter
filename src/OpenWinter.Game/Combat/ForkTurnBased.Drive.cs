@@ -46,6 +46,7 @@ public sealed partial class ForkTurnBased
             if (_order == null && _startA == 0 && Enabled(_world))
                 foreach (var area in _world.Areas)
                 {
+                    if (Barred(area)) continue;
                     var fighting = area.Objects.OfType<Creature>().Where(c => c.InCombat && Fights(c)).ToList();
                     var first = fighting.FirstOrDefault(c => fighting.Any(o => o != c && _world.Factions.IsEnemy(c, o)));
                     if (first == null) continue;
@@ -72,7 +73,7 @@ public sealed partial class ForkTurnBased
 
     void OnEntered(Creature c, GameObject? foe)
     {
-        if (!Enabled(_world)) return;
+        if (!Enabled(_world) || Barred(c.Area)) return;
         if (_order != null)
         {
             // It turns on one that is in the fight, or one in the fight turns on it: both are in.
@@ -84,6 +85,12 @@ public sealed partial class ForkTurnBased
 
     public void Step(float dt)
     {
+        Drive(dt);
+        Flush();
+    }
+
+    void Drive(float dt)
+    {
         var combat = Hooked();
         if (_order == null)
         {
@@ -94,7 +101,7 @@ public sealed partial class ForkTurnBased
             if (_order == null) return;
             Hooked();
         }
-        if (!Enabled(_world) || !Opposed()) { Finish(combat); return; }
+        if (!Enabled(_world) || Barred(_world.Get(_area) as Areas.Area) || !Opposed()) { Finish(combat); return; }
         if (_world.Get<Creature>(_order.Current) is not { } c || !Fights(c) || c.Area!.Id != _area) { Next(combat); return; }
 
         KeepInCombat(combat, c);
@@ -110,6 +117,7 @@ public sealed partial class ForkTurnBased
     {
         if (_order == null || _order.Current != c.Id) return false;
         Next(Hooked());
+        Flush();
         return true;
     }
 

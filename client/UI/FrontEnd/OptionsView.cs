@@ -542,6 +542,8 @@ public partial class OptionsView : VBoxContainer
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
         PnpRulesRow();
+        Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
@@ -667,6 +669,20 @@ public partial class OptionsView : VBoxContainer
         });
     }
 
+    void BuildSystems()
+    {
+        var g = _work.Gameplay;
+        var note = Ui.Text(UiLanguage.T("These apply to a new game while the rules on the character selection screen are PnP; the classic rules always play PRC8's. A saved game keeps its own. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(note);
+        var chosen = g.SystemChoices();
+        foreach (var s in Game.Rules.ForkSystems.BuiltIn)
+        {
+            string code = s.Code;
+            Toggle(UiLanguage.T(s.Name), UiLanguage.T(s.Description), chosen.TryGetValue(code, out bool on) ? on : s.DefaultNew, v => g.ChooseSystem(code, v));
+        }
+    }
+
     const string RulesFormat = "openwinter-ruleset";
 
     /// <summary>Puts this page's choices on the clipboard, for another player.</summary>
@@ -677,7 +693,7 @@ public partial class OptionsView : VBoxContainer
         {
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
-            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
             ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack,
         }));
         _status.Text = "The rules are on the clipboard.";
@@ -706,6 +722,12 @@ public partial class OptionsView : VBoxContainer
                 r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n & ~mask) == 0 ? n : now;
             g.PnpOff = Bits("pnpOff", g.PnpOff, PnpRules.Where(x => (int)x.Rule < 32).Aggregate(0, (m, x) => m | 1 << (int)x.Rule));   // the bits in use, not the first Length
             g.PnpOff2 = Bits("pnpOff2", g.PnpOff2, PnpRules.Where(x => (int)x.Rule >= 32).Aggregate(0, (m, x) => m | 1 << ((int)x.Rule - 32)));
+            if (r.TryGetProperty("systems", out var systems) && systems.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                var pasted = new Preferences.GameplaySettings { Systems = systems.GetString() ?? "" };
+                g.Systems = "";
+                foreach (var (code, on) in pasted.SystemChoices()) g.ChooseSystem(code, on);
+            }
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
             Changed(rebuild: true);
@@ -1070,6 +1092,7 @@ public partial class OptionsView : VBoxContainer
 /// <summary>Options in game: the <see cref="OptionsView"/> in a window.</summary>
 public partial class OptionsWindow : UiTheme.Window
 {
+    protected override bool CanZoom => false;   // the Esc menu's own screen, where the whole interface's size is set
     public OptionsView View = null!;
 
     public static OptionsWindow Create()

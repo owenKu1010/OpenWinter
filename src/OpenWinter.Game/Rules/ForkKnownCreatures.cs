@@ -46,7 +46,7 @@ public static class ForkKnownCreatures
         c.Locals.Touch(LocalCount);
     }
 
-    static string NameOf(World w, Creature t) => t.Name.Resolve(w.Resources.Talk).Replace('|', '/').Trim();
+    internal static string NameOf(World w, Creature t) => t.Name.Resolve(w.Resources.Talk).Replace('|', '/').Trim();
 
     /// <summary>Notes a creature (one already known is brought up to date). Its index, or -1.</summary>
     public static int Add(World w, Creature c, Creature t)
