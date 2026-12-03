@@ -283,16 +283,31 @@ public partial class DmBoard : UiTheme.Window
         bool hasTarget = _target != 0;
         var sel = Creator.Selected;
         bool isItem = sel is { } picked && picked.Kind == "item";
-        Sec("藍圖");
-        Note(sel is { } s1
-            ? $"目前藍圖：{s1.Name}（{s1.Kind}／{s1.ResRef}）"
-            : "目前沒有選取藍圖：先按下方「開啟創造者」挑一個。");
+        bool showable = sel is { } pickable && pickable.Kind is "item" or "placeable";
 
+        Sec("藍圖");
         var blue = Ui.HBox(6);
-        blue.AddChild(Btn("開啟創造者（物品）", () => Creator.Open("item"), "從物品藍圖挑一個"));
-        _placeHere = Btn("放置藍圖到游標落點", PlaceHere, "dm-spawn：在游標指到的地面建立藍圖", sel != null);
-        blue.AddChild(_placeHere);
+        blue.AddChild(Btn("瀏覽物品", () => Creator.Open("item"), "物品藍圖：分類樹、搜尋，選中就在右邊畫出模型"));
+        blue.AddChild(Btn("瀏覽可放置物", () => Creator.Open("placeable"), "可放置物藍圖：分類樹、搜尋，選中就在右邊畫出模型"));
         _page.AddChild(blue);
+
+        if (sel is { } s1 && showable && Session.Content is { } content)
+        {
+            var preview = DmBlueprintPreview.Make(content);
+            preview.CustomMinimumSize = new Vector2(0, 220);
+            _page.AddChild(preview);
+            preview.Show(s1.Kind, s1.ResRef, s1.Name);
+            _page.AddChild(Btn("重新整理預覽", Rebuild, "在創造者裡換了選取藍圖之後按一下"));
+        }
+        else
+        {
+            Note(sel is { } only
+                ? $"目前藍圖：{only.Name}（{only.Kind}／{only.ResRef}）——這個類型沒有模型可看。"
+                : "目前沒有選取藍圖：按上方「瀏覽物品」或「瀏覽可放置物」，選中就會在這裡畫出模型。");
+        }
+
+        _placeHere = Btn("放置藍圖到游標落點", PlaceHere, "dm-spawn：在游標指到的地面建立藍圖", sel != null);
+        _page.AddChild(_placeHere);
 
         Sec("給物與取物");
         var give = Grid(2);
