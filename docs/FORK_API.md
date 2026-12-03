@@ -1946,6 +1946,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TRACE_MAX` | 模块：每个物件留几条最近的事（默认 100；见〈最近的事（Trace）〉） |
 | `OW_TRACE_HOURS` | 模块：最近的事留几个游戏小时（默认 24） |
 | `OW_TRACE_OFF` | 模块：1＝不记最近的事 |
+| `OW_ETHEREAL` | 生物：1＝在以太状态（以太漫步、以太化、怪物以太化 724，P 法术脚本 `zh_p_ether` 设、结束时清）。暂行：位面系统还没有与物质位面重叠的以太位面，生物留在原区域，`OW_IsExtraplanar` 也照所在区域判断，不看这个变量。谁看得见以太生物看的是以太效果（`OW_SEE_ETHEREAL`） |
 
 ## 变量：内部
 
