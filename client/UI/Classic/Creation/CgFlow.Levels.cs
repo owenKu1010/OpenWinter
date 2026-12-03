@@ -215,6 +215,8 @@ public abstract partial class CgFlow
 
     /// <summary>The languages are the only step left (the package took care of the rest).</summary>
     protected bool LanguagesOnly;
+    /// <summary>Whether the language screen carries the language system's switch (character creation).</summary>
+    protected virtual bool OffersLanguageRule => false;
 
     /// <summary>A new character's languages, on the feat screen's two lists: those to choose from, and those spoken.</summary>
     void OpenLanguages()
@@ -234,7 +236,29 @@ public abstract partial class CgFlow
             if (only) { CurrentStep = null; LevelStepsDone(); } else NextStep();
         });
         On("CancelButton", () => { LanguagesOnly = false; LevelStepsCancelled(); });
-        if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
+        // Where Recommend stands: the language system's switch, its explanation above it.
+        CgButton? use = null;
+        if (Btn("RecommendButton") is { } recommend)
+        {
+            recommend.Visible = false;
+            if (OffersLanguageRule)
+            {
+                CgButton Beside(float up, Action pressed)
+                {
+                    var b = new CgButton { Assets = recommend.Assets, Name = up == 0 ? "LanguageRule" : "LanguageExplain", Font = recommend.Font, AlignH = recommend.AlignH, AlignV = recommend.AlignV, CaptionColor = recommend.CaptionColor };
+                    b.Model = recommend.Model;
+                    b.Position = recommend.Position - new Vector2(0, up * (recommend.Size.Y + 4));
+                    b.Size = recommend.Size;
+                    b.Pressed += pressed;
+                    p.AddChild(b);
+                    return b;
+                }
+                use = Beside(0, () => { LanguageRuleSwitch.Set(!LanguageRuleSwitch.On); Validate(); RefreshScreen?.Invoke(); });
+                var explain = Beside(1, () => ClassicPopup.OkScroll(this, A, UiLanguage.T(LanguageRuleSwitch.Explanation)));
+                explain.Caption = UiLanguage.T(LanguageRuleSwitch.Explain);
+                available?.EndAbove(explain.Position.Y);
+            }
+        }
         On("ResetButton", () => { Choice.Languages.Clear(); Validate(); RefreshScreen?.Invoke(); });
         CgButton Row(string name, bool add, bool greyed, Action arrow)
         {
@@ -245,6 +269,7 @@ public abstract partial class CgFlow
         }
         void Build()
         {
+            if (use != null) use.Caption = UiLanguage.T(LanguageRuleSwitch.On ? "Languages: on" : "Languages: off");
             if (Plan is not { } plan || available == null || known == null) return;
             if (remaining != null) remaining.Text = Left().ToString();
             int topA = available.Top, topK = known.Top;
