@@ -1993,4 +1993,85 @@ public class ForkCombatApiTests
         Assert.Equal(plain, Hit());
         Assert.True(CombatSystem.MadeOfAny(s.W, club, "WOOD"));
     }
+
+    // ------------------------------------------------------------------ 335: soulmeld hooks
+
+    [DataFact]
+    public void BlowBonusesCountOnlyWhereTheirConditionsHoldAndTheBestOfATypeCounts()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        foe.Race = 24;                                                                       // undead
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        AttackContext Fist() => rules.Context(s.Pc, foe, null, false, s.Combat.Dice);
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "meld/a", "Damage|melee,Race:24", "insight", 3, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "meld/b", "Damage|Melee", "insight", 2, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "meld/c", "Attack|Ranged", "morale", 5, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "meld/d", "Attack|Align:Evil", "profane", 1, "Session"));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(s.W, s.Pc, "meld/e", "Damage|Sideways", "insight", 1, "Session"));
+        Assert.Equal(3, ForkBonuses.ToDamage(s.W, s.Pc, Fist()));
+        Assert.Equal(0, ForkBonuses.ToAttack(s.W, s.Pc, Fist()));
+        foe.GoodEvil = 0;
+        Assert.Equal(1, ForkBonuses.ToAttack(s.W, s.Pc, Fist()));
+        foe.Race = 6;                                                                        // human
+        Assert.Equal(2, ForkBonuses.ToDamage(s.W, s.Pc, Fist()));
+        int Hit() { s.Roll(19, 1, 1, 1, 1); foe.CurrentHitPoints = foe.MaxHitPoints; return s.Combat.Resolve(Fist()).Dealt; }
+        int with = Hit();
+        Assert.True(ForkBonuses.Revoke(s.W, s.Pc, "meld/"));
+        Assert.Equal(with - 2, Hit());
+    }
+
+    [DataFact]
+    public void GrantedAbilityDamageReductionAndResistanceToBeingTripped()
+    {
+        using var s = new Scene();
+        var m = s.W.Module.Locals;
+        m.Objects["o"] = s.Pc.Id;
+        int str = CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr);
+        ForkBonuses.Grant(s.W, s.Pc, "vest", "AbilityDamage", "untyped", 3, "Session");
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, EffectAbilityDecrease(ABILITY_STRENGTH, 4), o);");
+        Assert.Equal(str - 1, CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr));
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, EffectAbilityDecrease(ABILITY_STRENGTH, 2), o);");
+        Assert.Equal(str - 1, CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr));
+
+        int tripping = s.Combat.BodyCheck(s.Pc, false), trip = s.Combat.BodyCheck(s.Pc, true), shove = s.Combat.BodyCheck(s.Pc, true, strengthOnly: true, move: ForkBodyMods.BullRush);
+        ForkBonuses.Grant(s.W, s.Pc, "hooves", "Resist:Trip", "untyped", 4, "Session");
+        ForkBonuses.Grant(s.W, s.Pc, "hooves", "Resist:BullRush", "untyped", 2, "Session");
+        Assert.Equal(trip + 4, s.Combat.BodyCheck(s.Pc, true));
+        Assert.Equal(shove + 2, s.Combat.BodyCheck(s.Pc, true, strengthOnly: true, move: ForkBodyMods.BullRush));
+        Assert.Equal(tripping, s.Combat.BodyCheck(s.Pc, false));                                 // the one tripping gets none
+    }
+
+    [DataFact]
+    public void AMeleeBlowOnARetaliatingCreatureBurnsTheAttacker()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        Assert.True(ForkCombatGrants.GrantRetaliation(s.Pc, "mantle", 3, 1, 256));            // 3d1 fire
+        s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 500;
+        s.Roll(19, 1, 1, 1, 1, 1, 1, 1);
+        int hp = foe.CurrentHitPoints;
+        Assert.True(s.Combat.Resolve(rules.Context(foe, s.Pc, null, false, s.Combat.Dice)).Hit);
+        Assert.Equal(hp - 3, foe.CurrentHitPoints);
+        Assert.True(ForkCombatGrants.Revoke(s.Pc, "mantle"));
+        Assert.Empty(ForkCombatGrants.RetaliationsOf(s.Pc));
+    }
+
+    [DataFact]
+    public void AGrantedNaturalAttackJoinsTheRoundWithMoreDice()
+    {
+        using var s = new Scene();
+        var src = new OpenWinter.Game.Persistence.MemorySource("natural grant");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(NaturalWeapons.Table, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
+            "2DA V2.0\n\n   Race Feat Class Name BaseItem Count NumDice Die Secondary Armed\n0  **** **** **** **** 70 1 1 6 0 0\n"));
+        s.W.Resources.AddFirst(src);
+        s.W.Resources.ClearCaches();
+        Assert.Empty(NaturalWeapons.Of(s.W, s.Pc));
+        Assert.True(ForkCombatGrants.GrantNatural(s.W, s.Pc, "totem/bite", 0, 2));
+        var kind = Assert.Single(NaturalWeapons.Of(s.W, s.Pc));
+        Assert.Equal((0, 2), (kind.Row, kind.Extra));
+        Assert.True(ForkCombatGrants.Revoke(s.Pc, "totem/"));
+        Assert.Empty(NaturalWeapons.Of(s.W, s.Pc));
+    }
 }

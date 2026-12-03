@@ -1137,7 +1137,8 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 引擎记住每个加值的来源，直接算进规则，用来代替皮肤物品上的加值。只在 PnP 生效。
 
-- 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC、攻击还没做。
+- 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
+- 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
@@ -1259,6 +1260,14 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 ### 怕某种材质的武器
 
 编号 322（橡木身躯怕木制武器），两种规则都有。生物本地字串 OW_WEAK_MATERIAL：材质名，多个用 ; 分开（不分大小写）；Wood＝任何木材（材质属性是各种木材的列，或材质名里有 wood）；也可写 iprp_matcost 的列号。打中它的那件东西（发射器射出的看弹药，其余看武器；徒手不算）的材质照 OW_MATERIAL → 材质物品属性 → baseitems 的 ForkMaterial 读。合上时：伤害先乘 OW_WEAK_MATERIAL_TIMES（生物整数，≥2 才算），再加 OW_WEAK_MATERIAL_DMG（生物字串：骰子如 1d6，或整数），加的部分算这一击自己的物理类型，在伤害减免之前，重击不再乘。C#：CombatSystem.MaterialWeakness、CombatSystem.MadeOfAny(世界, 物品, "材质;…")。
+
+### 反击伤害与给天生攻击（编号 335）
+
+魂器、法术这类持续效果用，C# 静态方法（`Combat.ForkCombatGrants`），来源字串规则同 Grant（1–64 字，不以 `/` 结尾），同来源再给＝替换，`Revoke(生物, 来源)` 收回（`名字/` 收回所有这样开头的来源）。**不存档**：给的人要在读档后再给（新魂能每 2 秒对账）。两种规则都有。
+- `GrantRetaliation(生物, 来源, 骰数, 面数, DAMAGE_TYPE_*)`：被近战命中（打出伤害）时，攻击者受这么多该类型伤害（烈焰斗篷）。触及武器打的不算；远程不算。骰数 0＝收回。
+- `GrantNatural(世界, 生物, 来源, fork_natural 列, 多几颗骰)`：那一列当作它种族本来就有的天生攻击（列上的 Race、Feat、Class 不看），伤害骰数多几颗（魂能点加骰）。列 −1＝收回。限制：加骰后的骰数在 iprp_monstcost 里找不到同骰的列时，那把天生武器没有伤害骰属性。
+
+视觉（编号 335 第 5 项，已有的，不用新接口）：效果标签 `OW_LOWLIGHT`（昏暗视觉）、`OW_BLINDSIGHT_60`（盲视 60 尺）、`OW_BLINDSENSE_30`（盲感）、`OW_AUTOSEARCH`，见 ForkSenses；黑暗视觉原本只认生物本地整数 `OW_DARKVISION`（尺），现在效果标签 `OW_DARKVISION_60` 也算（取最大）。还没有：「只对不死的盲视」「侦测魔法光环」，要的话另提。
 
 ### 使用专长的事件
 

@@ -158,7 +158,7 @@ public sealed partial class CombatSystem
         }
         return ability + 4 * (ManeuverSize(c, move) - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0)
             + ForkClassRules.AbilityCheck(_world, c, which, rolled: true) + ForkBodyMods.Bonus(_world, c, move, defending)
-            + (defending ? ShieldWard(c) : 0);
+            + (defending ? ShieldWard(c) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, c, move) : 0);
     }
 
     /// <summary>The creature's size for a maneuver's checks and limits: a size larger with a powerful build (fork_bodymod.2da, Size).</summary>
