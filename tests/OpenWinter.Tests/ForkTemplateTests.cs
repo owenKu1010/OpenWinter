@@ -234,4 +234,30 @@ public class ForkTemplateTests
         Assert.Equal(1, ForkTemplates.Remove(w, pc, label));
         Assert.Equal(2, pc.Locals.Ints["skin"]);
     }
+
+    [DataFact]
+    public void ABlowFromATemplatedCreatureSpreadsItNowOrLater()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind Spread SpreadHit SpreadDC SpreadDelay\n" +
+            "0 Biter 0 1 Bitten bite 15+dmg 0\n1 Bitten 0 1 **** **** **** ****\n2 Drainer 0 1 Drained drain 12 2\n3 Drained 0 1 **** **** **** ****\n");
+        using var fx = f;
+        var (s2, _) = f.Join("Victim");
+        var victim = s2.Creature!;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Biter"));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Drainer"));
+        var weapon = new Item { BaseItem = 72 };
+        int seen = 0;
+        Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => { seen = dc; return true; }));   // saved
+        Assert.Equal(19, seen);
+        Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, false, 4, dc => false));                         // not a creature weapon
+        Assert.Equal(new[] { "Bitten" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
+        Assert.True(ForkTemplates.Has(victim, "Bitten"));
+        weapon.Locals.Strings[ForkTemplates.HitKindLocal] = "drain";
+        Assert.False(ForkTemplates.SpreadHitMatches("bite", weapon, true));
+        Assert.Equal(new[] { "Drained" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
+        Assert.False(ForkTemplates.Has(victim, "Drained"));                                                           // two game hours later
+        victim.Locals.Strings[ForkTemplates.PendingLocal] = "Drained@0";
+        w.System<ForkTemplates>().Step(10f);
+        Assert.True(ForkTemplates.Has(victim, "Drained"));
+    }
 }

@@ -132,7 +132,72 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         {
             if (c.IsPC && !c.Locals.Ints.ContainsKey(MovedLocal)) MovePrc(world, c);
             if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
+            if (c.Locals.Strings.ContainsKey(PendingLocal)) CatchPending(world, c);
         }
+    }
+
+    // ------------------------------------------------------------------ spreading (request 358)
+
+    /// <summary>Creature local string: templates a blow has given and that take hold later, "label@gameSeconds;..." (Spread with SpreadDelay).</summary>
+    public const string PendingLocal = "OW_TEMPLATE_PENDING";
+    /// <summary>Weapon item local string: what the creature weapon is called for SpreadHit ("drain"); without it a piercing creature weapon is a "bite" and a slashing one a "claw".</summary>
+    public const string HitKindLocal = "OW_NATURAL_KIND";
+
+    /// <summary>Does a blow with this weapon count for a Spread row's SpreadHit: "natural" (a creature weapon; empty means this), "bite", "claw", a word the weapon's OW_NATURAL_KIND carries ("drain"), or "any" (every melee blow).</summary>
+    public static bool SpreadHitMatches(string hit, Item? weapon, bool creatureWeapon)
+    {
+        hit = hit.Trim().ToLowerInvariant();
+        if (hit == "any") return true;
+        if (!creatureWeapon) return false;
+        if (hit is "" or "natural") return true;
+        if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
+        int b = weapon?.BaseItem ?? -1;                                // 71 slashing, 72 piercing, 73 bludgeoning, 74 slashing and piercing
+        return hit == "bite" ? b is 72 or 74 : hit == "claw" && b is 71 or 74;
+    }
+
+    /// <summary>
+    /// A blow of a creature with a template that spreads: the target makes a Fortitude save against SpreadDC ("15" or "15+dmg",
+    /// the damage the blow dealt added) and when it fails takes the template named in Spread, at once or after SpreadDelay game
+    /// hours. The target's own CanTake still decides (races, exclusions, one it has already). Returns the labels given or set.
+    /// </summary>
+    public static List<string> SpreadFrom(World w, Creature att, Creature target, Item? weapon, bool creatureWeapon, int dealt, Func<int, bool> savedAgainst)
+    {
+        var given = new List<string>();
+        if (!On(w) || att == target || dealt <= 0) return given;
+        foreach (var label in Of(att))
+        {
+            int row = Row(w, label);
+            string spread = row < 0 ? "" : Cell(w, row, "Spread");
+            if (spread == "" || !SpreadHitMatches(Cell(w, row, "SpreadHit"), weapon, creatureWeapon)) continue;
+            if (Has(target, spread) || CanTake(w, target, spread) != Done) continue;
+            string dc = Cell(w, row, "SpreadDC").Replace(" ", "").ToLowerInvariant();
+            bool plusDmg = dc.EndsWith("+dmg");
+            if (plusDmg) dc = dc[..^4];
+            if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
+            if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
+            double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
+            if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
+            var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
+            pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            target.Locals.Strings[PendingLocal] = string.Join(";", pending); target.Locals.Touch(PendingLocal);
+            given.Add(spread);
+        }
+        return given;
+    }
+
+    static void CatchPending(World w, Creature c)
+    {
+        var keep = new List<string>();
+        foreach (var p in c.Locals.Strings[PendingLocal].Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int at = p.IndexOf('@');
+            if (at > 0 && double.TryParse(p[(at + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var due) && due > w.GameTime) { keep.Add(p); continue; }
+            if (at > 0) Apply(w, c, p[..at]);
+        }
+        if (keep.Count > 0) c.Locals.Strings[PendingLocal] = string.Join(";", keep);
+        else c.Locals.Strings.Remove(PendingLocal);
+        c.Locals.Touch(PendingLocal);
     }
 
     // ------------------------------------------------------------------ the table
