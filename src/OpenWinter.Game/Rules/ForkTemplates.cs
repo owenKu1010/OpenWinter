@@ -19,8 +19,9 @@ namespace OpenWinter.Game.Rules;
 /// "silver+good", "-"), Resist (damage type and amount, "fire:10;cold:10"), Immune (immunity types, "disease;poison",
 /// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
 /// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
-/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Vfx (";"): visual effects it wears, rows or names made for
-/// each head ("EYES_RED_FLAME", <see cref="Visual"/>).</item>
+/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Forms, FormDR, Control (<see cref="FormsOf"/>). Vfx (";"): visual effects it wears, rows or names made for
+/// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds to a creature that isn't a
+/// player's (<see cref="GiveRacial"/>).</item>
 /// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
 /// didn't have are taken away with it). Natural weapons come through fork_natural's Feat rows.</item>
 /// <item>Type (a racialtypes.2da row the creature now counts as, <see cref="ForkCreatureType.Local"/>; put back when
@@ -95,6 +96,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (!On(w)) return;
         var t = w.Resources.TwoDA(Table);
         var prc = w.Resources.TwoDA("templates");
+        bool moved = false;
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!int.TryParse(Cell(w, r, "PrcRow"), out int n) || n < 0) continue;
@@ -108,10 +110,17 @@ public sealed class ForkTemplates(World world) : IWorldSystem
                 ev?.Before();                                       // PRC's template was already there: not to be refused
                 Lay(w, c, r);
                 ev?.After();
+                moved = true;
             }
         }
         SetInt(c, MovedLocal, 1);
+        if (moved) Skin(w, c);
     }
+    /// <summary>The module script run for the creature after its templates changed (request 357): its looks follow them. Skipped when the module has none.</summary>
+    public const string SkinScript = "race_skin";
+
+    static void Skin(World w, Creature c) => w.Scripts?.Run(SkinScript, c.Id);
+
     const float Interval = 3f;
     float _wait;
 
@@ -124,7 +133,72 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         {
             if (c.IsPC && !c.Locals.Ints.ContainsKey(MovedLocal)) MovePrc(world, c);
             if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
+            if (c.Locals.Strings.ContainsKey(PendingLocal)) CatchPending(world, c);
         }
+    }
+
+    // ------------------------------------------------------------------ spreading (request 358)
+
+    /// <summary>Creature local string: templates a blow has given and that take hold later, "label@gameSeconds;..." (Spread with SpreadDelay).</summary>
+    public const string PendingLocal = "OW_TEMPLATE_PENDING";
+    /// <summary>Weapon item local string: what the creature weapon is called for SpreadHit ("drain"); without it a piercing creature weapon is a "bite" and a slashing one a "claw".</summary>
+    public const string HitKindLocal = "OW_NATURAL_KIND";
+
+    /// <summary>Does a blow with this weapon count for a Spread row's SpreadHit: "natural" (a creature weapon; empty means this), "bite", "claw", a word the weapon's OW_NATURAL_KIND carries ("drain"), or "any" (every melee blow).</summary>
+    public static bool SpreadHitMatches(string hit, Item? weapon, bool creatureWeapon)
+    {
+        hit = hit.Trim().ToLowerInvariant();
+        if (hit == "any") return true;
+        if (!creatureWeapon) return false;
+        if (hit is "" or "natural") return true;
+        if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
+        int b = weapon?.BaseItem ?? -1;                                // 71 slashing, 72 piercing, 73 bludgeoning, 74 slashing and piercing
+        return hit == "bite" ? b is 72 or 74 : hit == "claw" && b is 71 or 74;
+    }
+
+    /// <summary>
+    /// A blow of a creature with a template that spreads: the target makes a Fortitude save against SpreadDC ("15" or "15+dmg",
+    /// the damage the blow dealt added) and when it fails takes the template named in Spread, at once or after SpreadDelay game
+    /// hours. The target's own CanTake still decides (races, exclusions, one it has already). Returns the labels given or set.
+    /// </summary>
+    public static List<string> SpreadFrom(World w, Creature att, Creature target, Item? weapon, bool creatureWeapon, int dealt, Func<int, bool> savedAgainst)
+    {
+        var given = new List<string>();
+        if (!On(w) || att == target || dealt <= 0) return given;
+        foreach (var label in Of(att))
+        {
+            int row = Row(w, label);
+            string spread = row < 0 ? "" : Cell(w, row, "Spread");
+            if (spread == "" || !SpreadHitMatches(Cell(w, row, "SpreadHit"), weapon, creatureWeapon)) continue;
+            if (Has(target, spread) || CanTake(w, target, spread) != Done) continue;
+            string dc = Cell(w, row, "SpreadDC").Replace(" ", "").ToLowerInvariant();
+            bool plusDmg = dc.EndsWith("+dmg");
+            if (plusDmg) dc = dc[..^4];
+            if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
+            if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
+            double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
+            if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
+            var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
+            pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            target.Locals.Strings[PendingLocal] = string.Join(";", pending); target.Locals.Touch(PendingLocal);
+            given.Add(spread);
+        }
+        return given;
+    }
+
+    static void CatchPending(World w, Creature c)
+    {
+        var keep = new List<string>();
+        foreach (var p in c.Locals.Strings[PendingLocal].Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int at = p.IndexOf('@');
+            if (at > 0 && double.TryParse(p[(at + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var due) && due > w.GameTime) { keep.Add(p); continue; }
+            if (at > 0) Apply(w, c, p[..at]);
+        }
+        if (keep.Count > 0) c.Locals.Strings[PendingLocal] = string.Join(";", keep);
+        else c.Locals.Strings.Remove(PendingLocal);
+        c.Locals.Touch(PendingLocal);
     }
 
     // ------------------------------------------------------------------ the table
@@ -190,6 +264,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (ev != null && ev.Before()) return Skipped;
         Lay(w, c, row);
         ev?.After();
+        Skin(w, c);
         return Done;
     }
 
@@ -209,7 +284,88 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
+        GiveRacial(w, c, own, row);
         Refresh(w, c);
+    }
+
+    /// <summary>
+    /// What the creature's templates say about its forms (fork_template Forms, FormDR, Control; request 363): Forms, the labels of
+    /// fork_form the templates let it take (null when none of its templates names any: no limit); FormDR, a damage reduction
+    /// that replaces the form's own ("5/silver", innate and acquired differ); Control, what replaces the form's Control
+    /// (the difficulty of changing into it; "0" for none).
+    /// </summary>
+    public static List<string>? FormsOf(World w, Creature c)
+    {
+        List<string>? all = null;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && List(Cell(w, row, "Forms")).ToList() is { Count: > 0 } forms) (all ??= []).AddRange(forms);
+        return all;
+    }
+
+    /// <summary>The last non-empty FormDR (or Control) cell of the creature's templates, or null.</summary>
+    public static string? FormCell(World w, Creature c, string column)
+    {
+        string? found = null;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Cell(w, row, column) is { Length: > 0 } text) found = text;
+        return found;
+    }
+
+    const string RacialLevelsPrefix = "OW_TEMPLATE_RHD_", RacialHitPointsPrefix = "OW_TEMPLATE_RHP_";
+
+    /// <summary>
+    /// RacialClass (a classes.2da row) and RacialHD (levels): the Hit Dice a template adds (lycanthropy: the animal's), taken as
+    /// that many levels of the class, so hit points, attack, saves and skill points are the class's (request 363). A level is
+    /// marked in the level history (<see cref="CreatureRules.TemplateLevelField"/>), so it isn't one the player chose: the
+    /// experience that lets a player take the next level counts it (its level is the higher one, as the book's), but losing
+    /// experience doesn't take it away, and the legal-character check doesn't hold it to the class's entry rules. Stops at the
+    /// highest level. What it gave is remembered to take away again.
+    /// </summary>
+    static void GiveRacial(World w, Creature c, string label, int row)
+    {
+        int cls = Int(w, row, "RacialClass"), dice = Int(w, row, "RacialHD");
+        if (dice <= 0 || Cell(w, row, "RacialClass") == "" || cls < 0) return;
+        CreatureRules.EnsureInit(w, c);
+        int before = c.BaseHitPoints, done = 0;
+        for (int i = 0; i < dice && c.TotalLevel < CreatureRules.MaxLevel; i++)
+        {
+            if (Progression.PackageBuilder.LevelUpNpc(w, c, cls, -1, false) == 0) break;
+            var history = c.Template.GetList("LvlStatList");
+            if (history.Count == c.TotalLevel) history[^1].SetString(CreatureRules.TemplateLevelField, label);
+            done++;
+        }
+        if (done == 0) return;
+        SetInt(c, RacialLevelsPrefix + label.ToUpperInvariant(), done);
+        SetInt(c, RacialHitPointsPrefix + label.ToUpperInvariant(), Math.Max(0, c.BaseHitPoints - before));
+    }
+
+    /// <summary>Takes back the levels <see cref="GiveRacial"/> gave: from the level history, with what each gave (hit points, skill points, feats); a creature without one loses the levels and hit points it recorded.</summary>
+    static void TakeRacial(World w, Creature c, string label)
+    {
+        string key = RacialLevelsPrefix + label.ToUpperInvariant();
+        int done = c.Locals.Ints.GetValueOrDefault(key), row = Row(w, label);
+        if (done <= 0 || row < 0) { ForgetInt(c, key); return; }
+        var history = c.Template.GetList("LvlStatList");
+        bool recorded = history.Count == c.TotalLevel && history.Any(e => string.Equals(e.GetString(CreatureRules.TemplateLevelField), label, StringComparison.OrdinalIgnoreCase));
+        if (recorded)
+        {
+            for (int i = history.Count - 1; i >= 0; i--)
+                if (string.Equals(history[i].GetString(CreatureRules.TemplateLevelField), label, StringComparison.OrdinalIgnoreCase))
+                    CreatureRules.RemoveLevelAt(w, c, i);
+            CreatureRules.SyncHitPoints(w, c);
+            w.MarkChanged(c);
+        }
+        else if (CreatureRules.ClassIndex(c, Int(w, row, "RacialClass")) is >= 0 and var index)
+        {
+            var cc = c.Classes[index];
+            cc.Level -= done;
+            if (cc.Level <= 0) c.Classes.RemoveAt(index);
+            c.BaseHitPoints = Math.Max(1, c.BaseHitPoints - c.Locals.Ints.GetValueOrDefault(RacialHitPointsPrefix + label.ToUpperInvariant()));
+            CreatureRules.SyncHitPoints(w, c);
+            w.MarkChanged(c);
+        }
+        ForgetInt(c, key);
+        ForgetInt(c, RacialHitPointsPrefix + label.ToUpperInvariant());
     }
 
     /// <summary>Takes the template off: its effects, the feats it gave, the type it made. 1 done, 0 it hadn't it.</summary>
@@ -228,6 +384,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
         Forget(c, featsKey);
+        TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
         int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
@@ -239,6 +396,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         }
         SyncPrc(w, c);
         ev?.After();
+        Skin(w, c);
         return 1;
     }
 
@@ -291,7 +449,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
         foreach (var name in List(Cell(w, row, "Vfx")))
-            if (Visual(k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
+            if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
         if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
         if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
@@ -338,7 +496,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     /// ("EYES_RED_FLAME": VFX_EYES_RED_FLAME_ELF_FEMALE for a female elf), tried for the creature's appearance (player
     /// races' rows 0–6; a half-elf falls back to the human's) and gender, then without the gender, then alone.
     /// </summary>
-    public static int Visual(EffectConstants k, Creature c, string entry)
+    public static int Visual(World w, EffectConstants k, Creature c, string entry)
     {
         if (int.TryParse(entry, out int row)) return row;
         string stem = "VFX_" + entry.Trim().ToUpperInvariant().Replace(' ', '_');
@@ -348,15 +506,20 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (heads.Count == 0 || heads[0] == "HALFELF") heads.Add("HUMAN");
         foreach (var head in heads)
         {
-            if (Named(k, stem + "_" + head + "_" + gender) is { } v) return v;
-            if (Named(k, stem + "_" + head) is { } v2) return v2;
+            if (Named(w, k, stem + "_" + head + "_" + gender) is { } v) return v;
+            if (Named(w, k, stem + "_" + head) is { } v2) return v2;
         }
-        return Named(k, stem) ?? 0;
+        return Named(w, k, stem) ?? 0;
     }
 
-    static int? Named(EffectConstants k, string key)
+    /// <summary>A VFX_ constant of nwscript.nss, else a row of visualeffects.2da whose Label is that name (a pack's own rows).</summary>
+    static int? Named(World w, EffectConstants k, string key)
     {
-        try { return k[key]; } catch (KeyNotFoundException) { return null; }
+        try { return k[key]; } catch (KeyNotFoundException) { }
+        var t = w.Resources.TwoDA("visualeffects");
+        for (int r = 0; r < t.RowCount; r++)
+            if (string.Equals(t.Get(r, "Label").Trim(), key, StringComparison.OrdinalIgnoreCase)) return r;
+        return null;
     }
 
     static int? Constant(EffectConstants k, string prefix, string name)

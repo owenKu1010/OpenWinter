@@ -17,7 +17,11 @@ static class StoreFunctions
     [NwFunc("OpenStore")]
     static object? Open(Call c)
     {
-        if (StoreArg(c, 0) is { } s && c.Obj<Creature>(1) is { } pc) c.World.Inventory.OpenStore(s, pc, c.I(2), c.I(3));
+        if (StoreArg(c, 0) is { } s && c.Obj<Creature>(1) is { } pc)
+        {
+            if (c.Self is Creature keeper && keeper != pc) s.Locals.Objects[OpenWinter.Game.Rules.ForkLanguageExtras.KeeperLocal] = keeper.Id;   // request 349 X3
+            c.World.Inventory.OpenStore(s, pc, c.I(2), c.I(3));
+        }
         return null;
     }
 

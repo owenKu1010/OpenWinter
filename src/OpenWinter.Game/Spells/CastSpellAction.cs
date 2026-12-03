@@ -782,7 +782,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target);
@@ -980,6 +980,9 @@ public sealed partial class CastSpellAction : GameAction
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
                 "focus" => "你身上没有这个法术需要的法器。",
                 "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
+                "verbal" => "你现在的形态发不出声音，无法施展有言语成分的法术。",
+                "somatic" => "你现在的形态做不出施法动作，无法施展有姿势成分的法术。",
+                "material" => "你现在的形态拿不了施法材料，无法施展有材料成分的法术。",
                 "celestial" => "只有特定的天界生物才能施展这个法术。",
                 "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),

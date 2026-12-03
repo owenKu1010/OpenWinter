@@ -276,7 +276,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool ImprovedGrab(Creature attacker, Creature target, Item? weapon, int hit = HitNatural)
     {
-        if (hit == 0 || attacker.Locals.Ints.GetValueOrDefault(GrabOffLocal) == 1) return false;
+        if (hit == 0 || attacker.Locals.Ints.GetValueOrDefault(GrabOffLocal) == 1 || !GrabTriggers(attacker, weapon, hit)) return false;
         if (GrabRow(attacker, trip: true, hit) >= 0 && !HasKnockdown(target) && !InGrapple(attacker)) { TripOnHit(attacker, target); return false; }
         if (GrabOf(attacker, hit) is not { } grab) return false;
         grab.Weapon = hit == HitNatural ? weapon : null;
@@ -284,6 +284,22 @@ public sealed partial class CombatSystem
         // Grabbing with the hand that holds a one-handed weapon lets the weapon go (Scorpion's Grasp; HoldOnly 1 keeps hold with the other hand).
         if (held && hit == HitOneHanded && !grab.HoldOnly && weapon != null && !weapon.IsDestroyed) Disarm(attacker, weapon);
         return held;
+    }
+
+    /// <summary>Item local int on a creature weapon (request 339): 1 = this natural weapon is the one whose hit starts the grab or trip.</summary>
+    public const string GrabTriggerLocal = "OW_GRAB_TRIGGER";
+
+    /// <summary>
+    /// Whether this blow may start the grab: for a natural weapon, when the creature has any natural weapon in its slots
+    /// marked <see cref="GrabTriggerLocal"/>, only a marked one; otherwise (none marked) any, as before.
+    /// </summary>
+    bool GrabTriggers(Creature attacker, Item? weapon, int hit)
+    {
+        if (weapon != null && weapon.Locals.Ints.ContainsKey(NaturalWeapons.RakeMark)) return false;   // a rake claw (request 340)
+        if (hit != HitNatural || Creature is not { } rules) return true;
+        var slots = rules.Weapons(attacker).CreatureWeapons;
+        if (!slots.Any(i => i.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1)) return true;
+        return weapon != null && weapon.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1;
     }
 
     /// <summary>The grab of a creature whose script asks for a grapple after its own attack hit: its fork_grab row, or a bare one.</summary>
@@ -442,6 +458,7 @@ public sealed partial class CombatSystem
     /// <summary>A planned attack of a grappling creature: its choice instead (no off-hand attacks, no attacks of opportunity).</summary>
     bool TakeGrapple(Creature c, PlannedAttack planned, float swing)
     {
+        if (planned.Rake) return false;   // a rake claw is a real blow (request 340), not a grapple action
         if (_grapples.Count == 0 || !_grapples.TryGetValue(c.Id, out var g) || !IsGrappling(c)) return false;
         _strikes.Remove(c.Id);
         if (planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId) return true;

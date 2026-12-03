@@ -196,6 +196,12 @@ int OW_ThrowMelee(object oThrower, object oTarget);
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
 
+// The moon's phase: 0 new, 1 waxing crescent, 2 first quarter, 3 waxing gibbous, 4 full, 5 waning gibbous, 6 last quarter,
+// 7 waning crescent; from the campaign's game days (a cycle is the module int OW_MOON_CYCLE days, default 28).
+int OW_MoonPhase();
+// TRUE on a full-moon day (three game days by default, the module int OW_MOON_FULL_DAYS).
+int OW_IsFullMoon();
+
 // 0 the old engine's grapple is in use (ask it), 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.
 const int OW_GRAPPLE_NONE = 1;
 const int OW_GRAPPLE_GRAPPLING = 2;
@@ -306,6 +312,23 @@ int OW_ClassDCLevel(object oCreature, int nClass);
 int OW_LanguageOwed(object oCreature);
 // The script gave oCreature one of those languages: OW_YES one less is owed, -1 none was owed, OW_OLD_ENGINE.
 int OW_LanguagePaid(object oCreature);
+// Whether oCreature speaks the fork_language row nLanguage (request 351; any row, also past 30): OW_YES, OW_NO,
+// -1 not a creature or no such row, OW_OLD_ENGINE. Always OW_YES under the classic rules.
+int OW_LanguageKnown(object oCreature, int nLanguage);
+// oCreature learns that row (its ZH_LANG, ZH_LANG1 ... locals): OW_YES learnt, OW_NO had it, -1 not a creature or no
+// such row, OW_OLD_ENGINE.
+int OW_LanguageLearn(object oCreature, int nLanguage);
+// What not sharing a language costs oSpeaker's check of nSkill talking to oListener (request 348: Persuade and Bluff -5,
+// Intimidate -2; a feint costs nothing, don't ask for one): 0 or the penalty. GetIsSkillSuccessful and OpenWinter.Bluff
+// count it by themselves; this is for scripts that roll their own. 0 on an old engine.
+int OW_LanguagePenalty(object oSpeaker, object oListener, int nSkill);
+// oSpeaker talks the hostile oTarget down (request 349 X2): Persuade against nDC (0: 25), +2 in the target's own
+// language, -10 when it already fights. 1 made (it stops fighting oSpeaker's party), 0 failed, -1 not to be tried
+// (the extra language effects are left out, not hostile, mindless, tried before) or an old engine.
+int OW_LanguageParley(object oSpeaker, object oTarget, int nDC = 0);
+// Whether oCreature may take what oSpeaker says in the language row (request 349 X4): 1 it understands, 2 it guessed
+// (DC 20 Intelligence check, rolled once), 0 neither (also on an old engine). For a dialogue condition.
+int OW_LanguageGuess(object oCreature, int nLanguage, object oSpeaker = OBJECT_SELF);
 
 // Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
 // while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
@@ -761,6 +784,18 @@ int OW_FeatLevel(object oCreature, int nFeat)
     NWNXPushObject(oCreature);
     NWNXPushInt(nFeat);
     NWNXCall("NWNX_OpenWinter", "FeatLevel");
+    return NWNXPopInt();
+}
+
+int OW_MoonPhase()
+{
+    NWNXCall("NWNX_OpenWinter", "MoonPhase");
+    return NWNXPopInt();
+}
+
+int OW_IsFullMoon()
+{
+    NWNXCall("NWNX_OpenWinter", "FullMoon");
     return NWNXPopInt();
 }
 
@@ -2421,6 +2456,19 @@ int OW_LostLevels(object oCreature, int nWithinHours = 0);
 int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
 
 // ---------------------------------------------------------------------------------------------------------------
+// forms (接口 363; fork_form.2da; tabletop rules)
+// Puts oCreature into the form sLabel (fork_form Label; "" its normal shape): Mode poly is an EffectPolymorph of the
+// polymorph.2da row Poly, Mode keep keeps gear and casting and changes only the looks and effects. The form's effects are
+// tagged OW_FORM_<Label> and go with it; its Specials, Cast, Gear and Control cells are in the creature locals
+// OW_FORM_SPECIALS, OW_FORM_CAST, OW_FORM_GEAR, OW_FORM_CONTROL. race_skin runs afterwards with oCreature as OBJECT_SELF;
+// OW_ON_FORM_BEFORE (skip it and nothing changes) and OW_ON_FORM_AFTER carry FORM and FROM. Returns 1 done, 0 not a
+// creature or an old engine, -1 no such form, -2 it is in it already, -5 classic rules, -6 a script skipped it.
+int OW_ShiftForm(object oCreature, string sLabel);
+
+// The label of the form oCreature is in ("" none; the creature local string OW_FORM).
+string OW_GetForm(object oCreature);
+
+// ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
 // resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
@@ -3452,6 +3500,61 @@ int OW_LanguagePaid(object oCreature)
     return NWNXPopInt();
 }
 
+int OW_LanguageAsk(string sFunction, object oCreature, int nLanguage)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLanguage);
+    NWNXCall("NWNX_OpenWinter", sFunction);
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    if (nStatus == 2) return -1;
+    if (nStatus != 1) return OW_OLD_ENGINE;
+    return nValue ? OW_YES : OW_NO;
+}
+
+int OW_LanguageKnown(object oCreature, int nLanguage)
+{
+    return OW_LanguageAsk("LanguageKnown", oCreature, nLanguage);
+}
+
+int OW_LanguageLearn(object oCreature, int nLanguage)
+{
+    return OW_LanguageAsk("LanguageLearn", oCreature, nLanguage);
+}
+
+int OW_LanguageParley(object oSpeaker, object oTarget, int nDC = 0)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "LanguageParley");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : -1;
+}
+
+int OW_LanguageGuess(object oCreature, int nLanguage, object oSpeaker = OBJECT_SELF)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLanguage);
+    NWNXPushObject(oSpeaker);
+    NWNXCall("NWNX_OpenWinter", "LanguageGuess");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : 0;
+}
+
+int OW_LanguagePenalty(object oSpeaker, object oListener, int nSkill)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oListener);
+    NWNXPushInt(nSkill);
+    NWNXCall("NWNX_OpenWinter", "LanguagePenalty");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : 0;
+}
+
 int OW_SendAway(object oCreature, float fSeconds)
 {
     NWNXPushObject(oCreature);
@@ -4405,6 +4508,16 @@ int OW_TemplateCall(string sFunction, object oCreature, string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", sFunction);
     return NWNXPopInt();
+}
+
+int OW_ShiftForm(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("ShiftForm", oCreature, sLabel);
+}
+
+string OW_GetForm(object oCreature)
+{
+    return GetLocalString(oCreature, "OW_FORM");
 }
 
 int OW_ApplyTemplate(object oCreature, string sLabel)

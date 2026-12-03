@@ -139,7 +139,7 @@ public static class PrcPsionicLearning
     }
 
     /// <summary>GetPCSkin: the worn skin, else the one carried, else a new one, worn.</summary>
-    static Item? Skin(World w, Creature c)
+    internal static Item? Skin(World w, Creature c)
     {
         if (c.Equipment.GetValueOrDefault(EquipSlot.CreatureArmour) is { } worn) return worn;
         var carried = c.Inventory.FirstOrDefault(i => string.Equals(i.Tag, SkinResRef, StringComparison.OrdinalIgnoreCase))
@@ -149,7 +149,7 @@ public static class PrcPsionicLearning
         return w.Inventory.Equip(c, carried, SlotCreatureArmour) ? carried : null;
     }
 
-    static void Grant(World w, Item skin, int ip)
+    internal static void Grant(World w, Item skin, int ip)
     {
         if (skin.Properties.Any(p => p.Type == NwRules.IpBonusFeat && p.SubType == ip)) return;
         var def = w.Resources.TwoDA("itempropdef");

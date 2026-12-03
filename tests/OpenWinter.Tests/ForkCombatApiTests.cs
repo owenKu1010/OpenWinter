@@ -2074,4 +2074,121 @@ public class ForkCombatApiTests
         Assert.True(ForkCombatGrants.Revoke(s.Pc, "totem/"));
         Assert.Empty(NaturalWeapons.Of(s.W, s.Pc));
     }
+
+    // ------------------------------------------------------------------ 339-342: animal companions' natural attacks
+
+    [DataFact]
+    public void OnlyTheMarkedNaturalWeaponStartsTheGrab()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        Table(s, "fork_grab", "   Feat Hit HoldOnly SmallerBy Bonus Constrict ConstrictStr\n0  9400 1 2 -1 0 **** ****\n");
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var claw = s.Make(70);
+        var bite = s.Make(71);
+        s.Pc.Feats.Add(9400);
+        foreach (var worn in s.Pc.Equipment.Values.ToArray()) s.W.Inventory.Unequip(s.Pc, worn);
+        s.Pc.Equipment[EquipSlot.CreatureRight] = claw;
+        s.Pc.Equipment[EquipSlot.CreatureBite] = bite;
+        s.Roll(20, 1);
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, bite, CombatSystem.HitNatural));        // none marked: either
+        s.W.System<GrappleSystem>().Release(s.Pc);
+        claw.Locals.Ints["OW_GRAB_TRIGGER"] = 1;
+        s.Roll(20, 1);
+        Assert.False(s.Combat.ImprovedGrab(s.Pc, foe, bite, CombatSystem.HitNatural));       // the bite is not the one
+        s.Roll(20, 1);
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, claw, CombatSystem.HitNatural));
+    }
+
+    [DataFact]
+    public void TheRakeIsTwoHindClawBlowsAGrapplerMakes()
+    {
+        using var s = new Scene();
+        Assert.Empty(NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: false));
+        s.Pc.Locals.Strings[NaturalWeapons.RakeLocal] = "1d4";
+        var rake = NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: false);
+        Assert.Equal(2, rake.Count);
+        Assert.All(rake, p => Assert.True(p.Rake && p.Weapon != null && p.Penalty == 0));
+        Assert.Empty(NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: true));                      // not holding anyone
+        Assert.DoesNotContain(((CreatureCombatRules)s.Combat.Rules).PlanRound(s.Pc), p => p.Rake);
+        s.Pc.Locals.Strings[NaturalWeapons.RakeLocal] = "banana";
+        Assert.Empty(NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: false));
+        s.Classic();
+        s.Pc.Locals.Strings[NaturalWeapons.RakeLocal] = "1d4";
+        Assert.Empty(NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: false));
+    }
+
+    [DataFact]
+    public void TwoClawsOnOneFoeInARoundRendItOnce()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var left = s.Make(70);
+        var right = s.Make(70);
+        var bite = s.Make(70);
+        foreach (var i in new[] { left, right, bite }) i.Locals.Ints["OW_NATURAL_STR"] = 2;
+        foreach (var worn in s.Pc.Equipment.Values.ToArray()) s.W.Inventory.Unequip(s.Pc, worn);
+        (s.Pc.Equipment[EquipSlot.CreatureRight], s.Pc.Equipment[EquipSlot.CreatureLeft], s.Pc.Equipment[EquipSlot.CreatureBite]) = (left, right, bite);
+        left.Locals.Ints["OW_REND_CLAW"] = 1;
+        right.Locals.Ints["OW_REND_CLAW"] = 1;
+        s.Pc.Locals.Strings["OW_REND"] = "1d1";
+        s.Pc.Locals.Ints["OW_REND_STR"] = 0;
+        int Hit(Item w) { s.Roll(19, 1, 1, 1, 1, 1, 1); int hp = foe.CurrentHitPoints; var a = rules.Context(s.Pc, foe, w, false, s.Combat.Dice); var o = s.Combat.Resolve(a); return hp - foe.CurrentHitPoints - o.Dealt; }
+        Assert.Equal(0, Hit(left));
+        Assert.Equal(0, Hit(bite));                                                         // the bite is no claw
+        Assert.Equal(0, Hit(left));                                                         // the same claw twice is not two
+        Assert.Equal(1, Hit(right));                                                        // the second claw: +1d1
+        Assert.Equal(0, Hit(left));                                                         // once a round
+    }
+
+    [DataFact]
+    public void FerocityKeepsACreatureFightingBelowZeroUntilItsDeathThreshold()
+    {
+        using var s = new Scene();
+        var boar = s.Foe(1.2f, 0);
+        boar.MaxHitPoints = boar.CurrentHitPoints = 10;
+        boar.Locals.Ints[ForkFerocity.Local] = 1;
+        HitPoints.Damage(s.W, boar, s.Pc.Id, 15, 1);
+        Assert.False(boar.IsDead);
+        Assert.Equal(-5, boar.CurrentHitPoints);
+        Assert.True(ForkFerocity.Fights(s.W, boar));
+        HitPoints.Damage(s.W, boar, s.Pc.Id, 6, 1);
+        Assert.True(boar.IsDead);
+        var plain = s.Foe(2.4f, 0);
+        plain.MaxHitPoints = plain.CurrentHitPoints = 10;
+        HitPoints.Damage(s.W, plain, s.Pc.Id, 15, 1);
+        Assert.True(plain.IsDead);
+        var classic = s.Foe(3.6f, 0);
+        classic.Locals.Ints[ForkFerocity.Local] = 1;
+        classic.MaxHitPoints = classic.CurrentHitPoints = 10;
+        s.Classic();
+        HitPoints.Damage(s.W, classic, s.Pc.Id, 15, 1);
+        Assert.True(classic.IsDead);
+        s.Pc.Locals.Ints[ForkFerocity.Local] = 1;                                           // a player too: not "dying"
+    }
+
+    [DataFact]
+    public void ALatchedCreatureLosesItsDexterityBonusAndDrainsUntilItIsPinnedOrDead()
+    {
+        using var s = new Scene();
+        var weasel = s.Foe(1.2f, 0);
+        var victim = s.Pc;
+        weasel.Locals.Strings[ForkAttach.Local] = "CON:1d1";
+        Assert.Equal((NwRules.AbilityStr + 2, 1, 1), ForkAttach.Parse("con:1d1"));
+        Assert.Null(ForkAttach.Parse("CON"));
+        var claw = s.Make(70);
+        claw.Locals.Ints["OW_NATURAL_STR"] = 2;
+        Assert.False(ForkDeniedDex.Denied(s.W, weasel));
+        Assert.False(ForkAttach.OnHurt(s.W, weasel, victim, claw, natural: false));           // not a natural blow
+        Assert.True(ForkAttach.OnHurt(s.W, weasel, victim, claw, natural: true));
+        Assert.True(ForkAttach.Attached(weasel));
+        Assert.True(ForkDeniedDex.Denied(s.W, weasel));
+        Assert.Equal(victim.Position, weasel.Position);
+        Assert.Same(victim, ForkAttach.Victim(s.W, weasel));
+        Assert.True(ForkAttach.Release(weasel));
+        Assert.False(ForkDeniedDex.Denied(s.W, weasel));
+        s.Classic();
+        Assert.False(ForkAttach.OnHurt(s.W, weasel, victim, claw, natural: true));
+    }
 }

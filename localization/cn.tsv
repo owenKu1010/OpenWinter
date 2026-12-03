@@ -4,6 +4,8 @@
 
 # ---- 通用 ----
 Accept	接受
+Extra language effects	语言扩展效果
+On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this.	开：敌人开战时用母语喊话，听懂的人有所防备；可以喊话让敌对生物停战；同乡买卖价格更好；秘密选项可以猜。关：以上都没有。
 Accepted	已接受
 Add	添加
 All	全部
@@ -5226,6 +5228,10 @@ Explain	说明
 Languages: on	语言系统：开
 Languages: off	语言系统：关
 {0} (everyone uses it)	{0}【大家都用】
+▾ Other languages ({0})	▾ 其他语言（{0}）
+▸ Other languages ({0})	▸ 其他语言（{0}）
+[-] Other languages ({0})	[-] 其他语言（{0}）
+[+] Other languages ({0})	[+] 其他语言（{0}）
 The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
 The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
 You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
@@ -5336,3 +5342,72 @@ Rockburst	碎岩爆
 Burst rocks	炸开碎石
 Sprint	疾跑
 Sprinting: hasted	疾跑中：加速
+# 移植体的部位、类别、名称（《异怪之书》LoM 第 9 章；类别另含《魔物大全》的眼魔、炼狱、不死、蛇人）
+Body part: Head	头部
+Body part: Eyes	眼睛
+Body part: Face	面部
+Body part: Neck	脖颈
+Body part: Chest	胸腔
+Body part: Belly	腹部
+Body part: Back	背脊
+Body part: Arms	手臂
+Body part: Hands	双手
+Body part: Legs	双腿
+Body part: Feet	双足
+Body part: Tail	尾巴
+Body part: Whole body	全身
+Aboleth grafts	底栖魔鱼移植体
+Illithid grafts	灵吸怪移植体
+Silthilar grafts	希瑞拉蜂群移植体
+Beholder grafts	眼魔移植体
+Fiendish grafts	炼狱移植体
+Undead grafts	不死移植体
+Yuan-ti grafts	蛇人移植体
+Amphibious Skin	两栖表皮
+Inksac	墨囊
+Mucus Projector	黏液喷管
+Waterjet	喷水管
+Burrowing Claws	掘进爪
+Darksight Eyes	暗视眼
+Mind Blast Relay	心爆中继
+Chitin Plating	几丁质护板
+Flexible Spine	灵巧脊柱
+Extended Legs	加长腿
+Healing Blood	疗愈血液
+Rudimentary Eyespots	原始眼斑
+Silthilar Bones	希瑞拉蜂群骨骼
+Silthilar Heart	希瑞拉蜂群心脏
+Silthilar Muscles	希瑞拉蜂群肌肉
+Silthilar Tendons	希瑞拉蜂群肌腱
+Graft for them	为他移植
+Grafts: what you can graft onto yourself, and the grafts you bear	移植体：能为自己接上的移植体，以及身上已有的
+PRC8 Power Attack: 0 = off; up to your base attack bonus, at most 24.	PRC 猛力攻击：0 为关闭；不超过你的基本攻击加值，最多 24。
+Invocations to learn	要学的邪术
+Utterances to learn	要学的言灵
+Mysteries to learn	要学的秘术
+Least invocations	基础邪术
+Lesser invocations	次级邪术
+Greater invocations	高级邪术
+Dark invocations	黑暗邪术
+Grade {0}	第 {0} 阶
+Lexicon of the Evolving Mind	心智演化之语
+Lexicon of the Crafted Tool	造物之语
+Lexicon of the Perfected Map	完美世界之语
+Lexicon {0}	第 {0} 部词典
+Level {0} mysteries	{0} 级秘术
+Each new invocation may be of a grade you had when you gained it (a higher one can hold a lower one); Extra Invocation's are below your highest grade.	每个新邪术可以是获得那个名额时已能学的等阶（高阶名额也可以学低阶的）；额外邪术专长给的要低于你目前最高的等阶。
+Mysteries of a level open once you know two of the level below (initiate from 7th, master from 13th shadowcaster level).	学会两个下一级的秘术，才能学这一级的（进阶秘术从影法师 7 级起，大师秘术从 13 级起）。
+Only {0} new invocation(s) can be learnt.	只能再学 {0} 个邪术。
+Only {0} new utterance(s) can be learnt.	只能再学 {0} 个言灵。
+Only {0} new mystery(s) can be learnt.	只能再学 {0} 个秘术。
+Choose {0} more invocation(s).	还要选 {0} 个邪术。
+Choose {0} more utterance(s).	还要选 {0} 个言灵。
+Choose {0} more mystery(s).	还要选 {0} 个秘术。
+These invocations don't fit: each new one is of a grade you had when you gained it, and Extra Invocation's are below your highest grade.	这些邪术放不进名额：每个新邪术的等阶不能高于获得那个名额时能学的；额外邪术专长给的要低于你目前最高的等阶。
+Too many utterances of one lexicon.	同一部词典的言灵选太多了。
+These mysteries can't all be learnt now.	这些秘术现在不能全部学。
+
+# 贝诺巫妖
+Your phylactery needs its next stage before you take this level.	要先完成命匣的下一阶段，才能升这一级。
+A lich can't become a Baelnorn.	巫妖不能成为贝诺巫妖。
+A Baelnorn needs caster level 11.	成为贝诺巫妖需要施法者等级 11。

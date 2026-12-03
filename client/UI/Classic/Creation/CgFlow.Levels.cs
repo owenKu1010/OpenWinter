@@ -218,6 +218,8 @@ public abstract partial class CgFlow
     /// <summary>Whether the language screen carries the language system's switch (character creation).</summary>
     protected virtual bool OffersLanguageRule => false;
 
+    bool _otherLanguagesOpen;
+
     /// <summary>A new character's languages, on the feat screen's two lists: those to choose from, and those spoken.</summary>
     void OpenLanguages()
     {
@@ -275,9 +277,23 @@ public abstract partial class CgFlow
             int topA = available.Top, topK = known.Top;
             available.Clear();
             known.Clear();
-            foreach (var (id, name) in plan.LanguageChoices)
-                if (!Choice.Languages.Contains(id))
-                    available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            var (main, other) = plan.LanguageGroups();
+            void Offer(List<(int Id, string Name)> list)
+            {
+                foreach (var (id, name) in list)
+                    if (!Choice.Languages.Contains(id))
+                        available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            }
+            Offer(main);
+            if (other.Count > 0)
+            {
+                // the rarer ones fold away under this row
+                var fold = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.F(_otherLanguagesOpen ? "[-] Other languages ({0})" : "[+] Other languages ({0})", other.Count(l => !Choice.Languages.Contains(l.Id))));
+                fold.Name = "OtherLanguages";
+                fold.Pressed += () => { _otherLanguagesOpen = !_otherLanguagesOpen; Callable.From(Build).CallDeferred(); };
+                available.Add(fold);
+                if (_otherLanguagesOpen) Offer(other);
+            }
             foreach (var (_, name) in plan.OwnLanguages) known.Add(Row(name, false, true, () => { }));
             foreach (var l in Choice.Languages)
             {

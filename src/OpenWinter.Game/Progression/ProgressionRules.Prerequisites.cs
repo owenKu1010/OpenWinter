@@ -179,6 +179,8 @@ public static partial class ProgressionRules
             Rule("CLASSEPIC", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {epic} need an epic character (level {FirstEpicLevel} or higher).");
         string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
+        // A class whose levels aren't all built yet: listed only when it refuses.
+        if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);
         bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
         Rule("ALIGNMENT", 1, aligned ? 1 : 0, aligned, $"Your alignment does not allow {name} levels.", "alignment");
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
@@ -290,8 +292,9 @@ public static partial class ProgressionRules
                     Amount(i2, CreatureRules.AbilityScore(w, c, i1, baseOnly: true), NeedsAbility(i1, i2), AbilityColumns[i1].ToUpperInvariant());
                     break;
                 case "LANGPICK":
-                    Amount(i2, System.Numerics.BitOperations.PopCount((uint)(c.Locals.Ints.GetValueOrDefault(ForkLanguages.Local) & i1)), NeedsLanguages(w, i1, i2));
-                    p.Met = !ForkLanguages.TooFew(w, c, i1, i2);
+                    var among = ForkLanguages.Among(p1);
+                    Amount(i2, among.Count(l => ForkLanguages.HasLearnt(c, l)), NeedsLanguages(w, among, i2));
+                    p.Met = !ForkLanguages.TooFew(w, c, among, i2);
                     p.Waived = !c.IsPC;
                     break;
                 case "CLASSNOT":
