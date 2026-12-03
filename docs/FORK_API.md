@@ -899,7 +899,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - **制造**：OW_GraftBegin(制造者, 接受者, 移植体)。开工时付市价一半的金币与全部经验（OneDay 的类别经验等装上才付）；工时＝每 1000 金币市价一天、一天做 8 小时（不足算一天），制造者在 classes.2da ForkGraftFast＝n 的职业有 n 级时改成每 1000 金币一小时。OW_GetGraftCost 的第 3 项是工作小时数。
 - **坐下开工**：工作一次一次坐着做。OW_GraftBegin 自动开始第一次；之后用 OW_GraftResume。一次是制造者行动队列里的一个动作，8 游戏小时（快手 1 小时），接受者要一直在 3 米内。下别的命令、进入战斗、接受者走开或死掉，这一次就白做（事件 EVENT＝3），钱与经验不退也不再扣，可以再坐下；日子不必连续，但普通制造者从上一次开工起 24 小时内只能做完一次（−14）。做完的时数记在制造者身上（OW_GRAFT_JOB、OW_GRAFT_JOB_ON、OW_GRAFT_JOB_LEFT 等），会进存档；正坐着的那一次不进存档，读档后要重新坐下。OW_GraftWork 问还剩几小时工，OW_GetGraftWorking 问现在是不是坐着。OW_GraftSkip 一次次快转模组时间到完工（脱战且只有一名玩家，或强制；中途法术不够等坐不下去就停在那里回 2）；OW_GraftCancel 放弃，已付的不退。
 - **前置法术**：fork_graft 的 Spells。少一个就回 −13，OW_GetGraftMissingSpell 问是哪一个。用备用移植体、拆除都不用法术。
-- **面板要的资料**（需求 234，`Players/ForkGraftPanel.cs`；不改规则，按下去跟脚本调用走同一套检查）：身上的移植体和手上的工作是状态通道 `ForkStatus` 的列，组 `graft`：`graft/own/<行号>`（值是「放弃的生命」或「还剩几小时脱落」，数字在 `valueArgs`）、`graft/job`（进度条，`current`/`max` 是做了几小时／共几小时，`on`＝正坐着做，`objects` 是对象）、三个按钮 `graft/job/resume`、`graft/job/skip`、`graft/job/cancel`（按下送 `status-act`，名字 `graft-resume`、`graft-skip`、`graft-cancel`）。可做清单用请求 `graft-offers` {bearer} 问，回 `graft-offers` 通知；开工送 `graft-begin` {bearer, graft}，拆除送 `graft-remove` {bearer, graft}，结果回 `graft-result` {op, graft, code}（code 就是上面的回传码）。别人的身体要在同一区域 10 米内，不然当成自己。脚本用 `OW_GraftPanel(oPC, oBearer)` 叫客户端打开面板（`graft-panel` 通知）。fork_graft 可加 `Name` 列放显示名的英文键，没有就用 `Label`。通知的栏位见 `docs/NOTIFY.md`。
+- **面板要的资料**（需求 234，`Players/ForkGraftPanel.cs`；不改规则，按下去跟脚本调用走同一套检查）：身上的移植体和手上的工作是状态通道 `ForkStatus` 的列，组 `graft`：`graft/own/<行号>`（值是「放弃的生命」或「还剩几小时脱落」，数字在 `valueArgs`）、`graft/job`（进度条，`current`/`max` 是做了几小时／共几小时，`on`＝正坐着做，`objects` 是对象）、三个按钮 `graft/job/resume`、`graft/job/skip`、`graft/job/cancel`（按下送 `status-act`，名字 `graft-resume`、`graft-skip`、`graft-cancel`）。可做清单用请求 `graft-offers` {bearer} 问，回 `graft-offers` 通知；开工送 `graft-begin` {bearer, graft}，拆除送 `graft-remove` {bearer, graft}，结果回 `graft-result` {op, graft, code}（code 就是上面的回传码）。别人的身体要在同一区域 10 米内，不然当成自己。脚本用 `OW_GraftPanel(oPC, oBearer)` 叫客户端打开面板（`graft-panel` 通知）。入口（接口 334）：`hud` 通知的 `self.canGraft`＝玩家操作的生物会做至少一类移植体（`ForkGraft.Knows`），或手上有还没过期的备用件（`ForkGraft.CanMakeAny`）；客户端据此放「移植体」入口。对别人的「为他移植」直接送 `graft-offers` {bearer}，不用先开面板（10 米内同区域才算那个人）。fork_graft 可加 `Name` 列放显示名的英文键，没有就用 `Label`。通知的栏位见 `docs/NOTIFY.md`。
 - **装错身体会脱落**：合不合适＝RaceReq、类别的 NotRaces 与 Host、身体自己的整数变量 OW_GRAFT_UNFIT≠0（模组标的，例如虚体；只对填了 NotRaces 或 Host 的类别算）。OW_GetGraftSuits 问。类别有 WitherDays 时不合适的身体照样装得上，掷骰得天数，到时自己脱落（事件 EVENT＝2、WITHERED＝1；要不要复原术由模组脚本接）。OW_GraftWither 可以自己指定几小时后脱落或取消，OW_GetGraftWitherLeft 问还剩几小时。
 - **拆下再用**：类别有 Reuse 时，OW_GraftBeginRemoval 做完后动手的人身上留一件备用的（OW_GRAFT_SPARE_<行号>，24 游戏小时）。期限内对别人 OW_GraftBegin 同一件：不付金币经验、不用法术，只要坐一次；装上时新接受者受 Reuse 骰出的体质伤害。OW_GraftRemove 硬拆的、死者身上的都不留备用。OW_GetGraftSpare 问还剩几小时，OW_GraftGiveSpare 让脚本给或收回。
 - **专用经验池**：fork_graftpool.2da（Class、Level、XP）：每个职业取已到的最高一行，相加。这些职业的等级一变，池子重新填满、上次剩的作废。给自己移植，经验先全部从池子出；给别人移植，池子最多出一半；其余扣自己的经验，不会扣到掉级。OW_GraftPool 问剩多少。
@@ -1180,7 +1180,8 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 引擎记住每个加值的来源，直接算进规则，用来代替皮肤物品上的加值。只在 PnP 生效。
 
-- 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC、攻击还没做。
+- 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
+- 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
@@ -1302,6 +1303,14 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 ### 怕某种材质的武器
 
 编号 322（橡木身躯怕木制武器），两种规则都有。生物本地字串 OW_WEAK_MATERIAL：材质名，多个用 ; 分开（不分大小写）；Wood＝任何木材（材质属性是各种木材的列，或材质名里有 wood）；也可写 iprp_matcost 的列号。打中它的那件东西（发射器射出的看弹药，其余看武器；徒手不算）的材质照 OW_MATERIAL → 材质物品属性 → baseitems 的 ForkMaterial 读。合上时：伤害先乘 OW_WEAK_MATERIAL_TIMES（生物整数，≥2 才算），再加 OW_WEAK_MATERIAL_DMG（生物字串：骰子如 1d6，或整数），加的部分算这一击自己的物理类型，在伤害减免之前，重击不再乘。C#：CombatSystem.MaterialWeakness、CombatSystem.MadeOfAny(世界, 物品, "材质;…")。
+
+### 反击伤害与给天生攻击（编号 335）
+
+魂器、法术这类持续效果用，C# 静态方法（`Combat.ForkCombatGrants`），来源字串规则同 Grant（1–64 字，不以 `/` 结尾），同来源再给＝替换，`Revoke(生物, 来源)` 收回（`名字/` 收回所有这样开头的来源）。**不存档**：给的人要在读档后再给（新魂能每 2 秒对账）。两种规则都有。
+- `GrantRetaliation(生物, 来源, 骰数, 面数, DAMAGE_TYPE_*)`：被近战命中（打出伤害）时，攻击者受这么多该类型伤害（烈焰斗篷）。触及武器打的不算；远程不算。骰数 0＝收回。
+- `GrantNatural(世界, 生物, 来源, fork_natural 列, 多几颗骰)`：那一列当作它种族本来就有的天生攻击（列上的 Race、Feat、Class 不看），伤害骰数多几颗（魂能点加骰）。列 −1＝收回。限制：加骰后的骰数在 iprp_monstcost 里找不到同骰的列时，那把天生武器没有伤害骰属性。
+
+视觉（编号 335 第 5 项，已有的，不用新接口）：效果标签 `OW_LOWLIGHT`（昏暗视觉）、`OW_BLINDSIGHT_60`（盲视 60 尺）、`OW_BLINDSENSE_30`（盲感）、`OW_AUTOSEARCH`，见 ForkSenses；黑暗视觉原本只认生物本地整数 `OW_DARKVISION`（尺），现在效果标签 `OW_DARKVISION_60` 也算（取最大）。还没有：「只对不死的盲视」「侦测魔法光环」，要的话另提。
 
 ### 使用专长的事件
 
@@ -2207,6 +2216,13 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 原版表里加的栏（需求 20，**客户端读**，两种规则都用）：`appearance` 的 ForkKeepBody（1＝部件式外观保留骨架模型自己的身体网格，再把部件装上去；没填＝照旧整个换成部件，适合半人马、蛇尾这类下半身是骨架自带的）、ForkHideParts（不画的部件，`;` 或空格分隔：head neck chest pelvis belt shor shol bicepr bicepl forer forel handr handl legr legl shinr shinl footr footl，另有组名 legs（大腿小腿四个）、feet、arms（肩、上臂、前臂六个）、hands；不认得的名字略过）、ForkOwnParts（需求 310，写法同 ForkHideParts，例如 `feet;shinr;shinl`：这些部位永远画角色自己的身体部件号，穿什么衣甲都不被衣甲部件盖掉，适合只靠腿脚部件表现的爪脚、羽腿；长袍照 `parts_robe` 隐藏，ForkHideParts 里列的仍然不画）。`appearance` 的 ForkPartGender（需求 275、283，`m` 或 `f`：部件式外观不论角色性别都用这个性别的骨架、部件、斗篷、长袍与头盔缩放，创角的头部清单也列这个性别的；角色性别、对话与其他规则不变；没填＝照角色性别。`fork_race_heads` 的限制仍按角色性别查。填了这栏的列视为部件不全的素材包：护甲部件号缺模型时先用生物自己的身体部件号、再用 001（没填的列照旧只退回 001）；这个外观没有穿的那件长袍模型时，`parts_robe` 不藏任何部件）。
 
 原版表里加的栏：`classes` 的 ForkGraftFast（到这一级起移植体每 1000 金币只要一小时）；`racialtypes` 的 ForkNullCone、ForkNullConeFeet（主眼的反魔法锥：种类与长度）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）、ForkDomainList（领域当法术表）、ForkSpellbookSpont（法术书职业自发施法）、ForkBookFirst（1 级法术书的 1 环数）、ForkCasterOthers（加上其他职业的施法者等级÷N）、ForkStalkCast（用法术柄施法）、ForkNoCentralEye（主眼已献出）、ForkArcaneHands（奥法之手）、ForkCompToXP（材料成分改付金额÷N 的经验）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
+
+客户端自带的小图标（需求 336，**客户端读**，两种规则都用）：2DA 给的图标名（`feat` 的 ICON 等，凡是客户端按 resref 取贴图的地方）在游戏资源与 hak 里都找不到时，名字是 `tm_`／`tmc_` 开头的就改读客户端自带的 PNG：`Assets/ui/template/<名>.png`（不进 hak）；还找不到就照旧（文字或预设图）。游戏资源里有同名贴图时用游戏资源。
+- 两套：`tm_<代号>` 单色剪影、`tmc_<代号>` 彩色。2DA 填哪一套都行，显示哪套看玩家设定「彩色小图标」（选项 → 界面；与需求 55 的状态图标同一个设定，默认剪影）；缺彩色退剪影，缺剪影退彩色。改设定后下次画图标就换。
+- 尺寸：`<名>.png` 32×32；`<名>_s.png` 16×16 简化形（画在 20 像素以下时用）；`<名>_l.png` 64×64（画在 48 像素以上时用）；缺哪个尺寸退 32×32。2DA 只填不带尺寸的名字。按 resref 取贴图的地方都拿 32×32；知道画多大的介面用 C# `UI.Kit.PackIcons.Get(名, 像素)`。
+- 建角「模版」步骤（W007）：`PackIcons.Template(代号, 像素)`＝`tm_<代号>`，代号 celestial、fiendish、halfcelestial、halffiend、halfdragon、lycan、vampire。
+- 试新图不用重建：放在 `<OpenWinter.exe 所在资料夹>/ui/template/<名>.png` 的优先于内建的（启动后第一次读到的会留着，换图要重开）。
+- 现有用法：模版天生武器专长 ICON 填 `tm_claws`、`tm_bite`、`tm_slam`。
 
 ## 引擎代码接口（C#）
 

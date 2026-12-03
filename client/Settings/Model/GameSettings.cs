@@ -303,6 +303,11 @@ public sealed class InterfaceSettings
     /// empty slots (quickbarradial, encumberspeed); on by default (a deliberate difference), off for the original's look.
     /// </summary>
     public bool QuickbarKeyLabels { get; set; } = true;
+    /// <summary>
+    /// The small icons OpenWinter draws itself (status icons, 接口 55; template icons, 接口 336) in their colour set instead
+    /// of the single-colour silhouettes. Off by default; a missing colour icon shows the silhouette.
+    /// </summary>
+    public bool ColourIcons { get; set; }
     /// <summary>快捷施法窗口里在每个法术图标下方显示法术名。</summary>
     public bool QuickCastNames { get; set; } = true;
     /// <summary>Close the quick cast window by itself after casting a spell or a quick buff.</summary>

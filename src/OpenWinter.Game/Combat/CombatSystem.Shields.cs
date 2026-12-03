@@ -30,5 +30,14 @@ public sealed partial class CombatSystem
             int type = e.Ints[2] > 0 ? e.Ints[2] : 1;
             HitPoints.Damage(_world, a.Attacker, tc.Id, amount, type);
         }
+        // Request 335: retaliation a script granted; a reach weapon's blow is out of its range.
+        if (a.Weapon != null && !NaturalWeapons.Is(a.Weapon) && ForkWeapons.ReachFeet(_world, a.Weapon) > 5) return;
+        foreach (var r in ForkCombatGrants.RetaliationsOf(tc).ToList())
+        {
+            if (a.Attacker.IsDead) break;
+            int amount = 0;
+            for (int i = 0; i < r.Count; i++) amount += a.Dice.Roll(r.Faces);
+            if (amount > 0) HitPoints.Damage(_world, a.Attacker, tc.Id, amount, r.DamageType);
+        }
     }
 }

@@ -728,6 +728,8 @@ Frosted glass	毛玻璃
 Panels blur what is behind them. Turn off on slower graphics cards.	面板模糊背后的画面。显卡较慢时请关闭。
 High-resolution font	高分辨率字体
 Original cursors	原版鼠标指针
+Colour icons	彩色小图标
+Status and template icons in colour; off shows the single-colour silhouettes. A colour icon that is missing shows its silhouette.	状态与模版小图标用彩色版；关闭时用单色剪影。缺彩色图的显示剪影。
 The classic gauntlet cursors (and any a module's haks provide); off uses the modern set.	原版手套指针（以及模块 hak 提供的指针）；关闭则用现代样式。
 Main menu scene	主菜单场景
 The area seen behind the main menu (from the official campaign when installed).	主菜单背景显示的区域（装有官方战役时取自战役）。
