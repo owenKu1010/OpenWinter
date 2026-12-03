@@ -283,12 +283,13 @@ public partial class DmBoard : UiTheme.Window
         bool hasTarget = _target != 0;
         var sel = Creator.Selected;
         bool isItem = sel is { } picked && picked.Kind == "item";
-        bool showable = sel is { } pickable && pickable.Kind is "item" or "placeable";
+        bool showable = sel is { } pickable && pickable.Kind is "item" or "placeable" or "creature";
 
         Sec("藍圖");
         var blue = Ui.HBox(6);
         blue.AddChild(Btn("瀏覽物品", () => Creator.Open("item"), "物品藍圖：分類樹、搜尋，選中就在右邊畫出模型"));
         blue.AddChild(Btn("瀏覽可放置物", () => Creator.Open("placeable"), "可放置物藍圖：分類樹、搜尋，選中就在右邊畫出模型"));
+        blue.AddChild(Btn("瀏覽生物", () => Creator.Open("creature"), "生物藍圖：分類樹、搜尋，選中就在右邊畫出人形與裝備"));
         _page.AddChild(blue);
 
         if (sel is { } s1 && showable && Session.Content is { } content)

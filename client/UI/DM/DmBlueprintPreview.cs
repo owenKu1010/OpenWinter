@@ -128,7 +128,12 @@ public partial class DmBlueprintPreview : VBoxContainer
 
         if (ModelOf(kind, resref) is not { } data)
         {
-            _measure.Text = kind == "item" ? "這個物品藍圖沒有模型" : "這個可放置物藍圖沒有模型";
+            _measure.Text = kind switch
+            {
+                "item" => "這個物品藍圖沒有模型",
+                "placeable" => "這個可放置物藍圖沒有模型",
+                _ => "這個生物藍圖沒有模型（外觀類型不在 appearance.2da，或骨架模型不存在）",
+            };
             return;
         }
 
@@ -163,13 +168,20 @@ public partial class DmBlueprintPreview : VBoxContainer
                 string model = _content.Resources.TwoDA("placeables").Get(appearance, "ModelName");
                 return string.IsNullOrEmpty(model) ? null : _content.Models.Get(model);
 
+            case "creature":
+                // A creature is not one model: the skeleton plus a mesh per body part, plus what it wears and holds.
+                // DmCreatureLook rebuilds the look the way the server builds it from a live creature.
+                return DmCreatureLook.FromUtc(_content, resref) is { } look
+                    ? PartBasedBuilder.Build(look, _content)
+                    : null;
+
             default:
                 return null;
         }
     }
 
     /// <summary>The ItemVisual the ground model is built from (the same fields the server reads).</summary>
-    static ItemVisual VisualOf(GffStruct uti) => new()
+    public static ItemVisual VisualOf(GffStruct uti) => new()
     {
         Slot = 0,
         BaseItem = (int)uti.GetInt("BaseItem"),
@@ -181,6 +193,13 @@ public partial class DmBlueprintPreview : VBoxContainer
         ArmorParts = ArmorPartFields.Select(f => f.Length == 0 ? (ushort)0 : (ushort)uti.GetInt(f)).ToArray(),
         LightColor = ItemVisual.NoLight,
     };
+
+    /// <summary>The ItemVisual of an item blueprint by resref, or null when the file is not there.</summary>
+    public static ItemVisual? VisualOf(ClientContent content, string resref)
+    {
+        if (resref.Length == 0) return null;
+        return content.Resources.ReadGff(resref, ResType.Uti) is { } uti ? VisualOf(uti) : null;
+    }
 
     // ------------------------------------------------------------------ 取景
 

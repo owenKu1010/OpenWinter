@@ -183,7 +183,7 @@ public partial class DmCreatorWindow : UiTheme.Window
         _status.Text = $"{Selected.Value.Name} ({parts[0]})";
 
         if (_preview == null) return;
-        if (Kind is "item" or "placeable")
+        if (Kind is "item" or "placeable" or "creature")
         {
             _preview.Visible = true;
             _preview.Show(Kind, parts[0], Selected.Value.Name);
