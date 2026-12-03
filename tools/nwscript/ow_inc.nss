@@ -2445,6 +2445,16 @@ int OW_AddDamageScript(object oObject, string sTag, string sScript);
 // Takes the script attached under sTag off oObject. OW_YES, OW_NO (none had that tag), or the old engine.
 int OW_RemoveDamageScript(object oObject, string sTag);
 
+// 接口 345 (psionic disciplines: Guardian, Judgment, Consumption; tabletop and classic). Like OW_AddDamageScript but for the
+// creatures NEAR a victim: sScript runs, with oCreature as OBJECT_SELF, when another creature within
+// OW_NEAR_DAMAGE_RANGE (a float local in metres, default 3.0) is about to be hurt. It sees the victim's damage event
+// (NWNX_Damage_GetDamageEventData / SetDamageEventData: what is left is what the victim takes) after the victim's own scripts.
+// While it runs the local objects OW_NEAR_VICTIM (who is hurt) and OW_NEAR_DAMAGER (by whom) are set on oCreature; the script
+// decides for itself who counts as an ally (GetIsFriend) and spends the immediate action (OW_SpendAction). Same tag again
+// replaces; saved with the creature. OW_YES / OW_NO / old engine.
+int OW_AddNearDamageScript(object oCreature, string sTag, string sScript);
+int OW_RemoveNearDamageScript(object oCreature, string sTag);
+
 // 接口 293. Effects that show nothing, applied with a duration and on their own (not linked). nKinds adds up: 1 attack
 // rolls, 2 saving throws, 8 skill checks, 16 ability checks. Whichever of those comes first spends the effect.
 // One reroll, of the first such roll that fails; the new roll stands.
@@ -4462,6 +4472,23 @@ int OW_RemoveDamageScript(object oObject, string sTag)
     NWNXPushObject(oObject);
     NWNXPushString(sTag);
     NWNXCall("NWNX_OpenWinter", "RemoveDamageScript");
+    return NWNXPopInt();
+}
+
+int OW_AddNearDamageScript(object oCreature, string sTag, string sScript)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "AddNearDamageScript");
+    return NWNXPopInt();
+}
+
+int OW_RemoveNearDamageScript(object oCreature, string sTag)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "RemoveNearDamageScript");
     return NWNXPopInt();
 }
 

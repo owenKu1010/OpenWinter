@@ -401,6 +401,7 @@ public static partial class CreatureRules
         if (hasted) up *= 1.5f;
         if (slowed) down *= 0.5f;
         up *= ClassicClassSpeed(w, c);
+        if (ForkBonuses.ToSpeed(w, c) is not 0 and var feet) up *= Math.Max(0.1f, 1f + feet / 30f);
         up = Math.Min(up, MovementRateFactorCap(w, c));
         return Math.Max(up * down, Ruleset.Float(w, "MOVEMENT_SPEED_PENALTY_CAP", 0.125f));
     }
@@ -886,7 +887,7 @@ public static partial class CreatureRules
         // A feat's shield bonus with two weapons (request 272); like other shield bonuses, only the best counts.
         if (Combat.ForkTwoWeapon.ShieldBonus(w, c) is > 0 and var twin) p.Shield = Math.Max(p.Shield, twin - p.ShieldEnchant);
         if (ForkClimb.Climbing(w, c)) p.Shield = p.ShieldEnchant = 0;     // both hands on the wall
-        p.Deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
+        p.Deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty + Combat.ForkRogueClassRules.DodgeBonus(w, c);
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
@@ -985,7 +986,7 @@ public static partial class CreatureRules
     {
         var skills = w.Resources.TwoDA("skills");
         if (skill < 0 || skill >= skills.RowCount || skills.Get(skill, "Label").Length == 0) return false;
-        return skills.GetInt(skill, "Untrained") != 0 || SkillRankBase(c, skill) > 0;
+        return skills.GetInt(skill, "Untrained") != 0 || SkillRankBase(c, skill) > 0 || ForkBonuses.Trained(w, c, skill);
     }
 
     /// <summary>
