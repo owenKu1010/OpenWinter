@@ -5406,3 +5406,181 @@ You leave your home.	你离开了家。
 Another's home does not open to you.	别人的家不会为你打开。
 You set the furniture down.	你把家具摆了下来。
 You put the furniture away.	你把家具收了起来。
+
+# ---- 新魂能系统：灵魂融合名（G9）----
+Acrobat Boots	杂技靴
+Adamant Pauldrons	金刚肩甲
+Airstep Sandals	空步鞋
+Ankheg Breastplate	掘地虫胸甲
+Apparition Ribbon	幽灵系带
+Arcane Focus	奥术集中
+Armguards Of Disruption	瓦解护臂
+Basilisk Mask	石化蜥蜴面具
+Beast Tamer Circlet	驯兽师饰环
+Behir Gorget	青足龙蛇颈甲
+Blink Shirt	闪现犬衬衣
+Blood Talons	血之爪
+Bloodwar Gauntlets	血战铁手套
+Bluesteel Bracers	蓝钢护腕
+Brass Mane	黄铜鬃毛
+Cerulean Sandals	天蓝鞋
+Crystal Helm	明澈头盔
+Diadem Of Purelight	澄光冠冕
+Disenchanter Mask	祛魔兽面具
+Displacer Mantle	移位兽斗篷
+Dissolving Spittle	溶解唾液
+Dread Carapace	可怖甲壳
+Enigma Helm	诡谜护盔
+Fearsome Mask	可怖面具
+Fellmist Robe	迷雾长袍
+Flame Cincture	烈焰束带
+Frost Helm	霜寒头盔
+Girallon Arms	四臂猩猩手臂
+Gloves Of The Poisoned Soul	毒化灵魂手套
+Gorgon Mask	石化牛面具
+Great Raptor Mask	巨禽面具
+Heart Of Fire	炎之心
+Hunter’s Circlet	猎手饰环
+Illusion Veil	幻影面纱
+Impulse Boots	脉冲靴
+Incarnate avatar	魂能化身
+Incarnate Weapon	魂能武器
+Keeneye Lenses	锐眼镜片
+Kraken Mantle	北海巨妖斗篷
+Krenshar Mask	骨面斑兽面具
+Kruthik Claws	镰虫兽之爪
+Lamia Belt	人身狮腰带
+Lammasu Mantle	翼狮斗篷
+Landshark Boots	陆鲨靴
+Lifebond Vestments	缀命法袍
+Lightning Gauntlets	雷电铁手套
+Lucky Dice	幸运骰
+Mage’s Spectacles	法师眼镜
+Manticore Belt	刺尾狮腰带
+Mantle Of Flame	烈焰斗篷
+Mauling Gauntlets	锤压铁手套
+Necrocarnum Circlet	死魂辉环
+Necrocarnum Mantle	死魂斗篷
+Necrocarnum Shroud	死魂裹尸布
+Necrocarnum Touch	死魂抚触
+Necrocarnum Vestments	死魂法衣
+Necrocarnum Weapon	死魂武器
+Pauldrons Of Health	生命护肩
+Pegasus Cloak	飞马斗篷
+Phase Cloak	相位斗篷
+Phoenix Belt	凤凰腰带
+Planar Chasuble	位面祭袍
+Planar Ward	位面护卫
+Rageclaws	狂怒爪
+Riding Bracers	骑乘护腕
+Sailor’s Bracers	水手护腕
+Shadow Mantle	暗幕斗篷
+Shedu Crown	舍度王冠
+Sighting Gloves	神准手套
+Silvertongue Mask	银舌面具
+Soulspark Familiar	魂火魔宠
+Soulspeaker Circlet	魂言辉环
+Spellward Shirt	抗法衬衣
+Sphinx Claws	狮身兽之爪
+Strongheart Vest	强心马甲
+Theft Gloves	窃贼手套
+Therapeutic Mantle	医疗斗篷
+Threefold Mask Of The Chimera	奇美拉三重面具
+Thunderstep Boots	踏雷靴
+Totem Avatar	图腾化身
+Truthseeker Goggles	寻真护镜
+Unicorn Horn	独角兽之角
+Urskan Greaves	冰熊护胫
+Vitality Belt	活力腰带
+Wind Cloak	风之斗篷
+Winter Mask	冬之面具
+Worg Pelt	座狼皮毛
+Wormtail Belt	虫尾腰带
+Yrthak Mask	角翼魔兽面具
+# ---- 新魂能系统：界面（G9）----
+Soulmelds	灵魂融合
+Shaped	已塑造
+Can be shaped	可塑造
+Move essentia	重分配魂能点
+Shape soulmelds	塑造灵魂融合
+The engine's incarnum is off.	新魂能系统未启用。
+You have shaped today: rest first.	今天已经塑造过，先休息。
+No such soulmeld.	没有这个灵魂融合。
+Its class cannot shape that soulmeld.	该职业不能塑造这个灵魂融合。
+Your alignment does not suit that soulmeld.	你的阵营不适合这个灵魂融合。
+A soulmeld can be shaped once.	同一个灵魂融合只能塑造一次。
+More soulmelds than you can shape.	超过你能塑造的灵魂融合数量。
+That soulmeld can't be on that chakra.	这个灵魂融合不能放在那个脉轮。
+That chakra already holds a soulmeld.	那个脉轮已有灵魂融合。
+You can't link that chakra yet.	你还不能链接那个脉轮。
+More links than you have.	超过你的脉轮链接数。
+That chakra is already linked.	那个脉轮已被链接。
+A soulmeld you keep can't be changed until you rest.	保留的灵魂融合要休息后才能更改。
+Only a totemist may link a soulmeld twice.	只有图腾师能把同一个灵魂融合链接两次。
+No room for more soulmelds.	没有更多的空位。
+No essentia moves in a dead magic zone.	死魔法区里魂能点不能移动。
+No swift action left.	没有迅捷动作了。
+More soulmelds than are shaped.	超过已塑造的灵魂融合数。
+More essentia than a soulmeld holds.	超过一个灵魂融合的容量。
+More essentia than your pool.	超过你的魂能池。
+That container has no name.	这个容器没有名字。
+Refused.	被拒绝。
+The engine's incarnum is not in use in this game.	本局没有使用新魂能系统。
+Essentia: {0} free of {1}. Soulmelds: {2} of {3}.	魂能点：空闲 {0} / {1}。灵魂融合：{2} / {3}。
+Dead magic: nothing works.	死魔法区：全部失效。
+Nothing shaped. Pick a soulmeld on the right.	还没有塑造。在右边选一个灵魂融合。
+Nothing shaped. Rest to shape soulmelds.	还没有塑造。休息后才能塑造灵魂融合。
+DC {0}	DC {0}
+Link {0}	链接{0}
+Essentia {0} of {1}	魂能点 {0} / {1}
+Linked: {0}	已链接：{0}
+Open the soulmelds	打开灵魂融合
+CROWN	头冠
+FEET	脚部
+PALM	手掌
+ARM	手臂
+BROW	额头
+SHOULDER	肩膀
+THROAT	喉咙
+WAIST	腰部
+HEART	心脏
+SOUL	灵魂
+TOTEM	图腾
+# ---- 新魂能系统：专长（G9）----
+Bonus Essentia	额外魂能点
+Open Least Chakra (Crown)	开启初等脉轮（头冠）
+Open Least Chakra (Feet)	开启初等脉轮（脚部）
+Open Least Chakra (Palm)	开启初等脉轮（手掌）
+Open Lesser Chakra (Arm)	开启次等脉轮（手臂）
+Open Lesser Chakra (Brow)	开启次等脉轮（额头）
+Open Lesser Chakra (Shoulder)	开启次等脉轮（肩膀）
+Open Greater Chakra (Throat)	开启高等脉轮（喉咙）
+Open Greater Chakra (Waist)	开启高等脉轮（腰部）
+Double Chakra (Crown)	双重脉轮（头冠）
+Double Chakra (Feet)	双重脉轮（脚部）
+Double Chakra (Palm)	双重脉轮（手掌）
+Double Chakra (Arm)	双重脉轮（手臂）
+Double Chakra (Brow)	双重脉轮（额头）
+Double Chakra (Shoulder)	双重脉轮（肩膀）
+Double Chakra (Throat)	双重脉轮（喉咙）
+Double Chakra (Waist)	双重脉轮（腰部）
+Double Chakra (Heart)	双重脉轮（心脏）
+Double Chakra (Soul)	双重脉轮（灵魂）
+Split Chakra (Crown)	分裂脉轮（头冠）
+Split Chakra (Feet)	分裂脉轮（脚部）
+Split Chakra (Palm)	分裂脉轮（手掌）
+Split Chakra (Arm)	分裂脉轮（手臂）
+Split Chakra (Brow)	分裂脉轮（额头）
+Split Chakra (Shoulder)	分裂脉轮（肩膀）
+Split Chakra (Throat)	分裂脉轮（喉咙）
+Split Chakra (Waist)	分裂脉轮（腰部）
+Split Chakra (Heart)	分裂脉轮（心脏）
+Split Chakra (Soul)	分裂脉轮（灵魂）
+Expanded Soulmeld Capacity	扩展灵魂融合容量
+Improved Essentia Capacity	提高魂容量
+Heart of Incarnum	魂能之心
+Incarnum-Fortified Body	魂能强化之躯
+Necrocarnum Acolyte	死魂侍从
+Cerulean Fortitude	蔚蓝强韧
+Cerulean Reflexes	蔚蓝反射
+Cerulean Will	蔚蓝意志
