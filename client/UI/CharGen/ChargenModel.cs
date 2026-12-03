@@ -127,6 +127,15 @@ public sealed class ChargenModel
 
     static Dictionary<string, Texture2D?> CacheFor(ClientContent content) => Cache.GetValue(content, _ => new Dictionary<string, Texture2D?>());
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientContent, IReadOnlyList<string>> CustomCache = new();
+
+    /// <summary>
+    /// Portraits from the user's portraits folder and the subscribed Workshop items' portraits folders (not
+    /// portraits.2da rows), as resrefs; read once per content.
+    /// </summary>
+    public static IReadOnlyList<string> CustomPortraitFiles(ClientContent? content) =>
+        content == null ? [] : CustomCache.GetValue(content, c => OpenWinter.Aurora.Resources.CustomPortraits.List(c.Resources.Paths));
+
     /// <summary>
     /// A portrait texture (size letter h/l/m/s/t) cropped to the picture (portraits fill the top 100 of
     /// 128 rows) and turned upright when stored bottom-up. Cached per resref and size.
