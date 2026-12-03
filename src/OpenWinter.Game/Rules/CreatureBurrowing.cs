@@ -27,6 +27,7 @@ public static partial class CreatureRules
 
     /// <summary>The same, counting a climb speed (<see cref="Climbs"/>) as well as spider climbing.</summary>
     public static float LedgeStep(World world, Creature c, float walker) =>
+        ForkPlaneLayer.Of(world, c) == ForkPlaneLayer.Ethereal ? FlyStep :   // 接口 330: the ethereal float up and down
         !IsBurrowing(c) && Climbs(world, c) ? ClimbStep : LedgeStep(c, walker);
 
     /// <summary>Burrowing speed against a human's walk; half speed under classic rules, which keep no speeds of their own.</summary>

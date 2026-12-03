@@ -72,6 +72,16 @@ public sealed class Walkmesh
     /// </summary>
     readonly HashSet<int> _passageOwners;
     public void SetPassageOwner(int owner) => (_land ?? this)._passageOwners.Add(owner);
+    /// <summary>
+    /// 接口 330: which owners are solid to the ethereal (force effects, things on the ethereal layer): in
+    /// <see cref="Ethereal"/> they stop movement as a door does; every other owner and the tiles' walls let the ethereal
+    /// through. The world supplies it (it knows the objects); none = nothing is.
+    /// </summary>
+    public Func<int, bool>? SolidToEthereal { get => (_land ?? this)._solidToEthereal; set => (_land ?? this)._solidToEthereal = value; }
+    Func<int, bool>? _solidToEthereal;
+    /// <summary>What is solid to the ethereal changed (an object's layer): caches of the ground rebuild.</summary>
+    public void EtherealChanged() => (_land ?? this).Changed(null);
+    bool Solid(int owner) => (_land ?? this)._solidToEthereal?.Invoke(owner) == true;
     /// <summary>Whether any triangle of <paramref name="owner"/> is in the mesh (a rebuild clears them all).</summary>
     public bool HasOwner(int owner) => owner != 0 && _ownerBounds.ContainsKey(owner);
     public void SetClosedDoorOwner(int owner) => _closedDoorOwners.Add(owner);
@@ -82,9 +92,9 @@ public sealed class Walkmesh
 
     /// <summary>The walking view this one is the swimmers' or fliers' view of (null on the walking view itself).</summary>
     readonly Walkmesh? _land;
-    /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing.</summary>
+    /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing, 5 ethereal.</summary>
     readonly int _view;
-    Walkmesh? _swimming, _flying, _climbing, _burrowing;
+    Walkmesh? _swimming, _flying, _climbing, _burrowing, _ethereal;
     /// <summary>The area has no roof: its walls have tops to climb over (indoors what a wall carries is solid to the ceiling).</summary>
     public bool OpenSky { get => _land?.OpenSky ?? _openSky; set { _openSky = value; Changed(null); } }
     bool _openSky;
@@ -102,6 +112,12 @@ public sealed class Walkmesh
     /// placeables (flat, blocking at ground level) do not block; walls and closed doors still do. Heights are the ground's.
     /// </summary>
     public Walkmesh Flying => _view == 2 ? this : (_land ?? this)._flying ??= new Walkmesh(_land ?? this, 2);
+    /// <summary>
+    /// 接口 330: the area as a creature on the Ethereal Plane crosses it: it floats over water, lava and pits as a flier,
+    /// and walls, closed doors and placeables are not in its way (it keeps its height through them). Only owners set
+    /// <see cref="SolidToEthereal"/> (force effects, ethereal things) stop it; the edge of the map still does.
+    /// </summary>
+    public Walkmesh Ethereal => _view == 5 ? this : (_land ?? this)._ethereal ??= new Walkmesh(_land ?? this, 5);
 
     public Walkmesh()
     {
@@ -131,7 +147,7 @@ public sealed class Walkmesh
         (_land ?? this)._limit is { } l && (x - l.X) * (x - l.X) + (y - l.Y) * (y - l.Y) > l.Radius * l.Radius;
 
     /// <summary>Ground in this view.</summary>
-    bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 && t.Swimmable) || (_view is 2 or 3 && t.Flyable)
+    bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 or 5 && t.Swimmable) || (_view is 2 or 3 or 5 && t.Flyable)
         || (_view == 3 && (t.Climbable || t.WallTop && OpenSky)) || (_view == 4 && t.Diggable);
 
     public int TriangleCount => _triangles.Count;
@@ -254,12 +270,14 @@ public sealed class Walkmesh
         {
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || !Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
+            if (_view == 5 && t.Owner != 0) continue;      // the ethereal don't stand on things
             if (!t.TryHeightAt(x, y, out float z)) continue;
             float dist = MathF.Abs(z - nearZ);
             if (dist > maxStep + HeightTolerance) continue;
             bool through = t.Owner != 0 && _passageOwners.Contains(t.Owner);
             if (dist < bestDist || through && !passage && dist <= bestDist + HeightTolerance) { best = z; bestDist = dist; passage = through; }
         }
+        if (best == null && _view == 5 && !tilesOnly) best = InsideTiles(list, x, y) ? nearZ : null;   // inside a wall: it floats on
         if (best == null) return null;
         // A climber reaches far up or down, but only what is beside its feet stands in its way.
         if (_view == 3) maxStep = MathF.Min(maxStep, 1.0f);
@@ -268,6 +286,7 @@ public sealed class Walkmesh
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             if (_view == 4 && t.Owner != 0) continue;      // under whatever stands on the ground
+            if (_view == 5 && (t.Owner == 0 || !Solid(t.Owner))) continue;   // through all but force
             if (passage && (t.Owner == 0 || _closedDoorOwners.Contains(t.Owner))) continue;   // through walls and doors
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
             if (placeable && (noPlaceables || _view is 2 or 3) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
@@ -310,7 +329,7 @@ public sealed class Walkmesh
     /// <summary>Enabled closed-door slab at a point with otherwise walkable ground; open leaves are excluded.</summary>
     public int ClosedDoorAt(Vector3 point, float maxStep)
     {
-        if (_closedDoorOwners.Count == 0 || !_cells.TryGetValue(Key(Cell(point.X), Cell(point.Y)), out var list)) return 0;
+        if (_closedDoorOwners.Count == 0 || _view == 5 || !_cells.TryGetValue(Key(Cell(point.X), Cell(point.Y)), out var list)) return 0;
         if (_passageOwners.Count > 0 && OnPassage(list, point, maxStep)) return 0;
         foreach (int index in list)
         {
@@ -321,6 +340,14 @@ public sealed class Walkmesh
             if (z > ground - maxStep && z < ground + 3.5f) return t.Owner;
         }
         return 0;
+    }
+
+    /// <summary>Whether any tile face lies over or under the point (the point is inside the map, in a wall or not).</summary>
+    bool InsideTiles(List<int> list, float x, float y)
+    {
+        foreach (int i in list)
+            if (_triangles[i].Owner == 0 && _triangles[i].TryHeightAt(x, y, out _)) return true;
+        return false;
     }
 
     /// <summary>An enabled passage (<see cref="SetPassageOwner"/>) is underfoot at the point.</summary>
@@ -340,7 +367,7 @@ public sealed class Walkmesh
     /// <summary>First closed slab crossed by a step, including steps longer than the authored slab thickness.</summary>
     public int ClosedDoorBetween(Vector3 from, Vector3 to, float maxStep)
     {
-        if (_closedDoorOwners.Count == 0 || _view == 4) return 0;
+        if (_closedDoorOwners.Count == 0 || _view is 4 or 5) return 0;
         var ts = _doorTraceTs;
         ts.Clear(); ts.Add(0); ts.Add(1);
         var a = new Vector2(from.X, from.Y);
@@ -424,8 +451,12 @@ public sealed class Walkmesh
         foreach (int i in list)
         {
             var t = _triangles[i];
+            if (_view == 5 && t.Owner != 0) continue;
             if (Open(t) && t.TryHeightAt(x, y, out float z) && (best == null || z > best)) best = z;
         }
+        if (best == null && _view == 5)                    // 接口 330: inside a wall the ethereal float at its foot
+            foreach (int i in list)
+                if (_triangles[i].Owner == 0 && _triangles[i].TryHeightAt(x, y, out float z) && (best == null || z < best)) best = z;
         return best;
     }
 

@@ -66,6 +66,8 @@
 | `OpenWinter.IsExtraplanar` | 生物 | 1 不在母位面（星界、以太、阴影位面上不算），2 否 |
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
+| `OpenWinter.PlaneLayerSet` | 生物（或物件）、层（0 物质、1 以太、2 阴影、3 力场＝只给物件） | 1＝设好了，0＝没有这一层。ow_inc 的 `OW_PlaneLayerSet`（见“同一区域的位面层”） |
+| `OpenWinter.PlaneLayerGet` | 物件 | 所在层；规则没开＝0。ow_inc 的 `OW_PlaneLayerGet` |
 | `OpenWinter.PlaneTravel` | 带头者、位面名、入口（无效物件＝该位面默认入口，没有区域就先插入）、旗标、半径（米） | 1 成功，-1 没有该位面，-2 被挡，-3 目标不愿意，-4 参数错。旗标：1 精确到位，2 带其他玩家，4 无视次元锚，8 只限主物质位面与内层位面之间（宝石龙的位面旅行，《怪物图鉴 II》；否则回 -2） |
 | `OpenWinter.PlaneDestinationCount` | 生物 | 状态，再取“去哪里”清单的行数 |
 | `OpenWinter.PlaneDestination` | 生物、序号（从 0） | 状态，再取位面名、入口（无效＝默认入口）、显示名。面板列出后把选择交给 `PlaneTravel` |
@@ -1048,6 +1050,17 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - OW_AreaWind（区域）：回传脚本用 SetAreaWind 设的风：吹去的方向，长度＝风力大小。没设过（区域档的风力没有方向）、旧引擎＝零向量。
 - 顺风、逆风：拿移动方向与这个向量做内积，正＝顺风，负＝逆风。
 
+### 同一区域的位面层（OW_PlaneLayerSet）
+
+接口 330（DMG 3.5 以太位面、阴影位面与物质位面并存）。只在 PnP 且位面特性（PnpRule.PlaneTraits）开着时生效；经典规则或关掉时一律当物质层，设过的值留着不用。
+
+- OW_PlaneLayerSet（生物或物件、层）：OW_PLANE_LAYER_MATERIAL 0、ETHEREAL 1、SHADOW 2、FORCE 3（只给物件：力场，同时在每一层）。记在整数变量 OW_PLANE_LAYER，随存档；旧存档都是物质层。置放物、门、物品也可以设（以太界的东西、力场墙）。OW_PlaneLayerGet（物件）回所在层。
+- 感知（看见与听见同一套）：同层互相看得见；以太层看得见 60 尺内的物质层，阴影层看得见物质层；物质层看不见阴影层，看得见以太层只限能看见以太的生物（种族特性 ForkPnpSeeEthereal、变量 OW_SEE_ETHEREAL）；以太层与阴影层互相看不见；力场每一层都看得见。看不见的不会送到玩家画面上。
+- 只有同层（或对方是力场）才碰得到：近战、远程攻击（含借机攻击）、对生物或物件施法与显能（对自己不算）、法术范围（GetFirstObjectInShape 由生物的脚本问时只列碰得到的）、生物互相推挤碰撞、捡地上的物品。例外：物质层施放、带力场描述符（spells／prc_spells 的 Descriptor 或 PRC_Descriptor 有 force）的法术与异能也碰得到以太层（DMG：力场效果延伸进以太位面）。
+- 以太层的移动：穿过物质的墙、关着的门、置放物，水面、熔岩、坑洞上照样飘过，在墙里保持原来的高度；只有以太层与力场层的物件挡得住，区域边界照旧。寻路也照这套走。
+- 画面：不在物质层的生物画成半透明。在以太层的玩家整个画面蒙上一层灰蓝的雾，在阴影层的变暗（`ObjectFlags.EtherealView`／`ShadowView`，客户端 `EffectPlayer.Conditions`）。
+- 以太化、幽影步、虚体漫游、闪现术等法术与种族要接这个由 G8／P／B 在脚本里呼叫。
+
 ### 风对生物（OW_WindEffect）
 
 接口 323（XPH 星质形态、PHB 气化形态；DMG 3.5 第 95 页表 3-24 风力效果）。两套规则都有。
@@ -1816,6 +1829,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
+| `OW_PLANE_LAYER` | 生物或物件整数：同一区域里所在的位面层（1 以太、2 阴影，没有＝物质；接口 330），用 `OW_PlaneLayerSet` 设（物件另可 3 力场），见“同一区域的位面层” |
 | `OW_PLANE` | 区域，字符串：所在位面的代号（不分大小写；没写查 `fork_plane_area`，再没有就是 `material` 物质位面）。经典规则下一样回答。脚本请用 `OW_AreaPlane` |
 | `OW_PLANE_` | 区域，字符串：后接特性栏名的大写（如 `OW_PLANE_GRAVITY`）＝这个区域跟所在位面不同的那一项；同名前缀也是动态插入的位面区域的标签（`OW_PLANE_FIRE`） |
 | `OW_HOME_PLANE` | 生物，字符串：母位面代号。没写：元素生物照亚种、非原生的异界生物算 `outer`、其余 `material`。脚本请用 `OW_HomePlane`／`OW_MakeHomePlane` |
