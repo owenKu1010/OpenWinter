@@ -40,10 +40,25 @@ public sealed partial class CombatSystem
         if (run < 10 * Foot) return "You are too close to charge.";
         // Its speed on the ground; on the wing, its flying speed.
         int speed = CreatureRules.IsFlying(c) && ForkFlight.SpeedFeet(_world, c) is > 0 and var wing ? wing : CreatureRules.LandSpeedFeet(_world, c);
-        if (run > 2 * speed * Foot) return "Your target is too far away to charge.";
+        if (run > 2 * speed * Foot && !(Sprinting(c) is > 0 and var times && run <= times * speed * Foot)) return "Your target is too far away to charge.";
         if (!LineOfSight.Between(_world, c, t)) return "You can't see your target.";
         if (!ClearWay(c, t)) return "There is no clear way to charge.";
         return null;
+    }
+
+    /// <summary>
+    /// Creature local int: its Sprint (接口 343; MM cheetah): a charge may cover this many times its speed (10), once an hour.
+    /// <see cref="SprintAtLocal"/> is the game time (seconds) of the last such charge. Tabletop rules only.
+    /// </summary>
+    public const string SprintLocal = "OW_SPRINT", SprintAtLocal = "OW_SPRINT_AT";
+    public const int SprintHour = 3600;
+
+    /// <summary>The multiple of its speed the creature's next charge may cover (0: no Sprint, not tabletop rules, or used within the hour).</summary>
+    public int Sprinting(Creature c)
+    {
+        int times = c.Locals.Ints.GetValueOrDefault(SprintLocal);
+        if (times <= 0 || !ForkClassRules.Pnp(_world)) return 0;
+        return c.Locals.Ints.TryGetValue(SprintAtLocal, out int at) && _world.GameTime < at + SprintHour ? 0 : times;
     }
 
     /// <summary>Straight to the target over open ground with nothing slowing it and nobody standing in the way (the helpless don't stop a charge).</summary>
@@ -90,6 +105,12 @@ public sealed partial class CombatSystem
     public void BeginCharge(Creature c, Creature? target = null)
     {
         _charges[c.Id] = _world.Time;
+        // 接口 343: a charge longer than the ordinary two-speed run-up spends the Sprint (the hour starts now).
+        if (target != null && Sprinting(c) > 0 && RunUp(c, target) > 2 * CreatureRules.LandSpeedFeet(_world, c) * Foot)
+        {
+            c.Locals.Ints[SprintAtLocal] = (int)_world.GameTime;
+            c.Locals.Touch(SprintAtLocal);
+        }
         var effects = _world.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Tag == ChargeTag);
         var k = EffectConstants.Of(_world);
