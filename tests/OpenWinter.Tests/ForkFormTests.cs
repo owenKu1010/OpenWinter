@@ -13,7 +13,8 @@ public class ForkFormTests
         "  Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control Rest\n" +
         "0 Hybrid keep **** 5 4 4 2 0 2 5 silver fire:5 **** **** regen OW_NO_VERBAL keep **** stay\n" +
         "1 Beast keep **** 6 4 2 2 1 **** **** **** **** **** **** **** **** **** ****\n" +
-        "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n";
+        "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+        "3 Bearpoly poly 2 **** **** 16 2 8 **** **** **** **** **** **** OW_GRAB=1;OW_POUNCE=1 **** **** **** ****\n";
 
     static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
     {
@@ -98,5 +99,22 @@ public class ForkFormTests
         CreatureRules.Rest(w, pc);
         Assert.Equal("", ForkForms.Current(pc));
         Assert.Equal(0, Tagged(pc, "Wolfpoly"));
+    }
+
+    [DataFact]
+    public void APolyFormAddsToTheOwnScoresAndItsSpecialsAreIntsWhileItLasts()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Bearpoly"));
+        Assert.Equal(1, pc.Locals.Ints[CreatureRules.FormAddLocal]);
+        Assert.Equal(16, pc.Locals.Ints["OW_FORM_STR"]);
+        Assert.Equal(8, pc.Locals.Ints["OW_FORM_CON"]);
+        Assert.Equal(1, pc.Locals.Ints["OW_GRAB"]);
+        Assert.Equal(1, pc.Locals.Ints["OW_POUNCE"]);
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        Assert.False(pc.Locals.Ints.ContainsKey(CreatureRules.FormAddLocal));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_FORM_STR"));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_GRAB"));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_POUNCE"));
     }
 }

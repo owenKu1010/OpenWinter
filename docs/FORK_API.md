@@ -154,6 +154,8 @@
 | `OpenWinter.TakeRerollOnce` | 生物、种类位 | 1＝有涵盖这类的重掷（已用掉），0＝没有。ow_inc 的 `OW_TakeRerollOnce` |
 | `OpenWinter.TakeBonusOnce` | 生物、种类位、差多少 | 用掉的加值，0＝没有够用的。ow_inc 的 `OW_TakeBonusOnce` |
 | `OpenWinter.AddDamageScript` | 物件、标签、脚本名 | 1＝挂上了，0＝不行。ow_inc 的 `OW_AddDamageScript`（见“一个物件挂多支受伤脚本”） |
+| `OpenWinter.AddNearDamageScript` | 生物、标签、脚本名 | 挂「旁人快受伤」脚本（需求 345，灵域守护、审判、消耗）：1＝挂上了，0＝不行。ow_inc 的 `OW_AddNearDamageScript`（见“一个物件挂多支受伤脚本”末尾） |
+| `OpenWinter.RemoveNearDamageScript` | 生物、标签 | 拿掉旁人受伤脚本：1／0。包装 `OW_RemoveNearDamageScript` |
 | `OpenWinter.RemoveDamageScript` | 物件、标签 | 1＝拿掉了，0＝没有那个标签。ow_inc 的 `OW_RemoveDamageScript` |
 | `OpenWinter.LostLevels` | 生物、几游戏小时内（0＝不限） | 永久失去、还没找回的等级数。ow_inc 的 `OW_LostLevels`（见“负向等级 24 小时后的豁免”） |
 | `OpenWinter.RestoreLostLevel` | 生物、几游戏小时内（0＝不限） | 还回最近一次失去的经验值，回还了多少（0＝没有）。ow_inc 的 `OW_RestoreLostLevel` |
@@ -1030,6 +1032,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - OW_AddDamageScript（物件、标签、脚本名）：物件快受伤时跑这支脚本；同一标签再挂＝换脚本、位置不变。OW_RemoveDamageScript（物件、标签）拿掉。标签和脚本名不能含 `;` 或 `=`。
 - 跟 NWNX_Damage 的 DAMAGE 事件同一时机：先跑物件自己的（或全局的）NWNX_Damage 脚本，再按挂上的先后跑这些；每支的 OBJECT_SELF 是受伤的物件，用 NWNX_Damage_GetDamageEventData／SetDamageEventData 读改伤害，后面的看到前面改完的数。
 - 记在物件局部字符串 OW_DAMAGE_SCRIPTS（`标签=脚本;标签2=脚本2`），随物件存档。效果结束时由脚本自己拿掉。旧引擎上不起作用。
+- 旁人受伤（需求 345）：OW_AddNearDamageScript（生物、标签、脚本名）挂的脚本，在**别的生物**（半径内，局部浮点数 OW_NEAR_DAMAGE_RANGE，单位米，缺省 3.0 约 10 尺）快受伤时跑，排在受伤者自己的脚本之后；OBJECT_SELF 是挂脚本的这个生物，读改的是受伤者的伤害事件（改成什么受伤者就受什么，守护＝改成 0 再自己受），跑的时候这个生物的局部对象 OW_NEAR_VICTIM（谁受伤）、OW_NEAR_DAMAGER（谁打的）有值，跑完清掉。谁算盟友（GetIsFriend）与即时动作（`OpenWinter.SpendAction`，每轮一次）由脚本自己判断；推迟伤害（时间灵域）＝脚本把伤害改 0 再自己一轮后补上。记在局部字符串 OW_NEAR_DAMAGE_SCRIPTS，随生物存档。
 
 ### 只对某个生物有效的效果（VersusCreature）
 
@@ -1189,6 +1192,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 - 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
 - 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
+- 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
@@ -1555,6 +1559,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FORM_CAST` | 生物（字符串）：现形态的 Cast 格原文，如 OW_NO_VERBAL;OW_NO_SOMATIC，给施法限制用（需求 363；施法判断由 J4 做） |
 | `OW_FORM_GEAR` | 生物（字符串）：现形态的 Gear 格原文，脚本自己解读（需求 363） |
 | `OW_FORM_CONTROL` | 生物（字符串）：现形态的 Control 格原文，谁操控这个形态，脚本自己解读（需求 363） |
+| `OW_FORM_ADDED` | 生物（整数）：poly 形态的 Str Dex Con 欄不是 0 时设 1，表示 `OW_FORM_ADD`、`OW_FORM_STR`、`OW_FORM_DEX`、`OW_FORM_CON` 是这个形态写的，离开形态时一起清（需求 363） |
+| `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |
+| `OW_NEXT_ROLL_BONUS_` | 生物（整数）：名字后接种类，`GRAPPLE`（下一次擒抱检定：发起、维持、挣脱、移动）或 `SPELLRESISTANCE`（下一次突破目标法术／异能抗力的检定），值加到那一次检定上，掷完（不论成败）引擎清掉（需求 345，PnP）。技能、豁免、属性检定、任一 d20 已有 `OW_SKILL_ONCE`、`OW_AFTER_BONUS`、`OW_CHECK_ONCE`、`OW_LUCK_SPEND`，这里不重做 |
+| `OW_NEXT_ROLL_VS_` | 生物（字符串）：名字后接同样的种类，`;` 隔开的生物类型名（`CreatureRules.TypeNames`，如 Outsider）或种族行；设了就只对这些对手算（对别的对手既不加也不清），例：位面灵域对外层位面生物的抗力检定 +4（需求 345） |
 | `OW_FORM_` | 效果标签前缀（需求 363）：形态给的效果标签是它加 Label（大写），换形态或变回时整批拿掉；脚本可按这个标签找 |
 | `OW_FORM_FEATS` | 生物（字符串）：现形态给的专长（原本就有的不算），离开时拿掉（需求 363） |
 | `OW_FORM_APPEARANCE_WAS` | 生物（整数）：keep 形态换外观前的 AppearanceType＋1，变回时还原（需求 363） |
@@ -1634,7 +1642,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAPPLE_LIMBS` | 生物整数：现在附着在对手身上的肢体数（夺心魔的触手），生物自己的脚本记，fork_grappleaction 的 Limbs 看它 |
 | `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（感知调整值＋它的级数）；有设就盖过标签 `SenseMotive` 那列，给旧模块用 |
 | `OW_MINDLESS` | 整数：1＝无智力（不能被佯攻） |
-| `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击） |
+| `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击）。需求 345：标签后可接 `|NOT:Good`（Good、Evil、Lawful、Chaotic，`;` 隔开多个，可跟在 `:<ObjectToString>` 后），只对不是这些阵营的目标算，打到那些阵营的目标既不用也不扣 |
 | `OW_ONHURT_SCRIPT` | 字符串：这个生物被攻击打出伤害时跑这个脚本。OBJECT_SELF＝受伤者，`GetLastDamager()`＝攻击者。照专长挂的用 `fork_onhurt` |
 | `OW_HIT_DAMAGE` `OW_HIT_RANGED` `OW_HIT_CRITICAL` | 上面两种脚本跑的时候，OBJECT_SELF 身上的这一击资料：伤害总量、1＝远程、1＝重击。跑完就清掉 |
 | `OW_SHOT_RULES_OFF` | 模块：1＝不算「射进近战 −4」与掩蔽（射程增量照旧） |
@@ -1734,6 +1742,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DSTUDY_TARGET` `OW_DSTUDY_DC` `OW_DSTUDY_READY` | 研究目标的致死攻击（目标是物件） |
 | `OW_REROLL` | 下一次失败的豁免或技能重掷 |
 | `OW_DAMAGE_SCRIPTS` | 物件字符串：挂上的受伤脚本（接口 300），用 `OW_AddDamageScript` 改 |
+| `OW_NEAR_DAMAGE_SCRIPTS` | 生物字符串：挂上的旁人受伤脚本（需求 345），用 `OW_AddNearDamageScript` 改 |
+| `OW_NEAR_DAMAGE_RANGE` | 生物（浮点数）：旁人受伤脚本管多远，单位米，缺省 3.0（需求 345） |
+| `OW_NEAR_VICTIM` `OW_NEAR_DAMAGER` | 生物（对象）：旁人受伤脚本跑的时候，谁快受伤、谁打的；引擎设、跑完清，脚本只读（需求 345） |
 | `OW_LOST_LEVELS` | 生物字符串：永久失去等级的纪录 `游戏小时:经验值;`（接口 308），用 `OW_RestoreLostLevel` 找回 |
 | `OW_SMITE` `OW_SMITE_EVIL` | 次数；1 对邪恶、−1 对善良的法术加 2d6 |
 | `OW_ITEM_SPELLS` | 字符串：法术标签以它开头的施法物品不受职业限制 |
@@ -2057,6 +2068,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PRECAST_DONE` | 施法者：通过引擎施法前检查的那次施法，法术脚本跑的时候＝法术号，跑完拿掉。用 `OW_PreCastDone()` 问 |
 | `OW_ON_PRECAST` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：SPELL_ID、CLASS、LEVEL、TARGET。跳过＝失去法术 |
 | `OW_NEXT_SPELL_DAMAGE` `OW_NEXT_SPELL_DAMAGE_UNTIL` | 施法者，整数：下一个造成伤害的法术对每个目标多几点；到期的规则时间（秒，0 或没有＝用掉为止）。第一个造成伤害的法术用掉。用 `NextSpellDamage` 写（见“下个法术加伤”） |
+| `OW_NEXT_SPELL_DAMAGE_NOT` | 施法者，字符串：`Good;Lawful` 这样的阵营表（需求 345）：下一个造成伤害的法术／异能（异能在这里就是法术）对这些阵营的生物不加伤，法术照样打到它们；用掉时（或过期）清掉，与 `OW_NEXT_SPELL_DAMAGE` 同时设 |
 | `OW_SHOWN_LC` `OW_SHOWN_GE` | 生物：侦测阵营看到的阵营（ALIGNMENT_* 常数；0＝真实阵营）。只在 PnP（见“侦测看到的阵营与狡诈魔法”） |
 | `OW_SUBTLE_MAGIC` | 生物：狡诈魔法，1＝难度 15＋法术的施法者等级，大于 1＝以该数值代替 15 |
 | `OW_ATTITUDE` | 生物：对野性共鸣的态度，1 敌对～5 乐于帮忙（见“野性共鸣与跟动植物说话”） |
@@ -2239,7 +2251,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_healspells` | Spell | 另外算作治疗法术的法术号（落地时清掉 OW_HEALABLE 效果）；原有的 Cure_*、Heal、Mass_Heal 不必列 |
 | `fork_spellcomp` | Spell Gold XP（可加 Per PerGold PerXP MinXP Focus M DF） | 法术的昂贵材料成分（金额，法器不算）与经验成分；打造卷轴、药水、魔杖的价格要加上（C# `SpellTable.ComponentGold`、`ComponentXp`）。没列的法术＝0。后加的栏（需求 331）：Per＝1 每个目标生命骰、2 每个 OW_COMP_UNITS 单位，加 PerGold 金币、PerXP 经验，MinXP 经验下限；Focus＝要持有的法器（物品 tag 或蓝图名，不消耗）；M＝1 有未标价材料或法器（施法材料包）；DF＝1 另需神术法器、2＝M/DF（见“施法前检查”）。旧表没这些栏＝都 0 |
 | `fork_template` | Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow（选填 SRMax Spread SpreadHit SpreadDC SpreadDelay Vfx） | 引擎模板（需求 332，PnP 且替换系统 `TEMPLATES` 选新版；经典规则或选 PRC8 版照 PRC8 的 templates.2da）。Label＝脚本里的名字；Name、Desc＝strref 或直接文字；LA＝等级调整；Kind 1 先天（建角可选）、2 后天、3 事件给。谁能套：Races（`racialtypes` 行，`;`）、Types（生物类型名，`CreatureRules.TypeNames`，`;`）、Excludes（互斥的 Label，`;`），空＝都行；同一个不能套两次。给什么（超自然效果，标签 `OW_TEMPLATE_`＋Label）：Str～Cha 属性调整（可负）、NatAC 天生护甲、DR＋DRBypass（伤害减免与穿透条件，写法同 `OpenWinter.ReductionBypass`：magic、silver+good、-）、Resist（`fire:10;cold:10`，伤害类型名＝DAMAGE_TYPE_ 后半）、Immune（`disease;poison;sleep`，IMMUNITY_TYPE_ 后半；写伤害类型名＝对那种能量 100% 免疫，`fire`）、SR＋SRPerHD（法术抗力＝SR＋SRPerHD×生命骰，SRMax＝上限，升级会跟着更新）；DR、SR、Resist 的数值可依生命骰分段：`值@起始生命骰` 逗号隔开，取已达到的最后一段（`5@4,10@12`：4 骰以下没有、4 起 5、12 起 10；全角＠也认）；Feats（`feat.2da` 行，`;`：特殊能力；天生武器用 `fork_natural` 的 Feat 列接）；Type（`racialtypes` 行：生物改算这一类，写 `OW_CREATURE_TYPE`）；Vfx（`;`：身上一直带着的视觉效果，`visualeffects.2da` 行号，或按头型自动挑的 VFX_ 常数中段，`EYES_RED_FLAME`＝照外观 0–6 与性别挑 `VFX_EYES_RED_FLAME_ELF_FEMALE` 等，半精灵用人类的，找不到就去掉性别、再找不到用中段本身；先找 nwscript 的 VFX_ 常数，没有就找 `visualeffects.2da` 里 Label 等于这个名字的行（包自己的行，例：`ZH_FANGS`＝Label `VFX_ZH_FANGS_ELF_FEMALE` 等）；吸血鬼红眼用这个，獠牙要自己做的特效行）；PrcRow（PRC8 `templates.2da` 的行：旧存档角色身上 PRC 的这个模板搬成这一行，见 `OW_TEMPLATE_PRC_MOVED`）。C# `ForkTemplates`。传染（需求 358，PnP）：带这个模板的生物用 SpreadHit 那种打击打中并造成伤害，目标做强韧豁免，失败就套上 Spread（另一个模板的 Label，如狼人咬人的 LycanAcqWolf）。SpreadHit：natural（缺省，任何天生武器）、bite（穿刺天生武器）、claw（劈砍天生武器）、any（任何近战）、或天生武器物品字符串 OW_NATURAL_KIND 带的字（如 drain）；SpreadDC：难度，「15」或「15+dmg」（加上这一击的伤害，缺省 15）；SpreadDelay：游戏小时，0 或空＝立刻，否则过了这么久才发作（生物字符串 OW_TEMPLATE_PENDING 记着，随存档）。目标本来就能不能拿（种族、互斥、已有）照 CanTake，不行就不传。传下去也发 OW_ON_TEMPLATE 事件 |
-| `fork_form` | Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control | 形态（需求 363，PnP，`ForkForms`）。Label＝脚本里的名字；Mode：poly＝`polymorph.2da` 的变形（Poly＝行号，属性、外观、装备照那一行），keep＝不变形，保留装备与施法，只改外观与效果；Appearance（`appearance.2da` 行）、Size（体型）只在 keep 用，`****` 不动；Str Dex Con（keep 才用）、NatAC、DR＋DRBypass、Resist 写法同 `fork_template`（含生命骰分段），Feats（`feat.2da` 行，`;`）、Natural（`fork_natural` 的行号或 Label，`;`：形态加的天生攻击）；Specials、Cast、Gear、Control＝原文存进对应生物字符串给脚本或施法规则读；选填 Rest（poly、keep 都可用）：`stay`＝休息不变回（原书后天变身持续到清晨，形态效果改为休息拿不掉的超自然永久效果），空＝休息完成时变回原样（引擎休息本来就结束变形）。清晨回人形的时间点与事件还没做，由脚本自己 ShiftForm 变回 |
+| `fork_form` | Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control | 形态（需求 363，PnP，`ForkForms`）。Label＝脚本里的名字；Mode：poly＝`polymorph.2da` 的变形（Poly＝行号，属性、外观、装备照那一行），keep＝不变形，保留装备与施法，只改外观与效果；Appearance（`appearance.2da` 行）、Size（体型）只在 keep 用，`****` 不动；Str Dex Con（keep 才用）、NatAC、DR＋DRBypass、Resist 写法同 `fork_template`（含生命骰分段），Feats（`feat.2da` 行，`;`）、Natural（`fork_natural` 的行号或 Label，`;`：形态加的天生攻击）；Specials 写成 `NAME=值;NAME2=值`（只写名字＝1）会同时把它们设成生物整数，离开形态时清掉；poly 形态的 Str Dex Con 是加在生物自己分数上的（`OW_FORM_ADD`＋`OW_FORM_STR/DEX/CON`），keep 形态则作为效果；Cast、Gear、Control＝原文存进对应生物字符串给脚本或施法规则读；选填 Rest（poly、keep 都可用）：`stay`＝休息不变回（原书后天变身持续到清晨，形态效果改为休息拿不掉的超自然永久效果），空＝休息完成时变回原样（引擎休息本来就结束变形）。清晨回人形的时间点与事件还没做，由脚本自己 ShiftForm 变回 |
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
