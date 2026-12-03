@@ -541,6 +541,8 @@ public partial class Main : Node3D
         hud.AddChild(chatInput);
         _dm = UI.DM.DmUi.Create(_session, _camera, _interaction, chat, chatInput);
         AddChild(_dm);
+        // 城主工具台（Ctrl+D）：非城主時 ToggleBoard 直接忽略，所以一般玩家按了不會有反應。
+        _input.OpenDmBoard = _dm.ToggleBoard;
         AttachFrontEnd(hud, saves, select); // loading screen, game menu, options (Main.FrontEnd.cs)
         AttachPortal(chat); // ActivatePortal's prompt (Main.Portal.cs)
         // The classic interface (Options → Interface → Interface style, or --ui classic) replaces the modern pieces it has built.

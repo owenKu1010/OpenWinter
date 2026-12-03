@@ -25,6 +25,8 @@ public partial class PlayerInput : Node
     /// <summary>The player list (P), where players like or dislike each other (PvP).</summary>
     public Action? OpenPlayerList;
     public Action? OpenQuickChat;
+    /// <summary>城主工具台 (Ctrl+D)；只有城主會有反應，其他玩家按下什麼都不做。</summary>
+    public Action? OpenDmBoard;
     public Func<bool>? KeyboardMenuOpen;
     /// <summary>Hide / show the whole interface (H).</summary>
     public Action? ToggleGui;
@@ -90,6 +92,7 @@ public partial class PlayerInput : Node
         else if (P(ActionCatalog.Inventory)) ToggleInventory?.Invoke();
         else if (P(ActionCatalog.Options)) OpenOptions?.Invoke();
         else if (P(ActionCatalog.PlayerList)) OpenPlayerList?.Invoke();
+        else if (P(ActionCatalog.DmBoard)) OpenDmBoard?.Invoke();
         else if (P(ActionCatalog.ToggleGui)) ToggleGui?.Invoke();
         else if (P(ActionCatalog.InventoryPrevious)) CycleInventory?.Invoke(-1);
         else if (P(ActionCatalog.InventoryNext)) CycleInventory?.Invoke(1);

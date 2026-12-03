@@ -23,7 +23,10 @@ public partial class DmUi : CanvasLayer
     public bool IsDM { get; private set; }
     public DmCreatorWindow Creator = null!;
     public DmExamineWindow DmExamine = null!;
-    DmPrompt _prompt = null!;
+    /// <summary>共用的單行輸入框；工具台的「給予／踢出／效果」也用它問數量與理由。</summary>
+    public DmPrompt Prompt = null!;
+    /// <summary>城主統一工具台（分頁面板）：工具列「工具台」或 Ctrl+D 開關。</summary>
+    public DmBoard Board = null!;
     DmTimeWindow _time = null!;
     DmListWindow _list = null!;
     PanelContainer _bar = null!;
@@ -43,7 +46,7 @@ public partial class DmUi : CanvasLayer
 
     public override void _Ready()
     {
-        _bar = new PanelContainer { Visible = false, AnchorLeft = 0.5f, AnchorRight = 0.5f, OffsetLeft = -330, OffsetRight = 330, OffsetTop = 8 };
+        _bar = new PanelContainer { Visible = false, AnchorLeft = 0.5f, AnchorRight = 0.5f, OffsetLeft = -378, OffsetRight = 378, OffsetTop = 8 };
         _bar.AddThemeStyleboxOverride("panel", UiTheme.Frame(new Color(0.09f, 0.05f, 0.11f, 0.9f), 6));
         AddChild(_bar);
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -65,6 +68,7 @@ public partial class DmUi : CanvasLayer
         Tool("Players", "Connected players: go to, summon, mute, boot", () => _list.Open("dm-players"));
         Tool("Time", "Time of day and weather", () => _time.Visible = !_time.Visible);
         Tool("Examine", "Full examine of the creature under the cursor", () => { if (Interaction.Hovered is { } h) DmExamine.Examine(h.ObjectId); });
+        Tool("工具台", "城主總面板：所有 DM 動作分頁排開，不必記快捷鍵（Ctrl+D）", ToggleBoard);
 
         _banner = UiTheme.Label("", 20, new Color(0.95f, 0.7f, 1f));
         _banner.AnchorLeft = _banner.AnchorRight = 0.5f;
@@ -78,12 +82,13 @@ public partial class DmUi : CanvasLayer
         AddChild(Creator);
         DmExamine = DmExamineWindow.Create(Session);
         AddChild(DmExamine);
-        _prompt = DmPrompt.Create();
-        AddChild(_prompt);
-        _time = DmTimeWindow.Create(Session);
+        Prompt = DmPrompt.Create();
+        AddChild(Prompt);        _time = DmTimeWindow.Create(Session);
         AddChild(_time);
         _list = DmListWindow.Create(Session, "Players");
         AddChild(_list);
+        Board = DmBoard.Create(Session, Interaction, Creator, DmExamine, Prompt);
+        AddChild(Board);
         Session.NotifyReceived += OnNotify;
     }
 
@@ -207,12 +212,12 @@ public partial class DmUi : CanvasLayer
             case IdXP: Ask("Give experience", "Experience points (negative takes):", "1000", v => Act("give-xp", target, new { amount = v })); break;
             case IdGold: Ask("Give gold", "Gold pieces (negative takes):", "100", v => Act("give-gold", target, new { amount = v })); break;
             case IdVfx: Ask("Visual effect", "visualeffects.2da row:", "20", v => Act("vfx", target, new { value = v })); break;
-            case IdBoot: _prompt.Ask("Boot player", "Reason:", UiLanguage.T("Booted by a Dungeon Master."), r => Act("boot", target, new { reason = r })); break;
+            case IdBoot: Prompt.Ask("Boot player", "Reason:", UiLanguage.T("Booted by a Dungeon Master."), r => Act("boot", target, new { reason = r })); break;
         }
     }
 
     void Ask(string title, string text, string initial, Action<int> done) =>
-        _prompt.Ask(title, text, initial, v => { if (int.TryParse(v, out var n)) done(n); });
+        Prompt.Ask(title, text, initial, v => { if (int.TryParse(v, out var n)) done(n); });
 
     void ShowGroundMenu(Vector2 at, System.Numerics.Vector3 point)
     {
@@ -246,6 +251,15 @@ public partial class DmUi : CanvasLayer
             case 4: Ask("Visual effect", "visualeffects.2da row:", "20", v => Session.Request("dm-action", new { action = "vfx", value = v, pos = p })); break;
             case 5: Creator.Open(); break;
         }
+    }
+
+    // ------------------------------------------------------------------ board
+
+    /// <summary>工具列的「工具台」與 Ctrl+D（ActionCatalog.DmBoard）：只在城主時開關統一工具台。</summary>
+    public void ToggleBoard()
+    {
+        if (!IsDM) return;
+        Board.Toggle();
     }
 
     // ------------------------------------------------------------------ screenshots
@@ -306,6 +320,14 @@ public partial class DmUi : CanvasLayer
         ShowGroundMenu(ground + new Vector2(80, 40), Session.Controlled is { } c2 ? Rendering.Convert.N(c2.Position) : default);
         await wait(0.6);
         await shot(dir, "36_dm_chat_time_ground");
+        // 城主工具台：分頁面板（生物分頁、玩家分頁各一張）。
+        Board.Open();
+        await wait(1.0);
+        await shot(dir, "37_dm_board");
+        Board.Show("players");
+        await wait(1.0);
+        await shot(dir, "38_dm_board_players");
+        Board.Close();
         quit();
     }
 }
