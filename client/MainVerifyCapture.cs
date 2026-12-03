@@ -112,7 +112,7 @@ public partial class Main
         await Shot(dir, "01_race");
         if (_args.ContainsKey("verify-template"))
         {
-            if (_args["verify-template"] != "real") gen.PreviewTemplates("{\"on\":true,\"templates\":[" +
+            if (_args["verify-template"] is not ("real" or "none")) gen.PreviewTemplates("{\"on\":true,\"templates\":[" +
                 "{\"label\":\"HalfDragon_Red\",\"name\":\"半龙（红龙）\",\"desc\":\"属性：力量+8、体质+2、智力+2、魅力+2。天然 AC +4，免疫睡眠、麻痹与火焰，获得暗视。\\n获得双爪与咬的天然武器。\",\"la\":3,\"ok\":true,\"why\":\"\"}," +
                 "{\"label\":\"HalfFiend\",\"name\":\"半魔族\",\"desc\":\"属性：力量+4、敏捷+4、体质+2、智力+4、魅力+2。天然 AC +1，DR 5/魔法，对酸、冷、电、火有抗性。\",\"la\":4,\"ok\":true,\"why\":\"\"}," +
                 "{\"label\":\"LycanNat_Wolf\",\"name\":\"天生狼人\",\"desc\":\"可在人形、半兽与野兽三种形态间变换。\",\"la\":2,\"ok\":false,\"why\":\"race\"}]}");
@@ -122,7 +122,7 @@ public partial class Main
             await Wait(0.8);
             await Shot(dir, "01a_template");
             GD.Print($"[verify] chargen size {gen.Size} min {gen.GetCombinedMinimumSize()} viewport {gen.GetViewport().GetVisibleRect().Size} scale {GetTree().Root.ContentScaleFactor} window {GetTree().Root.Size}");
-            gen.PickTemplate("HalfFiend");
+            if (_args["verify-template"] != "none") gen.PickTemplate("HalfFiend");
             await Wait(0.6);
             await Shot(dir, "01b_template_picked");
         }
