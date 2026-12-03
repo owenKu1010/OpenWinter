@@ -557,6 +557,9 @@ public sealed partial class GameServer : IWorldOutput
         if (isEa) return ExpertiseCommand(pc, parts);
         if (!Combat.RulesToggles.PnpPowerAttack)
         {
+            // PRC8's own Power Attack (its /pa: prc_onplayerchat sets PRC_PowerAttack_Level, or opens its window, which the
+            // client shows as its own) when the module has PRC8 and our step is off.
+            if (World.Resources.Contains("prc_nui_pa_trggr", Aurora.Resources.ResType.Ncs)) return false;
             World.Output?.SendMessage(pc, "The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }

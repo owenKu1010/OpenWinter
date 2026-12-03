@@ -5298,3 +5298,67 @@ You sit down to the work.	你坐下继续工作。
 You pass the time.	你消磨了一段时间。
 You give up the work.	你放弃了这项工作。
 Done.	完成。
+# 移植体的部位、类别、名称（《异怪之书》LoM 第 9 章；类别另含《魔物大全》的眼魔、炼狱、不死、蛇人）
+Body part: Head	头部
+Body part: Eyes	眼睛
+Body part: Face	面部
+Body part: Neck	脖颈
+Body part: Chest	胸腔
+Body part: Belly	腹部
+Body part: Back	背脊
+Body part: Arms	手臂
+Body part: Hands	双手
+Body part: Legs	双腿
+Body part: Feet	双足
+Body part: Tail	尾巴
+Body part: Whole body	全身
+Aboleth grafts	底栖魔鱼移植体
+Illithid grafts	灵吸怪移植体
+Silthilar grafts	希瑞拉蜂群移植体
+Beholder grafts	眼魔移植体
+Fiendish grafts	炼狱移植体
+Undead grafts	不死移植体
+Yuan-ti grafts	蛇人移植体
+Amphibious Skin	两栖表皮
+Inksac	墨囊
+Mucus Projector	黏液喷管
+Waterjet	喷水管
+Burrowing Claws	掘进爪
+Darksight Eyes	暗视眼
+Mind Blast Relay	心爆中继
+Chitin Plating	几丁质护板
+Flexible Spine	灵巧脊柱
+Extended Legs	加长腿
+Healing Blood	疗愈血液
+Rudimentary Eyespots	原始眼斑
+Silthilar Bones	希瑞拉蜂群骨骼
+Silthilar Heart	希瑞拉蜂群心脏
+Silthilar Muscles	希瑞拉蜂群肌肉
+Silthilar Tendons	希瑞拉蜂群肌腱
+Graft for them	为他移植
+Grafts: what you can graft onto yourself, and the grafts you bear	移植体：能为自己接上的移植体，以及身上已有的
+PRC8 Power Attack: 0 = off; up to your base attack bonus, at most 24.	PRC 猛力攻击：0 为关闭；不超过你的基本攻击加值，最多 24。
+Invocations to learn	要学的邪术
+Utterances to learn	要学的言灵
+Mysteries to learn	要学的秘术
+Least invocations	基础邪术
+Lesser invocations	次级邪术
+Greater invocations	高级邪术
+Dark invocations	黑暗邪术
+Grade {0}	第 {0} 阶
+Lexicon of the Evolving Mind	心智演化之语
+Lexicon of the Crafted Tool	造物之语
+Lexicon of the Perfected Map	完美世界之语
+Lexicon {0}	第 {0} 部词典
+Level {0} mysteries	{0} 级秘术
+Each new invocation may be of a grade you had when you gained it (a higher one can hold a lower one); Extra Invocation's are below your highest grade.	每个新邪术可以是获得那个名额时已能学的等阶（高阶名额也可以学低阶的）；额外邪术专长给的要低于你目前最高的等阶。
+Mysteries of a level open once you know two of the level below (initiate from 7th, master from 13th shadowcaster level).	学会两个下一级的秘术，才能学这一级的（进阶秘术从影法师 7 级起，大师秘术从 13 级起）。
+Only {0} new invocation(s) can be learnt.	只能再学 {0} 个邪术。
+Only {0} new utterance(s) can be learnt.	只能再学 {0} 个言灵。
+Only {0} new mystery(s) can be learnt.	只能再学 {0} 个秘术。
+Choose {0} more invocation(s).	还要选 {0} 个邪术。
+Choose {0} more utterance(s).	还要选 {0} 个言灵。
+Choose {0} more mystery(s).	还要选 {0} 个秘术。
+These invocations don't fit: each new one is of a grade you had when you gained it, and Extra Invocation's are below your highest grade.	这些邪术放不进名额：每个新邪术的等阶不能高于获得那个名额时能学的；额外邪术专长给的要低于你目前最高的等阶。
+Too many utterances of one lexicon.	同一部词典的言灵选太多了。
+These mysteries can't all be learnt now.	这些秘术现在不能全部学。

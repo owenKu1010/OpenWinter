@@ -448,7 +448,12 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
-        playerFx.OpenBuffs = buffs.Toggle;        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
+        playerFx.OpenBuffs = buffs.Toggle;
+        // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
+        // incarnum and rune scar pages have no panel here.
+        Nui.Replaced["prc_psi_cfg"] = Spellbook.ShowPsionics;
+        Nui.Replaced["nui_prc_power_attack_window"] = () => PowerAttackWindow.OpenPrc(_session);
+        Nui.Replaced["DurationNUI"] = () => { if (!buffs.Visible) buffs.Toggle(); };        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
@@ -1211,10 +1216,10 @@ public partial class Main : Node3D
         Graft.Open(0);
         Graft.Receive(UI.GraftWindow.Sample());
         await Wait(0.8);
-        Graft.PointAt("Hand");
+        Graft.PointAt("EYES");
         await Wait(0.2);
         await Shot(dir, "graft_all");
-        Graft.PointAt("Eyes");
+        Graft.PointAt("SKIN");
         await Wait(0.2);
         await Shot(dir, "graft_taken");
         Graft.PointAt("");
