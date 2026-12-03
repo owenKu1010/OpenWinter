@@ -5231,3 +5231,94 @@ To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, L
 Scroll down for more ▼	往下滚动看更多 ▼
 The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
 The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。
+
+# ---- 新魂能系统：灵魂融合名（G9）----
+Acrobat Boots	杂技靴
+Adamant Pauldrons	金刚肩甲
+Airstep Sandals	空步鞋
+Ankheg Breastplate	掘地虫胸甲
+Apparition Ribbon	幽灵系带
+Arcane Focus	奥术集中
+Armguards Of Disruption	瓦解护臂
+Basilisk Mask	石化蜥蜴面具
+Beast Tamer Circlet	驯兽师饰环
+Behir Gorget	青足龙蛇颈甲
+Blink Shirt	闪现犬衬衣
+Blood Talons	血之爪
+Bloodwar Gauntlets	血战铁手套
+Bluesteel Bracers	蓝钢护腕
+Brass Mane	黄铜鬃毛
+Cerulean Sandals	天蓝鞋
+Crystal Helm	明澈头盔
+Diadem Of Purelight	澄光冠冕
+Disenchanter Mask	祛魔兽面具
+Displacer Mantle	移位兽斗篷
+Dissolving Spittle	溶解唾液
+Dread Carapace	可怖甲壳
+Enigma Helm	诡谜护盔
+Fearsome Mask	可怖面具
+Fellmist Robe	迷雾长袍
+Flame Cincture	烈焰束带
+Frost Helm	霜寒头盔
+Girallon Arms	四臂猩猩手臂
+Gloves Of The Poisoned Soul	毒化灵魂手套
+Gorgon Mask	石化牛面具
+Great Raptor Mask	巨禽面具
+Heart Of Fire	炎之心
+Hunter’s Circlet	猎手饰环
+Illusion Veil	幻影面纱
+Impulse Boots	脉冲靴
+Incarnate avatar	魂能化身
+Incarnate Weapon	魂能武器
+Keeneye Lenses	锐眼镜片
+Kraken Mantle	北海巨妖斗篷
+Krenshar Mask	骨面斑兽面具
+Kruthik Claws	镰虫兽之爪
+Lamia Belt	人身狮腰带
+Lammasu Mantle	翼狮斗篷
+Landshark Boots	陆鲨靴
+Lifebond Vestments	缀命法袍
+Lightning Gauntlets	雷电铁手套
+Lucky Dice	幸运骰
+Mage’s Spectacles	法师眼镜
+Manticore Belt	刺尾狮腰带
+Mantle Of Flame	烈焰斗篷
+Mauling Gauntlets	锤压铁手套
+Necrocarnum Circlet	死魂辉环
+Necrocarnum Mantle	死魂斗篷
+Necrocarnum Shroud	死魂裹尸布
+Necrocarnum Touch	死魂抚触
+Necrocarnum Vestments	死魂法衣
+Necrocarnum Weapon	死魂武器
+Pauldrons Of Health	生命护肩
+Pegasus Cloak	飞马斗篷
+Phase Cloak	相位斗篷
+Phoenix Belt	凤凰腰带
+Planar Chasuble	位面祭袍
+Planar Ward	位面护卫
+Rageclaws	狂怒爪
+Riding Bracers	骑乘护腕
+Sailor’s Bracers	水手护腕
+Shadow Mantle	暗幕斗篷
+Shedu Crown	舍度王冠
+Sighting Gloves	神准手套
+Silvertongue Mask	银舌面具
+Soulspark Familiar	魂火魔宠
+Soulspeaker Circlet	魂言辉环
+Spellward Shirt	抗法衬衣
+Sphinx Claws	狮身兽之爪
+Strongheart Vest	强心马甲
+Theft Gloves	窃贼手套
+Therapeutic Mantle	医疗斗篷
+Threefold Mask Of The Chimera	奇美拉三重面具
+Thunderstep Boots	踏雷靴
+Totem Avatar	图腾化身
+Truthseeker Goggles	寻真护镜
+Unicorn Horn	独角兽之角
+Urskan Greaves	冰熊护胫
+Vitality Belt	活力腰带
+Wind Cloak	风之斗篷
+Winter Mask	冬之面具
+Worg Pelt	座狼皮毛
+Wormtail Belt	虫尾腰带
+Yrthak Mask	角翼魔兽面具
