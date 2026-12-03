@@ -242,7 +242,7 @@ public static partial class ProgressionRules
         // capture; a cleric level of the same character doesn't).
         plan.PickFamiliar = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatSummonFamiliar);
         plan.PickCompanion = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatAnimalCompanion);
-        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
+        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c, ch));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
         if (plan.PickCompanion) plan.CompanionLevel = Rules.CreatureRules.MasterLevel(w, s, NwRules.AssociateCompanion);
@@ -278,7 +278,7 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls, before);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;

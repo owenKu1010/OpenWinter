@@ -122,7 +122,7 @@ public static class LevelApplier
         bool hadCompanion = c.Feats.Contains(NwRules.FeatAnimalCompanion) && !gained.Contains(NwRules.FeatAnimalCompanion);
         if (plan.PickFamiliar)
         {
-            bool pnp = hadFamiliar ? FamiliarTables.IsPnp(w, c) : FamiliarTables.ForNew(w);
+            bool pnp = hadFamiliar ? FamiliarTables.IsPnp(w, c) : FamiliarTables.NewRule(w, ch);
             c.Locals.Ints[FamiliarTables.PnpLocal] = pnp ? 1 : 0;
             c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls, pnp);
             if (c.FamiliarType < 0 || c.FamiliarType == 255 || !FamiliarTables.Valid(w, pnp, c.FamiliarType))

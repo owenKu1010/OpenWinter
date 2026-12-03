@@ -28,6 +28,8 @@ public sealed class LevelChoice
     public int Familiar = -1, Companion = -1;
     /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
     public bool PnpFamiliars;
+    /// <summary>The choice said which table its familiar row is from (a new familiar then follows it, not the host's rule).</summary>
+    public bool PnpFamiliarsSet;
     public string FamiliarName = "", CompanionName = "";
     /// <summary>packages.2da row the build follows (recorded as StartingPackage at creation), or -1.</summary>
     public int Package = -1;
@@ -86,6 +88,7 @@ public sealed class LevelChoice
         c.Familiar = Int(e, "familiar", -1);
         c.Companion = Int(e, "companion", -1);
         c.PnpFamiliars = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out var pf) && pf.ValueKind == JsonValueKind.True;
+        c.PnpFamiliarsSet = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out _);
         c.Package = Int(e, "package", -1);
         if (e.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Array)
             foreach (var v in tongues.EnumerateArray().Take(ForkLanguages.MaxLanguages)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);

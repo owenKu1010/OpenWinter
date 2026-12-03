@@ -5,6 +5,8 @@
 # ---- 通用 ----
 Accept	接受
 Extra language effects	语言扩展效果
+Climbing rock faces	攀爬岩壁
+On: anyone may climb rock faces and ledges by the Climb skill, and falls on a failed check. Off: only climbers (spiders, creatures with a climb speed) go there.	开：任何人都可以凭攀爬技能爬岩壁和石阶，检定失败会摔下来。关：只有天生会爬的（蜘蛛、有攀爬速度的生物）才能上去。
 On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this.	开：敌人开战时用母语喊话，听懂的人有所防备；可以喊话让敌对生物停战；同乡买卖价格更好；秘密选项可以猜。关：以上都没有。
 Accepted	已接受
 Add	添加
