@@ -14,7 +14,7 @@ sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facin
 sealed record TriggerSpec(string Tag, float[] At, float[] Size, string OnEnter, Dictionary<string, int>? Ints = null);
 sealed record JournalEntrySpec(int Id, string Text, bool End = false);
 sealed record JournalSpec(string Tag, string Name, List<JournalEntrySpec> Entries);
-sealed record StoreSpec(string Tag, string Template, float[] At, float Facing, string Name);
+sealed record StoreSpec(string Tag, string Template, float[] At, float Facing, string Name, Dictionary<string, string>? Strings = null);
 /// <summary>
 /// A creature made from an original blueprint. A target (TG_) stands where it is put, carries nothing, has no scripts but
 /// its spawn and death, and comes back; a foe (FO_) only becomes a blueprint, for the desks to create.
@@ -243,6 +243,7 @@ static class Build
             g.SetString("Tag", st.Tag).SetLocString("LocName", new LocString(st.Name))
                 .SetFloat("XPosition", st.At[0]).SetFloat("YPosition", st.At[1]).SetFloat("ZPosition", a.Ground)
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
+            if (st.Strings != null) g.SetList("VarTable", Variables(null, st.Strings));
             git.GetList("StoreList").Add(g);
         }
         foreach (var c in (a.Creatures ?? []).Where(c => c.At != null))
@@ -290,7 +291,7 @@ static class Build
         var g = Gff.Read(rm.Read(p.Template, ResType.Utp) ?? throw new FileNotFoundException(p.Template + ".utp"));
         g.StructType = 9;
         foreach (var f in g.Fields.Where(f => f.Type == GffType.ResRef && f.Label.StartsWith("On", StringComparison.Ordinal))) f.Value = "";
-        bool useable = p.OnUsed.Length > 0 || p.Conversation.Length > 0;
+        bool useable = p.OnUsed.Length > 0 || p.Conversation.Length > 0 || (p.Strings?.Keys.Any(k => k is "OW_PLANE_PORTAL" or "OW_PLANE_STORE") ?? false);
         g.SetString("Tag", p.Tag).SetResRef("TemplateResRef", p.Template).SetLocString("LocName", new LocString(p.Name))
             .SetLocString("Description", new LocString(p.Description)).SetByte("Useable", useable ? 1 : 0).SetByte("Static", useable ? 0 : 1)
             .SetByte("Plot", 1).SetByte("HasInventory", 0).SetByte("Locked", 0).SetResRef("OnUsed", p.OnUsed).SetResRef("Conversation", p.Conversation)

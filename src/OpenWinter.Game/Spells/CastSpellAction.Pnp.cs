@@ -45,6 +45,14 @@ public sealed partial class CastSpellAction
             : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone
               && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0);
 
+    /// <summary>
+    /// Whether Haste speeds up casting, as in the original (two spells a round). By the book (3.5) it gives an extra attack,
+    /// speed and bonuses, no further spell: part of the <see cref="PnpRule.Metamagic"/> choice.
+    /// </summary>
+    public static bool HasteSpeedsCasting(World w) => !w.Pnp(PnpRule.Metamagic);
+
+    static bool Rushed(World w, GameObject owner) => owner is Creature c && HasteSpeedsCasting(w) && CreatureRules.IsHasted(c);
+
     /// <summary>Whether casting a quickened spell draws attacks of opportunity (only the original's hasted casters do).</summary>
     public static bool QuickenedProvokes(World w, bool hasted) => hasted && !w.Pnp(PnpRule.Metamagic);
 

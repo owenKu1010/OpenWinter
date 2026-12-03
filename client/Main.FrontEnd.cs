@@ -58,6 +58,8 @@ public partial class Main
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.HighResolutionFont = largeFont));
         if (float.TryParse(_args.GetValueOrDefault("ui-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var uiScale))
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.UiScale = uiScale));
+        if (float.TryParse(_args.GetValueOrDefault("font-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fontScale))
+            Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.FontScale = fontScale));
         // --ui classic|modern: the interface style for this run. Captures default to modern, which their baselines use.
         if ((_args.GetValueOrDefault("ui") ?? (capture ? "modern" : null)) is { } style)
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.Style = style == "classic" ? "classic" : "modern"));
@@ -155,7 +157,18 @@ public partial class Main
     {
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         menu.QueueFree();
-        StartGame();
+        try { StartGame(); }
+        catch (Exception e)
+        {
+            // Nothing watches this task: unreported, a failed start left the loading screen up for good.
+            GD.PrintErr("[client] module start failed: " + e);
+            var cause = e.GetBaseException();
+            string text = $"{cause.GetType().Name}: {cause.Message}";
+            _loading.Abort = ExitToMainMenu;
+            _loading.Fail(!System.IO.File.Exists(System.IO.Path.Combine(_paths.GameRoot, "data", "nwn_base.key"))
+                ? UI.Kit.UiLanguage.F("The game's files were not found at \"{0}\". Set gameRoot in config\\local.json to the folder that holds the game's data folder.", _paths.GameRoot)
+                : UI.Kit.UiLanguage.F("The module could not be started: {0}", text.Length > 400 ? text[..400] + "…" : text));
+        }
     }
 
     /// <summary>Hooks the front end to a started game. Called at the end of StartGame.</summary>
@@ -192,6 +205,7 @@ public partial class Main
         _frontLayer.MoveChild(select, 0);
         select.ExitToMenu = ExitToMainMenu;
         select.OpenOptions = () => _options.Open();
+        select.OpenPnpRules = () => _options.OpenPnpRules();
         // A game loaded from the menu: the server answers the login with the saved world (no selection screen).
         if (_args.ContainsKey("load")) select.Suppressed = true;
     }

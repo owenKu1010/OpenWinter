@@ -1,12 +1,13 @@
 namespace OpenWinter.Aurora.Formats;
 
-/// <summary>2DA V2.0 text table. Empty cells ("****") read back as "".</summary>
+/// <summary>
+/// 2DA V2.0 text table. Empty cells ("****") read back as "". As in the original, a row's number is its place in the
+/// file: the first column of a line is a label for people and is not read, so tables that repeat or skip labels (CCOH
+/// marks every comment line "0") keep all their rows.
+/// </summary>
 public sealed class TwoDA
 {
     public static readonly TwoDA Empty = new();
-
-    /// <summary>Row labels at or above this are read as the next row rather than padded up to.</summary>
-    const int MaxRowLabel = 1 << 20;
 
     public string[] Columns { get; private set; } = Array.Empty<string>();
     readonly Dictionary<string, int> _colIndex = new(StringComparer.OrdinalIgnoreCase);
@@ -31,16 +32,13 @@ public sealed class TwoDA
                 header = true;
                 continue;
             }
-            if (!int.TryParse(tokens[0], out int index) || index < 0 || index >= MaxRowLabel) index = t._rows.Count;
             var row = new string[t.Columns.Length];
             for (int c = 0; c < row.Length; c++)
             {
                 var v = c + 1 < tokens.Count ? tokens[c + 1] : "";
                 row[c] = v == "****" ? "" : v;
             }
-            while (t._rows.Count < index) t._rows.Add(Array.Empty<string>());
-            if (index == t._rows.Count) t._rows.Add(row);
-            else t._rows[index] = row;
+            t._rows.Add(row);
         }
         return t;
     }

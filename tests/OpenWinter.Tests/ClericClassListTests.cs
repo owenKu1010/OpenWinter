@@ -54,6 +54,7 @@ public class ClericClassListTests
 1   Bless 1 1 **** 1
 2   Hold_Person 2 2 **** 2
 """));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }
@@ -98,6 +99,7 @@ public class ClericClassListTests
     Label Paladin
 1   Bless 1
 """));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }

@@ -165,9 +165,9 @@ public sealed partial class ResMan : IDisposable
         var langOvr = Path.Combine(Paths.GameRoot, "lang", Paths.Language, "data", "ovr");
         if (Directory.Exists(langOvr)) Add(new DirectorySource(langOvr));
         Add(new DirectorySource(Path.Combine(Paths.GameRoot, "ovr")));
-        // Loose content folders: user music and portraits, then the install's music, ambient and portraits.
-        foreach (var dir in new[] { Paths.UserFolder("music"), Paths.UserFolder("portraits"),
-                     Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") })
+        // Loose content folders: user music and portraits, the Workshop items' portraits, then the install's music, ambient and portraits.
+        foreach (var dir in new[] { Paths.UserFolder("music") }.Concat(CustomPortraits.Folders(Paths)).Concat(new[] {
+                     Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") }))
             if (Directory.Exists(dir)) Add(new DirectorySource(dir));
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
         {

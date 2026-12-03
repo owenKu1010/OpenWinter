@@ -69,6 +69,7 @@ public class SpontaneousLearningTests
             ["0 **** 0 **** **** **** **** **** **** ****", "24 Color_Spray 0 **** **** **** **** **** 1 1",
              "66 Grease 0 **** **** **** **** 1 1 1", "100 Light 0 0 0 **** **** 0 0 0", "101 Flare 0 **** **** **** **** 0 0 0",
              "102 Dancing_Lights 0 **** **** **** **** 0 0 0", "165 Sleep 0 **** **** **** **** 1 1 1"]));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }

@@ -401,6 +401,15 @@ public partial class CgList : Control
 
     public IReadOnlyList<Control> Rows => _rows;
 
+    /// <summary>Keeps the rows clear of something the screen puts over the bottom of the list (y in the panel).</summary>
+    public void EndAbove(float y)
+    {
+        float over = Position.Y + _clip.Position.Y + _clip.Size.Y - y;
+        if (over <= 0) return;
+        _clip.Size -= new Vector2(0, over);
+        Layout();
+    }
+
     public void Clear()
     {
         foreach (var r in _all) { _clip.RemoveChild(r); r.QueueFree(); }

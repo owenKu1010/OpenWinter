@@ -84,6 +84,18 @@ OpenWinter 默认是现代界面；想要原版外观的经典界面，在「选
 - **游泳：** 种族在 `racialtypes.2da` 的 `ForkSwim` 栏有游泳速度时，可以走过深水。
 - **跳跃弧线：** 脚本调用 `NWNX_OpenWinter` 的 `JumpArc`，角色会沿抛物线跳到目的地。
 
+### zh.11
+
+| 类别 | 内容 |
+|---|---|
+| **回合制** | 队友操作（测试版）接上回合制：被操作的队友等玩家下令，新增「结束回合」按钮 |
+| **动物伙伴** | PnP 动物伙伴照原书扩充（清单 45 种、随等级成长，部分特殊能力还没做；需要模组资料） |
+| **工具** | 职业规划器；模组转换支持 Project Q 模组；开新游戏可勾「使用拓展包」 |
+| **规则** | PnP 子规则按分类与单项开关；被替换的 PRC8 系统可逐个选旧版或新版 |
+| **界面** | 建角语言系统开关、自定义头像资料夹、职业面板开关总览与可拖按钮、更新后弹出「本次更新」 |
+| **修正** | PRC8／CCOH 一类资料按行号读表；一批玩家回报 |
+| **画面** | 近看水面会动、屋顶下不再潮湿、菜单字体随字号缩放 |
+
 ### zh.10（修正）
 
 | 类别 | 内容 |
@@ -160,7 +172,7 @@ OpenWinter 默认是现代界面；想要原版外观的经典界面，在「选
 
 ## 下载与游玩
 
-到 [Releases](https://github.com/owenKu1010/OpenWinter/releases/latest) 下载 `OpenWinter-ZH-…-windows-x64.zip`，解压后运行 `OpenWinter\OpenWinter.exe`。不需要安装 .NET 或 Godot。程序没有数字签名，Windows 可能弹出安全提示。详细说明见包内的 `请先看.txt`。
+到 [Releases](https://github.com/owenKu1010/OpenWinter/releases/latest) 下载 `OpenWinter-ZH-…-windows-x64.zip`，解压后运行 `OpenWinter\OpenWinter.exe`。不需要安装 .NET 或 Godot。程序没有数字签名，Windows 可能弹出安全提示。详细说明见包内的 `必看！安装说明.txt`。
 
 ### 需要准备
 

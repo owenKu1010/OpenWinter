@@ -26,12 +26,12 @@ public static class Ui
             TextStyle.Title => (Fonts.Display, Palette.FontTitle, Palette.AccentBright),
             TextStyle.Heading => (Fonts.Display, Palette.FontHeading, Palette.AccentBright),
             TextStyle.Display => (Fonts.DisplayBold, Palette.FontDisplay, Palette.AccentBright),
-            TextStyle.Reading => (Fonts.Reading, 19, Palette.Text),
-            TextStyle.ReadingItalic => (Fonts.ReadingItalic, 19, Palette.TextSecondary),
+            TextStyle.Reading => (Fonts.Reading, Palette.Scaled(19), Palette.Text),
+            TextStyle.ReadingItalic => (Fonts.ReadingItalic, Palette.Scaled(19), Palette.TextSecondary),
             _ => (Fonts.Ui, Palette.FontBody, Palette.Text),
         };
         c.AddThemeFontOverride("font", font);
-        c.AddThemeFontSizeOverride("font_size", size > 0 ? size : fontSize);
+        c.AddThemeFontSizeOverride("font_size", size > 0 ? Palette.Scaled(size) : fontSize);
         c.AddThemeColorOverride("font_color", color ?? fontColor);
     }
 
@@ -91,10 +91,10 @@ public static class Ui
     public static HBoxContainer Stat(string name, string value, Color? valueColor = null)
     {
         var row = HBox(6);
-        var n = Text(name, TextStyle.Secondary, size: Palette.FontSmall + 1);
+        var n = Text(name, TextStyle.Secondary, size: 14);
         n.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(n);
-        row.AddChild(Text(value, TextStyle.Strong, valueColor, Palette.FontSmall + 1));
+        row.AddChild(Text(value, TextStyle.Strong, valueColor, 14));
         return row;
     }
 

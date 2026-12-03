@@ -1,6 +1,7 @@
 using Godot;
 using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.Kit;
+using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Client.UI;
 
@@ -38,6 +39,12 @@ public partial class ClassPanelNotice : PanelContainer
         CustomMinimumSize = new Vector2(Wide, 0);
         AddThemeStyleboxOverride("panel", Styles.Window(20));
         Styles.ApplyGlass(this, 0.92f);
+        // Drawn as large as the player has zoomed the class panel itself.
+        if (UiLayout.Get("window:ClassPanelWindow:zoom") is { } zoom)
+        {
+            PivotOffset = new Vector2(Wide / 2, 0);
+            Scale = new Vector2(zoom.X, zoom.X);
+        }
         AnchorLeft = AnchorRight = 0.5f;
         OffsetLeft = -Wide / 2; OffsetRight = Wide / 2; OffsetTop = 120;
 
@@ -47,13 +54,15 @@ public partial class ClassPanelNotice : PanelContainer
         Line(column, UiLanguage.T("Your classes have a panel of their own: what they have to show, what is left today, and the switches and buttons to use."), Palette.Text);
         string comma = UiLanguage.T(", ");
         Line(column, UiLanguage.F("In it now: {0}", string.Join(comma, _panel.Groups.Select(g => UiLanguage.T(g.Title)))), Palette.TextSecondary);
-        // The key as the player has bound it; the modern interface also has the book button.
+        Line(column, UiLanguage.F("Classes it covers so far: {0}", string.Join(comma, ClassPanels.CoveredClasses.Select(UiLanguage.T))), Palette.TextSecondary);
+        // The key as the player has bound it; each interface also has a button by its bar.
         string key = InputBindings.KeyText(ActionCatalog.ClassPanel);
         bool classic = Settings.Current.Interface.Classic;
         string how = key.Length > 0
-            ? UiLanguage.F(classic ? "Open it with the {0} key." : "Open it with the {0} key, or the book button by the action bar.", key)
-            : UiLanguage.T(classic ? "No key opens it yet: bind \"Class abilities\" under Options, Controls." : "Open it with the book button by the action bar. No key opens it yet.");
+            ? UiLanguage.F(classic ? "Open it with the {0} key, or the Class button beside the quickbar." : "Open it with the {0} key, or the book button by the action bar.", key)
+            : UiLanguage.T(classic ? "Open it with the Class button beside the quickbar. No key opens it yet." : "Open it with the book button by the action bar. No key opens it yet.");
         Line(column, how, Palette.Text);
+        Line(column, UiLanguage.T("Its buttons can be dragged onto the quickbar."), Palette.TextSecondary);
 
         var bottom = Ui.HBox(Palette.Space2);
         var never = new CheckBox { Text = UiLanguage.T("Don't remind me again until the next update"), FocusMode = FocusModeEnum.None };

@@ -42,6 +42,7 @@ public class CasterLevelSourcesTests
             src.Set(ResKey.Of(table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 0 0\n1   3 2 0 0\n2   3 2 1 0\n3   3 3 2 1\n"));
         src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Innate Cleric Wiz_Sorc \n0   **** **** 0 **** ****\n"));
         src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label FEAT\n2960 ShadowWeave 1\n3009 SpellPowerIII 1\n3125 PracticedWizard 1\n"));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }

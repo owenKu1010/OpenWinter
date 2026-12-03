@@ -71,7 +71,7 @@ public sealed class WizardFrame
         f.ErrorPanel = new PanelContainer { Visible = false };
         f.ErrorPanel.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Danger with { A = 0.1f }, Palette.RadiusSmall, Palette.Danger with { A = 0.45f }, 1, 12, 8));
         var errRow = Ui.HBox(10);
-        errRow.AddChild(Chip.Create("!", Palette.Danger, solid: true, fontSize: Palette.FontSmall));
+        errRow.AddChild(Chip.Create("!", Palette.Danger, solid: true, fontSize: 13));
         f.ErrorText = Ui.Text("", Ui.TextStyle.Small, Palette.Danger.Lightened(0.25f));
         f.ErrorText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         f.ErrorText.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -150,7 +150,7 @@ public sealed class WizardFrame
         descBox.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
         f.Desc = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollActive = true, FitContent = false, BbcodeEnabled = false };
         f.Desc.AddThemeFontOverride("normal_font", Fonts.Reading);
-        f.Desc.AddThemeFontSizeOverride("normal_font_size", 17);
+        f.Desc.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(17));
         f.Desc.AddThemeColorOverride("default_color", Palette.Text);
         f.Desc.AddThemeConstantOverride("line_separation", 2);
         descBox.AddChild(f.Desc);

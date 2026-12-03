@@ -44,6 +44,7 @@ public class ForkClassCountsTests
 """);
             Set(ForkClassCounts.UsesTable, $"    Feat Class Effect Week\n0   {Augury} {Delver} AUGURY_PER_DAY 0\n");
         }
+        SparseRows.Densify(src);
         rm.Add(src);
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;

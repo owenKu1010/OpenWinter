@@ -844,7 +844,7 @@ public partial class RadialMenu : Control
             if (e.Active) o.DrawCircle(rect.Position + new Vector2(rect.Size.X - 1, 1), 3.5f, Palette.Success);
 
             // Short label under the icon.
-            const int fs = 11;
+            int fs = Palette.Scaled(11);
             string label = Fit(font, UiLanguage.T(e.Label), arc - 10, fs);
             var ts = font.GetStringSize(label, HorizontalAlignment.Left, -1, fs);
             var lp = new Vector2(c.X - ts.X / 2, rect.End.Y + 12);
@@ -876,25 +876,26 @@ public partial class RadialMenu : Control
                 area, Colors.White);
             if (Classic.ClassicItemArt.CountOf(item) > 1) SlotArt.DrawBadge(o, item.Stack.ToString(), area);
         }
-        else DrawCentred(o, Fonts.UiBold, title, _centre + new Vector2(0, -2), 13, Palette.Text, CentreR * 2 - 14, 2);
-        DrawCentred(o, Fonts.UiMedium, detail, _centre + new Vector2(0, 26), 10, _hover == -2 ? Palette.AccentBright : detailColor, CentreR * 2 - 14, 1);
+        else DrawCentred(o, Fonts.UiBold, title, _centre + new Vector2(0, -2), Palette.Scaled(13), Palette.Text, CentreR * 2 - 14, 2);
+        DrawCentred(o, Fonts.UiMedium, detail, _centre + new Vector2(0, 26), Palette.Scaled(10), _hover == -2 ? Palette.AccentBright : detailColor, CentreR * 2 - 14, 1);
 
         // Breadcrumb above the ring.
         var crumbs = string.Join("  ›  ", _stack.Select(s => UiLanguage.T(s.Title)));
         var cf = Fonts.Display;
-        var cs = cf.GetStringSize(crumbs, HorizontalAlignment.Left, -1, 15);
+        int cfs = Palette.Scaled(15), hfs = Palette.Scaled(11);
+        var cs = cf.GetStringSize(crumbs, HorizontalAlignment.Left, -1, cfs);
         var cp = new Vector2(_centre.X - cs.X / 2, _centre.Y - Outer - 26);
-        o.DrawStringOutline(cf, cp, crumbs, HorizontalAlignment.Left, -1, 15, 5, new Color(0, 0, 0, 0.75f));
-        o.DrawString(cf, cp, crumbs, HorizontalAlignment.Left, -1, 15, Palette.AccentBright);
+        o.DrawStringOutline(cf, cp, crumbs, HorizontalAlignment.Left, -1, cfs, 5, new Color(0, 0, 0, 0.75f));
+        o.DrawString(cf, cp, crumbs, HorizontalAlignment.Left, -1, cfs, Palette.AccentBright);
         var hint = ItemContext ? "Release over a command or click to choose"
             : _assign != null ? "Click to put it on the slot · right-click to go back"
             : _shown.Any(x => x.Slot != null) ? "Click to use · drag onto the action bar · right-click to go back" : "Click to choose · right-click to go back";
         hint = UiLanguage.T(hint);
         var hf = Fonts.Ui;
-        var hs = hf.GetStringSize(hint, HorizontalAlignment.Left, -1, 11);
+        var hs = hf.GetStringSize(hint, HorizontalAlignment.Left, -1, hfs);
         var hp = new Vector2(_centre.X - hs.X / 2, _centre.Y + Outer + 38);
-        o.DrawStyleBox(Styles.Box(Palette.Bg0 with { A = 0.72f }, 11, Palette.Line, 1, 0), new Rect2(hp + new Vector2(-12, -15), new Vector2(hs.X + 24, 22)));
-        o.DrawString(hf, hp, hint, HorizontalAlignment.Left, -1, 11, Palette.TextSecondary);
+        o.DrawStyleBox(Styles.Box(Palette.Bg0 with { A = 0.72f }, 11, Palette.Line, 1, 0), new Rect2(hp + new Vector2(-12, -hfs - 4), new Vector2(hs.X + 24, hfs * 2)));
+        o.DrawString(hf, hp, hint, HorizontalAlignment.Left, -1, hfs, Palette.TextSecondary);
     }
 
     static void DrawChevron(Control o, Vector2 at, float angle, Color color)
@@ -1089,6 +1090,8 @@ public partial class RadialMenu : Control
                     "attack", new { attack = !Fact("standInAttack") }));
             }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
+            // Turn-based combat under party control: who takes this companion's turns.
+            if (Fact("turnsByMe") || Fact("turnsByComputer")) PutFree(list, TurnsEntry(t, Fact("turnsByMe")));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
         {
@@ -1276,6 +1279,13 @@ public partial class RadialMenu : Control
         Label = "Back to my character", Glyph = "character",
         Act = () => Session.Request("party-control-release"),
     }, "ife_unpossess");
+
+    /// <summary>Fork: leave a companion's turns in turn-based combat to the computer, or take them back.</summary>
+    RadialEntry TurnsEntry(ObjectView t, bool mine) => new()
+    {
+        Label = mine ? "Its turns: leave to the computer" : "Its turns: I give the orders", Glyph = "command",
+        Act = () => Session.Request("party-control-turns", new { target = t.ObjectId, computer = mine }),
+    };
 
     /// <summary>Fork: what the character left behind does while its player drives a companion.</summary>
     RadialEntry StandInEntry(string label, string glyph, object wish) => new()

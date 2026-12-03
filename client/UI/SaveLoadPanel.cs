@@ -163,7 +163,7 @@ public partial class SaveLoadPanel : UiTheme.Window
         plus.AddChild(Icons.Rect("save", 40, Palette.AccentBright));
         frame.AddChild(plus);
         col.AddChild(frame);
-        col.AddChild(Ui.Text("New save", Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontBody + 1));
+        col.AddChild(Ui.Text("New save", Ui.TextStyle.Strong, Palette.AccentBright, 16));
         col.AddChild(Ui.Text(Session.Area?.Info.Name is { Length: > 0 } a ? NwnText.Strip(a) : "Current game", Ui.TextStyle.Small));
         card.AddChild(col);
         card.GuiInput += e =>

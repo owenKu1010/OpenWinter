@@ -38,6 +38,7 @@ public class CrusaderGrantTests
     Level ManeuverKnown ManeuversReadied StancesKnown ManeuversGranted
 0   10    5             5                1            2
 """));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }

@@ -11,6 +11,8 @@ public static partial class ClassPanels
         FeatCastStolen = 27875, FeatAbsorbSpell = 27876, FeatThiefDetect = 27877, FeatThiefSight = 27878, FeatSpellgrace = 27879;
     const string SpellthiefLabel = "Spellthief";
     const int SthSubStolen = 0x30000000, SthSubFuel = 0x08000001, SthSubDrop = 0x08000003, SthSubImmediate = 0x08000004;
+    /// <summary>A quickbar slot's sub for "the stolen copy of this spell, whichever it is" (the client's StolenSlots.BySpell).</summary>
+    const int SthSubBySpell = 0x38000000;
 
     /// <summary>The steals: the feat, its mode, the dice it costs.</summary>
     static readonly (int Feat, int Mode, string Label, string Cost)[] Steals =
@@ -59,7 +61,7 @@ public static partial class ClassPanels
             string name = SpellName(w, h.Spell);
             holding.Add(new(PanelRowKind.Action, "Cast {0}")
             {
-                Feat = FeatCastStolen, Sub = h.Sub, Args = [name],
+                Feat = FeatCastStolen, Sub = h.Sub, DragSub = SthSubBySpell + h.Spell, Args = [name],
                 Disabled = Has(w, pc, FeatCastStolen) ? "" : "You can't cast stolen spells yet.",
             });
             holding.Add(h.Sla ? Text("Spell-like ability", "caster level {0}", PanelSeverity.Normal, h.CasterLevel.ToString())

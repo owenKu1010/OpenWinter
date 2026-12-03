@@ -58,7 +58,7 @@ public partial class ReleaseNotesPrompt : Control
             Text = $"[ul bullet=•]{string.Join('\n', entry.Items.Select(i => i.Replace("[", "[lb]")))}[/ul]",
         };
         text.AddThemeColorOverride("default_color", Palette.Text);
-        text.AddThemeFontSizeOverride("normal_font_size", 16);
+        text.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(16));
         pad.AddChild(text);
 
         var note = Ui.Text("下一个版本更新后会再显示。更早的版本见主菜单左侧的更新日志。", Ui.TextStyle.Caption);

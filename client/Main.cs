@@ -388,6 +388,7 @@ public partial class Main : Node3D
         (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
         ClassPanel.SelectObject = id => _hudState?.Select(id);
         ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
+        ClassPanel.User!.PanelPress = ClassPanel.PressSlot;   // a panel button kept on the quickbar
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
@@ -472,7 +473,7 @@ public partial class Main : Node3D
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
                 });
-        // Party control (unfinished), beside it: the same arrangement, read live from the module (it goes with saved games).
+        // Party control (test version), beside it: the same arrangement, read live from the module (it goes with saved games).
         if (_server != null)
             select.PartyControl = new CharacterSelectPanel.TurnBasedChooser(
                 () => OpenWinter.Game.Players.ForkPartyControl.Enabled(_server.World),
@@ -495,6 +496,7 @@ public partial class Main : Node3D
                     Settings.Update(s => s.Gameplay.ChooseSystem(code, newVersion));
                 });
         hud.AddChild(select);
+        UI.CharGen.LanguageRuleSwitch.Host = () => _server?.World;
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);
         select.NewCharacterRequested = chargen.Open;
@@ -956,6 +958,7 @@ public partial class Main : Node3D
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
         await Wait(0.5);
         await Shot(dir, "03_portrait");
+        if (gen.ShowCustomPortraits()) { await Wait(1.5); await Shot(dir, "03b_portrait_custom"); }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Class);
         gen.SetClass(10);
         await Wait(0.6);
@@ -964,6 +967,14 @@ public partial class Main : Node3D
         await Wait(0.5);
         await Shot(dir, "04b_class_refined");
         gen.ShowRefined(false);
+        if (gen.FindChild("PlannerButton", true, false) is Button plannerButton)
+        {
+            plannerButton.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(1.5);
+            await Shot(dir, "04c_planner");
+            foreach (var w in gen.GetChildren().OfType<UI.CharGen.ClassPlannerWindow>()) w.QueueFree();
+            await Wait(0.3);
+        }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Alignment);
         gen.SetAlignment(50, 85);
         await Wait(0.4);

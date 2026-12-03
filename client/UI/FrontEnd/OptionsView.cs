@@ -300,7 +300,7 @@ public partial class OptionsView : VBoxContainer
     {
         var box = Ui.HBox(Palette.Space3);
         var s = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = value, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, FocusMode = FocusModeEnum.All };
-        var v = Ui.Text(format(value), Ui.TextStyle.Strong, Palette.Text, Palette.FontSmall + 1);
+        var v = Ui.Text(format(value), Ui.TextStyle.Strong, Palette.Text, 14);
         v.CustomMinimumSize = new Vector2(56, 0);
         v.HorizontalAlignment = HorizontalAlignment.Right;
         s.ValueChanged += x => { v.Text = format((float)x); set((float)x); Changed(); };
@@ -320,7 +320,7 @@ public partial class OptionsView : VBoxContainer
         next.Icon = GameTheme.Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14'><path d='M5 2l5 5-5 5' stroke='#ffffff' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>", 14);
         var valuePanel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         valuePanel.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.3f), Palette.RadiusSmall, Palette.Line, 1, 10, 6));
-        var v = Ui.Text(options[index].Name, Ui.TextStyle.Strong, enabled ? Palette.Text : Palette.TextMuted, Palette.FontSmall + 1);
+        var v = Ui.Text(options[index].Name, Ui.TextStyle.Strong, enabled ? Palette.Text : Palette.TextMuted, 14);
         v.HorizontalAlignment = HorizontalAlignment.Center;
         valuePanel.AddChild(v);
         // Position pips under the value.
@@ -541,14 +541,27 @@ public partial class OptionsView : VBoxContainer
             g.PnpExpertise, v => g.PnpExpertise = v);
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
-        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules)));
+        PnpRulesRow();
         Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
         _content.AddChild(presets);
+    }
+
+    /// <summary>The way into the PnP sub-rules, both on the gameplay page and under the D&amp;D 3.5 rule set.</summary>
+    void PnpRulesRow() =>
+        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), OpenPnpSubPage));
+
+    void OpenPnpSubPage() => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules);
+
+    /// <summary>Goes straight to the PnP sub-rules, from the character selection screen.</summary>
+    public void ShowPnpRules()
+    {
+        Show(Page.Gameplay);
+        OpenPnpSubPage();
     }
 
     /// <summary>The parts of the tabletop rules that can be left out: what is played with it on, then off.</summary>
@@ -562,7 +575,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.WaterDependency, "Water dependency", "On: water races suffer when they stay out of the water too long. Off: they don't."),
         (Game.PnpRule.Languages, "Languages", "On: languages are learnt, and some prestige classes ask for them. Off: neither."),
         (Game.PnpRule.Grapple, "Grapple and rope use", "On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round."),
-        (Game.PnpRule.Metamagic, "Quickened and spontaneous metamagic", "On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts."),
+        (Game.PnpRule.Metamagic, "Quickened and spontaneous metamagic", "On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell; Haste doesn't speed up casting. Off: as the game casts."),
         (Game.PnpRule.RaceSpeed, "Race speed", "On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike."),
         (Game.PnpRule.ClassSpeed, "Class speed", "On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%."),
         (Game.PnpRule.ArmourSpeed, "Armour speed", "On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow."),
@@ -912,6 +925,7 @@ public partial class OptionsView : VBoxContainer
         Section("Difficulty");
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
+        PnpRulesRow();
         Row(UiLanguage.T("D&D 3.5 rule set"), UiLanguage.T("Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch"),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("D&D 3.5 rule set"), BuildDnd3r)));
         // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
@@ -1078,6 +1092,7 @@ public partial class OptionsView : VBoxContainer
 /// <summary>Options in game: the <see cref="OptionsView"/> in a window.</summary>
 public partial class OptionsWindow : UiTheme.Window
 {
+    protected override bool CanZoom => false;   // the Esc menu's own screen, where the whole interface's size is set
     public OptionsView View = null!;
 
     public static OptionsWindow Create()
@@ -1112,5 +1127,12 @@ public partial class OptionsWindow : UiTheme.Window
     {
         Visible = true;
         Callable.From(() => View?.Show(page)).CallDeferred();
+    }
+
+    /// <summary>Opens the window on the PnP sub-rules.</summary>
+    public void OpenPnpRules()
+    {
+        Visible = true;
+        Callable.From(() => View?.ShowPnpRules()).CallDeferred();
     }
 }

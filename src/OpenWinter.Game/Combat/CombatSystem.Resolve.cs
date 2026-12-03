@@ -365,6 +365,8 @@ public sealed partial class CombatSystem
     {
         if (t.IsDestroyed || HitPoints.IsDead(t)) return;
         OpenWinter.Game.Rules.ForkTraces.Attacked(_world, att, t);
+        // Before the victim's script, which finds the attacker already an enemy.
+        if (t is Creature victim) Society.AttackReputation.Attacked(_world, att, victim);
         _world.RunEvent(t, t is Creature ? "ScriptAttacked" : "OnMeleeAttacked", new EventContext().Set("Attacker", att.Id));
         // A master's associates hear ASSOCIATE_COMMAND_MASTERUNDERATTACK as its attacker swings (nwserver ai_associate:
         // the stock henchman scripts get it in OnConversation for an NPC master too).
