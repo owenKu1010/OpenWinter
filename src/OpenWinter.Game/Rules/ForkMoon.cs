@@ -1,0 +1,41 @@
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// The moon (request 363, lycanthropes): its phase and whether it is a full-moon day, from the campaign's game days (a month
+/// is 28 days). A cycle is <see cref="CycleLocal"/> game days (module local int, default 28 = one game month); day 0 of the
+/// cycle is the new moon, shifted by <see cref="OffsetLocal"/> days. The full moon lasts <see cref="FullDaysLocal"/> game
+/// days (default 3, as the book has it), centred on the middle of the cycle; a whole game day counts, night and day. The
+/// phase is one of eight: <see cref="New"/> 0, waxing crescent 1, first quarter 2, waxing gibbous 3, <see cref="Full"/> 4,
+/// waning gibbous 5, last quarter 6, waning crescent 7 (every full-moon day is phase 4 under the defaults).
+/// </summary>
+public static class ForkMoon
+{
+    public const string CycleLocal = "OW_MOON_CYCLE", OffsetLocal = "OW_MOON_OFFSET", FullDaysLocal = "OW_MOON_FULL_DAYS";
+    public const int New = 0, Full = 4, DefaultCycle = 28, DefaultFullDays = 3;
+
+    static int Cycle(World w) => Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(CycleLocal, DefaultCycle), 2, 4000);
+
+    /// <summary>The day of the moon's cycle, 0 (new moon) to cycle - 1.</summary>
+    public static int Day(World w)
+    {
+        int cycle = Cycle(w);
+        long d = (w.Clock.DayNumber + w.Module.Locals.Ints.GetValueOrDefault(OffsetLocal)) % cycle;
+        return (int)(d < 0 ? d + cycle : d);
+    }
+
+    /// <summary>The phase, 0 to 7.</summary>
+    public static int Phase(World w)
+    {
+        int cycle = Cycle(w);
+        return (Day(w) * 8 + cycle / 2) / cycle % 8;
+    }
+
+    /// <summary>Whether today is a full-moon day.</summary>
+    public static bool IsFull(World w)
+    {
+        int cycle = Cycle(w);
+        int days = Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(FullDaysLocal, DefaultFullDays), 0, cycle);
+        int start = cycle / 2 - (days - 1) / 2, d = Day(w);
+        return days > 0 && (d - start + cycle) % cycle < days;
+    }
+}
