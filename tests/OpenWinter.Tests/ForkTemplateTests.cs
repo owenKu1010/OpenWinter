@@ -200,8 +200,76 @@ public class ForkTemplateTests
         Assert.Equal(ForkTemplates.Skipped, ForkTemplates.Apply(w, pc, "Vampire"));
 
         pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf wears the human's
-        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "EYES_RED_FLAME"));
+        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(w, k, pc, "EYES_RED_FLAME"));
         pc.AppearanceType = 6;                                                   // no human yellow-eyes row of its own name: stem only
-        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "eyes yel"));
+        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(w, k, pc, "eyes yel"));
+        Assert.Equal(0, ForkTemplates.Visual(w, k, pc, "NO_SUCH_LOOK"));
+    }
+
+    [DataFact]
+    public void ALookFromAPacksOwnVisualEffectsRowIsFoundByItsLabel()
+    {
+        var (f, w, pc) = Setup();
+        using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("fangs338");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("visualeffects", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n  Label Type_FD\n" + "0 VFX_A F\n1 VFX_B F\n2 VFX_C F\n3 VFX_ZH_FANGS_ELF_FEMALE F\n4 VFX_ZH_FANGS_HUMAN_MALE F\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var k = EffectConstants.Of(w);
+        pc.AppearanceType = 1; pc.Gender = 1;
+        Assert.Equal(3, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
+        pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf: the human's
+        Assert.Equal(4, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
+    }
+
+    [DataFact]
+    public void TheModulesSkinScriptRunsAfterATemplateChanges()
+    {
+        var (f, w, pc) = Setup();
+        using var fx = f;
+        ForkCombatApiTests.Script(w, "race_skin", "void main() { SetLocalInt(OBJECT_SELF, \"skin\", GetLocalInt(OBJECT_SELF, \"skin\") + 1); }");
+        string label = "Celestial";
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, label));
+        Assert.Equal(1, pc.Locals.Ints["skin"]);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, label));
+        Assert.Equal(2, pc.Locals.Ints["skin"]);
+    }
+
+    [DataFact]
+    public void ABlowFromATemplatedCreatureSpreadsItNowOrLater()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind Spread SpreadHit SpreadDC SpreadDelay\n" +
+            "0 Biter 0 1 Bitten bite 15+dmg 0\n1 Bitten 0 1 **** **** **** ****\n2 Drainer 0 1 Drained drain 12 2\n3 Drained 0 1 **** **** **** ****\n");
+        using var fx = f;
+        var (s2, _) = f.Join("Victim");
+        var victim = s2.Creature!;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Biter"));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Drainer"));
+        var weapon = new Item { BaseItem = 72 };
+        int seen = 0;
+        Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => { seen = dc; return true; }));   // saved
+        Assert.Equal(19, seen);
+        Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, false, 4, dc => false));                         // not a creature weapon
+        Assert.Equal(new[] { "Bitten" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
+        Assert.True(ForkTemplates.Has(victim, "Bitten"));
+        weapon.Locals.Strings[ForkTemplates.HitKindLocal] = "drain";
+        Assert.False(ForkTemplates.SpreadHitMatches("bite", weapon, true));
+        Assert.Equal(new[] { "Drained" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
+        Assert.False(ForkTemplates.Has(victim, "Drained"));                                                           // two game hours later
+        victim.Locals.Strings[ForkTemplates.PendingLocal] = "Drained@0";
+        w.System<ForkTemplates>().Step(10f);
+        Assert.True(ForkTemplates.Has(victim, "Drained"));
+    }
+
+    [Fact]
+    public void NaturalDiceMoveAlongTheLadderWithSize()
+    {
+        Assert.Equal((1, 4), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, -1));
+        Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, 1));
+        Assert.Equal((2, 6), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, 2));
+        Assert.Equal((4, 6), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 5));
+        Assert.Equal((1, 2), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, -2));
+        Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 2));
+        Assert.Equal((1, 10), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 10, 2));
     }
 }

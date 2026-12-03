@@ -95,6 +95,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (!On(w)) return;
         var t = w.Resources.TwoDA(Table);
         var prc = w.Resources.TwoDA("templates");
+        bool moved = false;
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!int.TryParse(Cell(w, r, "PrcRow"), out int n) || n < 0) continue;
@@ -108,10 +109,17 @@ public sealed class ForkTemplates(World world) : IWorldSystem
                 ev?.Before();                                       // PRC's template was already there: not to be refused
                 Lay(w, c, r);
                 ev?.After();
+                moved = true;
             }
         }
         SetInt(c, MovedLocal, 1);
+        if (moved) Skin(w, c);
     }
+    /// <summary>The module script run for the creature after its templates changed (request 357): its looks follow them. Skipped when the module has none.</summary>
+    public const string SkinScript = "race_skin";
+
+    static void Skin(World w, Creature c) => w.Scripts?.Run(SkinScript, c.Id);
+
     const float Interval = 3f;
     float _wait;
 
@@ -124,7 +132,72 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         {
             if (c.IsPC && !c.Locals.Ints.ContainsKey(MovedLocal)) MovePrc(world, c);
             if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
+            if (c.Locals.Strings.ContainsKey(PendingLocal)) CatchPending(world, c);
         }
+    }
+
+    // ------------------------------------------------------------------ spreading (request 358)
+
+    /// <summary>Creature local string: templates a blow has given and that take hold later, "label@gameSeconds;..." (Spread with SpreadDelay).</summary>
+    public const string PendingLocal = "OW_TEMPLATE_PENDING";
+    /// <summary>Weapon item local string: what the creature weapon is called for SpreadHit ("drain"); without it a piercing creature weapon is a "bite" and a slashing one a "claw".</summary>
+    public const string HitKindLocal = "OW_NATURAL_KIND";
+
+    /// <summary>Does a blow with this weapon count for a Spread row's SpreadHit: "natural" (a creature weapon; empty means this), "bite", "claw", a word the weapon's OW_NATURAL_KIND carries ("drain"), or "any" (every melee blow).</summary>
+    public static bool SpreadHitMatches(string hit, Item? weapon, bool creatureWeapon)
+    {
+        hit = hit.Trim().ToLowerInvariant();
+        if (hit == "any") return true;
+        if (!creatureWeapon) return false;
+        if (hit is "" or "natural") return true;
+        if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
+        int b = weapon?.BaseItem ?? -1;                                // 71 slashing, 72 piercing, 73 bludgeoning, 74 slashing and piercing
+        return hit == "bite" ? b is 72 or 74 : hit == "claw" && b is 71 or 74;
+    }
+
+    /// <summary>
+    /// A blow of a creature with a template that spreads: the target makes a Fortitude save against SpreadDC ("15" or "15+dmg",
+    /// the damage the blow dealt added) and when it fails takes the template named in Spread, at once or after SpreadDelay game
+    /// hours. The target's own CanTake still decides (races, exclusions, one it has already). Returns the labels given or set.
+    /// </summary>
+    public static List<string> SpreadFrom(World w, Creature att, Creature target, Item? weapon, bool creatureWeapon, int dealt, Func<int, bool> savedAgainst)
+    {
+        var given = new List<string>();
+        if (!On(w) || att == target || dealt <= 0) return given;
+        foreach (var label in Of(att))
+        {
+            int row = Row(w, label);
+            string spread = row < 0 ? "" : Cell(w, row, "Spread");
+            if (spread == "" || !SpreadHitMatches(Cell(w, row, "SpreadHit"), weapon, creatureWeapon)) continue;
+            if (Has(target, spread) || CanTake(w, target, spread) != Done) continue;
+            string dc = Cell(w, row, "SpreadDC").Replace(" ", "").ToLowerInvariant();
+            bool plusDmg = dc.EndsWith("+dmg");
+            if (plusDmg) dc = dc[..^4];
+            if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
+            if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
+            double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
+            if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
+            var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
+            pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            target.Locals.Strings[PendingLocal] = string.Join(";", pending); target.Locals.Touch(PendingLocal);
+            given.Add(spread);
+        }
+        return given;
+    }
+
+    static void CatchPending(World w, Creature c)
+    {
+        var keep = new List<string>();
+        foreach (var p in c.Locals.Strings[PendingLocal].Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int at = p.IndexOf('@');
+            if (at > 0 && double.TryParse(p[(at + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var due) && due > w.GameTime) { keep.Add(p); continue; }
+            if (at > 0) Apply(w, c, p[..at]);
+        }
+        if (keep.Count > 0) c.Locals.Strings[PendingLocal] = string.Join(";", keep);
+        else c.Locals.Strings.Remove(PendingLocal);
+        c.Locals.Touch(PendingLocal);
     }
 
     // ------------------------------------------------------------------ the table
@@ -190,6 +263,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (ev != null && ev.Before()) return Skipped;
         Lay(w, c, row);
         ev?.After();
+        Skin(w, c);
         return Done;
     }
 
@@ -239,6 +313,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         }
         SyncPrc(w, c);
         ev?.After();
+        Skin(w, c);
         return 1;
     }
 
@@ -291,7 +366,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
         foreach (var name in List(Cell(w, row, "Vfx")))
-            if (Visual(k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
+            if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
         if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
         if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
@@ -338,7 +413,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     /// ("EYES_RED_FLAME": VFX_EYES_RED_FLAME_ELF_FEMALE for a female elf), tried for the creature's appearance (player
     /// races' rows 0–6; a half-elf falls back to the human's) and gender, then without the gender, then alone.
     /// </summary>
-    public static int Visual(EffectConstants k, Creature c, string entry)
+    public static int Visual(World w, EffectConstants k, Creature c, string entry)
     {
         if (int.TryParse(entry, out int row)) return row;
         string stem = "VFX_" + entry.Trim().ToUpperInvariant().Replace(' ', '_');
@@ -348,15 +423,20 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (heads.Count == 0 || heads[0] == "HALFELF") heads.Add("HUMAN");
         foreach (var head in heads)
         {
-            if (Named(k, stem + "_" + head + "_" + gender) is { } v) return v;
-            if (Named(k, stem + "_" + head) is { } v2) return v2;
+            if (Named(w, k, stem + "_" + head + "_" + gender) is { } v) return v;
+            if (Named(w, k, stem + "_" + head) is { } v2) return v2;
         }
-        return Named(k, stem) ?? 0;
+        return Named(w, k, stem) ?? 0;
     }
 
-    static int? Named(EffectConstants k, string key)
+    /// <summary>A VFX_ constant of nwscript.nss, else a row of visualeffects.2da whose Label is that name (a pack's own rows).</summary>
+    static int? Named(World w, EffectConstants k, string key)
     {
-        try { return k[key]; } catch (KeyNotFoundException) { return null; }
+        try { return k[key]; } catch (KeyNotFoundException) { }
+        var t = w.Resources.TwoDA("visualeffects");
+        for (int r = 0; r < t.RowCount; r++)
+            if (string.Equals(t.Get(r, "Label").Trim(), key, StringComparison.OrdinalIgnoreCase)) return r;
+        return null;
     }
 
     static int? Constant(EffectConstants k, string prefix, string name)

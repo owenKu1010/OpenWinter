@@ -283,6 +283,7 @@ public sealed partial class CombatSystem
                 BreachPowerResistance(o);
                 KensaiHit(o);
                 ManAtArmsHit(o);
+                TemplateSpreadHit(o);
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);

@@ -16,6 +16,7 @@ public sealed partial class CombatSystem
 
     void DamageShields(AttackOutcome o)
     {
+        Rend(o);   // request 340
         var a = o.Context;
         if (a.Ranged || a.Target is not Creature tc || a.Attacker == tc || a.Attacker.IsDead) return;
         int shield = EffectConstants.Of(_world)["EFFECT_TYPE_ELEMENTALSHIELD"];
