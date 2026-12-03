@@ -5231,3 +5231,70 @@ To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, L
 Scroll down for more ▼	往下滚动看更多 ▼
 The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
 The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。
+# 移植体面板（client/UI/GraftWindow.cs、服务端 ForkGraftPanel 的状态列）
+Grafts	移植体
+Open the graft panel	打开移植体面板
+Grafting for: {0}	移植对象：{0}
+Someone nearby	身旁的人
+Gold {0}	金币 {0}
+Graft pool {0}	移植经验池 {0}
+The gold you carry	你身上的金币
+Experience set aside for grafts: spent first (at most half of the cost when grafting someone else)	专供移植体的经验：先扣这里（为别人做时最多扣经验花费的一半）
+Bears a graft	已接上移植体
+Where the graft pointed at goes	指着的那件要接的位置（红圈＝已被占）
+Spare at hand	手边有备用件
+{0} (pool {1})	{0}（经验池 {1}）
+{0} h	{0} 小时
+Only what can be started now	只看现在能开工的
+Grafts this body bears	这具身体上的移植体
+This body bears no grafts.	这具身体上没有移植体。
+Grafts you can make	你能制作的移植体
+You know no grafts. Grafts you learn to make, and spare ones you have taken out, appear here.	你还不会制作移植体。学会制作的移植体，以及拆下来的备用件，会列在这里。
+Nothing can be started now. Clear the box above to see why.	现在没有能开工的。取消上面的勾选可以看到原因。
+Under way: making {0}	进行中：制作{0}
+Under way: taking out {0}	进行中：拆除{0}
+Sit down to the work	坐下继续工作
+Pass the time	消磨时间
+Give up the work	放弃这项工作
+What was paid is lost.	已付出的金币与经验不会退还。
+What was paid is lost	已付出的金币与经验不会退还
+Already at work	已在工作中
+Take out	拆除
+Taking out {0} is 8 hours of work at one sitting.	拆除{0}要一次坐下工作 8 小时。
+Begin	开工
+Make {0}?	制作{0}？
+{0} hit points given up	放弃 {0} 点生命值
+Drops off in {0} hours	{0} 小时后脱落
+No gold or experience: a spare at hand	不花金币与经验：手边有备用件
+{0} gold	{0} 金币
+{0} experience	{0} 经验
+{0} experience ({1} from the graft pool)	{0} 经验（其中 {1} 由移植经验池支付）
+{0} hours of work	工作 {0} 小时
+The spare lives {0} more hours	备用件还能保存 {0} 小时
+This body is not one it is meant for: it will drop off after some days.	这具身体不适合它：几天后会脱落。
+Making it: {0} hours of work left	制作中：还要工作 {0} 小时
+Taking it out: {0} hours of work left	拆除中：还要工作 {0} 小时
+There is no such graft.	没有这件移植体。
+You do not know how to make this kind of graft.	你不会制作这一类移植体。
+Your race cannot make this kind of graft.	你的种族不能制作这一类移植体。
+This body cannot take this kind of graft.	这具身体不能接受这一类移植体。
+That part of the body already bears a graft.	这个部位已经有移植体了。
+This body already bears as many of this kind as it can.	这具身体上的这一类移植体已经达到上限。
+This kind cannot be mixed with the grafts the body already bears.	这一类不能和身上已有的其他类移植体混用。
+Not enough gold.	金币不够。
+Not enough experience.	经验不够。
+You already have a graft under way.	你手上已经有一件移植体在做。
+The body is too far away.	对象离得太远。
+The body already bears this graft.	对象身上已经有这件移植体。
+The body does not bear this graft.	对象身上没有这件移植体。
+A spell the work needs is not prepared: {0}	需要的法术没有准备：{0}
+You have already worked on a graft today.	你今天已经做过一次移植体工作了。
+Not while in combat.	战斗中不能进行。
+This is not a fit place for the work.	这里不是适合工作的地方。
+The graft cannot be made now.	现在不能制作这件移植体。
+Work on the graft has begun.	移植体开工了。
+Work on taking the graft out has begun.	开始拆除移植体。
+You sit down to the work.	你坐下继续工作。
+You pass the time.	你消磨了一段时间。
+You give up the work.	你放弃了这项工作。
+Done.	完成。
