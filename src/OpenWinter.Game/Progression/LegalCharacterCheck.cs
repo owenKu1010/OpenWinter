@@ -69,7 +69,7 @@ public static class LegalCharacterCheck
             var gainedFeats = e.GetList("FeatList").Select(f => (int)f.GetInt("Feat")).ToList();
             // A level lists the class's feats again when the character had them already; those weren't chosen.
             ch.Feats = gainedFeats.Where(f => !probe.AllGrantedFeats.Contains(f)).ToList();
-            foreach (var g in probe.GrantedFeats.Where(f => !gainedFeats.Contains(f) && !outside.Contains(f)))
+            foreach (var g in probe.GrantedFeats.Where(f => !gainedFeats.Contains(f) && !outside.Contains(f) && !e.Has(CreatureRules.TemplateLevelField)))
                 errors.Add(new("history", $"Level {i + 1}: the granted feat {ProgressionRules.FeatName(w, g)} is missing.", i + 1, g));
             var granted = probe.Spells.SelectMany(p => p.Granted.SelectMany(k => k.Value.Select(sp => (k.Key, sp)))).ToHashSet();
             for (int lvl = 0; lvl < 10; lvl++)
@@ -84,7 +84,9 @@ public static class LegalCharacterCheck
             if (e.Has("OwMantleSwapPrimary")) { ch.MantleSwapPrimary = (int)e.GetInt("OwMantleSwapPrimary"); ch.MantleSwapSecondary = (int)e.GetInt("OwMantleSwapSecondary", -1); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             // Alignment may have shifted in play since the level was taken.
-            foreach (var err in plan.Errors.Where(x => x.Code != "alignment")) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });
+            // A level a template gave (CreatureRules.TemplateLevelField) wasn't chosen: it isn't held to the class's own entry rules.
+            bool gave = e.Has(CreatureRules.TemplateLevelField);
+            foreach (var err in plan.Errors.Where(x => x.Code != "alignment" && !gave)) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });
             if (e.GetInt("LvlStatHitDie") > plan.HitDie) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
             carried = Math.Max(0, plan.SkillPointsLeft);
             s = plan.After;

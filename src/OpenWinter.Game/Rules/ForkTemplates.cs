@@ -19,8 +19,9 @@ namespace OpenWinter.Game.Rules;
 /// "silver+good", "-"), Resist (damage type and amount, "fire:10;cold:10"), Immune (immunity types, "disease;poison",
 /// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
 /// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
-/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Vfx (";"): visual effects it wears, rows or names made for
-/// each head ("EYES_RED_FLAME", <see cref="Visual"/>).</item>
+/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Forms, FormDR, Control (<see cref="FormsOf"/>). Vfx (";"): visual effects it wears, rows or names made for
+/// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds to a creature that isn't a
+/// player's (<see cref="GiveRacial"/>).</item>
 /// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
 /// didn't have are taken away with it). Natural weapons come through fork_natural's Feat rows.</item>
 /// <item>Type (a racialtypes.2da row the creature now counts as, <see cref="ForkCreatureType.Local"/>; put back when
@@ -283,7 +284,88 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
+        GiveRacial(w, c, own, row);
         Refresh(w, c);
+    }
+
+    /// <summary>
+    /// What the creature's templates say about its forms (fork_template Forms, FormDR, Control; request 363): Forms, the labels of
+    /// fork_form the templates let it take (null when none of its templates names any: no limit); FormDR, a damage reduction
+    /// that replaces the form's own ("5/silver", innate and acquired differ); Control, what replaces the form's Control
+    /// (the difficulty of changing into it; "0" for none).
+    /// </summary>
+    public static List<string>? FormsOf(World w, Creature c)
+    {
+        List<string>? all = null;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && List(Cell(w, row, "Forms")).ToList() is { Count: > 0 } forms) (all ??= []).AddRange(forms);
+        return all;
+    }
+
+    /// <summary>The last non-empty FormDR (or Control) cell of the creature's templates, or null.</summary>
+    public static string? FormCell(World w, Creature c, string column)
+    {
+        string? found = null;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Cell(w, row, column) is { Length: > 0 } text) found = text;
+        return found;
+    }
+
+    const string RacialLevelsPrefix = "OW_TEMPLATE_RHD_", RacialHitPointsPrefix = "OW_TEMPLATE_RHP_";
+
+    /// <summary>
+    /// RacialClass (a classes.2da row) and RacialHD (levels): the Hit Dice a template adds (lycanthropy: the animal's), taken as
+    /// that many levels of the class, so hit points, attack, saves and skill points are the class's (request 363). A level is
+    /// marked in the level history (<see cref="CreatureRules.TemplateLevelField"/>), so it isn't one the player chose: the
+    /// experience that lets a player take the next level counts it (its level is the higher one, as the book's), but losing
+    /// experience doesn't take it away, and the legal-character check doesn't hold it to the class's entry rules. Stops at the
+    /// highest level. What it gave is remembered to take away again.
+    /// </summary>
+    static void GiveRacial(World w, Creature c, string label, int row)
+    {
+        int cls = Int(w, row, "RacialClass"), dice = Int(w, row, "RacialHD");
+        if (dice <= 0 || Cell(w, row, "RacialClass") == "" || cls < 0) return;
+        CreatureRules.EnsureInit(w, c);
+        int before = c.BaseHitPoints, done = 0;
+        for (int i = 0; i < dice && c.TotalLevel < CreatureRules.MaxLevel; i++)
+        {
+            if (Progression.PackageBuilder.LevelUpNpc(w, c, cls, -1, false) == 0) break;
+            var history = c.Template.GetList("LvlStatList");
+            if (history.Count == c.TotalLevel) history[^1].SetString(CreatureRules.TemplateLevelField, label);
+            done++;
+        }
+        if (done == 0) return;
+        SetInt(c, RacialLevelsPrefix + label.ToUpperInvariant(), done);
+        SetInt(c, RacialHitPointsPrefix + label.ToUpperInvariant(), Math.Max(0, c.BaseHitPoints - before));
+    }
+
+    /// <summary>Takes back the levels <see cref="GiveRacial"/> gave: from the level history, with what each gave (hit points, skill points, feats); a creature without one loses the levels and hit points it recorded.</summary>
+    static void TakeRacial(World w, Creature c, string label)
+    {
+        string key = RacialLevelsPrefix + label.ToUpperInvariant();
+        int done = c.Locals.Ints.GetValueOrDefault(key), row = Row(w, label);
+        if (done <= 0 || row < 0) { ForgetInt(c, key); return; }
+        var history = c.Template.GetList("LvlStatList");
+        bool recorded = history.Count == c.TotalLevel && history.Any(e => string.Equals(e.GetString(CreatureRules.TemplateLevelField), label, StringComparison.OrdinalIgnoreCase));
+        if (recorded)
+        {
+            for (int i = history.Count - 1; i >= 0; i--)
+                if (string.Equals(history[i].GetString(CreatureRules.TemplateLevelField), label, StringComparison.OrdinalIgnoreCase))
+                    CreatureRules.RemoveLevelAt(w, c, i);
+            CreatureRules.SyncHitPoints(w, c);
+            w.MarkChanged(c);
+        }
+        else if (CreatureRules.ClassIndex(c, Int(w, row, "RacialClass")) is >= 0 and var index)
+        {
+            var cc = c.Classes[index];
+            cc.Level -= done;
+            if (cc.Level <= 0) c.Classes.RemoveAt(index);
+            c.BaseHitPoints = Math.Max(1, c.BaseHitPoints - c.Locals.Ints.GetValueOrDefault(RacialHitPointsPrefix + label.ToUpperInvariant()));
+            CreatureRules.SyncHitPoints(w, c);
+            w.MarkChanged(c);
+        }
+        ForgetInt(c, key);
+        ForgetInt(c, RacialHitPointsPrefix + label.ToUpperInvariant());
     }
 
     /// <summary>Takes the template off: its effects, the feats it gave, the type it made. 1 done, 0 it hadn't it.</summary>
@@ -302,6 +384,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
         Forget(c, featsKey);
+        TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
         int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);

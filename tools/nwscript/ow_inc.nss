@@ -2469,6 +2469,19 @@ int OW_LostLevels(object oCreature, int nWithinHours = 0);
 int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
 
 // ---------------------------------------------------------------------------------------------------------------
+// forms (接口 363; fork_form.2da; tabletop rules)
+// Puts oCreature into the form sLabel (fork_form Label; "" its normal shape): Mode poly is an EffectPolymorph of the
+// polymorph.2da row Poly, Mode keep keeps gear and casting and changes only the looks and effects. The form's effects are
+// tagged OW_FORM_<Label> and go with it; its Specials, Cast, Gear and Control cells are in the creature locals
+// OW_FORM_SPECIALS, OW_FORM_CAST, OW_FORM_GEAR, OW_FORM_CONTROL. race_skin runs afterwards with oCreature as OBJECT_SELF;
+// OW_ON_FORM_BEFORE (skip it and nothing changes) and OW_ON_FORM_AFTER carry FORM and FROM. Returns 1 done, 0 not a
+// creature or an old engine, -1 no such form, -2 it is in it already, -5 classic rules, -6 a script skipped it.
+int OW_ShiftForm(object oCreature, string sLabel);
+
+// The label of the form oCreature is in ("" none; the creature local string OW_FORM).
+string OW_GetForm(object oCreature);
+
+// ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
 // resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
@@ -4508,6 +4521,16 @@ int OW_TemplateCall(string sFunction, object oCreature, string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", sFunction);
     return NWNXPopInt();
+}
+
+int OW_ShiftForm(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("ShiftForm", oCreature, sLabel);
+}
+
+string OW_GetForm(object oCreature)
+{
+    return GetLocalString(oCreature, "OW_FORM");
 }
 
 int OW_ApplyTemplate(object oCreature, string sLabel)

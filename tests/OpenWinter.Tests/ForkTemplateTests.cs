@@ -272,4 +272,48 @@ public class ForkTemplateTests
         Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 2));
         Assert.Equal((1, 10), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 10, 2));
     }
+
+    [DataFact]
+    public void ATemplateMayAddRacialHitDiceToACreatureThatIsNotAPlayers()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind RacialClass RacialHD\n0 Wolfish 0 1 12 2\n");
+        using var fx = f;
+        var npc = w.Creatures.FromBlueprint("nw_hen_gal_01")!;
+        w.AddToArea(npc, pc.Area!, pc.Position + new System.Numerics.Vector3(2, 0, 0), 0);
+        CreatureRules.EnsureInit(w, npc);
+        int level = npc.TotalLevel, hp = npc.BaseHitPoints;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, npc, "Wolfish"));
+        Assert.Equal(level + 2, npc.TotalLevel);
+        Assert.True(npc.BaseHitPoints > hp);
+        Assert.Equal(1, ForkTemplates.Remove(w, npc, "Wolfish"));
+        Assert.Equal(level, npc.TotalLevel);
+        Assert.Equal(hp, npc.BaseHitPoints);
+    }
+
+    [DataFact]
+    public void APlayerTakesTheHitDiceAsLevelsThatItsExperienceDoesNotLose()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind RacialClass RacialHD\n0 Wolfish 0 1 12 2\n");
+        using var fx = f;
+        CreatureRules.EnsureInit(w, pc);
+        var made = pc.Template.GetList("LvlStatList");                                              // a character made in play has its history; the fixture's has none
+        if (!pc.Template.Has("LvlStatList")) pc.Template.SetList("LvlStatList", made);
+        for (int i = made.Count; i < pc.TotalLevel; i++)
+            made.Add(new OpenWinter.Aurora.Formats.GffStruct().SetRowId("LvlStatClass", pc.Classes[0].Class).SetByte("LvlStatHitDie", 0));
+        int level = pc.TotalLevel, hp = pc.BaseHitPoints, history = pc.Template.GetList("LvlStatList").Count;
+        Assert.Equal(history, level);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Wolfish"));
+        Assert.Equal(level + 2, pc.TotalLevel);
+        Assert.Equal(2, CreatureRules.TemplateLevels(pc));
+        Assert.Equal(level + 2, pc.Template.GetList("LvlStatList").Count);
+        Assert.True(pc.BaseHitPoints > hp);
+        // experience that is only what the player's own levels need keeps the template's
+        CreatureRules.SetXP(w, pc, CreatureRules.XPForLevel(w, level));
+        Assert.Equal(level + 2, pc.TotalLevel);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Wolfish"));
+        Assert.Equal(level, pc.TotalLevel);
+        Assert.Equal(0, CreatureRules.TemplateLevels(pc));
+        Assert.Equal(level, pc.Template.GetList("LvlStatList").Count);
+        Assert.Equal(hp, pc.BaseHitPoints);
+    }
 }
