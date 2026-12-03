@@ -81,6 +81,7 @@ public static class LegalCharacterCheck
                 : e.Has(CreatureRules.CastAdvanceDivineField) ? -1 : LevelChoice.CastAdvanceOldWay;
             ch.CastAdvanceDivine = e.Has(CreatureRules.CastAdvanceDivineField) ? (int)e.GetInt(CreatureRules.CastAdvanceDivineField) : -1;
             if (e.Has("OwSpSwapForget")) { ch.SpellSwapForget = (int)e.GetInt("OwSpSwapForget"); ch.SpellSwapLearn = (int)e.GetInt("OwSpSwapLearn", -1); }
+            if (e.Has("OwMantleSwapPrimary")) { ch.MantleSwapPrimary = (int)e.GetInt("OwMantleSwapPrimary"); ch.MantleSwapSecondary = (int)e.GetInt("OwMantleSwapSecondary", -1); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             // Alignment may have shifted in play since the level was taken.
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment")) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });

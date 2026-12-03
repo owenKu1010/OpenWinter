@@ -1179,9 +1179,13 @@ PnP 子规则「法术射程」开着时（PHB 第 148 页）：近距＝25 尺�
 - 升级请求多 `extraSpells`（每个 fork_spellpick 选项一组法术号，依计划顺序）、`extraSlotClass`（拿额外法术位的职业）、`extraSlots`（每个位的环）。升级计划回 `extraSpells`（learnInto、count、maxLevel、choices＝各环可选）、`extraSlots`（target、targets、fixed、count、maxLevel、highestOnce）、`domainCount`。错误代码 `extra-spells`、`extra-slots`。
 - 限制：降级时不收回额外已知法术与额外法术位，等级记录（LvlStatList）也不记；奇术师的额外灵能点、崇高秘法师 5 级“视为已知”的圣化法术没有做；客户端升级画面还没有这几页，NPC 自动升级不选。
 
-### 灵域的主要与次要（需求 356，炽念使，第一期）
+### 灵域的主要与次要（需求 356，炽念使、圣念者）
 
-PnP、新版灵能下：fork_psionics.2da 的选填栏 MantlePrimary＝N 的职业（炽念使填 2）：生物持有的灵域专长（异能清单 Discipline 栏填的那些）里，按取得顺序最先的 N 个是主要灵域，其余是次要灵域；也可用生物字符串变量 OW_MANTLE_PRIMARY_职业号（逗号分隔的专长号）明确指定（没有就按顺序）。选新异能时：来自主要灵域或没有灵域的异能随时可选；只来自次要灵域的异能，要「每个次要灵域已知的异能数都少于每个主要灵域已知的异能数」才可选；清单被这条规则滤到什么都不剩时（她只剩这些可选）不滤。同一级选好几个时按顺序逐个重算，违规回规则错误。没填 MantlePrimary 的职业不受影响。C#：`ForkMantles`（`PrimaryCount`、`Primary`、`May`、`Filter`）。还没做：8、15 级对调、圣念者的神祇灵域（第二、三期，见设计 356）。
+PnP、新版灵能下：fork_psionics.2da 的选填栏 MantlePrimary＝N 的职业（炽念使填 2）：生物持有的灵域专长（异能清单 Discipline 栏填的那些）里，按取得顺序最先的 N 个是主要灵域，其余是次要灵域；也可用生物字符串变量 OW_MANTLE_PRIMARY_职业号（逗号分隔的专长号）明确指定（没有就按顺序）。选新异能时（照 CPsi 炽念使「灵域」原文）：来自次要灵域的异能，选了之后该次要灵域的异能数不能多于任一个主要灵域的异能数（也就是要少于最少的那个主要灵域的现有数）；来自主要灵域或没有灵域的异能随时可选；清单被这条规则滤到什么都不剩时（她只剩这些可选）不滤。同一级选好几个时按顺序逐个重算，违规回规则错误。没填 MantlePrimary 的职业不受影响。
+
+对调（8、15 级）：fork_psionics.2da 选填栏 MantleSwap 填可对调的职业等级（炽念使 8,15）。那一级升级画面（chargen 数据 mantleSwap {class, primary[], secondary[]}，专长号）可选一个主要灵域与一个次要灵域对调：升级选择带 mantleSwapPrimary、mantleSwapSecondary（专长号，-1＝不换）；对调在这一级自己的异能选完之后生效，只改生物字符串变量 OW_MANTLE_PRIMARY_职业号，升级记录里记 OwMantleSwapPrimary、OwMantleSwapSecondary、OwMantleSwapClass（合法性检查照记录重放）。对调后新主要灵域的异能数若少于某个次要灵域，之后升级只能从这种落后的主要灵域选异能（原文：直到所知异能超过其他灵域），选不出时同样不滤。
+
+神祇灵域（圣念者）：fork_psionics.2da 选填栏 MantleDeity＝1 且 fork_deitymantle.2da 有行：该职业的灵域专长只能选角色神祇（生物的 Deity 字段，忽略大小写）在表里列的那些；没有神祇或表里没有的神祇就一个灵域也选不了（原文：1 级必须信仰一个神）。第二个灵域 6 级、第三个 12 级由 A3 在 fork_pick 排程。失去神祇的「前圣念者」处理没做。C#：`ForkMantles`（`PrimaryCount`、`Primary`、`Secondary`、`May`、`Filter`、`SwapLevels`、`CanSwap`、`Swap`、`ByDeity`、`OfDeity`、`DeityAllows`）。
 
 ### 面板桥（需求 346）
 
@@ -2194,7 +2198,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_age` | Race Adult Dice1 Dice2 Dice3 Middle Old Venerable MaxDice | 种族的成年年龄、三组职业的起始年龄骰、中年／老年／古稀门槛、最大寿命骰（PnP 子规则「年龄」）；没有列的种族不受年龄影响 |
 | `fork_age_class` | Class Group | 职业算哪一组起始年龄骰（1–3）；没有列的算 2 |
 | `fork_ageless` | Class Level Mode | 职业到该等级起不老：位 1 不再受年龄身体减值（已有的保留）、2 不老死、4 魔法催老无效（永恒之躯＝5） |
-| `fork_psionics` | Class Book Powers Ability（选填 Disciplines Late MantlePrimary） | 灵能职业；MantlePrimary＝最先持有的几个灵域是主要灵域（炽念使 2，见「灵域的主要与次要」） |
+| `fork_psionics` | Class Book Powers Ability（选填 Disciplines Late MantlePrimary MantleSwap MantleDeity） | 灵能职业；MantlePrimary＝最先持有的几个灵域是主要灵域（炽念使 2），MantleSwap＝可对调主次灵域的职业等级（炽念使 8,15），MantleDeity＝1 灵域只能选神祇的（圣念者），见「灵域的主要与次要」 |
+| `fork_deitymantle` | Deity Feat | 神祇的灵域：神祇名（同角色的 Deity 字段）与灵域专长号，每个灵域一行（圣念者，见「灵域的主要与次要」） |
 | `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax AugmentAction AugmentActionAt Augment2ActionAt | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）；AugmentAction＝强化花到门槛时改用的动作（Standard 或 Action 认的名字），门槛是 AugmentActionAt（第一种强化的点数）或 Augment2ActionAt（第二种强化的点数），按显现者当前选的强化判断。Augment 之后各栏可不填 |
 | `fork_psigrant` | Class Level Spell PowerLevel | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读） |
 | `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
