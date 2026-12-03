@@ -48,6 +48,8 @@ public static class Palette
     public static readonly Color Neutral = new("e0c060");
     public static readonly Color Magic = new("8fb4ff");
     public static readonly Color Plot = new("e7a6ff");
+    /// <summary>Living flesh: the graft panel's one accent (where a graft sits on the body).</summary>
+    public static readonly Color Flesh = new("c8606f");
 
     // Chat channels.
     public static readonly Color ChatTalk = new("ece7dc");
