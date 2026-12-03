@@ -145,14 +145,18 @@ public class ForkRaceRulesTests
         finally { ForkNondetection.Dice = null; }
     }
 
-    /// <summary>接口 309: an item with the local is as hard to divine, under both rule sets.</summary>
+    /// <summary>接口 309, 325: an item, door or placeable with the local is as hard to divine, under both rule sets.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AnItemMayHaveNondetectionToo(bool classic)
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public void AnItemMayHaveNondetectionToo(bool classic, int kind)
     {
         var w = Make(classic);
-        var item = new Item();
+        GameObject item = kind switch { 1 => new Door(), 2 => new Placeable(), _ => new Item() };
         w.Register(item);
         var caster = new Creature { Race = Plain };
         Assert.Equal(0, ForkNondetection.Difficulty(item));

@@ -30,6 +30,8 @@ public static partial class OpenWinterPlugin
         ["FlyHover"] = (w, c) => ForkFlight.HasWings(w, c) && ForkFlight.CanHover(w, c) ? 1 : 0,
         ["LightFeet"] = (_, c) => ForkLight.Feet(c),
         ["LevelAdjustment"] = ForkLevelAdjustment.Of,
+        ["TemplateLA"] = ForkTemplates.TemplateLA,
+        ["TotalLA"] = ForkTemplates.TotalLA,
         ["FlyMode"] = (w, c) => ForkFlight.HasMode(w, c) ? ForkFlight.ModeOn(c) ? 2 : 1 : 0,
         ["TempSpellLikeUses"] = (w, c) => ForkTempSpellLike.Count(w, c),
         ["TempSpellLikeSeconds"] = (w, c) => (int)MathF.Ceiling(ForkTempSpellLike.Remaining(w, c)),

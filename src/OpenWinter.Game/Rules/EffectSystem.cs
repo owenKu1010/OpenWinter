@@ -277,6 +277,12 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
     bool AbilityDamageTaken(Effect e, Creature c)
     {
+        // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
+        if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
+        {
+            e.Ints[1] -= less;
+            if (e.Ints[1] <= 0) return false;
+        }
         if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
         ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
             .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);
@@ -1085,6 +1091,12 @@ public sealed partial class EffectSystem : IWorldSystem
             present.Add(o.Id);
             // Total cover: what is under the ground is out of it (but its own), and is tested again when it comes up.
             if (o is Creature under && under.Id != aoe.AttachedTo && CreatureRules.IsBurrowing(under))
+            {
+                aoe.LastSeen[o.Id] = new Vector3(float.NaN);
+                continue;
+            }
+            // 接口 321: standing in a field that holds things still, it is out of the area the same way.
+            if (NullField.HoldsArea(_world, aoe, o))
             {
                 aoe.LastSeen[o.Id] = new Vector3(float.NaN);
                 continue;

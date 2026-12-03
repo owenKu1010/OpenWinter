@@ -27,7 +27,7 @@ public sealed partial class CreatureCombatRules
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkBonuses.ToDamage(_w, c, a) + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
             + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
@@ -187,9 +187,9 @@ public sealed partial class CreatureCombatRules
                 int[] diceDefault = small ? new[] { 1, 1, 1, 1, 2 } : new[] { 1, 1, 1, 1, 1 };
                 int die = RI($"MONK_DAMAGE_TIER_{tiers[tier]}_{(small ? "S" : "")}DAMAGE_DIE", dieDefault[tier]);
                 int dice = small ? RI($"MONK_DAMAGE_TIER_{tiers[tier]}_SDAMAGE_DICE", diceDefault[tier]) : RI("MONK_DAMAGE_TIER_DICE", 1);
-                return (dice, die);
+                return BrawlerRules.Better(_w, c, (dice, die));
             }
-            return (RI("UNARMED_DAMAGE_DICE", 1), small ? RI("UNARMED_SDAMAGE_DIE", 2) : RI("UNARMED_DAMAGE_DIE", 3));
+            return BrawlerRules.Better(_w, c, (RI("UNARMED_DAMAGE_DICE", 1), small ? RI("UNARMED_SDAMAGE_DIE", 2) : RI("UNARMED_DAMAGE_DIE", 3)));
         }
         if (s.Creature)
         {
@@ -330,13 +330,17 @@ public sealed partial class CreatureCombatRules
     int FavoredEnemyDamage(AttackContext a) =>
         FavoredEnemyBonus(a.Attacker, a.Target) is > 0 and var bonus ? UltimateRangerRules.FoeDamage(a, bonus, PowerAttackPenalty(a)) : 0;
 
-    /// <summary>Smite: paladin (evil) or blackguard (good) levels, multiplied by Epic Great Smiting.</summary>
+    /// <summary>classes.2da row of the Champion of Bane (PRC 3.5 port), whose levels add to a blackguard's against the good.</summary>
+    const int ClassChampionBane = 523;
+
+    /// <summary>Smite: paladin (evil) or blackguard and champion of Bane (good) levels, multiplied by Epic Great Smiting.</summary>
     int SmiteDamage(AttackContext a)
     {
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
         int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
-            : Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
+            : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.ClassLevel(c, NwRules.ClassPaladin)
+                : CreatureRules.ClassLevel(c, NwRules.ClassBlackguard) + CreatureRules.ClassLevel(c, ClassChampionBane));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;
@@ -477,6 +481,7 @@ public sealed partial class CreatureCombatRules
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3
                 : Has(c, CombatK.FeatKiStrike2) ? 2 : Has(c, CombatK.FeatKiStrike) ? 1 : 0;
             e = Math.Max(e, ki);
+            if (s.Unarmed) e = Math.Max(e, BrawlerRules.FistPower(_w, c));
             // By the book a 16th-level monk's fists are adamantine: a golem's damage reduction (its hide is +5 to +7) doesn't stop them.
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }

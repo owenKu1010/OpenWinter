@@ -33,6 +33,7 @@ public partial class Main : Node3D
     Minimap? _minimap;
     public ExaminePanel Examine = null!;
     public ClassPanelWindow ClassPanel = null!;
+    public UI.GraftWindow Graft = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -395,7 +396,14 @@ public partial class Main : Node3D
         ActionBar.ClassPanel = ClassPanel;
         // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
         hud.Status.User = ClassPanel.User;
-        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(rows, hud.Status.Press);
+        // The graft panel (request 234): a script opens it ("graft-panel"); the class panel's Grafts group gets a button for it.
+        Graft = UI.GraftWindow.Create(_session);
+        hud.AddChild(Graft);
+        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(UI.GraftWindow.WithOpenRow(rows), r =>
+        {
+            if (r.Act == UI.GraftWindow.OpenAct) Graft.Open(0);
+            else hud.Status.Press(r);
+        });
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.AddChild(new CraftWindow { Session = _session });
@@ -440,7 +448,12 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
-        playerFx.OpenBuffs = buffs.Toggle;        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
+        playerFx.OpenBuffs = buffs.Toggle;
+        // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
+        // incarnum and rune scar pages have no panel here.
+        Nui.Replaced["prc_psi_cfg"] = Spellbook.ShowPsionics;
+        Nui.Replaced["nui_prc_power_attack_window"] = () => PowerAttackWindow.OpenPrc(_session);
+        Nui.Replaced["DurationNUI"] = () => { if (!buffs.Visible) buffs.Toggle(); };        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
@@ -525,6 +538,7 @@ public partial class Main : Node3D
         AddChild(worldFx);
         _session.NotifyReceived += worldFx.Handle;
         if (_args.TryGetValue("capture-chargen", out var chargenDir)) _ = CaptureChargen(chargenDir, select, chargen, levelUp);
+        if (_args.TryGetValue("capture-graft", out var graftDir)) _ = CaptureGraft(graftDir, select);
         if (_args.TryGetValue("capture-verify", out var verifyDir)) CaptureVerify(verifyDir, select, chargen, levelUp); // client/MainVerifyCapture.cs
         if (_args.TryGetValue("capture-classic-chargen", out var classicChargenDir)) _ = UI.Classic.Creation.CreationCapture.Run(classicChargenDir, select, _session, Shot, Wait, () => GetTree().Quit());
         // Chat entry and the Dungeon Master client (dormant unless the server says we are a DM: --dm [--dm-password pw]).
@@ -1191,6 +1205,35 @@ public partial class Main : Node3D
         }
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = b, GlobalPosition = b });
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>--capture-graft dir: the graft panel with made-up offers (no table rows ship yet), all and only-ready.</summary>
+    async Task CaptureGraft(string dir, CharacterSelectPanel select)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        await Wait(2.5);
+        select.Visible = false;
+        Graft.Open(0);
+        Graft.Receive(UI.GraftWindow.Sample());
+        await Wait(0.8);
+        Graft.PointAt("EYES");
+        await Wait(0.2);
+        await Shot(dir, "graft_all");
+        Graft.PointAt("SKIN");
+        await Wait(0.2);
+        await Shot(dir, "graft_taken");
+        Graft.PointAt("");
+        Graft.ShowOnlyReady(true);
+        await Wait(0.4);
+        await Shot(dir, "graft_ready");
+        Graft.ShowOnlyReady(false);
+        Graft.Receive(UI.GraftWindow.Sample() with { Job = 5 });
+        await Wait(0.4);
+        await Shot(dir, "graft_job");
+        Graft.Receive(UI.GraftWindow.Sample(empty: true));
+        await Wait(0.4);
+        await Shot(dir, "graft_empty");
+        GetTree().Quit();
     }
 
     async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);

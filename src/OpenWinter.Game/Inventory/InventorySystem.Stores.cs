@@ -144,6 +144,7 @@ public sealed partial class InventorySystem
         Load(s);
         long value = Rules.GoldValue(item);
         long price = value * Math.Max(0, s.MarkUp + Bonus(s, pc).Up - AppraiseFor(pc, item)) / 100;
+        price = price * (100 - OpenWinter.Game.Rules.ForkLanguageExtras.Kinship(_world, pc, s)) / 100;   // request 349 X3
         return (int)Math.Clamp(price, value > 0 ? 1 : 0, int.MaxValue);
     }
 
@@ -164,6 +165,7 @@ public sealed partial class InventorySystem
             : Rules.UnitValue(item, includeProperties: false) * Math.Max(1, item.StackSize);
         int markDown = (item.Stolen ? s.BlackMarketMarkDown : s.MarkDown) + Bonus(s, pc).Down + AppraiseFor(pc, item);
         long price = (long)(value * Math.Max(0, markDown) / 100);
+        price = price * (100 + OpenWinter.Game.Rules.ForkLanguageExtras.Kinship(_world, pc, s)) / 100;   // request 349 X3
         // A creature's own limit for this store (NWNX_Creature_SetMaxSellToStorePriceOverride, -1: none) replaces the store's.
         int maxPrice = pc?.Overrides is { } o && o.MaxSellToStorePrice.TryGetValue(s.Id, out int own) ? own : s.MaxBuyPrice;
         if (maxPrice >= 0) price = Math.Min(price, maxPrice);

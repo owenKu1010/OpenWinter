@@ -10,18 +10,24 @@ public sealed partial class EffectSystem
     /// removed and dispelled, a save keeps it) but no rule knows its type, so it does nothing.
     /// </summary>
     public const int Suppressed = 30000;
+    /// <summary>Local int on a creature whose shape a field holds still: the form's bonus hit points left (接口 321).</summary>
+    public const string HeldShapeHitPoints = "OW_NULLFIELD_SHAPE_HP";
     /// <summary>An effect with this tag is never held still (the field's own effects).</summary>
     public const string NoSuppressTag = "OW_NO_SUPPRESS";
 
     /// <summary>
     /// Whether a null field can hold the effect still: a listed magical or supernatural effect a spell or ability made.
     /// What is left behind by something over and done (negative levels, petrification, disease, poison) stays, as do
-    /// polymorphs and the effects that keep a summoned creature (the creature itself winks out instead).
+    /// the effects that keep a summoned creature (the creature itself winks out instead), and polymorphs unless
+    /// <paramref name="shapes"/> (接口 321: a field holds a shape still, the creature has its own form back
+    /// until the shape works again).
     /// </summary>
-    public bool CanSuppress(Effect e)
+    public bool CanSuppress(Effect e, bool shapes = false)
     {
         var k = K;
         if (e.SuppressedType != 0 || e.Hidden || e.Innate || e.Tag == NoSuppressTag) return false;
+        if (shapes && e.Type == k["EFFECT_TYPE_POLYMORPH"])
+            return e.SpellId >= 0 && e.Ints[5] == 0 && ((e.SubType & ~7) == k.Magical || (e.SubType & ~7) == k["SUBTYPE_SUPERNATURAL"]);
         // An always-on aura (fork_aura) has no spell of its own.
         if (e.SpellId < 0 && !e.Tag.StartsWith(ForkAuras.TagPrefix, StringComparison.Ordinal)) return false;
         if ((e.SubType & ~7) != k.Magical && (e.SubType & ~7) != k["SUBTYPE_SUPERNATURAL"]) return false;
@@ -45,6 +51,14 @@ public sealed partial class EffectSystem
             e.Type = Suppressed;
             e.NextTick = 0;
             Unlock(k, was, target);
+            // 接口 321: the creature has its own form back; what was left of the form's bonus hit points waits with it.
+            if (was.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature { PolymorphForm: { } form } shaped && form.EffectId == e.UniqueId)
+            {
+                target.Locals.Ints[HeldShapeHitPoints] = PolymorphBonusLeft(shaped);
+                target.Locals.Touch(HeldShapeHitPoints);
+                ShowChangeBack(shaped, form);
+                Unpolymorph(shaped);
+            }
             if (was.Type == k.AreaOfEffect && _world.Get(e.AreaObject) is AreaOfEffect aoe)
             {
                 e.AreaObject = GameObject.InvalidId;
@@ -70,6 +84,16 @@ public sealed partial class EffectSystem
                 if (e.DurationType == k.Temporary) e.Duration = (float)Math.Max(0, e.ExpiresAt - _world.RuleTime);
                 WhileApplying(e, () => OnApplied(e, target));
                 e.Duration = whole;
+                // A shape taken up again: its bonus hit points as they were, not new ones.
+                if (target.Locals.Ints.Remove(HeldShapeHitPoints, out int left))
+                {
+                    target.Locals.Touch(HeldShapeHitPoints);
+                    if (target is Creature { PolymorphForm: { Bonus: { } bonus } form } again && form.EffectId == e.UniqueId && again.Effects.Contains(bonus))
+                    {
+                        if (left > 0) bonus.Ints[0] = Math.Min(bonus.Ints[0], left);
+                        else RemoveOnly(again, bonus);
+                    }
+                }
             }
             if (!e.Hidden) Notify("effect-applied", target, Describe(k, e));
         }

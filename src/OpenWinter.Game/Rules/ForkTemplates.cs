@@ -1,0 +1,423 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Templates (Monster Manual 3.5 ch.5: celestial, fiendish, half-celestial, half-fiend, lycanthrope, vampire, lich...;
+/// Races of the Dragon: half-dragon), the engine's own (request 332, tabletop rules; the classic rules keep PRC8's
+/// templates.2da). fork_template.2da, a row a template:
+/// <list type="bullet">
+/// <item>Label (its name in scripts and on the creature), Name and Desc (a strref, or the text itself), LA, Kind (1 inherited:
+/// may be chosen at character creation; 2 acquired; 3 given by an event).</item>
+/// <item>Who may take it: Races (racialtypes.2da rows, ";"), Types (creature types, <see cref="CreatureRules.TypeNames"/>
+/// names, ";"), Excludes (labels it can't stand beside, ";"); empty: any. A template can't be taken twice.</item>
+/// <item>What it gives, as supernatural effects tagged <see cref="EffectTagPrefix"/> + label that the engine puts back
+/// while the template is on (after death, a rest that cleared them): Str Dex Con Int Wis Cha (adjustments, negative
+/// too), NatAC (natural armour), DR and DRBypass (amount, and what overcomes it as ForkReduction reads it: "magic",
+/// "silver+good", "-"), Resist (damage type and amount, "fire:10;cold:10"), Immune (immunity types, "disease;poison",
+/// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
+/// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
+/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Vfx (";"): visual effects it wears, rows or names made for
+/// each head ("EYES_RED_FLAME", <see cref="Visual"/>).</item>
+/// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
+/// didn't have are taken away with it). Natural weapons come through fork_natural's Feat rows.</item>
+/// <item>Type (a racialtypes.2da row the creature now counts as, <see cref="ForkCreatureType.Local"/>; put back when
+/// the template goes).</item>
+/// </list>
+/// The creature's templates are its local string <see cref="ListLocal"/> (labels, ";"), saved with it. Their level
+/// adjustment is added to PRC8's persistent "template_LA" (the one its experience and ECL count, inc_ecl GetTotalLA),
+/// what was added remembered in <see cref="PrcLaLocal"/>, so PRC's own templates still count beside them.
+/// </summary>
+public sealed class ForkTemplates(World world) : IWorldSystem
+{
+    public const string Table = "fork_template";
+    public const string ListLocal = "OW_TEMPLATES", EffectTagPrefix = "OW_TEMPLATE_", PrcLaLocal = "OW_TEMPLATE_LA_SENT";
+    /// <summary>Creature local string per template: the feats it gave that the creature didn't have (";").</summary>
+    public const string FeatsLocalPrefix = "OW_TEMPLATE_FEATS_";
+    /// <summary>Creature local int: <see cref="ForkCreatureType.Local"/> as it was before a template changed the type, plus one.</summary>
+    public const string TypeBeforeLocal = "OW_TEMPLATE_TYPE_WAS";
+    public const string PrcLaName = "template_LA";
+    public const int KindInherited = 1, KindAcquired = 2, KindEvent = 3;
+    /// <summary>What <see cref="Apply"/> answers.</summary>
+    public const int Done = 1, NotApplicable = 0, NoSuchTemplate = -1, AlreadyHas = -2, Excluded = -3, WrongRace = -4, Classic = -5;
+    /// <summary>
+    /// The event sent when a creature takes a template or loses one (request 338): OW_ON_TEMPLATE_BEFORE (skip it and the
+    /// change isn't made) and OW_ON_TEMPLATE_AFTER, OBJECT_SELF the creature, TEMPLATE the label, ADDED 1 or 0. A script
+    /// keeping the creature's looks (race_skin) puts them back from it.
+    /// </summary>
+    public const string ChangeEvent = "OW_ON_TEMPLATE";
+    /// <summary>What ApplyTemplate answers when a script skipped OW_ON_TEMPLATE_BEFORE.</summary>
+    public const int Skipped = -6;
+
+    /// <summary>Creature local int: PRC8's templates were looked at and moved (<see cref="MovePrc"/>).</summary>
+    public const string MovedLocal = "OW_TEMPLATE_PRC_MOVED";
+
+    /// <summary>
+    /// Whether the engine's templates are played: the tabletop rules with the new templates chosen
+    /// (<see cref="ForkSystems.Templates"/>, request 285); else PRC8's templates.2da, as the classic rules always.
+    /// </summary>
+    public static bool On(World w) => ForkSystems.On(w, ForkSystems.Templates);
+
+    /// <summary>
+    /// The templates the creature may take, of that Kind (0 any): for character creation, inherited ones (Kind 1).
+    /// Labels in the table's order.
+    /// </summary>
+    public static List<string> Available(World w, Creature c, int kind = 0)
+    {
+        var list = new List<string>();
+        if (!On(w)) return list;
+        var t = w.Resources.TwoDA(Table);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = Label(w, r);
+            if (label.Length == 0 || kind != 0 && Kind(w, r) != kind) continue;
+            if (CanTake(w, c, label) == Done) list.Add(label);
+        }
+        return list;
+    }
+
+    /// <summary>The template's name for a player: Name as a strref, or the text itself, or its label.</summary>
+    public static string Name(World w, int row) => Text(w, Cell(w, row, "Name"), Label(w, row));
+    public static string Description(World w, int row) => Text(w, Cell(w, row, "Desc"), "");
+    static string Text(World w, string cell, string otherwise) =>
+        cell.Length == 0 ? otherwise : int.TryParse(cell, out int strref) ? w.Resources.TlkString(unchecked((uint)strref)) : cell.Replace('_', ' ');
+
+    /// <summary>
+    /// A player's character from a game played with PRC8's templates (request 332 point 6): each of PRC's templates.2da rows
+    /// it has (persistent int template_N) that a fork_template row names in PrcRow becomes that template. PRC's mark goes,
+    /// with its level adjustment (templates.2da LA) out of template_LA, so PRC's scripts stop keeping it up; the engine's
+    /// takes its place, prerequisites unasked (it had it). Once a character (<see cref="MovedLocal"/>).
+    /// </summary>
+    public static void MovePrc(World w, Creature c)
+    {
+        if (!On(w)) return;
+        var t = w.Resources.TwoDA(Table);
+        var prc = w.Resources.TwoDA("templates");
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (!int.TryParse(Cell(w, r, "PrcRow"), out int n) || n < 0) continue;
+            string mark = "template_" + n;
+            if (ReadPrc(w, c, mark) == 0) continue;
+            WritePrc(w, c, mark, 0);
+            WritePrc(w, c, PrcLaName, ReadPrc(w, c, PrcLaName) - prc.GetInt(n, "LA", 0));
+            if (!Has(c, Label(w, r)))
+            {
+                var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, r)).Add("ADDED", 1);
+                ev?.Before();                                       // PRC's template was already there: not to be refused
+                Lay(w, c, r);
+                ev?.After();
+            }
+        }
+        SetInt(c, MovedLocal, 1);
+    }
+    const float Interval = 3f;
+    float _wait;
+
+    public void Step(float dt)
+    {
+        if ((_wait += dt) < Interval) return;
+        _wait = 0;
+        if (!On(world)) return;
+        foreach (var c in world.AllObjects.OfType<Creature>().Where(x => !x.IsDead && x.Area != null).ToList())
+        {
+            if (c.IsPC && !c.Locals.Ints.ContainsKey(MovedLocal)) MovePrc(world, c);
+            if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
+        }
+    }
+
+    // ------------------------------------------------------------------ the table
+
+    /// <summary>The row of the template with that label, or -1.</summary>
+    public static int Row(World w, string label)
+    {
+        var t = w.Resources.TwoDA(Table);
+        label = label.Trim();
+        for (int r = 0; r < t.RowCount; r++)
+            if (string.Equals(t.Get(r, "Label").Trim(), label, StringComparison.OrdinalIgnoreCase)) return r;
+        return -1;
+    }
+
+    static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column) is var s && s != "****" ? s.Trim() : "";
+    static int Int(World w, int row, string column) => int.TryParse(Cell(w, row, column), out int v) ? v : 0;
+    static IEnumerable<string> List(string cell) => cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>The template's level adjustment.</summary>
+    public static int LA(World w, int row) => row < 0 ? 0 : Int(w, row, "LA");
+    public static int Kind(World w, int row) => row < 0 ? 0 : Int(w, row, "Kind");
+    public static string Label(World w, int row) => Cell(w, row, "Label");
+
+    // ------------------------------------------------------------------ on a creature
+
+    /// <summary>The labels of the creature's templates.</summary>
+    public static List<string> Of(Creature c) =>
+        List(c.Locals.Strings.GetValueOrDefault(ListLocal) ?? "").ToList();
+
+    public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The level adjustment of the creature's templates.</summary>
+    public static int TemplateLA(World w, Creature c) => Of(c).Sum(l => LA(w, Row(w, l)));
+
+    /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
+    public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
+
+    /// <summary>Whether the creature may take the template; <see cref="Done"/> or why not.</summary>
+    public static int CanTake(World w, Creature c, string label)
+    {
+        if (!On(w)) return Classic;
+        int row = Row(w, label);
+        if (row < 0) return NoSuchTemplate;
+        if (Has(c, label)) return AlreadyHas;
+        var mine = Of(c);
+        if (List(Cell(w, row, "Excludes")).Any(x => mine.Contains(x, StringComparer.OrdinalIgnoreCase))) return Excluded;
+        if (mine.Any(m => Row(w, m) is >= 0 and var other && List(Cell(w, other, "Excludes")).Contains(Label(w, row), StringComparer.OrdinalIgnoreCase)))
+            return Excluded;
+        var races = List(Cell(w, row, "Races")).Select(s => int.TryParse(s, out int r) ? r : -1).ToList();
+        if (races.Count > 0 && !races.Contains(c.Race) && !races.Contains(ForkRaceOverlay.Of(c))) return WrongRace;
+        var types = List(Cell(w, row, "Types")).ToList();
+        if (types.Count > 0 && !types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)) return WrongRace;
+        return Done;
+    }
+
+    /// <summary>Lays the template on the creature (tabletop rules); <see cref="Done"/> or why not.</summary>
+    public static int Apply(World w, Creature c, string label)
+    {
+        int can = CanTake(w, c, label);
+        if (can != Done) return can;
+        int row = Row(w, label);
+        var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, row)).Add("ADDED", 1);
+        if (ev != null && ev.Before()) return Skipped;
+        Lay(w, c, row);
+        ev?.After();
+        return Done;
+    }
+
+    static void Lay(World w, Creature c, int row)
+    {
+        string own = Label(w, row);
+        var list = Of(c);
+        list.Add(own);
+        SetList(c, list);
+        // Feats: those it gives that the creature hadn't, so that taking it away leaves the creature's own.
+        var given = new List<int>();
+        foreach (var s in List(Cell(w, row, "Feats")))
+            if (int.TryParse(s, out int feat) && feat >= 0 && !c.Feats.Contains(feat)) { c.Feats.Add(feat); given.Add(feat); }
+        if (given.Count > 0) SetString(c, FeatsLocalPrefix + own.ToUpperInvariant(), string.Join(';', given));
+        if (Int(w, row, "Type") is > 0 and var type)
+        {
+            if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
+            SetInt(c, ForkCreatureType.Local, type);
+        }
+        Refresh(w, c);
+    }
+
+    /// <summary>Takes the template off: its effects, the feats it gave, the type it made. 1 done, 0 it hadn't it.</summary>
+    public static int Remove(World w, Creature c, string label)
+    {
+        var list = Of(c);
+        string? own = list.FirstOrDefault(l => string.Equals(l, label.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (own == null) return 0;
+        var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", own).Add("ADDED", 0);
+        if (ev != null && ev.Before()) return 0;
+        list.Remove(own);
+        SetList(c, list);
+        int row = Row(w, own);
+        RemoveEffects(w, c, own);
+        string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
+        foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
+            if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
+        Forget(c, featsKey);
+        // The type: the one before the first template that changed it, once no template left changes it.
+        int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
+        if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
+        else if (c.Locals.Ints.TryGetValue(TypeBeforeLocal, out int was))
+        {
+            if (was - 1 > 0) SetInt(c, ForkCreatureType.Local, was - 1);
+            else ForgetInt(c, ForkCreatureType.Local);
+            ForgetInt(c, TypeBeforeLocal);
+        }
+        SyncPrc(w, c);
+        ev?.After();
+        return 1;
+    }
+
+    /// <summary>Puts back what the creature's templates give and tells PRC their level adjustment.</summary>
+    public static void Refresh(World w, Creature c)
+    {
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row) Effects(w, c, label, row);
+        SyncPrc(w, c);
+    }
+
+    // ------------------------------------------------------------------ effects
+
+    static void Effects(World w, Creature c, string label, int row)
+    {
+        var k = EffectConstants.Of(w);
+        var sys = w.System<EffectSystem>();
+        string tag = EffectTagPrefix + label.ToUpperInvariant();
+        var want = new List<Effect>();
+        Effect New(string type, params int[] ints)
+        {
+            var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = tag };
+            for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
+            want.Add(e);
+            return e;
+        }
+        string[] abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        for (int a = 0; a < 6; a++)
+            if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
+        if (Int(w, row, "NatAC") is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);
+        int hd = Math.Max(1, c.TotalLevel);
+        if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
+        {
+            var e = New("DAMAGE_REDUCTION", dr, 1, 0);
+            if (Cell(w, row, "DRBypass") is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
+            {
+                made.Tag = tag; made.SubType = k.Supernatural;
+                want[^1] = made;
+            }
+        }
+        foreach (var pair in List(Cell(w, row, "Resist")))
+        {
+            var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 && Banded(parts[1], hd) is > 0 and var amount && Constant(k, "DAMAGE_TYPE_", parts[0]) is { } type)
+                New("DAMAGE_RESISTANCE", type, amount, 0);
+        }
+        foreach (var name in List(Cell(w, row, "Immune")))
+        {
+            if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
+            else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
+        }
+        foreach (var name in List(Cell(w, row, "Vfx")))
+            if (Visual(k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
+        int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
+        if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
+        if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
+
+        // Keep what is there and still wanted; put back what is missing; take away what is no longer wanted.
+        var have = c.Effects.Where(e => e.Tag == tag).ToList();
+        foreach (var e in want)
+        {
+            var same = have.FirstOrDefault(h => h.Type == e.Type && h.Ints.Take(3).SequenceEqual(e.Ints.Take(3)));
+            if (same != null) { have.Remove(same); continue; }
+            sys.Apply(e, k.Permanent, c, 0);
+        }
+        foreach (var stale in have) sys.RemoveOnly(c, stale);
+    }
+
+    static void RemoveEffects(World w, Creature c, string label)
+    {
+        string tag = EffectTagPrefix + label.ToUpperInvariant();
+        var sys = w.System<EffectSystem>();
+        foreach (var e in c.Effects.Where(e => e.Tag == tag).ToList()) sys.RemoveOnly(c, e);
+    }
+
+    /// <summary>
+    /// A number that may grow with Hit Dice: "5", or "value@from" pieces by commas, the last one reached counting
+    /// ("5@4,10@12": nothing below 4 Hit Dice, 5 from 4, 10 from 12). A full-width ＠ is read as @.
+    /// </summary>
+    public static int Banded(string cell, int hitDice)
+    {
+        int value = 0, reached = int.MinValue;
+        foreach (var piece in cell.Replace('＠', '@').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = piece.Split('@', StringSplitOptions.TrimEntries);
+            if (!int.TryParse(parts[0], out int v)) continue;
+            int from = parts.Length > 1 && int.TryParse(parts[1], out int f) ? f : 0;
+            if (from <= hitDice && from >= reached) { value = v; reached = from; }
+        }
+        return value;
+    }
+
+    static readonly string[] HeadNames = ["DWARF", "ELF", "GNOME", "HALFLING", "HALFELF", "HALFORC", "HUMAN"];
+
+    /// <summary>
+    /// A Vfx cell entry: a visualeffects.2da row, or the middle of a VFX_ constant's name made for each head
+    /// ("EYES_RED_FLAME": VFX_EYES_RED_FLAME_ELF_FEMALE for a female elf), tried for the creature's appearance (player
+    /// races' rows 0–6; a half-elf falls back to the human's) and gender, then without the gender, then alone.
+    /// </summary>
+    public static int Visual(EffectConstants k, Creature c, string entry)
+    {
+        if (int.TryParse(entry, out int row)) return row;
+        string stem = "VFX_" + entry.Trim().ToUpperInvariant().Replace(' ', '_');
+        string gender = c.Gender == 1 ? "FEMALE" : "MALE";
+        var heads = new List<string>();
+        if (c.AppearanceType is >= 0 and var a && a < HeadNames.Length) heads.Add(HeadNames[a]);
+        if (heads.Count == 0 || heads[0] == "HALFELF") heads.Add("HUMAN");
+        foreach (var head in heads)
+        {
+            if (Named(k, stem + "_" + head + "_" + gender) is { } v) return v;
+            if (Named(k, stem + "_" + head) is { } v2) return v2;
+        }
+        return Named(k, stem) ?? 0;
+    }
+
+    static int? Named(EffectConstants k, string key)
+    {
+        try { return k[key]; } catch (KeyNotFoundException) { return null; }
+    }
+
+    static int? Constant(EffectConstants k, string prefix, string name)
+    {
+        string key = prefix + name.Trim().ToUpperInvariant().Replace(' ', '_');
+        try { return k[key]; } catch (KeyNotFoundException) { return null; }
+    }
+
+    // ------------------------------------------------------------------ PRC's level adjustment
+
+    /// <summary>
+    /// Keeps PRC's persistent "template_LA" (a player's own: its campaign database, else the creature's local int)
+    /// at what it had from PRC's own templates plus the level adjustment of the engine's.
+    /// </summary>
+    static void SyncPrc(World w, Creature c)
+    {
+        int ours = TemplateLA(w, c), sent = c.Locals.Ints.GetValueOrDefault(PrcLaLocal);
+        if (ours == sent) return;
+        int prc = ReadPrc(w, c, PrcLaName);
+        WritePrc(w, c, PrcLaName, prc - sent + ours);
+        if (ours != 0) SetInt(c, PrcLaLocal, ours); else ForgetInt(c, PrcLaLocal);
+    }
+
+    static bool InDb(Creature c) => c.IsPC && c.Master == GameObject.InvalidId;
+
+    /// <summary>PRC's "template_LA" for the creature, read where PRC reads it (inc_persist_loca GetPersistantLocalInt).</summary>
+    public static int ReadPrc(World w, Creature c, string name = PrcLaName)
+    {
+        if (!InDb(c)) return c.Locals.Ints.GetValueOrDefault(name);
+        if (w.System<PersistenceSystem>().ObjectDb(c) is not { } db) return 0;
+        using var q = db.Prepare("SELECT value FROM sqlocalsplayer_table WHERE type = 1 AND varname = @name;", out _);
+        if (q == null) return 0;
+        q.BindText(q.ParameterIndex("@name"), name);
+        return q.Step() == 100 /* SQLITE_ROW */ && int.TryParse(q.Text(0), out int v) ? v : 0;
+    }
+
+    /// <summary>Writes PRC's persistent int where PRC reads it; 0 deletes it, as PRC's DeletePersistantLocalInt does.</summary>
+    public static void WritePrc(World w, Creature c, string name, int value)
+    {
+        if (!InDb(c)) { if (value != 0) SetInt(c, name, value); else ForgetInt(c, name); return; }
+        if (w.System<PersistenceSystem>().ObjectDb(c) is not { } db) return;
+        db.Exec("CREATE TABLE IF NOT EXISTS sqlocalsplayer_table (type INTEGER, varname TEXT, value TEXT, timestamp INTEGER, PRIMARY KEY(type, varname));");
+        using var q = db.Prepare(value != 0
+            ? "INSERT OR REPLACE INTO sqlocalsplayer_table (type, varname, value, timestamp) VALUES (1, @name, @value, strftime('%s','now'));"
+            : "DELETE FROM sqlocalsplayer_table WHERE type = 1 AND varname = @name;", out _);
+        if (q == null) return;
+        q.BindText(q.ParameterIndex("@name"), name);
+        if (value != 0) q.BindText(q.ParameterIndex("@value"), value.ToString());
+        q.Step();
+    }
+
+    // ------------------------------------------------------------------ locals
+
+    static void SetList(Creature c, List<string> list)
+    {
+        if (list.Count > 0) SetString(c, ListLocal, string.Join(';', list));
+        else Forget(c, ListLocal);
+    }
+
+    static void SetString(Creature c, string name, string value) { c.Locals.Strings[name] = value; c.Locals.Touch(name); }
+    static void Forget(Creature c, string name) { if (c.Locals.Strings.Remove(name)) c.Locals.Touch(name); }
+    static void SetInt(Creature c, string name, int value) { c.Locals.Ints[name] = value; c.Locals.Touch(name); }
+    static void ForgetInt(Creature c, string name) { if (c.Locals.Ints.Remove(name)) c.Locals.Touch(name); }
+}

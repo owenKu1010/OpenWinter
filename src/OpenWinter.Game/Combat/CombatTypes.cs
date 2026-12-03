@@ -64,6 +64,8 @@ public enum AttackKind { Normal, Opportunity, Cleave, GreatCleave, CircleKick, R
 /// <summary>Everything the rules need to know about one attack. Situation flags are filled by <see cref="ICombatRules.Prepare"/>.</summary>
 public sealed class AttackContext
 {
+    /// <summary>Fortification turned this blow: no critical hit and no sneak attack (set when it is resolved).</summary>
+    public bool Fortified;
     public required World World;
     public required Creature Attacker;
     public required GameObject Target;
@@ -103,6 +105,12 @@ public sealed class AttackContext
     /// <summary>Extra damage on every damage roll of this attack (multiplied on a critical hit), 0 for none: a charge's
     /// circumstance bonus (Lion's Charge).</summary>
     public int ExtraDamage;
+    /// <summary>
+    /// The attack is one of a full attack (request 322): a round's own swings in real time, and a pounce's. In
+    /// turn-based play only filled where it matters (<see cref="CombatSystem.UnarmedObjectFullLocal"/>), where asking
+    /// makes the turn's attacks a full attack.
+    /// </summary>
+    public bool FullAttack;
     /// <summary>Dice of extra damage (d6) a prepared Mighty Attack adds to this attack, 0 for none.</summary>
     public int Mighty;
     /// <summary>Dice of extra damage this attack alone does (what a charge adds: <see cref="ForkBodyMods.Charge"/>), with a flat amount.</summary>

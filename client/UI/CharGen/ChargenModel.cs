@@ -245,6 +245,14 @@ public sealed class LevelPlanView
     /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
     public int LanguageSlots;
     public List<(int Id, string Name)> OwnLanguages = new(), LanguageChoices = new();
+    /// <summary>The choices the screen folds away (rarer tongues).</summary>
+    public HashSet<int> MinorLanguages = new();
+    /// <summary>The choices shown outright and those under the fold; with no main one among them, all are shown.</summary>
+    public (List<(int Id, string Name)> Main, List<(int Id, string Name)> Other) LanguageGroups()
+    {
+        var main = LanguageChoices.Where(l => !MinorLanguages.Contains(l.Id)).ToList();
+        return main.Count == 0 ? (LanguageChoices, new()) : (main, LanguageChoices.Where(l => MinorLanguages.Contains(l.Id)).ToList());
+    }
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
 
@@ -304,6 +312,8 @@ public sealed class LevelPlanView
         public int Class, AnyLevel, MaxLevel;
         /// <summary>任选的是「高阶学习」（战法师、魅惑师、恐惧死灵师），不是法术书。</summary>
         public bool AdvancedLearning;
+        /// <summary>PRC8 的祈唤（invocation，按等阶分）、真名（utterance，键是词典 1–3）、暗影奥秘（mystery）；法术与异能为空。</summary>
+        public string Kind = "";
         public Dictionary<int, int> PerLevel = new();
         public Dictionary<int, List<int>> Choices = new(), Granted = new();
         public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0) || Granted.Count > 0;
@@ -357,6 +367,7 @@ public sealed class LevelPlanView
                 {
                     string text = l.GetProperty("name").GetString() ?? "";
                     if (l.TryGetProperty("common", out var common) && common.ValueKind == JsonValueKind.True) text = UiLanguage.F("{0} (everyone uses it)", text);
+                    if (l.TryGetProperty("minor", out var minor) && minor.ValueKind == JsonValueKind.True) v.MinorLanguages.Add(l.GetProperty("id").GetInt32());
                     list.Add((l.GetProperty("id").GetInt32(), text));
                 }
         }
@@ -417,6 +428,7 @@ public sealed class LevelPlanView
         {
             var pick = new SpellPickView { Class = s.GetProperty("class").GetInt32(), AnyLevel = s.GetProperty("anyLevel").GetInt32(), MaxLevel = s.GetProperty("maxLevel").GetInt32() };
             pick.AdvancedLearning = s.TryGetProperty("advanced", out var adv) && adv.ValueKind == JsonValueKind.True;
+            pick.Kind = s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() ?? "" : "";
             foreach (var kv in s.GetProperty("perLevel").EnumerateObject()) pick.PerLevel[int.Parse(kv.Name)] = kv.Value.GetInt32();
             foreach (var kv in s.GetProperty("choices").EnumerateObject()) pick.Choices[int.Parse(kv.Name)] = Ints(kv.Value);
             foreach (var kv in s.GetProperty("granted").EnumerateObject()) pick.Granted[int.Parse(kv.Name)] = Ints(kv.Value);

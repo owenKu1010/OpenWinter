@@ -490,6 +490,8 @@ public partial class OptionsView : VBoxContainer
             v => { i.OriginalCursors = v; HudParts.Cursors.InstallPointer(); });
         Toggle("Quickbar key labels", "Show each classic quickbar slot's key (F1 ...) over what it holds too; the original shows it only on empty slots.",
             i.QuickbarKeyLabels, v => i.QuickbarKeyLabels = v);
+        Toggle("Colour icons", "Status and template icons in colour; off shows the single-colour silhouettes. A colour icon that is missing shows its silhouette.",
+            i.ColourIcons, v => i.ColourIcons = v);
         Toggle("Quickbar row 2", "Show the Shift bar above the quickbar (modern interface). Its key is set under Controls (2 by default); drag it in the arrange mode.",
             i.QuickbarRow2, v => i.QuickbarRow2 = v);
         Toggle("Quickbar row 3", "Show the Ctrl bar above the quickbar (modern interface). Its key is set under Controls (3 by default); drag it in the arrange mode.",
@@ -586,6 +588,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Maneuvers, "Combat maneuvers", "On: sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules, with what races, feats and monsters add to them. Off: the ones PRC8 has are its own, and the others are not there."),
         (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
         (Game.PnpRule.SpellRange, "Spell ranges", "On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level."),
+        (Game.PnpRule.ComponentPouch, "Spell component pouch", "On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand."),
         (Game.PnpRule.SpellSwap, "Spell exchange", "On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
         (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
@@ -614,6 +617,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.PlaneMagic, "Magic on the planes", "On: planes can enhance, impede or limit magic. Off: magic works as on the Material Plane."),
         (Game.PnpRule.PlaneHazards, "Planar hazards", "On: winds, astral hazards, distances of the Spire and other dangers of the planes. Off: none of them."),
         (Game.PnpRule.PlaneEncounters, "Planar encounters", "On: travellers on the planes can run into what lives there. Off: no such encounters."),
+        (Game.PnpRule.LanguageExtras, "Extra language effects", "On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),

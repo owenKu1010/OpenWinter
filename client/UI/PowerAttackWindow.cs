@@ -45,6 +45,20 @@ public partial class PowerAttackWindow : Control
         return false;
     }
 
+    /// <summary>The step last set through PRC8's Power Attack (its window shows here instead).</summary>
+    public static int PrcStep;
+
+    /// <summary>
+    /// PRC8's Power Attack window (its /pa with no number, when our own step is off): set the step here and send it back as
+    /// PRC8's "/pa N", which its chat script applies with its own radial (0-20 by fives plus 0-4, at most the base attack bonus).
+    /// </summary>
+    public static void OpenPrc(ClientSession session) =>
+        Open(session, UiLanguage.T("Power Attack"), UiLanguage.T("PRC8 Power Attack: 0 = off; up to your base attack bonus, at most 24."),
+            PrcStep, PrcMax, PrcRequest);
+
+    const string PrcRequest = "/pa";
+    const int PrcMax = 24;
+
     const int FeatPowerAttack = 28, FeatImprovedPowerAttack = 19, FeatExpertise = 389, FeatImprovedExpertise = 390;
 
     /// <summary>打开挡位窗（已经有就换标题/提示/数值并前置）。</summary>
@@ -103,7 +117,13 @@ public partial class PowerAttackWindow : Control
         var buttons = Ui.HBox(8);
         var ok = Ui.Primary(UiLanguage.T("OK"), () =>
         {
-            Session.Request(_request, new { step = (int)_spin.Value });
+            int step = (int)_spin.Value;
+            if (_request == PrcRequest)
+            {
+                PrcStep = step;
+                Session.Send(new OpenWinter.Net.ChatSendMessage { Text = PrcRequest + " " + step }.Write());
+            }
+            else Session.Request(_request, new { step });
             Close();
         });
         ok.SizeFlagsHorizontal = SizeFlags.ExpandFill;

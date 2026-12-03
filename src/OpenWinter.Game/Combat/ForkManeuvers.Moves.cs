@@ -152,6 +152,7 @@ public sealed partial class CombatSystem
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
             a.AttackNumber = i + 1;
+            a.FullAttack = true;   // a pounce is a full attack
             if (Resolve(a, 1f).Hit) hit = true;
             number++;
         }

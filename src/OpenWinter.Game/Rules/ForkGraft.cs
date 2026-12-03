@@ -286,6 +286,20 @@ public static class ForkGraft
 
     // ---- Who can make what -------------------------------------------------------
 
+    /// <summary>
+    /// 接口 334: whether the creature has anything to do at a graft panel as a maker: it knows at least one kind
+    /// (<see cref="Knows"/> above 0) or holds a spare still good (<see cref="Spare"/>).
+    /// </summary>
+    public static bool CanMakeAny(World w, Creature c)
+    {
+        var k = Kinds(w);
+        for (int kind = 0; kind < k.RowCount; kind++)
+            if (Knows(w, c, kind) > 0) return true;
+        foreach (var name in c.Locals.Strings.Keys.Where(n => n.StartsWith(SpareLocal, StringComparison.Ordinal)).ToList())
+            if (int.TryParse(name.AsSpan(SpareLocal.Length), out int graft) && Spare(w, c, graft) > 0) return true;
+        return false;
+    }
+
     /// <summary>How the maker knows the kind: 0 not at all, 1 by its feat (and race), 2 by OW_GRAFT_KNOW_&lt;Label&gt; (no race asked), 3 a graft of no kind.</summary>
     public static int Knows(World w, Creature maker, int kind)
     {

@@ -108,10 +108,13 @@ public sealed partial class CombatSystem
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
+        if (hit && !ForkPlaneLayer.Touches(_world, att, t)) hit = false;   // 接口 330: another layer of the plane
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
+
+        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.BaelnornRules.Fortification(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
 
         void Crit()
         {
@@ -226,6 +229,7 @@ public sealed partial class CombatSystem
             {
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
+                if (!o.Damage.Defended && tc != null) MaterialWeakness(o.Context, tc, o.Damage);
                 ApplyHardness(t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
@@ -421,6 +425,7 @@ public sealed partial class CombatSystem
     {
         int times = a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectLocal);
         if (times <= 1 || !a.Unarmed || a.Target is not (Door or Placeable)) return;
+        if (a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectFullLocal) == 1 && !a.FullAttack) return;
         foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] *= Math.Min(times, 100);
     }
 

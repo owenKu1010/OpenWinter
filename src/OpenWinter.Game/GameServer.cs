@@ -557,6 +557,9 @@ public sealed partial class GameServer : IWorldOutput
         if (isEa) return ExpertiseCommand(pc, parts);
         if (!Combat.RulesToggles.PnpPowerAttack)
         {
+            // PRC8's own Power Attack (its /pa: prc_onplayerchat sets PRC_PowerAttack_Level, or opens its window, which the
+            // client shows as its own) when the module has PRC8 and our step is off.
+            if (World.Resources.Contains("prc_nui_pa_trggr", Aurora.Resources.ResType.Ncs)) return false;
             World.Output?.SendMessage(pc, "The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }
@@ -1168,6 +1171,7 @@ public sealed partial class GameServer : IWorldOutput
     {
         if (s.IsDM || s.Creature is not { } viewer || viewer == t) return false;
         if (Rules.ForkUnaware.Of(viewer, t)) return true;   // 接口 287: even a party member or a corpse
+        if (!Rules.ForkPlaneLayer.Sees(World, viewer, t)) return true;   // 接口 330: on a layer of the plane it can't see
         if (!Concealed(t) || t.IsDead) return false;
         if (viewer.Area == null || viewer.Area != t.Area) return false;
         if (World.System<Skills.SkillSystem>().AlwaysPerceives(viewer, t)) return false;
@@ -1299,6 +1303,11 @@ public sealed partial class GameServer : IWorldOutput
                 Combat.CombatK.EffectBlindness or Combat.CombatK.EffectDarkness => ObjectFlags.Blinded,
                 _ => ObjectFlags.None,
             };
+        }
+        switch (Rules.ForkPlaneLayer.Of(World, c))   // 接口 330: shown see-through; its player sees the plane it is on
+        {
+            case Rules.ForkPlaneLayer.Ethereal: flags |= ObjectFlags.Translucent | ObjectFlags.EtherealView; break;
+            case Rules.ForkPlaneLayer.Shadow: flags |= ObjectFlags.Translucent | ObjectFlags.ShadowView; break;
         }
         return flags;
     }

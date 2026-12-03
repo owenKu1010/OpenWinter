@@ -23,6 +23,11 @@ public sealed class SpellPick
     public bool AdvancedLearning;
     /// <summary>PRC8 psionic powers: learnt into PRC8's own lists (PrcPsionicLearning), not the class's spells.</summary>
     public bool PrcPowers;
+    /// <summary>
+    /// PRC8 invocations, utterances or mysteries (PrcKnownLearning): learnt into PRC8's own lists. Utterances are picked per
+    /// lexicon: <see cref="PerLevel"/> and <see cref="Choices"/> are then keyed by lexicon (1-3), not level.
+    /// </summary>
+    public Rules.PrcKnownSystem? PrcKnown;
     /// <summary>Learnable spells per level (not yet known, on the class list, not of an opposed school).</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
     /// <summary>Spells learnt automatically (a wizard's cantrips).</summary>
@@ -437,6 +442,7 @@ public static partial class ProgressionRules
         int cls = ch.Class;
         if (PlanPowers(w, s, ch, plan)) return;
         if (player && PlanPrcPowers(w, before, s, ch, plan)) return;
+        if (player && PlanPrcKnown(w, before, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
         // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
@@ -679,6 +685,50 @@ public static partial class ProgressionRules
         else if (Rules.PrcPsionicLearning.Fit(offer, chosen) == null)
             plan.Errors.Add(new("spells", "These powers don't fit: Expanded Knowledge alone reaches another list, below your highest power level."));
         else if (chosen.Count < count) plan.Errors.Add(new("spells", $"Choose {count - chosen.Count} more power(s)."));
+        return true;
+    }
+
+    /// <summary>
+    /// PRC8's invocations, utterances and mysteries: a level of such a class picks what the character may now learn, any it
+    /// missed before included. Only for a character in the world, like PRC8's powers.
+    /// </summary>
+    static bool PlanPrcKnown(World w, Creature owner, Creature s, LevelChoice ch, LevelPlan plan)
+    {
+        if (!owner.IsPC || owner.Area == null || !Rules.PrcKnownLearning.Handles(w, ch.Class)) return false;
+        if (Rules.PrcKnownLearning.Offer(w, owner, s, ch.Class) is not { Count: > 0, Choices.Count: > 0 } offer) return false;
+        var pick = new SpellPick { Class = ch.Class, PrcKnown = offer.System, MaxLevel = offer.MaxLevel };
+        int count;
+        if (offer.System == Rules.PrcKnownSystem.Utterance)
+        {
+            count = 0;
+            foreach (var group in offer.Choices.GroupBy(p => p.Group).OrderBy(g => g.Key))
+            {
+                int n = Math.Min(offer.PerGroup.GetValueOrDefault(group.Key), group.Count());
+                if (n <= 0) continue;
+                pick.PerLevel[group.Key] = n;
+                pick.Choices[group.Key] = group.OrderBy(p => p.Level).Select(p => p.Spell).ToList();
+                count += n;
+            }
+        }
+        else
+        {
+            count = Math.Min(offer.Count, offer.Choices.Count);
+            pick.AnyLevel = count;
+            foreach (var group in offer.Choices.GroupBy(p => p.Level).OrderBy(g => g.Key)) pick.Choices[group.Key] = group.Select(p => p.Spell).ToList();
+        }
+        if (count <= 0) return false;
+        plan.Spells.Add(pick);
+        var chosen = ch.Spells.Values.SelectMany(l => l).ToList();
+        string what = Rules.PrcKnownLearning.Kind(offer.System);
+        if (chosen.Count > count) plan.Errors.Add(new("spells", $"Only {count} new {what}(s) can be learnt."));
+        else if (Rules.PrcKnownLearning.Fit(offer, chosen) == null)
+            plan.Errors.Add(new("spells", offer.System switch
+            {
+                Rules.PrcKnownSystem.Invocation => "These invocations don't fit: each new one is of a grade you had when you gained it, and Extra Invocation's are below your highest grade.",
+                Rules.PrcKnownSystem.Utterance => "Too many utterances of one lexicon.",
+                _ => "These mysteries can't all be learnt now.",
+            }));
+        else if (chosen.Count < count) plan.Errors.Add(new("spells", $"Choose {count - chosen.Count} more {what}(s)."));
         return true;
     }
 

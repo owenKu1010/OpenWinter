@@ -354,6 +354,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
         bonus += ForkInitiative.Bonus(_world, c);   // 接口 202: initiative bonus effects
+        bonus += OpenWinter.Game.Rules.ForkLanguageExtras.InitiativeBonus(_world, c);   // request 349 X1
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }
@@ -378,6 +379,23 @@ public sealed partial class CombatSystem : IWorldSystem
                     attacker.Actions.Remove(action);
                 }
             Stop(attacker);
+        }
+    }
+
+    /// <summary>The two stop attacking each other (a parley made, request 349); other fights go on.</summary>
+    public void StopBetween(Creature a, Creature b)
+    {
+        foreach (var (attacker, victim) in new[] { (a, b), (b, a) })
+        {
+            bool aimed = _states.TryGetValue(attacker.Id, out var s) && (s.Target == victim.Id || s.SwingTarget == victim.Id);
+            foreach (var action in attacker.Actions.ToList())
+                if (action is AttackAction attack && attack.Target == victim.Id)
+                {
+                    attack.Cancel(_world, attacker);
+                    attacker.Actions.Remove(action);
+                    aimed = true;
+                }
+            if (aimed) Stop(attacker);
         }
     }
 
@@ -934,7 +952,11 @@ public sealed partial class CombatSystem : IWorldSystem
         ForkFlight.DiveSwing(_world, c, target, a);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
-        else a.Hands = s.Hands;
+        else
+        {
+            a.Hands = s.Hands;
+            a.FullAttack = RoundSwingIsFullAttack(a);
+        }
         if (s.PendingFeat >= 0 && !planned.OffHand)
         {
             ApplyPendingFeat(a, s.PendingFeat, s.PendingSubFeat);

@@ -336,8 +336,16 @@ public sealed partial class ResMan : IDisposable
 
     public GffStruct? ReadGff(string resref, ushort type) => Read(resref, type) is { } b ? Gff.Read(b) : null;
 
-    /// <summary>Cached 2DA lookup. Returns an empty table when missing.</summary>
-    public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n => Read(n, ResType.TwoDA) is { } b ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+    /// <summary>
+    /// Cached 2DA lookup. Returns an empty table when missing. A name longer than a V1.0 hak's 16 characters is also
+    /// looked for cut to 16, as such a hak stores it (fork_supernatural as fork_supernatura).
+    /// </summary>
+    public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n =>
+        (Read(n, ResType.TwoDA) ?? (n.Length > MaxShortResRef ? Read(n[..MaxShortResRef], ResType.TwoDA) : null)) is { } b
+            ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+
+    /// <summary>The longest name a V1.0 hak or key/bif keeps.</summary>
+    public const int MaxShortResRef = 16;
 
     /// <summary>A tileset's .set file as typed data, parsed once; null when there is none of that name.</summary>
     public Tileset? Tileset(string name) =>

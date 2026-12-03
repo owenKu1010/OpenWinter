@@ -286,6 +286,10 @@ public enum ObjectFlags : uint
     Dying = 1048576,
     /// <summary>Creature walking on deep water (接口 302): drawn on the surface, not down where swimmers are.</summary>
     OnWater = 2097152,
+    /// <summary>Creature on the ethereal layer of its area (接口 330): its own player sees the world misty and grey.</summary>
+    EtherealView = 4194304,
+    /// <summary>Creature on the shadow layer of its area (接口 330): its own player sees the world dim.</summary>
+    ShadowView = 8388608,
 }
 
 public sealed class SpawnMessage

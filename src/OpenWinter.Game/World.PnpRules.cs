@@ -39,6 +39,13 @@ public enum PnpRule
     PlaneAlignment = 42, PlaneEnergy = 43, PlaneMagic = 44, PlaneHazards = 45, PlaneEncounters = 46,
     /// <summary>Of <see cref="Maneuvers"/>.</summary>
     Sunder = 47, Trip = 48, Disarm = 49, BullRushAndOverrun = 50, Charge = 51, FightingDefensively = 52, AidAnother = 53, ShieldBash = 54, Feint = 55,
+    /// <summary>
+    /// A caster needs a spell component pouch, or a divine one a holy symbol, for unpriced components (request 331).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
+    /// </summary>
+    ComponentPouch = 56,
+    /// <summary>Of <see cref="Languages"/>: the fork's own language effects (request 349: war cries, parley, kinship in trade, guessing).</summary>
+    LanguageExtras = 57,
 }
 
 public sealed partial class World
@@ -86,21 +93,29 @@ public sealed partial class World
         PnpRule.HungerAndThirst or PnpRule.Fatigue => PnpRule.Survival,
         >= PnpRule.PlaneAlignment and <= PnpRule.PlaneEncounters => PnpRule.PlaneTraits,
         >= PnpRule.Sunder and <= PnpRule.Feint => PnpRule.Maneuvers,
+        PnpRule.LanguageExtras => PnpRule.Languages,
         _ => null,
     };
 
+    /// <summary>
+    /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
+    /// module or a save that never heard of it leaves it out.
+    /// </summary>
+    public static bool PnpOptIn(PnpRule rule) => rule == PnpRule.ComponentPouch;
+
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
-    public static bool PnpLeftOut(int off, int off2, PnpRule rule) => (int)rule switch
+    public static bool PnpLeftOut(int off, int off2, PnpRule rule) => PnpOptIn(rule) != ((int)rule switch
     {
         >= 0 and < 32 and var n => (off & (1 << n)) != 0,
         >= 32 and < PnpRuleLimit and var n => (off2 & (1 << (n - 32))) != 0,
         _ => false,
-    };
+    });
 
     /// <summary>The two words of bits with that rule left out (<paramref name="leftOut"/>) or played.</summary>
     public static (int Off, int Off2) PnpWith(int off, int off2, PnpRule rule, bool leftOut)
     {
         int n = (int)rule;
+        if (PnpOptIn(rule)) leftOut = !leftOut;   // its bit says it is played
         if (n is >= 0 and < 32) return (leftOut ? off | 1 << n : off & ~(1 << n), off2);
         if (n is >= 32 and < PnpRuleLimit) return (off, leftOut ? off2 | 1 << (n - 32) : off2 & ~(1 << (n - 32)));
         return (off, off2);

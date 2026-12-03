@@ -74,9 +74,9 @@ public static class NaturalWeapons
     }
     const int HalfStrength = 1, FullStrength = 2, MoreStrength = 3;
 
-    public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false);
+    public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false, int Extra = 0);
 
-    static readonly ConditionalWeakTable<World, Dictionary<(int, int), Item>> Made = new();
+    static readonly ConditionalWeakTable<World, Dictionary<(int, int, int), Item>> Made = new();
 
     /// <summary>What the creature's race has, primary attacks first.</summary>
     public static List<Kind> Of(World w, Creature c)
@@ -95,6 +95,10 @@ public static class NaturalWeapons
             if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
             kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0));
         }
+        // Granted by a script (request 335): as if the race had it.
+        foreach (var g in ForkCombatGrants.NaturalsOf(c))
+            if (g.Row < t.RowCount)
+                kinds.Add(new(g.Row, Math.Max(0, t.GetInt(g.Row, "Count", 1)), t.GetInt(g.Row, "Secondary", 0) != 0, Math.Max(0, t.GetInt(g.Row, "Armed", 0)), t.GetInt(g.Row, "Iterative", 0) != 0, g.ExtraDice));
         return kinds.OrderBy(k => k.Secondary).ToList();
     }
 
@@ -115,7 +119,7 @@ public static class NaturalWeapons
             for (int i = 0; i < k.Count; i++)
                 list.Add(new()
                 {
-                    Weapon = Make(w, k.Row, k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength),
+                    Weapon = Make(w, k.Row, k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength, k.Extra),
                     Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
@@ -133,7 +137,7 @@ public static class NaturalWeapons
         {
             if (k.Count == 0) continue;
             if (!k.Iterative && !k.Secondary) return null;                 // the race's own routine
-            if (k.Iterative) fist ??= Make(w, k.Row, FullStrength);
+            if (k.Iterative) fist ??= Make(w, k.Row, FullStrength, k.Extra);
         }
         return fist;
     }
@@ -148,7 +152,7 @@ public static class NaturalWeapons
         bool struck = main == null && Fist(w, rules, c) != null;          // an Iterative one is already the round's weapon
         foreach (var k in kinds)
             for (int i = 0; i < (main == null ? k.Iterative && struck ? 0 : k.Count : k.Armed); i++)
-                yield return new() { Weapon = Make(w, k.Row, HalfStrength), Penalty = SecondaryOf(c) };
+                yield return new() { Weapon = Make(w, k.Row, HalfStrength, k.Extra), Penalty = SecondaryOf(c) };
     }
 
     /// <summary>The weapon of a single attack (an attack of opportunity): the main hand's, else the first natural one, else the fist (null).</summary>
@@ -170,13 +174,13 @@ public static class NaturalWeapons
     }
 
     // Not in the world: a creature weapon with the row's dice as its monster damage.
-    static Item Make(World w, int row, int strength)
+    static Item Make(World w, int row, int strength, int extra = 0)
     {
         var made = Made.GetOrCreateValue(w);
-        if (made.TryGetValue((row, strength), out var item)) return item;
+        if (made.TryGetValue((row, strength, extra), out var item)) return item;
         var t = w.Resources.TwoDA(Table);
         var costs = w.Resources.TwoDA("iprp_monstcost");
-        int dice = t.GetInt(row, "NumDice", 1), die = t.GetInt(row, "Die", 3), cost = -1;
+        int dice = t.GetInt(row, "NumDice", 1) + extra, die = t.GetInt(row, "Die", 3), cost = -1;
         for (int r = 1; r < costs.RowCount && cost < 0; r++)
             if (costs.GetInt(r, "NumDice", -1) == dice && costs.GetInt(r, "Die", -1) == die) cost = r;
         int baseItem = t.GetInt(row, "BaseItem", 70), name = t.GetInt(row, "Name", w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1));
@@ -185,6 +189,6 @@ public static class NaturalWeapons
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)
             item.Properties.Add(new ItemProperty { Type = CombatK.IpDamageBonus, SubType = kind, CostTableValue = more });
         item.Locals.Ints[StrengthLocal] = strength;
-        return made[(row, strength)] = item;
+        return made[(row, strength, extra)] = item;
     }
 }

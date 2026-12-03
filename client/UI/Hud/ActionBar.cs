@@ -88,6 +88,17 @@ public partial class ActionBar : Control
         _classButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(_classButton);
         SyncClassButton();
+        // The graft panel, for a creature that can make grafts (hud self.canGraft); on the main bar only.
+        if (Main == null)
+        {
+            var graft = IconButton.Create("heal", "Grafts: what you can graft onto yourself, and the grafts you bear", 30, 16, () => GraftWindow.Instance?.Open(0));
+            graft.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            graft.Visible = GraftWindow.CanGraft;
+            void Sync() { if (IsInstanceValid(graft)) graft.Visible = GraftWindow.CanGraft; }
+            GraftWindow.CanGraftChanged += Sync;
+            graft.TreeExiting += () => GraftWindow.CanGraftChanged -= Sync;
+            row.AddChild(graft);
+        }
         if (Main != null)
         {
             // Kept (invisible) so the slots of all rows line up.

@@ -306,6 +306,23 @@ int OW_ClassDCLevel(object oCreature, int nClass);
 int OW_LanguageOwed(object oCreature);
 // The script gave oCreature one of those languages: OW_YES one less is owed, -1 none was owed, OW_OLD_ENGINE.
 int OW_LanguagePaid(object oCreature);
+// Whether oCreature speaks the fork_language row nLanguage (request 351; any row, also past 30): OW_YES, OW_NO,
+// -1 not a creature or no such row, OW_OLD_ENGINE. Always OW_YES under the classic rules.
+int OW_LanguageKnown(object oCreature, int nLanguage);
+// oCreature learns that row (its ZH_LANG, ZH_LANG1 ... locals): OW_YES learnt, OW_NO had it, -1 not a creature or no
+// such row, OW_OLD_ENGINE.
+int OW_LanguageLearn(object oCreature, int nLanguage);
+// What not sharing a language costs oSpeaker's check of nSkill talking to oListener (request 348: Persuade and Bluff -5,
+// Intimidate -2; a feint costs nothing, don't ask for one): 0 or the penalty. GetIsSkillSuccessful and OpenWinter.Bluff
+// count it by themselves; this is for scripts that roll their own. 0 on an old engine.
+int OW_LanguagePenalty(object oSpeaker, object oListener, int nSkill);
+// oSpeaker talks the hostile oTarget down (request 349 X2): Persuade against nDC (0: 25), +2 in the target's own
+// language, -10 when it already fights. 1 made (it stops fighting oSpeaker's party), 0 failed, -1 not to be tried
+// (the extra language effects are left out, not hostile, mindless, tried before) or an old engine.
+int OW_LanguageParley(object oSpeaker, object oTarget, int nDC = 0);
+// Whether oCreature may take what oSpeaker says in the language row (request 349 X4): 1 it understands, 2 it guessed
+// (DC 20 Intelligence check, rolled once), 0 neither (also on an old engine). For a dialogue condition.
+int OW_LanguageGuess(object oCreature, int nLanguage, object oSpeaker = OBJECT_SELF);
 
 // Sends oCreature away for fSeconds (the dislocator's 1-100 miles off), back where it stood when they are up; again
 // while away sets the time anew. Players and other creatures alike: nobody sees or perceives it (DMs do), it takes no
@@ -680,8 +697,9 @@ float OW_JumpArc(object oCreature, location lTarget)
 // A property a spell's script adds to an item remembers the spell, its caster level and who cast it.
 
 // A number about the nSpell-th spell on oItem (from 0), or nDefault when the engine can't say: "Spell", "CasterLevel",
-// "Remaining" (seconds, -1 permanent), "Properties". "Count" (how many spells) and "ItemCasterLevel" (the item's own)
-// ignore nSpell.
+// "Remaining" (seconds, -1 permanent), "Properties", "DispelDC" (what d20 + the dispeller's caster level must reach:
+// 11 + caster level + the item's OW_DISPEL_DC; 接口 324). "Count" (how many spells) and "ItemCasterLevel" (the item's
+// own) ignore nSpell. The spell the item's OW_DISPEL_LAST names comes last.
 int OW_ItemSpellInfo(object oItem, int nSpell, string sName, int nDefault = 0)
 {
     NWNXPushObject(oItem);
@@ -2300,6 +2318,65 @@ vector OW_AreaWind(object oArea)
     return VectorNormalize(vDirection) * fMagnitude;
 }
 
+// 接口 323 (DMG Table 3-24 Wind Effects): what a wind of nForce does to oCreature, by the size the wind takes it as
+// (its int local OW_WIND_SIZE: that many sizes smaller; OW_WIND_BLOWN not 0: blown away by any wind strong or worse).
+// Returns OW_WIND_NONE, OW_WIND_CHECKED, OW_WIND_KNOCKED_DOWN or OW_WIND_BLOWN_AWAY. OW_WindSaveDC gives the Fortitude DC.
+const int OW_WIND_LIGHT = 0;
+const int OW_WIND_MODERATE = 1;
+const int OW_WIND_STRONG = 2;
+const int OW_WIND_SEVERE = 3;
+const int OW_WIND_WINDSTORM = 4;
+const int OW_WIND_HURRICANE = 5;
+const int OW_WIND_TORNADO = 6;
+const int OW_WIND_NONE = 0;
+const int OW_WIND_CHECKED = 1;
+const int OW_WIND_KNOCKED_DOWN = 2;
+const int OW_WIND_BLOWN_AWAY = 3;
+
+int OW_WindEffect(object oCreature, int nForce)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nForce);
+    NWNXCall("NWNX_OpenWinter", "WindEffect");
+    NWNXPopInt();                           // the Fortitude DC
+    return NWNXPopInt();
+}
+
+int OW_WindSaveDC(int nForce)
+{
+    if (nForce < OW_WIND_STRONG) return 0;
+    if (nForce == OW_WIND_STRONG) return 10;
+    if (nForce == OW_WIND_SEVERE) return 15;
+    if (nForce == OW_WIND_WINDSTORM) return 18;
+    if (nForce == OW_WIND_HURRICANE) return 20;
+    return 30;
+}
+
+// 接口 330 (DMG: the Ethereal Plane and the Plane of Shadow lie over the Material Plane): the layer of its area oCreature
+// is on. Tabletop rules with the plane traits on; otherwise everything is material. Only the same layer can be attacked,
+// aimed at, bumped or picked up (force spells from the material reach the ethereal); the ethereal see the material 60 ft
+// around and walk through its walls and doors, the shadow layer sees it, the material one sees an ethereal creature only
+// with see-ethereal. OW_PlaneLayerSet returns OW_YES, 0 for a layer that doesn't exist.
+const int OW_PLANE_LAYER_MATERIAL = 0;
+const int OW_PLANE_LAYER_ETHEREAL = 1;
+const int OW_PLANE_LAYER_SHADOW = 2;
+const int OW_PLANE_LAYER_FORCE = 3;   // things only: a force effect, on every layer, stops the ethereal
+
+int OW_PlaneLayerSet(object oCreature, int nLayer)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLayer);
+    NWNXCall("NWNX_OpenWinter", "PlaneLayerSet");
+    return NWNXPopInt();
+}
+
+int OW_PlaneLayerGet(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PlaneLayerGet");
+    return NWNXPopInt();
+}
+
 // 接口 302 (XPH Body Equilibrium): e's holder walks on deep water: at its walking speed and in its walking motion, no
 // Swim check, drawn on the surface; saved with the effect. One that can't swim and loses it over deep water is put on
 // the nearest ground. bOn FALSE unmarks. For a lasting one set the creature's int local OW_WATERWALK instead. On an
@@ -2359,6 +2436,39 @@ int OW_LostLevels(object oCreature, int nWithinHours = 0);
 // Gives back the experience of the latest such loss within nWithinHours and forgets it; returns the experience
 // given (the level is taken again by levelling up), 0 when there is none.
 int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
+
+// ---------------------------------------------------------------------------------------------------------------
+// templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
+// Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
+// resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
+// creature or an old engine, -1 no such template, -2 it has it already, -3 it can't stand beside one it has, -4 not for
+// its race or type, -5 classic rules, -6 a script skipped OW_ON_TEMPLATE_BEFORE (sent with TEMPLATE and ADDED, also
+// when it is taken off: OW_ON_TEMPLATE_AFTER is where a looks script puts the appearance back). Its level adjustment
+// is added to PRC's template_LA (experience and ECL).
+int OW_ApplyTemplate(object oCreature, string sLabel);
+
+// Takes the template off oCreature (its effects, the feats it gave, the type it made); 1 done, 0 it hadn't it.
+int OW_RemoveTemplate(object oCreature, string sLabel);
+
+// TRUE when oCreature has the template.
+int OW_HasTemplate(object oCreature, string sLabel);
+
+// What OW_ApplyTemplate would answer, without laying it on (1: it may take it).
+int OW_CanTakeTemplate(object oCreature, string sLabel);
+
+// The level adjustment of oCreature's templates (the engine's; PRC's own are in its template_LA).
+int OW_GetTemplateLA(object oCreature);
+
+// oCreature's templates, their labels separated by ";" (the creature local string OW_TEMPLATES).
+string OW_GetTemplates(object oCreature);
+
+// The templates oCreature may take, labels separated by ";": nKind 1 the inherited ones (for character creation), 0 any.
+// Empty under the classic rules or with PRC8's templates chosen.
+string OW_GetTemplatesFor(object oCreature, int nKind = 1);
+
+// A template's level adjustment (0 no such template), and its name for a player (fork_template Name, else the label).
+int OW_GetTemplateLevelAdjustment(string sLabel);
+string OW_GetTemplateName(string sLabel);
 
 // ---------------------------------------------------------------------------------------------------------------
 // items that exist for a while (ApiLevel 8)
@@ -3359,6 +3469,61 @@ int OW_LanguagePaid(object oCreature)
     return NWNXPopInt();
 }
 
+int OW_LanguageAsk(string sFunction, object oCreature, int nLanguage)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLanguage);
+    NWNXCall("NWNX_OpenWinter", sFunction);
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    if (nStatus == 2) return -1;
+    if (nStatus != 1) return OW_OLD_ENGINE;
+    return nValue ? OW_YES : OW_NO;
+}
+
+int OW_LanguageKnown(object oCreature, int nLanguage)
+{
+    return OW_LanguageAsk("LanguageKnown", oCreature, nLanguage);
+}
+
+int OW_LanguageLearn(object oCreature, int nLanguage)
+{
+    return OW_LanguageAsk("LanguageLearn", oCreature, nLanguage);
+}
+
+int OW_LanguageParley(object oSpeaker, object oTarget, int nDC = 0)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "LanguageParley");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : -1;
+}
+
+int OW_LanguageGuess(object oCreature, int nLanguage, object oSpeaker = OBJECT_SELF)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLanguage);
+    NWNXPushObject(oSpeaker);
+    NWNXCall("NWNX_OpenWinter", "LanguageGuess");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : 0;
+}
+
+int OW_LanguagePenalty(object oSpeaker, object oListener, int nSkill)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushObject(oListener);
+    NWNXPushInt(nSkill);
+    NWNXCall("NWNX_OpenWinter", "LanguagePenalty");
+    int nStatus = NWNXPopInt();
+    int nValue = NWNXPopInt();
+    return nStatus == 1 ? nValue : 0;
+}
+
 int OW_SendAway(object oCreature, float fSeconds)
 {
     NWNXPushObject(oCreature);
@@ -4304,4 +4469,64 @@ int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0)
     NWNXPushInt(nWithinHours);
     NWNXCall("NWNX_OpenWinter", "RestoreLostLevel");
     return NWNXPopInt();
+}
+
+int OW_TemplateCall(string sFunction, object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", sFunction);
+    return NWNXPopInt();
+}
+
+int OW_ApplyTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("ApplyTemplate", oCreature, sLabel);
+}
+
+int OW_RemoveTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("RemoveTemplate", oCreature, sLabel);
+}
+
+int OW_HasTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("HasTemplate", oCreature, sLabel);
+}
+
+int OW_CanTakeTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("CanTakeTemplate", oCreature, sLabel);
+}
+
+int OW_GetTemplateLA(object oCreature)
+{
+    return OW_CreatureInfo(oCreature, "TemplateLA");
+}
+
+string OW_GetTemplates(object oCreature)
+{
+    return GetLocalString(oCreature, "OW_TEMPLATES");
+}
+
+string OW_GetTemplatesFor(object oCreature, int nKind = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "TemplatesFor");
+    return NWNXPopString();
+}
+
+int OW_GetTemplateLevelAdjustment(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "TemplateLA");
+    return NWNXPopInt();
+}
+
+string OW_GetTemplateName(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "TemplateName");
+    return NWNXPopString();
 }

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
-/// <summary>接口 288 (resistance against some descriptors), 292 (dispel DC and order) and 298 (null fields holding effects still).</summary>
+/// <summary>接口 288 (resistance against some descriptors), 292 and 324 (dispel DC and order), 298 and 321 (null fields holding things still), 305 and 329.</summary>
 public class ForkDispelResistTests
 {
     static (World W, Creature Pc) Make()
@@ -153,5 +153,117 @@ public class ForkDispelResistTests
         Wait(w, 1);
         Assert.Equal(11, CreatureRules.SpellResistance(w, pc));
         Assert.Same(area, pet.Area);
+    }
+
+    [Fact]
+    public void TheSupernaturalTableHasANameAHakCanHold()                                       // 接口 329
+    {
+        Assert.InRange(NullField.SupernaturalTable.Length, 1, 16);
+    }
+
+    static void Table(World w, string name, string text)
+    {
+        var source = new OpenWinter.Game.Persistence.MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n" + text));
+        w.Resources.AddFirst(source);
+    }
+
+    static Creature Field(World w, Creature near, float x)
+    {
+        var source = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10, BaseHitPoints = 10, Race = 6 };
+        w.AddToArea(source, near.Area!, new(x, 15, 0), 0, exact: true, enterEvent: false);
+        source.Locals.Ints[NullField.SuppressLocal] = 1;
+        NullField.Set(w, source, 3, 10);
+        return source;
+    }
+
+    [DataFact]
+    public void InAFieldThatHoldsThingsStillTheListedAbilitiesCannotBeUsed()                  // 接口 321
+    {
+        var (w, pc) = Make();
+        Table(w, NullField.SupernaturalTable, "   Spell\n0 777\n");
+        Assert.False(NullField.Barred(w, pc, 777));
+        var field = Field(w, pc, 32);
+        Assert.True(NullField.Barred(w, pc, 777));
+        Assert.False(NullField.Barred(w, pc, 778));
+        NullField.Set(w, field, 0, 0);
+        Assert.False(NullField.Barred(w, pc, 777));
+    }
+
+    [DataFact]
+    public void AFieldHoldsAShapeStillAndItComesBackAsItWas()                                 // 接口 321
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        int own = pc.AppearanceType;
+        var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = k.Magical, SpellId = 106, ScriptId = fx.NextId() };
+        e.Ints[0] = 21;                                                                        // brown bear
+        fx.Apply(e, k.Temporary, pc, 600);
+        var form = Assert.IsType<PolymorphState>(pc.PolymorphForm);
+        int shape = pc.AppearanceType;
+        Assert.NotEqual(own, shape);
+        int bonus = fx.PolymorphBonusLeft(pc);
+        if (form.Bonus != null) form.Bonus.Ints[0] = Math.Max(1, bonus - 3);
+        int left = fx.PolymorphBonusLeft(pc);
+
+        var field = Field(w, pc, 32);
+        Wait(w, 1);
+        Assert.Null(pc.PolymorphForm);
+        Assert.Equal(own, pc.AppearanceType);
+        Assert.Equal(EffectSystem.Suppressed, Assert.Single(pc.Effects, x => x.SpellId == 106 && !x.Hidden).Type);
+
+        NullField.Set(w, field, 0, 0);
+        Wait(w, 1);
+        Assert.NotNull(pc.PolymorphForm);
+        Assert.Equal(shape, pc.AppearanceType);
+        Assert.Equal(left, fx.PolymorphBonusLeft(pc));                                         // not a fresh set of bonus hit points
+        Assert.False(pc.Locals.Ints.ContainsKey(EffectSystem.HeldShapeHitPoints));
+    }
+
+    [DataFact]
+    public void AnAreaOnTheGroundLeavesAloneWhoStandsInTheField()                             // 接口 321
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        var other = new Creature { RulesInitialised = true, CurrentHitPoints = 30, MaxHitPoints = 30, BaseHitPoints = 30, Race = 6 };
+        w.AddToArea(other, pc.Area!, new(27, 15, 0), 0, exact: true, enterEvent: false);
+        var fog = new Effect { Type = k.AreaOfEffect, SubType = k.Magical, SpellId = 107, Strings = { [0] = "", [1] = "", [2] = "" } };
+        fog.Ints[0] = 0;                                                                       // AOE_PER_FOGACID, 5 m
+        fx.ApplyAtLocation(fog, k.Temporary, new Location(pc.Area!.Id, new(29, 15, 0), 0), 600);
+        Wait(w, 1);
+        var aoe = Assert.Single(fx.AreasOfEffect, a => a.SpellId == 107);
+        Assert.Contains(pc.Id, aoe.Inside);
+        Assert.Contains(other.Id, aoe.Inside);
+
+        var field = Field(w, pc, 32);                                                          // reaches pc (2 m), not the other (5 m)
+        Wait(w, 1);
+        Assert.DoesNotContain(pc.Id, aoe.Inside);
+        Assert.Contains(other.Id, aoe.Inside);
+        Assert.False(aoe.IsDestroyed);
+
+        NullField.Set(w, field, 0, 0);
+        Wait(w, 1);
+        Assert.Contains(pc.Id, aoe.Inside);
+    }
+
+    [DataFact]
+    public void AnItemsDispelDcRisesAndTheNamedSpellComesLast()                               // 接口 324
+    {
+        var (w, _) = Make();
+        var sword = new Item { BaseItem = 1, StackSize = 1, ResRef = "is_sword", Tag = "is_sword" };
+        w.Register(sword);
+        sword.Properties.Add(new ItemProperty { Type = 6, CostTableValue = 1, SpellId = 100, CasterLevel = 5, CastId = 1 });
+        sword.Properties.Add(new ItemProperty { Type = 6, CostTableValue = 1, SpellId = 200, CasterLevel = 3, CastId = 2 });
+        Assert.Equal(new[] { 100, 200 }, ForkItemSpells.List(w, sword).Select(e => e.Spell));
+        Assert.Equal(16, ForkItemSpells.DispelDC(sword, ForkItemSpells.List(w, sword)[0]));
+        sword.Locals.Ints[EffectSystem.DispelDcLocal] = 5;
+        sword.Locals.Ints[EffectSystem.DispelLastLocal] = 100;
+        var list = ForkItemSpells.List(w, sword);
+        Assert.Equal(new[] { 200, 100 }, list.Select(e => e.Spell));
+        Assert.Equal(new[] { 19, 21 }, list.Select(e => ForkItemSpells.DispelDC(sword, e)));
+        Assert.True(ForkItemSpells.Remove(w, sword, 0));                                     // the index follows the same order
+        Assert.Equal(100, Assert.Single(ForkItemSpells.List(w, sword)).Spell);
     }
 }
