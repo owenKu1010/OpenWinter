@@ -5170,6 +5170,15 @@ Drag its buttons onto the quickbar	面板上的按钮可以拖到快捷栏
 Its buttons can be dragged onto the quickbar.	面板上的按钮可以拖到快捷栏。
 Open it with the {0} key, or the Class button beside the quickbar.	按 {0} 键，或点快捷栏旁的「职业」按钮打开。
 Open it with the Class button beside the quickbar. No key opens it yet.	点快捷栏旁的「职业」按钮打开。目前没有绑定按键。
+# A10 建角语言开关
+Language system	语言系统
+Use the language system	使用语言系统
+Explain	说明
+Languages: on	语言系统：开
+Languages: off	语言系统：关
+{0} (everyone uses it)	{0}【大家都用】
+The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
+The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
 
 # 选角画面规则提示窗
 Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken and need a full round for metamagic, bards can't use Silent Spell, and the added metamagic feats work.	超魔与施法照原书：一轮只能放一个瞬发法术；术士等自发施法者不能瞬发，套用超魔要花整轮动作；吟游诗人不能用默发法术；新增的超魔专长可用。
