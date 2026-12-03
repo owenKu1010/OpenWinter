@@ -5386,3 +5386,8 @@ Choose {0} more mystery(s).	还要选 {0} 个秘术。
 These invocations don't fit: each new one is of a grade you had when you gained it, and Extra Invocation's are below your highest grade.	这些邪术放不进名额：每个新邪术的等阶不能高于获得那个名额时能学的；额外邪术专长给的要低于你目前最高的等阶。
 Too many utterances of one lexicon.	同一部词典的言灵选太多了。
 These mysteries can't all be learnt now.	这些秘术现在不能全部学。
+
+# 贝诺巫妖
+Your phylactery needs its next stage before you take this level.	要先完成命匣的下一阶段，才能升这一级。
+A lich can't become a Baelnorn.	巫妖不能成为贝诺巫妖。
+A Baelnorn needs caster level 11.	成为贝诺巫妖需要施法者等级 11。
