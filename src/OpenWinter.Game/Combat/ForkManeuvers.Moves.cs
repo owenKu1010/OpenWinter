@@ -127,6 +127,8 @@ public sealed partial class CombatSystem
             .Where(p => p.OpportunityTarget == GameObject.InvalidId && !(p.Weapon != null && r.Stats(p.Weapon).Ranged)).ToList();
         if (pounce == 2 && plan != null)
             plan = plan.Where(p => !p.Extra && p.Penalty == 0).GroupBy(p => p.OffHand).Select(g => g.First()).OrderBy(p => p.OffHand).ToList();
+        // The pounce's full attack includes the two rake attacks (request 340; MM "Rake").
+        if (plan != null && plan.Count > 0 && !plan.Any(p => p.Rake)) plan.AddRange(NaturalWeapons.Rake(_world, c, onlyHolding: false));
         SpendRound(c);
         BeginHostility(c, target);
         int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;

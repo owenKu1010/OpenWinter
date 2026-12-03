@@ -173,22 +173,57 @@ public static class NaturalWeapons
         return modifier <= 0 ? modifier : modifier * part / 2;
     }
 
+    /// <summary>Creature local string such as 1d4 (request 340): the damage of each of its two rake attacks while it grapples.</summary>
+    public const string RakeLocal = "OW_RAKE";
+    /// <summary>Base item of a creature slashing weapon (baseitems.2da).</summary>
+    const int SlashingCreatureWeapon = 71;
+    /// <summary>Item local int on the rake's claw: it is no weapon of the creature's own (no grab or rend from it).</summary>
+    public const string RakeMark = "OW_RAKE_CLAW";
+    static readonly ConditionalWeakTable<World, Dictionary<(int, int, int), Item>> Raked = new();
+
+    /// <summary>
+    /// The two rake attacks (request 340; MM "Rake"), when the creature has <see cref="RakeLocal"/> (tabletop rules) and, with
+    /// <paramref name="onlyHolding"/>, is grappling someone it grabbed: each at the creature's full attack bonus, its dice
+    /// and half its Strength, slashing. A charge's pounce asks for them without the grapple. Empty when it has none.
+    /// </summary>
+    public static List<PlannedAttack> Rake(World w, Creature c, bool onlyHolding)
+    {
+        var none = new List<PlannedAttack>();
+        if (c.Locals.Strings.GetValueOrDefault(RakeLocal) is not { Length: > 0 } cell || !ForkClassRules.Pnp(w)
+            || Rules.ForkAging.Dice(cell.Trim()) is not { } dice) return none;
+        if (onlyHolding && !(w.System<CombatSystem>() is { } combat && combat.GrappleHeldBy(c) != null)) return none;
+        var made = Raked.GetOrCreateValue(w);
+        if (!made.TryGetValue((dice.Count, dice.Faces, 0), out var item))
+        {
+            made[(dice.Count, dice.Faces, 0)] = item = MakeWeapon(w, SlashingCreatureWeapon, dice.Count, dice.Faces, HalfStrength);
+            item.Locals.Ints[RakeMark] = 1;
+        }
+        return [new() { Weapon = item, Rake = true }, new() { Weapon = item, Rake = true }];
+    }
+
     // Not in the world: a creature weapon with the row's dice as its monster damage.
     static Item Make(World w, int row, int strength, int extra = 0)
     {
         var made = Made.GetOrCreateValue(w);
         if (made.TryGetValue((row, strength, extra), out var item)) return item;
         var t = w.Resources.TwoDA(Table);
-        var costs = w.Resources.TwoDA("iprp_monstcost");
-        int dice = t.GetInt(row, "NumDice", 1) + extra, die = t.GetInt(row, "Die", 3), cost = -1;
-        for (int r = 1; r < costs.RowCount && cost < 0; r++)
-            if (costs.GetInt(r, "NumDice", -1) == dice && costs.GetInt(r, "Die", -1) == die) cost = r;
-        int baseItem = t.GetInt(row, "BaseItem", 70), name = t.GetInt(row, "Name", w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1));
-        item = new Item { BaseItem = baseItem, Name = new LocString { StrRef = name }, Identified = true, Droppable = false };
-        if (cost > 0) item.Properties.Add(new ItemProperty { Type = CombatK.IpMonsterDamage, CostTableValue = cost });
+        int baseItem = t.GetInt(row, "BaseItem", 70);
+        item = MakeWeapon(w, baseItem, t.GetInt(row, "NumDice", 1) + extra, t.GetInt(row, "Die", 3), strength, t.GetInt(row, "Name", w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1)));
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)
             item.Properties.Add(new ItemProperty { Type = CombatK.IpDamageBonus, SubType = kind, CostTableValue = more });
-        item.Locals.Ints[StrengthLocal] = strength;
         return made[(row, strength, extra)] = item;
+    }
+
+    static Item MakeWeapon(World w, int baseItem, int dice, int die, int strength, int name = -2)
+    {
+        var costs = w.Resources.TwoDA("iprp_monstcost");
+        int cost = -1;
+        for (int r = 1; r < costs.RowCount && cost < 0; r++)
+            if (costs.GetInt(r, "NumDice", -1) == dice && costs.GetInt(r, "Die", -1) == die) cost = r;
+        if (name == -2) name = w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1);
+        var item = new Item { BaseItem = baseItem, Name = new LocString { StrRef = name }, Identified = true, Droppable = false };
+        if (cost > 0) item.Properties.Add(new ItemProperty { Type = CombatK.IpMonsterDamage, CostTableValue = cost });
+        item.Locals.Ints[StrengthLocal] = strength;
+        return item;
     }
 }

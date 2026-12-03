@@ -20,6 +20,7 @@ public static class ForkDeniedDex
 
     public static bool Denied(World w, Creature c)
     {
+        if (ForkAttach.Attached(c)) return true;   // latched on a victim (request 342)
         foreach (var e in c.Effects) if (e.Tag == Tag) return true;
         foreach (var hook in Hooks) if (hook(w, c)) return true;
         return false;
