@@ -78,7 +78,7 @@ public partial class PackMissingNotice : PanelContainer
         Line(column, UiLanguage.T("To use them: start a new game with \"Use the class and race expansion pack\" ticked, or turn the pack on for the module under \"Convert modules\" in the main menu."), Palette.Text);
 
         var bottom = Ui.HBox(Palette.Space2);
-        var never = new CheckBox { Text = UiLanguage.T("Don't remind me again"), FocusMode = FocusModeEnum.None };
+        var never = new CheckBox { Text = UiLanguage.T("Don't remind me again until the next update"), FocusMode = FocusModeEnum.None };
         bottom.AddChild(never);
         bottom.AddChild(Ui.Spacer());
         bottom.AddChild(Ui.Primary("OK", () =>

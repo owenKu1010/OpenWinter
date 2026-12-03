@@ -60,7 +60,7 @@ public class ForkChangelogTests
     {
         var s = new GameSettings();
         Assert.True(s.RearmNotices("v0.2.0-zh.10"));
-        s.Interface.HideAssetPackPrompt = s.Gameplay.HideRulesNotice = s.Gameplay.HideClassPanelNotice = true;
+        s.Interface.HideAssetPackPrompt = s.Gameplay.HideRulesNotice = s.Gameplay.HideClassPanelNotice = s.Gameplay.HidePackNotice = true;
         s.Interface.LastPromptedUpdate = "v0.2.0-zh.11";
         s.Interface.HideNotesRelease = "v0.2.0-zh.10";
         s.Interface.AutoCheckUpdates = false;
@@ -68,10 +68,10 @@ public class ForkChangelogTests
         // The same release: the ticks hold, also across saving and loading.
         s = GameSettings.FromJson(s.ToJson());
         Assert.False(s.RearmNotices("v0.2.0-zh.10"));
-        Assert.True(s.Interface.HideAssetPackPrompt && s.Gameplay.HideRulesNotice && s.Gameplay.HideClassPanelNotice);
+        Assert.True(s.Interface.HideAssetPackPrompt && s.Gameplay.HideRulesNotice && s.Gameplay.HideClassPanelNotice && s.Gameplay.HidePackNotice);
 
         Assert.True(s.RearmNotices("v0.2.0-zh.11"));
-        Assert.False(s.Interface.HideAssetPackPrompt || s.Gameplay.HideRulesNotice || s.Gameplay.HideClassPanelNotice);
+        Assert.False(s.Interface.HideAssetPackPrompt || s.Gameplay.HideRulesNotice || s.Gameplay.HideClassPanelNotice || s.Gameplay.HidePackNotice);
         Assert.Equal("", s.Interface.LastPromptedUpdate);
         Assert.Equal("", s.Interface.HideNotesRelease);
         Assert.False(s.Interface.AutoCheckUpdates);   // an option, not a notice
@@ -80,8 +80,8 @@ public class ForkChangelogTests
     [Fact]
     public void SettingsSavedBeforeThisRearmAtTheirFirstStart()
     {
-        var s = GameSettings.FromJson("{\"Gameplay\":{\"HideRulesNotice\":true,\"HideClassPanelNotice\":true},\"Interface\":{\"HideAssetPackPrompt\":true}}");
+        var s = GameSettings.FromJson("{\"Gameplay\":{\"HideRulesNotice\":true,\"HideClassPanelNotice\":true,\"HidePackNotice\":true},\"Interface\":{\"HideAssetPackPrompt\":true}}");
         Assert.True(s.RearmNotices("v0.2.0-zh.11"));
-        Assert.False(s.Interface.HideAssetPackPrompt || s.Gameplay.HideRulesNotice || s.Gameplay.HideClassPanelNotice);
+        Assert.False(s.Interface.HideAssetPackPrompt || s.Gameplay.HideRulesNotice || s.Gameplay.HideClassPanelNotice || s.Gameplay.HidePackNotice);
     }
 }

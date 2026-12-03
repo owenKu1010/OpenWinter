@@ -71,6 +71,7 @@ public sealed class GameSettings
         Interface.HideNotesRelease = "";
         Gameplay.HideRulesNotice = false;
         Gameplay.HideClassPanelNotice = false;
+        Gameplay.HidePackNotice = false;
         return true;
     }
 
