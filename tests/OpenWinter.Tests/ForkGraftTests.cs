@@ -13,10 +13,20 @@ public class ForkGraftTests
     const int Sorcerer = 9, GraftFeat = 2, GivenFeat = 3;
     const int Bones = 0, Muscle = 1, Eyes = 2, Legs = 3, BoneArm = 4, Cheap = 5, Tentacle = 7, Wing = 8, Scales = 9, Spell = 107;
 
-    static (World W, Creature Pc) Setup()
+    static (World W, Creature Pc) Setup() => Setup(out _);
+
+    static (World W, Creature Pc) Setup(out ModuleTransitionTests.Fixture fixture, out OpenWinter.Net.LoopbackConnection client)
+    {
+        var made = Setup(out var f);
+        (fixture, client) = (f.F, f.Client);
+        return made;
+    }
+
+    static (World W, Creature Pc) Setup(out (ModuleTransitionTests.Fixture F, OpenWinter.Net.LoopbackConnection Client) joined)
     {
         var f = new ModuleTransitionTests.Fixture();
-        var (session, _) = f.Join("Grafter");
+        var (session, client) = f.Join("Grafter");
+        joined = (f, client);
         var w = f.Server.World;
         var pc = session.Creature!;
         pc.Classes.Clear();
@@ -410,5 +420,37 @@ public class ForkGraftTests
         Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "status-act", "{\"act\":\"graft-cancel\",\"id\":\"graft/job/cancel\"}"));
         Assert.Null(ForkGraft.Job(w, pc));
         Assert.True(ForkGraft.Has(pc, Cheap));
+    }
+
+    [DataFact]
+    public void The_hud_tells_whether_the_player_can_make_grafts()                     // 接口 334
+    {
+        var (w, pc) = Setup(out var f, out var client);
+        bool last = false;
+        bool Hud()                                                                     // sent only when something changed
+        {
+            f.Server.Tick(.3f);
+            var hud = ModuleTransitionTests.Fixture.Drain(client).Select(b => new OpenWinter.Net.MessageReader(b))
+                .Where(r => r.Type == OpenWinter.Net.MessageType.Notify).Select(OpenWinter.Net.NotifyMessage.Read).Where(n => n.Kind == "hud").ToList();
+            if (hud.Count > 0) last = System.Text.Json.JsonDocument.Parse(hud[^1].Json).RootElement.GetProperty("self").GetProperty("canGraft").GetBoolean();
+            return last;
+        }
+        Assert.False(ForkGraft.CanMakeAny(w, pc));
+        Assert.False(Hud());
+        pc.Feats.Add(GraftFeat);                                                       // a kind by its feat
+        Assert.True(ForkGraft.CanMakeAny(w, pc));
+        Assert.True(Hud());
+        pc.Feats.Remove(GraftFeat);
+        pc.Locals.Ints[ForkGraft.KnowLocal + "ELEM"] = 1;                              // a kind a script taught
+        Assert.True(ForkGraft.CanMakeAny(w, pc));
+        pc.Locals.Ints.Remove(ForkGraft.KnowLocal + "ELEM");
+        Assert.False(ForkGraft.CanMakeAny(w, pc));
+        Assert.False(Hud());
+        ForkGraft.SetSpare(w, pc, Wing, 24);                                           // a spare at hand
+        Assert.True(ForkGraft.CanMakeAny(w, pc));
+        Assert.True(Hud());
+        w.Clock.AddHours(25);
+        Assert.False(ForkGraft.CanMakeAny(w, pc));
+        Assert.False(Hud());
     }
 }
