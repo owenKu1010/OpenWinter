@@ -55,10 +55,19 @@ public partial class SpellbookPanel
         Render();
     }
 
+    /// <summary>
+    /// Opens the book on its first PRC8 psionic class (in place of PRC8's psionic window, which the client does not draw);
+    /// a book with none opens as it is.
+    /// </summary>
+    public void ShowPsionics() => ShowClass(AnyPsionic);
+
+    const int AnyPsionic = -2;
+
     void SelectWanted()
     {
-        if (_wantClass < 0 || _doc == null) return;
-        int index = _doc.RootElement.GetProperty("classes").EnumerateArray().Select(c => I(c, "class")).ToList().IndexOf(_wantClass);
+        if (_wantClass == -1 || _doc == null) return;
+        var classes = _doc.RootElement.GetProperty("classes").EnumerateArray().ToList();
+        int index = _wantClass == AnyPsionic ? classes.FindIndex(c => Prc(c, out _)) : classes.Select(c => I(c, "class")).ToList().IndexOf(_wantClass);
         if (index < 0 || index >= _classTabs.Count) return;
         _classIndex = index;
         _levelFilter = -1;

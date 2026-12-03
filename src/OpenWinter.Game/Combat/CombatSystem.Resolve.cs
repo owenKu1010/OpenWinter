@@ -114,6 +114,8 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
+        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.BaelnornRules.Fortification(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
+
         void Crit()
         {
             o.Threat = false; o.ConfirmRoll = 0; o.Critical = false; o.CriticalImmune = false;

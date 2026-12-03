@@ -126,6 +126,9 @@ public static partial class ForkSpeech
         return text.TrimEnd() is { Length: > 0 } s && s[^1] is '?' or '？' ? question : -1;
     }
 
+    /// <summary>A text cell as the language tables write it: a strref, or the words with _ for spaces.</summary>
+    public static string Cell(World w, string cell) => One(w, cell);
+
     static string One(World w, string cell) =>
         cell.Length == 0 ? "" : int.TryParse(cell, out int strref) ? w.Resources.TlkString((uint)strref) : cell.Replace('_', ' ');
 

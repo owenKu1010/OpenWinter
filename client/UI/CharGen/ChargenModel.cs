@@ -312,6 +312,8 @@ public sealed class LevelPlanView
         public int Class, AnyLevel, MaxLevel;
         /// <summary>任选的是「高阶学习」（战法师、魅惑师、恐惧死灵师），不是法术书。</summary>
         public bool AdvancedLearning;
+        /// <summary>PRC8 的祈唤（invocation，按等阶分）、真名（utterance，键是词典 1–3）、暗影奥秘（mystery）；法术与异能为空。</summary>
+        public string Kind = "";
         public Dictionary<int, int> PerLevel = new();
         public Dictionary<int, List<int>> Choices = new(), Granted = new();
         public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0) || Granted.Count > 0;
@@ -426,6 +428,7 @@ public sealed class LevelPlanView
         {
             var pick = new SpellPickView { Class = s.GetProperty("class").GetInt32(), AnyLevel = s.GetProperty("anyLevel").GetInt32(), MaxLevel = s.GetProperty("maxLevel").GetInt32() };
             pick.AdvancedLearning = s.TryGetProperty("advanced", out var adv) && adv.ValueKind == JsonValueKind.True;
+            pick.Kind = s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() ?? "" : "";
             foreach (var kv in s.GetProperty("perLevel").EnumerateObject()) pick.PerLevel[int.Parse(kv.Name)] = kv.Value.GetInt32();
             foreach (var kv in s.GetProperty("choices").EnumerateObject()) pick.Choices[int.Parse(kv.Name)] = Ints(kv.Value);
             foreach (var kv in s.GetProperty("granted").EnumerateObject()) pick.Granted[int.Parse(kv.Name)] = Ints(kv.Value);

@@ -195,6 +195,9 @@ public sealed partial class World
             catch (FileNotFoundException e) { Console.Error.WriteLine($"[world] {e.Message}"); }
         }
 
+        // Before any item event runs: PRC8's item scripts need their store chest.
+        Nwnx.PrcLimbo.Ensure(this);
+
         // Like the original: for each placed creature OnAcquireItem for what it carries and the area's OnEnter, then
         // OnModuleLoad, the events it queued, then OnSpawn.
         foreach (var area in Areas)

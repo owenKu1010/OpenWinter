@@ -454,7 +454,8 @@ public sealed class LevelSteps
         pick ??= new LevelPlanView.SpellPickView();
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
-        string note = plan.ManeuverSlots + plan.StanceSlots > 0
+        string note = pick.Kind.Length > 0 ? PrcKnownNote(pick, ch)
+            : plan.ManeuverSlots + plan.StanceSlots > 0
             ? UiLanguage.F("{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
             : pick.AdvancedLearning
             ? UiLanguage.F("Advanced Learning: add a spell of level {0} from the wider list to the spells you know.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
@@ -462,7 +463,11 @@ public sealed class LevelSteps
             ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
         if (needed > 0)
-            box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+            box.AddChild(Budget(pick.Kind switch
+            {
+                "invocation" => "Invocations to learn", "utterance" => "Utterances to learn", "mystery" => "Mysteries to learn",
+                _ => plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn",
+            }, needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
         // 自发施法换法术（术士等）：忘掉一个已知法术，换成同环的另一个
         if (plan.CanSwapSpells) box.AddChild(SpellSwapRow(plan, ch));
         // 换招式：三个武术职业在第 4 级及之后的偶数等级可以用一个普通招式换掉一个已知招式
@@ -535,7 +540,7 @@ public sealed class LevelSteps
         foreach (var (lvl, options) in choiceGroups)
         {
             if (pick.AnyLevel == 0 && pick.PerLevel.GetValueOrDefault(lvl) == 0) continue;
-            content.AddChild(Ui.Section(lvl == 0 ? "Cantrips" : UiLanguage.F("Level {0}", lvl)));
+            content.AddChild(Ui.Section(pick.Kind.Length > 0 ? PrcKnownGroup(pick.Kind, lvl) : lvl == 0 ? "Cantrips" : UiLanguage.F("Level {0}", lvl)));
             var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", 8);
             grid.AddThemeConstantOverride("v_separation", 8);
@@ -895,4 +900,28 @@ public sealed class LevelSteps
         };
         return o;
     }
+
+    /// <summary>PRC8 祈唤／真名／暗影奥秘一组的标题：祈唤按等阶，真名按词典，奥秘按等级。</summary>
+    static string PrcKnownGroup(string kind, int key) => kind switch
+    {
+        "invocation" => key switch
+        {
+            1 => UiLanguage.T("Least invocations"), 2 => UiLanguage.T("Lesser invocations"),
+            3 => UiLanguage.T("Greater invocations"), 4 => UiLanguage.T("Dark invocations"), _ => UiLanguage.F("Grade {0}", key),
+        },
+        "utterance" => key switch
+        {
+            1 => UiLanguage.T("Lexicon of the Evolving Mind"), 2 => UiLanguage.T("Lexicon of the Crafted Tool"),
+            3 => UiLanguage.T("Lexicon of the Perfected Map"), _ => UiLanguage.F("Lexicon {0}", key),
+        },
+        _ => UiLanguage.F("Level {0} mysteries", key),
+    };
+
+    static string PrcKnownNote(LevelPlanView.SpellPickView pick, LevelChoice ch) => pick.Kind switch
+    {
+        "invocation" => UiLanguage.T("Each new invocation may be of a grade you had when you gained it (a higher one can hold a lower one); Extra Invocation's are below your highest grade."),
+        "utterance" => string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}",
+            PrcKnownGroup("utterance", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value))),
+        _ => UiLanguage.T("Mysteries of a level open once you know two of the level below (initiate from 7th, master from 13th shadowcaster level)."),
+    };
 }

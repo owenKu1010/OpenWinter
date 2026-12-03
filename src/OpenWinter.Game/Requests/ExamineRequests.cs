@@ -98,6 +98,7 @@ public static class Examine
                 if (description.Length == 0 && o is Placeable p) description = p.Template.GetLocString("Description").Resolve(talk);
                 break;
         }
+        if (viewer != null && o is Item or Placeable) description = Rules.ForkWriting.Read(w, viewer, o, description);   // request 348 L6
         return new
         {
             @object = o.Id,

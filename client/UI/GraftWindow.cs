@@ -17,6 +17,12 @@ public partial class GraftWindow : UiTheme.Window
 {
     public const string PanelKind = "graft-panel", OffersKind = "graft-offers", ResultKind = "graft-result";
 
+    /// <summary>The panel of this client (the action bar's button and the radial menu's "Graft for them" open it).</summary>
+    public static GraftWindow? Instance { get; private set; }
+    /// <summary>The creature the player drives can make at least one kind of graft, or has a spare at hand (hud self.canGraft, request 334).</summary>
+    public static bool CanGraft { get; private set; }
+    public static event Action? CanGraftChanged;
+
     ClientSession _session = null!;
     uint _bearer;
     GraftOffers _data = GraftOffers.Empty;
@@ -77,7 +83,8 @@ public partial class GraftWindow : UiTheme.Window
         right.AddChild(w._note);
 
         session.NotifyReceived += w.OnNotify;
-        w.TreeExiting += () => session.NotifyReceived -= w.OnNotify;
+        w.TreeExiting += () => { session.NotifyReceived -= w.OnNotify; if (Instance == w) Instance = null; };
+        Instance = w;
         return w;
     }
 
@@ -113,21 +120,29 @@ public partial class GraftWindow : UiTheme.Window
         ? GraftOffers.Empty with { Gold = 120 }
         : new GraftOffers(0, 4200, 1500, false, -1, false,
         [
-            new(1, "ABOLETH_EYE", "Aboleth eye", "ABOLETH", "Eyes", 6, 1800, 72, 72, 3, 1, -1, 0, true),
-            new(5, "SILTHILAR_HAND", "Silthilar hand", "SILTHILAR", "Hand", 4, 900, 36, 0, 2, 1, -1, 18, true),
-            new(2, "ABOLETH_ARM", "Aboleth tentacle arm", "ABOLETH", "Arm", 10, 6000, 240, 240, 6, -7, -1, 0, false),
-            new(7, "ILLITHID_HEART", "Illithid heart", "ILLITHID", "Heart", 12, 8000, 320, 0, 8, -13, 168, 0, true),
-            new(9, "DRAGON_SCALES", "Dragon scales", "DRAGONMARK", "Skin", 0, 2500, 100, 0, 3, -4, -1, 0, true),
+            new(1, "DARKSIGHT_EYES", "", "ILLITHID", "EYES", 0, 12000, 960, 960, 192, 1, -1, 0, true),
+            new(5, "CHITIN_PLATING", "Chitin Plating", "SILTHILAR", "SKIN", 0, 0, 0, 0, 8, 1, -1, 18, true),
+            new(2, "INKSAC", "Inksac", "ABOLETH", "BELLY", 0, 4500, 360, 360, 72, -3, -1, 0, false),
+            new(7, "SILTHILAR_HEART", "Silthilar Heart", "SILTHILAR", "HEART", 0, 45500, 3640, 0, 728, -13, 168, 0, true),
+            new(9, "EXTENDED_LEGS", "Extended Legs", "SILTHILAR", "LEGS", 0, 45500, 3640, 1500, 728, -7, -1, 0, true),
         ],
         [
-            new(4, "SILTHILAR_EYE", "Silthilar eye", "Eyes", 3, 0),
-            new(8, "ABOLETH_SKIN", "Aboleth skin", "Skin", 5, 36),
+            new(4, "FLEXIBLE_SPINE", "Flexible Spine", "BACK", 0, 0),
+            new(8, "AMPHIBIOUS_SKIN", "Amphibious Skin", "SKIN", 0, 36),
         ]);
 
     void Ask() => _session.Request(OffersKind, new { bearer = _bearer });
 
     void OnNotify(OpenWinter.Net.NotifyMessage m)
     {
+        if (m.Kind == "hud")
+        {
+            if (m.Subject != _session.ControlledId) return;
+            using var hud = JsonDocument.Parse(m.Json);
+            bool can = hud.RootElement.TryGetProperty("self", out var self) && self.TryGetProperty("canGraft", out var cg) && cg.ValueKind == JsonValueKind.True;
+            if (can != CanGraft) { CanGraft = can; CanGraftChanged?.Invoke(); }
+            return;
+        }
         if (m.Kind is not (PanelKind or OffersKind or ResultKind)) return;
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
@@ -185,7 +200,25 @@ public partial class GraftWindow : UiTheme.Window
         return _session.Objects.TryGetValue(_bearer, out var v) && v.DisplayName.Length > 0 ? v.DisplayName : UiLanguage.T("Someone nearby");
     }
 
-    static string GraftName(string name, string label) => UiLanguage.T(name.Length > 0 ? name : label);
+    /// <summary>A graft's name in the player's language: its Name (or Label) key, or that label read as words.</summary>
+    static string GraftName(string name, string label)
+    {
+        string shown = "";
+        foreach (var key in GraftOffers.NameKeys(name.Length > 0 ? name : label))
+        {
+            string t = UiLanguage.T(key);
+            if (t != key) return t;
+            shown = key;   // untranslated: the last key, as words, reads better than a label
+        }
+        return shown;
+    }
+
+    /// <summary>A place on the body in the player's language: by the chart's place when it knows it, else the Slot as written.</summary>
+    static string SlotName(string slot) =>
+        GraftOffers.SpotKey(GraftOffers.SpotOf(slot)) is { Length: > 0 } key ? UiLanguage.T(key) : UiLanguage.T(slot);
+
+    static string KindName(string kind) =>
+        GraftOffers.KindKey(kind) is { Length: > 0 } key ? UiLanguage.T(key) : UiLanguage.T(kind);
 
     void Rebuild()
     {
@@ -300,11 +333,12 @@ public partial class GraftWindow : UiTheme.Window
     static HBoxContainer TitleLine(string name, string slot, string kind)
     {
         var line = Ui.HBox(Palette.Space2);
-        line.AddChild(Ui.Text(name, Ui.TextStyle.Strong));
-        if (slot.Length > 0) line.AddChild(ItemTooltip.Tag(UiLanguage.T(slot), Palette.Flesh));
+        // A size up: the bold UI face has no Chinese, so a Chinese name falls back to the regular weight.
+        line.AddChild(Ui.Text(name, Ui.TextStyle.Strong, Palette.AccentBright, 17));
+        if (slot.Length > 0) line.AddChild(ItemTooltip.Tag(SlotName(slot), Palette.Flesh));
         if (kind.Length > 0)
         {
-            var k = Ui.Text(UiLanguage.T(kind), Ui.TextStyle.Caption, Palette.TextMuted);
+            var k = Ui.Text(KindName(kind), Ui.TextStyle.Caption, Palette.TextMuted);
             k.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             line.AddChild(k);
         }

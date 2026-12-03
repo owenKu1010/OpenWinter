@@ -307,6 +307,8 @@ public static class ChargenData
                 anyLevel = s.AnyLevel,
                 maxLevel = s.MaxLevel,
                 advanced = s.AdvancedLearning,
+                // PRC8's invocations, utterances (choices keyed by lexicon) or mysteries; absent for spells and powers.
+                kind = s.PrcKnown is { } known ? Rules.PrcKnownLearning.Kind(known) : null,
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
