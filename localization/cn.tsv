@@ -2474,7 +2474,7 @@ On: anyone can swim, by Swim checks. Off: only races with a swim speed go into d
 On: water races suffer when they stay out of the water too long. Off: they don't.	开：水生种族离水太久会受害。关：没有这回事。
 On: languages are learnt, and some prestige classes ask for them. Off: neither.	开：要学语言，有些进阶职业要求会某种语言。关：都没有。
 On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round.	开：擒抱每轮持续、每轮有选择，抓住的人可以绑起来。关：缠住只有一轮。
-On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发。关：照游戏原本的施法。
+On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell; Haste doesn't speed up casting. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发；加速术不再让施法变快。关：照游戏原本的施法。
 On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike.	开：各种族有自己的速度（矮人每轮 20 尺、人类 30 尺）。关：所有种族一样快。
 On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%.	开：野蛮人多 10 尺，武僧每三级多 10 尺，最多 60 尺。关：野蛮人快 10%，武僧每三级快 10%，最多 60%。
 On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow.	开：除矮人外，穿中甲、重甲的人速度降为三分之二。关：护甲不减速。
@@ -4696,7 +4696,10 @@ Have my character follow	让我的角色跟随
 Leave my character here	让我的角色原地待命
 My character: hold fire	让我的角色不还手
 My character: fight back	让我的角色还手
-Party control (not finished yet)	操作队友（还没做完）
+Party control (test version)	操作队友（测试版）
+End turn	结束回合
+Its turns: leave to the computer	回合制：交给电脑
+Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
 Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
@@ -5046,6 +5049,10 @@ BAB {0}   Fort {1}   Ref {2}   Will {3}	基本攻击 {0}   强韧 {1}   反射 {
 PRC8 scripts may take a level back when it is gained (for example too many choices); the planner can't foresee that.	PRC8 的脚本可能在升级时撤回某一级（例如选项选太多），规划器无法预知。
 Plan levels	规划等级
 Lay out your next levels and see when a prestige class can be taken.	预先排好接下来的等级，看看进阶职业第几级能进。
+Workshop and custom portraits	创意工坊与自定义肖像
+{0} found (press Enter to filter)	共 {0} 张（按 Enter 筛选）
+Show more ({0} left)	显示更多（还有 {0} 张）
+Plan the levels ahead: which classes to take and when each prestige class opens.	规划之后的等级：每级选哪个职业，每个进阶职业什么时候能进。
 # PnP sub-rules: categories and single pieces
 Difficult ground	困难地形
 On: rubble, mud, snow, ice and the like cost extra movement and can stop a charge or a 5-foot step. Off: all ground is alike.	开：碎石、泥地、积雪、冰面等移动更费力，也会挡住冲锋与 5 尺步。关：所有地面一样。
@@ -5168,8 +5175,16 @@ Profiles 1-49 will become 1/0/0/0/0 through 49/0/0/0/0. Quick sets are unchanged
 Set profiles 1-49 to the original PRC simple progression.	把配置 1–49 设为 PRC 原来的简单递增值。
 PRC8's augmentation conversation	PRC8 增幅对话
 Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description	点击异能即可显能  ·  拖到快捷栏  ·  右键查看说明
-No powers known. They are learned in PRC8's level-up window.	还没有习得异能。异能在 PRC8 的升级窗口里学习。
+No powers known. Choose them with Learn powers above, or when you level up.	还没有习得异能。用上面的「学习异能」选择，升级时也能选。
 Focus and augmentation… ({0}/{1} PP)	专注与增幅…（灵能点 {0}/{1}）
+Powers still to learn: {0}	还可以学习异能：{0} 个
+Learn powers	学习异能
+Hide the choices	收起可选异能
+Learn {0}? A learned power can't be exchanged here.	学习{0}吗？学会后不能在这里更换。
+{0} (through Expanded Knowledge)	{0}（需用知识扩展）
+Choose {0} more power(s).	还要选 {0} 个异能。
+Only {0} new powers can be learnt.	只能再学 {0} 个异能。
+These powers don't fit: Expanded Knowledge alone reaches another list, below your highest power level.	这些异能不合规则：别的清单的异能只能靠知识扩展学，且要低于你的最高异能环级。
 Switches	开关总览
 Bleeding Wound	流血不止
 Furious Assault	狂怒猛攻
@@ -5211,3 +5226,7 @@ Languages: off	语言系统：关
 {0} (everyone uses it)	{0}【大家都用】
 The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
 The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
+You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
+You begin a long casting: {0} minute(s). Doing anything else loses the spell.	开始长时间施法：{0} 分钟。期间做别的事，该法术就会失去。
+You begin a long casting: {0} seconds. Doing anything else loses the spell.	开始长时间施法：{0} 秒。期间做别的事，该法术就会失去。
+

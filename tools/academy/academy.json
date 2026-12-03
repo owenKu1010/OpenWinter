@@ -149,7 +149,7 @@
         },
         {
           "tag": "NPC_H_TRAINER",
-          "template": "plc_magicblue",
+          "template": "plc_magicwhite",
           "at": [
             15,
             18
@@ -359,7 +359,7 @@
         },
         {
           "tag": "NPC_H_PLANE",
-          "template": "plc_magicblue",
+          "template": "plc_magicwhite",
           "at": [
             68,
             18
@@ -1887,6 +1887,253 @@
       ]
     },
     {
+      "resref": "ac_psi",
+      "tag": "AC_PSI",
+      "name": "灵能场",
+      "tileset": "trm02",
+      "ground": 5,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTTTTT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TGGGGGGGT",
+        "TTTTTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_PS_START",
+          "at": [
+            45,
+            14
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PS_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            45,
+            20
+          ],
+          "facing": 270,
+          "name": "灵能控制牌",
+          "description": "看灵能点、临时灵能点、灵能专注、经验、恢复靶子、休息。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_psi"
+          }
+        }
+      ],
+      "creatures": [
+        {
+          "tag": "TG_PS_C1",
+          "template": "nw_bandit001",
+          "name": "聚靶 1",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            20,
+            45
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C2",
+          "template": "nw_bandit001",
+          "name": "聚靶 2",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            22.5,
+            45
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C3",
+          "template": "nw_bandit001",
+          "name": "聚靶 3",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            25,
+            45
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C4",
+          "template": "nw_bandit001",
+          "name": "聚靶 4",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            20,
+            47.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C5",
+          "template": "nw_bandit001",
+          "name": "聚靶 5",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            22.5,
+            47.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C6",
+          "template": "nw_bandit001",
+          "name": "聚靶 6",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            25,
+            47.5
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C7",
+          "template": "nw_bandit001",
+          "name": "聚靶 7",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            20,
+            50
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C8",
+          "template": "nw_bandit001",
+          "name": "聚靶 8",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            22.5,
+            50
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_C9",
+          "template": "nw_bandit001",
+          "name": "聚靶 9",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            25,
+            50
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_L1",
+          "template": "nw_bandit001",
+          "name": "直线靶 1",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            35,
+            65
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_PS_L2",
+          "template": "nw_bandit001",
+          "name": "直线靶 2",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            41,
+            65
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_PS_L3",
+          "template": "nw_bandit001",
+          "name": "直线靶 3",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            47,
+            65
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_PS_L4",
+          "template": "nw_bandit001",
+          "name": "直线靶 4",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            53,
+            65
+          ],
+          "facing": 270
+        },
+        {
+          "tag": "TG_PS_SR",
+          "template": "nw_bandit001",
+          "name": "靶子：异能抗力 25",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            68,
+            38
+          ],
+          "facing": 180,
+          "ints": {
+            "AC_SR": 25
+          }
+        },
+        {
+          "tag": "TG_PS_UNDEAD",
+          "template": "nw_zombie01",
+          "name": "靶子：不死（心智异能无效）",
+          "hp": 1000,
+          "level": 10,
+          "at": [
+            68,
+            48
+          ],
+          "facing": 180
+        },
+        {
+          "tag": "TG_PS_WEAK",
+          "template": "nw_bandit001",
+          "name": "弱靶（1 级，5 生命）",
+          "hp": 5,
+          "level": 1,
+          "at": [
+            68,
+            58
+          ],
+          "facing": 180
+        }
+      ]
+    },
+    {
       "resref": "ac_arena",
       "tag": "AC_ARENA",
       "name": "竞技场",
@@ -2823,6 +3070,21 @@
           "strings": {
             "DIALOG": "ow_ac_pdesk"
           }
+        },
+        {
+          "tag": "PF_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
         }
       ]
     },
@@ -2878,6 +3140,21 @@
           "strings": {
             "DIALOG": "ow_ac_pdesk"
           }
+        },
+        {
+          "tag": "PW_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
         }
       ]
     },
@@ -2932,6 +3209,21 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PE_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
           }
         }
       ]
@@ -3073,6 +3365,486 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_vac"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_baator",
+      "tag": "AC_PL_BAATOR",
+      "name": "巴托位面·寒冷层",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "baator",
+        "OW_PLANE_LAYER": "cania"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PB_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "巴托位面·寒冷层"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PB_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "巴托位面·寒冷层：说明牌",
+          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PB_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_limbo",
+      "tag": "AC_PL_LIMBO",
+      "name": "边狱",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "limbo"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PL_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "边狱"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PL_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "边狱：说明牌",
+          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PL_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
+        }
+      ],
+      "triggers": [
+        {
+          "tag": "TR_PL_STABLE",
+          "at": [
+            22,
+            24
+          ],
+          "size": [
+            8,
+            8
+          ],
+          "onEnter": "",
+          "ints": {
+            "OW_PLANE_STABLE": 1
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_pande",
+      "tag": "AC_PL_PANDE",
+      "name": "喧闹界",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "pandemonium"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PP_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "喧闹界"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PP_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "喧闹界：说明牌",
+          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PP_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_hades",
+      "tag": "AC_PL_HADES",
+      "name": "哈迪斯",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "hades"
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PH_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "哈迪斯"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PH_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "哈迪斯：说明牌",
+          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PH_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。哈迪斯的束缚对位面门同样有效，被缠住时请用说明牌回去。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_outl",
+      "tag": "AC_PL_OUTL",
+      "name": "外域·离尖塔 450 英里",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTT",
+        "TGGT",
+        "TGGT",
+        "TTTT"
+      ],
+      "strings": {
+        "OW_PLANE": "outlands"
+      },
+      "ints": {
+        "OW_PLANE_SPIRE_MILES": 450
+      },
+      "waypoints": [
+        {
+          "tag": "WP_PO_START",
+          "at": [
+            15,
+            12
+          ],
+          "facing": 90,
+          "ints": {
+            "OW_PLANE_ENTRY": 1
+          },
+          "strings": {
+            "OW_PLANE_ENTRY_NAME": "外域·离尖塔 450 英里"
+          }
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PO_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            15,
+            16
+          ],
+          "facing": 270,
+          "name": "外域·离尖塔 450 英里：说明牌",
+          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PO_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
+        }
+      ]
+    },
+    {
+      "resref": "ac_pl_gate",
+      "tag": "AC_PL_GATE",
+      "name": "位面门廊",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TTTTTT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TGGGGT",
+        "TTTTTT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_PG_START",
+          "at": [
+            25,
+            10
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_PG_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            25,
+            16
+          ],
+          "facing": 270,
+          "name": "位面门廊：说明牌",
+          "description": "门、商人、门钥，和去各个位面的按钮。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_gdesk"
+          }
+        },
+        {
+          "tag": "PG_FIRE",
+          "template": "plc_magicwhite",
+          "at": [
+            12,
+            30
+          ],
+          "facing": 0,
+          "name": "位面门：火位面（随时能进）",
+          "description": "用一下就通到火位面。",
+          "strings": {
+            "OW_PLANE_PORTAL": "fire",
+            "OW_PLANE_PORTAL_TO": "WP_PF_START"
+          }
+        },
+        {
+          "tag": "PG_KEYED",
+          "template": "plc_magicwhite",
+          "at": [
+            38,
+            30
+          ],
+          "facing": 0,
+          "name": "位面门：喧闹界（要门钥）",
+          "description": "要带着门钥才开。",
+          "strings": {
+            "OW_PLANE_PORTAL": "pandemonium",
+            "OW_PLANE_PORTAL_AREA": "ac_pl_pande",
+            "OW_PLANE_PORTAL_TO": "WP_PP_START",
+            "OW_PLANE_PORTAL_KEY": "AC_PORTAL_KEY"
+          }
+        },
+        {
+          "tag": "PG_STORE",
+          "template": "plc_magicwhite",
+          "at": [
+            25,
+            38
+          ],
+          "facing": 180,
+          "name": "位面商人",
+          "description": "位面的东西，音叉都在这里买。",
+          "strings": {
+            "OW_PLANE_STORE": "ST_PG"
+          }
+        }
+      ],
+      "stores": [
+        {
+          "tag": "ST_PG",
+          "template": "nw_storemagic001",
+          "at": [
+            25,
+            42
+          ],
+          "facing": 0,
+          "name": "位面商人",
+          "strings": {
+            "OW_PLANE_STOCK": "zh_g8_forkb"
           }
         }
       ]
@@ -3514,6 +4286,7 @@
             2,
             4,
             5,
+            14,
             3,
             7,
             8,
@@ -3594,6 +4367,11 @@
         {
           "text": "新系统试验场。",
           "script": "ow_ac_go_sys",
+          "entries": []
+        },
+        {
+          "text": "灵能场。",
+          "script": "ow_ac_go_psi",
           "entries": []
         }
       ]
@@ -4353,7 +5131,7 @@
           ]
         },
         {
-          "text": "位面传送门在庭院东边。可以去火位面、水位面、以太位面三个小场地，每一个里面有说明牌：看这里的位面特性、治疗、休息、清除效果、回庭院。\nPnP 规则下位面特性才会起作用，经典规则只是换个地方。\n以太位面的说明牌还有「创世术试验材料」：经验升到 20 万，给 10 万金币。创世术本身还没进游戏，所以现在只有场地和材料，没有法术可试。",
+          "text": "位面传送门在庭院东边。可以去火位面、水位面、以太位面三个小场地，每一个里面有说明牌：看这里的位面特性、治疗、休息、清除效果、回庭院。\nPnP 规则下位面特性才会起作用，经典规则只是换个地方。\n以太位面的说明牌还有「创世术试验材料」：经验升到 20 万，给 10 万金币；水晶球算在施法材料包里，不用另外准备。创世术已进游戏（9 环，经验 5000）：PnP 只能在以太位面施放、施法一周，经典哪里都能立刻完成。",
           "replies": [
             35,
             36
@@ -5497,7 +6275,8 @@
             1,
             2,
             3,
-            4
+            4,
+            5
           ]
         }
       ],
@@ -5515,6 +6294,11 @@
         {
           "text": "以太位面（创世术试验区）。",
           "script": "ow_ac_pl_ether",
+          "entries": []
+        },
+        {
+          "text": "位面门廊和更多位面。",
+          "script": "ow_ac_go_gate",
           "entries": []
         },
         {
@@ -5546,7 +6330,7 @@
           ]
         },
         {
-          "text": "位面：<CUSTOM9030>\n重力 <CUSTOM9032>，时间 <CUSTOM9033>，变化 <CUSTOM9034>，元素 <CUSTOM9035>（0 无，1 风，2 土，3 火，4 水），能量 <CUSTOM9036>，善恶 <CUSTOM9037>，法律混乱 <CUSTOM9038>，魔法 <CUSTOM9039>。\n数字的意思见 FORK_API 的位面特性表；PnP 规则下这些才会真的起作用。",
+          "text": "位面：<CUSTOM9030>\n重力 <CUSTOM9032>，时间 <CUSTOM9033>，变化 <CUSTOM9034>，元素 <CUSTOM9035>（0 无，1 风，2 土，3 火，4 水），能量 <CUSTOM9036>，善恶 <CUSTOM9037>，法律混乱 <CUSTOM9038>，魔法 <CUSTOM9039>。\n层 <CUSTOM9040>；离外域尖塔 <CUSTOM9041> 英里。\n数字的意思见 FORK_API 的位面特性表；PnP 规则下这些才会真的起作用。",
           "replies": [
             0,
             1,
@@ -5558,7 +6342,7 @@
           ]
         },
         {
-          "text": "创世术还没进游戏（法术草稿在专案资料里，没有编译，没有在游戏里跑过）。这里只准备场地和材料：经验升到够施法的数，再给一笔金币。水晶球是法术要的材料，原书没有标价，等法术进游戏后再接。",
+          "text": "创世术（术士与法师 9 环，创造领域 9 环）已进游戏：在以太位面上造一个属于你的小半位面。\n要的东西：一颗水晶球（算在施法材料包里，原书没标价，不用另外准备）和 5000 经验值（不会因此降级）。「创世术试验材料」把经验升到 20 万、再给 10 万金币。\n两套规则：PnP 只能在以太位面（也就是这里）施放，施法一周，单人时游戏日历直接前进 7 天；经典哪里都能放，立刻完成。\n放出来会弹出面板，选地形、温度、有没有水、有没有空气、光照和天气；完成后你和身边 3 公尺内的队友站进新半位面，原地留下一道裂隙，里面也有一道通回来。里面可以用「布置半位面」摆家具；半位面每天长 1 尺半径，再放一次加 180 尺。\n这个场地还没有在游戏里实际放过，目前只有程序检查。",
           "replies": [
             0,
             1,
@@ -5883,6 +6667,286 @@
         },
         {
           "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_gdesk": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "位面门廊。左边的门通火位面，随时能进；右边的门通喧闹界，要带门钥才开。后面的商人卖位面的东西。下面的按钮直接送你去别的位面。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "text": "门、商人、层都是引擎做的，摆设上写变量就行，不用脚本：OW_PLANE_PORTAL 是门，OW_PLANE_STORE 是位面商人，区域上写 OW_PLANE_LAYER 就有层（例如巴托的寒冷层）。PnP 下位面的特性才有效，经典下它们都和物质位面一样。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "text": "门钥放进你的背包了。再去用右边的门。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "给我门钥。",
+          "script": "ow_ac_pg_key",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "巴托寒冷层。",
+          "script": "ow_ac_pl_baator",
+          "entries": []
+        },
+        {
+          "text": "边狱。",
+          "script": "ow_ac_pl_limbo",
+          "entries": []
+        },
+        {
+          "text": "喧闹界（不用钥匙，直接送）。",
+          "script": "ow_ac_pl_pande",
+          "entries": []
+        },
+        {
+          "text": "哈迪斯。",
+          "script": "ow_ac_pl_hades",
+          "entries": []
+        },
+        {
+          "text": "外域（离尖塔 450 英里）。",
+          "script": "ow_ac_pl_outl",
+          "entries": []
+        },
+        {
+          "text": "这些是怎么做的。",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "回物质位面的庭院门廊。",
+          "script": "ow_ac_go_gate",
+          "entries": []
+        },
+        {
+          "text": "走开了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_psi": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "灵能场。这里试心灵术士、狂念者、心灵武士等的异能：靶子、灵能点、临时灵能点、灵能专注。\n要试异能，请开一个显能职业的角色（经验不够就在这里升）。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "text": "灵能点：现在 <CUSTOM9050>，上限 <CUSTOM9051>，显能者等级 <CUSTOM9052>。\n不是显能职业的角色上限和等级是 0。经典规则用的是 PRC8 的灵能，这里的数字是本分叉 PnP 一侧的。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "text": "PnP（预设）：在法术书里选显能职业的页，能看到已知异能、灵能点和“增幅 +N”的加减钮。异能在升级画面挑。\n异能没有言语和姿势成分：沉默、耳聋、奥术失败、反制法术都挡不住；挨打要过专注检定，在敌人身边显能会挨借机攻击。\n经典规则：用 PRC8 原本的灵能，一点不改。两套记的角色资料不同，开局选定。\n灵能还没在游戏里实际玩过，有问题请记下来。",
+          "replies": [
+            14,
+            15,
+            16
+          ]
+        },
+        {
+          "text": "花费＝2×异能环级－1（1 环 1 点、2 环 3 点、3 环 5 点……），加上增幅点数；整次花费不能超过显能者等级。增幅按异能允许的整档计算，多出的不扣。\n能量类异能（能量射线、能量锥等）学一个，清单里有寒冷、闪电、火焰、音波四个。\n灵能点休息回满。临时灵能点先用，用不完到时间就没了。",
+          "replies": [
+            15,
+            16
+          ]
+        },
+        {
+          "text": "西南九个聚靶：试锥形、爆发类（不分敌我）。北边一排直线靶：试能量束。\n东边三个：异能抗力 25 的靶（异能抗力与法术抗力互通）、不死靶（心智类异能无效）、1 级弱靶（试灵能晕眩这类看生命骰的异能）。\n打坏了点“恢复全部靶子”。",
+          "replies": [
+            15,
+            16
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "看我的灵能点。",
+          "script": "ow_ac_ps_show",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "给我 20 点临时灵能点（10 分钟）。",
+          "script": "ow_ac_ps_temp",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "用掉 5 点灵能点。",
+          "script": "ow_ac_ps_spend",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "取得灵能专注。",
+          "script": "ow_ac_ps_focus",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "消耗灵能专注。",
+          "script": "ow_ac_ps_expend",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "经验升到 10 级。",
+          "script": "ow_ac_ps_xp",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "灵能怎么用。",
+          "entries": [
+            2
+          ]
+        },
+        {
+          "text": "靶子是做什么的。",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "恢复全部靶子。",
+          "script": "ow_ac_tgback",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "治疗我。",
+          "script": "ow_ac_heal",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "让我休息（灵能点回满）。",
+          "script": "ow_ac_rest",
+          "entries": []
+        },
+        {
+          "text": "清除我身上的效果。",
+          "script": "ow_ac_clear",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "回庭院。",
+          "script": "ow_ac_go_start",
+          "entries": []
+        },
+        {
+          "text": "够了。",
+          "entries": []
+        },
+        {
+          "text": "增幅与花费。",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            0
+          ]
+        },
+        {
+          "text": "再见。",
           "entries": []
         }
       ]
@@ -6442,6 +7506,156 @@
       "rules": "both",
       "do": "站在这里看 60、90、120 尺的靶子，再叫隐形对手。",
       "expect": "有黑暗视觉的种族看得比普通人远；隐形对手要靠盲感或听觉。",
+      "button": ""
+    },
+    {
+      "id": "P1",
+      "area": "ac_psi",
+      "at": [
+        45,
+        17
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 5,
+      "rules": "pnp",
+      "do": "用心灵术士开角色，升到 5 级，打开法术书的显能职业页。",
+      "expect": "看得到已知异能、灵能点和增幅加减钮；升级画面能挑异能。",
+      "button": ""
+    },
+    {
+      "id": "P2",
+      "area": "ac_psi",
+      "at": [
+        22,
+        38
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_PS_C5"
+      ],
+      "level": 5,
+      "rules": "pnp",
+      "do": "对聚靶显现能量射线，增幅到上限。",
+      "expect": "花费照 2×环级－1 加增幅扣点，不超过显能者等级；伤害骰随增幅增加。",
+      "button": ""
+    },
+    {
+      "id": "P3",
+      "area": "ac_psi",
+      "at": [
+        22,
+        38
+      ],
+      "facing": 90,
+      "targets": [
+        "TG_PS_C1",
+        "TG_PS_C5",
+        "TG_PS_C9"
+      ],
+      "level": 9,
+      "rules": "pnp",
+      "do": "显现能量锥或能量爆发打聚靶。",
+      "expect": "范围内都受伤，反射减半；能量爆发自己不受伤。",
+      "button": ""
+    },
+    {
+      "id": "P4",
+      "area": "ac_psi",
+      "at": [
+        32,
+        65
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_PS_L1",
+        "TG_PS_L4"
+      ],
+      "level": 9,
+      "rules": "pnp",
+      "do": "朝正东显现能量束。",
+      "expect": "直线上四个靶都中。",
+      "button": ""
+    },
+    {
+      "id": "P5",
+      "area": "ac_psi",
+      "at": [
+        60,
+        38
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_PS_SR"
+      ],
+      "level": 5,
+      "rules": "pnp",
+      "do": "对异能抗力靶显现异能。",
+      "expect": "要过异能抗力检定，记录里看得到。",
+      "button": ""
+    },
+    {
+      "id": "P6",
+      "area": "ac_psi",
+      "at": [
+        60,
+        48
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_PS_UNDEAD"
+      ],
+      "level": 5,
+      "rules": "pnp",
+      "do": "对不死靶显现心灵戳刺。",
+      "expect": "心智类异能无效。",
+      "button": ""
+    },
+    {
+      "id": "P7",
+      "area": "ac_psi",
+      "at": [
+        60,
+        58
+      ],
+      "facing": 0,
+      "targets": [
+        "TG_PS_WEAK"
+      ],
+      "level": 3,
+      "rules": "pnp",
+      "do": "对弱靶显现灵能晕眩。",
+      "expect": "4 生命骰以下的目标晕眩 1 轮。",
+      "button": ""
+    },
+    {
+      "id": "P8",
+      "area": "ac_psi",
+      "at": [
+        45,
+        17
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 3,
+      "rules": "pnp",
+      "do": "在控制牌给临时灵能点、取得再消耗灵能专注、用掉灵能点，然后休息。",
+      "expect": "临时点先用；专注消息正确；休息后灵能点回满。",
+      "button": ""
+    },
+    {
+      "id": "P9",
+      "area": "ac_psi",
+      "at": [
+        45,
+        17
+      ],
+      "facing": 90,
+      "targets": [],
+      "level": 5,
+      "rules": "classic",
+      "do": "经典规则下用心灵术士开角色，升级、显能。",
+      "expect": "PRC8 原样的选异能窗口与灵能点提示。",
       "button": ""
     }
   ],

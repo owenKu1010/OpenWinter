@@ -1110,6 +1110,7 @@ public class CombatRulesTests
         var source = new OpenWinter.Game.Persistence.MemorySource("authored far bow range");
         source.Set(ResKey.Of("baseitems", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
             "2DA V2.0\n\nlabel WeaponWield RangedWeapon NumDice DieToRoll WeaponType AmmunitionType PrefAttackDist MaxRange\n8 bow 5 20 1 8 1 1 45 12\n20 arrow 0 **** 1 6 1 1 1 0\n"));
+        SparseRows.Densify(source);
         f.W.Resources.AddFirst(source);
         f.Area.Width = f.Area.Height = 10;
         f.Area.Walkmesh.Add(new(0, 0, 0), new(100, 0, 0), new(100, 100, 0), 4, true);
@@ -1134,6 +1135,7 @@ public class CombatRulesTests
             var source = new OpenWinter.Game.Persistence.MemorySource("authored bow range");
             source.Set(ResKey.Of("baseitems", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
                 "2DA V2.0\n\nlabel WeaponWield RangedWeapon NumDice DieToRoll WeaponType AmmunitionType PrefAttackDist MaxRange\n8 bow 5 20 1 8 1 1 5 12\n20 arrow 0 **** 1 6 1 1 1 0\n"));
+            SparseRows.Densify(source);
             f.W.Resources.AddFirst(source);
             f.Area.Width = f.Area.Height = 10;
             f.Area.Walkmesh.Add(new(0, 0, 0), new(100, 0, 0), new(100, 100, 0), 4, true);

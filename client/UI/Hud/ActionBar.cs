@@ -99,7 +99,7 @@ public partial class ActionBar : Control
             }
         }
 
-        _hint = Ui.Text("", Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall);
+        _hint = Ui.Text("", Ui.TextStyle.Strong, Palette.AccentBright, 13);
         _hint.AddThemeStyleboxOverride("normal", Styles.Box(Palette.Bg0 with { A = 0.85f }, 12, Palette.AccentDim, 1, 14, 4, shadow: 8));
         _hint.Visible = false;
         AddChild(_hint);

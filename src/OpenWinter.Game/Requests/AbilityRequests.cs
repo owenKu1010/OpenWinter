@@ -217,6 +217,14 @@ public static class AbilityRequests
         if (sub != 0 && !ForkSpellthief.IsAbility(feat) && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
+        bool fired = false;
+        // Request 326: the feat-use scripts run once, as the attempt is made.
+        bool FiredFeat(World world, Creature c, int f, int s, uint t, int cost)
+        {
+            if (!fired) Rules.ForkFeatUseEvent.Fire(world, c, f, s, t, cost);
+            fired = true;
+            return true;
+        }
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
         // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
         if (ForkSpellthief.IsAbility(feat)) turnCost = ForkSpellthief.TurnCost(w, pc, feat, sub, w.Get(r.Id("target")));
@@ -225,7 +233,8 @@ public static class AbilityRequests
         if (Rules.ForkFeatActions.Cost(w, pc, feat, sub) is not Combat.TurnEconomy.None and var tabled)
         {
             turnCost = tabled;
-            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
+            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && FiredFeat(w, pc, feat, sub, onWhat, tabled)
+                && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
             {
                 w.System<AbilitiesFeed>().Soon(pc);
                 return;
@@ -241,6 +250,8 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (!fired) Rules.ForkFeatUseEvent.Fire(w, pc, feat, sub, target, turnCost);   // request 326: the attempt
+        if (pc.IsDead || !pc.Commandable) return;
         if (sub != 0 && Combat.ForkManeuvers.Use(w, pc, feat, target, sub)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
@@ -750,6 +761,9 @@ public static class AbilityRequests
             // What that character does meanwhile (the same ring sets it).
             standInStay = pc.Player is { PartyControl: true, PlayerCreature: { } left } && Players.ForkPartyControl.Flag(left, Players.ForkPartyControl.StandInStay),
             standInAttack = !(pc.Player is { PartyControl: true, PlayerCreature: { } held } && Players.ForkPartyControl.Flag(held, Players.ForkPartyControl.StandInHoldFire)),
+            // Turn-based combat: who gives this companion its orders on its turn (the same ring changes it).
+            turnsByMe = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == false,
+            turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
         };

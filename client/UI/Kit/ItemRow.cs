@@ -55,7 +55,7 @@ public partial class ItemRow : PanelContainer
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.Alignment = BoxContainer.AlignmentMode.Center;
         text.MouseFilter = MouseFilterEnum.Ignore;
-        var name = Ui.Text(item.Name, Ui.TextStyle.Body, ItemUi.NameColor(item), Palette.FontBody - 1);
+        var name = Ui.Text(item.Name, Ui.TextStyle.Body, ItemUi.NameColor(item), 14);
         name.AddThemeFontOverride("font", Fonts.UiMedium);
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;

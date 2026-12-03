@@ -26,6 +26,8 @@ namespace OpenWinter.Game.Rules;
 /// 接口 312: starting a view raises <see cref="ForkScry.Event"/>; a handler that skips it ends the view ("blocked").
 /// 接口 314: only creatures with True Seeing or See Invisibility perceive a sensor. <see cref="Configure"/>
 /// (OW_ViewSensorSet) lets others notice it by an Intelligence check, lets it be dispelled and lets it be attacked.
+/// 接口 328: one that noticed it perceives it from then on (it may target it: attack it once it has hit points, dispel
+/// it); a power the sensor manifests at itself goes onto the body (<see cref="OntoBody"/>).
 /// </summary>
 public sealed class ForkRemoteView : IWorldSystem
 {
@@ -271,6 +273,35 @@ public sealed class ForkRemoteView : IWorldSystem
             HitPoints.Damage(_w, body, body.Id, damage, Combat.CombatK.DamageMagical);
         }
     }
+
+    /// <summary>What <see cref="ForkPsionics.Publish"/> tells a power's script (copied to the body by <see cref="OntoBody"/>).</summary>
+    static readonly string[] Published =
+    {
+        "OW_PSI_ML", "OW_PSI_LEVEL", "OW_PSI_AUGMENT_USED", "OW_PSI_AUGMENT2_USED", "OW_PSI_CHOICE", "OW_PSI_AMOUNT", "OW_PSI_META",
+        "OW_PSI_AREA", "OW_PSI_RANGE", "OW_PSI_TARGETS", "OW_PSI_RAY", "OW_PSI_NEAR", "OW_PSI_DC", "OW_PSI_PEN", ForkPsionics.LocalSurgeUsed,
+    };
+
+    /// <summary>
+    /// 接口 328: a power a sensor manifests at itself (a personal power, or one aimed at the sensor) is the manifester's
+    /// own: it goes onto the body, whose script runs it (OBJECT_SELF and the target both the body). Anything else: the
+    /// caster unchanged.
+    /// </summary>
+    public static GameObject OntoBody(World w, GameObject caster, SpellCastInfo info)
+    {
+        if (caster is not Creature sensor || info.Target != sensor.Id || BodyOf(sensor) is not { IsDestroyed: false } body) return caster;
+        info.Target = body.Id;
+        info.TargetLocation = body.Location;
+        foreach (var name in Published)
+        {
+            if (sensor.Locals.Ints.TryGetValue(name, out int value)) body.Locals.Ints[name] = value;
+            else if (!body.Locals.Ints.Remove(name)) continue;
+            body.Locals.Touch(name);
+        }
+        return body;
+    }
+
+    /// <summary>接口 328: whether <paramref name="c"/> noticed this sensor (by its Intelligence check), so it perceives it.</summary>
+    public static bool Noticed(Creature c, Creature sensor) => c.Locals.Objects.TryGetValue(NoticedLocal, out uint id) && id == sensor.Id;
 
     /// <summary>Ends the body's view. True when there was one.</summary>
     public bool End(Creature body, string reason = "ended")

@@ -90,7 +90,7 @@ public partial class AreaTitle : VBoxContainer
         if (title.Length == 0) return;
         _title.Text = title;
         // Long area names shrink to fit the screen.
-        _title.AddThemeFontSizeOverride("font_size", Math.Clamp((int)(44 * 28f / Math.Max(28, title.Length)), 24, 44));
+        _title.AddThemeFontSizeOverride("font_size", Palette.Scaled(Math.Clamp((int)(44 * 28f / Math.Max(28, title.Length)), 24, 44)));
         _sub.Text = subtitle.ToUpperInvariant();
         _sub.Visible = subtitle.Length > 0;
         _tween?.Kill();

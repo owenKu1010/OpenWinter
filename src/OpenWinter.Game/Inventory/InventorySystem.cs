@@ -664,6 +664,14 @@ public sealed partial class InventorySystem : IWorldSystem
         if (!HasInventory(target) || stackSize < 1) return null;
         var item = _world.Items.FromBlueprint(resref);
         if (item == null) return null;
+        return CreateOn(item, target, stackSize, newTag, prepare);
+    }
+
+    /// <summary>The same for an item made in code, not yet in the world (a blueprint the engine carries itself).</summary>
+    public Item? CreateOn(Item item, GameObject target, int stackSize = 1, string newTag = "", Action<Item>? prepare = null)
+    {
+        EnsureLoaded();
+        if (!HasInventory(target) || stackSize < 1) return null;
         // CreateItemOnObject makes the item droppable, not pickpocketable (nwserver corpse_drops: on a creature and in
         // a chest; a player's own get both when they take it, below).
         item.Droppable = true;

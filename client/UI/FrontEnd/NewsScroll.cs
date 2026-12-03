@@ -34,7 +34,7 @@ public partial class NewsScroll : VBoxContainer
         _toggle.AddThemeColorOverride("font_color", Palette.Accent);
         _toggle.AddThemeColorOverride("font_hover_color", Palette.AccentBright);
         _toggle.AddThemeColorOverride("font_pressed_color", Palette.AccentBright);
-        _toggle.AddThemeFontSizeOverride("font_size", 17);
+        _toggle.AddThemeFontSizeOverride("font_size", Palette.Scaled(17));
         _toggle.Pressed += () => SetOpen(!_open);
         AddChild(_toggle);
 
@@ -47,8 +47,8 @@ public partial class NewsScroll : VBoxContainer
             ScrollActive = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, Text = Bbcode(),
         };
         text.AddThemeColorOverride("default_color", Palette.Text);
-        text.AddThemeFontSizeOverride("normal_font_size", 14);
-        text.AddThemeFontSizeOverride("bold_font_size", 15);
+        text.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(14));
+        text.AddThemeFontSizeOverride("bold_font_size", Palette.Scaled(15));
         text.MetaClicked += meta => OS.ShellOpen(meta.AsString() == "releases" ? ReleasesPage : "mailto:" + Contacts[^1].Value);
         var pad = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         pad.AddThemeConstantOverride("margin_right", 12);   // keep the text off the scrollbar

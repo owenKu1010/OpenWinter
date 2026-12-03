@@ -115,12 +115,29 @@ public static class SpellTable
     /// <summary>The spell's XP component (fork_spellcomp XP); 0 for none.</summary>
     public static int ComponentXp(World w, int spell) => Component(w, spell, "XP");
 
-    static int Component(World w, int spell, string column)
+    /// <summary>A cost that grows (fork_spellcomp Per, PerGold, PerXP, MinXP; see <see cref="Rules.ForkPreCast.Cost"/>).</summary>
+    public static (int Per, int PerGold, int PerXp, int MinXp) ComponentScale(World w, int spell) =>
+        Row(w, spell) is int r && w.Resources.TwoDA(ComponentTable) is var t
+            ? (t.GetInt(r, "Per", 0), Math.Max(0, t.GetInt(r, "PerGold", 0)), Math.Max(0, t.GetInt(r, "PerXP", 0)), Math.Max(0, t.GetInt(r, "MinXP", 0)))
+            : (0, 0, 0, 0);
+
+    /// <summary>The spell's focus (fork_spellcomp Focus: an item's tag or blueprint, held, not spent); "" for none.</summary>
+    public static string ComponentFocus(World w, int spell) =>
+        Row(w, spell) is int r && w.Resources.TwoDA(ComponentTable).Get(r, "Focus") is { } f && f != "****" ? f.Trim() : "";
+
+    /// <summary>Unpriced components (fork_spellcomp M: 1 materials or focus from a pouch; DF: 1 and a divine focus, 2 "M/DF").</summary>
+    public static (int M, int DF) ComponentPouch(World w, int spell) =>
+        Row(w, spell) is int r && w.Resources.TwoDA(ComponentTable) is var t ? (t.GetInt(r, "M", 0), t.GetInt(r, "DF", 0)) : (0, 0);
+
+    static int Component(World w, int spell, string column) =>
+        Row(w, spell) is int r ? Math.Max(0, w.Resources.TwoDA(ComponentTable).GetInt(r, column, 0)) : 0;
+
+    static int? Row(World w, int spell)
     {
         var t = w.Resources.TwoDA(ComponentTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Spell", -1) == spell) return Math.Max(0, t.GetInt(r, column, 0));
-        return 0;
+            if (t.GetInt(r, "Spell", -1) == spell) return r;
+        return null;
     }
     public static bool Hostile(World w, int spell) => Table(w).GetInt(spell, "HostileSetting", 0) == 1;
     public static bool Verbal(World w, int spell) => Get(w, spell, "VS").Contains('v', StringComparison.OrdinalIgnoreCase);

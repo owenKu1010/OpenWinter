@@ -226,6 +226,7 @@ public sealed partial class CombatSystem
             {
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
+                if (!o.Damage.Defended && tc != null) MaterialWeakness(o.Context, tc, o.Damage);
                 ApplyHardness(t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
@@ -365,6 +366,8 @@ public sealed partial class CombatSystem
     {
         if (t.IsDestroyed || HitPoints.IsDead(t)) return;
         OpenWinter.Game.Rules.ForkTraces.Attacked(_world, att, t);
+        // Before the victim's script, which finds the attacker already an enemy.
+        if (t is Creature victim) Society.AttackReputation.Attacked(_world, att, victim);
         _world.RunEvent(t, t is Creature ? "ScriptAttacked" : "OnMeleeAttacked", new EventContext().Set("Attacker", att.Id));
         // A master's associates hear ASSOCIATE_COMMAND_MASTERUNDERATTACK as its attacker swings (nwserver ai_associate:
         // the stock henchman scripts get it in OnConversation for an NPC master too).
@@ -419,6 +422,7 @@ public sealed partial class CombatSystem
     {
         int times = a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectLocal);
         if (times <= 1 || !a.Unarmed || a.Target is not (Door or Placeable)) return;
+        if (a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectFullLocal) == 1 && !a.FullAttack) return;
         foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] *= Math.Min(times, 100);
     }
 

@@ -543,7 +543,7 @@ public sealed partial class CastSpellAction : GameAction
         // controls cap Quicken at 500ms and preserve authored times below the cap.
         if ((meta & NwRules.MetaQuicken) != 0)
             return Math.Min(authored, Ruleset.Float(world, "QUICKENED_SPELL_MINIMUM_CONJURE_TIME", 500) / 1000f);
-        return owner is Creature c && CreatureRules.IsHasted(c)
+        return Rushed(world, owner)
             ? authored * Ruleset.Float(world, "HASTED_SPELL_CONJURE_TIME_MODIFIER", 0.5f) : authored;
     }
 
@@ -647,7 +647,7 @@ public sealed partial class CastSpellAction : GameAction
         if (_timedSpell)
         {
             var c = (Creature)owner;
-            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || _bonus || CreatureRules.IsHasted(c));
+            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || _bonus || Rushed(world, c));
             float length = fast ? Ruleset.Float(world, "FAST_SPELLCAST_ROUND", 3000) / 1000f : Combat.CombatSystem.RoundSeconds;
             // A cast longer than its round stretches the round to its end (nwserver queue_cadence: ConjTime 1500 +
             // CastTime 5000 ends its rounds 7 s apart, and the next cast starts then).
@@ -781,10 +781,10 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "celestial" or "abstinence"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType);
+            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target);
             _info.PreCastDone = true;
         }
         Spend(world, owner);
@@ -883,6 +883,7 @@ public sealed partial class CastSpellAction : GameAction
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
             if (IsPower) { info.PowerPoints = _slot!.Points; info.MetaMagic |= Rules.ForkPsionics.MetaWord(_slot.Options); }   // widened, chained, split
             if (IsPower && !Rules.ForkRemoteView.Manifests(world, caster, _slot!)) return;   // 接口 313: through a viewpoint
+            if (IsPower) caster = Rules.ForkRemoteView.OntoBody(world, caster, info);   // 接口 328: a power at the sensor itself is the body's
             // Item creation: a spell cast at a blank bottle, scroll or wand makes the item (native; the spell doesn't go off)
             if (!IsPower && !Fake && caster is Creature crafter && world.Get<Item>(Target) is { } blankItem && Rules.ItemCreation.TryCraft(world, crafter, info, blankItem)) return;
             string? script = IsPower ? _slot!.Script : null;
@@ -976,6 +977,8 @@ public sealed partial class CastSpellAction : GameAction
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
+                "focus" => "你身上没有这个法术需要的法器。",
+                "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
                 "celestial" => "只有特定的天界生物才能施展这个法术。",
                 "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),

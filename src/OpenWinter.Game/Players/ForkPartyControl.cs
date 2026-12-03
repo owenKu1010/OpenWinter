@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenWinter.Game.Areas;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Conversations;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
@@ -29,7 +30,12 @@ public sealed class ForkPartyControl : IWorldSystem
     /// <summary>Variables on a player's character, saved with it: nonzero, the stand-in waits where it is, or doesn't fight back.</summary>
     public const string StandInStay = "OW_PARTY_STANDIN_STAY", StandInHoldFire = "OW_PARTY_STANDIN_NO_ATTACK";
 
+    /// <summary>A variable on a companion, saved with it: nonzero, the computer takes its turns in turn-based combat.</summary>
+    public const string TurnsByComputer = "OW_PARTY_TURN_COMPUTER";
+
     readonly World _world;
+    /// <summary>The characters whose control the turns moved, each with what it controlled before the encounter.</summary>
+    readonly Dictionary<uint, uint> _beforeTurns = new();
     /// <summary>Characters this system gave a stand-in, so that it takes away only its own.</summary>
     readonly HashSet<Creature> _standIns = new();
 
@@ -123,6 +129,73 @@ public sealed class ForkPartyControl : IWorldSystem
             ? new("partyControl", "Not during a conversation.") : null;
     }
 
+    /// <summary>The player character at the top of a companion's chain of masters, or null.</summary>
+    static Creature? OwnerOf(World w, Creature c) => AssociateService.PlayerMaster(w, w.Get<Creature>(c.Master));
+
+    static bool LeftToComputer(Creature c) => c.Locals.Ints.GetValueOrDefault(TurnsByComputer) != 0;
+
+    /// <summary>
+    /// Who gives a creature its orders in turn-based combat: the character of the player who operates it, or may take it
+    /// over for the turn; null when the computer does (or nobody can: her own character down while she drives another).
+    /// </summary>
+    public static Creature? Commander(World w, Creature c)
+    {
+        if (c.Player is { } operating) return operating.PlayerCreature ?? c;
+        if (c.FamiliarController is { PartyControl: true }) return c.CurrentHitPoints > 0 ? c : null;
+        if (c.IsPC || LeftToComputer(c) || OwnerOf(w, c) is not { } owner || FamiliarPossession.SessionOf(owner) is not { } session) return null;
+        return Refusal(w, session, c) == null ? owner : null;
+    }
+
+    /// <summary>
+    /// A turn of turn-based combat begins: its player's control goes over to the one to act, back to her own character
+    /// when that is it. Nothing happens for a companion left to the computer, or one she can't take over.
+    /// </summary>
+    public void TurnStart(Creature c)
+    {
+        if (!Enabled(_world, c.Area)) return;
+        Hook();
+        if (c.FamiliarController is { PartyControl: true } away)
+        {
+            if (c.CurrentHitPoints <= 0) return;
+            _beforeTurns.TryAdd(c.Id, away.Creature!.Id);
+            if (Release(away)) AwaitOrders(c);
+            return;
+        }
+        if (c.IsPC || c.Player != null || LeftToComputer(c) || OwnerOf(_world, c) is not { } owner
+            || FamiliarPossession.SessionOf(owner) is not { Creature: { } current } session) return;
+        // One that can't act any more is no place to switch from (the same refusal a switch by hand gets): home first.
+        if (session.PartyControl && !current.Commandable) Release(session);
+        if (Refusal(_world, session, c) != null) return;
+        _beforeTurns.TryAdd(owner.Id, current.Id);
+        if (Take(session, c)) AwaitOrders(c);
+    }
+
+    // One just switched to waits for her orders: the switch emptied its queue, this lets go of the foe it was set on.
+    void AwaitOrders(Creature c) => _world.System<CombatSystem>().Stop(c, leaveCombat: false);
+
+    // The encounter is over: each player gets back what she controlled when the turns first moved her.
+    void AfterTurns()
+    {
+        if (_beforeTurns.Count == 0 || _world.System<ForkTurnBased>().Order != null) return;
+        var back = _beforeTurns.ToArray();
+        _beforeTurns.Clear();
+        foreach (var (ownerId, id) in back)
+        {
+            if (_world.Get<Creature>(ownerId) is not { } owner || FamiliarPossession.SessionOf(owner) is not { } session
+                || session.Creature?.Id == id) continue;
+            if (id == ownerId || _world.Get<Creature>(id) is not { } before || !Take(session, before)) Release(session);
+        }
+    }
+
+    /// <summary>Whether the computer takes a companion's turns; null when the viewer has no say over it (or turns are off).</summary>
+    public static bool? TurnSetting(World w, Creature viewer, Creature c)
+    {
+        var own = viewer.Player?.PlayerCreature ?? viewer;
+        if (!ForkTurnBased.Enabled(w) || !Enabled(w, own.Area) || c == own || c.IsPC || !Serves(w, own, c)) return null;
+        return c.AssociateType is AssociateService.Henchman or AssociateService.AnimalCompanion or AssociateService.Familiar
+            or AssociateService.Summoned or AssociateService.Dominated ? LeftToComputer(c) : null;
+    }
+
     /// <summary>Hooks this system's rules into the engine's own check (<see cref="FamiliarPossession.CanControl"/>, the party roster's canControl).</summary>
     void Hook()
     {
@@ -195,6 +268,7 @@ public sealed class ForkPartyControl : IWorldSystem
     public void Step(float dt)
     {
         Hook();
+        AfterTurns();
         foreach (var owner in _standIns.ToArray())
         {
             // Control given back some other way (disconnect, the original unpossess, a script): the stand-in goes too.
@@ -235,6 +309,13 @@ public sealed class ForkPartyControl : IWorldSystem
     {
         bool? Wish(string name) => r.Element(name) is { ValueKind: JsonValueKind.True or JsonValueKind.False } e ? e.GetBoolean() : null;
         if (r.Player.Player is { } session) r.World.System<ForkPartyControl>().SetStandIn(session, Wish("stay"), Wish("attack"));
+    }
+
+    [ClientRequest("party-control-turns")]
+    static void RequestTurns(Request r)
+    {
+        if (r.Obj<Creature>("target") is not { } target || TurnSetting(r.World, r.Player, target) == null) return;
+        if (r.Element("computer") is { ValueKind: JsonValueKind.True or JsonValueKind.False } e) SetFlag(target, TurnsByComputer, e.GetBoolean());
     }
 
     [ClientRequest("party-control-release")]

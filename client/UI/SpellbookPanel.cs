@@ -640,7 +640,7 @@ public partial class SpellbookPanel : UiTheme.Window
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.ClipText = true;
-        label.CustomMinimumSize = new Vector2(54, 0);
+        label.CustomMinimumSize = new Vector2(54 * Math.Max(1f, Palette.FontScale), 0); // room for the same letters at a larger font size
         label.MaxLinesVisible = 1;
         v.AddChild(label);
         string sub = UiLanguage.F("{0} · {1} · level {2}", DisciplineName(I(row, "discipline")), ManeuverTypeName(I(row, "type")), level)
@@ -884,6 +884,7 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             _hint.Text = UiLanguage.T("Click a power to manifest it  ·  drag it to the action bar  ·  right-click for its description");
             RenderPsiControls(prc);
+            RenderPsiLearn(cls, classId);
         }
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
@@ -931,7 +932,7 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         if (!any)
         {
-            var t = Ui.Text(powers ? "No powers known. They are learned in PRC8's level-up window." : memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
+            var t = Ui.Text(powers ? "No powers known. Choose them with Learn powers above, or when you level up." : memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);
@@ -1035,7 +1036,7 @@ public partial class SpellbookPanel : UiTheme.Window
         name.HorizontalAlignment = HorizontalAlignment.Center;
         name.AutowrapMode = TextServer.AutowrapMode.Off;
         name.ClipText = true;
-        name.CustomMinimumSize = new Vector2(54, 0);
+        name.CustomMinimumSize = new Vector2(54 * Math.Max(1f, Palette.FontScale), 0); // room for the same letters at a larger font size
         name.MaxLinesVisible = 1;
         v.AddChild(name);
         var metaText = meta != 0 ? $" ({MetaList(meta)})" : "";

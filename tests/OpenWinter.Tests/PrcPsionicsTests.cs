@@ -2,6 +2,7 @@ using System.Text.Json;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Rules;
 using Xunit;
@@ -62,6 +63,74 @@ public class PrcPsionicsTests(ITestOutputHelper log)
         var grip = PrcPsionics.Catalog(w, PrcPsionics.FistOfZuoken).Single(p => p.Spell == 15684); // its list names another feat
         Assert.Equal(21926, grip.Feat);
         Assert.True(wrong.Count == 0, $"{wrong.Count} powers: " + string.Join("; ", wrong.Take(8)));
+    }
+
+    static Item Skin(World w, Creature pc)
+    {
+        var skin = new Item { Tag = PrcPsionicLearning.SkinResRef };
+        w.Register(skin);
+        skin.Possessor = pc.Id;
+        pc.Equipment[EquipSlot.CreatureArmour] = skin;
+        return skin;
+    }
+
+    /// <summary>The powers still owed are learnt into PRC8's own lists and onto the skin, and no further than they go.</summary>
+    [PrcFact]
+    public void PowersAreLearntIntoPrcsListsAndTheSkin()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var skin = Skin(w, pc);
+        var offer = PrcPsionicLearning.Offer(w, pc, pc, PrcPsionics.Psion)!;
+        Assert.Equal((7, 0, 0, 2), (offer.Own, offer.Expanded, offer.Epic, offer.MaxLevel)); // a 3rd level psion
+        Assert.DoesNotContain(offer.Choices, p => p.Outside);                              // nothing reaches those yet
+        Assert.All(offer.Choices, p => Assert.InRange(p.Level, 1, 2));
+        log.WriteLine($"{offer.Choices.Count} choices");
+
+        var first = offer.Choices.Take(2).Select(p => p.Spell).ToList();
+        Assert.False(PrcPsionicLearning.Learn(w, pc, PrcPsionics.Psion, [first[0], first[0]]));
+        Assert.True(PrcPsionicLearning.Learn(w, pc, PrcPsionics.Psion, [first[0]]));
+        Assert.True(PrcPsionicLearning.Learn(w, pc, PrcPsionics.Psion, [first[1]]));
+        Assert.False(PrcPsionicLearning.Learn(w, pc, PrcPsionics.Psion, [first[0]]));        // known already
+
+        const string list = "PRC_PsionicsPowerList_145";
+        Assert.Equal(2, PrcPsionics.Read(w, pc, list + "_TotalKnown"));
+        Assert.Equal(3, PrcPsionics.Read(w, pc, list + "_PowersKnownLevelArray_3"));          // size plus one
+        Assert.Equal(2, skin.Properties.Count(p => p.Type == NwRules.IpBonusFeat));
+        var known = PrcPsionics.Known(w, pc, PrcPsionics.Psion);
+        Assert.All(first, spell => Assert.Contains(known, p => p.Spell == spell || p.Sub != 0 && w.Resources.TwoDA("spells").GetInt(p.Sub, "Master", -1) == spell));
+        Assert.Equal(5, PrcPsionicLearning.Offer(w, pc, pc, PrcPsionics.Psion)!.Count);
+
+        var rest = PrcPsionicLearning.Offer(w, pc, pc, PrcPsionics.Psion)!.Choices.Select(p => p.Spell).ToList();
+        Assert.False(PrcPsionicLearning.Learn(w, pc, PrcPsionics.Psion, rest.Take(6).ToList()));
+        Assert.True(PrcPsionicLearning.Learn(w, pc, PrcPsionics.Psion, rest.Take(5).ToList()));
+        Assert.Equal(0, PrcPsionicLearning.Offer(w, pc, pc, PrcPsionics.Psion)!.Count);
+
+        // PRC8's own window for this class stays shut.
+        pc.Locals.Ints[ArchvSpellbook.NuiLevelUpClassVar] = PrcPsionics.Psion;
+        Assert.True(ArchvSpellbook.SuppressesNui(w, pc, ArchvSpellbook.PrcLevelUpWindowId));
+    }
+
+    [PrcFact]
+    public void ALevelUpPicksThePowersOwed()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Skin(w, pc);
+        var empty = new LevelChoice { Class = PrcPsionics.Psion };
+        var plan = ProgressionRules.Plan(w, pc, empty);
+        var pick = Assert.Single(plan.Spells, p => p.PrcPowers);
+        Assert.Equal(9, pick.AnyLevel);                                                      // all a 4th level psion knows
+        Assert.Contains(plan.Errors, e => e.Code == "spells");
+        var choice = new LevelChoice { Class = PrcPsionics.Psion };
+        foreach (var (level, spells) in pick.Choices.OrderBy(k => k.Key))
+        {
+            int take = Math.Min(spells.Count, 9 - choice.Spells.Values.Sum(l => l.Count));
+            if (take > 0) choice.Spells[level] = spells.Take(take).ToList();
+        }
+        var full = ProgressionRules.Plan(w, pc, choice);
+        Assert.DoesNotContain(full.Errors, e => e.Code == "spells");
+        LevelApplier.Apply(w, pc, choice, full, 4);
+        Assert.Equal(9, PrcPsionics.Read(w, pc, "PRC_PsionicsPowerList_145_TotalKnown"));
+        Assert.All(pc.Classes[0].KnownSpells, l => Assert.Empty(l));
     }
 
     [PrcFact]

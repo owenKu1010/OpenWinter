@@ -103,7 +103,7 @@ public class PnpSubRuleTests
     public void EachPartIsLeftOutByItselfAndAllUnderClassicRules()
     {
         var w = Make();
-        foreach (var rule in Enum.GetValues<PnpRule>()) Assert.True(w.Pnp(rule));
+        foreach (var rule in Enum.GetValues<PnpRule>()) Assert.Equal(!World.PnpOptIn(rule), w.Pnp(rule));   // an opt-in rule is left out until chosen
         w.PnpOffChoice = 1 << (int)PnpRule.Tumble;
         Assert.False(w.Pnp(PnpRule.Tumble));
         Assert.True(w.Pnp(PnpRule.Spellcraft));

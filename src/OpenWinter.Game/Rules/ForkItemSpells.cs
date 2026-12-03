@@ -32,7 +32,7 @@ public static class ForkItemSpells
         if (w.Get(ip.Creator) is { } caster) ip.CreatorName = caster.DisplayName(w.Resources.Talk);
     }
 
-    /// <summary>The spells on the item, oldest first: properties from a spell, grouped by cast (by spell and caster when the cast isn't known).</summary>
+    /// <summary>The spells on the item, oldest first (the one its OW_DISPEL_LAST names at the end): properties from a spell, grouped by cast (by spell and caster when the cast isn't known).</summary>
     public static List<Entry> List(World w, Item item)
     {
         var k = EffectConstants.Of(w);
@@ -55,8 +55,17 @@ public static class ForkItemSpells
             // The spell lasts as long as the last of what it left; permanent if any of it is.
             if (e.Remaining >= 0 && (left < 0 || left > e.Remaining)) list[at] = e with { Remaining = left };
         }
+        // 接口 324 (XPH Dispelling Buffer on an item): the spell the item's OW_DISPEL_LAST names is checked last.
+        if (item.Locals.Ints.GetValueOrDefault(EffectSystem.DispelLastLocal) is > 0 and var last)
+            list = list.OrderBy(e => e.Spell == last ? 1 : 0).ToList();
         return list;
     }
+
+    /// <summary>
+    /// 接口 324: the DC a dispel check (d20 + the dispeller's caster level) must reach to end the spell: 11 + its caster
+    /// level + the item's OW_DISPEL_DC, as for the effects on a creature (接口 292).
+    /// </summary>
+    public static int DispelDC(Item item, Entry e) => 11 + e.CasterLevel + item.Locals.Ints.GetValueOrDefault(EffectSystem.DispelDcLocal);
 
     /// <summary>Ends the nth spell on the item (what a dispel does): its properties go. False when there is no such spell.</summary>
     public static bool Remove(World w, Item item, int index)

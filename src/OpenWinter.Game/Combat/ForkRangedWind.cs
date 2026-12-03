@@ -11,10 +11,18 @@ namespace OpenWinter.Game.Combat;
 /// above 0 is the attack penalty, <see cref="Impossible"/> means the shot misses. Winds don't add up: the worst one
 /// counts. Spell rays and other touch attacks aren't weapon attacks and are left alone. Effects are saved with their
 /// holder, the local with its area.
+/// 接口 327 (XPH Control Air): wind the shot only passes through. Any object in the area (an area of effect, a
+/// placeable, a waypoint) with the int local <see cref="ZoneLocal"/> (written the same way) is a zone of wind: a
+/// circle of the float local <see cref="ZoneRadiusLocal"/> meters around it, or, without that, an area of effect's own
+/// shape. A shot whose straight line from attacker to target crosses it (seen from above) takes its wind, wherever the
+/// two stand. Saved with the object.
 /// </summary>
 public static class ForkRangedWind
 {
     public const string AreaLocal = "OW_RANGED_WIND";
+    /// <summary>接口 327: the wind of a zone a shot passes through, and its radius in meters.</summary>
+    public const string ZoneLocal = "OW_WIND_ZONE", ZoneRadiusLocal = "OW_WIND_ZONE_RADIUS";
+    const float Step = 0.25f;
     public const int Impossible = -1;
 
     static int Worse(int a, int b) => a == Impossible || b == Impossible ? Impossible : Math.Max(a, b);
@@ -32,7 +40,44 @@ public static class ForkRangedWind
     public static int Of(Creature attacker, GameObject? target)
     {
         int area = attacker.Area?.Locals.Ints.GetValueOrDefault(AreaLocal) ?? 0;
-        return Worse(Worse(area < 0 ? Impossible : area, On(attacker)), On(target));
+        return Worse(Worse(Worse(area < 0 ? Impossible : area, On(attacker)), On(target)), Crossed(attacker, target));
+    }
+
+    /// <summary>接口 327: the worst wind of the zones the line of the shot crosses.</summary>
+    public static int Crossed(Creature attacker, GameObject? target)
+    {
+        if (target == null || attacker.Area is not { } area || target.Area != area) return 0;
+        var from = new System.Numerics.Vector2(attacker.Position.X, attacker.Position.Y);
+        var to = new System.Numerics.Vector2(target.Position.X, target.Position.Y);
+        int worst = 0;
+        foreach (var o in area.Objects)
+        {
+            if (o.IsDestroyed || !o.Locals.Ints.TryGetValue(ZoneLocal, out int wind) || wind == 0) continue;
+            wind = wind < 0 ? Impossible : wind;
+            if (worst == Impossible || worst >= wind && wind != Impossible) continue;
+            if (Crosses(o, from, to)) worst = Worse(worst, wind);
+        }
+        return worst;
+    }
+
+    static bool Crosses(GameObject zone, System.Numerics.Vector2 from, System.Numerics.Vector2 to)
+    {
+        var centre = new System.Numerics.Vector2(zone.Position.X, zone.Position.Y);
+        if (zone.Locals.Floats.GetValueOrDefault(ZoneRadiusLocal) is > 0 and var radius)
+        {
+            var line = to - from;
+            float t = line.LengthSquared() > 0 ? Math.Clamp(System.Numerics.Vector2.Dot(centre - from, line) / line.LengthSquared(), 0, 1) : 0;
+            return System.Numerics.Vector2.Distance(from + t * line, centre) <= radius;
+        }
+        if (zone is not AreaOfEffect aoe) return false;
+        float length = System.Numerics.Vector2.Distance(from, to);
+        int steps = Math.Max(1, (int)MathF.Ceiling(length / Step));
+        for (int i = 0; i <= steps; i++)
+        {
+            var p = System.Numerics.Vector2.Lerp(from, to, (float)i / steps);
+            if (aoe.EdgeDistance(new System.Numerics.Vector3(p.X, p.Y, aoe.Position.Z)) <= 0) return true;
+        }
+        return false;
     }
 
     public static int Penalty(AttackContext a) => a.Ranged && Of(a.Attacker, a.Target) is > 0 and var n ? n : 0;

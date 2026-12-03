@@ -680,8 +680,9 @@ float OW_JumpArc(object oCreature, location lTarget)
 // A property a spell's script adds to an item remembers the spell, its caster level and who cast it.
 
 // A number about the nSpell-th spell on oItem (from 0), or nDefault when the engine can't say: "Spell", "CasterLevel",
-// "Remaining" (seconds, -1 permanent), "Properties". "Count" (how many spells) and "ItemCasterLevel" (the item's own)
-// ignore nSpell.
+// "Remaining" (seconds, -1 permanent), "Properties", "DispelDC" (what d20 + the dispeller's caster level must reach:
+// 11 + caster level + the item's OW_DISPEL_DC; 接口 324). "Count" (how many spells) and "ItemCasterLevel" (the item's
+// own) ignore nSpell. The spell the item's OW_DISPEL_LAST names comes last.
 int OW_ItemSpellInfo(object oItem, int nSpell, string sName, int nDefault = 0)
 {
     NWNXPushObject(oItem);
@@ -2300,6 +2301,40 @@ vector OW_AreaWind(object oArea)
     return VectorNormalize(vDirection) * fMagnitude;
 }
 
+// 接口 323 (DMG Table 3-24 Wind Effects): what a wind of nForce does to oCreature, by the size the wind takes it as
+// (its int local OW_WIND_SIZE: that many sizes smaller; OW_WIND_BLOWN not 0: blown away by any wind strong or worse).
+// Returns OW_WIND_NONE, OW_WIND_CHECKED, OW_WIND_KNOCKED_DOWN or OW_WIND_BLOWN_AWAY. OW_WindSaveDC gives the Fortitude DC.
+const int OW_WIND_LIGHT = 0;
+const int OW_WIND_MODERATE = 1;
+const int OW_WIND_STRONG = 2;
+const int OW_WIND_SEVERE = 3;
+const int OW_WIND_WINDSTORM = 4;
+const int OW_WIND_HURRICANE = 5;
+const int OW_WIND_TORNADO = 6;
+const int OW_WIND_NONE = 0;
+const int OW_WIND_CHECKED = 1;
+const int OW_WIND_KNOCKED_DOWN = 2;
+const int OW_WIND_BLOWN_AWAY = 3;
+
+int OW_WindEffect(object oCreature, int nForce)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nForce);
+    NWNXCall("NWNX_OpenWinter", "WindEffect");
+    NWNXPopInt();                           // the Fortitude DC
+    return NWNXPopInt();
+}
+
+int OW_WindSaveDC(int nForce)
+{
+    if (nForce < OW_WIND_STRONG) return 0;
+    if (nForce == OW_WIND_STRONG) return 10;
+    if (nForce == OW_WIND_SEVERE) return 15;
+    if (nForce == OW_WIND_WINDSTORM) return 18;
+    if (nForce == OW_WIND_HURRICANE) return 20;
+    return 30;
+}
+
 // 接口 302 (XPH Body Equilibrium): e's holder walks on deep water: at its walking speed and in its walking motion, no
 // Swim check, drawn on the surface; saved with the effect. One that can't swim and loses it over deep water is put on
 // the nearest ground. bOn FALSE unmarks. For a lasting one set the creature's int local OW_WATERWALK instead. On an
@@ -2359,6 +2394,37 @@ int OW_LostLevels(object oCreature, int nWithinHours = 0);
 // Gives back the experience of the latest such loss within nWithinHours and forgets it; returns the experience
 // given (the level is taken again by levelling up), 0 when there is none.
 int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
+
+// ---------------------------------------------------------------------------------------------------------------
+// templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
+// Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
+// resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
+// creature or an old engine, -1 no such template, -2 it has it already, -3 it can't stand beside one it has, -4 not for
+// its race or type, -5 classic rules. Its level adjustment is added to PRC's template_LA (experience and ECL).
+int OW_ApplyTemplate(object oCreature, string sLabel);
+
+// Takes the template off oCreature (its effects, the feats it gave, the type it made); 1 done, 0 it hadn't it.
+int OW_RemoveTemplate(object oCreature, string sLabel);
+
+// TRUE when oCreature has the template.
+int OW_HasTemplate(object oCreature, string sLabel);
+
+// What OW_ApplyTemplate would answer, without laying it on (1: it may take it).
+int OW_CanTakeTemplate(object oCreature, string sLabel);
+
+// The level adjustment of oCreature's templates (the engine's; PRC's own are in its template_LA).
+int OW_GetTemplateLA(object oCreature);
+
+// oCreature's templates, their labels separated by ";" (the creature local string OW_TEMPLATES).
+string OW_GetTemplates(object oCreature);
+
+// The templates oCreature may take, labels separated by ";": nKind 1 the inherited ones (for character creation), 0 any.
+// Empty under the classic rules or with PRC8's templates chosen.
+string OW_GetTemplatesFor(object oCreature, int nKind = 1);
+
+// A template's level adjustment (0 no such template), and its name for a player (fork_template Name, else the label).
+int OW_GetTemplateLevelAdjustment(string sLabel);
+string OW_GetTemplateName(string sLabel);
 
 // ---------------------------------------------------------------------------------------------------------------
 // items that exist for a while (ApiLevel 8)
@@ -4304,4 +4370,64 @@ int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0)
     NWNXPushInt(nWithinHours);
     NWNXCall("NWNX_OpenWinter", "RestoreLostLevel");
     return NWNXPopInt();
+}
+
+int OW_TemplateCall(string sFunction, object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", sFunction);
+    return NWNXPopInt();
+}
+
+int OW_ApplyTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("ApplyTemplate", oCreature, sLabel);
+}
+
+int OW_RemoveTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("RemoveTemplate", oCreature, sLabel);
+}
+
+int OW_HasTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("HasTemplate", oCreature, sLabel);
+}
+
+int OW_CanTakeTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("CanTakeTemplate", oCreature, sLabel);
+}
+
+int OW_GetTemplateLA(object oCreature)
+{
+    return OW_CreatureInfo(oCreature, "TemplateLA");
+}
+
+string OW_GetTemplates(object oCreature)
+{
+    return GetLocalString(oCreature, "OW_TEMPLATES");
+}
+
+string OW_GetTemplatesFor(object oCreature, int nKind = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "TemplatesFor");
+    return NWNXPopString();
+}
+
+int OW_GetTemplateLevelAdjustment(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "TemplateLA");
+    return NWNXPopInt();
+}
+
+string OW_GetTemplateName(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "TemplateName");
+    return NWNXPopString();
 }

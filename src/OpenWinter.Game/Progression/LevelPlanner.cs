@@ -21,6 +21,8 @@ public sealed class SpellPick
     public int MaxLevel = -1;
     /// <summary>The any-level picks are Advanced Learning (warmage, beguiler, dread necromancer), not a spellbook.</summary>
     public bool AdvancedLearning;
+    /// <summary>PRC8 psionic powers: learnt into PRC8's own lists (PrcPsionicLearning), not the class's spells.</summary>
+    public bool PrcPowers;
     /// <summary>Learnable spells per level (not yet known, on the class list, not of an opposed school).</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
     /// <summary>Spells learnt automatically (a wizard's cantrips).</summary>
@@ -434,6 +436,7 @@ public static partial class ProgressionRules
     {
         int cls = ch.Class;
         if (PlanPowers(w, s, ch, plan)) return;
+        if (player && PlanPrcPowers(w, before, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
         // 自发施法（术士、天佑者、战法师……）与推高它们施法者等级的进阶职业：OW 自己的界面，不走 PRC NUI。
@@ -656,6 +659,26 @@ public static partial class ProgressionRules
         foreach (var (sp, lvl) in chosen) into.KnownSpells[lvl].Add(sp);
         if (picked != powers.Count)
             plan.Errors.Add(new("spells", picked < powers.Count ? $"Choose {powers.Count - picked} more power(s)." : $"Only {powers.Count} new powers can be learnt."));
+        return true;
+    }
+
+    /// <summary>
+    /// PRC8's own psionics: a level of a psionic class picks the powers the character may now learn, any it missed before
+    /// included. Only for a character in the world (what it knows is in its own database); a new character learns in the book.
+    /// </summary>
+    static bool PlanPrcPowers(World w, Creature owner, Creature s, LevelChoice ch, LevelPlan plan)
+    {
+        if (!owner.IsPC || owner.Area == null || !Rules.PrcPsionics.Active(w, ch.Class)) return false;
+        if (Rules.PrcPsionicLearning.Offer(w, owner, s, ch.Class) is not { Count: > 0, Choices.Count: > 0 } offer) return false;
+        int count = Math.Min(offer.Count, offer.Choices.Count);
+        var pick = new SpellPick { Class = ch.Class, PrcPowers = true, AnyLevel = count, MaxLevel = offer.MaxLevel };
+        foreach (var group in offer.Choices.GroupBy(p => p.Level).OrderBy(g => g.Key)) pick.Choices[group.Key] = group.Select(p => p.Spell).ToList();
+        plan.Spells.Add(pick);
+        var chosen = ch.Spells.Values.SelectMany(l => l).ToList();
+        if (chosen.Count > count) plan.Errors.Add(new("spells", $"Only {count} new powers can be learnt."));
+        else if (Rules.PrcPsionicLearning.Fit(offer, chosen) == null)
+            plan.Errors.Add(new("spells", "These powers don't fit: Expanded Knowledge alone reaches another list, below your highest power level."));
+        else if (chosen.Count < count) plan.Errors.Add(new("spells", $"Choose {count - chosen.Count} more power(s)."));
         return true;
     }
 

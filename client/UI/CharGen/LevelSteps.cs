@@ -117,7 +117,7 @@ public sealed class LevelSteps
         b.AddThemeStyleboxOverride("pressed", Styles.Box(Palette.AccentDim, 15, Palette.Accent, 1, 0, 0));
         b.AddThemeStyleboxOverride("disabled", Styles.Box(Colors.Transparent, 15, Palette.Line, 1, 0, 0));
         b.AddThemeFontOverride("font", Fonts.UiBold);
-        b.AddThemeFontSizeOverride("font_size", 16);
+        b.AddThemeFontSizeOverride("font_size", Palette.Scaled(16));
         b.Pressed += pressed;
         return b;
     }
@@ -212,7 +212,7 @@ public sealed class LevelSteps
             row.AddChild(h);
             var icon = UiTheme.Icon(Content!, new[] { info?.Icon ?? "" }, size: 28);
             h.AddChild(icon);
-            var name = Ui.Text(Model.SkillName(s.Id), Ui.TextStyle.Body, s.ClassSkill ? Palette.Text : Palette.TextSecondary, Palette.FontSmall + 1);
+            var name = Ui.Text(Model.SkillName(s.Id), Ui.TextStyle.Body, s.ClassSkill ? Palette.Text : Palette.TextSecondary, 14);
             name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             name.ClipText = true;
@@ -228,7 +228,7 @@ public sealed class LevelSteps
             string shift = "\n" + UiLanguage.T("Hold Shift while clicking to go straight to the highest or lowest rank.");
             var minus = Round("−", added <= 0, () => Click(false), UiLanguage.T("Remove a rank") + shift);
             h.AddChild(minus);
-            var ranks = Ui.Text(added > 0 ? $"{s.Current}+{added}" : s.Current.ToString(), Ui.TextStyle.Number, added > 0 ? Palette.AccentBright : Palette.Text, Palette.FontLarge);
+            var ranks = Ui.Text(added > 0 ? $"{s.Current}+{added}" : s.Current.ToString(), Ui.TextStyle.Number, added > 0 ? Palette.AccentBright : Palette.Text, 17);
             ranks.CustomMinimumSize = new Vector2(48, 0);
             ranks.HorizontalAlignment = HorizontalAlignment.Center;
             ranks.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
