@@ -29,12 +29,13 @@ public class ForkShaderGlobalsTests
         var declared = Regex.Matches(section, @"^(\w+)=\{\s*\n""type"": ""(\w+)""", RegexOptions.Multiline)
             .Where(m => !Upstream.Contains(m.Groups[1].Value)).ToList();
         Assert.NotEmpty(declared);
-        Assert.All(declared, m => Assert.Equal("vec4", m.Groups[2].Value));
+        Assert.All(declared, m => Assert.Contains(m.Groups[2].Value, new[] { "vec4", "sampler2D" }));
 
         var code = File.ReadAllText(Path.Combine(Root(), "client", "Rendering", "ForkShaderGlobals.cs"));
-        var list = Regex.Match(code, @"Vectors = \{([^}]*)\}").Groups[1].Value;
-        var ensured = Regex.Matches(list, @"""(\w+)""").Select(m => m.Groups[1].Value);
-        Assert.Equal(declared.Select(m => m.Groups[1].Value).Order(), ensured.Order());
+        IEnumerable<string> Ensured(string list) =>
+            Regex.Matches(Regex.Match(code, list + @" = \{([^}]*)\}").Groups[1].Value, @"""(\w+)""").Select(m => m.Groups[1].Value);
+        Assert.Equal(declared.Where(m => m.Groups[2].Value == "vec4").Select(m => m.Groups[1].Value).Order(), Ensured("Vectors").Order());
+        Assert.Equal(declared.Where(m => m.Groups[2].Value == "sampler2D").Select(m => m.Groups[1].Value).Order(), Ensured("Textures").Order());
 
         Assert.Contains("ForkShaderGlobals.Ensure()", File.ReadAllText(Path.Combine(Root(), "client", "Main.cs")));
     }

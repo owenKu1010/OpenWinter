@@ -35,6 +35,8 @@ public partial class AreaView
     public Ini? TileSet => _tileSet;
     public float TileStep => _tileStep;
 
+    Rendering.RainCover? _rainCover;
+
     void BuildTiles(ClientContent content, Ini set, float step, Node3D tiles)
     {
         _tileContent = content;
@@ -54,6 +56,7 @@ public partial class AreaView
         using (Gameplay.AreaLoadTiming.Phase("tiles"))
             for (int i = 0; i < n; i++) BuildTile(i);
         using (Gameplay.AreaLoadTiming.Phase("border")) BuildBorder();
+        if (!Info.IsInterior) AddChild(_rainCover = new Rendering.RainCover(tiles));
         RebuildWalkTriangles();
     }
 
@@ -118,6 +121,8 @@ public partial class AreaView
         SetTileFades(i, built.Fades, data, built.Faces);
         AddCameraCollision(built.Root, data, built.Faces);
         Rendering.Keyhole.Apply(built.Root);
+        Rendering.RainCover.Mark(built.Root);
+        _rainCover?.Dirty();
         _tileNodes[i] = built.Root;
         _tileDiscovery[i] = Info.IsInterior ? new TileExploration(built.Root, details) : null;
         if (_explored != null) _tileDiscovery[i]!.SetExplored(_explored[i]);
