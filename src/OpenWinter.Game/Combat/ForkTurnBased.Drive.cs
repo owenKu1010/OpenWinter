@@ -59,6 +59,7 @@ public sealed partial class ForkTurnBased
         {
             combat.RoundDriver = Driver;
             combat.SwingGate = Swing;
+            combat.FullAttackGate = FullAttackNow;
             _world.ActGates.Remove(Gate);
             _world.ActGates.Add(Gate);
         }
@@ -66,6 +67,7 @@ public sealed partial class ForkTurnBased
         {
             combat.RoundDriver = null;
             if (ReferenceEquals(combat.SwingGate?.Target, this)) combat.SwingGate = null;
+            if (ReferenceEquals(combat.FullAttackGate?.Target, this)) combat.FullAttackGate = null;
             _world.ActGates.Remove(Gate);
         }
         return combat;
@@ -201,6 +203,17 @@ public sealed partial class ForkTurnBased
         }
         if (!may) _swingsDone = true;
         return may;
+    }
+
+    // A swing of the one acting asks whether its attacks are a full attack (request 322): they are once the second swing
+    // made them one; before that, the first swing declares it now when the move action is still there for it.
+    bool FullAttackNow(Creature c)
+    {
+        if (_order == null || _order.Current != c.Id || _swingsDone) return false;
+        if (_full) return true;
+        if (Can(c, TurnActionKind.FullAttack) != TurnRefusal.None) return false;
+        if (_stepFeet > 0) _order.Find(c.Id)!.Budget.Step();
+        return _full = Try(c, TurnActionKind.FullAttack) == TurnRefusal.None;
     }
 
     // Two of them that are enemies and can still fight: otherwise there is nothing to take turns over.

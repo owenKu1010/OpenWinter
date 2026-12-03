@@ -219,6 +219,7 @@ public sealed partial class CombatSystem
             {
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
+                if (!o.Damage.Defended && tc != null) MaterialWeakness(o.Context, tc, o.Damage);
                 ApplyHardness(t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
@@ -411,6 +412,7 @@ public sealed partial class CombatSystem
     {
         int times = a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectLocal);
         if (times <= 1 || !a.Unarmed || a.Target is not (Door or Placeable)) return;
+        if (a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectFullLocal) == 1 && !a.FullAttack) return;
         foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] *= Math.Min(times, 100);
     }
 

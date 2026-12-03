@@ -1150,6 +1150,16 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 生物本地字串 OW_UNARMED_DICE（如 1d8；编号 306，橡木身躯）：它的空手打击改掷这组骰（取代平常的和武僧的；体型改变照样升降）。写法不对就当没设。生物本地整数 OW_UNARMED_OBJECT_TIMES≥2：空手打门和置放物时伤害乘这么多倍（2＝双倍），在扣硬度之前。两种规则都有。C#：CreatureCombatRules.UnarmedDiceLocal、CombatSystem.UnarmedObjectLocal。
 
+生物本地整数 OW_UNARMED_OBJECT_FULL＝1（编号 322，橡木身躯）：上面的加倍只算全回合攻击里的那几下。即时制下＝一般攻击轮自己的每一下（借机攻击、顺势斩、冲锋那一下、战技与脚本发起的攻击都不算；猛扑算）；回合制下＝这回合的攻击已经是全回合攻击，第一下时移动动作还在就当场宣告全回合攻击（用掉移动动作，之后不能再移动）。C#：CombatSystem.UnarmedObjectFullLocal、AttackContext.FullAttack。
+
+### 怕某种材质的武器
+
+编号 322（橡木身躯怕木制武器），两种规则都有。生物本地字串 OW_WEAK_MATERIAL：材质名，多个用 ; 分开（不分大小写）；Wood＝任何木材（材质属性是各种木材的列，或材质名里有 wood）；也可写 iprp_matcost 的列号。打中它的那件东西（发射器射出的看弹药，其余看武器；徒手不算）的材质照 OW_MATERIAL → 材质物品属性 → baseitems 的 ForkMaterial 读。合上时：伤害先乘 OW_WEAK_MATERIAL_TIMES（生物整数，≥2 才算），再加 OW_WEAK_MATERIAL_DMG（生物字串：骰子如 1d6，或整数），加的部分算这一击自己的物理类型，在伤害减免之前，重击不再乘。C#：CombatSystem.MaterialWeakness、CombatSystem.MadeOfAny(世界, 物品, "材质;…")。
+
+### 使用专长的事件
+
+编号 326（失能术：目标一尝试标准动作就清醒），两种规则都有。生物尝试使用主动专长时（玩家点、或脚本 ActionUseFeat；要拥有且还有次数；猛力攻击这类开关模式不算），它自己的本地字串 OW_ON_FEAT_SCRIPT 和模块的同名字串列的脚本（多个用 ; 分开）各跑一次，OBJECT_SELF＝使用者。跑的时候使用者的本地整数：OW_FEAT_USED 专长号、OW_FEAT_SUBFEAT 子专长、OW_FEAT_ACTION 动作种类（1 标准、2 移动、3 迅捷、4 立即、5 自由、6 全回合；照 fork_feataction 表，表里没有的算标准）、OW_FEAT_SPELL 放的法术（feat.2da 的 SPELLID，没有是 -1）；本地物件 OW_FEAT_TARGET 目标。生物本地整数 OW_ON_FEAT_ONCE＝1：跑完一次就把它自己的 OW_ON_FEAT_SCRIPT 和这个旗标一起清掉。算的是「尝试」：之后专长仍可能被拒（动作不够等）。施法型专长也会触发，要排除就看 OW_FEAT_SPELL。C#：Rules.ForkFeatUseEvent。
+
 ### 属性伤害事件
 
 属性降低效果（EffectAbilityDecrease，含毒、病造成的）落到生物身上之前，发事件 OW_ON_ABILITY_DAMAGE（编号 290，意志坚壁）。订阅者用 SkipEvent 整个挡掉，或用 SetEventResult 给一个数字改量（≤0＝不落；仍不会把属性降到 3 以下）。引擎分不出属性伤害、吸取和一般减值，脚本照 SPELL_ID、DURATION_TYPE、SUB_TYPE、TAG 自己判断（体型改变的减值也会经过这里）。隐藏的效果和物品属性不经过。两种规则都有。C#：EffectSystem.AbilityDamageEvent。
@@ -1448,6 +1458,17 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FALL_REDUCE` | 生物整数：坠落与撞击伤害减免百分比（编号 301，见「坠落与撞击的伤害减免」） |
 | `OW_UNARMED_DICE` | 生物字串：空手打击的伤害骰，如 1d8（编号 306，见「空手伤害骰与对物件加倍」） |
 | `OW_UNARMED_OBJECT_TIMES` | 生物整数：空手打门与置放物的伤害倍数（编号 306） |
+| `OW_UNARMED_OBJECT_FULL` | 生物整数：1＝OW_UNARMED_OBJECT_TIMES 只算全回合攻击（编号 322） |
+| `OW_WEAK_MATERIAL` | 生物字串：怕的武器材质，; 分开，Wood＝任何木材（编号 322，见「怕某种材质的武器」） |
+| `OW_WEAK_MATERIAL_DMG` | 生物字串：被那种材质打中时多受的伤害，骰子或整数（编号 322） |
+| `OW_WEAK_MATERIAL_TIMES` | 生物整数：被那种材质打中时伤害倍数，≥2 才算（编号 322） |
+| `OW_ON_FEAT_SCRIPT` | 字串（生物或模块）：尝试使用主动专长时跑的脚本，; 分开（编号 326，见「使用专长的事件」） |
+| `OW_ON_FEAT_ONCE` | 生物整数：1＝生物的 OW_ON_FEAT_SCRIPT 跑一次就清掉（编号 326） |
+| `OW_FEAT_USED` | 生物整数：OW_ON_FEAT_SCRIPT 跑时，正在用的专长号（编号 326） |
+| `OW_FEAT_SUBFEAT` | 生物整数：同上，子专长（编号 326） |
+| `OW_FEAT_ACTION` | 生物整数：同上，动作种类 1 标准 2 移动 3 迅捷 4 立即 5 自由 6 全回合（编号 326） |
+| `OW_FEAT_SPELL` | 生物整数：同上，专长放的法术，-1 没有（编号 326） |
+| `OW_FEAT_TARGET` | 生物物件：同上，目标（编号 326） |
 | `OW_POUNCE_ROUND` | 生物整数：下一次冲锋结尾全回合攻击，冲锋后清掉（编号 223，见「猛扑：冲锋结尾全回合攻击」） |
 | `OW_POUNCE` | 生物整数：每次冲锋结尾都全回合攻击（怪物的猛扑），不会清 |
 | `OW_POUNCE_DMG` | 生物整数：下一次冲锋每一下攻击的伤害环境加值，冲锋后清掉 |
