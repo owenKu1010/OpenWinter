@@ -215,7 +215,7 @@ public static class PackageBuilder
     /// LevelUpHenchman: one more level for an NPC, chosen from its package (nPackage, else its
     /// starting package, else the class default). Returns the new total level, or 0.
     /// </summary>
-    public static int LevelUpNpc(World w, Creature c, int cls, int package, bool readyAllSpells)
+    public static int LevelUpNpc(World w, Creature c, int cls, int package, bool readyAllSpells, bool checkVariables = true)
     {
         CreatureRules.EnsureInit(w, c);
         if (cls == NwRules.ClassInvalid || cls < 0)
@@ -226,7 +226,7 @@ public static class PackageBuilder
         }
         var ch = Complete(w, c, new LevelChoice { Class = cls, Package = package == 255 ? -1 : package }, player: false);
         // cls_pres_* VAR rows bar NPCs too (nwserver, parity suite prog_prereq: an unset variable that must be 1).
-        var plan = ProgressionRules.Plan(w, c, ch, player: false);
+        var plan = ProgressionRules.Plan(w, c, ch, player: false, checkVariables: checkVariables);
         // Class errors (no such class, maximum level, alignment) stop the level; unfillable picks don't.
         if (plan.Errors.Any(e => e.Code is "class" or "alignment" or "prereq")) return 0;
         LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, cls));

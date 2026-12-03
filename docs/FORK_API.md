@@ -1394,6 +1394,8 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 ### 被破坏物品的残骸
 
 破坏武器（PHB p.158）把物品打到 0 生命值时原本直接消失。物品设了 OW_KEEP_REMAINS＝1 就留下残骸（完美战力 p.50：剑圣的独门兵器可以从残骸修复、重新浸透不用再付经验）：同一件物品、属性与 UUID 都在，标 OW_ITEM_RUINED＝1，从身上卸下、不能装备；用原本的修理（工艺检定、价格五分之一）修好后恢复。每次破坏前先跑模组字串 OW_ON_ITEM_DESTROYED 指的脚本（OBJECT_SELF＝物品），职业脚本可以在这里记下要接回的力量。一叠里的一件照旧只少一件。经典规则没有破坏武器，不受影响。C#：`ForkSunder.Damage`、`ForkSunder.Ruined`。
+物品属性可选清单（请求 360，附魔页用）：C# `ItemProperties.Choices(世界, 基础物品, 现有物品)` 列出这种基础物品能加的属性：itemprops.2da 按该基础物品的 PropColumn 过滤，每个属性一项（itempropdef 行号），带上它的子类型行号、成本值行号（iprp_costtable）、参数行号（iprp_paramtable），没有那一类的就是单个 -1。给了现有物品就扣掉它已有的属性（没有子类型的整项去掉，有子类型的去掉已有的子类型）。价格不在这里，用 ItemPricing。物品锁定：物品整数 OW_LOCKED＝1，C# `ForkItemLock.Set`、`ForkItemLock.Locked`。
+种族生命骰的升级限制（请求 347）：ecl.2da 的 RaceHD（几级）与 RaceClass（哪个职业）：玩家的种族生命骰没补完时，别的职业在升级清单里 available＝false，原因句是 Your race's Hit Dice come first: {0} more level(s) of {1}.（客户端翻成简体），LevelUp 也拒绝。非玩家（隐藏队友、脚本升级）与 checkVariables＝false 的预览不受限；C# `ProgressionRules.RacialHitDiceOwed`。
 
 ### 虚体、幽冥、投掷与返回
 
@@ -1654,6 +1656,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_KEEP_REMAINS` | 物品整数：1＝被破坏（物品生命值归零）时不消失，变成残骸（OW_ITEM_RUINED）。模组或职业脚本自己设（剑圣的独门兵器） |
 | `OW_REPAIR_ONLY` | 物品字符串：只有这个 UUID 的生物能用引擎的修理修好它（剑圣独门兵器的残骸），别人得到「Only its owner can repair that.」，不指定目标的修理也跳过它。没设照旧；脚本直接删变量、设损伤不受限制。职业脚本自己写主人的 UUID |
 | `OW_ITEM_RUINED` | 物品整数：引擎设，1＝已成残骸：卸下、不能装备；属性与 UUID 原样留着。照原本的修理流程修好就清掉；脚本删掉这个变数也算修好 |
+| `OW_LOCKED` | 物品整数：1＝制作／附魔中锁定（请求 360）：不能装备（已穿的由 ForkItemLock.Set 自动卸下）、出售、使用（含物品施法）、丢弃，也不能换主人（交易、商店、箱子取走／放入）。制作脚本设，完成或取消时清掉；随存档。PnP 与经典一样 |
 | `OW_ON_ITEM_DESTROYED` | 模组字串：武器或盾牌被破坏时跑的脚本（OBJECT_SELF＝那件物品），在它消失或变成残骸之前；脚本可以自己处理（例如自己 DestroyObject 或设 OW_KEEP_REMAINS） |
 | `OW_INCORPOREAL` | 生物整数：1＝虚体（MM p.310），−1＝一律不是（不管外观表）。没设就看 `appearance` 的 ForkIncorporeal 栏 |
 | `OW_GHOST_TOUCH` | 物品整数：1＝幽冥武器（DMG p.225），打虚体照常命中；射击时弓或箭有都算 |

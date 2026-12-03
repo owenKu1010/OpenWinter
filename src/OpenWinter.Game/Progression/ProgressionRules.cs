@@ -80,7 +80,23 @@ public static partial class ProgressionRules
         // 接口 285: the class of a replaced system.
         if (ClassExists(w, cls) && !Rules.ForkSystems.Offers(w, "classes", cls)) errors.Add(new("class", "Not in the version of its system this game plays."));
         if (Rules.ForkSystems.Refusal(w, c, cls) is { } why) errors.Add(new("class", why));
+        if (player && checkVariables && RacialHitDiceOwed(w, c, cls) is { } owed) errors.Add(new("class", owed));
         return errors;
+    }
+
+    /// <summary>
+    /// Request 347: a race with racial Hit Dice (ecl.2da RaceHD levels of RaceClass) takes those levels before any other
+    /// class, as PRC8's prc_enforce_feat RacialHD() sees to after the fact. The refusal, or null when the level may go
+    /// in <paramref name="cls"/>.
+    /// </summary>
+    public static string? RacialHitDiceOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return null;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        if (hd <= 0 || rc < 0 || cls == rc) return null;
+        int left = hd - CreatureRules.ClassLevel(c, rc);
+        return left > 0 ? $"Your race's Hit Dice come first: {left} more level(s) of {ClassName(w, rc)}." : null;
     }
 
     /// <summary>

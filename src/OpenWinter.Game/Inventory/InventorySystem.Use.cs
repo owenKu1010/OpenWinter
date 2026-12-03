@@ -43,6 +43,7 @@ public sealed partial class InventorySystem
     /// </summary>
     public bool UseItemProperty(GameObject user, Item item, ItemProperty prop, uint target, Location loc, bool decrement)
     {
+        if (ForkItemLock.Locked(item)) return false; // being worked on (request 360)
         // Healer's kits, thieves' tools and trap kits are skill uses.
         if (prop.Type != ItemRules.PropCastSpell) return _world.System<Skills.SkillSystem>().UseSkillItem(user, item, prop, target, loc);
         int perUse = ChargesPerUse(prop);
