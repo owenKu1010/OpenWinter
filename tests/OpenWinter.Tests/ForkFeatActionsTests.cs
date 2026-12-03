@@ -143,4 +143,26 @@ public class ForkFeatActionsTests
         Assert.True(ForkFeatActions.Use(w, c, Rage, 9, c.Id, Location.Invalid));
         Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
     }
+
+    [DataFact]
+    public void TryingAFeatRunsTheUsersFeatScriptWithTheFeatAndItsAction()
+    {
+        var (w, c) = Make();
+        w.EnableScripts();
+        ForkCombatApiTests.Script(w, "t_featuse", "void main() { object m = OBJECT_SELF; SetLocalInt(m, \"n\", GetLocalInt(m, \"n\") + 1); SetLocalInt(m, \"feat\", GetLocalInt(OBJECT_SELF, \"OW_FEAT_USED\")); SetLocalInt(m, \"act\", GetLocalInt(OBJECT_SELF, \"OW_FEAT_ACTION\")); }");
+        c.Locals.Strings[ForkFeatUseEvent.ScriptLocal] = "t_featuse";
+        c.Locals.Ints[ForkFeatUseEvent.OnceLocal] = 1;
+        UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
+        var m = c.Locals.Ints;
+        Assert.Equal(1, m.GetValueOrDefault("n"));
+        Assert.Equal(Rage, m.GetValueOrDefault("feat"));
+        Assert.Equal(TurnEconomy.Swift, m.GetValueOrDefault("act"));
+        // Once: gone after the first; the module's runs for everyone.
+        Assert.False(c.Locals.Strings.ContainsKey(ForkFeatUseEvent.ScriptLocal));
+        w.Module.Locals.Strings[ForkFeatUseEvent.ScriptLocal] = "t_featuse";
+        TurnEconomy.NewRound(c);
+        CreatureRules.AdjustFeatUses(w, c, Rage, 1);
+        UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
+        Assert.Equal(2, m.GetValueOrDefault("n"));
+    }
 }
