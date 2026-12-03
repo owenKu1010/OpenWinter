@@ -337,7 +337,9 @@ public static class ChargenData
             {
                 slots = tongues.Slots,
                 own = tongues.Own.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
-                choices = tongues.Choices.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
+                // Common first and marked: whoever isn't born with it should see it at once
+                choices = tongues.Choices.OrderByDescending(l => l == ForkLanguages.Common(w))
+                    .Select(l => new { id = l, name = ForkLanguages.Name(w, l), common = l == ForkLanguages.Common(w) }),
             } : null,
             // Extra spells known from a filtered list (fork_spellpick): send extraSpells, one list per entry.
             extraSpells = p.ExtraSpellPicks.Select(x => new { learnInto = x.LearnInto, count = x.Count, maxLevel = x.MaxLevel, choices = x.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value) }).ToArray(),

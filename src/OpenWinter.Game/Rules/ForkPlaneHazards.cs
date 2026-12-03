@@ -66,7 +66,7 @@ public sealed class ForkPlaneHazards(World world)
 
     /// <summary>Whether the wind of the plane blows on the creature (rule on, no shelter).</summary>
     public static bool Windy(World w, Creature c) =>
-        w.Pnp(PnpRule.PlaneTraits) && c.Area is { } area && Special(w, area, Wind)
+        w.Pnp(PnpRule.PlaneHazards) && c.Area is { } area && Special(w, area, Wind)
         && ForkTerrain.Marked(area, c.Position, ForkPlaneEnergy.ShelterLocal) <= 0;
 
     /// <summary>The ranged attack penalty of the wind (DMG p.159).</summary>
@@ -109,11 +109,11 @@ public sealed class ForkPlaneHazards(World world)
     public static int Restricted(int miles) => Ring(miles) switch { 0 or >= 10 => 10, 1 => 0, var r => r };
 
     /// <summary>Whether the Astral Plane can be reached from the area (not within 500 miles of the Spire).</summary>
-    public static bool AstralCut(World w, Area area) => w.Pnp(PnpRule.PlaneTraits) && Ring(SpireMiles(area)) is > 0 and <= 5;
+    public static bool AstralCut(World w, Area area) => w.Pnp(PnpRule.PlaneHazards) && Ring(SpireMiles(area)) is > 0 and <= 5;
 
     public void Step()
     {
-        if (!world.Pnp(PnpRule.PlaneTraits)) return;
+        if (!world.Pnp(PnpRule.PlaneHazards)) return;
         long round = Round;
         if (round != _round)
         {

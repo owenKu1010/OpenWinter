@@ -106,11 +106,20 @@ public static partial class ProgressionRules
     /// </summary>
     static bool HasPrerequisiteFeat(World w, Creature c, int feat)
     {
-        if (c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat)) return true;
-        if (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters) return false;
+        return c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat);
+    }
+
+    /// <summary>
+    /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again
+    /// at a level-up. None on a server that enforces legal characters (see <see cref="HasPrerequisiteFeat"/>).
+    /// </summary>
+    static HashSet<int> SkinFeats(World w, Creature c)
+    {
+        if (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters) return new();
         var table = w.Resources.TwoDA("iprp_feats");
-        return CreatureRules.EquippedProperties(c).Any(e => e.Slot == EquipSlot.CreatureArmour
-            && e.Prop.Type == NwRules.IpBonusFeat && table.GetInt(e.Prop.SubType, "FeatIndex", -1) == feat);
+        return CreatureRules.EquippedProperties(c)
+            .Where(e => e.Slot == EquipSlot.CreatureArmour && e.Prop.Type == NwRules.IpBonusFeat)
+            .Select(e => table.GetInt(e.Prop.SubType, "FeatIndex", -1)).Where(f => f >= 0).ToHashSet();
     }
 
     static string SchoolName(World w, int school) =>

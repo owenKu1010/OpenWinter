@@ -10,12 +10,16 @@ namespace OpenWinter.Client.Rendering;
 /// </summary>
 public static class ForkShaderGlobals
 {
-    static readonly string[] Vectors = { "fog_cut", "ground_wet" };
+    static readonly string[] Vectors = { "fog_cut", "ground_wet", "rain_cover_box" };
+    static readonly string[] Textures = { "rain_cover" };
 
     public static void Ensure()
     {
         foreach (var name in Vectors)
             if (!ProjectSettings.HasSetting("shader_globals/" + name))
                 RenderingServer.GlobalShaderParameterAdd(name, RenderingServer.GlobalShaderParameterType.Vec4, Vector4.Zero);
+        foreach (var name in Textures)
+            if (!ProjectSettings.HasSetting("shader_globals/" + name))
+                RenderingServer.GlobalShaderParameterAdd(name, RenderingServer.GlobalShaderParameterType.Sampler2D, new Variant());
     }
 }

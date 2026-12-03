@@ -9,7 +9,7 @@ public static partial class ClassPanels
     /// <summary>
     /// Whether a feat that works as a switch is on now, and a short line on how it stands, for the action bar: a war chanter's song
     /// (tabletop rules) and who hears it, a Sudden feat that waits on the next spell, Flurry of Strikes, which end of a double weapon
-    /// the extra attacks use, dropping the weapon on a failed trip, the bear form the warrior is in and the kensai's Power Surge.
+    /// the extra attacks use, dropping the weapon on a failed trip, the bear form the warrior is in, the kensai's Power Surge and the class switches of <see cref="Switches"/>.
     /// Feats that aren't switches give (false, "").
     /// </summary>
     public static (bool On, string State, string[] Args) FeatState(World w, Creature pc, int feat)
@@ -27,6 +27,12 @@ public static partial class ClassPanels
         foreach (var s in Sudden)
             if (s.Feat == feat)
                 return (ints.GetValueOrDefault(ForkMetaMagic.SuddenLocal) & s.Bit) != 0 ? (true, "Waits on your next spell", []) : (false, "", []);
+        foreach (var s in ClassSwitches)
+        {
+            if (s.Feat != feat) continue;
+            var now = s.State(pc);
+            return (now.On, now.Value, []);
+        }
         switch (feat)
         {
             case FeatEwmFlurry:
@@ -40,6 +46,8 @@ public static partial class ClassPanels
             case FeatTripDrop:
                 return ints.GetValueOrDefault(ForkClassRules.TripDropLocal) != 0 ? (true, "You drop it instead of being tripped back", [])
                     : (false, "You keep it and may be tripped back", []);
+            case ForkCompanion.FeatShareSpells:   // the dragonkith's panel has its row; classic rules share always
+                return !ForkClassRules.Pnp(w) || ints.GetValueOrDefault(ForkCompanion.ShareOffLocal) == 0 ? (true, "On", []) : (false, "Off", []);
             case FeatKensaiSurge:
                 return pc.Effects.Any(e => e.Tag == KsSurgeTag && e.ExpiresAt > w.Time) ? (true, "Power Surge (+8 Strength) is on", []) : (false, "", []);
         }

@@ -51,6 +51,39 @@ public static class SpellbookRequests
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
 
+    /// <summary>
+    /// PRC8's augmentation settings, from the book instead of PRC8's window: {action} "use" {selection: 0 off, 1..49,
+    /// -1..-7 quick}, "option" {quick, index, option, value}, "clear" {quick, index}, "values" {on: PP budgets},
+    /// "learn" {class, spell: a power still owed to the character},
+    /// "autometa" {on}, "max" {on}, "surge" {level}, "overchannel" {level}, "defaults", "legacy". Answers with the book.
+    /// </summary>
+    [ClientRequest("prc-psi")]
+    static void PrcPsi(Request r)
+    {
+        var w = r.World;
+        var pc = r.Player;
+        if (pc.IsDead) return;
+        switch (r.Str("action"))
+        {
+            case "use": PrcPsionics.Use(w, pc, r.Int("selection")); break;
+            case "option": PrcPsionics.SetOption(w, pc, r.Bool("quick"), r.Int("index"), r.Int("option"), r.Int("value")); break;
+            case "clear": PrcPsionics.Clear(w, pc, r.Bool("quick"), r.Int("index")); break;
+            case "values": PrcPsionics.SetValueIsPp(w, pc, r.Bool("on")); break;
+            case "autometa": PrcPsionics.SetAutometa(w, pc, r.Bool("on")); break;
+            case "max": PrcPsionics.SetMaxAugment(w, pc, r.Bool("on")); break;
+            case "surge": PrcPsionics.SetWildSurge(w, pc, r.Int("level")); break;
+            case "overchannel": PrcPsionics.SetOverchannel(w, pc, r.Int("level")); break;
+            case "defaults": PrcPsionics.SimpleDefaults(w, pc); break;
+            case "learn":
+                if (!pc.IsPC || !PrcPsionicLearning.Learn(w, pc, r.Int("class"), [r.Int("spell")]))
+                    w.Output?.SendMessage(pc, "现在不能学习这个异能。");
+                break;
+            case "legacy": w.Scripts?.Run("psi_aug_strtconv", pc.Id); break;
+            default: return;
+        }
+        SendBook(r);
+    }
+
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
     [ClientRequest("psi-augment")]
     static void Augment(Request r)
@@ -506,6 +539,7 @@ public static class SpellbookRequests
             var (one, two) = PrcManeuvers.ActiveStances(c);
             sb.Append(one).Append('/').Append(two).Append(';');
         }
+        PrcPsionics.Sign(w, c, sb);
         // The form's abilities are in the payload: a new form is a new book.
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
         // Spell-like abilities come and go (a timed grant, ForkTempSpellLike) and get spent: the special abilities tab follows.
@@ -554,6 +588,7 @@ public static class SpellbookRequests
     static int CastingAbility(World w, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
     {
         if (manifest is { } book) return book.Ability;
+        if (PrcPsionics.Active(w, cls)) return PrcPsionics.Ability(cls);
         return bonusSlots ? PrcCastingAbility.Slots(w, cls) : PrcCastingAbility.DC(w, cls);
     }
 
@@ -624,8 +659,10 @@ public static class SpellbookRequests
             var cl = c.Classes[ci];
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
             var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
-            if (manifest == null && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
-            bool memorizes = CreatureRules.MemorizesSpells(w, cl.Class);
+            bool prcPsi = manifest == null && PrcPsionics.Active(w, cl.Class); // PRC8's psionics: powers cast by their feats
+            if (manifest == null && !prcPsi && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
+            bool memorizes = !prcPsi && CreatureRules.MemorizesSpells(w, cl.Class);
+            var powers = prcPsi ? PrcPsionics.Known(w, c, cl.Class) : [];
             var (manSummary, manLevels, manSpells) = Maneuvers(w, c, cl.Class);
             // 招式的真实效果 spell 也要进 info，否则客户端只显示「法术 17360」且没有图标
             if (manSpells != null)
@@ -662,6 +699,17 @@ public static class SpellbookRequests
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell, c, cl.Class),
                             amount = AmountEntry(w, c, ci, cl.Class, spell),
                         });
+                    }
+                }
+                else if (prcPsi)
+                {
+                    max = PrcPsionics.MaxPoints(w, c);
+                    left = PrcPsionics.Points(c);
+                    foreach (var p in powers.Where(p => p.Level == level && SpellTable.Exists(w, p.Spell)))
+                    {
+                        used.Add(p.Spell);
+                        // always offered: PRC's script works out the cost with the augmentation and refuses it itself
+                        entries.Add(new { spell = p.Spell, meta = 0, ready = 1, total = 1, psiFeat = p.Feat, psiSub = p.Sub });
                     }
                 }
                 else if (memorizes)
@@ -717,6 +765,7 @@ public static class SpellbookRequests
             // 施法/显能等级由引擎的 ClassCasterLevel / ManifesterLevel 决定；武术家显示先攻等级（InitiatorLevel）。
             bool martialClass = manSummary != null;
             int shownLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class)
+                : prcPsi ? PrcPsionics.ManifesterLevel(w, c, cl.Class)
                 : martialClass ? PrcManeuvers.InitiatorLevel(w, c, cl.Class)
                 : SpellSlots.ClassCasterLevel(w, c, cl.Class);
             List<LevelSource> levelSources;
@@ -737,7 +786,7 @@ public static class SpellbookRequests
                 int half = shownLevel - martial;
                 if (half != 0) levelSources.Add(new LevelSource("initiatorHalf", Math.Max(0, c.TotalLevel - martial).ToString(), half));
             }
-            else if (manifest != null)
+            else if (manifest != null || prcPsi)
             {
                 int own = CreatureRules.ClassLevel(c, cl.Class);
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
@@ -754,9 +803,13 @@ public static class SpellbookRequests
             }
             var conversions = memorizes ? SpellSlots.Conversions(w, c, ci) : [];
             foreach (var x in conversions) used.Add(x.Spell);
+            var learn = prcPsi ? PrcPsionicLearning.Offer(w, c, c, cl.Class) : null;
+            if (learn is { Count: > 0 }) foreach (var choice in learn.Choices) used.Add(choice.Spell);
             classes.Add(new
             {
                 @class = cl.Class,
+                prcLearn = learn is { Count: > 0, Choices.Count: > 0 }
+                    ? new { count = learn.Count, choices = learn.Choices.Select(p => new { spell = p.Spell, level = p.Level, outside = p.Outside }).ToArray() } : null,
                 name = res.TlkString(unchecked((uint)classTable.GetInt(cl.Class, "Name", 0))),
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
@@ -765,8 +818,10 @@ public static class SpellbookRequests
                 casterLevelConditional = conditional,
                 casterLevelSources = levelSources.Select(x => new { kind = x.Kind, name = x.Name, amount = x.Amount }).ToArray(),
                 spellDc = SpellDc(w, c, cl.Class, manifest),
+                prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
+                    : prcPsi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[PrcPsionics.Ability(cl.Class)]
                     : PrcCastingAbility.Shown(PrcCastingAbility.Slots(w, cl.Class), PrcCastingAbility.DC(w, cl.Class)),
                 psionic = manifest == null ? null : new
                 {

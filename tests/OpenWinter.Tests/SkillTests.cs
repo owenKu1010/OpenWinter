@@ -1535,12 +1535,17 @@ public class SkillTests
         var rogue = f.Spawn("rogue", 10, 10);
         rogue.Classes.Add(new CreatureClass { Class = SkillIds.ClassRogue, Level = 5 });
         var wand = f.Give(rogue, "nw_it_gem001");
-        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10 }); // wizards only
+        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10, DurationType = 2 }); // wizards only
         int need = f.Skills.UseMagicDeviceRequirement(wand, SkillSystem.Emulation.Class);
         Assert.True(need > 0);
         Assert.False(f.Skills.CanUseItem(rogue, wand, out _));
+        bool ShownMet() => System.Text.Json.JsonSerializer.SerializeToElement(f.World.Inventory.ItemInfo(wand, rogue))
+            .GetProperty("requirements").EnumerateArray().All(r => r.GetProperty("met").GetBoolean());
+        wand.Identified = true;
+        Assert.False(ShownMet());
         rogue.Skills[SkillIds.UseMagicDevice] = need;
         Assert.True(f.Skills.CanUseItem(rogue, wand, out int required));
         Assert.Equal(need, required);
+        Assert.True(ShownMet());                                    // the icon isn't red when UMD gets past it
     }
 }

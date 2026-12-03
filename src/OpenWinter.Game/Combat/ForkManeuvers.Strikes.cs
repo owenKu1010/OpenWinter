@@ -59,7 +59,7 @@ public sealed partial class CombatSystem
     void ChooseNpcSunder(Creature c, GameObject target, PlannedAttack planned)
     {
         if (c.IsPC || planned.OffHand || planned.Extra || planned.Penalty != 0 || planned.OpportunityTarget != GameObject.InvalidId
-            || target is not Creature t || _strikes.ContainsKey(c.Id) || !ForkManeuvers.On(_world) || !ForkManeuvers.Lists(_world, ForkManeuvers.Kind.SunderWeapon)
+            || target is not Creature t || _strikes.ContainsKey(c.Id) || !ForkManeuvers.On(_world, ForkManeuvers.Kind.SunderWeapon) || !ForkManeuvers.Lists(_world, ForkManeuvers.Kind.SunderWeapon)
             || c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == null) return;
         int chance = NpcSunderChanceOf(c);
         if (chance <= 0) return;
@@ -86,7 +86,7 @@ public sealed partial class CombatSystem
         ChooseNpcSunder(c, target, planned);
         if (_strikes.Count == 0 || planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId || !_strikes.Remove(c.Id, out var strike)) return false;
         bool sunder = strike.Kind is ForkManeuvers.Kind.SunderWeapon or ForkManeuvers.Kind.SunderShield;   // not one of PRC8's
-        if (strike.Target != target.Id || target is not Creature t || !(sunder ? ForkManeuvers.On(_world) : strike.Kind == ForkManeuvers.Kind.Grapple ? GrappleReplaced : ForkManeuvers.Replaces(_world))) return false;
+        if (strike.Target != target.Id || target is not Creature t || !(sunder ? ForkManeuvers.On(_world, strike.Kind) : strike.Kind == ForkManeuvers.Kind.Grapple ? GrappleReplaced : ForkManeuvers.Replaces(_world, strike.Kind))) return false;
         if (ManeuverRefusal(c, strike.Kind, t) is { } why) { ForkManeuvers.Tell(_world, c, why); return false; }
         State(c).SwingTarget = t.Id;
         State(c).LastSwingAt = _world.Time;

@@ -67,7 +67,12 @@ public sealed partial class CombatSystem
         if (how.Force && name != "disarm") return ManeuverBadOption;
         if (c == null || target == null) return ManeuverNoCreature;
         if (how.Force) return ForceDisarm(c, target, bonus);
-        if (!ForkManeuvers.Replaces(_world) || name == "grapple" && !GrappleReplaced) return ManeuverOldEngine;
+        var asked = name switch
+        {
+            "trip" => ForkManeuvers.Kind.Trip, "disarm" => ForkManeuvers.Kind.Disarm, "bullrush" => ForkManeuvers.Kind.BullRush,
+            "overrun" => ForkManeuvers.Kind.Overrun, "sunder" or "sundershield" => ForkManeuvers.Kind.SunderWeapon, _ => ForkManeuvers.Kind.None,
+        };
+        if (!ForkManeuvers.Replaces(_world, asked) || name == "grapple" && !GrappleReplaced) return ManeuverOldEngine;
         if (c == target || c.Area == null || c.Area != target.Area || HitPoints.IsDead(c) || HitPoints.IsDead(target) || !CanAttack(c)) return ManeuverCannot;
         switch (name)
         {

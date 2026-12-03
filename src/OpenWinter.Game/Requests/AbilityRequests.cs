@@ -758,6 +758,12 @@ public static class AbilityRequests
             controlling = o == pc && pc.Player is { } own && w.System<Players.ForkPartyControl>().Controlled(own) != null,
             // Her own character while she drives a companion: its radial takes her back.
             controlOwner = cr != null && pc.Player is { PartyControl: true } driving && cr == driving.PlayerCreature && cr != pc,
+            // What that character does meanwhile (the same ring sets it).
+            standInStay = pc.Player is { PartyControl: true, PlayerCreature: { } left } && Players.ForkPartyControl.Flag(left, Players.ForkPartyControl.StandInStay),
+            standInAttack = !(pc.Player is { PartyControl: true, PlayerCreature: { } held } && Players.ForkPartyControl.Flag(held, Players.ForkPartyControl.StandInHoldFire)),
+            // Turn-based combat: who gives this companion its orders on its turn (the same ring changes it).
+            turnsByMe = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == false,
+            turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
         };
@@ -966,6 +972,8 @@ public sealed class AbilitiesFeed : IWorldSystem
             if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             // Spells lost to an earlier version are offered again once the player's interface is up.
             Progression.SpellRelearn.Offer(_world, pc);
+            // A module without the expansion pack: say what doesn't work in it.
+            Progression.ForkPackNotice.Offer(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

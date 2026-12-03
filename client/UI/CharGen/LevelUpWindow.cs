@@ -469,7 +469,7 @@ public partial class LevelUpWindow : UiTheme.Window
             var list = items.ToList();
             if (list.Count == 0) return;
             box.AddChild(Ui.Section(title));
-            var text = Ui.Text(string.Join("   ·   ", list), Ui.TextStyle.Body, null, Palette.FontSmall + 1);
+            var text = Ui.Text(string.Join("   ·   ", list), Ui.TextStyle.Body, null, 14);
             text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             text.CustomMinimumSize = new Vector2(420, 0);
             box.AddChild(text);

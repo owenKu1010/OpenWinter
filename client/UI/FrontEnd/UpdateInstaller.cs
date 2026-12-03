@@ -127,9 +127,12 @@ public static class UpdateInstaller
         note.OffsetLeft = -300; note.OffsetRight = 300; note.OffsetTop = 24; note.OffsetBottom = 56;
         note.HorizontalAlignment = HorizontalAlignment.Center;
         string target = ForkUpdate.TargetFolder(ProgramFolder(), asset.Tag);
-        Dialogs.Confirm(host, UiLanguage.F("New version available: {0}.", latest),
-            UiLanguage.F("Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.",
-                asset.Size / 1048576.0, asset.Tag, target),
+        string text = UiLanguage.F("Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.",
+            asset.Size / 1048576.0, asset.Tag, target);
+        // What the new release says it brings (the "## 更新重点" part of its notes), above the question.
+        if (ForkChangelog.Highlights(reply) is { Length: > 0 } news)
+            text = $"{UiLanguage.T("Highlights:")}\n{string.Join('\n', news.Select(n => "• " + n))}\n\n{text}";
+        Dialogs.Confirm(host, UiLanguage.F("New version available: {0}.", latest), text,
             UiLanguage.T("Download and install"),
             () =>
             {

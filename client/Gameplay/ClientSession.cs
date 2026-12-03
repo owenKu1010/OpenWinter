@@ -153,7 +153,10 @@ public partial class ClientSession : Node3D
                 var sync = new ContentSync(
                     [Paths.UserFolder("hak"), System.IO.Path.Combine(Paths.GameRoot, "data", "hak")],
                     [Paths.UserFolder("tlk"), System.IO.Path.Combine(Paths.GameRoot, "data", "tlk")],
-                    ProjectSettings.GlobalizePath("user://content"));
+                    ProjectSettings.GlobalizePath("user://content"),
+                    // The rest of the places the server finds files in: Steam Workshop items (CEP) and data/hk.
+                    // Without them a module with Workshop haks copied gigabytes into the cache on the loading screen.
+                    f => f.Kind == ContentKind.Hak ? Paths.Hak(f.Name) : f.Kind == ContentKind.Tlk ? Paths.Tlk(f.Name) : null);
                 sync.Plan(w.Files);
                 if (sync.Done) { InstallContent(w, sync); break; }
                 // Fetch what's missing, one file at a time in the order offered.

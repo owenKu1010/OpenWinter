@@ -144,7 +144,7 @@ public partial class DialogPanel : Control
         l.AddThemeFontOverride("normal_font", Fonts.Reading);
         l.AddThemeFontOverride("italics_font", Fonts.ReadingItalic);
         l.AddThemeFontOverride("bold_font", Fonts.ReadingBold);
-        foreach (var f in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) l.AddThemeFontSizeOverride(f, size);
+        foreach (var f in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) l.AddThemeFontSizeOverride(f, Palette.Scaled(size));
     }
 
     void Layout()
@@ -414,7 +414,7 @@ public partial class DialogPanel : Control
             {
                 // Continue / End: quiet spaced capitals, distinct from spoken replies.
                 _label.AddThemeFontOverride("normal_font", Fonts.UiBold);
-                _label.AddThemeFontSizeOverride("normal_font_size", 12);
+                _label.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(12));
                 _label.Text = kind == ReplyKind.Continue ? UiLanguage.T("C O N T I N U E") + "    ›" : UiLanguage.T("E N D   C O N V E R S A T I O N");
             }
             Recolor();

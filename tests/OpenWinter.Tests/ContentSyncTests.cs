@@ -45,6 +45,29 @@ public class ContentSyncTests
         Directory.Delete(root, true);
     }
 
+    /// <summary>A file the install keeps elsewhere (a Steam Workshop hak) is used where it is, if it is the server's.</summary>
+    [Fact]
+    public void AFileInstalledElsewhereIsNotDownloaded()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "openwinter-contentsync-" + Guid.NewGuid().ToString("N"));
+        var workshop = Directory.CreateDirectory(Path.Combine(root, "workshop")).FullName;
+        var path = Path.Combine(workshop, "cep.hak");
+        File.WriteAllBytes(path, [1, 2, 3, 4]);
+        var server = new ContentServer([(ContentKind.Hak, "cep", path)]);
+
+        using var found = new ContentSync([], [], Path.Combine(root, "cache"), f => path);
+        found.Plan(server.Files);
+        Assert.True(found.Done);
+        Assert.Equal(path, found.Resolved["hak:cep"]);
+
+        // Another version of it there is not the server's file.
+        File.WriteAllBytes(path, [1, 2, 3, 4, 5]);
+        using var other = new ContentSync([], [], Path.Combine(root, "cache"), f => path);
+        other.Plan(server.Files);
+        Assert.Single(other.Missing);
+        Directory.Delete(root, true);
+    }
+
     [Fact]
     public void UnknownHashesAreNotServed()
     {

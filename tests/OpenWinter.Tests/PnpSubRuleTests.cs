@@ -57,6 +57,25 @@ public class PnpSubRuleTests
     }
 
     [Fact]
+    public void SinglePiecesFollowThePartTheyBelongTo()
+    {
+        var world = Make();
+        foreach (var piece in Enum.GetValues<PnpRule>().Where(r => World.PnpParent(r) != null))
+        {
+            var whole = World.PnpParent(piece)!.Value;
+            Assert.Null(World.PnpParent(whole));                          // one step deep only
+            Assert.True(world.Pnp(piece));                                // on by default, so older saves play as before
+            (world.PnpOffChoice, world.PnpOff2Choice) = World.PnpWith(0, 0, whole, true);
+            Assert.False(world.Pnp(piece));
+            (world.PnpOffChoice, world.PnpOff2Choice) = World.PnpWith(0, 0, piece, true);
+            Assert.False(world.Pnp(piece));
+            Assert.True(world.Pnp(whole));
+            Assert.All(Enum.GetValues<PnpRule>().Where(r => r != piece && World.PnpParent(r) == whole), r => Assert.True(world.Pnp(r)));
+            (world.PnpOffChoice, world.PnpOff2Choice) = (0, 0);
+        }
+    }
+
+    [Fact]
     public void PartsFromThirtyTwoOnLiveInTheSecondVariable()
     {
         var w = Make();

@@ -17,9 +17,12 @@ public sealed partial class GameServer
         if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Contains('\\')
             || name.Contains("..") || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
         var paths = World.Resources.Paths;
-        var folders = new[] { paths.UserFolder("modules"),
-            _options.ModulePath is { } current ? Path.GetDirectoryName(Path.GetFullPath(current)) : null,
+        var current = _options.ModulePath is { } running ? Path.GetDirectoryName(Path.GetFullPath(running)) : null;
+        var folders = new[] { paths.UserFolder("modules"), current,
             Path.Combine(paths.GameRoot, "data", "nwm"), Path.Combine(paths.GameRoot, "data", "mod") };
+        // A pack edition's chapters bear their originals' names: the copy beside this one comes first.
+        if (current != null && string.Equals(Path.GetFileName(Path.GetDirectoryName(current)), GamePaths.PackEditionFolder, StringComparison.OrdinalIgnoreCase))
+            (folders[0], folders[1]) = (current, folders[0]);
         foreach (var folder in folders.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
             foreach (var suffix in Path.HasExtension(name) ? new[] { "" } : new[] { ".mod", ".nwm" })
             {
