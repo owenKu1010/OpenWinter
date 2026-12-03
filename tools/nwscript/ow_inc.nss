@@ -2442,7 +2442,9 @@ int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
 // resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
 // creature or an old engine, -1 no such template, -2 it has it already, -3 it can't stand beside one it has, -4 not for
-// its race or type, -5 classic rules. Its level adjustment is added to PRC's template_LA (experience and ECL).
+// its race or type, -5 classic rules, -6 a script skipped OW_ON_TEMPLATE_BEFORE (sent with TEMPLATE and ADDED, also
+// when it is taken off: OW_ON_TEMPLATE_AFTER is where a looks script puts the appearance back). Its level adjustment
+// is added to PRC's template_LA (experience and ECL).
 int OW_ApplyTemplate(object oCreature, string sLabel);
 
 // Takes the template off oCreature (its effects, the feats it gave, the type it made); 1 done, 0 it hadn't it.

@@ -21,14 +21,14 @@ public class ForkTemplateTests
     // PRC8's templates.2da, its rows 0 and 1, the second with level adjustment 2
     const string PrcTable = "  LABEL LA\n0 Other 1\n1 Fiendish 2\n";
 
-    static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
+    static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup(string? table = null)
     {
         var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Templated");
         var w = f.Server.World; w.EnableScripts();
         var src = new OpenWinter.Game.Persistence.MemorySource("templates332");
         src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkTemplates.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
-            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n" + Table));
+            System.Text.Encoding.UTF8.GetBytes(table ?? "2DA V2.0\n\n" + Table));
         src.Set(OpenWinter.Aurora.Resources.ResKey.Of("templates", OpenWinter.Aurora.Resources.ResType.TwoDA),
             System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n" + PrcTable));
         w.Resources.AddFirst(src); w.Resources.ClearCaches();
@@ -133,5 +133,75 @@ public class ForkTemplateTests
         ForkTemplates.WritePrc(w, pc, "template_1", 1);
         for (int i = 0; i < 4 * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate);
         Assert.Equal(1, ForkTemplates.ReadPrc(w, pc, "template_1"));                          // once a character
+    }
+
+    [Fact]
+    public void AnAmountMayGrowWithHitDice()
+    {
+        Assert.Equal(5, ForkTemplates.Banded("5", 1));
+        Assert.Equal(0, ForkTemplates.Banded("5@4,10@12", 3));
+        Assert.Equal(5, ForkTemplates.Banded("5@4,10@12", 11));
+        Assert.Equal(10, ForkTemplates.Banded("5@4,10@12", 12));
+        Assert.Equal(10, ForkTemplates.Banded("5＠4,10＠12", 20));
+        Assert.Equal(0, ForkTemplates.Banded("", 20));
+    }
+
+    [DataFact]
+    public void EnergyImmunityBandsAndASpellResistanceCap()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind DR DRBypass Resist Immune SR SRPerHD SRMax\n" +
+            "0 Dragonish 3 1 5@1,10@50 magic cold:5@1,10@50 fire;sleep 10 1 12\n");
+        using var fx = f;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Dragonish"));
+        var k = EffectConstants.Of(w);
+        var mine = pc.Effects.Where(e => e.Tag == "OW_TEMPLATE_DRAGONISH").ToList();
+        Assert.Contains(mine, e => e.Type == k["EFFECT_TYPE_DAMAGE_IMMUNITY_INCREASE"] && e.Ints[0] == k["DAMAGE_TYPE_FIRE"] && e.Ints[1] == 100);
+        Assert.Contains(mine, e => e.Type == k["EFFECT_TYPE_IMMUNITY"] && e.Ints[0] == k["IMMUNITY_TYPE_SLEEP"]);
+        Assert.Contains(mine, e => e.Type == k["EFFECT_TYPE_DAMAGE_RESISTANCE"] && e.Ints[1] == 5);
+        Assert.Equal(Math.Min(12, 10 + Math.Max(1, pc.TotalLevel)),
+            mine.Single(e => e.Type == k["EFFECT_TYPE_SPELL_RESISTANCE_INCREASE"]).Ints[0]);
+    }
+
+    [DataFact]
+    public void ScriptsHearATemplateComeAndGoAndItsLooksAreWorn()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind Vfx\n0 Vampire 8 2 EYES_RED_FLAME;500\n");
+        using var fx = f;
+        ForkCombatApiTests.Script(w, "t_tpl", "void main() { object m = GetModule(); NWNXCall(\"NWNX_Events\", \"GetCurrentEvent\"); string e = NWNXPopString(); " +
+            "NWNXPushString(\"TEMPLATE\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); string t = NWNXPopString(); " +
+            "NWNXPushString(\"ADDED\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); string a = NWNXPopString(); " +
+            "SetLocalString(m, \"log\", GetLocalString(m, \"log\") + e + \":\" + t + \":\" + a + \";\"); " +
+            "if (GetLocalInt(m, \"block\") && e == \"OW_ON_TEMPLATE_BEFORE\") NWNXCall(\"NWNX_Events\", \"SkipEvent\"); }");
+        var reg = w.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        foreach (string e in new[] { "OW_ON_TEMPLATE_BEFORE", "OW_ON_TEMPLATE_AFTER" })
+        {
+            reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_tpl"));
+            reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(e));
+            Assert.True(reg.Call("Events", "SubscribeEvent"));
+        }
+        var m = w.Module.Locals;
+
+        pc.AppearanceType = 1; pc.Gender = 1;                                    // a female elf
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "vampire"));
+        Assert.Equal("OW_ON_TEMPLATE_BEFORE:Vampire:1;OW_ON_TEMPLATE_AFTER:Vampire:1;", m.Strings["log"]);
+        var k = EffectConstants.Of(w);
+        var looks = pc.Effects.Where(e => e.Tag == "OW_TEMPLATE_VAMPIRE" && e.Type == k.VisualEffect).Select(e => e.Ints[0]).OrderBy(v => v).ToList();
+        Assert.Equal(new[] { k["VFX_EYES_RED_FLAME_ELF_FEMALE"], 500 }.OrderBy(v => v), looks);
+
+        m.Strings["log"] = "";
+        m.Ints["block"] = 1;                                                     // a script may refuse the change
+        Assert.Equal(0, ForkTemplates.Remove(w, pc, "Vampire"));
+        Assert.True(ForkTemplates.Has(pc, "Vampire"));
+        m.Ints["block"] = 0;
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Vampire"));
+        Assert.Equal("OW_ON_TEMPLATE_BEFORE:Vampire:0;OW_ON_TEMPLATE_BEFORE:Vampire:0;OW_ON_TEMPLATE_AFTER:Vampire:0;", m.Strings["log"]);
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == "OW_TEMPLATE_VAMPIRE");
+        m.Ints["block"] = 1;
+        Assert.Equal(ForkTemplates.Skipped, ForkTemplates.Apply(w, pc, "Vampire"));
+
+        pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf wears the human's
+        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "EYES_RED_FLAME"));
+        pc.AppearanceType = 6;                                                   // no human yellow-eyes row of its own name: stem only
+        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "eyes yel"));
     }
 }
