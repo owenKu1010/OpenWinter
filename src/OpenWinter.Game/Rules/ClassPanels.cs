@@ -83,7 +83,7 @@ public static partial class ClassPanels
     public static readonly List<Source> Sources =
     [
         Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, Hierophant, Switches, StackedLevels,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, Hierophant, Prc35, Switches, StackedLevels,
     ];
 
     /// <summary>
@@ -95,7 +95,7 @@ public static partial class ClassPanels
         "Dragonkith", "Incantatrix", "War Chanter", "Exotic Weapon Master", "Bear Warrior", "Elocater", "Kensai", "Sacred Exorcist",
         "Rainbow Servant", "Dispassionate Watcher", "Savant Aboleth", "Spellthief", "Soulknife", "Soulbow", "Hunter of the Dead",
         "Occult Slayer", "Dragon Ascendant", "Arcane Hierophant", "Invisible Blade", "Man-at-Arms", "Elemental Savant (earth)",
-        "Rimefire Witch", "Illithid Slayer", "Anti-Paladin", "Streetfighter",
+        "Rimefire Witch", "Illithid Slayer", "Anti-Paladin", "Streetfighter", "Bowman", "Blood Archer", "Alaghar", "Vigilant",
     ];
 
     public static List<PanelGroup> Describe(World w, Creature pc)
