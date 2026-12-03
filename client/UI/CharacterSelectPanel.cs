@@ -92,7 +92,7 @@ public partial class CharacterSelectPanel : Control
         _kicker.ClipText = true;
         left.AddChild(_kicker);
         left.AddChild(Ui.Text("Choose your hero", Ui.TextStyle.Display, new Color("f4dca6"), 44));
-        _count = Ui.Text("", Ui.TextStyle.Secondary, Palette.TextSecondary, Palette.FontSmall + 1);
+        _count = Ui.Text("", Ui.TextStyle.Secondary, Palette.TextSecondary, 14);
         left.AddChild(_count);
         left.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         left.AddChild(new Divider { Color = Palette.Accent with { A = 0.6f }, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
@@ -142,7 +142,7 @@ public partial class CharacterSelectPanel : Control
         info.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
         _description = new RichTextLabel { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, ScrollActive = true, BbcodeEnabled = false, FocusMode = FocusModeEnum.None };
         _description.AddThemeFontOverride("normal_font", Fonts.Reading);
-        _description.AddThemeFontSizeOverride("normal_font_size", 18);
+        _description.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(18));
         _description.AddThemeColorOverride("default_color", Palette.TextSecondary);
         _description.AddThemeConstantOverride("line_separation", 4);
         info.AddChild(_description);
@@ -191,7 +191,7 @@ public partial class CharacterSelectPanel : Control
         // 按钮**上面**留一行说明：删不了的时候就在这里写原因，按钮同时变灰。
         var deleteBox = Ui.VBox(2);
         deleteBox.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, Palette.FontSmall);
+        _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, 13);
         _deleteHint.HorizontalAlignment = HorizontalAlignment.Center;
         _deleteHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _deleteHint.CustomMinimumSize = new Vector2(180, 18);
@@ -370,7 +370,7 @@ public partial class CharacterSelectPanel : Control
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             text.Alignment = BoxContainer.AlignmentMode.Center;
             text.MouseFilter = MouseFilterEnum.Ignore;
-            var name = Ui.Text(h.Entry.Name.Length > 0 ? h.Entry.Name : "Unnamed", Ui.TextStyle.Strong, Palette.Text, Palette.FontLarge);
+            var name = Ui.Text(h.Entry.Name.Length > 0 ? h.Entry.Name : "Unnamed", Ui.TextStyle.Strong, Palette.Text, 17);
             name.ClipText = true;
             text.AddChild(name);
             var sub = Ui.Text(string.Join("  ·  ", new[] { h.Race, h.Entry.Classes }.Where(x => x.Length > 0)), Ui.TextStyle.Small);

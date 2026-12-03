@@ -186,8 +186,8 @@ public partial class CharacterPanel : UiTheme.Window
             var h = Ui.HBox(6);
             if (GameIcon(S(c, "icon")) is { } ci)
                 h.AddChild(new TextureRect { Texture = ci, CustomMinimumSize = new Vector2(22, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
-            h.AddChild(Ui.Text(S(c, "name"), Ui.TextStyle.Strong, null, Palette.FontSmall + 1));
-            h.AddChild(Ui.Text(I(c, "level").ToString(), Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall + 1));
+            h.AddChild(Ui.Text(S(c, "name"), Ui.TextStyle.Strong, null, 14));
+            h.AddChild(Ui.Text(I(c, "level").ToString(), Ui.TextStyle.Strong, Palette.AccentBright, 14));
             chip.AddChild(h);
             classes.AddChild(chip);
         }
@@ -207,7 +207,7 @@ public partial class CharacterPanel : UiTheme.Window
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
-        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
+        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, 13));
         lvl.AddChild(top);
         var bar = new Bar
         {
@@ -265,7 +265,7 @@ public partial class CharacterPanel : UiTheme.Window
             var big = Ui.Text(score.ToString(), Ui.TextStyle.Display, color, 32);
             nums.AddChild(big);
             nums.AddChild(Ui.Spacer());
-            var modChip = Chip.Create(Signed(mod), mod > 0 ? Palette.Accent : mod < 0 ? Palette.Danger : Palette.TextSecondary, fontSize: Palette.FontSmall);
+            var modChip = Chip.Create(Signed(mod), mod > 0 ? Palette.Accent : mod < 0 ? Palette.Danger : Palette.TextSecondary, fontSize: 13);
             nums.AddChild(modChip);
             v.AddChild(nums);
             var rows = new List<(string, string, Color?)> { ("Modifier", Signed(mod), null), ("Base score", bas.ToString(), null) };
@@ -368,7 +368,7 @@ public partial class CharacterPanel : UiTheme.Window
                 bool open = main ? Settings.Current.Interface.SheetMainDamage : Settings.Current.Interface.SheetOffDamage;
                 var row = StatRow("combat", main ? UiLanguage.T("Attack bonus") : UiLanguage.T("Off-hand attack"), attack,
                     UiLanguage.F("{0} · damage {1}", weaponName, damage), UiLanguage.T("Weapon attack bonus"));
-                var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, Palette.FontSmall);
+                var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, 13);
                 chevron.MouseFilter = MouseFilterEnum.Ignore;
                 ((HBoxContainer)row.GetChild(0)).AddChild(chevron);
 
@@ -422,7 +422,7 @@ public partial class CharacterPanel : UiTheme.Window
         ll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         loadRow.AddChild(ll);
         bool burdened = normal > 0 && weight > normal;
-        loadRow.AddChild(Ui.Text(normal > 0 ? $"{weight / 10.0:0.#} / {normal / 10.0:0} lb" : $"{weight / 10.0:0.#} lb", Ui.TextStyle.Strong, burdened ? Palette.Warning : null, Palette.FontSmall + 1));
+        loadRow.AddChild(Ui.Text(normal > 0 ? $"{weight / 10.0:0.#} / {normal / 10.0:0} lb" : $"{weight / 10.0:0.#} lb", Ui.TextStyle.Strong, burdened ? Palette.Warning : null, 14));
         load.AddChild(loadRow);
         if (normal > 0)
         {
@@ -484,7 +484,7 @@ public partial class CharacterPanel : UiTheme.Window
         var l = Ui.Text(label, Ui.TextStyle.Small);
         l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(l);
-        h.AddChild(Ui.Text(value, Ui.TextStyle.Strong, color, Palette.FontSmall + 1));
+        h.AddChild(Ui.Text(value, Ui.TextStyle.Strong, color, 14));
         row.AddChild(h);
         row.Tooltip = () => Tip.Card(title, value, explain);
         return row;
@@ -503,7 +503,7 @@ public partial class CharacterPanel : UiTheme.Window
         var h = Ui.HBox(8);
         h.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(new Control { CustomMinimumSize = new Vector2(24, 0) });   // 与上方图标列对齐
-        var text = Ui.Text(UiLanguage.F("{0} - damage {1}", weaponName, damage), Ui.TextStyle.Small, Palette.TextSecondary, Palette.FontSmall);
+        var text = Ui.Text(UiLanguage.F("{0} - damage {1}", weaponName, damage), Ui.TextStyle.Small, Palette.TextSecondary, 13);
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(text);
@@ -529,7 +529,7 @@ public partial class CharacterPanel : UiTheme.Window
         h.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(new Control { CustomMinimumSize = new Vector2(24, 0) });   // 与上方图标列对齐
         string range = CritRange(threat);
-        var text = Ui.Text(UiLanguage.F("Critical: {0} / x{1}", range, mult), Ui.TextStyle.Small, Palette.TextSecondary, Palette.FontSmall);
+        var text = Ui.Text(UiLanguage.F("Critical: {0} / x{1}", range, mult), Ui.TextStyle.Small, Palette.TextSecondary, 13);
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(text);
@@ -627,14 +627,14 @@ public partial class CharacterPanel : UiTheme.Window
             row.AddChild(h);
             var icon = GameIcon(S(s, "icon"));
             h.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(26, 26), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
-            var n = Ui.Text(name, ranks > 0 ? Ui.TextStyle.Body : Ui.TextStyle.Secondary, null, Palette.FontSmall + 1);
+            var n = Ui.Text(name, ranks > 0 ? Ui.TextStyle.Body : Ui.TextStyle.Secondary, null, 14);
             n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             n.ClipText = true;
             h.AddChild(n);
             if (armour) h.AddChild(Icons.Rect("armor", 14, acp > 0 ? Palette.Warning : Palette.TextMuted with { A = 0.5f }));
             if (key.Length > 0) h.AddChild(Fixed(Chip.Create(key, Palette.TextSecondary, fontSize: 10), 36, HorizontalAlignment.Center));
-            h.AddChild(Fixed(Ui.Text(ranks.ToString(), Ui.TextStyle.Secondary, ranks > 0 ? Palette.TextSecondary : Palette.TextMuted, Palette.FontSmall + 1), 40, HorizontalAlignment.Right));
-            var tl = Ui.Text(total < 0 ? "—" : total.ToString(), Ui.TextStyle.Number, total < 0 ? Palette.TextMuted : ranks > 0 ? Palette.AccentBright : Palette.Text, Palette.FontLarge);
+            h.AddChild(Fixed(Ui.Text(ranks.ToString(), Ui.TextStyle.Secondary, ranks > 0 ? Palette.TextSecondary : Palette.TextMuted, 14), 40, HorizontalAlignment.Right));
+            var tl = Ui.Text(total < 0 ? "—" : total.ToString(), Ui.TextStyle.Number, total < 0 ? Palette.TextMuted : ranks > 0 ? Palette.AccentBright : Palette.Text, 17);
             h.AddChild(Fixed(tl, 46, HorizontalAlignment.Right));
             int abilityMod = abil.GetValueOrDefault(key);
             row.Tooltip = () =>
@@ -735,7 +735,7 @@ public partial class CharacterPanel : UiTheme.Window
                     iconFrame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.4f), 4, Palette.Line, 1, 1));
                     iconFrame.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
                     h.AddChild(iconFrame);
-                    var n = Ui.Text(name, Ui.TextStyle.Body, null, Palette.FontSmall + 1);
+                    var n = Ui.Text(name, Ui.TextStyle.Body, null, 14);
                     n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                     n.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                     n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -776,7 +776,7 @@ public partial class CharacterPanel : UiTheme.Window
             var l = Ui.Text(label, Ui.TextStyle.Small);
             l.CustomMinimumSize = new Vector2(84, 0);
             row.AddChild(l);
-            var v = Ui.Text(value, Ui.TextStyle.Body, null, Palette.FontSmall + 1);
+            var v = Ui.Text(value, Ui.TextStyle.Body, null, 14);
             v.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             v.CustomMinimumSize = new Vector2(150, 0);

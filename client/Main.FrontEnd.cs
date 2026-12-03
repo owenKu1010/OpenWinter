@@ -58,6 +58,8 @@ public partial class Main
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.HighResolutionFont = largeFont));
         if (float.TryParse(_args.GetValueOrDefault("ui-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var uiScale))
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.UiScale = uiScale));
+        if (float.TryParse(_args.GetValueOrDefault("font-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fontScale))
+            Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.FontScale = fontScale));
         // --ui classic|modern: the interface style for this run. Captures default to modern, which their baselines use.
         if ((_args.GetValueOrDefault("ui") ?? (capture ? "modern" : null)) is { } style)
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.Style = style == "classic" ? "classic" : "modern"));

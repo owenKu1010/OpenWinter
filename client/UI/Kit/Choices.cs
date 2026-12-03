@@ -7,7 +7,7 @@ public static class Chip
 {
     public static PanelContainer Create(string text, Color color, bool solid = false, string? tooltip = null, int fontSize = 0)
     {
-        if (fontSize <= 0) fontSize = Palette.FontCaption;
+        if (fontSize <= 0) fontSize = 12;
         var p = new PanelContainer { MouseFilter = tooltip != null ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore, TooltipText = tooltip ?? "" };
         p.AddThemeStyleboxOverride("panel", Styles.Box(solid ? color : color with { A = 0.13f }, 4, solid ? null : color with { A = 0.45f }, 1, 6, 1));
         var l = Ui.Text(text, Ui.TextStyle.Caption, solid ? Palette.TextOnAccent : color.Lightened(0.15f), fontSize);
@@ -82,7 +82,7 @@ public partial class SelectCard : TipPanel
         names.MouseFilter = MouseFilterEnum.Ignore;
         names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        c.TitleLabel = Ui.Text(title, Ui.TextStyle.Strong, null, Palette.FontLarge - 1);
+        c.TitleLabel = Ui.Text(title, Ui.TextStyle.Strong, null, 16);
         if (vertical) c.TitleLabel.HorizontalAlignment = HorizontalAlignment.Center;
         names.AddChild(c.TitleLabel);
         if (!string.IsNullOrEmpty(subtitle))
@@ -114,7 +114,7 @@ public partial class SelectCard : TipPanel
         {
             var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
             tag.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.05f, 0.05f, 0.07f, 0.92f), 3, colour, 1, 0));
-            var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, Palette.FontSmall - 3);
+            var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, 10);
             label.MouseFilter = MouseFilterEnum.Ignore;
             tag.AddChild(label);
             line.AddChild(tag);

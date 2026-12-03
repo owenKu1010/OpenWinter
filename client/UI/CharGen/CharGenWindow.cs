@@ -472,7 +472,7 @@ public partial class CharGenWindow : UiTheme.Window
                 var l = Ui.Text(ChargenModel.AbilityShort[i], Ui.TextStyle.Caption, Palette.TextSecondary, 10);
                 l.HorizontalAlignment = HorizontalAlignment.Center;
                 cell.AddChild(l);
-                var v = Ui.Text(p.Abilities[i].ToString(), Ui.TextStyle.Strong, null, Palette.FontLarge);
+                var v = Ui.Text(p.Abilities[i].ToString(), Ui.TextStyle.Strong, null, 17);
                 v.HorizontalAlignment = HorizontalAlignment.Center;
                 cell.AddChild(v);
                 grid.AddChild(cell);
@@ -1115,7 +1115,7 @@ public partial class CharGenWindow : UiTheme.Window
             var modBox = Ui.HBox(0);
             modBox.CustomMinimumSize = new Vector2(44, 0);
             modBox.Alignment = BoxContainer.AlignmentMode.Center;
-            modBox.AddChild(Chip.Create(ChargenModel.Signed(mod), mod > 0 ? Palette.Accent : mod < 0 ? Palette.Danger : Palette.TextSecondary, fontSize: Palette.FontSmall));
+            modBox.AddChild(Chip.Create(ChargenModel.Signed(mod), mod > 0 ? Palette.Accent : mod < 0 ? Palette.Danger : Palette.TextSecondary, fontSize: 13));
             row.AddChild(modBox);
             list.AddChild(card);
         }
@@ -1130,7 +1130,7 @@ public partial class CharGenWindow : UiTheme.Window
         b.AddThemeStyleboxOverride("pressed", Styles.Box(Palette.AccentDim, 17, Palette.Accent, 1, 0, 0));
         b.AddThemeStyleboxOverride("disabled", Styles.Box(Colors.Transparent, 17, Palette.Line, 1, 0, 0));
         b.AddThemeFontOverride("font", Fonts.UiBold);
-        b.AddThemeFontSizeOverride("font_size", 18);
+        b.AddThemeFontSizeOverride("font_size", Palette.Scaled(18));
         b.Pressed += pressed;
         return b;
     }
@@ -1444,7 +1444,7 @@ public partial class CharGenWindow : UiTheme.Window
         form.AddChild(Ui.Section("Description"));
         var desc = new TextEdit { Text = _n.Description, CustomMinimumSize = new Vector2(0, 170), WrapMode = TextEdit.LineWrappingMode.Boundary, PlaceholderText = "What others see when they examine your character." };
         desc.AddThemeFontOverride("font", Fonts.Reading);
-        desc.AddThemeFontSizeOverride("font_size", 17);
+        desc.AddThemeFontSizeOverride("font_size", Palette.Scaled(17));
         desc.TextChanged += () => _n.Description = desc.Text;
         form.AddChild(desc);
         SetDescription("Details", "Your character's name is how other players will know you. Deity, age and description are for role-play.");
@@ -1541,8 +1541,8 @@ public partial class CharGenWindow : UiTheme.Window
         var h = Ui.HBox(6);
         if (ChargenModel.Icon(Session.Content, cls?.Icon ?? "") is { } ci)
             h.AddChild(new TextureRect { Texture = ci, CustomMinimumSize = new Vector2(22, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
-        h.AddChild(Ui.Text(cls?.Name ?? "", Ui.TextStyle.Strong, null, Palette.FontSmall + 1));
-        h.AddChild(Ui.Text("1", Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall + 1));
+        h.AddChild(Ui.Text(cls?.Name ?? "", Ui.TextStyle.Strong, null, 14));
+        h.AddChild(Ui.Text("1", Ui.TextStyle.Strong, Palette.AccentBright, 14));
         chip.AddChild(h);
         return chip;
     }

@@ -543,7 +543,7 @@ public sealed partial class CastSpellAction : GameAction
         // controls cap Quicken at 500ms and preserve authored times below the cap.
         if ((meta & NwRules.MetaQuicken) != 0)
             return Math.Min(authored, Ruleset.Float(world, "QUICKENED_SPELL_MINIMUM_CONJURE_TIME", 500) / 1000f);
-        return owner is Creature c && CreatureRules.IsHasted(c)
+        return Rushed(world, owner)
             ? authored * Ruleset.Float(world, "HASTED_SPELL_CONJURE_TIME_MODIFIER", 0.5f) : authored;
     }
 
@@ -647,7 +647,7 @@ public sealed partial class CastSpellAction : GameAction
         if (_timedSpell)
         {
             var c = (Creature)owner;
-            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || _bonus || CreatureRules.IsHasted(c));
+            bool fast = !FullRoundSpontaneous(world, owner) && ((meta & NwRules.MetaQuicken) != 0 || _bonus || Rushed(world, c));
             float length = fast ? Ruleset.Float(world, "FAST_SPELLCAST_ROUND", 3000) / 1000f : Combat.CombatSystem.RoundSeconds;
             // A cast longer than its round stretches the round to its end (nwserver queue_cadence: ConjTime 1500 +
             // CastTime 5000 ends its rounds 7 s apart, and the next cast starts then).

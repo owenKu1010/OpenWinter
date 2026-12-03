@@ -99,7 +99,7 @@ public partial class ExaminePanel : UiTheme.Window
             Text = NwnText.ToBbcode(rawName, Palette.Hex(item != null ? ItemUi.NameColor(item) : Palette.AccentBright)),
         };
         name.AddThemeFontOverride("normal_font", Fonts.Display);
-        name.AddThemeFontSizeOverride("normal_font_size", 22);
+        name.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(22));
         titles.AddChild(name);
         string sub = item != null ? info?.Type ?? "" : subtitle;
         if (item != null && info?.HasArmor == true && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield") sub = $"{aw} {sub.ToLowerInvariant()}";
@@ -187,7 +187,7 @@ public partial class ExaminePanel : UiTheme.Window
                 Text = NwnText.ToBbcode(description.Trim()),
             };
             text.AddThemeFontOverride("normal_font", Fonts.Reading);
-            text.AddThemeFontSizeOverride("normal_font_size", 18);
+            text.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(18));
             text.AddThemeColorOverride("default_color", Palette.Text with { A = 0.92f });
             text.AddThemeConstantOverride("line_separation", 3);
             _content.AddChild(text);
@@ -214,7 +214,7 @@ public partial class ExaminePanel : UiTheme.Window
         var cap = Ui.Text(label.ToUpperInvariant(), Ui.TextStyle.Caption, Palette.TextMuted, 10);
         cap.AddThemeFontOverride("font", Fonts.UiBold);
         v.AddChild(cap);
-        var val = Ui.Text(value, Ui.TextStyle.Strong, color ?? Palette.Text, Palette.FontLarge);
+        var val = Ui.Text(value, Ui.TextStyle.Strong, color ?? Palette.Text, 17);
         v.AddChild(val);
         if (detail is { Length: > 0 }) v.AddChild(Ui.Text(detail, Ui.TextStyle.Caption, Palette.TextSecondary));
         p.AddChild(v);

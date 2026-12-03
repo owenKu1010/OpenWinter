@@ -82,7 +82,7 @@ public partial class MainMenu : Control
         if (title.Texture == null)
         {
             var text = new Label { Text = UiLanguage.T(ForkTitle), AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge" };
-            text.AddThemeFontSizeOverride("font_size", 44);
+            text.AddThemeFontSizeOverride("font_size", Palette.Scaled(44));
             title.AddChild(text);
         }
         AddChild(title);
