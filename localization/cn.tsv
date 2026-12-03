@@ -1890,16 +1890,9 @@ Choose before you enter; saved games and the campaign's later chapters keep the 
 You can choose the rules: PnP or classic	可以选择规则：PnP 或经典
 Pick them with "Rules" at the bottom left of this screen, before you enter the game.	进游戏前，用本画面左下角的“规则”选择。
 PnP (the default, by the books)	PnP（预设，照原书）
-Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken, and the added metamagic feats work.	超魔与施法照原书：一轮只能放一个瞬发法术，术士等自发施法者不能瞬发，新增的超魔专长可用。
-Races follow the books: darkvision has a range, races have their own land speeds, and swimming and water dependency apply.	种族照原书：黑暗视觉有距离，各族有自己的陆地速度，游泳与水分依赖生效。
-The tabletop uses of skills and grappling are in.	有桌上版的技能用途与擒抱。
 Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).	部分职业能力照原书（例如龙之邻与龙结契，龙有自己的巢穴）。
 Only the game's six metamagic feats, and casting as the game plays it.	超魔只有游戏原本的六种，施法照游戏原来的玩法。
-The tabletop-only race, skill and grappling rules above are off.	上面那些只照原书的种族、技能与擒抱规则停用。
-Difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous, and tire you out.	模组标了困难地形的地方，走路变慢，也不能用 5 尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险，会让人疲乏。
-No difficult ground, fatigue or dangers from the surroundings of that kind.	没有上面的困难地形、疲乏与环境危害。
 Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).	部分职业能力改用游戏里好操作的做法（例如龙之邻改为召唤幼龙跟随）。
-Psionics are still in development: for now they are the same under both rules.	灵能仍在开发中：目前两种规则相同。
 See the player's manual for the full list. Don't switch for a character already in play.	详细内容请看玩家手册。已经在玩的角色请不要换规则。
 Don't remind me again until the next update	下次更新前不再提醒
 
@@ -2213,7 +2206,6 @@ You will try to pin your opponent.	你准备压制对方。
 You will try to break free.	你准备挣脱。
 You can't drag your opponent while you are held.	你被抓着，拖不动对方。
 Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
-Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
 Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。
 Your fingers and toes are frostbitten.	你的手指和脚趾冻伤了。
 Feeling returns to your fingers and toes.	你的手指和脚趾恢复了知觉。
@@ -2344,10 +2336,8 @@ You can prepare one domain spell of each level.	每一环只能准备一个领�
 One slot of each level is kept for a domain spell.	每一环有一个法术位专门留给领域法术。
 Monks and barbarians are faster by the book's feet per round; medium and heavy armour slow everyone but dwarves to two thirds.	武僧与野蛮人按原书的尺数加快移动；除矮人外，穿中甲或重甲的人移动速度降为三分之二。
 Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.	牧师每一环留一个法术位给领域法术；善良牧师可把准备的法术转换成治疗法术，邪恶牧师转换成造成伤害法术，德鲁伊转换成召唤法术。
-A 16th-level monk's fists count as adamantine against golems.	16级武僧的拳头对付魔像等构装生物时视为精金武器。
 Monks move 10% faster per three levels (to 60%) and barbarians 10%; armour doesn't slow anyone.	武僧每三级移动加快10%（最多60%），野蛮人加快10%；护甲不影响移动速度。
 Domain spells take any slot of their level; clerics convert prepared spells of the same level into cure or inflict spells, druids convert none.	领域法术可放进该环任何法术位；牧师可把同环已准备的法术转换成治疗或造成伤害法术，德鲁伊不能转换。
-A 16th-level monk's fists count as +3 weapons.	16级武僧的拳头视为+3武器。
 
 # F9: strings the code shows that had no row
 Class {0}	职业 {0}
@@ -5193,3 +5183,34 @@ The language system is part of the PnP rules.\n\nOn: a new character speaks its 
 You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
 You begin a long casting: {0} minute(s). Doing anything else loses the spell.	开始长时间施法：{0} 分钟。期间做别的事，该法术就会失去。
 You begin a long casting: {0} seconds. Doing anything else loses the spell.	开始长时间施法：{0} 秒。期间做别的事，该法术就会失去。
+
+# 选角画面规则提示窗
+Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken and need a full round for metamagic, bards can't use Silent Spell, and the added metamagic feats work.	超魔与施法照原书：一轮只能放一个瞬发法术；术士等自发施法者不能瞬发，套用超魔要花整轮动作；吟游诗人不能用默发法术；新增的超魔专长可用。
+Spell Focus gives +1, +2 and +3 to save DCs, and spells reach as far as the caster's level says.	法术专攻让豁免难度+1／+2／+3；法术射程按施法者等级计算。
+Sorcerers, bards and the like exchange a known spell only at the levels their class gives; prestige classes that raise their casting also give them known spells.	术士、吟游诗人等只能在职业规定的等级替换已知法术；提升其施法能力的进阶职业也会增加已知法术。
+Races follow the books: darkvision has a range, races have their own land speeds, anyone can swim by Swim checks, water races dry out, winged races really fly, and characters feel their age.	种族照原书：黑暗视觉有距离；各族有自己的陆地速度；任何人都能靠游泳检定下水；水栖种族离水太久会受害；有翼种族能真正飞行；年纪会影响属性。
+Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a 16th-level monk's fists count as adamantine against golems.	伤害减免要看攻击的性质才能穿透（魔法、银、寒铁、精金、阵营、伤害类型）；16级武僧的拳头对付魔像时视为精金武器。
+Combat: there is a 5-foot step; sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules; grapples go on round after round. Not every button is there yet.	战斗：有5尺快步；击破、绊摔、卸除、冲撞、冲越、冲锋、全防御、协助、盾击照桌上版规则；擒抱逐轮持续并可选动作。部分按钮还不齐全。
+Skills have their tabletop uses; Tumble gives no AC, and Spellcraft no bonus on saves against spells.	技能有桌上版的用途；翻滚不加AC，法术辨识不加对法术的豁免。
+New familiars are the 3.5 ones where the module has them.	新召得的魔宠是3.5版的魔宠（模组有提供时）。
+Surroundings: difficult ground a module marks slows walkers and allows no 5-foot step into it; marked cold, heat, dust storms, heights, dry and barren land are dangerous; planes have their traits; characters must eat and drink, and hardship tires them out.	环境：模组标了困难地形的地方走路变慢，也不能用5尺快步走进去；标了寒冷、炎热、沙暴、高山、缺水、缺粮的地方有危险；各位面有自己的特性；角色要吃喝，艰苦环境会让人疲乏。
+A rest moves the calendar on by eight hours, and the calendar goes on from one module of a campaign to the next.	全体休息完毕，日历前进8小时；战役中换到下一个模组时日期接续。
+Making magic items needs the feat and the caster level, costs experience and half the market price, and takes days.	制造魔法物品需要对应专长和施法者等级，花经验值和市价一半的金钱，并要花上数天。
+The armour and shield bonus fix applies (an option of its own, on by default).	盔甲与盾牌加值修正生效（另有独立选项，默认开启）。
+Psionics (needs the module data; preview, not play-tested): psions, wilders, psychic warriors and the other manifesting classes use this version's own system of power points, manifesting and augmenting, with powers picked on the level-up screen. Ardents and divine minds can only manifest this way.	灵能（需要资料包；预览版，还没进游戏实际玩过）：心灵术士、狂念者、心灵武士等显能职业使用本版自己写的灵能系统（灵能点、显能、增幅），异能在升级画面挑选。炽念使与圣念者只有这样才能显能。
+Spell Focus gives +2, +4 and +6, and spells reach as far as the game's table says.	法术专攻让豁免难度+2／+4／+6；法术射程照游戏原表。
+Known spells are exchanged as the game does it, and prestige classes add spell slots only.	替换已知法术照游戏原来的做法；进阶职业只增加法术位，不增加已知法术。
+All races move alike, darkvision has no limit, only races with a swim speed go into deep water, winged races leap instead of flying, and age is only a number.	各族移动速度相同；黑暗视觉不限距离；只有具游泳速度的种族能进深水；有翼种族只能跳跃、不能飞行；年龄只是数字。
+Damage reduction goes by the weapon's +N; a 16th-level monk's fists count as +3 weapons.	伤害减免按武器的+N判定；16级武僧的拳头视为+3武器。
+Combat: no 5-foot step unless you have Capricious Step, a hold lasts one round, and of the combat maneuvers only PRC8's own are there.	战斗：除非有“迷踪步”专长，否则没有5尺快步；擒抱只持续一轮；战斗动作只有PRC8原有的那些。
+Familiars are the game's own (panther, imp and so on).	魔宠是游戏原本的（黑豹、小魔鬼等）。
+No difficult ground, surrounding dangers, plane traits, hunger, thirst or fatigue of that kind.	没有上面的困难地形、环境危害、位面特性、饥渴与疲乏。
+A rest takes no calendar time, and each module starts on its own date.	休息不推进日历；每个模组从自己的日期开始。
+Making magic items needs the feat and experience and costs the whole market price, but asks no caster level and is done at once.	制造魔法物品需要专长和经验值，花全额市价，但不要求施法者等级，立即完成。
+Psionics are PRC8's own, unchanged; ardents and divine minds can't manifest.	灵能是PRC8原本的，一点不改；炽念使与圣念者不能显能。
+Languages (PnP only)	语言系统（只在PnP规则下）
+Characters learn languages: speech in a language you don't know can't be understood. Under classic rules everybody understands everything.	角色要学语言：用你不会的语言说的话，你看不懂。经典规则下所有人都听得懂一切。
+Only dwarves, elves, gnomes, halflings, half-elves, half-orcs and humans are sure to know Common. With the current data pack other races don't get it by themselves, and townsfolk may show up as dots.	只有矮人、精灵、侏儒、半身人、半精灵、半兽人和人类一定会通用语。用目前的资料包，其他种族不会自动学会，NPC的台词可能显示成点号。
+What to do: choose Common on the language page of character creation, or in the "Learn a Language" window that comes up in the game. It takes a free pick from an Intelligence bonus, or skill points.	解决办法：建角时在语言页选“通用语”，或在游戏里弹出的“学习语言”窗口中选。需要智力加值给的免费名额，或花技能点。
+To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages.	不想用语言系统：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言，把它关掉。
+Scroll down for more ▼	往下滚动看更多 ▼
