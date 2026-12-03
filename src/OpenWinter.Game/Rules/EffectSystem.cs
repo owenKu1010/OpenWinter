@@ -1068,6 +1068,12 @@ public sealed partial class EffectSystem : IWorldSystem
                 aoe.LastSeen[o.Id] = new Vector3(float.NaN);
                 continue;
             }
+            // 接口 321: standing in a field that holds things still, it is out of the area the same way.
+            if (NullField.HoldsArea(_world, aoe, o))
+            {
+                aoe.LastSeen[o.Id] = new Vector3(float.NaN);
+                continue;
+            }
             // Out of time: as it was before, and tested again when time goes on.
             if (o is Creature { OutOfTime: true })
             {
