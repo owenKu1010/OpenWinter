@@ -1844,6 +1844,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_EXTRA_SWIFT` `OW_EXTRA_SWIFT_USED` | 生物（整数）：这一轮多几个迅捷动作（需求 76）。本轮迅捷动作已用时再用一个，就扣它并把 `OW_EXTRA_SWIFT_USED` 设 1；轮边界两个都清。引擎不分动作是不是纯心智：限制由给它的脚本自己把关。 |
 | `OW_BONUS_MANIFEST` `OW_POWER_THIS_ROUND` | 生物（整数）：前者由脚本设 1，本轮下一个异能不占动作（接口 282，见“灵能点、灵能集中、显现选项”）；后者是引擎记本轮已展现过异能。轮边界两个都清。只在 PnP |
 | `OW_AGELESS` `OW_AGE_FACTOR` | 生物：不老位（整数）与年龄段门槛倍数（浮点），`MakeAgeless` 写（需求 157）。 |
+| `OW_NPC_LVLUP_SCRIPT` | 模块（字符串）：非玩家升完级后在它身上跑的脚本（对应玩家的 OnPlayerLevelUp）；脚本里 GetPCLevellingUp 回这个生物。手动升级、LevelUpHenchman、NWNX Creature.LevelUp 都会触发（一次 Creature.LevelUp 加几级只在最后一级后跑一次）。没设变量、脚本不存在、玩家、或设了 `OW_RULES_CLASSIC` 都什么也不做。 |
 | `OW_AGE_SCRIPT` | 模块（字符串）：生物跨年龄段或寿终时在它身上跑的脚本。 |
 | `OW_AGE_EVENT` `OW_AGE_FROM` `OW_AGE_TO` | 生物（整数）：`OW_AGE_SCRIPT` 跑的时候引擎放在该生物身上的事件（1 跨段、2 寿终）与原来、现在的年龄段；跑完清掉。 |
 | `OW_REST_HOURS` | 模块（整数）：一次休息代表几个游戏小时（需求 159）。没设＝8；0 或负数＝不推进。桌面规则且子规则 `PnpRule.RestHours`（第 16 位）开着时，玩家角色休息完成后日历往后推这么多小时（`ForkRestTime.Finished`，`RestAction` 完成时叫；被打断的休息不算；NPC、`ForceRest` 不算）。多人：每位活着的玩家角色都休息完成后才推一次，先休息完的人收到一行“等其他玩家”，等 `ForkRestTime.Window`（600 秒）没等到就作废。只推日历（`GetTimeHour`、昼夜、疾病潜伏、`CampaignHours`）；以秒计的效果时限、冷却、口渴累计不跟着走。经典规则不推。 |
