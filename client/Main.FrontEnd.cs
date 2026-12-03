@@ -157,7 +157,18 @@ public partial class Main
     {
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         menu.QueueFree();
-        StartGame();
+        try { StartGame(); }
+        catch (Exception e)
+        {
+            // Nothing watches this task: unreported, a failed start left the loading screen up for good.
+            GD.PrintErr("[client] module start failed: " + e);
+            var cause = e.GetBaseException();
+            string text = $"{cause.GetType().Name}: {cause.Message}";
+            _loading.Abort = ExitToMainMenu;
+            _loading.Fail(!System.IO.File.Exists(System.IO.Path.Combine(_paths.GameRoot, "data", "nwn_base.key"))
+                ? UI.Kit.UiLanguage.F("The game's files were not found at \"{0}\". Set gameRoot in config\\local.json to the folder that holds the game's data folder.", _paths.GameRoot)
+                : UI.Kit.UiLanguage.F("The module could not be started: {0}", text.Length > 400 ? text[..400] + "…" : text));
+        }
     }
 
     /// <summary>Hooks the front end to a started game. Called at the end of StartGame.</summary>

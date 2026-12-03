@@ -329,6 +329,15 @@ public partial class LoadingScreen : CanvasLayer
         _progress.Value = progress;
     }
 
+    /// <summary>Loading cannot go on: says why, and offers the way back (<see cref="Abort"/>) at once.</summary>
+    public void Fail(string text)
+    {
+        _status.CustomMinimumSize = new Vector2(760, 0);
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        SetStatus(text);
+        _abort.Visible = Abort != null;
+    }
+
     /// <summary>Fades the loader out (after it has been up for at least a moment, so it never flashes).</summary>
     public void Finish(double minimum = 0.9, Action? completed = null)
     {
