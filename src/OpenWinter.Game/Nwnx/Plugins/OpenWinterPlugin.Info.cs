@@ -163,6 +163,14 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkFeatLevels.Level(n.World, c, feat) : 0);
     }
 
+    /// <summary>MoonPhase (pops the moon's phase 0 to 7, 0 new, 4 full; see Rules.ForkMoon).</summary>
+    [NwnxFunc("OpenWinter", "MoonPhase")]
+    static void MoonPhase(NwnxCall n) => n.Push(Rules.ForkMoon.Phase(n.World));
+
+    /// <summary>FullMoon (pops 1 on a full-moon day, else 0).</summary>
+    [NwnxFunc("OpenWinter", "FullMoon")]
+    static void FullMoon(NwnxCall n) => n.Push(Rules.ForkMoon.IsFull(n.World) ? 1 : 0);
+
     /// <summary>GrappleState (push the creature; pops 0 the old engine's grapple, 1 in none, 2 grappling, 3 pinning someone, 4 pinned).</summary>
     [NwnxFunc("OpenWinter", "GrappleState")]
     static void GrappleState(NwnxCall n) =>
