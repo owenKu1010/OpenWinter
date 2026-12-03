@@ -196,6 +196,12 @@ int OW_ThrowMelee(object oThrower, object oTarget);
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
 
+// The moon's phase: 0 new, 1 waxing crescent, 2 first quarter, 3 waxing gibbous, 4 full, 5 waning gibbous, 6 last quarter,
+// 7 waning crescent; from the campaign's game days (a cycle is the module int OW_MOON_CYCLE days, default 28).
+int OW_MoonPhase();
+// TRUE on a full-moon day (three game days by default, the module int OW_MOON_FULL_DAYS).
+int OW_IsFullMoon();
+
 // 0 the old engine's grapple is in use (ask it), 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.
 const int OW_GRAPPLE_NONE = 1;
 const int OW_GRAPPLE_GRAPPLING = 2;
@@ -778,6 +784,18 @@ int OW_FeatLevel(object oCreature, int nFeat)
     NWNXPushObject(oCreature);
     NWNXPushInt(nFeat);
     NWNXCall("NWNX_OpenWinter", "FeatLevel");
+    return NWNXPopInt();
+}
+
+int OW_MoonPhase()
+{
+    NWNXCall("NWNX_OpenWinter", "MoonPhase");
+    return NWNXPopInt();
+}
+
+int OW_IsFullMoon()
+{
+    NWNXCall("NWNX_OpenWinter", "FullMoon");
     return NWNXPopInt();
 }
 

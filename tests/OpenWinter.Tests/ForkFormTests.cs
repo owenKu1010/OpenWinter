@@ -24,6 +24,8 @@ public class ForkFormTests
         var src = new OpenWinter.Game.Persistence.MemorySource("forms363");
         src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkForms.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
             System.Text.Encoding.UTF8.GetBytes("2DA V2.0\n\n" + Table));
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkTemplates.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes("2DA V2.0\n\n  Label LA Kind Forms FormDR Control\n0 Lycan 0 1 Hybrid 10/silver 0\n"));
         w.Resources.AddFirst(src); w.Resources.ClearCaches();
         return (f, w, session.Creature!);
     }
@@ -116,5 +118,21 @@ public class ForkFormTests
         Assert.False(pc.Locals.Ints.ContainsKey("OW_FORM_STR"));
         Assert.False(pc.Locals.Ints.ContainsKey("OW_GRAB"));
         Assert.False(pc.Locals.Ints.ContainsKey("OW_POUNCE"));
+    }
+
+    [DataFact]
+    public void ATemplateNamesTheFormsAndOverridesTheirReductionAndControl()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Lycan"));
+        Assert.Equal(new[] { "Hybrid" }, ForkTemplates.FormsOf(w, pc));
+        Assert.Equal(ForkForms.NotAllowed, ForkForms.Shift(w, pc, "Beast"));                       // the template doesn't list it
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Hybrid"));
+        var k = EffectConstants.Of(w);
+        var dr = pc.Effects.Single(e => e.Tag == ForkForms.TagPrefix + "HYBRID" && e.Type == k["EFFECT_TYPE_DAMAGE_REDUCTION"]);
+        Assert.Equal(10, dr.Ints[0]);                                                              // the template's 10, not the form's 5
+        Assert.Equal("0", pc.Locals.Strings[ForkForms.ControlLocal]);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Lycan"));
+        Assert.Null(ForkTemplates.FormsOf(w, pc));
     }
 }

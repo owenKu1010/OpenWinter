@@ -68,6 +68,7 @@ public static class ForkPreCast
             if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
+        if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lacking) return lacking;
         if (Pays(w, c))
         {
             var (gold, xp) = Cost(w, spell, spellClass, c, target);

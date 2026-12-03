@@ -30,7 +30,7 @@ public static class ForkForms
         AppearanceWasLocal = "OW_FORM_APPEARANCE_WAS", AddedLocal = "OW_FORM_ADDED", SpecialIntsLocal = "OW_FORM_SPECIAL_INTS", SizeWasLocal = "OW_FORM_SIZE_WAS";
     public const string TagPrefix = "OW_FORM_", GrantPrefix = "form/", ChangeEvent = "OW_ON_FORM";
     /// <summary>What Shift answers.</summary>
-    public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, Classic = -5, Skipped = -6;
+    public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, NotAllowed = -3, Classic = -5, Skipped = -6;
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column) is var s && s != "****" ? s.Trim() : "";
     static int Int(World w, int row, string column) => int.TryParse(Cell(w, row, column), out int v) ? v : 0;
@@ -63,6 +63,8 @@ public static class ForkForms
         if (label.Length > 0 && (row = Row(w, label)) < 0) return NoSuchForm;
         if (row >= 0) label = Cell(w, row, "Label");
         if (string.Equals(from, label, StringComparison.OrdinalIgnoreCase)) return AlreadyIn;
+        // The creature's templates may name the forms it can take (fork_template Forms).
+        if (row >= 0 && ForkTemplates.FormsOf(w, c) is { } allowed && !allowed.Contains(label, StringComparer.OrdinalIgnoreCase)) return NotAllowed;
         var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("FORM", label).Add("FROM", from);
         if (ev != null && ev.Before()) return Skipped;
         if (from.Length > 0) Leave(w, c, from);
@@ -137,10 +139,18 @@ public static class ForkForms
                 if (Int(w, row, abilities[a]) is not 0 and var by) want.Add(New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by)));
         }
         if (Int(w, row, "NatAC") is > 0 and var ac) want.Add(New("AC_INCREASE", ac, NwRules.AcNatural));
-        if (ForkTemplates.Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
+        // A template's FormDR (the book's innate and acquired differ) replaces the form's own: "5/silver", banded like the form's.
+        string drCell = Cell(w, row, "DR"), bypassCell = Cell(w, row, "DRBypass");
+        if (ForkTemplates.FormCell(w, c, "FormDR") is { } over)
+        {
+            int slash = over.IndexOf('/');
+            drCell = slash < 0 ? over : over[..slash];
+            bypassCell = slash < 0 ? "" : over[(slash + 1)..];
+        }
+        if (ForkTemplates.Banded(drCell, hd) is > 0 and var dr)
         {
             var e = New("DAMAGE_REDUCTION", dr, 1, 0);
-            if (Cell(w, row, "DRBypass") is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
+            if (bypassCell is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
             {
                 made.Tag = tag; made.SubType = k.Supernatural;
                 e = made;
@@ -175,7 +185,7 @@ public static class ForkForms
         }
 
         foreach (var (column, local) in new[] { ("Specials", SpecialsLocal), ("Cast", CastLocal), ("Gear", GearLocal), ("Control", ControlLocal) })
-            if (Cell(w, row, column) is { Length: > 0 } text) Set(c, local, text);
+            if (((column == "Control" ? ForkTemplates.FormCell(w, c, "Control") : null) ?? Cell(w, row, column)) is { Length: > 0 } text) Set(c, local, text);
         foreach (var flag in CastFlags(c)) SetInt(c, flag, 1);
         // Specials written NAME=value;NAME2=value (a bare NAME is 1) are creature ints while the form lasts.
         var names = new List<string>();
