@@ -238,7 +238,7 @@ public sealed partial class CombatSystem
             CreatureRules.UseUpNextArmor(_world, target, c);
             if (!touched) { TellBoth(c, target, "Grapple: the touch misses."); return false; }
         }
-        int my = GrappleBonus(c, foe: target) - penalty + (how?.Bonus ?? 0) + (grab == null ? 0 : grab.Bonus - HoldPenalty(c, grab));
+        int my = GrappleBonus(c, foe: target) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", target) - penalty + (how?.Bonus ?? 0) + (grab == null ? 0 : grab.Bonus - HoldPenalty(c, grab));
         if (!WinsOpposed(my, GrappleBonus(target, resisting: true, foe: c), out int mine, out int theirs))
         {
             TellBoth(c, target, $"Grapple failed ({mine} vs. {theirs}).");
@@ -530,7 +530,7 @@ public sealed partial class CombatSystem
     }
 
     bool GrappleCheck(Creature c, Creature foe, int penalty, int bonus, out int mine, out int theirs) =>
-        WinsOpposed(GrappleBonus(c, foe: foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
+        WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
 
     /// <summary>What it may strike with in a grapple: a light weapon in hand, a natural weapon, or a bare hand.</summary>
     Item? GrappleWeapon(Creature c)
@@ -626,7 +626,7 @@ public sealed partial class CombatSystem
         if (g.MoveTo is not { } to) { ForkManeuvers.Tell(_world, c, "Grapple: choose a spot to move to."); return; }
         var others = GrapplePartners(c).ToList();
         int bonus = others.Count == 1 && PinnedBy(others[0]) == c ? 4 : 0;
-        if (!BeatsAll(c, GrappleBonus(c, foe: Largest(others)) - penalty + bonus, others, out int mine, out int theirs))
+        if (!BeatsAll(c, GrappleBonus(c, foe: Largest(others)) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", Largest(others)) - penalty + bonus, others, out int mine, out int theirs))
         {
             ForkManeuvers.Tell(_world, c, $"Grapple: you can't move the grapple ({mine} vs. {theirs}).");
             return;
@@ -675,7 +675,7 @@ public sealed partial class CombatSystem
     {
         usedSkill = false;
         if (!_grapples.TryGetValue(c.Id, out var g) || g.Partners.Count == 0) return false;
-        int check = GrappleBonus(c, escaping: true, foe: PinnedBy(c) ?? Largest(GrapplePartners(c))) - penalty;
+        int check = GrappleBonus(c, escaping: true, foe: PinnedBy(c) ?? Largest(GrapplePartners(c))) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", PinnedBy(c) ?? Largest(GrapplePartners(c))) - penalty;
         if (standard && skill == int.MinValue)
         {
             var skills = _world.System<Skills.SkillSystem>();

@@ -1,0 +1,313 @@
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.WorldObjects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// A player's home: a copy of the module's home area (resref <see cref="Blueprint"/>) that belongs to one player and
+/// keeps whatever that player puts in it. Under any rules.
+/// <list type="bullet">
+/// <item>One copy per player, never shared: the copy carries the local string <see cref="OwnerLocal"/> naming its
+/// player, and <see cref="Sweep"/> sends out anyone standing in a home that is not theirs.</item>
+/// <item>What is in a home is saved as the whole area (the combined area format of <see cref="ObjectSerializer"/>), in
+/// the campaign database <see cref="Campaign"/> under <see cref="Name"/>, keyed by the player: a home restored from it
+/// comes back with its furniture where it was left.</item>
+/// <item>Saved when the player leaves the home and when the sweep closes an empty one. A home whose owner cannot be
+/// found is left standing rather than destroyed, so nothing is lost.</item>
+/// <item>Furniture is a placed object that remembers the item it came from: an item whose local string
+/// <see cref="FurniturePlace"/> names a placeable is set down where the player stands (the item is spent), and using
+/// that placeable turns it back into the item (<see cref="Furnish"/>). Furniture items carry the tag prefix
+/// <see cref="FurnishTag"/>.</item>
+/// <item>A module with no home area (no <see cref="Blueprint"/>.are) has no homes: entering says so and does nothing
+/// else, rather than failing.</item>
+/// </list>
+/// </summary>
+public static class ForkHomes
+{
+    /// <summary>The area a home is a copy of.</summary>
+    public const string Blueprint = "ow_home";
+
+    /// <summary>The campaign database holding the saved homes.</summary>
+    public const string Campaign = "ow_homes";
+
+    /// <summary>The variable a home is saved under (one per player).</summary>
+    public const string Name = "home";
+
+    /// <summary>The area's local string naming the player the home belongs to (a <see cref="PersistenceSystem"/> uuid).</summary>
+    public const string OwnerLocal = "OW_HOME_OWNER";
+
+    /// <summary>The tag of the waypoint a player arrives at; without one the first waypoint, else the area's middle.</summary>
+    public const string EntryTag = "OW_HOME_ENTRY";
+
+    /// <summary>The creature's local location it came home from: where leaving it puts it back.</summary>
+    public const string BackLocal = "OW_HOME_BACK";
+
+    /// <summary>Prefix of the tag of a home's copy, then the object id of the player it was made for.</summary>
+    public const string InstanceTag = "OW_HOME_";
+
+    /// <summary>Prefix of the tag of a furniture item.</summary>
+    public const string FurnishTag = "OW_FURN_";
+
+    /// <summary>The item's local string naming the placeable it is set down as.</summary>
+    public const string FurniturePlace = "OW_FURN_PLACE";
+
+    /// <summary>The placeable's local string naming the item it is taken back as.</summary>
+    public const string FurnitureItem = "OW_FURN_ITEM";
+
+    /// <summary>To the player who claims a home.</summary>
+    public const string OW_HOME_CLAIMED = "You have claimed a home of your own.";
+
+    /// <summary>To the player whose home cannot be opened, because the module has no home area.</summary>
+    public const string OW_HOME_NONE = "No home opens for you here.";
+
+    /// <summary>To the player coming home.</summary>
+    public const string OW_HOME_ENTER = "You come home.";
+
+    /// <summary>To the player leaving the home.</summary>
+    public const string OW_HOME_LEAVE = "You leave your home.";
+
+    /// <summary>To whoever stands in a home that is not theirs.</summary>
+    public const string OW_HOME_NOT_YOURS = "Another's home does not open to you.";
+
+    /// <summary>To the player setting furniture down.</summary>
+    public const string OW_HOME_SET_DOWN = "You set the furniture down.";
+
+    /// <summary>To the player taking furniture back.</summary>
+    public const string OW_HOME_PICKED_UP = "You put the furniture away.";
+
+    /// <summary>Whether the player has a home: one stands open for it, or one is saved under its name.</summary>
+    public static bool Owned(World w, Creature c) => Of(w, c) != null || Record(w, c) != null;
+
+    /// <summary>Gives the player a home to fill, an empty one until it is first saved; false when it already has one.</summary>
+    public static bool Claim(World w, Creature c)
+    {
+        if (Owned(w, c)) return false;
+        CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, ""));
+        Tell(w, c, OW_HOME_CLAIMED);
+        return true;
+    }
+
+    /// <summary>The home standing open for the player, its copy still in the world; null when none is open.</summary>
+    public static Area? Of(World w, Creature c)
+    {
+        string uuid = Uuid(w, c);
+        if (uuid.Length == 0) return null;
+        foreach (var area in w.Areas)
+            if (Owner(area).Equals(uuid, StringComparison.OrdinalIgnoreCase)) return area;
+        return null;
+    }
+
+    /// <summary>Whether the area is this player's home.</summary>
+    public static bool Owns(World w, Creature c, Area? area)
+    {
+        if (area == null) return false;
+        string uuid = Uuid(w, c);
+        return uuid.Length > 0 && Owner(area).Equals(uuid, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The uuid of the player a home belongs to; "" for an area that is nobody's home.</summary>
+    public static string Owner(Area area) => area.Locals.Strings.GetValueOrDefault(OwnerLocal) ?? "";
+
+    /// <summary>
+    /// Opens the player's home and puts it in it (claiming one first if it has none): restored from what was saved, or
+    /// a fresh copy of the home area. Null when the module has no home area to copy.
+    /// </summary>
+    public static Area? Enter(World w, Creature c)
+    {
+        if (Of(w, c) is { } open)
+        {
+            if (c.Area != open) Go(w, c, open);
+            return open;
+        }
+        if (!Owned(w, c) && !Claim(w, c)) return null;
+        Area? home = Record(w, c) is { Length: > 0 } saved ? Restore(w, saved) : null;
+        home ??= AreaInstancing.Create(w, Blueprint, InstanceTag + c.Id, "");
+        if (home == null)
+        {
+            Tell(w, c, OW_HOME_NONE);
+            return null;
+        }
+        home.Locals.Strings[OwnerLocal] = Uuid(w, c);
+        home.Locals.Touch(OwnerLocal);
+        // Where to come back to: outside the home, before going in.
+        if (c.Area is { } from)
+        {
+            c.Locals.Locations[BackLocal] = c.Location;
+            c.Locals.Touch(BackLocal);
+        }
+        Go(w, c, home);
+        Tell(w, c, OW_HOME_ENTER);
+        return home;
+    }
+
+    /// <summary>Saves what is in the player's home, whole, under its name; nothing when the area is not its home.</summary>
+    public static void Save(World w, Creature c, Area area)
+    {
+        if (!Owns(w, c, area)) return;
+        if (ObjectSerializer.Serialize(w, area) is not { } caf) return;
+        byte[] packed = CompressedBuffer.Wrap("CPDB", Encoding.UTF8.GetBytes(GffJson.ToJson(caf, "CAF ").ToJsonString()));
+        CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindBlob(i, packed), compressed: true);
+    }
+
+    /// <summary>
+    /// Saves the home, puts the player back where it came home from and closes the copy once it is empty; false when the
+    /// player is not in a home of its own.
+    /// </summary>
+    public static bool Leave(World w, Creature c)
+    {
+        if (c.Area is not { } home || !Owns(w, c, home)) return false;
+        Save(w, c, home);
+        Location? back = Back(w, c) ?? ModuleEntry(w);
+        if (c.Locals.Locations.Remove(BackLocal)) c.Locals.Touch(BackLocal);
+        Tell(w, c, OW_HOME_LEAVE);
+        ActionQueues.Clear(w, c);
+        Movement.Stop(c);
+        if (back is { } dest) w.Jump(c, dest);
+        w.After(0, () => { if (!home.Objects.Any(o => o is Creature { IsPC: true })) AreaInstancing.Destroy(w, home); });
+        return true;
+    }
+
+    /// <summary>
+    /// The upkeep pass: sends out whoever stands in a home that is not theirs, and closes the copies nobody is in,
+    /// saving them first when their owner can still be found.
+    /// </summary>
+    public static void Sweep(World w)
+    {
+        foreach (var home in w.Areas.Where(a => Owner(a).Length > 0).ToList())
+        {
+            foreach (var guest in home.Objects.OfType<Creature>().Where(o => o.IsPC && !o.IsDestroyed).ToList())
+                if (!Owns(w, guest, home)) SendOut(w, guest);
+            if (home.Objects.Any(o => o is Creature { IsPC: true })) continue;
+            // Nobody to save it for: better to leave the copy standing than to lose what was put in it.
+            if (Saves(w).ByUuid(Owner(home)) is not Creature owner || owner.Player == null) continue;
+            Save(w, owner, home);
+            AreaInstancing.Destroy(w, home);
+        }
+    }
+
+    /// <summary>Whether the object is furniture: an item that can be set down, or a placeable that can be taken back.</summary>
+    public static bool IsFurniture(GameObject o) => o switch
+    {
+        Item item => PlaceableOf(item).Length > 0,
+        Placeable piece => ItemOf(piece).Length > 0,
+        _ => false,
+    };
+
+    /// <summary>Sets furniture down (an item) or takes it back (a placeable); false when it is neither.</summary>
+    public static bool Furnish(World w, Creature c, GameObject? o) => o switch
+    {
+        Item item => Place(w, c, item),
+        Placeable piece => Retrieve(w, c, piece),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Puts the furniture item down where the player stands, as the placeable it names, and spends the item; false when
+    /// the item names no placeable the module has.
+    /// </summary>
+    public static bool Place(World w, Creature c, Item item)
+    {
+        if (PlaceableOf(item) is not { Length: > 0 } resref || c.Area == null) return false;
+        if (w.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return false;
+        if (ObjectSerializer.Deserialize(w, utp, "UTP", c.Location, null, loadObjectState: true) is not Placeable piece) return false;
+        piece.Tag = item.Tag.StartsWith(FurnishTag, StringComparison.OrdinalIgnoreCase) ? item.Tag : FurnishTag + item.ResRef;
+        piece.Locals.Strings[FurnitureItem] = item.ResRef;
+        piece.Locals.Touch(FurnitureItem);
+        // One piece of furniture per item: a stack gives one piece up.
+        if (item.StackSize > 1) { item.StackSize--; w.Inventory.Changed(item); }
+        else w.Inventory.DestroyItem(item);
+        Tell(w, c, OW_HOME_SET_DOWN);
+        return true;
+    }
+
+    /// <summary>
+    /// Takes the placeable back into the player's pack as the item it names and removes the placeable; false when it is
+    /// not furniture or the module no longer has that item.
+    /// </summary>
+    public static bool Retrieve(World w, Creature c, Placeable piece)
+    {
+        if (ItemOf(piece) is not { Length: > 0 } resref) return false;
+        if (w.Items.FromBlueprint(resref) is not { } item) return false;
+        if (!ObjectSerializer.GiveItem(w, c, item)) { w.Destroy(item); return false; }
+        w.Destroy(piece);
+        Tell(w, c, OW_HOME_PICKED_UP);
+        return true;
+    }
+
+    static PersistenceSystem Saves(World w) => w.System<PersistenceSystem>();
+
+    static string Uuid(World w, Creature c) => Saves(w).GetUuid(c);
+
+    static string PlaceableOf(Item item) => item.Locals.Strings.GetValueOrDefault(FurniturePlace) ?? "";
+
+    static string ItemOf(Placeable piece) => piece.Locals.Strings.GetValueOrDefault(FurnitureItem) ?? "";
+
+    /// <summary>What is saved under the player's home name; null when nothing is.</summary>
+    static string? Record(World w, Creature c) =>
+        CampaignDatabase.Get(w, Campaign, Name, c, CampaignDatabase.TypeString, v => v.Text(), null);
+
+    /// <summary>The saved home, rebuilt as an area standing in the world; null when it cannot be read.</summary>
+    static Area? Restore(World w, string json)
+    {
+        try
+        {
+            if (JsonNode.Parse(json) is not { } node) return null;
+            var caf = GffJson.FromJson(node, out string type);
+            return ObjectSerializer.Deserialize(w, caf, type, Location.Invalid, null, loadObjectState: true) as Area;
+        }
+        catch (Exception e) when (e is JsonException or FormatException or InvalidCastException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    static void Go(World w, Creature c, Area home)
+    {
+        var to = SpotIn(home);
+        ActionQueues.Clear(w, c);
+        Movement.Stop(c);
+        w.Jump(c, to);
+    }
+
+    /// <summary>Where a player arriving home stands: the entry waypoint, else the first waypoint, else the middle.</summary>
+    static Location SpotIn(Area home)
+    {
+        var mark = home.Objects.OfType<Waypoint>().FirstOrDefault(o => !o.IsDestroyed && o.Tag.Equals(EntryTag, StringComparison.OrdinalIgnoreCase))
+                   ?? home.Objects.OfType<Waypoint>().FirstOrDefault(o => !o.IsDestroyed);
+        return new Location(home.Id, mark?.Position ?? new Vector3(home.Width * 5f, home.Height * 5f, 0), mark?.FacingDegrees ?? 0);
+    }
+
+    /// <summary>Where the player came home from, when that area still stands.</summary>
+    static Location? Back(World w, Creature c) =>
+        c.Locals.Locations.TryGetValue(BackLocal, out var back) && w.Get(back.Area) is Area ? back : null;
+
+    /// <summary>The module's entry area and place, for a player whose own way back is gone.</summary>
+    static Location? ModuleEntry(World w) =>
+        w.Areas.FirstOrDefault(a => a.ResRef.Equals(w.Module.EntryArea, StringComparison.OrdinalIgnoreCase)) is { } area
+            ? new Location(area.Id, w.Module.EntryPosition, 0)
+            : null;
+
+    /// <summary>Sends a player out of a home that is not theirs: to its own home, else to the module's entry.</summary>
+    static void SendOut(World w, Creature c)
+    {
+        Tell(w, c, OW_HOME_NOT_YOURS);
+        if (Of(w, c) is { } own && own != c.Area) { Go(w, c, own); return; }
+        if (ModuleEntry(w) is not { } entry) return;
+        ActionQueues.Clear(w, c);
+        Movement.Stop(c);
+        w.Jump(c, entry);
+    }
+
+    static void Tell(World w, Creature c, string text)
+    {
+        if (c.IsPC) w.Output?.SendMessage(c, text);
+    }
+}

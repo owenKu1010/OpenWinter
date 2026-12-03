@@ -24,7 +24,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         "Gender decides the body models, portraits and voices offered. Both are equal in the rules.",
         "Your race sets ability adjustments, racial feats, skill points and the favoured class. Double-click to choose and continue.",
-        "An inherited template (half-dragon, half-fiend, natural lycanthrope...) changes what your creature is. Most cost level adjustment.",
+        "What the character was born as or made into. Its level adjustment counts toward your effective level. Optional.",
         "The picture other players see for your character.",
         "Your first class. Prestige classes open up later, through level-up.",
         "Your character's moral and ethical outlook. Some classes require particular alignments.",
@@ -136,7 +136,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case "chargen-data":
                 _model = ChargenModel.Parse(m.Json);
-                _n.Level.PnpFamiliars = _model.PnpFamiliarsDefault && _model.PnpFamiliars.Count > 0;
+                _n.Level.PnpFamiliars = (_model.PnpFamiliarsDefault || Settings.Current.Gameplay.PnpFamiliars) && _model.PnpFamiliars.Count > 0;
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
@@ -145,7 +145,6 @@ public partial class CharGenWindow : UiTheme.Window
                     ExplainLanguages = () => SetDescription(LanguageRuleSwitch.Title, UiLanguage.T(LanguageRuleSwitch.Explanation)),
                 };
                 if (_n.Race < 0) Defaults();
-                RequestTemplates();
                 Render();
                 break;
             case "chargen-portraits":
@@ -159,7 +158,6 @@ public partial class CharGenWindow : UiTheme.Window
                 RenderSummary();
                 break;
             }
-            case "chargen-templates": TakeTemplates(m.Json); break;
             case "chargen-class-prereqs": ShowRequirements(m.Json); break;
             case "chargen-plan":
             {
@@ -185,7 +183,7 @@ public partial class CharGenWindow : UiTheme.Window
                     Validate();
                 }
                 // Steps that don't show the plan only refresh the step list and summary (the preview stays).
-                if (_step is Step.Appearance or Step.Details or Step.Gender or Step.Race or Step.Template or Step.Portrait) RenderChrome();
+                if (_step is Step.Appearance or Step.Details or Step.Gender or Step.Race or Step.Portrait) RenderChrome();
                 else Render();
                 break;
             }
@@ -299,9 +297,10 @@ public partial class CharGenWindow : UiTheme.Window
 
     bool StepShown(Step s) => s switch
     {
-        Step.Template => TemplateStepShown,
         Step.Options => _plan?.HasOptions == true,
         Step.Languages => _plan?.HasLanguages == true || _plan != null && LanguageRuleSwitch.Available,
+        // Only where the tabletop template rules are played and the table has inherited templates to offer.
+        Step.Template => _model?.Templates.Count > 0,
         Step.Spells => _plan?.HasSpells == true,
         _ => true,
     };
@@ -467,7 +466,6 @@ public partial class CharGenWindow : UiTheme.Window
         name.CustomMinimumSize = new Vector2(200, 0);
         who.AddChild(name);
         who.AddChild(Ui.Text(UiLanguage.T(_n.Gender == 1 ? "Female" : "Male") + " " + _model.Races.GetValueOrDefault(_n.Race)?.Name, Ui.TextStyle.Small));
-        if (_n.Template.Length > 0 && _templates.FirstOrDefault(t => t.Label == _n.Template) is { } tpl) who.AddChild(Ui.Text(tpl.Name, Ui.TextStyle.Small, Palette.AccentBright));
         if (_n.Level.Class >= 0) who.AddChild(Ui.Text(_model.ClassName(_n.Level.Class) + " 1", Ui.TextStyle.Small, Palette.Text));
         if (_step > Step.Alignment) who.AddChild(Ui.Text(_model.Alignments.FirstOrDefault(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil).Name ?? "", Ui.TextStyle.Small));
         if (_plan is { Abilities.Length: 6 } p && _step > Step.Abilities)
@@ -591,8 +589,84 @@ public partial class CharGenWindow : UiTheme.Window
             _n.Level = new LevelChoice { Class = _n.Level.Class, Package = _n.Level.Package };
         }
         if (_model!.Races.TryGetValue(race, out var r)) ShowRace(r);
-        if (_templatesFor != race) { _n.Template = ""; RequestTemplates(); }
         Render();
+    }
+
+    /// <summary>
+    /// Templates taken at birth (request 332 point 1): the inherited ones this race may take, what each gives and its
+    /// level adjustment. Optional — a character with none is the ordinary one the game has always made.
+    /// </summary>
+    void RenderTemplate()
+    {
+        var m = _model!;
+        var (scroll, grid) = WizardFrame.CardGrid(1);
+        var column = Ui.VBox(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var intro = Ui.Text("A template is what the character was born as or made into. It gives supernatural effects and feats, and its level adjustment counts toward your effective level, so the same experience buys fewer class levels. Leave them all off for an ordinary character.", Ui.TextStyle.Caption, Palette.AccentBright);
+        intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        intro.CustomMinimumSize = new Vector2(0, 0);
+        column.AddChild(intro);
+        column.AddChild(scroll);
+        _f.Content.AddChild(column);
+        string race = RaceLabelOf(_n.Race);
+        foreach (var t in m.Templates.OrderBy(t => t.LA).ThenBy(t => t.Name))
+        {
+            bool fits = t.Races.Length == 0 || t.Races.Any(x => string.Equals(x, race, StringComparison.OrdinalIgnoreCase));
+            bool chosen = _n.Templates.Contains(t.Label, StringComparer.OrdinalIgnoreCase);
+            bool clashes = !chosen && _n.Templates.Any(p => t.Excludes.Contains(p, StringComparer.OrdinalIgnoreCase));
+            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"), PackIcons.Template(TemplateIconCode(t.Label), 80), 40);
+            card.Trailing.AddChild(Chip.Create(t.LA > 0 ? $"LA +{t.LA}" : UiLanguage.T("LA 0"), t.LA > 0 ? Palette.AccentBright : Palette.TextSecondary, solid: t.LA > 0));
+            card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            card.CustomMinimumSize = new Vector2(0, 92);
+            var chips = Ui.HBox(6);
+            chips.MouseFilter = MouseFilterEnum.Ignore;
+            if (!fits) chips.AddChild(Chip.Create(UiLanguage.T("Not for this race"), Palette.Danger));
+            else if (clashes) chips.AddChild(Chip.Create(UiLanguage.T("Conflicts with a template you took"), Palette.Danger));
+            else if (chosen) chips.AddChild(Chip.Create(UiLanguage.T("Taken"), Palette.Success));
+            if (chips.GetChildCount() > 0)
+            {
+                card.Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
+                card.Body.AddChild(chips);
+            }
+            card.Selected = chosen;
+            if (!fits || clashes) card.Modulate = new Color(1, 1, 1, 0.5f);
+            string label = t.Label;
+            card.Pressed += () => { ToggleTemplate(label); Render(); };
+            card.DoubleClicked += () => { ToggleTemplate(label); Go(+1); };
+            grid.AddChild(card);
+            if (chosen) ShowTemplate(t);
+        }
+    }
+
+    void ShowTemplate(ChargenModel.TemplateEntry t) =>
+        SetDescription(t.Name, (t.Description.Length > 0 ? t.Description : UiLanguage.T("No description written for this template."))
+            + (t.LA > 0 ? "\n\n" + UiLanguage.F("Level adjustment +{0}: experience you gain later is counted at your effective character level.", t.LA) : ""));
+
+    /// <summary>The icon code (PackIcons.Template) of a template row label: its family, not the row (all half-dragons share one).</summary>
+    static string TemplateIconCode(string label)
+    {
+        var l = label.ToLowerInvariant();
+        foreach (var family in new[] { "halfcelestial", "halffiend", "halfdragon", "celestial", "fiendish", "lycan", "vampire" })
+            if (l.StartsWith(family)) return family;
+        return l;
+    }
+
+    /// <summary>The race's label in racialtypes.2da — the way fork_template.2da names the races a template allows.</summary>
+    string RaceLabelOf(int race)
+    {
+        var table = Session.Content?.Resources.TwoDA("racialtypes");
+        return table != null && race >= 0 && race < table.RowCount ? table.Get(race, "Label") : "";
+    }
+
+    /// <summary>
+    /// Takes a template off, or puts it on. Whether the race may take it, and whether it clashes with one already taken,
+    /// is the server's ruling: the character step shows both, and the build refuses one it can't have.
+    /// </summary>
+    public void ToggleTemplate(string label)
+    {
+        int at = _n.Templates.FindIndex(x => string.Equals(x, label, StringComparison.OrdinalIgnoreCase));
+        if (at >= 0) _n.Templates.RemoveAt(at);
+        else _n.Templates.Add(label);
     }
 
     void RenderPortrait()

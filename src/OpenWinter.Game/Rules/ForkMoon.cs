@@ -13,7 +13,7 @@ public static class ForkMoon
     public const string CycleLocal = "OW_MOON_CYCLE", OffsetLocal = "OW_MOON_OFFSET", FullDaysLocal = "OW_MOON_FULL_DAYS";
     public const int New = 0, Full = 4, DefaultCycle = 28, DefaultFullDays = 3;
 
-    static int Cycle(World w) => Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(CycleLocal, DefaultCycle), 2, 4000);
+    public static int Cycle(World w) => Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(CycleLocal, DefaultCycle), 2, 4000);
 
     /// <summary>The day of the moon's cycle, 0 (new moon) to cycle - 1.</summary>
     public static int Day(World w)
@@ -28,6 +28,17 @@ public static class ForkMoon
     {
         int cycle = Cycle(w);
         return (Day(w) * 8 + cycle / 2) / cycle % 8;
+    }
+
+    /// <summary>Game days until the next full-moon day starts: 0 on one, -1 when the moon is never full.</summary>
+    public static int DaysToFull(World w)
+    {
+        int cycle = Cycle(w);
+        int days = Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(FullDaysLocal, DefaultFullDays), 0, cycle);
+        if (days == 0) return -1;
+        if (IsFull(w)) return 0;
+        int start = cycle / 2 - (days - 1) / 2;
+        return ((start - Day(w)) % cycle + cycle) % cycle;
     }
 
     /// <summary>Whether today is a full-moon day.</summary>

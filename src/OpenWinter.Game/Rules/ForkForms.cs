@@ -10,12 +10,13 @@ namespace OpenWinter.Game.Rules;
 /// Label (the name scripts use), Mode ("poly": the form is an EffectPolymorph of polymorph.2da row Poly, gear leaves as with
 /// any polymorph; "keep": no polymorph, the creature keeps its gear and its casting, only the looks and the effects change),
 /// Poly (polymorph.2da row, poly mode), Appearance (appearance.2da row, keep mode, **** keeps it), Size (creature size,
-/// keep mode, **** keeps it), Str Dex Con (ability changes, keep mode; a poly form's come from polymorph.2da),
+/// keep mode, **** keeps it), Str Dex Con (ability changes: keep mode adds them as effects; poly mode adds them to the creature's own scores, OW_FORM_ADD with OW_FORM_STR/DEX/CON, over the form's own from polymorph.2da),
 /// NatAC (natural armour), DR and DRBypass (as fork_template: banded by Hit Dice, "5/silver"), Resist ("Fire:5;Cold:5"),
 /// Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
 /// between: natural attacks the form adds), Specials (free text a script reads, kept in OW_FORM_SPECIALS), Cast (text for
 /// the casting rules, kept in OW_FORM_CAST: a list such as no verbal;no somatic), Gear (kept in OW_FORM_GEAR), Control (kept in
-/// OW_FORM_CONTROL: who steers the form).
+/// OW_FORM_CONTROL: who steers the form), and optional Rest ("stay": the form lasts through a rest, as an acquired
+/// lycanthrope's does until morning; else a rest changes the creature back).
 /// The form's effects are tagged with the prefix in <see cref="TagPrefix"/> and go as a batch when the form ends. The creature local string
 /// OW_FORM holds the form it is in now (saved with it, so a keep form is still there after a load). After a change the
 /// race_skin script runs with the creature as OBJECT_SELF. OW_ON_FORM_BEFORE (skip it and nothing changes) and
@@ -26,7 +27,7 @@ public static class ForkForms
     public const string Table = "fork_form";
     public const string FormLocal = "OW_FORM", SpecialsLocal = "OW_FORM_SPECIALS", CastLocal = "OW_FORM_CAST",
         GearLocal = "OW_FORM_GEAR", ControlLocal = "OW_FORM_CONTROL", FeatsLocal = "OW_FORM_FEATS",
-        AppearanceWasLocal = "OW_FORM_APPEARANCE_WAS", SizeWasLocal = "OW_FORM_SIZE_WAS";
+        AppearanceWasLocal = "OW_FORM_APPEARANCE_WAS", AddedLocal = "OW_FORM_ADDED", SpecialIntsLocal = "OW_FORM_SPECIAL_INTS", SizeWasLocal = "OW_FORM_SIZE_WAS";
     public const string TagPrefix = "OW_FORM_", GrantPrefix = "form/", ChangeEvent = "OW_ON_FORM";
     /// <summary>What Shift answers.</summary>
     public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, NotAllowed = -3, Classic = -5, Skipped = -6;
@@ -74,6 +75,18 @@ public static class ForkForms
         return Done;
     }
 
+    /// <summary>Whether the form lasts through a rest (the Rest cell "stay"); otherwise a rest changes the creature back to its normal shape.</summary>
+    public static bool Stays(World w, int row) => Cell(w, row, "Rest").Equals("stay", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A rest has finished: a form that doesn't stay through it ends.</summary>
+    public static void Rested(World w, Creature c)
+    {
+        if (Current(c) is not { Length: > 0 } label || !ForkClassRules.Pnp(w)) return;
+        int row = Row(w, label);
+        if (row >= 0 && Stays(w, row)) return;
+        Shift(w, c, "");
+    }
+
     static void Enter(World w, Creature c, int row, string label)
     {
         var k = EffectConstants.Of(w);
@@ -85,8 +98,17 @@ public static class ForkForms
 
         if (poly && Int(w, row, "Poly") is var prow && Cell(w, row, "Poly").Length > 0)
         {
-            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
+            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = Stays(w, row) ? k.Supernatural : k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
             e.Ints[0] = prow;
+            // A form that adds to the creature's own scores (a lycanthrope's animal form, MM: bear +16/+2/+8): Str Dex Con are the additions.
+            if (Int(w, row, "Str") != 0 || Int(w, row, "Dex") != 0 || Int(w, row, "Con") != 0)
+            {
+                SetInt(c, CreatureRules.FormAddLocal, 1);
+                SetInt(c, "OW_FORM_STR", Int(w, row, "Str"));
+                SetInt(c, "OW_FORM_DEX", Int(w, row, "Dex"));
+                SetInt(c, "OW_FORM_CON", Int(w, row, "Con"));
+                SetInt(c, AddedLocal, 1);
+            }
             sys.Apply(e, k.Permanent, c, 0);
         }
         else
@@ -165,6 +187,16 @@ public static class ForkForms
         foreach (var (column, local) in new[] { ("Specials", SpecialsLocal), ("Cast", CastLocal), ("Gear", GearLocal), ("Control", ControlLocal) })
             if (((column == "Control" ? ForkTemplates.FormCell(w, c, "Control") : null) ?? Cell(w, row, column)) is { Length: > 0 } text) Set(c, local, text);
         foreach (var flag in CastFlags(c)) SetInt(c, flag, 1);
+        // Specials written NAME=value;NAME2=value (a bare NAME is 1) are creature ints while the form lasts.
+        var names = new List<string>();
+        foreach (var part in List(Cell(w, row, "Specials")))
+        {
+            var kv = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (kv[0].Length == 0 || kv[0].Contains(' ') || !(kv.Length == 1 || int.TryParse(kv[1], out _))) continue;
+            SetInt(c, kv[0], kv.Length == 1 ? 1 : int.Parse(kv[1]));
+            names.Add(kv[0]);
+        }
+        if (names.Count > 0) Set(c, SpecialIntsLocal, string.Join(';', names));
     }
 
     /// <summary>The casting flags (creature ints OW_NO_VERBAL, OW_NO_SOMATIC, OW_NO_MATERIAL, request 355/363) the form's Cast cell names.</summary>
@@ -181,7 +213,10 @@ public static class ForkForms
         if (c.Locals.Ints.TryGetValue(AppearanceWasLocal, out int app)) { c.AppearanceType = app - 1; Forget(c, AppearanceWasLocal); }
         if (c.Locals.Ints.TryGetValue(SizeWasLocal, out int size)) { c.Size = size - 1; Forget(c, SizeWasLocal); }
         foreach (var flag in CastFlags(c).ToList()) Forget(c, flag);
-        foreach (var name in new[] { FormLocal, FeatsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
+        foreach (var name in List(c.Locals.Strings.GetValueOrDefault(SpecialIntsLocal) ?? "")) Forget(c, name);
+        if (c.Locals.Ints.ContainsKey(AddedLocal))
+            foreach (var name in new[] { CreatureRules.FormAddLocal, "OW_FORM_STR", "OW_FORM_DEX", "OW_FORM_CON", AddedLocal }) Forget(c, name);
+        foreach (var name in new[] { FormLocal, FeatsLocal, SpecialIntsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
     }
 
     static void Set(Creature c, string name, string value) { c.Locals.Strings[name] = value; c.Locals.Touch(name); }

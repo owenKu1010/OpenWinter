@@ -36,7 +36,6 @@ public static class ChargenRequests
                 case "chargen-portraits": Reply("chargen-portraits", ChargenData.Portraits(w, Int(data, "race"), Int(data, "gender"))); break;
                 case "chargen-describe": Reply("chargen-describe", ChargenData.Describe(w, Str(data, "kind"), Int(data, "id"))); break;
                 case "chargen-validate": Reply("chargen-plan", Validate(w, data)); break;
-                case "chargen-templates": Reply("chargen-templates", Templates(w, data)); break;
                 case "chargen-create": Create(server, s, data, Reply); break;
                 case "chargen-associate": Reply("chargen-associate", AssociateSheet(w, data)); break;
                 case "chargen-class-prereqs": Reply("chargen-class-prereqs", ClassRequirements(w, data)); break;
@@ -61,34 +60,6 @@ public static class ChargenRequests
             if (e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out int cls) && ProgressionRules.ClassExists(w, cls))
                 list.Add(new { @class = cls, reqs = ProgressionRules.Requirements(w, cls).Select(r => new { kind = r.Kind, key = r.Key, value = r.Value, text = r.Text }) });
         return list;
-    }
-
-    /// <summary>
-    /// The inherited templates (fork_template Kind 1) a character of this race may take at creation (request 332):
-    /// { on, templates: [{ label, name, desc, la, ok, why }] }. Off (classic rules, or the PRC8 choice): no list, and the
-    /// client skips the step. A template the race can't take stays in the list with ok false and why.
-    /// </summary>
-    public static object Templates(World w, JsonElement data)
-    {
-        var n = NewCharacter.FromJson(data.ValueKind == JsonValueKind.Object && data.TryGetProperty("character", out var ch) ? ch : data);
-        var list = new List<object>();
-        if (Rules.ForkTemplates.On(w) && n.Race >= 0 && n.Race < w.Resources.TwoDA("racialtypes").RowCount)
-        {
-            var blank = Blank(w, n);
-            for (int r = 0; r < w.Resources.TwoDA(Rules.ForkTemplates.Table).RowCount; r++)
-            {
-                string label = Rules.ForkTemplates.Label(w, r);
-                if (label.Length == 0 || Rules.ForkTemplates.Kind(w, r) != Rules.ForkTemplates.KindInherited) continue;
-                int can = Rules.ForkTemplates.CanTake(w, blank, label);
-                list.Add(new
-                {
-                    label, name = Rules.ForkTemplates.Name(w, r), desc = Rules.ForkTemplates.Description(w, r),
-                    la = Rules.ForkTemplates.LA(w, r), ok = can == Rules.ForkTemplates.Done,
-                    why = can == Rules.ForkTemplates.Done ? "" : "race",
-                });
-            }
-        }
-        return new { on = Rules.ForkTemplates.On(w), templates = list };
     }
 
     /// <summary>The chargen-plan payload: plan for the first level plus identity errors (name, abilities, portrait, ...).</summary>
@@ -247,9 +218,6 @@ public static class ChargenRequests
         }
         reply("chargen-result", new { ok = true, file = Path.GetFileNameWithoutExtension(file), name = n.FullName });
         server.EnterWithNewCharacter(s, creature);
-        // A template chosen at creation (inherited ones only; the rules decide whether this race may take it).
-        if (n.Template.Length > 0 && Rules.ForkTemplates.Kind(w, Rules.ForkTemplates.Row(w, n.Template)) == Rules.ForkTemplates.KindInherited)
-            Rules.ForkTemplates.Apply(w, creature, n.Template);
         if (server.Options.Vault == VaultMode.Server)
         {
             try { file = Persistence.ServerVault.Export(w, creature); }

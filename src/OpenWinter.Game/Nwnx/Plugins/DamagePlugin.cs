@@ -93,13 +93,23 @@ public static class DamagePlugin
         if (world.Scripts == null) return null;
         var own = Registry(world) is { } reg ? ScriptFor(State(reg).Damage, target.Id) : "";
         var attached = ForkDamageScripts.List(target);   // 接口 300
-        if (own.Length == 0 && attached.Count == 0) return null;
+        var near = ForkDamageScripts.Bystanders(target);   // request 345
+        if (own.Length == 0 && attached.Count == 0 && near.Count == 0) return null;
         var data = NwnxDamageData.From(byType);
         var before = data.Copy();
         void Run(string script) =>
             world.Scripts.Run(script, target.Id, new EventContext().Set(DamageKey, data).Set(DamagerKey, damager).Set(SpellKey, spellId));
         if (own.Length > 0) Run(own);
         foreach (var (_, script) in attached) Run(script);
+        foreach (var (who, scripts) in near)
+        {
+            who.Locals.Objects[ForkDamageScripts.VictimLocal] = target.Id;
+            who.Locals.Objects[ForkDamageScripts.DamagerLocal] = damager;
+            foreach (var (_, script) in scripts)
+                world.Scripts.Run(script, who.Id, new EventContext().Set(DamageKey, data).Set(DamagerKey, damager).Set(SpellKey, spellId));
+            who.Locals.Objects.Remove(ForkDamageScripts.VictimLocal);
+            who.Locals.Objects.Remove(ForkDamageScripts.DamagerLocal);
+        }
         return data.SameAs(before) ? null : data.ToDictionary();
     }
 

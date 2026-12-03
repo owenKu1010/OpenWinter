@@ -1,0 +1,207 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.WorldObjects;
+using OpenWinter.Net;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>
+/// <see cref="ForkHomes"/>: a player's own home, what is saved in it and the furniture in it. The module is built in a
+/// temporary folder, so these run without a game installation.
+/// </summary>
+public class ForkHomesTests : IDisposable
+{
+    /// <summary>The module's entry area (the one a player starts in).</summary>
+    const string Start = "home_start";
+
+    /// <summary>The area a home is a copy of (<see cref="ForkHomes.Blueprint"/>).</summary>
+    const string HomeArea = ForkHomes.Blueprint;
+
+    /// <summary>The furniture resref used by the tests: a placeable and the item that is set down as it.</summary>
+    const string Chair = "ow_furn_chair";
+
+    readonly string _root = Path.Combine(Path.GetTempPath(), "openwinter-home-" + Guid.NewGuid().ToString("N"));
+    readonly List<World> _worlds = new();
+
+    public void Dispose()
+    {
+        foreach (var w in _worlds) w.System<PersistenceSystem>().Dispose();
+        try { if (Directory.Exists(_root)) Directory.Delete(_root, true); } catch (IOException) { }
+    }
+
+    sealed class NullConnection : IConnection
+    {
+        public int Id => 1;
+        public bool IsConnected => true;
+        public void Send(byte[] message, bool reliable = true) { }
+        public bool TryReceive(out byte[] message) { message = Array.Empty<byte>(); return false; }
+        public void Disconnect() { }
+    }
+
+    /// <summary>A module with an entry area, the area homes are copied from and one piece of furniture.</summary>
+    World NewWorld()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "modules"));
+        string module = Path.Combine(_root, "modules", "homes.mod");
+        File.WriteAllBytes(module, Erf.Write([
+            new ErfEntry("module", ResType.Ifo, Gff.Write(ModuleInfo(), "IFO ")),
+            new ErfEntry(Start, ResType.Are, Gff.Write(AreaGff(Start), "ARE ")),
+            new ErfEntry(Start, ResType.Git, Gff.Write(new GffStruct(), "GIT ")),
+            new ErfEntry(HomeArea, ResType.Are, Gff.Write(AreaGff(HomeArea), "ARE ")),
+            new ErfEntry(HomeArea, ResType.Git, Gff.Write(HomeGit(), "GIT ")),
+            new ErfEntry(Chair, ResType.Uti, Gff.Write(ChairItem(), "UTI ")),
+            new ErfEntry(Chair, ResType.Utp, Gff.Write(ChairPlaceable(), "UTP ")),
+        ], "MOD "));
+        var world = new World(ResMan.ForModule(new GamePaths(_root, _root), module));
+        _worlds.Add(world);
+        // No nwscript.nss without a game installation: the world runs with no scripts, which is all a home needs.
+        world.LoadModule();
+        world.System<PersistenceSystem>().RootOverride = Path.Combine(_root, "writes");
+        return world;
+    }
+
+    static GffStruct ModuleInfo() => new GffStruct()
+        .SetLocString("Mod_Name", new LocString("Homes"))
+        .SetResRef("Mod_Entry_Area", Start)
+        .SetFloat("Mod_Entry_X", 6).SetFloat("Mod_Entry_Y", 6)
+        .SetFloat("Mod_Entry_Dir_X", 1)
+        .SetList("Mod_Area_list", [new GffStruct().SetResRef("Area_Name", Start)]);
+
+    static GffStruct AreaGff(string tag) => new GffStruct()
+        .SetString("Tileset", "tde01").SetInt("Width", 2).SetInt("Height", 2)
+        .SetString("Tag", tag).SetLocString("Name", new LocString(tag))
+        .SetList("Tile_List", Enumerable.Range(0, 4).Select(_ => new GffStruct().SetInt("Tile_ID", 4)).ToList());
+
+    /// <summary>The home area's GIT: the waypoint a player arriving home stands on.</summary>
+    static GffStruct HomeGit() => new GffStruct().SetList("WaypointList", [
+        new GffStruct().SetString("Tag", ForkHomes.EntryTag).SetString("TemplateResRef", "nw_waypoint001")
+            .SetFloat("XPosition", 3).SetFloat("YPosition", 4).SetFloat("ZPosition", 0)
+            .SetFloat("XOrientation", 1).SetFloat("YOrientation", 0),
+    ]);
+
+    static GffStruct Local(string name, string value) =>
+        new GffStruct().SetString("Name", name).SetInt("Type", 3).SetString("Value", value);
+
+    /// <summary>The furniture item: a chair that is set down as the placeable of the same name.</summary>
+    static GffStruct ChairItem() => new GffStruct()
+        .SetString("TemplateResRef", Chair).SetString("Tag", ForkHomes.FurnishTag + "chair").SetInt("BaseItem", 0)
+        .SetLocString("LocalizedName", new LocString("Oak Chair"))
+        .SetList("VarTable", [Local(ForkHomes.FurniturePlace, Chair)]);
+
+    /// <summary>The placeable a chair item turns into.</summary>
+    static GffStruct ChairPlaceable() => new GffStruct()
+        .SetString("TemplateResRef", Chair).SetString("Tag", ForkHomes.FurnishTag + "chair").SetInt("Appearance", 0)
+        .SetLocString("LocalizedName", new LocString("Oak Chair"));
+
+    /// <summary>A player standing in the module's entry area, playing as <paramref name="name"/>.</summary>
+    Creature Player(World world, string name)
+    {
+        var start = world.Areas.First(a => a.ResRef.Equals(Start, StringComparison.OrdinalIgnoreCase));
+        var c = new Creature
+        {
+            Tag = name,
+            Name = new LocString(name),
+            Player = new PlayerSession { Connection = new NullConnection(), PlayerName = name },
+        };
+        world.AddToArea(c, start, new Vector3(6, 6, 0), 0);
+        return c;
+    }
+
+    /// <summary>A chair in the player's pack.</summary>
+    static Item ChairInPack(World world, Creature c)
+    {
+        var item = world.Items.FromBlueprint(Chair);
+        Assert.NotNull(item);
+        world.Register(item);
+        Assert.True(ObjectSerializer.GiveItem(world, c, item));
+        return item;
+    }
+
+    [Fact]
+    public void ClaimGivesThePlayerAHomeToFill()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        Assert.False(ForkHomes.Owned(world, pc));
+
+        Assert.True(ForkHomes.Claim(world, pc));
+        Assert.True(ForkHomes.Owned(world, pc));
+        // Claiming twice changes nothing: a player has one home.
+        Assert.False(ForkHomes.Claim(world, pc));
+        // Claimed but not entered: no copy stands open yet.
+        Assert.Null(ForkHomes.Of(world, pc));
+    }
+
+    [Fact]
+    public void EnterOpensTheHomeAndMarksItAsThePlayers()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc);
+
+        Assert.NotNull(home);
+        Assert.Same(home, pc.Area);
+        Assert.Equal(world.System<PersistenceSystem>().GetUuid(pc), ForkHomes.Owner(home!));
+        Assert.Same(home, ForkHomes.Of(world, pc));
+        // Standing in it again opens nothing new: one copy per player.
+        Assert.Same(home, ForkHomes.Enter(world, pc));
+        Assert.Single(world.Areas, a => ForkHomes.Owner(a).Length > 0);
+        // The OW_HOME_ENTRY waypoint is where the player arrives.
+        Assert.True(MathF.Abs(pc.Position.X - 3f) < 1.5f, $"landed at x={pc.Position.X}");
+        Assert.True(MathF.Abs(pc.Position.Y - 4f) < 1.5f, $"landed at y={pc.Position.Y}");
+    }
+
+    [Fact]
+    public void FurnitureStaysWhereItWasPutWhenTheHomeComesBack()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+
+        var item = ChairInPack(world, pc);
+        world.Jump(pc, new Location(home.Id, new Vector3(7, 5, 0), 0));
+        Assert.True(ForkHomes.Furnish(world, pc, item));
+        var put = Assert.Single(home.Objects.OfType<Placeable>(),
+            p => p.Tag.Equals(ForkHomes.FurnishTag + "chair", StringComparison.OrdinalIgnoreCase));
+        // Setting it down spends the item: the chair is in the room, not in the pack.
+        Assert.DoesNotContain(item, pc.Inventory);
+        Assert.True(MathF.Abs(put.Position.X - 7f) < 1.5f, $"put at x={put.Position.X}");
+
+        ForkHomes.Save(world, pc, home);
+        // A later session starts with no copy standing: entering rebuilds what was saved.
+        world.ToLimbo(pc);
+        AreaInstancing.Destroy(world, home);
+        Assert.Null(ForkHomes.Of(world, pc));
+
+        var again = ForkHomes.Enter(world, pc);
+        Assert.NotNull(again);
+        var back = Assert.Single(again!.Objects.OfType<Placeable>(),
+            p => p.Tag.Equals(ForkHomes.FurnishTag + "chair", StringComparison.OrdinalIgnoreCase));
+        Assert.True(MathF.Abs(back.Position.X - put.Position.X) < 0.01f, $"came back at x={back.Position.X}");
+        Assert.True(MathF.Abs(back.Position.Y - put.Position.Y) < 0.01f, $"came back at y={back.Position.Y}");
+    }
+
+    [Fact]
+    public void AnotherPlayerIsSentOutOfAHomeThatIsNotTheirs()
+    {
+        var world = NewWorld();
+        var hero = Player(world, "hero");
+        var home = ForkHomes.Enter(world, hero)!;
+        var guest = Player(world, "guest");
+        world.Jump(guest, new Location(home.Id, new Vector3(5, 5, 0), 0));
+        Assert.Same(home, guest.Area);
+
+        ForkHomes.Sweep(world);
+
+        Assert.NotSame(home, guest.Area);
+        Assert.True(guest.Area!.ResRef.Equals(Start, StringComparison.OrdinalIgnoreCase), $"sent to {guest.Area.ResRef}");
+        Assert.Same(home, hero.Area);
+    }
+}

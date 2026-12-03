@@ -23,6 +23,37 @@ public static class ChargenData
     };
 
     /// <param name="native">For a real NWN server, whose own rules choose the familiars.</param>
+    /// <summary>
+    /// The templates a character may be created with (request 332 point 1): the inherited ones (Kind 1), with the races
+    /// and creature types that may take them and the templates each can't stand beside. Empty when the tabletop
+    /// template rules aren't played — under the classic rules PRC8's own templates.2da is what counts.
+    /// </summary>
+    static object[] Templates(World w)
+    {
+        if (!Rules.ForkTemplates.On(w)) return Array.Empty<object>();
+        var t = w.Resources.TwoDA(Rules.ForkTemplates.Table);
+        var list = new List<object>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = t.Get(r, "Label").Trim();
+            if (label.Length == 0 || t.GetInt(r, "Kind", 0) != Rules.ForkTemplates.KindInherited) continue;
+            list.Add(new
+            {
+                label,
+                name = Rules.ForkTemplates.Name(w, r),
+                description = Rules.ForkTemplates.Description(w, r),
+                la = t.GetInt(r, "LA", 0),
+                races = Split(t.Get(r, "Races")),
+                types = Split(t.Get(r, "Types")),
+                excludes = Split(t.Get(r, "Excludes")),
+            });
+        }
+        return list.ToArray();
+    }
+
+    static string[] Split(string cells) =>
+        cells.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     public static object Static(World w, bool native = false)
     {
         var res = w.Resources;
@@ -46,6 +77,7 @@ public static class ChargenData
                 primaryMin = Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min),
                 cost = Enumerable.Range(min, max - min + 1).Select(s => ProgressionRules.PointBuyCost(w, s)).ToArray(),
             },
+            templates = Templates(w),
             races = Enumerable.Range(0, races.RowCount).Where(r => races.GetInt(r, "PlayerRace") == 1 && races.Get(r, "Name").Length > 0).Select(r => new
             {
                 id = r,
@@ -335,6 +367,8 @@ public static class ChargenData
                 known = p.SwappableSpells.Select(k => new { spell = k.Spell, level = k.Level }),
                 choices = p.SwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
             } : null,
+            // 炽念使 8、15 级：主次灵域互换（专长 id）
+            mantleSwap = p.CanSwapMantles ? new { @class = p.MantleSwapClass, primary = p.MantlePrimary, secondary = p.MantleSecondary } : null,
             languages = p.Languages is { } tongues ? new
             {
                 slots = tongues.Slots,
