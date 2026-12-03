@@ -19,7 +19,7 @@ namespace OpenWinter.Game.Rules;
 /// "silver+good", "-"), Resist (damage type and amount, "fire:10;cold:10"), Immune (immunity types, "disease;poison",
 /// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
 /// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
-/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Vfx (";"): visual effects it wears, rows or names made for
+/// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Forms, FormDR, Control (<see cref="FormsOf"/>). Vfx (";"): visual effects it wears, rows or names made for
 /// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds to a creature that isn't a
 /// player's (<see cref="GiveRacial"/>).</item>
 /// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
@@ -286,6 +286,29 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         }
         GiveRacial(w, c, own, row);
         Refresh(w, c);
+    }
+
+    /// <summary>
+    /// What the creature's templates say about its forms (fork_template Forms, FormDR, Control; request 363): Forms, the labels of
+    /// fork_form the templates let it take (null when none of its templates names any: no limit); FormDR, a damage reduction
+    /// that replaces the form's own ("5/silver", innate and acquired differ); Control, what replaces the form's Control
+    /// (the difficulty of changing into it; "0" for none).
+    /// </summary>
+    public static List<string>? FormsOf(World w, Creature c)
+    {
+        List<string>? all = null;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && List(Cell(w, row, "Forms")).ToList() is { Count: > 0 } forms) (all ??= []).AddRange(forms);
+        return all;
+    }
+
+    /// <summary>The last non-empty FormDR (or Control) cell of the creature's templates, or null.</summary>
+    public static string? FormCell(World w, Creature c, string column)
+    {
+        string? found = null;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Cell(w, row, column) is { Length: > 0 } text) found = text;
+        return found;
     }
 
     const string RacialLevelsPrefix = "OW_TEMPLATE_RHD_", RacialHitPointsPrefix = "OW_TEMPLATE_RHP_";
