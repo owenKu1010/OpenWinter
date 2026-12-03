@@ -196,6 +196,11 @@ int OW_ThrowMelee(object oThrower, object oTarget);
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
 
+// Sends a "panel-reply" notify {panel, op:"", data} to a player's client: sJson is JSON text (anything else goes as text).
+// A script run for a panel call (the module string OW_PANEL_SCRIPT; the creature's strings OW_PANEL, OW_PANEL_OP,
+// OW_PANEL_ARGS, and its answer in OW_PANEL_REPLY) needs no call: setting OW_PANEL_REPLY answers.
+void OW_PanelNotify(object oPC, string sPanel, string sJson);
+
 // The moon's phase: 0 new, 1 waxing crescent, 2 first quarter, 3 waxing gibbous, 4 full, 5 waning gibbous, 6 last quarter,
 // 7 waning crescent; from the campaign's game days (a cycle is the module int OW_MOON_CYCLE days, default 28).
 int OW_MoonPhase();
@@ -785,6 +790,14 @@ int OW_FeatLevel(object oCreature, int nFeat)
     NWNXPushInt(nFeat);
     NWNXCall("NWNX_OpenWinter", "FeatLevel");
     return NWNXPopInt();
+}
+
+void OW_PanelNotify(object oPC, string sPanel, string sJson)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sPanel);
+    NWNXPushString(sJson);
+    NWNXCall("NWNX_OpenWinter", "PanelNotify");
 }
 
 int OW_MoonPhase()
