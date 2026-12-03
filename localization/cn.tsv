@@ -5231,3 +5231,8 @@ To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, L
 Scroll down for more ▼	往下滚动看更多 ▼
 The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
 The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。
+Spell component pouch	施法材料包
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.	开：玩家与其随从施放有未标价材料成分或法器的法术，要带施法材料包；神术施法者的神术法器要带圣徽；没有就放不出来，法术位保留。怪物与其他生物不受限。关：未标价的成分视为随身都有。
+
+New templates	新模板系统
+Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.	模板（天界化、邪魔化、半龙、兽化人等）用引擎的 fork_template：改变生物本身，等级调整计入。关闭：用 PRC8 的模板。

@@ -781,10 +781,10 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "celestial" or "abstinence"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType);
+            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target);
             _info.PreCastDone = true;
         }
         Spend(world, owner);
@@ -977,6 +977,8 @@ public sealed partial class CastSpellAction : GameAction
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
+                "focus" => "你身上没有这个法术需要的法器。",
+                "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
                 "celestial" => "只有特定的天界生物才能施展这个法术。",
                 "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),

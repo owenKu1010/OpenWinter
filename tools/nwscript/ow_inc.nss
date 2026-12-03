@@ -2396,6 +2396,37 @@ int OW_LostLevels(object oCreature, int nWithinHours = 0);
 int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0);
 
 // ---------------------------------------------------------------------------------------------------------------
+// templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
+// Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
+// resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
+// creature or an old engine, -1 no such template, -2 it has it already, -3 it can't stand beside one it has, -4 not for
+// its race or type, -5 classic rules. Its level adjustment is added to PRC's template_LA (experience and ECL).
+int OW_ApplyTemplate(object oCreature, string sLabel);
+
+// Takes the template off oCreature (its effects, the feats it gave, the type it made); 1 done, 0 it hadn't it.
+int OW_RemoveTemplate(object oCreature, string sLabel);
+
+// TRUE when oCreature has the template.
+int OW_HasTemplate(object oCreature, string sLabel);
+
+// What OW_ApplyTemplate would answer, without laying it on (1: it may take it).
+int OW_CanTakeTemplate(object oCreature, string sLabel);
+
+// The level adjustment of oCreature's templates (the engine's; PRC's own are in its template_LA).
+int OW_GetTemplateLA(object oCreature);
+
+// oCreature's templates, their labels separated by ";" (the creature local string OW_TEMPLATES).
+string OW_GetTemplates(object oCreature);
+
+// The templates oCreature may take, labels separated by ";": nKind 1 the inherited ones (for character creation), 0 any.
+// Empty under the classic rules or with PRC8's templates chosen.
+string OW_GetTemplatesFor(object oCreature, int nKind = 1);
+
+// A template's level adjustment (0 no such template), and its name for a player (fork_template Name, else the label).
+int OW_GetTemplateLevelAdjustment(string sLabel);
+string OW_GetTemplateName(string sLabel);
+
+// ---------------------------------------------------------------------------------------------------------------
 // items that exist for a while (ApiLevel 8)
 // 接口 225 (Minor/Major/True Creation, Summon Armor). Makes the item on oTarget as CreateItemOnObject does and puts on
 // it a hidden temporary magical effect for fDuration seconds: when the effect goes (time up, dispelled, removed) the
@@ -4339,4 +4370,64 @@ int OW_RestoreLostLevel(object oCreature, int nWithinHours = 0)
     NWNXPushInt(nWithinHours);
     NWNXCall("NWNX_OpenWinter", "RestoreLostLevel");
     return NWNXPopInt();
+}
+
+int OW_TemplateCall(string sFunction, object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", sFunction);
+    return NWNXPopInt();
+}
+
+int OW_ApplyTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("ApplyTemplate", oCreature, sLabel);
+}
+
+int OW_RemoveTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("RemoveTemplate", oCreature, sLabel);
+}
+
+int OW_HasTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("HasTemplate", oCreature, sLabel);
+}
+
+int OW_CanTakeTemplate(object oCreature, string sLabel)
+{
+    return OW_TemplateCall("CanTakeTemplate", oCreature, sLabel);
+}
+
+int OW_GetTemplateLA(object oCreature)
+{
+    return OW_CreatureInfo(oCreature, "TemplateLA");
+}
+
+string OW_GetTemplates(object oCreature)
+{
+    return GetLocalString(oCreature, "OW_TEMPLATES");
+}
+
+string OW_GetTemplatesFor(object oCreature, int nKind = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "TemplatesFor");
+    return NWNXPopString();
+}
+
+int OW_GetTemplateLevelAdjustment(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "TemplateLA");
+    return NWNXPopInt();
+}
+
+string OW_GetTemplateName(string sLabel)
+{
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "TemplateName");
+    return NWNXPopString();
 }
