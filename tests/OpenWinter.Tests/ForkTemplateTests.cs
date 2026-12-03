@@ -260,4 +260,16 @@ public class ForkTemplateTests
         w.System<ForkTemplates>().Step(10f);
         Assert.True(ForkTemplates.Has(victim, "Drained"));
     }
+
+    [Fact]
+    public void NaturalDiceMoveAlongTheLadderWithSize()
+    {
+        Assert.Equal((1, 4), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, -1));
+        Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, 1));
+        Assert.Equal((2, 6), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, 2));
+        Assert.Equal((4, 6), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 5));
+        Assert.Equal((1, 2), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, -2));
+        Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 2));
+        Assert.Equal((1, 10), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 10, 2));
+    }
 }
