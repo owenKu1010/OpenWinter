@@ -27,6 +27,7 @@ public sealed class TileActionTests
             var resources = new ResMan(TestData.Paths);
             var memory = new MemorySource("authored tile action test");
             memory.Set(ResKey.Of("surfacemat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\nLabel Act1_Strref Act1_Icon Act2_Strref Act2_Icon Act3_Strref Act3_Icon Act8_Strref Act8_Icon\n3 Grass 1391 ir_use 1394 **** **** ir_cast 1393 ir_attack\n"));
+            SparseRows.Densify(memory);
             resources.Add(memory); resources.AddBaseGame(includeUserOverride: false);
             World = new World(resources); World.Register(World.Module); World.EnableScripts();
             Area = new Area { ResRef = "tiletest", Width = 4, Height = 4 }; World.Register(Area); World.Areas.Add(Area);

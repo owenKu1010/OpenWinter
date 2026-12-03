@@ -12,9 +12,9 @@ public sealed class TwoDARow
 
 /// <summary>
 /// A 2DA V2.0 table for editing: the DEFAULT line, the row labels and the order of the lines are kept, which
-/// <see cref="TwoDA"/> (the table the game reads) drops. <see cref="Rows"/> is one entry per line of the file, not
-/// the row number the game uses: where labels skip or repeat the two differ, and <see cref="ToTable"/> gives the
-/// game's view. Not kept: spacing, and whether an empty cell was written **** or "".
+/// <see cref="TwoDA"/> (the table the game reads) drops. <see cref="Rows"/> is one entry per line of the file, in
+/// the game's row order whatever the labels say; <see cref="ToTable"/> gives the game's view. Not kept: spacing,
+/// and whether an empty cell was written **** or "".
 /// </summary>
 public sealed class TwoDADocument
 {

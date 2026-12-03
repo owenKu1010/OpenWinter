@@ -182,6 +182,7 @@ public class SpellCadenceTests
                     var source = new OpenWinter.Game.Persistence.MemorySource("authored long self cast");
                     source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
                         "2DA V2.0\n\nLabel ConjTime CastTime CastAnim ConjAnim Range Innate\n102 LongSelf 4000 5000 SeLf hand P 1\n"));
+                    SparseRows.Densify(source);
                     world.Resources.AddFirst(source);
                 }
                 var output = new PresentationOutput(world);
@@ -303,6 +304,7 @@ public class SpellCadenceTests
             var source = new OpenWinter.Game.Persistence.MemorySource("cast style boundary");
             source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
                 $"2DA V2.0\n\nLabel ConjTime CastTime CastAnim ConjAnim Range Innate\n102 Boundary 1500 1000 {style} hand P 1\n"));
+            SparseRows.Densify(source);
             world.Resources.AddFirst(source);
             var output = new PresentationOutput(world);
             world.Output = output;

@@ -39,6 +39,7 @@ public class SpellDcFormulaTests
         src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Innate School Wiz_Sorc\n0   **** **** 0 **** ****\n1   Magic Missile 魔法飞弹 0 V 1\n"));
         src.Set(ResKey.Of("schools", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name\n0   General 0\n1   Abjuration 1\n2   Conjuration 2\n3   Divination 3\n4   Enchantment 4\n5   Evocation 5\n6   Illusion 6\n7   Necromancy 7\n8   Transmutation 8\n"));
         src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label FEAT\n168 SpellFocusEvocation 24\n396 GreaterSpellFocusEvocation 25\n"));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }
