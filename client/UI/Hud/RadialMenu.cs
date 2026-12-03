@@ -1089,6 +1089,8 @@ public partial class RadialMenu : Control
                     "attack", new { attack = !Fact("standInAttack") }));
             }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
+            // Turn-based combat under party control: who takes this companion's turns.
+            if (Fact("turnsByMe") || Fact("turnsByComputer")) PutFree(list, TurnsEntry(t, Fact("turnsByMe")));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
         {
@@ -1276,6 +1278,13 @@ public partial class RadialMenu : Control
         Label = "Back to my character", Glyph = "character",
         Act = () => Session.Request("party-control-release"),
     }, "ife_unpossess");
+
+    /// <summary>Fork: leave a companion's turns in turn-based combat to the computer, or take them back.</summary>
+    RadialEntry TurnsEntry(ObjectView t, bool mine) => new()
+    {
+        Label = mine ? "Its turns: leave to the computer" : "Its turns: I give the orders", Glyph = "command",
+        Act = () => Session.Request("party-control-turns", new { target = t.ObjectId, computer = mine }),
+    };
 
     /// <summary>Fork: what the character left behind does while its player drives a companion.</summary>
     RadialEntry StandInEntry(string label, string glyph, object wish) => new()
