@@ -473,7 +473,7 @@ public partial class Main : Node3D
                     _server.World.ChooseTurnBased(on);
                     Settings.Update(s => s.Gameplay.TurnBased = on);
                 });
-        // Party control (unfinished), beside it: the same arrangement, read live from the module (it goes with saved games).
+        // Party control (test version), beside it: the same arrangement, read live from the module (it goes with saved games).
         if (_server != null)
             select.PartyControl = new CharacterSelectPanel.TurnBasedChooser(
                 () => OpenWinter.Game.Players.ForkPartyControl.Enabled(_server.World),

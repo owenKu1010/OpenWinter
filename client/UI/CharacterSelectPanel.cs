@@ -173,7 +173,7 @@ public partial class CharacterSelectPanel : Control
         _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
         Switch(_turnBased);
-        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (test version)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
         Switch(_partyControl);
         _systems = Ui.Button(UiLanguage.T("Replaced systems"), OpenSystems);
