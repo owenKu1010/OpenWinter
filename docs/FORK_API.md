@@ -2208,6 +2208,13 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 原版表里加的栏：`classes` 的 ForkGraftFast（到这一级起移植体每 1000 金币只要一小时）；`racialtypes` 的 ForkNullCone、ForkNullConeFeet（主眼的反魔法锥：种类与长度）、ForkRaceKin、ForkSource、ForkSpeed、ForkSwim、ForkPnpSwim、ForkWaterDays、ForkSeaDays、ForkDarkvision、ForkLowLight、ForkPnpLowLight、ForkBlindsight、ForkPnpBlindWater、ForkPnpBreath、ForkPnpDry、ForkPnpDryDays、ForkPnpAltitude、ForkPnpPowerPoints（天生灵能点）、ForkPsionic（1＝灵能生物）、ForkPnpColdSave、ForkPnpHeatSave、ForkTorchLight、ForkClassSkills、ForkPnpFavored、ForkPnp＋属性＋Adjust；`feat` 的 ForkAllFeats；来源书 ForkBook。`classes` 的 ForkSpellSwap（升级换已知法术）、ForkCastAdvance（`1` 每级只加一个施法职业，`2` 奥术神术各加一个）、ForkDomainList（领域当法术表）、ForkSpellbookSpont（法术书职业自发施法）、ForkBookFirst（1 级法术书的 1 环数）、ForkCasterOthers（加上其他职业的施法者等级÷N）、ForkStalkCast（用法术柄施法）、ForkNoCentralEye（主眼已献出）、ForkArcaneHands（奥法之手）、ForkCompToXP（材料成分改付金额÷N 的经验）；`doortypes`、`genericdoors` 的 ForkDetectBlock（关着时挡侦测类法术）。
 
+客户端自带的小图标（需求 336，**客户端读**，两种规则都用）：2DA 给的图标名（`feat` 的 ICON 等，凡是客户端按 resref 取贴图的地方）在游戏资源与 hak 里都找不到时，名字是 `tm_`／`tmc_` 开头的就改读客户端自带的 PNG：`Assets/ui/template/<名>.png`（不进 hak）；还找不到就照旧（文字或预设图）。游戏资源里有同名贴图时用游戏资源。
+- 两套：`tm_<代号>` 单色剪影、`tmc_<代号>` 彩色。2DA 填哪一套都行，显示哪套看玩家设定「彩色小图标」（选项 → 界面；与需求 55 的状态图标同一个设定，默认剪影）；缺彩色退剪影，缺剪影退彩色。改设定后下次画图标就换。
+- 尺寸：`<名>.png` 32×32；`<名>_s.png` 16×16 简化形（画在 20 像素以下时用）；`<名>_l.png` 64×64（画在 48 像素以上时用）；缺哪个尺寸退 32×32。2DA 只填不带尺寸的名字。按 resref 取贴图的地方都拿 32×32；知道画多大的介面用 C# `UI.Kit.PackIcons.Get(名, 像素)`。
+- 建角「模版」步骤（W007）：`PackIcons.Template(代号, 像素)`＝`tm_<代号>`，代号 celestial、fiendish、halfcelestial、halffiend、halfdragon、lycan、vampire。
+- 试新图不用重建：放在 `<OpenWinter.exe 所在资料夹>/ui/template/<名>.png` 的优先于内建的（启动后第一次读到的会留着，换图要重开）。
+- 现有用法：模版天生武器专长 ICON 填 `tm_claws`、`tm_bite`、`tm_slam`。
+
 ## 引擎代码接口（C#）
 
 不是脚本接口，给引擎内别的工程（编辑器、工具）用；测试不检查这一节。
