@@ -1809,6 +1809,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NEAR_DAMAGE_SCRIPTS` | 生物字符串：挂上的旁人受伤脚本（需求 345），用 `OW_AddNearDamageScript` 改 |
 | `OW_NEAR_DAMAGE_RANGE` | 生物（浮点数）：旁人受伤脚本管多远，单位米，缺省 3.0（需求 345） |
 | `OW_NEAR_VICTIM` `OW_NEAR_DAMAGER` | 生物（对象）：旁人受伤脚本跑的时候，谁快受伤、谁打的；引擎设、跑完清，脚本只读（需求 345） |
+| `OW_FORM_ABILITIES_LOCKED` `OW_FORM_ABILITIES_ALLOWED` | 生物：整数 1（只 PnP）时，变形（`polymorph.2da`）后不能用形态的 SPELL1–3 能力，只有字符串 OW_FORM_ABILITIES_ALLOWED 里列的栏号（`1;3`）能用，别的当没有（灵域异变转移专长：原书「平常不能用所变形态的超自然能力」，专长每次变形放出一项；需求 345⑤，谁放、每天 3 次由脚本管，引擎只做闸门）。进存档 |
 | `OW_LOST_LEVELS` | 生物字符串：永久失去等级的纪录 `游戏小时:经验值;`（接口 308），用 `OW_RestoreLostLevel` 找回 |
 | `OW_SMITE` `OW_SMITE_EVIL` | 次数；1 对邪恶、−1 对善良的法术加 2d6 |
 | `OW_ITEM_SPELLS` | 字符串：法术标签以它开头的施法物品不受职业限制 |

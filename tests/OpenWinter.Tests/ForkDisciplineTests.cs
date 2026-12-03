@@ -91,4 +91,23 @@ public class ForkDisciplineTests
         Assert.True(ForkDamageScripts.Remove(pc, "guard", ForkDamageScripts.NearLocal));
         Assert.False(pc.Locals.Strings.ContainsKey(ForkDamageScripts.NearLocal));
     }
+
+    [DataFact]
+    public void ALockedFormHasOnlyTheAbilitiesAScriptAllowed()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        var table = w.Resources.TwoDA("polymorph");
+        int row = Enumerable.Range(0, table.RowCount).FirstOrDefault(r => table.GetInt(r, "SPELL1", -1) >= 0, -1);
+        if (row < 0) return;                                                         // this data has no form with abilities
+        var e = new OpenWinter.Game.Scripting.Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = k.Extraordinary, Creator = pc.Id };
+        e.Ints[0] = row;
+        w.System<EffectSystem>().Apply(e, k.Permanent, pc, 0);
+        Assert.True(EffectSystem.FormAbilities(w, pc)[0] >= 0);
+        pc.Locals.Ints[EffectSystem.FormAbilitiesLockedLocal] = 1;
+        Assert.All(EffectSystem.FormAbilities(w, pc), s => Assert.Equal(-1, s));
+        pc.Locals.Strings[EffectSystem.FormAbilitiesAllowedLocal] = "1";
+        Assert.True(EffectSystem.FormAbilities(w, pc)[0] >= 0);
+        Assert.Equal(-1, EffectSystem.FormAbilities(w, pc)[1]);
+    }
 }
