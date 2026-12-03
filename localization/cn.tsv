@@ -5322,3 +5322,90 @@ Winter Mask	冬之面具
 Worg Pelt	座狼皮毛
 Wormtail Belt	虫尾腰带
 Yrthak Mask	角翼魔兽面具
+# ---- 新魂能系统：界面（G9）----
+Soulmelds	灵魂融合
+Shaped	已塑造
+Can be shaped	可塑造
+Move essentia	重分配魂能点
+Shape soulmelds	塑造灵魂融合
+The engine's incarnum is off.	新魂能系统未启用。
+You have shaped today: rest first.	今天已经塑造过，先休息。
+No such soulmeld.	没有这个灵魂融合。
+Its class cannot shape that soulmeld.	该职业不能塑造这个灵魂融合。
+Your alignment does not suit that soulmeld.	你的阵营不适合这个灵魂融合。
+A soulmeld can be shaped once.	同一个灵魂融合只能塑造一次。
+More soulmelds than you can shape.	超过你能塑造的灵魂融合数量。
+That soulmeld can't be on that chakra.	这个灵魂融合不能放在那个脉轮。
+That chakra already holds a soulmeld.	那个脉轮已有灵魂融合。
+You can't link that chakra yet.	你还不能链接那个脉轮。
+More links than you have.	超过你的脉轮链接数。
+That chakra is already linked.	那个脉轮已被链接。
+A soulmeld you keep can't be changed until you rest.	保留的灵魂融合要休息后才能更改。
+Only a totemist may link a soulmeld twice.	只有图腾师能把同一个灵魂融合链接两次。
+No room for more soulmelds.	没有更多的空位。
+No essentia moves in a dead magic zone.	死魔法区里魂能点不能移动。
+No swift action left.	没有迅捷动作了。
+More soulmelds than are shaped.	超过已塑造的灵魂融合数。
+More essentia than a soulmeld holds.	超过一个灵魂融合的容量。
+More essentia than your pool.	超过你的魂能池。
+That container has no name.	这个容器没有名字。
+Refused.	被拒绝。
+The engine's incarnum is not in use in this game.	本局没有使用新魂能系统。
+Essentia: {0} free of {1}. Soulmelds: {2} of {3}.	魂能点：空闲 {0} / {1}。灵魂融合：{2} / {3}。
+Dead magic: nothing works.	死魔法区：全部失效。
+Nothing shaped. Pick a soulmeld on the right.	还没有塑造。在右边选一个灵魂融合。
+Nothing shaped. Rest to shape soulmelds.	还没有塑造。休息后才能塑造灵魂融合。
+DC {0}	DC {0}
+Link {0}	链接{0}
+Essentia {0} of {1}	魂能点 {0} / {1}
+Linked: {0}	已链接：{0}
+Open the soulmelds	打开灵魂融合
+CROWN	头冠
+FEET	脚部
+PALM	手掌
+ARM	手臂
+BROW	额头
+SHOULDER	肩膀
+THROAT	喉咙
+WAIST	腰部
+HEART	心脏
+SOUL	灵魂
+TOTEM	图腾
+# ---- 新魂能系统：专长（G9）----
+Bonus Essentia	额外魂能点
+Open Least Chakra (Crown)	开启初等脉轮（头冠）
+Open Least Chakra (Feet)	开启初等脉轮（脚部）
+Open Least Chakra (Palm)	开启初等脉轮（手掌）
+Open Lesser Chakra (Arm)	开启次等脉轮（手臂）
+Open Lesser Chakra (Brow)	开启次等脉轮（额头）
+Open Lesser Chakra (Shoulder)	开启次等脉轮（肩膀）
+Open Greater Chakra (Throat)	开启高等脉轮（喉咙）
+Open Greater Chakra (Waist)	开启高等脉轮（腰部）
+Double Chakra (Crown)	双重脉轮（头冠）
+Double Chakra (Feet)	双重脉轮（脚部）
+Double Chakra (Palm)	双重脉轮（手掌）
+Double Chakra (Arm)	双重脉轮（手臂）
+Double Chakra (Brow)	双重脉轮（额头）
+Double Chakra (Shoulder)	双重脉轮（肩膀）
+Double Chakra (Throat)	双重脉轮（喉咙）
+Double Chakra (Waist)	双重脉轮（腰部）
+Double Chakra (Heart)	双重脉轮（心脏）
+Double Chakra (Soul)	双重脉轮（灵魂）
+Split Chakra (Crown)	分裂脉轮（头冠）
+Split Chakra (Feet)	分裂脉轮（脚部）
+Split Chakra (Palm)	分裂脉轮（手掌）
+Split Chakra (Arm)	分裂脉轮（手臂）
+Split Chakra (Brow)	分裂脉轮（额头）
+Split Chakra (Shoulder)	分裂脉轮（肩膀）
+Split Chakra (Throat)	分裂脉轮（喉咙）
+Split Chakra (Waist)	分裂脉轮（腰部）
+Split Chakra (Heart)	分裂脉轮（心脏）
+Split Chakra (Soul)	分裂脉轮（灵魂）
+Expanded Soulmeld Capacity	扩展灵魂融合容量
+Improved Essentia Capacity	提高魂容量
+Heart of Incarnum	魂能之心
+Incarnum-Fortified Body	魂能强化之躯
+Necrocarnum Acolyte	死魂侍从
+Cerulean Fortitude	蔚蓝强韧
+Cerulean Reflexes	蔚蓝反射
+Cerulean Will	蔚蓝意志

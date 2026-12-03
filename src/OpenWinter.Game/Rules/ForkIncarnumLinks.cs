@@ -48,7 +48,7 @@ public sealed class ForkIncarnumLinks : IWorldSystem
     {
         ForkIncarnum.Enforce(_world, c);
         ForkIncarnum.ApplyBonuses(_world, c);
-        var linked = ForkIncarnum.Enabled(_world) ? ForkIncarnum.LinkedBody(c) : ForkIncarnum.Chakra.None;
+        var linked = ForkIncarnum.Enabled(_world) ? ForkIncarnum.LinkedBody(c) & ~ForkIncarnum.SplitChakras(_world, c) : ForkIncarnum.Chakra.None;
         var places = new List<(int Slot, int BaseItem)>();
         foreach (var k in Enum.GetValues<ForkIncarnum.Chakra>())
             if (k != ForkIncarnum.Chakra.None && k != ForkIncarnum.Chakra.Totem && (linked & k) != 0 && ForkIncarnum.PlaceOf(_world, k) is { Slot: >= 0 } p)

@@ -117,18 +117,27 @@ public class ForkIncarnumTests
 19 20 9 20 5 TOTEM|CROWN|FEET|PALM|ARM|BROW|SHOULDER|THROAT|WAIST|HEART 0 2 1 1");
         Table("fork_meld", @"2DA V2.0
 
-  Label Classes Chakras Align
-0 TestHelm 76 CROWN ****
-1 TestBoots 76|78 FEET ****
-2 TestGauntlets 76|77|78 PALM|ARM ****
-3 TestGood 76|77 SHOULDER GOOD
-4 TestLaw 76|77 WAIST LAWFUL
-5 TestBeast 78 HEART|ARM ****
-6 TestHeart 76 HEART ****
-7 TestEvil 76|77 THROAT EVIL
-8 TestBrow 76 BROW ****
-9 TestClaws 76|78 PALM ****
-10 TestPlain 78 CROWN|FEET ****");
+  Label Classes Chakras Align Totem
+0 TestHelm 76 CROWN **** 0
+1 TestBoots 76|78 FEET **** 1
+2 TestGauntlets 76|77|78 PALM|ARM **** 0
+3 TestGood 76|77 SHOULDER GOOD 0
+4 TestLaw 76|77 WAIST LAWFUL 0
+5 TestBeast 78 HEART|ARM **** 1
+6 TestHeart 76 HEART **** 0
+7 TestEvil 76|77 THROAT EVIL 0
+8 TestBrow 76 BROW **** 0
+9 TestClaws 76|78 PALM **** 0
+10 TestPlain 78 CROWN|FEET **** 1");
+        Table("fork_inc_ability", @"2DA V2.0
+
+  Class Level Kind Value Align Items Type Flat
+0 76 5 RAPID 1 **** **** **** 0
+1 76 11 RAPID 2 **** **** **** 0
+2 78 8 REBIND 1 **** **** **** 0
+3 78 12 REBIND 2 **** **** **** 0
+4 77 2 DEFENSE 0 LG Immune:Fear untyped 1
+5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1");
         Table("fork_meld_bonus", @"2DA V2.0
 
   Meld When Items Type Flat Per
@@ -138,7 +147,30 @@ public class ForkIncarnumTests
 3 TestGood ALWAYS Fortitude enhancement 0 1
 4 TestHelm ALWAYS NoSuchSkill insight 2 0
 5 TestBoots ALWAYS Spot insight 1 0
-6 TestHelm ALWAYS AC deflection 1 1");
+6 TestHelm ALWAYS AC deflection 1 1
+7 TestHelm ALWAYS SR untyped 5 4
+8 TestHelm ALWAYS Initiative insight 2 0
+9 TestHelm ALWAYS Immune:Disease untyped 1 0
+10 TestHelm ALWAYS Resist:Cold untyped 5 5");
+        Table("fork_inc_feat", @"2DA V2.0
+
+  Label Feat Kind Arg Items Type Flat Per
+0 BonusEssentia 28200 ESSENTIA **** **** **** 0 0
+1 OpenCrown 28201 OPEN CROWN Will insight 1 0
+2 DoubleShoulder 28202 DOUBLE SHOULDER **** **** 0 0
+3 SplitFeet 28203 SPLIT FEET **** **** 0 0
+4 Expanded 28204 EXPANDED **** **** **** 0 0
+5 Improved 28205 IMPROVED **** **** **** 0 0
+6 Acolyte 28206 ACOLYTE **** **** **** 0 0
+7 CeruleanFort 28207 CONTAINER **** Fortitude insight 0 1
+8 Heart 28208 HEART **** **** **** 0 0
+9 Fortified 28209 FORTIFIED **** **** **** 0 0");
+        Table("fork_inc_adv", @"2DA V2.0
+
+  Label Level Add
+0 Fighter 1 1
+1 Fighter 3 2
+2 Fighter 5 3");
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         w.Module.Locals.Ints[ForkIncarnum.Switch] = ForkSystems.New;
@@ -685,10 +717,144 @@ public class ForkIncarnumTests
         Assert.Equal(before + 1, Deflection());                                          // 1 flat
         Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [3]));
         Assert.Equal(before + 4, Deflection());                                          // 1 + 1 for each of 3 points
-        Assert.Single(pc.Effects, e => e.Tag == ForkIncarnum.AcTag);
+        Assert.Equal(5 + 4 * 3, CreatureRules.SpellResistance(w, pc));                   // spell resistance, 5 + 4 for each point
+        Assert.Equal(2, ForkInitiative.Bonus(w, pc));
+        Assert.True(CreatureRules.IsImmune(w, pc, NwRules.ImmunityDisease));
+        Assert.Equal(5 + 5 * 3, pc.Effects.Single(e => e.Tag == ForkIncarnum.EffectTag && e.Type == OpenWinter.Game.Scripting.EffectConstants.Of(w).DamageResistance).Ints[1]);
+        Assert.Equal(5, pc.Effects.Count(e => e.Tag == ForkIncarnum.EffectTag));
         ForkIncarnum.Rested(w, pc);
         Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
         Assert.Equal(before, Deflection());
-        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkIncarnum.AcTag);
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag);
+        Assert.False(CreatureRules.IsImmune(w, pc, NwRules.ImmunityDisease));
+        Assert.Equal(0, ForkInitiative.Bonus(w, pc));
+    }
+
+    [DataFact]
+    public void ThePanelsRequestsShapeAndInvestAsTheRulesDoAndItsStateTellsWhatIsOnOffer()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        var state = System.Text.Json.JsonSerializer.SerializeToElement(OpenWinter.Game.Players.ForkIncarnumPanel.State(w, pc));
+        Assert.True(state.GetProperty("canShape").GetBoolean());
+        Assert.Equal(2, state.GetProperty("classes")[0].GetProperty("maxMelds").GetInt32() is var m && m > 0 ? 2 : 0);
+        Assert.Contains(state.GetProperty("available").EnumerateArray(), o => o.GetProperty("label").GetString() == "TestHelm" && o.GetProperty("fits").GetBoolean());
+        Assert.DoesNotContain(state.GetProperty("available").EnumerateArray(), o => o.GetProperty("label").GetString() == "TestPlain");   // a totemist's
+        var ask = OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "incarnum-shape", "{\"melds\":[{\"meld\":" + Helm + ",\"class\":" + Incarnate + ",\"chakra\":\"CROWN\",\"links\":[]}]}");
+        Assert.True(ask);
+        Assert.Single(ForkIncarnum.ShapedMelds(pc));
+        Assert.False(ForkIncarnum.CanShape(w, pc));                                      // once a day
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "incarnum-shape", "{\"melds\":[]}");
+        Assert.Single(ForkIncarnum.ShapedMelds(pc));                                     // refused: nothing changed
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "incarnum-invest", "{\"essentia\":[2]}");
+        Assert.Equal(2, ForkIncarnum.ShapedMelds(pc)[0].Essentia);
+        var after = System.Text.Json.JsonSerializer.SerializeToElement(OpenWinter.Game.Players.ForkIncarnumPanel.State(w, pc));
+        Assert.Equal(2, after.GetProperty("shaped")[0].GetProperty("essentia").GetInt32());
+        Assert.Equal(Helm, after.GetProperty("shaped")[0].GetProperty("meld").GetInt32());
+    }
+
+    [DataFact]
+    public void TheFeatsOfTheBookChangeTheEssentiaTheChakrasTheCapacityAndTheHitPoints()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        int pool = ForkIncarnum.EssentiaPool(w, pc);
+        pc.Feats.Add(28200);                                                             // Bonus Essentia: 2 for a meldshaper
+        Assert.Equal(pool + 2, ForkIncarnum.EssentiaPool(w, pc));
+        Assert.False(ForkIncarnum.LinkableChakras(w, pc, Incarnate).HasFlag(Chakra.Throat));
+        // A chakra opened to link (a level 6 incarnate has the crown, feet and palm; the shoulder is opened by the feat).
+        Assert.False(ForkIncarnum.LinkableChakras(w, pc, Incarnate).HasFlag(Chakra.Shoulder));
+        int will = ForkBonuses.ToSave(w, pc, NwRules.SaveWill);
+        pc.Feats.Add(28201); ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(will + 1, ForkBonuses.ToSave(w, pc, NwRules.SaveWill));   // the small insight bonus
+        ForkIncarnum.Rested(w, pc);
+        // Double Chakra: two soulmelds at the shoulder.
+        Assert.False(ForkIncarnum.Shape(w, pc, [R(Good, Incarnate, Chakra.Shoulder), R(Law, Incarnate, Chakra.Shoulder)]).Ok);
+        // Acolyte: an evil soulmeld for a good shaper.
+        var evil = ForkIncarnum.MeldOf(w, Evil)!.Value;
+        Assert.False(ForkIncarnum.MayShape(w, pc, Incarnate, evil));
+        pc.Feats.Add(28206);
+        Assert.True(ForkIncarnum.MayShape(w, pc, Incarnate, evil));
+        // Capacity: Expanded raises the first soulmeld's, Improved the others'.
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, Incarnate, Chakra.Crown), R(Boots, Incarnate, Chakra.Feet)]).Ok);
+        var melds = ForkIncarnum.ShapedMelds(pc);
+        int cap = ForkIncarnum.CapacityOf(w, pc, melds[0]);
+        pc.Feats.Add(28204);
+        Assert.Equal(cap + 1, ForkIncarnum.CapacityOf(w, pc, melds[0]));
+        Assert.Equal(cap, ForkIncarnum.CapacityOf(w, pc, melds[1]));
+        int other = ForkIncarnum.OtherCapacity(w, pc);
+        pc.Feats.Add(28205);
+        Assert.Equal(other + 1, ForkIncarnum.OtherCapacity(w, pc));
+        // An incarnum feat is a receptacle: one essentia more, and a bonus that grows with what is in it.
+        int before = ForkIncarnum.EssentiaPool(w, pc);
+        pc.Feats.Add(28207);
+        Assert.Equal(before + 1, ForkIncarnum.EssentiaPool(w, pc));
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28207)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
+        Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
+        Assert.Equal(ForkIncarnum.ContainerOf(28207), Assert.Single(ForkIncarnum.FeatContainers(w, pc)).Container);
+        // Hit points: the pool for the heart, 2 for each incarnum feat for the fortified body.
+        int hp = CreatureRules.HitPointBonus(w, pc);
+        pc.Feats.Add(28209);
+        Assert.Equal(hp + 2, CreatureRules.HitPointBonus(w, pc));
+        pc.Feats.Add(28208);
+        Assert.Equal(hp + 2 + ForkIncarnum.Pool(w, pc), CreatureRules.HitPointBonus(w, pc));
+    }
+
+    [DataFact]
+    public void RapidMeldshapingSwapsASoulmeldAndRebindingMovesTheTotemLinkEachOnlyAsOftenAsTheClassLevelAllows()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        Assert.Equal(1, ForkIncarnum.RapidLeft(w, pc));
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, Incarnate, Chakra.Crown), R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        Assert.Equal(ForkIncarnum.AbilityError.Alignment, ForkIncarnum.Rapid(w, pc, 1, Evil, Chakra.Throat));   // good: no evil soulmeld
+        Assert.Equal(ForkIncarnum.AbilityError.Occupied, ForkIncarnum.Rapid(w, pc, 0, Claws, Chakra.Palm));     // the palm is taken
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Rapid(w, pc, 1, Good, Chakra.Shoulder));
+        var melds = ForkIncarnum.ShapedMelds(pc);
+        Assert.Equal((Good, Chakra.Shoulder, Chakra.None), (melds[1].Meld, melds[1].Chakra, melds[1].Links));
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.Rapid(w, pc, 0, Law, Chakra.Waist));        // once a day at this level
+        ForkIncarnum.Rested(w, pc);
+        Assert.Equal(1, ForkIncarnum.RapidLeft(w, pc));
+
+        var (f2, w2, tp) = Setup((Totemist, 8)); using var _2 = f2;
+        Con(w2, tp, 18);
+        Assert.True(ForkIncarnum.Shape(w2, tp, [R(Plain, Totemist, Chakra.Crown, Chakra.Totem), R(Beast, Totemist, Chakra.Arm)]).Ok);
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Rebind(w2, tp, 0, 1));
+        var m = ForkIncarnum.ShapedMelds(tp);
+        Assert.Equal((Chakra.None, Chakra.Totem), (m[0].Links, m[1].Links));
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.Rebind(w2, tp, 1, 0));
+    }
+
+    [DataFact]
+    public void ASoulbornsIncarnumDefenseGivesItsImmunityForItsAlignment()
+    {
+        var (f, w, pc) = Setup((Soulborn, 4)); using var _ = f;
+        Con(w, pc, 14); Align(pc, 80, 80);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.True(CreatureRules.IsImmune(w, pc, NwRules.ImmunityFear));                // lawful good: fear
+        Assert.False(CreatureRules.IsImmune(w, pc, NwRules.ImmunityAbilityDecrease));
+        Align(pc, 20, 20);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.False(CreatureRules.IsImmune(w, pc, NwRules.ImmunityFear));
+        Assert.True(CreatureRules.IsImmune(w, pc, NwRules.ImmunityAbilityDecrease));     // chaotic evil: no ability damage
+    }
+
+    [DataFact]
+    public void APrestigeClassAddsLevelsToTheMeldshapingClassWithTheMostAndAnyBookCanBeNamedByItsClassLabel()
+    {
+        const int Fighter = 4;
+        var (f, w, pc) = Setup((Incarnate, 6), (Fighter, 3)); using var _ = f;
+        Con(w, pc, 18);
+        Assert.Equal("Fighter", w.Resources.TwoDA("classes").Get(Fighter, "Label"));
+        Assert.Equal(6 + 2, ForkIncarnum.Level(w, pc, Incarnate));                         // 3 prestige levels: 2 more levels of the incarnate
+        Assert.Equal(6 + 2, ForkIncarnum.MeldshaperLevel(w, pc, Incarnate));
+        Assert.Equal(8, ForkIncarnum.EssentiaPool(w, pc));                                 // the pool of level 8
+        var (f2, w2, plain) = Setup((Incarnate, 6)); using var _2 = f2;
+        Assert.Equal(6, ForkIncarnum.Level(w2, plain, Incarnate));
+        Assert.Equal(6, ForkIncarnum.EssentiaPool(w2, plain));
+        // The rows past the book's last level are the last row.
+        var (f3, w3, top) = Setup((Incarnate, 20), (Fighter, 5)); using var _3 = f3;
+        Assert.Equal(26, ForkIncarnum.EssentiaPool(w3, top));                              // 20 + 3 levels past the table: the last row
     }
 }

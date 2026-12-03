@@ -42,16 +42,24 @@ public static partial class ForkIncarnum
     /// <summary>The essentia not invested anywhere.</summary>
     public static int Free(World w, Creature c) => Math.Max(0, Pool(w, c) - Invested(c));
 
-    public static int CapacityOf(World w, Creature c, Shaped m) => Capacity(w, c, m.Class, (m.Links & Chakra.Totem) != 0);
+    public static int CapacityOf(World w, Creature c, Shaped m)
+    {
+        int n = Capacity(w, c, m.Class, (m.Links & Chakra.Totem) != 0);
+        return n + ExpandedAt(w, c, ShapedMelds(c).FindIndex(s => s.Meld == m.Meld), n);
+    }
 
     /// <summary>What the other receptacles take: the character level's capacity and what a feat or item adds.</summary>
-    public static int OtherCapacity(Creature c) => BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity);
+    public static int OtherCapacity(World w, Creature c)
+    {
+        int n = BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity);
+        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0);
+    }
 
     /// <summary>How many soulmelds the creature can have all in all: what its classes allow, less a negative level each.</summary>
     public static int TotalMelds(World w, Creature c) =>
         Math.Max(0, ClassesOf(w, c).Sum(k => MaxMelds(w, c, k)) - ForkPsionics.NegativeLevels(c));
 
-    static bool InDeadMagic(World w, Creature c) => w.System<ForkPlaneSystem>().Magic.TraitHere(c) == ForkPlaneMagic.Dead;
+    public static bool InDeadMagic(World w, Creature c) => w.System<ForkPlaneSystem>().Magic.TraitHere(c) == ForkPlaneMagic.Dead;
 
     /// <summary>
     /// Checks a new distribution of the essentia: one amount for each shaped soulmeld (in <see cref="ShapedMelds"/> order,
@@ -71,7 +79,7 @@ public static partial class ForkIncarnum
         foreach (var (name, v) in others ?? new Dictionary<string, int>())
         {
             if (name.Length == 0) return new(InvestError.NoName, -1);
-            if (v < 0 || v > OtherCapacity(c)) return new(InvestError.Capacity, have.Count);
+            if (v < 0 || v > OtherCapacity(w, c)) return new(InvestError.Capacity, have.Count);
             total += v;
         }
         return total > Pool(w, c) ? new(InvestError.Pool, -1) : new(InvestError.None, -1);

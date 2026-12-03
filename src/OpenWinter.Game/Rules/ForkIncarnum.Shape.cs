@@ -93,7 +93,7 @@ public static partial class ForkIncarnum
 
     /// <summary>Whether the class lets the creature shape the soulmeld: on its list, and for an incarnate or a soulborn, with descriptors its alignment has.</summary>
     public static bool MayShape(World w, Creature c, int cls, Meld m) =>
-        BookOf(w, cls) is { } b && m.Classes.Contains(cls) && (!b.Aligned || (m.Align & ~AlignmentOf(c) & ~Descriptor.Aligned) == Descriptor.None);
+        BookOf(w, cls) is { } b && m.Classes.Contains(cls) && (!b.Aligned || (m.Align & ~AlignmentOf(c) & ~Descriptor.Aligned & ~(Owned(w, c, "ACOLYTE") > 0 ? Descriptor.Evil : 0)) == Descriptor.None);
 
     // ------------------------------------------------------------------ the state
 
@@ -145,6 +145,7 @@ public static partial class ForkIncarnum
     {
         if (!Enabled(w)) return;
         c.Locals.Ints.Remove(LocalShaped);
+        AbilitiesRested(c);
         Heal(w, c, 1);                                                                 // a night's rest heals one point of essentia damage
     }
 
@@ -177,7 +178,7 @@ public static partial class ForkIncarnum
         var linksPerClass = new Dictionary<int, int>();
         var seats = new Dictionary<Chakra, int>();     // body chakras occupied and linked: how many soulmelds each
         var linked = new Dictionary<Chakra, int>();
-        Chakra doubled = (Chakra)c.Locals.Ints.GetValueOrDefault(LocalDouble);
+        Chakra doubled = (Chakra)c.Locals.Ints.GetValueOrDefault(LocalDouble) | FeatChakras(w, c, "DOUBLE");
         for (int i = 0; i < request.Count; i++)
         {
             var r = request[i];

@@ -1,3 +1,4 @@
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 
@@ -44,9 +45,59 @@ public static partial class ForkIncarnum
         if (!Enabled(w)) return null;
         var t = w.Resources.TwoDA(Table);
         for (int row = 0; row < t.RowCount; row++)
-            if (t.GetInt(row, "Class", -1) == cls)
+            if (ClassOfRow(w, t, row) == cls)
                 return new Book(cls, t.Get(row, "Book"), NwRules.AbilityFromLabel(t.Get(row, "Ability")), t.GetInt(row, "Half", 0) != 0, t.GetInt(row, "Aligned", 0) != 0);
         return null;
+    }
+
+    /// <summary>A prestige class is not numbered until the pack is built, so its row may name it by its Label in classes.2da (the Label column) instead of the Class column.</summary>
+    static int ClassOfRow(World w, TwoDA t, int row)
+    {
+        int cls = t.GetInt(row, "Class", -1);
+        if (cls >= 0) return cls;
+        return t.Get(row, "Label") is { Length: > 0 } label and not "****" ? ClassNumber(w, label) : -1;
+    }
+
+    static int ClassNumber(World w, string label) => w.Resources.TwoDA("classes").Find("Label", label);
+
+    public const string AdvanceTable = "fork_inc_adv";
+
+    /// <summary>
+    /// The meldshaping class the levels of a prestige class that raise "the meldshaper level you had" go to: the one the creature
+    /// has the most levels in (the lowest number when they tie). fork_inc_adv.2da: Label (a prestige class), Level, Add (the
+    /// levels it adds from that class level on, in all).
+    /// </summary>
+    static int AdvanceTarget(World w, Creature c)
+    {
+        int best = -1, bestLevel = 0;
+        foreach (var k in ClassesOf(w, c))
+        {
+            int level = CreatureRules.ClassLevel(c, k);
+            if (level > bestLevel || (level == bestLevel && k < best)) (best, bestLevel) = (k, level);
+        }
+        return best;
+    }
+
+    static int Advance(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(AdvanceTable);
+        var best = new Dictionary<int, (int Level, int Add)>();
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int cls = t.Get(row, "Label") is { Length: > 0 } label ? ClassNumber(w, label) : -1;
+            if (cls < 0) continue;
+            int at = t.GetInt(row, "Level", 0);
+            if (at <= CreatureRules.ClassLevel(c, cls) && (!best.TryGetValue(cls, out var b) || at > b.Level)) best[cls] = (at, t.GetInt(row, "Add", 0));
+        }
+        return best.Values.Sum(b => b.Add);
+    }
+
+    /// <summary>The level the creature counts in a meldshaping class: its class levels and what its prestige classes add to it.</summary>
+    public static int Level(World w, Creature c, int cls)
+    {
+        int level = CreatureRules.ClassLevel(c, cls);
+        if (level <= 0 || w.Resources.TwoDA(AdvanceTable).RowCount == 0 || AdvanceTarget(w, c) != cls) return level;
+        return level + Advance(w, c);
     }
 
     public static bool IsMeldshaper(World w, int cls) => cls >= 0 && BookOf(w, cls) != null;
@@ -63,6 +114,9 @@ public static partial class ForkIncarnum
     static int Row(World w, Book b, int level)
     {
         var t = w.Resources.TwoDA(b.Table);
+        int last = 0;
+        for (int row = 0; row < t.RowCount; row++) last = Math.Max(last, t.GetInt(row, "Level", 0));
+        level = Math.Min(level, last);                                                   // a prestige class can take a level past the last
         for (int row = 0; row < t.RowCount; row++)
             if (t.GetInt(row, "Level", -1) == level) return row;
         return -1;
@@ -71,7 +125,7 @@ public static partial class ForkIncarnum
     static int Cell(World w, Creature c, int cls, string column)
     {
         if (BookOf(w, cls) is not { } b) return 0;
-        int level = CreatureRules.ClassLevel(c, cls);
+        int level = Level(w, c, cls);
         if (level <= 0) return 0;
         int row = Row(w, b, level);
         return row < 0 ? 0 : w.Resources.TwoDA(b.Table).GetInt(row, column, 0);
@@ -81,7 +135,7 @@ public static partial class ForkIncarnum
     public static int MeldshaperLevel(World w, Creature c, int cls)
     {
         if (BookOf(w, cls) is not { } b) return 0;
-        int level = CreatureRules.ClassLevel(c, cls);
+        int level = Level(w, c, cls);
         return Math.Max(0, (b.Half ? level / 2 : level) - ForkPsionics.NegativeLevels(c));   // a negative level takes one off
     }
 
@@ -101,6 +155,7 @@ public static partial class ForkIncarnum
     {
         int n = c.Locals.Ints.GetValueOrDefault(LocalEssentia);
         foreach (int cls in ClassesOf(w, c)) n += Cell(w, c, cls, "Essentia");
+        n += FeatEssentia(w, c);
         return Math.Max(0, n);
     }
 
@@ -130,14 +185,14 @@ public static partial class ForkIncarnum
     public static Chakra LinkableChakras(World w, Creature c, int cls)
     {
         if (BookOf(w, cls) is not { } b) return Chakra.None;
-        int level = CreatureRules.ClassLevel(c, cls);
+        int level = Level(w, c, cls);
         if (level <= 0) return Chakra.None;
         int row = Row(w, b, level);
         if (row < 0) return Chakra.None;
         var r = Chakra.None;
         foreach (var name in w.Resources.TwoDA(b.Table).Get(row, "Chakras").Split('|', StringSplitOptions.RemoveEmptyEntries))
             if (Enum.TryParse<Chakra>(name, true, out var k)) r |= k;
-        return r;
+        return r | FeatChakras(w, c, "OPEN");
     }
 
     /// <summary>The save DC of a soulmeld's ability: 10 plus the essentia in it plus the class's ability modifier.</summary>
