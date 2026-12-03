@@ -100,6 +100,10 @@ public sealed class LevelPlan
     /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
     public bool CanSwapSpells;
     public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
+    /// <summary>This level lets a primary and a secondary mantle trade places (request 356): the class and the mantles that can.</summary>
+    public bool CanSwapMantles;
+    public int MantleSwapClass = -1;
+    public readonly List<int> MantlePrimary = new(), MantleSecondary = new();
     /// <summary>可被换掉的已知法术（法术 id、环）。</summary>
     public readonly List<(int Spell, int Level)> SwappableSpells = new();
     /// <summary>换进来的候选：每环还没学会的职业法术。</summary>
@@ -639,6 +643,7 @@ public static partial class ProgressionRules
         {
             if (!Rules.ForkPsionics.IsManifester(w, ch.Class)) return false;
             RejectSpells(w, ch, plan);
+            if (ch.MantleSwapPrimary >= 0 || ch.MantleSwapSecondary >= 0) plan.Errors.Add(new("mantle-swap", "No mantles can be exchanged at this level."));
             return true;
         }
         int extra = Math.Min(Rules.ForkPsionics.ExpandedUnused(w, s), powers.Count);
@@ -656,6 +661,12 @@ public static partial class ProgressionRules
             {
                 if (!seen.Add(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} chosen twice.")); continue; }
                 if (!options.Contains(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} can't be learnt as a level {lvl} power now.")); continue; }
+                // Secondary mantles (request 356): each pick counts for the next, and a power only the rule keeps out is refused
+                // unless nothing else is left to take.
+                var knownNow = into.KnownSpells.SelectMany(l => l).Concat(chosen.Select(c => c.Spell)).ToList();
+                if (!Rules.ForkMantles.May(w, s, powers.Target, sp, knownNow)
+                    && pick.Choices.Values.SelectMany(l => l).Any(o => o != sp && !seen.Contains(o) && Rules.ForkMantles.May(w, s, powers.Target, o, knownNow)))
+                { plan.Errors.Add(new("spells", $"{SpellName(w, sp)}: a power of a secondary mantle can only be learnt while each secondary mantle gives fewer powers than any primary one.")); continue; }
                 picked++;
                 chosen.Add((sp, lvl));
             }
@@ -663,9 +674,31 @@ public static partial class ProgressionRules
         if (extra > 0 && !Rules.ForkPsionics.PicksFit(w, s, powers.Target, powers.Count, extra, chosen))
             plan.Errors.Add(new("spells", $"Expanded Knowledge gives {extra} of these powers: only they may come from another list, and they must be below your highest power level."));
         foreach (var (sp, lvl) in chosen) into.KnownSpells[lvl].Add(sp);
+        PlanMantleSwap(w, s, ch, plan, powers.Target, into.Level);
         if (picked != powers.Count)
             plan.Errors.Add(new("spells", picked < powers.Count ? $"Choose {powers.Count - picked} more power(s)." : $"Only {powers.Count} new powers can be learnt."));
         return true;
+    }
+
+    /// <summary>
+    /// A primary and a secondary mantle trade places at the class levels fork_psionics MantleSwap names (the ardent's 8 and 15;
+    /// request 356). It takes effect after the level's own powers, so the next level's picks follow the new primary mantles.
+    /// </summary>
+    static void PlanMantleSwap(World w, Creature s, LevelChoice ch, LevelPlan plan, int cls, int classLevel)
+    {
+        bool chosen = ch.MantleSwapPrimary >= 0 || ch.MantleSwapSecondary >= 0;
+        if (!Rules.ForkMantles.CanSwap(w, s, cls, classLevel))
+        {
+            if (chosen) plan.Errors.Add(new("mantle-swap", "No mantles can be exchanged at this level."));
+            return;
+        }
+        plan.CanSwapMantles = true;
+        plan.MantleSwapClass = cls;
+        plan.MantlePrimary.AddRange(Rules.ForkMantles.Primary(w, s, cls));
+        plan.MantleSecondary.AddRange(Rules.ForkMantles.Secondary(w, s, cls));
+        if (!chosen) return;
+        if (ch.MantleSwapPrimary < 0 || ch.MantleSwapSecondary < 0) { plan.Errors.Add(new("mantle-swap", "Choose both the primary mantle and the secondary mantle to trade.")); return; }
+        if (Rules.ForkMantles.Swap(w, s, cls, ch.MantleSwapPrimary, ch.MantleSwapSecondary) is { } why) plan.Errors.Add(new("mantle-swap", why));
     }
 
     /// <summary>

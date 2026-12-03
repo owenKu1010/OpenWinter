@@ -367,6 +367,8 @@ public static class ChargenData
                 known = p.SwappableSpells.Select(k => new { spell = k.Spell, level = k.Level }),
                 choices = p.SwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
             } : null,
+            // 炽念使 8、15 级：主次灵域互换（专长 id）
+            mantleSwap = p.CanSwapMantles ? new { @class = p.MantleSwapClass, primary = p.MantlePrimary, secondary = p.MantleSecondary } : null,
             languages = p.Languages is { } tongues ? new
             {
                 slots = tongues.Slots,

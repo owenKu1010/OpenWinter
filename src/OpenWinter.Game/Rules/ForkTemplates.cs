@@ -329,7 +329,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         int before = c.BaseHitPoints, done = 0;
         for (int i = 0; i < dice && c.TotalLevel < CreatureRules.MaxLevel; i++)
         {
-            if (Progression.PackageBuilder.LevelUpNpc(w, c, cls, -1, false) == 0) break;
+            if (Progression.PackageBuilder.LevelUpNpc(w, c, cls, -1, false, checkVariables: false) == 0) break;
             var history = c.Template.GetList("LvlStatList");
             if (history.Count == c.TotalLevel) history[^1].SetString(CreatureRules.TemplateLevelField, label);
             done++;

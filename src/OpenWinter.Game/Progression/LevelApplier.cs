@@ -95,6 +95,9 @@ public static class LevelApplier
         int swapLevel = -1;
         if (plan.CanSwapSpells && ch.SpellSwapForget >= 0 && ch.SpellSwapLearn >= 0)
             swapLevel = Rules.SpontaneousLearning.ApplySwap(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn);
+        // 炽念使 8、15 级互换主次灵域（request 356）：只改记在角色上的主要灵域
+        bool mantleSwapped = plan.CanSwapMantles && ch.MantleSwapPrimary >= 0 && ch.MantleSwapSecondary >= 0
+            && Rules.ForkMantles.Swap(w, c, plan.MantleSwapClass, ch.MantleSwapPrimary, ch.MantleSwapSecondary) == null;
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
@@ -173,6 +176,12 @@ public static class LevelApplier
                 e.SetInt("OwSpSwapLevel", swapLevel);
                 e.SetInt("OwSpSwapForget", ch.SpellSwapForget);
                 e.SetInt("OwSpSwapLearn", ch.SpellSwapLearn);
+            }
+            if (mantleSwapped)
+            {
+                e.SetInt("OwMantleSwapClass", plan.MantleSwapClass);
+                e.SetInt("OwMantleSwapPrimary", ch.MantleSwapPrimary);
+                e.SetInt("OwMantleSwapSecondary", ch.MantleSwapSecondary);
             }
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());

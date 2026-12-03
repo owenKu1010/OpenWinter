@@ -39,6 +39,8 @@ public sealed class LevelChoice
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
     /// <summary>自发施法换法术：忘掉哪个、换成哪个（同环）；-1 = 不换。</summary>
     public int SpellSwapForget = -1, SpellSwapLearn = -1;
+    /// <summary>炽念使 8、15 级：互换的主要灵域与次要灵域（专长 id，-1 = 不换；request 356）。</summary>
+    public int MantleSwapPrimary = -1, MantleSwapSecondary = -1;
     /// <summary>
     /// The spellcasting class this level raises, for a class whose levels raise one the player picks (classes.2da
     /// ForkCastAdvance). -1: the engine picks (the only one, else the highest caster level); <see cref="CastAdvanceOldWay"/>: none recorded.
@@ -96,6 +98,8 @@ public sealed class LevelChoice
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
         c.SpellSwapForget = Int(e, "spellSwapForget", -1);
         c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
+        c.MantleSwapPrimary = Int(e, "mantleSwapPrimary", -1);
+        c.MantleSwapSecondary = Int(e, "mantleSwapSecondary", -1);
         c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
         c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
         c.ExtraSlotClass = Math.Max(-1, Int(e, "extraSlotClass", -1));

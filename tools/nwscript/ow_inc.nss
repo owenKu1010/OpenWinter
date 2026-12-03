@@ -196,6 +196,11 @@ int OW_ThrowMelee(object oThrower, object oTarget);
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
 
+// Sends a "panel-reply" notify {panel, op:"", data} to a player's client: sJson is JSON text (anything else goes as text).
+// A script run for a panel call (the module string OW_PANEL_SCRIPT; the creature's strings OW_PANEL, OW_PANEL_OP,
+// OW_PANEL_ARGS, and its answer in OW_PANEL_REPLY) needs no call: setting OW_PANEL_REPLY answers.
+void OW_PanelNotify(object oPC, string sPanel, string sJson);
+
 // The moon's phase: 0 new, 1 waxing crescent, 2 first quarter, 3 waxing gibbous, 4 full, 5 waning gibbous, 6 last quarter,
 // 7 waning crescent; from the campaign's game days (a cycle is the module int OW_MOON_CYCLE days, default 28).
 int OW_MoonPhase();
@@ -785,6 +790,14 @@ int OW_FeatLevel(object oCreature, int nFeat)
     NWNXPushInt(nFeat);
     NWNXCall("NWNX_OpenWinter", "FeatLevel");
     return NWNXPopInt();
+}
+
+void OW_PanelNotify(object oPC, string sPanel, string sJson)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sPanel);
+    NWNXPushString(sJson);
+    NWNXCall("NWNX_OpenWinter", "PanelNotify");
 }
 
 int OW_MoonPhase()
@@ -2431,6 +2444,16 @@ int OW_AddDamageScript(object oObject, string sTag, string sScript);
 
 // Takes the script attached under sTag off oObject. OW_YES, OW_NO (none had that tag), or the old engine.
 int OW_RemoveDamageScript(object oObject, string sTag);
+
+// 接口 345 (psionic disciplines: Guardian, Judgment, Consumption; tabletop and classic). Like OW_AddDamageScript but for the
+// creatures NEAR a victim: sScript runs, with oCreature as OBJECT_SELF, when another creature within
+// OW_NEAR_DAMAGE_RANGE (a float local in metres, default 3.0) is about to be hurt. It sees the victim's damage event
+// (NWNX_Damage_GetDamageEventData / SetDamageEventData: what is left is what the victim takes) after the victim's own scripts.
+// While it runs the local objects OW_NEAR_VICTIM (who is hurt) and OW_NEAR_DAMAGER (by whom) are set on oCreature; the script
+// decides for itself who counts as an ally (GetIsFriend) and spends the immediate action (OW_SpendAction). Same tag again
+// replaces; saved with the creature. OW_YES / OW_NO / old engine.
+int OW_AddNearDamageScript(object oCreature, string sTag, string sScript);
+int OW_RemoveNearDamageScript(object oCreature, string sTag);
 
 // 接口 293. Effects that show nothing, applied with a duration and on their own (not linked). nKinds adds up: 1 attack
 // rolls, 2 saving throws, 8 skill checks, 16 ability checks. Whichever of those comes first spends the effect.
@@ -4452,6 +4475,23 @@ int OW_RemoveDamageScript(object oObject, string sTag)
     return NWNXPopInt();
 }
 
+int OW_AddNearDamageScript(object oCreature, string sTag, string sScript)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "AddNearDamageScript");
+    return NWNXPopInt();
+}
+
+int OW_RemoveNearDamageScript(object oCreature, string sTag)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "RemoveNearDamageScript");
+    return NWNXPopInt();
+}
+
 effect OW_EffectRerollOnce(int nKinds)
 {
     NWNXPushInt(nKinds);
@@ -4570,4 +4610,87 @@ string OW_GetTemplateName(string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", "TemplateName");
     return NWNXPopString();
+}
+
+// The turning level fork_turnlevel.2da gives oCreature (Class, Offset, Divisor per row), 0 without a row. Add it to your own
+// count in an overriding nw_s2_turndead; the book-rules engine adds it by itself.
+int OW_GetTurnLevel(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TurnLevel");
+    return NWNXPopInt();
+}
+
+// 接口 354 ①. A creature bound to a phylactery rises again after days in a new body (book rules; creatures, never a
+// player's character). The creature's string local OW_REBIRTH_ANCHOR is the tag of the object that holds its life (a
+// placeable, an item lying in an area or carried); OW_REBIRTH_DAYS the dice of days. When it dies with that object in the
+// world its corpse stays (with its things) and the day it comes back is set; then a copy stands up beside the object (or its
+// carrier): full hit points, nothing carried, still bound, the NWNX event OW_ON_REBIRTH runs on it (CORPSE, ANCHOR).
+// The object destroyed before that, or the corpse raised, and nothing comes back.
+
+// Binds oCreature to the object tagged sAnchorTag (empty: unbinds) with sDays dice of days ("1d10"; empty: the default).
+// 1 bound, 2 bound but the old engine rules are on (nothing rises), 3 not a creature the engine can do this for.
+int OW_SetRebirth(object oCreature, string sAnchorTag, string sDays = "1d10")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sAnchorTag);
+    NWNXPushString(sDays);
+    NWNXCall("NWNX_OpenWinter", "RebirthBind");
+    return NWNXPopInt();
+}
+
+// Hours until the corpse oCorpse rises (rounded up); 0 if it isn't waiting.
+int OW_GetRebirthHours(object oCorpse)
+{
+    NWNXPushObject(oCorpse);
+    NWNXCall("NWNX_OpenWinter", "RebirthHours");
+    return NWNXPopInt();
+}
+
+// Ends the waiting of oCorpse (and unbinds it). 1 it was waiting, 0 it wasn't.
+int OW_CancelRebirth(object oCorpse)
+{
+    NWNXPushObject(oCorpse);
+    NWNXCall("NWNX_OpenWinter", "RebirthCancel");
+    return NWNXPopInt();
+}
+
+// 接口 354 ②. The spirit leaves the body and acts alone (both rule sets). OW_Project makes a spirit (a copy of the player's
+// own character without anything carried, tag OW_PROJECTION) that the player takes control of as of a possessed familiar,
+// for fSeconds (0.0: until ended), on plane layer nLayer (0 material, 1 ethereal, 2 shadow: see OW_PlaneLayerSet). The body stays, helpless. It ends when the time
+// is up, by OW_Unproject, when the spirit dies, or when the player stops driving it; the spirit fades and the NWNX event
+// OW_ON_PROJECTION_END (REASON: ended, time, spirit, body, released) runs on the body. The uses a day are your own count.
+
+// The spirit, or OBJECT_INVALID when it can't (not a player's own character, dead, driving or viewing something else).
+object OW_Project(object oBody, float fSeconds = 0.0, int nLayer = 0)
+{
+    NWNXPushObject(oBody);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nLayer);
+    NWNXCall("NWNX_OpenWinter", "Project");
+    return NWNXPopObject();
+}
+
+// Calls the spirit home (give the body or the spirit). 1 ended, 2 none was out.
+int OW_Unproject(object oBodyOrSpirit)
+{
+    NWNXPushObject(oBodyOrSpirit);
+    NWNXCall("NWNX_OpenWinter", "Unproject");
+    return NWNXPopInt();
+}
+
+// The spirit oBody has out; OBJECT_INVALID for none.
+object OW_GetProjectionSpirit(object oBody)
+{
+    NWNXPushObject(oBody);
+    NWNXCall("NWNX_OpenWinter", "ProjectionSpirit");
+    return NWNXPopObject();
+}
+
+// The body a spirit belongs to; OBJECT_INVALID for any other creature.
+object OW_GetProjectionBody(object oSpirit)
+{
+    NWNXPushObject(oSpirit);
+    NWNXCall("NWNX_OpenWinter", "ProjectionBody");
+    return NWNXPopObject();
 }
