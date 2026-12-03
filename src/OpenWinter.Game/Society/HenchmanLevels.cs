@@ -3,8 +3,10 @@ using OpenWinter.Game.Objects;
 namespace OpenWinter.Game.Society;
 
 /// <summary>
-/// LevelUpHenchman: gives a creature one more level, chosen from its package, when it has the experience for it.
-/// Works on player characters too (Hordes of the Underdark's "Automatic" level-up levels the PC this way).
+/// LevelUpHenchman: gives a creature one more level, chosen from its package. A player character needs the experience
+/// for it (Hordes of the Underdark's "Automatic" level-up levels the PC this way). Any other creature needs none up to
+/// level 40 and keeps the experience it has (original, parity suite henchman_xp: scripts level a companion with no
+/// experience until it reaches a level); past 40 it needs the experience as well.
 /// </summary>
 public static class HenchmanLevels
 {
@@ -28,7 +30,8 @@ public static class HenchmanLevels
         if (Progression.HenchmanChoice.Answer(world, c) is { } answer) return answer;
         if (level >= Rules.CreatureRules.MaxLevel) return 0;
         // A table without the level's row asks for nothing.
-        if ((level >= Rules.CreatureRules.LastTableLevel || world.Resources.TwoDA("exptable").RowCount > level)
+        if ((c.IsPC || level >= Rules.CreatureRules.StandardMaxLevel)
+            && (level >= Rules.CreatureRules.LastTableLevel || world.Resources.TwoDA("exptable").RowCount > level)
             && c.Experience < Rules.CreatureRules.XPForLevel(world, level + 1)) return 0;
         if (cls != ClassInvalid && cls >= 0 && c.Classes.All(k => k.Class != cls) && c.Classes.Count >= Progression.ProgressionRules.MaxClasses(world)) return 0;
         // Feats, skills, spells and hit points follow the class package (Progression rules).
