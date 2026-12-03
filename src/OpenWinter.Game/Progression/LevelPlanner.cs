@@ -650,6 +650,12 @@ public static partial class ProgressionRules
             {
                 if (!seen.Add(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} chosen twice.")); continue; }
                 if (!options.Contains(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} can't be learnt as a level {lvl} power now.")); continue; }
+                // Secondary mantles (request 356): each pick counts for the next, and a power only the rule keeps out is refused
+                // unless nothing else is left to take.
+                var knownNow = into.KnownSpells.SelectMany(l => l).Concat(chosen.Select(c => c.Spell)).ToList();
+                if (!Rules.ForkMantles.May(w, s, powers.Target, sp, knownNow)
+                    && pick.Choices.Values.SelectMany(l => l).Any(o => o != sp && !seen.Contains(o) && Rules.ForkMantles.May(w, s, powers.Target, o, knownNow)))
+                { plan.Errors.Add(new("spells", $"{SpellName(w, sp)}: a power of a secondary mantle can only be learnt while each secondary mantle gives fewer powers than any primary one.")); continue; }
                 picked++;
                 chosen.Add((sp, lvl));
             }

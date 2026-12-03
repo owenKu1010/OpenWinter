@@ -324,6 +324,7 @@
 | `OpenWinter.SpellRite` | 施法者、法术号 | 0 能施放，1 不是这个法术要的天界生物，2 破了节制（读 fork_component，只有 PnP） |
 | `OpenWinter.CountsAsCelestial` | 生物、种类（ARCHON、CELESTIAL、ELADRIN、GUARDINAL） | 1＝施法成分上算这种天界生物 |
 | `OpenWinter.CombatManeuver` | 动作、攻击者、目标、加值、选项 | 0 旧引擎或经典规则（照旧走 PRC 老函式；选项 force 的卸除两种规则都做，不回 0），1 成功，2 失败，−1 没有这个动作，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下） |
+| `OpenWinter.PanelNotify` | 生物、面板名、JSON 文字 | 给该玩家的客户端送 panel-reply 通知（见下「面板桥」） |
 | `OpenWinter.MoonPhase` | （无） | 月相 0～7（0 新月、1 娥眉月渐盈、2 上弦、3 盈凸、4 满月、5 亏凸、6 下弦、7 残月），按战役游戏日算（见下「月相」） |
 | `OpenWinter.FullMoon` | （无） | 今天是满月日回 1，否则 0 |
 | `OpenWinter.GrappleState` | 生物 | 0 擒抱不归引擎管（经典规则、`OW_PRC_MANEUVERS`、`fork_maneuver` 没有 Grapple 列），1 没在擒抱，2 擒抱中，3 压制着别人，4 被压制；被力场擒抱住的生物两种规则下都照实回 2 或 4 |
@@ -1178,6 +1179,14 @@ PnP 子规则「法术射程」开着时（PHB 第 148 页）：近距＝25 尺�
 - 升级请求多 `extraSpells`（每个 fork_spellpick 选项一组法术号，依计划顺序）、`extraSlotClass`（拿额外法术位的职业）、`extraSlots`（每个位的环）。升级计划回 `extraSpells`（learnInto、count、maxLevel、choices＝各环可选）、`extraSlots`（target、targets、fixed、count、maxLevel、highestOnce）、`domainCount`。错误代码 `extra-spells`、`extra-slots`。
 - 限制：降级时不收回额外已知法术与额外法术位，等级记录（LvlStatList）也不记；奇术师的额外灵能点、崇高秘法师 5 级“视为已知”的圣化法术没有做；客户端升级画面还没有这几页，NPC 自动升级不选。
 
+### 灵域的主要与次要（需求 356，炽念使，第一期）
+
+PnP、新版灵能下：fork_psionics.2da 的选填栏 MantlePrimary＝N 的职业（炽念使填 2）：生物持有的灵域专长（异能清单 Discipline 栏填的那些）里，按取得顺序最先的 N 个是主要灵域，其余是次要灵域；也可用生物字符串变量 OW_MANTLE_PRIMARY_职业号（逗号分隔的专长号）明确指定（没有就按顺序）。选新异能时：来自主要灵域或没有灵域的异能随时可选；只来自次要灵域的异能，要「每个次要灵域已知的异能数都少于每个主要灵域已知的异能数」才可选；清单被这条规则滤到什么都不剩时（她只剩这些可选）不滤。同一级选好几个时按顺序逐个重算，违规回规则错误。没填 MantlePrimary 的职业不受影响。C#：`ForkMantles`（`PrimaryCount`、`Primary`、`May`、`Filter`）。还没做：8、15 级对调、圣念者的神祇灵域（第二、三期，见设计 356）。
+
+### 面板桥（需求 346）
+
+客户端的面板要用脚本里的规则（例如 PRC8 职业的窗）时，不用每个窗都开新接口：客户端送请求 panel-call {panel, op, args}（args 是 JSON 或 JSON 文字，最多 8192 字），引擎跑模组字串变量 OW_PANEL_SCRIPT 指的脚本，OBJECT_SELF 是玩家的生物，生物身上有字符串 OW_PANEL、OW_PANEL_OP、OW_PANEL_ARGS。脚本把答案写进生物的字符串 OW_PANEL_REPLY（JSON 文字），引擎回通知 panel-reply {panel, op, data}（栏位见 NOTIFY.md）并清掉这些变量；脚本也可随时调 ow_inc 的 OW_PanelNotify(玩家, 面板名, JSON) 主动推（变动时自动送用这个）。没设 OW_PANEL_SCRIPT 或脚本不存在就当没这回事。PnP 与经典一样。C#：`ForkPanelBridge`。规则全在脚本里，引擎不复制；符文疤痕的 PRC 侧脚本（用 prc_nui_rb_inc 的函数）由 PRC8 线写。
+
 ### 月相与形态施法限制（需求 363，兽化人）
 
 月相：ow_inc 的 OW_MoonPhase()（0 新月、1 娥眉月渐盈、2 上弦、3 盈凸、4 满月、5 亏凸、6 下弦、7 残月）与 OW_IsFullMoon()（满月日回 TRUE），脚本函数 OpenWinter.MoonPhase、OpenWinter.FullMoon。按战役游戏日算（一个游戏月 28 天）：周期默认 28 天，周期第 0 天是新月，满月持续 3 个游戏日（原书：满月前后三天），居中放在周期中间（默认第 13～15 天），整个游戏日（昼夜）都算。模块整数 OW_MOON_CYCLE（周期天数）、OW_MOON_OFFSET（起点偏移天数）、OW_MOON_FULL_DAYS（满月持续天数）可调。C#：`ForkMoon.Phase(world)`、`ForkMoon.IsFull(world)`、`ForkMoon.Day(world)`。
@@ -1856,6 +1865,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BONUS_MANIFEST` `OW_POWER_THIS_ROUND` | 生物（整数）：前者由脚本设 1，本轮下一个异能不占动作（接口 282，见“灵能点、灵能集中、显现选项”）；后者是引擎记本轮已展现过异能。轮边界两个都清。只在 PnP |
 | `OW_AGELESS` `OW_AGE_FACTOR` | 生物：不老位（整数）与年龄段门槛倍数（浮点），`MakeAgeless` 写（需求 157）。 |
 | `OW_NPC_LVLUP_SCRIPT` | 模块（字符串）：非玩家升完级后在它身上跑的脚本（对应玩家的 OnPlayerLevelUp）；脚本里 GetPCLevellingUp 回这个生物。手动升级、LevelUpHenchman、NWNX Creature.LevelUp 都会触发（一次 Creature.LevelUp 加几级只在最后一级后跑一次）。没设变量、脚本不存在、玩家、或设了 `OW_RULES_CLASSIC` 都什么也不做。 |
+| `OW_PANEL_SCRIPT` | 模块（字符串）：面板桥（需求 346）叫的脚本名。 |
+| `OW_PANEL` `OW_PANEL_OP` `OW_PANEL_ARGS` `OW_PANEL_REPLY` | 生物（字符串）：面板桥跑脚本时引擎放在玩家生物身上的面板名、操作名、参数（JSON 文字）；脚本把答案（JSON 文字）写进 OW_PANEL_REPLY，引擎回 panel-reply 通知；跑完全部清掉。 |
+| `OW_MANTLE_PRIMARY_` | 生物（字符串，名字后接职业号）：该职业的主要灵域专长号，逗号分隔（炽念使，见「灵域的主要与次要」）；没设就按取得顺序最先的几个。 |
 | `OW_NO_VERBAL` `OW_NO_SOMATIC` `OW_NO_MATERIAL` | 生物（整数）：1＝这个生物没有言语／姿势／材料成分（兽化人混合形不能出声，形态表的 Cast 栏设、形态结束清掉）。PnP 下需要该成分的法术放不出来，法术位不动；施法时附带无声法术免言语、静默法术免姿势；材料成分指标了价的（fork_spellcomp 金额）或未标价的 M。 |
 | `OW_MOON_CYCLE` `OW_MOON_OFFSET` `OW_MOON_FULL_DAYS` | 模块（整数）：月相周期的游戏天数（默认 28，一个游戏月）、周期起点的偏移天数（默认 0）、满月持续几天（默认 3）。 |
 | `OW_AGE_SCRIPT` | 模块（字符串）：生物跨年龄段或寿终时在它身上跑的脚本。 |
@@ -2182,7 +2194,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_age` | Race Adult Dice1 Dice2 Dice3 Middle Old Venerable MaxDice | 种族的成年年龄、三组职业的起始年龄骰、中年／老年／古稀门槛、最大寿命骰（PnP 子规则「年龄」）；没有列的种族不受年龄影响 |
 | `fork_age_class` | Class Group | 职业算哪一组起始年龄骰（1–3）；没有列的算 2 |
 | `fork_ageless` | Class Level Mode | 职业到该等级起不老：位 1 不再受年龄身体减值（已有的保留）、2 不老死、4 魔法催老无效（永恒之躯＝5） |
-| `fork_psionics` | Class Book Powers Ability | 灵能职业 |
+| `fork_psionics` | Class Book Powers Ability（选填 Disciplines Late MantlePrimary） | 灵能职业；MantlePrimary＝最先持有的几个灵域是主要灵域（炽念使 2，见「灵域的主要与次要」） |
 | `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax AugmentAction AugmentActionAt Augment2ActionAt | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）；AugmentAction＝强化花到门槛时改用的动作（Standard 或 Action 认的名字），门槛是 AugmentActionAt（第一种强化的点数）或 Augment2ActionAt（第二种强化的点数），按显现者当前选的强化判断。Augment 之后各栏可不填 |
 | `fork_psigrant` | Class Level Spell PowerLevel | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读） |
 | `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
