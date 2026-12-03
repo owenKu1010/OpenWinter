@@ -457,9 +457,11 @@
 | Remaining | 剩余秒数（取几条属性里最长的），−1＝永久 |
 | Properties | 这个法术加了几条属性 |
 | ItemCasterLevel | 物品自己的施法者等级（不看“第几个”）：物品变量 `OW_ITEM_CL`；没设就取“施放法术”属性在 iprp_spells 的 CasterLvl 与增强／攻击加值×3 中最高的；法术留下的属性不算 |
+| DispelDC | 驱散这个法术的检定要达到的难度：11＋施法者等级＋物品整数变量 OW_DISPEL_DC（接口 324，同生物上的 292） |
 
 - 限制：还没有画面显示；临时属性的剩余时间目前不随存档保存（读档后变永久，是原有的缺口）。
-- 驱散物品上的法术：脚本逐个取 CasterLevel 做驱散检定，成功就 `ItemSpellRemove`。
+- 驱散物品上的法术：脚本逐个取 DispelDC（或 CasterLevel 自己算），d20＋驱散者施法者等级达到就 `ItemSpellRemove`。
+- 解除缓冲施在物品上（接口 324）：物品整数变量 OW_DISPEL_DC（如 5）加进每个法术的 DispelDC；OW_DISPEL_LAST＝法术行号，那个法术在清单里排最后（“第几个”照这个顺序），按顺序检定就最后才轮到它。两个变量随物品存档。引擎自己不对物品做驱散检定（EffectDispelMagic* 只作用于效果），要由驱散脚本照上面做。
 
 ### 侦测类法术（DetectBlocked）
 
@@ -818,7 +820,11 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 
 - 种类：1 魔法、2 灵能、3 两者。模块变量 OW_NULLFIELD_SEPARATE 没设＝魔法与灵能互通（《扩展灵能手册》第 65 页默认），魔法场也挡灵能、灵能场也挡魔法；设 1＝各挡各的。
 - 场里施法（不含物品）会被拒绝：「这里魔法无效」；显现灵能同理。已有的效果与召唤生物默认不处理，由脚本看 OW_ON_NULL_FIELD 自己做，或打开下面的压制。
-- 压制已有的效果（接口 298）：场（锥、整个区域）上再设局部整数 OW_NULLFIELD_SUPPRESS＝1。场里生物身上法术或异能给的魔法、超自然效果暂时不起作用（时间照走，仍可移除、解除，随存档），出场就恢复；召唤生物暂时消失，场不再盖住时回到原处。带这个开关的场两套规则都生效。场自己给的效果请用 TagEffect 打上 OW_NO_SUPPRESS。不压制的：变形、物品属性、地上的区域效果、没有法术编号的效果（常驻灵光除外）、负向等级、石化、疾病、毒、时间停止；只靠效果标签起作用的功能也照常。
+- 压制已有的效果（接口 298）：场（锥、整个区域）上再设局部整数 OW_NULLFIELD_SUPPRESS＝1。场里生物身上法术或异能给的魔法、超自然效果暂时不起作用（时间照走，仍可移除、解除，随存档），出场就恢复；召唤生物暂时消失，场不再盖住时回到原处。带这个开关的场两套规则都生效。场自己给的效果请用 TagEffect 打上 OW_NO_SUPPRESS。不压制的：物品属性、没有法术编号的效果（常驻灵光除外）、负向等级、石化、疾病、毒、时间停止；只靠效果标签起作用的功能也照常。
+- 接口 321（同一个 OW_NULLFIELD_SUPPRESS 场，两套规则）：
+  - 超自然能力：站在场里的生物用不了表 fork_supernat 的 Spell 栏列的能力（同接口 305，回馈「你现在用不了超自然能力。」）。
+  - 变形：法术或异能给的魔法、超自然变形（不是非凡的）暂停：生物马上变回原形（装备回到原位），变形效果留在清单里时间照走；出场或场没了就重新变过去。形体剩下的额外生命值记在生物整数 OW_NULLFIELD_SHAPE_HP，变回去时用回这个数，不会进出一次就补满。限制：重新变形时引擎照 polymorph.2da 重建形体物品，法术脚本当初合并到形体物品上的装备属性（荒野变形的 IPWildShapeCopyItemProperties）不会回来；要的话脚本听 NWNX_ON_POLYMORPH 再合并一次。
+  - 地上的区域效果（以及别人身上跟着走的区域效果）：只有场盖住的那部分失效。站在场里的生物（与区域效果追踪的其他物件）算离开区域效果（触发离开事件，心跳不算它），出场或场没了、它还在范围内就重新进入。区域效果物件本身不消失，画面照旧。不暂停：场自己的区域效果、没有法术编号的（常驻灵光除外）、非凡的、效果打了 OW_NO_SUPPRESS 的。
 - 生物进出时发事件 OW_ON_NULL_FIELD（KIND、WAS、ENTERED）。查询用 OW_InNullField。
 - 锥形的场（OW_NullCone）见“眼魔的眼”，两套规则都生效；圆形的场与整个区域的场仍只在 PnP。
 - 站在场里的生物不受法术影响：ResistSpell（MyResistSpell）对它回“免疫”。
@@ -832,7 +838,7 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 
 星质形态这类：在生物身上放带下列标签的效果（任何效果都行，同一法术可放多个），效果没了就恢复。两套规则都有，随效果存档。
 
-- 标签 OW_NO_SUPERNATURAL：生物自己给自己的超自然效果暂时不起作用（做法同失效场的压制，最多迟半秒；标签效果本身那个法术的效果不算）；表 fork_supernatural 的 Spell 栏列的法术用不了（回馈「你现在用不了超自然能力。」）；眼魔射线射不出。引擎分不出哪个能力是超自然的，主动能力要列进表里。
+- 标签 OW_NO_SUPERNATURAL：生物自己给自己的超自然效果暂时不起作用（做法同失效场的压制，最多迟半秒；标签效果本身那个法术的效果不算）；表 fork_supernat 的 Spell 栏列的法术用不了（回馈「你现在用不了超自然能力。」）；眼魔射线射不出。引擎分不出哪个能力是超自然的，主动能力要列进表里。
 - 标签 OW_NO_NATURAL_ARMOR：天生护甲（含天生护甲类的加值）不计入 AC。
 - 穿过细缝：场景脚本自己认这个法术或效果的标签即可，引擎不用另给状态。
 
@@ -1523,8 +1529,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_SUPERNATURAL` | 效果标签：暂时失去超自然能力（见“暂失超自然能力与天生护甲”） |
 | `OW_NO_NATURAL_ARMOR` | 效果标签：天生护甲不计 |
 | `OW_NO_SUPPRESS` | 效果标签：失效场与上面的标签都不压制这个效果 |
-| `OW_DISPEL_DC` | 生物整数：解除它身上效果的检定难度加值 |
-| `OW_DISPEL_LAST` | 生物整数：法术编号，这个法术的效果最后才检定解除 |
+| `OW_DISPEL_DC` | 生物或物品整数：解除它身上效果（物品：它上面的法术，接口 324）的检定难度加值 |
+| `OW_DISPEL_LAST` | 生物或物品整数：法术编号，这个法术的效果最后才检定解除（物品：ItemSpellInfo 清单排最后） |
 | `OW_GRAPPLE_ACTION_HELD` | 特殊擒抱动作的脚本跑的时候，抓的人身上的本地物件：被抓的那个 |
 | `OW_GRAPPLE_LIMBS` | 生物整数：现在附着在对手身上的肢体数（夺心魔的触手），生物自己的脚本记，fork_grappleaction 的 Limbs 看它 |
 | `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（感知调整值＋它的级数）；有设就盖过标签 `SenseMotive` 那列，给旧模块用 |
@@ -1680,7 +1686,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NULLFIELD` | 物件或区域：1 魔法、2 灵能、3 两者失效的场。由 `NullField` 写；区域上设＝整个区域 |
 | `OW_NULLFIELD_FEET` | 物件，浮点：场的半径（尺，没设为 10） |
 | `OW_NULLFIELD_SEPARATE` | 模块：1＝魔法场只挡魔法、灵能场只挡灵能 |
-| `OW_NULLFIELD_SUPPRESS` | 物件或区域整数 1：这个场也压制已有的效果、让召唤生物暂时消失 |
+| `OW_NULLFIELD_SUPPRESS` | 物件或区域整数 1：这个场也压制已有的效果、让召唤生物暂时消失；场内用不了 fork_supernat 列的能力，变形暂停，地上的区域效果对场内的东西暂停（接口 321） |
 | `OW_NULLCONE` | 物件：1 魔法、2 灵能、3 两者失效的锥形场，朝物件面前。由 `NullCone`、`CentralEye` 写 |
 | `OW_NULLCONE_FEET` | 物件，浮点：锥的长度（尺，没设为 150） |
 | `OW_NO_CENTRAL_EYE` | 生物：1＝主眼已献出，`CentralEye` 开不了 |
@@ -1970,7 +1976,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 引擎自己记账，或给客户端、诊断用。
 
-`OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
+`OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
 `OW_PNP_OFF` `OW_PNP_OFF2`（模块：关掉的 PnP 子规则，World.PnpRules.cs；0–31 号在 `OW_PNP_OFF`，32–63 号在 `OW_PNP_OFF2`，第 0 位＝32 号；没有 `OW_PNP_OFF2` 的旧存档＝32 号以后都开） `OW_SPK_F_`（生物：自发施法者换掉的法术 `OW_SPK_F_<职业>_<法术>`=1，Rules/SpontaneousLearning.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
 `OW_Bypass`（物品属性栏位，不是局部变量：伤害减免属性的穿透条件，`ReductionBypass` 写的；EngineTypes.cs `ItemProperty.Bypass`） `OW_Barred1` `OW_Barred2` `OW_AgePhys` `OW_AgeMent` `OW_AgeVer`（角色档：年龄已带来的身体、心智阶段 0–3，与年龄是否已按年龄规则选定；ForkAging.cs） `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_GreatAbility`（升级记录条目：该级的超凡属性专长已计入属性） `OW_EPIC_SEEN_`（生物：`OW_EPIC_SEEN_<职业列>`＝fork_classextend 已结算到的职业等级） `OW_EPIC_OFF` `OW_PICK_OFF` `OW_PickGroups`（升级记录标记）（合法性检查重放旧等级时内部用）（合法性检查重放旧等级时设） `OW_EpicExt` `OW_EpicOwed`（升级记录条目：该级照 fork_classextend 升、用掉几个欠的奖励专长） `OW_EpicGranted`（角色档清单：登入补上与脚本给的外推专长；ForkClassExtend.cs） `OW_AWAY_PLOT`（生物：送走前的 plot，1 关 2 开，回来时还原；ForkSendAway.cs） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_CRAFT_JOBS`（模块：进行中的魔法物品制作，ItemCreationJobs 记账） `OW_CRAFT_XP` `OW_CRAFT_CL` `OW_CRAFT_FEAT` `OW_CRAFT_GOLD_PCT` `OW_CRAFT_TIME`（模块：制作魔法物品的五个开关覆盖，ItemCrafting.cs）
@@ -2105,7 +2111,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
-| `fork_supernatural` | Spell | 超自然能力的法术列（接口 305）：带效果标签 OW_NO_SUPERNATURAL 的生物用不了。表引擎不附，由加能力的线填 |
+| `fork_supernat` | Spell | 超自然能力的法术列（接口 305；329 起改名，原 fork_supernatural 超过 16 字查不到）：带效果标签 OW_NO_SUPERNATURAL 的生物用不了。表引擎不附，由加能力的线填 |
 | `fork_eyeray` | Race Ray Spell Save DCAbility CL Name（可加 Feet Touch DC） | 种族的眼射线，一行一道（Ray 0–9）：用的法术、豁免、难度属性（空＝CHA）、施法者等级（空＝生命骰）；Feet 射程（空＝150）、Touch（0＝不用远程接触攻击）、DC（直接指定）。见“眼魔的眼” |
 | `fork_handitem` | BaseItem | 奥法之手拿得了、用得了的基础物品；没有这张表＝魔杖、法杖、权杖 |
 | `fork_absorb_sr` | Class MinLevel Feat Base Max Heal | 吸收型法术抗力：谁有（职业到几级，或专长）、生命骰＋Base（5）、上限 Max（30）、吸收时每环治疗 Heal（5） |

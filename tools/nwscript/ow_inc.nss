@@ -680,8 +680,9 @@ float OW_JumpArc(object oCreature, location lTarget)
 // A property a spell's script adds to an item remembers the spell, its caster level and who cast it.
 
 // A number about the nSpell-th spell on oItem (from 0), or nDefault when the engine can't say: "Spell", "CasterLevel",
-// "Remaining" (seconds, -1 permanent), "Properties". "Count" (how many spells) and "ItemCasterLevel" (the item's own)
-// ignore nSpell.
+// "Remaining" (seconds, -1 permanent), "Properties", "DispelDC" (what d20 + the dispeller's caster level must reach:
+// 11 + caster level + the item's OW_DISPEL_DC; 接口 324). "Count" (how many spells) and "ItemCasterLevel" (the item's
+// own) ignore nSpell. The spell the item's OW_DISPEL_LAST names comes last.
 int OW_ItemSpellInfo(object oItem, int nSpell, string sName, int nDefault = 0)
 {
     NWNXPushObject(oItem);
