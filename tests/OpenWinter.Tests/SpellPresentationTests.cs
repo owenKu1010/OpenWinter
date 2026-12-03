@@ -37,7 +37,7 @@ public class SpellPresentationTests
     [Fact]
     public void CustomVisualRowsUseProgramParametersAndRejectNonProjectiles()
     {
-        static TwoDA Table(string text) => TwoDA.Parse(System.Text.Encoding.UTF8.GetBytes(text));
+        static TwoDA Table(string text) => TwoDA.Parse(SparseRows.Dense(System.Text.Encoding.UTF8.GetBytes(text)));
         var visual = Table("2DA V2.0\n\nProgFX_Impact\n0 4\n1 5\n2 ****\n");
         var programs = Table("2DA V2.0\n\nType Param1 Param2 Param3 Param4 Param5\n4 10 custommissile 9 1 2 linear\n5 7 beam **** **** **** ****\n");
         var spec = SpellProjectile.FromVisual(visual, programs, 0)!;

@@ -45,6 +45,7 @@ public class ForkClassExtendTests
 3   {Ranger} favored_enemy_pick **** 25 5 1 **** 1
 4   {Rogue} BONUS_FEAT **** 24 4 1 **** 0
 """);
+        SparseRows.Densify(src);
         rm.Add(src);
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
@@ -81,6 +82,7 @@ public class ForkClassExtendTests
             var rm = new ResMan(new GamePaths("", ""));
             var src = new MemorySource("dc level");
             src.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label EpicLevel\n4   Fighter -1\n300 Kensai 10\n"));
+            SparseRows.Densify(src);
             rm.Add(src);
             var w = new World(rm);
             if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
@@ -108,6 +110,7 @@ public class ForkClassExtendTests
             var src = new MemorySource("epic prestige");
             src.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.UTF8.GetBytes(
                 "2DA V2.0\n\n    Label Name EpicLevel MaxLevel PlayerClass\n4   Fighter 1 -1 0 1\n300 Kensai 2 10 10 1\n301 Short 3 5 5 1\n"));
+            SparseRows.Densify(src);
             rm.Add(src);
             var w = new World(rm);
             if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;

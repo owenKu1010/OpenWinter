@@ -26,6 +26,7 @@ public class ForkCastTimesTests
         var source = new MemorySource("cast times");
         source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(Spells));
         source.Set(ResKey.Of(ForkCastTimes.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(times));
+        SparseRows.Densify(source);
         resources.AddFirst(source);
         resources.ClearCaches();
         var world = new World(resources);
