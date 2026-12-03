@@ -18,6 +18,8 @@ public partial class CharGenWindow
     /// <summary>The race the list was asked for (-1: not asked).</summary>
     int _templatesFor = -1;
 
+    public string TemplateSummary => $"on={_templatesOn} count={_templates.Count} ok={_templates.Count(t => t.Ok)} [{string.Join(',', _templates.Select(t => t.Label + (t.Ok ? "" : "!")))}]";
+
     bool TemplateStepShown => _templatesOn && _templates.Count > 0;
 
     /// <summary>Asks the engine which templates the character may take (call when the race changes).</summary>
