@@ -104,6 +104,50 @@ public sealed record GraftOffers(uint Bearer, long Gold, int Pool, bool Fast, in
         return Spot.None;
     }
 
+    /// <summary>The English text key of a place on the body (for its tag); empty for <see cref="Spot.None"/>.</summary>
+    public static string SpotKey(Spot spot) => spot switch
+    {
+        // Keys of their own: "Back" alone is the interface's "go back", "Neck" the necklace slot.
+        Spot.Head => "Body part: Head", Spot.Eyes => "Body part: Eyes", Spot.Face => "Body part: Face", Spot.Neck => "Body part: Neck",
+        Spot.Chest => "Body part: Chest", Spot.Belly => "Body part: Belly", Spot.Back => "Body part: Back", Spot.Arms => "Body part: Arms",
+        Spot.Hands => "Body part: Hands", Spot.Legs => "Body part: Legs", Spot.Feet => "Body part: Feet", Spot.Tail => "Body part: Tail",
+        Spot.Whole => "Body part: Whole body", _ => "",
+    };
+
+    /// <summary>
+    /// The English text key of a kind of graft (a fork_grafttype Label such as ABOLETH): "Aboleth grafts" and so on, as the
+    /// books name them (Lords of Madness; Fiend Folio for beholder, fiendish, undead and yuan-ti grafts). Empty when the
+    /// label names none of them.
+    /// </summary>
+    public static string KindKey(string kind)
+    {
+        string k = kind.Trim().ToUpperInvariant().Replace("_", "").Replace("-", "").Replace(" ", "");
+        if (k.Length == 0) return "";
+        if (k.Contains("ABOLETH")) return "Aboleth grafts";
+        if (k.Contains("ILLITHID") || k.Contains("MINDFLAYER")) return "Illithid grafts";
+        if (k.Contains("SILTHILAR")) return "Silthilar grafts";
+        if (k.Contains("BEHOLDER")) return "Beholder grafts";
+        if (k.Contains("FIEND")) return "Fiendish grafts";
+        if (k.Contains("UNDEAD")) return "Undead grafts";
+        if (k.Contains("YUANTI")) return "Yuan-ti grafts";
+        return "";
+    }
+
+    /// <summary>
+    /// The text key to look a graft's name up by: the Name cell (or Label) as it is, and when it is written like a 2DA label
+    /// (INKSAC, DARKSIGHT_EYES) also as words ("Inksac", "Darksight Eyes"), the way the English book names it.
+    /// </summary>
+    public static IEnumerable<string> NameKeys(string name)
+    {
+        string n = name.Trim();
+        if (n.Length == 0) yield break;
+        yield return n;
+        if (n.Any(char.IsLower) || n.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == ' '))) yield break;
+        var words = n.Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant());
+        yield return string.Join(' ', words);
+    }
+
     static string S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     static int I(JsonElement e, string k, int d = 0) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) ? n : d;
     static long L(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long n) ? n : 0;
