@@ -374,6 +374,7 @@ static class CommandFunctions
                 target.LastSpellCastAt = spell;
                 target.LastSpellHarmful = harmful;
                 if (harmful) Society.SocietyService.SetLastHostileActor(w, target, w.Get(by));
+                if (harmful && target is Creature victim && w.Get(by) is Creature offender) Society.AttackReputation.Attacked(w, offender, victim);
                 w.System<Spells.SpellSystem>().Landed(target, by, spell, harmful);
             }
             w.RunEvent(target, target is Creature ? "ScriptSpellAt" : "OnSpellCastAt", new EventContext().Set("SpellCaster", by).Set("SpellId", spell).Set("SpellHarmful", harmful ? 1 : 0));
