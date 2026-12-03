@@ -17,7 +17,11 @@ namespace OpenWinter.Client.UI.DM;
 /// placeables.2da model, so what the preview shows is what the world will draw.
 ///
 /// The viewport is only rendered while it is on screen (WhenParentVisible), and the camera frames
-/// the model from its own bounding box, so a ring and a castle gate both fill the box.
+/// the model from its own bounding box — each axis on its own, so a long dragon and a thin door both
+/// fill the box instead of being pushed back by their diagonal.
+///
+/// A blueprint that gives light (an item's Light property, a brazier's placeables.2da LightColor, a
+/// creature's own glow) also gets a lamp here: the colour is the original's, the reach is the model's.
 /// </summary>
 public partial class DmBlueprintPreview : VBoxContainer
 {
@@ -43,6 +47,7 @@ public partial class DmBlueprintPreview : VBoxContainer
     Camera3D _camera = null!;
     Label _caption = null!;
     Label _measure = null!;
+    OmniLight3D? _lamp;
     string _shown = "";
 
     public static DmBlueprintPreview Make(ClientContent content)
@@ -126,7 +131,8 @@ public partial class DmBlueprintPreview : VBoxContainer
         string shown = name.Length > 0 ? name : resref;
         _caption.Text = $"{shown}  ({resref})";
 
-        if (ModelOf(kind, resref) is not { } data)
+        var (data, glow) = ModelOf(kind, resref);
+        if (data is null)
         {
             _measure.Text = kind switch
             {
@@ -139,6 +145,7 @@ public partial class DmBlueprintPreview : VBoxContainer
 
         var built = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false);
         _pivot.AddChild(built.Root);
+        if (glow is { } lit) _pivot.AddChild(Lamp(lit));
         Frame(built.Root);
     }
 
@@ -149,50 +156,102 @@ public partial class DmBlueprintPreview : VBoxContainer
             _pivot.RemoveChild(child);
             child.QueueFree();
         }
+        _lamp = null;
         _shown = "";
     }
 
     // ------------------------------------------------------------------ 藍圖 → 模型
 
-    ModelData? ModelOf(string kind, string resref)
+    /// <summary>The blueprint's model, and the colour of the light it gives off when it gives any.</summary>
+    (ModelData? Model, Color? Glow) ModelOf(string kind, string resref)
     {
         switch (kind)
         {
             case "item":
-                if (_content.Resources.ReadGff(resref, ResType.Uti) is not { } uti) return null;
-                return PartBasedBuilder.GroundItem(VisualOf(uti), _content);
+                if (_content.Resources.ReadGff(resref, ResType.Uti) is not { } uti) return (null, null);
+                var visual = VisualOf(uti);
+                return (PartBasedBuilder.GroundItem(visual, _content), LightOf(visual));
 
             case "placeable":
-                if (_content.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return null;
+                if (_content.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return (null, null);
                 int appearance = (int)utp.GetInt("Appearance");
                 string model = _content.Resources.TwoDA("placeables").Get(appearance, "ModelName");
-                return string.IsNullOrEmpty(model) ? null : _content.Models.Get(model);
+                return string.IsNullOrEmpty(model)
+                    ? (null, null)
+                    : (_content.Models.Get(model), PlaceableLight(appearance));
 
             case "creature":
                 // A creature is not one model: the skeleton plus a mesh per body part, plus what it wears and holds.
                 // DmCreatureLook rebuilds the look the way the server builds it from a live creature.
-                return DmCreatureLook.FromUtc(_content, resref) is { } look
-                    ? PartBasedBuilder.Build(look, _content)
-                    : null;
+                if (DmCreatureLook.FromUtc(_content, resref) is not { } look) return (null, null);
+                return (PartBasedBuilder.Build(look, _content), CreatureLight.For(look, _content)?.Color);
 
             default:
-                return null;
+                return (null, null);
         }
     }
 
-    /// <summary>The ItemVisual the ground model is built from (the same fields the server reads).</summary>
-    public static ItemVisual VisualOf(GffStruct uti) => new()
+    /// <summary>The colour of an item's Light property — the same one the original draws under a dropped torch.</summary>
+    Color? LightOf(ItemVisual visual) =>
+        visual.LightColor == ItemVisual.NoLight
+            ? null
+            : CreatureLight.FromProperty(visual.LightColor, visual.LightRow, _content)?.Color;
+
+    /// <summary>A brazier's own light: placeables.2da LightColor is a lightcolor.2da row (same as the world's).</summary>
+    Color? PlaceableLight(int appearance)
     {
-        Slot = 0,
-        BaseItem = (int)uti.GetInt("BaseItem"),
-        ModelParts = new[]
-        {
-            (ushort)uti.GetInt("ModelPart1"), (ushort)uti.GetInt("ModelPart2"), (ushort)uti.GetInt("ModelPart3"),
-        },
-        Colors = ColorFields.Select(f => (byte)uti.GetInt(f)).ToArray(),
-        ArmorParts = ArmorPartFields.Select(f => f.Length == 0 ? (ushort)0 : (ushort)uti.GetInt(f)).ToArray(),
-        LightColor = ItemVisual.NoLight,
+        var table = _content.Resources.TwoDA("placeables");
+        if (table.IsEmpty(appearance, "LightColor")) return null;
+        var colors = _content.Resources.TwoDA("lightcolor");
+        int row = table.GetInt(appearance, "LightColor");
+        var c = new Color(colors.GetFloat(row, "RED"), colors.GetFloat(row, "GREEN"), colors.GetFloat(row, "BLUE"));
+        return c.R + c.G + c.B < 0.01f ? null : c;
+    }
+
+    /// <summary>A lamp at the model's centre. Its reach is set in <see cref="Frame"/> to the model's own size,
+    /// because a torch's real 13 m radius would wash out a preview scaled down to 300 px.</summary>
+    OmniLight3D Lamp(Color color) => _lamp = new OmniLight3D
+    {
+        LightColor = color,
+        LightEnergy = 1.6f,
+        OmniAttenuation = 1.4f,
+        ShadowEnabled = false,
     };
+
+    /// <summary>The ItemVisual the ground model is built from (the same fields the server reads).</summary>
+    public static ItemVisual VisualOf(GffStruct uti)
+    {
+        var light = LightProperty(uti);
+        return new()
+        {
+            Slot = 0,
+            BaseItem = (int)uti.GetInt("BaseItem"),
+            ModelParts = new[]
+            {
+                (ushort)uti.GetInt("ModelPart1"), (ushort)uti.GetInt("ModelPart2"), (ushort)uti.GetInt("ModelPart3"),
+            },
+            Colors = ColorFields.Select(f => (byte)uti.GetInt(f)).ToArray(),
+            ArmorParts = ArmorPartFields.Select(f => f.Length == 0 ? (ushort)0 : (ushort)uti.GetInt(f)).ToArray(),
+            LightColor = light is { } lit ? (byte)lit.Color : ItemVisual.NoLight,
+            LightLevel = light is { } level ? (byte)Math.Clamp(level.Level, 0, 126) : (byte)0,
+        };
+    }
+
+    /// <summary>itempropdef.2da's Light row (ITEM_PROPERTY_LIGHT), carried by a UTI's PropertiesList.</summary>
+    const int PropertyLight = 44;
+
+    /// <summary>A item blueprint's Light property: Param1Value is the iprp_color row, CostValue the iprp_lightcost row.</summary>
+    static (int Color, int Level)? LightProperty(GffStruct uti)
+    {
+        foreach (var p in uti.GetList("PropertiesList"))
+        {
+            if ((int)p.GetInt("PropertyName") != PropertyLight) continue;
+            int color = (int)p.GetInt("Param1Value");
+            if (color is < 0 or >= ItemVisual.NoLight) continue;
+            return (color, (int)p.GetInt("CostValue"));
+        }
+        return null;
+    }
 
     /// <summary>The ItemVisual of an item blueprint by resref, or null when the file is not there.</summary>
     public static ItemVisual? VisualOf(ClientContent content, string resref)
@@ -209,6 +268,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         Collect(root, Transform3D.Identity, ref box);
         if (box is not { } b || b.Size.LengthSquared() < 1e-8f)
         {
+            if (_lamp != null) _lamp.OmniRange = 2f;
             _camera.Position = new Vector3(0, 0.35f, 1.8f);
             _camera.LookAt(Vector3.Zero);
             _measure.Text = "";
@@ -216,11 +276,24 @@ public partial class DmBlueprintPreview : VBoxContainer
         }
 
         _pivot.Position = -b.GetCenter();
-        float radius = Mathf.Max(b.Size.Length() * 0.5f, 0.005f);
-        float dist = radius / Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) * 1.25f;
-        _camera.Position = new Vector3(0, radius * 0.45f, dist);
+        var size = b.Size;
+
+        // Fit each axis on its own. Taking the diagonal — what this used to do — pushes a long model back by
+        // its length even though the length is the part the camera shows head-on, so a dragon came out smaller
+        // than a dagger. The viewport is Preferred-sized, so the aspect is known before it is laid out.
+        float aspect = Preferred.X / Preferred.Y;
+        float tanV = Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f));
+        float tanH = tanV * aspect;
+        float fitX = size.X * 0.5f / tanH;
+        float fitY = size.Y * 0.5f / tanV;
+        float fitZ = size.Z * 0.5f / tanV * 0.6f;   // along the view axis: a nudge, not the framing
+        float dist = Mathf.Max(Mathf.Max(fitX, fitY), fitZ) * 1.18f;
+        dist = Mathf.Max(dist, 0.01f);
+
+        _camera.Position = new Vector3(0, size.Y * 0.22f, dist);
         _camera.LookAt(Vector3.Zero);
-        _measure.Text = $"{b.Size.X:0.00} × {b.Size.Y:0.00} × {b.Size.Z:0.00}（模型座標，公尺）";
+        if (_lamp != null) _lamp.OmniRange = Mathf.Max(Mathf.Max(size.X, size.Y), 0.01f) * 2.4f;
+        _measure.Text = $"{size.X:0.00} × {size.Y:0.00} × {size.Z:0.00}（模型座標，公尺）";
     }
 
     static void Collect(Node3D node, Transform3D parent, ref Aabb? all)
