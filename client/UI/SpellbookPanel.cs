@@ -640,7 +640,7 @@ public partial class SpellbookPanel : UiTheme.Window
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.ClipText = true;
-        label.CustomMinimumSize = new Vector2(54, 0);
+        label.CustomMinimumSize = new Vector2(54 * Math.Max(1f, Palette.FontScale), 0); // room for the same letters at a larger font size
         label.MaxLinesVisible = 1;
         v.AddChild(label);
         string sub = UiLanguage.F("{0} · {1} · level {2}", DisciplineName(I(row, "discipline")), ManeuverTypeName(I(row, "type")), level)
@@ -1035,7 +1035,7 @@ public partial class SpellbookPanel : UiTheme.Window
         name.HorizontalAlignment = HorizontalAlignment.Center;
         name.AutowrapMode = TextServer.AutowrapMode.Off;
         name.ClipText = true;
-        name.CustomMinimumSize = new Vector2(54, 0);
+        name.CustomMinimumSize = new Vector2(54 * Math.Max(1f, Palette.FontScale), 0); // room for the same letters at a larger font size
         name.MaxLinesVisible = 1;
         v.AddChild(name);
         var metaText = meta != 0 ? $" ({MetaList(meta)})" : "";

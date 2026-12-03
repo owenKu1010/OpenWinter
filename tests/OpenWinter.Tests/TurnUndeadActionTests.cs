@@ -36,6 +36,7 @@ public class TurnUndeadActionTests
         c.Classes.Add(new CreatureClass { Class = NwRules.ClassCleric, Level = 15 });
         c.Abilities[NwRules.AbilityCha] = 16;
         c.Feats.Add(NwRules.FeatTurnUndead);
+        world.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;   // the original's timing: by the book Haste doesn't speed up casting
         world.AddToArea(c, area, new Vector3(10, 10, 0), 0);
         CreatureRules.EnsureInit(world, c);
         if (haste) c.Effects.Add(new Effect { Type = NwRules.EffectHaste, DurationType = 2 });

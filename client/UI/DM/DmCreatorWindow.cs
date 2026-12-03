@@ -60,7 +60,7 @@ public partial class DmCreatorWindow : UiTheme.Window
         _tree = new Tree { SizeFlagsVertical = SizeFlags.ExpandFill, HideRoot = true, SelectMode = Tree.SelectModeEnum.Single };
         _tree.AddThemeStyleboxOverride("panel", UiTheme.Frame(UiTheme.Slot, 4));
         _tree.AddThemeColorOverride("font_color", UiTheme.Text);
-        _tree.AddThemeFontSizeOverride("font_size", 14);
+        _tree.AddThemeFontSizeOverride("font_size", Palette.Scaled(14));
         _tree.ItemSelected += OnSelected;
         _tree.ItemActivated += () => { OnSelected(); Place(); };
         Body.AddChild(_tree);

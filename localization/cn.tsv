@@ -2484,7 +2484,7 @@ On: anyone can swim, by Swim checks. Off: only races with a swim speed go into d
 On: water races suffer when they stay out of the water too long. Off: they don't.	开：水生种族离水太久会受害。关：没有这回事。
 On: languages are learnt, and some prestige classes ask for them. Off: neither.	开：要学语言，有些进阶职业要求会某种语言。关：都没有。
 On: grapples are held round after round with their choices, and a held creature can be tied up. Off: a hold lasts one round.	开：擒抱每轮持续、每轮有选择，抓住的人可以绑起来。关：缠住只有一轮。
-On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发。关：照游戏原本的施法。
+On: one quickened spell a round, none cast spontaneously; metamagic on a spontaneous spell takes the full round; bards can't use Silent Spell; Haste doesn't speed up casting. Off: as the game casts.	开：每轮只能瞬发一个法术，自发施法不能瞬发；自发施法用超魔要整轮；诗人不能用默发；加速术不再让施法变快。关：照游戏原本的施法。
 On: each race moves at its own speed (a dwarf 20 feet a round, a human 30). Off: all races move alike.	开：各种族有自己的速度（矮人每轮 20 尺、人类 30 尺）。关：所有种族一样快。
 On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off: 10% more, and 10% per three levels to 60%.	开：野蛮人多 10 尺，武僧每三级多 10 尺，最多 60 尺。关：野蛮人快 10%，武僧每三级快 10%，最多 60%。
 On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow.	开：除矮人外，穿中甲、重甲的人速度降为三分之二。关：护甲不减速。

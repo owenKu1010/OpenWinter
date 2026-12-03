@@ -288,7 +288,7 @@ public partial class JournalPanel : UiTheme.Window
         l.AddThemeFontOverride("normal_font", Fonts.Reading);
         l.AddThemeFontOverride("italics_font", Fonts.ReadingItalic);
         l.AddThemeFontOverride("bold_font", Fonts.ReadingBold);
-        foreach (var f in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) l.AddThemeFontSizeOverride(f, size);
+        foreach (var f in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) l.AddThemeFontSizeOverride(f, Palette.Scaled(size));
         l.AddThemeColorOverride("default_color", color);
         l.AddThemeConstantOverride("line_separation", 4);
         l.Text = NwnText.ToBbcode(text.Trim().Replace("\r\n", "\n"));
@@ -368,7 +368,7 @@ public partial class JournalPanel : UiTheme.Window
             MouseDefaultCursorShape = CursorShape.PointingHand;
             var col = Ui.VBox(2);
             col.MouseFilter = MouseFilterEnum.Ignore;
-            var name = Ui.Text(NwnText.Strip(_q.Name), Ui.TextStyle.Body, _selected ? Palette.AccentBright : Palette.Text, Palette.FontBody);
+            var name = Ui.Text(NwnText.Strip(_q.Name), Ui.TextStyle.Body, _selected ? Palette.AccentBright : Palette.Text, 15);
             name.AddThemeFontOverride("font", _selected ? Fonts.UiBold : Fonts.UiMedium);
             name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             col.AddChild(name);

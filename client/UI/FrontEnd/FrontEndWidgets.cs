@@ -18,7 +18,7 @@ public partial class MenuEntry : Button
 
     public static MenuEntry Create(string title, string? caption = null, Action? pressed = null, int size = 24, HorizontalAlignment align = HorizontalAlignment.Left)
     {
-        var b = new MenuEntry { ThemeTypeVariation = "MenuRow", FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(0, caption != null ? 62 : 50) };
+        var b = new MenuEntry { ThemeTypeVariation = "MenuRow", FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(0, Math.Max(1f, Palette.FontScale) * (caption != null ? 62 : 50)) };
         var idle = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 20, 8);
         // Hover / keyboard focus: a faint wash; the open entry (pressed): a brass bar too.
         var hot = Styles.Box(new Color(1f, 0.92f, 0.75f, 0.06f), Palette.RadiusSmall, null, 0, 20, 8);
@@ -48,7 +48,7 @@ public partial class MenuEntry : Button
         b._inner.AddChild(b._title);
         if (caption != null)
         {
-            b._caption = Ui.Text(caption, Ui.TextStyle.Caption, Palette.TextMuted, Palette.FontCaption);
+            b._caption = Ui.Text(caption, Ui.TextStyle.Caption, Palette.TextMuted, 12);
             b._caption.ClipText = true;
             if (align != HorizontalAlignment.Left)
             {
@@ -86,7 +86,7 @@ public partial class MenuEntry : Button
         _active = active;
         _title.AddThemeColorOverride("font_color", Disabled ? Palette.TextMuted : active ? Palette.AccentBright : Palette.Text);
         // 悬停/选中：字号大一号，而不是整行走位
-        _title.AddThemeFontSizeOverride("font_size", active ? _size + 1 : _size);
+        _title.AddThemeFontSizeOverride("font_size", Palette.Scaled(active ? _size + 1 : _size));
     }
 
     public override void _Notification(int what)
@@ -94,7 +94,7 @@ public partial class MenuEntry : Button
         if (what == NotificationReady)
         {
             _title.AddThemeColorOverride("font_color", Disabled ? Palette.TextMuted : Palette.Text);
-            _title.AddThemeFontSizeOverride("font_size", _size);
+            _title.AddThemeFontSizeOverride("font_size", Palette.Scaled(_size));
         }
     }
 }
@@ -114,7 +114,7 @@ public static class FrontEndUi
             col.AddChild(k);
         }
         col.AddChild(Ui.Text(title, Ui.TextStyle.Heading, Palette.Text, 32));
-        if (subtitle != null) col.AddChild(Ui.Text(subtitle, Ui.TextStyle.Secondary, Palette.TextSecondary, Palette.FontSmall + 1));
+        if (subtitle != null) col.AddChild(Ui.Text(subtitle, Ui.TextStyle.Secondary, Palette.TextSecondary, 14));
         return col;
     }
 
@@ -150,7 +150,7 @@ public static class FrontEndUi
         var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         var c = color ?? Palette.TextSecondary;
         p.AddThemeStyleboxOverride("panel", Styles.Box(c with { A = 0.10f }, 10, c with { A = 0.35f }, 1, 9, 3));
-        var l = Ui.Text(text, Ui.TextStyle.Caption, c, Palette.FontCaption);
+        var l = Ui.Text(text, Ui.TextStyle.Caption, c, 12);
         l.AddThemeFontOverride("font", Fonts.UiMedium);
         p.AddChild(l);
         return p;

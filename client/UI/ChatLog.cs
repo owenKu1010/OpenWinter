@@ -42,7 +42,7 @@ public partial class ChatLog : PanelContainer
             var b = Ui.Ghost(name);
             b.ToggleMode = true;
             b.ButtonPressed = cat == null;
-            b.AddThemeFontSizeOverride("font_size", 12);
+            b.AddThemeFontSizeOverride("font_size", Palette.Scaled(12));
             b.AddThemeColorOverride("font_pressed_color", Palette.AccentBright);
             var c = cat;
             b.Pressed += () => SetFilter(c);
@@ -52,8 +52,8 @@ public partial class ChatLog : PanelContainer
         col.AddChild(new Divider { Color = Palette.LineStrong, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
 
         _log = new RichTextLabel { BbcodeEnabled = true, ScrollFollowing = true, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-        _log.AddThemeFontSizeOverride("normal_font_size", 14);
-        _log.AddThemeFontSizeOverride("bold_font_size", 14);
+        _log.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(14));
+        _log.AddThemeFontSizeOverride("bold_font_size", Palette.Scaled(14));
         _log.AddThemeConstantOverride("line_separation", 3);
         _log.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.6f));
         _log.AddThemeConstantOverride("outline_size", 3);

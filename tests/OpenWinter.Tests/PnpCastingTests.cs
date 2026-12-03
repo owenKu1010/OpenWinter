@@ -255,6 +255,23 @@ public class PnpCastingTests
         Assert.Equal(32, spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc).Ints[1]);
     }
 
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HasteLetsASecondSpellGoOffInTheRoundOnlyUnderTheClassicRules(bool classic)
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        if (classic) Classic(w);
+        Wiz(w, pc, 0, 0);
+        pc.Effects.Add(new Effect { Type = NwRules.EffectHaste, DurationType = 2 });
+        Assert.Equal(classic, CastSpellAction.HasteSpeedsCasting(w));
+        Cast(w, pc, 0); Cast(w, pc, 0);
+        Run(f, 5.5f);
+        Assert.Equal(classic, pc.Actions.Count == 0);
+        Run(f, 4f);
+        Assert.Empty(pc.Actions);
+    }
+
     [DataFact]
     public void AQuickenedSpellNeverProvokesByTheBookEvenHasted()
     {

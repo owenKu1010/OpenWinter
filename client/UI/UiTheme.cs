@@ -28,7 +28,7 @@ public static partial class UiTheme
         var l = new Label { Text = text };
         bool title = color is { } c && c == Palette.AccentBright && size >= 17;
         l.AddThemeFontOverride("font", title ? Fonts.Display : size >= 17 ? Fonts.UiMedium : Fonts.Ui);
-        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeFontSizeOverride("font_size", Palette.Scaled(size));
         l.AddThemeColorOverride("font_color", color ?? Palette.Text);
         return l;
     }
@@ -302,6 +302,7 @@ public static partial class UiTheme
         if (stack > 1)
         {
             var count = Ui.Overlay(stack.ToString(), 12, Palette.Text);
+            count.AddThemeFontSizeOverride("font_size", 12); // sits on a fixed-size icon
             count.AnchorLeft = count.AnchorRight = count.AnchorTop = count.AnchorBottom = 1;
             count.OffsetLeft = -26; count.OffsetTop = -17; count.OffsetRight = -1; count.OffsetBottom = 1;
             count.HorizontalAlignment = HorizontalAlignment.Right;

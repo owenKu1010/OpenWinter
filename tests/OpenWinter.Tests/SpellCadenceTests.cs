@@ -22,6 +22,7 @@ public class SpellCadenceTests
         world.Register(area);
         world.Areas.Add(area);
         var caster = new Creature { MaxHitPoints = 100, CurrentHitPoints = 100 };
+        world.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;   // the original's timing: by the book Haste doesn't speed up casting
         world.AddToArea(caster, area, new Vector3(10, 10, 0), 0);
         CreatureRules.EnsureInit(world, caster);
         return (world, caster);
