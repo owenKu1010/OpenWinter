@@ -25,6 +25,9 @@ public partial class CharacterSelectPanel : Control
     RulesNotice? _notice;
     public RulesChooser? Rules;
     OptionButton _rules = null!;
+    /// <summary>Opens the PnP sub-rules; the button beside the rules choice is offered with it, under the PnP rules.</summary>
+    public Action? OpenPnpRules;
+    Button _pnpRules = null!;
     Label _rulesLabel = null!;
     /// <summary>The turn-based combat switch (unfinished), offered beside the rules choice when this player hosts the game (else null).</summary>
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
@@ -80,7 +83,7 @@ public partial class CharacterSelectPanel : Control
         AddChild(new Atmosphere { Smoke = 1, LeftShade = 0.5f, Vignette = 0.8f, Embers = 0.8f });
 
         // Left: header and the list.
-        var left = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 88, OffsetRight = 88 + 470, OffsetTop = 64, OffsetBottom = -104 };
+        var left = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 88, OffsetRight = 88 + 470, OffsetTop = 64, OffsetBottom = -160 };
         left.AddThemeConstantOverride("separation", Palette.Space2);
         AddChild(left);
         _kicker = Ui.Text("", Ui.TextStyle.Caption, Palette.Accent, 13);
@@ -105,7 +108,7 @@ public partial class CharacterSelectPanel : Control
         left.AddChild(_empty);
 
         // Right: the selected hero.
-        _detail = new HBoxContainer { AnchorLeft = 0.40f, AnchorRight = 1, AnchorBottom = 1, OffsetRight = -88, OffsetTop = 96, OffsetBottom = -120 };
+        _detail = new HBoxContainer { AnchorLeft = 0.40f, AnchorRight = 1, AnchorBottom = 1, OffsetRight = -88, OffsetTop = 96, OffsetBottom = -160 };
         _detail.AddThemeConstantOverride("separation", Palette.Space6);
         AddChild(_detail);
         var frame = new PanelContainer { CustomMinimumSize = new Vector2(300, 470), SizeFlagsVertical = SizeFlags.ShrinkBegin, ClipContents = true };
@@ -143,6 +146,36 @@ public partial class CharacterSelectPanel : Control
         _description.AddThemeConstantOverride("line_separation", 4);
         info.AddChild(_description);
 
+        // 规则那一组单独一排，放在底栏上面：和按钮挤在一排，1600 宽装不下，「开始游戏」会被挤出画面。
+        var rulesRow = Ui.HBox(Palette.Space3);
+        rulesRow.AnchorTop = rulesRow.AnchorBottom = 1;
+        rulesRow.AnchorRight = 1;
+        rulesRow.OffsetLeft = 88; rulesRow.OffsetRight = -88; rulesRow.OffsetTop = -150; rulesRow.OffsetBottom = -112;
+        AddChild(rulesRow);
+        void Switch(Control c) { c.SizeFlagsVertical = SizeFlags.ShrinkCenter; rulesRow.AddChild(c); }
+        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
+        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
+        _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Switch(_rulesLabel);
+        _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
+        _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
+        _rules.ItemSelected += index => { Rules?.Choose(index == 1); RefreshTurnBased(); };
+        Switch(_rules);
+        _pnpRules = Ui.Button(UiLanguage.T("Sub-rules"), () => OpenPnpRules?.Invoke());
+        _pnpRules.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _pnpRules.TooltipText = UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game.");
+        Switch(_pnpRules);
+        _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
+        Switch(_turnBased);
+        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
+        Switch(_partyControl);
+        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
+        Switch(_incarnum);
+
         // Bottom bar. 74 高：上面 16 给删除按钮那行提示，下面 48 是按钮本身；
         // 所有子项都靠底对齐（ShrinkEnd），否则 HBox 会把按钮拉成 74 高。
         var bar = Ui.HBox(Palette.Space3);
@@ -158,24 +191,6 @@ public partial class CharacterSelectPanel : Control
         options.Icon = Icons.Get("options", 32);
         Bottom(options);
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
-        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
-        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
-        _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        Bottom(_rulesLabel);
-        _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
-        _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
-        _rules.ItemSelected += index => { Rules?.Choose(index == 1); RefreshTurnBased(); };
-        Bottom(_rules);
-        _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
-        Bottom(_turnBased);
-        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
-        Bottom(_partyControl);
-        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
-        Bottom(_incarnum);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -213,6 +228,7 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
+        RefreshPnpRules();
         RefreshIncarnum();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
@@ -236,6 +252,9 @@ public partial class CharacterSelectPanel : Control
         _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
             : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
     }
+
+    /// <summary>The sub-rules mean nothing under the classic rules, so the button is hidden then.</summary>
+    void RefreshPnpRules() => _pnpRules.Visible = Rules != null && OpenPnpRules != null && !Rules.Classic();
 
     void RefreshIncarnum()
     {

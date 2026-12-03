@@ -192,6 +192,7 @@ public partial class Main
         _frontLayer.MoveChild(select, 0);
         select.ExitToMenu = ExitToMainMenu;
         select.OpenOptions = () => _options.Open();
+        select.OpenPnpRules = () => _options.OpenPnpRules();
         // A game loaded from the menu: the server answers the login with the saved world (no selection screen).
         if (_args.ContainsKey("load")) select.Suppressed = true;
     }

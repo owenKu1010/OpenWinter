@@ -2449,7 +2449,8 @@ Their requirements	收藏前置
 What the starred classes ask for	收藏职业的前置要求
 What the starred prestige classes ask for, one by one and all together.	列出收藏的进阶职业各要什么，最后合成一份。
 Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。
-Each part of the PnP rules can be left out by itself: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules.	PnP 规则的每一项都可以单独关掉：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则。
+Each part of the PnP rules can be left out by itself: "Sub-rules" beside "Rules", or PnP sub-rules on the Gameplay page of the options.	PnP 规则的每一项都可以单独关掉：点“规则”旁边的“子规则”，或到选项的游戏玩法页选“PnP 子规则”。
+Sub-rules	子规则
 PnP sub-rules	PnP 子规则
 These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide.	这些只在选人界面的规则选 PnP 时有效；选经典时全部关闭。多人游戏以主机设置为准。
 Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook.	旧存档（PRC 引擎）把卷宗学者的每个法术都做成专长，专长表很长。这里清掉已经搬进原生系统的那些。招式专长一律会搬进法术书。
