@@ -2335,6 +2335,31 @@ int OW_WindSaveDC(int nForce)
     return 30;
 }
 
+// 接口 330 (DMG: the Ethereal Plane and the Plane of Shadow lie over the Material Plane): the layer of its area oCreature
+// is on. Tabletop rules with the plane traits on; otherwise everything is material. Only the same layer can be attacked,
+// aimed at, bumped or picked up (force spells from the material reach the ethereal); the ethereal see the material 60 ft
+// around and walk through its walls and doors, the shadow layer sees it, the material one sees an ethereal creature only
+// with see-ethereal. OW_PlaneLayerSet returns OW_YES, 0 for a layer that doesn't exist.
+const int OW_PLANE_LAYER_MATERIAL = 0;
+const int OW_PLANE_LAYER_ETHEREAL = 1;
+const int OW_PLANE_LAYER_SHADOW = 2;
+const int OW_PLANE_LAYER_FORCE = 3;   // things only: a force effect, on every layer, stops the ethereal
+
+int OW_PlaneLayerSet(object oCreature, int nLayer)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLayer);
+    NWNXCall("NWNX_OpenWinter", "PlaneLayerSet");
+    return NWNXPopInt();
+}
+
+int OW_PlaneLayerGet(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PlaneLayerGet");
+    return NWNXPopInt();
+}
+
 // 接口 302 (XPH Body Equilibrium): e's holder walks on deep water: at its walking speed and in its walking motion, no
 // Swim check, drawn on the surface; saved with the effect. One that can't swim and loses it over deep water is put on
 // the nearest ground. bOn FALSE unmarks. For a lasting one set the creature's int local OW_WATERWALK instead. On an

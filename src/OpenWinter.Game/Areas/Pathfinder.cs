@@ -13,20 +13,20 @@ public sealed class Pathfinder
     public const float Cell = 0.5f;
     /// <summary>The ledge a step of the path may take (a climber's is far higher).</summary>
     float MaxStep => _climb ? Rules.CreatureRules.ClimbStep : 0.9f;
-    readonly bool _climb, _burrow;
+    readonly bool _climb, _burrow, _ethereal;
 
     readonly Area _area;
     readonly bool _passClosedDoors, _swim, _fly;
     /// <summary>The ground this finder plans over: swimmers' includes deep water, fliers' lava and pits too.</summary>
-    Walkmesh Ground => _burrow ? _area.Walkmesh.Burrowing : _climb ? _area.Walkmesh.Climbing
+    Walkmesh Ground => _ethereal ? _area.Walkmesh.Ethereal : _burrow ? _area.Walkmesh.Burrowing : _climb ? _area.Walkmesh.Climbing
         : _fly ? _area.Walkmesh.Flying : _swim ? _area.Walkmesh.Swimming : _area.Walkmesh;
     readonly int _w, _h;
     readonly float[] _height; // NaN = not walkable
     int _version = -1;
 
-    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false, bool fly = false, bool climb = false, bool burrow = false)
+    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false, bool fly = false, bool climb = false, bool burrow = false, bool ethereal = false)
     {
-        _swim = swim; _fly = fly; _climb = climb; _burrow = burrow;
+        _swim = swim; _fly = fly; _climb = climb; _burrow = burrow; _ethereal = ethereal;
         _area = area;
         _passClosedDoors = passClosedDoors;
         _w = (int)MathF.Ceiling(area.Width * Area.TileSize / Cell);
@@ -501,11 +501,12 @@ public sealed partial class Area
 {
     Pathfinder? _pathfinder, _movementPathfinder, _swimPathfinder, _swimMovementPathfinder, _flyPathfinder, _flyMovementPathfinder;
 
-    Pathfinder? _climbPathfinder, _climbMovementPathfinder, _burrowPathfinder;
+    Pathfinder? _climbPathfinder, _climbMovementPathfinder, _burrowPathfinder, _etherealPathfinder;
 
     /// <summary>The finder for a mover: through closed doors or not, over deep water too for swimmers.</summary>
-    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim, bool fly = false, bool climb = false, bool burrow = false) =>
-        burrow ? _burrowPathfinder ??= new Pathfinder(this, burrow: true)
+    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim, bool fly = false, bool climb = false, bool burrow = false, bool ethereal = false) =>
+        ethereal ? _etherealPathfinder ??= new Pathfinder(this, passClosedDoors: true, ethereal: true)   // 接口 330
+        : burrow ? _burrowPathfinder ??= new Pathfinder(this, burrow: true)
         : climb ? (passClosedDoors ? _climbMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, climb: true) : _climbPathfinder ??= new Pathfinder(this, climb: true))
         : fly ? (passClosedDoors ? _flyMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, fly: true) : _flyPathfinder ??= new Pathfinder(this, fly: true))
         : !swim ? (passClosedDoors ? MovementPathfinder : Pathfinder)

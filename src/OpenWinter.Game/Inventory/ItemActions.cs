@@ -101,7 +101,7 @@ public sealed class PickUpItemAction : ItemAction, IGroundReach
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         if (world.Get<Item>(ItemId) is not { Area: not null } item || item.Possessor != GameObject.InvalidId || !item.UseableOnGround
-            || owner is Creature && owner.Area != item.Area)
+            || owner is Creature && owner.Area != item.Area || !Rules.ForkPlaneLayer.Touches(world, owner, item))   // 接口 330
         {
             Cancel(world, owner);
             return Fail(world, "ActionPickUpItem");
