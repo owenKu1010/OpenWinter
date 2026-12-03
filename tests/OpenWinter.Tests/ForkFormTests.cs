@@ -10,10 +10,10 @@ namespace OpenWinter.Tests;
 public class ForkFormTests
 {
     const string Table =
-        "  Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control\n" +
-        "0 Hybrid keep **** 5 4 4 2 0 2 5 silver fire:5 **** **** regen OW_NO_VERBAL keep ****\n" +
-        "1 Beast keep **** 6 4 2 2 1 **** **** **** **** **** **** **** **** ****\n" +
-        "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n";
+        "  Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control Rest\n" +
+        "0 Hybrid keep **** 5 4 4 2 0 2 5 silver fire:5 **** **** regen OW_NO_VERBAL keep **** stay\n" +
+        "1 Beast keep **** 6 4 2 2 1 **** **** **** **** **** **** **** **** **** ****\n" +
+        "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n";
 
     static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
     {
@@ -78,5 +78,25 @@ public class ForkFormTests
         // the event is sent only to a listening script; without one the shift goes through, and its events carry FORM and FROM
         Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Hybrid"));
         Assert.Equal("Hybrid", pc.Locals.Strings[ForkForms.FormLocal]);
+    }
+
+    [DataFact]
+    public void ARestEndsAFormUnlessItStaysAndAFormThatStaysIsNotUndoneByIt()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkForms.Shift(w, pc, "Beast");
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("", ForkForms.Current(pc));
+        Assert.Equal(0, Tagged(pc, "Beast"));
+
+        ForkForms.Shift(w, pc, "Hybrid");
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("Hybrid", ForkForms.Current(pc));
+        Assert.Equal(5, Tagged(pc, "Hybrid"));
+
+        ForkForms.Shift(w, pc, "Wolfpoly");
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("", ForkForms.Current(pc));
+        Assert.Equal(0, Tagged(pc, "Wolfpoly"));
     }
 }

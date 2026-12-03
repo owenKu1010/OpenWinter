@@ -15,7 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
 /// between: natural attacks the form adds), Specials (free text a script reads, kept in OW_FORM_SPECIALS), Cast (text for
 /// the casting rules, kept in OW_FORM_CAST: a list such as no verbal;no somatic), Gear (kept in OW_FORM_GEAR), Control (kept in
-/// OW_FORM_CONTROL: who steers the form).
+/// OW_FORM_CONTROL: who steers the form), and optional Rest ("stay": the form lasts through a rest, as an acquired
+/// lycanthrope's does until morning; else a rest changes the creature back).
 /// The form's effects are tagged with the prefix in <see cref="TagPrefix"/> and go as a batch when the form ends. The creature local string
 /// OW_FORM holds the form it is in now (saved with it, so a keep form is still there after a load). After a change the
 /// race_skin script runs with the creature as OBJECT_SELF. OW_ON_FORM_BEFORE (skip it and nothing changes) and
@@ -72,6 +73,18 @@ public static class ForkForms
         return Done;
     }
 
+    /// <summary>Whether the form lasts through a rest (the Rest cell "stay"); otherwise a rest changes the creature back to its normal shape.</summary>
+    public static bool Stays(World w, int row) => Cell(w, row, "Rest").Equals("stay", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A rest has finished: a form that doesn't stay through it ends.</summary>
+    public static void Rested(World w, Creature c)
+    {
+        if (Current(c) is not { Length: > 0 } label || !ForkClassRules.Pnp(w)) return;
+        int row = Row(w, label);
+        if (row >= 0 && Stays(w, row)) return;
+        Shift(w, c, "");
+    }
+
     static void Enter(World w, Creature c, int row, string label)
     {
         var k = EffectConstants.Of(w);
@@ -83,7 +96,7 @@ public static class ForkForms
 
         if (poly && Int(w, row, "Poly") is var prow && Cell(w, row, "Poly").Length > 0)
         {
-            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
+            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = Stays(w, row) ? k.Supernatural : k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
             e.Ints[0] = prow;
             sys.Apply(e, k.Permanent, c, 0);
         }
