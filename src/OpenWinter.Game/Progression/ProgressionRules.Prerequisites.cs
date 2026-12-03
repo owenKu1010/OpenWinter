@@ -179,8 +179,8 @@ public static partial class ProgressionRules
             Rule("CLASSEPIC", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {epic} need an epic character (level {FirstEpicLevel} or higher).");
         string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
-        string? unbuilt = Rules.BaelnornRules.Refusal(w, c, cls);
-        Rule("UNBUILT", 1, unbuilt == null ? 1 : 0, unbuilt == null, unbuilt ?? "", waived: unbuilt == null);
+        // A class whose levels aren't all built yet: listed only when it refuses.
+        if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);
         bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
         Rule("ALIGNMENT", 1, aligned ? 1 : 0, aligned, $"Your alignment does not allow {name} levels.", "alignment");
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
