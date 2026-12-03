@@ -340,8 +340,8 @@ static class Check
             Sim(1);
             return true;
         }
-        // A click on a placeable with only portal or store locals does not yet reach ForkPlanePortals (interface wanted, 接口需求.md): the check uses the door service as a script action would.
-        void UseHere(string tag) { dialogs.Clear(); OpenWinter.Game.WorldObjects.DoorService.Use(server.World, (Placeable)server.World.ByTag(tag).First(), Pc()); Sim(3); }
+        // Portals and merchants set by locals alone answer a plain click (request 266).
+        void UseHere(string tag) { Whole(); Use(tag); Sim(25); }   // a click, as the player makes it: walk up and use
         // Why the server may be ignoring this player's clicks: told with every failure that comes from one.
         string Held() => $"; held: commandable {Pc().Commandable} dying {Pc().IsDying} loading {Pc().Player?.IsAreaLoading} dominated {OpenWinter.Game.Players.ForkDomination.Is(Pc())} paused {server.World.IsPaused} actions {string.Join(",", Pc().Actions.Select(a => a.GetType().Name))} client {server.World.ByTag("NPC_H_PORTAL").Any()}";
 
@@ -767,6 +767,17 @@ static class Check
         Sim(3);
         Ok(Pc().Area?.ResRef == "ac_hall", "the psionics desk leads back to the hall");
 
+        // Every plane has a door home, set by locals alone: clicked, it takes the player to the hall.
+        foreach (var code in new[] { "PF", "PW", "PE", "PB", "PL", "PP", "PH", "PO" })
+        {
+            Nss($"AssignCommand(OBJECT_SELF, JumpToObject(GetWaypointByTag(\"WP_{code}_START\")));");
+            Sim(3);
+            var from = Pc().Area?.ResRef;
+            UseHere(code + "_BACK");
+            Sim(3);
+            Ok(from?.StartsWith("ac_pl_") == true && Pc().Area?.ResRef == "ac_hall" && Away("WP_H_START") < 3, $"the door home in {from} leads back to the hall ({Pc().Area?.ResRef}, {Away("WP_H_START"):0.0} m away)");
+        }
+
         // The planar gate: doors, a merchant and a key by locals alone, and five more planes with their traits.
         Use("NPC_H_PLANE");
         Sim(40);
@@ -786,9 +797,12 @@ static class Check
             Ok(Pc().Area?.ResRef == "ac_pl_gate", "the keyed door stays shut without its key");
             Desk("NPC_PG_DESK", "门钥");
             Ok(log.Any(l => l.Contains("portal key yes")), "the desk hands out the key");
+            // Step back from the desk: setting off from right against its keeper, the walk can catch on them.
+            Nss("AssignCommand(OBJECT_SELF, JumpToObject(GetWaypointByTag(\"WP_PG_START\")));");
+            Sim(3);
             UseHere("PG_KEYED");
             Sim(12);
-            Ok(Pc().Area?.ResRef == "ac_pl_pande", $"and the keyed door opens with it ({Pc().Area?.ResRef}); pc {Pc().Position} away {Away("PG_KEYED"):0.0} key {Pc().Inventory.Count(o => o.Tag == "AC_PORTAL_KEY")} items {string.Join(",", Pc().Inventory.Select(o => o.Tag))} anchored {Pc().Locals.Ints.Where(k => k.Key.StartsWith("OW_PLANE")).Select(k => k.Key + "=" + k.Value).FirstOrDefault()} dead {Pc().IsDead}");
+            Ok(Pc().Area?.ResRef == "ac_pl_pande", $"and the keyed door opens with it ({Pc().Area?.ResRef}); pc {Pc().Position} away {Away("PG_KEYED"):0.0} key {Pc().Inventory.Count(o => o.Tag == "AC_PORTAL_KEY")} items {string.Join(",", Pc().Inventory.Select(o => o.Tag))} anchored {Pc().Locals.Ints.Where(k => k.Key.StartsWith("OW_PLANE")).Select(k => k.Key + "=" + k.Value).FirstOrDefault()} dead {Pc().IsDead}, talking {dialogs.LastOrDefault() is { Ended: false }} after click {dialogs.Count}" + Held());
             Desk("NPC_PP_DESK", "回庭院");
             Sim(3);
             Use("NPC_H_PLANE");

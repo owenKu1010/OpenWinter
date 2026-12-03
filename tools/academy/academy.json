@@ -3070,6 +3070,21 @@
           "strings": {
             "DIALOG": "ow_ac_pdesk"
           }
+        },
+        {
+          "tag": "PF_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
         }
       ]
     },
@@ -3125,6 +3140,21 @@
           "strings": {
             "DIALOG": "ow_ac_pdesk"
           }
+        },
+        {
+          "tag": "PW_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
         }
       ]
     },
@@ -3179,6 +3209,21 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PE_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
           }
         }
       ]
@@ -3377,6 +3422,21 @@
           "strings": {
             "DIALOG": "ow_ac_pdesk"
           }
+        },
+        {
+          "tag": "PB_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
         }
       ]
     },
@@ -3431,6 +3491,21 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PL_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
           }
         }
       ],
@@ -3504,6 +3579,21 @@
           "strings": {
             "DIALOG": "ow_ac_pdesk"
           }
+        },
+        {
+          "tag": "PP_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
+          }
         }
       ]
     },
@@ -3558,6 +3648,21 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PH_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。哈迪斯的束缚对位面门同样有效，被缠住时请用说明牌回去。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
           }
         }
       ]
@@ -3616,6 +3721,21 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
+          }
+        },
+        {
+          "tag": "PO_BACK",
+          "template": "plc_magicwhite",
+          "at": [
+            10,
+            13
+          ],
+          "facing": 0,
+          "name": "回程位面门：庭院",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。",
+          "strings": {
+            "OW_PLANE_PORTAL": "material",
+            "OW_PLANE_PORTAL_TO": "WP_H_START"
           }
         }
       ]
