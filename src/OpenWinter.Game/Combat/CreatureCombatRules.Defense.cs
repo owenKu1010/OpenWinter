@@ -95,6 +95,7 @@ public sealed partial class CreatureCombatRules
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
+        if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
         if (a.TargetUnseen)
             best = Math.Max(best, HasEffect(a.Attacker, CombatK.EffectBlindness) || HasEffect(a.Attacker, CombatK.EffectDarkness)
                 ? RI("BLIND_MISS_CHANCE", 50) : RI("INVISIBILITY_CONCEALMENT_CHANCE", 50));
