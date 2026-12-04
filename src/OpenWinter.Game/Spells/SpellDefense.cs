@@ -47,6 +47,13 @@ public static class SpellDefense
     /// <summary>ResistSpell: 0 not resisted, 1 spell resistance, 2 immunity or globe, 3 mantle.</summary>
     public static int Resist(World w, GameObject caster, GameObject target, SpellCastInfo? info)
     {
+        int result = ResistInner(w, caster, target, info);
+        if (result != NotResisted) ForkSpellHit.Resisted(info, target);   // request 404
+        return result;
+    }
+
+    static int ResistInner(World w, GameObject caster, GameObject target, SpellCastInfo? info)
+    {
         // Outside a spell (the caster never cast one) nothing resists, like the original.
         if (info == null) return NotResisted;
         int spell = info.SpellId;

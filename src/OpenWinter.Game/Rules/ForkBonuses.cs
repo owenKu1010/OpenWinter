@@ -115,7 +115,7 @@ public static class ForkBonuses
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
     const string RageTable = "fork_rage", RageCondition = "Rage";
-    static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped") };
+    static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
     {
@@ -300,6 +300,10 @@ public static class ForkBonuses
         }
         return true;
     }
+
+    /// <summary>Whether a creature meets a fork_rage Trigger text (empty / "****" = always); the rage itself is not checked here.</summary>
+    internal static bool MeetsTrigger(World w, Creature c, string trigger) =>
+        trigger.Trim() is { Length: > 0 } t && t != "****" ? Counts(w, c, new Bonus("", "", "", 0, Lasts.Keep, t)) : true;
 
     /// <summary>Gives a bonus (or penalty), replacing what the source gave to the same item; 0 takes it back.</summary>
     public static Result Grant(World w, Creature c, string source, string item, string type, int value, string lasts)

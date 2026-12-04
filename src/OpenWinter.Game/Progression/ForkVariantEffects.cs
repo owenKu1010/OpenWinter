@@ -153,6 +153,26 @@ public static class ForkVariantEffects
     }
 
     /// <summary>
+    /// fork_variant column CastType (ARCANE or DIVINE; request 401): a taken variant makes the class's spells arcane or divine whatever
+    /// classes.2da says (no arcane spell failure, divine feats, focus and pouch rules). 1 arcane, 0 divine, -1 when no variant says.
+    /// </summary>
+    public static int CastType(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            switch (t.Get(r, "CastType").Trim().ToUpperInvariant())
+            {
+                case "DIVINE": return 0;
+                case "ARCANE": return 1;
+            }
+        return -1;
+    }
+
+    /// <summary>Whether the creature's casting as this class is arcane: classes.2da's Arcane unless a variant's CastType says otherwise.</summary>
+    public static bool IsArcane(World w, Creature c, int cls) =>
+        CastType(w, c, cls) is >= 0 and var k ? k == 1 : w.Resources.TwoDA("classes").GetInt(cls, "Arcane", 1) != 0;
+
+    /// <summary>
     /// fork_variant column BonusAbility (E56): a second ability whose modifier gives the class's casting extra bonus spell slots, the
     /// same way as the casting ability does, on top of those. -1 when no variant says.
     /// </summary>
