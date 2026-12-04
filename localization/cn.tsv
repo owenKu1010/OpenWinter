@@ -5825,3 +5825,33 @@ True third-person mode (WASD + mouse look)	真正第三人称模式（WASD + 鼠
 Third-person mode on.	第三人称模式：开
 Third-person mode off.	第三人称模式：关
 Third-person mode keeps the driving camera.	第三人称模式固定使用跟随镜头。
+Party shares the load	队伍分担负重
+Not a tabletop rule. On: a player's carrying capacity also counts half of what each henchman could carry for its own Strength, as if they took some of the pack. Off: each carries only their own, as in the book.	非跑团规则。开：玩家的负重上限还会加上每名随从按自己力量能背的一半，就像他们帮忙分担了一部分行李。关：像规则书一样，每人只背自己的。
+Templates	模版
+Creature templates applied to this character (lycanthropy, vampirism and the like).	附加在这个角色身上的生物模版（兽化、吸血鬼之类）。
+Energy resistance	能量抗力
+The first points of each listed kind of damage are ignored with every blow.	列出的每种伤害，每次受击先减去这些点数。
+Each blow loses this many points unless it is made with the material or magic named after the slash.	每次攻击的伤害减去这些点数，除非攻击用了斜线后面写的材质或魔法。
+Immunities	免疫
+Effects of these kinds do not affect you at all.	这些种类的效果对你完全无效。
+Damage immunity	伤害免疫
+This share of each listed kind of damage is ignored.	列出的每种伤害，按这个比例直接免除。
+Fast healing	快速医疗
+{0} per round	每轮 {0} 点
+Hit points regained every round, even in combat.	每轮恢复的生命值，战斗中也一样。
+ or 	 或 
+Negative energy	负能量
+Positive energy	正能量
+Sleep	睡眠
+Mind-affecting	影响心智
+Entangle	缠绕
+Knockdown	击倒
+Negative levels	负等级
+Sneak attack	偷袭
+Critical hits	重击
+Death effects	死亡效果
+Ability damage	属性伤害
+Silver	银
+Cold iron	冷铁
+Adamantine	精金
+Epic	史诗
