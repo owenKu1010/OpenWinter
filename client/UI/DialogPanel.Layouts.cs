@@ -202,6 +202,7 @@ public partial class DialogPanel
 
     /// <summary>A choice that closes or steps back: shown as a quiet button at the foot, not a card.</summary>
     static bool IsFooter(string text) => FooterWords.Any(w => text.Trim().Equals(w, StringComparison.OrdinalIgnoreCase)
+        || (w[0] > 0x2E80 && text.Trim().StartsWith(w, StringComparison.Ordinal) && text.Trim().Length <= w.Length + 5)   // 离开对话
         || text.Trim().StartsWith(w + " ", StringComparison.OrdinalIgnoreCase) || text.Trim().StartsWith("[" + w, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The kit icon for a choice, by what it speaks of.</summary>
@@ -230,8 +231,38 @@ public partial class DialogPanel
         var shown = plain.Select(p => (p.Index, Text: ChatPhrases.Dialog(p.Raw, UiLanguage.T))).Where(p => !string.IsNullOrWhiteSpace(ParseReply(p.Text).Text)).ToList();   // a blank choice is left out
         var cards = shown.Where(p => !IsFooter(p.Text)).ToList();
         var rest = shown.Where(p => IsFooter(p.Text)).ToList();
-        if (cards.Count == 0 || cards.Count > 6) return false;
+        if (cards.Count == 0 && rest.Count > 0)
+        {
+            // Nothing to pick (no maneuver spent yet): only the way out, at the foot of a small card.
+            _riteCompact = true;
+            Leftovers(rest.Select(r => (r.Index, r.Text)).ToList(), into);
+            return true;
+        }
+        // Incarnum's chakras: each a card with the body and its place lit, however many.
+        bool chakras = _riteKind == "incarnum" && cards.Count >= 3 && cards.All(c => ChakraFigure.Knows(c.Text));
+        if (cards.Count == 0 || cards.Count > 6 && !chakras) return false;
 
+        if (cards.Count >= 3 && cards.Count <= 5 && cards[0].Text is "是" or "Yes" && cards[^1].Text is "否" or "No")
+        {
+            // Yes, its other ways (a rushed bind, rapid pact making), no: a column of buttons, the yes in the system's colour.
+            var col = Ui.VBox(8);
+            col.AddChild(YesButton(cards[0], theme));
+            foreach (var other in cards.Skip(1).SkipLast(1))
+            {
+                var b = Ui.Button(other.Text, () => Reply?.Invoke(other.Index));
+                b.CustomMinimumSize = new Vector2(0, 40);
+                b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                b.AddThemeStyleboxOverride("normal", Styles.Box(new Color(0, 0, 0, 0.35f), 3, theme.Main with { A = 0.45f }, 1, 14, 8));
+                b.AddThemeStyleboxOverride("hover", Styles.Box(theme.Main with { A = 0.25f }, 3, theme.Ember, 1, 14, 8));
+                col.AddChild(b);
+            }
+            var nay = Ui.Ghost(cards[^1].Text, () => Reply?.Invoke(cards[^1].Index));
+            nay.CustomMinimumSize = new Vector2(0, 40);
+            col.AddChild(nay);
+            into.AddChild(col);
+            Leftovers(rest.Select(r => (r.Index, r.Text)).ToList(), into);
+            return true;
+        }
         if (cards.Count == 2 && cards[0].Text is "是" or "Yes" && cards[1].Text is "否" or "No")
         {
             var row = Ui.HBox(14);
@@ -251,43 +282,88 @@ public partial class DialogPanel
             return true;
         }
 
+        if (!chakras && !_riteLong && cards.Count is >= 2 and <= 6)
+        {
+            // A few choices: a circle round the system's seal, each a medallion on the ring, on a small card.
+            _riteCompact = true;
+            into.AddChild(RiteCircle(cards, theme));
+            Leftovers(rest.Select(r => (r.Index, r.Text)).ToList(), into);
+            return true;
+        }
         var flow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
         flow.AddThemeConstantOverride("h_separation", 10);
         flow.AddThemeConstantOverride("v_separation", 10);
         int n = 1;
-        foreach (var (index, text) in cards) flow.AddChild(RuneCard(n++, index, text, theme));
+        foreach (var (index, text) in cards) flow.AddChild(RuneCard(n++, index, text, theme, chakras ? 112 : 150));
         into.AddChild(flow);
         Leftovers(rest.Select(r => (r.Index, r.Text)).ToList(), into);
         return true;
     }
 
-    /// <summary>A choice of a short menu: a sigil ring round its icon, its words under (no number); lit on hover.</summary>
-    Control RuneCard(int number, int index, string text, RiteTheme theme)
+    /// <summary>The yes of a confirmation: a large button in the system's colour.</summary>
+    Button YesButton((int Index, string Text) yes, RiteTheme theme)
     {
-        var card = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(150, 132) };
+        var b = Ui.Button(yes.Text, () => Reply?.Invoke(yes.Index));
+        b.CustomMinimumSize = new Vector2(160, 46);
+        b.AddThemeStyleboxOverride("normal", Styles.Box(theme.Main with { A = 0.35f }, 3, theme.Main, 1, 16, 8));
+        b.AddThemeStyleboxOverride("hover", Styles.Box(theme.Main with { A = 0.55f }, 3, theme.Ember, 1, 16, 8));
+        b.AddThemeColorOverride("font_color", theme.Ember);
+        b.AddThemeFontSizeOverride("font_size", 18);
+        return b;
+    }
+
+    /// <summary>A choice of a short menu: a sigil ring round its icon, its words under (no number); lit on hover.</summary>
+    Control RuneCard(int number, int index, string text, RiteTheme theme, int width = 150)
+    {
+        var card = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(width, 132) };
         var normal = Styles.Box(new Color(0, 0, 0, 0.38f), 3, theme.Main with { A = 0.3f }, 1, 8, 8);
         var hover = Styles.Box(theme.Main with { A = 0.18f }, 3, theme.Ember, 1, 8, 8);
         card.AddThemeStyleboxOverride("panel", normal);
         var box = Ui.VBox(6);
         box.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(box);
-        var rune = new RuneSigil(IconOf(text), theme) { CustomMinimumSize = new Vector2(0, 64), MouseFilter = MouseFilterEnum.Ignore };
+        // A vestige gets its own seal, a chakra its place on a body; other choices their icon in the system's ring.
+        Control rune = SpellIcon(index) == null && AbilityMark.Of(text) >= 0 || SpellIcon(index) == null && _riteKind is "binder" or "incarnum" or "maneuver" or "teleport" or "shift" or "divine" or "psionic" or "exalted" or "forsaker" or "heritage" or "factotum" or "vampire"
+            && (_riteKind != "incarnum" || ChakraFigure.Knows(text)) && IconOf(text) == "aura"
+            ? Glyph(text, theme, 64)
+            : new RuneSigil(IconOf(text), theme) { MouseFilter = MouseFilterEnum.Ignore, Picture = SpellIcon(index) };
+        rune.CustomMinimumSize = new Vector2(0, 64);
+        if (rune is not RuneSigil) { rune.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; rune.CustomMinimumSize = new Vector2(64, 64); }
         box.AddChild(rune);
         var label = Ui.Text(text, Ui.TextStyle.Body, Palette.Text, 14);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        label.CustomMinimumSize = new Vector2(134, 0);
+        label.CustomMinimumSize = new Vector2(width - 16, 0);
         label.MouseFilter = MouseFilterEnum.Ignore;
         box.AddChild(label);
-        card.MouseEntered += () => { card.AddThemeStyleboxOverride("panel", hover); rune.Lit = true; };
-        card.MouseExited += () => { card.AddThemeStyleboxOverride("panel", normal); rune.Lit = false; };
+        card.MouseEntered += () => { card.AddThemeStyleboxOverride("panel", hover); Light(rune, true); };
+        card.MouseExited += () => { card.AddThemeStyleboxOverride("panel", normal); Light(rune, false); };
         card.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Reply?.Invoke(index); };
         return card;
+    }
+
+    /// <summary>A soulmeld's or a spell's own icon, when the choice's value is a spells.2da row (incarnum's shaping, binding).</summary>
+    Texture2D? SpellIcon(int index)
+    {
+        // A choice's value as a row with an icon: incarnum's soulmelds are spells, a Hidden Talent's, a Vow of Poverty's and a
+        // Factotum's class abilities are feats, a Factotum's Cunning Knowledge skills.
+        var (table, column) = _riteKind == "incarnum" ? ("spells", "IconResRef")
+            : _riteScript.ToLowerInvariant() is "ft_hidntalent_ft" or "ft_vowpoverty_ft" or "prc_fact_cunconv" ? ("feat", "ICON")
+            : _riteScript.Equals("prc_fact_sklconv", StringComparison.OrdinalIgnoreCase) ? ("skills", "Icon") : ("", "");
+        if (table.Length == 0 || !_riteValues.TryGetValue(index, out var row) || row <= 0 && table != "skills" || row < 0 || Session?.Content is not { } content) return null;
+        string icon = content.Resources.TwoDA(table).Get(row, column).ToLowerInvariant();
+        return icon.Length > 0 && icon != "****" ? ChargenModel.Icon(content, icon) : null;
+    }
+
+    static void Light(Control rune, bool on)
+    {
+        if (rune is RuneSigil r) r.Lit = on; else SetLit(rune, on);
     }
 
     /// <summary>Two rings in the system's colour, ticks between them, the choice's icon in the middle.</summary>
     sealed partial class RuneSigil(string icon, RiteTheme theme) : Control
     {
+        public Texture2D? Picture;
         bool _lit;
         public bool Lit { get => _lit; set { _lit = value; QueueRedraw(); } }
 
@@ -304,7 +380,12 @@ public partial class DialogPanel
                 var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 DrawLine(c + d * r * 0.8f, c + d * r * 0.96f, theme.Main with { A = 0.6f }, 1, true);
             }
-            if (Icons.Get(icon, 28) is { } tex)
+            if (Picture != null)
+            {
+                float d = r * 1.3f;
+                DrawTextureRect(Picture, new Rect2(c - new Vector2(d, d) / 2, new Vector2(d, d)), false, _lit ? Colors.White : new Color(1, 1, 1, 0.88f));
+            }
+            else if (Icons.Get(icon, 28) is { } tex)
                 DrawTextureRect(tex, new Rect2(c - tex.GetSize() / 2, tex.GetSize()), false, _lit ? Colors.White : theme.Ember);
         }
     }

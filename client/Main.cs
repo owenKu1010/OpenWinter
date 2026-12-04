@@ -522,6 +522,7 @@ public partial class Main : Node3D
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
+        UI.HomeIntroNotice.Watch(_session, hud);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;
@@ -1219,6 +1220,14 @@ public partial class Main : Node3D
         Graft.PointAt("EYES");
         await Wait(0.2);
         await Shot(dir, "graft_all");
+        // Tall enough to show every card (the construct ones are at the foot), pointing at the arms.
+        var (size, at) = (Graft.Size, Graft.Position);
+        Graft.Size = new Vector2(860, 880);
+        Graft.Position = ((GetViewport().GetVisibleRect().Size - Graft.Size) / 2).Floor();
+        Graft.PointAt("ARMS");
+        await Wait(0.4);
+        await Shot(dir, "graft_tall");
+        (Graft.Size, Graft.Position) = (size, at);
         Graft.PointAt("SKIN");
         await Wait(0.2);
         await Shot(dir, "graft_taken");

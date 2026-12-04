@@ -237,6 +237,7 @@ public partial class Main
         if (_args.ContainsKey("verify-cast")) await VerifyCast(dir, cls);
         if (_args.ContainsKey("verify-known")) await VerifyKnown(dir, cls);
         if (_args.ContainsKey("verify-float")) await VerifyFloat(dir);
+        if (_args.ContainsKey("verify-home")) await VerifyHome(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -368,6 +369,21 @@ public partial class Main
     /// --verify-float: the shadowcaster's floating lines as PRC8 sends them (shd_inc_myst, English in its script), through the
     /// server's FloatingTextStringOnCreature, a shot each: each should show in Chinese over the head and in the chat.
     /// </summary>
+    /// <summary>--verify-home: the home door among the HUD's buttons (bottom right; the classic party bar with --ui classic).</summary>
+    async Task VerifyHome(string dir)
+    {
+        await Wait(1.5);
+        string name = Settings.Current.Interface.Style == "classic" ? "45_home_classic" : "45_home";
+        await Shot(dir, name);
+        static Node? Find(Node n) => n is UI.Hud ? n : n.GetChildren().Select(Find).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root) is { } hud)
+        {
+            UI.HomeIntroNotice.Show(_session, hud, new UI.HomeStatus(false, false, false, false, 0, "", []));
+            await Wait(1.0);
+            await Shot(dir, name + "_notice");
+        }
+    }
+
     async Task VerifyFloat(string dir)
     {
         if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) { GD.PrintErr("[verify] float: no creature"); return; }

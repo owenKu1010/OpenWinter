@@ -5573,3 +5573,195 @@ You have used {0} the maximum amount of times today.	{0}今天的次数已用完
 Your Intelligence score is too low to shadowcast this mystery	你的智力太低，无法施展这个秘术
 Warped Spell used	已使用法术歪曲
 Innate Counterspell used	已使用自发法术反制
+Construct grafts	构装移植体
+Draconic grafts	龙类移植体
+Adamantine Skin	精金皮肤
+Heart of Steel	钢铁之心
+Heavy Legs	重金属双腿
+Mighty Arms	强力双臂
+Wakeful Mind	不眠之脑
+Bind a vestige	缔结契灵
+Expel a vestige	解除契约
+Exploit Vestige	利用契灵
+Vestige metamagic	契灵超魔
+Shape soulmelds	塑形塑魂
+Bind soulmelds to chakras	链结塑魂
+Invest essentia	灌注魂能
+Bind the incarnum blade	链结魂刃
+Rapid Meldshaping	快速塑魂
+Invest essentia in a power	为异能灌注魂能
+Rebind the totem soulmeld	重新链结图腾塑魂
+Adaptive Style	运用自如
+Recover a maneuver	恢复招式
+Psychic Renewal	灵魂复苏
+Sudden Recovery	快速恢复
+Shifting	变身
+Teleport: choose the place	传送：选择地点
+Teleport options	传送设置
+End your own spells	结束自身法术
+Pact magic	契约魔法
+Incarnum	魂能
+Martial discipline	九剑招式
+Teleportation	传送
+Shapeshifting	变形
+Exit Conversation	离开对话
+Choose the vestige to bind.	选择要缔结的契灵。
+Choose the vestige to expel.	选择要解除契约的契灵。
+Rushed Bind (Bind in one round, but take a -10 penalty on your binding check)	仓促立契（一轮内立契，但立契检定 -10）
+Rapid Pact Making (Bind in one round, no penalty on your binding check)	快速立契（一轮内立契，立契检定无减值）
+You have selected:	你选择了：
+Select a Maneuver to ready.	选择要准备的招式。
+Select a Maneuver to recover.	选择要恢复的招式。
+Which of your active spells would you like to end:	要结束你身上哪个法术：
+You have no self-cast active spells available to end.	你身上没有自己施放、可以结束的法术。
+Select a vestige to suspend.	选择要暂停的契灵。
+Select a spell to store for Exploit Vestige	选择要为利用契灵储存的法术
+Brew Potion	酿造药水
+Scribe Scroll	抄录卷轴
+Craft Wand	制造魔杖
+Craft Wonderous	制造奇物
+Craft Arms & Armor	制造魔法武器和防具
+Maneuvers	招式
+Stances	架势
+5 temporary hit points	5 点临时生命值
+Resist Acid 5	强酸抗力 5
+Resist Cold 5	寒冷抗力 5
+Resist Electrical 5	闪电抗力 5
+Resist Fire 5	火焰抗力 5
+Resist Sonic 5	音波抗力 5
++1 All Saving Throws	所有豁免 +1
+Damage Resistance 1/-	伤害减免 1/—
++1 Armor Class	防御等级 +1
++1 Attack	攻击 +1
++1 Damage	伤害 +1
+You may choose to gain an additional benefit when you bind a vestige. You can choose a single ability multiple times, and their effects stack.	契约增强：缔结契灵时可以多得一项好处。同一项可以选多次，效果叠加。
+Choose the unranked skill to gain a +4 bonus in.	选择一项没有技能级别的技能，获得 +4 加值。
+With this ability, you can choose to forego gaining one of this vestige’s granted abilities in order to gain one additional arcane spell of the highest you can cast.	你可以放弃这个契灵赋予的一项能力，换取一个你能施放的最高环数的额外奥术法术位。
+With this ability, you can choose to forego gaining one of this vestige's granted abilities in order to gain one additional arcane spell of the highest you can cast.	你可以放弃这个契灵赋予的一项能力，换取一个你能施放的最高环数的额外奥术法术位。
+Choose the crafting feat to gain.	选择要获得的制造专长。
+Select a metamagic to gain. You will have one round to cast a spell.	选择要获得的超魔。你有一轮的时间施放法术。
+How much do you want to invest into {0}?	要为{0}灌注多少魂能？
+You have chosen to invest {0} essentia into {1}.	你选择为{1}灌注 {0} 点魂能。
+Choose the soulmelds you wish to bind. You can bind up to {0} soulmelds	选择要链结的塑魂。你最多可以链结 {0} 个塑魂。
+You have chosen to bind {0}	你选择链结{0}
+Do you wish to bind it to the Totem Chakra?	要把它链结到图腾脉轮吗？
+Craft Rod	制造权杖
+Craft Staff	制造法杖
+Forge Ring	铸造戒指
+War domain: favoured weapon	战争领域：神祇偏好武器
+Metal domain: favoured weapon	金属领域：选择战锤
+Favoured Soul: weapon of the deity	天佑者：神祇的武器
+Fist of Raziel: sanctified weapon	拉泽尔之拳：圣化武器
+Weapon Aptitude	适应武器
+Hidden Talent	隐秘天赋
+Vow of Poverty: ability	贫穷誓言：属性
+Vow of Poverty: exalted feat	贫穷誓言：崇高专长
+Forsaker: ability	弃魔者：属性
+Life Path	人生之路
+Shifter trait	兽化特性
+Spirit Folk heritage	灵族血统
+Arcane Dilettante	业余奥术师
+Cunning Knowledge	狡黠知识
+Cunning Brilliance	诡诈荣光
+Half-Vampire	半吸血鬼
+Divine gift	神赐
+Exalted vow	崇高誓言
+Forsaker	弃魔者
+Racial heritage	种族血统
+Factotum	杂学士
+Template	模板
+Choose this weapon	选择这件武器
+Select your Deity's favoured weapon.	选择你所信仰神祇的偏好武器。
+Select your favoured weapon.	选择你的偏好武器。
+You may choose one hammer.	你可以选择一种锤。
+This will grant you proficiency and weapon focus in that weapon.	你将获得该武器的武器擅长与武器专攻。
+This will grant you weapon proficiency at 1st level, weapon focus at 3rd level, and weapon specialization at 12th level in that weapon.	你将在 1 级获得该武器的武器擅长，3 级获得武器专攻，12 级获得武器专精。
+This will grant you the Sanctify Martial Strike feat with this weapon.	你将获得以该武器施展的「圣洁武器」专长。
+You have selected {0} as your deity's chosen weapon.	你选择了{0}作为神祇的偏好武器。
+You have selected {0} as your chosen hammer.	你选择了{0}作为你的锤。
+You have selected {0} as your sanctified weapon.	你选择了{0}作为圣化武器。
+You have selected {0}.	你选择了{0}。
+Warhammer	战锤
+Light Hammer	轻型锤
+Maul	大槌
+Choose a Hidden Talent:	选择一项隐秘天赋：
+Power {0}	异能 {0}
+Choose an Exalted Feat for this new level under a Vow of Poverty:	依贫穷誓言，为新的等级选择一项崇高专长：
+Cancel (you will get no Exalted Feats this level)	取消（本级不获得崇高专长）
+Choose which ability to boost for this new level under a Vow of Poverty:	依贫穷誓言，为新的等级选择要提升的属性：
+Choose which ability to boost for Forsaker level {0}:	选择第 {0} 级弃魔者要提升的属性：
+You cannot select both Favored of the Companions and Servant of the Heavens.	「伙伴宠儿」与「天界仆从」不能同时选择。
+Choose the level of spell to prepare. You can only learn one spell of your maximum level.	选择要准备的法术环级。最高环级的法术只能学一个。
+Level 0	0 环
+Choose the school of the spell to prepare	选择要准备的法术学派
+Select a spell to prepare	选择要准备的法术
+Choose the skill to boost	选择要提升的技能
+Choose the class abilities you would like to learn. You can only learn three for today.	选择要学会的职业能力。今天只能学三项。
+Choose your Favored Enemy type:	选择你的宿敌类型：
+Ranger: Favored Enemy	游侠：宿敌
+Select your half-vampire special ability:	选择你的半吸血鬼特殊能力：
+Blood Drain (Ex)	吸血（Ex）
+Charm Gaze (Su)	支配凝视（Su）
+Children of the Night (Su)	夜之子（Su）
+Blood Drain	吸血
+Charm Gaze	支配凝视
+Children of the Night	夜之子
+Aberration	异怪
+Animal	动物
+Beast	野兽
+Construct	构装生物
+Dwarf	矮人
+Elemental	元素
+Elf	精灵
+Fey	精类生物
+Giant	巨人
+Gnome	侏儒
+Goblinoid	地精类生物
+Half-Elf	半精灵
+Halfling	半身人
+Half-Orc	半兽人
+Human	人类
+Magical Beast	魔法生物
+Monstrous Humanoid	人形怪物
+Orc	兽人
+Ooze	泥形怪物
+Outsider	异界生物
+Plant	植物
+Reptilian Humanoid	爬虫类人形生物
+Shapechanger	变形生物
+Undead	不死生物
+Vermin	虫类生物
+Barbarian: Fast Movement	野蛮人：快速移动
+Barbarian: Rage	野蛮人：狂暴
+Beguiler: Cloaked Casting	欺愚者：掩饰施法
+Crusader: Smite	天诛之剑：信仰斩
+Dragon Shaman: Draconic Resolve	龙之萨满：龙之意志
+Druid: Nature Sense	德鲁伊：自然感知
+Druid: Woodland Stride	德鲁伊：穿林
+Druid: Trackless Step	德鲁伊：无踪步
+Druid: Resist Nature's Lure	德鲁伊：抗自然诱惑
+Druid: Venom Immunity	德鲁伊：生物毒免疫
+Hexblade: Mettle	魔剑士：坚毅
+Monk: Evasion	武僧：反射闪避
+Monk: Still Mind	武僧：心如止水
+Monk: Purity of Body	武僧：百病不侵
+Monk: Improved Evasion	武僧：精通反射闪避
+Ninja: Poison Use	忍者：使用毒药
+Paladin: Divine Health	圣武士：神佑
+Rogue: Crippling Strike	游荡者：要害攻击
+Rogue: Defensive Roll	游荡者：翻躲
+Rogue: Opportunist	游荡者：趁势攻击
+Rogue: Slippery Mind	游荡者：心智灵活
+Rogue: Sneak Attack	游荡者：偷袭
+Go Home	回家
+Leave Home	离开家
+Claim my home	领取我的家
+Back to where you came in.	回到你进来的地方。
+Go to your home.	回到你的家。
+Claim a home of your own and go there.	领取一个属于你的家并前往。
+A home of your own	属于你的家
+Don't remind me again	不再提醒
+Got it	知道了
+You can have a private room that is yours alone. What you put in it stays there, and you can open it to your party or to anyone.	你可以拥有一间只属于自己的房间。放进去的东西会一直留着，也可以开放给队友或所有人。
+Its door is the Home button among the buttons at the bottom right (beside the portrait in the classic interface), and the Home entry on your own radial menu.	入口在右下角那排按钮里的「家」（经典界面在右上角头像旁），自己的环形菜单里也有「家」。
+Home	家

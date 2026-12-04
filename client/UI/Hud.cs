@@ -15,6 +15,7 @@ namespace OpenWinter.Client.UI;
 public partial class Hud : CanvasLayer
 {
     public ClientSession Session = null!;
+    HomeStatus _home = new(false, false, false, false, 0, "", []);
     public Camera3D Camera = null!;
     public Interaction Interaction = null!;
     public HudState State = null!;
@@ -62,6 +63,14 @@ public partial class Hud : CanvasLayer
 
         AreaTitle = new AreaTitle { AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0.2f, AnchorBottom = 0.2f, OffsetBottom = 90 };
         AddChild(AreaTitle);
+        // The home door's words follow the server's home-state, asked again on each area (entering or leaving a home is one).
+        Session.NotifyReceived += m =>
+        {
+            if (HomeStatus.Of(m, Session.ControlledId) is not { } home) return;
+            _home = home;
+            Menu?.SetTip("Home", UiLanguage.T(home.Label));
+        };
+        Session.AreaLoaded += () => Session.Request("home-state");
         Session.AreaLoaded += () => AreaTitle.Show(NwnText.Strip(Session.Area?.Info.Name ?? "").Trim(), NwnText.Strip(Session.ModuleName));
 
         var left = Ui.VBox(10);
@@ -150,6 +159,8 @@ public partial class Hud : CanvasLayer
             ("spellbook", "Spellbook", "B", () => OpenSpellbook?.Invoke()),
             ("journal", "Journal", "J", () => OpenJournal?.Invoke()),
             ("map", "Map", "M", () => OpenMap?.Invoke()),
+            // The home door (HomeStatus): claim a home, go home or leave it; the radial ring's slot can be taken.
+            ("home", "Home", "", () => _home.Act(Session)),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);

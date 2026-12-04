@@ -18,7 +18,14 @@ public partial class DialogPanel
     Label _riteSystem = null!, _riteName = null!;
     RichTextLabel _riteText = null!;
     GridContainer _riteGrid = null!;
-    ScrollContainer _riteScroll = null!;
+    ScrollContainer _riteScroll = null!, _riteTextScroll = null!, _riteCodexScroll = null!;
+    VBoxContainer _riteCodex = null!, _riteChoices = null!;
+    /// <summary>A long list's way out (完成, 离开): a quiet row under the tablets, not a tablet of its own.</summary>
+    VBoxContainer? _riteFooter;
+    Control _riteSide = null!;
+    RiteSeal _riteSeal = null!;
+    RiteBackdrop _riteBackdrop = null!;
+    bool _riteLong, _riteCompact;
 
     bool InRite => _riteKind.Length > 0;
 
@@ -29,6 +36,18 @@ public partial class DialogPanel
         "invocation" => new(new Color("c2457a"), new Color("1f0a16f4"), new Color("f2cf86")),
         "utterance" => new(new Color("d9b45a"), new Color("1d180cf4"), new Color("fff1c4")),
         "mystery" => new(new Color("8a8ce0"), new Color("111226f4"), new Color("c9cbff")),
+        "binder" => new(new Color("5fae9a"), new Color("0c1a17f4"), new Color("c8f0e2")),
+        "incarnum" => new(new Color("4f9fe0"), new Color("0b1424f4"), new Color("bfe2ff")),
+        "maneuver" => new(new Color("d0563c"), new Color("1f0c09f4"), new Color("ffd2a8")),
+        "teleport" => new(new Color("6ac6d6"), new Color("0b1a1ef4"), new Color("d2f6fb")),
+        "shift" => new(new Color("a7b85a"), new Color("151a0bf4"), new Color("eef5c4")),
+        "divine" => new(new Color("e0b54a"), new Color("1e180af4"), new Color("fff0bf")),
+        "psionic" => new(new Color("b073d8"), new Color("170c22f4"), new Color("ecd2ff")),
+        "exalted" => new(new Color("d8d2b8"), new Color("17161af4"), new Color("fffbe8")),
+        "forsaker" => new(new Color("9c8b78"), new Color("15110df4"), new Color("e8c39a")),
+        "heritage" => new(new Color("6fae5a"), new Color("0f1a0bf4"), new Color("d6f2c4")),
+        "factotum" => new(new Color("c98d4a"), new Color("1d1309f4"), new Color("ffe0b8")),
+        "vampire" => new(new Color("b2333d"), new Color("1c080af4"), new Color("ff9fa2")),
         _ => new(Palette.Accent, new Color("15130ff4"), Palette.AccentBright),
     };
 
@@ -53,15 +72,26 @@ public partial class DialogPanel
         _rite.GrowHorizontal = GrowDirection.Both;
         _rite.GrowVertical = GrowDirection.End;
         AddChild(_rite);
+        _riteBackdrop = new RiteBackdrop();
+        _rite.AddChild(_riteBackdrop);
         var box = Ui.VBox(8);
         box.MouseFilter = MouseFilterEnum.Ignore;
         _rite.AddChild(box);
+        // The heading: the system's seal, large, beside its name and the rite's.
+        var head = Ui.HBox(14);
+        head.MouseFilter = MouseFilterEnum.Ignore;
+        box.AddChild(head);
+        _riteSeal = new RiteSeal { CustomMinimumSize = new Vector2(64, 64), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        head.AddChild(_riteSeal);
+        var names = Ui.VBox(2);
+        names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(names);
         _riteSystem = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 12);
         _riteSystem.AddThemeFontOverride("font", Fonts.UiBold);
-        box.AddChild(_riteSystem);
-        _riteName = Ui.Text("", Ui.TextStyle.Heading, Palette.AccentBright, 22);
+        names.AddChild(_riteSystem);
+        _riteName = Ui.Text("", Ui.TextStyle.Heading, Palette.AccentBright, 26);
         _riteName.AddThemeFontOverride("font", Fonts.DisplayBold);
-        box.AddChild(_riteName);
+        names.AddChild(_riteName);
         box.AddChild(new Divider { Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1), Name = "RiteRule" });
         _riteText = new RichTextLabel
         {
@@ -70,9 +100,28 @@ public partial class DialogPanel
         };
         ReadingFonts(_riteText, 18);
         _riteText.AddThemeColorOverride("default_color", Palette.Text);
-        box.AddChild(_riteText);
+        // A long line (a vestige's whole description on the confirmation step) scrolls on its own, so the choices stay on screen.
+        _riteTextScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _riteTextScroll.AddChild(_riteText);
+        box.AddChild(_riteTextScroll);
+        // A long description (a vestige's, a soulmeld's) is a codex in a column of its own; the choices beside it.
+        var body = Ui.HBox(18);
+        body.MouseFilter = MouseFilterEnum.Ignore;
+        box.AddChild(body);
+        var side = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.5f, Visible = false };
+        side.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.28f), 3, null, 0, 16, 12));
+        _riteSide = side;
+        body.AddChild(side);
+        _riteCodexScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        side.AddChild(_riteCodexScroll);
+        _riteCodex = Ui.VBox(6);
+        _riteCodex.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _riteCodexScroll.AddChild(_riteCodex);
+        _riteChoices = Ui.VBox(8);
+        _riteChoices.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        body.AddChild(_riteChoices);
         _riteScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddChild(_riteScroll);
+        _riteChoices.AddChild(_riteScroll);
         _riteGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _riteGrid.AddThemeConstantOverride("h_separation", 8);
         _riteGrid.AddThemeConstantOverride("v_separation", 6);
@@ -88,36 +137,69 @@ public partial class DialogPanel
         _rite!.Visible = true;
         _scrim.QueueRedraw();
 
-        var frame = Styles.Box(theme.Deep, 2, theme.Main with { A = 0.5f }, 1, 22, 16, shadow: 24, shadowAlpha: 0.7f);
-        frame.BorderWidthLeft = 5;
-        frame.BorderColor = theme.Main with { A = 0.6f };
+        var frame = Styles.Box(theme.Deep, 4, theme.Main with { A = 0.5f }, 1, 24, 18, shadow: 28, shadowAlpha: 0.75f);
+        frame.BorderWidthTop = 3;
+        frame.BorderColor = theme.Main with { A = 0.65f };
         _rite.AddThemeStyleboxOverride("panel", frame);
         _riteSystem.Text = UiLanguage.T(_riteKind switch
         {
-            "invocation" => "Invocation rite", "utterance" => "Truename rite", "mystery" => "Shadow rite", _ => "Rite",
+            "invocation" => "Invocation rite", "utterance" => "Truename rite", "mystery" => "Shadow rite",
+            "binder" => "Pact magic", "incarnum" => "Incarnum", "maneuver" => "Martial discipline",
+            "teleport" => "Teleportation", "shift" => "Shapeshifting",
+            "divine" => "Divine gift", "psionic" => "Psionics", "exalted" => "Exalted vow", "forsaker" => "Forsaker",
+            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", _ => "Rite",
         });
         _riteSystem.AddThemeColorOverride("font_color", theme.Main);
         _riteName.Text = UiLanguage.T(_riteTitle);
         _riteName.AddThemeColorOverride("font_color", theme.Main.Lightened(0.25f));
         if (_rite.FindChild("RiteRule", true, false) is Divider rule) { rule.Color = theme.Main with { A = 0.55f }; rule.QueueRedraw(); }
-        _riteText.Text = Markup(ChatPhrases.Dialog(m.Text, UiLanguage.T));
+        foreach (var seal in new[] { _riteSeal, _riteBackdrop.Seal })
+        {
+            seal.Kind = _riteKind;
+            seal.Theme = theme;
+            seal.Seed = SeedOf(_riteTitle);
+            seal.QueueRedraw();
+        }
+        string said = ChatPhrases.Dialog(m.Text, UiLanguage.T);
+        _riteLong = IsLong(said);
+        _riteCompact = false;   // set by a short menu laid out as a circle (DialogPanel.Layouts.cs)
+        foreach (var c in _riteCodex.GetChildren()) { _riteCodex.RemoveChild(c); c.QueueFree(); }
+        _riteSide.Visible = _riteLong;
+        _riteTextScroll.Visible = !_riteLong;
+        if (_riteLong) BuildCodex(said, theme, _riteCodex);
+        else _riteText.Text = Markup(said);
 
         foreach (var c in _riteGrid.GetChildren()) { _riteGrid.RemoveChild(c); c.QueueFree(); }
         foreach (var c in _replies.GetChildren()) { _replies.RemoveChild(c); c.QueueFree(); }
         _indexes.Clear();
         // Every choice at once (the server unpages PRC8's ten a page): a long list in three columns.
-        _riteGrid.Columns = m.Replies.Count > 16 ? 3 : m.Replies.Count > 6 ? 2 : 1;
+        _riteGrid.Columns = _riteLong ? 1 : m.Replies.Count > 16 ? 3 : m.Replies.Count > 6 ? 2 : 1;
+        if (_riteFooter == null)
+        {
+            _riteFooter = Ui.VBox(0);
+            _riteChoices.AddChild(_riteFooter);
+        }
+        foreach (var c in _riteFooter.GetChildren()) { _riteFooter.RemoveChild(c); c.QueueFree(); }
+        var footers = new List<(int Index, string Text)>();
         int n = 1;
         foreach (var (index, text) in m.Replies)
         {
             int choice = index;
-            _riteGrid.AddChild(Tablet(n, text, theme, () => Reply?.Invoke(choice)));
             _indexes.Add(choice);
+            if (m.Replies.Count > 6 && ParseReply(text).Kind == ReplyKind.Normal && IsFooter(ChatPhrases.Dialog(ParseReply(text).Text, UiLanguage.T)))
+            {
+                footers.Add((index, text));
+                continue;
+            }
+            _riteGrid.AddChild(Tablet(n, text, theme, () => Reply?.Invoke(choice), choice));
             n++;
         }
-        ShowForge(m, theme);
+        // A layout of the rite's own lays its footers out itself; the tablets' go in the row under them.
+        if (!ShowForge(m, theme)) Leftovers(footers, _riteFooter);
+        _riteFooter.Visible = _riteFooter.GetChildCount() > 0;
         Callable.From(FitRite).CallDeferred();
         GetTree().CreateTimer(0.05).Timeout += FitRite;   // again once the tablets have their wrapped height
+        GetTree().CreateTimer(0.2).Timeout += FitRite;    // and once a long line has wrapped (its scroll's height)
         if (opening)
         {
             Modulate = Modulate with { A = 0 };
@@ -130,12 +212,26 @@ public partial class DialogPanel
     void FitRite()
     {
         if (_rite == null) return;
-        float width = Math.Min(_forge is { Visible: true } ? 880 : 760, Size.X - 64);   // the forge lays more pieces in a row
+        float width = Math.Min(_riteLong ? 1080 : _riteCompact ? 560 : _forge is { Visible: true } ? 880 : 780, Size.X - 64);   // the forge lays more pieces in a row; a codex sits beside the choices
         _rite.CustomMinimumSize = new Vector2(width, 0);
         _rite.OffsetLeft = -width / 2;
         _rite.OffsetRight = width / 2;
         _riteText.CustomMinimumSize = new Vector2(width - 50, 0);   // wrap at the card's width before measuring
-        _riteScroll.CustomMinimumSize = new Vector2(0, Math.Min(_riteGrid.GetCombinedMinimumSize().Y, Math.Max(160, Size.Y * 0.55f)));
+        float choices = Math.Min(_riteGrid.GetCombinedMinimumSize().Y, Math.Max(160, Size.Y * 0.55f));
+        _riteScroll.CustomMinimumSize = new Vector2(0, choices);
+        // Everything else on the card as laid out (heading, choices, the exit line): what is left of 84% of the screen below
+        // the card's top is the most the text may take. A tablet's wrapping label asks for a tall size before it has its width,
+        // so the grid's minimum is no guide; the card's laid-out height is (the later passes see it).
+        float others = _rite.Size.Y > 0 ? _rite.Size.Y - _riteTextScroll.Size.Y : 260;
+        float room = Math.Max(140, GetViewportRect().Size.Y * 0.8f - others);
+        _riteTextScroll.CustomMinimumSize = new Vector2(0, Math.Min(Math.Max(_riteText.GetContentHeight(), _riteText.GetCombinedMinimumSize().Y), room));
+        if (_riteLong)
+        {
+            _riteChoices.CustomMinimumSize = new Vector2(Math.Min(380, width * 0.36f), 0);
+            _riteCodex.CustomMinimumSize = new Vector2(width - _riteChoices.CustomMinimumSize.X - 100, 0);
+            _riteCodexScroll.CustomMinimumSize = new Vector2(0, Math.Min(_riteCodex.GetCombinedMinimumSize().Y, GetViewportRect().Size.Y * 0.62f));
+        }
+        else _riteChoices.CustomMinimumSize = Vector2.Zero;
         _rite.OffsetTop = 0;
         _rite.OffsetBottom = 0;
         _rite.Size = Vector2.Zero;
@@ -150,7 +246,7 @@ public partial class DialogPanel
     }
 
     /// <summary>A choice: its text, no number (the user, 12-04: the keys 1-9 still pick); lit in the system's colour on hover.</summary>
-    Control Tablet(int number, string raw, RiteTheme theme, Action chosen)
+    Control Tablet(int number, string raw, RiteTheme theme, Action chosen, int index = -1)
     {
         var (kind, _, text) = ParseReply(raw);
         if (kind == ReplyKind.Normal) text = ChatPhrases.Dialog(text, UiLanguage.T);
@@ -164,6 +260,16 @@ public partial class DialogPanel
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
         tablet.AddChild(row);
+        if (kind == ReplyKind.Normal)
+        {
+            // The feat's, skill's or soulmeld's own icon when the value names one, else the system's mark.
+            Control glyph = SpellIcon(index) is { } picture
+                ? new RuneSigil("aura", theme) { MouseFilter = MouseFilterEnum.Ignore, Picture = picture, CustomMinimumSize = new Vector2(34, 34), SizeFlagsVertical = SizeFlags.ShrinkCenter }
+                : Glyph(text, theme, 30);
+            row.AddChild(glyph);
+            tablet.MouseEntered += () => LightAny(glyph, true);
+            tablet.MouseExited += () => LightAny(glyph, false);
+        }
         var label = new RichTextLabel
         {
             BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -175,6 +281,26 @@ public partial class DialogPanel
         row.AddChild(label);
         tablet.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) chosen(); };
         return tablet;
+    }
+
+    /// <summary>A choice's mark: where a chakra sits on a body, a vestige's own seal, else the system's seal.</summary>
+    Control Glyph(string text, RiteTheme theme, float size)
+    {
+        string plain = NwnText.Strip(text);
+        Control g = AbilityMark.Of(plain) is var ability and >= 0 ? new AbilityMark { Ability = ability, Theme = theme }
+            : _riteKind == "incarnum" && ChakraFigure.Knows(plain)
+            ? new ChakraFigure { Theme = theme, Chakra = plain }
+            : new RiteSeal { Kind = _riteKind, Theme = theme, Seed = SeedOf(plain), Alpha = 0.95f };
+        g.CustomMinimumSize = new Vector2(size, size);
+        g.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        return g;
+    }
+
+    static void SetLit(Control glyph, bool on)
+    {
+        if (glyph is RiteSeal s) s.Lit = on;
+        else if (glyph is AbilityMark a) a.Lit = on;
+        else if (glyph is ChakraFigure f) f.Lit = on;
     }
 
     /// <summary>The scrim of a rite: the whole screen dimmed in the system's deep colour.</summary>
