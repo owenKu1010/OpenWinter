@@ -722,7 +722,7 @@ public abstract partial class CgFlow
         GuiLabel? swapLine = null;
         if (Plan?.CanSwapSpells == true && known != null)
         {
-            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T("Exchange a known spell"));
+            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T(Plan.Spells.Any(k => k.Class == Plan.SpellSwapClass && k.Kind == "invocation") ? "Exchange a known invocation" : "Exchange a known spell"));
             swapToggle.Position = known.Position + new Vector2(0, known.Size.Y + 8);
             swapToggle.ClickSound = "gui_select";
             swapToggle.Pressed += () => { _swapMode = !_swapMode; _spellLevel = -1; RefreshScreen?.Invoke(); };

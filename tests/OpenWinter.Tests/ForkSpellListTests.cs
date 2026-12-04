@@ -42,7 +42,7 @@ public class ForkSpellListTests
     }
 
     /// <summary>Sets classes.2da cells, adding the columns that aren't there.</summary>
-    static void ClassCells(World w, params (int Row, string Column, string Value)[] cells)
+    internal static void ClassCells(World w, params (int Row, string Column, string Value)[] cells)
     {
         var lines = Encoding.Latin1.GetString(w.Resources.Read("classes", ResType.TwoDA)!).Replace("\r", "").Split('\n');
         int h = Array.FindIndex(lines, l => l.Contains("PreReqTable"));
