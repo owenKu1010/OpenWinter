@@ -50,6 +50,10 @@ public static class DMActions
         return true;
     });
 
+    /// <summary>Jet: the creature shoots backwards through the water with its jet (request 385); false when it has none, is not in water or used it within a minute.</summary>
+    public static bool Jet(World w, PlayerSession s, GameObject target) => Group(w, s, "JET", target, () =>
+        target is Creature c && Rules.ForkAquatic.Jet(w, c, null) == Rules.ForkAquatic.Done);
+
     /// <summary>Kill (plot and immortal creatures survive, as with EffectDeath).</summary>
     public static bool Kill(World w, PlayerSession s, GameObject target) => Group(w, s, "KILL", target, () =>
     {

@@ -18,12 +18,15 @@ namespace OpenWinter.Game.Rules;
 /// (a script) or on its own when something hurts it in the water. A creature inside the cloud has 50% concealment
 /// (<see cref="Conceals"/>, asked by the combat rules).</para>
 /// <para><b>Jet (375)</b>: the creature int <see cref="JetLocal"/> is the feet; <see cref="Jet"/> sends a swimmer that far in a
-/// straight line (away from a given creature, else backwards) once a minute, stopping where the water ends.</para>
+/// straight line (away from a given creature, else backwards) once a minute, stopping where the water ends. A creature that is not
+/// a player's (request 385) jets on its own when it swims, an enemy is within <see cref="JetFoeReach"/> metres and it is besieged (two
+/// enemies within that reach) or below half its hit points; it shoots away from the nearest enemy. The Dungeon Master action "jet"
+/// does it by hand. The creature int <see cref="JetNoAiLocal"/> (1) keeps it for scripts only.</para>
 /// </summary>
 public sealed class ForkAquatic : IWorldSystem
 {
-    public const string TrampleLocal = "OW_TRAMPLE", InkLocal = "OW_INK_CLOUD", InkAtLocal = "OW_INK_AT", JetLocal = "OW_JET_FT", JetAtLocal = "OW_JET_AT";
-    public const float TrampleReach = 1.5f, FeetToMetres = 0.3048f, TrampleRound = 6f;
+    public const string TrampleLocal = "OW_TRAMPLE", InkLocal = "OW_INK_CLOUD", InkAtLocal = "OW_INK_AT", JetLocal = "OW_JET_FT", JetAtLocal = "OW_JET_AT", JetNoAiLocal = "OW_JET_NO_AI";
+    public const float JetFoeReach = 3f, TrampleReach = 1.5f, FeetToMetres = 0.3048f, TrampleRound = 6f;
     public const int Done = 1, NotApplicable = 0, NotInWater = -1, NotYet = -2, Classic = -5;
     const float Interval = 0.2f;
 
@@ -54,6 +57,7 @@ public sealed class ForkAquatic : IWorldSystem
                 if (o is not Creature c || c.IsDead) continue;
                 if (c.Locals.Strings.TryGetValue(TrampleLocal, out var dice) && dice.Length > 0) Trample(c, dice, area);
                 if (c.Locals.Ints.GetValueOrDefault(InkLocal) > 0) WatchInk(c);
+                if (c.Locals.Ints.GetValueOrDefault(JetLocal) > 0 && !c.IsPC) WatchJet(c, area);
             }
     }
 
@@ -124,6 +128,26 @@ public sealed class ForkAquatic : IWorldSystem
     }
 
     // ---------------------------------------------------------------------------------------------- jet (375)
+
+    /// <summary>A swimmer with a jet that is besieged, or hurt to below half its hit points, with an enemy close, shoots away (request 385).</summary>
+    void WatchJet(Creature c, Area area)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(JetNoAiLocal) != 0 || !CreatureRules.IsSwimming(_w, c)) return;
+        Creature? nearest = null;
+        float best = float.MaxValue;
+        int near = 0;
+        foreach (var o in area.Objects)
+            if (o is Creature v && v != c && !v.IsDead && _w.Factions.IsEnemyOf(c, v))
+            {
+                float d = Vector3.Distance(c.Position, v.Position);
+                if (d > JetFoeReach) continue;
+                near++;
+                if (d < best) { best = d; nearest = v; }
+            }
+        if (nearest == null) return;
+        int max = Math.Max(1, c.MaxHitPoints);
+        if (near >= 2 || c.CurrentHitPoints * 2 < max) Jet(_w, c, nearest);
+    }
 
     /// <summary>
     /// The jet: <see cref="Done"/>, or why not (<see cref="NotApplicable"/> none, <see cref="NotInWater"/>, <see cref="NotYet"/> within a minute of the last).

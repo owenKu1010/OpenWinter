@@ -1770,8 +1770,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMPLATE_RHD_` | 生物整数（需求 363，引擎写）：`OW_TEMPLATE_RHD_`＋Label 大写，模板 RacialHD 给了几级，拿掉模板时退回。别手改 |
 | `OW_TEMPLATE_RHP_` | 生物整数（需求 363，引擎写）：`OW_TEMPLATE_RHP_`＋Label 大写，模板 RacialHD 给了几点基础生命值，拿掉时退回。别手改 |
 | `OW_NATURAL_COUNT` | 生物武器栏物品整数：每轮打几下（不设＝1，0＝不打） |
-| `OW_NATURAL_ALT` `OW_NATURAL_GRAB` `OW_NATURAL_PICK_` | 生物武器栏物品整数：组号（编号 376，鳄的啮咬或尾巴拍击）；同组的生物武器每轮只打一件，其他的攻击不打（急速的额外一击算在选中的那件上）。选哪件：生物整数 `OW_NATURAL_PICK_<组号>`（前缀，1 起算，按栏位顺序）指定的；没指定就是——对手比它小而它没在擒抱人时，带 `OW_NATURAL_GRAB`＝1 的那件（擒抱）；其余取骰子平均较高的。只 PnP |
-| `OW_TRAMPLE` `OW_INK_CLOUD` `OW_JET_FT` `OW_INK_AT` `OW_JET_AT` | 生物：`OW_TRAMPLE` 字串，践踏伤害骰如 `2d6+15`（编号 373）：它移动（冲锋或走路）经过比它小两级以上的敌人（1.5 米内）时，对方做反射豁免，DC＝10＋½生命骰＋力量调整，失败受钝击伤害，成功无事，每个对手每轮一次。`OW_INK_CLOUD` 整数半径（尺）、`OW_JET_FT` 整数尺数，见 `OpenWinter.InkCloud`／`Jet`；`OW_INK_AT`、`OW_JET_AT` 字串是引擎记的上次时间，脚本想重置就清掉。都只 PnP |
+| `OW_NATURAL_ALT` `OW_NATURAL_GRAB` `OW_NATURAL_PICK_` `OW_NATURAL_SET` | 生物武器栏物品整数：组号（编号 376，鳄的啮咬或尾巴拍击）；同组的生物武器每轮只打一件，其他的攻击不打（急速的额外一击算在选中的那件上）。选哪件：生物整数 `OW_NATURAL_PICK_<组号>`（前缀，1 起算，按栏位顺序）指定的；没指定就是——对手比它小而它没在擒抱人时，带 `OW_NATURAL_GRAB`＝1 的那件（擒抱）；其余取骰子平均较高的。成套（编号 383，象的抵撞，或挥击加两下践踏）：同组里再给生物武器栏物品整数 `OW_NATURAL_SET`＝套号，选的是一整套——选中套里所有件一起打（套里各件的 `OW_NATURAL_COUNT` 次数都算）；没写套号的每件自成一套；`OW_NATURAL_PICK_<组号>` 指到哪件就是哪件所在的整套；没指定时按总伤害（有套号的套＝各件平均×次数的总和，单件照旧只看那件平均）比，擒抱那一件所在的套仍在对手比它小时优先。C# `NaturalWeapons.Alternatives`。只 PnP |
+| `OW_TRAMPLE` `OW_INK_CLOUD` `OW_JET_FT` `OW_INK_AT` `OW_JET_AT` `OW_JET_NO_AI` | 生物：`OW_TRAMPLE` 字串，践踏伤害骰如 `2d6+15`（编号 373）：它移动（冲锋或走路）经过比它小两级以上的敌人（1.5 米内）时，对方做反射豁免，DC＝10＋½生命骰＋力量调整，失败受钝击伤害，成功无事，每个对手每轮一次。`OW_INK_CLOUD` 整数半径（尺）、`OW_JET_FT` 整数尺数，见 `OpenWinter.InkCloud`／`Jet`；`OW_INK_AT`、`OW_JET_AT` 字串是引擎记的上次时间，脚本想重置就清掉。`OW_JET_FT` 的生物（不是玩家）在水里，身边 3 米内有敌人且被围攻（两个以上）或生命低于一半时自己向离最近敌人的反方向喷射一次（需求 385，冷却照 375 一分钟）；生物整数 `OW_JET_NO_AI`＝1 就只让脚本触发。城主的 dm-action 新增 jet（对选中的生物手动喷射）。都只 PnP |
 | `OW_MULTIATTACK` | 生物整数：多重攻击，次要天生攻击 −2 |
 | `OW_PRIMARY_AGAIN` | 生物整数：主要天生武器一轮再打一次，−5（需求 280，PHB p.36 动物伙伴不足三种天生攻击时；只在 PnP 下算，减速、单次攻击时没有）。引擎在召出 9 级以上伙伴时设 |
 | `OW_ON_COMPANION_LEVEL` | 模块字串：主人升级时，对在场的动物伙伴执行的脚本（需求 280；让按伙伴等级给的东西立刻更新） |

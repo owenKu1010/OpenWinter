@@ -149,4 +149,61 @@ public class ForkAquaticTests
         var cc = Spawn(cw, carea, new Vector3(5, 5, 0), 4);
         Assert.Equal(3, NaturalWeapons.Alternatives(cw, cc, Plan(), null).Count);       // the classic rules: all
     }
+
+    [DataFact]
+    public void ASetOfNaturalWeaponsStrikesTogetherAndTheGroupChoosesBetweenSets()
+    {
+        var (w, area) = Pond();
+        var elephant = Spawn(w, area, new Vector3(5, 5, 0), 5);
+        var costs = w.Resources.TwoDA("iprp_monstcost");
+        int Cost(int n, int d) { for (int r = 1; r < costs.RowCount; r++) if (costs.GetInt(r, "NumDice", -1) == n && costs.GetInt(r, "Die", -1) == d) return r; return -1; }
+        Item Weapon(int n, int d, int set, int count = 1)
+        {
+            var i = new Item { BaseItem = 70 };
+            i.Properties.Add(new ItemProperty { Type = CombatK.IpMonsterDamage, CostTableValue = Cost(n, d) });
+            i.Locals.Ints[NaturalWeapons.AltLocal] = 1;
+            i.Locals.Ints[NaturalWeapons.SetLocal] = set;
+            if (count != 1) i.Locals.Ints[NaturalWeapons.CountLocal] = count;
+            return i;
+        }
+        var gore = Weapon(2, 8, 1);                                                  // set 1: the gore alone
+        var slam = Weapon(2, 6, 2);                                                  // set 2: the slam and two stomps
+        var stomp = Weapon(2, 6, 2, count: 2);
+        List<PlannedAttack> Plan() => [new() { Weapon = gore }, new() { Weapon = slam }, new() { Weapon = stomp }, new() { Weapon = stomp }];
+        var weapons = NaturalWeapons.Alternatives(w, elephant, Plan(), null).Select(p => p.Weapon!).ToList();
+        Assert.Equal([slam, stomp, stomp], weapons);                                // 3 strikes worth 7 + 7 + 7 beat the gore's 9
+        elephant.Locals.Ints[NaturalWeapons.PickLocal + 1] = 1;                      // a script picks the gore (the first)
+        Assert.Equal([gore], NaturalWeapons.Alternatives(w, elephant, Plan(), null).Select(p => p.Weapon!));
+        elephant.Locals.Ints[NaturalWeapons.PickLocal + 1] = 3;                      // or a weapon of the other set: the whole set
+        Assert.Equal([slam, stomp, stomp], NaturalWeapons.Alternatives(w, elephant, Plan(), null).Select(p => p.Weapon!));
+    }
+
+    [DataFact]
+    public void ASwimmerWithAJetShootsAwayOnItsOwnWhenBesiegedOrHurt()
+    {
+        var (w, area) = Pond();
+        var squid = Spawn(w, area, new Vector3(30, 20, -1), 3, faction: 1);
+        squid.Locals.Ints["OW_SWIM"] = 30;
+        squid.Locals.Ints[ForkAquatic.JetLocal] = 40;
+        Creature Foe(Creature of, Vector3 at) { var f = Spawn(w, area, at, 3); w.Factions.SetPersonal(of, f, 0); w.Factions.SetPersonal(f, of, 0); return f; }
+        var foe = Foe(squid, new Vector3(28, 20, -1));
+        Assert.True(w.Factions.IsEnemyOf(squid, foe));
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        Assert.Equal(30f, squid.Position.X, 0.1f);                                  // one foe, full health: it stays
+        squid.CurrentHitPoints = 30;                                                 // under half
+        system.Step(1f);
+        Assert.InRange(squid.Position.X, 41.5f, 43f);                                // away from the foe
+        var far = Spawn(w, area, new Vector3(50, 30, -1), 3, faction: 1);
+        far.Locals.Ints["OW_SWIM"] = 30; far.Locals.Ints[ForkAquatic.JetLocal] = 40;
+        Foe(far, new Vector3(48, 30, -1)); Foe(far, new Vector3(50, 32, -1));
+        system.Step(1f);                                                             // two foes close: besieged
+        Assert.NotEqual(50f, far.Position.X);
+        var shy = Spawn(w, area, new Vector3(30, 5, -1), 3, faction: 1);
+        shy.Locals.Ints["OW_SWIM"] = 30; shy.Locals.Ints[ForkAquatic.JetLocal] = 40; shy.Locals.Ints[ForkAquatic.JetNoAiLocal] = 1;
+        shy.CurrentHitPoints = 10;
+        Foe(shy, new Vector3(28, 5, -1));
+        system.Step(1f);
+        Assert.Equal(30f, shy.Position.X, 0.1f);                                    // the AI is off for it
+    }
 }

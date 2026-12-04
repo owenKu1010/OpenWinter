@@ -42,6 +42,11 @@ public static class NaturalWeapons
     public const string AltLocal = "OW_NATURAL_ALT";
     /// <summary>Creature weapon item local int: 1 = this one holds the creature's grab, so against a smaller foe it is the pick.</summary>
     public const string AltGrabLocal = "OW_NATURAL_GRAB";
+    /// <summary>
+    /// Creature weapon item local int (request 383): a set number within the group of <see cref="AltLocal"/>. The group's choice is a whole set:
+    /// all the weapons of the chosen set strike (an elephant's gore, or its slam and two stomps); one without a number is a set of its own.
+    /// </summary>
+    public const string SetLocal = "OW_NATURAL_SET";
     /// <summary>Creature local int OW_NATURAL_PICK_&lt;group&gt;: the 1-based place, in slot order, of the group's weapon the script or player chose; 0 or none leaves it to the creature.</summary>
     public const string PickLocal = "OW_NATURAL_PICK_";
     /// <summary>Creature local int: Multiattack, secondary natural attacks at -2.</summary>
@@ -78,17 +83,22 @@ public static class NaturalWeapons
     public static List<PlannedAttack> Alternatives(World w, Creature c, List<PlannedAttack> plan, Creature? foe)
     {
         if (!ForkClassRules.Pnp(w) || !plan.Any(p => p.Weapon != null && p.Weapon.Locals.Ints.GetValueOrDefault(AltLocal) > 0)) return plan;
-        var chosen = new Dictionary<int, Item>();
+        var chosen = new Dictionary<int, List<Item>>();
         foreach (var group in plan.Where(p => p.Weapon != null).Select(p => p.Weapon!).Distinct().GroupBy(i => i.Locals.Ints.GetValueOrDefault(AltLocal)).Where(g => g.Key > 0))
         {
             var members = group.ToList();
+            // the sets: the weapons that share a number are one, each of the rest is alone
+            var sets = members.Select((i, k) => (Item: i, Key: i.Locals.Ints.GetValueOrDefault(SetLocal) is > 0 and var n ? n : -(k + 1)))
+                .GroupBy(x => x.Key).Select(g => (Numbered: g.Key > 0, Items: g.Select(x => x.Item).ToList())).ToList();
             int pick = c.Locals.Ints.GetValueOrDefault(PickLocal + group.Key);
-            Item best;
-            if (pick >= 1 && pick <= members.Count) best = members[pick - 1];
+            List<Item> best;
+            if (pick >= 1 && pick <= members.Count) best = sets.First(s => s.Items.Contains(members[pick - 1])).Items;
             else
             {
                 bool grab = foe != null && foe.Size < c.Size && w.System<CombatSystem>().GrappleHeldBy(c) == null;
-                best = members.OrderByDescending(i => grab && i.Locals.Ints.GetValueOrDefault(AltGrabLocal) != 0 ? 1 : 0).ThenByDescending(i => Average(w, i)).First();
+                // a numbered set is worth all its strikes; a lone weapon, one
+                double Worth((bool Numbered, List<Item> Items) s) => s.Items.Sum(i => Average(w, i) * (s.Numbered ? Math.Max(1, i.Locals.Ints.GetValueOrDefault(CountLocal, 1)) : 1));
+                best = sets.OrderByDescending(s => grab && s.Items.Any(i => i.Locals.Ints.GetValueOrDefault(AltGrabLocal) != 0) ? 1 : 0).ThenByDescending(Worth).First().Items;
             }
             chosen[group.Key] = best;
         }
@@ -96,8 +106,8 @@ public static class NaturalWeapons
         foreach (var p in plan)
         {
             int g = p.Weapon?.Locals.Ints.GetValueOrDefault(AltLocal) ?? 0;
-            if (g <= 0 || !chosen.TryGetValue(g, out var keep) || p.Weapon == keep) { result.Add(p); continue; }
-            if (p.Extra) { p.Weapon = keep; result.Add(p); }
+            if (g <= 0 || !chosen.TryGetValue(g, out var keep) || keep.Contains(p.Weapon!)) { result.Add(p); continue; }
+            if (p.Extra) { p.Weapon = keep[0]; result.Add(p); }
         }
         return result;
     }
