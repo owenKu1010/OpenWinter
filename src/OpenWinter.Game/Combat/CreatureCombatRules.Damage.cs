@@ -194,6 +194,8 @@ public sealed partial class CreatureCombatRules
         }
         if (s.Creature)
         {
+            // request 409: a natural weapon of fork_natural says its own dice (a table row of the book, not just what iprp_monstcost lists)
+            if (a.Weapon?.Locals.Strings.GetValueOrDefault(NaturalWeapons.DiceLocal) is { Length: > 0 } own && ForkAging.Dice(own) is { } ownDice) return (ownDice.Count, ownDice.Faces);
             int best = 0;
             ItemProperty? pick = null;
             foreach (var p in Props(a.Weapon))

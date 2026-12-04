@@ -298,7 +298,7 @@ public sealed partial class CombatSystem
         if (weapon != null && weapon.Locals.Ints.ContainsKey(NaturalWeapons.RakeMark)) return false;   // a rake claw (request 340)
         if (hit != HitNatural || Creature is not { } rules) return true;
         var slots = rules.Weapons(attacker).CreatureWeapons;
-        if (!slots.Any(i => i.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1)) return true;
+        if (!slots.Any(i => i.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1) && !NaturalWeapons.GrabMarked(_world, attacker)) return true;
         return weapon != null && weapon.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1;
     }
 
