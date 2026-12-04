@@ -134,6 +134,9 @@ public partial class RadialMenu : Control
     /// </summary>
     bool _homeOwned, _homeInside;
     int _homeAccess;
+    /// <summary>The home styles the module offers (area blueprints), and the one this player's home is a copy of.</summary>
+    List<string> _homeStyles = [];
+    string _homeStyle = "";
     int _tileQuery;
     List<RadialEntry> _tileActions = [];
     int _hover = -1; // wedge index, -2 the centre
@@ -486,10 +489,18 @@ public partial class RadialMenu : Control
         bool inside = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("inside", out var i) && i.ValueKind == JsonValueKind.True;
         int access = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("access", out var a) && a.TryGetInt32(out int level)
             ? level : 0;
-        if (owned == _homeOwned && inside == _homeInside && access == _homeAccess) return;
+        string style = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.String
+            ? s.GetString() ?? "" : "";
+        var styles = new List<string>();
+        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("styles", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var one in list.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 } name) styles.Add(name);
+        if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) return;
         _homeOwned = owned;
         _homeInside = inside;
         _homeAccess = access;
+        _homeStyles = styles;
+        _homeStyle = style;
         if (IsOpen) Rebuild();
     }
 
@@ -1231,6 +1242,8 @@ public partial class RadialMenu : Control
                 Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
                 Act = () => Session.Request("home-leave"),
             };
+        // More than one style on offer and no home yet: a player picks which one rather than being handed the first.
+        if (!_homeOwned && _homeStyles.Count > 1) return Category("Home", "compass", HomePickRing);
         return new RadialEntry
         {
             Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "compass",
@@ -1238,6 +1251,20 @@ public partial class RadialMenu : Control
             Act = () => Session.Request("home-enter"),
         };
     }
+
+    /// <summary>
+    /// Which of the module's home styles the player's home is a copy of. Ask for one by name: the server checks it is on
+    /// offer and remembers it, so the choice survives logging out, and a module that drops that area later falls back to
+    /// the default rather than leaving the player with nowhere to live.
+    /// </summary>
+    List<RadialEntry> HomePickRing() =>
+        _homeStyles.Select(style => new RadialEntry
+        {
+            Label = style, Glyph = "compass",
+            Detail = style == _homeStyle ? "As it is now" : "Make this your home",
+            Disabled = style == _homeStyle,
+            Act = () => Session.Request("home-enter", new { style }),
+        }).ToList();
 
     /// <summary>
     /// The door's own ring, opened while the player stands in their home: the way out, and who the house is open to.

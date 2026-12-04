@@ -27,6 +27,9 @@ public class ForkHomesTests : IDisposable
     /// <summary>The furniture resref used by the tests: a placeable and the item that is set down as it.</summary>
     const string Chair = "ow_furn_chair";
 
+    /// <summary>A second home style the module offers, next to the template.</summary>
+    const string BigHome = "ow_home_big";
+
     readonly string _root = Path.Combine(Path.GetTempPath(), "openwinter-home-" + Guid.NewGuid().ToString("N"));
     readonly List<World> _worlds = new();
 
@@ -66,6 +69,7 @@ public class ForkHomesTests : IDisposable
             new ErfEntry(Chair, ResType.Uti, Gff.Write(ChairItem(), "UTI ")),
             new ErfEntry(Chair, ResType.Utp, Gff.Write(ChairPlaceable(), "UTP ")),
             new ErfEntry(ForkHomes.StoreBlueprint, ResType.Utp, Gff.Write(StoreBox(), "UTP ")),
+            new ErfEntry(ForkHomes.StylesTable, ResType.TwoDA, HomeStyles()),
             ], "MOD "));
             _moduleWritten = true;
         }
@@ -109,6 +113,10 @@ public class ForkHomesTests : IDisposable
     static GffStruct ChairPlaceable() => new GffStruct()
         .SetString("TemplateResRef", Chair).SetString("Tag", ForkHomes.FurnishTag + "chair").SetInt("Appearance", 0)
         .SetLocString("LocalizedName", new LocString("Oak Chair"));
+
+    /// <summary>The module's home styles: the template, and a bigger one a player may pick instead.</summary>
+    static byte[] HomeStyles() => System.Text.Encoding.UTF8.GetBytes(
+        "2DA V2.0\n\n    Home\n0   " + HomeArea + "\n1   " + BigHome + "\n");
 
     /// <summary>The module's store box: a placeable with an inventory, which every new home is furnished with.</summary>
     static GffStruct StoreBox() => new GffStruct()
@@ -154,6 +162,26 @@ public class ForkHomesTests : IDisposable
         // Coming home again opens the same copy, so the box is not added twice.
         ForkHomes.Enter(world, pc);
         Assert.Single(home.ObjectsOf<Placeable>(), p => p.Tag == ForkHomes.StoreTag);
+    }
+
+    [Fact]
+    public void TheModuleCanOfferMoreThanOneKindOfHome()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+
+        // The table lists the template and a bigger one; a player who has not chosen is on the first.
+        Assert.Equal([HomeArea, BigHome], ForkHomes.Styles(world));
+        Assert.Equal(HomeArea, ForkHomes.Style(world, pc));
+
+        // Picking one is remembered, so the next home built is that one.
+        Assert.True(ForkHomes.Claim(world, pc, BigHome));
+        Assert.Equal(BigHome, ForkHomes.Style(world, pc));
+
+        // A style the module does not offer is ignored rather than leaving the player without a home.
+        var other = Player(world, "other");
+        Assert.True(ForkHomes.Claim(world, other, "no_such_style"));
+        Assert.Equal(HomeArea, ForkHomes.Style(world, other));
     }
 
     [Fact]

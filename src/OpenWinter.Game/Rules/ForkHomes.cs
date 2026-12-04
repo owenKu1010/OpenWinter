@@ -92,6 +92,12 @@ public static class ForkHomes
     /// </summary>
     public const string StoreTag = "OW_HOME_STORE";
 
+    /// <summary>The module table of home styles: a Home column naming the area blueprints a player may pick from.</summary>
+    public const string StylesTable = "fork_homes";
+
+    /// <summary>The campaign column a player's chosen style is kept in, beside the home itself.</summary>
+    public const string StyleName = "home_style";
+
     /// <summary>To the player who claims a home.</summary>
     public const string OW_HOME_CLAIMED = "You have claimed a home of your own.";
 
@@ -120,13 +126,52 @@ public static class ForkHomes
     /// <summary>Whether the player has a home: one stands open for it, or one is saved under its name.</summary>
     public static bool Owned(World w, Creature c) => Of(w, c) != null || Record(w, c) != null;
 
-    /// <summary>Gives the player a home to fill, an empty one until it is first saved; false when it already has one.</summary>
-    public static bool Claim(World w, Creature c)
+    /// <summary>
+    /// Gives the player a home to fill, an empty one until it is first saved; false when it already has one. The style is
+    /// one of <see cref="Styles"/>: the blueprint the home is a copy of. An unknown or missing one takes the first the
+    /// module offers.
+    /// </summary>
+    public static bool Claim(World w, Creature c, string style = "")
     {
         if (Owned(w, c)) return false;
         CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, ""));
+        Use(w, c, style);
         Tell(w, c, OW_HOME_CLAIMED);
         return true;
+    }
+
+    /// <summary>The home styles the module offers, at least the template itself: what a home may be a copy of.</summary>
+    public static List<string> Styles(World w)
+    {
+        var list = new List<string>();
+        if (w.Resources.TwoDA(StylesTable) is { } table)
+            for (int row = 0; row < table.RowCount; row++)
+            {
+                string home = table.Get(row, "Home").Trim();
+                if (home.Length > 0 && home != "****" && !list.Contains(home, StringComparer.OrdinalIgnoreCase))
+                    list.Add(home);
+            }
+        if (list.Count == 0) list.Add(Blueprint);
+        return list;
+    }
+
+    /// <summary>The blueprint the player's home is a copy of: the style they picked, else the first on offer.</summary>
+    public static string Style(World w, Creature c)
+    {
+        var styles = Styles(w);
+        string chosen = CampaignDatabase.Get(w, Campaign, StyleName, c, CampaignDatabase.TypeString,
+            v => v.Text(), "");
+        foreach (var style in styles)
+            if (style.Equals(chosen, StringComparison.OrdinalIgnoreCase)) return style;
+        return styles[0];
+    }
+
+    /// <summary>Remembers the style the player picked, when the module offers it.</summary>
+    static void Use(World w, Creature c, string style)
+    {
+        if (style.Length == 0) return;
+        if (!Styles(w).Contains(style, StringComparer.OrdinalIgnoreCase)) return;
+        CampaignDatabase.Set(w, Campaign, StyleName, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, style));
     }
 
     /// <summary>The home standing open for the player, its copy still in the world; null when none is open.</summary>
@@ -152,22 +197,27 @@ public static class ForkHomes
 
     /// <summary>
     /// Opens the player's home and puts it in it (claiming one first if it has none): restored from what was saved, or
-    /// a fresh copy of the home area. Null when the module has no home area to copy.
+    /// a fresh copy of the home area. <paramref name="style"/> picks which of <see cref="Styles"/> a new home is a copy
+    /// of. Null when the module has no home area to copy.
     /// </summary>
-    public static Area? Enter(World w, Creature c)
+    public static Area? Enter(World w, Creature c, string style = "")
     {
         if (Of(w, c) is { } open)
         {
             if (c.Area != open) Go(w, c, open);
             return open;
         }
-        if (!Owned(w, c) && !Claim(w, c)) return null;
+        if (!Owned(w, c) && !Claim(w, c, style)) return null;
         string? saved = Record(w, c);
         Area? home = saved is { Length: > 0 } ? Restore(w, saved) : null;
         // A saved home that cannot be read used to be replaced by an empty room without a word: the furniture was gone
         // and the player had no way to tell a broken record from a home they had emptied themselves.
         if (home == null && saved is { Length: > 0 }) Keep(w, c, saved);
         bool fresh = home == null;
+        // The style the player picked is tried first; a module that no longer ships that area falls back to the template
+        // rather than leaving them with no home at all.
+        if (fresh && !Style(w, c).Equals(Blueprint, StringComparison.OrdinalIgnoreCase))
+            home = AreaInstancing.Create(w, Style(w, c), InstanceTag + c.Id, "");
         home ??= AreaInstancing.Create(w, Blueprint, InstanceTag + c.Id, "");
         if (home == null)
         {

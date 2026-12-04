@@ -30,7 +30,7 @@ static class HomeRequests
     static void Enter(Request request)
     {
         if (!ActionQueues.Accepts(request.Player)) return;
-        ForkHomes.Enter(request.World, request.Player);
+        ForkHomes.Enter(request.World, request.Player, request.Str("style"));
         Send(request.World, request.Player);
     }
 
@@ -108,5 +108,7 @@ static class HomeRequests
             owned = ForkHomes.Owned(world, player),
             inside = ForkHomes.Owns(world, player, player.Area),
             access = ForkHomes.Access(ForkHomes.Of(world, player)),
+            styles = ForkHomes.Styles(world),
+            style = ForkHomes.Style(world, player),
         }, player);
 }
