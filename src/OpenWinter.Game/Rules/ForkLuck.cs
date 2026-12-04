@@ -119,6 +119,8 @@ public static class ForkLuck
         {
             0 => true,
             1 => kind == FateSave || amount >= Math.Max(0, c.CurrentHitPoints),
+            // 3: a blow on a player is asked (WantsAsk); a save can't wait for an answer, so it follows the player's standing answer (request fate-save, default use).
+            3 => kind == FateSave && c.Locals.Ints.GetValueOrDefault(FateSaveUse, 1) != 0,
             _ => false,
         };
         if (c.Locals.Strings.GetValueOrDefault(FateScript) is { Length: > 0 } script)
@@ -141,6 +143,9 @@ public static class ForkLuck
     public static bool WantsAsk(World w, Creature c, int kind) =>
         Tabletop(w) && c.HasPlayer && c.Locals.Ints.GetValueOrDefault(Fate) > 0 && (c.Locals.Ints.GetValueOrDefault(FateKinds) & kind) != 0
         && c.Locals.Ints.GetValueOrDefault(FateWhen) == 3;
+
+    /// <summary>The player's standing answer for saves under <see cref="FateWhen"/> 3: 0 don't use, anything else (the default) use. Set by the request <c>fate-save</c> {use}.</summary>
+    public const string FateSaveUse = "OW_FATE_SAVE_USE";
 
     /// <summary>Seconds the player has to answer.</summary>
     public const float FateAskSeconds = 6f;

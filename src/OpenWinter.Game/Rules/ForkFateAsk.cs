@@ -44,4 +44,13 @@ public sealed class ForkFateAsk : IWorldSystem
     {
         if (r.Player is { HasPlayer: true } c) r.World.System<ForkFateAsk>().Answer(c, r.Bool("use"));
     }
+
+    /// <summary>The standing answer for saves (a save can't wait for the player): {use} true/false, kept in <see cref="ForkLuck.FateSaveUse"/>.</summary>
+    [ClientRequest("fate-save")]
+    static void SaveRequest(Request r)
+    {
+        if (r.Player is not { HasPlayer: true } c) return;
+        c.Locals.Ints[ForkLuck.FateSaveUse] = r.Bool("use") ? 1 : 0;
+        c.Locals.Touch(ForkLuck.FateSaveUse);
+    }
 }
