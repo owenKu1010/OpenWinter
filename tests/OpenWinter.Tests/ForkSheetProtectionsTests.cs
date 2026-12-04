@@ -38,11 +38,12 @@ public class ForkSheetProtectionsTests
 
         // A spell's stoneskin-like reduction shows apart, with what it has left to soak.
         var k = EffectConstants.Of(w);
-        var skin = new Effect { Type = k.DamageReduction, DurationType = k.Temporary, Ints = [10, 5, 60, 0], Strings = ["adamantine", "", "", ""] };
+        var skin = new Effect { Type = k.DamageReduction, DurationType = k.Temporary, ExpiresAt = w.Time + 60, Ints = [10, 5, 60, 0], Strings = ["adamantine", "", "", ""] };
         pc.Effects.Add(skin);
         var q = JsonSerializer.SerializeToElement(ForkSheetProtections.Of(w, pc));
         var temp = q.GetProperty("reductions").EnumerateArray().Single(r => r.GetProperty("temp").GetBoolean());
         Assert.Equal(60, temp.GetProperty("pool").GetInt32());
+        Assert.InRange(temp.GetProperty("left").GetInt32(), 59, 61);
         Assert.Equal("adamantine", temp.GetProperty("bypass").GetString());
         Assert.Contains(q.GetProperty("reductions").EnumerateArray(), r => !r.GetProperty("temp").GetBoolean() && r.GetProperty("amount").GetInt32() == 10);
     }

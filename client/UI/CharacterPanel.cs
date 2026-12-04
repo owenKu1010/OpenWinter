@@ -112,7 +112,13 @@ public partial class CharacterPanel : UiTheme.Window
     static void AddProtections(Control list, JsonElement d)
     {
         if (!d.TryGetProperty("protections", out var p) || p.ValueKind != JsonValueKind.Object) return;
-        string Tag(JsonElement x) => B(x, "temp") ? UiLanguage.T(" (spell)") : "";
+        string Tag(JsonElement x)
+        {
+            if (!B(x, "temp")) return "";
+            int sec = I(x, "left");
+            string left = sec <= 0 ? "" : sec < 600 ? UiLanguage.F(", {0} rounds left", (sec + 5) / 6) : UiLanguage.F(", {0} min left", (sec + 59) / 60);
+            return left.Length == 0 ? UiLanguage.T(" (spell)") : UiLanguage.F(" (spell{0})", left);
+        }
         string Join(IEnumerable<string> xs) => string.Join(UiLanguage.T(", "), xs);
         string Types(string keys) => string.Join(" / ", keys.Split(" / ").Select(UiLanguage.T));
         if (p.TryGetProperty("templates", out var ts) && ts.ValueKind == JsonValueKind.Array && ts.GetArrayLength() > 0)

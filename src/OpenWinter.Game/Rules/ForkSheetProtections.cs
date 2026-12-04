@@ -36,24 +36,28 @@ public static class ForkSheetProtections
 
         // Permanent (template, race, feat) and temporary (spell) effects are listed apart; the same kind takes the highest, as combat does.
         bool Temp(Effect e) => e.DurationType != k.Permanent;
+        double now = w.Time;
+        int Left(Effect e) => Temp(e) ? (int)Math.Ceiling(Math.Max(0, e.ExpiresAt - now)) : 0;   // seconds; 0 for a permanent one
         var resists = new SortedDictionary<(string Type, bool Temp), int>();
+        var resistLeft = new Dictionary<(string, bool), int>();
         foreach (var e in c.Effects.Where(e => e.Type == k.DamageResistance))
             foreach (var t in DamageTypes.Where(t => (e.Ints[0] & t.Bit) != 0))
-                resists[(t.Key, Temp(e))] = Math.Max(resists.GetValueOrDefault((t.Key, Temp(e))), e.Ints[1]);
+                { resists[(t.Key, Temp(e))] = Math.Max(resists.GetValueOrDefault((t.Key, Temp(e))), e.Ints[1]); resistLeft[(t.Key, Temp(e))] = Math.Max(resistLeft.GetValueOrDefault((t.Key, Temp(e))), Left(e)); }
 
         // pool: what a stoneskin-like effect has left to soak (0 = unlimited).
         var reductions = c.Effects.Where(e => e.Type == k.DamageReduction)
-            .Select(e => new { amount = e.Ints[0], bypass = e.Strings.Length > ForkReduction.BypassString ? e.Strings[ForkReduction.BypassString] : "", pool = e.Ints.Length > 2 ? e.Ints[2] : 0, temp = Temp(e) })
+            .Select(e => new { amount = e.Ints[0], bypass = e.Strings.Length > ForkReduction.BypassString ? e.Strings[ForkReduction.BypassString] : "", pool = e.Ints.Length > 2 ? e.Ints[2] : 0, temp = Temp(e), left = Left(e) })
             .OrderBy(r => r.temp).ThenByDescending(r => r.amount).ToArray();
 
-        var immune = new SortedSet<(string Name, bool Temp)>();
+        var immune = new SortedDictionary<(string Name, bool Temp), int>();
         foreach (var e in c.Effects.Where(e => e.Type == k.Immunity))
-            if (ImmunityNames.TryGetValue(e.Ints[0], out var n)) immune.Add((n, Temp(e)));
+            if (ImmunityNames.TryGetValue(e.Ints[0], out var n)) immune[(n, Temp(e))] = Math.Max(immune.GetValueOrDefault((n, Temp(e))), Left(e));
 
         var damageImmune = new SortedDictionary<(string Type, bool Temp), int>();
+        var damageLeft = new Dictionary<(string, bool), int>();
         foreach (var e in c.Effects.Where(e => e.Type == k.DamageImmunityIncrease))
             foreach (var t in DamageTypes.Where(t => (e.Ints[0] & t.Bit) != 0))
-                damageImmune[(t.Key, Temp(e))] = Math.Max(damageImmune.GetValueOrDefault((t.Key, Temp(e))), e.Ints[1]);
+                { damageImmune[(t.Key, Temp(e))] = Math.Max(damageImmune.GetValueOrDefault((t.Key, Temp(e))), e.Ints[1]); damageLeft[(t.Key, Temp(e))] = Math.Max(damageLeft.GetValueOrDefault((t.Key, Temp(e))), Left(e)); }
 
         int regen = c.Effects.Where(e => e.Type == k.Regenerate && !Temp(e)).Select(e => e.Ints[0]).DefaultIfEmpty(0).Max();
 
@@ -62,10 +66,10 @@ public static class ForkSheetProtections
 
         return new
         {
-            resists = resists.Select(r => new { type = r.Key.Type, amount = r.Value, temp = r.Key.Temp }).ToArray(),
+            resists = resists.Select(r => new { type = r.Key.Type, amount = r.Value, temp = r.Key.Temp, left = resistLeft[r.Key] }).ToArray(),
             reductions,
-            immunities = immune.Select(i => new { name = i.Name, temp = i.Temp }).ToArray(),
-            damageImmunities = damageImmune.Select(r => new { type = r.Key.Type, percent = r.Value, temp = r.Key.Temp }).ToArray(),
+            immunities = immune.Select(i => new { name = i.Key.Name, temp = i.Key.Temp, left = i.Value }).ToArray(),
+            damageImmunities = damageImmune.Select(r => new { type = r.Key.Type, percent = r.Value, temp = r.Key.Temp, left = damageLeft[r.Key] }).ToArray(),
             regen,
             templates,
         };
