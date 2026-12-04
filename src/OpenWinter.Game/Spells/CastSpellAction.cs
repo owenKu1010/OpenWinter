@@ -425,7 +425,7 @@ public sealed partial class CastSpellAction : GameAction
             return ActionStatus.Done;
         }
         var point = AimPoint(world);
-        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
+        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : (_slot?.CasterLevel ?? 0) + (_slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature rc ? Rules.ForkSpellCl.Amount(world, rc, Spell) : 0)) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
@@ -618,6 +618,8 @@ public sealed partial class CastSpellAction : GameAction
         bool cheat = _slot == null && Cheat && !Copy && FeatId < 0 && !IsItem && owner is Creature;
         int casterLevel = CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel
             ?? (cheat ? CheatCasterLevel : SpellSlots.CheatCasterLevel(world, owner, Spell));
+        if (CasterLevel < 0 && _slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature clCaster)
+            casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell));   // request 402: fork_spellcl
         _info = new SpellCastInfo
         {
             SpellId = Spell,
@@ -1122,7 +1124,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         int chance = 0;
         var classes = world.Resources.TwoDA("classes");
-        bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0
+        bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class)
             && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell)   // channeled from another list
             || _slot == null && UsesSlot && StolenClass >= 0 && classes.GetInt(StolenClass, "Arcane") != 0;   // an arcane spell a Spellthief stole
         if (arcane && !IsPower && classes.GetInt(_slot?.Class ?? StolenClass, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
@@ -1137,7 +1139,7 @@ public sealed partial class CastSpellAction : GameAction
         chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
         // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
-            && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
+            && (!Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class) || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
             && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
         {
             if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);

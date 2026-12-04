@@ -45,7 +45,7 @@ public sealed class ForkComponentPouch(World world) : IWorldSystem
     public static IEnumerable<string> DivineKinds(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        return c.Classes.Where(cc => cc.Level > 0 && classes.GetInt(cc.Class, "SpellCaster", 0) != 0 && classes.GetInt(cc.Class, "Arcane", 1) == 0)
+        return c.Classes.Where(cc => cc.Level > 0 && classes.GetInt(cc.Class, "SpellCaster", 0) != 0 && !Progression.ForkVariantEffects.IsArcane(w, c, cc.Class))
             .Select(cc => ForkFocus.DivineKind(w, c, cc.Class)).Distinct().ToList();
     }
 
@@ -71,7 +71,7 @@ public sealed class ForkComponentPouch(World world) : IWorldSystem
         {
             if (cc.Level <= 0 || classes.GetInt(cc.Class, "SpellCaster", 0) == 0) continue;
             any = true;
-            if (classes.GetInt(cc.Class, "Arcane", 1) == 0) divine = true;
+            if (!Progression.ForkVariantEffects.IsArcane(w, c, cc.Class)) divine = true;
         }
         return (any, divine);
     }

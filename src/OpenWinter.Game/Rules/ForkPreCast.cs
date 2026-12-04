@@ -127,7 +127,7 @@ public static class ForkPreCast
     /// </summary>
     public static bool HasFocus(World w, Creature c, int spell, int spellClass = -1)
     {
-        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass).Select(f => ForkFocus.TagOf(w, f)).ToList();
+        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass, c).Select(f => ForkFocus.TagOf(w, f)).ToList();
         return tags.Count == 0 || w.Inventory.AllItems(c).Any(i =>
             tags.Any(tag => i.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase) || i.ResRef.Equals(tag, StringComparison.OrdinalIgnoreCase)));
     }
@@ -157,7 +157,7 @@ public static class ForkPreCast
         var lacks = new List<string>();
         if (!w.Pnp(PnpRule.ComponentPouch)) return lacks;
         var (m, df) = SpellTable.ComponentPouch(w, spell);
-        bool divine = spellClass >= 0 && w.Resources.TwoDA("classes").GetInt(spellClass, "Arcane", 1) == 0;
+        bool divine = spellClass >= 0 && !Progression.ForkVariantEffects.IsArcane(w, c, spellClass);
         bool needPouch = m != 0 && !(divine && df == 2), needSymbol = divine && df != 0;
         if (needPouch && Eschews(w, c, spell, spellClass)) needPouch = false;
         if (needPouch && w.Inventory.FindByTag(c, PouchTag) == null) lacks.Add("施法材料包");

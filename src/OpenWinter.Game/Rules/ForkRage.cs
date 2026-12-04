@@ -26,6 +26,18 @@ public static class ForkRage
         return rounds;
     }
 
+    /// <summary>Request 401: attacks a round the rage adds (fork_rage ExtraAttack, 1 = one more at the best base attack bonus), tabletop rules only,
+    /// while the rage is on and the row's Trigger is met; each held feat's row counts.</summary>
+    public static int ExtraAttacks(World w, Creature c)
+    {
+        if (!Combat.ForkClassRules.Pnp(w) || !c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell)) return 0;
+        var t = w.Resources.TwoDA(Table);
+        int n = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "ExtraAttack", 0) is > 0 and var x && c.Feats.Contains(t.GetInt(r, "Feat", -1)) && ForkBonuses.MeetsTrigger(w, c, t.Get(r, "Trigger"))) n += x;
+        return n;
+    }
+
     public static void Sync(World w, Creature c)
     {
         if (c.IsDestroyed) return;
