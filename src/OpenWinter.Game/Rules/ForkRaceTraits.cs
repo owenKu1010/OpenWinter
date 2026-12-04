@@ -162,6 +162,7 @@ public static partial class CreatureRules
     public static bool IsClimbing(World w, Creature c) =>
         c.Area is { } area && Climbs(w, c) && !IsBurrowing(c) && !IsFlying(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
+        && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z, noPlaceables: true) == null      // standing inside a placeable's footprint is not a rock face
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null      // deep water is swum, not climbed
         && area.Walkmesh.Climbing.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 
