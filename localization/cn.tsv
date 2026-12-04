@@ -6180,3 +6180,34 @@ dm-examine：屬性、豁免、旗標、本地變數、背包	dm-examine：属�
 城主總面板：所有 DM 動作分頁排開，不必記快捷鍵（Ctrl+D）	城主总面板：所有 DM 动作分页排开，不必记快捷键（Ctrl+D）
 There is no room for it there.	那里放不下。
 You cannot go home in the middle of a fight.	战斗中不能回家。
+
+# A10 龙：真龙年龄面板
+True Dragon	真龙
+{0}, {1}	{0}，{1}
+Dragon Hit Dice	龙生命骰
+Innate caster level	天生施法者等级
+Sorcerer {0}	术士 {0} 级
+None yet	还没有
+Next age	下一个年龄段
+{0} at {1} Dragon Hit Dice ({2} more)	{0}，需龙生命骰 {1}（还差 {2} 级龙职业）
+Then grows to	那时体型长到
+Then caster level	那时天生施法者等级
+You are as old as a dragon gets	你已经是最老的龙了
+Wyrmling	雏龙
+Very young	极幼龙
+Young	幼龙
+Juvenile	少年龙
+Young adult	青年龙
+Adult	成年龙
+Mature adult	壮年龙
+Old	老龙
+Very old	极老龙
+Ancient	古龙
+Wyrm	上古龙
+Great wyrm	太古龙
+Tiny	微型
+Small	小型
+Large	大型
+Huge	超大型
+Gargantuan	巨型
+Colossal	超巨型

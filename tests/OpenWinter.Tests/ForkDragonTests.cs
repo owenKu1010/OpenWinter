@@ -35,6 +35,23 @@ public class ForkDragonTests
     }
 
     [DataFact]
+    public void TheStageSaysWhatTheNextAgeNeedsAndTheLastHasNone()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 5);
+        var s = ForkDragons.StageOf(w, pc)!.Value;
+        Assert.Equal((0, 4, 0, 3, 13), (s.Age, s.Dice, s.Caster, s.NextAge, s.NextDice));      // a wyrmling: the juvenile is 13 dice away
+        pc.Classes[0].Level = 14;
+        s = ForkDragons.StageOf(w, pc)!.Value;
+        Assert.Equal((3, 13, 16), (s.Age, s.Dice, s.NextDice));
+        Assert.Equal(1, s.NextCaster);
+        pc.Classes[0].Level = 30;
+        s = ForkDragons.StageOf(w, pc)!.Value;
+        Assert.Equal((4, 0), (s.Age, s.NextDice));                                                // the last row has no next age
+        Assert.Contains(ClassPanels.Describe(w, pc), g => g.Id == "class:truedragon");
+    }
+
+    [DataFact]
     public void ADragonGrowsWithItsDragonHitDiceOnly()
     {
         using var f = new ModuleTransitionTests.Fixture();

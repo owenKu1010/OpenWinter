@@ -63,6 +63,23 @@ public static class ForkDragons
         w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0 && IsTrueDragon(w, c)
             ? CreatureRules.ClassLevel(c, DragonClass) : 0;
 
+    /// <summary>Where a true dragon is in its growth: its age, the dragon Hit Dice that put it there, its size and innate sorcerer level, and what the next age (more Dragon levels) brings; NextDice 0 at the last.</summary>
+    public readonly record struct Stage(int Age, int Dice, int Size, int Caster, int NextAge, int NextDice, int NextSize, int NextCaster);
+
+    public static Stage? StageOf(World w, Creature c)
+    {
+        var rows = Rows(w, c);
+        int at = Row(w, c);
+        if (rows.Length == 0 || at < 0) return null;
+        var t = w.Resources.TwoDA("fork_dragon");
+        int i = Array.FindIndex(rows, r => r.Row == at);
+        var (hd, row) = rows[i];
+        bool last = i + 1 >= rows.Length;
+        var next = last ? (Hd: 0, Row: row) : rows[i + 1];
+        return new(t.GetInt(row, "Age", 0), hd, t.GetInt(row, "Size", 0), t.GetInt(row, "Caster", 0),
+            last ? 0 : t.GetInt(next.Row, "Age", 0), last ? 0 : next.Hd, t.GetInt(next.Row, "Size", 0), t.GetInt(next.Row, "Caster", 0));
+    }
+
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
 
     /// <summary>The natural armor of its age; what a creature's blueprint doesn't already give a wyrmling, for one that isn't of a player race.</summary>
